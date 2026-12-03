@@ -36,7 +36,9 @@ which keep their own licenses, listed in full in public/ASSET_CREDITS.md:
   in hand, the footsteps, the horse, the dirt bike's engine and many of
   winter's sounds (footsteps in snow, ice, skating, the plow, bells and
   reindeer) and the radio's static, which are under the Pixabay Content License,
-  and winter's tires on snow, one carol and the radio's weather broadcast, which
-  are under Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0).
+  winter's tires on snow, one carol and the radio's weather broadcast, which
+  are under Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0), and
+  the piston airplanes' taxi, start-up and shutdown and the Beaver's radial,
+  which are under Creative Commons Attribution 4.0 and 3.0 (CC BY).
 - src/gameplay/clips.json: motion clips retargeted from Quaternius's CC0
   Universal Animation Library packs.

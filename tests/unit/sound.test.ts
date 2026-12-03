@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, ambienceFor, attenuate, cabinOf, openAir, boatRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -181,7 +181,7 @@ describe('voices', () => {
     for (const state of [{ ...car, paused: true, siren: true, sirens: [{ distance: 10, doppler: 1, at: { x: 0, y: 0, z: 0 } }] }, { ...car, volume: 0, siren: true }]) {
       const m = mixFor(state);
       expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
-      expect(m.loops.piston.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.loops.heli.gain + m.freewheel.gain + m.chain).toBe(0);
+      expect(m.loops.piston.gain + m.loops.taxi.gain + m.loops.radial.gain + m.loops.cabin.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.loops.heli.gain + m.freewheel.gain + m.chain).toBe(0);
       expect(m.siren + m.sirens.reduce((sum, s) => sum + s.gain, 0)).toBe(0);
     }
     const still = mixFor({ ...silentState, mode: 'foot' });
@@ -277,6 +277,71 @@ describe('airplanes', () => {
   it("runs the Cessna's recording at its engine's RPM", () => {
     const full = mixFor({ ...plane, throttle: 1 });
     expect(full.loops.piston.rate).toBeCloseTo(2700 / pistonLoopRpm, 6);
+  });
+
+  // Every piston airplane droned the one cruise recording, slowed to mud at idle.
+  it('taxis a piston airplane on its low-throttle recording and crossfades into the cruise as the revs rise', () => {
+    for (const style of ['cessna', 'cub', 'gyro', 'beaver'] as const) {
+      const low = style === 'beaver' ? 'radial' : 'taxi';
+      const idle = mixFor({ ...plane, plane: style, throttle: 0 });
+      const full = mixFor({ ...plane, plane: style, throttle: 1 });
+      expect(idle.loops[low].gain, style).toBeGreaterThan(0);
+      expect(idle.loops.piston.gain, style).toBe(0);
+      expect(idle.loops[low === 'taxi' ? 'radial' : 'taxi'].gain, style).toBe(0);
+      expect(full.loops.piston.gain, style).toBeGreaterThan(0);
+      expect(full.loops[low].gain, style).toBe(0);
+      for (const voice of [idle.loops[low], full.loops.piston]) {
+        expect(voice.rate, style).toBeGreaterThanOrEqual(0.5);
+        expect(voice.rate, style).toBeLessThanOrEqual(1.6);
+      }
+      // The synthesized propeller stands in only until the recordings load.
+      expect(idle.prop.gain, style).toBeGreaterThan(0);
+    }
+    // The Cessna idles at 700 RPM, against the taxi's 900.
+    expect(mixFor({ ...plane, throttle: 0 }).loops.taxi.rate).toBeCloseTo(700 / pistonTaxiRpm, 6);
+    // Partway through, both play.
+    const mid = mixFor({ ...plane, throttle: 0.2625 });
+    expect(mid.loops.taxi.gain).toBeGreaterThan(0);
+    expect(mid.loops.piston.gain).toBeGreaterThan(0);
+  });
+
+  it('crossfades at even loudness: the two shares squared sum to one', () => {
+    const [from, to] = [1000, 1450];
+    expect(blend(900, from, to)).toEqual({ low: 1, high: 0 });
+    expect(blend(1500, from, to)).toEqual({ low: 0, high: 1 });
+    for (let rpm = from; rpm <= to; rpm += 15) {
+      const { low, high } = blend(rpm, from, to);
+      expect(low * low + high * high).toBeCloseTo(1, 9);
+    }
+    expect(blend(1225, from, to).low).toBeCloseTo(Math.SQRT1_2, 9);
+  });
+
+  it('hums the cabin under the cruise in a closed cabin, never at idle or in the open gyrocopter', () => {
+    for (const style of ['cessna', 'cub', 'beaver'] as const) {
+      const idle = mixFor({ ...plane, plane: style, throttle: 0 });
+      const full = mixFor({ ...plane, plane: style, throttle: 1 });
+      expect(idle.loops.cabin.gain, style).toBe(0);
+      expect(full.loops.cabin.gain, style).toBeGreaterThan(0);
+      expect(full.loops.cabin.gain, style).toBeLessThan(full.loops.piston.gain / 2);
+      expect(full.loops.cabin.rate, style).toBeLessThanOrEqual(1.6);
+    }
+    expect(mixFor({ ...plane, plane: 'gyro', throttle: 1 }).loops.cabin.gain).toBe(0);
+    expect(mixFor({ ...plane, plane: 'cessna', throttle: 1 }).loops.cabin.rate).toBeCloseTo(2700 / cabinLoopRpm, 6);
+  });
+
+  it('keeps a piston airplane quiet while it cranks, and brings it in as it catches', () => {
+    expect(engineUp(0)).toBe(0);
+    expect(engineUp(1.9)).toBe(0);
+    expect(engineUp(2.75)).toBeGreaterThan(0);
+    expect(engineUp(2.75)).toBeLessThan(1);
+    expect(engineUp(3.5)).toBe(1);
+    expect(engineUp(60)).toBe(1);
+    for (const style of ['cessna', 'beaver', 'gyro'] as const) {
+      const cranking = mixFor({ ...plane, plane: style, throttle: 0.5, starting: 0 });
+      expect(Object.values(cranking.loops).reduce((t, l) => t + l.gain, 0), style).toBe(0);
+      expect(cranking.prop.gain, style).toBe(0);
+      expect(mixFor({ ...plane, plane: style, throttle: 0.5, starting: 1 })).toEqual(mixFor({ ...plane, plane: style, throttle: 0.5 }));
+    }
   });
 
   it("runs the C-130's four turboprops slightly apart, so they beat against each other", () => {

@@ -118,6 +118,6 @@ To build, test, retake the screenshots or rebuild the map, see [Developing Anyth
 
 ## License and credits
 
-The game's code, docs and screenshots are under the [MIT License](LICENSE). The map data in `public/data/` is © OpenStreetMap contributors and © Microsoft, under the [ODbL](https://opendatacommons.org/licenses/odbl/). The recordings and motion clips are CC0 or public domain, except one sound under the Pixabay Content License. See the [credits](public/ASSET_CREDITS.md) for each source.
+The game's code, docs and screenshots are under the [MIT License](LICENSE). The map data in `public/data/` is © OpenStreetMap contributors and © Microsoft, under the [ODbL](https://opendatacommons.org/licenses/odbl/). The recordings and motion clips are CC0 or public domain, except some sounds under the Pixabay Content License and Creative Commons licenses that ask for credit. See the [credits](public/ASSET_CREDITS.md) for each source.
 
 The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite.

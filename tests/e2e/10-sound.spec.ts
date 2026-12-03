@@ -85,7 +85,7 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   expect((await sound(page)).lastSample).toBe('doorClose');
 });
 
-test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna plays its recorded engine', async ({ page, browserName }) => {
+test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna starts up and plays its recorded engine', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await expect.poll(async () => (await sound(page)).loops).toBe(Object.keys(loops).length);
@@ -101,8 +101,11 @@ test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna pl
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await board(page, 'plane');
+  // Sitting down on the apron cranks the engine into life; it runs once it catches.
+  await advanceTime(page, 300);
+  expect((await sound(page)).recent).toContain('propStart');
   await page.keyboard.down('w');
-  await advanceTime(page, 1000);
+  await advanceTime(page, 3500);
   await expect.poll(async () => (await sound(page)).planeLoop).toBe('piston');
   await page.keyboard.up('w');
 });

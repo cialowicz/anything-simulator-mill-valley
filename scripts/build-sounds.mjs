@@ -16,7 +16,8 @@
 // fs<id>_… or fs-<id>-… is https://freesound.org/s/<id>/ (the preview MP3 is enough), bsb<id>…
 // or bsb-<id>-… is https://bigsoundbank.com/detail-<id>.html, oga-<author>/ is that
 // OpenGameArt pack, and nri-… is from the National Park Service sound gallery.
-//   cessna/ turboprop/ jet/        airplane engines, cut into loops
+//   cessna/ turboprop/ jet/        airplane engines, cut into loops; cessna/ also holds the
+//                                  piston airplanes' taxi, radial, cabin, start-up and shutdown
 //   helicopter/                    a turbine helicopter, cut into a loop
 //   military/                      the Humvee's diesel, the tank's turbine, its cannon, shells
 //                                  bursting, the Apache's chain gun, the Vulcan, rocket launches
@@ -117,6 +118,18 @@ const sounds = [
   { out: 'bell-2', src: 'bicycle/bsb1102_bell_bike_5.wav', at: 0, length: 1.2, rate: other },
   // Airplane engines, cut into seamless loops.
   { out: 'loop-piston', src: 'cessna/fs737571_cessna172s_cruise_loop.mp3', at: 0.03, length: 3.65, rate: other, loop: true },
+  // The piston airplanes at low throttle (specs/10-sound.md#your-vehicle): Cheeseheadburger's
+  // Cessna taxiing with its prop wash, at about 900 RPM (its steadiest stretch, where it best
+  // meets itself), and Fight2FlyPhoto's Focke-Wulf 190 taxiing, its BMW radial the Beaver's.
+  { out: 'loop-piston-taxi', src: 'cessna/fs141522_cessna_taxi_prop_wash.mp3', at: 46, length: 3.066, rate: other, loop: true },
+  { out: 'loop-radial', src: 'cessna/fs143556_fw190_taxiing.mp3', at: 10, length: 3.391, rate: other, loop: true },
+  // Daveshu88's Cessna 414 cabin in flight, its twin engines droning at 117 Hz: 3.885 s from
+  // 13 s in, where it meets itself best.
+  { out: 'loop-cabin', src: 'cessna/fs325845_cessna414_cabin_in_flight.mp3', at: 13, length: 3.885, rate: other, loop: true },
+  // Cheeseheadburger's Cessna starting (the starter cranking, the engine catching and settling
+  // to idle) and shut down from idle, the propeller winding to a stop.
+  { out: 'prop-start-1', src: 'cessna/fs141519_cessna_start_stop.mp3', at: 0.3, length: 4.5, rate: other },
+  { out: 'prop-stop-1', src: 'cessna/fs141519_cessna_start_stop.mp3', at: 24.6, length: 4.5, rate: other },
   { out: 'loop-turboprop', src: 'turboprop/fs476932_dash8q400_exterior_takeoff.mp3', at: 180, length: 3.2, rate: other, loop: true },
   { out: 'loop-jet', src: 'jet/fs205581_jet_turbine_test.mp3', at: 13.5, length: 3, rate: other, loop: true },
   // A Bell 206 JetRanger running at full rotor speed: the MD 500's Allison 250 turbine family.

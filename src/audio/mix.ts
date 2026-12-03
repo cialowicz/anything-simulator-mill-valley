@@ -304,6 +304,8 @@ export interface SoundState {
   traffic: { distance: number; speed: number; rpm: number; engine: EngineProfile; doppler: number; at: Vec } | null;
   /** The nearest NPC airplane: distance (m), Doppler factor and world position. */
   aircraft: { distance: number; doppler: number; at: Vec } | null;
+  /** A piston airplane you just sat down in: how far its engine has come up (`engineUp`); none, running. */
+  starting?: number;
   /** Your police cruiser's siren is on. */
   siren?: boolean;
   /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
@@ -542,8 +544,37 @@ export const airFloor = 18000;
 export const aircraftRange = 600;
 /** An NPC airplane's propeller: two blades at 2400 RPM. */
 const aircraftProp = (2400 / 60) * 2;
-/** The RPM the recorded piston engine was turning. */
+/** The RPM the recorded piston engine was turning: a Cessna 172S cruising. */
 export const pistonLoopRpm = 2250;
+/** The RPM of the Cessna taxiing and idling: 30 Hz, its strongest partial at twice that. */
+export const pistonTaxiRpm = 900;
+/** The Focke-Wulf 190's BMW radial taxiing, the Beaver's low throttle: taken as this RPM. */
+export const radialLoopRpm = 1000;
+/** The Cessna 414's twin engines heard from its cabin: firing at 117 Hz, about this RPM. */
+export const cabinLoopRpm = 2350;
+
+/**
+ * Crossfading from a low-throttle recording to a high one between `from` and `to` RPM: each's
+ * share, their squares summing to one, so the loudness stays even through it.
+ */
+export function blend(rpm: number, from: number, to: number) {
+  if (rpm <= from) return { low: 1, high: 0 };
+  if (rpm >= to) return { low: 0, high: 1 };
+  const w = ((rpm - from) / (to - from)) * (Math.PI / 2);
+  return { low: Math.cos(w), high: Math.sin(w) };
+}
+
+/** A recording played at `rpm` against the RPM it was recorded at: never below half (mud) nor above 1.6. */
+const atRpm = (rpm: number, recorded: number) => Math.min(1.6, Math.max(0.5, rpm / recorded));
+
+/**
+ * The piston airplanes, and the pitch their start-up and shutdown play at: the Beaver's radial
+ * deeper, the gyrocopter's small four higher (specs/10-sound.md#your-vehicle).
+ */
+export const propStartPitch: Partial<Record<PlaneSpec['style'], number>> = { cessna: 1, cub: 1, beaver: 0.85, gyro: 1.1 };
+
+/** How far a piston airplane's engine is running `since` s after you sat down: silent while it cranks, up as it catches. */
+export const engineUp = (since: number) => Math.min(1, Math.max(0, (since - 2) / 1.5));
 
 /**
  * The C-130's four turboprops, left wing to right: each plays the same recording from its own
@@ -581,6 +612,50 @@ export const wheelCircumference = 2.1;
 
 const paved = (s: Surface) => s === 'pavement';
 
+/**
+ * A piston airplane (specs/10-sound.md#your-vehicle): at low throttle a recording of its own
+ * taxiing (the Beaver a radial's), crossfading into the Cessna cruising as the revs rise, with a
+ * cabin's drone under the cruise where there's a closed cabin. Each recording plays at the
+ * engine's RPM against its own. Silent while it cranks, coming in as it catches.
+ */
+function pistonMix(mix: Mix, s: SoundState, v: number) {
+  const up = s.starting ?? 1;
+  // Idle and flat-out RPM, propeller blades, how fast and loud each plays against the
+  // Cessna, and whether there's a cabin to hear from.
+  const engine = {
+    // The Super Cub's four turns a little faster and sounds a little lighter than the Cessna's.
+    cessna: { idle: 700, full: 2700, blades: 2, tone: 1, level: 1, cabin: true },
+    cub: { idle: 750, full: 2700, blades: 2, tone: 1.06, level: 0.9, cabin: true },
+    // The gyrocopter's small four, higher and quicker than the Super Cub's, through a
+    // three-bladed pusher propeller, in the open (specs/43-flight-challenges.md#the-gyrocopter).
+    gyro: { idle: 900, full: 3200, blades: 3, tone: 1.12, level: 0.92, cabin: false },
+    // A big nine-cylinder radial: slower and deeper, with a three-bladed propeller.
+    beaver: { idle: 650, full: 2200, blades: 3, tone: 0.82, level: 1.16, cabin: true },
+  }[s.plane as 'cessna' | 'cub' | 'gyro' | 'beaver'];
+  const rpm = engine.idle + (engine.full - engine.idle) * s.throttle;
+  const radial = s.plane === 'beaver';
+  mix.prop = { freq: (rpm / 60) * engine.blades, gain: up * v * (radial ? 0.14 + 0.24 * s.throttle : s.plane === 'gyro' ? 0.1 + 0.2 * s.throttle : 0.12 + 0.22 * s.throttle) };
+  const gain = up * v * (0.22 + 0.3 * s.throttle) * engine.level;
+  // The taxi gives way to the cruise between these RPM (the Beaver's radial a little lower).
+  const share = radial ? blend(rpm, 950, 1400) : blend(rpm, 1000, 1450);
+  if (share.high > 0) mix.loops.piston = { rate: atRpm(rpm * engine.tone, pistonLoopRpm), gain: gain * share.high };
+  if (share.low > 0) {
+    if (radial) mix.loops.radial = { rate: atRpm(rpm, radialLoopRpm), gain: gain * share.low * radialLevel };
+    else mix.loops.taxi = { rate: atRpm(rpm * engine.tone, pistonTaxiRpm), gain: gain * share.low * taxiLevel };
+  }
+  if (engine.cabin && share.high > 0) mix.loops.cabin = { rate: atRpm(rpm, cabinLoopRpm), gain: gain * share.high * cabinLevel };
+}
+
+/**
+ * Each low-throttle recording's gain against the cruise's, so they're about as loud at the same
+ * gain: their masters are leveled by peak, and the radial's crackle is spiky, 8 dB under the
+ * cruise by RMS and 4 dB above 150 Hz; the taxi is 1 dB under.
+ */
+const taxiLevel = 1.1,
+  radialLevel = 1.8;
+/** The cabin's drone under the cruise: heard, but the Cessna's own engine stays on top. */
+const cabinLevel = 0.35;
+
 export function mixFor(s: SoundState): Mix {
   const v = s.paused ? 0 : s.volume;
   const mix: Mix = {
@@ -591,7 +666,7 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 }, dirtBike: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, taxi: { rate: 1, gain: 0 }, radial: { rate: 1, gain: 0 }, cabin: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 }, dirtBike: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
@@ -707,25 +782,8 @@ export function mixFor(s: SoundState): Mix {
     mix.wind = v * Math.min(0.6, 1.2 * (s.speed / 30) ** 2);
     mix.vario = { freq: 2500, rate: 2.5 + 7 * s.throttle, gain: v * 0.05 };
   } else if (s.mode === 'plane') {
-    if (s.plane === 'cessna' || s.plane === 'cub') {
-      // The Super Cub's four turns a little faster and sounds a little lighter than the Cessna's.
-      const rpm = (s.plane === 'cub' ? 750 : 700) + (s.plane === 'cub' ? 1950 : 2000) * s.throttle;
-      // Two blades pass per turn.
-      mix.prop = { freq: (rpm / 60) * 2, gain: v * (0.12 + 0.22 * s.throttle) };
-      // Slowed much below half speed a recording turns to mud, so idle holds there.
-      mix.loops.piston = { rate: Math.max(0.5, rpm / pistonLoopRpm) * (s.plane === 'cub' ? 1.06 : 1), gain: v * (0.22 + 0.3 * s.throttle) * (s.plane === 'cub' ? 0.9 : 1) };
-    } else if (s.plane === 'gyro') {
-      // The gyrocopter's small four, higher and quicker than the Super Cub's, through a
-      // three-bladed pusher propeller (specs/43-flight-challenges.md#the-gyrocopter).
-      const rpm = 900 + 2300 * s.throttle;
-      mix.prop = { freq: (rpm / 60) * 3, gain: v * (0.1 + 0.2 * s.throttle) };
-      mix.loops.piston = { rate: Math.max(0.5, (rpm / pistonLoopRpm) * 1.12), gain: v * (0.2 + 0.28 * s.throttle) };
-    } else if (s.plane === 'beaver') {
-      // A big nine-cylinder radial: slower and deeper, with a three-bladed propeller.
-      const rpm = 650 + 1550 * s.throttle;
-      mix.prop = { freq: (rpm / 60) * 3, gain: v * (0.14 + 0.24 * s.throttle) };
-      mix.loops.piston = { rate: Math.max(0.5, (rpm / pistonLoopRpm) * 0.82), gain: v * (0.26 + 0.34 * s.throttle) };
-    } else if (s.plane === 'md500' || s.plane === 'apache') {
+    if (s.plane === 'cessna' || s.plane === 'cub' || s.plane === 'gyro' || s.plane === 'beaver') pistonMix(mix, s, v);
+    else if (s.plane === 'md500' || s.plane === 'apache') {
       // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
       // rises with the rotor's speed, over the turbine's whine. Its throttle is the rotor speed.
       // The Apache's four big blades turn at 4.8 a second: a slower, deeper beat.

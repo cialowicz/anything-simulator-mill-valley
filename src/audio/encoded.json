@@ -474,6 +474,10 @@
       "length": 66150,
       "pad": 2048
     },
+    "loop-cabin.mp3": {
+      "length": 85664,
+      "pad": 2048
+    },
     "loop-diesel.mp3": {
       "length": 41366,
       "pad": 2048
@@ -494,12 +498,20 @@
       "length": 66150,
       "pad": 2048
     },
+    "loop-piston-taxi.mp3": {
+      "length": 67605,
+      "pad": 2048
+    },
     "loop-piston.mp3": {
       "length": 80483,
       "pad": 2048
     },
     "loop-plow-scrape.mp3": {
       "length": 66150,
+      "pad": 2048
+    },
+    "loop-radial.mp3": {
+      "length": 74772,
       "pad": 2048
     },
     "loop-rotor.mp3": {
@@ -591,6 +603,14 @@
       "length": 8820,
       "pad": 0,
       "gain": 1.22
+    },
+    "prop-start-1.mp3": {
+      "length": 99225,
+      "pad": 0
+    },
+    "prop-stop-1.mp3": {
+      "length": 99225,
+      "pad": 0
     },
     "pump-1.mp3": {
       "length": 20800,

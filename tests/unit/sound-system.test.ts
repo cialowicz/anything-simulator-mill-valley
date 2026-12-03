@@ -1,6 +1,7 @@
 import { radioVoices } from '../../src/audio/radio';
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
+import { propStartPitch } from '../../src/audio/mix';
 import { samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
 
 /** An audio parameter that remembers what was scheduled on it. */
@@ -146,7 +147,7 @@ describe('a hidden tab', () => {
 /** A sound system with every recording "loaded", noting which it plays and when. */
 function withRecordings() {
   const { sound, ctx } = system();
-  const played: { name: string; when: number }[] = [];
+  const played: { name: string; when: number; rate: number }[] = [];
   const recordings = new Map<string, unknown[]>();
   for (const name of Object.keys(samples) as SampleName[]) recordings.set(name, samples[name].files.map(() => ({ name })));
   Object.assign(sound as unknown as Record<string, unknown>, { recordings });
@@ -157,7 +158,7 @@ function withRecordings() {
     src.start = (t = 0) => {
       // Only the recordings: synthesized layers play buffers of their own.
       const name = (src.buffer as { name?: string } | null)?.name;
-      if (name) played.push({ name, when: t - ctx.currentTime });
+      if (name) played.push({ name, when: t - ctx.currentTime, rate: src.playbackRate.value });
       start(t);
     };
     return src;
@@ -385,6 +386,31 @@ describe('kicking a single into life', () => {
     sound.getIn({ door: false, engine: true, kick: true });
     sound.getOut({ door: false, engine: true, kick: true });
     expect(played.map((p) => p.name)).toEqual(['bikeStart', 'bikeStop']);
+  });
+});
+
+describe('starting and shutting down a piston airplane (specs/10-sound.md#your-vehicle)', () => {
+  it('cranks it into life and shuts it down with its own recording, the Beaver deeper, and nothing in the air', () => {
+    const { sound, played } = withRecordings();
+    sound.getIn({ door: false, engine: true, prop: 1 });
+    sound.getOut({ door: false, engine: true, prop: 1 });
+    expect(played.map((p) => p.name)).toEqual(['propStart', 'propStop']);
+    // The same recording every time, at the airplane's own pitch, not a random variant's.
+    expect(played[0].rate).toBe(1);
+    played.length = 0;
+    sound.getIn({ door: false, engine: true, prop: propStartPitch.beaver! });
+    expect(played[0].name).toBe('propStart');
+    expect(played[0].rate).toBeLessThan(0.9);
+    played.length = 0;
+    // Taken over in the air, or bailed out of: the engine is already running, and keeps on.
+    sound.getIn({ door: false, engine: false, prop: 1 });
+    sound.getOut({ door: false, engine: false, prop: 1 });
+    expect(played).toEqual([]);
+  });
+
+  it('starts only the piston airplanes, the gyrocopter higher', () => {
+    expect(Object.keys(propStartPitch).sort()).toEqual(['beaver', 'cessna', 'cub', 'gyro']);
+    expect(propStartPitch.gyro!).toBeGreaterThan(1);
   });
 });
 

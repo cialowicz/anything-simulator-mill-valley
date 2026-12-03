@@ -104,7 +104,7 @@ Two floatplanes wait at the **seaplane base**, a wooden dock out into Richardson
 - **Landing on water** follows the runway rules (at most 4 m/s down, 15° of bank, and nothing but the floats touching), plus two of its own: touching down faster than 1.9 times the stall speed, or more than 5° nose down, crashes. A wingtip, the nose or the tail in the water faster than 8 m/s cartwheels it. Floatplanes don't crash for touching the water fast the way wheeled airplanes do. Stopped on the water after a landing shows **Landing complete**. There are no brakes on the water: throttle back and the water slows you.
 - **On land** the floats slide on their keels and hold still when stopped.
 - In the air the HUD points to the seaplane base, and the objectives say "land on the water".
-- **Sound.** The Cub plays the piston recording a little faster and lighter than the Cessna. The Beaver's nine-cylinder radial runs slower and deeper, with a three-bladed propeller.
+- **Sound.** The Cub plays the Cessna's piston recordings a little faster and lighter. The Beaver's nine-cylinder radial runs slower and deeper, with a three-bladed propeller, and taxis on a recorded radial of its own. Both start up and shut down like the Cessna, the Beaver deeper ([sound](10-sound.md#your-vehicle)).
 
 ## The helicopter
 
