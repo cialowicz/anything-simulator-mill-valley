@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
 import { Forest, gladeRules, modelSize } from '../../src/world/trees';
 import { SkiTry, loadSkiBests, skiRun, skiRunDefs, skiRunRules, traceRun } from '../../src/gameplay/skiing';
+import { skiRules } from '../../src/gameplay/winter-gear';
+import { packSnow, snowShare, snowUnder } from '../../src/gameplay/snow';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -11,7 +13,7 @@ const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
 const clutter = (x: number, z: number, r: number) => forest.clutter(x, z, r);
-const runs = skiRunDefs.map((d) => skiRun(d, traceRun(world, world.launches[d.launch], clutter)));
+const runs = skiRunDefs.map((d) => skiRun(d, traceRun(world, world.launches[d.launch], clutter, d.via)));
 
 describe('the ski runs', () => {
   it("run from each launch, at least 100 m, with gates along them", () => {
@@ -26,7 +28,7 @@ describe('the ski runs', () => {
   });
 
   it('keep to slopes of 8–35° past the start, clear of trees and buildings, always downhill', () => {
-    for (const run of runs)
+    for (const run of runs.filter((r) => !r.via))
       for (let i = 4; i < run.points.length; i++) {
         const a = run.points[i - 1],
           b = run.points[i];
@@ -37,6 +39,59 @@ describe('the ski runs', () => {
         expect(world.buildingNear(b.x, b.z, skiRunRules.clear)).toBe(false);
         expect(forest.clutter(b.x, b.z, skiRunRules.clear)).toBe(false);
       }
+  });
+
+  it('take the Cascade Run from Gardner’s east launch down Cascade Creek to Cascade Park: over 2 km, never steeper than 35° nor climbing more than a hump, clear of buildings and out of the water', () => {
+    const run = runs.find((r) => r.id === 'cascade')!;
+    const via = run.via!;
+    const park = via[via.length - 1];
+    const end = run.points[run.points.length - 1];
+    expect(Math.hypot(end.x - park.x, end.z - park.z)).toBeLessThan(skiRunRules.finish);
+    expect(run.length).toBeGreaterThan(2000);
+    let along = 0;
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1],
+        b = run.points[i];
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      along += l;
+      const drop = world.terrain.heightAt(a.x, a.z) - world.terrain.heightAt(b.x, b.z);
+      if (i > 3) expect((Math.atan2(drop, l) * 180) / Math.PI, `step ${i}`).toBeLessThanOrEqual(35.1);
+      expect(drop, `step ${i}`).toBeGreaterThanOrEqual(-skiRunRules.rise - 0.01);
+      expect(world.buildingNear(b.x, b.z, skiRunRules.clear), `step ${i}`).toBe(false);
+      expect(world.terrain.heightAt(b.x, b.z), `step ${i}`).toBeGreaterThan(world.waterLevel);
+      // Once it's reached the creek, it keeps near it all the way down.
+      if (along > 350) {
+        let d = Infinity;
+        for (let k = 1; k < via.length; k++) d = Math.min(d, closestOnSegment(b.x, b.z, via[k - 1], via[k]).distance);
+        expect(d, `step ${i}, ${Math.round(along)} m down`).toBeLessThan(60);
+      }
+    }
+  });
+});
+
+describe('the runs’ packed snow', () => {
+  const run = runs.find((r) => r.id === 'cascade')!;
+  const foot = run.points[run.points.length - 3];
+  const a = run.points[run.points.length - 6],
+    b = run.points[run.points.length - 5];
+  const l = Math.hypot(b.x - a.x, b.z - a.z);
+  const off = (d: number) => ({ x: a.x - ((b.z - a.z) / l) * d, z: a.z + ((b.x - a.x) / l) * d });
+  // Before packing, on a fresh copy of the map.
+  const fresh = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+  const bare = snowUnder(fresh.terrain, foot.x, foot.z, 'grass', skiRunRules.townLeast, 0);
+  const aside = snowShare(fresh.terrain, off(30).x, off(30).z);
+  packSnow(fresh.terrain, runs.map((r) => r.points), skiRunRules.piste.width / 2, skiRunRules.piste.share);
+
+  it('carries snow deep enough to ski on down to the foot of each run, where the town has only a dusting', () => {
+    expect(bare?.depth ?? 0).toBeLessThan(skiRules.deep);
+    for (const p of run.points) expect(snowUnder(fresh.terrain, p.x, p.z, 'grass', skiRunRules.townLeast, 0)!.depth, `(${Math.round(p.x)}, ${Math.round(p.z)})`).toBeGreaterThanOrEqual(skiRules.deep);
+    // It's in the terrain's own snow share, so it's drawn white too; the renderer is told where.
+    expect(fresh.terrain.snowChanged.length).toBeGreaterThan(run.points.length);
+  });
+
+  it('keeps to the run: 30 m off it the snow is the town’s', () => {
+    expect(snowShare(fresh.terrain, off(30).x, off(30).z)).toBe(aside);
+    expect(snowShare(fresh.terrain, off(2).x, off(2).z)).toBeGreaterThanOrEqual(skiRunRules.piste.share);
   });
 });
 
@@ -148,8 +203,10 @@ describe("Birch's challenges", () => {
   });
 
   it('keep only good saved bests', () => {
-    const storage = { getItem: () => JSON.stringify({ eastFace: 88, westRun: 'x', mayorsDrop: 140 }) };
-    expect(loadSkiBests(storage)).toEqual({ eastFace: 88 });
+    const storage = { getItem: () => JSON.stringify({ cascade: 88, westRun: 'x', mayorsDrop: 140 }) };
+    expect(loadSkiBests(storage)).toEqual({ cascade: 88 });
+    // A best on the short East Face it replaced doesn't count for the Cascade Run.
+    expect(loadSkiBests({ getItem: () => JSON.stringify({ eastFace: 95 }) })).toEqual({});
   });
 });
 

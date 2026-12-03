@@ -20,6 +20,17 @@ export const skiRunRules = {
   turn: 80 * degree,
   /** Nothing standing within this of the line (m): Tam's woods are dense, so the run threads between the trunks. */
   clear: 1.5,
+  /**
+   * A run led down a guide (`via`): it aims for the guide `lead` m on, and may rise `rise` m in a
+   * step (carried over on its speed). It goes through the trees, which its glade clears, and over
+   * thin snow, which the run's own packed snow covers; it may be `most` m long.
+   */
+  lead: 40,
+  pull: 3,
+  rise: 1.2,
+  ledMost: 3200,
+  /** The packed snow down each run, `width` m across, holding at least `share` of the snow (16 cm at the town's starting 45). */
+  piste: { width: 10, share: 0.35 },
   /** Snow at least this deep (cm) at the town's starting snow: the run ends where it thins. */
   snow: 3,
   townLeast: 45,
@@ -37,13 +48,25 @@ export const skiRunRules = {
 };
 
 export interface SkiRunDef {
-  id: 'eastFace' | 'westRun' | 'mayorsDrop';
+  id: 'cascade' | 'westRun' | 'mayorsDrop';
   name: string;
   /** Which launch it's from, as `MillValley.launches` lists them. */
   launch: number;
+  /** A guide it follows roughly down, ending where the run ends, instead of the steepest way down. */
+  via?: Point[];
 }
+
+/** Cascade Creek from its head below Gardner Lookout down to Cascade Park (the last point), every 80 m or so. */
+const cascadeCreek: Point[] = [
+  [-2756, -2262], [-2691, -2183], [-2628, -2100], [-2538, -2004], [-2489, -1927], [-2408, -1864],
+  [-2340, -1789], [-2254, -1749], [-2161, -1715], [-2091, -1672], [-1996, -1661], [-1917, -1625],
+  [-1835, -1554], [-1743, -1524], [-1711, -1438], [-1638, -1374], [-1575, -1277], [-1527, -1183],
+  [-1517, -1100], [-1537, -1015], [-1539, -915], [-1566, -805], [-1513, -723], [-1489, -724],
+].map(([x, z]) => ({ x, z }));
+
 export const skiRunDefs: SkiRunDef[] = [
-  { id: 'eastFace', name: 'East Face', launch: 0 },
+  // Was the East Face, 200 m down to where the snow thinned; a best on it doesn't count for this.
+  { id: 'cascade', name: 'Cascade Run', launch: 0, via: cascadeCreek },
   { id: 'westRun', name: 'West Run', launch: 1 },
   { id: 'mayorsDrop', name: "Mayor's Drop", launch: 2 },
 ];
@@ -72,7 +95,8 @@ export interface SkiWorld {
  * picks, of the ways within `turn` of straight down, the steepest that keeps within the slopes,
  * clear of trees (`clutter`) and buildings, on snow deep enough. It may cross a road.
  */
-export function traceRun(world: SkiWorld, start: Point & { yaw: number }, clutter: (x: number, z: number, r: number) => boolean): Point[] {
+export function traceRun(world: SkiWorld, start: Point & { yaw: number }, clutter: (x: number, z: number, r: number) => boolean, via?: Point[]): Point[] {
+  if (via?.length) return traceLed(world, start, via);
   const r = skiRunRules;
   const t = world.terrain;
   const points: Point[] = [{ x: start.x, z: start.z }];
@@ -107,9 +131,55 @@ export function traceRun(world: SkiWorld, start: Point & { yaw: number }, clutte
   return length >= r.least ? points : [];
 }
 
+/**
+ * Traces a run led down `via` from `start`: each step picks, of the ways within `turn` of the way
+ * it's going, the one that best heads for the guide `lead` m on while dropping, never steeper than
+ * the slopes allow nor rising more than `rise`, clear of buildings and out of the water. It ends at
+ * the guide's last point; with no way on, it ends where it got to.
+ */
+function traceLed(world: SkiWorld & { waterLevel?: number }, start: Point & { yaw: number }, via: Point[]): Point[] {
+  const r = skiRunRules;
+  const t = world.terrain;
+  const points: Point[] = [{ x: start.x, z: start.z }];
+  let dir = { x: -Math.sin(start.yaw), z: -Math.cos(start.yaw) };
+  let next = 0;
+  const end = via[via.length - 1];
+  for (let k = 0; k < r.ledMost / r.step; k++) {
+    const p = points[points.length - 1];
+    if (Math.hypot(end.x - p.x, end.z - p.z) <= r.step) {
+      points.push({ x: end.x, z: end.z });
+      break;
+    }
+    // The guide point to aim for: the first more than `lead` m on that's still ahead.
+    while (next < via.length - 1 && Math.hypot(via[next].x - p.x, via[next].z - p.z) < r.lead) next++;
+    const aim = via[next];
+    const al = Math.hypot(aim.x - p.x, aim.z - p.z) || 1;
+    let best: { x: number; z: number; score: number } | null = null;
+    for (let a = -r.turn; a <= r.turn + 1e-6; a += r.turn / 8) {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      const dx = dir.x * c - dir.z * s,
+        dz = dir.x * s + dir.z * c;
+      const x = p.x + dx * r.step,
+        z = p.z + dz * r.step;
+      const drop = t.heightAt(p.x, p.z) - t.heightAt(x, z);
+      if (k > 2 && Math.atan2(drop, r.step) > r.slope[1]) continue;
+      if (drop < -r.rise || world.buildingNear(x, z, r.clear)) continue;
+      if (world.waterLevel !== undefined && t.heightAt(x, z) <= world.waterLevel) continue;
+      const toward = (dx * (aim.x - p.x) + dz * (aim.z - p.z)) / al;
+      const score = Math.min(drop, 2) + r.pull * toward - Math.abs(a) * 0.5;
+      if (!best || score > best.score) best = { x, z, score };
+    }
+    if (!best) break;
+    dir = { x: (best.x - p.x) / r.step, z: (best.z - p.z) / r.step };
+    points.push({ x: best.x, z: best.z });
+  }
+  return points.length * r.step >= r.least ? points : [];
+}
+
 /** Every run, traced from its launch on this map (those whose launch it lacks left out). */
 export function traceRuns(world: SkiWorld & { launches: (Point & { yaw: number })[] }, clutter: (x: number, z: number, r: number) => boolean): SkiRun[] {
-  return skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], clutter))] : []));
+  return skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], clutter, d.via))] : []));
 }
 
 /** A run with its gates along it and its par. */

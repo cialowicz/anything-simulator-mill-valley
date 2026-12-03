@@ -2949,12 +2949,19 @@ export class Simulation {
     );
   }
 
+  /** How fast the ground drops (−) or rises under you sliding at `slide` from (x, z): the slope's own vertical speed, at most 30 m/s. */
+  private slopeVy(x: number, z: number, y: number, slide: Slide) {
+    const n = this.world.ground(x, z, y + 0.5).normal;
+    return clamp(-(n.x * slide.vx + n.z * slide.vz) / Math.max(n.y, 0.3), -30, 30);
+  }
+
   /** Your gear goes back to its rack once you're far from it, or when winter's over. */
   private gearHome() {
     const g = this.gear;
     if (!g) return;
     const r = this.gearRacks[g.rack];
-    if (!r || Math.hypot(r.x - this.active.x, r.z - this.active.z) > winterGearRules.home) this.gear = null;
+    const home = g.kind === 'skis' ? winterGearRules.skisHome : winterGearRules.home;
+    if (!r || Math.hypot(r.x - this.active.x, r.z - this.active.z) > home) this.gear = null;
   }
 
   /** On ice, on foot: the bay's, or icy ground. */
@@ -6005,6 +6012,8 @@ export class Simulation {
     }
     const mx = (x - w.x) / dt,
       mz = (z - w.z) / dt;
+    const fromX = w.x,
+      fromZ = w.z;
     w.speed = Math.hypot(mx, mz);
     w.forward = -mx * s - mz * c;
     w.side = mx * c - mz * s;
@@ -6069,13 +6078,28 @@ export class Simulation {
           return;
         }
       }
-    } else if (keys.has('Space') && !this.climbed && w.vy === 0 && w.y <= support + 0.05) w.vy = this.body.jump;
+    } else if (keys.has('Space') && !this.climbed && w.vy === 0 && w.y <= support + 0.05) {
+      w.vy = this.body.jump;
+      // On skis or skates you jump from the slope you're on: down it, you're already dropping with it.
+      if (w.slide) w.vy += this.slopeVy(fromX, fromZ, w.y, w.slide);
+    }
     if (w.vy !== 0 || w.y > support + 0.45) {
+      // Off a lip on skis or skates, you leave going the way the slope went.
+      if (w.vy === 0 && w.slide) w.vy = this.slopeVy(fromX, fromZ, w.y, w.slide);
       w.vy -= gravity * dt;
       w.y += w.vy * dt;
       if (w.y <= support) {
-        const safe = this.body.landing;
-        const down = -w.vy;
+        let safe = this.body.landing;
+        let down = -w.vy;
+        if (w.slide) {
+          // On skis or skates only what you hit the slope with counts, and the snow and your knees
+          // take some of it; the rest carries on down the slope.
+          const n = this.world.ground(x, z, support + 0.5).normal;
+          const into = w.slide.vx * n.x + w.vy * n.y + w.slide.vz * n.z;
+          down = Math.max(0, -into);
+          safe += winterGearRules.softer;
+          w.slide = { vx: w.slide.vx - into * n.x, vz: w.slide.vz - into * n.z };
+        }
         // A dive into a pound doesn't hurt him.
         if (down > safe && !this.diving) this.hurt(6 * (down - safe));
         w.y = support;

@@ -3,7 +3,7 @@
 // faces, its slope and its cover. It's worked out from what the map already has, so nothing new
 // ships. The terrain carries it per vertex; everything else (roofs, trees, cars) works it out in
 // the shader from height and the normal, by the same recipe (`shapeShareGLSL`).
-import { BUILDING_BIT, Cover, type Terrain } from '../world/map';
+import { BUILDING_BIT, Cover, closestOnSegment, type Point, type Terrain } from '../world/map';
 import type { Snow, Surface } from '../physics/world';
 
 export const snowShape = {
@@ -107,7 +107,36 @@ export function gridShare(t: Terrain, c: number, r: number) {
   let share = shapeShare(h, ny / l, nz / l);
   if (kind === Cover.wood && !(cover & BUILDING_BIT)) share *= s.wood;
   if (share > 0 && h < s.shoreBelow) share *= smoothstep(s.shoreBare, s.shoreBare + s.shore, shoreDistance(t, c, r));
-  return share;
+  const floor = t.snowFloor?.get(i);
+  return floor !== undefined ? Math.max(share, floor) : share;
+}
+
+/**
+ * Packs snow down `lines` (the ski runs, specs/48-seasons.md#skiing): every grid point within
+ * `half` m of one holds at least `share`, whatever its height, so a run stays white and skiable
+ * down through the town's dusting. The points are marked changed for the terrain to be redrawn.
+ */
+export function packSnow(t: Terrain, lines: readonly (readonly Point[])[], half: number, share: number) {
+  const floor = (t.snowFloor ??= new Map());
+  for (const line of lines)
+    for (let k = 1; k < line.length; k++) {
+      const a = line[k - 1],
+        b = line[k];
+      const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - half - t.minX) / t.cell)),
+        c1 = Math.min(t.cols - 1, Math.ceil((Math.max(a.x, b.x) + half - t.minX) / t.cell));
+      const r0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - half - t.minZ) / t.cell)),
+        r1 = Math.min(t.rows - 1, Math.ceil((Math.max(a.z, b.z) + half - t.minZ) / t.cell));
+      for (let r = r0; r <= r1; r++)
+        for (let c = c0; c <= c1; c++) {
+          const x = t.minX + c * t.cell,
+            z = t.minZ + r * t.cell;
+          if (closestOnSegment(x, z, a, b).distance > half) continue;
+          const i = r * t.cols + c;
+          if ((floor.get(i) ?? 0) >= share) continue;
+          floor.set(i, share);
+          t.snowChanged.push({ x, z });
+        }
+    }
 }
 
 /** The snow share at a spot, from the nearest grid point. */

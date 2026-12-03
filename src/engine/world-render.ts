@@ -347,6 +347,7 @@ export class WorldRenderer {
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2) {
     this.refellTrees();
+    this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
     for (const g of this.glows) g.enabled = night.on;
     this.updateFurniture();
@@ -695,6 +696,16 @@ export class WorldRenderer {
       best = { x: t.x, y: t.y, z: t.z, height: t.height, crown: modelSize(t.kind, t.variant).crown * t.spread };
     }
     return best;
+  }
+
+  /** Redraws the ground of chunks where the snow was packed (the ski runs, specs/48-seasons.md#skiing). */
+  private repackSnow() {
+    const changed = this.world.terrain.snowChanged;
+    if (!changed.length) return;
+    const size = CHUNK_CELLS * this.world.terrain.cell;
+    for (const c of this.chunks)
+      if (c.terrain && changed.some((p) => Math.abs(p.x - c.center.x) <= size / 2 + this.world.terrain.cell && Math.abs(p.z - c.center.z) <= size / 2 + this.world.terrain.cell)) this.setTerrain(c, c.lod);
+    changed.length = 0;
   }
 
   /** Rebuilds the trees of chunks where Mr. Hangreen felled one, or one stood again. */

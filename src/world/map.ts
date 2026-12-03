@@ -236,6 +236,10 @@ export class Terrain {
     readonly heightBase = 0,
     readonly heightStep = 1,
   ) {}
+  /** The least snow share at some grid points, by index: the ski runs' packed snow (`packSnow` in src/gameplay/snow.ts). */
+  snowFloor: Map<number, number> | null = null;
+  /** Where the snow floor changed since the renderer last looked. */
+  readonly snowChanged: { x: number; z: number }[] = [];
   /** Height in meters of grid point `i`. */
   height(i: number) {
     return this.heightBase + this.heights[i] * this.heightStep;
