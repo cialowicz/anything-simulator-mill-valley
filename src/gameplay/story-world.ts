@@ -4,6 +4,7 @@
 // specs/22-story.md and specs/31-multiplayer.md#co-op.
 import type { Monster, Monsters, SafeArea } from './monsters';
 import type { Progress, StepId, StoryMap } from './story';
+import { climbLines, climbRules, slicks } from './climb';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -29,6 +30,8 @@ export interface Goo {
 export interface StoryWorldEvent {
   news: string;
   advance?: StepId;
+  /** A fight on the climb up the grade won, by index (specs/22-story.md#the-climb). */
+  won?: number;
 }
 
 type Point = { x: number; z: number };
@@ -42,6 +45,8 @@ export class StoryWorld {
   private nestMonster: Monster | null = null;
   private helperTimer = 0;
   private groups: { day: number; night: number } | null = null;
+  /** The climb's fights out now, by index. */
+  private fights = new Set<number>();
 
   constructor(
     readonly map: StoryMap,
@@ -78,9 +83,13 @@ export class StoryWorld {
     const near = (p: Point, r: number) => players.some((a) => Math.hypot(p.x - a.x, p.z - a.z) <= r);
     if (progress.step === 'samples') this.slimeCreek(time, progress, near);
     else if (progress.step === 'defend') this.defend(near, out, progress.rallied === true);
-    else if (progress.step === 'nest') this.nest(dt, time, near);
+    else if (progress.step === 'nest') {
+      this.climb(progress, near, out);
+      this.nest(dt, time, near);
+    }
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
+    if (progress.step !== 'nest') this.endClimb();
     if (progress.step !== 'nest' && progress.step !== 'home' && this.nestMonster) {
       this.monsters.removeTagged('nest');
       this.monsters.removeTagged('nestHelper');
@@ -95,6 +104,7 @@ export class StoryWorld {
     this.monsters.removeTagged('nest');
     this.monsters.removeTagged('nestHelper');
     this.nestMonster = null;
+    this.endClimb();
     this.goo = [];
     this.calm(false);
   }
@@ -194,6 +204,59 @@ export class StoryWorld {
       this.endWave();
       out.push({ news: 'The school is safe! Ranger Kai wants to talk to you.', advance: 'source' });
     }
+  }
+
+  /** The climb's fights: out for whoever comes near, gone with nobody near, and each won once. */
+  private climb(progress: Progress, near: (p: Point, r: number) => boolean, out: StoryWorldEvent[]) {
+    const won = progress.climb ?? [];
+    this.map.climb.forEach((f, i) => {
+      const tag = `climb:${i}`;
+      if (won.includes(i)) {
+        if (this.fights.delete(i)) this.monsters.removeTagged(tag);
+        return;
+      }
+      if (this.fights.has(i)) {
+        if (!near(f, climbRules.gone)) {
+          this.monsters.removeTagged(tag);
+          this.fights.delete(i);
+        } else if (!this.monsters.monsters.some((m) => m.tag === tag && m.state !== 'defeated')) {
+          // Won: the fallen fade away as usual.
+          this.fights.delete(i);
+          out.push({ news: climbLines[i].won, won: i });
+        }
+        return;
+      }
+      if (!near(f, climbRules.appear)) return;
+      this.fights.add(i);
+      this.putOut(i);
+      out.push({ news: climbLines[i].call });
+    });
+  }
+
+  /** Fight `i`'s monsters (src/gameplay/climb.ts): the Wreck, the Hairpin, the Goo and the Guardian. */
+  private putOut(i: number) {
+    const f = this.map.climb[i];
+    const tag = `climb:${i}`;
+    const add = (kind: 'zombie' | 'runner' | 'brute' | 'slime', x: number, z: number, size: number) => {
+      const list = this.monsters.addGroup(kind, x, z, size);
+      for (const m of list) m.tag = tag;
+      return list;
+    };
+    // The Wreck's zombies on the near side of the barricade; the Guardian's on the road.
+    if (i === 0) add('zombie', f.x - f.dx * 8, f.z - f.dz * 8, 6);
+    else if (i === 1) {
+      for (const m of add('runner', f.lurk.x, f.lurk.z, 6)) m.hold = { x: f.x, z: f.z, radius: climbRules.spring };
+      add('zombie', f.x, f.z, 2);
+    } else if (i === 2) for (const s of slicks(this.map)) add('slime', s.x, s.z, 1);
+    else {
+      add('brute', f.x, f.z, 1);
+      add('zombie', f.x - f.dx * 6, f.z - f.dz * 6, 3);
+    }
+  }
+
+  private endClimb() {
+    for (const i of this.fights) this.monsters.removeTagged(`climb:${i}`);
+    this.fights.clear();
   }
 
   private nest(dt: number, time: number, near: (p: Point, r: number) => boolean) {

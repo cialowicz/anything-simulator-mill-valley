@@ -36,7 +36,7 @@ export interface TownHostLike {
   hostId?: string | null;
   matching?: boolean;
   /** Co-op: the story's monsters for the party's progress. */
-  storyStep?(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step'] }[]; world: PartyWorld };
+  storyStep?(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number }[]; world: PartyWorld };
   takeGoo?(id: number): boolean;
   storyReset?(): void;
 }

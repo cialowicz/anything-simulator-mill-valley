@@ -3,6 +3,8 @@ import { StoryWorld, storyWorldRules } from '../../src/gameplay/story-world';
 import { freshProgress, type Progress, type StoryMap } from '../../src/gameplay/story';
 import { Monsters } from '../../src/gameplay/monsters';
 import { testGame } from './helpers';
+import { obstacleContact } from '../../src/physics/world';
+import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
 
 const map: StoryMap = {
   characters: {
@@ -22,6 +24,8 @@ const map: StoryMap = {
     { x: 850, z: 0 },
   ],
   nest: { x: 2000, z: 0 },
+  // The grade, far from everything else: north along x = 3000.
+  climb: [0, 400, 800, 1200].map((z, i) => ({ name: climbRules.names[i], x: 3000, z, dx: 0, dz: 1, lurk: { x: i === 1 ? 3030 : 3000, z } })),
   discoveries: [],
   acorns: [],
   aid: [],
@@ -104,5 +108,92 @@ describe("the story's monsters for a party", () => {
     world.step(0.1, 2, [{ x: 900, z: 0 }], at('meet'));
     expect(world.waveOn).toBe(false);
     expect(monsters.monsters.filter((m) => m.tag === 'wave')).toHaveLength(0);
+  });
+});
+
+describe('the climb up the grade (specs/22-story.md#the-climb)', () => {
+  const near = (i: number, back = 200) => ({ x: 3000, z: map.climb[i].z - back });
+  const of = (monsters: Monsters, i: number) => monsters.monsters.filter((m) => m.tag === `climb:${i}` && m.state !== 'defeated');
+  const won = (climb: number[]): Progress => ({ ...at('nest'), climb });
+
+  it("puts out a fight's monsters within 250 m, on The Nest only, and they go with nobody within 600 m", () => {
+    const { world, monsters } = setup();
+    expect(world.step(0.1, 1, [near(0, 300)], at('nest'))).toEqual([]);
+    expect(world.step(0.1, 2, [near(0)], at('defend'))).toEqual([]);
+    expect(of(monsters, 0)).toHaveLength(0);
+    const events = world.step(0.1, 3, [near(0)], at('nest'));
+    expect(events).toHaveLength(1);
+    expect(events[0].news).toMatch(/^Kai: /);
+    expect(of(monsters, 0).map((m) => m.kind)).toEqual(Array(6).fill('zombie'));
+    // Nobody near: they go, and come back fresh.
+    world.step(0.1, 4, [far], at('nest'));
+    expect(of(monsters, 0)).toHaveLength(0);
+    world.step(0.1, 5, [near(0)], at('nest'));
+    expect(of(monsters, 0)).toHaveLength(6);
+  });
+
+  it('reports a fight won once, and never puts a won one out again', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(0)], at('nest'));
+    for (const m of of(monsters, 0)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    const events = world.step(0.1, 2, [near(0)], at('nest'));
+    expect(events).toEqual([{ news: expect.stringMatching(/^Kai: /), won: 0 }]);
+    expect(world.step(0.1, 3, [near(0)], won([0]))).toEqual([]);
+    // Won elsewhere (another player, in co-op): its monsters go.
+    const other = setup();
+    other.world.step(0.1, 1, [near(0)], at('nest'));
+    expect(of(other.monsters, 0)).toHaveLength(6);
+    expect(other.world.step(0.1, 2, [near(0)], won([0]))).toEqual([]);
+    expect(of(other.monsters, 0)).toHaveLength(0);
+  });
+
+  it("keeps the Hairpin's runners waiting in the woods, ready to spring", () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(1)], won([0]));
+    const fight = of(monsters, 1);
+    expect(fight.filter((m) => m.kind === 'runner')).toHaveLength(6);
+    expect(fight.filter((m) => m.kind === 'zombie')).toHaveLength(2);
+    for (const m of fight.filter((m) => m.kind === 'runner')) {
+      expect(m.hold).toEqual({ x: 3000, z: 400, radius: climbRules.spring });
+      expect(Math.hypot(m.x - 3030, m.z - 400)).toBeLessThan(8);
+    }
+    for (const m of fight.filter((m) => m.kind === 'zombie')) expect(m.hold).toBeUndefined();
+  });
+
+  it('wins the Goo once every slime is gone, the small ones it splits into too', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(2)], won([0, 1]));
+    expect(of(monsters, 2).map((m) => m.kind)).toEqual(['slime', 'slime', 'slime']);
+    for (let k = 0; k < 4; k++) for (const m of of(monsters, 2)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [near(2)], won([0, 1]))).toContainEqual({ news: expect.stringMatching(/^Kai: /), won: 2 });
+  });
+
+  it('puts the Guardian on the road: a brute and three zombies', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(3)], won([0, 1, 2]));
+    expect(of(monsters, 3).map((m) => m.kind).sort()).toEqual(['brute', 'zombie', 'zombie', 'zombie']);
+  });
+
+  it('blocks the road at the Wreck until it is won', () => {
+    const ground = () => 10;
+    const w = map.climb[0];
+    expect(barricade(map, at('defend'), ground)).toEqual([]);
+    const solid = barricade(map, at('nest'), ground);
+    expect(solid.length).toBeGreaterThan(0);
+    // Across the whole road, 8 m wide, higher than a car.
+    for (const across of [-4, -2, 0, 2, 4]) expect(solid.some((o) => obstacleContact(o, w.x + across, w.z, 0.5))).toBe(true);
+    expect(Math.max(...solid.map((o) => o.height))).toBeGreaterThan(11);
+    expect(barricade(map, won([0]), ground)).toEqual([]);
+  });
+
+  it('makes the Goo slippery, a quarter of the grip, until it is won', () => {
+    const goo = slicks(map);
+    expect(goo).toHaveLength(3);
+    expect(Math.hypot(goo[2].x - goo[0].x, goo[2].z - goo[0].z)).toBeCloseTo(climbRules.slick.spread, 0);
+    const grip = slickGrip(map, at('nest'));
+    for (const g of goo) expect(grip(g.x, g.z)).toBe(climbRules.slick.grip);
+    expect(grip(goo[0].x + climbRules.slick.radius + 1, goo[0].z)).toBe(1);
+    expect(slickGrip(map, won([0, 1, 2]))(goo[0].x, goo[0].z)).toBe(1);
+    expect(slickGrip(map, at('home'))(goo[0].x, goo[0].z)).toBe(1);
   });
 });

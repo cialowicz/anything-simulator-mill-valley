@@ -534,6 +534,15 @@ describe("co-op's party", () => {
     expect(lobby.view().party?.progress.items.goo).toBe(1);
   });
 
+  it('saves the fights won on the climb for the party (specs/22-story.md#the-climb)', () => {
+    const { lobby, sam } = coop(at('nest'));
+    lobby.start(sam, 1);
+    const world = { wave: false, left: 0, nest: null, goo: [] };
+    expect(lobby.storyWorld([{ news: 'Kai: Road clear!', won: 0 }], world)).toBe(true);
+    expect(lobby.storyWorld([{ news: 'Kai: Ha!', won: 1 }, { news: 'Kai: Ha!', won: 1 }], world)).toBe(true);
+    expect(lobby.view().party?.progress.climb).toEqual([0, 1]);
+  });
+
   it('restarts for the host only', () => {
     const { lobby, sam, leo } = coop(at('nest', { acorns: [1, 2] }));
     lobby.start(sam, 1);

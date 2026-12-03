@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -87,4 +87,81 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
   });
   expect(after.acorns).toBe(1);
   expect(after.found).toBeGreaterThan(before);
+});
+
+// The climb up the Old Railroad Grade (specs/22-story.md#the-climb): Kai gets in and rides
+// along, the Wreck's zombies turn up and its barricade stops the car until they're beaten, and
+// the Goo is slippery.
+test('fight up the grade with Ranger Kai: the barricade holds until the zombies are beaten', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  // On The Nest, in your car, beside Kai at the foot of the grade.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'nest';
+    const id = game.layout.yours;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+    game.interact();
+    const k = story.map.characters.ranger;
+    game.entry(id)!.physics.place(game.world, k.x + 8, k.z + 8, 0);
+  });
+  await advanceTime(page, 400);
+  await expect(page.locator('#aboard')).toContainText('Ranger Kai');
+  await expect(page.locator('#objective')).toHaveText(/Fight your way up the grade to the nest/);
+
+  // 30 m below the Wreck, facing up the grade: its zombies turn up, and Kai calls them.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const w = story.map.climb[0];
+    game.entry(game.layout.yours)!.physics.place(game.world, w.x - w.dx * 30, w.z - w.dz * 30, Math.atan2(-w.dx, -w.dz));
+  });
+  await advanceTime(page, 300);
+  const fight = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return game.monsters!.targets(0, 0, 1e6).length;
+  });
+  expect(fight).toBeGreaterThanOrEqual(6);
+  // Past the zombies (running them over would win the fight), floor it into the barricade: the car stops short of it.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const w = story.map.climb[0];
+    game.entry(game.layout.yours)!.physics.place(game.world, w.x - w.dx * 6, w.z - w.dz * 6, Math.atan2(-w.dx, -w.dz));
+  });
+  await driveFor(page, ['w'], 2000);
+  const past = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const w = story.map.climb[0];
+    const b = game.entry(game.layout.yours)!.physics.body.position;
+    return (b.x - w.x) * w.dx + (b.z - w.z) * w.dz;
+  });
+  expect(past).toBeLessThan(0);
+
+  // The zombies beaten, Kai winches it aside: the fight is won and the road is open.
+  await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: Sim & { monsters: import('../../src/gameplay/monsters').Monsters } }).simulator;
+    for (const m of sim.monsters.monsters.filter((m) => m.tag === 'climb:0')) sim.monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+  });
+  await advanceTime(page, 300);
+  const after = await page.evaluate(() => {
+    const { story, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
+    const w = story.map.climb[0];
+    const goo = story.map.climb[2];
+    return {
+      climb: story.progress.climb,
+      solid: world.obstacles(w.x, w.z, 2).some((o) => o.box && Math.hypot(o.x - w.x, o.z - w.z) < 4),
+      goo: world.gripAt!(goo.x, goo.z),
+    };
+  });
+  expect(after.climb).toEqual([0]);
+  expect(after.solid).toBe(false);
+  expect(after.goo).toBe(0.25);
+  await driveFor(page, ['w'], 4000);
+  const beyond = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const w = story.map.climb[0];
+    const b = game.entry(game.layout.yours)!.physics.body.position;
+    return (b.x - w.x) * w.dx + (b.z - w.z) * w.dz;
+  });
+  expect(beyond).toBeGreaterThan(5);
 });

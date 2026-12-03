@@ -67,7 +67,7 @@ export function blackoutState(): Record<string, StateRule> {
 }
 
 /** A companion's holder: anyone takes them while nobody has; the holder hands them on or lets go. */
-function held(name: string): NonNullable<StateRule['allow']> {
+export function held(name: string): NonNullable<StateRule['allow']> {
   return (value, by, state) => {
     const holder = state.get(name);
     if (typeof value !== 'string') return false;

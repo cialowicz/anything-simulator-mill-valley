@@ -121,7 +121,7 @@ export class Wheel {
     this.surface = hit.surface;
     this.wetness = world.wetness ?? 0;
     this.snow = world.snowAt?.(mount.x, mount.z, hit.surface) ?? null;
-    this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires);
+    this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires) * (world.gripAt?.(mount.x, mount.z) ?? 1);
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
     // Distance from the mount to the wheel center along the strut.

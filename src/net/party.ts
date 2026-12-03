@@ -10,6 +10,8 @@ export type PartyStep = (typeof partySteps)[number];
 export const partySantaSteps = ['meet', 'santa', 'reindeer', 'runners', 'fix', 'ready'] as const;
 export type PartySantaStep = (typeof partySantaSteps)[number];
 const reindeer = 8;
+/** How many fights there are on the climb up the grade (src/gameplay/climb.ts). */
+const climbFights = 4;
 
 /** Santa's rescue for the party (specs/48-seasons.md#santa): its step, and the reindeer home. Delivery rounds stay each player's. */
 export interface PartySanta {
@@ -30,6 +32,8 @@ export interface PartyProgress {
   run?: number;
   /** Hold the Line: Coach Sam has called the wave. */
   rallied?: boolean;
+  /** The Nest: the fights won on the climb up the grade (the same as in src/gameplay/climb.ts). */
+  climb?: number[];
   /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
   santa?: PartySanta;
 }
@@ -64,8 +68,16 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     found: union(a.found, b.found),
     ...(ra ? { run: ra } : {}),
     ...(step === 'defend' && ((a.step === 'defend' && a.rallied) || (b.step === 'defend' && b.rallied)) ? { rallied: true } : {}),
+    ...mergeClimb(step, a, b),
     ...(santa ? { santa } : {}),
   };
+}
+
+/** The fights won on the climb, from either, on The Nest only. */
+function mergeClimb(step: PartyStep, a: PartyProgress, b: PartyProgress): { climb?: number[] } {
+  if (step !== 'nest') return {};
+  const won = union(a.step === 'nest' ? (a.climb ?? []) : [], b.step === 'nest' ? (b.climb ?? []) : []).sort((x, y) => x - y);
+  return won.length ? { climb: won } : {};
 }
 
 /** Two rescues together: the later step, and every reindeer either has home. */
@@ -96,6 +108,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (!Array.isArray(p.found) || p.found.length > 999 || !p.found.every((s) => typeof s === 'string' && s.length <= 64)) return null;
   if (p.run !== undefined && !count(p.run, 1e6)) return null;
   if (p.rallied !== undefined && typeof p.rallied !== 'boolean') return null;
+  if (p.climb !== undefined && (!Array.isArray(p.climb) || p.climb.length > climbFights || !p.climb.every((c) => count(c, climbFights - 1)))) return null;
   const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
   if (santa === null) return null;
   return {
@@ -106,6 +119,7 @@ export function parseParty(v: unknown): PartyProgress | null {
     found: union(p.found as string[], []),
     ...(p.run ? { run: p.run as number } : {}),
     ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
+    ...(p.step === 'nest' && Array.isArray(p.climb) && p.climb.length ? { climb: union(p.climb as number[], []) } : {}),
     ...(santa ? { santa } : {}),
   };
 }

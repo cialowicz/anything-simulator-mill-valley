@@ -89,4 +89,13 @@ describe("the party's Santa rescue", () => {
     expect(parseParty({ ...p, santa: { step: 'fix', found: 'all' } })).toBeNull();
     expect(parseParty(at('gear'))?.santa).toBeUndefined();
   });
+
+  it('joins the fights won on the climb, on The Nest only (specs/22-story.md#the-climb)', () => {
+    expect(mergeProgress(at('nest', { climb: [0] }), at('nest', { climb: [2, 0] })).climb).toEqual([0, 2]);
+    expect(mergeProgress(at('nest', { climb: [0, 1] }), at('home')).climb).toBeUndefined();
+    expect(mergeProgress(at('nest'), at('nest')).climb).toBeUndefined();
+    expect(parseParty(at('nest', { climb: [1, 3] }))?.climb).toEqual([1, 3]);
+    expect(parseParty(at('nest', { climb: [4] }))).toBeNull();
+    expect(parseParty(at('home', { climb: [1] }))?.climb).toBeUndefined();
+  });
 });

@@ -3,6 +3,7 @@
 // Steelsuit's blasts, Eyeblast's beam and Mr. Hangreen's pounds; and how your hero holds the
 // weapon, throws a punch or swipes a claw. Installed by `startGame` (src/engine/game.ts), which
 // calls `fireworks`, `pose` and `drawWebs` each frame.
+import type { Story } from '../gameplay/story';
 import type { AppBase } from 'playcanvas';
 import type { SoundSystem } from '../audio/sound';
 import type { Simulation } from '../gameplay/simulation';
@@ -37,6 +38,8 @@ export interface WeaponsSetting {
   fromEye: (at: { x: number; y: number; z: number }) => number;
   officers: OfficerRenderer;
   park: ParkScene | null;
+  /** The story, for Ranger Kai's shots up the grade. */
+  story: Story;
   remotes: RemotePlayers;
   forest: Forest;
   walker: WalkerActor;
@@ -46,7 +49,7 @@ export interface WeaponsSetting {
 }
 
 export function installWeapons(setting: WeaponsSetting) {
-  const { app, game, audio, effects, sentFx, othersFx, rig, fromEye, officers, park, remotes, forest, walker, ticks, town } = setting;
+  const { app, game, audio, effects, sentFx, othersFx, rig, fromEye, officers, park, story, remotes, forest, walker, ticks, town } = setting;
   const { traffic, wildlife, monsters, police } = town;
   const lobby = { get client() {
     return setting.client();
@@ -122,6 +125,16 @@ export function installWeapons(setting: WeaponsSetting) {
       audio.shotAt('pistol', s.from);
     }
     if (park) park.shots.length = 0;
+    // Ranger Kai's rifle out of the window, up the grade (specs/22-story.md#ranger-kai-rides-along): others see and hear it too.
+    for (const s of story.kaiShots) {
+      const from = new V3(s.from.x, s.from.y, s.from.z),
+        to = new V3(s.to.x, s.to.y, s.to.z);
+      const shot = { weapon: 'rifle' as const, from, to, hit: s.hit ? ('monster' as const) : ('world' as const) };
+      effects.shot(shot);
+      audio.shotAt('rifle', from);
+      if (sharing) sentFx.shot(shot);
+    }
+    story.kaiShots.length = 0;
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {

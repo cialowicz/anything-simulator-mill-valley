@@ -84,6 +84,12 @@ export interface Monster {
   tag?: string;
   /** Where it's headed when it isn't chasing you, and how close counts as there. */
   goal?: { x: number; z: number; radius: number };
+  /**
+   * Lying in wait (an ambush on the climb, specs/22-story.md#the-climb): it stands still and
+   * notices nobody until someone comes within `radius` of (x, z), or one of its group is hit.
+   * Then the whole group charges.
+   */
+  hold?: { x: number; z: number; radius: number };
   /** When a ram plate last hit it. */
   rammed?: number;
   kind: MonsterKind;
@@ -242,12 +248,23 @@ export class Monsters {
   hit(m: Monster, damage: number, push: { x: number; z: number }, melee: boolean, weapon?: HitWeapon) {
     if (m.state === 'defeated') return;
     const rules = monsterRules.kinds[m.kind];
+    if (m.hold) this.spring(m.group);
     if (weapon === 'web') return this.web(m);
     m.health -= damage * (weapon ? ((rules.weak as Partial<Record<HitWeapon, number>>)[weapon] ?? 1) : 1);
     m.state = m.state === 'down' ? 'down' : 'chase';
     if (m.health <= 0) return this.defeat(m, push);
     if (rules.immovable) return;
     if (rules.fragile || melee) this.knock(m, push);
+  }
+
+  /** An ambush springs: everyone in the group lying in wait comes for you. */
+  private spring(g: MonsterGroup) {
+    for (const o of g.members) {
+      if (!o.hold) continue;
+      delete o.hold;
+      if (o.state === 'wander') o.state = 'chase';
+      o.lost = 0;
+    }
   }
 
   /** Held in a web: it can't move or attack for a while (a brute not for long; the nest not at all). */
@@ -496,6 +513,13 @@ export class Monsters {
         m.doll = null;
       }
       return;
+    }
+    if (m.hold) {
+      if (Math.hypot(player.x - m.hold.x, player.z - m.hold.z) > m.hold.radius) {
+        m.speed = 0;
+        return;
+      }
+      this.spring(m.group);
     }
     // Townspeople nearby run from it.
     town.alarm?.(m.x, m.z, 20);

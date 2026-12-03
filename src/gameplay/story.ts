@@ -16,6 +16,8 @@ import { healthRules, type Simulation } from './simulation';
 import { linesFor, storyTeller, type Line } from './dialogue';
 import { armed } from './garage';
 import { saveKeys } from './saves';
+import { climbCheckpoint, climbRules, slickGrip, type ClimbFight } from './climb';
+import { KaiRide, kaiRules } from './kai';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
@@ -60,6 +62,8 @@ export const storyRules = {
   /** The slime group by the creek appears when you're this close. */
   creek: 600,
   wave: { size: 12, start: 120, yard: 40, fail: 3 },
+  /** Within this of the nest, m, the objective is the nest itself, not the climb. */
+  nearNest: 150,
   nest: { appear: 400, near: 100, every: 10, helpers: 6 },
   rewardEvery: 10,
   /** A knockout in a fight wakes you beside your car if it stands within this of the fight, m. */
@@ -80,6 +84,8 @@ export interface StoryMap {
   school: Place & { radius: number };
   waveStarts: Place[];
   nest: Place;
+  /** The fights on the way up the Old Railroad Grade, in order (src/gameplay/climb.ts). */
+  climb: ClimbFight[];
   discoveries: (Place & { id: string; name: string })[];
   acorns: Place[];
   aid: Place[];
@@ -98,6 +104,8 @@ export interface Progress {
   run?: number;
   /** Hold the Line: Coach Sam has told you what's coming, so the wave comes once you're there. */
   rallied?: boolean;
+  /** The Nest: the fights on the climb won so far, by index (specs/22-story.md#the-climb). */
+  climb?: number[];
 }
 
 export interface Pickup {
@@ -144,6 +152,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       acorns: list<number>(p.acorns, (v) => isCount(v, 999)),
       found: list<string>(p.found, (v) => typeof v === 'string'),
       ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
+      ...(p.step === 'nest' && Array.isArray(p.climb) ? { climb: list<number>(p.climb, (v) => isCount(v, climbRules.at.length - 1)) } : {}),
     };
   } catch {
     return freshProgress();
@@ -152,7 +161,8 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
 
 export function saveProgress(storage: StorageLike | undefined, progress: Progress) {
   try {
-    storage?.setItem(storyRules.storageKey, JSON.stringify({ ...progress, found: [...new Set(progress.found)] }));
+    const { climb, ...rest } = progress;
+    storage?.setItem(storyRules.storageKey, JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}) }));
   } catch {
     // Storage blocked or full: the story carries on unsaved.
   }
@@ -164,6 +174,8 @@ export class Story {
   private own: Pickup[] = [];
   /** Your character's name, for the lines that use it. */
   heroName = 'friend';
+  /** Playing as a superhero (no seat for Kai). */
+  hero = false;
   /** Called after anything the journal shows changes. */
   onChange?: () => void;
   private nextPickup = 0;
@@ -176,6 +188,14 @@ export class Story {
   private link: PartyLink | null = null;
   /** Co-op with the shared town: the story's monsters as the server runs them. */
   private remote: PartyWorld | null = null;
+  /** Ranger Kai, riding along up the grade (specs/22-story.md#ranger-kai-rides-along). */
+  readonly kai = new KaiRide();
+  /** His shots since the screen last drew them. */
+  kaiShots: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; hit: boolean }[] = [];
+  /** Co-op: whether another player has Kai with them, and telling the party whether you have him. */
+  kaiLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** The goo's grip, worked out again when the climb changes. */
+  private goo: { key: string; grip: (x: number, z: number) => number } | null = null;
 
   /** Playing the party's story in co-op. */
   get inParty() {
@@ -242,6 +262,7 @@ export class Story {
   /** Co-op ends: back to your own story, as saved. */
   leaveParty() {
     if (!this.link) return;
+    this.kai.reset();
     this.link = null;
     this.remote = null;
     this.world?.reset();
@@ -268,13 +289,29 @@ export class Story {
   private advance(step: StepId, sim: Simulation, news?: string) {
     this.progress.step = step;
     delete this.progress.rallied;
+    delete this.progress.climb;
     if (news) sim.message(news, 4);
     this.world?.calm(step === 'done');
     this.changed();
   }
 
+  /** Kai isn't at his place: he's with you, or (in co-op) with someone else. */
+  get kaiAway() {
+    return this.kai.with || (this.progress.step === 'nest' && (this.kaiLink?.taken() ?? false));
+  }
+
+  /** How well a tire grips at (x, z), as a share: a quarter on the climb's goo (specs/22-story.md#the-climb). */
+  gripAt(x: number, z: number) {
+    const p = this.progress;
+    const key = p.step === 'nest' ? `nest:${(p.climb ?? []).join(',')}` : '';
+    if (this.goo?.key !== key) this.goo = { key, grip: slickGrip(this.map, p) };
+    return this.goo.grip(x, z);
+  }
+
   /** Starts the story over: the missions and items, keeping the golden acorns and discoveries. */
   reset() {
+    this.kai.reset();
+    this.kaiLink?.hold(false);
     this.world?.reset();
     this.progress = { ...freshProgress(), acorns: this.progress.acorns, found: this.progress.found };
     this.placePickups();
@@ -290,6 +327,7 @@ export class Story {
     const w = sim.walker;
     let best: { id: CharacterId; distance: number; name: string } | undefined;
     for (const id of characterIds) {
+      if (id === 'ranger' && this.kaiAway) continue;
       const c = this.map.characters[id];
       const d = Math.hypot(c.x - w.x, c.z - w.z);
       if (d <= (best?.distance ?? storyRules.talk)) best = { id, distance: d, name: characterNames[id].short };
@@ -308,6 +346,7 @@ export class Story {
   conversation(id: CharacterId, name = this.heroName): Line[] {
     return linesFor(id, this.progress.step, {
       name,
+      hero: this.hero,
       samples: this.progress.items.goo,
       acorns: this.progress.acorns.length,
       found: this.progress.found.length,
@@ -361,6 +400,9 @@ export class Story {
       // Facing it: forward is (−sin yaw, −cos yaw).
       return { x: door.x, z: door.z, yaw: Math.atan2(door.x - at.x, door.z - at.z), text: `You come to beside the ${ride.spec.name}. Back into the fight!` };
     }
+    // Up the grade, past the highest fight won.
+    const past = step === 'nest' ? climbCheckpoint(this.map, this.progress) : null;
+    if (past) return { x: past.x, z: past.z, yaw: past.yaw, text: `You come to past ${past.name.replace(/^The /, 'the ')}. On up the grade!` };
     const who = this.map.characters[step === 'defend' ? 'coach' : 'ranger'];
     const yaw = who.yaw ?? 0;
     // A few steps in front of them, facing them.
@@ -403,7 +445,9 @@ export class Story {
       case 'nest': {
         const n = this.remote ? this.remote.nest : (this.world?.nestHealth() ?? null);
         const health = n !== null ? ` · ${n}%` : '';
-        return { text: `Destroy the nest on Mt. Tamalpais${health}`, target: { ...this.map.nest, label: 'Nest' } };
+        const a = sim.active;
+        const climbing = !p.climb?.includes(this.map.climb.length - 1) && Math.hypot(a.x - this.map.nest.x, a.z - this.map.nest.z) > storyRules.nearNest;
+        return { text: climbing ? `Fight your way up the grade to the nest${health}` : `Destroy the nest${health}`, target: { ...this.map.nest, label: 'Nest' } };
       }
       case 'home':
         return { text: 'Tell Mayor Rosa the good news', target: who('mayor') };
@@ -431,8 +475,13 @@ export class Story {
     for (const e of (!this.remote && this.world?.step(dt, sim.time, [a], this.progress)) || []) {
       if (e.advance) this.advance(e.advance, sim, e.news);
       else sim.message(e.news, 4);
+      if (e.won !== undefined && this.progress.step === 'nest' && !this.progress.climb?.includes(e.won)) {
+        this.progress.climb = [...(this.progress.climb ?? []), e.won];
+        this.changed();
+      }
       this.onChange?.();
     }
+    this.stepKai(dt, sim);
     const p = this.progress;
     if (p.step === 'scout') {
       this.map.sightings.forEach((s, i) => {
@@ -447,6 +496,44 @@ export class Story {
       const c = sim.mode === 'passenger' ? null : sim.current;
       if (c && armed(c.spec, c.loadout)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
     }
+  }
+
+  /** Ranger Kai: gets in, rides along, and shoots out of the window during The Nest. */
+  private stepKai(dt: number, sim: Simulation) {
+    this.hero = Boolean(sim.hero);
+    const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
+    const c = sim.mode === 'passenger' ? undefined : sim.current;
+    const had = this.kai.with;
+    const at = (e: NonNullable<typeof c>) => e.physics.body.position;
+    const { joined, shot } = this.kai.step(
+      dt,
+      {
+        on: this.progress.step === 'nest',
+        hero: this.hero,
+        taken: this.kaiLink?.taken() ?? false,
+        post: this.map.characters.ranger,
+        you: sim.active,
+        driving: c ? { id: c.id, x: at(c).x, z: at(c).z, seats: sim.seats, fit: fit(c) } : null,
+        vehicle: (id) => {
+          const e = sim.entry(id);
+          return e ? { x: at(e).x, z: at(e).z, fit: fit(e) } : null;
+        },
+      },
+      this.monsters?.monsters.filter((m) => m.state !== 'defeated' && !m.carried) ?? [],
+      Math.random,
+    );
+    // In co-op, two took him at once: the server kept him with the other.
+    if (this.kai.with && this.kaiLink?.taken()) this.kai.reset();
+    if (had !== this.kai.with) this.kaiLink?.hold(this.kai.with);
+    if (joined) sim.message("Kai: I'm coming with you. I'll ride shotgun!", 4);
+    if (!shot) return;
+    const m = shot.target;
+    const y = sim.world.ground(shot.from.x, shot.from.z, 1e4).y + kaiRules.window;
+    const to = shot.hit ? { x: m.x, y: m.y + 1, z: m.z } : { x: m.x + 1.5, y: m.y + 0.2, z: m.z + 1.5 };
+    this.kaiShots.push({ from: { x: shot.from.x, y, z: shot.from.z }, to, hit: shot.hit });
+    if (this.kaiShots.length > 8) this.kaiShots.shift();
+    const l = Math.hypot(m.x - shot.from.x, m.z - shot.from.z) || 1;
+    if (shot.hit) sim.companionShot(m.id, m, kaiRules.damage, { x: (m.x - shot.from.x) / l, z: (m.z - shot.from.z) / l });
   }
 
   private collect(sim: Simulation) {

@@ -7,6 +7,7 @@ import type { Layout } from './fleet';
 import type { Garage } from './garage';
 import type { SafeArea } from './monsters';
 import { characterIds, type CharacterId, type Place, type StoryMap } from './story';
+import { climbRules, type ClimbFight } from './climb';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
@@ -149,6 +150,30 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   const top = world.raceAt(world.raceLength);
   const nest = clearSpot(world, top, [], { min: 6, max: 60 }) ?? top;
 
+  // The fights on the way up (specs/22-story.md#the-climb): on the road, the Hairpin's
+  // runners lurking in the woods on its uphill side.
+  const climb: ClimbFight[] = climbRules.at.map((share, i) => {
+    const q = world.raceAt(world.raceLength * share);
+    const l = Math.hypot(q.dx, q.dz) || 1;
+    const dx = q.dx / l,
+      dz = q.dz / l;
+    let lurk: Place = { x: q.x, z: q.z };
+    if (i === 1) {
+      const sides = [1, -1].map((k) => ({ x: q.x - dz * k * 30, z: q.z + dx * k * 30 }));
+      const up = sides.reduce((a, b) => (world.terrain.heightAt(b.x, b.z) > world.terrain.heightAt(a.x, a.z) ? b : a));
+      lurk = clearSpot(world, up, [], { min: 0, max: 12 }) ?? up;
+    }
+    // The Goo's slicks follow the road round its bends.
+    const slicks =
+      i === 2
+        ? [-0.5, 0, 0.5].map((k) => {
+            const s = world.raceAt(world.raceLength * share + climbRules.slick.spread * k);
+            return { x: s.x, z: s.z };
+          })
+        : undefined;
+    return { name: climbRules.names[i], x: q.x, z: q.z, dx, dz, lurk, ...(slicks ? { slicks } : {}) };
+  });
+
   const discoveries: StoryMap['discoveries'] = [];
   const add = (name: string, q: Place) => {
     const id = slug(name);
@@ -189,5 +214,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (spot) aid.push(spot);
   }
 
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, discoveries, acorns, aid };
 }
