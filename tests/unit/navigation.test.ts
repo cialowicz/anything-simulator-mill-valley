@@ -149,4 +149,22 @@ describe('the navigator', () => {
     expect(nav.instruction?.text).toBe("You've arrived");
     expect(nav.arrived).toBe(true);
   });
+
+  // Hal's plow route gives its own drive to follow (specs/48-seasons.md#the-snowplow).
+  it('follows a route it is given without rerouting, calling its turns, until given a destination', () => {
+    const n = grid();
+    const nav = new Navigator(n);
+    const given = findRoute(n, { x: 0, z: 0 }, { x: 200, z: 200 }, 'drive')!;
+    nav.follow(given, 'the end');
+    expect(nav.followed).toBe(true);
+    // Far off it, it doesn't find another.
+    nav.update({ x: 0, z: 200 }, 'drive', 5);
+    expect(nav.route).toBe(given);
+    nav.update({ x: 0, z: 0 }, 'drive', 7);
+    expect(nav.instruction).toEqual(nextManeuver(given, { x: 0, z: 0 }, 'the end'));
+    nav.setDestination({ x: 100, z: 100 }, 'the middle');
+    expect(nav.followed).toBe(false);
+    nav.update({ x: 0, z: 0 }, 'drive', 8);
+    expect(nav.route).not.toBe(given);
+  });
 });

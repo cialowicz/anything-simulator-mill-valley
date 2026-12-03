@@ -171,6 +171,68 @@ test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk
   expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.plowed.cells.size)).toBeGreaterThan(8);
 });
 
+test('a plow run is in a snowstorm: the streets lie deep in powder, the blade clears them, and the directions follow the route', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  await page.evaluate(() => {
+    const { world, game, santa } = (window as unknown as { simulator: Third }).simulator;
+    const h = santa.places.hal;
+    Object.assign(game.walker, { x: h.x + 1, z: h.z, y: world.ground(h.x + 1, h.z, 1e4).y, vy: 0 });
+  });
+  await advanceTime(page, 200);
+  expect(
+    await page.evaluate(() => {
+      const a = (window as unknown as { simulator: Third }).simulator.game.extraAction?.();
+      if (a?.label === 'Talk to Hal') a.run();
+      return a?.label ?? null;
+    }),
+  ).toBe('Talk to Hal');
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText('get in the plow');
+  // A run is always in a snowstorm (specs/48-seasons.md#the-snowplow): it comes in over 8 s, and every street lies deep in fresh powder, downtown too.
+  await advanceTime(page, 9000);
+  const storm = await page.evaluate(() => {
+    const { weather, world, game } = (window as unknown as { simulator: Third }).simulator;
+    const at = game.vehicles.find((e) => e.model === 'plow')!.physics!.body.position;
+    return { storm: weather.plowStorm, kind: weather.kind, road: world.snowAt?.(at.x, at.z, 'pavement') ?? null };
+  });
+  expect(storm.storm).toBe(1);
+  expect(storm.kind).toBe('snowy');
+  expect(storm.road?.condition).toBe('powder');
+  expect(storm.road!.depth).toBeGreaterThanOrEqual(0.12);
+  // In the plow and driving: the blade leaves the road clear behind it, and the directions lead on.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Third }).simulator;
+    Object.assign(game.walker, game.entryPoint('plow', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.game.mode)).toBe('plow');
+  await page.keyboard.down('w');
+  await advanceTime(page, 6000);
+  await page.keyboard.up('w');
+  const cleared = await page.evaluate(() => {
+    const { plowed, world } = (window as unknown as { simulator: Third }).simulator;
+    let onRoad = 0,
+      clear = 0;
+    for (const k of plowed.cells.keys()) {
+      const i = Math.round(k / 100003),
+        x = i * 5,
+        z = (k - i * 100003) * 5;
+      if (!world.roadAt(x, z)) continue;
+      onRoad++;
+      if (world.snowAt?.(x, z, 'pavement') === null) clear++;
+    }
+    return { onRoad, clear };
+  });
+  expect(cleared.onRoad).toBeGreaterThan(4);
+  expect(cleared.clear).toBe(cleared.onRoad);
+  await expect(page.locator('#direction')).toBeVisible();
+  await expect(page.locator('#objective')).toContainText(/follow the arrows|drive to the route|spots left/);
+});
+
 type Skier = {
   world: { launches: { x: number; z: number; yaw: number }[]; ground(x: number, z: number, y: number): { y: number } };
   audio: { winterLoaded: boolean };
@@ -262,16 +324,19 @@ type Third = {
     roadAt(x: number, z: number): unknown;
     buildingNear(x: number, z: number, m: number): unknown;
     ground(x: number, z: number, y: number): { y: number };
+    snowAt?: (x: number, z: number, surface: string) => { condition: string; depth: number } | null;
   };
   app: { root: { findByName(n: string): { enabled: boolean } | null; find(f: (e: { name: string }) => boolean): { name: string; getLocalEulerAngles(): { x: number } }[] } };
   santa: { places: { hal: { x: number; z: number } }; progress: { step: string } };
+  weather: { plowStorm: number; kind: string; snow: number };
+  plowed: { cells: Map<number, unknown> };
   game: {
     mode: string;
     walker: { x: number; y: number; z: number; vy: number; slide: unknown };
     snow: { condition: string } | null;
     extraAction?: () => { label: string; run(): void } | null;
     entryPoint(id: string, side: number): { x: number; y: number; z: number };
-    vehicles: { id: string }[];
+    vehicles: { id: string; model?: string; physics?: { body: { position: { x: number; z: number } } } }[];
   };
 };
 
@@ -321,6 +386,7 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.findByName('Plow route arrows')?.enabled ?? null)).toBe(true);
   await expect(page.locator('#objective')).toContainText('cleared');
+  await expect(page.locator('#objective')).toContainText('get in the plow');
   // Birch's runs are pressed into the snow.
   expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.find((e) => e.name === 'Ski run groove').length)).toBeGreaterThanOrEqual(2);
   // And the woods are thinned down them, so you can see ahead: no bush within 16 m of the West Run's line, and fewer trees by it than in summer.

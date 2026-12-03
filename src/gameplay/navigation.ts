@@ -219,7 +219,12 @@ export function findRoute(network: Network, from: Point, to: Point, mode: Travel
   }
   const lengths = [0];
   for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
-  // Bends where one road becomes another.
+  const turns = turnsAlong(points, legs);
+  return { points, lengths, length: lengths[lengths.length - 1], legs, turns, target };
+}
+
+/** Bends where one road becomes another, along a polyline made of `legs` end to end. */
+export function turnsAlong(points: Point[], legs: Leg[]): Route['turns'] {
   const turns: Route['turns'] = [];
   let index = 0;
   const legStarts: number[] = [];
@@ -251,7 +256,58 @@ export function findRoute(network: Network, from: Point, to: Point, mode: Travel
     const angle = Math.atan2(d1.x * d2.z - d1.z * d2.x, d1.x * d2.x + d1.z * d2.z);
     turns.push({ index: at, angle, name: leg.edge.name });
   });
-  return { points, lengths, length: lengths[lengths.length - 1], legs, turns, target };
+  return turns;
+}
+
+/** A route made of whole legs end to end. */
+export function routeOfLegs(legs: Leg[]): Route {
+  const points: Point[] = [];
+  for (const leg of legs) {
+    const pts = leg.forward ? leg.edge.points : [...leg.edge.points].reverse();
+    for (const p of pts) {
+      const last = points[points.length - 1];
+      if (!last || Math.hypot(last.x - p.x, last.z - p.z) > 0.01) points.push(p);
+    }
+  }
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
+  const end = points[points.length - 1] ?? { x: 0, z: 0 };
+  return { points, lengths, length: lengths[lengths.length - 1] ?? 0, legs, turns: turnsAlong(points, legs), target: { x: end.x, z: end.z } };
+}
+
+/** The part of a route from `from` m along it to `to`, measured from its new start, with the turns in it. */
+export function routeBetween(route: Route, from: number, to: number): Route {
+  const L = route.lengths;
+  const lo = Math.max(0, Math.min(from, route.length)),
+    hi = Math.max(lo, Math.min(to, route.length));
+  const at = (d: number) => {
+    let i = 1;
+    while (i < L.length - 1 && L[i] < d) i++;
+    const span = L[i] - L[i - 1] || 1;
+    const t = Math.max(0, Math.min(1, (d - L[i - 1]) / span));
+    const a = route.points[i - 1],
+      b = route.points[i] ?? a;
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  };
+  const points: Point[] = [at(lo)];
+  const lengths = [0];
+  /** The new index of each original point kept. */
+  const kept = new Map<number, number>();
+  for (let i = 0; i < route.points.length; i++)
+    if (L[i] > lo + 0.01 && L[i] < hi - 0.01) {
+      kept.set(i, points.length);
+      points.push(route.points[i]);
+      lengths.push(L[i] - lo);
+    }
+  points.push(at(hi));
+  lengths.push(hi - lo);
+  const turns = route.turns.flatMap((t) => (kept.has(t.index) ? [{ ...t, index: kept.get(t.index)! }] : []));
+  return { points, lengths, length: hi - lo, legs: route.legs, turns, target: points[points.length - 1] };
+}
+
+/** The legs leaving each node for driving, one-way streets kept to. */
+export function drivingLegs(network: Network): ReadonlyMap<number, readonly Leg[]> {
+  return graphOf(network, 'drive').adjacency;
 }
 
 /** Distance along the route to the point nearest `p`, and how far `p` is from it. */
@@ -287,6 +343,8 @@ export class Navigator {
   arrived = false;
   private mode: Travel = 'drive';
   private routedAt = -Infinity;
+  /** Following a route given to it (`follow`) rather than finding its own. */
+  private following = false;
 
   constructor(private readonly network: Network) {}
 
@@ -297,11 +355,32 @@ export class Navigator {
     this.instruction = null;
     this.arrived = false;
     this.routedAt = -Infinity;
+    this.following = false;
+  }
+
+  /** Whether it's following a route given to it. */
+  get followed() {
+    return this.following;
+  }
+
+  /** Follows `route` as given, calling its turns, instead of routing to a destination; `place` names its end. */
+  follow(route: Route, place: string) {
+    if (this.following && this.route === route) return;
+    this.destination = route.target;
+    this.place = place;
+    this.route = route;
+    this.instruction = null;
+    this.arrived = false;
+    this.following = true;
   }
 
   update(p: Point, mode: Travel, now: number) {
     const d = this.destination;
     if (!d) return;
+    if (this.following) {
+      this.instruction = this.route ? nextManeuver(this.route, p, this.place) : null;
+      return;
+    }
     if (Math.hypot(d.x - p.x, d.z - p.z) <= 20) {
       this.arrived = true;
       this.instruction = { arrow: '⚑', text: "You've arrived", distance: 0 };
@@ -319,7 +398,7 @@ export class Navigator {
 }
 
 /** A binary min-heap of nodes keyed by estimated total cost. */
-class Heap {
+export class Heap {
   private items: { node: number; f: number }[] = [];
   get size() {
     return this.items.length;

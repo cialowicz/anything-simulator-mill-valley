@@ -157,4 +157,16 @@ describe('what lies under a wheel or a foot', () => {
     // Grass downtown carries its dusting as packed snow once it's 2 cm deep.
     expect(snowUnder(t, 0, 0, 'grass', 45, 0)?.condition ?? 'bare').toMatch(/packed|bare/);
   });
+
+  // Hal's plow runs are in a snowstorm (specs/48-seasons.md#the-snowplow): at least 12 cm everywhere.
+  it('lies at least as deep as a plow run’s storm, downtown and by the bay', () => {
+    for (const surface of ['grass', 'pavement', 'dirt'] as const) {
+      const s = snowUnder(t, 0, 0, surface, 45, 1, 12)!;
+      expect(s.depth, surface).toBeGreaterThanOrEqual(0.12);
+    }
+    // Deeper snow stays as deep.
+    expect(snowUnder(t, -4295, -1945, 'grass', 45, 1, 12)!.depth).toBeGreaterThan(0.4);
+    expect(snowUnder(t, 0, 0, 'water', 45, 1, 12)).toBeNull();
+    expect(snowUnder(t, 0, 0, 'grass', 0, 1, 12)).toBeNull();
+  });
 });

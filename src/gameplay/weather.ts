@@ -5,6 +5,7 @@
 // depth worked out from that schedule alone.
 import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
 import { stormRules } from './storm';
+import { plowStormRules } from './plow-runs';
 
 export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy';
 export type WinterKind = 'sunny' | 'snowy' | 'stormy';
@@ -151,6 +152,8 @@ export class Weather {
   storm = 0;
   /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
   fair = 0;
+  /** The snowstorm Hal's plow runs are in, 0–1 (specs/48-seasons.md#the-snowplow): winter only, this player's own. */
+  plowStorm = 0;
   private schedules: Record<Season, Schedule>;
   /** The last town snow worked out, by the hours and setting it was for. */
   private snowCache = { hours: NaN, key: '', depth: 0 };
@@ -195,6 +198,15 @@ export class Weather {
       this.hail += (clear.hail - this.hail) * f;
       this.haze += (clear.haze - this.haze) * f;
       if (f > 0.5) this.kind = winter ? 'sunny' : 'clear';
+    }
+    const p = winter ? this.plowStorm : 0;
+    if (p > 0) {
+      const r = plowStormRules;
+      this.snow += (r.snow - this.snow) * p;
+      this.hail -= this.hail * p;
+      this.wind += (r.wind - this.wind) * p;
+      this.haze += (r.haze - this.haze) * p;
+      if (p > 0.5) this.kind = 'snowy';
     }
     const s = this.storm;
     if (s <= 0) return;

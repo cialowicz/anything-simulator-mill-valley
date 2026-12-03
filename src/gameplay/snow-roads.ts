@@ -44,6 +44,8 @@ export interface RoadWeather {
   since: number;
   /** The hour of the day. */
   hour: number;
+  /** Fresh snow a plow run's storm has laid on every road it hasn't plowed (cm), 0 or none without one. */
+  deep?: number;
 }
 
 /** A plowed cell: when it was plowed, and the snow since (cm), while it snows again. */
@@ -68,6 +70,8 @@ export function roadSnow(c: RoadCell, w: RoadWeather, plowed: { snowSince: numbe
     return { condition: w.falling > 0.1 ? 'powder' : 'packed', depth: cm / 100 };
   }
   const cm = c.share * w.town;
+  // A plow run's storm: fresh powder on every road, low ones too.
+  if ((w.deep ?? 0) >= 2) return { condition: 'powder', depth: Math.max(w.deep!, Math.min(cm, r.freshMax)) / 100 };
   if (c.share < r.low) {
     if (c.share <= 0) return null;
     const wet = w.falling > 0.1 || w.since < r.drain;
@@ -152,6 +156,28 @@ export class PlowedRoads {
     for (const [k, p] of this.cells)
       if (snowSince(p.at) > full) {
         this.cells.delete(k);
+        n++;
+      }
+    if (n) this.version++;
+  }
+
+  /** Forgets the cells plowed before game hour `at`: a plow run's storm has snowed them over. */
+  forgetBefore(at: number) {
+    let n = 0;
+    for (const [k, p] of this.cells)
+      if (p.at < at) {
+        this.cells.delete(k);
+        n++;
+      }
+    if (n) this.version++;
+  }
+
+  /** Counts the cells plowed since game hour `from` as plowed at `to`: a plow run's storm over, they refill from then. */
+  restamp(from: number, to: number) {
+    let n = 0;
+    for (const p of this.cells.values())
+      if (p.at >= from && p.at < to) {
+        p.at = to;
         n++;
       }
     if (n) this.version++;
