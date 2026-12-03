@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Navigator, findRoute, nextManeuver } from '../../src/gameplay/navigation';
+import { Navigator, arrowsAhead, findRoute, nextManeuver, routeArrowRules, routeArrows } from '../../src/gameplay/navigation';
 
 /** Builds a network from node coordinates and [a, b, kind?, options?] links. */
 function net(points: [number, number][], links: [number, number, Kind?, { oneway?: boolean; name?: string }?][]) {
@@ -166,5 +166,36 @@ describe('the navigator', () => {
     expect(nav.followed).toBe(false);
     nav.update({ x: 0, z: 0 }, 'drive', 8);
     expect(nav.route).not.toBe(given);
+  });
+});
+
+describe('arrows on the road (specs/45-mesozoic-mountain.md#directions)', () => {
+  it('lie along a route every 15 m from 7.5 m in, each pointing along its stretch', () => {
+    // East 200 m along the top row, then south 200 m down the east side.
+    const route = findRoute(grid(), { x: 0, z: 0 }, { x: 200, z: 200 }, 'drive')!;
+    const arrows = routeArrows(route);
+    expect(routeArrowRules.every).toBe(15);
+    expect(arrows[0].along).toBeCloseTo(7.5, 6);
+    for (let i = 1; i < arrows.length; i++) expect(arrows[i].along - arrows[i - 1].along).toBeCloseTo(15, 6);
+    expect(arrows.at(-1)!.along).toBeLessThan(route.length);
+    for (const a of arrows) {
+      // On the route where it says, and pointing the way the route goes there.
+      const i = route.lengths.findIndex((l) => l > a.along);
+      const p = route.points[i - 1],
+        q = route.points[i];
+      const l = route.lengths[i] - route.lengths[i - 1];
+      expect(a.dx).toBeCloseTo((q.x - p.x) / l, 6);
+      expect(a.dz).toBeCloseTo((q.z - p.z) / l, 6);
+      expect(a.x).toBeCloseTo(p.x + a.dx * (a.along - route.lengths[i - 1]), 6);
+      expect(a.z).toBeCloseTo(p.z + a.dz * (a.along - route.lengths[i - 1]), 6);
+    }
+  });
+
+  it('shows those from just behind you to 160 m ahead', () => {
+    const route = findRoute(grid(), { x: 0, z: 0 }, { x: 200, z: 200 }, 'drive')!;
+    const shown = arrowsAhead(routeArrows(route), 100);
+    expect(shown[0].along).toBeGreaterThanOrEqual(100 - 7.5);
+    expect(shown.at(-1)!.along).toBeLessThanOrEqual(260);
+    expect(shown.length).toBe(11);
   });
 });

@@ -137,6 +137,19 @@ export const cargoRules = {
   transfer: 2,
 };
 
+/** How long your own tumble may last (specs/08-player-and-carjacking.md#getting-out-at-speed). */
+export const tumbleRules = {
+  /** It ends here at most, even sliding down a steep hill (s). */
+  maxTime: 4,
+  /** After this long (s)… */
+  earlyAfter: 1,
+  /** …and slower than this (m/s), a move key or Space gets you up at once. */
+  earlySpeed: 2,
+  /** A tuck brakes while this close over the ground (m), so it can't hop on down a slope. */
+  contact: 0.25,
+};
+const getUpKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'];
+
 export interface Tumble {
   /** Tuck and roll, or a loose ragdoll. */
   mode: 'tuck' | 'flop';
@@ -1526,7 +1539,7 @@ export class Simulation {
       surfaceAt: (x, z) => this.surfaceAt(x, z),
       circles: (x, z) => this.movingCircles(x, z),
       hurt: (n) => this.hurt(n),
-      thrown: (v) => this.tumble(v, 'tuck'),
+      thrown: (v) => this.tumble(v, 'flop'),
       message: (text, seconds) => this.message(text, seconds),
     };
   }
@@ -4970,8 +4983,9 @@ export class Simulation {
   }
 
   /**
-   * Throws the walker into a tumble with the given velocity. A ragdoll is a jointed body; hit
-   * by a vehicle (`struck`, its velocity), the doll's legs are swept out from under it.
+   * Throws the walker into a tumble with the given velocity: a ragdoll, a jointed body, unless a
+   * tuck (one rolling ball) is asked for. Hit by a vehicle (`struck`, its velocity), the doll's
+   * legs are swept out from under it.
    */
   tumble(velocity: V3, mode?: 'tuck' | 'flop', struck?: { velocity: V3; away: V3 }) {
     const w = this.walker;
@@ -4981,7 +4995,7 @@ export class Simulation {
     this.dropHeld();
     this.diving = false;
     const horizontal = Math.hypot(velocity.x, velocity.z);
-    const kind = mode ?? (horizontal > 11 ? 'flop' : 'tuck');
+    const kind = mode ?? 'flop';
     const radius = kind === 'tuck' ? 0.42 : 0.3;
     const heading = horizontal > 0.5 ? Math.atan2(-velocity.x, -velocity.z) : w.yaw;
     const seed = (this.time * 1000) % 97;
@@ -5852,7 +5866,7 @@ export class Simulation {
 
   private walk(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker;
-    if (w.tumble) return this.stepTumble(dt);
+    if (w.tumble) return this.stepTumble(dt, keys);
     if (w.getUp < 1) {
       w.getUp = Math.min(1, w.getUp + dt / (w.helpedUp ? this.riseTime : 1));
       w.speed = w.forward = w.side = 0;
@@ -6142,12 +6156,16 @@ export class Simulation {
     w.airborne = w.y > support + 0.05;
   }
 
-  private stepTumble(dt: number) {
+  private stepTumble(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker;
     const t = w.tumble!;
     t.time += dt;
+    // Over in 4 s at most, or sooner on a move key once it has slowed (specs/08-player-and-carjacking.md#getting-out-at-speed).
+    const over =
+      t.time >= tumbleRules.maxTime ||
+      (t.time >= tumbleRules.earlyAfter && Math.hypot(t.velocity.x, t.velocity.z) < tumbleRules.earlySpeed && getUpKeys.some((k) => keys.has(k)));
     // A flop is always a ragdoll (see \`tumble\`), so what's left is a tuck: a ball that rolls.
-    if (t.doll) return this.stepDoll(dt, t, t.doll);
+    if (t.doll) return this.stepDoll(dt, t, t.doll, over);
     const radius = 0.42;
     let v = t.velocity.add(new V3(0, -gravity * dt, 0));
     let c = t.center.addScaled(v, dt);
@@ -6179,7 +6197,10 @@ export class Simulation {
       c = new V3(c.x, ground + radius, c.z);
       if (down > 9) this.hurt(6 * (down - 9));
       v = new V3(v.x, down > 1.5 ? down * 0.25 : 0, v.z);
-      // Ground friction: a tuck rolls on, slowing.
+    }
+    // Ground friction: a tuck rolls on, slowing. Skimming just over a slope counts as rolling on
+    // it, or the ball would hop on down a hill to the bottom.
+    if (c.y - radius <= ground + tumbleRules.contact) {
       const h = Math.hypot(v.x, v.z);
       if (h > 0) {
         const slowed = Math.max(0, h - 0.45 * gravity * dt);
@@ -6196,13 +6217,13 @@ export class Simulation {
     w.speed = Math.hypot(v.x, v.z);
     w.forward = w.side = 0;
     t.rest = onGround && v.length() < 0.6 ? t.rest + dt : 0;
-    if (t.rest > 0.9 && this.knockedOut <= 0) {
+    if ((t.rest > 0.9 || over) && this.knockedOut <= 0) {
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, y: ground, vy: 0, yaw: t.heading });
     }
   }
 
   /** A ragdoll: the jointed body tumbles, slides and settles; hard knocks to its core hurt. */
-  private stepDoll(dt: number, t: Tumble, doll: Ragdoll) {
+  private stepDoll(dt: number, t: Tumble, doll: Ragdoll, over: boolean) {
     const w = this.walker;
     const c0 = doll.center;
     const movers: DollMover[] = this.movingCircles(c0.x, c0.z)
@@ -6228,6 +6249,8 @@ export class Simulation {
     w.y = Math.max(ground, c.y - 0.9);
     w.speed = Math.hypot(t.velocity.x, t.velocity.z);
     w.forward = w.side = 0;
+    // Its time is up, or you get up: the body stops where it lies.
+    if (over && !doll.settled) doll.settle();
     t.rest = doll.settled ? t.rest + dt : 0;
     if (doll.settled && this.knockedOut <= 0)
       Object.assign(w, { tumble: null, getUp: 0, lying: t.orientation, lyingDoll: doll, y: ground, vy: 0, yaw: t.heading });

@@ -8,7 +8,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| Graphics | Low, Medium, High, Ultra (computers only) | High; Low on touch screens until you pick one |
+| Graphics | Low, Medium, High, Ultra | High; Medium on touch screens until you pick one |
 | Traffic | On, Off | On |
 | Mouse sensitivity | 25% to 250% | 100% |
 | Flying | Yoke, Mouse aim | Yoke |
@@ -33,8 +33,8 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 - Distant chunks fade in and out with the new radii as you move. The town doesn't reload.
 - Roads and buildings are built inside their radius and let go once they're 300 m beyond it, so Low keeps the town to about 1 km around you. The margin stops a chunk being rebuilt every time you cross its edge.
 - **Long roads are drawn piece by piece.** Each road is cut where it crosses from one chunk into the next, and each chunk draws only its own stretch. So a long road, a trail or a 2.4 km runway shows wherever it's inside your radius, not only near its middle or one end. The pieces meet exactly: lane dashes and the runway's centerline keep their rhythm across the cut, the runway's threshold markings are drawn once at each end, and a bridge's piers keep their 30 m spacing.
-- **Touch screens start on Low.** An iPad has far less memory than a computer, and High can use more than Safari allows one tab, so it closes the game. A device with a touch screen (it reports touch points, or its main pointer is a finger) plays on Low until you pick a level in Settings. A computer with a touch screen counts too; it can pick a higher level. Settings saved before this rule count as not picked. A computer keeps the High default.
-- **Ultra is for computers.** It is High near you, plus a [far view](35-graphics.md#ultra-everything-in-view) of the whole map out to the horizon. A touch screen doesn't list it, and settings saved on Ultra load as High on a touch screen. `?quality=ultra` works anywhere, for tests.
+- **Touch screens start on Medium.** A phone or iPad usually has less memory than a computer, and High can use more than Safari allows one tab, so it closes the game; Medium keeps the town's detail and shadows within that. A device with a touch screen (it reports touch points, or its main pointer is a finger) plays on Medium until you pick a level in Settings. A computer with a touch screen counts too. Settings saved before this rule count as not picked. A computer keeps the High default.
+- **Ultra is for any device that can take it.** It is High near you, plus a [far view](35-graphics.md#ultra-everything-in-view) of the whole map out to the horizon. Touch screens list it too, since many tablets and phones are powerful enough; it's never a touch screen's default, only picked. A pick of Ultra (or High) is kept on a touch screen like any other. `?quality=ultra` works anywhere, for tests.
 - Low also draws at most 1.25 pixels per screen point instead of 1.5. A Retina screen has 2, so the picture is a little softer, and the iPad has fewer pixels to fill each frame.
 
 ## Other settings
@@ -51,7 +51,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 ## Saving
 
 - Settings are saved in the browser's local storage and loaded at startup. If storage is blocked or holds something unreadable, the defaults are used and the game still starts.
-- The URL options `?quality=low|medium|high` and `?traffic=off` override the saved settings for that visit only and aren't saved. Tests use them.
+- The URL options `?quality=low|medium|high|ultra` and `?traffic=off` override the saved settings for that visit only and aren't saved. Tests use them.
 
 ## Acceptance checks
 
@@ -60,12 +60,12 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Check | Pass condition |
 | --- | --- |
 | Defaults and validation | With empty, broken or throwing storage, loading returns the defaults. Values out of range are clamped, unknown choices fall back to the default, and a saved and reloaded settings object comes back unchanged. |
-| Touch screens | With nothing saved, or settings saved without a picked level, a touch screen loads Low and a computer loads High. Once a level is picked in Settings, it loads on either, except that Ultra loads as High on a touch screen. `?quality=` still overrides it, Ultra included. |
+| Touch screens | With nothing saved, or settings saved without a picked level, a touch screen loads Medium and a computer loads High. Once a level is picked in Settings, it loads on either, Ultra included. `?quality=` still overrides it. |
 | Detail radius | Each level lets go of roads and buildings 300 m past its radius: 1 km on Low. Low draws at most 1.25 pixels per point, Medium and High 1.5. |
 | Roads in pieces (`scenery.test.ts`) | Every road's pieces run end to end over its whole length, each inside one chunk. Drawn piece by piece, the Bolinas Mesa runway, a long highway and a long bridge each cover the same ground as drawn whole, with the same paint, and every piece's vertices lie within its chunk (widened by the road's half-width, and by the 38 m threshold markings at a runway's ends). |
 | URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. |
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
 | Flying | Flying defaults to Yoke; saved settings without it load as Yoke, an unknown value falls back to Yoke, and Mouse aim saves and loads back. |
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
-| In the browser (e2e) | Open Settings, choose Low graphics and turn traffic off: the town has no NPCs and shadows are off. After a reload, the choices are still selected. A computer lists Ultra; a touch screen doesn't. |
+| In the browser (e2e) | Open Settings, choose Low graphics and turn traffic off: the town has no NPCs and shadows are off. After a reload, the choices are still selected. A computer and a touch screen both list Ultra; a touch screen starts on Medium. |
 | Runway in view (e2e) | On Low, standing at the north-west end of the Bolinas Mesa runway, far from its other end, the runway's chunks around you are built with their stretch of it. |

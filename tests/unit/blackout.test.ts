@@ -14,6 +14,7 @@ const spots: BlackoutSpots = {
   radio: { x: 500, z: 0 },
   camp: { x: 600, z: 0 },
   apache: { x: 700, z: 0 },
+  tourNames: ['Triceratops Flats', 'Brachiosaur Valley', 'Stegosaur Ridge'],
 };
 const make = () => {
   const state = new SharedState(blackoutState());
@@ -128,5 +129,34 @@ describe('the story’s instructions', () => {
       // Short enough to sit clear of the direction sign.
       expect(story.objective().text.length).toBeLessThanOrEqual(44);
     }
+  });
+});
+
+describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', () => {
+  it('points at the ranger post before it starts, and names every step’s place', () => {
+    const { state, story } = make();
+    expect(story.objective()).toEqual({ text: 'Start the island story at the ranger post', target: spots.ranger, label: 'Ranger post' });
+    step(story, [at(0)]);
+    story.act('start', at(0));
+    const labels: string[] = [];
+    const seen = () => labels.push(story.objective().label!);
+    seen();
+    for (const p of spots.tour) {
+      step(story, [at(p.x)]);
+      seen();
+    }
+    expect(labels).toEqual(['Triceratops Flats', 'Brachiosaur Valley', 'Stegosaur Ridge', 'Fort McDowell']);
+    for (const [stage, label] of [
+      ['radio', 'Radio mast'],
+      ['camp', 'Camp Reynolds'],
+      ['done', 'Point Blunt'],
+    ] as const) {
+      state.set('bo:stage', stage);
+      expect(story.objective().label).toBe(label);
+    }
+    state.set('bo:stage', 'generator');
+    expect(story.objective().label).toBe('Fuel can');
+    state.set('bo:fuel', true);
+    expect(story.objective().label).toBe('Generator');
   });
 });

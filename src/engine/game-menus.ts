@@ -46,8 +46,6 @@ export interface MenusSetting {
   game: Simulation;
   storage: ReturnType<typeof browserStorage>;
   settings: Settings;
-  /** Playing on a touch screen. */
-  touch: boolean;
   /** The graphics level's numbers and the flying setting, both changed here. */
   gfx: { quality: (typeof graphics)[keyof typeof graphics] };
   flightPick: { setting: Settings['flight'] };
@@ -75,7 +73,7 @@ export interface MenusSetting {
 }
 
 export function installMenus(setting: MenusSetting) {
-  const { app, device, world, layout, game, storage, settings, touch, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar } = setting;
+  const { app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar } = setting;
   const { traffic, wildlife, monsters } = town;
   const lobby = { get client() {
     return setting.client();
@@ -197,8 +195,6 @@ export function installMenus(setting: MenusSetting) {
     }
     else if (changed === 'volume') audio.volume = s.volume;
   };
-  // Ultra is for computers: a touch screen doesn't list it, unless the URL asked for it (specs/09-settings.md).
-  if (touch && settings.quality !== 'ultra') document.querySelector('#settings option[value="ultra"]')?.remove();
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
   return { labelWeather };
 }

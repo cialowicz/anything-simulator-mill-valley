@@ -1,8 +1,10 @@
-// Hal's snowplow routes on the road (specs/48-seasons.md#the-snowplow): orange arrows hovering
-// along the next stretch of the route's drive while a run is on, all pointing the way you'll drive
-// it, see-through and never snowed on.
+// Arrows on the road: orange, hovering along the next stretch of a route, all pointing the way
+// you'll drive it, see-through and never snowed on. Hal's snowplow routes
+// (specs/48-seasons.md#the-snowplow) and the island story's drives
+// (specs/45-mesozoic-mountain.md#directions).
 import { BLEND_NORMAL, Color, Entity, type AppBase, type Mesh, MeshInstance, StandardMaterial } from 'playcanvas';
 import { type PlowArrow, type PlowRoute, plowRunRules } from '../gameplay/plow-runs';
+import { arrowsAhead as routeArrowsAhead, type RouteArrow } from '../gameplay/navigation';
 import type { MillValley } from '../world/map';
 import { MeshData, type Vec3 } from '../world/lowpoly';
 import { toMesh } from './meshes';
@@ -58,10 +60,11 @@ export function arrowMesh(mesh: MeshData, a: Pick<PlowArrow, 'x' | 'z' | 'dx' | 
 
 /** The arrows to show: those from just behind `along` m to `arrowsAhead` m on. */
 export function arrowsAhead(route: PlowRoute, along: number) {
-  return route.arrows.filter((a) => a.along >= along - plowRunRules.arrowEvery / 2 && a.along <= along + plowRunRules.arrowsAhead);
+  return routeArrowsAhead(route.arrows, along, plowRunRules.arrowEvery, plowRunRules.arrowsAhead);
 }
 
-export class PlowArrows {
+/** Arrows over the road, rebuilt only when which ones are shown changes. */
+export class RouteArrows {
   private entity: Entity | null = null;
   private mesh: Mesh | null = null;
   /** Which arrows are drawn, as a key, so the mesh is rebuilt only when that changes. */
@@ -70,16 +73,17 @@ export class PlowArrows {
   constructor(
     private readonly app: AppBase,
     private readonly world: MillValley,
+    /** The entity's name, so each set of arrows can be found. */
+    private readonly name = 'Plow route arrows',
   ) {}
 
-  /** Draws `route`'s arrows along the drive ahead of `along` m; none for no route. */
-  update(route: PlowRoute | null, along: number) {
-    const arrows = route ? arrowsAhead(route, along) : [];
-    const key = route && arrows.length ? `${route.id}:${route.par}:${arrows[0].along}:${arrows.length}` : '';
+  /** Draws `arrows`, known by `route` (which route they're on): none for an empty list. */
+  show(route: string, arrows: readonly RouteArrow[]) {
+    const key = arrows.length ? `${route}:${arrows[0].along}:${arrows.length}` : '';
     if (key !== this.shown) this.build(arrows, key);
   }
 
-  private build(arrows: readonly PlowArrow[], key: string) {
+  private build(arrows: readonly RouteArrow[], key: string) {
     this.shown = key;
     if (this.entity) {
       this.entity.destroy();
@@ -92,8 +96,16 @@ export class PlowArrows {
     const t = this.world.terrain;
     for (const a of arrows) arrowMesh(data, a, (x, z) => t.heightAt(x, z) + this.world.roadRaise(x, z));
     this.mesh = toMesh(this.app.graphicsDevice, data);
-    this.entity = new Entity('Plow route arrows');
+    this.entity = new Entity(this.name);
     this.entity.addComponent('render', { meshInstances: [new MeshInstance(this.mesh, arrowMaterial())], castShadows: false, receiveShadows: false });
     this.app.root.addChild(this.entity);
+  }
+}
+
+/** Hal's plow route's arrows along the drive (specs/48-seasons.md#the-snowplow). */
+export class PlowArrows extends RouteArrows {
+  /** Draws `route`'s arrows along the drive ahead of `along` m; none for no route. */
+  update(route: PlowRoute | null, along: number) {
+    this.show(route ? `${route.id}:${route.par}` : '', route ? arrowsAhead(route, along) : []);
   }
 }

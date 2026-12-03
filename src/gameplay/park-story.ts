@@ -35,6 +35,7 @@ export function parkStorySpots(park: MesozoicPark): BlackoutSpots {
     ranger,
     // Triceratops Flats, Brachiosaur Valley, then Stegosaur Ridge.
     tour: tourStops.map(({ hut }) => ({ x: park.huts[hut].x, z: park.huts[hut].z })),
+    tourNames: tourStops.map(({ paddock }) => park.paddocks[paddock].name),
     // Beside Fort McDowell's hut door.
     fuel: { x: hut.x - Math.sin(hut.yaw) * 2.6 + Math.cos(hut.yaw) * 1.4, z: hut.z - Math.cos(hut.yaw) * 2.6 - Math.sin(hut.yaw) * 1.4 },
     generator,

@@ -18,7 +18,8 @@ Bodies fall like bodies now. Anyone knocked over (you, townspeople, police offic
 
 ## You
 
-- Bailing out or falling off a bike above 11 m/s, and being hit by a car, make you a rag doll. Between 4 and 11 m/s it's still a tuck and roll.
+- Bailing out or falling off a bike or horse faster than 4 m/s, and being hit by a car, make you a rag doll. There's no tuck and roll for any of them now: on a hill the rolling ball didn't stop until the bottom.
+- **Your tumble is short.** It ends within 4 s, even on a steep slope, and after its first second, once you've slowed under 2 m/s, a move key or Space gets you up at once ([getting up sooner](08-player-and-carjacking.md#getting-out-at-speed)). Townspeople keep the 7 s limit.
 - **Any car or truck faster than 3 m/s that hits you on foot knocks you down as a rag doll**, not a tuck and roll, at any speed. Damage is unchanged (0.45 × speed²).
 - Damage while tumbling is unchanged: landing faster than 9 m/s, or a wall faster than 6 m/s, costs 6 × (speed − limit). Only hits to the pelvis, chest and head count, not a flung hand.
 - The camera follows the pelvis.
@@ -63,7 +64,7 @@ These are unit tests in `tests/unit/ragdoll.test.ts`, `tests/unit/player.test.ts
 | Cars shove it | A car circle moving through a settled doll pushes every point at or above the car's floor out of the circle. Limbs flat on the road pass under it. |
 | Joint limits | A foot never comes closer to its hip than 40% of the leg's length, and drawn knees bend only forward and elbows only backward. |
 | Pose round trip | Points made from a known pose and turned back into joint angles put the elbows, hands, knees, feet and head within 2 cm of where they started. |
-| Your ragdoll | A car hit at 5 m/s knocks you down as a rag doll, not a tuck. A bail-out at 20 m/s ragdolls and the doll settles; you get up after waking. A doll thrown at a wall stays outside it. |
+| Your ragdoll | A car hit at 5 m/s knocks you down as a rag doll, not a tuck. A bail-out at 8 m/s or 20 m/s ragdolls and the doll settles; you get up after waking. On a slope you're up within 5 s. A doll thrown at a wall stays outside it. |
 | People dodge what they see | A car at 10 m/s coming at a person from in front: they jump aside and aren't hit. |
 | People get hit | A car at 20 m/s from behind a person who takes 0.5 s to react knocks them down as a rag doll. They cry out once, an offense is reported, you hear a thump, and the car loses a little speed. A car at 2 m/s shoves them aside without knocking them down. |
 | NPC cars hit people | An NPC car moving at 8 m/s overlapping a person knocks them down. |

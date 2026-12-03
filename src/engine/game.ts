@@ -80,7 +80,8 @@ import { Fires } from '../gameplay/fires';
 import { FireRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
-import { findRoute } from '../gameplay/navigation';
+import { arrowsAhead, findRoute, routeArrows, type Route, type RouteArrow } from '../gameplay/navigation';
+import { RouteArrows } from './plow-arrows';
 import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
 import { JetpackRenderer } from './jetpack-actors';
@@ -116,7 +117,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const storage = browserStorage();
   /** Seconds of frames drawn, paused or not. */
   const ticks = { elapsed: 0 };
-  // A touch screen means a tablet or phone, which starts on Low (specs/09-settings.md). Touch
+  // A touch screen means a tablet or phone, which starts on Medium (specs/09-settings.md). Touch
   // points count too: an iPad that supports the Apple Pencil can report a fine pointer.
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
   const settings = loadSettings(storage, location.search, { touch });
@@ -766,7 +767,20 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, touch, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar, client: () => lobby.client });
+  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar, client: () => lobby.client });
+
+  // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
+  // laid once along each route the directions find, and the stretch ahead shown.
+  const storyArrows = new RouteArrows(app, world, 'Story route arrows');
+  const laid = new WeakMap<Route, { id: number; arrows: RouteArrow[] }>();
+  let routesLaid = 0;
+  const showStoryArrows = () => {
+    const drive = hud.roadArrows();
+    if (!drive) return storyArrows.show('', []);
+    let l = laid.get(drive.route);
+    if (!l) laid.set(drive.route, (l = { id: ++routesLaid, arrows: routeArrows(drive.route) }));
+    storyArrows.show(String(l.id), arrowsAhead(l.arrows, drive.along));
+  };
 
   let played = false,
     hudTime = 0,
@@ -1077,6 +1091,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     hudTime += dt;
     if (hudTime >= 0.07) {
       hud.text();
+      showStoryArrows();
       hudTime = 0;
     }
   }

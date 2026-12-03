@@ -4,7 +4,7 @@
 // the ones everyone sees (`PlowedRoads`).
 import type { Edge, Point } from '../world/map';
 import { Kind } from '../world/map';
-import { drivingLegs, Heap, type Leg, type Route, routeBetween, routeOfLegs } from './navigation';
+import { drivingLegs, Heap, type Leg, type Route, type RouteArrow, routeArrows, routeBetween, routeOfLegs } from './navigation';
 import { saveKeys } from './saves';
 
 export const plowRunRules = {
@@ -67,11 +67,7 @@ export const plowRouteDefs: PlowRouteDef[] = [
 ];
 
 /** An arrow on the road: where it lies, the unit way you drive there, and how far along the drive. */
-export interface PlowArrow extends Point {
-  dx: number;
-  dz: number;
-  along: number;
-}
+export type PlowArrow = RouteArrow;
 
 /** A point of the drive every `sample` m: the way along it, how far, and whether it's a street to clear (or a crossing between them). */
 export interface PlowSample extends PlowArrow {
@@ -221,7 +217,6 @@ export function plowRoute(def: PlowRouteDef, network: { nodes: Point[]; edges: E
     }
   }
   const samples: PlowSample[] = [];
-  const arrows: PlowArrow[] = [];
   let length = 0;
   for (let i = 1; i < path.points.length; i++) {
     const a = path.points[i - 1],
@@ -236,14 +231,13 @@ export function plowRoute(def: PlowRouteDef, network: { nodes: Point[]; edges: E
     if (clear) length += l;
     const pointAt = (d: number) => ({ x: a.x + dx * (d - from), z: a.z + dz * (d - from), dx, dz, along: d });
     for (let d = Math.ceil(from / r.sample - 1e-9) * r.sample || 0; d < to - 1e-9; d += r.sample) samples.push({ ...pointAt(d), clear });
-    for (let d = Math.ceil((from - r.arrowEvery / 2) / r.arrowEvery - 1e-9) * r.arrowEvery + r.arrowEvery / 2; d < to - 1e-9; d += r.arrowEvery) arrows.push(pointAt(d));
   }
   return {
     ...def,
     points: samples.filter((p) => p.clear).map((p) => ({ x: p.x, z: p.z })),
     path,
     samples,
-    arrows,
+    arrows: routeArrows(path, r.arrowEvery),
     length,
     par: Math.round(path.length / r.parSpeed + r.parStart),
   };

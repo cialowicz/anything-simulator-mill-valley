@@ -332,6 +332,9 @@
   - The game's startup code is split by feature: winter, sound, weapons, multiplayer, the menus and your character each install themselves from their own file (`src/engine/game-*.ts`), and `game.ts` is down from 2,681 lines to about 1,060.
   - [The start menu](specs/41-menus.md#next-to-play) is titled Anything Simulator, Mill Valley, CA, and is smaller. Start at, Your car and a Summer/Winter toggle sit beside Play, and [how to play](specs/41-menus.md#how-to-play) (the story, jobs or just explore) is offered on every start.
   - [The Activities tab](specs/46-activities-tab.md) lists winter's rows only in winter, each marked with a ❄, and Santa's locked delivery rounds have no Go.
+  - [Touch screens](specs/09-settings.md#graphics-levels) start on Medium graphics instead of Low, and list Ultra too, keeping it once picked.
+  - [Mesozoic Mountain's directions](specs/45-mesozoic-mountain.md#directions): the ranger post is the objective before the story, each step is named on the sign and objective, and orange arrows lie on the road ahead of you while you drive to it.
+  - [Bailing out](specs/08-player-and-carjacking.md#getting-out-at-speed) or being thrown off a bike or horse is always a rag doll (the tuck and roll rolled on to the bottom of a hill), the tumble ends within 4 s even on a steep slope, and a move key gets you up once it has slowed.
 
 ## In progress
 

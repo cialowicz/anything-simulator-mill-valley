@@ -273,22 +273,26 @@ export class ParkScene {
     return { stage: this.get('bo:stage') as string, objective: this.story.story.objective().text, apache: this.get('park:apache') as boolean };
   }
 
+  /**
+   * The island's objective, its place named and with arrows on the road to it
+   * (specs/45-mesozoic-mountain.md#directions): before the story, on the island, the ranger post.
+   */
   objective() {
-    if (!this.on) return null;
     const o = this.story.story.objective();
     const at = this.sim.active;
+    if (!this.on) return this.get('bo:stage') === 'off' && onIsland(at.x, at.z) && o.target ? { text: o.text, target: { ...o.target, label: o.label ?? 'Story' }, arrows: true } : null;
     // On the tour, Jamie and Officer Brooks wait to be picked up at Triceratops Flats.
     const mask = this.get('bo:tour') as number;
     const seen = this.story.story.spots.tour.filter((_, i) => mask & (1 << i));
     const wanted = this.extras.wanted(this.get('bo:stage') as string, at, seen);
-    if (wanted) return { text: wanted, target: { x: this.extras.visitor.x, z: this.extras.visitor.z, label: 'Jamie' } };
+    if (wanted) return { text: wanted, target: { x: this.extras.visitor.x, z: this.extras.visitor.z, label: 'Jamie' }, arrows: true };
     // Rounding up: the nearest stray's own pen, at the fence.
     const goal = this.get('bo:stage') === 'roundup' ? this.story.goal(at) : null;
-    if (goal) return goal;
+    if (goal) return { ...goal, arrows: true };
     const target = o.target;
     // The generator's work is done on foot.
     const text = this.get('bo:stage') === 'generator' && this.sim.mode !== 'foot' ? `Get out (E). ${o.text}` : o.text;
-    return { text, target: target ? { ...target, label: 'Story' } : null };
+    return { text, target: target ? { ...target, label: o.label ?? 'Story' } : null, arrows: true };
   }
 
   /** The motion tracker: dinosaurs on the move near you, while the story runs. */
