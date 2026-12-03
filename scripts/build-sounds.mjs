@@ -48,7 +48,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readWav, writeWav } from './wav.mjs';
+import { readWav, trimTail, writeWav } from './wav.mjs';
 
 const guns = 'Prepared SFX Library';
 const gun = 32000;
@@ -477,6 +477,8 @@ try {
       execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.radio.src), static_]);
       sound = radioCall(samples, readWav(readFileSync(static_)).samples, rate, s.at, s.length, s.radio.at);
     } else sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade);
+    // A one-shot or song ends where it falls silent, not after (a loop must keep its length).
+    if (!s.loop) sound = trimTail(sound, s.rate);
     const wav = writeWav(sound, s.rate);
     writeFileSync(new URL(`../sound-masters/${s.out}.wav`, import.meta.url), wav);
     total += wav.length;
