@@ -123,6 +123,39 @@ describe('winter weather', () => {
     expect(w.falls).toBe('hail');
   });
 
+  // Hal's plow runs are always in a snowstorm (specs/48-seasons.md#the-snowplow): this player's own.
+  it('snows as hard as it can for a plow run, over any weather, without touching the schedule or the town’s snow', () => {
+    const w = new Weather(5),
+      plain = new Weather(5);
+    w.season = plain.season = 'winter';
+    for (const setting of ['clear', 'stormy', 'changing'] as WeatherSetting[]) {
+      w.setting = plain.setting = setting;
+      w.plowStorm = 1;
+      w.update(30);
+      plain.update(30);
+      expect(w.kind).toBe('snowy');
+      expect(w.snow).toBeCloseTo(1, 6);
+      expect(w.hail).toBeCloseTo(0, 6);
+      expect(w.wind).toBeCloseTo(8, 6);
+      expect(w.haze).toBeCloseTo(0.75, 6);
+      expect(w.falls).toBe('snow');
+      expect(w.snowDepth(30)).toBe(plain.snowDepth(30));
+      expect(w.sinceSnow(30)).toBe(plain.sinceSnow(30));
+      expect(w.snowfall(20, 30)).toBe(plain.snowfall(20, 30));
+    }
+    // Halfway in, halfway there.
+    w.setting = 'clear';
+    w.plowStorm = 0.5;
+    w.update(30);
+    expect(w.snow).toBeCloseTo(0.5, 6);
+    // Summer ignores it.
+    w.season = 'summer';
+    w.plowStorm = 1;
+    w.update(30);
+    expect(w.snow).toBe(0);
+    expect(w.kind).toBe('clear');
+  });
+
   it('agrees on two devices with the same game hours, whatever each saw before', () => {
     const a = new Weather(31),
       b = new Weather(31);

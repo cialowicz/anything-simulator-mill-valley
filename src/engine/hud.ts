@@ -16,7 +16,7 @@ import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
-import { Navigator } from '../gameplay/navigation';
+import { Navigator, type Route } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { turretWeapons } from '../gameplay/turrets';
@@ -113,12 +113,24 @@ export function createHud(
   let arrivedAt = -Infinity;
   let onArrive: () => void = () => {};
   let flightTarget: { x: number; z: number; label: string } | null = null;
+  /** The objective's own way to follow, and the rest of its route to trace on the maps, this frame. */
+  let goalWay: Route | null = null,
+    goalTrace: { x: number; z: number }[] | null = null;
   const self = {
     threats: (): { x: number; z: number }[] => [],
     /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
     dropReady: (): boolean => false,
-    /** The story's objective, when there is one. */
-    objective: (): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null => null,
+    /**
+     * The story's objective, when there is one. `way`, if given, is the road to follow from here
+     * (its turns called and drawn as the route) instead of the shortest to the target, and
+     * `trace` more of the way to draw on the maps.
+     */
+    objective: (): {
+      text: string;
+      target: { x: number; z: number; label: string; radius?: number } | null;
+      way?: Route;
+      trace?: { x: number; z: number }[];
+    } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
     /** Who rides with you (specs/08-player-and-carjacking.md#whos-aboard). */
@@ -227,6 +239,7 @@ export function createHud(
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
+    goalWay = goalTrace = null;
     if (plane) {
       const entry = c!;
       // Floatplanes take off from and land on the water, and steer with water rudders.
@@ -268,6 +281,8 @@ export function createHud(
       const o = self.objective()!;
       objective = o.text;
       target = o.target;
+      goalWay = o.way ?? null;
+      goalTrace = o.trace ?? null;
       if (!target) {
         // Free roam after the story: point at the nearest vehicle when on foot.
         let best = Infinity;
@@ -558,8 +573,16 @@ export function createHud(
       sign.hidden = true;
       return;
     }
+    // The objective's own way, followed as given: its turns, and straight on between them.
+    if (choice === 'auto' && goalWay && !flying) {
+      nav.follow(goalWay, dest.label);
+      nav.update(p, driving ? 'drive' : 'walk', game.time);
+      const m = nav.instruction;
+      if (!m || m.arrow === '⚑') return show('↑', 'Straight on', '');
+      return show(m.arrow, m.text, m.distance > 0 ? distanceText(m.distance) : '');
+    }
     const d = nav.destination;
-    if (!d || Math.hypot(d.x - dest.x, d.z - dest.z) > 5) nav.setDestination(dest, dest.label);
+    if (!d || nav.followed || Math.hypot(d.x - dest.x, d.z - dest.z) > 5) nav.setDestination(dest, dest.label);
     if (flying) {
       flightTarget = dest;
       const dist = Math.hypot(dest.x - p.x, dest.z - p.z);
@@ -585,6 +608,15 @@ export function createHud(
   function drawRoute(context: CanvasRenderingContext2D, scale: number, flying: boolean, p: { x: number; z: number }) {
     context.lineCap = 'round';
     context.lineJoin = 'round';
+    // The rest of the objective's route, under the way ahead.
+    if (goalTrace && goalTrace.length > 1 && !flying) {
+      context.strokeStyle = 'rgba(240, 122, 24, 0.85)';
+      context.lineWidth = 2.4 / scale;
+      context.setLineDash([]);
+      context.beginPath();
+      goalTrace.forEach((q, i) => (i ? context.lineTo(px(q.x), pz(q.z)) : context.moveTo(px(q.x), pz(q.z))));
+      context.stroke();
+    }
     context.strokeStyle = '#33d6ff';
     context.lineWidth = 3.2 / scale;
     context.setLineDash([]);

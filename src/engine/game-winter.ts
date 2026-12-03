@@ -26,7 +26,7 @@ import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/ai
 import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
 import { type IceField, iceFor, IceWatch, type OnIce } from '../gameplay/ice';
 import { PlowArrows } from './plow-arrows';
-import { loadPlowBests, type PlowRoute, plowRoute, plowRouteDefs, plowRunRules, PlowTry } from '../gameplay/plow-runs';
+import { loadPlowBests, plowRoute, plowRouteDefs, plowRunRules, plowStormRules, PlowTry } from '../gameplay/plow-runs';
 import { plowBatch, type PlowStroke } from '../net/protocol';
 import { PlowedRoads, type RoadCell, roadSnow, type RoadWeather } from '../gameplay/snow-roads';
 import { SantaRenderer } from './santa-actors';
@@ -99,16 +99,21 @@ export function installWinter(setting: WinterSetting) {
   // Snow, slush and ice under wheels and feet in winter (none while the town's snow is 0): the
   // roads by their own rule, with plowed cells kept (specs/48-seasons.md#snow-on-the-roads).
   const plowed = new PlowedRoads();
+  /** When the plow run's storm began (game hours), while it lasts: the cells plowed since stay clear until it's over. */
+  let stormFrom: number | null = null;
+  /** Fresh snow the plow run's storm lays on the roads and the ground now (cm). */
+  const stormSnow = () => (clock.season === 'winter' ? plowStormRules.deep * weather.plowStorm : 0);
   /** Snow fallen since each plowed time, worked out once per hundredth of a game hour. */
   let snowSinceCache = { hours: -1, by: new Map<number, number>() };
   const snowSince = (at: number) => {
+    if (stormFrom !== null && at >= stormFrom) return 0;
     const hours = Math.floor(weatherClock.hours * 100) / 100;
     if (snowSinceCache.hours !== hours) snowSinceCache = { hours, by: new Map() };
     let v = snowSinceCache.by.get(at);
     if (v === undefined) snowSinceCache.by.set(at, (v = weather.snowfall(at, hours)));
     return v;
   };
-  const roadWeather: RoadWeather = { town: 0, falling: 0, since: 48, hour: 12 };
+  const roadWeather: RoadWeather = { town: 0, falling: 0, since: 48, hour: 12, deep: 0 };
   let creekIce: CreekIce | null = null;
   world.snowAt = (x, z, surface) => {
     if (world.snow <= 0) return null;
@@ -129,7 +134,7 @@ export function installWinter(setting: WinterSetting) {
     }
     // Frozen creeks are ice underfoot and under wheels (worked out the first time winter asks).
     if (surface !== 'water' && (creekIce ??= new CreekIce(world.streams, world.terrain)).at(x, z)) return { condition: 'ice', depth: 0 };
-    return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail);
+    return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail, roadWeather.deep);
   };
   let bayIce: IceField | null = null,
     iceWatch: IceWatch | null = null,
@@ -185,9 +190,19 @@ export function installWinter(setting: WinterSetting) {
   const litHouses = () => world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
   /** The round being flown. */
   let roundDef: RoundDef | null = null;
-  // Hal's snowplow routes, worked out the first time he's asked.
-  let plowRoutes: PlowRoute[] | null = null;
+  // Hal's snowplow routes, each driven from wherever the plow is when he's asked.
   let plowTry: PlowTry | null = null;
+  const plowTruck = () => game.vehicles.find((e) => e.model === 'plow') ?? null;
+  const plowedAt = (x: number, z: number) => !!plowed.at(x, z);
+  /** The unit way the plow faces, on the ground. */
+  const plowFacing = (truck: NonNullable<ReturnType<typeof plowTruck>>) => {
+    const b = truck.physics.body.position;
+    const ahead = truck.physics.toWorld(new V3(0, 0, -1));
+    const fx = ahead.x - b.x,
+      fz = ahead.z - b.z;
+    const f = Math.hypot(fx, fz);
+    return f > 1e-3 ? { x: fx / f, z: fz / f } : null;
+  };
   const plowBests = loadPlowBests(storage);
   const plowArrows = new PlowArrows(app, world);
   // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
@@ -234,10 +249,15 @@ export function installWinter(setting: WinterSetting) {
       return {
         label: 'Talk to Hal',
         run: () => {
-          plowRoutes ??= plowRouteDefs.map((d) => plowRoute(d, world.edges));
-          const route = plowRoutes.find((r) => (plowBests[r.id] ?? 0) < 90) ?? plowRoutes[0];
+          const def = plowRouteDefs.find((d) => (plowBests[d.id] ?? 0) < 90) ?? plowRouteDefs[0];
+          const truck = plowTruck();
+          const at = truck?.physics.body.position ?? plowAt ?? w;
+          const route = plowRoute(def, world, { x: at.x, z: at.z }, truck ? plowFacing(truck) : null);
           plowTry = new PlowTry(route);
-          game.message(`Hal: ${route.name}! Take the plow and clear those streets. Par is ${Math.round(route.par / 60)} minutes. Follow the orange arrows: they go as you clear them.`, 7);
+          // Always in a snowstorm, with the streets snowed over (specs/48-seasons.md#the-snowplow).
+          plowed.forgetBefore(weatherClock.hours);
+          stormFrom = weatherClock.hours;
+          game.message(`Hal: ${route.name}! It's really coming down. Take the plow and clear those streets: follow the orange arrows. Par is ${Math.round(route.par / 60)} minutes.`, 7);
         },
       };
     // Ready, after sunset: Santa sends you up with the presents, on the next round he has.
@@ -265,9 +285,24 @@ export function installWinter(setting: WinterSetting) {
   /** The next gate on a ski run, or its finish; or the nearest street left to plow. */
   const skiObjective = () => {
     if (plowTry) {
+      const t = plowTry;
+      const head = `${t.route.name}: ${Math.round(t.cleared * 100)}% cleared`;
+      // Off the plow: take it.
+      const truck = plowTruck();
+      if (!truck || game.mode !== truck.id) {
+        const b = truck?.physics.body.position;
+        return { text: `${head} · get in the plow`, target: b ? { x: b.x, z: b.z, label: 'Plow' } : null };
+      }
+      // Away from the drive: back to where the guide has you.
       const at = game.active;
-      const p = plowTry.next(at, (x, z) => !!plowed.at(x, z));
-      return p ? { text: `${plowTry.route.name}: ${Math.round(plowTry.cleared * 100)}% cleared`, target: { x: p.x, z: p.z, label: 'Plow here' } } : null;
+      const s = t.route.samples[t.cursor];
+      if (!t.through && s && Math.hypot(s.x - at.x, s.z - at.z) > plowRunRules.onRoute) return { text: `${head} · drive to the route`, target: { x: s.x, z: s.z, label: 'Route' } };
+      const p = t.target(at, plowedAt);
+      if (!p) return { text: head, target: null };
+      // Through the drive with spots left: the nearest of them, routed there as to any place.
+      if (t.through) return { text: `${head} · a few spots left`, target: { x: p.x, z: p.z, label: 'Plow here' } };
+      // On it: the directions follow the drive, and the maps trace the rest of it.
+      return { text: `${head} · follow the arrows`, target: { x: p.x, z: p.z, label: 'Plow here' }, way: t.way(), trace: t.rest() };
     }
     if (!skiTry) return null;
     const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
@@ -292,8 +327,10 @@ export function installWinter(setting: WinterSetting) {
   const frameSnow = (dt: number) => {
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherClock.hours * 100) / 100);
-    setSnow(world.snow, settings.quality !== 'low');
-    Object.assign(roadWeather, { town: world.snow, falling: weather.snow + weather.hail, since: weather.sinceSnow(weatherClock.hours), hour: clock.hour });
+    // A plow run's storm lays fresh snow over the roads and the ground (specs/48-seasons.md#the-snowplow).
+    const deep = world.snow > 0 ? stormSnow() : 0;
+    setSnow(world.snow, settings.quality !== 'low', deep);
+    Object.assign(roadWeather, { town: world.snow, falling: weather.snow + weather.hail, since: weather.sinceSnow(weatherClock.hours), hour: clock.hour, deep });
     if (world.snow <= 0) plowed.clear();
     else {
       roadLook.weather(roadWeather.falling, roadWeather.since, roadWeather.hour);
@@ -454,10 +491,23 @@ export function installWinter(setting: WinterSetting) {
       }
     }
     santaActors.update(dt, clock.season, camera.getPosition(), game.vehicles.some((e) => e.id === 'sleigh'), round);
+    // The plow run's storm comes in with the run and eases out after it; then the streets it cleared refill from then.
+    if (!winter) weather.plowStorm = 0;
+    else if (!game.paused) weather.plowStorm = Math.max(0, Math.min(1, weather.plowStorm + (plowTry ? dt / plowStormRules.in : -dt / plowStormRules.out)));
+    if (stormFrom !== null && !plowTry && weather.plowStorm <= 0) {
+      plowed.restamp(stormFrom, weatherClock.hours);
+      stormFrom = null;
+    }
     if (plowTry && !game.paused) {
       if (!winter) plowTry = null;
       else {
-        plowTry.step(dt, (x, z) => !!plowed.at(x, z));
+        // The guide follows the plow along the drive, the way it's facing.
+        const truck = plowTruck();
+        if (truck && game.mode === truck.id) {
+          const b = truck.physics.body.position;
+          plowTry.guide({ x: b.x, z: b.z }, plowFacing(truck), plowedAt);
+        }
+        plowTry.step(dt, plowedAt);
         if (plowTry.done) {
           const score = plowTry.score();
           plowBests[plowTry.route.id] = Math.max(plowBests[plowTry.route.id] ?? 0, score);
@@ -472,7 +522,7 @@ export function installWinter(setting: WinterSetting) {
         }
       }
     }
-    plowArrows.update(dt, plowTry?.route ?? null, (x, z) => !!plowed.at(x, z));
+    plowArrows.update(plowTry?.route ?? null, plowTry?.along ?? 0);
     if (winter && !skiRuns) {
       skiRuns = traceRuns(world, (x, z, r) => forest.clutter(x, z, r));
       // Packed snow down each run, to its foot through the town's dusting.

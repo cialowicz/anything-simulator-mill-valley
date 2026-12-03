@@ -189,7 +189,8 @@ vec3 snowOn(vec3 albedo) {
   #endif`
       : 'float share = snowShapeShare(vPositionW.y, n);'
   }
-  float depth = share * uSnow.x;
+  // A plow run's storm lays at least uSnow.z cm everywhere (specs/48-seasons.md#the-snowplow).
+  float depth = max(share * uSnow.x, uSnow.z);
   // Upward faces only: ground, roofs under 45°, the tops of crowns, hoods.
   float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
   // Under about 10 cm it lies in patches with the ground showing through.
@@ -210,12 +211,16 @@ vec3 snowOn(vec3 albedo) {
   // Plowed, or low and drained: wet, dark asphalt.
   vec3 wet = albedo * 0.62;
   if (plowed > 0.5) return wet;
-  if (share < ${roadSnowRules.low.toFixed(3)}) {
-    if (share <= 0.0) return albedo;
-    if (shaded && night && since < 24.0) return mix(albedo, vec3(0.15, 0.17, 0.21), 0.85);
-    return (falling > 0.1 || since < ${roadSnowRules.drain.toFixed(1)}) ? mix(albedo, vec3(0.34, 0.34, 0.35), 0.65) : wet;
+  // A plow run's storm: fresh snow on every road, low ones too.
+  bool deep = uSnow.z >= 2.0;
+  if (!deep) {
+    if (share < ${roadSnowRules.low.toFixed(3)}) {
+      if (share <= 0.0) return albedo;
+      if (shaded && night && since < 24.0) return mix(albedo, vec3(0.15, 0.17, 0.21), 0.85);
+      return (falling > 0.1 || since < ${roadSnowRules.drain.toFixed(1)}) ? mix(albedo, vec3(0.34, 0.34, 0.35), 0.65) : wet;
+    }
+    if (depth < 2.0) return wet;
   }
-  if (depth < 2.0) return wet;
   // Banked along a plowed swath: the snow the blade pushed aside, piled bright beside it.
   if (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
     float t = 1.0 / 512.0;
@@ -223,7 +228,7 @@ vec3 snowOn(vec3 albedo) {
     if (beside > 0.5) return mix(albedo, vec3(0.93, 0.95, 0.99), 0.96);
   }
   // Fresh snow while it snows and until traffic packs it; packed snow, grey-white with the asphalt in the wheel tracks.
-  if (falling > 0.1 || since < ${roadSnowRules.busyPack.toFixed(1)}) return mix(albedo, vec3(0.84, 0.87, 0.92), 0.9 * thin);
+  if (deep || falling > 0.1 || since < ${roadSnowRules.busyPack.toFixed(1)}) return mix(albedo, vec3(0.84, 0.87, 0.92), 0.9 * thin);
   if (shaded) return night ? mix(albedo, vec3(0.15, 0.17, 0.21), 0.85) : mix(albedo, vec3(0.34, 0.34, 0.35), 0.65);
   float tracks = 0.75 + 0.25 * snowNoise(vPositionW.xz * vec2(0.9, 0.25));
   return mix(albedo, vec3(0.6, 0.62, 0.65), 0.8 * tracks);`
@@ -241,15 +246,19 @@ ${albedo}
 `;
 }
 
-/** Feeds the town's snow to the shaders: cm at share 1 (0 for none), and whether thin snow lies in patches. */
+/**
+ * Feeds the town's snow to the shaders: cm at share 1 (0 for none), whether thin snow lies in
+ * patches, and the least that lies anywhere (cm, a plow run's storm).
+ */
 export function useSnow(app: AppBase) {
   const snow = app.graphicsDevice.scope.resolve('uSnow');
   const value = new Float32Array(4);
   snow.setValue(value);
-  return (depth: number, patches: boolean) => {
-    if (value[0] === depth && value[1] === (patches ? 1 : 0)) return;
+  return (depth: number, patches: boolean, floor = 0) => {
+    if (value[0] === depth && value[1] === (patches ? 1 : 0) && value[2] === floor) return;
     value[0] = depth;
     value[1] = patches ? 1 : 0;
+    value[2] = floor;
     snow.setValue(value);
   };
 }

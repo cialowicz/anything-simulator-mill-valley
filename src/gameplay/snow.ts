@@ -164,15 +164,18 @@ export const snowGround = {
 
 /**
  * Snow, slush or ice under a wheel or a foot on `surface` at (x, z), for the town's snow (cm at
- * share 1) and how hard it's snowing or hailing now (0–1); null for bare ground. Phase 1's rule for
+ * share 1) and how hard it's snowing or hailing now (0–1), and at least `floor` cm (a plow run's
+ * storm); null for bare ground. Phase 1's rule for
  * the roads; specs/48-seasons.md#snow-on-the-roads adds packing, black ice and plowing on top.
  */
-export function snowUnder(t: Terrain, x: number, z: number, surface: Surface, townSnow: number, falling: number): Snow | null {
+export function snowUnder(t: Terrain, x: number, z: number, surface: Surface, townSnow: number, falling: number, floor = 0): Snow | null {
   if (townSnow <= 0 || surface === 'water') return null;
   const g = snowGround;
   const share = snowShare(t, x, z);
-  const cm = share * townSnow;
+  // A plow run's storm lays at least `floor` cm everywhere (specs/48-seasons.md#the-snowplow).
+  const cm = Math.max(share * townSnow, floor);
   if (surface === 'pavement') {
+    if (floor >= g.packedFrom) return { condition: 'powder', depth: cm / 100 };
     if (share < g.lowRoad) return share > 0 && falling > 0.1 ? { condition: 'slush', depth: cm / 100 } : null;
     return cm >= g.packedFrom ? { condition: 'packed', depth: Math.min(cm, g.roadPacked) / 100 } : null;
   }
