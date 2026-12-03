@@ -461,6 +461,15 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   expect(ultra.post).toBe(true);
   expect(ultra.painted).toBeGreaterThan(100);
   expect(ultra.blocks).toBeGreaterThan(40);
+  // The sky dome is the backdrop: drawn in the sky layer, after the land, and leaving no depth.
+  // Out at 38 km a depth step is about 300 m, and the haze band in front of it lost to it in
+  // places, showing the dome through the haze as flickering shards.
+  const dome = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Ultra }).simulator;
+    const render = (app.root.findByName('Sky') as import('playcanvas').Entity).render!;
+    return { layers: render.layers.map((id) => app.scene.layers.getLayerById(id)?.name), depthWrite: render.meshInstances[0].material?.depthWrite };
+  });
+  expect(dome).toEqual({ layers: ['Skybox'], depthWrite: false });
   await page.screenshot({ path: info.outputPath('ultra-from-mt-tam.png') });
   expect(errors).toEqual([]);
 
