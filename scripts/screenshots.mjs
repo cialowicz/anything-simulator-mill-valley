@@ -2,6 +2,7 @@
 //
 //   npm run screenshots              every shot
 //   npm run screenshots -- fly dive  just these shots
+//   SHOTS_URL=http://127.0.0.1:4173/ npm run screenshots -- fly   against a build already served
 //
 // Builds the game into a temporary folder, serves it with `vite preview` on a free port, and
 // stages each scene in a headed Chromium through the page's `window.simulator` debug hook:
@@ -75,6 +76,12 @@ async function travel(page, place) {
   await page.getByRole('button', { name: place }).click();
   await page.getByRole('button', { name: 'Resume' }).click().catch(() => {});
   await wait(page, 800);
+}
+
+/** Picks winter with the start menu's Season toggle beside Play. */
+async function winter(page) {
+  await page.getByRole('radiogroup', { name: 'Season' }).getByText(/winter/i).click();
+  await wait(page, 500);
 }
 
 /** Holds the time of day (in hours) and sets the weather. */
@@ -187,6 +194,57 @@ async function followCam(page, follow) {
   });
 }
 
+/**
+ * A cinematic chase camera on `subject` (a vehicle's id, 'walker', 'horse' for the one you ride, or 'dino:rex' and the like), set in its own frame:
+ * `yaw` swings round from straight behind (positive to its right), `rise` lifts the eye
+ * (radians above level), `range` is how far back, and the camera looks `ahead` meters in
+ * front of it and `lift` meters up, so it can look down past it at the town or a target.
+ */
+async function orbitCam(page, subject, { yaw = 0, rise = 0.3, range = 12, ahead = 10, lift = 0 } = {}) {
+  await page.evaluate(`window.shotOrbit = ${JSON.stringify({ subject, yaw, rise, range, ahead, lift })}`);
+  await followCam(
+    page,
+    `() => {
+      const o = window.shotOrbit, { game } = window.simulator;
+      let x, y, z, heading;
+      if (o.subject === 'walker') {
+        const w = game.walker;
+        ({ x, y, z } = w);
+        y += 1.2;
+        heading = w.yaw;
+      } else if (o.subject === 'horse') {
+        const r = game.horses.riding;
+        ({ x, z } = r);
+        y = (r.y ?? window.simulator.world.ground(x, z, 1e4).y) + 1.4;
+        heading = r.yaw;
+      } else if (o.subject.startsWith('dino:')) {
+        const d = game.dinos.dinos.find((d) => d.species === o.subject.slice(5));
+        ({ x, y, z } = d);
+        heading = d.yaw;
+      } else {
+        const b = game.entry(o.subject)?.physics.body;
+        if (!b) return null;
+        ({ x, y, z } = b.position);
+        const f = b.forward;
+        heading = Math.atan2(-f.x, -f.z);
+      }
+      // Smooth the heading a little, so a wobbling vehicle doesn't shake the view.
+      const h = (window.shotHeading ??= heading);
+      window.shotHeading = h + Math.atan2(Math.sin(heading - h), Math.cos(heading - h)) * 0.08;
+      const back = window.shotHeading + Math.PI + o.yaw;
+      const flat = o.range * Math.cos(o.rise);
+      const ex = x - Math.sin(back) * flat,
+        ez = z - Math.cos(back) * flat;
+      // Never inside a hillside.
+      const ey = Math.max(y + o.range * Math.sin(o.rise), window.simulator.world.ground(ex, ez, 1e4).y + 1.5);
+      return {
+        eye: [ex, ey, ez],
+        at: [x - Math.sin(window.shotHeading) * o.ahead, y + o.lift, z - Math.cos(window.shotHeading) * o.ahead],
+      };
+    }`,
+  );
+}
+
 /** Hides the story's yellow objective beacon, which would stand in the middle of a view. */
 async function hideBeacon(page) {
   await sim(page, () => {
@@ -274,6 +332,9 @@ const shots = {
     await play(page);
     await setSky(page, 17.6);
     await board(page, 'mine');
+    await hideBeacon(page);
+    // Low off the front corner, the Maluch coming down Miller Avenue toward you.
+    await orbitCam(page, 'mine', { yaw: Math.PI - 0.6, rise: 0.08, range: 8, ahead: -3, lift: 0.4 });
     await page.keyboard.down('w');
     await wait(page, 4500);
     await snap(page, 'drive');
@@ -324,6 +385,9 @@ const shots = {
     await travel(page, 'Richardson Bay Airfield');
     await board(page, 'plane');
     await launch(page, 'plane', 260, 55);
+    await hideHud(page);
+    // Off the right wingtip and a little above, Mt. Tam ahead across the bay.
+    await orbitCam(page, 'plane', { yaw: 1.0, rise: 0.25, range: 16, ahead: 14, lift: -4 });
     await wait(page, 3500);
     await snap(page, 'cessna-over-the-bay');
   },
@@ -402,8 +466,19 @@ const shots = {
     await page.keyboard.down('c');
     await wait(page, 8000);
     await page.keyboard.up('c');
+    // Schools spawn out of sight, so bring the nearest one round in front of the diver.
     await sim(page, () => {
-      window.simulator.game.lookPitch = -0.35;
+      const { game, sealife } = window.simulator;
+      const w = game.walker;
+      game.lookPitch = -0.35;
+      const fx = -Math.sin(w.yaw),
+        fz = -Math.cos(w.yaw);
+      const s = [...sealife.schools].sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
+      if (!s) return;
+      const x = w.x + fx * 5 + fz * 3,
+        z = w.z + fz * 5 - fx * 3;
+      Object.assign(s, { x, y: w.y + 1.5, z, target: { x, z } });
+      for (const f of s.members) Object.assign(f, { x: x + f.offset.x, y: s.y + f.offset.y, z: z + f.offset.z });
     });
     await wait(page, 500);
     await snap(page, 'diving');
@@ -422,6 +497,13 @@ const shots = {
     await tap(page, 'l');
     await wait(page, 1500);
     await hideHud(page);
+    // Sergeant Ogden's blue ? would stand in the middle of the view.
+    await sim(page, () => {
+      const { app } = window.simulator;
+      app.on('update', () => {
+        for (const e of app.root.find((e) => e.name === 'Activity')) e.enabled = false;
+      });
+    });
     // Just off the cruiser's nose, a little to one side.
     const view = await sim(page, () => {
       const { position: p, forward: f } = window.simulator.game.entry('police-0').physics.body;
@@ -688,6 +770,9 @@ const shots = {
       Object.assign(p, { gearDown: false, gear: 0 });
       p.body.wake();
     });
+    await hideHud(page);
+    // Above and behind its right wing, the mesa and the Pacific below.
+    await orbitCam(page, 'base-f16-0', { yaw: 0.6, rise: 0.35, range: 24, ahead: 80, lift: -30 });
     await wait(page, 1600);
     await snap(page, 'f-16-over-bolinas');
   },
@@ -868,7 +953,10 @@ const shots = {
     await setSky(page, 17.5);
     await boardAtBase(page, 'base-apache-0');
     await launch(page, 'base-apache-0', 90, 35);
-    await wait(page, 1500);
+    await hideHud(page);
+    // High off its left side, looking down past it at the air base's runway and hangars.
+    await orbitCam(page, 'base-apache-0', { yaw: -0.85, rise: 0.5, range: 26, ahead: 40, lift: -35 });
+    await wait(page, 2000);
     await snap(page, 'apache-over-the-mesa');
   },
   async seaplane(page) {
@@ -979,6 +1067,361 @@ const shots = {
     await wait(page, 800);
     await snap(page, 'journal');
   },
+  async activities(page) {
+    await page.getByRole('tab', { name: 'Activities' }).click();
+    await page.addStyleTag({ content: '::-webkit-scrollbar { display: none }' });
+    await page.getByRole('tab', { name: 'Activities' }).scrollIntoViewIfNeeded();
+    await page.locator('#menu').evaluate((m) => {
+      const tabs = m.querySelector('[role="tablist"]');
+      for (let e = tabs; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4) e.scrollTop += tabs.getBoundingClientRect().top - 40;
+    });
+    await wait(page, 1200);
+    await snap(page, 'activities-tab');
+  },
+  async 'winter-town'(page) {
+    await winter(page);
+    await play(page);
+    await setSky(page, 17.15, 'clear');
+    await hideHud(page);
+    // Over the Depot plaza's lit fir, toward Lytton Square's redwoods.
+    await sim(page, () => {
+      const { world } = window.simulator;
+      const g = (x, z) => world.ground(x, z, 1e4).y;
+      window.shotAt = { eye: [13 + 16, g(13, 64) + 14, 64 + 24], at: [13 - 6, g(13, 64) + 3, 64 - 10] };
+    });
+    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
+    await wait(page, 5000);
+    await snap(page, 'winter-downtown');
+  },
+  async skiing(page) {
+    await winter(page);
+    await play(page);
+    await setSky(page, 15.2, 'clear');
+    await hideBeacon(page);
+    // Take the skis from the rack at Mayor's Lookout.
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const l = world.launches[2];
+      const rack = game.gearRacks.filter((r) => r.kind === 'skis').sort((a, b) => Math.hypot(a.x - l.x, a.z - l.z) - Math.hypot(b.x - l.x, b.z - l.z))[0];
+      Object.assign(game.walker, { x: rack.x + 1, z: rack.z, y: world.ground(rack.x + 1, rack.z, 1e4).y, vy: 0 });
+    });
+    await wait(page, 1500);
+    await page.keyboard.press('e');
+    await wait(page, 500);
+    // Partway down Mayor's Drop, already gliding, downtown below.
+    await sim(page, () => {
+      const { game, world, skiRuns } = window.simulator;
+      const run = skiRuns().find((r) => r.id === 'mayorsDrop');
+      const k = Math.floor(run.points.length * 0.3);
+      const a = run.points[k],
+        b = run.points[k + 3];
+      const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+      Object.assign(game.walker, { x: a.x, z: a.z, y: world.ground(a.x, a.z, 1e4).y, vy: 0, yaw });
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      game.walker.slide = { vx: ((b.x - a.x) / d) * 10, vz: ((b.z - a.z) / d) * 10 };
+    });
+    await hideHud(page);
+    // From behind and above, looking down the run past the skier to the valley.
+    await orbitCam(page, 'walker', { yaw: 0.3, rise: 0.38, range: 8, ahead: 40, lift: -16 });
+    await wait(page, 2200);
+    await page.keyboard.down('d');
+    await wait(page, 500);
+    await snap(page, 'skiing');
+    await page.keyboard.up('d');
+  },
+  async skating(page) {
+    await winter(page);
+    await play(page);
+    await setSky(page, 14.2, 'clear');
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Activities' }).click();
+    await page.getByRole('button', { name: 'Go: Ice skating · Bayfront Park' }).click();
+    await wait(page, 2500);
+    await page.keyboard.press('e');
+    await wait(page, 500);
+    // Out on the frozen bay, 120 m from the rack, skating along the shore.
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const r = game.gearRacks[0];
+      const yaw = r.yaw + Math.PI;
+      const x = r.x - Math.sin(yaw) * 120,
+        z = r.z - Math.cos(yaw) * 120;
+      Object.assign(game.walker, { x, z, y: world.ground(x, z, 1e4).y, vy: 0, yaw: yaw + Math.PI / 2 });
+    });
+    await hideHud(page);
+    // Off to the shore side and a little above, across the ice to the snowy hills beyond
+    // (the shore itself is bare: snow fades out over the last 40 m to the water).
+    await orbitCam(page, 'walker', { yaw: 1.25, rise: 0.2, range: 7, ahead: 2, lift: 0.8 });
+    await page.keyboard.down('w');
+    await wait(page, 5500);
+    await page.keyboard.down('a');
+    await wait(page, 600);
+    await snap(page, 'skating');
+    await page.keyboard.up('a');
+    await page.keyboard.up('w');
+  },
+  async plow(page) {
+    await winter(page);
+    await play(page);
+    await setSky(page, 18.2, 'clear');
+    await sim(page, () => {
+      const { world, game, santa } = window.simulator;
+      const h = santa.places.hal;
+      Object.assign(game.walker, { x: h.x + 1, z: h.z, y: world.ground(h.x + 1, h.z, 1e4).y, vy: 0 });
+    });
+    await wait(page, 1500);
+    // Hal's Morning Run, in its snowstorm after dark.
+    await sim(page, () => {
+      const a = window.simulator.game.extraAction?.();
+      if (a?.label === 'Talk to Hal') a.run();
+    });
+    await page.getByRole('button', { name: 'Resume' }).click().catch(() => {});
+    await wait(page, 9000);
+    await sim(page, () => {
+      const { game } = window.simulator;
+      Object.assign(game.walker, game.entryPoint('plow', -1));
+    });
+    await wait(page, 300);
+    await page.keyboard.press('e');
+    await wait(page, 600);
+    // Along the street beside the Depot plaza's lit fir, seen from across the road with the fir behind.
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const fir = { x: 13, z: 64 };
+      let p = null;
+      for (let r = 8; r < 80 && !p; r += 2)
+        for (let a = 0; a < 360 && !p; a += 8) {
+          const x = fir.x + Math.cos((a * Math.PI) / 180) * r,
+            z = fir.z + Math.sin((a * Math.PI) / 180) * r;
+          if (world.roadAt(x, z)) p = { x, z };
+        }
+      // The way the road runs: the heading that stays on it longest.
+      let best = 0,
+        dir = 0;
+      for (let a = 0; a < 180; a += 3) {
+        const t = (a * Math.PI) / 180;
+        let n = 0;
+        for (let k = -30; k <= 30; k += 3) if (world.roadAt(p.x + Math.cos(t) * k, p.z + Math.sin(t) * k)) n++;
+        if (n > best) [best, dir] = [n, t];
+      }
+      const dx = Math.cos(dir),
+        dz = Math.sin(dir);
+      // Away from the fir, across the road.
+      let nx = -dz,
+        nz = dx;
+      if (nx * (fir.x - p.x) + nz * (fir.z - p.z) > 0) [nx, nz] = [-nx, -nz];
+      game.entry('plow').physics.place(world, p.x - dx * 34, p.z - dz * 34, Math.atan2(-dx, -dz));
+      const g = world.ground(p.x, p.z, 1e4).y;
+      window.shotAt = { eye: [p.x + dx * 6 + nx * 12, g + 6, p.z + dz * 6 + nz * 12], at: [p.x - dx * 10 - nx * 2, g + 2.5, p.z - dz * 10 - nz * 2] };
+    });
+    await hideHud(page);
+    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
+    await page.keyboard.down('w');
+    await wait(page, 4200);
+    await snap(page, 'snowplow');
+    await page.keyboard.up('w');
+  },
+  async sleigh(page) {
+    await winter(page);
+    await play(page);
+    await setSky(page, 17.75, 'clear');
+    await travel(page, 'Richardson Bay Airfield');
+    await board(page, 'airfield-sleigh');
+    // Over the east side of town, heading for Mt. Tam across the lit streets.
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      game.entry('airfield-sleigh').physics.place(world, 900, 500, 0);
+    });
+    await launch(page, 'airfield-sleigh', 170, 24);
+    await hideHud(page);
+    // Above and beside the team, looking down past them at the town.
+    await orbitCam(page, 'airfield-sleigh', { yaw: 0.65, rise: 0.22, range: 17, ahead: 30, lift: -12 });
+    await wait(page, 3500);
+    await snap(page, 'santas-sleigh');
+  },
+  async trex(page) {
+    await play(page);
+    await setSky(page, 18.3);
+    await travel(page, 'Mesozoic Mountain Landing');
+    // You, 35 m in front of the T. rex; it comes for you.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const rex = game.dinos.dinos.find((d) => d.species === 'rex');
+      game.travel({ x: rex.x - Math.sin(rex.yaw) * 35, z: rex.z - Math.cos(rex.yaw) * 35, yaw: rex.yaw + Math.PI });
+    });
+    await hideHud(page);
+    // Low in front of it, looking up at the jaws.
+    await orbitCam(page, 'dino:rex', { yaw: Math.PI - 0.45, rise: -0.02, range: 13, ahead: 0, lift: 4.5 });
+    await wait(page, 3000);
+    await snap(page, 't-rex');
+  },
+  async brachio(page) {
+    await play(page);
+    await setSky(page, 10.5);
+    await travel(page, 'Mesozoic Mountain Landing');
+    // Standing at a brachiosaurus's feet in Brachiosaur Valley.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const b = game.dinos.dinos.find((d) => d.species === 'brachio');
+      game.travel({ x: b.x - Math.sin(b.yaw) * 9 + Math.cos(b.yaw) * 4, z: b.z - Math.cos(b.yaw) * 9 - Math.sin(b.yaw) * 4, yaw: b.yaw + Math.PI });
+    });
+    await hideHud(page);
+    // Low from in front and to one side, looking up its neck.
+    await orbitCam(page, 'dino:brachio', { yaw: Math.PI - 0.7, rise: 0.02, range: 24, ahead: 0, lift: 7 });
+    await wait(page, 3500);
+    await snap(page, 'brachiosaurus');
+  },
+  async glider(page) {
+    await play(page);
+    await setSky(page, 17.2);
+    await sim(page, () => {
+      const { game, activities } = window.simulator;
+      const w = activities.map.wren;
+      game.travel({ x: w.x + 1.6, z: w.z, yaw: Math.PI / 2 });
+    });
+    await wait(page, 2500);
+    await page.keyboard.press('e');
+    await page.locator('#dialogue').waitFor({ state: 'visible' });
+    await page.locator('#dialogue-choices button', { hasText: 'Lookout Glide' }).click();
+    await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
+    await page.getByRole('button', { name: 'Resume' }).click().catch(() => {});
+    await wait(page, 800);
+    // Flying straight at the second ring, 120 m short of it.
+    await sim(page, () => {
+      const { game, activities } = window.simulator;
+      const r = activities.map.courses[0].rings[1];
+      const p = game.plane;
+      const V = p.body.position.constructor;
+      p.body.position = new V(r.x - r.dx * 120, r.y + 4, r.z - r.dz * 120);
+      p.body.orientation = p.body.orientation.constructor.fromYawPitchRoll(Math.atan2(-r.dx, -r.dz));
+      p.body.velocity = new V(r.dx * 14, -0.8, r.dz * 14);
+      p.airborne = true;
+    });
+    await wait(page, 4500);
+    await snap(page, 'hang-glider');
+  },
+  async horses(page) {
+    await play(page);
+    await setSky(page, 19.3);
+    await travel(page, 'Horse Hill Stables');
+    // Clover, led up onto the open hill by the wild herd, facing on up it.
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const h = game.horses.horse('clover');
+      const c = game.horses.horse('comet');
+      const x = c.x + 25,
+        z = c.z + 25;
+      const yaw = Math.atan2(-(c.x - x), -(c.z - z));
+      Object.assign(h, { x, z, y: world.ground(x, z, 1e4).y, yaw, state: 'graze', speed: 0, wariness: 0, left: { x, z }, drift: { x, z, time: 1e9 } });
+      game.travel({ x: x - Math.sin(yaw + Math.PI / 2) * 1.6, z: z - Math.cos(yaw + Math.PI / 2) * 1.6, yaw });
+    });
+    await wait(page, 1500);
+    await page.keyboard.press('e');
+    await wait(page, 500);
+    await hideHud(page);
+    // Alongside at a gallop, low, into the evening sun.
+    await orbitCam(page, 'horse', { yaw: 1.35, rise: 0.12, range: 8, ahead: 3, lift: 0 });
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('w');
+    await wait(page, 3000);
+    await snap(page, 'riding-a-horse');
+    await page.keyboard.up('w');
+    await page.keyboard.up('Shift');
+  },
+  async wreck(page) {
+    await play(page);
+    await setSky(page, 19.4);
+    await sim(page, () => {
+      const { game, story } = window.simulator;
+      story.progress.step = 'nest';
+      const id = game.layout.yours;
+      Object.assign(game.walker, game.entryPoint(id, -1));
+      game.interact();
+      const k = story.map.characters.ranger;
+      game.entry(id).physics.place(game.world, k.x + 8, k.z + 8, 0);
+    });
+    await wait(page, 1500);
+    // 11 m below the Wreck, facing it, with Kai aboard; the chase camera raised to look over the car.
+    await sim(page, () => {
+      const { game, story } = window.simulator;
+      const w = story.map.climb[0];
+      game.entry(game.layout.yours).physics.place(game.world, w.x - w.dx * 11, w.z - w.dz * 11, Math.atan2(-w.dx, -w.dz));
+      game.lookPitch = -0.45;
+      game.lookYaw = 0.25;
+    });
+    await wait(page, 3500);
+    await snap(page, 'the-wreck');
+  },
+  async gate(page) {
+    await play(page);
+    await setSky(page, 22, 'stormy');
+    await travel(page, 'Mesozoic Mountain Landing');
+    // A tour car rolling through the park gate on a stormy night, its headlights on.
+    await board(page, 'park-tour-0');
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const g = world.mesozoic.gate;
+      const fx = -Math.sin(g.yaw),
+        fz = -Math.cos(g.yaw);
+      // Whichever way along the road leads up from the cove.
+      const up = world.ground(g.x + fx * 30, g.z + fz * 30, 1e4).y > world.ground(g.x - fx * 30, g.z - fz * 30, 1e4).y ? 1 : -1;
+      game.entry('park-tour-0').physics.place(world, g.x - fx * up * 9, g.z - fz * up * 9, g.yaw + (up > 0 ? 0 : Math.PI));
+      const y = world.ground(g.x + fx * up * 15, g.z + fz * up * 15, 1e4).y;
+      window.shotAt = { eye: [g.x + fx * up * 15 + fz * 4, y + 1.3, g.z + fz * up * 15 - fx * 4], at: [g.x, world.ground(g.x, g.z, 1e4).y + 3, g.z] };
+    });
+    await wait(page, 8000);
+    await hideHud(page);
+    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
+    await page.keyboard.down('w');
+    await wait(page, 900);
+    await page.keyboard.up('w');
+    await wait(page, 600);
+    await snap(page, 'park-gate-at-night');
+  },
+  async nest(page) {
+    await play(page);
+    await setSky(page, 19.2);
+    await sim(page, () => {
+      const { game, story } = window.simulator;
+      story.progress.step = 'nest';
+      story.progress.climb = [0, 1, 2, 3];
+      const n = story.map.nest;
+      // From whichever side has the fewest trunks between you and it.
+      const { forest } = window.simulator;
+      let best = null;
+      for (let a = 0; a < 360; a += 15) {
+        const t = (a * Math.PI) / 180;
+        const x = n.x + Math.cos(t) * 24,
+          z = n.z + Math.sin(t) * 24;
+        let trees = 0;
+        for (const tr of forest.within(Math.min(x, n.x) - 3, Math.min(z, n.z) - 3, Math.max(x, n.x) + 3, Math.max(z, n.z) + 3)) {
+          const k = Math.max(0, Math.min(1, ((tr.x - x) * (n.x - x) + (tr.z - z) * (n.z - z)) / 576));
+          if (Math.hypot(tr.x - (x + (n.x - x) * k), tr.z - (z + (n.z - z) * k)) < 3) trees++;
+        }
+        if (!best || trees < best.trees) best = { x, z, trees };
+      }
+      game.travel({ x: best.x, z: best.z, yaw: Math.atan2(-(n.x - best.x), -(n.z - best.z)) });
+      game.lookPitch = 0.05;
+    });
+    await page.keyboard.press('3');
+    await page.mouse.down({ button: 'right' });
+    await wait(page, 3500);
+    // Over your shoulder, straight at the nest and its glowing pods.
+    await sim(page, () => {
+      const { game, monsters } = window.simulator;
+      const n = monsters.monsters.find((m) => m.kind === 'nest');
+      const w = game.walker;
+      const d = Math.hypot(n.x - w.x, n.z - w.z);
+      const ux = (n.x - w.x) / d,
+        uz = (n.z - w.z) / d;
+      w.yaw = Math.atan2(-ux, -uz);
+      window.shotAt = { eye: [w.x - ux * 2 + uz * 1.5, w.y + 9, w.z - uz * 2 - ux * 1.5], at: [n.x, (n.y ?? w.y) + 1.5, n.z] };
+    });
+    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
+    await wait(page, 1500);
+    await snap(page, 'the-nest');
+    await page.mouse.up({ button: 'right' });
+  },
   async ipad(_, ctx) {
     // An iPad Air in landscape: touch controls laid out for thumbs.
     const page = await open(ctx.browser, ctx.url, { context: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true }, query: '&input=touch' });
@@ -1052,7 +1495,7 @@ async function preview(dist, port) {
 }
 
 /**
- * A fresh page on the game at high quality, with the menu loaded. `context` adds browser
+ * A fresh page on the game at Ultra graphics (the URL asks for it, so a touch screen keeps it too), with the menu loaded. `context` adds browser
  * context options (a touch screen's size), and `query` more URL options.
  */
 async function open(browser, url, { context: options = {}, query = '' } = {}) {
@@ -1073,7 +1516,7 @@ async function open(browser, url, { context: options = {}, query = '' } = {}) {
       document.dispatchEvent(new Event('pointerlockchange'));
     };
   });
-  await page.goto(`${url}?quality=high${query}`);
+  await page.goto(`${url}?quality=ultra${query}`);
   await page.waitForFunction(() => document.querySelector('#play') && !document.querySelector('#play').disabled, null, { timeout: 120_000 });
   return page;
 }
@@ -1083,12 +1526,16 @@ let server;
 let browser;
 let failed = 0;
 try {
-  console.log('Building the game…');
-  const build = spawnSync(vite, ['build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
-  if (build.status !== 0) throw new Error('vite build failed');
-  const started = await preview(dist, await freePort());
-  server = started.server;
-  const { url } = started;
+  // SHOTS_URL reuses a build already being served, to retake a shot again and again quickly.
+  let url = process.env.SHOTS_URL;
+  if (!url) {
+    console.log('Building the game…');
+    const build = spawnSync(vite, ['build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+    if (build.status !== 0) throw new Error('vite build failed');
+    const started = await preview(dist, await freePort());
+    server = started.server;
+    url = started.url;
+  }
   mkdirSync(out, { recursive: true });
   browser = await chromium.launch({ headless: false, args: process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : ['--ignore-gpu-blocklist'] });
   const ctx = { browser, url, dist };

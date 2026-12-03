@@ -17,7 +17,7 @@ These URL options apply to one visit:
 
 | Option | Effect |
 | --- | --- |
-| `?quality=low`, `medium` or `high` | Graphics quality. |
+| `?quality=low`, `medium`, `high` or `ultra` | Graphics quality. A touch screen plays a saved Ultra on High, but takes Ultra from the URL. |
 | `?traffic=off` | No traffic or townspeople. |
 | `?input=touch` or `mouse` | Touch controls, or mouse and keyboard, whatever the device. |
 | `?stats` | Show the frame rate. |
@@ -40,7 +40,7 @@ In development, open `/gallery.html` to see every vehicle, person, tree and prop
 | `npm run lan` | Build, then serve the game over HTTPS on the home network, with the multiplayer lobby. |
 | `npx playwright install chromium firefox` | Install Chromium and Firefox for browser tests. Run this once, and again after upgrading Playwright. |
 | `npm run test:e2e` | Build and test the static site in Playwright Chromium and Firefox. The tests manage their own preview server on port 4175. |
-| `npm run screenshots` | Retake every screenshot in `docs/screenshots/` in a headed Chromium at High graphics. Add shot names, like `npm run screenshots -- fly dive`, to retake just those. |
+| `npm run screenshots` | Retake every screenshot in `docs/screenshots/` in a headed Chromium at Ultra graphics. Add shot names, like `npm run screenshots -- fly dive`, to retake just those. |
 | `npm run map:fetch` | Download OpenStreetMap, elevation and LiDAR data into `.cache/map/`. |
 | `npm run map:build` | Regenerate `public/data/` from the cached sources. |
 
@@ -79,7 +79,7 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 
 ### Screenshots
 
-`scripts/screenshots.mjs` builds the game, serves it, and stages each scene in a headed Chromium through the page's `window.simulator` debug hook. It moves the player, sets the time and weather, boards vehicles, starts jobs, and for some shots holds the camera still with the HUD hidden. The multiplayer shots start the real LAN server and join from separate pages, the way separate iPads would. Every shot uses High graphics and is saved as a 1280-wide JPEG.
+`scripts/screenshots.mjs` builds the game, serves it, and stages each scene in a headed Chromium through the page's `window.simulator` debug hook. It moves the player, sets the time, weather and season, boards vehicles, starts jobs, and for some shots holds the camera still or flies a chase camera alongside (`orbitCam`: above, beside or in front of a vehicle, the walker or a dinosaur) with the HUD hidden. The multiplayer shots start the real LAN server and join from separate pages, the way separate iPads would. Every shot uses Ultra graphics (the iPad shot too, since the URL asks for it) and is saved as a 1280-wide JPEG. To retake a shot again and again without rebuilding, serve a build yourself (`vite preview`) and point the script at it: `SHOTS_URL=http://127.0.0.1:4173/ npm run screenshots -- skiing`.
 
 ## Credits
 

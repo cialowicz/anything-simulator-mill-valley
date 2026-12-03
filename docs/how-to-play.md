@@ -25,6 +25,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
 - [Day, night and weather](#day-night-and-weather)
+- [Winter](#winter)
 - [Getting around](#getting-around)
 - [Playing on an iPad, and with friends](#playing-on-an-ipad-and-with-friends)
 - [All the keys](#all-the-keys)
@@ -34,7 +35,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 The start menu has five tabs: [**Activities**](#activities), **Play**, **You**, **Settings** and **Controls**.
 
 1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
-2. In the **Play** tab, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…). Then click **Play**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+2. Beside the **Play** button, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play**, or one of the cards under it: **The story**, **Jobs** or **Just explore**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
@@ -42,7 +43,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 | | |
 | --- | --- |
-| ![The start menu over the town: Play, and the Play, You, Settings and Controls tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
+| ![The start menu over the town: Play with Start at, Your car and the Season toggle beside it, three ways to play, and the Activities, Play, You, Settings and Controls tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
 | The start menu. | The character creator. |
 
 ### Army gear
@@ -100,6 +101,8 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 - **The wild ones** are much faster: **Comet** (black with a white blaze, 35 mph), **Ember** (copper, 33 mph) and **Storm** (blue roan, 31 mph). Walk or run near one and it lifts its head, then bolts. Hold **C** to **creep** up quietly, or stand still.
 - **Taming.** Swing up with **E** and the wild one bucks. Press **Space** again and again to fill the **Calm** bar before **Hold on** runs out. If you're thrown, you just tumble; creep back and try again, and the horse remembers some of your calming. Once tamed, it lives at the stable and stays yours.
 - On a touch screen, a **Sneak** button appears near wild horses, and **Jump** becomes **Soothe** while taming.
+
+![Galloping Clover up Horse Hill at golden hour, with the herd and Mt. Tamalpais behind](screenshots/riding-a-horse.jpg)
 
 ## Flying
 
@@ -218,6 +221,8 @@ Angel Island is a dinosaur park.
 - **Five paddocks** are fenced with tall electric fences. You can't drive or walk through them, and they stand clear of every road and trail, so you can travel the whole island past them while the power is on.
 - There's no town traffic, nobody parks there, and the monsters stay away.
 
+![A tour car's headlights shining through the rain under the Mesozoic Mountain gate at night](screenshots/park-gate-at-night.jpg)
+
 ### The dinosaurs
 
 - **Brachiosaurus** and **Parasaurolophus** live in Brachiosaur Valley. Walk up to the fence and a brachiosaurus may come over; **E** feeds it, and it brings its head down to you.
@@ -312,10 +317,10 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 | 5 | Gear Up | Get a weapon fitted to a car at a garage. Dee Okafor the mechanic can help. |
 | 6 | Hold the Line | Get to Tam Valley Elementary and stop 12 monsters before they reach the schoolyard. If three get in, the wave starts over. |
 | 7 | The Source | Talk to Ranger Kai Moana at the bottom of the Old Railroad Grade. |
-| 8 | The Nest | Destroy the huge, pulsing nest at the top of the Old Railroad Grade. It keeps sending out helpers while you're close. Rockets and rifles hurt it most. |
-| 9 | Home | Tell Mayor Rosa. Mill Valley is safe (mostly). |
+| 8 | The Nest | Ranger Kai rides along as you fight up the Old Railroad Grade: zombies have piled a wreck across the road, runners wait above the hairpin, slimes ooze out of goo slicks, and a brute guards the top. Then the nest itself, in three stages: pop its glowing pods, dodge the goo it lobs, then the last push. It keeps sending out helpers while you're close. Rockets and rifles hurt it most. |
+| 9 | Home | Everyone who helped gathers on Lytton Square. Tell Mayor Rosa, and Mill Valley is safe (mostly). |
 
-**Tips:** bring a car with a rocket pod to the nest. Coach Sam Lee at the school and Pilot Lou Fontaine at the airfield have things to say too.
+**Tips:** bring a car with a rocket pod to the nest. The long drives aren't safe either: monsters ambush you on the road, and the story's people call you on the radio. Each fight you win on the climb stays won, and if you're knocked out you come to by your car or the last fight you won. Coach Sam Lee at the school and Pilot Frank Fontaine at the airfield have things to say too.
 
 **Also hidden around town:**
 
@@ -377,7 +382,7 @@ People around town have work for you, any time and as often as you like. Someone
 | **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. The stream reaches about 100 m: aim higher to reach farther. |
 | **Seaplane tours** | Captain Mara, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
 | **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **F** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
-| **The sergeant's missions** | Sergeant Ortiz, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |
+| **The sergeant's missions** | Sergeant Ogden, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |
 
 | | |
 | --- | --- |
@@ -472,6 +477,29 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
 
 ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)
+
+## Winter
+
+Flip the **Season** toggle beside **Play** to **❄ Winter** (in the start menu or the pause menu), and Marin is covered in snow at once: deep on Mt. Tamalpais, a dusting downtown. Flip it back to **☀ Summer** whenever you like. In a lobby, the host picks the season.
+
+- **The winter day** is short: the sun rises at 7:20, stays low in the south, and sets at 4:55, so the lights come on early. The **Weather** setting offers Sunny, Snowy and Stormy, with hail in a storm.
+- **Snow and ice on the roads.** Cars slide on packed snow and black ice, and plough through deep powder. The HUD names the surface ("Icy pavement"). Traffic slows down for it. At any garage, fit **snow tires** or **chains** for grip.
+- **Richardson Bay freezes** from its mouth up to Mill Valley, and the creeks freeze too. The ice is solid, thin at its edge, and breaks under heavy things. Walking on it, you slip.
+- **Skating.** Skates hang on racks at **Bayfront Park** and **Blackie's Pasture**: **E** puts them on. **W** strides, **A/D** carve, **S** is a hockey stop.
+- **Skiing.** Skis wait on racks at Gardner Lookout's two launches and Mayor's Lookout. Gravity carries you down: **A/D** or the mouse steer, **S** is the snowplow ("pizza"), **W** poles along the flat or climbs, and **Space** jumps. **Birch**, the ski patroller at Gardner Lookout, times you down three runs through gates for medals: the **Cascade Run** down Cascade Creek, the long **West Run** toward Stinson Beach, and the steep **Mayor's Drop** toward downtown.
+- **Snowshoes** come from racks at Pantoll and Mountain Home, or from the character creator's boots. **G** takes off skis, skates or snowshoes, and **E** puts them back on. **Snow camo** is in the creator and the clothes shops.
+- **Snowmobiles** wait at East Peak, Pantoll and Bayfront Park: fast on snow and ice, slow on bare ground.
+- **The snowplow.** **Hal** from public works, beside the orange plow truck downtown, has three routes to clear in a snowstorm: the **Morning Run** round Lytton Square, **School Hill**, and the **Panoramic** toward Pantoll. Arrows on the road show the way, and the blade clears the street behind you.
+- **Festive towns.** Mill Valley's fir in the Depot plaza and Tiburon's on the green light up at dusk, with crowds holding cocoa and carolers singing. Lytton Square's redwoods are wound with lights, and houses put up holiday lights.
+- **Santa's rescue.** **Juniper**, an elf at Pantoll, needs help: Santa's sleigh has crashed below Tam's West Peak and his eight reindeer have bolted. Dig Santa out, round up the reindeer (walk up slowly, like the horses) and lead them back, and get new runners from Hal. Then fly the sleigh after dark and drop presents (**Space**) on the starred houses in three rounds: Mill Valley, Strawberry and Belvedere, and the hills in a storm.
+- **A sleigh at the airfield.** In winter a reindeer sleigh stands where the A-37B usually parks at Richardson Bay Airfield. Climb in and fly it anywhere. It flies like the gyrocopter and never stalls.
+
+The Activities tab lists everything winter has to do, marked with a snowflake.
+
+| | |
+| --- | --- |
+| ![A skier carving down Mayor's Drop toward the snowy houses above downtown](screenshots/skiing.jpg) | ![The snowplow clearing a street at night in a snowstorm beside the Depot plaza's lit fir](screenshots/snowplow.jpg) |
+| Skiing Mayor's Drop. | Hal's Morning Run, past the Depot plaza's fir. |
 
 ## Getting around
 
