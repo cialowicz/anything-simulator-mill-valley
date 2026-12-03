@@ -87,13 +87,13 @@ const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 const at = (e: { physics: { body: { position: V3 } } }) => e.physics.body.position;
 
 describe('pulling you over', () => {
-  it('is for 75% over the limit, seen by a cop: not 70% over, not off the road, not in an airplane', () => {
+  it('is for over twice the limit, seen by a cop: not 1.9 times, not off the road, not in an airplane', () => {
     let t = town();
     officers(t.game, { x: 14, z: -10 });
     drive(t.game);
-    cruise(t.game, limit * 1.7, 1);
+    cruise(t.game, limit * 1.9, 1);
     expect(t.wanted.state).toBe('clear');
-    cruise(t.game, limit * (1 + 0.76), 1);
+    cruise(t.game, limit * 2.05, 1);
     expect(t.wanted.state).toBe('pullover');
     expect(t.game.notice).toContain('Pull over!');
 
@@ -148,7 +148,7 @@ describe('pulling you over', () => {
       const t = town({ boxes: tr.boxes });
       officers(t.game, tr.cop);
       drive(t.game);
-      cruise(t.game, limit * 2, 0.6);
+      cruise(t.game, limit * 2.5, 0.6);
       expect(t.wanted.state, JSON.stringify(tr.cop)).toBe(tr.pulled ? 'pullover' : 'clear');
     }
   });
@@ -157,7 +157,7 @@ describe('pulling you over', () => {
     const t = town();
     const car = patrol(t.traffic, t.edge, -40);
     drive(t.game);
-    cruise(t.game, limit * 2, 0.6);
+    cruise(t.game, limit * 2.5, 0.6);
     expect(t.wanted.state).toBe('pullover');
     expect(car.siren).toBe(true);
     stop(t.game, 2);
@@ -168,7 +168,7 @@ describe('pulling you over', () => {
     t.game.current!.physics.place(t.game.world, 2, 0, 0);
     t.game.current!.physics.body.wake();
     car.s = 3000 - 40;
-    cruise(t.game, limit * 2, 2);
+    cruise(t.game, limit * 2.5, 2);
     expect(t.wanted.state).toBe('clear');
   });
 
@@ -176,10 +176,10 @@ describe('pulling you over', () => {
     const t = town();
     const car = patrol(t.traffic, t.edge, -40);
     drive(t.game);
-    cruise(t.game, limit * 2, 0.6);
+    cruise(t.game, limit * 2.5, 0.6);
     expect(t.wanted.state).toBe('pullover');
     const where = { x: car.x, z: car.z };
-    cruise(t.game, limit * 2, wantedRules.pullOver);
+    cruise(t.game, limit * 2.5, wantedRules.pullOver);
     expect(t.wanted.state).toBe('chase');
     expect(t.traffic.cars).not.toContain(car);
     expect(t.wanted.pursuers).toHaveLength(1);

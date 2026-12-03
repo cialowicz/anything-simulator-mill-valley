@@ -13,8 +13,8 @@ import type { Station } from './police';
 import type { Simulation, VehicleEntry } from './simulation';
 
 export const wantedRules = {
-  /** Pulled over above the limit times this (75% over). */
-  over: 1.75,
+  /** Pulled over above the limit times this (twice the limit). */
+  over: 2,
   /** A cop sees you within this, m, with nothing in the way. */
   sight: 60,
   /** Cruisers in a chase keep track of you out to this, m. */
