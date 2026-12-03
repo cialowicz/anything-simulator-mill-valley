@@ -37,7 +37,7 @@ Every vehicle has a home: its parking spot. A vehicle that's away from home goes
 
 ### Pick from the list (pause menu)
 
-- The pause menu has a **Your car** list with every car and bike.
+- The menu has a **Your car** list with every car and bike, beside Play (and Resume) ([menus](41-menus.md#next-to-play)).
 - Picking one puts a new one of that model, in its own colors and with nothing fitted, at the start in place of your old car.
 - You can't change it while you're driving your car. The menu says to step out first and keeps your current car.
 - Aircraft aren't on the list.

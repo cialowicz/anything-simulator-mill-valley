@@ -1,28 +1,49 @@
 # Menus
 
-**Status** — Done: the words, the loading bar, the tabs and the pause menu.
+**Status** — Done: the words, the loading bar, the tabs, the pause menu, and the start row next to Play.
 
 The start menu, the pause menu, and the screen you see while the game loads.
 
 ## The words
 
+- **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and how to play all fit on a laptop's screen without scrolling. Above it, the eyebrow says **Free roam**, or **Paused**.
 - **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. Paused, it says so instead (see [the prototype](01-browser-prototype.md)).
 - **Controls** is grouped by what you're doing: On foot, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), K (the AC-130's gunner), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
 
+## Next to Play
+
+The choices you make before setting off sit beside the **Play** (or **Resume**) button, not in a tab:
+
+- **Start at**: where you start ([in its groups](13-navigation.md#places), remembered). Only before you've played: paused, the places to jump to are in **Travel**.
+- **Your car** ([your car](25-your-car.md)), before playing and paused alike.
+- **Season**: a toggle between **☀ Summer** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host", as for the weather and time of day).
+
+**Join game**, when the game is served from the Mac, sits under Play.
+
+## How to play
+
+Under Play, every time the start menu shows (not the pause menu), three cards in a row offer how to play:
+
+- **The story** (plays, with directions to Mayor Rosa), or **Continue the story** (plays, with directions to the current goal) once it's begun.
+- **Jobs** (opens the Activities tab, at the jobs).
+- **Just explore** (plays, with no directions).
+
+On a first visit (the story not begun, and none of them nor Play pressed before), the line above them says **New here? How would you like to start?**; after that, **How would you like to play?**
+
 ## Tabs
 
-- Under the title, the intro and the **Play** (or **Resume**) button, the rest of the menu sits in five tabs, one shown at a time:
+- Under all that, the rest of the menu sits in five tabs, one shown at a time:
   - **Activities**: [what there is to do](46-activities-tab.md), each with a button that takes you there.
-  - **Play**: where you start, directions, **New story**, and **Join game** when the game is served from the Mac. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name, replace where you start.
-  - **You**: **Character**, playing as a Human or a Superhero (and which hero), and your car.
-  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day, as before ([settings](09-settings.md)), and [your save](#your-save).
+  - **Play**: directions and **New story**. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name.
+  - **You**: **Character**, and playing as a Human or a Superhero (and which hero).
+  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day (the season is next to Play), as before ([settings](09-settings.md)), and [your save](#your-save).
   - **Controls**: the keys, grouped as above, and the map data and credits link.
 - The **Play** tab is open to start with. Clicking a tab, or the arrow keys on a focused tab, switches; the tabs are a real tab list, so screen readers name them. The tab you had open is kept while you play, so pausing comes back to it, except that pausing from the **Play** tab opens **Travel**.
 
 ## The first visit
 
 - The intro says what the game is about: monsters creeping out of the hills, and Mill Valley needing help; follow the story, take on jobs, or just explore the real Mill Valley and the Marin coast.
-- Someone who hasn't begun the story and hasn't chosen before gets a choice under **Play**: **The story** (plays, with directions to Mayor Rosa), **Jobs** (opens the Activities tab, at the jobs) or **Just explore** (plays, with no directions). Pressing **Play**, or any of them, counts as choosing: it isn't offered again. Someone already into the story is never asked.
+- [How to play](#how-to-play) greets a first visit with **New here?**
 
 ## Your save
 
@@ -43,7 +64,7 @@ The Settings tab ends with **Your save**:
 
 ## The pause menu
 
-- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start) are gone, and the places to jump to are in **Travel**.
+- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car and the season stay beside Resume.
 - On a touch screen the ❚❚ button pauses, as before.
 - **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
@@ -63,13 +84,14 @@ The Settings tab ends with **Your save**:
 | --- | --- |
 | Mouse refused (e2e, `22-story.spec.ts`) | With pointer capture refused, closing the journal leaves the game paused. |
 | Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Activities, Play, You, Settings and Controls; paused, Activities, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
-| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab with where you start; Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at; Settings still opens there. |
+| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab; Start at, Your car and the Season toggle show beside Play whichever tab is open. Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at, while Your car and Season stay; Settings still opens there. |
+| Season toggle (e2e, `41-menus.spec.ts`) | Clicking Winter beside Play turns the season to winter and saves it; Summer turns it back. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden. |
 | Failures (`startup.test.ts`, `map-pack.test.ts`) | A map of another version than the code is refused, and the line says the game has just been updated; the map is asked for with its version. A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |
 | Failures (e2e, `41-menus.spec.ts`) | With the map's download cut off, the line says so and **Try again** shows. An error thrown during play raises the banner, and **Dismiss** removes it. |
 | Loading (e2e, `41-menus.spec.ts`) | Loading the game, the bar only moves forward, passes between 10% and 75% during the download, ends at 100%, and the line says how many of how many MB, then each stage, then **Ready to play**, with the bar gone. |
-| The first visit (`first-run.test.ts`) | How to start is offered to someone at the story's first mission who hasn't chosen; once chosen, never again, and never to someone further on. |
-| The first visit (e2e, `41-menus.spec.ts`) | On a fresh browser the choice shows; Just explore plays with directions off; after a reload it's gone. |
+| How to play (`first-run.test.ts`) | Someone at the story's first mission who hasn't chosen is greeted as new; once chosen, or further on, they're asked how they'd like to play. The story's card reads The story until it's begun, then Continue the story. |
+| How to play (e2e, `41-menus.spec.ts`) | On a fresh browser the cards show with New here?; Just explore plays with directions off; after a reload they show again, without New here?. Paused, they're gone. |
 | Your save (`saves.test.ts`) | Every key is the game's own and listed once. The old horse key moves, without overwriting a newer save. A backup holds progress and yours, not the lobby seat, and restoring it elsewhere replaces that browser's progress and keeps its seat. A file that isn't a save changes nothing. Start over clears progress only. |
 | Your save (e2e, `41-menus.spec.ts`) | With some story progress and an old horse save, the horses move on load; Back up downloads them; Start over clears the story and reloads; Restore from the file brings it back. |
 | Focus (e2e, `41-menus.spec.ts`) | Pausing with Esc leaves Resume focused; the journal opens with Close focused. |

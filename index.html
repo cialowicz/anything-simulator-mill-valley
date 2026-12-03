@@ -73,20 +73,43 @@
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
           <div class="eyebrow">
-            <span class="disc"></span> Mill Valley, California <span class="divider"></span> <span id="menu-mode">Free roam</span>
+            <span class="disc"></span> <span id="menu-mode">Free roam</span>
           </div>
-          <h1>Anything<br /><em>Simulator</em></h1>
+          <h1>Anything <em>Simulator</em></h1>
+          <p class="subtitle">Mill Valley, CA</p>
           <p class="intro" id="intro">
             Monsters are creeping out of the hills, and Mill Valley needs help. Follow the story, take on jobs, or just drive, fly, sail and swim the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, on your own or with friends.
           </p>
-          <div class="menu-buttons">
-            <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
-            <button id="join" type="button" class="secondary" hidden>Join game</button>
+          <!-- Play, and beside it the choices made before setting off (specs/41-menus.md#next-to-play). -->
+          <div class="launch">
+            <div class="menu-buttons">
+              <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
+              <button id="join" type="button" class="secondary" hidden>Join game</button>
+            </div>
+            <div class="launch-options">
+              <div class="launch-option" id="start-row">
+                <label for="start-at">Start at</label>
+                <select id="start-at"></select>
+              </div>
+              <div class="launch-option">
+                <label for="your-car">Your car</label>
+                <select id="your-car"></select>
+                <span id="your-car-note" class="launch-note" aria-live="polite"></span>
+              </div>
+              <div class="launch-option">
+                <span id="season-label">Season</span>
+                <div class="season-toggle" role="radiogroup" aria-labelledby="season-label">
+                  <label><input type="radio" name="season" value="summer" form="settings" /><span aria-hidden="true">☀</span> Summer</label>
+                  <label><input type="radio" name="season" value="winter" form="settings" /><span aria-hidden="true">❄</span> Winter</label>
+                </div>
+                <small class="by-host launch-note">Set by the host</small>
+              </div>
+            </div>
           </div>
-          <!-- The first visit: how to start (specs/41-menus.md#the-first-visit). -->
-          <div id="first-run" class="first-run" hidden>
-            <p>New here? How would you like to start?</p>
-            <div class="first-run-choices">
+          <!-- How to play, on every start (specs/41-menus.md#how-to-play). -->
+          <div id="start-choices" class="start-choices">
+            <p id="start-prompt">How would you like to play?</p>
+            <div class="start-choices-row">
               <button type="button" class="secondary" data-start="story">The story <small>Monsters are coming. Mayor Rosa needs you.</small></button>
               <button type="button" class="secondary" data-start="jobs">Jobs <small>Pizza, taxis, fires, flying and more</small></button>
               <button type="button" class="secondary" data-start="explore">Just explore <small>No missions, no directions</small></button>
@@ -102,9 +125,6 @@
           </div>
           <section class="menu-panel" role="tabpanel" id="panel-activities" data-tab="activities" aria-labelledby="tab-activities" hidden></section>
           <section class="menu-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
-            <label id="start-label" class="directions">Start at
-              <select id="start-at"></select>
-            </label>
             <nav id="places" aria-label="Fast travel"></nav>
             <label id="directions-label" class="directions">Directions
               <select id="directions">
@@ -127,10 +147,6 @@
             <div class="menu-row">
               <button id="character" type="button" class="secondary">Character</button>
             </div>
-            <label id="your-car-label" class="directions">Your car
-              <select id="your-car"></select>
-              <span id="your-car-note" aria-live="polite"></span>
-            </label>
           </section>
           <section class="menu-panel" role="tabpanel" id="settings-panel" data-tab="settings" aria-labelledby="tab-settings" hidden>
             <form id="settings" class="settings">
@@ -163,13 +179,6 @@
                   <option value="clear">Clear</option>
                   <option value="windy">Windy</option>
                   <option value="stormy">Stormy</option>
-                </select>
-                <small class="by-host">Set by the host</small>
-              </label>
-              <label>Season
-                <select name="season">
-                  <option value="summer">Summer</option>
-                  <option value="winter">Winter</option>
                 </select>
                 <small class="by-host">Set by the host</small>
               </label>

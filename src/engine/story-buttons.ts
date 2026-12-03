@@ -1,24 +1,25 @@
-// The menu's story buttons: the first visit's choice of how to start, for someone who hasn't begun
-// the story (specs/41-menus.md#the-first-visit), and starting the story over (the host's to do in
-// co-op, for everyone).
-import { firstVisit, welcome } from '../gameplay/first-run';
+// The menu's story buttons: how to play, asked on every start (specs/41-menus.md#how-to-play),
+// and starting the story over (the host's to do in co-op, for everyone).
+import { howToPlay, welcome } from '../gameplay/first-run';
 import type { Simulation } from '../gameplay/simulation';
 import type { Story } from '../gameplay/story';
 import type { LobbyClient } from '../net/client';
 import type { browserStorage } from './settings-panel';
 
 export function bindStoryButtons(storage: ReturnType<typeof browserStorage>, story: Story, game: Simulation, client: () => LobbyClient | null) {
-  const firstRun = document.getElementById('first-run')!;
-  firstRun.hidden = !firstVisit(storage, story.progress.step);
-  const welcomed = () => {
-    welcome(storage);
-    firstRun.hidden = true;
-  };
-  document.getElementById('play')!.addEventListener('click', welcomed);
-  for (const button of firstRun.querySelectorAll<HTMLButtonElement>('[data-start]'))
+  const choices = document.getElementById('start-choices')!;
+  const { prompt, story: storyCard } = howToPlay(storage, story.progress.step);
+  document.getElementById('start-prompt')!.textContent = prompt;
+  const storyButton = choices.querySelector<HTMLButtonElement>('[data-start="story"]')!;
+  storyButton.firstChild!.textContent = storyCard.label + ' ';
+  storyButton.querySelector('small')!.textContent = storyCard.note;
+  // Pressing Play or any choice: no longer greeted as new. The choices go with the start menu
+  // (the pause menu hides them, style.css).
+  document.getElementById('play')!.addEventListener('click', () => welcome(storage));
+  for (const button of choices.querySelectorAll<HTMLButtonElement>('[data-start]'))
     button.addEventListener('click', () => {
       const start = button.dataset.start;
-      welcomed();
+      welcome(storage);
       if (start === 'jobs') return document.getElementById('tab-activities')!.click();
       // Exploring: no directions to the story's next step.
       const directions = document.getElementById('directions') as HTMLSelectElement;

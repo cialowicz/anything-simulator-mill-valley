@@ -407,14 +407,21 @@ describe('fast travel', () => {
 });
 
 describe('winter rows (specs/48-seasons.md)', () => {
-  it('list the skate and snowshoe racks, saying "Winter" out of season', () => {
+  it('list the skate and snowshoe racks, marked as winter\'s and shown only in winter', () => {
     const { activities, row } = setUp();
     for (const id of ['skates-bayfront-park', 'skates-blackie-s-pasture', 'snowshoes-pantoll', 'snowshoes-mountain-home']) {
-      expect(row(id).status()).toBe('Winter');
+      expect(row(id).winter).toBe(true);
+      // The racks stand only in winter: in summer the row isn't listed.
+      expect(row(id).shown?.()).toBe(false);
       expect(row(id).go({ x: 0, z: 0 })).not.toBeNull();
     }
     activities.season = 'winter';
+    expect(row('skates-bayfront-park').shown?.()).toBe(true);
     expect(row('skates-bayfront-park').status()).toBe('');
+    expect(row('skates-bayfront-park').button()).toBe('Go');
+    // Summer's rows aren't winter's, and always show.
+    expect(row('photos').winter).toBeUndefined();
+    expect(row('photos').shown).toBeUndefined();
   });
 
   it('list each delivery round, opened by a bronze in the one before', () => {
@@ -423,15 +430,26 @@ describe('winter rows (specs/48-seasons.md)', () => {
     const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
     const rows = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa }).flatMap((s) => s.rows);
     const row = (id: string) => rows.find((r) => r.id === id)!;
-    expect(row('santa-bay').status()).toBe('Winter');
+    // Summer: none of Santa's rows is listed.
+    for (const id of ['santa', 'santa-millValley', 'santa-bay']) {
+      expect(row(id).shown?.()).toBe(false);
+      expect(row(id).winter).toBe(true);
+    }
     activities.season = 'winter';
+    expect(row('santa').shown?.()).toBe(true);
+    expect(row('santa').button()).toBe('Go');
+    // Locked rounds have no button: Go led to a Santa with nothing to offer.
     expect(row('santa-millValley').status()).toBe("After Santa's rescue");
+    expect(row('santa-millValley').button()).toBeNull();
     santa.progress.step = 'ready';
     expect(row('santa-millValley').status()).toBe('Not flown · after dark');
+    expect(row('santa-millValley').button()).toBe('Go');
     expect(row('santa-bay').status()).toBe('Bronze in Mill Valley first');
+    expect(row('santa-bay').button()).toBeNull();
     santa.progress.bests.millValley = 74;
     expect(row('santa-millValley').status()).toBe('Best 74 · silver');
     expect(row('santa-bay').status()).toBe('Not flown · after dark');
+    expect(row('santa-bay').button()).toBe('Go');
     expect(row('santa-storm').go({ x: 0, z: 0 })).not.toBeNull();
   });
 });
