@@ -97,7 +97,7 @@ export function dinoVoice(what: DinoCall['what']): Voice | null {
 }
 
 /** A monster's groan, roar or squelch. */
-export function monsterCall(kind: Exclude<MonsterKind, 'nest'>): Voice {
+export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod'>): Voice {
   switch (kind) {
     case 'zombie':
       return { sample: 'zombie', level: 0.55, pitch: 1, range: 120 };

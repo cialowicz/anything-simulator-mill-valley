@@ -12,6 +12,14 @@ export interface PartyWorld {
   left: number;
   nest: number | null;
   goo: { id: number; x: number; z: number }[];
+  /** The nest fight, while the nest is out (src/gameplay/nest-fight.ts). */
+  boss?: {
+    stage: 1 | 2 | 3;
+    pods: number;
+    lobs: { id: number; x: number; z: number }[];
+    puddles: { id: number; x: number; z: number }[];
+    slams: number;
+  } | null;
 }
 
 /** Where Red's and Blue's flags fly in each arena (from src/gameplay/arena.ts). */

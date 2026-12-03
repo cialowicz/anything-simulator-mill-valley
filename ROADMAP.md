@@ -413,7 +413,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 [The story](specs/22-story.md), made more exciting, in phases with a check-in after each:
 
 1. ~~The climb up the Old Railroad Grade: four fights on the way to the nest (the Wreck's barricade, the Hairpin's ambush, the Goo's slippery slicks, the Guardian), each won for good and a checkpoint, with Ranger Kai riding along and shooting out of the window ([the climb](specs/22-story.md#the-climb)).~~ Done.
-2. The nest as a boss fight in stages: weak points, then it fights back, then a final push; advice that matches.
+2. ~~The nest as a boss fight in stages: armored until its three glowing pods are popped, then cracked open, lobbing goo (a ring shows where) and slamming anyone close, then a last push from half its health; Kai's advice matches ([the nest fight](specs/22-story.md#the-nest-fight)).~~ Done.
 3. Action on the other story drives: ambushes along the route, and radio calls from the story's people.
 4. Act 1's loose ends: the mystery's payoff, jobs for Frank and Coach Sam, sightings to see, and an ending with all six.
 5. A second act, written for co-op.

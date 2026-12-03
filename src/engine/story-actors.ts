@@ -93,6 +93,25 @@ function slickModel(blobs: [number, number, number][]) {
   return m;
 }
 
+/** Where a lob of goo will land (specs/22-story.md#the-nest-fight): a ring 1 m across, lying flat, drawn glowing. */
+function ringModel() {
+  const m = new MeshData();
+  const n = 20;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2,
+      b = ((k + 1) / n) * Math.PI * 2;
+    m.cylinder([Math.cos(a) * 0.5, 0.02, Math.sin(a) * 0.5], [Math.cos(b) * 0.5, 0.02, Math.sin(b) * 0.5], 0.025, 0.025, 4, 0xffb02a);
+  }
+  return m;
+}
+
+/** A ball of goo in the air. */
+function lobModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 0.6, 0.55, 0.6, { bottom: 0x2f6e22, top: 0x9be86a }, 7);
+  return m;
+}
+
 /** A chunky exclamation mark, 0.6 m tall, standing on y = 0. */
 function markModel() {
   const m = new MeshData();
@@ -114,6 +133,11 @@ export class StoryRenderer {
   /** The climb's barricade and goo, while they lie on the road. */
   private barricade: Entity | null = null;
   private slicks: Entity[] = [];
+  /** The nest fight: rings where goo will land, the balls in the air, and the puddles. */
+  private rings: Entity[] = [];
+  private fills: Entity[] = [];
+  private balls: Entity[] = [];
+  private pools: Entity[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -174,8 +198,56 @@ export class StoryRenderer {
     }
   }
 
+  /** Entity `i` of a pool, made the first time it's wanted; the rest hidden. */
+  private pooled(list: Entity[], count: number, make: () => Entity) {
+    while (list.length < count) {
+      const e = make();
+      this.app.root.addChild(e);
+      list.push(e);
+    }
+    list.forEach((e, i) => (e.enabled = i < count));
+    return list;
+  }
+
+  /** The goo the nest lobs (specs/22-story.md#the-nest-fight): its rings, flight and puddles. */
+  private nestFight(time: number) {
+    const fx = this.story.nestFx;
+    const nest = this.story.map.nest;
+    const g = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+    const rings = fx.rings(time);
+    const glow = { castShadows: false, receiveShadows: false, material: glowMaterial() };
+    this.pooled(this.rings, rings.length, () => meshEntity(this.app.graphicsDevice, 'Goo ring', this.mesh('goo-ring', ringModel), glow));
+    this.pooled(this.fills, rings.length, () => meshEntity(this.app.graphicsDevice, 'Goo ring fill', this.mesh('goo-ring', ringModel), glow));
+    this.pooled(this.balls, rings.length, () => meshEntity(this.app.graphicsDevice, 'Goo lob', this.mesh('goo-lob', lobModel)));
+    const top = g(nest.x, nest.z) + 3.6;
+    rings.forEach((r, i) => {
+      const y = g(r.x, r.z) + 0.05;
+      const d = r.radius * 2;
+      this.rings[i].setPosition(r.x, y, r.z);
+      this.rings[i].setLocalScale(d, 1, d);
+      // A second ring closing in as it comes down.
+      const f = d * Math.max(0.05, 1 - r.done);
+      this.fills[i].setPosition(r.x, y, r.z);
+      this.fills[i].setLocalScale(f, 1, f);
+      // The ball, on an arc from the top of the nest.
+      const t = r.done;
+      const bx = nest.x + (r.x - nest.x) * t,
+        bz = nest.z + (r.z - nest.z) * t;
+      const by = top + (y - top) * t + Math.sin(Math.PI * t) * 14;
+      this.balls[i].setPosition(bx, by, bz);
+    });
+    const pools = fx.puddles(time);
+    this.pooled(this.pools, pools.length, () => meshEntity(this.app.graphicsDevice, 'Goo puddle', this.mesh('goo-puddle', () => slickModel([[0, 0, 0]])), { castShadows: false }));
+    pools.forEach((p, i) => {
+      const s = (p.radius / 2.2) * Math.min(1, p.left / 1.5);
+      this.pools[i].setPosition(p.x, g(p.x, p.z) + 0.02, p.z);
+      this.pools[i].setLocalScale(s, 1, s);
+    });
+  }
+
   update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number } | null) {
     this.time += dt;
+    this.nestFight(this.story.clockTime);
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
     this.climb(near);
     for (const id of characterIds) {

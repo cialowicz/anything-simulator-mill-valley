@@ -197,3 +197,99 @@ describe('the climb up the grade (specs/22-story.md#the-climb)', () => {
     expect(slickGrip(map, at('home'))(goo[0].x, goo[0].z)).toBe(1);
   });
 });
+
+describe('the nest fight (specs/22-story.md#the-nest-fight)', () => {
+  const by = (x: number) => ({ x: 2000 - x, z: 0 });
+  /** Out, at the given distance, with its pods popped (`open`). */
+  function fight(open: boolean, distance = 50) {
+    const s = setup();
+    s.world.step(0.1, 1, [by(distance)], at('nest'));
+    const nest = s.monsters.monsters.find((m) => m.kind === 'nest')!;
+    if (open) {
+      for (const p of s.monsters.monsters.filter((m) => m.kind === 'pod')) s.monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+      s.world.step(0.1, 1.1, [by(distance)], at('nest'));
+    }
+    return { ...s, nest };
+  }
+  /** Runs it for `seconds` with players at `where`, and the lobs it threw. */
+  function run(world: StoryWorld, from: number, seconds: number, where: { x: number; z: number }[]) {
+    const lobs = new Map<number, { x: number; z: number }>();
+    const news: string[] = [];
+    let t = from;
+    for (; t < from + seconds; t += 0.1) {
+      for (const e of world.step(0.1, t, where, at('nest'))) news.push(e.news);
+      for (const l of world.boss()?.lobs ?? []) lobs.set(l.id, l);
+    }
+    return { lobs: [...lobs.values()], news, end: t };
+  }
+
+  it('comes armored with three pods round it, and takes a tenth of a hit while any stands', () => {
+    const { world, monsters, nest } = fight(false);
+    const pods = monsters.monsters.filter((m) => m.kind === 'pod');
+    expect(pods).toHaveLength(3);
+    for (const p of pods) expect(Math.hypot(p.x - 2000, p.z)).toBeCloseTo(4.5, 0);
+    expect(world.boss()).toMatchObject({ stage: 1, pods: 3 });
+    monsters.hit(nest, 100, { x: 0, z: 0 }, false);
+    expect(nest.health).toBeCloseTo(1490, 6);
+    // Kai says why, once.
+    const said = run(world, 2, 1, [by(50)]).news;
+    expect(said.filter((n) => /Pop the glowing pods/.test(n))).toHaveLength(1);
+    monsters.hit(pods[0], 9999, { x: 0, z: 0 }, false);
+    world.step(0.1, 4, [by(50)], at('nest'));
+    expect(world.boss()).toMatchObject({ stage: 1, pods: 2 });
+  });
+
+  it('opens with the last pod gone: full hits now, and a brute climbs out, once', () => {
+    const { world, monsters, nest } = fight(true);
+    expect(world.boss()?.stage).toBe(2);
+    const brutes = () => monsters.monsters.filter((m) => m.kind === 'brute' && m.tag === 'nestHelper').length;
+    expect(brutes()).toBe(1);
+    run(world, 2, 20, [by(50)]);
+    expect(brutes()).toBe(1);
+    const before = nest.health;
+    monsters.hit(nest, 100, { x: 0, z: 0 }, false);
+    expect(before - nest.health).toBeCloseTo(100, 6);
+  });
+
+  it('lobs at the nearest player within 80 m every 4 s once open, and at nobody out of reach', () => {
+    const { world } = fight(true, 100);
+    expect(run(world, 2, 12, [by(100)]).lobs).toHaveLength(0);
+    const { lobs } = run(world, 20, 8.05, [by(100), by(50)]);
+    expect(lobs).toHaveLength(2);
+    for (const l of lobs) expect(Math.hypot(l.x - by(50).x, l.z)).toBeLessThan(0.5);
+    // Not while armored.
+    const shut = fight(false, 50);
+    expect(run(shut.world, 2, 12, [by(50)]).lobs).toHaveLength(0);
+  });
+
+  it('leaves a puddle where a lob lands, and lets it go after 10 s', () => {
+    const { world } = fight(true, 50);
+    const first = run(world, 2, 4.1, [by(50)]);
+    expect(first.lobs).toHaveLength(1);
+    const after = run(world, first.end, 2, [by(90)]);
+    expect(world.boss()?.puddles).toEqual([expect.objectContaining({ x: first.lobs[0].x, z: first.lobs[0].z })]);
+    run(world, after.end, 10.5, [by(90)]);
+    expect(world.boss()?.puddles).toEqual([]);
+  });
+
+  it('slams only while someone is within 9 m, every 3 s', () => {
+    const { world } = fight(true, 30);
+    run(world, 2, 10, [by(30)]);
+    expect(world.boss()?.slams).toBe(0);
+    run(world, 20, 9.05, [by(5)]);
+    expect(world.boss()?.slams).toBe(3);
+  });
+
+  it('at half health lobs every 2.5 s, and sends runners, at most eight helpers', () => {
+    const { world, monsters, nest } = fight(true, 50);
+    nest.health = storyWorldRules.nest.health * 0.45;
+    const { lobs } = run(world, 2, 10.05, [by(50)]);
+    expect(world.boss()?.stage).toBe(3);
+    expect(lobs).toHaveLength(4);
+    run(world, 20, 120, [by(50)]);
+    const helpers = monsters.monsters.filter((m) => m.tag === 'nestHelper' && m.state !== 'defeated');
+    expect(helpers.length).toBeGreaterThan(6);
+    expect(helpers.length).toBeLessThanOrEqual(8);
+    expect(helpers.some((m) => m.kind === 'runner')).toBe(true);
+  });
+});

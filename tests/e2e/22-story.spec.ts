@@ -165,3 +165,47 @@ test('fight up the grade with Ranger Kai: the barricade holds until the zombies 
   });
   expect(beyond).toBeGreaterThan(5);
 });
+
+// The nest fight (specs/22-story.md#the-nest-fight): armored until its pods are popped, then
+// open, lobbing goo that knocks you over where its ring showed.
+test('the nest fight: pop its pods, then it opens and lobs goo at you', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'nest';
+    story.progress.climb = [0, 1, 2, 3];
+    const n = story.map.nest;
+    game.travel({ x: n.x + 30, z: n.z, yaw: 0 });
+  });
+  await advanceTime(page, 400);
+  await expect(page.locator('#objective')).toHaveText(/Pop the glowing pods on the nest · 3 left/);
+  const shell = await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: Sim & { monsters: import('../../src/gameplay/monsters').Monsters } }).simulator;
+    const nest = sim.monsters.monsters.find((m) => m.kind === 'nest')!;
+    const before = nest.health;
+    sim.monsters.hit(nest, 100, { x: 0, z: 0 }, false);
+    return before - nest.health;
+  });
+  expect(shell).toBeCloseTo(10, 5);
+  await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: Sim & { monsters: import('../../src/gameplay/monsters').Monsters } }).simulator;
+    for (const p of sim.monsters.monsters.filter((m) => m.kind === 'pod')) sim.monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/Destroy the nest · \d+%/);
+  // A lob comes within 4 s: its ring shows, and it lands on you.
+  const health = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.health);
+  let ring = 0;
+  for (let i = 0; i < 25 && !ring; i++) {
+    await advanceTime(page, 200);
+    ring = await page.evaluate(() => {
+      const { story } = (window as unknown as { simulator: Sim }).simulator;
+      return story.nestFx.rings(story.clockTime).length;
+    });
+  }
+  expect(ring).toBeGreaterThan(0);
+  await advanceTime(page, 1800);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.health)).toBeLessThan(health);
+});

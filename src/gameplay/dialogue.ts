@@ -104,13 +104,14 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         },
         { text: "Drive up the grade. It's a fire road, so take something with good grip. My pickup is right here." },
         { text: "But they know we're coming. They've blocked the grade, and they'll be waiting for us all the way up." },
+        { text: 'And the nest has armor. It grows glowing pods on its shell. Pop those first: machine guns are great for that. Then it cracks open, and you hit it with everything!' },
         c.hero
           ? { text: "You don't need a car, do you? Go on, then. I'll hold the bottom of the grade so nothing follows you up." }
           : { text: "So I'm coming with you. Drive up close and I'll hop in and ride shotgun with my rifle." },
       ];
     case 'ranger:nest':
-      if (c.hero) return say("I'll hold the bottom of the grade. The nest is at the top. Follow the beacon!");
-      return say("Bring a car with a free seat up close and I'll hop in. The nest is at the top of the grade!");
+      if (c.hero) return say("I'll hold the bottom of the grade. The nest is at the top. Follow the beacon!", 'Pop its glowing pods first, then hit it with everything!');
+      return say("Bring a car with a free seat up close and I'll hop in. The nest is at the top of the grade!", 'Pop its glowing pods first, then hit it with everything!');
     case 'mayor:home':
       return [
         { text: `${n}! Ranger Kai radioed me. The nest is gone?` },

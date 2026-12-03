@@ -18,6 +18,8 @@ import { armed } from './garage';
 import { saveKeys } from './saves';
 import { climbCheckpoint, climbRules, slickGrip, type ClimbFight } from './climb';
 import { KaiRide, kaiRules } from './kai';
+import { NestFx, nestRules, type NestView } from './nest-fight';
+import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
@@ -196,6 +198,13 @@ export class Story {
   kaiLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
   /** The goo's grip, worked out again when the climb changes. */
   private goo: { key: string; grip: (x: number, z: number) => number } | null = null;
+  /** The nest fight as this device sees it: lobs in the air, puddles, slams (specs/22-story.md#the-nest-fight). */
+  readonly nestFx = new NestFx();
+  /** The story's clock, for the puddles. */
+  private clock = 0;
+  get clockTime() {
+    return this.clock;
+  }
 
   /** Playing the party's story in co-op. */
   get inParty() {
@@ -305,7 +314,13 @@ export class Story {
     const p = this.progress;
     const key = p.step === 'nest' ? `nest:${(p.climb ?? []).join(',')}` : '';
     if (this.goo?.key !== key) this.goo = { key, grip: slickGrip(this.map, p) };
-    return this.goo.grip(x, z);
+    return Math.min(this.goo.grip(x, z), this.nestFx.grip(x, z, this.clock));
+  }
+
+  /** The nest fight, from the story world here or the server's. */
+  boss(): NestView | null {
+    if (this.progress.step !== 'nest') return null;
+    return this.remote ? (this.remote.boss ?? null) : (this.world?.boss() ?? null);
   }
 
   /** Starts the story over: the missions and items, keeping the golden acorns and discoveries. */
@@ -444,10 +459,14 @@ export class Story {
         return { text: 'Talk to Ranger Kai at the Old Railroad Grade', target: who('ranger') };
       case 'nest': {
         const n = this.remote ? this.remote.nest : (this.world?.nestHealth() ?? null);
-        const health = n !== null ? ` · ${n}%` : '';
+        const boss = this.boss();
+        const health = n !== null && boss?.stage !== 1 ? ` · ${n}%` : '';
         const a = sim.active;
         const climbing = !p.climb?.includes(this.map.climb.length - 1) && Math.hypot(a.x - this.map.nest.x, a.z - this.map.nest.z) > storyRules.nearNest;
-        return { text: climbing ? `Fight your way up the grade to the nest${health}` : `Destroy the nest${health}`, target: { ...this.map.nest, label: 'Nest' } };
+        const target = { ...this.map.nest, label: 'Nest' };
+        if (climbing) return { text: `Fight your way up the grade to the nest${health}`, target };
+        if (boss?.stage === 1) return { text: `Pop the glowing pods on the nest · ${boss.pods} left`, target };
+        return { text: `Destroy the nest${health}`, target };
       }
       case 'home':
         return { text: 'Tell Mayor Rosa the good news', target: who('mayor') };
@@ -482,6 +501,7 @@ export class Story {
       this.onChange?.();
     }
     this.stepKai(dt, sim);
+    this.stepNest(sim);
     const p = this.progress;
     if (p.step === 'scout') {
       this.map.sightings.forEach((s, i) => {
@@ -495,6 +515,39 @@ export class Story {
       // In something you can fight from: an armed car is no use parked somewhere else.
       const c = sim.mode === 'passenger' ? null : sim.current;
       if (c && armed(c.spec, c.loadout)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
+    }
+  }
+
+  /** The nest's goo and slams, landing on you (specs/22-story.md#the-nest-fight). */
+  private stepNest(sim: Simulation) {
+    this.clock = sim.time;
+    const a = sim.active;
+    const foot = sim.mode === 'foot';
+    const { hit, slam, landed } = this.nestFx.step(sim.time, this.boss(), { x: a.x, z: a.z, foot }, this.map.nest);
+    // Heard as a slime's squelch where each comes down, and the nest's roar as it slams.
+    for (const l of landed) this.monsters?.events.push({ kind: 'slime', x: l.x, z: l.z, id: -1 });
+    if (slam) this.monsters?.events.push({ kind: 'brute', x: this.map.nest.x, z: this.map.nest.z, id: -1 });
+    const c = sim.mode === 'passenger' ? undefined : sim.current;
+    if (hit) {
+      if (c) sim.damageVehicle(c, nestRules.lob.vehicle);
+      else if (foot) {
+        sim.hurt(nestRules.lob.foot);
+        const dx = a.x - hit.x,
+          dz = a.z - hit.z;
+        const l = Math.hypot(dx, dz) || 1;
+        if (sim.hero !== 'hangreen') sim.tumble(new V3((dx / l) * 3, 3, (dz / l) * 3), 'flop');
+      }
+      sim.message('Splat! Goo!', 1.5);
+    }
+    if (slam) {
+      if (c) {
+        const b = c.physics.body;
+        b.wake();
+        b.velocity = b.velocity.add(new V3(slam.x * nestRules.slam.shove, 2, slam.z * nestRules.slam.shove));
+      } else if (foot) {
+        sim.hurt(nestRules.slam.foot);
+        if (sim.hero !== 'hangreen') sim.tumble(new V3(slam.x * 8, 4, slam.z * 8), 'flop');
+      }
     }
   }
 

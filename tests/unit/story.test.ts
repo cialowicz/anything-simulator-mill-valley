@@ -6,6 +6,7 @@ import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { Monsters, type Monster } from '../../src/gameplay/monsters';
 import { healthRules, type Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
+import { nestRules } from '../../src/gameplay/nest-fight';
 
 /** A flat little town: downtown safe around the origin, the school safe 1 km east. */
 const map: StoryMap = {
@@ -278,7 +279,9 @@ describe('the missions', () => {
     run(game, 80);
     expect(helpers()).toBeLessThanOrEqual(6);
     expect(Math.hypot(nest.x - 2000, nest.z)).toBeLessThan(0.01);
-    // Rockets count like shotgun blasts against monsters: 1.5×.
+    // Rockets count like shotgun blasts against monsters: 1.5×, once its pods are popped.
+    for (const p of monsters.monsters.filter((m) => m.kind === 'pod')) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
     const before = nest.health;
     monsters.hit(nest, 100, { x: 0, z: 0 }, false, 'shotgun');
     expect(before - nest.health).toBeCloseTo(150, 6);
@@ -481,6 +484,47 @@ describe('the climb (specs/22-story.md#the-climb)', () => {
   });
 });
 
+describe('the nest fight (specs/22-story.md#the-nest-fight)', () => {
+  const pop = (monsters: Monsters) => {
+    for (const p of monsters.monsters.filter((m) => m.kind === 'pod')) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+  };
+
+  it('counts the pods left, then shows the open nest’s health', () => {
+    const { game, story, monsters } = setup('nest');
+    go(game, 1900, 0);
+    run(game, 0.2);
+    expect(story.objective(game).text).toBe('Pop the glowing pods on the nest · 3 left');
+    pop(monsters);
+    run(game, 0.2);
+    expect(story.objective(game).text).toBe('Destroy the nest · 100%');
+  });
+
+  it('knocks you over with a lob of goo that lands on you, and leaves it slippery', () => {
+    const { game, story, monsters } = setup('nest');
+    go(game, 1960, 0);
+    run(game, 0.2);
+    pop(monsters);
+    let lob: { x: number; z: number } | undefined;
+    for (let t = 0; t < 6 && !lob; t += dt) {
+      run(game, dt);
+      lob = story.boss()?.lobs[0];
+    }
+    expect(lob).toBeDefined();
+    expect(Math.hypot(lob!.x - 1960, lob!.z)).toBeLessThan(1);
+    const before = game.health;
+    run(game, nestRules.lob.flight + 0.1);
+    expect(before - game.health).toBeGreaterThanOrEqual(nestRules.lob.foot);
+    expect(game.helpless).toBe(true);
+    expect(story.gripAt(lob!.x, lob!.z)).toBe(nestRules.puddle.grip);
+    // Out of its reach, so no more come down there: the puddle dries.
+    for (let t = 0; t < 6 && game.helpless; t += dt) run(game, dt);
+    go(game, 1850, 0);
+    // (One more may be in the air as you go.)
+    run(game, nestRules.puddle.life + nestRules.lob.flight + 1);
+    expect(story.gripAt(lob!.x, lob!.z)).toBe(1);
+  });
+});
+
 describe('items and discoveries', () => {
   it('heals with first aid when hurt, keeps up to three, and uses one below 30', () => {
     const { game, story } = setup();
@@ -623,6 +667,20 @@ describe('co-op', () => {
     run(two.game, 0.1);
     expect(taken).toEqual([9]);
     expect(two.story.progress.items.goo).toBe(1);
+  });
+
+  it("feels the server's nest fight: its pods counted, and a lob landing on you", () => {
+    const { game, story } = setup();
+    story.joinParty({ ...freshProgress(), step: 'nest' }, { send: () => {}, takeGoo: () => {} });
+    go(game, 1960, 0);
+    const world = (boss: NonNullable<Parameters<typeof story.partyUpdate>[1]>['boss']) => ({ wave: false, left: 0, nest: 100, goo: [], boss });
+    story.partyUpdate({ ...freshProgress(), step: 'nest' }, world({ stage: 1, pods: 2, lobs: [], puddles: [], slams: 0 }));
+    run(game, 0.1);
+    expect(story.objective(game).text).toBe('Pop the glowing pods on the nest · 2 left');
+    story.partyUpdate({ ...freshProgress(), step: 'nest' }, world({ stage: 2, pods: 0, lobs: [{ id: 5, x: 1960, z: 0 }], puddles: [], slams: 0 }));
+    const before = game.health;
+    run(game, nestRules.lob.flight + 0.2);
+    expect(before - game.health).toBeGreaterThanOrEqual(nestRules.lob.foot);
   });
 });
 

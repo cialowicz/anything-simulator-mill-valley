@@ -427,6 +427,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
+  // The nest cracks open, and swells before it slams (specs/22-story.md#the-nest-fight).
+  monsterActors.nestOpen = () => (story.boss()?.stage ?? 1) >= 2;
+  monsterActors.nestSwell = () => story.nestFx.swelling(story.clockTime);
   // The climb up the grade (specs/22-story.md#the-climb): the Wreck's barricade stands solid
   // until it's won, and the Goo's slicks are slippery.
   const withBarricade = world.obstacles;

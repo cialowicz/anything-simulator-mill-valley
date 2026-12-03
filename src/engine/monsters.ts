@@ -4,7 +4,7 @@
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Monster, Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
-import { monsterLook, nestGlow, nestModel, personModel, slimeModel } from '../world/models';
+import { monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, slimeModel } from '../world/models';
 import { PersonActor } from './actors';
 import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -16,11 +16,16 @@ interface Actor {
   scale: number;
   time: number;
   nest?: boolean;
+  /** The nest drawn open (specs/22-story.md#the-nest-fight). */
+  open?: boolean;
 }
 
 export class MonsterRenderer {
   private actors = new Map<number, Actor>();
   private meshes = new Map<string, Mesh>();
+  /** The nest fight: whether it's cracked open, and how swollen before a slam (0–1). */
+  nestOpen: () => boolean = () => false;
+  nestSwell: () => number = () => 0;
 
   constructor(
     private readonly app: AppBase,
@@ -50,16 +55,24 @@ export class MonsterRenderer {
         { castShadows: false, receiveShadows: false, material: glowMaterial() },
       );
     if (m.kind === 'nest') {
-      // A pod that pulses slowly, its veins and eyes always glowing.
-      const blob = meshEntity(this.app.graphicsDevice, 'Nest', this.mesh('nest', nestModel));
-      const eyes = meshEntity(this.app.graphicsDevice, 'Nest glow', this.mesh('nest-glow', nestGlow), {
+      // A pod that pulses slowly, its veins and eyes always glowing; open, its core glows.
+      const open = this.nestOpen();
+      const blob = meshEntity(this.app.graphicsDevice, 'Nest', this.mesh(open ? 'nest-open' : 'nest', open ? nestOpenModel : nestModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Nest glow', this.mesh(open ? 'nest-core' : 'nest-glow', open ? nestCore : nestGlow), {
         castShadows: false,
         receiveShadows: false,
         material: glowMaterial(),
       });
       blob.addChild(eyes);
       this.app.root.addChild(blob);
-      return { blob, eyes, scale: 1, time: 0, nest: true };
+      return { blob, eyes, scale: 1, time: 0, nest: true, open };
+    }
+    if (m.kind === 'pod') {
+      const blob = meshEntity(this.app.graphicsDevice, 'Nest pod', this.mesh('pod', podModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Pod glow', this.mesh('pod-glow', podGlow), { castShadows: false, receiveShadows: false, material: glowMaterial() });
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: m.id, nest: true };
     }
     if (m.kind === 'slime' || m.kind === 'smallSlime') {
       const small = m.kind === 'smallSlime';
@@ -89,6 +102,11 @@ export class MonsterRenderer {
       if (Math.hypot(m.x - camera.x, m.z - camera.z) > range) continue;
       seen.add(m.id);
       let a = this.actors.get(m.id);
+      // The nest cracks open: drawn anew.
+      if (a && m.kind === 'nest' && a.open !== this.nestOpen()) {
+        a.blob?.destroy();
+        a = undefined;
+      }
       if (!a) this.actors.set(m.id, (a = this.build(m)));
       a.time += dt;
       a.eyes.enabled = night.on || Boolean(a.nest);
@@ -96,10 +114,12 @@ export class MonsterRenderer {
       const fade = m.state === 'defeated' ? Math.max(0, m.timer / 2) : 1;
       const lying = m.state === 'down' || m.state === 'defeated';
       if (a.blob) {
-        const wobble = 1 + Math.sin(a.time * (a.nest ? 1.6 : m.speed > 0 ? 9 : 3)) * (a.nest ? 0.05 : 0.08);
+        const swell = m.kind === 'nest' ? this.nestSwell() * 0.18 : 0;
+        const wobble = 1 + Math.sin(a.time * (a.nest ? (a.open ? 3.2 : 1.6) : m.speed > 0 ? 9 : 3)) * (a.nest ? 0.05 : 0.08);
         a.blob.setPosition(m.x, m.y, m.z);
         a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI, 0);
-        a.blob.setLocalScale(fade / wobble, fade * wobble * (lying ? 0.5 : 1), fade / wobble);
+        const s = fade * (1 + swell);
+        a.blob.setLocalScale(s / wobble, s * wobble * (lying ? 0.5 : 1), s / wobble);
         continue;
       }
       const p = a.person!;
