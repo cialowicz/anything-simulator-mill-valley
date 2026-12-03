@@ -12,7 +12,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 
 ## Pull over
 
-- Drive a car or bike at more than 75% over the road's speed limit (its posted `maxspeed` where the map has one, see [traffic](06-living-town.md#traffic)) where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
+- Drive a car or bike at more than twice the road's speed limit (its posted `maxspeed` where the map has one, see [traffic](06-living-town.md#traffic)) where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
 - **Excused.** Out on a [job](42-jobs.md) (pizza, taxi, ambulance, tours, fires, the C-130's drops) or one of the sergeant's missions, or with your own lights and siren on, you're never pulled over for speeding: a job's three stars take about twice the route's speed. Anything else you do still counts.
 
 | Road | Limit | Pulled over above |
@@ -88,7 +88,7 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | Roadblock later (`wanted.test.ts`) | Off the road at 60 s, no roadblock; back on the road, it goes up within 2 s. |
 | Route waits (`wanted.test.ts`) | A route that can't be found is asked for once a second's driving, not every step. |
 | Hovering (`wanted.test.ts`) | Steelsuit hovering 5 m up over a cruiser that pulls up under him for 12 s isn't busted. |
-| Speed limits | 75% over each road's limit triggers a pull-over; 70% over doesn't. Off the road nothing does, and nor does an airplane at any speed. |
+| Speed limits | Just over twice each road's limit triggers a pull-over; 1.9 times doesn't. Off the road nothing does, and nor does an airplane at any speed. |
 | Seen | A cop 50 m away pulls you over. One 80 m away, or with a building between you, doesn't. |
 | Pull over | Stopping within 5 s gives the warning, switches the patrol car's lights off, and no pull-over follows for 30 s. Not stopping starts a chase with that patrol car as the first pursuer. |
 | Offenses | Carjacking and hitting a person each start a chase when a cop sees it, and not when none does. Hitting an officer always does: they saw you. |
