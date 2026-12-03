@@ -621,8 +621,8 @@ export class Simulation {
     ripple?(x: number, z: number, strength: number): void;
     /** A hull `owner` of `mass` kg with its stern at (x, z), going `speed` m/s over the water, leaves a wake. */
     wake?(owner: string, x: number, z: number, speed: number, mass: number): void;
-    /** The wind, m/s, as the way it blows (for sailing). */
-    wind?(): { x: number; z: number };
+    /** The wind, m/s, as the way it blows (for sailing), and whether a sailor's gust or squall is blowing. */
+    wind?(): { x: number; z: number; gusting?: boolean; squall?: number };
   };
   /** Seconds of air left, out of 25. */
   breath = breathRules.max;

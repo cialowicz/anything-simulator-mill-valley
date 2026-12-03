@@ -335,7 +335,13 @@
           ><small id="location"></small>
         </div>
         <div class="instrument weapon" id="weapon" hidden><small>Weapon</small><strong id="ammo"></strong></div>
-        <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span></div>
+        <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span
+          ><svg id="wind-dial" class="wind-dial" viewBox="-50 -50 100 100" role="img" aria-label="Wind dial"
+            ><circle class="ring" r="46" /><path class="no-go" d="M0 0 L-32.5 -32.5 A46 46 0 0 1 32.5 -32.5 Z" /><path
+              class="hull"
+              d="M0 -15 C6 -7 6 7 4 14 L-4 14 C-6 7 -6 -7 0 -15 Z" /><g class="arrow"><line x1="0" y1="13" x2="0" y2="-3" /><path
+                d="M0 -13 L8 0 L-8 0 Z" /></g></svg
+        ></div>
         <div id="direction" hidden><span class="arrow" aria-hidden="true"></span><span class="text"></span><span class="distance"></span></div>
         <div id="threat" hidden>Monsters nearby!</div>
         <div id="challenge-card" hidden aria-live="polite"><strong class="title"></strong><ul class="parts"></ul><strong class="total"></strong><span class="compare"></span></div>

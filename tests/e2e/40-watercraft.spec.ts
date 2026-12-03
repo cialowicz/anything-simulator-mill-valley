@@ -136,6 +136,48 @@ test('the sailboat shows its sail power and the wind, and hauls its sail in on W
   await page.screenshot({ path: test.info().outputPath('sailboat.png') });
 });
 
+test('the wind dial points the way the wind blows over the bow, longer in a storm, as the sailing weather comes in', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  type Weather = { setting: string; sailing: number; squall: number; felt(): { x: number; z: number } };
+  type WithWeather = { simulator: Sim & { weather: Weather } };
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await board(page, 'Clipper Yacht Harbor', 'sloop');
+  await expect(page.locator('#wind-dial')).toBeVisible();
+  // Aboard, the sailing weather starts to come in (it takes 20 s; hurry it along).
+  expect(await page.evaluate(() => (window as unknown as WithWeather).simulator.weather.sailing)).toBeGreaterThan(0);
+  /** The dial as drawn, and as the felt wind over the bow says it should be. */
+  const read = () =>
+    page.evaluate(() => {
+      const { game, weather } = (window as unknown as WithWeather).simulator;
+      const dial = document.getElementById('wind-dial')!;
+      const w = weather.felt(),
+        f = game.boat!.body.forward;
+      let angle = ((Math.atan2(w.x, -w.z) - Math.atan2(f.x, -f.z)) * 180) / Math.PI;
+      angle = ((((angle + 180) % 360) + 360) % 360) - 180;
+      return { angle: Number(dial.dataset.angle), length: Number(dial.dataset.length), expected: angle, wind: Math.hypot(w.x, w.z), squall: weather.squall };
+    });
+  /** The dial in this weather, out of any squall. */
+  const inWeather = async (setting: string) => {
+    await page.evaluate((setting) => Object.assign((window as unknown as WithWeather).simulator.weather, { setting, sailing: 1 }), setting);
+    await advanceTime(page, 200);
+    let d = await read();
+    for (let tries = 0; d.squall > 0 && tries < 4; tries++) {
+      await advanceTime(page, 60 * 1000 / 4);
+      d = await read();
+    }
+    expect(Math.abs(((d.angle - d.expected + 540) % 360) - 180)).toBeLessThan(3);
+    expect(d.length).toBeCloseTo(0.3 + 0.7 * Math.min(1, d.wind / 20), 1);
+    return d;
+  };
+  const clear = await inWeather('clear');
+  // A clear day still blows a sailing breeze.
+  expect(clear.wind).toBeGreaterThan(5 * 0.7 - 0.1);
+  const stormy = await inWeather('stormy');
+  expect(stormy.length).toBeGreaterThan(clear.length);
+  await page.screenshot({ path: test.info().outputPath('wind-dial.png') });
+});
+
 test('sailboats lie at anchor out in the bay: swim out to one and climb aboard', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

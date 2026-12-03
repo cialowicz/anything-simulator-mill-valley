@@ -6,6 +6,7 @@
 import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
 import { stormRules } from './storm';
 import { plowStormRules } from './plow-runs';
+import { sailingWind } from './sailing-wind';
 
 export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy';
 export type WinterKind = 'sunny' | 'snowy' | 'stormy';
@@ -154,6 +155,16 @@ export class Weather {
   fair = 0;
   /** The snowstorm Hal's plow runs are in, 0–1 (specs/48-seasons.md#the-snowplow): winter only, this player's own. */
   plowStorm = 0;
+  /**
+   * Aboard a sailboat, how far its livelier weather has come in, 0–1
+   * (specs/40-watercraft.md#sailing-weather): this player's own, like a plow run's storm.
+   */
+  sailing = 0;
+  /** How far in a squall is over the sailor, 0–1, and whether a gust is blowing. */
+  squall = 0;
+  gusting = false;
+  /** The wind a sailor feels, gusts and shifts and all, m/s along x and z, and whether a gust or squall is blowing. */
+  private feltWind = { x: 2, z: 0, gusting: false, squall: 0 };
   private schedules: Record<Season, Schedule>;
   /** The last town snow worked out, by the hours and setting it was for. */
   private snowCache = { hours: NaN, key: '', depth: 0 };
@@ -209,14 +220,27 @@ export class Weather {
       if (p > 0.5) this.kind = 'snowy';
     }
     const s = this.storm;
-    if (s <= 0) return;
-    this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;
-    // The sky darkens before the rain comes; in winter it hails instead.
-    const falling = Math.max(0, (s - stormRules.dry) / (1 - stormRules.dry));
-    if (winter) this.hail += (1 - this.hail) * falling;
-    else this.rain += (1 - this.rain) * falling;
-    this.haze += (1 - this.haze) * s;
-    if (s > 0.5) this.kind = 'stormy';
+    if (s > 0) {
+      this.wind += (Math.max(stormRules.wind, this.wind) - this.wind) * s;
+      // The sky darkens before the rain comes; in winter it hails instead.
+      const falling = Math.max(0, (s - stormRules.dry) / (1 - stormRules.dry));
+      if (winter) this.hail += (1 - this.hail) * falling;
+      else this.rain += (1 - this.rain) * falling;
+      this.haze += (1 - this.haze) * s;
+      if (s > 0.5) this.kind = 'stormy';
+    }
+    // Sailing: a breeze and squalls build the waves; gusts and shifts are only felt. A game hour
+    // is a real minute, so the clock in seconds is its hours times 60.
+    const felt = sailingWind({ wind: this.wind, direction: this.direction }, hours * 60, this.sailing);
+    this.wind = felt.steady;
+    this.squall = felt.squall;
+    this.gusting = felt.gusting;
+    this.feltWind = { x: Math.cos(felt.direction) * felt.wind, z: Math.sin(felt.direction) * felt.wind, gusting: felt.gusting, squall: felt.squall };
+  }
+
+  /** The wind as it blows over a sailor (or anything else), m/s along x and z: the weather's, livelier while sailing; and whether a gust or squall blows. */
+  felt() {
+    return this.feltWind;
   }
 
   /** The weather the schedule (or the setting) gives at `hours`, in this season. */

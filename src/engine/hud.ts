@@ -32,6 +32,7 @@ import { labelsThatFit } from '../gameplay/travel';
 import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
+import { windDial, windNote } from '../gameplay/sailing-wind';
 
 
 const compass = (dx: number, dz: number) =>
@@ -41,13 +42,13 @@ const compass = (dx: number, dz: number) =>
  * A boat's details line: a powerboat's throttle and whether it's planing; a sailboat's sail
  * power, point of sail and the true wind (specs/40-watercraft.md#sailing).
  */
-export function boatDetails(boat: Boat, wind: { x: number; z: number }) {
+export function boatDetails(boat: Boat, wind: { x: number; z: number; gusting?: boolean; squall?: number }) {
   if (boat.spec.drive === 'sail') {
     const speed = Math.hypot(wind.x, wind.z);
     // The wind is named for where it blows from.
     const from = speed > 0.3 ? ` from the ${compass(-wind.x, -wind.z)}` : '';
     const motor = boat.controls.motor ? ' · Outboard running' : '';
-    return `Sail ${Math.round(boat.controls.sail * 100)}% · ${boat.pointOfSail} · Wind ${speedText(speed)}${from}${motor}`;
+    return `Sail ${Math.round(boat.controls.sail * 100)}% · ${boat.pointOfSail} · Wind ${speedText(speed)}${from}${windNote(wind)}${motor}`;
   }
   const t = boat.controls.throttle;
   const power = t > 0 ? `${Math.round(t * 100)}% ahead` : t < 0 ? 'Astern' : 'Idle';
@@ -157,6 +158,27 @@ export function createHud(
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
+  };
+  // The wind dial beside a sailboat's speed (specs/40-watercraft.md#sailing): the arrow points
+  // the way the wind blows, the bow up, and stretches with the wind.
+  const dial = document.getElementById('wind-dial') as unknown as SVGSVGElement;
+  const telemetry = dial.parentElement!;
+  const [shaft, head] = [dial.querySelector('.arrow line')!, dial.querySelector('.arrow path')!];
+  let dialShown = '';
+  const showDial = (d: { angle: number; length: number } | null) => {
+    const key = d ? `${Math.round(d.angle)}:${d.length.toFixed(2)}` : '';
+    if (key === dialShown) return;
+    dialShown = key;
+    telemetry.classList.toggle('sailing', !!d);
+    if (!d) return;
+    // Tail to tip across the ring (radius 46), as long as the wind says.
+    const half = 44 * d.length;
+    shaft.setAttribute('y1', String(half));
+    shaft.setAttribute('y2', String(-half + 10));
+    head.setAttribute('d', `M0 ${-half} L8 ${-half + 13} L-8 ${-half + 13} Z`);
+    dial.querySelector('.arrow')!.setAttribute('transform', `rotate(${Math.round(d.angle)})`);
+    dial.dataset.angle = String(Math.round(d.angle));
+    dial.dataset.length = d.length.toFixed(2);
   };
 
   function place(x: number, z: number) {
@@ -347,7 +369,8 @@ export function createHud(
       set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}${condition}`);
     } else if (boat && c) {
       set('speed', speedText(p.speed));
-      set('details', boatDetails(boat, game.water?.wind?.() ?? { x: 0, z: 0 }) + ` · ${Math.round(c.condition)}% condition`);
+      const wind = game.water?.wind?.() ?? { x: 0, z: 0 };
+      set('details', boatDetails(boat, wind) + ` · ${Math.round(c.condition)}% condition`);
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -405,6 +428,7 @@ export function createHud(
         set('details', `${ride.name} · ${heightText(p.y)} above the sea`);
       }
     }
+    showDial(boat?.spec.drive === 'sail' && c ? windDial(game.water?.wind?.() ?? { x: 0, z: 0 }, boat.body.forward) : null);
     const health = document.getElementById('health')!;
     const span = health.firstElementChild as HTMLElement;
     const width = Math.round(game.health) + '%';

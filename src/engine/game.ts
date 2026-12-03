@@ -87,6 +87,7 @@ import { ChallengeRenderer } from './challenge-actors';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { Weather } from '../gameplay/weather';
+import { aboardSailboat, sailingRules } from '../gameplay/sailing-wind';
 import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
 import { skyHazeStrength } from '../gameplay/graphics';
@@ -285,8 +286,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     surface: (x, z, t, owner) => world.waterLevel + seaSurface(bay, x, z, t, owner).height + ripples.height(x, z, t),
     ripple: (x, z, strength) => ripples.add(x, z, game.time, strength),
     wake: (owner, x, z, speed, mass) => wakes.trail(owner, x, z, speed, mass, game.time),
-    // The wind the sailboat sails on: the way it blows (specs/40-watercraft.md#sailing).
-    wind: () => ({ x: Math.cos(weather.direction) * weather.wind, z: Math.sin(weather.direction) * weather.wind }),
+    // The wind the sailboat sails on: the way it blows, with a sailor's gusts and shifts (specs/40-watercraft.md#sailing-weather).
+    wind: () => weather.felt(),
   };
   const sealife = town.sealife;
   game.sealife = sealife;
@@ -842,6 +843,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         clock.step(dt);
         weatherClock.hours += dt / 60;
       }
+      // Aboard a sailboat the weather turns livelier for you (specs/40-watercraft.md#sailing-weather).
+      const r = sailingRules;
+      weather.sailing = Math.max(0, Math.min(1, weather.sailing + (aboardSailboat(game) ? dt / r.in : -dt / r.out)));
       weather.update(weatherClock.hours);
       waves = bay.waves = waveSet(weather.wind, weather.direction);
       swell = bay.swell = swellSet(weather.wind);

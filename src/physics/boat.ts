@@ -26,8 +26,8 @@ export interface BoatControls {
 
 /** Drive and heeling force as shares of the sail's force, by the apparent wind's angle off the bow. */
 const driveCurve: [number, number][] = [
-  [35, 0.3],
-  [45, 0.6],
+  [28, 0.3],
+  [40, 0.6],
   [55, 0.8],
   [75, 1],
   [110, 0.95],
@@ -35,7 +35,7 @@ const driveCurve: [number, number][] = [
   [180, 0.7],
 ];
 const heelCurve: [number, number][] = [
-  [35, 1],
+  [28, 1],
   [55, 0.9],
   [90, 0.5],
   [110, 0.35],
@@ -72,15 +72,19 @@ export const boatRules = {
   planed: 0.07,
   /** The most of a planing hull's weight the water's lift carries, at 2.5 times its hump speed. */
   lift: 0.5,
-  /** A displacement hull's wave resistance at its hull speed, as a share of its weight. */
-  hullWave: 0.05,
+  /**
+   * A displacement hull (the sailboat): its wave resistance at hull speed as a share of its
+   * weight, building as the `below` power of the speed under it and the `above` power past it; its
+   * skin friction per (m/s)², and a little more per m/s at a crawl.
+   */
+  displacement: { wave: 0.025, below: 8, above: 6, skin: 0.0017, linear: 0.001 },
   /** Resistance per m/s at low speed, as a share of the weight, growing no more past `linearTo` m/s. */
   linear: 0.006,
   linearTo: 8,
   /** Sideways resistance per m/s and per (m/s)², as m/s² for a hull of grip 1. */
   slide: [1.2, 0.5] as const,
   /** Sails: they luff closer to the wind than this, and ease themselves past `depower` of heel. */
-  irons: 35 * degrees,
+  irons: 28 * degrees,
   depower: 22 * degrees,
   depowerSpan: 12 * degrees,
   /** The hull and rig's drag area in the wind, m², for a sailboat. */
@@ -96,13 +100,16 @@ export const boatRules = {
   wave(spec: BoatSpec, u: number) {
     const a = Math.abs(u);
     const vh = boatRules.humpSpeed(spec);
-    if (!spec.planing) return boatRules.hullWave * (a < vh ? (a / vh) ** 2 : (a / vh) ** 6);
+    if (!spec.planing) {
+      const d = boatRules.displacement;
+      return d.wave * (a / vh) ** (a < vh ? d.below : d.above);
+    }
     if (a < vh) return boatRules.humpPeak * (a / vh) ** 2;
     return boatRules.planed + (boatRules.humpPeak - boatRules.planed) * Math.exp((-1.4 * (a - vh)) / vh);
   },
   /** Skin friction and spray, as a share of the weight per (m/s)²: what balances full thrust at top speed. */
   skin(spec: BoatSpec) {
-    if (spec.drive === 'sail') return 0.001;
+    if (!spec.planing) return boatRules.displacement.skin;
     const top = spec.topSpeed;
     const thrust = (boatRules.efficiency[spec.drive] * spec.power) / top;
     const w = spec.mass * gravity;
@@ -111,7 +118,8 @@ export const boatRules = {
   /** The water's resistance at `u` m/s, N (positive, against the motion). */
   resistance(spec: BoatSpec, u: number) {
     const a = Math.abs(u);
-    return spec.mass * gravity * (boatRules.wave(spec, a) + boatRules.linear * Math.min(a, boatRules.linearTo) + boatRules.skin(spec) * a * a);
+    const linear = spec.planing ? boatRules.linear : boatRules.displacement.linear;
+    return spec.mass * gravity * (boatRules.wave(spec, a) + linear * Math.min(a, boatRules.linearTo) + boatRules.skin(spec) * a * a);
   },
 };
 
@@ -127,7 +135,7 @@ export type PointOfSail = 'In irons' | 'Close-hauled' | 'Close reach' | 'Beam re
 /** What sailors call sailing with the apparent wind `angle` radians off the bow. */
 export function pointOfSail(angle: number): PointOfSail {
   const d = angle / degrees;
-  return d < 35 ? 'In irons' : d < 55 ? 'Close-hauled' : d < 80 ? 'Close reach' : d < 110 ? 'Beam reach' : d < 150 ? 'Broad reach' : 'Running';
+  return d < 28 ? 'In irons' : d < 55 ? 'Close-hauled' : d < 80 ? 'Close reach' : d < 110 ? 'Beam reach' : d < 150 ? 'Broad reach' : 'Running';
 }
 
 interface Sample {
@@ -445,7 +453,7 @@ export class Boat extends Vehicle {
     // The wind on the hull and rig, sails or not.
     b.applyForce(apparent.scale(0.5 * air * boatRules.windage * va));
     // The boom: trimmed to the wind, and out to 85° as the sail is let out.
-    const trimmed = clamp((angle - 25 * degrees) * 0.55, 5 * degrees, 85 * degrees);
+    const trimmed = clamp((angle - 20 * degrees) * 0.6, 5 * degrees, 85 * degrees);
     const out = angle < boatRules.irons ? 0 : trimmed + (85 * degrees - trimmed) * (1 - effective);
     this.boom = out * leeward;
   }
