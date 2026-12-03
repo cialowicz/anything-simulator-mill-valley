@@ -1,3 +1,4 @@
+import { radioVoices } from '../../src/audio/radio';
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
 import { samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
@@ -32,6 +33,7 @@ class Param {
 /** Just enough of an AudioContext to record the nodes a sound makes and when they stop. */
 class FakeContext {
   currentTime = 10;
+  sampleRate = 24000;
   state = 'running';
   suspend() {
     this.state = 'suspended';
@@ -76,6 +78,10 @@ class FakeContext {
   createBufferSource() {
     return Object.assign(this.node('buffer'), { buffer: null as unknown, playbackRate: new Param() });
   }
+  createBuffer(_channels: number, length: number) {
+    const data = new Float32Array(length);
+    return { length, getChannelData: () => data };
+  }
   createPanner() {
     return Object.assign(this.node('panner'), { positionX: new Param(), positionY: new Param(), positionZ: new Param(), panningModel: '', distanceModel: '', rolloffFactor: 1 });
   }
@@ -103,6 +109,22 @@ describe('the landing gear motor', () => {
     const whines = ctx.made.filter((n) => n.kind === 'oscillator');
     expect(whines).toHaveLength(2);
     expect(Math.min(...whines[1].stopped)).toBeGreaterThan(11.9);
+  });
+});
+
+describe('the radio (specs/10-sound.md#the-radio)', () => {
+  it("plays a recorded call at its speaker's pitch, cutting the last short", () => {
+    const { sound, ctx } = system();
+    (sound as unknown as { recordings: Map<string, unknown[]> }).recordings.set('radio', [{ length: 50000 }, { length: 52000 }]);
+    sound.radio('Coach Sam');
+    const calls = () => ctx.made.filter((n) => n.kind === 'buffer') as unknown as { buffer: unknown; stopped: number[]; playbackRate: Param }[];
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0].playbackRate.value).toBeCloseTo(radioVoices['Coach Sam'], 6);
+    ctx.currentTime = 11;
+    sound.radio('Dr. Patel');
+    expect(Math.min(...calls()[0].stopped)).toBeLessThanOrEqual(11.05);
+    expect(calls()[1].playbackRate.value).toBeGreaterThan(calls()[0].playbackRate.value);
+    expect(sound.state.radios).toEqual(['Coach Sam', 'Dr. Patel']);
   });
 });
 

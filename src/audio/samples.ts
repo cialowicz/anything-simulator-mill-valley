@@ -18,6 +18,8 @@ export const samples = {
   pump: { rate: gun, files: variants('pump', 1) },
   /** A rocket's burst. */
   boom: { rate: other, files: variants('boom', 2) },
+  /** A call on the radio: squelch, chatter too fuzzy to make out, squelch (specs/10-sound.md#the-radio). */
+  radio: { rate: other, files: variants('radio', 5) },
   /** A vehicle blowing up: a big blast with a rolling tail. */
   blast: { rate: other, files: variants('blast', 2) },
   /** A rocket or missile leaving its rail. */
@@ -233,6 +235,8 @@ export const sampleCredits = [
   'dragon-studio',
   'gsmsea',
   'freesound_community',
+  'pushkin',
+  'cs2975871',
   'thumblegray',
   'blendertimer',
   'tanweraman',

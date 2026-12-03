@@ -596,6 +596,30 @@
       "length": 20800,
       "pad": 0
     },
+    "radio-1.mp3": {
+      "length": 53361,
+      "pad": 0
+    },
+    "radio-2.mp3": {
+      "length": 55566,
+      "pad": 0,
+      "gain": 1.051
+    },
+    "radio-3.mp3": {
+      "length": 51156,
+      "pad": 0,
+      "gain": 1.069
+    },
+    "radio-4.mp3": {
+      "length": 55566,
+      "pad": 0,
+      "gain": 0.7
+    },
+    "radio-5.mp3": {
+      "length": 53361,
+      "pad": 0,
+      "gain": 0.747
+    },
     "reindeer-1.mp3": {
       "length": 19845,
       "pad": 0
