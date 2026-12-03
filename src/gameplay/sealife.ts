@@ -5,6 +5,7 @@
 import type { PhysicsWorld } from '../physics/world';
 import type { Target } from './simulation';
 import { hash } from '../world/trees';
+import { kelpTallest } from '../world/models/props';
 import { farFromAll, nearestPlayer, playerForTurn, type Town } from './town';
 
 export type SeaKind = 'fish' | 'shark' | 'ray' | 'seal' | 'crab';
@@ -49,6 +50,8 @@ export const seaRules = {
   out: 15,
   drift: 1,
   under: 0.25,
+  /** Kelp grows only where the floor is at least this deep, m: its tallest frond and half a meter more, so none sticks out of the water or the ice. */
+  kelpDepth: kelpTallest + 0.5,
 };
 
 /** Each kind's body as something to hit: its radius and half its height, m. */
@@ -275,7 +278,7 @@ export class SeaLife {
   }
 }
 
-/** Reefs and kelp on floor at least 3 m deep, one chance per 20 m cell. */
+/** Reefs on floor at least 3 m deep, and kelp on floor deeper than its tallest frond: one chance per 20 m cell. */
 export function reefSpots(world: PhysicsWorld, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, seed: number) {
   const out: { kind: 'reef' | 'kelp'; x: number; z: number; yaw: number; size: number }[] = [];
   const cell = 20;
@@ -285,7 +288,8 @@ export function reefSpots(world: PhysicsWorld, bounds: { minX: number; minZ: num
       if (r > 0.16) continue;
       const x = (i + hash(i, j, seed + 1)) * cell,
         z = (j + hash(i, j, seed + 2)) * cell;
-      if (world.waterLevel - world.ground(x, z, world.waterLevel).y < 3) continue;
+      const depth = world.waterLevel - world.ground(x, z, world.waterLevel).y;
+      if (depth < 3 || (r >= 0.07 && depth < seaRules.kelpDepth)) continue;
       out.push({ kind: r < 0.07 ? 'reef' : 'kelp', x, z, yaw: hash(i, j, seed + 3) * Math.PI * 2, size: 0.7 + hash(i, j, seed + 4) * 0.8 });
     }
   return out;

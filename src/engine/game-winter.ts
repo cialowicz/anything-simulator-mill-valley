@@ -22,6 +22,7 @@ import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
 import { DeliveryRound, deliveryRounds, nextRound, type RoundDef, roundTargets, roundUnlocked, SantaQuest, santaRules } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
+import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/airfield-sleigh';
 import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
 import { type IceField, iceFor, IceWatch, type OnIce } from '../gameplay/ice';
 import { PlowArrows } from './plow-arrows';
@@ -272,6 +273,21 @@ export function installWinter(setting: WinterSetting) {
     const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
     return { text: `${skiTry.run.name}: gate ${Math.min(skiTry.next + 1, skiTry.run.gates.length)} of ${skiTry.run.gates.length}`, target: { x: g.x, z: g.z, label: skiTry.next < skiTry.run.gates.length ? 'Gate' : 'Finish' } };
   };
+  /** The airfield's sleigh, on the A-37B's spot: worked out the first time. */
+  let airfieldSpot: ReturnType<typeof airfieldSleighSpot> | undefined;
+  const swapAirfield = (winter: boolean) => {
+    if ((airfieldSpot ??= airfieldSleighSpot(game.layout)) === null) return;
+    const out = (id: string) => {
+      const e = game.vehicles.find((v) => v.id === id);
+      return e ? { e, x: e.physics.body.position.x, z: e.physics.body.position.z, aboard: game.mode === e.id || game.riding(e) } : null;
+    };
+    const jet = out(airfieldSleigh.jet),
+      sleigh = out(airfieldSleigh.id);
+    const swap = airfieldSwap(winter, jet, sleigh, game.active, airfieldSpot);
+    if (swap.jet) game.lock(airfieldSleigh.jet, swap.jet === 'lock');
+    if (swap.sleigh === 'park') game.parkExtra(airfieldSpot);
+    else if (swap.sleigh === 'drop' && sleigh) game.dropVehicle(sleigh.e);
+  };
   /** The town's snow, the roads' state, the bay's ice, the racks, the snowmobiles and the plow's blade: before the ground's wetness. */
   const frameSnow = (dt: number) => {
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
@@ -311,6 +327,8 @@ export function installWinter(setting: WinterSetting) {
       sledsOut = false;
       for (const e of game.vehicles.filter((e) => (e.model === 'snowmobile' || e.model === 'plow') && e.id !== game.mode)) game.dropVehicle(e);
     }
+    // The A-37B at the airfield gives way to a reindeer sleigh in winter (specs/48-seasons.md#the-sleigh-at-the-airfield).
+    swapAirfield(winter);
     // The plow's blade clears the road cells under it (specs/48-seasons.md#the-snowplow).
     const plow = game.current?.model === 'plow' && game.mode === game.current.id ? game.current : null;
     plowing = 0;
@@ -356,7 +374,7 @@ export function installWinter(setting: WinterSetting) {
     festive.update(clock.season, clock.hour);
     festiveNow.crowd = crowdOpen(clock.season, clock.hour);
     // The sleigh waits by the crash once its runners are on; a delivery round drops presents from it.
-    const sleigh = game.vehicles.find((e) => e.model === 'sleigh');
+    const sleigh = game.vehicles.find((e) => e.id === 'sleigh');
     const sleighHome = santa.home();
     if (winter && santa.progress.step === 'ready' && !sleigh) game.parkExtra({ id: 'sleigh', model: 'sleigh', x: sleighHome.x - 4, z: sleighHome.z + 6, yaw: 0.6 });
     else if (sleigh && game.mode !== sleigh.id && (!winter || (!round && Math.hypot(sleigh.physics.body.position.x - sleighHome.x, sleigh.physics.body.position.z - sleighHome.z) > 60 && game.active && Math.hypot(game.active.x - sleigh.physics.body.position.x, game.active.z - sleigh.physics.body.position.z) > 150)))
@@ -370,19 +388,20 @@ export function installWinter(setting: WinterSetting) {
       if (santa.herd.size < herded) audio.cue('bellsShake', 0.5);
     }
     if (winter && !game.paused && game.time >= nextReindeer) {
-      // The nearest reindeer within 40 m: following you, waiting by the sleigh, or out where it bolted.
+      // The nearest reindeer within 40 m: following you, waiting by the sleigh, out where it bolted, or the airfield sleigh's team.
       const a = game.active;
       const home = santa.home();
       const deer = [
         ...santa.herd.values(),
-        ...(santa.progress.found.length && !game.vehicles.some((e) => e.model === 'sleigh' && e.id === game.mode) ? [{ x: home.x - 6, z: home.z - 6 }] : []),
+        ...(santa.progress.found.length && game.mode !== 'sleigh' ? [{ x: home.x - 6, z: home.z - 6 }] : []),
         ...(santa.progress.step === 'reindeer' ? santa.missing() : []),
+        ...game.vehicles.filter((e) => e.id === airfieldSleigh.id).map((e) => e.physics.toWorld(new V3(0, 0, -6))),
       ].sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0];
       nextReindeer = game.time + (santa.herd.size ? 4 : 8) + hash01('reindeer', Math.round(game.time)) * 6;
       if (deer && Math.hypot(deer.x - a.x, deer.z - a.z) < 40) audio.cue('reindeer', 0.45, { x: deer.x, y: world.terrain.heightAt(deer.x, deer.z) + 1.2, z: deer.z });
     }
-    // The reindeer's bells shake as the sleigh lifts off and lands; Santa laughs at each step of the rescue.
-    const up = !!sleigh && game.mode === sleigh.id && game.plane?.airborne === true;
+    // The reindeer's bells shake as a sleigh (Santa's or the airfield's) lifts off and lands; Santa laughs at each step of the rescue.
+    const up = game.current?.model === 'sleigh' && game.plane?.airborne === true;
     if (up !== sleighUp) {
       audio.cue('bellsShake', 0.5);
       if (up) audio.cue('reindeer', 0.4);
@@ -434,7 +453,7 @@ export function installWinter(setting: WinterSetting) {
         roundDef = null;
       }
     }
-    santaActors.update(dt, clock.season, camera.getPosition(), !!game.vehicles.find((e) => e.model === 'sleigh'), round);
+    santaActors.update(dt, clock.season, camera.getPosition(), game.vehicles.some((e) => e.id === 'sleigh'), round);
     if (plowTry && !game.paused) {
       if (!winter) plowTry = null;
       else {

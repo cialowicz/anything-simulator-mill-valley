@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SeaLife, reefSpots, seaRules, wreckSpot, type Creature } from '../../src/gameplay/sealife';
 import { V3 } from '../../src/physics/math';
+import { kelpTallest } from '../../src/world/models/props';
 import { flatWorld } from '../../src/physics/world';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
@@ -125,6 +126,13 @@ describe('the bay floor', () => {
     expect(a).toEqual(b);
     expect(new Set(a.map((s) => s.kind))).toEqual(new Set(['reef', 'kelp']));
     for (const s of a) expect(depthAt(s.x, s.z)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('grows kelp only where the water is deeper than its tallest frond, so none sticks out of the water or the ice', () => {
+    const kelp = reefSpots(world, terrain, 7).filter((s) => s.kind === 'kelp');
+    expect(kelp.length).toBeGreaterThan(3);
+    expect(seaRules.kelpDepth).toBeGreaterThanOrEqual(kelpTallest + 0.5);
+    for (const s of kelp) expect(depthAt(s.x, s.z)).toBeGreaterThanOrEqual(seaRules.kelpDepth);
   });
 
   it('sinks the sailboat in the deepest water', () => {

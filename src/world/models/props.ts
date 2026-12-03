@@ -144,7 +144,10 @@ function reef(variant: number) {
   return m;
 }
 
-/** A clump of giant kelp reaching up from the floor. */
+/** The tallest kelp frond, m, blade included: kelp grows only in water deeper than this (`seaRules.kelpDepth`). */
+export const kelpTallest = 6;
+
+/** A clump of giant kelp reaching up from the floor, its fronds 3–6 m tall (`kelpTallest`). */
 function kelp(variant: number) {
   const m = new MeshData();
   for (let k = 0; k < 5; k++) {
@@ -662,6 +665,18 @@ const hangarSize = { W: 17.2, D: 12, eave: 4.5, ridge: 9, door: 15, lintel: 5.2 
 
 /** The race gate's arch: a half-ellipse `span` out to each side and `rise` up, a tube of radius 0.5. */
 const gateArch = { span: 6, rise: 5.6, r: 0.5 };
+
+/** Props that lie in or under the bay, on its floor. */
+const underwater = new Set<PropKind>(['reef', 'kelp', 'wreck', 'sailboat']);
+
+/**
+ * The height prop `kind` stands at, at (x, z): the ground from above, except that what lies in
+ * or under the bay sits on its floor, under any bridge deck and under the winter ice
+ * (specs/48-seasons.md#ice), never on top of them.
+ */
+export function propGround(world: { waterLevel: number; ground(x: number, z: number, fromY: number): { y: number } }, kind: PropKind, x: number, z: number) {
+  return world.ground(x, z, underwater.has(kind) ? world.waterLevel - 1 : 1e4).y;
+}
 
 /**
  * The solid parts of a prop, as upright circles and boxes in the model's frame (same
