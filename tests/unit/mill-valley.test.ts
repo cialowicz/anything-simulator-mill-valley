@@ -19,6 +19,7 @@ import { damageRules } from '../../src/gameplay/damage';
 import { garageSpots } from '../../src/gameplay/garage';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import { slicks } from '../../src/gameplay/climb';
+import { findRoute } from '../../src/gameplay/navigation';
 import { characterIds } from '../../src/gameplay/story';
 import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
@@ -246,6 +247,39 @@ describe('the real Mill Valley map', () => {
     expect(world.ground(h.lurk.x, h.lurk.z, 1e4).y).toBeGreaterThan(world.ground(h.x, h.z, 1e4).y);
     // The Guardian stands short of the nest's clearing.
     expect(Math.hypot(m.climb[3].x - m.nest.x, m.climb[3].z - m.nest.z)).toBeGreaterThan(100);
+  });
+
+  it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
+    const safe = townSafeAreas(world);
+    const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
+    expect(m.drives.map((d) => d.step)).toEqual(['defend', 'source', 'home']);
+    expect(m.drives.map((d) => d.ambushes.map((a) => a.kind))).toEqual([['crossing'], ['pack', 'bigOne'], []]);
+    for (const d of m.drives) {
+      const route = findRoute(world, d.from, d.to, 'drive')!.points;
+      // How far along the route a point is, and how far off it.
+      const along = (q: { x: number; z: number }) => {
+        let best = { off: Infinity, at: 0 },
+          total = 0;
+        for (let i = 1; i < route.length; i++) {
+          const a = route[i - 1],
+            b = route[i];
+          const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          const t = Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z)) / (l * l)));
+          const off = Math.hypot(q.x - a.x - (b.x - a.x) * t, q.z - a.z - (b.z - a.z) * t);
+          if (off < best.off) best = { off, at: total + l * t };
+          total += l;
+        }
+        return best;
+      };
+      const at = d.ambushes.map((a) => along(a));
+      for (const [i, a] of d.ambushes.entries()) {
+        expect(at[i].off, a.kind).toBeLessThan(1);
+        expect(world.roadAt(a.x, a.z), a.kind).toBeDefined();
+        expect(safe.every((s) => Math.hypot(a.x - s.x, a.z - s.z) > s.radius + 59), a.kind).toBe(true);
+        expect(Math.hypot(a.lurk.x - a.x, a.lurk.z - a.z)).toBeLessThan(40);
+        if (i) expect(at[i].at).toBeGreaterThan(at[i - 1].at + 300);
+      }
+    }
   });
 
   // Lat/lon to world meters, as the build projects them.

@@ -33,6 +33,8 @@ const map: StoryMap = {
   nest: { x: 2000, z: 0 },
   // The grade, far from everything else: north along x = 3000.
   climb: [0, 400, 800, 1200].map((z, i) => ({ name: `Fight ${i}`, x: 3000, z, dx: 0, dz: 1, lurk: { x: i === 1 ? 3030 : 3000, z } })),
+  // A drive to the school, east along z = -3000.
+  drives: [{ step: 'defend', from: { x: 0, z: -3000 }, to: { x: 4000, z: -3000 }, ambushes: [] }],
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),

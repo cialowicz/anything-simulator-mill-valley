@@ -209,3 +209,40 @@ test('the nest fight: pop its pods, then it opens and lobs goo at you', async ({
   await advanceTime(page, 1800);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.health)).toBeLessThan(health);
 });
+
+// On the road (specs/22-story.md#on-the-road): on the way to Kai, the Pack waits in the trees
+// beside the road, still, until you come close; then they charge.
+test('on the road to Kai: the Pack waits in the trees, then charges', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'source';
+    const id = game.layout.yours;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+    game.interact();
+    const a = story.map.drives.find((d) => d.step === 'source')!.ambushes[0];
+    game.entry(id)!.physics.place(game.world, a.x - a.dx * 150, a.z - a.dz * 150, Math.atan2(-a.dx, -a.dz));
+  });
+  await advanceTime(page, 300);
+  type Pack = { held: number; out: number; notice: string };
+  const pack = () =>
+    page.evaluate((): Pack => {
+      const sim = (window as unknown as { simulator: Sim & { monsters: import('../../src/gameplay/monsters').Monsters } }).simulator;
+      const list = sim.monsters.monsters.filter((m) => m.tag === 'ambush:source:0' && m.state !== 'defeated');
+      return { held: list.filter((m) => m.hold).length, out: list.length, notice: sim.game.notice };
+    });
+  const waiting = await pack();
+  expect(waiting.out).toBe(6);
+  expect(waiting.held).toBe(6);
+  expect(waiting.notice).toMatch(/^📻 Ranger Kai: /);
+  // Close by: they charge.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const a = story.map.drives.find((d) => d.step === 'source')!.ambushes[0];
+    game.entry(game.layout.yours)!.physics.place(game.world, a.x - a.dx * 30, a.z - a.dz * 30, Math.atan2(-a.dx, -a.dz));
+  });
+  await advanceTime(page, 300);
+  expect((await pack()).held).toBe(0);
+});

@@ -6,6 +6,7 @@ import type { Monster, Monsters, SafeArea } from './monsters';
 import type { Progress, StepId, StoryMap } from './story';
 import { climbLines, climbRules, slicks } from './climb';
 import { nestRules, type NestView } from './nest-fight';
+import { ambushLines, driveRules } from './drives';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -48,6 +49,10 @@ export class StoryWorld {
   private groups: { day: number; night: number } | null = null;
   /** The climb's fights out now, by index. */
   private fights = new Set<number>();
+  /** The drives' ambushes out now, and won this mission, by tag (specs/22-story.md#on-the-road). */
+  private ambushes = new Set<string>();
+  private ambushesWon = new Set<string>();
+  private ambushStep: StepId | null = null;
   /** The nest fight (specs/22-story.md#the-nest-fight). */
   private fight: {
     stage: 1 | 2 | 3;
@@ -108,6 +113,7 @@ export class StoryWorld {
     this.readMonsters(time, progress, out);
     if (!players.length) return out;
     const near = (p: Point, r: number) => players.some((a) => Math.hypot(p.x - a.x, p.z - a.z) <= r);
+    this.ambush(progress.step, near, out);
     if (progress.step === 'samples') this.slimeCreek(time, progress, near);
     else if (progress.step === 'defend') this.defend(near, out, progress.rallied === true);
     else if (progress.step === 'nest') {
@@ -125,6 +131,8 @@ export class StoryWorld {
 
   /** Starts over: the story's monsters go, and the town's numbers come back. */
   reset() {
+    this.endAmbushes();
+    this.ambushesWon.clear();
     this.endWave();
     this.dropNest();
     this.endClimb();
@@ -229,6 +237,54 @@ export class StoryWorld {
       this.endWave();
       out.push({ news: 'The school is safe! Ranger Kai wants to talk to you.', advance: 'source' });
     }
+  }
+
+  /** The drives' ambushes: out for whoever comes near on their mission, gone with nobody near, and each won once a mission. */
+  private ambush(step: StepId, near: (p: Point, r: number) => boolean, out: StoryWorldEvent[]) {
+    if (step !== this.ambushStep) {
+      this.endAmbushes();
+      this.ambushesWon.clear();
+      this.ambushStep = step;
+    }
+    const drive = this.map.drives.find((d) => d.step === step);
+    drive?.ambushes.forEach((a, i) => {
+      const tag = `ambush:${step}:${i}`;
+      if (this.ambushesWon.has(tag)) return;
+      if (this.ambushes.has(tag)) {
+        if (!near(a, driveRules.gone)) {
+          this.monsters.removeTagged(tag);
+          this.ambushes.delete(tag);
+        } else if (!this.monsters.monsters.some((m) => m.tag === tag && m.state !== 'defeated')) {
+          this.ambushes.delete(tag);
+          this.ambushesWon.add(tag);
+          out.push({ news: ambushLines[a.kind].won });
+        }
+        return;
+      }
+      if (!near(a, driveRules.appear)) return;
+      this.ambushes.add(tag);
+      const add = (kind: 'zombie' | 'runner' | 'brute' | 'slime', x: number, z: number, size: number, lurking = false) => {
+        for (const m of this.monsters.addGroup(kind, x, z, size)) {
+          m.tag = tag;
+          if (lurking) m.hold = { x: a.x, z: a.z, radius: driveRules.spring };
+        }
+      };
+      if (a.kind === 'crossing') {
+        // Shambling across the road, and two waiting in the trees.
+        add('zombie', a.x, a.z, 5);
+        add('runner', a.lurk.x, a.lurk.z, 2, true);
+      } else if (a.kind === 'pack') add('runner', a.lurk.x, a.lurk.z, 6, true);
+      else {
+        add('brute', a.x, a.z, 1);
+        add('slime', a.x + a.dx * 10, a.z + a.dz * 10, 2);
+      }
+      out.push({ news: ambushLines[a.kind].call });
+    });
+  }
+
+  private endAmbushes() {
+    for (const tag of this.ambushes) this.monsters.removeTagged(tag);
+    this.ambushes.clear();
   }
 
   /** The climb's fights: out for whoever comes near, gone with nobody near, and each won once. */
