@@ -55,7 +55,8 @@ describe('recorded sounds', () => {
       expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
       expect(info.seconds, file).toBeGreaterThan(0.05);
       // A dinosaur's call, or a call on the radio, runs longer than a gunshot or a crash.
-      expect(info.seconds, file).toBeLessThan(file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : 2);
+      // An airplane's engine starting up or shutting down runs longer still.
+      expect(info.seconds, file).toBeLessThan(file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') ? 5 : 2);
     }
     const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));
     expect(kept.sort()).toEqual([...files, ...loopFiles, ...ambienceFiles, ...songFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());

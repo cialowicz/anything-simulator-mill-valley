@@ -30,7 +30,7 @@ import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
-import { aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, Gearbox, hushOf, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
+import { aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { exposureAt } from '../gameplay/water';
@@ -130,21 +130,31 @@ export function installListening(setting: ListeningSetting) {
   /** The message showing last frame: a new radio call plays its chatter (specs/10-sound.md#the-radio). */
   let lastNotice = '';
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
-  let lastSeat: { mode: string; door: boolean; engine: boolean; kick: boolean } | null = null;
+  let lastSeat: { mode: string; door: boolean; engine: boolean; kick: boolean; prop?: number } | null = null;
+  /** When you sat down in a piston airplane on the ground and it started cranking; none, it's running. */
+  let crankedAt: number | null = null;
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
     // Getting in or out (specs/10-sound.md#your-vehicle): a car's doors (not a bike's), and the
     // engine starting or stopping if you're the one driving it (not a bicycle's).
     const seatSpec = game.mode === 'passenger' ? (game.passenger ? specs[game.passenger.model] : undefined) : game.mode !== 'foot' ? c?.spec : undefined;
+    // A piston airplane's pilot starts it up and shuts it down, but only on the ground: one
+    // taken over in the air is already running, and bailing out leaves it running.
+    const prop = seatSpec?.kind === 'plane' && game.mode !== 'passenger' ? propStartPitch[seatSpec.style] : undefined;
+    const parked = !!game.plane && !game.plane.airborne && !game.plane.crashed && game.plane.airspeed < 5;
     const seat =
       seatSpec?.kind === 'car'
         ? { mode: game.mode, door: !seatSpec.bike && seatSpec.style !== 'snowmobile', engine: game.mode !== 'passenger' && seatSpec.bike !== 'bicycle', kick: seatSpec.style === 'dirtBike' || seatSpec.style === 'snowmobile' }
-        : null;
+        : prop
+          ? { mode: game.mode, door: false, engine: parked, kick: false, prop }
+          : null;
     if ((seat?.mode ?? null) !== (lastSeat?.mode ?? null)) {
       if (lastSeat) audio.getOut(lastSeat);
       if (seat) audio.getIn(seat);
-      lastSeat = seat;
+      crankedAt = seat?.prop && seat.engine ? game.time : null;
     }
+    // Kept up to date, so getting out knows whether the airplane is still on the ground.
+    lastSeat = seat;
     // Where you hear from, and how you move, for every sound's place and Doppler shift: your
     // body's or vehicle's motion (a passenger's, their ride's), not the camera's swinging round you.
     const hearing = motion.velocity('listener', game.mode === 'passenger' && game.passenger ? game.passenger.eye : game.active, game.time);
@@ -417,6 +427,8 @@ export function installListening(setting: ListeningSetting) {
       const plane = game.plane;
       // The hang glider's variometer hears how fast it climbs (specs/43-flight-challenges.md).
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
+      // Just sat down: silent while the starter cranks, coming in as the engine catches.
+      if (crankedAt !== null) state.starting = engineUp(game.time - crankedAt);
     } else if (ride && riding) {
       if (ride.mode === 'car') {
         if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new Gearbox(45, ride.engine) };

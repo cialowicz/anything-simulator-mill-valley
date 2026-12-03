@@ -1626,22 +1626,25 @@ export class SoundSystem {
 
   /**
    * Getting into a vehicle: its door opened and shut (not on a bike), then its engine cranking
-   * and catching (not a bicycle's).
+   * and catching (not a bicycle's). A piston airplane (`prop`, the pitch it plays at) cranks
+   * over on its starter and catches (specs/10-sound.md#your-vehicle).
    */
-  getIn(v: { door: boolean; engine: boolean; kick?: boolean }) {
+  getIn(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
     if (!this.ctx) return;
     if (v.door) {
       this.play('doorOpen', 0.3);
       this.play('doorClose', 0.4, null, 1, 0.55);
     }
     // A single (the dirt bike, the snowmobile) is kicked into life; a car's engine turns over.
-    if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
+    if (v.engine && v.prop) this.play('propStart', 0.3, null, v.prop, 0, 0, true);
+    else if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
   }
 
   /** Getting out: the engine switched off, then the door opened and shut behind you. */
-  getOut(v: { door: boolean; engine: boolean; kick?: boolean }) {
+  getOut(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
     if (!this.ctx) return;
-    if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35);
+    if (v.engine && v.prop) this.play('propStop', 0.3, null, v.prop, 0, 0, true);
+    else if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35);
     if (v.door) {
       this.play('doorOpen', 0.3, null, 1, v.engine ? 0.25 : 0);
       this.play('doorClose', 0.4, null, 1, v.engine ? 0.95 : 0.7);

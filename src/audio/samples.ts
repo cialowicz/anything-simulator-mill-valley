@@ -45,6 +45,9 @@ export const samples = {
   doorClose: { rate: other, files: variants('door-close', 2) },
   engineStart: { rate: other, files: variants('engine-start', 2) },
   engineOff: { rate: other, files: variants('engine-off', 1) },
+  /** A piston airplane's starter cranking it into life, and its engine shut down: a Cessna's (specs/10-sound.md#your-vehicle). */
+  propStart: { rate: other, files: variants('prop-start', 1) },
+  propStop: { rate: other, files: variants('prop-stop', 1) },
   /** A single kicked into life, and winding down: the dirt bike's and the snowmobile's. */
   bikeStart: { rate: other, files: variants('bike-start', 1) },
   bikeStop: { rate: other, files: variants('bike-stop', 1) },
@@ -89,7 +92,14 @@ export type SampleName = keyof typeof samples;
 
 /** Recorded airplane engines that loop seamlessly, played faster or slower with the throttle. */
 export const loops = {
+  /** A Cessna 172S cruising at `pistonLoopRpm`: every piston airplane at flight power, and those in the pattern. */
   piston: { rate: other, file: 'loop-piston.mp3' },
+  /** A Cessna taxiing and idling with its prop wash, at `pistonTaxiRpm`: the Cessna, Cub and gyrocopter at low throttle. */
+  taxi: { rate: other, file: 'loop-piston-taxi.mp3' },
+  /** A Focke-Wulf 190's BMW radial taxiing: the Beaver at low throttle. */
+  radial: { rate: other, file: 'loop-radial.mp3' },
+  /** A Cessna 414's cabin in flight, under the cruise where there's a closed cabin. */
+  cabin: { rate: other, file: 'loop-cabin.mp3' },
   turboprop: { rate: other, file: 'loop-turboprop.mp3' },
   jet: { rate: other, file: 'loop-jet.mp3' },
   heli: { rate: other, file: 'loop-heli.mp3' },
@@ -215,6 +225,9 @@ export const sampleCredits = [
   'dkaufman',
   'lauramellis',
   'TheRandomSoundByte2637',
+  'Cheeseheadburger',
+  'Fight2FlyPhoto',
+  'Daveshu88',
   'mycompasstv',
   'PauliusI',
   'moxobna',
