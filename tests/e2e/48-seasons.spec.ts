@@ -323,6 +323,17 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
     });
   const thinned = await byRun();
   expect(thinned.bushes).toBe(0);
+  // The Cascade Run goes all the way down Cascade Creek to Cascade Park, on snow deep enough to ski at its foot.
+  const cascade = await page.evaluate(() => {
+    type Run = { skiRuns: () => { id: string; length: number; points: { x: number; z: number }[] }[] | null; world: { snowAt?: (x: number, z: number, s: string) => { depth: number } | null } };
+    const { skiRuns, world } = (window as unknown as { simulator: Run }).simulator;
+    const run = skiRuns()!.find((r) => r.id === 'cascade')!;
+    const foot = run.points[run.points.length - 3];
+    return { length: run.length, end: run.points[run.points.length - 1], snow: world.snowAt?.(foot.x, foot.z, 'grass')?.depth ?? 0 };
+  });
+  expect(cascade.length).toBeGreaterThan(2000);
+  expect(Math.hypot(cascade.end.x + 1489, cascade.end.z + 724)).toBeLessThan(20);
+  expect(cascade.snow).toBeGreaterThanOrEqual(0.05);
 
   // The sleigh, ready: aboard and off across the snow, its team's legs swing as they gallop.
   await page.evaluate(() => {

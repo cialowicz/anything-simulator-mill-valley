@@ -1,6 +1,7 @@
 // Skiing (specs/48-seasons.md#skiing).
 import { describe, expect, it } from 'vitest';
-import { ski, skiClimb, skiRules } from '../../src/gameplay/winter-gear';
+import { ski, skiClimb, skiRules, winterGearRules } from '../../src/gameplay/winter-gear';
+import { healthRules } from '../../src/gameplay/simulation';
 import { hold, testGame } from './helpers';
 import { parsePose, type FootPose } from '../../src/net/presence';
 import { localPose } from '../../src/engine/remote-players';
@@ -175,6 +176,80 @@ describe('jumping on skis', () => {
     hold(game, ['Space'], 0.3);
     expect(w.airborne).toBe(true);
     expect(z0 - w.z).toBeGreaterThan(1.8);
+  });
+});
+
+describe('landing on skis', () => {
+  /** A 31° slope down to the south (+z), with a trail's level bed 4 m across cut into it at z = 0. */
+  const terrace = (z: number) => (z < 0 ? -0.6 * z : z < 4 ? 0 : -0.6 * (z - 4));
+  const offTheTrail = (speed: number) => {
+    const game = testGame({ surface: 'grass', snow: { condition: 'packed', depth: 0.2 }, height: (_x, z) => terrace(z) });
+    game.resume();
+    const w = game.walker;
+    game.gearRacks = [{ kind: 'skis', name: 'Here', x: w.x + 1, z: w.z, yaw: 0 }];
+    game.interact();
+    // Facing downhill on the bed at `speed`, jumping off its lip.
+    Object.assign(w, { x: 0, z: 2.5, y: terrace(2.5), yaw: Math.PI });
+    w.slide = { vx: 0, vz: speed };
+    hold(game, ['Space'], 1 / 60);
+    let flew = false;
+    for (let t = 0; t < 6; t += 1 / 60) {
+      hold(game, [], 1 / 60);
+      flew ||= w.airborne;
+    }
+    return { flew, health: game.health, speed: Math.hypot(w.slide?.vx ?? 0, w.slide?.vz ?? 0), down: w.tumble !== null || w.getUp < 1 };
+  };
+
+  it('lands a jump off a trail across the run onto the slope below, keeping your speed: only what you hit the slope with counts, and the snow and your knees take some', () => {
+    for (const speed of [12, 20]) {
+      const r = offTheTrail(speed);
+      expect(r.flew, `${speed} m/s`).toBe(true);
+      expect(r.health, `${speed} m/s`).toBeGreaterThan(healthRules.max - 15);
+      expect(r.down, `${speed} m/s`).toBe(false);
+      expect(r.speed, `${speed} m/s`).toBeGreaterThan(speed * 0.8);
+    }
+  });
+
+  it('leaves a crest going the way the slope went, so you hardly leave the snow', () => {
+    // 15° steepening to 31° at z = 0: straight down the slope at 15 m/s, you drop with it.
+    const crest = (z: number) => (z < 0 ? -0.27 * z : -0.6 * z);
+    const game = testGame({ surface: 'grass', snow: { condition: 'packed', depth: 0.2 }, height: (_x, z) => crest(z) });
+    game.resume();
+    const w = game.walker;
+    game.gearRacks = [{ kind: 'skis', name: 'Here', x: w.x + 1, z: w.z, yaw: 0 }];
+    game.interact();
+    Object.assign(w, { x: 0, z: -3, y: crest(-3), yaw: Math.PI });
+    w.slide = { vx: 0, vz: 15 };
+    let air = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      hold(game, [], 1 / 60);
+      if (w.airborne) air += 1 / 60;
+    }
+    expect(air).toBeLessThan(0.8);
+    expect(game.health).toBe(healthRules.max);
+  });
+});
+
+describe('your gear going home', () => {
+  const far = (kind: 'skis' | 'skates', distance: number) => {
+    const game = testGame({ surface: 'grass', snow: { condition: 'packed', depth: 0.2 } });
+    game.resume();
+    const w = game.walker;
+    game.gearRacks = [{ kind, name: 'Here', x: w.x + 1, z: w.z, yaw: 0 }];
+    game.interact();
+    w.x += distance;
+    hold(game, [], 0.2);
+    return game.gear?.kind ?? null;
+  };
+
+  it('keeps your skis on down the longest run, and sends them home past it', () => {
+    expect(far('skis', 2500)).toBe('skis');
+    expect(far('skis', winterGearRules.skisHome + 50)).toBeNull();
+  });
+
+  it('sends skates home 400 m from their rack', () => {
+    expect(far('skates', 300)).toBe('skates');
+    expect(far('skates', 450)).toBeNull();
   });
 });
 

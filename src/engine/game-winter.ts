@@ -39,7 +39,7 @@ import { hasHolidayLights } from '../world/holiday-lights';
 import { hash01 } from '../net/objects';
 import { marinas } from '../gameplay/marinas';
 import { skyAt } from '../gameplay/sky';
-import { snowShare, snowUnder } from '../gameplay/snow';
+import { packSnow, snowShare, snowUnder } from '../gameplay/snow';
 import { windDrift } from '../gameplay/graphics';
 
 /** What winter needs of the game around it. */
@@ -454,7 +454,11 @@ export function installWinter(setting: WinterSetting) {
       }
     }
     plowArrows.update(dt, plowTry?.route ?? null, (x, z) => !!plowed.at(x, z));
-    if (winter && !skiRuns) skiRuns = traceRuns(world, (x, z, r) => forest.clutter(x, z, r));
+    if (winter && !skiRuns) {
+      skiRuns = traceRuns(world, (x, z, r) => forest.clutter(x, z, r));
+      // Packed snow down each run, to its foot through the town's dusting.
+      packSnow(world.terrain, skiRuns.map((r) => r.points), skiRunRules.piste.width / 2, skiRunRules.piste.share);
+    }
     // The woods thinned down the runs in winter, so you can see ahead; they grow back in summer.
     if (winter !== gladesCut && skiRuns) {
       gladesCut = winter;

@@ -17,9 +17,16 @@ export interface GearRack {
 }
 
 export const winterGearRules = {
-  /** E takes gear off a rack within this far (m); it goes back to its rack once you're this far from the rack (m). */
+  /**
+   * E takes gear off a rack within this far (m); it goes back to its rack once you're `home` m
+   * from the rack, skis `skisHome` m, past the foot of the longest run (Cascade Park is 2.1 km
+   * from Gardner's east rack).
+   */
   reach: 2.5,
   home: 400,
+  skisHome: 3000,
+  /** Landing on skis or skates, the snow and your knees take this much more (m/s into the slope) than on foot. */
+  softer: 4,
   /** Sliding into something faster than this (m/s), and stopped by it, knocks you over. */
   crash: 8,
   /** Skating: strides up to `top` m/s, pushing on at `push` m/s², gliding with next to no loss, carving, a hockey stop, and a walk off the ice. */
