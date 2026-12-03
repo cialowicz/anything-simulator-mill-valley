@@ -10,8 +10,12 @@ const skyNow = (page: Page) => page.evaluate(() => (window as unknown as { simul
 async function choose(page: Page, label: string, value: string) {
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  await openSettings(page);
-  await page.getByLabel(label).selectOption(value);
+  // The season is a toggle beside Resume; the rest are in Settings.
+  if (label === 'Season') await page.getByRole('radiogroup', { name: 'Season' }).getByText(new RegExp(value, 'i')).click();
+  else {
+    await openSettings(page);
+    await page.getByLabel(label).selectOption(value);
+  }
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.locator('#hud')).toBeVisible();
   await advanceTime(page, 400);
@@ -133,6 +137,10 @@ test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk
   // Juniper, from the Activities tab.
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Activities' }).click();
+  // The delivery rounds wait for the rescue: their rows say so, with no Go.
+  const presents = page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'Presents: Mill Valley' });
+  await expect(presents).toContainText("After Santa's rescue");
+  await expect(presents.getByRole('button')).toBeHidden();
   await page.getByRole('tabpanel', { name: 'Activities' }).getByRole('button', { name: "Go: Santa's rescue · Juniper" }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await advanceTime(page, 600);
@@ -303,6 +311,18 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   await expect(page.locator('#objective')).toContainText('cleared');
   // Birch's runs are pressed into the snow.
   expect(await page.evaluate(() => (window as unknown as { simulator: Third }).simulator.app.root.find((e) => e.name === 'Ski run groove').length)).toBeGreaterThanOrEqual(2);
+  // And the woods are thinned down them, so you can see ahead: no bush within 16 m of the West Run's line, and fewer trees by it than in summer.
+  const byRun = () =>
+    page.evaluate(() => {
+      type Glade = { skiRuns: () => { id: string; points: { x: number; z: number }[] }[] | null; forest: { within(a: number, b: number, c: number, d: number): Iterable<{ x: number; z: number; kind: string }> } };
+      const { skiRuns, forest } = (window as unknown as { simulator: Glade }).simulator;
+      const run = skiRuns()!.find((r) => r.id === 'westRun')!;
+      const seen = new Map<string, string>();
+      for (const p of run.points) for (const t of forest.within(p.x - 16, p.z - 16, p.x + 16, p.z + 16)) if (Math.hypot(t.x - p.x, t.z - p.z) < 16) seen.set(`${t.x},${t.z}`, t.kind);
+      return { trees: seen.size, bushes: [...seen.values()].filter((k) => k === 'bush').length };
+    });
+  const thinned = await byRun();
+  expect(thinned.bushes).toBe(0);
 
   // The sleigh, ready: aboard and off across the snow, its team's legs swing as they gallop.
   await page.evaluate(() => {
@@ -327,4 +347,9 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   await page.keyboard.up('w');
   expect(a.length).toBeGreaterThanOrEqual(32);
   expect(a.some((x, i) => Math.abs(x - b[i]) > 3)).toBe(true);
+
+  // In summer the woods by the runs grow back.
+  await choose(page, 'Season', 'summer');
+  const grown = await byRun();
+  expect(grown.bushes + grown.trees).toBeGreaterThan(thinned.trees * 2);
 });

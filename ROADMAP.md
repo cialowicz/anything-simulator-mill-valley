@@ -319,6 +319,8 @@
   - [Touch players](specs/30-touch-controls.md#the-first-time) get a one-time tip on the controls, and the Controls tab shows the touch controls.
   - [Every way the game moves you](specs/08-player-and-carjacking.md) starts you at rest, from one list of what you can be doing on foot: busted while holding a car over Mr. Hangreen's head drops it, and waking from a knockout no longer keeps the last rag doll.
   - The game's startup code is split by feature: winter, sound, weapons, multiplayer, the menus and your character each install themselves from their own file (`src/engine/game-*.ts`), and `game.ts` is down from 2,681 lines to about 1,060.
+  - [The start menu](specs/41-menus.md#next-to-play) is titled Anything Simulator, Mill Valley, CA, and is smaller. Start at, Your car and a Summer/Winter toggle sit beside Play, and [how to play](specs/41-menus.md#how-to-play) (the story, jobs or just explore) is offered on every start.
+  - [The Activities tab](specs/46-activities-tab.md) lists winter's rows only in winter, each marked with a ❄, and Santa's locked delivery rounds have no Go.
 
 ## In progress
 

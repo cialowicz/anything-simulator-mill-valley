@@ -87,3 +87,27 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 1500);
   expect((await state(page)).mode).toBe('trial-miller-car');
 });
+
+// Summer listed winter's rows with buttons that led nowhere (specs/46-activities-tab.md).
+test("winter's rows show only in winter, marked with a snowflake, and come with the season toggle", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/?quality=low&traffic=off');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Activities' });
+  const skating = panel.getByRole('listitem').filter({ hasText: 'Ice skating · Bayfront Park' });
+  const presents = panel.getByRole('listitem').filter({ hasText: 'Presents: Mill Valley' });
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Taxi · Lou' })).toBeVisible();
+  await expect(skating).toBeHidden();
+  await expect(presents).toBeHidden();
+  // Winter, from the toggle beside Play, with the tab still open.
+  await page.getByRole('radiogroup', { name: 'Season' }).getByText(/Winter/).click();
+  await expect(skating).toBeVisible();
+  await expect(skating.locator('.winter-mark')).toHaveText('❄');
+  await expect(skating.getByRole('button', { name: 'Go: Ice skating · Bayfront Park' })).toBeVisible();
+  // A round that waits for Santa's rescue says so, with no Go.
+  await expect(presents).toContainText("After Santa's rescue");
+  await expect(presents.getByRole('button')).toBeHidden();
+  await page.getByRole('radiogroup', { name: 'Season' }).getByText(/Summer/).click();
+  await expect(skating).toBeHidden();
+});

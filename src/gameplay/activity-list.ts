@@ -74,6 +74,10 @@ export interface ActivityRow {
   go(from: Point): Place | null;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
+  /** Winter's, marked with a snowflake (specs/46-activities-tab.md). */
+  winter?: true;
+  /** Whether to list it now; listed always when absent. */
+  shown?(): boolean;
 }
 
 export interface ActivitySection {
@@ -385,9 +389,9 @@ export function activityList({ world, layout, activities, story, objective, plan
     );
   }
 
-  // Winter's racks (specs/48-seasons.md): skating on the bay and snowshoeing on the mountain,
-  // in winter only. Out of season the row says so.
-  const winterOnly = () => (activities.season === 'winter' ? '' : 'Winter');
+  // Winter's racks (specs/48-seasons.md): skating on the bay and snowshoeing on the mountain.
+  // None of winter's things is there in summer, so their rows are listed only in winter.
+  const winterRow = { winter: true, shown: () => activities.season === 'winter' } as const;
   const gearRows: ActivityRow[] = gearRacks(world)
     .filter((r) => r.kind !== 'skis')
     .map((r) => {
@@ -395,9 +399,10 @@ export function activityList({ world, layout, activities, story, objective, plan
       return {
         id: `${r.kind}-${r.name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
         name: `${r.kind === 'skates' ? 'Ice skating' : 'Snowshoes'} · ${r.name}`,
-        status: winterOnly,
+        status: () => '',
         button: go,
         go: () => facing(front, r),
+        ...winterRow,
       };
     });
 
@@ -408,9 +413,10 @@ export function activityList({ world, layout, activities, story, objective, plan
     gearRows.push({
       id: 'santa',
       name: "Santa's rescue · Juniper",
-      status: () => (activities.season !== 'winter' ? 'Winter' : santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
+      status: () => (santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
       button: go,
       go: () => facing({ x: j.x + 2, z: j.z }, j),
+      ...winterRow,
     });
     // The delivery rounds, from Santa by his sleigh after dark, each opened by a bronze in the one before.
     for (const [k, d] of deliveryRounds.entries())
@@ -418,17 +424,18 @@ export function activityList({ world, layout, activities, story, objective, plan
         id: `santa-${d.id}`,
         name: `Presents: ${d.name} · Santa`,
         status: () => {
-          if (activities.season !== 'winter') return 'Winter';
           if (santa.progress.step !== 'ready') return "After Santa's rescue";
           if (!roundUnlocked(santa.progress, d.id)) return `Bronze in ${deliveryRounds[k - 1].name} first`;
           const best = santa.progress.bests[d.id];
           return best === undefined ? 'Not flown · after dark' : `Best ${best}${best >= 90 ? ' · gold' : best >= 70 ? ' · silver' : best >= 50 ? ' · bronze' : ''}`;
         },
-        button: go,
+        // Locked, Santa has nothing to offer yet: no button until it opens.
+        button: () => (santa.progress.step === 'ready' && roundUnlocked(santa.progress, d.id) ? 'Go' : null),
         go: () => {
           const h = santa.home();
           return facing({ x: h.x + 3, z: h.z + 4 }, h);
         },
+        ...winterRow,
       });
   }
 
@@ -439,12 +446,12 @@ export function activityList({ world, layout, activities, story, objective, plan
       id: 'plow',
       name: 'Snowplow routes · Hal',
       status: () => {
-        if (activities.season !== 'winter') return 'Winter';
         const golds = Object.values(plow.bests).filter((s) => s >= 90).length;
         return Object.keys(plow.bests).length ? `${golds} of 3 gold` : 'Not plowed';
       },
       button: go,
       go: () => facing({ x: h.x + 2, z: h.z }, h),
+      ...winterRow,
     });
   }
 
@@ -455,12 +462,12 @@ export function activityList({ world, layout, activities, story, objective, plan
       id: 'ski',
       name: 'Ski runs · Birch',
       status: () => {
-        if (activities.season !== 'winter') return 'Winter';
         const golds = Object.values(ski.bests).filter((s) => s >= 90).length;
         return Object.keys(ski.bests).length ? `${golds} of 3 gold` : 'Not skied';
       },
       button: go,
       go: () => facing({ x: b.x + 2, z: b.z }, b),
+      ...winterRow,
     });
   }
 

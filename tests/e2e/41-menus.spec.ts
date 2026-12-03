@@ -40,9 +40,11 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   test.setTimeout(120_000);
   const tab = (name: string) => page.getByRole('tab', { name });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // Before playing: the Play tab, with where you start.
+    // Before playing: the Play tab, and beside Play where you start, your car and the season.
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByLabel('Start at')).toBeVisible();
+    await expect(page.getByLabel('Your car')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
     // Start at and Directions list the places in their groups.
     const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military'];
     for (const list of ['Start at', 'Directions'])
@@ -54,10 +56,11 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await tab('You').click();
     await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Character' })).toBeVisible();
-    await expect(page.getByLabel('Start at')).toBeHidden();
     await openSettings(page);
     await expect(page.getByLabel('Graphics')).toBeVisible();
-    await expect(page.getByLabel('Start at')).toBeHidden();
+    // Whatever the tab, the start row stays beside Play.
+    await expect(page.getByLabel('Start at')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
     await tab('Controls').click();
     await expect(page.getByRole('tabpanel', { name: 'Controls' })).toContainText('Z then 1–4');
     await expect(page.getByLabel('Graphics')).toBeHidden();
@@ -82,8 +85,28 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(travel.getByRole('group', { name: 'Police & Military' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
   await expect(travel.getByRole('group', { name: 'Around Marin' }).getByRole('button', { name: 'Mesozoic Mountain Landing' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
+  await expect(page.locator('#start-choices')).toBeHidden();
+  await expect(page.getByLabel('Your car')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
   await openSettings(page);
   await expect(page.getByLabel('Graphics')).toBeVisible();
+});
+
+test('the season toggle beside Play turns winter on and off, and remembers it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/?quality=low&traffic=off');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  const season = page.getByRole('radiogroup', { name: 'Season' });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('anything-simulator:settings') ?? '{}').season);
+  await expect(season.getByRole('radio', { name: /Summer/ })).toBeChecked();
+  await season.getByText(/Winter/).click();
+  await expect(season.getByRole('radio', { name: /Winter/ })).toBeChecked();
+  expect(await saved()).toBe('winter');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await expect(season.getByRole('radio', { name: /Winter/ })).toBeChecked();
+  await season.getByText(/Summer/).click();
+  expect(await saved()).toBe('summer');
 });
 
 test('a map that cannot be downloaded says so and offers to try again; an error in play raises a banner', async ({ page }) => {
@@ -156,20 +179,26 @@ test('your save: back it up to a file, start over, and restore it from the file'
   expect(await step()).toBe('gear');
 });
 
-// The menu said "Free roam" and never mentioned monsters or a story (finding 8.1).
-test('a first visit offers how to start: Just explore plays without directions, and it is not offered again', async ({ page }) => {
+// The menu said "Free roam" and never mentioned monsters or a story (finding 8.1); then the
+// choice showed only once (specs/41-menus.md#how-to-play).
+test('the start menu asks how to play: Just explore plays without directions, and it asks again next time', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('#intro')).toContainText('Monsters');
-  const choice = page.locator('#first-run');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anything Simulator');
+  await expect(page.locator('.subtitle')).toHaveText('Mill Valley, CA');
+  const choice = page.locator('#start-choices');
   await expect(choice).toBeVisible();
+  await expect(choice).toContainText('New here?');
   await expect(choice.getByRole('button', { name: /The story/ })).toBeVisible();
   await expect(choice.getByRole('button', { name: /Jobs/ })).toBeVisible();
   await choice.getByRole('button', { name: /Just explore/ }).click();
-  await expect(choice).toBeHidden();
   expect(await page.locator('#directions').inputValue()).toBe('off');
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator:welcomed'))).toBe('1');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
-  await expect(choice).toBeHidden();
+  await expect(choice).toBeVisible();
+  await expect(choice).toContainText('How would you like to play?');
+  await expect(choice).not.toContainText('New here?');
 });

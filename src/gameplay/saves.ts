@@ -22,7 +22,7 @@ export const saveKeys = {
   start: { key: 'anything-simulator:start', kind: 'yours', what: 'Where you start' },
   settings: { key: 'anything-simulator:settings', kind: 'yours', what: 'Settings' },
   lobbyName: { key: 'anything-simulator:lobby-name', kind: 'yours', what: 'Your name in a lobby' },
-  welcomed: { key: 'anything-simulator:welcomed', kind: 'yours', what: "You've picked how to start (the story, jobs or exploring)" },
+  welcomed: { key: 'anything-simulator:welcomed', kind: 'yours', what: "You've played before, so the menu no longer greets you as new" },
   touchTip: { key: 'anything-simulator:touch-tip', kind: 'device', what: 'The touch controls tip has been shown here' },
   lobbyToken: { key: 'anything-simulator:lobby-token', kind: 'device', what: "This tab's seat in a lobby (in the tab's session storage)" },
   qualityPicked: { key: 'anything-simulator:quality-picked', kind: 'device', what: 'Whether a graphics level was picked here' },

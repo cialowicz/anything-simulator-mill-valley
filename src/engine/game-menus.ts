@@ -115,7 +115,7 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
   // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to) return;
     if (goTo(to)) {
@@ -188,6 +188,9 @@ export function installMenus(setting: MenusSetting) {
       clock.setting = s.time;
       weather.setting = s.weather;
       weather.season = s.season;
+      // Winter's rows come and go with the season, at once (specs/46-activities-tab.md).
+      activities.season = s.season;
+      refreshActivities();
       labelWeather(s.season);
       // The host's choice is everyone's.
       if (lobby.client?.host) lobby.client.sendSky(s);

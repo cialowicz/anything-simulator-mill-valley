@@ -38,7 +38,7 @@ Each phase ends with its unit tests, unchanged summer screenshots, iPad memory a
 
 ## The season
 
-- **A Season setting** in the [settings](09-settings.md) with **Summer** and **Winter**. The default is Summer. It changes the world at once, with no reload: the snow, ice, lights and weather switch over in one frame, behind a brief fade.
+- **A Season setting** with **Summer** and **Winter**, a toggle always in view beside Play ([menus](41-menus.md#next-to-play)) and saved with the [settings](09-settings.md). The default is Summer. It changes the world at once, with no reload: the snow, ice, lights and weather switch over in one frame, behind a brief fade.
 - It's saved with the other settings. In multiplayer the host sets it, like Time of day and Weather. It travels in the town clock (`SkyState`, `LocalSky` and the `sky` message, `src/net/town-clock.ts`), and joiners see the host's.
 - **What a season holds** (one record per season, `src/gameplay/seasons.ts`):
   - day length and sun path

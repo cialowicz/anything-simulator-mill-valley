@@ -27,6 +27,10 @@ A menu tab that shows what there is to do, each with a button that takes you str
 
 Statuses are up to date whenever the menu opens.
 
+**Winter's rows only in winter.** The skate and snowshoe racks, Santa's rescue and its delivery rounds, the snowplow routes and the ski runs aren't there in summer, so in summer their rows aren't listed at all. In winter they're marked with a ❄ before the name. Switching the season with the toggle beside Play shows or hides them at once.
+
+**No button where there's nothing to do yet.** A row that's locked keeps its status, which says why, and has no button until it opens: a delivery round before Santa's rescue is done, or before a bronze in the round before it.
+
 ## Going there
 
 - A button does what a [fast-travel button](13-navigation.md#places) does: you're put there on foot, the town fills in around you, and the game resumes. From the start menu it starts the game. It leaves **Start at** as it was.
@@ -57,7 +61,7 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Check | Pass condition |
 | --- | --- |
 | Rows (`activity-list.test.ts`) | On the real map the seven sections are in order, each with a sentence. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
-| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. Horses tamed, acorns found and places discovered are counted, discoveries saying when gold paint is earned; acorns and discoveries never have a button. |
+| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. Horses tamed, acorns found and places discovered are counted, discoveries saying when gold paint is earned; acorns and discoveries never have a button. Locked rows have no button: a delivery round before the rescue or before its bronze. Winter's rows are shown only in winter, and marked as winter's. |
 | Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
 | Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |
 | Trial cars (`activity-list.test.ts`) | Each trial has a car 22–70 m from its gate, off the road, with no building between them. |

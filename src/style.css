@@ -44,7 +44,8 @@ summary:focus-visible {
 }
 .menu-content {
   margin-left: clamp(24px, 6vw, 110px);
-  width: min(39vw, 580px);
+  /* Wide enough on an iPad for the start row to sit beside Play. */
+  width: clamp(420px, 39vw, 580px);
   max-height: 100dvh;
   overflow-y: auto;
   padding: 24px 0;
@@ -79,10 +80,10 @@ small,
 h1 {
   font-family: 'Arial Black', 'Helvetica Neue', sans-serif;
   font-weight: 900;
-  font-size: clamp(3.5rem, 6.7vw, 8rem);
-  line-height: 0.89;
-  letter-spacing: -0.075em;
-  margin: 1.6rem 0 1.45rem;
+  font-size: clamp(2.6rem, 4.4vw, 5.2rem);
+  line-height: 0.92;
+  letter-spacing: -0.06em;
+  margin: 1.1rem 0 0.5rem;
 }
 h1 em {
   color: #c5e78a;
@@ -90,9 +91,18 @@ h1 em {
   display: inline-block;
   padding-right: 0.08em;
 }
+.subtitle {
+  margin: 0 0 1rem;
+  font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f3ead2;
+}
 .intro {
-  max-width: 370px;
-  font-size: clamp(1rem, 1.25vw, 1.25rem);
+  max-width: 420px;
+  margin: 0 0 1.2rem;
+  font-size: clamp(0.92rem, 1vw, 1.05rem);
   line-height: 1.5;
   color: #faf7e6;
 }
@@ -505,15 +515,20 @@ dl.controls dd {
 #panel-activities button[hidden] {
   display: none;
 }
-/* Where you start is for starting; the places to jump to are for the pause menu. */
-#menu.paused #start-label,
+/* Winter's rows (specs/46-activities-tab.md). */
+#panel-activities .winter-mark {
+  color: #bfe3ff;
+}
+/* Where you start and how to play are for starting; the places to jump to are for the pause menu. */
+#menu.paused #start-row,
+#menu.paused #start-choices,
 #menu:not(.paused) #places {
   display: none;
 }
 /* Paused: a smaller title, so the tabs have room. */
 #menu.paused h1 {
-  font-size: clamp(2.4rem, 4.2vw, 4.6rem);
-  margin: 1rem 0 0.9rem;
+  font-size: clamp(2rem, 3.2vw, 3.4rem);
+  margin: 0.8rem 0 0.4rem;
 }
 
 #overlay {
@@ -612,13 +627,13 @@ dl.controls dd {
   border-radius: 6px;
   padding: 0.25rem 0.4rem;
 }
-/* In the lobby, the host's time of day and weather are everyone's. */
-.settings .by-host {
+/* In the lobby, the host's season, time of day and weather are everyone's. */
+#menu .by-host {
   display: none;
   font-size: 0.78rem;
   opacity: 0.8;
 }
-body.sky-by-host .settings .by-host {
+body.sky-by-host #menu .by-host {
   display: inline;
 }
 .settings output {
@@ -1052,26 +1067,109 @@ body.talking #menu {
   display: none !important;
 }
 
-/* The first visit's choice of how to start (specs/41-menus.md#the-first-visit). */
-.first-run {
-  margin-top: 1rem;
-}
-.first-run p {
-  margin: 0 0 0.5rem;
-}
-.first-run-choices {
+/* Play, and beside it where you start, your car and the season (specs/41-menus.md#next-to-play). */
+.launch {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.9rem 1.2rem;
 }
-.first-run-choices button {
+.launch-options {
+  flex: 1 1 220px;
   display: grid;
-  gap: 0.15rem;
-  text-align: left;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 650;
 }
-.first-run-choices small {
-  font-size: 0.72rem;
-  font-weight: 400;
+/* Each option's name and control fall into the grid's two columns. */
+.launch-option {
+  display: contents;
+}
+.launch-options select {
+  font: inherit;
+  font-weight: 500;
+  max-width: 100%;
+  background: #f3ead2;
+  color: #1b2b20;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.45rem;
+}
+.launch-note {
+  grid-column: 2;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.launch-note:empty {
+  display: none;
+}
+/* Summer or winter: two halves of one switch. */
+.season-toggle {
+  display: inline-flex;
+  justify-self: start;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f3ead233;
+}
+.season-toggle label {
+  padding: 0.3rem 0.75rem;
+  color: #f3ead2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-toggle label:hover {
+  background: #ffffff1f;
+}
+.season-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.season-toggle label:has(input:checked) {
+  background: #f3ead2;
+  color: #1b2b20;
+}
+.season-toggle label:has(input:focus-visible) {
+  outline: 2px solid #c5e78a;
+  outline-offset: -2px;
+}
+/* How to play, on every start (specs/41-menus.md#how-to-play): three cards in a row. */
+.start-choices {
+  margin-top: 1.2rem;
+  max-width: 560px;
+}
+.start-choices p {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.start-choices-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.start-choices-row button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  font-size: 0.95rem;
+}
+.start-choices-row small {
+  font-size: 0.75rem;
+  font-weight: 450;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.3;
   opacity: 0.85;
 }
 /* The Controls tab shows the touch controls on a touch screen, the keys otherwise. */
@@ -2354,14 +2452,12 @@ body.touch-play #scoreboard {
     font-size: 0.6rem;
   }
   h1 {
-    font-size: 2.3rem;
-    margin: 0.45rem 0 0.35rem;
+    font-size: 2rem;
+    margin: 0.45rem 0 0.2rem;
   }
-  h1 br {
-    display: none;
-  }
-  h1 em {
-    margin-left: 0.25em;
+  .subtitle {
+    margin-bottom: 0.4rem;
+    font-size: 0.8rem;
   }
   .intro {
     margin: 0.35rem 0 0.6rem;
