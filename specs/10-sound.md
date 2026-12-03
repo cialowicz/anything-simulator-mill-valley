@@ -112,6 +112,10 @@ Rain is modeled drop by drop, not a recording or a steady hiss, so it never loop
 - **Doppler**: everything heard where it happens shifts in pitch by its motion and yours along the line between you, by the speed of sound (343 m/s): passing cars and airplanes, sirens, horns, horses, dinosaurs and animals on the move, other players and their jet packs, and still things as you drive past them. The shift is capped at half or double pitch. Your own sounds never shift.
 - <a id="echo"></a>**Echo**: sounds out in the world (shots, crashes, sirens, traffic, horns, voices) echo off their surroundings through a reverb whose impulse responses are made in code. Rain, wind, the ambience, and your own engine, airplane loops and cockpit tones don't: they're around you or inside your cabin, and an echo only smeared them. A **street** echo (short and dense, about 0.8 s) grows with the buildings around you. A **canyon** echo (about 2.5 s, with slapback off the far walls) grows with the hillsides that rise above you. Out in the open there's only a trace of either. Under water there's no echo. The game checks the surroundings twice a second, in eight directions out to 100 m, and fades between echoes smoothly.
 
+## The radio
+
+When someone in the story calls you on the radio (a message starting `📻`, [specs/22-story.md](22-story.md#on-the-road)), a burst of radio chatter plays with it: a squelch as the key goes down, about 2.2 s of a voice too fuzzy to make out, and a squelch as it's let go. There are five recordings, made by `scripts/build-sounds.mjs`: three stretches of real radio chatter and two of a weather radio, each squeezed through a walkie-talkie's band (350 Hz–2.4 kHz), a little overdriven, over a bed of FM static that also makes the squelches. Each call picks one (never the same twice running), pitched for who's speaking: deepest for Coach Sam, then Ranger Kai and Pilot Frank, and higher for Dee, Mayor Rosa and Dr. Patel, all within 15% of the recording. It's your radio, so it plays at the same level wherever you are, without echo. One plays at a time: a new call cuts the last short.
+
 ## Recorded sounds
 
 These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md):
@@ -180,6 +184,7 @@ These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-ds
 
 | Check | Pass condition |
 | --- | --- |
+| Radio chatter (`radio.test.ts`, `sound-system.test.ts`, e2e) | Each speaker of the story's radio calls has a voice, read from the message: Coach Sam's the lowest, Dr. Patel's the highest, all within 15% of the recording. A call plays a recording of chatter at its speaker's pitch, and cuts the last call short. In the browser, a radio message plays chatter for its speaker. |
 | Gearbox | RPM is the idle speed when stopped, rises with speed within a gear, drops after an upshift, and never goes outside the engine's range. Top gear covers the top speed. An upshift cuts the engine for 0.15 s. With the gas down at a standstill, the clutch slip lifts the revs above idle. The scooter's CVT never shifts, and its revs rise with the gas. |
 | Engine voice | The Maluch, a four-cylinder car and a V8 at the same RPM have firing rates in the ratio 1 : 2 : 4. Each vehicle gets the engine in the table. Full throttle is louder than coasting, and the shift cut removes the load. |
 | Engine lope and twins | A lumpy cam (`lope`) makes the firings vary much more at idle than near the redline. A twin installation fires twice per firing of one engine, the second engine a touch off speed. The speedboat's `rasp` puts at least 10% of its sound above 1 kHz at 2500 RPM flat out, at least twice what it would without, and under 1% at idle. |

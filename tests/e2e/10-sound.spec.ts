@@ -18,6 +18,7 @@ type SoundReport = {
   siren: boolean;
   lastSample: string | null;
   recent: string[];
+  radios: string[];
   echo: { street: number; canyon: number };
   engineFreq: number;
   engineGain: number;
@@ -370,4 +371,19 @@ test('dropped from 15 m onto the road, you land with a thud and grunt', async ({
   const heard = (await sound(page)).recent;
   expect(heard).toContain('land');
   expect(heard).toContain('hurtLow');
+});
+
+// The radio (specs/10-sound.md#the-radio): a call from the story plays chatter for its speaker.
+test('a radio call plays chatter in its speaker’s voice', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect.poll(async () => (await sound(page)).context).toBe('running');
+  // The calls are recordings: loaded with the rest.
+  await expect.poll(async () => (await sound(page)).samples).toBe(Object.keys(samples).length);
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.message('📻 Ranger Kai: Meet me at the grade.', 5));
+  await advanceTime(page, 100);
+  expect((await sound(page)).radios).toEqual(['Ranger Kai']);
+  // An ordinary message plays none.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.message('Kai: Road’s clear!', 5));
+  await advanceTime(page, 100);
+  expect((await sound(page)).radios).toEqual(['Ranger Kai']);
 });

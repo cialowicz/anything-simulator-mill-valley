@@ -3,6 +3,7 @@
 // fires, the echo, the ambience, winter's sounds, your own vehicle's engine or your footsteps,
 // strokes and landings, and crashes. Installed by `startGame` (src/engine/game.ts), which calls
 // `listen` once a frame.
+import { radioSpeaker } from '../audio/radio';
 import type { Entity, Vec3 } from 'playcanvas';
 import type { SoundSystem } from '../audio/sound';
 import type { Activities } from '../gameplay/activities';
@@ -126,6 +127,8 @@ export function installListening(setting: ListeningSetting) {
   /** When a ski or skate sound last played, and whether a hockey stop is under way. */
   let lastSkiCue = 0,
     wasStopping = false;
+  /** The message showing last frame: a new radio call plays its chatter (specs/10-sound.md#the-radio). */
+  let lastNotice = '';
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
   let lastSeat: { mode: string; door: boolean; engine: boolean; kick: boolean } | null = null;
   const listen = (eye: Vec3, dt: number) => {
@@ -148,6 +151,11 @@ export function installListening(setting: ListeningSetting) {
     audio.listen(eye, camera.forward, hearing);
     for (const h of traffic.honks) audio.honkAt(onGround(traffic.cars.find((c) => c.id === h.car) ?? h), h.duration);
     traffic.honks.length = 0;
+    if (game.notice !== lastNotice) {
+      lastNotice = game.notice;
+      const speaker = radioSpeaker(game.notice);
+      if (speaker) audio.radio(speaker);
+    }
     // Monsters: a sound with each attack, and now and then from those nearby.
     for (const e of monsters.events) audio.monster(e.kind, onGround(e), e.choice);
     monsters.events.length = 0;

@@ -35,6 +35,9 @@
 //   impact/                        ricochets, and a body landing hard
 //   horse/                         a horse trotting, whinnying and snorting
 //   pixabay/                       also winter's footsteps in snow (dragon-studio-…, audiopapkin-…)
+//   radio/                         radio chatter (specs/10-sound.md#the-radio): pushkin's radio
+//                                  chatter and cs2975871's weather radio, over freesound_community's
+//                                  FM static from Pixabay (in pixabay/)
 //   winter/                        winter's sounds (specs/48-seasons.md#sound): footsteps in snow,
 //                                  on ice and in snowshoes, skis, skates, ice cracking, the plow,
 //                                  sleigh bells, Santa, presents, a crowd, and rolling on snow
@@ -308,6 +311,16 @@ const sounds = [
   // festival crowd's calm murmur (kyles), looped.
   { out: 'crowd-cheer-1', src: 'winter/fs752709_crowd_small_applause_cheer.mp3', at: 0, length: 1.95, rate: other },
   { out: 'loop-amb-crowd-murmur', src: 'winter/fs405308_outdoor_festival_crowd.mp3', at: 1, length: 10, rate: other, loop: true },
+  // A call on the radio (specs/10-sound.md#the-radio): a stretch of chatter (pushkin, CC0) or a
+  // weather radio (cs2975871, CC BY-NC 4.0), squeezed through a walkie-talkie's band over FM
+  // static (Pixabay), which also makes the squelch as the key goes down and up.
+  ...[
+    ['radio/fs100416_radio_chatter.mp3', 0.6, 2.2, 0.4],
+    ['radio/fs100416_radio_chatter.mp3', 3.0, 2.3, 2.0],
+    ['radio/fs100416_radio_chatter.mp3', 5.6, 2.1, 3.6],
+    ['radio/fs514187_weather_radio.mp3', 10.9, 2.3, 1.2],
+    ['radio/fs514187_weather_radio.mp3', 17.0, 2.2, 2.8],
+  ].map(([src, at, length, hiss], i) => ({ out: `radio-${i + 1}`, src, at, length, rate: other, radio: { src: 'pixabay/freesound_community-fm-radio-static-82334.mp3', at: hiss } })),
 ];
 
 /** Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS. */
@@ -328,6 +341,73 @@ export function cut(x, rate, at, length, fade) {
     if (left < fadeOut) out[i] *= 0.5 - 0.5 * Math.cos((Math.PI * left) / fadeOut);
   }
   const level = 10 ** (-1 / 20) / out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  for (let i = 0; i < out.length; i++) out[i] *= level;
+  return out;
+}
+
+/** A biquad (RBJ's cookbook) run over `x` in place. */
+function biquad(x, rate, type, frequency, q = Math.SQRT1_2) {
+  const w = (2 * Math.PI * frequency) / rate,
+    c = Math.cos(w),
+    alpha = Math.sin(w) / (2 * q),
+    a0 = 1 + alpha;
+  const [b0, b1, b2] = (type === 'lowpass' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [(1 + c) / 2, -(1 + c), (1 + c) / 2]).map((v) => v / a0);
+  const a1 = (-2 * c) / a0,
+    a2 = (1 - alpha) / a0;
+  let x1 = 0,
+    x2 = 0,
+    y1 = 0,
+    y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    [x2, x1, y2, y1] = [x1, x[i], y1, y];
+    x[i] = y;
+  }
+  return x;
+}
+
+const rms = (x) => Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length) || 1;
+
+/**
+ * A call on the radio: `length` s of a voice from `at`, under a bed of `hiss` (static, from
+ * `hissAt`), with a burst of static as the key goes down and another as it's let go. All of it
+ * through a walkie-talkie's band (350 Hz–2.4 kHz), a touch overdriven, leveled to -1 dBFS.
+ */
+export function radioCall(voice, hiss, rate, at, length, hissAt) {
+  const open = Math.round(0.06 * rate),
+    talk = Math.round(length * rate),
+    close = Math.round(0.16 * rate);
+  const v = voice.slice(Math.round(at * rate), Math.round(at * rate) + talk);
+  const h = hiss.slice(Math.round(hissAt * rate), Math.round(hissAt * rate) + open + talk + close);
+  if (v.length < talk || h.length < open + talk + close) throw new Error('source too short for this call');
+  const vl = 0.3 / rms(v),
+    hl = 1 / rms(h);
+  const out = new Float32Array(open + talk + close);
+  const ease = Math.round(0.03 * rate);
+  for (let i = 0; i < out.length; i++) {
+    const t = i - open;
+    let voiceGain = 0,
+      hissGain = 0.07;
+    if (i < open) hissGain = 0.45 * (1 - (i / open) * 0.4);
+    else if (t < talk) voiceGain = vl * Math.min(1, t / ease, (talk - t) / ease);
+    else hissGain = 0.4 * (1 - (t - talk) / close) ** 1.5;
+    out[i] = (voiceGain ? v[t] * voiceGain : 0) + h[i] * hl * hissGain;
+  }
+  for (const [type, f] of [
+    ['highpass', 350],
+    ['highpass', 350],
+    ['lowpass', 2400],
+    ['lowpass', 2400],
+  ])
+    biquad(out, rate, type, f);
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 2.2);
+  // No click at either end.
+  const edge = Math.round(0.003 * rate);
+  for (let i = 0; i < edge; i++) {
+    out[i] *= i / edge;
+    out[out.length - 1 - i] *= i / edge;
+  }
+  const level = 10 ** (-1 / 20) / out.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   for (let i = 0; i < out.length; i++) out[i] *= level;
   return out;
 }
@@ -378,7 +458,12 @@ try {
     // Decoding at a higher rate than it plays lowers the pitch.
     execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${Math.round(s.rate / (s.pitch ?? 1))}`, join(sources, s.src), decoded]);
     const { samples, rate } = readWav(readFileSync(decoded));
-    const sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade);
+    let sound;
+    if (s.radio) {
+      const static_ = join(work, `${s.out}-hiss.wav`);
+      execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.radio.src), static_]);
+      sound = radioCall(samples, readWav(readFileSync(static_)).samples, rate, s.at, s.length, s.radio.at);
+    } else sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade);
     const wav = writeWav(sound, s.rate);
     writeFileSync(new URL(`../sound-masters/${s.out}.wav`, import.meta.url), wav);
     total += wav.length;

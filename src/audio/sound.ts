@@ -2,6 +2,7 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
+import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
 import { mixFor, winterMix, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, winterAmbience, winterLoops, winterSamples, winterSongs, type AmbienceName, type AnySampleName, type LoopName, type SampleName, type WinterAmbienceName, type WinterLoopName, type WinterSampleName } from './samples';
@@ -225,6 +226,9 @@ export class SoundSystem {
   private readonly picker = new Picker();
   /** The last recording played, for tests. */
   private lastSample: AnySampleName | null = null;
+  /** Radio chatter: the call playing, and whose calls, newest last (for tests). */
+  private radioPlaying: AudioBufferSourceNode | null = null;
+  private radios: string[] = [];
   volume = 0.7;
   muted = false;
   /** The latest targets, for tests and debugging. */
@@ -271,6 +275,7 @@ export class SoundSystem {
       vulcan: this.last?.vulcan.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
       lastSample: this.lastSample,
+      radios: [...this.radios],
       recent: [...this.recent],
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
       echo: this.echoLevels,
@@ -986,14 +991,15 @@ export class SoundSystem {
    * can synthesize instead. With a `choice` (from the sounding thing's key: `chosen`), the
    * variant and pitch are the same on every device; without, picked here.
    */
-  private play(name: AnySampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number) {
+  /** Plays a variant of `name`, each a touch off in pitch unless `exact` (a voice that must stay its own). */
+  private play(name: AnySampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number, exact = false) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
     const src = ctx.createBufferSource();
     const pick = choice !== undefined ? chosen(name, choice) : { variant: this.picker.pick(name), pitch: pitchFor() };
     src.buffer = buffers[Math.min(pick.variant, buffers.length - 1)];
-    src.playbackRate.value = pitch * pick.pitch * this.shift(position);
+    src.playbackRate.value = pitch * (exact ? 1 : pick.pitch) * this.shift(position);
     const gain = ctx.createGain();
     gain.gain.value = level;
     const out = this.at(position);
@@ -1010,8 +1016,12 @@ export class SoundSystem {
     this.lastSample = name;
     this.recent.push(name);
     if (this.recent.length > 8) this.recent.shift();
+    this.lastSource = src;
     return true;
   }
+
+  /** The recording `play` started last, to cut short. */
+  private lastSource: AudioBufferSourceNode | null = null;
 
   private async loadEngines(ctx: AudioContext) {
     try {
@@ -1172,6 +1182,20 @@ export class SoundSystem {
       if (f === 523 * pitch) o.onended = () => this.release(tone, out);
     }
     return gain;
+  }
+
+  /**
+   * A call on the radio for `speaker` (specs/10-sound.md#the-radio): a recording of chatter,
+   * pitched for them, at your ear, cutting short any call still playing.
+   */
+  radio(speaker: string) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.radioPlaying?.stop(ctx.currentTime + 0.02);
+    this.radioPlaying = null;
+    if (!this.play('radio', 0.35, null, radioVoices[speaker] ?? 1, 0, undefined, true)) return;
+    this.radioPlaying = this.lastSource;
+    this.radios = [...this.radios.slice(-4), speaker];
   }
 
   /** The player's horn, or a bicycle's bell. */
