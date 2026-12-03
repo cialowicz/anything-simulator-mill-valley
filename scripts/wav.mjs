@@ -60,3 +60,32 @@ export function writeWav(samples, rate) {
   for (let i = 0; i < samples.length; i++) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), 44 + i * 2);
   return out;
 }
+
+/**
+ * How many of `samples` (at `rate`) to keep: up to 10 ms past the last 10 ms that rises above
+ * -60 dB of the loudest 10 ms. Past that a fade is inaudible, and every second kept costs
+ * memory once decoded (specs/10-sound.md#recorded-sounds).
+ */
+export function audibleLength(samples, rate) {
+  const window = Math.round(0.01 * rate);
+  const levels = [];
+  for (let i = 0; i + window <= samples.length; i += window) {
+    let sum = 0;
+    for (let j = i; j < i + window; j++) sum += samples[j] * samples[j];
+    levels.push(Math.sqrt(sum / window));
+  }
+  const floor = Math.max(...levels) * 10 ** (-60 / 20);
+  let last = levels.length - 1;
+  while (last > 0 && !(levels[last] > floor)) last--;
+  return Math.min(samples.length, (last + 2) * window);
+}
+
+/** `samples` ended where they fall silent (`audibleLength`), the last 5 ms ramped to nothing so it ends without a click. */
+export function trimTail(samples, rate) {
+  const keep = audibleLength(samples, rate);
+  if (keep >= samples.length) return samples;
+  const out = samples.slice(0, keep);
+  const ramp = Math.round(0.005 * rate);
+  for (let i = 0; i < ramp; i++) out[keep - 1 - i] *= i / ramp;
+  return out;
+}

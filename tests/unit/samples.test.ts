@@ -62,6 +62,21 @@ describe('recorded sounds', () => {
     expect(kept.sort()).toEqual([...files, ...loopFiles, ...ambienceFiles, ...songFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());
   });
 
+  // Fades ran on in silence: 19 sounds kept up to 0.3 s below -60 dB, decoded into memory for nothing.
+  it('ends each one-shot and song where it falls silent, not after', () => {
+    for (const { file, rate } of [...files, ...songFiles]) {
+      const x = wavSamples(readFileSync(master(file)));
+      const window = Math.round(0.01 * rate);
+      const levels: number[] = [];
+      for (let i = 0; i + window <= x.length; i += window) levels.push(Math.sqrt(x.slice(i, i + window).reduce((t, v) => t + v * v, 0) / window));
+      const loudest = Math.max(...levels);
+      let last = levels.length - 1;
+      while (last > 0 && !(levels[last] > loudest * 10 ** (-60 / 20))) last--;
+      const after = (x.length - (last + 1) * window) / rate;
+      expect(after, file).toBeLessThanOrEqual(0.02);
+    }
+  });
+
   it('keeps each engine loop as a mono 16-bit WAV of 1.5–6 s that wraps around without a click', () => {
     for (const { file, rate } of loopFiles) {
       const buffer = readFileSync(master(file));
