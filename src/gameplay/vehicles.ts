@@ -367,19 +367,22 @@ type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'dampi
   wheelWidth?: number;
   damping?: number;
   seat?: number;
+  /** How far back the driver's eye is from the front axle, as a share of the wheelbase (0.42). */
+  seatBack?: number;
 };
 
 function car(style: CarStyle, n: CarNumbers): CarSpec {
   // Eye: left seat, about a fifth of the wheelbase behind the front axle's midpoint.
   const frontAxle = -n.wheelbase / 2 - n.cgBehind;
   const seatHeight = n.seat ?? n.clearance + 0.82;
+  const { seatBack = 0.42, ...numbers } = n;
   return {
     kind: 'car',
     style,
     wheelWidth: n.wheelRadius * 0.7,
     damping: 0.35,
-    ...n,
-    eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * 0.42],
+    ...numbers,
+    eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * seatBack],
   };
 }
 
@@ -543,6 +546,8 @@ export const specs = withoutPrototype({
     topSpeed: 33,
     steer: 0.6,
     seat: 1.05,
+    // The Fiat's front seats sit well back, the rear bench just ahead of the engine.
+    seatBack: 0.55,
     seats: 4,
   }),
   compact: car('compact', {
