@@ -112,6 +112,109 @@ function lobModel() {
   return m;
 }
 
+// The sightings (specs/22-story.md#the-missions), each built with the road along local z and
+// every piece standing on the ground under it: `h` is the ground's height there, locally.
+type Lift = (x: number, z: number) => number;
+
+/** Claw marks: three long gouges across the road, and a trash can knocked over beside it. */
+function clawModel(h: Lift) {
+  const m = new MeshData();
+  for (let k = 0; k < 3; k++) {
+    const o = (k - 1) * 0.7;
+    const [x0, z0, x1, z1] = [-3.2, -2 + o, 3, 1.8 + o];
+    m.cylinder([x0, h(x0, z0) + 0.03, z0], [x1, h(x1, z1) + 0.03, z1], 0.16, 0.06, 4, 0x1e1b18);
+    m.cylinder([x0 + 0.1, h(x0, z0) + 0.05, z0 + 0.08], [x1 - 0.2, h(x1, z1) + 0.05, z1 - 0.1], 0.04, 0.02, 4, 0x9a9488);
+  }
+  const ty = h(4, 0);
+  m.cylinder([3.6, ty + 0.36, -0.4], [4.5, ty + 0.36, 0.3], 0.34, 0.3, 8, { bottom: 0x22452c, top: 0x3a6e48 });
+  m.cylinder([4.9, h(4.9, 1.1) + 0.04, 1.1], [4.9, h(4.9, 1.1) + 0.1, 1.1], 0.38, 0.38, 8, 0x2d5a3a);
+  for (const [x, z, c] of [
+    [3.1, 0.6, 0xd9d2c0],
+    [2.7, -0.3, 0x8c5a2b],
+    [3.3, 1.3, 0xc33b2a],
+    [2.4, 0.9, 0xe8e0a0],
+  ] as const)
+    m.box(x, h(x, z) + 0.05, z, 0.3, 0.06, 0.22, c);
+  return m;
+}
+
+/** A slime trail: lumpy blobs of goo winding 20 m along the road, with drips between. */
+function trailModel(h: Lift) {
+  const m = new MeshData();
+  for (let k = 0; k <= 26; k++) {
+    const z = -10 + k * 0.78;
+    const x = Math.sin(z * 0.35) * 0.9 + (((k * 13) % 5) - 2) * 0.08;
+    const big = k % 2 === 0;
+    const r = big ? 0.3 + ((k * 7) % 3) * 0.08 : 0.12;
+    const y = h(x, z);
+    m.blob(x, y + 0.04, z, r, big ? 0.1 : 0.06, r * 1.2, { bottom: 0x1a3d14, top: 0x3f7f25 }, 6);
+    if (k % 5 === 0) m.blob(x + r * 0.3, y + 0.12, z - r * 0.2, 0.08, 0.07, 0.08, 0x7ad04a, 5);
+  }
+  return m;
+}
+
+/** A smashed fence: white pickets beside the road, burst through in the middle, planks strewn. */
+function fenceModel(h: Lift) {
+  const m = new MeshData();
+  const white = 0xf2eee4,
+    x = 4.2;
+  const gap = (z: number) => Math.abs(z) < 1.6;
+  for (let z = -6; z <= 6; z += 2) if (!gap(z)) m.box(x, h(x, z) + 0.65, z, 0.16, 1.3, 0.16, 0xe0dacb);
+  for (const [a, b] of [
+    [-6, -1.6],
+    [1.6, 6],
+  ])
+    for (const y of [0.35, 0.85]) m.cylinder([x - 0.06, h(x, a) + y, a], [x - 0.06, h(x, b) + y, b], 0.05, 0.05, 4, white);
+  for (let z = -5.85; z <= 5.85; z += 0.32)
+    if (!gap(z)) m.box(x + 0.02, h(x, z) + 0.55, z, 0.04, 1.1, 0.14, white, [1, 0.35]);
+  // Snapped rail ends, and planks and pickets thrown toward the road.
+  m.cylinder([x, h(x, -1.6) + 0.85, -1.6], [x - 0.5, h(x, -1.1) + 0.7, -1.1], 0.05, 0.05, 4, white);
+  m.cylinder([x, h(x, 1.6) + 0.35, 1.6], [x - 0.4, h(x, 1.2) + 0.2, 1.2], 0.05, 0.05, 4, white);
+  for (const [x0, z0, x1, z1] of [
+    [2.2, -1.2, 3.3, 0.4],
+    [1.4, 0.8, 2.6, 1.6],
+    [2.9, -0.2, 3.1, -1.5],
+    [0.9, -0.6, 1.8, -1.4],
+    [1.7, 0.1, 2.0, 1.0],
+    [3.4, 0.9, 3.9, -0.2],
+  ])
+    m.cylinder([x0, h(x0, z0) + 0.06, z0], [x1, h(x1, z1) + 0.06, z1], 0.08, 0.08, 4, white);
+  return m;
+}
+
+/** The Golden Pickle (specs/22-story.md#the-ending): a gold pickle on a stone plinth, its plaque toward local +z. */
+function pickleModel() {
+  const m = new MeshData();
+  m.box(0, 0.1, 0, 1.9, 0.2, 1.9, 0x8f8b82);
+  m.box(0, 0.75, 0, 1.4, 1.1, 1.4, { bottom: 0x9e9a90, top: 0xb8b4aa }, [0.9, 0.9]);
+  m.box(0, 0.8, 0.66, 0.8, 0.36, 0.05, 0x6b4e1e);
+  // One long body, curved a little, rounded at both ends, standing on end.
+  const gold = { bottom: 0x9c7618, top: 0xf6d870 };
+  const rings: [number, number, number][][] = [];
+  const n = 14,
+    sides = 10;
+  const spine = (t: number): [number, number] => [Math.sin(Math.PI * t) * 0.18 - 0.05, 1.32 + t * 1.75];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const r = 0.38 * Math.sqrt(Math.max(0.02, Math.sin(Math.PI * Math.min(1, Math.max(0, t)))));
+    const [cx, cy] = spine(t);
+    rings.push(Array.from({ length: sides }, (_, k) => {
+      const a = (k / sides) * Math.PI * 2;
+      return [cx + Math.cos(a) * r, cy, Math.sin(a) * r];
+    }));
+  }
+  m.tube(rings, gold);
+  // Its warts.
+  for (let k = 0; k < 16; k++) {
+    const t = 0.12 + (k / 16) * 0.76;
+    const a = k * 2.4;
+    const r = 0.38 * Math.sqrt(Math.sin(Math.PI * t));
+    const [cx, cy] = spine(t);
+    m.blob(cx + Math.cos(a) * r, cy, Math.sin(a) * r, 0.06, 0.06, 0.06, 0xffe590, 5);
+  }
+  return m;
+}
+
 /** A chunky exclamation mark, 0.6 m tall, standing on y = 0. */
 function markModel() {
   const m = new MeshData();
@@ -133,6 +236,9 @@ export class StoryRenderer {
   /** The climb's barricade and goo, while they lie on the road. */
   private barricade: Entity | null = null;
   private slicks: Entity[] = [];
+  /** The sightings, while there's a mystery to see; the Golden Pickle, once the story is done. */
+  private sights: (Entity | null)[] = [];
+  private pickle: Entity | null = null;
   /** The nest fight: rings where goo will land, the balls in the air, and the puddles. */
   private rings: Entity[] = [];
   private fills: Entity[] = [];
@@ -198,6 +304,48 @@ export class StoryRenderer {
     }
   }
 
+  /** The sightings, drawn until the nest is gone, and the Golden Pickle after (specs/22-story.md). */
+  private clues(near: (q: { x: number; z: number }, range: number) => boolean) {
+    const map = this.story.map;
+    const step = this.story.progress.step;
+    const mystery = step !== 'home' && step !== 'done';
+    const builds = [clawModel, trailModel, fenceModel];
+    map.sightings.forEach((s, i) => {
+      const show = mystery && near(s, 400);
+      let e = this.sights[i] ?? null;
+      if (show && !e) {
+        const build = builds[i % builds.length];
+        // The road along local z: −z faces (dx, dz). Local (x, z) is at world s + x·(cos, −sin) + z·(sin, cos) of the yaw.
+        const yaw = Math.atan2(-(s.dx ?? 0), -(s.dz ?? 1));
+        const c = Math.cos(yaw),
+          sn = Math.sin(yaw);
+        const base = this.world.ground(s.x, s.z, 1e4).y;
+        const lift = (x: number, z: number) => this.world.ground(s.x + x * c + z * sn, s.z - x * sn + z * c, 1e4).y - base;
+        e = meshEntity(this.app.graphicsDevice, `Sighting: ${s.name}`, toMesh(this.app.graphicsDevice, build(lift)), { castShadows: false });
+        this.app.root.addChild(e);
+        e.setPosition(s.x, base, s.z);
+        e.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
+        this.sights[i] = e;
+      } else if (!show && e) {
+        e.destroy();
+        this.sights[i] = null;
+      }
+    });
+    const k = map.keepsake;
+    const pickle = this.story.keepsake && near(k, 500);
+    if (pickle && !this.pickle) {
+      this.pickle = meshEntity(this.app.graphicsDevice, 'The Golden Pickle', this.mesh('golden-pickle', pickleModel));
+      this.app.root.addChild(this.pickle);
+      this.pickle.setPosition(k.x, this.world.ground(k.x, k.z, 1e4).y, k.z);
+      // Its plaque toward Rosa: local +z turns to (sin yaw, cos yaw).
+      const rosa = map.characters.mayor;
+      this.pickle.setEulerAngles(0, (Math.atan2(rosa.x - k.x, rosa.z - k.z) * 180) / Math.PI, 0);
+    } else if (!pickle && this.pickle) {
+      this.pickle.destroy();
+      this.pickle = null;
+    }
+  }
+
   /** Entity `i` of a pool, made the first time it's wanted; the rest hidden. */
   private pooled(list: Entity[], count: number, make: () => Entity) {
     while (list.length < count) {
@@ -250,8 +398,10 @@ export class StoryRenderer {
     this.nestFight(this.story.clockTime);
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
     this.climb(near);
+    this.clues(near);
     for (const id of characterIds) {
-      const c = this.story.map.characters[id];
+      // At their place, or gathered round Rosa for the ending.
+      const c = this.story.placeOf(id);
       let p = this.people.get(id);
       // Ranger Kai is up the grade with someone (specs/22-story.md#ranger-kai-rides-along).
       if (!near(c, 300) || (id === 'ranger' && this.story.kaiAway)) {

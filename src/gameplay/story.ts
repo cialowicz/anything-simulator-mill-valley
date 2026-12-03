@@ -72,6 +72,17 @@ export const storyRules = {
   /** A knockout in a fight wakes you beside your car if it stands within this of the fight, m. */
   checkpoint: 2000,
   gold: 0xd4af37,
+  /** After the ending, everyone stays gathered until you're this far from the square, m. */
+  gathered: 350,
+  /** The Golden Pickle's plaque reads within this, m, and again once you've been `again` away. */
+  plaque: { read: 4, again: 10 },
+};
+
+/** What you see at each sighting (specs/22-story.md#the-missions). */
+export const sightingClues: Record<string, string> = {
+  'Claw marks': 'Deep scratches across the road, heading for the hills.',
+  'A slime trail': 'Still wet, and it smells like pickles!',
+  'A smashed fence': 'Something really big went straight through it.',
 };
 
 export interface Place {
@@ -82,13 +93,18 @@ export interface Place {
 /** Where everything in the story is. */
 export interface StoryMap {
   characters: Record<CharacterId, Place & { yaw: number }>;
-  sightings: (Place & { name: string })[];
+  /** Each on a road, and which way it runs there (unit), for what's drawn. */
+  sightings: (Place & { name: string; dx?: number; dz?: number })[];
   slimeCreek: Place;
   school: Place & { radius: number };
   waveStarts: Place[];
   nest: Place;
   /** The fights on the way up the Old Railroad Grade, in order (src/gameplay/climb.ts). */
   climb: ClimbFight[];
+  /** Where everyone stands at the ending, round Mayor Rosa at Lytton Square (specs/22-story.md#the-ending). */
+  gathering: Record<CharacterId, Place & { yaw: number }>;
+  /** Where the Golden Pickle stands. */
+  keepsake: Place;
   /** The long drives, with their ambushes (src/gameplay/drives.ts). */
   drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
@@ -301,12 +317,34 @@ export class Story {
   }
 
   private advance(step: StepId, sim: Simulation, news?: string) {
+    // The ending's over: everyone stays for the party (specs/22-story.md#the-ending).
+    if (this.progress.step === 'home' && step === 'done') {
+      this.lingering = true;
+      this.lastStep = 'done';
+    }
     this.progress.step = step;
     delete this.progress.rallied;
     delete this.progress.climb;
     if (news) sim.message(news, 4);
     this.world?.calm(step === 'done');
     this.changed();
+  }
+
+  /** After the ending, everyone stays gathered at the square until you go away. */
+  private lingering = false;
+  private lastStep: StepId | null = null;
+  /** The Golden Pickle's plaque has been read on this visit. */
+  private plaqueRead = false;
+
+  /** Where someone stands now: at their place, or gathered round Rosa for the ending. */
+  placeOf(id: CharacterId): Place & { yaw: number } {
+    const step = this.progress.step;
+    return step === 'home' || (step === 'done' && this.lingering) ? this.map.gathering[id] : this.map.characters[id];
+  }
+
+  /** Whether the Golden Pickle stands in the square. */
+  get keepsake() {
+    return this.progress.step === 'done';
   }
 
   /** Kai isn't at his place: he's with you, or (in co-op) with someone else. */
@@ -348,7 +386,7 @@ export class Story {
     let best: { id: CharacterId; distance: number; name: string } | undefined;
     for (const id of characterIds) {
       if (id === 'ranger' && this.kaiAway) continue;
-      const c = this.map.characters[id];
+      const c = this.placeOf(id);
       const d = Math.hypot(c.x - w.x, c.z - w.z);
       if (d <= (best?.distance ?? storyRules.talk)) best = { id, distance: d, name: characterNames[id].short };
     }
@@ -439,7 +477,7 @@ export class Story {
 
   objective(sim: Simulation): { text: string; target: (Place & { label: string }) | null } {
     const p = this.progress;
-    const who = (id: CharacterId) => ({ ...this.map.characters[id], label: characterNames[id].short });
+    const who = (id: CharacterId) => ({ ...this.placeOf(id), label: characterNames[id].short });
     switch (p.step) {
       case 'meet':
         return { text: 'Talk to Mayor Rosa at Lytton Square', target: who('mayor') };
@@ -509,12 +547,14 @@ export class Story {
     this.stepNest(sim);
     const call = this.radio.update(dt, this.progress.step, sim.active, this.map.drives.find((d) => d.step === this.progress.step), sim.notice !== '');
     if (call) sim.message(call, 5);
+    this.stepEnding(sim);
     const p = this.progress;
     if (p.step === 'scout') {
       this.map.sightings.forEach((s, i) => {
         if (p.sightings.includes(i) || Math.hypot(s.x - a.x, s.z - a.z) > storyRules.sighting) return;
         p.sightings.push(i);
-        sim.message(`Found: ${s.name} · ${p.sightings.length} / 3`, 3);
+        const clue = sightingClues[s.name];
+        sim.message(`Found: ${s.name}.${clue ? ` ${clue}` : ''} · ${p.sightings.length} / 3`, 4);
         this.changed();
       });
       if (p.sightings.length >= 3) this.advance('report', sim, 'All three checked. Tell Dr. Patel at the library!');
@@ -522,6 +562,24 @@ export class Story {
       // In something you can fight from: an armed car is no use parked somewhere else.
       const c = sim.mode === 'passenger' ? null : sim.current;
       if (c && armed(c.spec, c.loadout)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
+    }
+  }
+
+  /** After the ending: everyone stays for the party, and the Golden Pickle's plaque (specs/22-story.md#the-ending). */
+  private stepEnding(sim: Simulation) {
+    const step = this.progress.step;
+    if (this.lastStep === 'home' && step === 'done') this.lingering = true;
+    if (step !== 'done') this.lingering = false;
+    this.lastStep = step;
+    const a = sim.active;
+    const rosa = this.map.characters.mayor;
+    if (this.lingering && Math.hypot(a.x - rosa.x, a.z - rosa.z) > storyRules.gathered) this.lingering = false;
+    if (!this.keepsake) return;
+    const d = Math.hypot(a.x - this.map.keepsake.x, a.z - this.map.keepsake.z);
+    if (d > storyRules.plaque.again) this.plaqueRead = false;
+    if (!this.plaqueRead && sim.mode === 'foot' && d <= storyRules.plaque.read) {
+      this.plaqueRead = true;
+      sim.message(`The Golden Pickle · Mill Valley's highest honor · For ${this.heroName}, who saved the town from the Night Things`, 6);
     }
   }
 

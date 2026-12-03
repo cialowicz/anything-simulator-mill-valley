@@ -35,6 +35,16 @@ const map: StoryMap = {
   climb: [0, 400, 800, 1200].map((z, i) => ({ name: `Fight ${i}`, x: 3000, z, dx: 0, dz: 1, lurk: { x: i === 1 ? 3030 : 3000, z } })),
   // A drive to the school, east along z = -3000.
   drives: [{ step: 'defend', from: { x: 0, z: -3000 }, to: { x: 4000, z: -3000 }, ambushes: [] }],
+  // Lytton Square's gathering round Mayor Rosa at (5, 0), and the Golden Pickle.
+  gathering: {
+    mayor: { x: 5, z: 0, yaw: 0 },
+    scientist: { x: 10, z: 0, yaw: 0 },
+    mechanic: { x: 0, z: 0, yaw: 0 },
+    coach: { x: 5, z: 5, yaw: 0 },
+    ranger: { x: 9, z: 4, yaw: 0 },
+    pilot: { x: 1, z: 4, yaw: 0 },
+  },
+  keepsake: { x: 5, z: -12 },
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -164,6 +174,87 @@ describe('talking to people', () => {
       for (const step of stepIds)
         for (const line of linesFor(id, step, { name: 'Alex', samples: 1, acorns: 3, found: 5 }))
           expect(namesKeys(touchSpeech(line.text)), `${id} at ${step}: ${line.text}`).toBe(false);
+  });
+});
+
+describe('the mystery (specs/22-story.md#the-mystery)', () => {
+  const context = { name: 'Alex', samples: 3, acorns: 3, found: 5 };
+  const says = (id: Parameters<typeof linesFor>[0], step: Parameters<typeof linesFor>[1], what: RegExp) => linesFor(id, step, context).some((l) => what.test(l.text));
+
+  it('starts with nobody having had a good look, and adds up the clues as you go', () => {
+    expect(says('mayor', 'meet', /zombie|slime|brute/i)).toBe(false);
+    expect(says('scientist', 'samples', /railroad gravel/i)).toBe(true);
+    expect(says('coach', 'samples', /green glow/i)).toBe(true);
+    expect(says('ranger', 'source', /storm/i) && says('ranger', 'source', /redwood/i)).toBe(true);
+  });
+
+  it('shows what you find at each sighting', () => {
+    const { game, messages } = setup('scout');
+    go(game, 400, 0);
+    run(game, 0.1);
+    expect(messages.at(-1)).toMatch(/^Found: Claw marks\. .+ · 1 \/ 3$/);
+  });
+});
+
+describe('the ending (specs/22-story.md#the-ending)', () => {
+  const mayor = map.characters.mayor;
+  const others = characterIds.filter((id) => id !== 'mayor');
+
+  it('gathers everyone round Mayor Rosa, has each say a line, and ends the story', () => {
+    const { game, story } = setup('nest');
+    for (const id of others) expect(story.placeOf(id)).toEqual(map.characters[id]);
+    story.progress.step = 'home';
+    for (const id of others) {
+      const d = Math.hypot(story.placeOf(id).x - mayor.x, story.placeOf(id).z - mayor.z);
+      expect(d, id).toBeGreaterThanOrEqual(3);
+      expect(d, id).toBeLessThanOrEqual(9);
+    }
+    const lines = story.conversation('mayor', 'Alex');
+    expect(new Set(lines.map((l) => l.who ?? 'mayor'))).toEqual(new Set(characterIds));
+    expect(lines.at(-1)!.who ?? 'mayor').toBe('mayor');
+    expect(lines.some((l) => /smells like\.\.\. the sea/.test(l.text))).toBe(true);
+    // Talking to someone else gathered there is small talk; the mayor ends it.
+    go(game, story.placeOf('coach').x + 1, story.placeOf('coach').z);
+    expect(game.talkTarget()?.id).toBe('coach');
+    story.finishTalk('mayor', game);
+    expect(story.progress.step).toBe('done');
+    // They stay for the party, then go back to their places once you're away.
+    go(game, 300, 0);
+    run(game, 0.2);
+    expect(story.placeOf('coach')).toEqual(map.gathering.coach);
+    go(game, 400, 0);
+    run(game, 0.2);
+    go(game, 5, 5);
+    run(game, 0.2);
+    for (const id of others) expect(story.placeOf(id)).toEqual(map.characters[id]);
+  });
+
+  it('puts them at their places on loading a finished story', () => {
+    const { story } = setup('done');
+    for (const id of others) expect(story.placeOf(id)).toEqual(map.characters[id]);
+  });
+
+  it("reads the Golden Pickle's plaque when you walk up to it, once each visit", () => {
+    const { game, story, messages } = setup('done');
+    story.heroName = 'Alex';
+    const plaque = () => messages.filter((m) => m.startsWith('The Golden Pickle')).length;
+    go(game, map.keepsake.x, map.keepsake.z + 6);
+    run(game, 0.2);
+    expect(plaque()).toBe(0);
+    go(game, map.keepsake.x, map.keepsake.z + 3);
+    run(game, 0.5);
+    expect(plaque()).toBe(1);
+    expect(messages.find((m) => m.startsWith('The Golden Pickle'))).toMatch(/For Alex, who saved the town/);
+    go(game, map.keepsake.x, map.keepsake.z + 30);
+    run(game, 0.2);
+    go(game, map.keepsake.x, map.keepsake.z + 2);
+    run(game, 0.2);
+    expect(plaque()).toBe(2);
+    // Not before the story's done.
+    const early = setup('home');
+    go(early.game, map.keepsake.x, map.keepsake.z + 2);
+    run(early.game, 0.2);
+    expect(early.messages.some((m) => m.startsWith('The Golden Pickle'))).toBe(false);
   });
 });
 

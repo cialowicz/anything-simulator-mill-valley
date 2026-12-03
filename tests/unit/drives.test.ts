@@ -29,6 +29,14 @@ describe('a spot along a route', () => {
   });
 });
 
+describe("the drives' calls", () => {
+  it('has Pilot Frank spotting from the air on the way up to the nest, and Coach Sam passing on his kids’ clue', () => {
+    expect(drivePlans.nest.ambushes).toEqual([]);
+    expect(drivePlans.nest.radio.filter((l) => l.text.startsWith('📻 Pilot Frank:')).length).toBeGreaterThanOrEqual(2);
+    expect(drivePlans.source.radio.some((l) => l.text.startsWith('📻 Coach Sam:') && /green glow/.test(l.text))).toBe(true);
+  });
+});
+
 describe('the radio on a drive', () => {
   const drive: Drive = { step: 'source', from: { x: 0, z: 0 }, to: { x: 4000, z: 0 }, ambushes: [] };
   const lines = drivePlans.source.radio;

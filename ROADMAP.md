@@ -418,7 +418,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 1. ~~The climb up the Old Railroad Grade: four fights on the way to the nest (the Wreck's barricade, the Hairpin's ambush, the Goo's slippery slicks, the Guardian), each won for good and a checkpoint, with Ranger Kai riding along and shooting out of the window ([the climb](specs/22-story.md#the-climb)).~~ Done.
 2. ~~The nest as a boss fight in stages: armored until its three glowing pods are popped, then cracked open, lobbing goo (a ring shows where) and slamming anyone close, then a last push from half its health; Kai's advice matches ([the nest fight](specs/22-story.md#the-nest-fight)).~~ Done.
 3. ~~Action on the other story drives: the Crossing on the way to the school, the Pack and the Big One on the way to Kai (lurkers in the trees spring when you come close), and radio calls from the story's people on the way to the school, to Kai and home ([on the road](specs/22-story.md#on-the-road)).~~ Done.
-4. Act 1's loose ends: the mystery's payoff, jobs for Frank and Coach Sam, sightings to see, and an ending with all six.
+4. ~~Act 1's loose ends: clues that add up (the sightings drawn in the world, Patel's railroad gravel, Coach Sam's kids' green glow, Kai's storm and redwood), Pilot Frank spotting from the air on the radio, and an ending with all six gathered at Lytton Square and the Golden Pickle left in it ([the mystery](specs/22-story.md#the-mystery), [the ending](specs/22-story.md#the-ending)).~~ Done.
 5. A second act, written for co-op.
 
 ## Ideas for next time

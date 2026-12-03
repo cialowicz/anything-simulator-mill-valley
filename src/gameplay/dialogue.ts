@@ -12,6 +12,8 @@ export interface Choice {
 export interface Line {
   text: string;
   choices?: Choice[];
+  /** Someone else saying this line, in a scene with more than one person (specs/22-story.md#the-ending). */
+  who?: CharacterId;
 }
 
 export interface DialogueContext {
@@ -34,14 +36,14 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
       return [
         { text: `Oh, ${n}! Thank goodness. I'm Rosa Alvarez, the mayor of Mill Valley.` },
         {
-          text: 'Something has been creeping out of the hills at night. Zombies, slimes, even big brutes!',
+          text: "Something has been creeping out of the hills at night. Nobody has had a good look at it yet.",
           choices: [
             { label: "I'll help!", next: 3 },
-            { label: 'Monsters? For real?', next: 2 },
+            { label: 'Something? Like what?', next: 2 },
           ],
         },
-        { text: "For real. Mr. Henderson's fence got flattened, and the dog park smells like old pickles." },
-        { text: "Three people saw monsters at the edge of town. Can you check those spots? I've marked them on your map." },
+        { text: "Nobody knows! Mr. Henderson's fence got flattened, and the dog park smells like old pickles." },
+        { text: "Three people saw something at the edge of town. Can you check those spots? I've marked them on your map." },
         { text: "Downtown, the airfield and the school are safe. Monsters won't come in. Good luck!" },
       ];
     case 'mayor:scout':
@@ -50,13 +52,13 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
       return [
         { text: `You must be ${n}. I'm Dr. Priya Patel. The mayor said you went looking for monsters.` },
         {
-          text: 'Claw marks, slime trails, smashed fences... Fascinating! Disgusting, but fascinating.',
+          text: 'Claws, slime, and something big enough to flatten a fence... That’s three kinds of monster, not one! Fascinating. Disgusting, but fascinating.',
           choices: [
-            { label: 'What are they?', next: 2 },
+            { label: 'Where do they come from?', next: 2 },
             { label: 'Can we stop them?', next: 3 },
           ],
         },
-        { text: "I don't know yet. That's why I need samples." },
+        { text: "Monsters don't come from nowhere. The goo will tell us where they're from. That's why I need samples." },
         { text: 'Bring me three slime samples. Slimes live by the creeks. Defeat one and it leaves a blob of goo behind.' },
         { text: 'Take your bat. Bullets just sink into slime, but a good whack splats it!' },
         { text: "I've marked a creek where a group of them is hanging around. Wear old shoes!" },
@@ -64,8 +66,9 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
     case 'scientist:samples':
       if (c.samples >= 3)
         return [
-          { text: 'Three samples! Let me look...' },
-          { text: "Just as I thought. This goo comes from one place: a nest, somewhere up on Mt. Tamalpais." },
+          { text: 'Three samples! Let me look under the microscope...' },
+          { text: 'Look at this! Redwood needles, and tiny bits of old railroad gravel, mixed right into the goo.' },
+          { text: 'This goo came down the mountain, along the old railroad. Something up on Mt. Tamalpais is making these monsters.' },
           { text: "Before you go near it, you'll need something stronger than a bat. Visit Dee at the garage and get a weapon on your car." },
         ];
       return say(`You have ${c.samples} of 3 samples so far.`, 'Slimes drop goo when they are defeated. The creek on your map has a bunch of them.', 'Remember: the bat works best on slime.');
@@ -94,12 +97,13 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
     case 'ranger:source':
       return [
         { text: `Ranger Kai Moana. I hear you're the one who saved the school, ${n}. Nice work.` },
-        { text: "I've been tracking the monsters back up the mountain. They all come from one place." },
+        { text: "Dr. Patel's railroad gravel, and the kids' green glow on the night of the storm? I know exactly where that is." },
+        { text: 'The big storm knocked over an old redwood at the top of the Old Railroad Grade. Under its roots, something had been buried for a long, long time.' },
         {
-          text: "There's a nest at the top of the Old Railroad Grade. A giant pulsing pod. It keeps making more of them.",
+          text: "A nest. A giant pulsing pod, and the storm woke it up. Every night it sends more of them down the mountain.",
           choices: [
-            { label: "I'll destroy it.", next: 4 },
-            { label: 'How do I get there?', next: 3 },
+            { label: "I'll destroy it.", next: 5 },
+            { label: 'How do I get there?', next: 4 },
           ],
         },
         { text: "Drive up the grade. It's a fire road, so take something with good grip. My pickup is right here." },
@@ -113,10 +117,18 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
       if (c.hero) return say("I'll hold the bottom of the grade. The nest is at the top. Follow the beacon!", 'Pop its glowing pods first, then hit it with everything!');
       return say("Bring a car with a free seat up close and I'll hop in. The nest is at the top of the grade!", 'Pop its glowing pods first, then hit it with everything!');
     case 'mayor:home':
+      // Everyone's gathered at Lytton Square (specs/22-story.md#the-ending).
       return [
-        { text: `${n}! Ranger Kai radioed me. The nest is gone?` },
-        { text: 'You did it! Mill Valley is safe again. Well, mostly. A few monsters still wander the hills at night.' },
-        { text: "The whole town owes you one. Go have fun. There's lots more to discover!" },
+        { text: `${n}! Everyone's here! Ranger Kai radioed me. The nest is really gone?` },
+        { who: 'ranger', text: 'Gone for good. I watched it pop from the grade. The monsters are running back into the hills.' },
+        { who: 'pilot', text: "I saw it from the air. One big purple splat! Then nothing but trees. Best thing I've seen all year." },
+        { who: 'coach', text: 'The kids made you a card. It is mostly glitter. Recess is back on!' },
+        { who: 'mechanic', text: 'Your car has more dents than a golf ball. Bring it by. The fix is on me, forever.' },
+        { who: 'scientist', text: "The goo is drying up all over town. I'm keeping one jar. For science." },
+        { text: "Mill Valley is safe again, thanks to you. Well, mostly. A few monsters still wander the hills at night." },
+        { text: 'So the town has something for you: the Golden Pickle! Our highest honor. As of today. It stands right here in the square.' },
+        { who: 'scientist', text: 'One odd thing, though. The very last of the goo smells like... the sea.' },
+        { text: "The sea? Let's worry about that tomorrow. Tonight, Mill Valley celebrates!" },
       ];
     default:
       return null;
@@ -142,14 +154,18 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
       return say('Need a repair? Drive onto any garage pad in town and stop.', 'Want a challenge? Stop your car in one of the green arches around town and race the clock for a medal.');
     case 'coach':
       if (after) return say(`Recess is back on, thanks to you, ${name}!`);
-      if (['scout', 'report', 'samples', 'gear', 'meet'].includes(step)) return say('Hi there! The kids say they heard groaning from the hills last night. Spooky.');
+      if (step === 'meet' || step === 'scout' || step === 'report') return say('Hi there! The kids say they heard groaning from the hills last night. Spooky.');
+      // The kids' clue (specs/22-story.md#the-mystery).
+      if (step === 'samples' || step === 'gear' || step === 'source')
+        return say('The kids keep talking about the night of the big storm. They saw a green glow, way up on Mt. Tam!', 'Tell Ranger Kai about it. He knows that mountain better than anyone.');
       return say('The school is safe now. You were amazing out there!');
     case 'ranger':
       if (after) return say(`The mountain is quiet again, ${name}. Want to race up the grade? The pickup's all yours.`);
       return say('The Old Railroad Grade climbs all the way up Mt. Tamalpais. Try the muddy time trial in my pickup!');
     case 'pilot':
       if (after) return say('I flew over the mountain this morning. No more nest! Take a plane up and see for yourself.');
-      if (step === 'nest') return say("I spotted something huge and purple at the top of the grade from up here. That's your nest!");
+      if (step === 'nest') return say("I'm keeping an eye on the mountain from the air. I'll radio you what I see up the grade!");
+      if (step === 'source') return say("Kai asked me to fly over the mountain once you're heading up the grade. I'll be your eyes in the sky!");
       return say(`Hi, I'm Frank Fontaine. Want to fly, ${name}? Hop in a plane, throttle up and pull back on the mouse!`);
   }
 }

@@ -37,7 +37,7 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 | 8 | The Nest | Fight up the Old Railroad Grade with Ranger Kai, and destroy the nest at the top | The nest is defeated |
 | 9 | Home | Tell Mayor Rosa | The conversation ends. Mill Valley is safe. |
 
-- **Sightings** are three spots on roads just outside downtown's safe area, in different directions: claw marks, a slime trail and a smashed fence.
+- **Sightings** are three spots on roads just outside downtown's safe area, in different directions: claw marks, a slime trail and a smashed fence. Each is there to see, from the start of the story until the nest is destroyed: three long scratches gouged across the road beside a tipped-over trash can; a 20 m trail of goo blobs along the road; a length of white picket fence beside the road, smashed through, its planks lying about. Finding one shows what you see, a clue, with the count: `Found: A slime trail. Still wet, and it smells like pickles! · 2 / 3`.
 - **Slime samples** drop from every slime (big or small) defeated during the Samples mission, and last 60 s on the ground. Before and after it, slimes leave none. During the Samples mission a group of slimes waits by a creek just outside downtown, marked by the beacon until you have 3 samples. Dr. Patel tells you to take your bat, as bullets sink into slime (a bat does twice its damage to slimes, guns 0.6 times), and reminds you if you come back short.
 - **Hold the Line** starts when Coach Sam has warned you (the end of his conversation calls the wave) and someone is within 120 m of the school. Arriving alone doesn't start it, so you can come by car, or fast-travel, and be ready. Once called, it comes again whenever you're back, without talking to him again. Six zombies, four runners and two brutes come from three directions, 150 m out, heading for the school. During the attack the school's safe area shrinks to its yard, 40 m across, and comes back afterward. The monsters go for you when you're close, like any monster. If three reach the yard, the doors hold, but the wave starts over. Once nobody is within 400 m of the school (a knockout, jail, or wandering off), the monsters slink back into the hills; the wave starts again when someone comes within 120 m.
 - **The Nest** is a huge, pulsing pod at the top of the Old Railroad Grade, with 1500 health, fought in three stages: below. Rockets do 1.5 times their damage to it and rifles 1.2 times. While you're within 100 m, it sends out a zombie or runner every 10 s, with at most six of its helpers at a time. Cars bounce off it.
@@ -61,6 +61,24 @@ The Old Railroad Grade climbs 2.6 km and 160 m from Ranger Kai to the nest. The 
 - Kai calls each fight as you come up on it, and says something when it's won, as messages like `Kai: Zombies piled junk across the road! Clear them and I'll winch it out of the way.`
 - The objective reads `Fight your way up the grade to the nest` until the Guardian is won or you're within 150 m of the nest, then `Destroy the nest`; the beacon stays on the nest.
 
+### The mystery
+
+Mayor Rosa only says that something is creeping out of the hills at night, and nobody has had a good look at it. The clues add up as you go:
+
+1. **The sightings** show three kinds of monster: claws, slime, and something really big.
+2. **Dr. Patel's samples** have redwood needles and bits of old railroad gravel mixed into the goo: it came down the mountain, along the old railroad.
+3. **Coach Sam's kids** saw a green glow up on Mt. Tam the night of the big storm (Coach Sam on the radio, on the way to Kai, and in his idle talk until The Nest).
+4. **Ranger Kai** puts it together: the big storm knocked over an old redwood at the top of the Old Railroad Grade, and under its roots something was buried. A nest, and now it's awake.
+5. **Pilot Frank** flies over the mountain during The Nest as a spotter, on the radio: he sees the nest from the air, and warns you of its armor.
+
+At the very end, Dr. Patel notices one odd thing: the last of the goo smells like the sea.
+
+### The ending
+
+- Once the nest is destroyed, the other five gather at Lytton Square around Mayor Rosa, each on open ground within 3–9 m of her, facing her. They stay there through Home, and after it until you're 350 m from the square (out of sight), then go back to their places. (Loading a finished story, they're at their places.)
+- Talking to Rosa then is the ending: all six have a line, the conversation panel naming each speaker as they speak. Rosa ends it by giving you the town's keepsake.
+- **The Golden Pickle**, a gold pickle statue on a stone plinth, stands in Lytton Square once the story is done, a nod to the pickle smell. Walk within 4 m of it on foot and its plaque shows as a message: `The Golden Pickle · Mill Valley's highest honor · For Alex, who saved the town from the Night Things` (with your name), once each time you come up to it.
+
 ### On the road
 
 The long drives between the story's places have something on the way: monsters waiting by the road, and the story's people on the radio.
@@ -69,6 +87,7 @@ The long drives between the story's places have something on the way: monsters w
 | --- | --- | --- |
 | Hold the Line: Dee's garage to Tam Valley Elementary | ~3.5 km | **The Crossing**, halfway: five zombies shambling across the road, and two runners waiting in the trees beside it |
 | The Source: the school to Ranger Kai | ~6.6 km | **The Pack**, a third of the way: six runners crouched in the trees beside the road. **The Big One**, two thirds of the way: a brute on the road with two big slimes |
+| The Nest: Kai up the grade to the nest | ~2.6 km | The climb's four fights, below. Pilot Frank spots from the air on the radio. |
 | Home: the nest to Mayor Rosa | ~3.6 km | None: the monsters are running for the hills. Only the radio. |
 
 - **Where.** Each ambush is on the drive's route by road (the way the HUD's directions go), at its share of the way, or the nearest point along the route outside every safe area by 60 m. A drive with no such point has no ambush there.
@@ -76,7 +95,7 @@ The long drives between the story's places have something on the way: monsters w
 - **Won.** Once all of an ambush's monsters are defeated it's won, with a message, and doesn't come back on this mission (until the game is reloaded, or the co-op server restarts: it isn't saved). You don't have to win one to go on: drive past, and they chase you as usual.
 - Someone on the radio calls each ambush as you come up on it, and says something when it's won, as messages like `📻 Coach Sam: Zombies on the road ahead! Try out that new weapon!`
 
-**The radio.** On each of those three drives, the people of the story call you three or so times, as messages starting `📻` and the speaker's name: Coach Sam about the school, Dr. Patel about what the slime says, Kai about the grade, and the mayor on the way home. Each call comes once you've come a share of the way (straight-line, from the place before to the place you're going), at most one call every 8 s, never over another message, and not if you jump past it by fast travel. Each is heard once a mission, on each player's own device.
+**The radio.** On each of those four drives, the people of the story call you two or three times, as messages starting `📻` and the speaker's name: Coach Sam about the school and his kids' clue, Kai about the grade, Pilot Frank from the air over the mountain, and the mayor on the way home. Each call comes once you've come a share of the way (straight-line, from the place before to the place you're going), at most one call every 8 s, never over another message, and not if you jump past it by fast travel. Each is heard once a mission, on each player's own device.
 
 ### The nest fight
 
@@ -140,6 +159,7 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Leaving the school (`story-world.test.ts`) | With nobody within 400 m, the wave goes and the safe area comes back, with one message; it doesn't restart until someone returns. One player still there keeps it on. |
 | Nest | The nest doesn't move, sends out helpers only while you're within 100 m (at most six), and takes extra rocket damage. |
 | The nest fight (`story-world.test.ts`, `story.test.ts`, `party.test.ts`) | It comes with three pods and takes a tenth of a hit while any stands; with the last gone it opens, takes full hits, and a brute comes out once. Open, it lobs at the nearest player within 80 m every 4 s (no one in reach, nothing), and slams only while someone is within 9 m. At half health it lobs every 2.5 s and sends runners, at most eight helpers. A lob landing within 3 m hurts you on foot and wears your vehicle, and a farther one doesn't; its puddle is slippery for 10 s. A slam throws back only those within 9 m. The objective counts the pods, then shows the health. |
+| The mystery and the ending (`story.test.ts`, `mill-valley.test.ts`, e2e) | Finding a sighting shows its clue. Nobody lists the monsters in the first conversation; Patel's samples name the railroad gravel, Coach Sam's kids the green glow, Kai the storm and the redwood. On Home the other five stand within 3–9 m of Rosa; her conversation has a line from each of the six, and ends the story; they stay until you're 350 m from her, then go back. On the real map their spots and the Golden Pickle's are on dry, open ground. Done, the Golden Pickle's plaque shows within 4 m on foot, once each visit. In the browser, the ending's speaker changes from Rosa to the others and back, and ends with the story done. |
 | On the road (`drives.test.ts`, `story-world.test.ts`, `story.test.ts`, `mill-valley.test.ts`) | On the real map, every ambush lies on its drive's route, on a road, outside every safe area, in order along the way. Along a route, a spot is found at its share, or the nearest outside the safe areas. On a test map: an ambush's monsters turn up within 250 m on its mission only, go with nobody within 600 m, and winning it reports it once and it never comes back that mission; those in the trees stand still until someone is within 50 m. A radio call comes once its share of the way is passed, once each, 8 s apart, not over another message and not on a jump. |
 | The climb (`story-world.test.ts`, `story.test.ts`, `party.test.ts`, `mill-valley.test.ts`) | On the real map the four fights lie on the grade in order, outside every safe area. On a test map: a fight's monsters turn up within 250 m on The Nest only, go with nobody within 600 m, and winning one reports it once; a won fight never comes back. The Hairpin's runners stand still until someone is within 45 m of it, or one of them is hit. The Wreck is solid until won; the Goo's slicks cut grip to a quarter until won. A save keeps the fights won during The Nest and drops them on any other step; co-op merges them. A knockout wakes you past the highest fight won when your car is gone. |
 | Kai (`kai.test.ts`) | Kai boards a vehicle with a free seat within 30 m of his place during The Nest only, and not a superhero's. He shoots the nearest monster within 45 m from your vehicle, or the one you left within 60 m, no faster than every 0.9 s, and never when none is in reach. He moves to the next vehicle you drive when his is wrecked, and is back at his place once the mission ends. |
