@@ -33,7 +33,7 @@ import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
-import { carModel, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
+import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
@@ -499,7 +499,8 @@ export class WorldRenderer {
     const lit = new LitWindows(),
       spill = new LitWindows();
     for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit, spill);
-    for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, w.ground(p.x, p.z, 1e4).y, p.z, p.yaw));
+    // Reefs, kelp and the wreck on the bay floor, under the winter ice.
+    for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, propGround(w, p.kind, p.x, p.z), p.z, p.yaw));
     // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
     const size = CHUNK_CELLS * w.terrain.cell;
     const inChunk = (p: Point) => Math.abs(p.x - c.center.x) <= size / 2 && Math.abs(p.z - c.center.z) <= size / 2;

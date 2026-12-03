@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, openSettings, startPlaying } from './controls';
+import { advanceTime, captureMouse, jumpTo, look, openSettings, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -363,4 +363,35 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   await choose(page, 'Season', 'summer');
   const grown = await byRun();
   expect(grown.bushes + grown.trees).toBeGreaterThan(thinned.trees * 2);
+});
+
+test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free to fly, and summer brings the A-37B back", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  type Airfield = { game: { vehicles: { id: string }[]; plane: { airborne: boolean } | null } };
+  const ids = () => page.evaluate(() => (window as unknown as { simulator: Airfield }).simulator.game.vehicles.map((e) => e.id));
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  expect(await ids()).not.toContain('jet');
+  expect(await ids()).toContain('airfield-sleigh');
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await expect(page.locator('#prompt')).toContainText("Santa's sleigh");
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText("Santa's sleigh");
+  // Full speed ahead, toward the runway, and up off the snow.
+  const start = await state(page);
+  await look(page, 0, 40);
+  await page.keyboard.down('w');
+  for (let i = 0; i < 40 && !(await page.evaluate(() => (window as unknown as { simulator: Airfield }).simulator.game.plane?.airborne)); i++) await advanceTime(page, 500);
+  await advanceTime(page, 3000);
+  await page.keyboard.up('w');
+  const up = await state(page);
+  expect(up.y - start.y).toBeGreaterThan(5);
+  // Summer comes while you fly it: the sleigh stays yours, and the A-37B is back on its spot.
+  await choose(page, 'Season', 'summer');
+  expect(await ids()).toContain('jet');
+  await expect(page.locator('#mode')).toHaveText("Santa's sleigh");
 });

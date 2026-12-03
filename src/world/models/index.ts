@@ -3,7 +3,7 @@ export * from './types';
 export { carModel, planeModel, vehicleModel, glass } from './vehicles';
 export { eyePupil, eyeWhite, heroLook, officerLook, personModel, randomLook, seniorHair, soleOf } from './people';
 export { treeFarModel, treeModel, treeKinds, type TreeKind } from './nature';
-export { propColliders, propModel, propKinds, signalLamp, signalLamps, type PropKind } from './props';
+export { propColliders, propGround, propModel, propKinds, signalLamp, signalLamps, type PropKind } from './props';
 export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type ParkKind } from './park';
 export { animalHip, animalKinds, animalModel, dogKinds, type AnimalKind, type AnimalLeg, type AnimalModel, type AnimalPart } from './animals';
 export { bikeModel, type BikeModel } from './bikes';

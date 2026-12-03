@@ -1,8 +1,9 @@
 // Santa's sleigh (specs/48-seasons.md#the-sleigh): a wooden sleigh with a gold-trimmed red body,
 // a seat for two, a sack of presents behind it and gold runners, pulled by eight reindeer in
-// pairs on long traces out ahead. Plane model frame: facing −z, the origin on the ground under the
+// pairs on long traces out ahead, and strung with colored holiday bulbs that glow at night. Plane model frame: facing −z, the origin on the ground under the
 // center of gravity.
 import { MeshData } from '../lowpoly';
+import { bulbGlow, holidayRules } from '../holiday-lights';
 import type { PlaneSpec } from '../../gameplay/vehicles';
 import type { Vec3 } from '../lowpoly';
 import type { VehicleModel } from './types';
@@ -81,6 +82,33 @@ export function sleighModel(spec: PlaneSpec): VehicleModel {
     const z = teamBack - 0.4 - pair * 2.0;
     for (const s of [-1, 1]) deer.push([s * 0.45, 0, z]);
   }
+  const { lamps, halos } = sleighLights(body, front, back, teamBack, deer);
   const wheel = wheelMesh(spec.wheelRadius, 0.05, gold);
-  return { body, wheel, wheels: [], seat: [0, 1.25, back - 0.75], team: { body: reindeerBody(), leg: reindeerLeg(), deer, hips: reindeerHips } };
+  return { body, wheel, wheels: [], lamps, halos, seat: [0, 1.25, back - 0.75], team: { body: reindeerBody(), leg: reindeerLeg(), deer, hips: reindeerHips } };
+}
+
+/**
+ * Holiday bulbs, the houses' colors in turn: down both sides along the gold rim, across the
+ * back and the front scroll, and hanging from the traces between the reindeer. By day each is a
+ * colored bulb on `body`; at night the vehicle's `lamps` light them and its `halos` glow round them.
+ */
+function sleighLights(body: MeshData, front: number, back: number, teamBack: number, deer: Vec3[]) {
+  const lamps = new MeshData(),
+    halos = new MeshData();
+  const bulbs: { at: Vec3; ax: number; az: number }[] = [];
+  // Along each side of the rim, facing out.
+  for (const s of [-1, 1]) for (let z = front + 0.65; z <= back - 0.05; z += 0.24) bulbs.push({ at: [s * 0.81, 1.19, z], ax: 0, az: 1 });
+  // Across the raised back and the front scroll.
+  for (let x = -0.66; x <= 0.67; x += 0.22) bulbs.push({ at: [x, 1.5, back - 0.07], ax: 1, az: 0 });
+  for (let x = -0.5; x <= 0.51; x += 0.25) bulbs.push({ at: [x, 1.12, front + 0.18], ax: 1, az: 0 });
+  // Hanging under the traces, where no reindeer stands (each reaches 0.6 m behind its hooves' middle and 1.05 m ahead).
+  const clear = (z: number) => deer.every((d) => z > d[2] + 0.65 || z < d[2] - 1.1);
+  for (const s of [-1, 1]) for (let z = front - 0.15; z >= teamBack - 7.5; z -= 0.3) if (clear(z)) bulbs.push({ at: [s * 0.35, 0.95, z], ax: 0, az: 1 });
+  bulbs.forEach(({ at, ax, az }, i) => {
+    const color = holidayRules.colors[i % holidayRules.colors.length];
+    body.box(at[0], at[1] - 0.035, at[2], 0.07, 0.07, 0.07, color);
+    lamps.box(at[0], at[1] - 0.04, at[2], 0.08, 0.08, 0.08, color);
+    bulbGlow(halos, at[0], at[1], at[2], 0.3, color, ax, az);
+  });
+  return { lamps, halos };
 }

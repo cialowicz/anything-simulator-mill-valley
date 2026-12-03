@@ -95,7 +95,7 @@ Every boat and floatplane moving on the water leaves a V-shaped wake behind it. 
 - **Sea life** lives around you whenever you're near the water. There are fish schools of 10–20, leopard sharks, bat rays, harbor seals and crabs, all in water at least 2 m deep. Fish scatter from a diver within 4 m, and seals come up for air. None of them hurt you. Nothing turns up closer than 60 m to you.
 - **Hitting sea life.** Shots, swings and blasts reach them under water. A hit creature is knocked out for 15 s: fish, sharks, rays and seals go limp, roll belly-up and drift up to just under the surface, and a crab flips onto its back where it is. Then it rights itself and swims (or scuttles) off, a fish back to its school. Hitting a knocked-out one again starts its 15 s over.
 - **In the shared town** the server runs the sea life around every player: everyone sees the same fish, sharks, rays, seals and crabs in the same places, and the same ones knocked out ([multiplayer](31-multiplayer.md#kinds-of-things-in-the-shared-town)).
-- **Reefs and kelp:** rocky reefs with sea stars and anemones, and swaying kelp, grow on the floor wherever it's deeper than 3 m, placed per 20 m cell from a seed.
+- **Reefs and kelp:** rocky reefs with sea stars and anemones grow on the floor wherever it's deeper than 3 m, and swaying kelp (fronds 3–6 m tall) wherever it's deeper than 6.5 m, so no frond ever reaches the surface or pokes up through the winter ice. Both are placed per 20 m cell from a seed.
 - **A sunken sailboat** lies on the floor in the middle of the bay, ready to explore.
 
 ## Acceptance checks
@@ -119,7 +119,7 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Vehicles | A car driven into deep water sinks, no faster than 0.6 m/s, and floods. Its driver's breath runs out after the water rises over the eyes, and **E** gets them out swimming. An airplane hitting the water at 30 m/s crashes. |
 | Sea life | Schools, sharks, rays, seals and crabs spawn only in water at least 2 m deep and never leave it. Fish within 4 m of a diver scatter. |
 | Hitting sea life (`sealife.test.ts`) | A round fired at a shark, a fish, a seal and a crab hits each. Each is knocked out: the swimmers rise to within 0.5 m of the surface, belly-up, and the crab stays on the floor, on its back; 15 s later each is swimming again, the fish back in its school. A blast 1 m from a ray knocks it out too. |
-| Reefs | Reef and kelp spots are on floor at least 3 m deep and the same each time. |
+| Reefs | Reef and kelp spots are on floor at least 3 m deep and the same each time. Kelp is only where the floor is deeper than its tallest frond plus 0.5 m. They, and the wreck, are drawn on the floor, under any bridge deck or winter ice (`bay-props.test.ts`). |
 | Falling in (`water.test.ts`) | From 8 m over deep water you fall at gravity (C doesn't sink you through the air), splash in unhurt and swim. Walking off a 3 m quay does the same. |
 | Swimming or wading (`water.test.ts`) | In 1.3 m of water with a 0.1 m swell, swimming switches at most once in 6 s (it flipped six times). |
 | In the browser (e2e) | Pick **Stormy** weather: rain falls and the waves grow. In the bay, hold **C** to dive: the view goes underwater and the breath bar appears. Let go and you float back up. At a marina, swim beside the dock and press **Space**: you're standing on the dock. |

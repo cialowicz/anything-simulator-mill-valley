@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DeliveryRound, SantaQuest, deliveryRounds, freshSanta, nextRound, roundTargets, roundUnlocked, sanitizeSanta, santaRules } from '../../src/gameplay/santa';
-import { hasHolidayLights } from '../../src/world/holiday-lights';
+import { hasHolidayLights, holidayRules } from '../../src/world/holiday-lights';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
 import { Gyro } from '../../src/physics/gyro';
@@ -325,5 +325,32 @@ describe('the team galloping (specs/48-seasons.md#the-sleigh)', () => {
     // The sleigh's body holds no reindeer: ahead of the runners there's only the traces, a metre up.
     const p = m.body.positions;
     for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.5) expect(p[i + 1]).toBeLessThan(1.1);
+  });
+
+  it('strings colorful holiday bulbs round the sleigh and out along its traces, glowing at night', async () => {
+    const { sleighModel } = await import('../../src/world/models/sleigh');
+    const m = sleighModel(specs.sleigh as PlaneSpec);
+    expect(m.lamps?.vertexCount).toBeGreaterThan(0);
+    expect(m.halos?.vertexCount).toBeGreaterThan(0);
+    const lamps = m.lamps!;
+    // In at least four of the houses' holiday colors (faces shaded darker or lighter, so by hue).
+    const hue = (r: number, g: number, b: number) => [r, g, b].map((v) => v / Math.max(r, g, b, 1));
+    const seen = new Set<number>();
+    for (let i = 0; i < lamps.colors.length; i += 4) {
+      const h = hue(lamps.colors[i], lamps.colors[i + 1], lamps.colors[i + 2]);
+      holidayRules.colors.forEach((c, k) => {
+        if (hue(c >> 16, (c >> 8) & 255, c & 255).every((v, j) => Math.abs(v - h[j]) < 0.04)) seen.add(k);
+      });
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+    // Down both sides of the tub, and out along the traces toward the team.
+    const p = lamps.positions;
+    const at = (f: (x: number, y: number, z: number) => boolean) => {
+      for (let i = 0; i < p.length; i += 3) if (f(p[i], p[i + 1], p[i + 2])) return true;
+      return false;
+    };
+    expect(at((x, y) => x < -0.7 && y > 1.1)).toBe(true);
+    expect(at((x, y) => x > 0.7 && y > 1.1)).toBe(true);
+    expect(at((_x, _y, z) => z < -6)).toBe(true);
   });
 });
