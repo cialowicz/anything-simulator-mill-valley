@@ -238,15 +238,6 @@ export class IceField {
     this.holes = this.holes.filter((h) => h.until > hours);
     return this.holes.length !== before;
   }
-
-  /** The way toward open water from (x, z) through the ice, as a unit vector, or null on open water. */
-  outward(x: number, z: number) {
-    const s = iceRules.cell;
-    const gx = this.edge(x + s, z) - this.edge(x - s, z),
-      gz = this.edge(x, z + s) - this.edge(x, z - s);
-    const l = Math.hypot(gx, gz);
-    return l > 1e-6 ? { x: -gx / l, z: -gz / l } : null;
-  }
 }
 
 /** Whether a vehicle or person of `mass` kg at `edge` m from open water goes through the ice: `light` ones only near its very edge. */
