@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
-import { vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
+import { cabinLayout, carShape, shapeStyles, vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
+import { seatPoints } from '../../src/gameplay/seats';
 import {
   eyePupil,
   eyeWhite,
@@ -188,6 +189,84 @@ describe('wheels under the body', () => {
         expect(mount.bump, spec.name).toBeLessThan(1);
       }
     }
+  });
+});
+
+describe("the driver's cockpit", () => {
+  it.each(cars.filter((s) => !s.tracks && !s.open && s.style in shapeStyles).map((s) => [s.name, s] as const))(
+    '%s keeps its dashboard behind the windshield and the steering wheel behind the dashboard',
+    (_, spec) => {
+      const { windshield, dash, wheelZ, wheelY } = cabinLayout(spec);
+      const [[z0, y0], [z1, y1]] = windshield;
+      expect(dash.back).toBeGreaterThan(dash.front);
+      expect(wheelZ).toBeGreaterThan(dash.back);
+      expect(wheelZ).toBeLessThan(spec.eye[2]);
+      // Risen over the hood, the dashboard starts behind the windshield's glass at its top, and
+      // the wheel stays a forearm from the driver's eye.
+      if (dash.top > y0) {
+        expect(dash.front).toBeGreaterThanOrEqual(z0 + ((dash.top - y0) * (z1 - z0)) / (y1 - y0) - 1e-9);
+        expect(spec.eye[2] - wheelZ).toBeGreaterThan(0.3);
+      }
+      // A driver sitting well above the beltline sees the dashboard over it, and the wheel's rim.
+      if (spec.eye[1] - y0 >= 0.12) {
+        expect(dash.top).toBeGreaterThan(y0);
+        expect(wheelY + 0.17 * Math.cos(0.5)).toBeGreaterThan(y0);
+      }
+    },
+  );
+});
+
+describe('the Maluch (Fiat 126p)', () => {
+  const spec = specs.maluch as CarSpec;
+  const s = carShape(spec);
+  const roof = Math.max(...s.cabin.map(([, y]) => y));
+  const roofLine = s.cabin.filter(([, y]) => y === roof).map(([z]) => z);
+  const f = { ra: spec.wheelbase / 2 - spec.cgBehind };
+
+  it('is mostly greenhouse: a short nose, a long flat roof, and a short tail', () => {
+    const [start] = s.cabin[0],
+      [end] = s.cabin[s.cabin.length - 1];
+    // Measured off a side drawing: the cowl is about 0.75 m behind the nose, the roof over 1 m long.
+    expect((end - start) / spec.length).toBeGreaterThan(0.62);
+    expect(start - s.front).toBeLessThan(0.8);
+    expect(Math.max(...roofLine) - Math.min(...roofLine)).toBeGreaterThan(0.95);
+    // The roof reaches back over the rear wheel, and the tail slopes from its edge.
+    expect(Math.max(...roofLine)).toBeGreaterThan(f.ra - 0.1);
+  });
+
+  it('runs the rear window down onto an engine lid that keeps falling to the tail', () => {
+    const [end, belt] = s.cabin[s.cabin.length - 1];
+    const tail = s.top.filter(([z]) => z >= end);
+    expect(tail[0]).toEqual([end, belt]);
+    for (let i = 1; i < tail.length; i++) expect(tail[i][1]).toBeLessThan(tail[i - 1][1]);
+    // A rear-engined car: the tail is no taller than the nose.
+    expect(tail[tail.length - 1][1]).toBeLessThanOrEqual(s.top[0][1] + 1e-9);
+    // The rear window and the lid below it are one slope, about 45°, down to the lid's fold.
+    const i = s.glassEdges.lastIndexOf(true);
+    const slope = ([za, ya]: [number, number], [zb, yb]: [number, number]) => (ya - yb) / (zb - za);
+    const glass = slope(s.cabin[i], s.cabin[i + 1]);
+    expect(glass).toBeGreaterThan(0.8);
+    expect(glass).toBeLessThan(1.25);
+    expect(slope(s.cabin[i + 1], tail[1])).toBeCloseTo(glass, 2);
+  });
+
+  it('ends its side glass well ahead of the rear window, leaving a wide C-pillar', () => {
+    expect(s.sideGlassEnd).toBeDefined();
+    const [end] = s.cabin[s.cabin.length - 1];
+    expect(end - s.sideGlassEnd!).toBeGreaterThan(0.3);
+    expect(s.sideGlassEnd!).toBeLessThanOrEqual(Math.max(...roofLine) + 0.2);
+  });
+
+  it('seats the driver well back from the windshield, and the rear seat ahead of the engine', () => {
+    const [cowl] = s.cabin[0];
+    expect(spec.eye[2] - cowl).toBeGreaterThan(0.65);
+    const rear = seatPoints(spec)[2];
+    expect(rear[2]).toBeLessThan(s.cabin[s.cabin.length - 2][0]);
+    // Room for a head under the sloping back.
+    const k = s.cabin.findIndex(([z]) => z >= rear[2]);
+    const [za, ya] = s.cabin[k - 1],
+      [zb, yb] = s.cabin[k];
+    expect(ya + ((yb - ya) * (rear[2] - za)) / (zb - za)).toBeGreaterThan(rear[1] + 0.15);
   });
 });
 
