@@ -5,6 +5,7 @@
 import { V3 } from '../physics/math';
 import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
+import { traceRuns } from '../gameplay/skiing';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { crowdOpen } from '../gameplay/festive';
@@ -85,6 +86,10 @@ export class TownHost {
   hour = 14;
   /** The town clock's season, for when night falls. */
   season: Season = 'summer';
+  private readonly forest: Forest;
+  /** The ski runs, traced the first time winter comes, and whether their glades are cut (as each device does: specs/48-seasons.md#skiing). */
+  private skiRuns: { x: number; z: number }[][] | null = null;
+  private gladesCut = false;
   /** Server time of the last step. */
   private now = 0;
   /** Every kind of thing in the town (kinds.ts). */
@@ -105,7 +110,7 @@ export class TownHost {
     readonly world: MillValley,
     options: TownHostOptions = {},
   ) {
-    const forest = new Forest(world);
+    const forest = (this.forest = new Forest(world));
     const parks = layOutParks(world);
     const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
     world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
@@ -272,6 +277,15 @@ export class TownHost {
     const town = this.town(now);
     if (!town.players.length) return;
     this.time += dt;
+    // The woods thinned down the ski runs in winter, so people and cars meet the trees each device draws.
+    const winter = this.season === 'winter';
+    if (winter !== this.gladesCut) {
+      this.gladesCut = winter;
+      if (winter) this.skiRuns ??= traceRuns(this.world, (x, z, r) => this.forest.clutter(x, z, r)).map((r) => r.points);
+      this.forest.setGlades(winter ? this.skiRuns : null);
+      // Nothing is drawn here.
+      this.forest.changed.length = 0;
+    }
     town.time = this.time;
     const s = this.systems;
     // Sounds and events only a device plays or reads: nobody here would empty them, and they'd

@@ -90,6 +90,15 @@ export function placeTrunk(t: Tree): Obstacle[] {
 /** Where a tree stands, as a key: trees are found again by where they are. */
 const treeKey = (t: { x: number; z: number }) => `${Math.round(t.x * 10)},${Math.round(t.z * 10)}`;
 
+/**
+ * The glades cut down the ski runs in winter (specs/48-seasons.md#skiing): no crown hangs within
+ * `clear` m of a run's line, no bush grows within `thin` m of it, and of the trees out to `thin` m
+ * only one in `keep` stands, so you can see down the run ahead of you.
+ */
+export const gladeRules = { clear: 5, thin: 16, keep: 0.5 };
+type Segment = { a: { x: number; z: number }; b: { x: number; z: number } };
+const gladeCell = (x: number, z: number) => (Math.floor(x / TREE_CELL) + 32768) * 65536 + (Math.floor(z / TREE_CELL) + 32768);
+
 export class Forest {
   /**
    * Trees Mr. Hangreen has felled (specs/37-superheroes.md): the way each fell, and when. They
@@ -105,6 +114,8 @@ export class Forest {
   private scan: { cols: number; rows: number; start: Int32Array; order: Int32Array } | null = null;
   /** Each scanned tree's spread once its trunk is kept off the roads; NaN until first needed. */
   private spreads: Float32Array | null = null;
+  /** The ski runs' glades, if cut: their lines, and the segments within `gladeRules.thin` of each 12 m cell. */
+  private glades: { lines: { x: number; z: number }[][]; cells: Map<number, Segment[]> } | null = null;
 
   constructor(private readonly world: MillValley) {
     const s = world.trees;
@@ -280,12 +291,12 @@ export class Forest {
     };
   }
 
-  /** All trees whose cells overlap the box. */
+  /** All trees whose cells overlap the box, but for those cleared from the ski runs' glades. */
   *within(minX: number, minZ: number, maxX: number, maxZ: number) {
     for (let cx = Math.floor(minX / TREE_CELL); cx <= Math.floor(maxX / TREE_CELL); cx++)
       for (let cz = Math.floor(minZ / TREE_CELL); cz <= Math.floor(maxZ / TREE_CELL); cz++) {
         const tree = this.at(cx, cz);
-        if (tree) yield tree;
+        if (tree && !this.cut(tree)) yield tree;
       }
     const scan = this.scan;
     if (!scan) return;
@@ -300,7 +311,9 @@ export class Forest {
         const cell = r * scan.cols + c;
         for (let k = scan.start[cell]; k < scan.start[cell + 1]; k++) {
           const i = scan.order[k];
-          if (s.x[i] >= minX && s.x[i] <= maxX && s.z[i] >= minZ && s.z[i] <= maxZ) yield this.scanned(i);
+          if (s.x[i] < minX || s.x[i] > maxX || s.z[i] < minZ || s.z[i] > maxZ) continue;
+          const tree = this.scanned(i);
+          if (!this.cut(tree)) yield tree;
         }
       }
   }
@@ -325,6 +338,7 @@ export class Forest {
         const tree = this.cache.has(key) ? this.cache.get(key)! : this.place(cx, cz, false);
         if (!tree || tree.kind === 'bush' || tree.x < minX || tree.x >= maxX || tree.z < minZ || tree.z >= maxZ || !standing(tree.x, tree.z)) continue;
         const radius = tree.spread * modelSize(tree.kind, tree.variant).crown;
+        if (this.cleared(tree.x, tree.z, tree.kind, radius)) continue;
         visit({ x: tree.x, y: tree.y, z: tree.z, kind: tree.kind, height: tree.height, radius, yaw: tree.yaw, scanned: false });
       }
     const scan = this.scan;
@@ -350,9 +364,65 @@ export class Forest {
           const size = modelSize(kind, Math.floor(hash(cx, cz, 6) * 2));
           const scale = s.h[i] / size.height;
           const radius = Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown)) * size.crown;
+          if (this.cleared(x, z, kind, radius)) continue;
           visit({ x, y: t.heightAt(x, z), z, kind, height: s.h[i], radius, yaw: hash(cx, cz, 7) * Math.PI * 2, scanned: true });
         }
       }
+  }
+
+  /**
+   * Cuts glades down the ski runs' lines (specs/48-seasons.md#skiing), or with null lets them
+   * grow back. The trees cleared or grown back are marked changed, for the renderer.
+   */
+  setGlades(lines: readonly (readonly { x: number; z: number }[])[] | null) {
+    const before = this.glades?.lines ?? [];
+    const kept = (lines ?? []).filter((l) => l.length > 1).map((l) => l.map((p) => ({ x: p.x, z: p.z })));
+    const cells = new Map<number, Segment[]>();
+    const reach = gladeRules.thin + 0.01;
+    for (const line of kept)
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1],
+          b = line[i];
+        const seg = { a, b };
+        for (let cx = Math.floor((Math.min(a.x, b.x) - reach) / TREE_CELL); cx <= Math.floor((Math.max(a.x, b.x) + reach) / TREE_CELL); cx++)
+          for (let cz = Math.floor((Math.min(a.z, b.z) - reach) / TREE_CELL); cz <= Math.floor((Math.max(a.z, b.z) + reach) / TREE_CELL); cz++) {
+            const key = gladeCell(cx * TREE_CELL, cz * TREE_CELL);
+            let list = cells.get(key);
+            if (!list) cells.set(key, (list = []));
+            list.push(seg);
+          }
+      }
+    this.glades = kept.length ? { lines: kept, cells } : null;
+    // Along each line and either side of it, every 8 m, for the chunks and far blocks to rebuild.
+    for (const line of [...before, ...kept])
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1],
+          b = line[i];
+        const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const nx = -(b.z - a.z) / l,
+          nz = (b.x - a.x) / l;
+        for (let d = 0; d < l; d += 8)
+          for (const side of [-1, 0, 1]) {
+            const off = side * gladeRules.thin;
+            this.changed.push({ x: a.x + ((b.x - a.x) * d) / l + nx * off, z: a.z + ((b.z - a.z) * d) / l + nz * off });
+          }
+      }
+  }
+
+  /** Whether a tree is cut from the glades, by its crown's reach. */
+  private cut(t: Tree) {
+    return !!this.glades && this.cleared(t.x, t.z, t.kind, modelSize(t.kind, t.variant).crown * t.spread);
+  }
+
+  /** Whether the glades clear a tree at (x, z) of this kind, its crown `crown` m across from its middle. */
+  private cleared(x: number, z: number, kind: TreeKind, crown: number) {
+    const segs = this.glades?.cells.get(gladeCell(x, z));
+    if (!segs) return false;
+    let d = Infinity;
+    for (const s of segs) d = Math.min(d, closestOnSegment(x, z, s.a, s.b).distance);
+    if (d >= gladeRules.thin) return false;
+    if (kind === 'bush' || d - crown < gladeRules.clear) return true;
+    return hash(Math.floor(x * 8), Math.floor(z * 8), 11) >= gladeRules.keep;
   }
 
   /** True when a bush's crown or a tree's trunk reaches into the circle. */

@@ -11,6 +11,8 @@ import { V3 } from '../../src/physics/math';
 import type { FootPose } from '../../src/net/presence';
 import { readTerrain } from './map-files';
 import { poseFootprint } from '../../src/gameplay/town';
+import { Forest } from '../../src/world/trees';
+import { traceRuns } from '../../src/gameplay/skiing';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -188,6 +190,24 @@ describe('the shared town on the server', () => {
     const before = h.time;
     h.step(1, now + 100);
     expect(h.time).toBe(before);
+  });
+});
+
+describe('the ski runs’ glades on the server', () => {
+  it('thins the trunks down the runs in winter, as each device does, and lets them grow back in summer', () => {
+    const h = host();
+    const forest = new Forest(h.world);
+    const west = traceRuns(h.world, (x, z, r) => forest.clutter(x, z, r)).find((r) => r.id === 'westRun')!;
+    const mid = west.points[west.points.length >> 1];
+    const trunks = () => h.world.obstacles!(mid.x, mid.z, 10).length;
+    const summer = trunks();
+    const at = { me: foot(mid.x, mid.z, h.world.ground(mid.x, mid.z, 900).y) };
+    h.season = 'winter';
+    let now = run(h, at, 0.1);
+    expect(trunks()).toBeLessThan(summer);
+    h.season = 'summer';
+    now = run(h, at, 0.1, now);
+    expect(trunks()).toBe(summer);
   });
 });
 

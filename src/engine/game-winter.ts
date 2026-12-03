@@ -30,7 +30,7 @@ import { plowBatch, type PlowStroke } from '../net/protocol';
 import { PlowedRoads, type RoadCell, roadSnow, type RoadWeather } from '../gameplay/snow-roads';
 import { SantaRenderer } from './santa-actors';
 import { SkiRenderer } from './ski-actors';
-import { loadSkiBests, skiMedal, type SkiRun, skiRun, skiRunDefs, skiRunRules, SkiTry, traceRun } from '../gameplay/skiing';
+import { loadSkiBests, skiMedal, type SkiRun, skiRunRules, SkiTry, traceRuns } from '../gameplay/skiing';
 import { V3 } from '../physics/math';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
@@ -192,6 +192,8 @@ export function installWinter(setting: WinterSetting) {
   // Birch's ski runs (specs/48-seasons.md#skiing): traced the first time winter comes.
   let skiRuns: SkiRun[] | null = null;
   let skiTry: SkiTry | null = null;
+  /** Whether the runs' glades are cut through the woods (specs/48-seasons.md#skiing). */
+  let gladesCut = false;
   const skiBests = loadSkiBests(storage);
   const skiActors = new SkiRenderer(app, world);
   const birchAt = world.lookout ? { x: world.lookout.wren.x + 3, z: world.lookout.wren.z + 2 } : null;
@@ -452,7 +454,12 @@ export function installWinter(setting: WinterSetting) {
       }
     }
     plowArrows.update(dt, plowTry?.route ?? null, (x, z) => !!plowed.at(x, z));
-    if (winter && !skiRuns) skiRuns = skiRunDefs.flatMap((d) => (world.launches[d.launch] ? [skiRun(d, traceRun(world, world.launches[d.launch], (x, z, r) => forest.clutter(x, z, r)))] : []));
+    if (winter && !skiRuns) skiRuns = traceRuns(world, (x, z, r) => forest.clutter(x, z, r));
+    // The woods thinned down the runs in winter, so you can see ahead; they grow back in summer.
+    if (winter !== gladesCut && skiRuns) {
+      gladesCut = winter;
+      forest.setGlades(winter ? skiRuns.map((r) => r.points) : null);
+    }
     skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
     if (skiTry && !game.paused) {
       if (!winter || game.mode !== 'foot' || game.gear?.kind !== 'skis') skiTry = null;
@@ -486,5 +493,7 @@ export function installWinter(setting: WinterSetting) {
     birchAt,
     skiBests,
     plowBests,
+    /** Birch's runs, once winter has come. */
+    skiRuns: () => skiRuns,
   };
 }
