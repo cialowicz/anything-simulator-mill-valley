@@ -230,6 +230,61 @@ describe('landing on skis', () => {
   });
 });
 
+describe('taking your skis off', () => {
+  const onSkis = () => {
+    const game = testGame({ surface: 'grass', snow: { condition: 'packed', depth: 0.2 } });
+    game.resume();
+    const w = game.walker;
+    game.gearRacks = [{ kind: 'skis', name: 'Here', x: w.x + 1, z: w.z, yaw: 0 }];
+    game.interact();
+    expect(game.gear?.kind).toBe('skis');
+    return game;
+  };
+
+  it('G sets them down where you stand, and E puts them back on', () => {
+    const game = onSkis();
+    const w = game.walker;
+    w.x += 30;
+    game.toggleGear();
+    expect(game.gear).toBeNull();
+    expect(game.gearDown).toMatchObject({ kind: 'skis', x: w.x, z: w.z });
+    // Walking away and back, they're there to put on.
+    w.x += 10;
+    hold(game, [], 0.2);
+    expect(game.eAction()).toBeNull();
+    w.x -= 9;
+    expect(game.eAction()).toMatchObject({ kind: 'gear', gear: 'skis', on: true });
+    game.interact();
+    expect(game.gear?.kind).toBe('skis');
+    expect(game.gearDown).toBeNull();
+  });
+
+  it('G at the rack hangs them back on it', () => {
+    const game = onSkis();
+    game.toggleGear();
+    expect(game.gear).toBeNull();
+    expect(game.gearDown).toBeNull();
+  });
+
+  it('waits until you land, and sends them home once you’re 400 m from where they lie', () => {
+    const game = onSkis();
+    const w = game.walker;
+    w.x += 30;
+    w.airborne = true;
+    game.toggleGear();
+    expect(game.gear?.kind).toBe('skis');
+    w.airborne = false;
+    game.toggleGear();
+    expect(game.gearDown).not.toBeNull();
+    w.x += 300;
+    hold(game, [], 0.1);
+    expect(game.gearDown).not.toBeNull();
+    w.x += winterGearRules.home;
+    hold(game, [], 0.1);
+    expect(game.gearDown).toBeNull();
+  });
+});
+
 describe('your gear going home', () => {
   const far = (kind: 'skis' | 'skates', distance: number) => {
     const game = testGame({ surface: 'grass', snow: { condition: 'packed', depth: 0.2 } });

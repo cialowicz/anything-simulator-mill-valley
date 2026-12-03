@@ -241,6 +241,14 @@ describe('the jet pack', () => {
   });
 });
 
+describe('winter gear', () => {
+  it('comes off from ⋯ with G: skis, skates or snowshoes, named', () => {
+    expect(touchActions({ ...onFoot, wearing: 'skis' }).find((x) => x.id === 'gearOff')).toMatchObject({ label: 'Take off the skis', key: 'KeyG' });
+    expect(touchActions({ ...onFoot, wearing: 'skates' }).find((x) => x.id === 'gearOff')).toMatchObject({ label: 'Take off the skates' });
+    expect(touchActions(onFoot).find((x) => x.id === 'gearOff')).toBeUndefined();
+  });
+});
+
 describe('the AC-130', () => {
   it('offers the gunner’s seat in ⋯, and a Fire button once there', () => {
     const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', gunship: true };

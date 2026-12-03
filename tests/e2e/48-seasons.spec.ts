@@ -228,6 +228,18 @@ test("on skis from Gardner Lookout you steer down the snow with poles in hand, w
   await expect(page.locator('#speed')).toHaveText(/Skiing|Schussing|Carving|Snowplow|On skis/);
   // The skis and poles are drawn on you.
   expect(await page.evaluate(() => (window as unknown as { simulator: { app: { root: { findByName(n: string): unknown } } } }).simulator.app.root.findByName('Ski pole') !== null)).toBe(true);
+  // G takes them off and sets them down on the snow; E puts them back on.
+  await expect(page.locator('#keys')).toContainText('G take the skis off');
+  await page.keyboard.press('g');
+  await advanceTime(page, 200);
+  const down = await page.evaluate(() => {
+    const { game, app } = (window as unknown as { simulator: Skier & { app: { root: { findByName(n: string): unknown } } } }).simulator;
+    return { gear: game.gear, drawn: app.root.findByName('Set-down skis') !== null };
+  });
+  expect(down).toEqual({ gear: null, drawn: true });
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.game.gear?.kind)).toBe('skis');
 
   // Snowshoes from the creator's Boots: Shoes, Army boots, Snowshoes.
   await page.keyboard.press('Escape');

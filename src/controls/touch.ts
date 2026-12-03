@@ -62,6 +62,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     lobby,
     heroCar: game.hero ? heroCars[game.hero] : undefined,
     jetpack: game.mode === 'foot' && game.jetpack?.worn ? { flying: Boolean(game.walker.jet) } : undefined,
+    wearing: game.mode === 'foot' ? game.gear?.kind : undefined,
     horse: game.mode === 'foot' && game.horses?.riding ? (game.horses.struggle ? 'taming' : 'riding') : undefined,
     sneak: game.mode === 'foot' && !game.horses?.riding && Boolean(game.horses?.wildNear(game.walker.x, game.walker.z, 25)),
     hero: game.hero
