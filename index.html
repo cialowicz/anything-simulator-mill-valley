@@ -72,6 +72,9 @@
       </form>
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
+          <!-- Loading, at the top so it shows without scrolling (specs/41-menus.md#loading). -->
+          <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+          <p id="startup-status" role="status">Starting PlayCanvas…</p>
           <div class="eyebrow">
             <span class="disc"></span> <span id="menu-mode">Free roam</span>
           </div>
@@ -241,8 +244,6 @@
             </dl>
             <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
           </section>
-          <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
-          <p id="startup-status" role="status">Starting PlayCanvas…</p>
         </div>
       </section>
       <section id="creator" aria-label="Character creator" hidden>

@@ -190,9 +190,8 @@ dl.controls dd {
   font-size: 0.95rem;
   padding: 0.45rem 1rem;
 }
-/* The loading bar under the menu while the map downloads and the town is built. */
+/* The loading bar at the top of the menu while the map downloads and the town is built. */
 #loading {
-  margin-top: 1.25rem;
   width: min(320px, 100%);
   height: 6px;
   border-radius: 3px;
@@ -212,11 +211,19 @@ dl.controls dd {
 #startup-status {
   font-size: 0.67rem;
   color: #d0d7c6;
-  margin-top: 1.25rem;
+  margin: 0 0 1rem;
   letter-spacing: 0.07em;
 }
 #loading + #startup-status {
   margin-top: 0.55rem;
+}
+/* Paused, the game has long since loaded: no "Ready to play" over the pause menu. */
+#menu.paused #startup-status {
+  display: none;
+}
+/* Try again, under the line that says why. */
+#startup-status + button {
+  margin-bottom: 1rem;
 }
 #hud {
   position: fixed;

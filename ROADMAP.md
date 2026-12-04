@@ -335,6 +335,7 @@
   - [Touch screens](specs/09-settings.md#graphics-levels) start on Medium graphics instead of Low, and list Ultra too, keeping it once picked.
   - [Mesozoic Mountain's directions](specs/45-mesozoic-mountain.md#directions): the ranger post is the objective before the story, each step is named on the sign and objective, and orange arrows lie on the road ahead of you while you drive to it.
   - [Bailing out](specs/08-player-and-carjacking.md#getting-out-at-speed) or being thrown off a bike or horse is always a rag doll (the tuck and roll rolled on to the bottom of a hill), the tumble ends within 4 s even on a steep slope, and a move key gets you up once it has slowed.
+  - [The loading bar](specs/41-menus.md#loading) sits at the top of the start menu, above the title, so it shows without scrolling; paused, its line is hidden.
 
 ## In progress
 
