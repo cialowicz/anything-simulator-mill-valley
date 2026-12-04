@@ -537,6 +537,24 @@ export interface Passenger {
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
   Number(keys.has(positive)) - Number(keys.has(negative));
 
+/** Taxiing by touch (specs/05-flight.md#taxiing-by-touch). */
+export const taxiRules = {
+  /** The speed the stick asks for pushed forward this far (just short of take-off power), m/s. */
+  speed: 8,
+  full: 0.85,
+  /** Faster than this on the ground, the throttle works as in the air. */
+  ceiling: 16,
+  /** Seconds at the rim for take-off power. */
+  rim: 1,
+  /** The acceleration asked for per m/s off the speed, and the most, m/s². */
+  gain: 0.8,
+  accel: 1.5,
+  /** Rolling resistance the throttle allows for, as a share of the weight. */
+  rolling: 0.015,
+  /** Brakes while stopping, and once stopped. */
+  stopping: 0.6,
+};
+
 export class Simulation {
   readonly vehicles: VehicleEntry[];
   private readonly byId = new Map<string, VehicleEntry>();
@@ -726,6 +744,17 @@ export class Simulation {
   yoke = true;
   /** How the mouse flies the airplanes: the yoke directly, or mouse aim's autopilot. */
   flight: FlightMode = 'yoke';
+  /**
+   * The touch stick's push while a finger is on it, or null: sideways and forward, each -1…1
+   * (see stickPush in src/controls/touch-layout.ts). Aircraft steer, yaw and sidestep by how far
+   * it's pushed rather than all or nothing (specs/30-touch-controls.md#how-far-you-push).
+   */
+  stick: { x: number; y: number } | null = null;
+  /** Playing by touch: on the ground an airplane asks the stick for a speed (specs/05-flight.md#taxiing-by-touch). */
+  touch = false;
+  /** The airplane on take-off power by touch, and how long the stick has been held at the rim. */
+  private takeoffFor: VehicleEntry | null = null;
+  private rimTime = 0;
   /** The yoke's deflection, -1…1: roll left…right and nose down…up. It stays where it's left. */
   yokeRoll = 0;
   yokePitch = 0;
@@ -5368,6 +5397,19 @@ export class Simulation {
     return this.hidden(this.viewpoint(), x, this.world.ground(x, z, 1e4).y, z);
   }
 
+  /**
+   * A and D as one axis, -1…1: how far the touch stick is pushed sideways while a finger is on
+   * it, else the keys, all or nothing (specs/30-touch-controls.md#how-far-you-push).
+   */
+  private sideways(keys: ReadonlySet<string>) {
+    return this.stick?.x || axis(keys, 'KeyD', 'KeyA');
+  }
+
+  /** W and S as one axis, -1…1: the touch stick's push forward or back, as `sideways`. */
+  private ahead(keys: ReadonlySet<string>) {
+    return this.stick?.y || axis(keys, 'KeyW', 'KeyS');
+  }
+
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
     const p = e.physics;
     p.driven = true;
@@ -5375,16 +5417,18 @@ export class Simulation {
     if (p instanceof Car) {
       p.power = enginePower(e.condition);
       const forward = p.speed;
+      // Gas or brakes as far as the touch stick is pushed; all or nothing on the keys.
+      const gas = this.ahead(keys);
       let throttle = 0,
         brake = 0.02;
-      if (keys.has('KeyW')) {
-        if (forward < -0.8) brake = 1;
-        else throttle = 1;
-      } else if (keys.has('KeyS')) {
-        if (forward > 0.8) brake = 1;
-        else throttle = -1;
+      if (gas > 0) {
+        if (forward < -0.8) brake = gas;
+        else throttle = gas;
+      } else if (gas < 0) {
+        if (forward > 0.8) brake = -gas;
+        else throttle = gas;
       }
-      p.controls = { throttle, brake, steer: axis(keys, 'KeyD', 'KeyA'), handbrake: keys.has('Space') };
+      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: this.sideways(keys), handbrake: keys.has('Space') };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;
@@ -5394,10 +5438,50 @@ export class Simulation {
     if (e.orbit) return this.flyOrbit(e, p);
     if (p.spec.feet) return this.flyGlider(e, p, keys);
     // A burning or burnt-out engine gives nothing.
-    const throttle = e.condition > 0 ? clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1) : 0;
-    if (this.flight === 'yoke') return this.flyYoke(e, p, keys, throttle);
+    const taxi = this.taxiHold(e, p, keys, dt);
+    const throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
+    if (this.flight === 'yoke') this.flyYoke(e, p, keys, throttle);
+    else this.flyAim(p, keys, throttle);
+    if (taxi) p.controls.brake = Math.max(p.controls.brake, taxi.brake);
+  }
+
+  /**
+   * Taxiing by touch (specs/05-flight.md#taxiing-by-touch): on the ground below 16 m/s, the
+   * stick's forward push asks for a speed and this sets the throttle and brakes for it; a
+   * second at the rim latches take-off power. Null where the throttle works as usual.
+   */
+  private taxiHold(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, dt: number): { throttle: number; brake: number } | null {
+    const r = taxiRules;
+    if (!this.touch || !p.onGround) {
+      this.takeoffFor = null;
+      this.rimTime = 0;
+      return null;
+    }
+    const forward = this.stick ? this.stick.y : axis(keys, 'KeyW', 'KeyS');
+    if (forward < 0) this.takeoffFor = null;
+    const rim = keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    this.rimTime = rim ? this.rimTime + dt : 0;
+    if (this.rimTime >= r.rim && this.takeoffFor !== e && e.condition > 0) {
+      this.takeoffFor = e;
+      this.message('Take-off power · pull back to cancel', 3);
+    }
+    if (this.takeoffFor === e) return { throttle: 1, brake: 0 };
+    const speed = p.speed;
+    if (Math.abs(speed) > r.ceiling) return null;
+    const ask = clamp(forward / r.full, 0, 1) * r.speed;
+    if (ask <= 0) return { throttle: 0, brake: Math.abs(speed) > 0.5 ? r.stopping : 1 };
+    // The thrust for the acceleration that closes on the speed, plus what rolling takes.
+    const want = clamp((ask - speed) * r.gain, -r.accel, r.accel);
+    const thrust = p.spec.thrust * Math.max(0.2, 1 - Math.max(0, speed) / p.spec.thrustFade);
+    const throttle = clamp((p.spec.mass * (want + gravity * r.rolling)) / thrust, 0, 1);
+    // Too fast, as down a slope: the brakes too.
+    return { throttle, brake: speed > ask + 0.5 ? clamp((speed - ask) * 0.3, 0, 1) : 0 };
+  }
+
+  /** Flying by mouse aim: the autopilot flies toward the aim; A and D steer or yaw, ↓/↑ override the pitch. */
+  private flyAim(p: Plane, keys: ReadonlySet<string>, throttle: number) {
     const aim = mouseAim(p, this.aim);
-    const side = axis(keys, 'KeyD', 'KeyA');
+    const side = this.sideways(keys);
     // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     if (side) {
@@ -5420,7 +5504,7 @@ export class Simulation {
    * turn you, and S or Space stops you.
    */
   private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>) {
-    const side = axis(keys, 'KeyD', 'KeyA');
+    const side = this.sideways(keys);
     if (this.flight === 'yoke') this.flyYoke(e, p, keys, 0);
     else {
       const aim = mouseAim(p, this.aim);
@@ -5449,7 +5533,7 @@ export class Simulation {
       this.lookPitch = 0;
     }
     this.freeLook = looking;
-    const side = axis(keys, 'KeyD', 'KeyA');
+    const side = this.sideways(keys);
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     p.controls = {
       throttle,
@@ -5487,7 +5571,7 @@ export class Simulation {
     p.command = {
       collective,
       pitch,
-      side: axis(keys, 'KeyD', 'KeyA') * r.sidestep,
+      side: this.sideways(keys) * r.sidestep,
       heading: this.aimYaw,
       // The hover autopilot, once off the ground.
       hover: keys.has('Space') && p.airborne ? 0 : undefined,
@@ -5502,12 +5586,13 @@ export class Simulation {
    */
   private steerBoat(e: VehicleEntry, p: Boat, keys: ReadonlySet<string>, dt: number) {
     p.power = enginePower(e.condition);
-    const steer = axis(keys, 'KeyD', 'KeyA');
+    const steer = this.sideways(keys);
     if (p.spec.drive === 'sail') {
       p.controls = { ...p.controls, steer, sail: clamp(p.controls.sail + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1), motor: keys.has('Space'), throttle: 0 };
       return;
     }
-    const throttle = keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : 0;
+    // Ahead or astern as far as the touch stick is pushed; W wins over S on the keys, as before.
+    const throttle = this.stick?.y || (keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : 0);
     p.controls = { ...p.controls, throttle, steer };
     if (throttle && e.condition <= 0 && !this.notice)
       this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);

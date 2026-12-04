@@ -14,7 +14,18 @@ export const touchRules = {
   run: 0.9,
   /** A direction's share of the push before it counts: sin 22.5°, for 8 even directions. */
   diagonal: 0.38,
+  /** Each way, a push within this share of the reach says nothing (specs/30-touch-controls.md#how-far-you-push). */
+  band: 0.15,
 };
+
+/**
+ * How far the stick is pushed, each way past its dead band: x from -1 (full left) to 1 (full
+ * right), y from -1 (full back) to 1 (full forward). Screen y grows downward.
+ */
+export function stickPush(dx: number, dy: number, radius = touchRules.radius) {
+  const one = (d: number) => Math.sign(d) * Math.max(0, (Math.min(1, Math.abs(d) / radius) - touchRules.band) / (1 - touchRules.band));
+  return { x: one(dx), y: 0 - one(dy) };
+}
 
 /** The keys a stick pushed by (dx, dy) presses; screen y grows downward. */
 export function stickKeys(dx: number, dy: number, radius = touchRules.radius): string[] {
@@ -318,7 +329,7 @@ const speechWords: [RegExp, string][] = [
   [/\bL for the lights and siren; click to spray, and aim with the mouse\./, 'Lights & siren are in ⋯; hold Fire to spray, and drag to aim.'],
   [/\bRamp open with B, then F to push the crate out\./, 'Ramp open from ⋯, then Drop pushes the crate out.'],
   [/\bOpen the ramp with B, and F pushes\b/, 'Open the ramp from ⋯, and Drop pushes'],
-  [/\bthrottle up and pull back on the mouse!/, 'push the stick up to throttle up, and drag up to climb!'],
+  [/\bthrottle up and pull back on the mouse!/, 'hold the stick all the way up for take-off power, and drag up to climb!'],
   // Dee's briefing on The Dive (specs/49-the-tide-things.md#the-dive).
   [/\bhold C to dive\b/, 'hold Dive'],
   [/\bSpace burns full, Shift holds your height, and W, A, S and D lean you\./, 'Thrust burns full, Hover holds your height, and the stick leans you.'],

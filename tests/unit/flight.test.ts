@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Plane, mouseAim } from '../../src/physics/plane';
+import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Quat, V3 } from '../../src/physics/math';
+import type { Simulation } from '../../src/gameplay/simulation';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -76,6 +78,98 @@ describe('on the ground', () => {
     fly(plane, world, 8, direction(-60 * rad, 0), 0.35);
     expect(plane.body.yaw).toBeLessThan(-30 * rad);
     expect(plane.airborne).toBe(false);
+  });
+});
+
+describe('aim steering on the ground', () => {
+  it.each(
+    (['plane', 'jet', 'f16', 'cargo'] as const).flatMap((key) =>
+      ([3, 8] as const).flatMap((speed) => ([20, 90] as const).map((turn) => [key, speed, turn] as const)),
+    ),
+  )('the %s at %i m/s comes onto an aim %i° to the side without swinging past it', (key, speed, turn) => {
+    const world = flatWorld();
+    const plane = new Plane(specs[key] as PlaneSpec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    const target = -turn * rad;
+    let past = 0,
+      settled = Infinity;
+    for (let t = 0; t < 24; t += dt) {
+      const c = mouseAim(plane, direction(t > 8 ? target : 0, 0));
+      const error = speed - plane.speed;
+      plane.controls = { ...plane.controls, ...c, throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0 };
+      plane.step(dt, world);
+      if (t < 8) continue;
+      const off = Math.atan2(Math.sin(plane.body.yaw - target), Math.cos(plane.body.yaw - target));
+      past = Math.max(past, -off);
+      if (Math.abs(off) > 2 * rad) settled = Infinity;
+      else settled = Math.min(settled, t - 8);
+    }
+    expect(past).toBeLessThan(4 * rad);
+    // The C-130 turns slowly at any speed: at a crawl it can't swing 90° in 8 s even at full lock.
+    expect(settled).toBeLessThan(key === 'cargo' ? 14 : 8);
+    expect(plane.crashed).toBe(false);
+  });
+});
+
+describe('steering on the ground', () => {
+  // Every aircraft that rolls on wheels: not the floatplanes, the helicopters or the hang glider.
+  const wheeled = (['plane', 'cargo', 'spooky', 'jet', 'f16', 'gyro', 'sleigh'] as const).map((k) => [k, specs[k] as PlaneSpec] as const);
+  const build = (spec: PlaneSpec) => {
+    const world = flatWorld();
+    const plane = spec.gyro ? new Gyro(spec) : new Plane(spec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    return { plane, world };
+  };
+  /** Holds `speed` on the throttle and brakes; `turning` sets the steering and rudder (and the nose down). */
+  const taxi = (plane: Plane, world: PhysicsWorld, speed: number, seconds: number, turning: number, each?: () => void) => {
+    for (let t = 0; t < seconds; t += dt) {
+      const error = speed - plane.speed;
+      plane.controls = { ...plane.controls, pitch: turning ? -1 : 0, roll: 0, yaw: turning, steer: turning, throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0 };
+      plane.step(dt, world);
+      each?.();
+    }
+  };
+
+  it.each(wheeled)("%s never tips over with full steering and rudder, from a crawl to the take-off roll", (_, spec) => {
+    const fastest = Math.min(45, 0.7 * new Plane(spec).stallSpeed);
+    for (const speed of [3, 5, 7, 9, 12, 15, 20, 30, 45].filter((v) => v <= fastest)) {
+      const { plane, world } = build(spec);
+      taxi(plane, world, speed, speed > 15 ? 24 : 8, 0);
+      let bank = 0,
+        least = 1;
+      taxi(plane, world, speed, 6, 1, () => {
+        bank = Math.max(bank, Math.abs(Math.asin(plane.body.right.y)));
+        for (const w of plane.wheels.slice(1)) least = Math.min(least, w.load / (w.stiffness * w.preload));
+      });
+      expect(plane.crashed, `${speed} m/s`).toBe(false);
+      expect(bank, `${speed} m/s`).toBeLessThan(5 * rad);
+      expect(least, `${speed} m/s`).toBeGreaterThan(0.15);
+    }
+  });
+
+  it.each([
+    ['plane', 300],
+    ['gyro', 280],
+    ['sleigh', 230],
+    ['jet', 250],
+    ['f16', 140],
+    ['cargo', 50],
+    ['spooky', 50],
+  ] as const)('%s still turns tightly at a crawl (at least %i° in 6 s)', (key, degreesTurned) => {
+    const { plane, world } = build(specs[key] as PlaneSpec);
+    taxi(plane, world, 3, 6, 0);
+    let turned = 0,
+      last = plane.body.yaw;
+    for (let t = 0; t < 6; t += dt) {
+      const error = 3 - plane.speed;
+      plane.controls = { ...plane.controls, pitch: 0, roll: 0, yaw: 0, steer: 1, throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0 };
+      plane.step(dt, world);
+      turned += Math.atan2(Math.sin(plane.body.yaw - last), Math.cos(plane.body.yaw - last));
+      last = plane.body.yaw;
+    }
+    expect(-turned).toBeGreaterThan(degreesTurned * rad);
   });
 });
 
@@ -346,6 +440,99 @@ describe('touchdowns', () => {
 
 import { hold, testGame, testLayout } from './helpers';
 
+// specs/05-flight.md#taxiing-by-touch
+describe('taxiing by touch', () => {
+  /** On touch, seated in `id` (the Cessna, an F-16 or a C-130) on the ground, aiming ahead. */
+  function seated(id: 'plane' | 'f16' | 'cargo', touch = true) {
+    const game = testGame({}, [
+      ...testLayout().vehicles,
+      { id: 'f16', model: 'f16', x: -300, z: -200, yaw: 0 },
+      { id: 'cargo', model: 'cargo', x: -700, z: -200, yaw: 0 },
+    ]);
+    game.flight = 'aim';
+    game.touch = touch;
+    game.resume();
+    game.mode = id;
+    const plane = game.entry(id)!.physics as Plane;
+    plane.driven = true;
+    game.center();
+    return { game, plane };
+  }
+  /** The stick pushed forward by `y` (as stickPush says), holding the keys it would. */
+  const push = (game: Simulation, y: number, seconds: number, each?: () => void) => {
+    game.stick = y ? { x: 0, y } : null;
+    const keys = y > 0 ? ['KeyW', ...(y > 0.88 ? ['ShiftLeft'] : [])] : y < 0 ? ['KeyS'] : [];
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      hold(game, keys, 1 / 60);
+      each?.();
+    }
+  };
+
+  it.each(['plane', 'f16', 'cargo'] as const)('the %s taxis at the speed the stick asks for, and stops when let go', (id) => {
+    const { game, plane } = seated(id);
+    push(game, 0.85, 15);
+    let slowest = Infinity,
+      fastest = 0;
+    push(game, 0.85, 5, () => {
+      slowest = Math.min(slowest, plane.speed);
+      fastest = Math.max(fastest, plane.speed);
+    });
+    expect(slowest).toBeGreaterThan(7);
+    expect(fastest).toBeLessThan(9);
+    // Halfway to the rim: past the 15% dead band, 0.41 of the way.
+    push(game, 0.41, 15);
+    expect(plane.speed).toBeGreaterThan(3);
+    expect(plane.speed).toBeLessThan(5);
+    push(game, 0, 10);
+    expect(Math.abs(plane.speed)).toBeLessThan(0.2);
+    const still = plane.body.position;
+    push(game, 0, 5);
+    expect(plane.body.position.sub(still).length()).toBeLessThan(0.3);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it('runs to take-off power after a second at the rim, and keeps it with the stick let go', () => {
+    const { game, plane } = seated('plane');
+    push(game, 1, 0.5);
+    push(game, 0, 1);
+    expect(plane.controls.throttle).toBeLessThan(0.3);
+    push(game, 1, 1.1);
+    expect(game.notice).toMatch(/Take-off power/);
+    push(game, 0, 3);
+    expect(plane.controls.throttle).toBe(1);
+    expect(plane.speed).toBeGreaterThan(8);
+  });
+
+  it('cancels take-off power when the stick is pulled back, and stops', () => {
+    const { game, plane } = seated('plane');
+    push(game, 1, 1.1);
+    push(game, 0, 1);
+    push(game, -1, 0.2);
+    expect(plane.controls.throttle).toBe(0);
+    push(game, 0, 10);
+    expect(Math.abs(plane.speed)).toBeLessThan(0.2);
+  });
+
+  it('leaves the throttle alone on the ground faster than 16 m/s', () => {
+    const { game, plane } = seated('plane');
+    hold(game, [], 1);
+    plane.body.velocity = plane.body.forward.scale(25);
+    plane.engine = 0.5;
+    plane.controls = { ...plane.controls, throttle: 0.5 };
+    push(game, 0, 0.5);
+    expect(plane.onGround).toBe(true);
+    expect(plane.controls.throttle).toBe(0.5);
+  });
+
+  it('works as before with keys: W raises the throttle and holds it', () => {
+    const { game, plane } = seated('plane', false);
+    hold(game, ['KeyW'], 1);
+    expect(plane.controls.throttle).toBeCloseTo(0.5, 1);
+    hold(game, [], 1);
+    expect(plane.controls.throttle).toBeCloseTo(0.5, 1);
+  });
+});
+
 describe('the rudder', () => {
   /** The test town's Cessna, cruising north at 500 m with the player at the controls. */
   function airborne() {
@@ -472,6 +659,34 @@ describe('the rudder', () => {
     hold(game, ['KeyD'], 0.5);
     expect(plane.controls.steer).toBeGreaterThan(0.9);
     expect(plane.controls.yaw).toBeCloseTo(0, 6);
+  });
+
+  // specs/30-touch-controls.md#how-far-you-push
+  it("steers the nose wheel only as far as the touch stick is pushed, whatever keys it holds", () => {
+    const game = testGame();
+    game.flight = 'aim';
+    game.resume();
+    game.mode = 'plane';
+    const plane = game.entry('plane')!.physics as Plane;
+    plane.driven = true;
+    game.center();
+    game.stick = { x: 0.4, y: 0 };
+    hold(game, ['KeyD'], 0.5);
+    expect(plane.controls.steer).toBeCloseTo(0.4, 6);
+    game.stick = { x: -0.25, y: 0 };
+    hold(game, ['KeyA'], 0.1);
+    expect(plane.controls.steer).toBeCloseTo(-0.25, 6);
+    // Let go of the stick and the keys alone steer again.
+    game.stick = null;
+    hold(game, ['KeyD'], 0.1);
+    expect(plane.controls.steer).toBeCloseTo(1, 6);
+  });
+
+  it('gives only as much rudder in the air as the touch stick is pushed', () => {
+    const { game, plane } = airborne();
+    game.stick = { x: 0.3, y: 0 };
+    hold(game, ['KeyD'], 0.2);
+    expect(plane.controls.yaw).toBeCloseTo(0.3, 6);
   });
 });
 

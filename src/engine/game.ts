@@ -838,6 +838,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   function frame(dt: number) {
     touchControls.update();
     game.flight = flightMode(flightPick.setting, controls.touch);
+    game.touch = controls.touch;
     multiplayer.sync();
     if (!game.paused) {
       played = true;

@@ -33,7 +33,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 
 | Where | Control | What it does |
 | --- | --- | --- |
-| Bottom left | **Movement stick** | Drag the knob. On foot it walks in 8 directions, and pushing it all the way forward runs (Shift). In a car it's gas, brake or reverse, and steering. In a plane it's throttle and rudder. In a parachute it's faster, slower and turning. The knob springs back when you let go. |
+| Bottom left | **Movement stick** | Drag the knob. On foot it walks in 8 directions, and pushing it all the way forward runs (Shift). In a car it's gas, brake or reverse, and steering, each as far as it's pushed. In a plane it asks for a taxi speed on the ground ([taxiing by touch](05-flight.md#taxiing-by-touch)) and is the throttle in the air, and it steers on the ground and is the rudder in the air, as much as you push it sideways ([how far you push](#how-far-you-push)). In a parachute it's faster, slower and turning. The knob springs back when you let go. |
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
@@ -64,6 +64,22 @@ A hero has powers in place of weapons (specs/37-superheroes.md), and the buttons
 Several fingers work at once. You can walk, look and jump together.
 
 A control holds its finger until it lifts. Dragging off a button doesn't let go of it, and a look drag that crosses a button still looks. Buttons appear and disappear only as the situation changes, never under a finger that's pressing one. A tap presses a button once, even when the press changes the buttons: tapping Weapon or Power steps one weapon or power, though it relabels Fire.
+
+## How far you push
+
+The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle it also says how far it's pushed, so a small push makes a small correction instead of full lock or full throttle. Past a dead band of 15% of the stick's reach, each way (sideways, and forward or back) grows evenly to 1 at the rim (and stays 1 past it). Forward, it's how fast an airplane on the ground [taxis](05-flight.md#taxiing-by-touch).
+
+| In | A sideways push | A push forward or back |
+| --- | --- | --- |
+| A car, truck, bike or tank | Steers that far (the car still eases the wheel in and out, and never corners past its grip) | Gas that much; back brakes that hard, and once stopped, reverses at that much gas |
+| A powerboat | Steers that far | The throttle that much, ahead or astern |
+| A sailboat | Steers that far | Hauls the sail in or lets it out, as before |
+| An airplane, the gyrocopter or the sleigh on its wheels | Steers the nose wheel that far | A taxi speed ([taxiing by touch](05-flight.md#taxiing-by-touch)) |
+| An airplane in the air | Rudder that far | Raises or lowers the throttle, as before |
+| The hang glider on your feet | Turns you that fast | Runs, as before |
+| A helicopter | Sidesteps that fast | Raises or lowers the collective, as before |
+
+Before this, any sideways push past 22.5° from straight up or down was full lock, full rudder or full steering, and any push forward was full gas. A slight drift on a straight road meant swerving, and pulling out of a parking spot meant a lurch.
 
 ## Phones
 
@@ -150,7 +166,7 @@ The center prompt names buttons rather than keys, such as "Use · Enter the Seda
 
 ## What people say
 
-Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Frank Fontaine says to push the stick up to throttle up and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
+Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Frank Fontaine says to hold the stick all the way up for take-off power and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
 
 ## The page
 
