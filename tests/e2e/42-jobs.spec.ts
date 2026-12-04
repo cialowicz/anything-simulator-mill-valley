@@ -71,6 +71,7 @@ test('drive a taxi fare for Lou: pick them up at the curb and drop them off for 
   await expect(page.locator('#objective')).toHaveText(/Pick up your fare · .* · 2 \/ 5/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.taxi.runs)).toBe(1);
   await page.keyboard.press('x');
+  await page.keyboard.press('x');
   await advanceTime(page, 200);
   await page.keyboard.press('j');
   await advanceTime(page, 100);

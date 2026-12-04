@@ -67,6 +67,7 @@ test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quit
   // Its rings stand in the world, the next one glowing.
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.app.root.find((e) => e.name === 'Challenge ring' && e.enabled).length)).toBe(7);
   await page.keyboard.press('x');
+  await page.keyboard.press('x');
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
 
@@ -138,6 +139,7 @@ test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the roto
   await page.keyboard.up('w');
   await expect(page.locator('#objective')).toHaveText(/ring 2 \/ 6/);
   await page.keyboard.press('x');
+  await page.keyboard.press('x');
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
 });
@@ -174,6 +176,7 @@ test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns
   await page.keyboard.down('Shift');
   await advanceTime(page, 2500);
   await expect(page.locator('#objective')).toHaveText(/ring 2 \/ 6/);
+  await page.keyboard.press('x');
   await page.keyboard.press('x');
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();

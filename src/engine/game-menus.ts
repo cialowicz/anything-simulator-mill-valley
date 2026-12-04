@@ -36,6 +36,7 @@ import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
 import { weatherLabels } from '../gameplay/weather';
+import { endQuestion, travelQuestion, type Running } from '../gameplay/mission-end';
 
 /** What the menus need of the game around them. */
 export interface MenusSetting {
@@ -69,6 +70,9 @@ export interface MenusSetting {
   horses: ReturnType<typeof horseHerd>;
   /** Saves your car as chosen. */
   rememberCar: () => void;
+  /** What's running that fast travel or the End button would end, and ending it (gameplay/mission-end.ts). */
+  running: () => Running | null;
+  endRunning: (r: Running) => void;
   client: () => LobbyClient | null;
 }
 
@@ -110,16 +114,41 @@ export function installMenus(setting: MenusSetting) {
     monsters.spawnAll(game.active);
     return true;
   };
-  // The Activities tab's buttons: there, as by fast travel, with whatever was running quit
-  // and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
+  /**
+   * Fast travel ends whatever is running, once you've said so: false to stay (specs/24-activities.md#ending-early).
+   * Where you can't go anyway, it stays running and `goTo` says why.
+   */
+  const mayLeave = () => {
+    const r = setting.running();
+    if (!r || game.travelBlocked() !== null) return true;
+    if (!confirm(travelQuestion(r.name))) return false;
+    setting.endRunning(r);
+    return true;
+  };
+  // The pause menu's End button, beside Resume while something is running, asks first.
+  const endButton = document.getElementById('end-running') as HTMLButtonElement;
+  const showEnd = () => {
+    const r = setting.running();
+    endButton.hidden = !r;
+    endButton.textContent = r ? `End ${r.name}` : '';
+  };
+  endButton.addEventListener('click', () => {
+    const r = setting.running();
+    if (r && confirm(endQuestion(r.name))) setting.endRunning(r);
+    showEnd();
+  });
+  const menu = document.getElementById('menu')!;
+  new MutationObserver(() => {
+    if (!menu.hidden) showEnd();
+  }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+  showEnd();
+  // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
+  // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
   const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
-    if (!to) return;
-    if (goTo(to)) {
-      activities.quit(game, 'Activity ended');
-      if (row.vehicle) game.bringHome(row.vehicle);
-    }
+    if (!to || !mayLeave()) return;
+    if (goTo(to) && row.vehicle) game.bringHome(row.vehicle);
     document.getElementById('play')!.click();
   });
   // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
@@ -127,6 +156,7 @@ export function installMenus(setting: MenusSetting) {
     layout.places,
     (layout.marinas ?? []).map((m) => m.name),
     (i) => {
+      if (!mayLeave()) return;
       goTo(layout.places[i].place);
       document.getElementById('play')!.click();
     },

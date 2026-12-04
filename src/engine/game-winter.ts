@@ -32,6 +32,7 @@ import { PlowedRoads, type RoadCell, roadSnow, type RoadWeather } from '../gamep
 import { SantaRenderer } from './santa-actors';
 import { SkiRenderer } from './ski-actors';
 import { loadSkiBests, skiMedal, type SkiRun, skiRunRules, SkiTry, traceRuns } from '../gameplay/skiing';
+import type { Running } from '../gameplay/mission-end';
 import { V3 } from '../physics/math';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
@@ -568,5 +569,18 @@ export function installWinter(setting: WinterSetting) {
     plowBests,
     /** Birch's runs, once winter has come. */
     skiRuns: () => skiRuns,
+    /** A plow run, ski run or round of presents going on, to end once asked (gameplay/mission-end.ts). */
+    running: (): Running | null => {
+      if (plowTry) return { name: `the plow run (${plowTry.route.name})`, end: () => (plowTry = null) };
+      if (skiTry) return { name: `the ski run (${skiTry.run.name})`, end: () => (skiTry = null) };
+      if (round) {
+        const end = () => {
+          round = null;
+          roundDef = null;
+        };
+        return { name: roundDef ? `the round of presents (${roundDef.name})` : 'the round of presents', end };
+      }
+      return null;
+    },
   };
 }

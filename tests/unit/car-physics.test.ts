@@ -58,6 +58,32 @@ describe('every car at rest', () => {
     drive(car, world, 5);
     expect(car.body.position.sub(start).length()).toBeLessThan(0.01);
   });
+
+  // A riderless bike topples on a hill that steep, so: the four-wheelers.
+  it.each(cars.filter((s) => !s.bike).map((s) => [s.name, s] as const))('%s left with its brakes set holds on a steep grade, but slides on ice', (_, spec) => {
+    const park = { brake: 1, handbrake: true };
+    for (const slope of [0.3, 0.4]) {
+      const world = flatWorld({ slope });
+      const car = new Car(spec);
+      car.place(world, 0, 0, 0);
+      car.body.wake();
+      // Rolling down (+z) as it's left.
+      car.body.velocity = new V3(0, 0, 1);
+      drive(car, world, 2, park);
+      const left = car.body.position.clone();
+      drive(car, world, 30, park);
+      expect(car.body.position.sub(left).length(), `slope ${slope}`).toBeLessThan(0.01);
+      expect(car.body.sleeping, `slope ${slope}`).toBe(true);
+    }
+    // Brakes can't hold what the tires can't grip.
+    const ice = flatWorld({ slope: 0.3, surface: 'ice' });
+    const car = new Car(spec);
+    car.place(ice, 0, 0, 0);
+    car.body.wake();
+    const start = car.body.position.clone();
+    drive(car, ice, 5, park);
+    expect(car.body.position.sub(start).length()).toBeGreaterThan(1);
+  });
 });
 
 describe('weight transfer', () => {

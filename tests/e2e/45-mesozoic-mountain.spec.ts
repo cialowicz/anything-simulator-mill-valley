@@ -211,6 +211,13 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   });
   await advanceTime(page, 1500);
   await expect(page.locator('#aboard li')).toHaveText(['Dr. Vance', 'Jamie', 'Officer Brooks']);
+  // All three are in the car: none of them is left standing beside it.
+  expect(
+    await page.evaluate(() => {
+      const { park } = (window as unknown as { simulator: { park: { people: { actors: Map<string, { actor: { root: { enabled: boolean } } }> } } } }).simulator;
+      return ['scientist', 'hiker', 'officer'].filter((who) => park.people.actors.get(who)!.actor.root.enabled);
+    }),
+  ).toEqual([]);
   await expect(page.locator('#objective')).toContainText('Opening night');
   await page.keyboard.press('e');
   await advanceTime(page, 500);

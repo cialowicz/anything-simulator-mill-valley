@@ -110,6 +110,7 @@ import { underRoof } from '../audio/mix';
 import { rainWind } from '../audio/rain-dsp';
 import { flightMode, graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
+import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
@@ -664,9 +665,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const spot = activities.snap(game, { x: eye.x, z: eye.z, dx: ahead.x, dz: ahead.z });
     if (spot) photos.snap(spot.id);
   };
+  /**
+   * What's running that X, the pause menu's End button or fast travel would end, once asked
+   * (specs/24-activities.md#ending-early): an activity, the island story, or a winter run.
+   */
+  const running = (): Running | null => {
+    const name = activities.runningName();
+    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, park?.running(), winter.running()]);
+  };
+  /** Ends it, saying so. */
+  const endRunning = (r: Running) => {
+    r.end();
+    game.message(`Ended ${r.name}`, 3);
+  };
+  // X twice ends it: the first press says so.
+  const endKey = new EndKey();
   extraKeys.KeyX = () => {
-    if (!activities.running && park?.quit()) return;
-    activities.quit(game, 'Activity ended');
+    const r = running();
+    if (endKey.press(game.time, r && { name: r.name, end: () => endRunning(r) }) === 'asked') game.message(askAgain(r!.name, document.body.classList.contains('touch-input')), endRules.again);
   };
   // R in a car races the time trial again (on foot it reloads, in input.ts).
   extraKeys.KeyR = () => {
@@ -768,7 +784,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar, client: () => lobby.client });
+  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.

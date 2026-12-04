@@ -19,6 +19,8 @@ export interface WheelSetup {
 }
 
 const carPeakSlip = 8 * (Math.PI / 180);
+/** Left with its brakes set, creeping slower than `creep` (m/s, rad/s) counts as stopped. */
+export const brakedRules = { creep: 0.3 };
 
 /**
  * Lateral force fraction for a slip angle: linear to the peak, then easing to 70% (55% for a
@@ -379,13 +381,22 @@ export abstract class Vehicle {
     // On its side or roof the body's grip holds it only by sliding, so it settles into a slow
     // pivot rather than stopping dead: let that count as still, or it creeps downhill for good.
     const onBody = this.hullContact && !this.wheels.some((w) => w.contact);
-    const still = this.body.velocity.length() < (onBody ? 0.15 : 0.06) && this.body.angular.length() < (onBody ? 0.2 : 0.06);
+    // Braked on a slope its tires can hold, a barely creeping vehicle has stopped: the tires'
+    // friction eases off near a standstill (so they never jitter), which lets it creep on
+    // forever down a steep grade.
+    const held = this.braced() && this.body.velocity.length() < brakedRules.creep && this.body.angular.length() < brakedRules.creep;
+    const still = held || (this.body.velocity.length() < (onBody ? 0.15 : 0.06) && this.body.angular.length() < (onBody ? 0.2 : 0.06));
     this.stillTime = !this.driven && still ? this.stillTime + dt : 0;
     if (this.stillTime > 1 && this.resting()) {
       this.body.sleeping = true;
       this.body.velocity = new V3();
       this.body.angular = new V3();
     }
+  }
+
+  /** True when its brakes are set and its tires grip well enough to hold it where it stands. */
+  protected braced() {
+    return false;
   }
 
   /** True when held up by something (wheels, or the body on its side or roof), so it may fall asleep when still. */

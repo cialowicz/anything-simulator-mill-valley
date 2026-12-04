@@ -350,6 +350,21 @@ describe('racing again', () => {
   });
 });
 
+describe('naming what runs, to ask before ending it (specs/24-activities.md#ending-early)', () => {
+  it('names a time trial, a shift and nothing', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    expect(a.runningName()).toBeNull();
+    startTrial(a, host);
+    expect(a.runningName()).toBe(map.trials[0].name);
+    a.quit(host);
+    host.walk();
+    host.at({ x: map.gio.x + 1, z: map.gio.z });
+    a.finishTalk('gio', host, true);
+    expect(a.runningName()).toBe('the pizza shift');
+  });
+});
+
 describe('the lost dog', () => {
   it('starts with Maya, hides Biscuit in the search circle, barks the way, and counts the rescue', () => {
     const storage = new Memory();

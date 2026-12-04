@@ -277,6 +277,20 @@ export class Car extends Vehicle {
   }
 
   /**
+   * Parked with the brakes on, all its wheels down, on a slope no steeper than its tires grip:
+   * every wheel is braked, so they hold up to their friction (on ice, a hill still slides).
+   */
+  protected override braced() {
+    const { controls, spec } = this;
+    if (this.driven || !controls.handbrake || controls.brake <= 0 || !this.wheels.every((w) => w.contact)) return false;
+    let n = new V3();
+    for (const w of this.wheels) n = n.add(w.normal);
+    n = n.normalize();
+    const grade = Math.hypot(n.x, n.z) / Math.max(n.y, 1e-3);
+    return this.wheels.every((w) => grade < spec.grip * w.surfaceGrip);
+  }
+
+  /**
    * Two-wheelers balance: while a wheel touches the ground the body is turned upright about
    * its length after every step, with no rate of roll left over, and the drawn bike leans
    * instead. Riding, upright means vertical. Stopped, it means square to the ground under the

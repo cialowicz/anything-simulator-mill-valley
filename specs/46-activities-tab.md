@@ -34,7 +34,7 @@ Statuses are up to date whenever the menu opens.
 ## Going there
 
 - A button does what a [fast-travel button](13-navigation.md#places) does: you're put there on foot, the town fills in around you, and the game resumes. From the start menu it starts the game. It leaves **Start at** as it was.
-- **It quits a running activity** first, as **X** does, so the one you're heading for can start.
+- **It asks before ending what's running**, as all fast travel does ([Ending early](24-activities.md#ending-early)): *Fast travel ends the taxi shift. End it and go?* Cancel stays in the menu with it running; OK ends it and goes, so the one you're heading for can start.
 - **A time trial's car** is brought back to its spot, repaired, if you'd left it somewhere else. Not in a multiplayer town, where vehicles stay where they're left.
 - **Not allowed** where fast travel isn't (in a match, in jail, with the police after you, knocked out or held). You're told why, and the running activity carries on.
 
@@ -68,4 +68,4 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Tabs (`menu-tabs.test.ts`) | The tabs are Activities, Play (or Travel), You, Settings and Controls; the menu opens on Play. |
 | Travel (`activity-list.test.ts`) | Fast travel says whether it went, not in a match or knocked out. A parked car is fetched back to its spot, but not one you're in or one in a shared town. |
 | Chef Gio (`activities.test.ts`) | He stands within 12 m of a street, with nothing between. |
-| In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. Go beside a time trial lands you beside its car. |
+| In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. During the taxi shift, the pause menu offers End the taxi shift, and Go beside a time trial asks before ending it: cancelled, the menu stays and the shift runs on; accepted, it lands you beside the trial's car. |

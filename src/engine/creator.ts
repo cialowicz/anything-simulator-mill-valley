@@ -1,6 +1,7 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
 import { armyKinds, bags, beards, bootKinds, bottoms, camos, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { quietFocus } from './quiet-focus';
 
 export type CreatorSection = 'all' | 'hair' | 'clothes';
 type Group = 'body' | 'hair' | 'clothes';
@@ -196,7 +197,7 @@ export class Creator {
     this.panel.hidden = false;
     this.open = true;
     document.body.classList.add('creating');
-    document.getElementById('creator-done')?.focus({ preventScroll: true });
+    quietFocus(document.getElementById('creator-done'));
   }
 
   close() {

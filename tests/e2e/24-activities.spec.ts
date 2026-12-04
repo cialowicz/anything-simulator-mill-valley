@@ -84,8 +84,14 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   await advanceTime(page, 300);
   await expect(page.locator('#prompt')).toHaveText(/Checkpoint 1 \/ \d+ · .* · \d+\.\d s ahead of your best/);
   await expect(page.locator('#objective')).toHaveText(/checkpoint 2 \/ .* · \d+\.\d s ahead$/);
+  // X asks first, and a second X ends it (specs/24-activities.md#ending-early).
   await page.keyboard.press('x');
   await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toHaveText('Press X again to end Miller Avenue Sprint');
+  await expect(page.locator('#objective')).toHaveText(/Miller/);
+  await page.keyboard.press('x');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toHaveText('Ended Miller Avenue Sprint');
   await expect(page.locator('#objective')).not.toHaveText(/Miller/);
 
   // Out of the car and over to Maya.
@@ -115,7 +121,21 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   });
   await walkTo(page, target.x, target.z);
   await expect(page.locator('#objective')).toHaveText(/2 \/ 5/);
-  await page.keyboard.press('x');
+  // The pause menu's End button ends the shift, asked first.
+  await page.keyboard.press('Escape');
+  await advanceTime(page, 100);
+  const end = page.locator('#end-running');
+  await expect(end).toHaveText('End the pizza shift');
+  const asked: string[] = [];
+  page.once('dialog', (d) => {
+    asked.push(d.message());
+    void d.accept();
+  });
+  await end.click();
+  await expect.poll(() => asked).toEqual(['End the pizza shift?']);
+  await expect(end).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
+  await captureMouse(page, 'Resume');
   await advanceTime(page, 200);
 
   // A photo from the first spot, facing its subject.

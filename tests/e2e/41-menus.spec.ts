@@ -140,6 +140,13 @@ test('pausing puts the focus on Resume, and the journal on its Close button, so 
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#play')).toBeFocused();
   await expect(page.locator('#play')).toContainText('Resume');
+  // Focused for Enter, without a focus ring drawn around it; tabbing to it draws one.
+  const ring = (id: string) => page.locator(id).evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(await ring('#play')).toBe('none');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#play')).toBeFocused();
+  expect(await ring('#play')).toBe('solid');
   // Back in, then the journal.
   await page.locator('#play').click();
   await expect(page.locator('#hud')).toBeVisible();
@@ -147,6 +154,7 @@ test('pausing puts the focus on Resume, and the journal on its Close button, so 
   await page.clock.fastForward(100);
   await expect(page.locator('#journal')).toBeVisible();
   await expect(page.locator('#journal-close')).toBeFocused();
+  expect(await ring('#journal-close')).toBe('none');
 });
 
 test('your save: back it up to a file, start over, and restore it from the file', async ({ page }) => {

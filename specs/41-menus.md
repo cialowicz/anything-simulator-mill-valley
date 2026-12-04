@@ -64,9 +64,9 @@ The Settings tab ends with **Your save**:
 
 ## The pause menu
 
-- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car and the season stay beside Resume.
+- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car and the season stay beside Resume. While an activity, the island story or a winter run is going on, an **End …** button under Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
 - On a touch screen the ❚❚ button pauses, as before.
-- **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them.
+- **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them. No focus ring is drawn around a button focused this way; moving the focus yourself (Tab) draws them as usual.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
 
 ## Loading
@@ -94,5 +94,5 @@ The Settings tab ends with **Your save**:
 | How to play (e2e, `41-menus.spec.ts`) | On a fresh browser the cards show with New here?; Just explore plays with directions off; after a reload they show again, without New here?. Paused, they're gone. |
 | Your save (`saves.test.ts`) | Every key is the game's own and listed once. The old horse key moves, without overwriting a newer save. A backup holds progress and yours, not the lobby seat, and restoring it elsewhere replaces that browser's progress and keeps its seat. A file that isn't a save changes nothing. Start over clears progress only. |
 | Your save (e2e, `41-menus.spec.ts`) | With some story progress and an old horse save, the horses move on load; Back up downloads them; Start over clears the story and reloads; Restore from the file brings it back. |
-| Focus (e2e, `41-menus.spec.ts`) | Pausing with Esc leaves Resume focused; the journal opens with Close focused. |
+| Focus (e2e, `41-menus.spec.ts`) | Pausing with Esc leaves Resume focused, with no ring around it until Tab and Shift+Tab bring the focus back; the journal opens with Close focused, ringless. |
 | Menu text (`tests/unit/menu-text.test.ts`) | Controls has the seven groups and names each bound key next to what it does; the intro mentions Bolinas and no longer offers only the pickup race. |

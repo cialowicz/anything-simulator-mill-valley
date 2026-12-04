@@ -79,11 +79,16 @@ describe('the park’s extras', () => {
     // Fast travel to the landing on foot: they don't come.
     expect(extras.step(0.1, spots.landing)).toBe(false);
     expect(extras.visitor).toEqual(where);
+    // Nor do they turn up in a car you take there, far from them (specs/45-mesozoic-mountain.md#the-people).
+    expect(extras.step(0.1, spots.landing, true)).toBe(false);
+    expect(extras.visitor).toEqual(where);
+    expect(extras.withYou(spots.landing)).toBe(false);
     // Back for them, then off by car.
     extras.step(0.1, where);
+    expect(extras.withYou(where)).toBe(true);
     expect(extras.step(0.1, { x: where.x + 30, z: where.z }, true)).toBe(false);
     expect(extras.visitor.x).toBe(where.x + 30);
-    expect(extras.step(0.1, spots.landing, true)).toBe(true);
+    expect(drive(extras, { ...extras.visitor }, spots.landing)).toBe(true);
     expect(extras.visitorState).toBe('safe');
   });
 
@@ -136,18 +141,26 @@ describe('picking up the stranded pair', () => {
   });
 });
 
+/** Drives from `from` to `to` with the visitor aboard, 5 m a step: true once they're home. */
+function drive(extras: ParkExtras, from: { x: number; z: number }, to: { x: number; z: number }, staying = false) {
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 5);
+  let home = false;
+  for (let i = 1; i <= n; i++) home = extras.step(0.1, { x: from.x + ((to.x - from.x) * i) / n, z: from.z + ((to.z - from.z) * i) / n }, true, staying) || home;
+  return home;
+}
+
 describe('the stranded pair in the story', () => {
   it('are put back by Triceratops Flats, and stay with you at the landing', () => {
     const { extras } = make();
     extras.follow();
-    expect(extras.step(1, spots.landing, true)).toBe(true);
+    expect(drive(extras, { ...extras.visitor }, spots.landing)).toBe(true);
     expect(extras.visitorState).toBe('safe');
     extras.restage();
     expect(extras.visitorState).toBe('stranded');
     expect(extras.visitor).toEqual(spots.visitor);
     extras.follow();
     // At the landing during the story, they stay with you.
-    expect(extras.step(1, spots.landing, true, true)).toBe(false);
+    expect(drive(extras, { ...extras.visitor }, spots.landing, true)).toBe(false);
     expect(extras.visitorState).toBe('following');
     extras.unstage();
     expect(extras.visitorState).toBe('safe');

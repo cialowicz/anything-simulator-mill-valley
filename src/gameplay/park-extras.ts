@@ -216,6 +216,11 @@ export class ParkExtras {
     Object.assign(this.visitor, this.spots.landing);
   }
 
+  /** Following and with you at `at`, not left waiting far behind: aboard, when you're in a vehicle. */
+  withYou(at: Point) {
+    return this.visitorState === 'following' && Math.hypot(at.x - this.visitor.x, at.z - this.visitor.z) <= extraRules.lost;
+  }
+
   /**
    * The visitor keeps up with you at `at`, riding with you in a vehicle; left far behind on
    * foot, they wait. True the moment they're home. `staying`, they stay with you there.
@@ -226,8 +231,10 @@ export class ParkExtras {
     const dx = at.x - v.x,
       dz = at.z - v.z;
     const d = Math.hypot(dx, dz);
-    if (riding) Object.assign(v, { x: at.x, z: at.z });
-    else if (d > extraRules.behind && d <= extraRules.lost) {
+    // Aboard only if they got in: a vehicle taken far from where they wait doesn't carry them.
+    if (riding) {
+      if (d <= extraRules.lost) Object.assign(v, { x: at.x, z: at.z });
+    } else if (d > extraRules.behind && d <= extraRules.lost) {
       const step = Math.min(d - extraRules.behind, extraRules.walk * dt);
       v.x += (dx / d) * step;
       v.z += (dz / d) * step;

@@ -4,6 +4,7 @@ import { characterNames, type CharacterId, type Story } from '../gameplay/story'
 import type { Line } from '../gameplay/dialogue';
 import type { Simulation } from '../gameplay/simulation';
 import { touchSpeech } from '../controls/touch-layout';
+import { quietFocus } from './quiet-focus';
 
 /**
  * What a key does in a conversation. A held key repeats (E opens the talk), so it's swallowed
@@ -189,7 +190,7 @@ export class JournalPanel {
     this.panel.hidden = false;
     document.body.classList.add('talking');
     // Enter or Space closes it again.
-    document.getElementById('journal-close')?.focus({ preventScroll: true });
+    quietFocus(document.getElementById('journal-close'));
   }
 
   close() {

@@ -21,6 +21,10 @@ summary:focus-visible {
   outline: 3px solid #efdfb9;
   outline-offset: 5px;
 }
+/* Focused as a menu or panel opens, for Enter: no ring until you move the focus (quiet-focus.ts). */
+button.quiet-focus:focus-visible {
+  outline: none;
+}
 #game {
   display: block;
   width: 100vw;
@@ -756,6 +760,25 @@ button.secondary {
 }
 button.secondary:hover {
   background: #ffffff;
+}
+/* Ending what's running: under Resume, quieter than it (specs/24-activities.md#ending-early). */
+.menu-buttons:has(#end-running:not([hidden])) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+#end-running {
+  background: transparent;
+  color: #f3ead2;
+  border: 1px solid rgba(243, 234, 210, 0.45);
+  font-size: 0.85rem;
+  font-weight: 650;
+  padding: 0.4rem 0.8rem;
+  justify-content: center;
+  max-width: 260px;
+}
+#end-running:hover {
+  background: rgba(243, 234, 210, 0.12);
 }
 /* Play as Human or a superhero (specs/37-superheroes.md). */
 #play-as {
