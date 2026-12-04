@@ -444,7 +444,7 @@ Military base and armed vehicles, in phases with a check-in after each:
 5. A second act, written for co-op: [The Tide Things](specs/49-the-tide-things.md). The Tide Mother, out past the Golden Gate, sent the nest as a seed; her brood comes ashore at night. Eight missions in five phases, with a check-in after each:
    1. ~~Sea Smell and Glow Watch: the act begins in the same save after the first act's ending; Dr. Patel's goo smells of the sea; Pilot Frank's briefing brings a held night, he rides along in any aircraft with a free seat, and calls out the three green glows on Muir Beach, Stinson Beach and Bolinas Lagoon by clock position until you've spotted each from the air; then the sun comes up.~~ Done.
    2. ~~Tide Pools: Coach Sam's kids found glowing eggs at Muir Beach; Kai rides along again, and you smash three clusters on the sand while scuttlers, crabs of goo and the first monsters that walk in water, come out of the surf; a knockout wakes you in the Muir Beach safe area, and each cluster smashed stays smashed.~~ Done.
-   3. Dee's Boat and Run the Bay: the *Sea Pickle*, an armed bowrider with a gunner's seat for a friend or Kai, and swimmers leaping at it on a night patrol.
+   3. ~~Dee's Boat and Run the Bay: Dee's *Sea Pickle*, a pickle-green bowrider with an M249 on the bow, kept back at Schoonmaker Point Marina until her briefing; in co-op a friend in the seat beside the helm aims and fires it; Kai boards from the dock, and at night you sink three pod rafts on Richardson Bay while swimmers, the first monsters that live in water, leap at the boat; each raft sunk stays sunk.~~ Done.
    4. The Dive: pods to pop underwater off Fort Baker, with Dee holding the boat.
    5. The Tide Mother, in three stages across the bay, and Homecoming.
 

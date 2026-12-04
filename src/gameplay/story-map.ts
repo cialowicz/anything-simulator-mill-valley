@@ -12,6 +12,8 @@ import { alongRoute, drivePlans, driveRules, type Drive, type DriveStep } from '
 import { findRoute } from './navigation';
 import { glowRules, type Glow } from './glow-watch';
 import type { PoolsMap } from './tide-pools';
+import type { BayMap } from './run-the-bay';
+import { at as chart } from './marinas';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
@@ -126,6 +128,42 @@ function coastGlows(world: MillValley, safe: SafeArea[]): Glow[] {
       }
   }
   return out;
+}
+
+/**
+ * Run the Bay (specs/49-the-tide-things.md#run-the-bay): three rafts out on Richardson Bay, each
+ * the deep water nearest a point on the chart, well clear of the towns, the moored boats and each
+ * other; and Kai's spot on the dock beside the Sea Pickle, facing her.
+ */
+function runTheBay(world: MillValley, layout: Layout, safe: SafeArea[]): BayMap {
+  const pickle = layout.vehicles.find((v) => v.model === 'seaPickle');
+  const boats = layout.vehicles.filter((v) => v.id.startsWith('marina-') || v.id.startsWith('anchored-'));
+  const deep = (x: number, z: number) => world.ground(x, z, world.waterLevel - 1).y < world.waterLevel - 3;
+  const rafts: Place[] = [];
+  for (const c of [chart(37.88134, -122.48197), chart(37.87146, -122.48539), chart(37.86517, -122.47742)])
+    search: for (let r = 0; r <= 600; r += 20)
+      for (let k = 0; k < Math.max(1, Math.round(r / 10)); k++) {
+        const t = (k / Math.max(1, Math.round(r / 10))) * Math.PI * 2;
+        const x = c.x + Math.cos(t) * r,
+          z = c.z + Math.sin(t) * r;
+        if (!deep(x, z) || safe.some((s) => Math.hypot(s.x - x, s.z - z) <= s.radius + 320)) continue;
+        if (boats.some((b) => Math.hypot(b.x - x, b.z - z) <= 80) || rafts.some((o) => Math.hypot(o.x - x, o.z - z) < 620)) continue;
+        // Deep all round the mat, too.
+        if (![0, 1, 2, 3, 4, 5].every((a) => deep(x + Math.cos(a) * 8, z + Math.sin(a) * 8))) continue;
+        rafts.push({ x, z });
+        break search;
+      }
+  if (!pickle) return { rafts, kai: { x: 0, z: 0, yaw: 0 }, pickle: 'marina-0-seaPickle' };
+  // On the dock: the nearest point to her off the water.
+  let kai = { x: pickle.x, z: pickle.z, d: Infinity };
+  for (let r = 1.5; r <= 6; r += 0.25)
+    for (let k = 0; k < 48; k++) {
+      const t = (k / 48) * Math.PI * 2;
+      const x = pickle.x + Math.cos(t) * r,
+        z = pickle.z + Math.sin(t) * r;
+      if (world.ground(x, z, 10).y > world.waterLevel + 0.2 && !layout.vehicles.some((v) => v !== pickle && Math.hypot(v.x - x, v.z - z) < 2.5) && r < kai.d) kai = { x, z, d: r };
+    }
+  return { rafts, kai: { x: kai.x, z: kai.z, yaw: Math.atan2(-(pickle.x - kai.x), -(pickle.z - kai.z)) }, pickle: pickle.id };
 }
 
 /**
@@ -377,5 +415,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   }
 
   const glows = coastGlows(world, safe);
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), drives, discoveries, acorns, aid };
 }

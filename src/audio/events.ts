@@ -112,5 +112,8 @@ export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod' | 'clutch'
     // A wet clicking squelch, high and quick.
     case 'scuttler':
       return { sample: 'slime', level: 0.35, pitch: 1.9, range: 100 };
+    // A deep wet gurgle off the water.
+    case 'swimmer':
+      return { sample: 'slime', level: 0.5, pitch: 0.7, range: 120 };
   }
 }

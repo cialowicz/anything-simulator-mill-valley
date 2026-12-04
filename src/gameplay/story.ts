@@ -24,6 +24,7 @@ import { actOneOver, stepIds, type StepId } from './story-steps';
 import { Radio, type Drive } from './drives';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { poolRules, type PoolsMap } from './tide-pools';
+import type { BayMap } from './run-the-bay';
 import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
@@ -56,6 +57,8 @@ export const missionTitles: Record<StepId, string> = {
   glow: 'Glow Watch',
   pools: 'Tide Pools',
   boat: "Dee's Boat",
+  bay: 'Run the Bay',
+  dive: 'The Dive',
 };
 
 export const storyRules = {
@@ -116,6 +119,8 @@ export interface StoryMap {
   glows: Glow[];
   /** Tide Pools' beach at Muir Beach (specs/49-the-tide-things.md#tide-pools). */
   pools: PoolsMap;
+  /** Run the Bay's rafts, Kai's spot on the dock, and the Sea Pickle (specs/49-the-tide-things.md#run-the-bay). */
+  bay: BayMap;
   /** The long drives, with their ambushes (src/gameplay/drives.ts). */
   drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
@@ -145,6 +150,8 @@ export interface Progress {
   glows?: number[];
   /** Tide Pools: the egg clusters smashed so far, by index (specs/49-the-tide-things.md#tide-pools). */
   eggs?: number[];
+  /** Run the Bay: the rafts sunk so far, by index (specs/49-the-tide-things.md#run-the-bay). */
+  rafts?: number[];
 }
 
 export interface Pickup {
@@ -194,6 +201,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       ...(p.step === 'nest' && Array.isArray(p.climb) ? { climb: list<number>(p.climb, (v) => isCount(v, climbRules.at.length - 1)) } : {}),
       ...(p.step === 'glow' && Array.isArray(p.glows) ? { glows: list<number>(p.glows, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'pools' && Array.isArray(p.eggs) ? { eggs: list<number>(p.eggs, (v) => isCount(v, 2)) } : {}),
+      ...(p.step === 'bay' && Array.isArray(p.rafts) ? { rafts: list<number>(p.rafts, (v) => isCount(v, 2)) } : {}),
     };
   } catch {
     return freshProgress();
@@ -201,14 +209,14 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
 }
 
 /** The missions whose giver's talk starts them (`rallied`). */
-const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools'];
+const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools', 'boat'];
 
 export function saveProgress(storage: StorageLike | undefined, progress: Progress) {
   try {
-    const { climb, glows, eggs, ...rest } = progress;
+    const { climb, glows, eggs, rafts, ...rest } = progress;
     storage?.setItem(
       storyRules.storageKey,
-      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}) }),
+      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}), ...(progress.step === 'bay' && rafts ? { rafts } : {}) }),
     );
   } catch {
     // Storage blocked or full: the story carries on unsaved.
@@ -360,6 +368,7 @@ export class Story {
     delete this.progress.climb;
     delete this.progress.glows;
     delete this.progress.eggs;
+    delete this.progress.rafts;
     if (news) sim.message(news, 4);
     this.world?.calm(actOneOver(step));
     this.changed();
@@ -374,6 +383,8 @@ export class Story {
   /** Where someone stands now: at their place, or gathered round Rosa for the ending. */
   placeOf(id: CharacterId): Place & { yaw: number } {
     const step = this.progress.step;
+    // Kai waits on the dock by the Sea Pickle on Run the Bay (specs/49-the-tide-things.md#run-the-bay).
+    if (id === 'ranger' && step === 'bay') return this.map.bay.kai;
     return step === 'home' || (step === 'done' && this.lingering) ? this.map.gathering[id] : this.map.characters[id];
   }
 
@@ -384,7 +395,13 @@ export class Story {
 
   /** The story holds the night: Glow Watch, once Frank has briefed you (specs/49-the-tide-things.md#the-missions). */
   get nightHeld() {
-    return this.progress.step === 'glow' && this.progress.rallied === true;
+    return (this.progress.step === 'glow' && this.progress.rallied === true) || this.progress.step === 'bay';
+  }
+
+  /** The Sea Pickle is at Schoonmaker Point Marina: from Dee's briefing on, for good (specs/49-the-tide-things.md#dees-boat). */
+  get pickleReady() {
+    const p = this.progress;
+    return stepIds.indexOf(p.step) > stepIds.indexOf('boat') || (p.step === 'boat' && p.rallied === true);
   }
 
   /** The mission is flown (Glow Watch, once briefed): its objective shows in the air, in place of the flying hints. */
@@ -407,7 +424,7 @@ export class Story {
   /** Kai rides along: on The Nest, and on Tide Pools once Coach Sam has briefed you (specs/49-the-tide-things.md#tide-pools). */
   get kaiOn() {
     const p = this.progress;
-    return p.step === 'nest' || (p.step === 'pools' && p.rallied === true);
+    return p.step === 'nest' || (p.step === 'pools' && p.rallied === true) || p.step === 'bay';
   }
 
   /** How well a tire grips at (x, z), as a share: a quarter on the climb's goo (specs/22-story.md#the-climb). */
@@ -458,7 +475,7 @@ export class Story {
     const step = this.progress.step;
     if (storyTeller[step] !== id) return false;
     if (step === 'samples') return this.progress.items.goo >= storyRules.samples;
-    if (step === 'glow' || step === 'pools') return !this.progress.rallied;
+    if (step === 'glow' || step === 'pools' || step === 'boat') return !this.progress.rallied;
     return true;
   }
 
@@ -488,7 +505,7 @@ export class Story {
       this.changed();
     } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
     else if (step === 'sea') this.advance('glow', sim, 'New mission: fly the coast at night with Pilot Frank');
-    else if ((step === 'glow' || step === 'pools') && !this.progress.rallied) {
+    else if ((step === 'glow' || step === 'pools' || step === 'boat') && !this.progress.rallied) {
       // Frank's briefing starts the night and the watch, Coach Sam's the fight on the beach (specs/49-the-tide-things.md).
       this.progress.rallied = true;
       this.changed();
@@ -516,6 +533,7 @@ export class Story {
    */
   checkpoint(sim: Simulation): { x: number; z: number; yaw: number; text: string } | null {
     const step = this.progress.step;
+    if (step === 'bay') return { ...this.map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back out on the bay!' };
     const pools = step === 'pools' && this.progress.rallied === true && this.map.pools.eggs.length > 0;
     if (step !== 'defend' && step !== 'nest' && !pools) return null;
     const fight = step === 'defend' ? this.map.school : step === 'nest' ? this.map.nest : this.map.pools.eggs[0];
@@ -611,9 +629,24 @@ export class Story {
           .sort((u, v) => Math.hypot(u.e.x - a.x, u.e.z - a.z) - Math.hypot(v.e.x - a.x, v.e.z - a.z))[0];
         return { text: `Smash the eggs at Muir Beach · ${smashed.length} / ${eggs.length}`, target: next ? { x: next.e.x, z: next.e.z, label: 'Eggs' } : null };
       }
-      case 'boat':
-        // The next phase (specs/49-the-tide-things.md#dees-boat-and-whats-next).
-        return { text: 'To be continued: Dee has an idea for a boat', target: null };
+      case 'boat': {
+        if (!p.rallied) return { text: 'Talk to Dee at the garage', target: who('mechanic') };
+        const at = sim.entry(this.map.bay.pickle)?.physics.body.position;
+        return { text: 'Take the Sea Pickle out at Schoonmaker Point Marina', target: at ? { x: at.x, z: at.z, label: 'Sea Pickle' } : null };
+      }
+      case 'bay': {
+        const a = sim.active;
+        const sunk = p.rafts ?? [];
+        const rafts = this.map.bay.rafts;
+        const next = rafts
+          .map((r, i) => ({ r, i }))
+          .filter(({ i }) => !sunk.includes(i))
+          .sort((u, v) => Math.hypot(u.r.x - a.x, u.r.z - a.z) - Math.hypot(v.r.x - a.x, v.r.z - a.z))[0];
+        return { text: `Sink the pod rafts on Richardson Bay · ${sunk.length} / ${rafts.length}`, target: next ? { x: next.r.x, z: next.r.z, label: 'Raft' } : null };
+      }
+      case 'dive':
+        // The next phase (specs/49-the-tide-things.md#the-dive-and-whats-next).
+        return { text: 'To be continued: something glows under the water off Fort Baker', target: null };
     }
   }
 
@@ -622,6 +655,8 @@ export class Story {
 
   step(dt: number, sim: Simulation) {
     const a = sim.active;
+    // The Sea Pickle is kept back until Dee's built it (specs/49-the-tide-things.md#dees-boat).
+    sim.lock(this.map.bay.pickle, !this.pickleReady);
     this.collect(sim);
     this.firstAid(dt, sim);
     if (!sim.plane) this.discover(sim, a);
@@ -639,6 +674,10 @@ export class Story {
       }
       if (e.smashed !== undefined && this.progress.step === 'pools' && !this.progress.eggs?.includes(e.smashed)) {
         this.progress.eggs = [...(this.progress.eggs ?? []), e.smashed];
+        this.changed();
+      }
+      if (e.sunk !== undefined && this.progress.step === 'bay' && !this.progress.rafts?.includes(e.sunk)) {
+        this.progress.rafts = [...(this.progress.rafts ?? []), e.sunk];
         this.changed();
       }
       this.onChange?.();
@@ -659,6 +698,9 @@ export class Story {
         this.changed();
       });
       if (p.sightings.length >= 3) this.advance('report', sim, 'All three checked. Tell Dr. Patel at the library!');
+    } else if (p.step === 'boat' && p.rallied && sim.mode === this.map.bay.pickle) {
+      // At the Sea Pickle's helm (specs/49-the-tide-things.md#dees-boat).
+      this.advance('bay', sim, "Dee: She's all yours! Run the bay tonight and sink those pod rafts. Kai's on the dock!");
     } else if (p.step === 'gear') {
       // In something you can fight from: an armed car is no use parked somewhere else.
       const c = sim.mode === 'passenger' ? null : sim.current;
@@ -779,7 +821,7 @@ export class Story {
     if (call) sim.message(call, 5);
   }
 
-  /** Ranger Kai: gets in, rides along, and shoots out of the window during The Nest and Tide Pools. */
+  /** Ranger Kai: gets in, rides along, and shoots out of the window (or over the side) during The Nest, Tide Pools and Run the Bay. */
   private stepKai(dt: number, sim: Simulation) {
     this.hero = Boolean(sim.hero);
     const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
@@ -792,9 +834,10 @@ export class Story {
         on: this.kaiOn,
         hero: this.hero,
         taken: this.kaiLink?.taken() ?? false,
-        post: this.map.characters.ranger,
+        post: this.placeOf('ranger'),
         you: sim.active,
-        driving: c ? { id: c.id, x: at(c).x, z: at(c).z, seats: sim.seats, fit: fit(c) } : null,
+        // A car's free seats, or a boat's (Run the Bay's Sea Pickle).
+        driving: c ? { id: c.id, x: at(c).x, z: at(c).z, seats: c.spec.kind === 'boat' ? c.spec.seats - 1 : sim.seats, fit: fit(c) } : null,
         vehicle: (id) => {
           const e = sim.entry(id);
           return e ? { x: at(e).x, z: at(e).z, fit: fit(e) } : null;
@@ -806,10 +849,16 @@ export class Story {
     // In co-op, two took him at once: the server kept him with the other.
     if (this.kai.with && this.kaiLink?.taken()) this.kai.reset();
     if (had !== this.kai.with) this.kaiLink?.hold(this.kai.with);
-    if (joined) sim.message(this.progress.step === 'pools' ? "Kai: Eggs on the beach? I'm coming. I'll ride shotgun!" : "Kai: I'm coming with you. I'll ride shotgun!", 4);
+    const step = this.progress.step;
+    if (joined)
+      sim.message(
+        step === 'pools' ? "Kai: Eggs on the beach? I'm coming. I'll ride shotgun!" : step === 'bay' ? "Kai: Ready to run the bay! You drive, I'll watch the water." : "Kai: I'm coming with you. I'll ride shotgun!",
+        4,
+      );
     if (!shot) return;
     const m = shot.target;
-    const y = sim.world.ground(shot.from.x, shot.from.z, 1e4).y + kaiRules.window;
+    // Out of the window, or over a boat's side.
+    const y = Math.max(sim.world.ground(shot.from.x, shot.from.z, 1e4).y, sim.world.waterLevel) + kaiRules.window;
     const to = shot.hit ? { x: m.x, y: m.y + 1, z: m.z } : { x: m.x + 1.5, y: m.y + 0.2, z: m.z + 1.5 };
     this.kaiShots.push({ from: { x: shot.from.x, y, z: shot.from.z }, to, hit: shot.hit });
     if (this.kaiShots.length > 8) this.kaiShots.shift();

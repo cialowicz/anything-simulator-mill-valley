@@ -11,8 +11,8 @@ import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
-export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch';
-export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod' | 'scuttler' | 'clutch';
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer';
 /** `webbed`: held in Webshot's web (specs/37-superheroes.md). */
 export type MonsterState = 'wander' | 'chase' | 'down' | 'webbed' | 'defeated';
 
@@ -40,6 +40,8 @@ interface KindRules {
   stationary?: boolean;
   /** Walks in water as on land (scuttlers). */
   wades?: boolean;
+  /** Only in water, at the surface: the shore stops it as water stops the others (swimmers). */
+  swims?: boolean;
 }
 
 export const monsterRules = {
@@ -55,6 +57,7 @@ export const monsterRules = {
     pod: { health: 120, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 2.1, weak: { bat: 1.5 }, immovable: true, stationary: true },
     // The second act's (specs/49-the-tide-things.md#tide-pools): crabs of goo out of the surf, and the egg clusters they guard.
     scuttler: { health: 30, walk: 1.2, run: 4, damage: 4, every: 1, radius: 0.45, height: 0.55, weak: {}, fragile: true, wades: true },
+    swimmer: { health: 40, walk: 2, run: 6, damage: 6, every: 2, radius: 0.5, height: 0.6, weak: {}, swims: true },
     clutch: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 1, weak: { bat: 2 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
@@ -77,6 +80,8 @@ export const monsterRules = {
   despawn: 700,
   /** New groups during play don't turn up within this, m, in front of anyone. */
   sight: 250,
+  /** How far under the surface a swimmer swims, m. */
+  swim: 0.3,
 };
 
 export interface SafeArea {
@@ -180,13 +185,18 @@ export class Monsters {
     return this.options.safe.some((a) => Math.hypot(x - a.x, z - a.z) < a.radius + margin);
   }
 
+  /** The sea's level, for what floats or swims. */
+  get waterLevel() {
+    return this.world.waterLevel;
+  }
+
   private make(kind: MonsterKind, group: MonsterGroup, x: number, z: number): Monster {
     const m: Monster = {
       id: this.nextId++,
       kind,
       group,
       x,
-      y: this.world.ground(x, z, 1e4).y,
+      y: monsterRules.kinds[kind].swims ? this.world.waterLevel - monsterRules.swim : this.world.ground(x, z, 1e4).y,
       z,
       yaw: this.rand() * Math.PI * 2,
       speed: 0,
@@ -628,8 +638,11 @@ export class Monsters {
     m.speed = speed;
     if (speed <= 0) return 'straight';
     const step = speed * dt;
-    const wades = monsterRules.kinds[m.kind].wades === true;
-    const open = (d: { x: number; z: number }) => (wades || this.habitat(m.x + d.x * step, m.z + d.z * step) !== 'water') && !this.isSafe(m.x + d.x * step, m.z + d.z * step);
+    const { wades, swims } = monsterRules.kinds[m.kind];
+    const open = (d: { x: number; z: number }) => {
+      const wet = this.habitat(m.x + d.x * step, m.z + d.z * step) === 'water';
+      return (swims ? wet : wades || !wet) && !this.isSafe(m.x + d.x * step, m.z + d.z * step);
+    };
     let way = 'straight' as 'straight' | 'skirted';
     if (!open(dir)) {
       // The side it skirted last first, so it doesn't dither.
@@ -654,7 +667,7 @@ export class Monsters {
     }
     m.x = x;
     m.z = z;
-    m.y = this.world.ground(x, z, m.y + 2).y;
+    m.y = swims ? this.world.waterLevel - monsterRules.swim : this.world.ground(x, z, m.y + 2).y;
     m.yaw = Math.atan2(-dir.x, -dir.z);
     return way;
   }

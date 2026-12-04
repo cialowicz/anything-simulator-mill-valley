@@ -2,9 +2,9 @@
 // scaled up), slimes as wobbling blobs. Eyes glow at night. The down lie flat; the defeated
 // shrink away.
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
-import type { Monster, Monsters } from '../gameplay/monsters';
+import { monsterRules, type Monster, type Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
-import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel } from '../world/models';
+import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel } from '../world/models';
 import { PersonActor } from './actors';
 import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -20,6 +20,8 @@ interface Actor {
   open?: boolean;
   /** A scuttler: it skitters, its eyes always glow, and it goes down on its back. */
   crab?: boolean;
+  /** A swimmer, bobbing and leaping. */
+  swim?: boolean;
 }
 
 export class MonsterRenderer {
@@ -91,6 +93,13 @@ export class MonsterRenderer {
       this.app.root.addChild(blob);
       return { blob, eyes, scale: 1, time: m.id, crab: true };
     }
+    if (m.kind === 'swimmer') {
+      const blob = meshEntity(this.app.graphicsDevice, 'Swimmer', this.mesh('swimmer', swimmerModel));
+      const eyes = glow(0.1, 0.16, -0.9);
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: m.id, swim: true };
+    }
     if (m.kind === 'slime' || m.kind === 'smallSlime') {
       const small = m.kind === 'smallSlime';
       const blob = meshEntity(this.app.graphicsDevice, 'Slime', this.mesh('slime-' + small, () => slimeModel(small)));
@@ -126,7 +135,7 @@ export class MonsterRenderer {
       }
       if (!a) this.actors.set(m.id, (a = this.build(m)));
       a.time += dt;
-      a.eyes.enabled = night.on || Boolean(a.nest) || Boolean(a.crab);
+      a.eyes.enabled = night.on || Boolean(a.nest) || Boolean(a.crab) || Boolean(a.swim);
       // Shrink away once defeated.
       const fade = m.state === 'defeated' ? Math.max(0, m.timer / 2) : 1;
       const lying = m.state === 'down' || m.state === 'defeated';
@@ -135,6 +144,15 @@ export class MonsterRenderer {
         const skitter = m.speed > 0 ? Math.sin(a.time * 16) * 12 : 0;
         a.blob.setPosition(m.x, m.y + (lying ? 0.6 * fade : 0), m.z);
         a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI + skitter, lying ? 180 : 0);
+        a.blob.setLocalScale(fade, fade, fade);
+        continue;
+      }
+      if (a.blob && a.swim) {
+        // Bobbing as it swims, leaping as it strikes (just after each attack), rolled over once beaten.
+        const leap = m.cooldown > monsterRules.kinds.swimmer.every - 0.7 ? Math.sin(((monsterRules.kinds.swimmer.every - m.cooldown) / 0.7) * Math.PI) : 0;
+        const bob = Math.sin(a.time * 4) * 0.06;
+        a.blob.setPosition(m.x, m.y + bob + leap * 1.3 - (lying ? 0.2 : 0), m.z);
+        a.blob.setEulerAngles(leap * 25, (m.yaw * 180) / Math.PI, lying ? 180 : Math.sin(a.time * 3) * 6);
         a.blob.setLocalScale(fade, fade, fade);
         continue;
       }

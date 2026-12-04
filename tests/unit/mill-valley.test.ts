@@ -327,6 +327,28 @@ describe('the real Mill Valley map', () => {
     expect(Math.hypot(wake.x - eggs[0].x, wake.z - eggs[0].z)).toBeLessThan(300);
   });
 
+  it("moors the Sea Pickle at Schoonmaker Point with Kai on the dock beside it, and floats Run the Bay's rafts out on Richardson Bay (specs/49-the-tide-things.md#run-the-bay)", () => {
+    const safe = townSafeAreas(world);
+    const layout = millValleyLayout(world);
+    const m = storyMap(world, layout, garageSpots(world), safe);
+    const pickle = layout.vehicles.find((v) => v.id === m.bay.pickle)!;
+    expect(pickle.model).toBe('seaPickle');
+    const marina = layout.marinas!.find((h) => h.name === 'Schoonmaker Point Marina')!;
+    expect(Math.hypot(pickle.x - marina.x, pickle.z - marina.z)).toBeLessThan(150);
+    // Kai on the dock's deck, beside her.
+    const { kai } = m.bay;
+    expect(Math.hypot(kai.x - pickle.x, kai.z - pickle.z)).toBeLessThan(8);
+    expect(world.ground(kai.x, kai.z, 10).y).toBeGreaterThan(world.waterLevel + 0.2);
+    expect(m.bay.rafts).toHaveLength(3);
+    const boats = layout.vehicles.filter((v) => v.id.startsWith('marina-') || v.id.startsWith('anchored-'));
+    m.bay.rafts.forEach((r, i) => {
+      expect(world.ground(r.x, r.z, world.waterLevel - 1).y, `raft ${i}`).toBeLessThan(world.waterLevel - 2.5);
+      expect(safe.every((s) => Math.hypot(r.x - s.x, r.z - s.z) > s.radius + 300), `raft ${i}`).toBe(true);
+      expect(boats.every((b) => Math.hypot(r.x - b.x, r.z - b.z) > 60), `raft ${i}`).toBe(true);
+      for (const o of m.bay.rafts.slice(0, i)) expect(Math.hypot(r.x - o.x, r.z - o.z)).toBeGreaterThanOrEqual(600);
+    });
+  });
+
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);

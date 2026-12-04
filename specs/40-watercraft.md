@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, Tiburon and Bolinas Lagoon: a bowrider with an outboard, a 38 ft offshore speedboat, a jet ski, a sailboat and a big flybridge cruiser. You walk out along a dock (or swim up) and press **E** to take the helm. Every boat floats on the waves you see, rides the Pacific swell, and leaves a wake.
+Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, Tiburon and Bolinas Lagoon: a bowrider with an outboard, a 38 ft offshore speedboat, a jet ski, a sailboat and a big flybridge cruiser. Once the story gets to [Dee's Boat](49-the-tide-things.md#dees-boat), Schoonmaker Point Marina also has Dee's *Sea Pickle*, a pickle-green bowrider with a machine gun on the bow. You walk out along a dock (or swim up) and press **E** to take the helm. Every boat floats on the waves you see, rides the Pacific swell, and leaves a wake.
 
 ## The boats
 

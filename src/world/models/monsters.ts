@@ -174,6 +174,26 @@ export function scuttlerModel(): MeshData {
   return m;
 }
 
+/**
+ * A swimmer (specs/49-the-tide-things.md#run-the-bay): a sleek seal of goo with a fin on its
+ * back, its head forward along -z, its middle at the surface (its eyes glow, drawn by the renderer).
+ */
+export function swimmerModel(): MeshData {
+  const m = new MeshData();
+  const skin = { bottom: 0x174f2a, top: 0x5fcf74 };
+  m.blob(0, 0, 0.05, 0.36, 0.26, 0.85, skin, 7);
+  m.blob(0, 0.08, -0.72, 0.24, 0.2, 0.3, skin, 6);
+  // A fin on its back, and a forked tail.
+  m.cylinder([0, 0.2, 0.05], [0, 0.55, 0.3], 0.12, 0.01, 4, 0x2e8a44);
+  for (const s of [-1, 1]) {
+    m.cylinder([0, 0, 0.8], [s * 0.32, 0.05, 1.15], 0.1, 0.02, 4, 0x2e8a44);
+    // Flippers, and the jaw's teeth of goo.
+    m.cylinder([s * 0.3, -0.05, -0.2], [s * 0.62, -0.12, 0.05], 0.08, 0.02, 4, 0x2e8a44);
+    m.cylinder([s * 0.1, -0.06, -0.92], [s * 0.1, -0.16, -0.95], 0.03, 0.005, 3, 0xd8ffe0);
+  }
+  return m;
+}
+
 /** An egg cluster on Tide Pools' beach: a dark mound of goo, its eggs drawn glowing by `clutchGlow`. */
 export function clutchModel(): MeshData {
   const m = new MeshData();

@@ -229,7 +229,7 @@ export class Lobby {
   }
 
   /** The story's monsters: their news, the mission they move the party to, and what they're doing. True if anything changed. */
-  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number }[], world: PartyWorld) {
+  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number }[], world: PartyWorld) {
     let changed = false;
     for (const e of events) {
       this.announce(e.news);
@@ -239,11 +239,14 @@ export class Lobby {
         delete this.party.climb;
         delete this.party.glows;
         delete this.party.eggs;
+        delete this.party.rafts;
       }
       // A fight won on the climb up the grade (specs/22-story.md#the-climb).
       if (e.won !== undefined && this.party.step === 'nest' && !this.party.climb?.includes(e.won)) this.party = { ...this.party, climb: [...(this.party.climb ?? []), e.won].sort((x, y) => x - y) };
       // An egg cluster smashed on Tide Pools (specs/49-the-tide-things.md#tide-pools).
       if (e.smashed !== undefined && this.party.step === 'pools' && !this.party.eggs?.includes(e.smashed)) this.party = { ...this.party, eggs: [...(this.party.eggs ?? []), e.smashed].sort((x, y) => x - y) };
+      // A raft sunk on Run the Bay (specs/49-the-tide-things.md#run-the-bay).
+      if (e.sunk !== undefined && this.party.step === 'bay' && !this.party.rafts?.includes(e.sunk)) this.party = { ...this.party, rafts: [...(this.party.rafts ?? []), e.sunk].sort((x, y) => x - y) };
     }
     if (JSON.stringify(world) !== JSON.stringify(this.partyWorld)) {
       this.partyWorld = world;
