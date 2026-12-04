@@ -37,10 +37,16 @@ function noise(x: number, y: number, z: number) {
   return mix(mix(along(0, 0), along(1, 0), fy), mix(along(0, 1), along(1, 1), fy), fz);
 }
 
+/** The pattern's color at a point (by a small face's middle), the same as `camouflage` paints it. */
+export function camoAt(camo: Camo, [x, y, z]: Vec3): number {
+  const v = noise(x / blotch, y / blotch, z / blotch);
+  const colors = camoColors[camo];
+  return colors[v < 0.4 ? 1 : v < 0.55 ? 0 : v < 0.67 ? 2 : 3];
+}
+
 /** The mesh repainted in camouflage: each face cut into small triangles, each one flat color. */
 export function camouflage(mesh: MeshData, camo: Camo): MeshData {
   const out = new MeshData();
-  const colors = camoColors[camo];
   const p = mesh.positions;
   for (let i = 0; i < p.length; i += 9) {
     const [a, b, c] = [0, 3, 6].map((k): Vec3 => [p[i + k], p[i + k + 1], p[i + k + 2]]);
@@ -49,9 +55,7 @@ export function camouflage(mesh: MeshData, camo: Camo): MeshData {
     const n = Math.max(1, Math.min(8, Math.ceil(Math.max(edge(a, b), edge(b, c), edge(c, a)) / grain)));
     const at = (j: number, k: number): Vec3 => [0, 1, 2].map((d) => a[d] + ((b[d] - a[d]) * j + (c[d] - a[d]) * k) / n) as Vec3;
     const paint = (tri: Vec3[]) => {
-      const [x, y, z] = [0, 1, 2].map((d) => (tri[0][d] + tri[1][d] + tri[2][d]) / 3 / blotch);
-      const v = noise(x, y, z);
-      out.polygon(tri, colors[v < 0.4 ? 1 : v < 0.55 ? 0 : v < 0.67 ? 2 : 3], layer);
+      out.polygon(tri, camoAt(camo, [0, 1, 2].map((d) => (tri[0][d] + tri[1][d] + tri[2][d]) / 3) as Vec3), layer);
     };
     for (let j = 0; j < n; j++)
       for (let k = 0; k < n - j; k++) {

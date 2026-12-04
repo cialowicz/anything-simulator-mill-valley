@@ -96,7 +96,7 @@ export class Gore {
       for (const upper of [true, false]) {
         const actor = new PersonActor(this.app, `gore:${JSON.stringify(look)}`, model);
         // One keeps the legs, the other everything above the waist.
-        for (const name of upper ? (['leftThigh', 'rightThigh'] as const) : (['torso'] as const)) actor.part(name).enabled = false;
+        for (const name of upper ? (['leftThigh', 'rightThigh'] as const) : (['torso'] as const)) actor.fold(name);
         const end = meshEntity(this.app.graphicsDevice, 'Cut', this.cut, { castShadows: false });
         end.setLocalPosition(0, hip, 0);
         actor.root.addChild(end);

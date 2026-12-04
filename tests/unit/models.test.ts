@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
+import { bindPerson, partSurface } from '../../src/gameplay/skinning';
 import { cabinLayout, carShape, shapeStyles, vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
 import { seatPoints } from '../../src/gameplay/seats';
 import {
@@ -532,7 +533,7 @@ function personBounds(person: PersonModel) {
   let low = Infinity,
     high = -Infinity;
   for (const name of Object.keys(person.parts) as (keyof PersonModel['parts'])[]) {
-    const b = person.parts[name].mesh.bounds();
+    const b = partSurface(person, name).bounds();
     const y = jointAt(person, name)[1];
     low = Math.min(low, y + b.min[1]);
     high = Math.max(high, y + b.max[1]);
@@ -545,7 +546,7 @@ describe('monsters', () => {
     for (const kind of ['zombie', 'runner', 'brute'] as const)
       for (let v = 0; v < 6; v++) {
         const model = personModel(monsterLook(kind, v));
-        for (const part of Object.values(model.parts)) expectWellFormed(part.mesh);
+        for (const name of Object.keys(model.parts) as (keyof PersonModel['parts'])[]) expectWellFormed(partSurface(model, name));
       }
     for (const small of [false, true]) {
       const m = slimeModel(small);
@@ -629,13 +630,9 @@ describe('people', () => {
       const { low, high } = personBounds(person);
       expect(Math.abs(high - h)).toBeLessThan(h * 0.02);
       expect(Math.abs(low)).toBeLessThan(0.02);
-      const { parts } = person;
-      let triangles = 0;
-      for (const part of Object.values(parts)) {
-        expectWellFormed(part.mesh);
-        triangles += part.mesh.triangleCount;
-      }
-      expect(triangles).toBeLessThan(1200);
+      const parts = Object.fromEntries(Object.entries(person.parts).map(([name, part]) => [name, { ...part, mesh: partSurface(person, name as keyof PersonModel['parts']) }])) as PersonModel['parts'];
+      for (const part of Object.values(parts)) expectWellFormed(part.mesh);
+      expect(bindPerson(person).mesh.triangleCount).toBeLessThan(1900);
       // Round limbs and heads: eight corners round the thigh's top, the shin's calf, the upper arm and the head.
       const around = (m: MeshData, y: number) => {
         const angles = new Set<string>();
@@ -644,8 +641,9 @@ describe('people', () => {
         return angles.size;
       };
       const ys = (m: MeshData) => m.positions.filter((_, i) => i % 3 === 1);
-      expect(around(parts.leftThigh.mesh, Math.max(...ys(parts.leftThigh.mesh)))).toBeGreaterThanOrEqual(8);
-      expect(around(parts.leftUpperArm.mesh, Math.max(...ys(parts.leftUpperArm.mesh)))).toBeGreaterThanOrEqual(8);
+      const roundest = (m: MeshData) => Math.max(...[...new Set(ys(m))].map((y) => around(m, y)));
+      expect(roundest(parts.leftThigh.mesh)).toBeGreaterThanOrEqual(8);
+      expect(roundest(parts.leftUpperArm.mesh)).toBeGreaterThanOrEqual(8);
       const shinTop = Math.max(...ys(parts.leftShin.mesh));
       expect(Math.max(...[...new Set(ys(parts.leftShin.mesh))].filter((y) => y > shinTop - 0.25).map((y) => around(parts.leftShin.mesh, y)))).toBeGreaterThanOrEqual(8);
       expect(jointAt(person, 'leftUpperArm')[0]).toBeLessThan(0);
@@ -943,7 +941,21 @@ describe('faces, hands, shoes and clothes', () => {
       const pupils = painted(head, eyePupil);
       expect(whites.length).toBeGreaterThan(0);
       expect(pupils.length).toBeGreaterThan(0);
-      expect(Math.min(...pupils.map((p) => p[2]))).toBeLessThan(Math.min(...whites.map((p) => p[2])));
+      // Each pupil lies in front of its white, which bends with the face: compare them point by
+      // point across the white's corners.
+      for (const side of [-1, 1]) {
+        const white = whites.filter((p) => Math.sign(p[0]) === side);
+        const [x0, x1] = [Math.min(...white.map((p) => p[0])), Math.max(...white.map((p) => p[0]))];
+        const [y0, y1] = [Math.min(...white.map((p) => p[1])), Math.max(...white.map((p) => p[1]))];
+        const zAt = (x: number, y: number) => white.find((p) => Math.abs(p[0] - x) < 1e-9 && Math.abs(p[1] - y) < 1e-9)![2];
+        for (const [x, y, z] of pupils.filter((p) => Math.sign(p[0]) === side)) {
+          const u = (x - x0) / (x1 - x0),
+            v = (y - y0) / (y1 - y0);
+          expect(u >= 0 && u <= 1 && v >= 0 && v <= 1).toBe(true);
+          const under = (zAt(x0, y0) * (1 - u) + zAt(x1, y0) * u) * (1 - v) + (zAt(x0, y1) * (1 - u) + zAt(x1, y1) * u) * v;
+          expect(z).toBeLessThan(under);
+        }
+      }
       const skin = painted(head, look(o).skin);
       const wide = Math.max(...skin.map((p) => Math.abs(p[0])));
       expect(wide).toBeGreaterThan(Math.max(...whites.map((p) => Math.abs(p[0]))) + 0.02);
@@ -972,14 +984,16 @@ describe('faces, hands, shoes and clothes', () => {
   it('shows skin where the clothes stop', () => {
     const skinOn = (o: Partial<PersonLook>, part: 'leftUpperArm' | 'leftForearm' | 'leftThigh' | 'leftShin', below = -Infinity) => {
       const m = personModel(look(o));
-      return painted(m.parts[part].mesh, heroLook.skin).filter((p) => p[1] > below).length > 0;
+      return painted(partSurface(m, part), heroLook.skin).filter((p) => p[1] > below).length > 0;
     };
     const hand = -personModel(look()).arm.lower * 0.75;
     expect(skinOn({ top: 'tee' }, 'leftForearm', hand)).toBe(true);
     expect(skinOn({ top: 'long' }, 'leftForearm', hand)).toBe(false);
     expect(skinOn({ top: 'hoodie' }, 'leftForearm', hand)).toBe(false);
     expect(skinOn({ top: 'tank' }, 'leftUpperArm')).toBe(true);
-    expect(skinOn({ top: 'tee' }, 'leftUpperArm')).toBe(false);
+    // A T-shirt's sleeve reaches halfway down the upper arm.
+    expect(skinOn({ top: 'tee' }, 'leftUpperArm', -personModel(look()).arm.upper * 0.45)).toBe(false);
+    expect(skinOn({ top: 'tee' }, 'leftUpperArm')).toBe(true);
     expect(skinOn({ bottom: 'shorts' }, 'leftShin')).toBe(true);
     expect(skinOn({ bottom: 'pants' }, 'leftShin')).toBe(false);
     expect(skinOn({ bottom: 'skirt' }, 'leftThigh')).toBe(true);

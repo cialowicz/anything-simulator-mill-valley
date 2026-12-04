@@ -174,3 +174,46 @@ test('a car driven at speed keeps its wheels under their arches, rolling steadil
     });
   });
 });
+
+test('each person is one skinned draw that bends with them, and a bite in two folds half of each away', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  type Sim = { app: import('playcanvas').AppBase; game: { bitten(by: string, damage: number): void } };
+  // Every person drawn: one render, skinned on the nineteen bones (eleven joints, eight half-turns).
+  const people = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Sim }).simulator;
+      return (app.root.find((e) => e.name === 'Person') as import('playcanvas').Entity[]).map((p) => {
+        const skins = p.find((e) => e.name === 'Skin') as import('playcanvas').Entity[];
+        const parts = ['torso', 'leftThigh', 'leftForearm'].map((n) => p.findByName(n) as import('playcanvas').Entity);
+        return {
+          skins: skins.length,
+          bones: skins[0]?.render?.meshInstances[0].skinInstance?.bones.length ?? 0,
+          partsDrawn: parts.filter((e) => e.render).length,
+          folded: parts.map((e) => e.getLocalScale().x === 0),
+          shin: (p.findByName('leftShin') as import('playcanvas').Entity).getLocalEulerAngles().x,
+        };
+      });
+    });
+  const before = await people();
+  expect(before.length).toBeGreaterThan(0);
+  for (const p of before) expect(p).toMatchObject({ skins: 1, bones: 19, partsDrawn: 0 });
+  // Walking bends your knee, and the skin with it.
+  const you = async () => (await people())[0];
+  await page.keyboard.down('w');
+  const knees = [];
+  for (let i = 0; i < 6; i++) {
+    await advanceTime(page, 120);
+    knees.push((await you()).shin);
+  }
+  await page.keyboard.up('w');
+  expect(Math.max(...knees.map(Math.abs))).toBeGreaterThan(5);
+  // A tyrannosaur's killing bite: two halves, one with its legs folded away, the other its top.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.bitten('rex', 1000));
+  await advanceTime(page, 200);
+  const after = await people();
+  const halves = after.filter((p) => p.folded.some(Boolean));
+  expect(halves.length).toBe(2);
+  expect(halves.map((h) => h.folded)).toEqual(expect.arrayContaining([[false, true, false], [true, false, false]]));
+  for (const h of halves) expect(h).toMatchObject({ skins: 1, bones: 19 });
+});

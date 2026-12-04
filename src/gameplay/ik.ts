@@ -6,7 +6,7 @@
 // joint's frame sits at its pivot in its parent's frame, turned by its pose angles.
 
 import { Quat, V3 } from '../physics/math';
-import type { PersonModel } from '../world/models/types';
+import { halfJoints, personJoints, type PersonModel } from '../world/models/types';
 import type { Pose } from './animation';
 
 export type Joint =
@@ -22,19 +22,7 @@ export type Joint =
   | 'rightThigh'
   | 'rightShin';
 
-export const joints: Joint[] = [
-  'torso',
-  'chest',
-  'head',
-  'leftUpperArm',
-  'leftForearm',
-  'rightUpperArm',
-  'rightForearm',
-  'leftThigh',
-  'leftShin',
-  'rightThigh',
-  'rightShin',
-];
+export const joints: Joint[] = [...personJoints];
 
 /** Euler degrees [x, y, z] in a joint's parent frame. */
 export type Angles = [number, number, number];
@@ -50,17 +38,34 @@ export type Skeleton = Record<Joint, Bone>;
 /** Reads joint pivots and contact points (limb ends, head top, shoulders, hips) from a model. */
 export function skeleton(model: PersonModel): Skeleton {
   const out = {} as Skeleton;
+  // Each part's reach counts its own pieces and the shell's vertices that mostly ride it.
+  const origin = (j: Joint): number[] => {
+    const part = model.parts[j];
+    const base = part.parent ? origin(part.parent) : [0, 0, 0];
+    return base.map((v, k) => v + part.pivot[k]);
+  };
+  const shell = model.shell;
+  const owner = (b: number): Joint => (b < personJoints.length ? personJoints[b] : halfJoints[b - personJoints.length]);
   for (const j of joints) {
     const part = model.parts[j];
     const p = part.mesh.positions;
     let lo = Infinity,
       hi = -Infinity,
       wide = 0;
-    for (let i = 0; i < p.length; i += 3) {
-      lo = Math.min(lo, p[i + 1]);
-      hi = Math.max(hi, p[i + 1]);
-      wide = Math.max(wide, Math.abs(p[i]));
+    const reach = (x: number, y: number) => {
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+      wide = Math.max(wide, Math.abs(x));
+    };
+    for (let i = 0; i < p.length; i += 3) reach(p[i], p[i + 1]);
+    const o = origin(j);
+    const sp = shell.mesh.positions;
+    for (let v = 0; v < shell.mesh.vertexCount; v++) {
+      const main = shell.weights[v * 2] >= 0.5 ? shell.joints[v * 2] : shell.joints[v * 2 + 1];
+      if (owner(main) === j) reach(sp[v * 3] - o[0], sp[v * 3 + 1] - o[1]);
     }
+    // A part reaches at least to the joints hung on it (the skin over a joint rides both).
+    for (const child of joints) if (model.parts[child].parent === j) reach(0, model.parts[child].pivot[1]);
     const points =
       j === 'torso' || j === 'chest'
         ? [new V3(-wide, 0, 0), new V3(wide, 0, 0), new V3(-wide, hi, 0), new V3(wide, hi, 0), new V3(0, hi / 2, 0)]

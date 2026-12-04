@@ -93,6 +93,48 @@ export type PersonPart =
   | 'rightThigh'
   | 'rightShin';
 
+/** The eleven joints, in the order the animation and the skin count them. */
+export const personJoints = [
+  'torso',
+  'chest',
+  'head',
+  'leftUpperArm',
+  'leftForearm',
+  'rightUpperArm',
+  'rightForearm',
+  'leftThigh',
+  'leftShin',
+  'rightThigh',
+  'rightShin',
+] as const satisfies readonly PersonPart[];
+
+/**
+ * The joints that bend far, each with a hidden half-turn bone in the skin (bones 11–18, in
+ * this order): it sits on the joint and turns half as far, and the joint's ring of the shell
+ * rides it, so a bent elbow stays round instead of pinching (specs/07-low-poly-look.md#people).
+ */
+export const halfJoints = ['leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm', 'leftThigh', 'leftShin', 'rightThigh', 'rightShin'] as const satisfies readonly PersonPart[];
+
+/** How many bones the skin has: the joints, then their half-turn bones. */
+export const skinBoneCount = personJoints.length + halfJoints.length;
+
+/**
+ * The body's one skinned shell (torso, neck, arms and legs), in the person's frame at rest
+ * (feet at y = 0, facing -z, arms hanging). Each vertex follows two skin bones (indices into
+ * `personJoints` then `halfJoints`) with weights summing to 1.
+ */
+export interface PersonShell {
+  mesh: MeshData;
+  joints: number[];
+  weights: number[];
+  /** For checks: the vertex rings where each limb's tube (and the neck) starts, buried in the body or the head. */
+  roots: { name: string; inside: 'body' | 'head'; ring: number[] }[];
+  /** For checks: one ring of vertices at each joint. */
+  rings: { name: string; ring: number[] }[];
+  /** The body's closed loft (torso and neck) is vertices [start, end). */
+  body: [number, number];
+}
+
 export interface PersonModel {
   /**
    * A jointed body. Each part is modeled with its joint (hip, waist, shoulder, elbow, knee,
@@ -103,6 +145,10 @@ export interface PersonModel {
    * forearms and shins hang from the elbows and knees.
    */
   parts: Record<PersonPart, { mesh: MeshData; pivot: Vec3; parent: PersonPart | null }>;
+  /** The skinned body the parts' pieces (head, hands, shoes, clothes' details, gear) ride on. */
+  shell: PersonShell;
+  /** The head's mesh starts with its closed skull: this many vertices. */
+  skull: number;
   height: number;
   /** Arm lengths for reaching: shoulder to elbow, and elbow to the middle of the palm. */
   arm: { upper: number; lower: number };

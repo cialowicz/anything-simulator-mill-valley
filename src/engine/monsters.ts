@@ -6,6 +6,7 @@ import { monsterRules, type Monster, type Monsters } from '../gameplay/monsters'
 import { MeshData } from '../world/lowpoly';
 import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel, tideMotherGlow, tideMotherModel } from '../world/models';
 import { PersonActor } from './actors';
+import { measureBody } from '../world/models/body-shell';
 import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
 
@@ -130,12 +131,9 @@ export class MonsterRenderer {
     const look = monsterLook(m.kind, m.id % 6);
     const model = personModel(look);
     const person = new PersonActor(this.app, `monster-${m.kind}-${m.kind === 'zombie' ? m.id % 6 : 0}`, model);
-    // Eyes sit on the head, in front of the face.
-    const head = model.parts.head;
-    const ys = head.mesh.positions.filter((_, i) => i % 3 === 1);
-    const zs = head.mesh.positions.filter((_, i) => i % 3 === 2);
-    const top = Math.max(...ys);
-    const eyes = glow(0.045, top * 0.55, Math.min(...zs) - 0.005);
+    // Eyes sit on the head at eye level, just in front of the face (specs/07-low-poly-look.md#people).
+    const b = measureBody(look);
+    const eyes = glow(0.045, b.chin + b.face * 0.56, -b.face * 0.47 - 0.005);
     person.part('head').addChild(eyes);
     return { person, eyes, scale: m.kind === 'brute' ? 1.75 : 1, time: 0 };
   }
