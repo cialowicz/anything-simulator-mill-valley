@@ -1474,7 +1474,7 @@ export class SoundSystem {
     if (level <= 0) return;
     const t = ctx.currentTime;
     const panner = this.at(at);
-    if (kind === 'slime' || kind === 'smallSlime' || kind === 'scuttler') {
+    if (kind === 'slime' || kind === 'smallSlime' || kind === 'scuttler' || kind === 'swimmer') {
       const o = ctx.createOscillator();
       o.type = 'sine';
       o.frequency.setValueAtTime(320, t);

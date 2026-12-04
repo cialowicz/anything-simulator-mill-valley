@@ -9,6 +9,7 @@ import { climbLines, climbRules, slicks } from './climb';
 import { nestRules, type NestView } from './nest-fight';
 import { ambushLines, driveRules } from './drives';
 import { eggIndex, TidePools } from './tide-pools';
+import { RunTheBay } from './run-the-bay';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -38,6 +39,8 @@ export interface StoryWorldEvent {
   won?: number;
   /** An egg cluster on Tide Pools smashed, by index (specs/49-the-tide-things.md#tide-pools). */
   smashed?: number;
+  /** A raft on Run the Bay sunk, by index (specs/49-the-tide-things.md#run-the-bay). */
+  sunk?: number;
 }
 
 type Point = { x: number; z: number };
@@ -72,6 +75,8 @@ export class StoryWorld {
   private nextLob = 1;
   /** Tide Pools (specs/49-the-tide-things.md#tide-pools). */
   private readonly tide: TidePools;
+  /** Run the Bay (specs/49-the-tide-things.md#run-the-bay). */
+  private readonly bay: RunTheBay;
   /** Clusters defeated since the last step, by index. */
   private smashed: number[] = [];
 
@@ -80,6 +85,7 @@ export class StoryWorld {
     readonly monsters: Monsters,
   ) {
     this.tide = new TidePools(map.pools, monsters);
+    this.bay = new RunTheBay(map.bay, monsters);
   }
 
   /** The wave is on, and how many of it are left. */
@@ -130,7 +136,9 @@ export class StoryWorld {
       this.climb(progress, near, out);
       this.nest(dt, time, near, players, out);
     } else if (progress.step === 'pools') this.tide.step(dt, near, progress, this.smashed.splice(0), out);
+    else if (progress.step === 'bay') this.bay.step(dt, near, progress, out);
     if (progress.step !== 'pools') this.tide.end();
+    if (progress.step !== 'bay') this.bay.end();
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
     if (progress.step !== 'nest') this.endClimb();
@@ -148,6 +156,7 @@ export class StoryWorld {
     this.dropNest();
     this.endClimb();
     this.tide.reset();
+    this.bay.reset();
     this.smashed = [];
     this.goo = [];
     this.calm(false);

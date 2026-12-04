@@ -10,7 +10,7 @@ export { bikeModel, type BikeModel } from './bikes';
 export { binocularsModel, weaponGrips, weaponModel } from './weapons';
 export { capeWingsModel, clawModel, flameModel, suitHeights } from './suits';
 export { camoColors } from './army';
-export { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, podGlow, podModel, scuttlerModel, slimeModel } from './monsters';
+export { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel } from './monsters';
 export { seaModel } from './sealife';
 export { carParts } from './parts';
 export { boatModel } from './boats';

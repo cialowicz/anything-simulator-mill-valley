@@ -17,7 +17,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld, Snow, Tires } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { boatDeck, doorReach, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
+import { boatDeck, doorReach, gunOf, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, takesTires, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -711,6 +711,15 @@ export class Simulation {
   nightVision = false;
   /** Where the crosshair points (the camera's line of sight), or null to aim from the eyes. */
   aimRay: { origin: V3; dir: V3 } | null = null;
+  /**
+   * The gunner's seat (specs/49-the-tide-things.md#dees-boat). `gunnerAim`: your aim while you
+   * man the gun of a friend's vehicle from it, sent in your seat's pose. `crewAim`: a friend's
+   * aim from it in the vehicle you drive (set from their pose), which the gun follows, holding
+   * its fire on your side.
+   */
+  gunnerAim: TurretAim | null = null;
+  crewAim: TurretAim | null = null;
+  private gunnerReload = 0;
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
   /** Pull the mouse back (and press ↓) to climb. */
@@ -1319,7 +1328,7 @@ export class Simulation {
     else this.lookYaw -= dx * lookSpeed;
     // From a gunner's chase view, only as far as the view goes (specs/39-military-vehicles.md).
     const c = this.current;
-    const [low, high] = c?.spec.kind === 'car' && c.spec.turret && this.mode === c.id && !this.firstPerson ? gunnerPitch : [-1.05, 1.05];
+    const [low, high] = c && c.spec.kind !== 'plane' && c.spec.turret && this.mode === c.id && !this.firstPerson ? gunnerPitch : [-1.05, 1.05];
     this.lookPitch = clamp(this.lookPitch - dy * lookSpeed, low, high);
   }
   /** Shows a line of news at the top of the screen. */
@@ -4103,6 +4112,56 @@ export class Simulation {
     return f.add(new V3(0, (ground + 1 - from.y) / 40 - f.y, 0)).normalize();
   }
 
+  /** The gun you man from a friend's vehicle (riding in its gunner's seat), and the ride, if you do. */
+  get gunnerSeat(): { ride: Ride; gun: TurretSpec } | null {
+    const p = this.mode === 'passenger' ? this.passenger : null;
+    const ride = p ? this.rides?.get(p.driver) : undefined;
+    const gun = ride ? gunOf(rideSpec(ride)) : undefined;
+    return p && ride && gun && gun.gunner === p.seat && gun.weapon === 'lmg' ? { ride, gun } : null;
+  }
+
+  /**
+   * Manning a friend's gun from the gunner's seat (specs/49-the-tide-things.md#dees-boat): it
+   * swings to where you look, and the mouse fires it from its muzzle as the driver's would.
+   */
+  private manGun(dt: number, keys: ReadonlySet<string>) {
+    const seat = this.gunnerSeat;
+    if (!seat) {
+      this.gunnerAim = null;
+      return;
+    }
+    const { ride, gun: t } = seat;
+    const q = ride.orientation;
+    const aim = (this.gunnerAim ??= { yaw: 0, pitch: 0 });
+    const pivot = ride.position.add(q.rotate(new V3(t.ring[0], t.ring[1] + t.gun[1], t.ring[2])));
+    let local: V3;
+    if (this.aimRay) {
+      const dir = this.aimRay.dir.normalize();
+      const hit = this.raycast(this.aimRay.origin.addScaled(dir, 2), dir, 500);
+      const target = hit ? hit.point : this.aimRay.origin.addScaled(dir, 500);
+      local = q.unrotate(target.sub(pivot));
+    } else {
+      const f = q.rotate(new V3(-Math.sin(this.lookYaw), 0, -Math.cos(this.lookYaw)));
+      const flat = Math.hypot(f.x, f.z) || 1;
+      local = q.unrotate(new V3((f.x / flat) * Math.cos(this.lookPitch), Math.sin(this.lookPitch), (f.z / flat) * Math.cos(this.lookPitch)));
+    }
+    slewTurret(aim, aimOf(local), t, dt);
+    const held = keys.has('Mouse0');
+    this.gunnerReload = Math.max(held ? -dt : 0, this.gunnerReload - dt);
+    if (!held) return;
+    const w = turretWeapons.lmg;
+    while (this.gunnerReload <= 1e-9) {
+      this.gunnerReload += w.rate;
+      const m = muzzleOf(t, aim);
+      const from = ride.position.add(q.rotate(new V3(m.x, m.y, m.z)));
+      const g = gunDirection(aim);
+      const d = this.jitter(q.rotate(new V3(g.x, g.y, g.z)).normalize(), w.spread);
+      const hit = this.raycast(from, d, w.range);
+      if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+      this.shots.push({ weapon: 'lmg', from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+    }
+  }
+
   /** A small random turn of `dir` within a cone of full angle `spread`. */
   private jitter(dir: V3, spread: number) {
     if (!spread) return dir;
@@ -4152,8 +4211,14 @@ export class Simulation {
     const spec = c.spec;
     const p = c.physics;
     if (spec.kind === 'plane' && spec.rocketPods) this.firePods(c, spec.rocketPods, dt, keys);
-    const t = spec.kind === 'car' ? spec.turret : spec.kind === 'plane' ? spec.gun : undefined;
+    const t = gunOf(spec);
     if (!t) return;
+    // A friend in the gunner's seat has it: it follows them, and they fire it.
+    if (t.gunner !== undefined && this.crewAim) {
+      c.turret = { ...this.crewAim };
+      c.reload = 0;
+      return;
+    }
     const aim = (c.turret ??= { yaw: t.yawCenter ?? 0, pitch: t.yawCenter ? t.elevation[0] / 2 : 0 });
     const b = p.body;
     let local: V3;
@@ -5139,7 +5204,10 @@ export class Simulation {
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));
-    } else if (this.mode === 'passenger') this.rideAlong();
+    } else if (this.mode === 'passenger') {
+      this.rideAlong();
+      this.manGun(dt, keys);
+    }
     // Seated in a car rolling into (or out of) a cargo hold: the walker isn't out to walk.
     else if (c && this.mode === c.id) this.walker.speed = 0;
     else if (this.grabbed) this.beHeld(dt);

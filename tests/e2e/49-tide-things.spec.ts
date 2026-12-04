@@ -1,6 +1,7 @@
 // The Tide Things, the story's second act (specs/49-the-tide-things.md): Dr. Patel sends you to
 // Frank, Frank's briefing brings the night, and from a plane with Frank aboard a glow is spotted;
-// on Tide Pools, Coach Sam sends you to Muir Beach to smash the eggs as scuttlers come ashore.
+// on Tide Pools, Coach Sam sends you to Muir Beach to smash the eggs as scuttlers come ashore;
+// Dee's Sea Pickle takes you out on Run the Bay at night, with Kai aboard, to sink the pod rafts.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, startPlaying } from './controls';
 
@@ -15,7 +16,7 @@ type Sim = {
 };
 
 /** Walks up to someone, talks with E, and takes the first choice each time until the talk ends. */
-async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach') {
+async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach' | 'mechanic') {
   await page.evaluate((id) => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;
     const c = story.map.characters[id];
@@ -124,5 +125,74 @@ test("Tide Pools: Coach Sam's talk brings out the eggs at Muir Beach and scuttle
   });
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('boat');
-  await expect(page.locator('#objective')).toHaveText(/To be continued: Dee has an idea for a boat/);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dee at the garage/);
+});
+
+test("Dee's Boat to Run the Bay: the Sea Pickle, night, Kai aboard, then the rafts and swimmers on the bay; three sunk move on", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'boat';
+  });
+  await advanceTime(page, 100);
+  // Kept back until Dee's talk.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('marina-0-seaPickle') === undefined)).toBe(true);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dee at the garage/);
+  await talkTo(page, 'mechanic');
+  await expect(page.locator('#objective')).toHaveText(/Take the Sea Pickle out at Schoonmaker Point Marina/);
+
+  // At her helm: Run the Bay, and night falls.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('marina-0-seaPickle', -1));
+    game.interact();
+  });
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('bay');
+  await expect(page.locator('#objective')).toHaveText(/Sink the pod rafts on Richardson Bay · 0 \/ 3/);
+  // Kai hops in from the dock.
+  await expect(page.locator('#aboard')).toContainText('Ranger Kai');
+  await advanceTime(page, 11_000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().daylight)).toBeLessThan(0.05);
+
+  // Out by the first raft: its pods on their mat, and swimmers coming.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const r = story.map.bay.rafts[0];
+    const e = game.entry('marina-0-seaPickle')!;
+    e.physics.place(game.world, r.x + 30, r.z, Math.PI / 2);
+    e.physics.body.wake();
+    game.center();
+  });
+  await advanceTime(page, 1000);
+  const out = await page.evaluate(() => {
+    const { monsters, app, story } = (window as unknown as { simulator: Sim }).simulator;
+    const r = story.map.bay.rafts[0];
+    const pods = monsters.monsters.filter((m) => m.kind === 'pod' && Math.hypot(m.x - r.x, m.z - r.z) < 8);
+    return {
+      pods: pods.length,
+      floating: pods.every((m) => m.y > 0),
+      swimmers: monsters.monsters.filter((m) => m.kind === 'swimmer').length,
+      drawn: [app.root.findByName('Pod raft 1') !== null, app.root.findByName('Nest pod') !== null, app.root.findByName('Swimmer') !== null],
+    };
+  });
+  expect(out).toEqual({ pods: 3, floating: true, swimmers: 2, drawn: [true, true, true] });
+
+  // The first raft's pods shot: sunk.
+  await page.evaluate(() => {
+    const { monsters, story } = (window as unknown as { simulator: Sim }).simulator;
+    const r = story.map.bay.rafts[0];
+    for (const m of monsters.monsters.filter((q) => q.kind === 'pod' && Math.hypot(q.x - r.x, q.z - r.z) < 8)) monsters.hit(m, 9999, { x: 0, z: 0 }, true, 'pistol');
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/· 1 \/ 3/);
+  // The rest: on to The Dive, and the night lets go.
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: Sim }).simulator;
+    for (const m of monsters.monsters.filter((q) => q.kind === 'pod')) monsters.hit(m, 9999, { x: 0, z: 0 }, true, 'pistol');
+  });
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('dive');
+  await expect(page.locator('#objective')).toHaveText(/To be continued: something glows under the water off Fort Baker/);
 });

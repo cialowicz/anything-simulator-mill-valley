@@ -65,6 +65,16 @@ const map: StoryMap = {
     ],
     wake: { x: -2400, z: 1800, yaw: 0 },
   },
+  // Run the Bay's rafts in a row, and Kai's spot on the dock by the Sea Pickle (id 'pickle').
+  bay: {
+    rafts: [
+      { x: -1500, z: -2500 },
+      { x: -800, z: -2500 },
+      { x: -100, z: -2500 },
+    ],
+    kai: { x: -1600, z: -2400, yaw: 0 },
+    pickle: 'pickle',
+  },
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -756,7 +766,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(loadProgress(storage)).toMatchObject({ step: 'glow', rallied: true, glows: [0, 2] });
     storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'glow', glows: [1, 7, 'x', 1] }));
     expect(loadProgress(storage).glows).toEqual([1]);
-    saveProgress(storage, { ...freshProgress(), step: 'boat', rallied: true, glows: [0, 1, 2] });
+    saveProgress(storage, { ...freshProgress(), step: 'bay', rallied: true, glows: [0, 1, 2] });
     expect(loadProgress(storage).glows).toBeUndefined();
     expect(loadProgress(storage).rallied).toBeUndefined();
   });
@@ -792,9 +802,9 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.progress.step).toBe('boat');
     expect(story.progress.eggs).toBeUndefined();
     expect(messages).toContain('The eggs are smashed! The scuttlers fled into the sea, toward the bay. You’ll need a boat…');
-    // Dee's Boat waits for the next phase.
-    expect(story.objective(game)).toEqual({ text: 'To be continued: Dee has an idea for a boat', target: null });
-    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    // Dee has the news now.
+    expect(story.objective(game).text).toBe('Talk to Dee at the garage');
+    expect(story.hasNews('mechanic')).toBe(true);
   });
 
   it("takes Kai along after Coach Sam's briefing, not before, and he goes home after", () => {
@@ -839,6 +849,85 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(loadProgress(storage).eggs).toEqual([1]);
     saveProgress(storage, { ...freshProgress(), step: 'boat', eggs: [0, 1, 2] });
     expect(loadProgress(storage).eggs).toBeUndefined();
+  });
+
+  const pickle = (x: number, z: number) => ({ id: 'pickle', model: 'seaPickle', x, z, yaw: 0 });
+
+  it("on Dee's Boat, Dee has news until her talk; then the Sea Pickle waits, and at its helm Run the Bay begins at night", () => {
+    const { game, story, messages } = setup('boat', [pickle(-1590, -2380)]);
+    expect(story.pickleReady).toBe(false);
+    run(game, 0.1);
+    expect(game.entry('pickle')).toBeUndefined();
+    expect(story.objective(game)).toMatchObject({ text: 'Talk to Dee at the garage', target: { x: map.characters.mechanic.x, z: map.characters.mechanic.z } });
+    expect(story.hasNews('mechanic')).toBe(true);
+    expect(story.conversation('mechanic').some((l) => /Sea Pickle/.test(l.text))).toBe(true);
+    story.finishTalk('mechanic', game);
+    expect(story.progress.rallied).toBe(true);
+    expect(story.hasNews('mechanic')).toBe(false);
+    expect(story.pickleReady).toBe(true);
+    run(game, 0.1);
+    const at = game.entry('pickle')!.physics.body.position;
+    expect(story.objective(game)).toMatchObject({ text: 'Take the Sea Pickle out at Schoonmaker Point Marina', target: { x: at.x, z: at.z, label: 'Sea Pickle' } });
+    expect(story.nightHeld).toBe(false);
+    Object.assign(game.walker, game.entryPoint('pickle', -1));
+    game.interact();
+    run(game, 0.1);
+    expect(story.progress.step).toBe('bay');
+    expect(messages).toContain("Dee: She's all yours! Run the bay tonight and sink those pod rafts. Kai's on the dock!");
+    expect(story.nightHeld).toBe(true);
+    // Hers for good, but not before the act gets to her.
+    story.progress.step = 'dive';
+    expect(story.pickleReady).toBe(true);
+    story.progress.step = 'pools';
+    expect(story.pickleReady).toBe(false);
+  });
+
+  it('on Run the Bay, Kai boards from the dock, the rafts are the objective, each sunk saved, and three move on to The Dive', () => {
+    const { game, story, monsters, messages, storage } = setup('bay', [pickle(-1590, -2380)]);
+    expect(story.placeOf('ranger')).toEqual(map.bay.kai);
+    Object.assign(game.walker, game.entryPoint('pickle', -1));
+    game.interact();
+    run(game, 0.2);
+    expect(story.kai.with).toBe(true);
+    expect(messages).toContain("Kai: Ready to run the bay! You drive, I'll watch the water.");
+    expect(story.objective(game)).toMatchObject({ text: 'Sink the pod rafts on Richardson Bay · 0 / 3', target: { x: -1500, z: -2500, label: 'Raft' } });
+    game.interact();
+    go(game, -1520, -2500);
+    run(game, 0.1);
+    const podsOf = (i: number) => monsters.monsters.filter((m) => m.kind === 'pod' && Math.hypot(m.x - map.bay.rafts[i].x, m.z - map.bay.rafts[i].z) < 10);
+    expect(podsOf(0)).toHaveLength(3);
+    for (const p of podsOf(0)) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.rafts).toEqual([0]);
+    expect(messages).toContain('Raft sunk · 1 / 3');
+    expect(loadProgress(storage)).toMatchObject({ step: 'bay', rafts: [0] });
+    expect(story.objective(game).text).toBe('Sink the pod rafts on Richardson Bay · 1 / 3');
+    for (const p of [...podsOf(1), ...podsOf(2)]) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.step).toBe('dive');
+    expect(messages).toContain('All three rafts sunk! Their last pods drifted off toward Fort Baker…');
+    expect(story.nightHeld).toBe(false);
+    expect(story.objective(game)).toEqual({ text: 'To be continued: something glows under the water off Fort Baker', target: null });
+    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    run(game, 0.1);
+    expect(story.kai.with).toBe(false);
+  });
+
+  it('on Run the Bay wakes you on the dock', () => {
+    const { game, story } = setup('bay');
+    expect(story.checkpoint(game)).toEqual({ ...map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back out on the bay!' });
+  });
+
+  it("keeps Dee's briefing on Dee's Boat and the rafts sunk on Run the Bay in a save", () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'boat', rallied: true });
+    expect(loadProgress(storage)).toMatchObject({ step: 'boat', rallied: true });
+    saveProgress(storage, { ...freshProgress(), step: 'bay', rafts: [2, 0] });
+    expect(loadProgress(storage)).toMatchObject({ step: 'bay', rafts: [2, 0] });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'bay', rafts: [1, 3, 'x'] }));
+    expect(loadProgress(storage).rafts).toEqual([1]);
+    saveProgress(storage, { ...freshProgress(), step: 'dive', rafts: [0, 1, 2] });
+    expect(loadProgress(storage).rafts).toBeUndefined();
   });
 
   it("lists the act's missions in the journal, and not the first act's end as one", () => {

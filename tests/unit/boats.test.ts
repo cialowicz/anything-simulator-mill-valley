@@ -41,8 +41,10 @@ const heelOf = (boat: Boat) => Math.abs(Math.asin(Math.max(-1, Math.min(1, boat.
 const flat = (boat: Boat) => Math.hypot(boat.body.velocity.x, boat.body.velocity.z);
 
 describe('the boats', () => {
-  it('are a bowrider, a speedboat, a jet ski, a sailboat and a cruiser', () => {
-    expect(all.map((s) => s.style).sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat', 'yacht']);
+  it('are a bowrider, a speedboat, a jet ski, a sailboat and a cruiser, and the Sea Pickle is an armed bowrider', () => {
+    expect([...new Set(all.map((s) => s.style))].sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat', 'yacht']);
+    expect(all.filter((s) => s.turret).map((s) => s.name)).toEqual(['Sea Pickle']);
+    expect(specs.seaPickle).toMatchObject({ style: 'runabout', turret: { weapon: 'lmg', gunner: 1 } });
     for (const s of all) {
       expect(s.kind).toBe('boat');
       expect(s.seats).toBeGreaterThan(0);

@@ -1096,7 +1096,8 @@ export function createHud(
     }
     // A crosshair for guns, a dot for the bat.
     const gunner = game.current?.spec;
-    const aimingTurret = Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id;
+    // At a turret's gun, yours or a friend's from the gunner's seat (specs/49-the-tide-things.md#dees-boat).
+    const aimingTurret = (Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id) || game.gunnerSeat !== null;
     if (((game.armory.current || game.aimingPower) && !game.binoculars && (game.mode === 'foot' || game.rider) && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       overlayDrawn = true;
       const cx = w / 2,

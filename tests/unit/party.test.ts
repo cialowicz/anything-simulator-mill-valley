@@ -115,4 +115,12 @@ describe("the party's Santa rescue", () => {
     expect(parseParty(at('pools', { eggs: [3] }))).toBeNull();
     expect(parseParty(at('glow', { eggs: [1] }))?.eggs).toBeUndefined();
   });
+  it("joins the rafts sunk on Run the Bay, and keeps Dee's briefing on Dee's Boat (specs/49-the-tide-things.md#run-the-bay)", () => {
+    expect(mergeProgress(at('boat', { rallied: true }), at('boat')).rallied).toBe(true);
+    expect(mergeProgress(at('bay', { rafts: [2] }), at('bay', { rafts: [0] })).rafts).toEqual([0, 2]);
+    expect(mergeProgress(at('bay', { rafts: [0, 1] }), at('dive'))).toEqual(at('dive'));
+    expect(parseParty(at('bay', { rafts: [1, 2] }))).toEqual(at('bay', { rafts: [1, 2] }));
+    expect(parseParty(at('bay', { rafts: [3] }))).toBeNull();
+    expect(parseParty(at('pools', { rafts: [1] }))?.rafts).toBeUndefined();
+  });
 });

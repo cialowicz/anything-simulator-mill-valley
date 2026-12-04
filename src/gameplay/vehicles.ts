@@ -117,6 +117,11 @@ export interface TurretSpec {
   yawCenter?: number;
   /** What turns it, heard as it slews: hydraulics or an electric drive (turned by hand unless set). */
   motor?: 'hydraulic' | 'electric';
+  /**
+   * The seat that mans it (the Sea Pickle's, beside the helm): in co-op a friend riding there aims
+   * and fires it, and the driver doesn't (specs/49-the-tide-things.md#dees-boat).
+   */
+  gunner?: number;
 }
 
 export interface PlaneSpec {
@@ -272,6 +277,8 @@ export interface BoatSpec {
   tandem?: boolean;
   /** The chase camera: meters back, and how high as a share of that. */
   chase?: { range: number; rise: number };
+  /** A gun on the deck that swings to where you look (the Sea Pickle's, specs/49-the-tide-things.md#dees-boat). */
+  turret?: TurretSpec;
 }
 
 export type BoatStyle = BoatSpec['style'];
@@ -280,7 +287,7 @@ const boatStyles: readonly BoatStyle[] = ['runabout', 'speedboat', 'jetski', 'sl
 export type VehicleSpec = CarSpec | PlaneSpec | BoatSpec;
 
 /** The weapon on a turret that swings to where you look: a car's or a gunship's, if it has one. */
-export const gunOf = (spec: VehicleSpec): TurretSpec | undefined => (spec.kind === 'car' ? spec.turret : spec.kind === 'plane' ? spec.gun : undefined);
+export const gunOf = (spec: VehicleSpec): TurretSpec | undefined => (spec.kind === 'plane' ? spec.gun : spec.turret);
 
 /** Half the vehicle's widest reach across: half a wingspan or rotor, or half a car's or boat's width. */
 export const spanOf = (spec: VehicleSpec) => (spec.kind === 'plane' ? spec.wingspan : spec.width);
@@ -1678,6 +1685,35 @@ export const specs = withoutPrototype({
     seats: 5,
     chase: { range: 11, rise: 0.24 },
   }),
+  // The Sea Pickle (specs/49-the-tide-things.md#dees-boat): Dee's bowrider for the bay, painted
+  // pickle green, with an M249 on a pintle at the bow, manned from the seat beside the helm.
+  seaPickle: boat({
+    style: 'runabout',
+    name: 'Sea Pickle',
+    paint: 0x7cb342,
+    trim: 0x2e5d1f,
+    length: 5.8,
+    width: 2.35,
+    height: 1.55,
+    depth: 1.05,
+    draft: 0.36,
+    keel: 0.45,
+    mass: 1380,
+    power: 110000,
+    topSpeed: 20,
+    planing: true,
+    drive: 'outboard',
+    turnRadius: 12,
+    cornering: 0.9,
+    bank: 12 * (Math.PI / 180),
+    runningTrim: 4 * (Math.PI / 180),
+    grip: 1,
+    cgHeight: 0.55,
+    eye: [0.55, 1.52, 0.58],
+    seats: 5,
+    chase: { range: 11, rise: 0.24 },
+    turret: { weapon: 'lmg', ring: [0, 0.95, -1.75], gun: [0, 0.5, 0], barrel: 1.05, slew: 3, elevation: [(-25 * Math.PI) / 180, (45 * Math.PI) / 180], gunner: 1 },
+  }),
   // A 38 ft offshore go-fast speedboat in the classic style: twin 750 hp big-block V8s on
   // sterndrives, past 100 mph.
   speedboat: boat({
@@ -1796,4 +1832,4 @@ export const specs = withoutPrototype({
 export type ModelId = keyof typeof specs;
 export const modelIds = Object.keys(specs) as ModelId[];
 /** The boats, in the order the spec lists them. */
-export const boatIds = ['runabout', 'speedboat', 'jetski', 'sloop', 'yacht'] as const satisfies readonly ModelId[];
+export const boatIds = ['runabout', 'seaPickle', 'speedboat', 'jetski', 'sloop', 'yacht'] as const satisfies readonly ModelId[];

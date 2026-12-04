@@ -175,6 +175,8 @@ export interface SeatPose {
   st?: PlayerStatus;
   of: string;
   seat: number;
+  /** Manning the vehicle's gun from the gunner's seat: its yaw from the hull and pitch, radians (specs/49-the-tide-things.md#dees-boat). */
+  tu?: [number, number];
   /** Where the seat is, for the map and the name tag. */
   x: number;
   y: number;
@@ -369,7 +371,8 @@ function parseKind(v: unknown): NetPose | null {
   if (o.k === 'seat') {
     if (typeof o.of !== 'string' || !/^[A-Za-z0-9-]{1,16}$/.test(o.of)) return null;
     if (!Number.isInteger(o.seat) || !within(o.seat, 1, 15)) return null;
-    return { k: 'seat', of: o.of, seat: o.seat as number, x: o.x, y: o.y, z: o.z, yaw };
+    if (o.tu !== undefined && !(Array.isArray(o.tu) && o.tu.length === 2 && within(o.tu[0], -7, 7) && within(o.tu[1], -2, 2))) return null;
+    return { k: 'seat', of: o.of, seat: o.seat as number, ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}), x: o.x, y: o.y, z: o.z, yaw };
   }
   return null;
 }
@@ -462,7 +465,14 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
   }
   if (a.k === 'seat' && b.k === 'seat') {
     if (a.of !== b.of || a.seat !== b.seat) return a;
-    return { ...(t < 0.5 ? a : b), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), yaw: lerpAngle(a.yaw, b.yaw, t) };
+    return {
+      ...(t < 0.5 ? a : b),
+      x: lerp(a.x, b.x, t),
+      y: lerp(a.y, b.y, t),
+      z: lerp(a.z, b.z, t),
+      yaw: lerpAngle(a.yaw, b.yaw, t),
+      ...(a.tu && b.tu ? { tu: [lerpAngle(a.tu[0], b.tu[0], t), lerp(a.tu[1], b.tu[1], t)] as [number, number] } : {}),
+    };
   }
   return a;
 }

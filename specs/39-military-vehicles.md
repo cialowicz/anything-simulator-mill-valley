@@ -33,6 +33,7 @@ Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md), with a fe
 - **A crosshair** marks the middle of the screen while you drive one, and the weapon panel shows the weapon (with **Reloading…** while the cannon reloads).
 - **The gunner's view.** Behind the vehicle (not in first person), the chase camera looks along your aim instead of at the vehicle: from behind and above, through a point 1.8 m over its roof, with the camera 3.4 m farther back than the vehicle is long. The crosshair's line of sight passes over the vehicle, which shows below it, so you can aim at things far away without the vehicle in the way. The look's pitch stops at 20° down and 34° up, as far as the view goes.
 - **Ammunition never runs out.**
+- **The gunner's seat.** A gun can be manned from a seat other than the driver's: the [Sea Pickle](49-the-tide-things.md#dees-boat)'s M249, from the seat beside the helm. In co-op a friend riding there aims it where they look and fires it with a click, from its muzzle, as the driver would; the turret follows their aim on the driver's screen (it's sent in their seat's pose) and the driver's clicks don't fire it. Alone, or with that seat empty, the driver aims and fires it as usual. Its gun dips to 25° down, to reach the water by the bow.
 
 | Weapon | Slew | Elevation | Fire | Damage | Range | Spread |
 | --- | --- | --- | --- | --- | --- | --- |

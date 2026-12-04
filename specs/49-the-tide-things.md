@@ -1,6 +1,6 @@
 # The Tide Things: the story's second act
 
-**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phases 1 (Sea Smell and Glow Watch) and 2 (Tide Pools) are built; what's later is marked *(not yet)*.
+**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phases 1 (Sea Smell and Glow Watch), 2 (Tide Pools) and 3 (Dee's Boat and Run the Bay) are built; what's later is marked *(not yet)*.
 
 The nest on Mt. Tamalpais was a seed. At the end of [the first act](22-story.md), Dr. Patel noticed that the last of its goo smells like the sea. Something out past the Golden Gate sent it, and it's still out there: the **Tide Mother**. She's starting a new nest under Richardson Bay, and on dark nights her brood comes ashore. The second act takes the story out of the hills and onto the coast, the bay and the air, with a job for each of the six that uses their skill, built for playing together, and a partner for anyone playing alone.
 
@@ -15,8 +15,8 @@ The act carries on in the same story save, after the first act's ending. **New s
 | 1 | **Sea Smell** | Talk to Dr. Patel at the library | |
 | 2 | **Glow Watch** | Talk to Pilot Frank at the airfield, then fly the coast at night and spot three green glows from the air | Pilot and spotter. Alone, Frank rides along |
 | 3 | **Tide Pools** | Coach Sam's kids found glowing eggs at Muir Beach: smash the clusters while **scuttlers** come out of the surf | Fight together. Alone, Kai comes along |
-| 4 | **Dee's Boat** | Dee builds the *Sea Pickle* at the Sausalito marina: a bowrider with a deck gun *(not yet)* | Driver and gunner |
-| 5 | **Run the Bay** | At night, clear three rafts of floating pods on Richardson Bay while **swimmers** leap at the boat *(not yet)* | Driver and gunner. Alone, Kai mans the gun |
+| 4 | **Dee's Boat** | Dee builds the *Sea Pickle* at the Sausalito marina: a bowrider with a deck gun | Driver and gunner |
+| 5 | **Run the Bay** | At night, clear three rafts of floating pods on Richardson Bay while **swimmers** leap at the boat | Driver and gunner. Alone, you drive and fire the gun, and Kai rides along with his rifle |
 | 6 | **The Dive** | Dive off Fort Baker following the glow, and pop three pods underwater, coming up for air *(not yet)* | Boat and diver. Alone, Dee holds the boat |
 | 7 | **The Tide Mother** | The finale, in three stages: she rises at the Sausalito waterfront, you chase her up the bay and shoot her glowing barnacles, then a last stand at the Mill Valley shore. Frank strafes from the air, Kai fights from the shore *(not yet)* | Everyone |
 | 8 | **Homecoming** | All six at Lytton Square; the *Sea Pickle* moored for good, and lanterns across the bay *(not yet)* | |
@@ -73,9 +73,41 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 
 **Co-op.** The clusters and scuttlers are the server's, out for everyone; each cluster smashed is smashed for the party, and the briefing heard is the party's.
 
-## Dee's Boat, and what's next
+## Dee's Boat
 
-*(Phase 3, not yet.)* Until it's built, Dee's Boat's objective reads `To be continued: Dee has an idea for a boat`, with no beacon, and nobody has a **!**.
+**The briefing.** Talk to Dee at the garage (she has the yellow **!**). She's been building a boat for the bay since Glow Watch: the *Sea Pickle*, a bowrider painted pickle green with a machine gun on a pintle at the bow, moored at Schoonmaker Point Marina in Sausalito. The end of her talk puts it there.
+
+**The *Sea Pickle*.** A bowrider (as the marina's, [watercraft](40-watercraft.md)) with an M249 machine gun on the bow (12 damage a round, as the Humvee's, [military vehicles](39-military-vehicles.md)). It waits at Schoonmaker Point Marina from Dee's briefing on, for good: until then it isn't there (it's kept back, as Mesozoic Mountain's Apache is). Its gun is fired as a turret's is: it swings to where you look, and the mouse button fires.
+
+- **The gunner's seat.** The seat beside the helm mans the gun. In co-op, a friend riding there aims and fires it from their screen, and the driver doesn't; with nobody there (or alone), the driver fires it while driving, as in the Humvee. The friend's aim turns the gun on everyone's screen, and their hits count as any player's do.
+
+**The objective** reads `Talk to Dee at the garage` until her briefing, then `Take the Sea Pickle out at Schoonmaker Point Marina`, its beacon on the boat. At its helm, Dee's Boat is done and Run the Bay begins: `Dee: She's all yours! Run the bay tonight and sink those pod rafts. Kai's on the dock!`
+
+## Run the Bay
+
+**Night.** Run the Bay holds the night from its start (see above): it falls as you take the *Sea Pickle* out, and the sun comes up when it's over.
+
+**The rafts.** Three rafts of floating pods in open water on Richardson Bay, at least 2.5 m deep and well away from the safe areas: off Strawberry Point in the north, in the middle of the bay, and off Sausalito in the south. A raft is a mat of dark goo about 8 m across with three glowing pods on it (each 120 health, as the nest's, [The Nest](22-story.md#the-nest-fight)). Popping all three sinks it: `Raft sunk · 1 / 3`, saved, so a raft sunk stays sunk. The rafts are out while anyone is within 600 m of one, and go with nobody within 900 m.
+
+**Swimmers.** While anyone is within 250 m of a raft still afloat, swimmers come up around it: two at a time, every 6 s, up to 6 at once, 40–60 m from the raft, coming for you. The first time: `Swimmers! Watch the water!`. A swimmer is a long eel of green goo with a fin and glowing eyes, swimming just under the surface:
+
+| | Health | Speed | Attack | Notes |
+| --- | --- | --- | --- | --- |
+| Swimmer | 40 | Swims at 6 m/s | Leaps at a boat it reaches, clawing 3% of its condition every 2 s; bites a swimmer for 6 | Only in water: the shore stops it as water stops the others. A boat going faster than 6 m/s outruns it. |
+
+**Kai rides along.** On Run the Bay, Ranger Kai waits on the dock beside the *Sea Pickle*, not at the grade, and gets in as you take her out (or any boat with a free seat within 30 m of him): `Kai: Ready to run the bay! You drive, I'll watch the water.` He shoots swimmers and pods within 45 m with his rifle, as on the climb. In co-op he rides with one player at a time.
+
+**Knocked out.** On Run the Bay, a knockout wakes you on the dock where Kai waited: `You come to on the dock at Schoonmaker Point. Back out on the bay!`.
+
+**The objective** reads `Sink the pod rafts on Richardson Bay · 1 / 3`, its beacon on the nearest raft afloat.
+
+**Done.** With all three sunk, the swimmers left dive and are gone, the story moves on to The Dive, `All three rafts sunk! Their last pods drifted off toward Fort Baker…`, and the sun comes up.
+
+**Co-op.** The rafts and swimmers are the server's, out for everyone; each raft sunk is sunk for the party, and Dee's briefing heard is the party's.
+
+## The Dive, and what's next
+
+*(Phase 4, not yet.)* Until it's built, The Dive's objective reads `To be continued: something glows under the water off Fort Baker`, with no beacon, and nobody has a **!**.
 
 ## The journal and the Activities tab
 
@@ -87,7 +119,7 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 | Check | Pass condition |
 | --- | --- |
 | The act begins (`story.test.ts`) | After the ending, the step stays on the first act's end until you're 350 m from the square, then moves to Sea Smell with the message, and Patel has news. Loading a finished story moves on at once. The Golden Pickle and the calmer hills stay. New story starts from the first act. |
-| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and the clusters smashed on Tide Pools only; both merge in co-op as sets. The briefing heard saves and merges on Glow Watch and Tide Pools. The party's step list is the story's. |
+| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and the clusters smashed on Tide Pools only; both merge in co-op as sets. The briefing heard saves and merges on Glow Watch, Tide Pools and Dee's Boat; the rafts sunk save and merge on Run the Bay. The party's step list is the story's. |
 | Sea Smell and the briefing (`story.test.ts`) | Talking to Patel on Sea Smell moves to Glow Watch. On Glow Watch the objective is Frank until his talk ends, then the glows, with the nearest not yet spotted as its target and the count. |
 | Spotting (`glow-watch.test.ts`, `story.test.ts`) | A glow is spotted only after the briefing, at least 30 m up and within 600 m across, once each, with the message and count; on the ground beside it, it isn't. With all three, the story moves to Tide Pools. |
 | Calls (`glow-watch.test.ts`) | The clock position is twelve straight ahead, three to the right, six behind and nine to the left. Calls come 3 s after you're in the air, then every 15 s, not over another message, not on the ground, and not before the briefing. They name the nearest glow not yet spotted, as Frank aboard or on the radio, and say "right below us" within 600 m. |
@@ -95,8 +127,13 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 | Tide Pools (`story.test.ts`) | On Tide Pools, Coach Sam has news until his talk; then the objective is the nearest cluster standing, with the count. A cluster smashed is saved and counted; with all three the story moves to Dee's Boat with the message. Kai rides along after the briefing, not before. A knockout wakes you by your car near the beach, or at Muir Beach. |
 | The fight (`story-world.test.ts`) | The clusters come out with someone within 400 m after the briefing, not before, and not those smashed; they go with nobody near. Scuttlers come out of the surf points with someone within 120 m, two at a time, every 5 s, never more than 6. Smashing a cluster says so and reports which; the last one sends the rest back to the sea and moves the story on. |
 | Scuttlers and clusters (`monsters.test.ts`) | A scuttler walks into and through water where a zombie turns back, and any hit flips it over. A cluster never moves or attacks, and the bat does double. |
+| Dee's Boat (`story.test.ts`) | Dee has news until her talk. The *Sea Pickle* is kept back until her briefing (and after it, for good); the objective then targets it; at its helm the story moves to Run the Bay with the message. |
+| Run the Bay (`story.test.ts`) | The night holds through Run the Bay. Kai waits on the dock and boards a boat there; the objective is the nearest raft afloat, with the count; a raft sunk is saved; with all three the story moves on to The Dive. A knockout wakes you on the dock. |
+| The rafts (`story-world.test.ts`) | The rafts come out for whoever is within 600 m, not those sunk, floating; they go with nobody within 900 m. Swimmers come for whoever is within 250 m: two every 6 s, six at most, around the raft. Popping a raft's three pods says so and reports which; the last moves the story on and the swimmers go. |
+| Swimmers (`monsters.test.ts`) | A swimmer swims to you through water but stops at the shore, stays at the surface, and claws a boat it reaches. |
+| The gunner's seat (`gunner.test.ts`) | In co-op, riding in the seat beside the helm of a boat with a gun, the mouse aims and fires it from the gun's muzzle, hitting what's in front; the driver's gun follows the gunner's aim and doesn't fire while they're there; with nobody there, the driver fires it. The aim travels in the seat's pose. |
 | Night (`park-night.test.ts`) | The story's night falls on Glow Watch after the briefing and holds; with the step moved on, dawn comes. |
-| Places (`mill-valley.test.ts`) | On the real map, the three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. The three clusters are on dry ground by the water, outside every safe area by 80 m, 12–40 m apart; each has a surf point in the water 30–50 m off; the wake-up spot is dry, open ground in the Muir Beach safe area within 300 m. |
+| Places (`mill-valley.test.ts`) | On the real map, the *Sea Pickle* is moored at Schoonmaker Point Marina, and Kai's spot is on its dock beside it; the three rafts are in water at least 2.5 m deep, 600 m apart or more, 300 m from every safe area and 60 m from every moored or anchored boat. The three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. The three clusters are on dry ground by the water, outside every safe area by 80 m, 12–40 m apart; each has a surf point in the water 30–50 m off; the wake-up spot is dry, open ground in the Muir Beach safe area within 300 m. |
 | Lines (`story.test.ts`) | Everyone has lines for every step of both acts. |
 | Activities (`activity-list.test.ts`) | The Tide Things row waits for the first act, then shows its mission and Continue. |
-| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. On Tide Pools, Coach Sam's talk brings out the clusters at Muir Beach and scuttlers from the surf; smashing the three moves the story to Dee's Boat. |
+| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. On Tide Pools, Coach Sam's talk brings out the clusters at Muir Beach and scuttlers from the surf; smashing the three moves the story to Dee's Boat. Dee's talk brings the *Sea Pickle*; at its helm night falls on Run the Bay, swimmers come, and sinking the three rafts moves on to The Dive. |

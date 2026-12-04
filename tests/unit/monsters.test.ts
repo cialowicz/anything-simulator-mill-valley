@@ -215,6 +215,37 @@ describe('each monster', () => {
     expect(s.health).toBe(29);
   });
 
+  it('swimmers swim to you through water at the surface, stop at the shore, and claw a boat they reach', () => {
+    // Sea level at the flat ground, so a swimmer at the surface is level with you.
+    const game = testGame({ waterLevel: 0 }, [{ id: 'skiff', model: 'runabout', x: 420, z: 0, yaw: 0 }]);
+    game.resume();
+    Object.assign(game.walker, { x: 300, z: 0 });
+    // The sea east of x = 340; you stand on the beach west of it.
+    const sea = new Monsters(game.world, (x) => (x > 340 ? 'water' : 'open'), { seed: 5, night: () => true, safe, groupsDay: 0, groupsNight: 0 });
+    game.monsters = sea;
+    const [s] = sea.addGroup('swimmer', 380, 0, 1);
+    s.state = 'chase';
+    expect(s.y).toBe(game.world.waterLevel - monsterRules.swim);
+    let closest = Infinity;
+    run(game, 20, () => {
+      expect(s.x).toBeGreaterThan(340);
+      closest = Math.min(closest, s.x);
+    });
+    // It came to the water's edge, as near as it could get.
+    expect(closest).toBeLessThan(346);
+    expect(s.y).toBe(game.world.waterLevel - monsterRules.swim);
+    // Out in a boat: it comes and claws it.
+    Object.assign(game.walker, game.entryPoint('skiff', -1));
+    game.interact();
+    expect(game.mode).toBe('skiff');
+    s.wary = 0;
+    s.state = 'chase';
+    const condition = game.entry('skiff')!.condition;
+    run(game, 25);
+    expect(dist(s, game.entry('skiff')!.physics.body.position)).toBeLessThan(5);
+    expect(game.entry('skiff')!.condition).toBeLessThan(condition);
+  });
+
   it('an egg cluster never moves or fights back, and the bat does double', () => {
     const { game, monsters } = setup();
     const [c] = monsters.addGroup('clutch', 302, 0, 1);

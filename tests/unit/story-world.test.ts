@@ -7,6 +7,7 @@ import { obstacleContact } from '../../src/physics/world';
 import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
 import { ambushLines, driveRules } from '../../src/gameplay/drives';
 import { poolRules } from '../../src/gameplay/tide-pools';
+import { bayRules } from '../../src/gameplay/run-the-bay';
 
 const map: StoryMap = {
   characters: {
@@ -65,6 +66,16 @@ const map: StoryMap = {
       { x: -2000, z: 2030 },
     ],
     wake: { x: -1900, z: 1800, yaw: 0 },
+  },
+  // Run the Bay's three rafts, far from everything else, and Kai's spot on the dock by the Sea Pickle.
+  bay: {
+    rafts: [
+      { x: 2500, z: -1500 },
+      { x: 2500, z: -800 },
+      { x: 2500, z: -100 },
+    ],
+    kai: { x: 2000, z: -1500, yaw: 0 },
+    pickle: 'pickle',
   },
   discoveries: [],
   acorns: [],
@@ -465,6 +476,88 @@ describe('Tide Pools (specs/49-the-tide-things.md#tide-pools)', () => {
   it('starts over clean', () => {
     const { world, monsters } = setup();
     world.step(0.1, 1, [by(10)], pools());
+    expect(monsters.monsters.length).toBeGreaterThan(0);
+    world.reset();
+    expect(monsters.monsters).toHaveLength(0);
+  });
+});
+
+describe('Run the Bay (specs/49-the-tide-things.md#run-the-bay)', () => {
+  const bay = (rafts: number[] = []): Progress => ({ ...freshProgress(), step: 'bay', ...(rafts.length ? { rafts } : {}) });
+  const raft = map.bay.rafts[0];
+  const by = (d: number) => ({ x: raft.x - d, z: raft.z });
+  const of = (monsters: Monsters, kind: string) => monsters.monsters.filter((m) => m.kind === kind && m.state !== 'defeated');
+  const water = () => testGame({}, []).world.waterLevel;
+
+  it('brings out the rafts afloat for whoever is near, their pods floating, and takes them away with nobody near', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(bayRules.appear + 50)], bay());
+    expect(of(monsters, 'pod')).toHaveLength(0);
+    world.step(0.1, 2, [far, by(bayRules.appear - 50)], bay([1]));
+    const pods = of(monsters, 'pod');
+    expect(pods).toHaveLength(6);
+    for (const p of pods) {
+      const near = map.bay.rafts.filter((r, i) => i !== 1 && Math.hypot(p.x - r.x, p.z - r.z) < bayRules.mat);
+      expect(near).toHaveLength(1);
+      expect(p.y).toBeCloseTo(water() + bayRules.float, 6);
+    }
+    world.step(0.1, 3, [by(bayRules.gone - 50)], bay([1]));
+    expect(of(monsters, 'pod')).toHaveLength(6);
+    world.step(0.1, 4, [far], bay([1]));
+    expect(monsters.monsters).toHaveLength(0);
+  });
+
+  it('sends swimmers up round a raft for whoever is within 250 m: two every 6 s, six at most', () => {
+    const { world, monsters } = setup();
+    expect(world.step(0.1, 1, [by(bayRules.near + 50)], bay())).toEqual([]);
+    expect(of(monsters, 'swimmer')).toHaveLength(0);
+    let news: string[] = [];
+    let t = 2;
+    const step = (seconds: number) => {
+      for (const end = t + seconds; t < end - 1e-9; t += 0.1) news = [...news, ...world.step(0.1, t, [by(30)], bay()).map((e) => e.news)];
+    };
+    step(0.1);
+    const first = of(monsters, 'swimmer');
+    expect(first).toHaveLength(bayRules.per);
+    expect(news).toEqual(['Swimmers! Watch the water!']);
+    for (const s of first) {
+      const d = Math.hypot(s.x - raft.x, s.z - raft.z);
+      expect(d).toBeGreaterThanOrEqual(bayRules.ring[0] - 1e-6);
+      expect(d).toBeLessThanOrEqual(bayRules.ring[1] + 1e-6);
+      expect(s.state).toBe('chase');
+    }
+    step(bayRules.every - 0.3);
+    expect(of(monsters, 'swimmer')).toHaveLength(2);
+    step(0.4);
+    expect(of(monsters, 'swimmer')).toHaveLength(4);
+    step(60);
+    expect(of(monsters, 'swimmer')).toHaveLength(bayRules.most);
+    expect(news).toEqual(['Swimmers! Watch the water!']);
+  });
+
+  it("says which raft is sunk, and the last sends the swimmers down and moves on to The Dive", () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(30)], bay());
+    const podsOf = (i: number) => monsters.monsters.filter((m) => m.kind === 'pod' && Math.hypot(m.x - map.bay.rafts[i].x, m.z - map.bay.rafts[i].z) < bayRules.mat);
+    const [p1, ...rest1] = podsOf(1);
+    monsters.hit(p1, 9999, { x: 0, z: 0 }, false);
+    // Two pods still afloat on it: not sunk yet.
+    expect(world.step(0.1, 2, [by(30)], bay())).toEqual([]);
+    for (const p of rest1) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 3, [by(30)], bay())).toEqual([{ news: 'Raft sunk · 1 / 3', sunk: 1 }]);
+    for (const p of podsOf(0)) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 4, [by(30)], bay([1]))).toEqual([{ news: 'Raft sunk · 2 / 3', sunk: 0 }]);
+    expect(of(monsters, 'swimmer').length).toBeGreaterThan(0);
+    for (const p of podsOf(2)) monsters.hit(p, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 5, [by(30)], bay([0, 1]))).toEqual([{ news: 'All three rafts sunk! Their last pods drifted off toward Fort Baker…', sunk: 2, advance: 'dive' }]);
+    expect(of(monsters, 'swimmer')).toHaveLength(0);
+    world.step(0.1, 6, [by(30)], { ...freshProgress(), step: 'dive' });
+    expect(of(monsters, 'pod')).toHaveLength(0);
+  });
+
+  it('starts over clean', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(30)], bay());
     expect(monsters.monsters.length).toBeGreaterThan(0);
     world.reset();
     expect(monsters.monsters).toHaveLength(0);

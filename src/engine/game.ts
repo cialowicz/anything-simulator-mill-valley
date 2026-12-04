@@ -833,7 +833,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const spec = game.current?.spec;
       const turret = Boolean(spec && gunOf(spec)) && game.mode === game.current?.id;
       const riding = Boolean(game.armory.current && game.rider);
-      game.aimRay = game.mode === 'foot' || turret || riding ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
+      game.aimRay = game.mode === 'foot' || turret || riding || game.gunnerSeat ? { origin: new V3(eyePos.x, eyePos.y, eyePos.z), dir: new V3(look.x, look.y, look.z) } : null;
       // What you can see decides when left vehicles go home.
       const flat = Math.hypot(look.x, look.z) || 1;
       game.eye = { x: eyePos.x, y: eyePos.y, z: eyePos.z, dx: look.x / flat, dz: look.z / flat };
@@ -939,6 +939,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280);
     // Others in the town, and where you are for them, 15 times a second.
     remotes.update(dt, camera.getPosition());
+    // A friend in your gunner's seat aims your gun (specs/49-the-tide-things.md#dees-boat).
+    const gunner = game.current && game.mode === game.current.id ? gunOf(game.current.spec)?.gunner : undefined;
+    const crew = gunner !== undefined ? remotes.crew.find((c) => c.seat === gunner) : undefined;
+    game.crewAim = crew ? { yaw: crew.tu[0], pitch: crew.tu[1] } : null;
     game.refreshRide();
     multiplayer.sendPose(dt);
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;

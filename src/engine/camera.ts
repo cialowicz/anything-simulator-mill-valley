@@ -295,7 +295,7 @@ export class CameraRig {
     // Chase camera: swing in behind the car's heading, a little lazily.
     this.chaseYaw = angleLerp(this.chaseYaw, Math.atan2(-forward.x, -forward.z), 1 - Math.exp(-dt * 3.5));
     const yaw = this.chaseYaw + sim.lookYaw;
-    if (spec.kind === 'car' && spec.turret) {
+    if (spec.turret) {
       // At a turret's gun: look along the aim over the top, the crosshair clear of the vehicle.
       const view = gunnerChase(spec, yaw, pitch);
       const sight = new Vec3(base.x, base.y + spec.height + gunnerView.above, base.z);

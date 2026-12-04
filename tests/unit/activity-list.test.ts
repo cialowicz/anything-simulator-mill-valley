@@ -229,7 +229,7 @@ describe('the statuses', () => {
 });
 
 describe('the story’s Continue', () => {
-  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot' };
+  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot', boat: 'mechanic' };
 
   it('leads beside the person to talk to, or near a field mission’s goal', () => {
     const { row, story, you } = setUp();

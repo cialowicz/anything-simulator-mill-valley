@@ -78,7 +78,11 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 /** The pose this device sends: on foot, or the vehicle you're in as your screen draws it. */
 export function localPose(game: Simulation, drawn: (id: string) => { position: Vec3; rotation: Quat } | null, hold: Hold | undefined): NetPose | null {
   const seat = game.mode === 'passenger' ? game.passenger : null;
-  if (seat) return { k: 'seat', of: seat.driver, seat: seat.seat, x: seat.eye.x, y: seat.eye.y, z: seat.eye.z, yaw: game.walker.yaw };
+  if (seat) {
+    // At a friend's gun, where you aim it (specs/49-the-tide-things.md#dees-boat).
+    const tu = game.gunnerAim ? { tu: [r2(game.gunnerAim.yaw), r2(game.gunnerAim.pitch)] as [number, number] } : {};
+    return { k: 'seat', of: seat.driver, seat: seat.seat, ...tu, x: seat.eye.x, y: seat.eye.y, z: seat.eye.z, yaw: game.walker.yaw };
+  }
   const e = game.current;
   if (e) {
     const pose = vehiclePose(game, e, drawn);
@@ -510,6 +514,8 @@ export class RemotePlayers implements Rides {
   onBitten?: (pose: FootPose, look: PersonLook) => void;
   private readonly bitten = new Set<string>();
   private riders = new Set<string>();
+  /** Friends riding with you who aim a gun from their seat, and where (specs/49-the-tide-things.md#dees-boat). */
+  crew: { seat: number; tu: [number, number] }[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -564,10 +570,15 @@ export class RemotePlayers implements Rides {
     const time = client.drawTime();
     // The driver hears when someone climbs into their vehicle.
     const riders = new Set<string>();
+    const crew: { seat: number; tu: [number, number] }[] = [];
     for (const player of present) {
       const pose = client.tracks.get(player.id)?.sample(time);
-      if (pose?.k === 'seat' && pose.of === client.id && this.own()) riders.add(player.id);
+      if (pose?.k === 'seat' && pose.of === client.id && this.own()) {
+        riders.add(player.id);
+        if (pose.tu) crew.push({ seat: pose.seat, tu: pose.tu });
+      }
     }
+    this.crew = crew;
     for (const id of riders) if (!this.riders.has(id)) this.onBoard(client.view.players.find((p) => p.id === id)?.name ?? 'Someone');
     this.riders = riders;
     for (const player of present) {

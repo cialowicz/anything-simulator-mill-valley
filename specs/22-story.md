@@ -111,7 +111,7 @@ The objective shows its health (`Destroy the nest · 62%`) once it's open. In co
 
 ### Ranger Kai rides along
 
-- During The Nest (and again on the second act's [Tide Pools](49-the-tide-things.md#tide-pools)), Kai comes with you. He gets in when you drive a vehicle with a free seat within 30 m of where he stands at the foot of the grade, with a message (`Kai: I'm coming with you. I'll ride shotgun!`), and stays with you until the mission ends: in co-op, with whoever drove up first.
+- During The Nest (and again on the second act's [Tide Pools](49-the-tide-things.md#tide-pools) and [Run the Bay](49-the-tide-things.md#run-the-bay), where he waits on the dock and boards a boat), Kai comes with you. He gets in when you drive a vehicle with a free seat within 30 m of where he stands at the foot of the grade, with a message (`Kai: I'm coming with you. I'll ride shotgun!`), and stays with you until the mission ends: in co-op, with whoever drove up first.
 - While he's with you, he isn't standing at the foot of the grade, on any device, and the HUD lists him aboard.
 - He shoots monsters within 45 m out of the window of the vehicle you're in, or of the one you last drove while it's fit and within 60 m of you (he waits in it while you're on foot): one shot every 0.9 s, hitting 85% of the time, for 25 as a rifle does. His hits count on the server in co-op. Others see and hear his shots.
 - If the vehicle he's waiting in is wrecked, he gets into the next one you drive. Once The Nest (or Tide Pools) is over, or the story is reset, or co-op ends, he's back at his place.

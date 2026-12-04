@@ -18,14 +18,15 @@ export interface Marina {
 }
 
 /** A latitude and longitude in map meters, as the map build projects them (scripts/map-area.mjs). */
-function at(lat: number, lon: number): Point {
+export function at(lat: number, lon: number): Point {
   const rad = Math.PI / 180;
   const origin = { lat: 37.90649, lon: -122.54801 };
   return { x: (lon - origin.lon) * rad * 6378137 * Math.cos(origin.lat * rad), z: -(lat - origin.lat) * rad * 6378137 };
 }
 
 export const marinas: Marina[] = [
-  { name: 'Schoonmaker Point Marina', anchor: at(37.86326, -122.49014), boats: ['runabout', 'jetski', 'sloop'] },
+  // With Dee's Sea Pickle, kept back until she's built it (specs/49-the-tide-things.md#dees-boat).
+  { name: 'Schoonmaker Point Marina', anchor: at(37.86326, -122.49014), boats: ['runabout', 'seaPickle', 'jetski', 'sloop'] },
   { name: 'Clipper Yacht Harbor', anchor: at(37.87004, -122.49887), boats: ['yacht', 'sloop'] },
   { name: 'Richardson Bay Marina', anchor: at(37.8757, -122.50504), boats: ['runabout', 'speedboat', 'jetski'] },
   { name: 'Sausalito Yacht Club', anchor: at(37.85663, -122.47825), boats: ['sloop', 'yacht'] },

@@ -219,6 +219,19 @@ function pickleModel() {
 }
 
 /** A chunky exclamation mark, 0.6 m tall, standing on y = 0. */
+/** A raft on Run the Bay: a flat mat of dark goo, kelp trailing off its edge. */
+function raftModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 4.2, 0.18, 3.8, { bottom: 0x10291a, top: 0x2f5e36 }, 10);
+  for (let k = 0; k < 9; k++) {
+    const t = (k / 9) * Math.PI * 2 + 0.3;
+    const r = 3.6 + (k % 3) * 0.5;
+    m.blob(Math.cos(t) * r, 0.04, Math.sin(t) * r, 0.9, 0.08, 0.5, 0x4d6b2a, 5);
+  }
+  for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.7) * 1.6, 0.14, Math.sin(k * 1.7) * 1.4, 0.5, 0.1, 0.5, { bottom: 0x2a7a3c, top: 0x7fe08a }, 5);
+  return m;
+}
+
 /** A green glow on a beach (specs/49-the-tide-things.md#glow-watch): a cluster of eggs half sunk in the sand. */
 function eggsModel() {
   const m = new MeshData();
@@ -275,6 +288,8 @@ export class StoryRenderer {
   private pools: Entity[] = [];
   /** The second act's green glows on the beaches, each its eggs with a column of light over them. */
   private glows: ({ eggs: Entity; beam: Entity } | null)[] = [];
+  /** Run the Bay's rafts afloat: mats of goo and kelp the pods sit on (specs/49-the-tide-things.md#run-the-bay). */
+  private rafts: (Entity | null)[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -413,6 +428,26 @@ export class StoryRenderer {
     });
   }
 
+  /** Run the Bay's rafts not yet sunk, bobbing on the water. */
+  private bay(near: (q: { x: number; z: number }, range: number) => boolean) {
+    const p = this.story.progress;
+    this.story.map.bay.rafts.forEach((r, i) => {
+      const show = p.step === 'bay' && !p.rafts?.includes(i) && near(r, 2500);
+      let e = this.rafts[i] ?? null;
+      if (show && !e) {
+        e = meshEntity(this.app.graphicsDevice, `Pod raft ${i + 1}`, this.mesh('pod-raft', raftModel), { castShadows: false });
+        this.app.root.addChild(e);
+        this.rafts[i] = e;
+      } else if (!show && e) {
+        e.destroy();
+        this.rafts[i] = e = null;
+      }
+      if (!e) return;
+      e.setPosition(r.x, this.world.waterLevel + 0.08 + Math.sin(this.time * 1.1 + i) * 0.05, r.z);
+      e.setEulerAngles(Math.sin(this.time * 0.9 + i) * 1.5, i * 40, Math.cos(this.time * 0.7 + i) * 1.5);
+    });
+  }
+
   /** Entity `i` of a pool, made the first time it's wanted; the rest hidden. */
   private pooled(list: Entity[], count: number, make: () => Entity) {
     while (list.length < count) {
@@ -467,6 +502,7 @@ export class StoryRenderer {
     this.climb(near);
     this.clues(near);
     this.coast(near, camera);
+    this.bay(near);
     for (const id of characterIds) {
       // At their place, or gathered round Rosa for the ending.
       const c = this.story.placeOf(id);

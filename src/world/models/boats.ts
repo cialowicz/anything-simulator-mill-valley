@@ -164,7 +164,25 @@ function bowrider(spec: BoatSpec): VehicleModel {
     wheels: [],
     lamps: navLights(spec, shape, 0.12),
     seat: [0.55, floor + 0.36, 0.6],
+    ...(spec.turret ? { turret: deckGun(spec.turret) } : {}),
   };
+}
+
+/** A machine gun on a pintle on the deck (the Sea Pickle's, specs/49-the-tide-things.md#dees-boat), its post on the ring. */
+function deckGun(t: NonNullable<BoatSpec['turret']>): NonNullable<VehicleModel['turret']> {
+  const dark = 0x2b2d2a,
+    steel = 0x6d7276;
+  const turret = new MeshData();
+  turret.cylinder([0, 0, 0], [0, 0.06, 0], 0.22, 0.22, 8, steel);
+  turret.cylinder([0, 0.06, 0], [0, t.gun[1] - 0.04, 0], 0.05, 0.045, 6, steel);
+  // A small shield in front of the gunner.
+  turret.box(0, t.gun[1] + 0.02, -0.28, 0.42, 0.26, 0.03, 0x4c6b2c);
+  const gun = new MeshData();
+  gun.box(0, 0, 0.12, 0.11, 0.13, 0.4, dark);
+  gun.box(0.1, -0.06, 0.1, 0.09, 0.12, 0.15, 0x3f4a2a);
+  gun.box(0, -0.1, 0.32, 0.05, 0.12, 0.12, dark);
+  gun.cylinder([0, 0.02, -0.08], [0, 0.02, -t.barrel], 0.025, 0.022, 6, dark);
+  return { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } };
 }
 
 /** A deck laid over the hull from `z0` to `z1`, gunwale to gunwale, crowned up the middle. */
