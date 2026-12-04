@@ -314,6 +314,43 @@ dl.controls dd {
 .telemetry strong {
   font-size: 1.65rem;
 }
+/* The wind dial (specs/40-watercraft.md#sailing): a column of its own beside the speed while sailing. */
+.telemetry.sailing {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.9rem;
+}
+.telemetry > :not(.wind-dial) {
+  grid-column: 1;
+}
+.wind-dial {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 3.4rem;
+  height: 3.4rem;
+}
+.telemetry:not(.sailing) .wind-dial {
+  display: none;
+}
+.wind-dial .ring {
+  fill: #f9fde30d;
+  stroke: #f9fde355;
+  stroke-width: 2;
+}
+.wind-dial .no-go {
+  fill: #ff8a7a26;
+}
+.wind-dial .hull {
+  fill: #f9fde38c;
+}
+/* On a touch screen it fits the panel's two lines, so the panel's height stays put. */
+body.touch-play .telemetry.sailing {
+  column-gap: 0.4rem;
+}
+body.touch-play .wind-dial {
+  width: 2rem;
+  height: 2rem;
+}
 #keys,
 #prompt {
   position: absolute;

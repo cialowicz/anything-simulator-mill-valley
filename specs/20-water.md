@@ -16,6 +16,7 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 | Stormy | 16 m/s | Heavy | Dark and gray, with closer fog |
 
 - The wind blows mostly from the west, swinging slowly through 60°.
+- Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).
 - Rain falls as streaks around the camera, patters on the water as ripples, and sounds like rain.
 
 ## Waves

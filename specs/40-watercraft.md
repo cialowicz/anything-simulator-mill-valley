@@ -60,8 +60,8 @@ The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its ow
 
 | Apparent wind off the bow | Point of sail | Drive (share of the sail's force) | Heeling force |
 | --- | --- | --- | --- |
-| Under 35° | In irons: the sails luff | 0 | 0 |
-| 35°–55° | Close-hauled | Rising from 0.3 to 0.8 | 1.0 to 0.9 |
+| Under 28° | In irons: the sails luff | 0 | 0 |
+| 28°–55° | Close-hauled | Rising from 0.3 (0.6 at 40°) to 0.8 | 1.0 to 0.9 |
 | 55°–80° | Close reach | 0.8 to 1.0 | Falling from 0.9 |
 | 80°–110° | Beam reach: fastest | 1.0 to 0.95 | 0.6 to 0.35 |
 | 110°–150° | Broad reach | Falling to 0.8 | Falling to 0.1 |
@@ -70,8 +70,27 @@ The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its ow
   The sail's force is `½·ρair·A·Cwind·Va²`, times the sail power. Drive pushes the boat forward. The heeling force pushes it sideways at the sail's center of effort, 4.6 m up, so it heels, and the keel resists the leeway.
 - **Heeling.** The keel's ballast rights the boat. Past 22° of heel, the sails ease themselves over the next 12°, the way a crew lets the sheets out in a gust, so the boat never heels much past 30°.
 - **The boom** swings out to leeward with the wind: about 10° close-hauled, 45° on a reach and 80° running. With the sail let out to 0%, or in irons, it swings loose and flaps.
-- **Hull speed.** Its resistance climbs steeply past its hull speed, so it sails at 1–1.5 m/s in clear weather, near hull speed in a breeze, and a little past it in a storm.
-- **The HUD** shows the sail power, the point of sail, and the true wind's speed and direction: **Sail 60% · Beam reach · Wind 13 mph from the W**.
+- **Hull speed.** A displacement hull's wave-making builds slowly at first and then climbs steeply. It goes as the 8th power of the speed below hull speed, `0.4·√(g·L)` (3.4 m/s, 7.6 mph), where it is 2.5% of the boat's weight, and as the 6th power past it. Its skin friction is `0.0017·u²` of its weight, with a little more at a crawl (`0.001·u`). So it sails much like a real 24-footer:
+
+| True wind | Close-hauled (45° true) | Beam reach (90°) | Running (180°) |
+| --- | --- | --- | --- |
+| 4.5 mph (clear) | | 2.5–3.5 mph | |
+| 13 mph (a breeze) | 4–6 mph | 6–7.5 mph | 4.5–6.5 mph |
+| 23 mph (windy) | 6–8 mph | 7.5–9.5 mph | 6–8 mph |
+
+  Close-hauled in 23 mph of wind, about 8 mph is the most it can do. Hull speed holds it back, not the wind. Like a real boat, it points up to about 28° off the apparent wind, which is 40–45° off the true wind.
+- **The HUD** shows the sail power, the point of sail, and the true wind's speed and direction: **Sail 60% · Beam reach · Wind 13 mph from the W**. It adds **Gusting** while a gust blows more than 15% over the wind, and **Squall** while a squall is in.
+- **The wind dial** sits beside the speed while you sail. It's a ring with the bow at the top, and a faint wedge marks the 45° either side of the bow you can't sail into. An arrow across it points the way the wind is blowing over the boat. Its length grows with the wind, from 30% of the ring's width in a calm to all of it at 20 m/s (45 mph), so it stretches in a gust and lunges in a squall. It shows the wind you feel, gusts and shifts included.
+
+### Sailing weather
+
+Aboard a sailboat, at the helm or on deck, the weather turns livelier for you. It comes in over 20 s and fades over 30 s once you've left the boat. It's yours alone, like a plow run's snowstorm. In multiplayer the gusts, shifts and squalls follow the lobby's shared clock, so two sailors feel the same ones.
+
+- **A sailing breeze.** The wind never drops below 5 m/s (11 mph), so a clear day still sails. The waves build with it.
+- **Gusts and lulls.** The wind's speed swings by up to 30% either way, over a few seconds to half a minute.
+- **Shifts.** The wind's direction swings up to 15° either way, over a minute or two, so a course that was close-hauled can lift or head you.
+- **Squalls.** In about half of all 3-minute spells, a squall blows through for 50 s. It builds over 8 s and dies away over the last 20 s. At its height the wind is half again as strong, at least 12 m/s (27 mph), and veers 20°. The waves build with it.
+- The wind you feel never tops 20 m/s (45 mph). Gusts and shifts move only the sail, the dial and the HUD's wind, not the waves.
 
 ## Riding
 
@@ -138,7 +157,8 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Speedboat | It's the fastest boat on the water, past 100 mph (44.7 m/s) within 60 s flat out. It banks at least 8° into a full-speed turn. |
 | Jet ski | It banks at least 15° into a full-speed turn. Sliding sideways, it sheds less of that speed per second than the bowrider. |
 | Aground | A boat driven at a beach stops on it. On the sand, full throttle doesn't move it. |
-| Sailing | With 6 m/s of wind from abeam, 100% sail drives the sailboat past 2 m/s within 60 s. Pointing 20° off the wind, it gets no drive and drifts back. With 0% sail, it gets no drive. It sails faster on a reach than close-hauled. In 16 m/s of wind it heels less than 35°. |
+| Sailing | With 6 m/s of wind from abeam, 100% sail drives the sailboat past 2 m/s within 60 s. Pointing 20° off the wind, it gets no drive and drifts back. With 0% sail, it gets no drive. It sails faster on a reach than close-hauled. In 16 m/s of wind it heels less than 35°. Held on course for 90 s, it sails within the hull speed table's ranges. |
+| Sailing weather (`sailing-wind.test.ts`, `weather.test.ts`) | With none of it, the wind is the weather's. Aboard, a 2 m/s day blows at least 5 m/s. Over 10 minutes the gusts swing the wind at least 20% and never more than 30% either way, averaging within 5% of it. The shifts swing at least 10° and never more than 15°. Squalls blow in about half the 3-minute spells (between 30% and 70% over an hour), each building over 8 s and gone after 50 s. They are the same for the same clock. The wind felt never tops 20 m/s. The dial points the way the wind blows relative to the bow, and is longer in more wind, 30% to 100%. |
 | Outboard | Holding Space on a calm day, the sailboat motors at 2–3 m/s. |
 | Docks | Every moored boat and floatplane starts clear of every solid dock. At each marina the map has water for, a dock runs from dry land out over water at least as deep as its deepest boat's draft plus 0.3 m. Every boat on it floats there, clear of the dock, the shore and each other, bow toward open water. |
 | Fleet | The map's layout includes each boat model at least once. Every marina with a dock, but Ayala Cove's, is a fast-travel place, with a boat within 40 m of where you arrive. |
@@ -147,4 +167,4 @@ These checks are unit tests in `tests/unit/boats.test.ts`, `tests/unit/marinas.t
 | Models | Each boat's model is as long and wide as its spec, its keel reaching down to the spec's, under 2,500 triangles, with the skipper's seat under the eye. The sailboat's mainsail swings about its mast and its jib about its tack. |
 | Touch | A powerboat has no Brake button; the sailboat's Space button is **Motor**; a capsized boat shows **Upright** (`tests/unit/touch-layout.test.ts`). |
 | Sounds | Each boat's engine is one of the engine model's profiles. Flat out, none of them reaches the rev limiter. The speedboat's is a twin: it fires twice as often as one V8 at the same revs. At idle its firings vary in strength at least three times as much as near its redline, and at full throttle it's louder near the redline than just off idle. Its revs rise with the throttle at a standstill. Water hiss grows with speed. Luffing sails make a flapping sound. |
-| In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. Stopped out on the water, **E** stands you on the deck. The bowrider leaves a wake: wake sources trail behind it, and the water there is raised. At Richardson Bay Marina, the speedboat idles on its recorded V8, and **W** takes it past 15 m/s and onto the plane in 6 s, running bow up, on its modeled engine. The sailboat shows its sail power and the wind on the HUD. |
+| In the browser (e2e, `tests/e2e/40-watercraft.spec.ts`) | Fast-travel to a marina, walk to the bowrider and get in. **W** speeds it up across the water, and the HUD shows its speed. **E** at speed drops you in the water, swimming. Stopped out on the water, **E** stands you on the deck. The bowrider leaves a wake: wake sources trail behind it, and the water there is raised. At Richardson Bay Marina, the speedboat idles on its recorded V8, and **W** takes it past 15 m/s and onto the plane in 6 s, running bow up, on its modeled engine. The sailboat shows its sail power and the wind on the HUD, and the wind dial: its arrow points the way the wind blows relative to the bow, and is longer in Stormy weather than Clear. |

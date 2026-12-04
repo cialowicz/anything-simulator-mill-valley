@@ -336,6 +336,7 @@
   - [Mesozoic Mountain's directions](specs/45-mesozoic-mountain.md#directions): the ranger post is the objective before the story, each step is named on the sign and objective, and orange arrows lie on the road ahead of you while you drive to it.
   - [Bailing out](specs/08-player-and-carjacking.md#getting-out-at-speed) or being thrown off a bike or horse is always a rag doll (the tuck and roll rolled on to the bottom of a hill), the tumble ends within 4 s even on a steep slope, and a move key gets you up once it has slowed.
   - [The loading bar](specs/41-menus.md#loading) sits at the top of the start menu, above the title, so it shows without scrolling; paused, its line is hidden.
+  - [Sailing weather and the wind dial](specs/40-watercraft.md#sailing-weather): aboard a sailboat the wind turns lively for you, with a sailing breeze, gusts, shifts and squalls, and a dial beside the speed points the way it blows over the bow, longer in more wind. The sailboat now sails like a real 24-footer: it had crawled in light air, under half a real boat's speed in a breeze, and couldn't point closer than 45° to the true wind.
 
 ## In progress
 

@@ -408,6 +408,33 @@ describe('sailing', () => {
     expect(boat.body.up.y).toBeGreaterThan(0.8);
   });
 
+  it("sails like a real 24-footer, held on course: the hull speed table's ranges", () => {
+    const mph = 1 / 2.23694;
+    /** True wind mph, true wind angle off the bow (°), and the range of speeds (mph) it should reach. */
+    const table: [number, number, number, number][] = [
+      [4.5, 90, 2.5, 3.5],
+      [13, 45, 4, 6],
+      [13, 90, 6, 7.5],
+      [13, 180, 4.5, 6.5],
+      [23, 45, 6, 8],
+      [23, 90, 7.5, 9.5],
+      [23, 180, 6, 8],
+    ];
+    for (const [wind, offBow, lo, hi] of table) {
+      const { boat, world } = afloat(sloop);
+      const from = new V3(Math.sin(offBow * rad), 0, -Math.cos(offBow * rad));
+      boat.windAt = () => ({ x: -from.x * wind * mph, z: -from.z * wind * mph });
+      // A helmsman holding it heading north, as a player steers.
+      run(boat, world, 90, { sail: 1 }, () => {
+        const f = boat.body.forward;
+        boat.controls.steer = Math.max(-1, Math.min(1, -4 * Math.atan2(f.x, -f.z) + boat.body.angular.y));
+      });
+      const speed = boat.speed / mph;
+      expect(speed, `${wind} mph at ${offBow}°`).toBeGreaterThan(lo);
+      expect(speed, `${wind} mph at ${offBow}°`).toBeLessThan(hi);
+    }
+  });
+
   it('motors at 2–3 m/s on its outboard with Space held, on a calm day', () => {
     const { boat, world } = afloat(sloop);
     run(boat, world, 60, { motor: true, sail: 0 });
