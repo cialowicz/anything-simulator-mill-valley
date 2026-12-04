@@ -324,6 +324,54 @@ const hunter = (page: Page) =>
     return d ? { id: d.id, state: d.state as string, over: d.struck } : null;
   });
 
+test('the island story shows the way: the ranger post first, then each stop by name, with arrows on the road', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Before the story, on the island, the objective is the ranger post, not the town's story.
+  await stand(page, 9975, 4330, Math.PI);
+  await expect(page.locator('#objective')).toHaveText('Start the island story at the ranger post');
+  await expect(page.locator('#record')).toContainText('Ranger post');
+  await stand(page, 9983, 4308.2, Math.PI);
+  await press(page);
+  await expect(page.locator('#objective')).toContainText('Opening night');
+  // In a tour car, the first stop is named, and arrows lie on the road ahead along the route.
+  const arrows = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Sim }).simulator;
+      const e = app.root.findByName('Story route arrows') as import('playcanvas').Entity | null;
+      return e?.render?.meshInstances[0]?.mesh?.vertexBuffer?.numVertices ?? 0;
+    });
+  expect(await arrows()).toBe(0);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('park-tour-0', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
+    game.interact();
+  });
+  await advanceTime(page, 1000);
+  await expect(page.locator('#mode')).not.toHaveText('On foot');
+  await expect(page.locator('#record')).toContainText('Triceratops Flats');
+  await expect(page.locator('#direction')).toBeVisible();
+  expect(await arrows()).toBeGreaterThan(0);
+  // The arrows start beside the car and point along the route the minimap draws.
+  const near = await page.evaluate(() => {
+    const { game, app, nav } = (window as unknown as { simulator: Sim & { nav: import('../../src/gameplay/navigation').Navigator } }).simulator;
+    const e = app.root.findByName('Story route arrows') as import('playcanvas').Entity;
+    const at = game.active;
+    const route = nav.route!;
+    const off = Math.min(...route.points.map((p) => Math.hypot(p.x - at.x, p.z - at.z)));
+    return { off, entity: e.enabled };
+  });
+  expect(near.entity).toBe(true);
+  expect(near.off).toBeLessThan(40);
+  // Out of the car, they go.
+  await page.keyboard.press('e');
+  await advanceTime(page, 500);
+  await expect(page.locator('#mode')).toHaveText('On foot');
+  expect(await arrows()).toBe(0);
+});
+
 test('a pteranodon circles you before it dives, and a shot scares it off', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

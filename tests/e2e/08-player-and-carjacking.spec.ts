@@ -17,7 +17,8 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('On foot');
-  await expect(page.locator('#speed')).toHaveText(/Rolling!|Tumbling!/);
+  // A rag doll, not a tuck and roll (specs/34-ragdolls.md#you).
+  await expect(page.locator('#speed')).toHaveText('Tumbling!');
   const hurt = await health(page);
   expect(hurt).toBeLessThan(100);
   // Lie still, get up, and rest until health creeps back.
@@ -78,4 +79,47 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
   expect(taken.mode).toMatch(/^taken-/);
   await driveFor(page, ['w'], 1500);
   expect((await state(page)).speed).toBeGreaterThan(3);
+});
+
+test('thrown down a steep hillside, you stop and are up within seconds, not at the bottom', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  // The steepest open grass on Mt. Tam's flank near the Panoramic Highway, thrown straight down it at 9 m/s.
+  const start = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const h = (x: number, z: number) => world.terrain.heightAt(x, z);
+    let best = { x: 0, z: 0, grade: 0, dx: 0, dz: 0 };
+    for (let x = -4300; x <= -3300; x += 20)
+      for (let z = -700; z <= 300; z += 20) {
+        const gx = (h(x + 4, z) - h(x - 4, z)) / 8,
+          gz = (h(x, z + 4) - h(x, z - 4)) / 8;
+        const grade = Math.hypot(gx, gz);
+        // Steady for 40 m down, so it's a hillside, not a bank.
+        const dx = -gx / grade,
+          dz = -gz / grade;
+        const fall = (h(x, z) - h(x + dx * 40, z + dz * 40)) / 40;
+        if (grade > best.grade && grade < 0.7 && fall > 0.35 && h(x, z) > 1 && !world.solid(x, z, 3, h(x, z), h(x, z) + 2)) best = { x, z, grade, dx, dz };
+      }
+    game.travel({ x: best.x, z: best.z, yaw: Math.atan2(-best.dx, -best.dz) });
+    return best;
+  });
+  expect(start.grade).toBeGreaterThan(0.35);
+  await advanceTime(page, 300);
+  await page.evaluate(({ dx, dz }) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+    game.tumble(new V3(dx * 9, 1.5, dz * 9));
+  }, start);
+  await advanceTime(page, 200);
+  await expect(page.locator('#speed')).toHaveText('Tumbling!');
+  // 4 s down at most, a second to get up.
+  await advanceTime(page, 5200);
+  await expect(page.locator('#speed')).toHaveText('Standing');
+  const at = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { x: game.walker.x, z: game.walker.z };
+  });
+  expect(Math.hypot(at.x - start.x, at.z - start.z)).toBeLessThan(40);
 });

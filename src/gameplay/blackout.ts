@@ -34,6 +34,8 @@ export interface BlackoutSpots {
   radio: Point;
   camp: Point;
   apache: Point;
+  /** The tour stops' names, for directions; numbered stops without them. */
+  tourNames?: string[];
 }
 
 /** The story's shared values and the park's, at their start. */
@@ -222,35 +224,37 @@ export class Blackout {
     return seen ? stormRules.gather[Math.min(seen, stormRules.gather.length) - 1] : 0;
   }
 
-  /** What to do now, and where. */
-  objective(): { text: string; target: Point | null } {
+  /** What to do now, and where: the place's name labels it in the directions (specs/45-mesozoic-mountain.md#directions). */
+  objective(): { text: string; target: Point | null; label?: string } {
     const s = this.state;
     const { spots } = this;
     switch (this.stage) {
       case 'off':
-        return { text: '', target: null };
+        return { text: 'Start the island story at the ranger post', target: spots.ranger, label: 'Ranger post' };
       case 'tour': {
         const mask = this.number('bo:tour');
         const next = spots.tour.findIndex((_, i) => !(mask & (1 << i)));
         const seen = spots.tour.filter((_, i) => mask & (1 << i)).length;
-        return { text: `Opening night: tour the park (${seen} / ${spots.tour.length})`, target: spots.tour[next] ?? null };
+        const label = next < 0 ? undefined : (spots.tourNames?.[next] ?? `Tour stop ${next + 1}`);
+        return { text: `Opening night: tour the park (${seen} / ${spots.tour.length})`, target: spots.tour[next] ?? null, label };
       }
       case 'crossing':
-        return { text: s.get('bo:chase') === 1 ? 'The T. rex is behind you! Keep driving!' : 'The power is out! Get to Fort McDowell', target: spots.generator };
+        return { text: s.get('bo:chase') === 1 ? 'The T. rex is behind you! Keep driving!' : 'The power is out! Get to Fort McDowell', target: spots.generator, label: 'Fort McDowell' };
       case 'generator': {
-        if (!s.get('bo:fuel')) return { text: 'Get the fuel can by the hut · press E', target: spots.fuel };
-        if (!s.get('bo:fill')) return { text: 'Fill the generator · press E', target: spots.generator };
-        if (this.number('bo:prime') < blackoutRules.primes) return { text: `Prime the generator · press E (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator };
-        return { text: `Throw the breakers · press E (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator };
+        if (!s.get('bo:fuel')) return { text: 'Get the fuel can by the hut · press E', target: spots.fuel, label: 'Fuel can' };
+        const label = 'Generator';
+        if (!s.get('bo:fill')) return { text: 'Fill the generator · press E', target: spots.generator, label };
+        if (this.number('bo:prime') < blackoutRules.primes) return { text: `Prime the generator · press E (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator, label };
+        return { text: `Throw the breakers · press E (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator, label };
       }
       case 'roundup':
         return { text: `Strays out: ${this.number('bo:strays')} · flare at their own pens`, target: null };
       case 'radio':
-        return { text: 'Restore the radio on the summit', target: spots.radio };
+        return { text: 'Restore the radio on the summit', target: spots.radio, label: 'Radio mast' };
       case 'camp':
-        return { text: `Ride out the storm in the hut at Camp Reynolds (${this.number('bo:rest')} / ${blackoutRules.rest} s)`, target: spots.camp };
+        return { text: `Ride out the storm in the hut at Camp Reynolds (${this.number('bo:rest')} / ${blackoutRules.rest} s)`, target: spots.camp, label: 'Camp Reynolds' };
       case 'done':
-        return { text: 'The storm has passed. Your Apache waits at Point Blunt.', target: spots.apache };
+        return { text: 'The storm has passed. Your Apache waits at Point Blunt.', target: spots.apache, label: 'Point Blunt' };
     }
   }
 }

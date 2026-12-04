@@ -36,19 +36,19 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true });
 
-  test('starts on Low until a level is picked, then keeps the pick', async ({ page }) => {
+  test('starts on Medium until a level is picked, lists Ultra, and keeps the pick', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/');
     await waitForPlay(page);
     await openSettings(page);
-    await expect(page.getByLabel('Graphics')).toHaveValue('low');
-    // Ultra is for computers.
-    await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(0);
-    await page.getByLabel('Graphics').selectOption('medium');
+    await expect(page.getByLabel('Graphics')).toHaveValue('medium');
+    // Many tablets can take Ultra: it's listed, and a pick of it is kept.
+    await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(1);
+    await page.getByLabel('Graphics').selectOption('ultra');
     await page.reload();
     await waitForPlay(page);
     await openSettings(page);
-    await expect(page.getByLabel('Graphics')).toHaveValue('medium');
+    await expect(page.getByLabel('Graphics')).toHaveValue('ultra');
   });
 });
 

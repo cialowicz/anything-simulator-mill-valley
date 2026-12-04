@@ -226,6 +226,14 @@ On the crossing, the T. rex comes after your car.
 
 Start it at the **ranger post** by the landing (the map board with the park's lamps). The HUD shows what to do and the minimap points there; a **motion tracker** marks dinosaurs on the move within 150 m.
 
+### Directions
+
+The way to each step is shown as for any [objective](13-navigation.md#on-screen), and more plainly, since the island's roads have no names for the sign to call out:
+
+- **Before the story,** anywhere on the island, the objective is **Start the island story at the ranger post**, pointing at the map board, instead of whatever the town's story wants on the mainland.
+- **Each step is named:** the next tour stop (Triceratops Flats, Brachiosaur Valley, Stegosaur Ridge), Fort McDowell on the crossing, the fuel can and the generator, the radio mast, Camp Reynolds and Point Blunt. The objective's distance and the sign's last leg (**Arrive at Triceratops Flats**) use the name.
+- **Arrows on the road.** Driving to one, orange arrows hover over the road along the next 160 m of the route the minimap draws, every 15 m, pointing the way to go, as on the [snowplow runs](48-seasons.md#the-snowplow). They follow the route when it's worked out again, and go when you arrive, get out, fly, take a boat, or pick another place under Directions.
+
 | Step | What you do |
 | --- | --- |
 | Opening night | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, at [night](#night-and-dawn), as the weather turns |
@@ -306,10 +314,11 @@ Built in order, each with its checks; playtested together at the end.
 | Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
 | The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out; then walks off to its paddock. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
+| Directions (`blackout.test.ts`, `navigation.test.ts`) | Before the story the objective points at the ranger post; each step's objective is named for its place. Arrows lie along a route every 15 m, starting 7.5 m in, each pointing along its stretch, and the shown ones run from just behind you to 160 m ahead. On the real map, every step is reachable by car from the one before. |
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |

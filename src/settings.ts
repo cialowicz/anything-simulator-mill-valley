@@ -86,7 +86,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
 });
 
 const key = saveKeys.settings.key;
-/** Set once a graphics level is picked in Settings: until then a touch screen plays on Low. */
+/** Set once a graphics level is picked in Settings: until then a touch screen plays on Medium. */
 const pickedKey = saveKeys.qualityPicked.key;
 
 export interface SettingsStorage {
@@ -121,8 +121,8 @@ export function sanitize(raw: unknown): Settings {
 
 /**
  * Saved settings, with `?quality=` and `?traffic=off` from the URL on top (not saved). A touch
- * screen plays on Low until a level is picked in Settings, since High can use more memory than
- * an iPad lets a tab have, and never on Ultra unless the URL asks for it.
+ * screen plays on Medium until a level is picked in Settings, since High can use more memory than
+ * an iPad lets a tab have; once picked, any level is kept, Ultra included.
  */
 export function loadSettings(storage: SettingsStorage | undefined, search: string, device: { touch: boolean } = { touch: false }): Settings {
   let saved: unknown = {};
@@ -135,9 +135,7 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
     saved = {};
   }
   const settings = sanitize(saved);
-  if (device.touch && !picked) settings.quality = 'low';
-  // Ultra is for computers: a touch screen plays a saved Ultra on High.
-  if (device.touch && settings.quality === 'ultra') settings.quality = 'high';
+  if (device.touch && !picked) settings.quality = 'medium';
   const params = new URLSearchParams(search);
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;

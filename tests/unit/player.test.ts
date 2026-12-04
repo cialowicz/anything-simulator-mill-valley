@@ -99,12 +99,13 @@ describe('getting out at speed', () => {
     expect(game.health).toBe(100);
   });
 
-  it('tucks and rolls at 8 m/s, then gets up and walks again while the car coasts on', () => {
+  it('ragdolls at 8 m/s, then gets up and walks again while the car coasts on', () => {
     const game = testGame();
     inMaluch(game, 8);
     game.interact();
     expect(game.mode).toBe('foot');
-    expect(game.walker.tumble?.mode).toBe('tuck');
+    expect(game.walker.tumble?.mode).toBe('flop');
+    expect(game.walker.tumble?.doll).toBeDefined();
     expect(game.health).toBeCloseTo(100 - 0.45 * 16, 0);
     // Out the driver's (left) door.
     expect(game.walker.x).toBeLessThan(game.entry('maluch')!.physics.body.position.x);
@@ -115,7 +116,8 @@ describe('getting out at speed', () => {
       game.step(dt, new Set(['KeyW']));
       if (game.walker.tumble) lowest = Math.min(lowest, game.walker.tumble.center.y);
     }
-    expect(lowest).toBeGreaterThan(0.1);
+    // The doll's pelvis (0.1 m thick) stays over the ground.
+    expect(lowest).toBeGreaterThan(0.05);
     expect(game.walker.tumble).toBeNull();
     hold(game, [], 1.2);
     const z = game.walker.z;
@@ -170,6 +172,59 @@ describe('getting out at speed', () => {
     for (let t = 0; t < 12 && (game.walker.tumble || game.walker.getUp < 1); t += dt) game.step(dt, new Set());
     expect(game.walker.tumble).toBeNull();
     expect(game.walker.getUp).toBe(1);
+  });
+
+  it('stops a tumble on a hill and gets you up within 5 s, not at the bottom', () => {
+    for (const slope of [0.2, 0.35, 0.5, 0.7])
+      for (const speed of [6, 9, 14]) {
+        const game = testGame({ slope });
+        game.resume();
+        // Downhill is +z.
+        game.tumble(new V3(0, 1.5, speed));
+        expect(game.walker.tumble?.mode).toBe('flop');
+        let t = 0;
+        for (; t < 10 && (game.walker.tumble || game.walker.getUp < 1); t += dt) game.step(dt, new Set());
+        // 4 s at most down, then a second to get up.
+        expect(t, `slope ${slope}, ${speed} m/s`).toBeLessThan(5.1);
+        expect(game.walker.z, `slope ${slope}, ${speed} m/s`).toBeLessThan(40);
+      }
+  });
+
+  it('stops a tuck and roll on a slope too', () => {
+    const game = testGame({ slope: 0.35 });
+    game.resume();
+    game.tumble(new V3(0, 2.5, 6), 'tuck');
+    let t = 0;
+    for (; t < 10 && game.walker.tumble; t += dt) game.step(dt, new Set());
+    expect(game.walker.tumble).toBeNull();
+    expect(t).toBeLessThan(4.1);
+    expect(game.walker.z).toBeLessThan(25);
+  });
+
+  it('gets you up at once with a move key once the tumble has slowed, but not in its first second', () => {
+    const settle = (keys: string[]) => {
+      const game = testGame();
+      game.resume();
+      game.time = 0.4;
+      game.tumble(new V3(0, 1.5, 9));
+      let t = 0;
+      for (; t < 10 && game.walker.tumble; t += dt) game.step(dt, new Set(keys));
+      return { t, game };
+    };
+    const waited = settle([]).t;
+    const pressed = settle(['KeyW']);
+    expect(pressed.t).toBeGreaterThanOrEqual(1);
+    expect(pressed.t).toBeLessThan(waited - 0.3);
+    // Up within a second after, and walking.
+    hold(pressed.game, ['KeyW'], 1.2);
+    expect(pressed.game.walker.getUp).toBe(1);
+    // Knocked out, a key doesn't wake you.
+    const game = testGame();
+    game.resume();
+    game.tumble(new V3(0, 1.5, 9));
+    game.knockedOut = 5;
+    hold(game, ['KeyW'], 3);
+    expect(game.walker.tumble).not.toBeNull();
   });
 
   it('tumbles off walls instead of through them', () => {

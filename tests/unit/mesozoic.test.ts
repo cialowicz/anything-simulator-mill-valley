@@ -17,6 +17,8 @@ import { parkSign, signGlyphs, blockText, helipadMesh } from '../../src/world/mo
 import { obstacleContact } from '../../src/physics/world';
 import { hold, testGame } from './helpers';
 import { readTerrain } from './map-files';
+import { parkStorySpots } from '../../src/gameplay/park-story';
+import { findRoute } from '../../src/gameplay/navigation';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -97,6 +99,29 @@ describe('getting there', () => {
     expect(near.filter((v) => v.model === 'offroad' && v.paint === parkPaint.ranger)).toHaveLength(1);
     const game = testGame({}, [{ id: 'car', model: 'suv', x: 0, z: 0, yaw: 0, paint: parkPaint.tour }]);
     expect(game.vehicles[0].paint).toBe(parkPaint.tour);
+  });
+});
+
+describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', () => {
+  it('can drive from each step of the story to the next', () => {
+    const s = parkStorySpots(park);
+    const landing = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')!.place;
+    // Driven up to, apart from the fuel can (by the generator) and the radio mast on the summit, walked the last stretch.
+    const steps: [string, Point, number][] = [
+      ['ranger post', s.ranger, 30],
+      ...s.tour.map((p, i): [string, Point, number] => [`tour stop ${i + 1}`, p, 30]),
+      ['generator', s.generator, 30],
+      ['radio', s.radio, 160],
+      ['camp', s.camp, 30],
+      ['Apache', s.apache, 30],
+    ];
+    let from: Point = landing;
+    for (const [name, p, near] of steps) {
+      const route = findRoute(world, from, p, 'drive');
+      expect(route, name).not.toBeNull();
+      expect(dist(route!.points.at(-1)!, p), name).toBeLessThan(near);
+      from = p;
+    }
   });
 });
 

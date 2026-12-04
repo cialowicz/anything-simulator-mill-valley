@@ -16,7 +16,7 @@ import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
-import { Navigator, type Route } from '../gameplay/navigation';
+import { Navigator, progress, type Route } from '../gameplay/navigation';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { turretWeapons } from '../gameplay/turrets';
@@ -116,6 +116,9 @@ export function createHud(
   /** The objective's own way to follow, and the rest of its route to trace on the maps, this frame. */
   let goalWay: Route | null = null,
     goalTrace: { x: number; z: number }[] | null = null;
+  /** Whether the objective asks for arrows on the road, and the route they lie along while you drive to it. */
+  let goalArrows = false,
+    roadWay: { route: Route; at: { x: number; z: number } } | null = null;
   const self = {
     threats: (): { x: number; z: number }[] => [],
     /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
@@ -123,13 +126,15 @@ export function createHud(
     /**
      * The story's objective, when there is one. `way`, if given, is the road to follow from here
      * (its turns called and drawn as the route) instead of the shortest to the target, and
-     * `trace` more of the way to draw on the maps.
+     * `trace` more of the way to draw on the maps. With `arrows`, driving there shows arrows on the
+     * road along the route (specs/45-mesozoic-mountain.md#directions).
      */
     objective: (): {
       text: string;
       target: { x: number; z: number; label: string; radius?: number } | null;
       way?: Route;
       trace?: { x: number; z: number }[];
+      arrows?: boolean;
     } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
@@ -240,6 +245,7 @@ export function createHud(
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
     goalWay = goalTrace = null;
+    goalArrows = false;
     if (plane) {
       const entry = c!;
       // Floatplanes take off from and land on the water, and steer with water rudders.
@@ -283,6 +289,7 @@ export function createHud(
       target = o.target;
       goalWay = o.way ?? null;
       goalTrace = o.trace ?? null;
+      goalArrows = Boolean(o.arrows && target);
       if (!target) {
         // Free roam after the story: point at the nearest vehicle when on foot.
         let best = Infinity;
@@ -567,6 +574,7 @@ export function createHud(
       if (d.textContent !== distance) d.textContent = distance;
     };
     flightTarget = null;
+    roadWay = null;
     if (game.time - arrivedAt < 3) return show('⚑', "You've arrived", '');
     if (!dest) {
       nav.setDestination(null);
@@ -602,6 +610,8 @@ export function createHud(
       sign.hidden = true;
       return;
     }
+    // Driving to an objective that asks for them: arrows on the road along the route.
+    if (choice === 'auto' && goalArrows && driving && nav.route) roadWay = { route: nav.route, at: { x: p.x, z: p.z } };
     show(m.arrow, m.text, m.distance > 0 ? distanceText(m.distance) : '');
   }
 
@@ -1181,6 +1191,10 @@ export function createHud(
     text,
     reticle,
     nav,
+    /** The route to lay arrows along on the road, and how far along it you are, or null (specs/45-mesozoic-mountain.md#directions). */
+    roadArrows(): { route: Route; along: number } | null {
+      return roadWay ? { route: roadWay.route, along: progress(roadWay.route, roadWay.at).along } : null;
+    },
     /** The maps' pictures. */
     pictures,
     /** Set to report where monsters are, for the minimap and the warning. */

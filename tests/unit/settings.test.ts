@@ -83,30 +83,30 @@ describe('settings', () => {
     }
   });
 
-  it('keeps Ultra to computers: saved Ultra loads as High on a touch screen, but the URL may ask for it', () => {
+  it('keeps a picked Ultra on a touch screen too, and the URL may ask for it anywhere', () => {
     const store = memory();
     saveSettings(store, { ...defaultSettings, quality: 'ultra' });
     markQualityPicked(store);
     expect(loadSettings(store, '').quality).toBe('ultra');
-    expect(loadSettings(store, '', { touch: true }).quality).toBe('high');
+    expect(loadSettings(store, '', { touch: true }).quality).toBe('ultra');
     expect(loadSettings(memory(), '?quality=ultra', { touch: true }).quality).toBe('ultra');
     expect(loadSettings(memory(), '?quality=ultra').quality).toBe('ultra');
   });
 
-  it('starts touch screens on Low until a level is picked, and computers on High', () => {
+  it('starts touch screens on Medium until a level is picked, and computers on High', () => {
     const touch = { touch: true };
-    expect(loadSettings(memory(), '', touch).quality).toBe('low');
+    expect(loadSettings(memory(), '', touch).quality).toBe('medium');
     expect(loadSettings(memory(), '').quality).toBe('high');
     // Settings saved before the rule (or from changing something else) don't count as a pick.
     const store = memory();
     saveSettings(store, { ...defaultSettings, quality: 'high', volume: 0.4 });
-    expect(loadSettings(store, '', touch)).toMatchObject({ quality: 'low', volume: 0.4 });
+    expect(loadSettings(store, '', touch)).toMatchObject({ quality: 'medium', volume: 0.4 });
     expect(loadSettings(store, '').quality).toBe('high');
     // Picking a level in Settings sticks on either.
     markQualityPicked(store);
     expect(loadSettings(store, '', touch).quality).toBe('high');
-    saveSettings(store, { ...defaultSettings, quality: 'medium' });
-    expect(loadSettings(store, '', touch).quality).toBe('medium');
+    saveSettings(store, { ...defaultSettings, quality: 'low' });
+    expect(loadSettings(store, '', touch).quality).toBe('low');
     // The URL still overrides it for one visit.
     expect(loadSettings(memory(), '?quality=high', touch).quality).toBe('high');
     expect(() => markQualityPicked(broken)).not.toThrow();

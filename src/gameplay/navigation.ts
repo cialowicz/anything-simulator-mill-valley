@@ -320,6 +320,42 @@ export function progress(route: Route, p: Point) {
   return best;
 }
 
+/**
+ * Arrows hovering over the road along a route (specs/45-mesozoic-mountain.md#directions, and the
+ * snowplow's in specs/48-seasons.md#the-snowplow): one every `every` m, half that in, and those
+ * from just behind you to `ahead` m on are shown.
+ */
+export const routeArrowRules = { every: 15, ahead: 160 };
+
+/** An arrow on the road: where it lies, the unit way you drive there, and how far along the route. */
+export interface RouteArrow extends Point {
+  dx: number;
+  dz: number;
+  along: number;
+}
+
+/** Arrows along `route` every `every` m, starting half that in, each pointing along its stretch. */
+export function routeArrows(route: Route, every = routeArrowRules.every): RouteArrow[] {
+  const arrows: RouteArrow[] = [];
+  for (let i = 1; i < route.points.length; i++) {
+    const a = route.points[i - 1],
+      b = route.points[i];
+    const from = route.lengths[i - 1],
+      to = route.lengths[i];
+    const l = to - from;
+    if (l <= 0) continue;
+    const dx = (b.x - a.x) / l,
+      dz = (b.z - a.z) / l;
+    for (let d = Math.ceil((from - every / 2) / every - 1e-9) * every + every / 2; d < to - 1e-9; d += every) arrows.push({ x: a.x + dx * (d - from), z: a.z + dz * (d - from), dx, dz, along: d });
+  }
+  return arrows;
+}
+
+/** The arrows to show from `along` m: from just behind to `ahead` m on. */
+export function arrowsAhead(arrows: readonly RouteArrow[], along: number, every = routeArrowRules.every, ahead = routeArrowRules.ahead) {
+  return arrows.filter((a) => a.along >= along - every / 2 && a.along <= along + ahead);
+}
+
 const turnAngle = (30 * Math.PI) / 180;
 
 /** The next thing to do along the route from `p`. */
