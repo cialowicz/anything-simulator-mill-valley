@@ -59,6 +59,8 @@ export const challengeRules = {
   ring: 7,
   /** Fly within this many meters of a balloon to pop it: about the glider's half-span. */
   balloon: 5,
+  /** How far a balloon's bottom hangs below its middle, m: the beacon over it stops there. */
+  balloonBottom: 1.7,
   /** The glider's targets' radius: landing points fall to none here. */
   target: 25,
   /** The gyrocopter's targets' radius: it lands short. */

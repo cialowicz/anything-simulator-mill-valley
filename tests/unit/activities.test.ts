@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
+import { challengeRules } from '../../src/gameplay/challenges';
 import { Activities, activityRules, giverIds, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { millValleyLayout } from '../../src/gameplay/fleet';
@@ -795,10 +796,16 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     expect(host.air).not.toBeNull();
     expect(a.objective(host)!.text).toContain('ring 1 / 8');
     expect(a.objective(host)!.target!.label).toBe('Ring 1');
+    // The beacon over it stops at the ring's bottom.
+    const r0 = map.courses[0].rings[0];
+    expect(a.objective(host)!.target!.top).toBe(r0.y - r0.radius);
     // The Thermal Climb starts in the air and counts down the climb.
     a.finishTalk('wren', host, false, 2);
     expect(host.starts[1].start.y).toBe(650);
     expect(a.objective(host)!.text).toMatch(/climb [\d,]+ ft more/);
+    // With no rings or target, the beacon is over a balloon, stopping at its bottom.
+    const b = map.courses[1].balloons[0];
+    expect(a.objective(host)!.target).toMatchObject({ label: 'Balloon', x: b.x, z: b.z, top: b.y - challengeRules.balloonBottom });
   });
 
   it('counts rings as you fly them, and saves the score and medal once you land', () => {

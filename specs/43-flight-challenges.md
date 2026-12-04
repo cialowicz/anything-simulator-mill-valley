@@ -133,7 +133,7 @@ A jet pack you wear on your back: two silver fuel tanks on a frame with shoulder
 - **Balloons.** Red balloons, 3 m across, floating at set points. Fly into one (within 5 m of the aircraft's center, about the glider's half-span) to pop it. Any order.
 - **Thermals and wind**, as above.
 - **A landing target.** A bullseye of red and white rings draped on open, level ground over any ball field's or runway's paint, with a windsock beside it streaming downwind. The glider's targets are 50 m across; the gyrocopter's, for a craft that lands short, are 30 m across; the jet pack's pads, 20 m across.
-- **The HUD** shows the challenge's name, its clock, the next ring ("ring 3 / 8"), the balloons popped, and how many feet of the climb are left. The beacon and the minimap star point at the next ring, else the target, else the next balloon. Each ring and balloon flashes a message as it counts.
+- **The HUD** shows the challenge's name, its clock, the next ring ("ring 3 / 8"), the balloons popped, and how many feet of the climb are left. The beacon and the minimap star point at the next ring, else the target, else the next balloon. Over a ring or a balloon, the beacon's column of light rises from the ground only to the ring's bottom (or the balloon's), never through it or above it. Each ring and balloon flashes a message as it counts.
 - **A climb goal.** A height to reach, shown on the HUD with how far there is to go.
 
 ### Scoring

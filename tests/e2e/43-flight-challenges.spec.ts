@@ -113,6 +113,15 @@ test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the roto
   // On the runway, the rotor spinning up.
   await advanceTime(page, 2000);
   await expect(page.locator('#details')).toHaveText(/rotor \d+%/);
+  // The gold beacon rises from the ground under the first ring to its bottom, and no higher.
+  const beacon = await page.evaluate(() => {
+    const { app, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const r = activities.map.courses.find((c) => c.id === 'bayCircuit')!.rings[0];
+    const e = app.root.findByName('Objective beacon') as import('playcanvas').Entity;
+    return { enabled: e.enabled, top: e.getPosition().y + e.getLocalScale().y * 120, bottom: r.y - r.radius };
+  });
+  expect(beacon.enabled).toBe(true);
+  expect(beacon.top).toBeCloseTo(beacon.bottom, 1);
   await advanceTime(page, 4000);
   // Full throttle and the nose up: off the runway.
   await page.keyboard.down('w');

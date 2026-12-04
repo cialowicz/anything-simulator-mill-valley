@@ -12,6 +12,9 @@ import { personModel, type PersonLook } from '../world/models';
 import { PersonActor } from './actors';
 import { bulbGlowMaterial, glowMaterial, meshEntity, toMesh } from './meshes';
 
+/** The objective beacon's column of light, m tall, unless what it marks is lower. */
+const beaconHeight = 120;
+
 const looks: Record<CharacterId, PersonLook> = {
   mayor: { skin: 0xc68a62, hair: 0x2b1d14, shirt: 0x7a2e4a, pants: 0x2d2a33, shoes: 0x1b1b1b, height: 1.68, build: 0.45, hairStyle: 'long', glasses: 'round' },
   scientist: { skin: 0x9a6a4a, hair: 0x141010, shirt: 0xf2f0ea, pants: 0x3a4a6b, shoes: 0x5a3a28, height: 1.62, build: 0.3, hairStyle: 'ponytail', glasses: 'square' },
@@ -279,7 +282,7 @@ export class StoryRenderer {
     private readonly story: Story,
   ) {
     const beam = new MeshData();
-    beam.cylinder([0, 0, 0], [0, 120, 0], 1.6, 0.9, 8, { bottom: 0xffd23a, top: 0xfff2b0 });
+    beam.cylinder([0, 0, 0], [0, beaconHeight, 0], 1.6, 0.9, 8, { bottom: 0xffd23a, top: 0xfff2b0 });
     this.beacon = meshEntity(app.graphicsDevice, 'Objective beacon', toMesh(app.graphicsDevice, beam), {
       castShadows: false,
       receiveShadows: false,
@@ -457,7 +460,7 @@ export class StoryRenderer {
     });
   }
 
-  update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number; label?: string } | null) {
+  update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number; label?: string; top?: number } | null) {
     this.time += dt;
     this.nestFight(this.story.clockTime);
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
@@ -531,13 +534,15 @@ export class StoryRenderer {
       }
     // The beacon: shown from afar, hidden once you're close enough to see what it marks. A glow
     // is its own column of light (specs/49-the-tide-things.md#glow-watch): no gold one over it.
-    const show = target !== null && !near(target, 30) && target.label !== 'Glow';
+    // Under something in the air (a challenge's ring), it rises only to its `top`.
+    const y = target ? this.world.ground(target.x, target.z, 1e4).y : 0;
+    const height = target?.top === undefined ? beaconHeight : target.top - y;
+    const show = target !== null && !near(target, 30) && target.label !== 'Glow' && height > 1;
     this.beacon.enabled = show;
     if (show) {
-      const y = this.world.ground(target!.x, target!.z, 1e4).y;
       this.beacon.setPosition(target!.x, y, target!.z);
       const pulse = 1 + Math.sin(this.time * 2) * 0.15;
-      this.beacon.setLocalScale(pulse, 1, pulse);
+      this.beacon.setLocalScale(pulse, height / beaconHeight, pulse);
     }
   }
 }
