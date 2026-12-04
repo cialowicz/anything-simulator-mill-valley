@@ -322,6 +322,8 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 
 **Tips:** bring a car with a rocket pod to the nest. The long drives aren't safe either: monsters ambush you on the road, and the story's people call you on the radio. Each fight you win on the climb stays won, and if you're knocked out you come to by your car or the last fight you won. Coach Sam Lee at the school and Pilot Frank Fontaine at the airfield have things to say too.
 
+**Then, the second act: The Tide Things.** Once the party at Lytton Square is over, Dr. Patel has found something odd in the last of the goo: it came from the sea. She sends you to Pilot Frank, who has seen green lights on the beaches at night. Take a plane with a free seat to the airfield apron and Frank hops in; fly the coast in the dark and spot the three green glows at Muir Beach, Stinson Beach and Bolinas Lagoon, flying low over each one. Frank calls out where the next one is, like "two o'clock, 3.4 km". More of the act is on the way.
+
 **Also hidden around town:**
 
 - **20 golden acorns**, 12 in the parks and 8 along the fire roads.

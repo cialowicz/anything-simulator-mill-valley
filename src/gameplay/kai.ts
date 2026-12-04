@@ -4,6 +4,7 @@
 import type { Place } from './story';
 import type { StateRule } from '../net/shared-state';
 import { held } from './blackout';
+import { Ride, type RideView } from './rides';
 
 /** Co-op: who Kai is with (a player's id, '' nobody), free to take, let go of only by them. */
 export const kaiState = (): Record<string, StateRule> => ({ 'story:kai': { initial: '', allow: held('story:kai') } });
@@ -22,21 +23,9 @@ export const kaiRules = {
   window: 1.6,
 };
 
-/** What Kai needs to know each step. */
-export interface KaiView {
-  /** The Nest is the mission. */
-  on: boolean;
+/** What Kai needs to know each step: The Nest is his mission (`on`), and a superhero has no seat for him. */
+export interface KaiView extends RideView {
   hero: boolean;
-  /** Another player (in co-op) has him. */
-  taken: boolean;
-  /** Where he stands at the foot of the grade. */
-  post: Place;
-  /** You, on foot or in your vehicle. */
-  you: Place;
-  /** The vehicle you're driving, and its free seats, or null. */
-  driving: { id: string; x: number; z: number; seats: number; fit: boolean } | null;
-  /** Any vehicle by id: where it is and whether it's fit to drive (not wrecked), or null if gone. */
-  vehicle: (id: string) => { x: number; z: number; fit: boolean } | null;
 }
 
 export interface KaiShot<T> {
@@ -45,41 +34,27 @@ export interface KaiShot<T> {
   from: Place;
 }
 
-export class KaiRide {
-  /** He's with you on the mission. */
-  with = false;
-  /** The vehicle he sits in, or null (between vehicles, his wrecked). */
-  aboard: string | null = null;
+export class KaiRide extends Ride {
   private cooldown = 0;
 
+  constructor() {
+    super(kaiRules.board);
+  }
+
   /** Back at his place. */
-  reset() {
-    this.with = false;
-    this.aboard = null;
+  override reset() {
+    super.reset();
     this.cooldown = 0;
   }
 
   step<T extends Place>(dt: number, v: KaiView, foes: readonly T[], random: () => number): { joined?: boolean; shot?: KaiShot<T> } {
+    const out: { joined?: boolean; shot?: KaiShot<T> } = this.board({ ...v, taken: v.taken || (v.hero && !this.with) });
     if (!v.on) {
-      this.reset();
+      this.cooldown = 0;
       return {};
     }
-    const out: { joined?: boolean; shot?: KaiShot<T> } = {};
+    if (!this.with) return out;
     const d = v.driving;
-    if (!this.with) {
-      if (v.hero || v.taken || !d || d.seats < 1 || !d.fit || Math.hypot(d.x - v.post.x, d.z - v.post.z) > kaiRules.board) return out;
-      this.with = true;
-      this.aboard = d.id;
-      out.joined = true;
-    }
-    // His own vehicle gone or wrecked: he gets out, and into the next you drive.
-    const mine = this.aboard !== null ? v.vehicle(this.aboard) : null;
-    if (this.aboard !== null && d?.id !== this.aboard && (!mine || !mine.fit)) this.aboard = null;
-    if (d && d.id !== this.aboard && d.seats >= 1 && d.fit) {
-      const at = this.aboard !== null ? v.vehicle(this.aboard) : null;
-      // He comes over from one parked near, or climbs into the first after his was wrecked.
-      if (!at || Math.hypot(at.x - d.x, at.z - d.z) <= kaiRules.board) this.aboard = d.id;
-    }
     this.cooldown = Math.max(0, this.cooldown - dt);
     // Where he shoots from: the vehicle you're in, or his, parked near you.
     let from: Place | null = null;

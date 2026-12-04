@@ -1,7 +1,8 @@
 // What the people of Mill Valley say: scripted lines for each person at each step of the
 // story, with a few choices. A line's choices jump to another line; otherwise "Next" goes
 // on to the following one, and the conversation ends after the last.
-import type { CharacterId, StepId } from './story';
+import type { CharacterId } from './story';
+import { actOneOver, inActTwo, type StepId } from './story-steps';
 
 export interface Choice {
   label: string;
@@ -130,6 +131,39 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         { who: 'scientist', text: 'One odd thing, though. The very last of the goo smells like... the sea.' },
         { text: "The sea? Let's worry about that tomorrow. Tonight, Mill Valley celebrates!" },
       ];
+    // The second act (specs/49-the-tide-things.md).
+    case 'scientist:sea':
+      return [
+        { text: `${n}! I'm so glad you came. Remember that last jar of goo I kept? For science?` },
+        { text: 'I tested it. Sea water, bits of kelp, and beach sand. On top of a mountain!' },
+        {
+          text: "The nest didn't start up there. Something sent it, like a seed. Something from the sea.",
+          choices: [
+            { label: 'Something from the sea?', next: 3 },
+            { label: 'How do we find it?', next: 4 },
+          ],
+        },
+        { text: "Something big. Bigger than the nest. And if it sent one seed, it can send more. That's the part I don't like." },
+        { text: "Pilot Frank says he's seen green lights along the coast at night. Strange ones, on the beaches." },
+        { text: 'Go and see Frank at the airfield. If those lights are what I think they are, we need to find every one.' },
+      ];
+    case 'pilot:glow':
+      return [
+        { text: `${n}! Dr. Patel radioed me. So it's about my green lights, huh?` },
+        { text: "Three nights running I've seen them from the air: green glows on the beaches. Muir Beach, Stinson Beach, and the mouth of Bolinas Lagoon." },
+        {
+          text: "They only show after dark. And look at that sky: the sun's going down already!",
+          choices: [
+            { label: "Let's fly!", next: 4 },
+            { label: 'Why only at night?', next: 3 },
+          ],
+        },
+        { text: "Same reason as the monsters, I bet. Whatever's out there doesn't like the daylight." },
+        { text: "Take any plane with a free seat and taxi over here. I'll hop in and spot for you." },
+        { text: "Fly low over each glow, so we can get a good look. I'll call out where they are. Clear prop!" },
+      ];
+    case 'pilot:sea':
+      return say("Dr. Patel's looking for you at the library. Something about that goo!", "Funny thing: I keep seeing green lights out on the coast at night.");
     default:
       return null;
   }
@@ -138,7 +172,9 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
 /** Small talk, by person, for when the story doesn't need them. */
 function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
   void c;
-  const after = step === 'done';
+  // The second act has its own small talk; after the first, the town's at peace.
+  if (inActTwo(step)) return actTwoIdle(id, step, c.name);
+  const after = actOneOver(step);
   const early = step === 'meet';
   const name = c.name;
   switch (id) {
@@ -170,6 +206,27 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
   }
 }
 
+/** Small talk in the second act (specs/49-the-tide-things.md): everyone's thinking about the sea. */
+function actTwoIdle(id: CharacterId, step: StepId, name: string): Line[] {
+  const watching = step === 'glow';
+  switch (id) {
+    case 'mayor':
+      return say(`${name}! The Golden Pickle is a big hit with the tourists. But Dr. Patel looks worried.`);
+    case 'scientist':
+      if (watching) return say('Frank knows the coast better than anyone. Fly with him and find those green lights!');
+      return say('Green glowing eggs on a beach... I need to see those under the microscope. Carefully.');
+    case 'mechanic':
+      return say("Heard there's trouble at sea. I've been thinking about boats. Big ones. With guns.", 'Need a repair? Drive onto any garage pad in town and stop.');
+    case 'coach':
+      return say("The kids are on a field trip to the beach next week. I hope it's not a slimy one!");
+    case 'ranger':
+      return say(`The mountain's quiet, ${name}. It's the coast I'm watching now.`);
+    case 'pilot':
+      if (watching) return say('Take any plane with a free seat and come get me!');
+      return say("Those glows gave me the creeps. Let's hope Coach Sam's kids know what they are.");
+  }
+}
+
 /** What someone says right now, with your name in it. */
 export function linesFor(id: CharacterId, step: StepId, context: DialogueContext): Line[] {
   const story = storyLines(id, step, context);
@@ -193,4 +250,7 @@ export const storyTeller: Record<StepId, CharacterId | null> = {
   nest: null,
   home: 'mayor',
   done: null,
+  sea: 'scientist',
+  glow: 'pilot',
+  pools: null,
 };

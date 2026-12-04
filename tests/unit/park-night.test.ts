@@ -86,6 +86,30 @@ describe('the story’s night', () => {
     expect(quit.fair).toBe(0);
   });
 
+  it('can be held by the main story too, from whether it is dark and whether the danger is over (specs/49-the-tide-things.md#the-missions)', () => {
+    const hold = (n: ParkNight, base: number, dark: boolean, over: boolean, seconds: number) => {
+      const hours: number[] = [];
+      for (let t = 0; t < seconds; t += dt) hours.push(n.hold(dt, base, dark, over));
+      return hours;
+    };
+    const n = new ParkNight();
+    hold(n, 14, false, false, 1);
+    expect(n.active).toBe(false);
+    const falling = hold(n, 14, true, false, r.fall + 1);
+    expect(falling[falling.length - 1]).toBeCloseTo(r.hour, 3);
+    expect(hold(n, 15, true, false, 5).every((h) => Math.abs(h - r.hour) < 1e-6)).toBe(true);
+    // Over: the sun comes up slowly.
+    const dawn = hold(n, 9.9, false, true, r.wheel + r.rise + r.later + 2);
+    expect(dawn.findIndex((h) => skyAt(h).daylight > 0.05) * dt).toBeGreaterThan(r.wheel - 1);
+    expect(dawn[dawn.length - 1]).toBe(9.9);
+    expect(n.active).toBe(false);
+    // Left before it's over (the story started over): the clock comes straight back.
+    const quit = new ParkNight();
+    hold(quit, 14, true, false, 1);
+    const back = hold(quit, 14, false, false, r.back + 1);
+    expect(back[back.length - 1]).toBe(14);
+  });
+
   it('can show its hour over the game clock, which keeps its own', () => {
     const clock = new GameClock();
     clock.override = 22.5;

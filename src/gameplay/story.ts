@@ -1,6 +1,7 @@
 // "The Night Things": the story that ties Mill Valley together. Six people give missions in
 // order (scouting, slime samples, gearing up, defending the school, and destroying the nest
 // on Mt. Tamalpais), while first-aid kits, golden acorns and discoveries wait around town.
+// Then its second act, "The Tide Things" (specs/49-the-tide-things.md), out on the coast.
 // Progress is saved in the browser after every change.
 import type { Monsters } from './monsters';
 import { StoryWorld } from './story-world';
@@ -18,14 +19,15 @@ import { armed } from './garage';
 import { saveKeys } from './saves';
 import { climbCheckpoint, climbRules, slickGrip, type ClimbFight } from './climb';
 import { KaiRide, kaiRules } from './kai';
+import { FrankRide, GlowCalls, spotGlow, type Glow } from './glow-watch';
+import { actOneOver, stepIds, type StepId } from './story-steps';
 import { Radio, type Drive } from './drives';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
-export const stepIds = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done'] as const;
-export type StepId = (typeof stepIds)[number];
+export { stepIds, actOneOver, inActTwo, actTwoSteps, actTwoMissions, actOneMissions, type StepId } from './story-steps';
 export type ItemId = 'goo' | 'firstAid' | 'acorn';
 
 /** Short names for objectives, full names for conversations. */
@@ -49,6 +51,9 @@ export const missionTitles: Record<StepId, string> = {
   nest: 'The Nest',
   home: 'Home',
   done: 'Mill Valley is safe (mostly)',
+  sea: 'Sea Smell',
+  glow: 'Glow Watch',
+  pools: 'Tide Pools',
 };
 
 export const storyRules = {
@@ -105,6 +110,8 @@ export interface StoryMap {
   gathering: Record<CharacterId, Place & { yaw: number }>;
   /** Where the Golden Pickle stands. */
   keepsake: Place;
+  /** The second act's green glows on the coast's beaches (specs/49-the-tide-things.md#glow-watch). */
+  glows: Glow[];
   /** The long drives, with their ambushes (src/gameplay/drives.ts). */
   drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
@@ -123,10 +130,15 @@ export interface Progress {
   found: string[];
   /** In co-op, which run of the party's story this is (src/net/party.ts). */
   run?: number;
-  /** Hold the Line: Coach Sam has told you what's coming, so the wave comes once you're there. */
+  /**
+   * Whoever starts the mission has told you what's coming: on Hold the Line, Coach Sam (so the
+   * wave comes once you're there); on Glow Watch, Pilot Frank (so the night and the watch begin).
+   */
   rallied?: boolean;
   /** The Nest: the fights on the climb won so far, by index (specs/22-story.md#the-climb). */
   climb?: number[];
+  /** Glow Watch: the green glows spotted so far, by index (specs/49-the-tide-things.md#glow-watch). */
+  glows?: number[];
 }
 
 export interface Pickup {
@@ -172,18 +184,25 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       items: { goo: count(p.items?.goo, 999), firstAid: count(p.items?.firstAid, storyRules.aid.keep) },
       acorns: list<number>(p.acorns, (v) => isCount(v, 999)),
       found: list<string>(p.found, (v) => typeof v === 'string'),
-      ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
+      ...(rallySteps.includes(p.step) && p.rallied === true ? { rallied: true } : {}),
       ...(p.step === 'nest' && Array.isArray(p.climb) ? { climb: list<number>(p.climb, (v) => isCount(v, climbRules.at.length - 1)) } : {}),
+      ...(p.step === 'glow' && Array.isArray(p.glows) ? { glows: list<number>(p.glows, (v) => isCount(v, 2)) } : {}),
     };
   } catch {
     return freshProgress();
   }
 }
 
+/** The missions whose giver's talk starts them (`rallied`). */
+const rallySteps: readonly StepId[] = ['defend', 'glow'];
+
 export function saveProgress(storage: StorageLike | undefined, progress: Progress) {
   try {
-    const { climb, ...rest } = progress;
-    storage?.setItem(storyRules.storageKey, JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}) }));
+    const { climb, glows, ...rest } = progress;
+    storage?.setItem(
+      storyRules.storageKey,
+      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}) }),
+    );
   } catch {
     // Storage blocked or full: the story carries on unsaved.
   }
@@ -215,6 +234,12 @@ export class Story {
   kaiShots: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; hit: boolean }[] = [];
   /** Co-op: whether another player has Kai with them, and telling the party whether you have him. */
   kaiLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** Pilot Frank, riding along on Glow Watch (specs/49-the-tide-things.md#glow-watch). */
+  readonly frank = new FrankRide();
+  /** Co-op: whether another player has Frank with them, and telling the party whether you have him. */
+  frankLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** The calls pointing to the next glow. */
+  private readonly glowCalls = new GlowCalls();
   /** The goo's grip, worked out again when the climb changes. */
   private goo: { key: string; grip: (x: number, z: number) => number } | null = null;
   /** The nest fight as this device sees it: lobs in the air, puddles, slams (specs/22-story.md#the-nest-fight). */
@@ -242,7 +267,7 @@ export class Story {
     this.progress = loadProgress(this.storage);
     this.aidTimers = map.aid.map(() => 0);
     this.placePickups();
-    this.world?.calm(this.progress.step === 'done');
+    this.world?.calm(actOneOver(this.progress.step));
   }
 
   /** Everything to pick up: acorns, first-aid kits and slime samples. */
@@ -263,7 +288,7 @@ export class Story {
     this.world?.reset();
     this.progress = { ...structuredClone(progress), items: { goo: progress.items.goo, firstAid: aid } };
     this.placePickups();
-    this.world?.calm(this.progress.step === 'done');
+    this.world?.calm(actOneOver(this.progress.step));
     this.onChange?.();
   }
 
@@ -283,7 +308,7 @@ export class Story {
     this.remote = world;
     if (changed) {
       this.own = this.own.filter((p) => p.item !== 'acorn' || !this.progress.acorns.includes(p.slot!));
-      this.world?.calm(this.progress.step === 'done');
+      this.world?.calm(actOneOver(this.progress.step));
       this.onChange?.();
     }
     return moved;
@@ -293,12 +318,13 @@ export class Story {
   leaveParty() {
     if (!this.link) return;
     this.kai.reset();
+    this.frank.reset();
     this.link = null;
     this.remote = null;
     this.world?.reset();
     this.progress = loadProgress(this.storage);
     this.placePickups();
-    this.world?.calm(this.progress.step === 'done');
+    this.world?.calm(actOneOver(this.progress.step));
     this.onChange?.();
   }
 
@@ -325,8 +351,9 @@ export class Story {
     this.progress.step = step;
     delete this.progress.rallied;
     delete this.progress.climb;
+    delete this.progress.glows;
     if (news) sim.message(news, 4);
-    this.world?.calm(step === 'done');
+    this.world?.calm(actOneOver(step));
     this.changed();
   }
 
@@ -342,9 +369,26 @@ export class Story {
     return step === 'home' || (step === 'done' && this.lingering) ? this.map.gathering[id] : this.map.characters[id];
   }
 
-  /** Whether the Golden Pickle stands in the square. */
+  /** Whether the Golden Pickle stands in the square: from the first act's end on. */
   get keepsake() {
-    return this.progress.step === 'done';
+    return actOneOver(this.progress.step);
+  }
+
+  /** The story holds the night: Glow Watch, once Frank has briefed you (specs/49-the-tide-things.md#the-missions). */
+  get nightHeld() {
+    return this.progress.step === 'glow' && this.progress.rallied === true;
+  }
+
+  /** The mission is flown (Glow Watch, once briefed): its objective shows in the air, in place of the flying hints. */
+  get flown() {
+    return this.progress.step === 'glow' && this.progress.rallied === true;
+  }
+
+  /** Someone is away from their place, riding along with you or (in co-op) someone else. */
+  away(id: CharacterId) {
+    if (id === 'ranger') return this.kaiAway;
+    if (id === 'pilot') return this.frank.with || (this.progress.step === 'glow' && (this.frankLink?.taken() ?? false));
+    return false;
   }
 
   /** Kai isn't at his place: he's with you, or (in co-op) with someone else. */
@@ -370,6 +414,8 @@ export class Story {
   reset() {
     this.kai.reset();
     this.kaiLink?.hold(false);
+    this.frank.reset();
+    this.frankLink?.hold(false);
     this.world?.reset();
     this.progress = { ...freshProgress(), acorns: this.progress.acorns, found: this.progress.found };
     this.placePickups();
@@ -385,7 +431,7 @@ export class Story {
     const w = sim.walker;
     let best: { id: CharacterId; distance: number; name: string } | undefined;
     for (const id of characterIds) {
-      if (id === 'ranger' && this.kaiAway) continue;
+      if (this.away(id)) continue;
       const c = this.placeOf(id);
       const d = Math.hypot(c.x - w.x, c.z - w.z);
       if (d <= (best?.distance ?? storyRules.talk)) best = { id, distance: d, name: characterNames[id].short };
@@ -398,6 +444,7 @@ export class Story {
     const step = this.progress.step;
     if (storyTeller[step] !== id) return false;
     if (step === 'samples') return this.progress.items.goo >= storyRules.samples;
+    if (step === 'glow') return !this.progress.rallied;
     return true;
   }
 
@@ -426,6 +473,12 @@ export class Story {
       this.progress.rallied = true;
       this.changed();
     } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
+    else if (step === 'sea') this.advance('glow', sim, 'New mission: fly the coast at night with Pilot Frank');
+    else if (step === 'glow' && !this.progress.rallied) {
+      // Frank's briefing starts the night and the watch (specs/49-the-tide-things.md#glow-watch).
+      this.progress.rallied = true;
+      this.changed();
+    }
     else if (step === 'home') this.advance('done', sim, `Mill Valley is safe! Thank you, ${this.heroName}!`);
   }
 
@@ -518,6 +571,21 @@ export class Story {
           text: `Explore · ${p.found.length} / ${this.map.discoveries.length} places · ${p.acorns.length} / ${this.map.acorns.length} acorns`,
           target: null,
         };
+      case 'sea':
+        return { text: 'Visit Dr. Patel at the library', target: who('scientist') };
+      case 'glow': {
+        if (!p.rallied) return { text: 'Talk to Pilot Frank at the airfield', target: who('pilot') };
+        const a = sim.active;
+        const spotted = p.glows ?? [];
+        const next = this.map.glows
+          .map((g, i) => ({ g, i }))
+          .filter(({ i }) => !spotted.includes(i))
+          .sort((u, v) => Math.hypot(u.g.x - a.x, u.g.z - a.z) - Math.hypot(v.g.x - a.x, v.g.z - a.z))[0];
+        return { text: `Fly the coast and spot the green glows · ${spotted.length} / ${this.map.glows.length}`, target: next ? { x: next.g.x, z: next.g.z, label: 'Glow' } : null };
+      }
+      case 'pools':
+        // The next phase (specs/49-the-tide-things.md#tide-pools-and-whats-next).
+        return { text: "To be continued: Coach Sam's kids found something at Muir Beach", target: null };
     }
   }
 
@@ -544,6 +612,7 @@ export class Story {
       this.onChange?.();
     }
     this.stepKai(dt, sim);
+    this.stepGlows(dt, sim);
     this.stepNest(sim);
     const call = this.radio.update(dt, this.progress.step, sim.active, this.map.drives.find((d) => d.step === this.progress.step), sim.notice !== '');
     if (call) sim.message(call, 5);
@@ -574,6 +643,11 @@ export class Story {
     const a = sim.active;
     const rosa = this.map.characters.mayor;
     if (this.lingering && Math.hypot(a.x - rosa.x, a.z - rosa.z) > storyRules.gathered) this.lingering = false;
+    // The gathering broken up (or a finished story loaded), the second act begins (specs/49-the-tide-things.md#the-act-begins).
+    if (step === 'done' && !this.lingering) {
+      this.advance('sea', sim, 'Dr. Patel has found something in the last of the goo. Visit her at the library!');
+      return;
+    }
     if (!this.keepsake) return;
     const d = Math.hypot(a.x - this.map.keepsake.x, a.z - this.map.keepsake.z);
     if (d > storyRules.plaque.again) this.plaqueRead = false;
@@ -614,6 +688,63 @@ export class Story {
         if (sim.hero !== 'hangreen') sim.tumble(new V3(slam.x * 8, 4, slam.z * 8), 'flop');
       }
     }
+  }
+
+  /**
+   * Glow Watch (specs/49-the-tide-things.md#glow-watch): Frank rides along in an aircraft, the
+   * glows are spotted from the air, and the calls point the way to the next.
+   */
+  private stepGlows(dt: number, sim: Simulation) {
+    const p = this.progress;
+    const on = p.step === 'glow' && p.rallied === true;
+    const c = sim.mode === 'passenger' ? undefined : sim.current;
+    const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
+    const at = (e: NonNullable<typeof c>) => e.physics.body.position;
+    const had = this.frank.with;
+    const { joined } = this.frank.step({
+      on,
+      taken: this.frankLink?.taken() ?? false,
+      post: this.map.characters.pilot,
+      you: sim.active,
+      // Aircraft only: he spots from the air.
+      driving: c && c.spec.kind === 'plane' ? { id: c.id, x: at(c).x, z: at(c).z, seats: sim.aircraft?.seats ?? 0, fit: fit(c) } : null,
+      vehicle: (id) => {
+        const e = sim.entry(id);
+        return e ? { x: at(e).x, z: at(e).z, fit: fit(e) } : null;
+      },
+    });
+    // In co-op, two took him at once: the server kept him with the other.
+    if (this.frank.with && this.frankLink?.taken()) this.frank.reset();
+    if (had !== this.frank.with) this.frankLink?.hold(this.frank.with);
+    if (joined) sim.message("Frank: Mind if I ride along? I'll keep an eye out for those glows!", 4);
+    if (!on) {
+      this.glowCalls.stop();
+      return;
+    }
+    const a = sim.active;
+    const below = Math.max(sim.world.ground(a.x, a.z, a.y + 1).y, sim.world.waterLevel);
+    const height = a.y - below;
+    const spotted = p.glows ?? [];
+    const i = spotGlow(this.map.glows, spotted, a, height);
+    if (i !== null) {
+      p.glows = [...spotted, i];
+      sim.message(`Spotted: a green glow at ${this.map.glows[i].name} · ${p.glows.length} / ${this.map.glows.length}`, 4);
+      this.changed();
+      if (p.glows.length >= this.map.glows.length) {
+        this.advance('pools', sim, "All three glows spotted! Coach Sam's kids found something at Muir Beach.");
+        return;
+      }
+    }
+    const call = this.glowCalls.update(dt, {
+      on,
+      air: height >= 30,
+      busy: sim.notice !== '',
+      me: a,
+      glows: this.map.glows,
+      spotted: p.glows ?? [],
+      aboard: this.frank.with && this.frank.aboard === sim.current?.id,
+    });
+    if (call) sim.message(call, 5);
   }
 
   /** Ranger Kai: gets in, rides along, and shoots out of the window during The Nest. */
@@ -729,7 +860,11 @@ export class Story {
     return {
       mission: missionTitles[p.step],
       objective: this.objective(sim).text,
-      finished: stepIds.slice(0, index).map((s) => missionTitles[s]),
+      // The first act's end isn't a mission of its own.
+      finished: stepIds
+        .slice(0, index)
+        .filter((s) => s !== 'done')
+        .map((s) => missionTitles[s]),
       items: [
         ...(p.items.goo ? [`Slime samples × ${p.items.goo}`] : []),
         ...(p.items.firstAid ? [`First-aid kits × ${p.items.firstAid}`] : []),

@@ -12,6 +12,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
 | Main story | The Night Things | "Mission 3 of 9 · Report", or "Finished" | **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
+| | [The Tide Things](49-the-tide-things.md), the second act | "After The Night Things" until the first act is over, then "Mission 2 of 8 · Glow Watch" | **Continue** (none before the act, or with nowhere to go yet) | As for The Night Things |
 | Mesozoic Mountain | [Blackout](45-mesozoic-mountain.md#the-story-blackout), the island story | Its current objective, "Not started", or "Finished · Apache earned" | **Go** | In front of the ranger post at the landing |
 | | Explore the dinosaur park | — | **Go** | Mesozoic Mountain Landing |
 | | Field guide and ranger jobs | "3 of 9 dinosaurs · 1 of 4 jobs" | **Go** | Mesozoic Mountain Landing |

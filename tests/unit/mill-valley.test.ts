@@ -269,6 +269,32 @@ describe('the real Mill Valley map', () => {
     expect(Math.hypot(m.climb[3].x - m.nest.x, m.climb[3].z - m.nest.z)).toBeGreaterThan(100);
   });
 
+  it('puts the green glows on the beaches: dry, at the water, outside every safe area, far apart (specs/49-the-tide-things.md#glow-watch)', () => {
+    const safe = townSafeAreas(world);
+    const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
+    expect(m.glows.map((g) => g.name)).toEqual(['Muir Beach', 'Stinson Beach', 'Bolinas Lagoon']);
+    const towns = new Map(world.places.towns.map((t) => [t.name, t]));
+    for (const g of m.glows) {
+      expect(world.ground(g.x, g.z, 1e4).y, g.name).toBeGreaterThan(world.waterLevel + 0.3);
+      expect(world.solid(g.x, g.z, 1, -1e4, 1e4), g.name).toBeNull();
+      // At the water's edge.
+      let wet = false;
+      for (let a = 0; a < 32 && !wet; a++) wet = world.ground(g.x + Math.cos(a * 0.196) * 25, g.z + Math.sin(a * 0.196) * 25, 1e4).y < world.waterLevel;
+      expect(wet, g.name).toBe(true);
+      expect(safe.every((s) => Math.hypot(g.x - s.x, g.z - s.z) > s.radius + 80), g.name).toBe(true);
+    }
+    // Each by its own beach.
+    const near = (name: string, town: string, within: number) => {
+      const g = m.glows.find((q) => q.name === name)!;
+      const t = towns.get(town)!;
+      expect(Math.hypot(g.x - t.x, g.z - t.z), name).toBeLessThan(within);
+    };
+    near('Muir Beach', 'Muir Beach', 700);
+    near('Stinson Beach', 'Stinson Beach', 1500);
+    near('Bolinas Lagoon', 'Bolinas', 1500);
+    for (const a of m.glows) for (const b of m.glows) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2000);
+  });
+
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);

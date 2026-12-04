@@ -11,7 +11,7 @@ import { activityList, giverRows, progressRows } from '../../src/gameplay/activi
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { garageSpots } from '../../src/gameplay/garage';
 import { specs } from '../../src/gameplay/vehicles';
-import { characterIds, Story, stepIds, type StepId } from '../../src/gameplay/story';
+import { actOneOver, characterIds, Story, stepIds, type StepId } from '../../src/gameplay/story';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { trialCarRules } from '../../src/gameplay/trial-cars';
@@ -214,17 +214,35 @@ describe('the statuses', () => {
     expect(row('photos').button()).toBeNull();
     expect(row('photos').go({ x: 0, z: 0 })).toBeNull();
   });
+  it('wait for the first act before the second, The Tide Things (specs/49-the-tide-things.md#the-journal-and-the-activities-tab)', () => {
+    const { row, story } = setUp();
+    expect(row('tide').name).toBe('The Tide Things');
+    expect(row('tide').status()).toBe('After The Night Things');
+    expect(row('tide').button()).toBeNull();
+    story.progress.step = 'glow';
+    expect(row('story').status()).toBe('Finished');
+    expect(row('tide').status()).toBe('Mission 2 of 8 · Glow Watch');
+    expect(row('tide').button()).toBe('Continue');
+    // Beside Pilot Frank, for his briefing.
+    expect(Math.hypot(row('tide').go({ x: 0, z: 0 })!.x - story.map.characters.pilot.x, row('tide').go({ x: 0, z: 0 })!.z - story.map.characters.pilot.z)).toBeLessThan(25);
+  });
 });
 
 describe('the story’s Continue', () => {
-  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor' };
+  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot' };
 
   it('leads beside the person to talk to, or near a field mission’s goal', () => {
     const { row, story, you } = setUp();
     for (const step of stepIds) {
       if (step === 'done') continue;
       story.progress.step = step;
-      const at = row('story').go(you)!;
+      // The second act has its own row; a mission still to come has nowhere to go yet.
+      const r = row(actOneOver(step) ? 'tide' : 'story');
+      if (!story.objective({ active: you } as unknown as Simulation).target) {
+        expect(r.go(you), step).toBeNull();
+        continue;
+      }
+      const at = r.go(you)!;
       const who = person[step];
       if (who) {
         const c = story.map.characters[who];
@@ -253,7 +271,7 @@ describe('the story’s Continue', () => {
     const { row, story, you } = setUp();
     for (const [step, who] of Object.entries(person)) {
       story.progress.step = step as StepId;
-      expect(dist(row('story').go(you)!, story.map.characters[who]), who).toBeGreaterThan(1.5);
+      expect(dist(row(actOneOver(step as StepId) ? 'tide' : 'story').go(you)!, story.map.characters[who]), who).toBeGreaterThan(1.5);
     }
   });
 });

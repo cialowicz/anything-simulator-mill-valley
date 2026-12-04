@@ -31,6 +31,7 @@ import { EventBuffer } from './objects';
 import { SharedState, type StateRule } from './shared-state';
 import { blackoutState } from '../gameplay/blackout';
 import { kaiState } from '../gameplay/kai';
+import { frankState } from '../gameplay/glow-watch';
 import type { NestView } from '../gameplay/nest-fight';
 import { ParkStory } from '../gameplay/park-story';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
@@ -128,7 +129,7 @@ export class TownHost {
     // Drivers stop for a horse loose in the road too.
     this.systems.traffic.creatures.push(roadCreatures({ horses: this.systems.horses }));
     this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
-    this.state = new SharedState({ ...blackoutState(), ...kaiState(), ...options.state });
+    this.state = new SharedState({ ...blackoutState(), ...kaiState(), ...frankState(), ...options.state });
     const park = world.mesozoic;
     this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
     const layout = millValleyLayout(world, forest);
@@ -164,7 +165,7 @@ export class TownHost {
   leave(id: string) {
     this.seats.delete(id);
     // The park's cast they had waits for someone else (src/gameplay/park-cast.ts).
-    for (const name of ['park:guide', 'park:vance', 'story:kai']) if (this.state.get(name) === id) this.state.set(name, '');
+    for (const name of ['park:guide', 'park:vance', 'story:kai', 'story:frank']) if (this.state.get(name) === id) this.state.set(name, '');
   }
 
   /**

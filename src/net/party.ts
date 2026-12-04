@@ -3,7 +3,7 @@
 // imports, so Node runs it as is. See specs/31-multiplayer.md#co-op.
 
 /** The story's missions, in order (the same as `stepIds` in src/gameplay/story.ts). */
-export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done'] as const;
+export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools'] as const;
 export type PartyStep = (typeof partySteps)[number];
 
 /** Santa's rescue, in order (the same as `santaSteps` in src/gameplay/santa.ts), and how many reindeer. */
@@ -12,6 +12,10 @@ export type PartySantaStep = (typeof partySantaSteps)[number];
 const reindeer = 8;
 /** How many fights there are on the climb up the grade (src/gameplay/climb.ts). */
 const climbFights = 4;
+/** How many green glows there are on Glow Watch (specs/49-the-tide-things.md#glow-watch). */
+const glowCount = 3;
+/** The missions whose giver's talk starts them: Coach Sam's wave, Frank's watch. */
+const rallySteps: readonly PartyStep[] = ['defend', 'glow'];
 
 /** Santa's rescue for the party (specs/48-seasons.md#santa): its step, and the reindeer home. Delivery rounds stay each player's. */
 export interface PartySanta {
@@ -30,10 +34,12 @@ export interface PartyProgress {
    * earlier one outright: merged, a device's old progress would undo the restart.
    */
   run?: number;
-  /** Hold the Line: Coach Sam has called the wave. */
+  /** Hold the Line: Coach Sam has called the wave. Glow Watch: Frank has briefed you. */
   rallied?: boolean;
   /** The Nest: the fights won on the climb up the grade (the same as in src/gameplay/climb.ts). */
   climb?: number[];
+  /** Glow Watch: the green glows spotted. */
+  glows?: number[];
   /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
   santa?: PartySanta;
 }
@@ -67,10 +73,18 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     acorns: union(a.acorns, b.acorns),
     found: union(a.found, b.found),
     ...(ra ? { run: ra } : {}),
-    ...(step === 'defend' && ((a.step === 'defend' && a.rallied) || (b.step === 'defend' && b.rallied)) ? { rallied: true } : {}),
+    ...(rallySteps.includes(step) && ((a.step === step && a.rallied) || (b.step === step && b.rallied)) ? { rallied: true } : {}),
     ...mergeClimb(step, a, b),
+    ...mergeGlows(step, a, b),
     ...(santa ? { santa } : {}),
   };
+}
+
+/** The glows spotted, from either, on Glow Watch only. */
+function mergeGlows(step: PartyStep, a: PartyProgress, b: PartyProgress): { glows?: number[] } {
+  if (step !== 'glow') return {};
+  const seen = union(a.step === 'glow' ? (a.glows ?? []) : [], b.step === 'glow' ? (b.glows ?? []) : []).sort((x, y) => x - y);
+  return seen.length ? { glows: seen } : {};
 }
 
 /** The fights won on the climb, from either, on The Nest only. */
@@ -109,6 +123,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (p.run !== undefined && !count(p.run, 1e6)) return null;
   if (p.rallied !== undefined && typeof p.rallied !== 'boolean') return null;
   if (p.climb !== undefined && (!Array.isArray(p.climb) || p.climb.length > climbFights || !p.climb.every((c) => count(c, climbFights - 1)))) return null;
+  if (p.glows !== undefined && (!Array.isArray(p.glows) || p.glows.length > glowCount || !p.glows.every((c) => count(c, glowCount - 1)))) return null;
   const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
   if (santa === null) return null;
   return {
@@ -118,8 +133,9 @@ export function parseParty(v: unknown): PartyProgress | null {
     acorns: union(p.acorns as number[], []),
     found: union(p.found as string[], []),
     ...(p.run ? { run: p.run as number } : {}),
-    ...(p.step === 'defend' && p.rallied === true ? { rallied: true } : {}),
+    ...(rallySteps.includes(p.step as PartyStep) && p.rallied === true ? { rallied: true } : {}),
     ...(p.step === 'nest' && Array.isArray(p.climb) && p.climb.length ? { climb: union(p.climb as number[], []) } : {}),
+    ...(p.step === 'glow' && Array.isArray(p.glows) && p.glows.length ? { glows: union(p.glows as number[], []) } : {}),
     ...(santa ? { santa } : {}),
   };
 }

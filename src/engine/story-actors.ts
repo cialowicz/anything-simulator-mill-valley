@@ -3,14 +3,14 @@
 // and a gold beacon of light over the current objective.
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
-import { characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
+import { actOneOver, characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import { slicks, standing } from '../gameplay/climb';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
 import { personModel, type PersonLook } from '../world/models';
 import { PersonActor } from './actors';
-import { glowMaterial, meshEntity, toMesh } from './meshes';
+import { bulbGlowMaterial, glowMaterial, meshEntity, toMesh } from './meshes';
 
 const looks: Record<CharacterId, PersonLook> = {
   mayor: { skin: 0xc68a62, hair: 0x2b1d14, shirt: 0x7a2e4a, pants: 0x2d2a33, shoes: 0x1b1b1b, height: 1.68, build: 0.45, hairStyle: 'long', glasses: 'round' },
@@ -216,6 +216,32 @@ function pickleModel() {
 }
 
 /** A chunky exclamation mark, 0.6 m tall, standing on y = 0. */
+/** A green glow on a beach (specs/49-the-tide-things.md#glow-watch): a cluster of eggs half sunk in the sand. */
+function eggsModel() {
+  const m = new MeshData();
+  const eggs: [number, number, number][] = [
+    [0, 0, 0.75],
+    [1.1, 0.4, 0.6],
+    [-0.9, 0.7, 0.65],
+    [0.3, -1.1, 0.7],
+    [-0.6, -0.8, 0.5],
+    [1.4, -0.7, 0.45],
+    [-1.6, -0.1, 0.4],
+  ];
+  // Each about as tall as a child, so they read from the air.
+  for (const [x, z, r] of eggs) m.blob(x * 1.6, r * 0.9, z * 1.6, r * 1.3, r * 1.8, r * 1.3, { bottom: 0x2c8a3c, top: 0x9dffb0 }, 7);
+  // A bright core rising out of them.
+  m.cylinder([0, 0, 0], [0, 150, 0], 0.6, 0.3, 8, { bottom: 0x6cff96, top: 0x0c3a1a });
+  return m;
+}
+
+/** The faint green shaft of light round a glow's core, added onto the night: seen from kilometers off. */
+function glowBeamModel() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 220, 0], 6, 3, 12, { bottom: 0x4cdc78, top: 0x2a9a4c });
+  return m;
+}
+
 function markModel() {
   const m = new MeshData();
   m.box(0, 0.4, 0, 0.12, 0.4, 0.12, 0xffd23a, [1.3, 1.3]);
@@ -244,6 +270,8 @@ export class StoryRenderer {
   private fills: Entity[] = [];
   private balls: Entity[] = [];
   private pools: Entity[] = [];
+  /** The second act's green glows on the beaches, each its eggs with a column of light over them. */
+  private glows: ({ eggs: Entity; beam: Entity } | null)[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -308,7 +336,7 @@ export class StoryRenderer {
   private clues(near: (q: { x: number; z: number }, range: number) => boolean) {
     const map = this.story.map;
     const step = this.story.progress.step;
-    const mystery = step !== 'home' && step !== 'done';
+    const mystery = step !== 'home' && !actOneOver(step);
     const builds = [clawModel, trailModel, fenceModel];
     map.sightings.forEach((s, i) => {
       const show = mystery && near(s, 400);
@@ -344,6 +372,38 @@ export class StoryRenderer {
       this.pickle.destroy();
       this.pickle = null;
     }
+  }
+
+  /** The green glows on the beaches, from Glow Watch through Tide Pools (specs/49-the-tide-things.md#glow-watch). */
+  private coast(near: (q: { x: number; z: number }, range: number) => boolean, camera: { x: number; z: number }) {
+    const step = this.story.progress.step;
+    const on = step === 'glow' || step === 'pools';
+    const glow = { castShadows: false, receiveShadows: false, material: glowMaterial() };
+    this.story.map.glows.forEach((g, i) => {
+      const show = on && near(g, 9000);
+      let e = this.glows[i] ?? null;
+      if (show && !e) {
+        const eggs = meshEntity(this.app.graphicsDevice, `Green glow: ${g.name}`, this.mesh('glow-eggs', eggsModel), glow);
+        const beam = meshEntity(this.app.graphicsDevice, 'Green glow beam', this.mesh('glow-beam', glowBeamModel), { castShadows: false, receiveShadows: false, material: bulbGlowMaterial() });
+        const y = this.world.ground(g.x, g.z, 1e4).y - 0.2;
+        eggs.setPosition(g.x, y, g.z);
+        beam.setPosition(g.x, y, g.z);
+        this.app.root.addChild(eggs);
+        this.app.root.addChild(beam);
+        this.glows[i] = e = { eggs, beam };
+      } else if (!show && e) {
+        e.eggs.destroy();
+        e.beam.destroy();
+        this.glows[i] = e = null;
+      }
+      if (!e) return;
+      // Pulsing slowly, each a little out of step, and wider from far off so it's still a few pixels across.
+      const far = Math.min(5, Math.max(1, Math.hypot(g.x - camera.x, g.z - camera.z) / 1000));
+      const pulse = (1 + Math.sin(this.time * 1.3 + i * 2) * 0.25) * far;
+      e.beam.setLocalScale(pulse, 1, pulse);
+      const swell = 1 + Math.sin(this.time * 1.3 + i * 2) * 0.06;
+      e.eggs.setLocalScale(swell, swell, swell);
+    });
   }
 
   /** Entity `i` of a pool, made the first time it's wanted; the rest hidden. */
@@ -393,18 +453,19 @@ export class StoryRenderer {
     });
   }
 
-  update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number } | null) {
+  update(dt: number, camera: { x: number; z: number }, target: { x: number; z: number; label?: string } | null) {
     this.time += dt;
     this.nestFight(this.story.clockTime);
     const near = (q: { x: number; z: number }, range: number) => Math.hypot(q.x - camera.x, q.z - camera.z) < range;
     this.climb(near);
     this.clues(near);
+    this.coast(near, camera);
     for (const id of characterIds) {
       // At their place, or gathered round Rosa for the ending.
       const c = this.story.placeOf(id);
       let p = this.people.get(id);
-      // Ranger Kai is up the grade with someone (specs/22-story.md#ranger-kai-rides-along).
-      if (!near(c, 300) || (id === 'ranger' && this.story.kaiAway)) {
+      // Ranger Kai is up the grade with someone (specs/22-story.md#ranger-kai-rides-along), or Frank in the air.
+      if (!near(c, 300) || this.story.away(id)) {
         if (p) p.actor.visible = false;
         continue;
       }
@@ -464,8 +525,9 @@ export class StoryRenderer {
         e.destroy();
         this.items.delete(id);
       }
-    // The beacon: shown from afar, hidden once you're close enough to see what it marks.
-    const show = target !== null && !near(target, 30);
+    // The beacon: shown from afar, hidden once you're close enough to see what it marks. A glow
+    // is its own column of light (specs/49-the-tide-things.md#glow-watch): no gold one over it.
+    const show = target !== null && !near(target, 30) && target.label !== 'Glow';
     this.beacon.enabled = show;
     if (show) {
       const y = this.world.ground(target!.x, target!.z, 1e4).y;

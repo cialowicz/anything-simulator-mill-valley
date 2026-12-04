@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-"The Night Things." Monsters have been creeping out of the hills, and Mill Valley needs help. Six townspeople give you missions in scripted conversations. You scout the sightings, collect slime samples, arm a car, defend Tam Valley Elementary, and finally destroy the nest on Mt. Tamalpais. Along the way you can discover the town's real parks, viewpoints and landmarks, hunt for 20 golden acorns, and pick up first-aid kits. The journal keeps track of it all, and the browser saves your progress.
+"The Night Things." Monsters have been creeping out of the hills, and Mill Valley needs help. (The story goes on in a second act, [The Tide Things](49-the-tide-things.md), once this one is over.) Six townspeople give you missions in scripted conversations. You scout the sightings, collect slime samples, arm a car, defend Tam Valley Elementary, and finally destroy the nest on Mt. Tamalpais. Along the way you can discover the town's real parks, viewpoints and landmarks, hunt for 20 golden acorns, and pick up first-aid kits. The journal keeps track of it all, and the browser saves your progress.
 
 ## The people
 
@@ -75,7 +75,7 @@ At the very end, Dr. Patel notices one odd thing: the last of the goo smells lik
 
 ### The ending
 
-- Once the nest is destroyed, the other five gather at Lytton Square around Mayor Rosa, each on open ground within 3–9 m of her, facing her. They stay there through Home, and after it until you're 350 m from the square (out of sight), then go back to their places. (Loading a finished story, they're at their places.)
+- Once the nest is destroyed, the other five gather at Lytton Square around Mayor Rosa, each on open ground within 3–9 m of her, facing her. They stay there through Home, and after it until you're 350 m from the square (out of sight), then go back to their places. (Loading a finished story, they're at their places.) Once they've gone back, the [second act](49-the-tide-things.md#the-act-begins) begins.
 - Talking to Rosa then is the ending: all six have a line, the conversation panel naming each speaker as they speak. Rosa ends it by giving you the town's keepsake.
 - **The Golden Pickle**, a gold pickle statue on a stone plinth, stands in Lytton Square once the story is done, a nod to the pickle smell. Walk within 4 m of it on foot and its plaque shows as a message: `The Golden Pickle · Mill Valley's highest honor · For Alex, who saved the town from the Night Things` (with your name), once each time you come up to it.
 

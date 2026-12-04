@@ -98,4 +98,14 @@ describe("the party's Santa rescue", () => {
     expect(parseParty(at('nest', { climb: [4] }))).toBeNull();
     expect(parseParty(at('home', { climb: [1] }))?.climb).toBeUndefined();
   });
+  it("joins the glows spotted and keeps Frank's briefing, on Glow Watch only (specs/49-the-tide-things.md#glow-watch)", () => {
+    expect(mergeProgress(at('glow', { glows: [2] }), at('glow', { glows: [0, 2] })).glows).toEqual([0, 2]);
+    expect(mergeProgress(at('glow', { rallied: true }), at('glow')).rallied).toBe(true);
+    expect(mergeProgress(at('glow', { rallied: true, glows: [0, 1] }), at('pools'))).toMatchObject({ step: 'pools' });
+    expect(mergeProgress(at('glow', { rallied: true, glows: [0, 1] }), at('pools')).glows).toBeUndefined();
+    expect(mergeProgress(at('glow', { rallied: true, glows: [0, 1] }), at('pools')).rallied).toBeUndefined();
+    expect(parseParty(at('glow', { rallied: true, glows: [1, 2] }))).toEqual(at('glow', { rallied: true, glows: [1, 2] }));
+    expect(parseParty(at('glow', { glows: [3] }))).toBeNull();
+    expect(parseParty(at('sea', { glows: [1] }))?.glows).toBeUndefined();
+  });
 });

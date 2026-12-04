@@ -237,6 +237,7 @@ export class Lobby {
       if (e.advance && partySteps.indexOf(e.advance) > partySteps.indexOf(this.party.step)) {
         this.party = { ...this.party, step: e.advance };
         delete this.party.climb;
+        delete this.party.glows;
       }
       // A fight won on the climb up the grade (specs/22-story.md#the-climb).
       if (e.won !== undefined && this.party.step === 'nest' && !this.party.climb?.includes(e.won)) this.party = { ...this.party, climb: [...(this.party.climb ?? []), e.won].sort((x, y) => x - y) };

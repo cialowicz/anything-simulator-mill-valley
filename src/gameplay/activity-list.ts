@@ -11,7 +11,7 @@ import { standSpot } from './destinations';
 import { storyPost, storySpots } from '../world/mesozoic';
 import type { Layout } from './fleet';
 import { missionOrder } from './missions';
-import { characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
+import { actOneMissions, actOneOver, actTwoMissions, actTwoSteps, characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
@@ -20,7 +20,7 @@ export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
-  story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions.' },
+  story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions. Then The Tide Things: something from the sea.' },
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
@@ -250,21 +250,35 @@ export function activityList({ world, layout, activities, story, objective, plan
 
   const go = () => 'Go';
 
+  // Continue: beside whoever to talk to; for a mission out in the field, the nearest place to start from.
+  const continueTo = () => {
+    const goal = objective();
+    if (!goal) return null;
+    const who = characterIds.find((id) => dist(story.map.characters[id], goal) < 0.5);
+    return who ? besidePerson(story.map.characters[who]) : nearestPlace(goal);
+  };
+
   const storyRow: ActivityRow = {
     id: 'story',
     name: 'The Night Things',
     status: () => {
       const step = story.progress.step;
-      return step === 'done' ? 'Finished' : `Mission ${stepIds.indexOf(step) + 1} of ${stepIds.length - 1} · ${missionTitles[step]}`;
+      return actOneOver(step) ? 'Finished' : `Mission ${stepIds.indexOf(step) + 1} of ${actOneMissions} · ${missionTitles[step]}`;
     },
-    button: () => (story.progress.step === 'done' ? null : 'Continue'),
-    go: () => {
-      const goal = story.progress.step === 'done' ? null : objective();
-      if (!goal) return null;
-      // Beside whoever to talk to; for a mission out in the field, the nearest place to start from.
-      const who = characterIds.find((id) => dist(story.map.characters[id], goal) < 0.5);
-      return who ? besidePerson(story.map.characters[who]) : nearestPlace(goal);
+    button: () => (actOneOver(story.progress.step) ? null : 'Continue'),
+    go: () => (actOneOver(story.progress.step) ? null : continueTo()),
+  };
+
+  // The second act, once the first is over (specs/49-the-tide-things.md#the-journal-and-the-activities-tab).
+  const tideRow: ActivityRow = {
+    id: 'tide',
+    name: 'The Tide Things',
+    status: () => {
+      const i = actTwoSteps.indexOf(story.progress.step as (typeof actTwoSteps)[number]);
+      return i < 0 ? 'After The Night Things' : `Mission ${i + 1} of ${actTwoMissions} · ${missionTitles[story.progress.step]}`;
     },
+    button: () => (actTwoSteps.includes(story.progress.step as (typeof actTwoSteps)[number]) && objective() ? 'Continue' : null),
+    go: () => (actTwoSteps.includes(story.progress.step as (typeof actTwoSteps)[number]) ? continueTo() : null),
   };
 
   const giverStatus: Record<GiverId, () => string> = {
@@ -476,7 +490,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     (Object.keys(giverRows) as GiverId[]).filter((id) => giverRows[id].section === section && map[id].x < 1e6).map(giverRow);
 
   const rows: Record<SectionId, ActivityRow[]> = {
-    story: [storyRow],
+    story: [storyRow, tideRow],
     park: parkRows,
     flight: givers('flight'),
     boats: givers('boats'),
