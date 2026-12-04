@@ -1,8 +1,10 @@
 // The finish on the rendered frame for each graphics level: on High a post-processing pass
-// with bloom (stronger at night), ambient occlusion and a touch of grading, and on Ultra the same. See
-// specs/35-graphics.md.
+// with bloom (stronger at night), ambient occlusion and a touch of grading, and on Ultra the same,
+// with surface detail worked into the ground, roads and buildings. See specs/35-graphics.md.
 import { type AppBase, CameraFrame, type Entity, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
 import { postFor, postPass } from '../gameplay/graphics';
+import { detailOn } from '../gameplay/surface-detail';
+import { useSurfaceDetail } from './meshes';
 import type { QualityLevel } from '../settings';
 
 export class PostEffects {
@@ -18,6 +20,7 @@ export class PostEffects {
 
   setQuality(level: QualityLevel) {
     this.level = level;
+    useSurfaceDetail(this.app.graphicsDevice, detailOn(level));
     const post = postFor(level, 0);
     const light = this.sun.light!;
     light.shadowDistance = post.shadows.distance;

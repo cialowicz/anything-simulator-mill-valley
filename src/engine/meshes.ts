@@ -1,6 +1,7 @@
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { roadSnowRules } from '../gameplay/snow-roads';
+import { type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, snowLookGLSL, surfaceDetailGLSL } from '../gameplay/surface-detail';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -16,7 +17,10 @@ import {
   Texture,
   PIXELFORMAT_R8,
   FILTER_NEAREST,
+  FILTER_LINEAR,
+  FILTER_LINEAR_MIPMAP_LINEAR,
   ADDRESS_CLAMP_TO_EDGE,
+  ADDRESS_REPEAT,
   type VertexBuffer,
 } from 'playcanvas';
 import type { MeshData } from '../world/lowpoly';
@@ -146,7 +150,8 @@ export function useCloudShadows(app: AppBase) {
  * - `shape`: from height and the normal (roofs, trees, cars, anything);
  * - `terrain`: the vertex alpha carries it, worked out on the CPU with cover and the shore;
  * - `road`: from height, packed by traffic to a dull grey-white with the asphalt showing.
- * `albedo` is GLSL that sets `dAlbedo` before the snow goes on.
+ * `albedo` is GLSL that sets `dAlbedo` before the snow goes on. `detail` works that kind of
+ * [surface detail](specs/35-graphics.md#surface-detail) into it first, on High and Ultra.
  */
 export type SnowKind = 'shape' | 'terrain' | 'road';
 const plainAlbedo = `
@@ -155,7 +160,7 @@ const plainAlbedo = `
     dAlbedo *= saturate(vVertexColor.rgb);
   #endif
 `;
-export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;') {
+export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;', detail?: DetailKind) {
   return `
 ${declarations}
 uniform vec4 uSnow;
@@ -168,13 +173,11 @@ uniform vec4 uPlowedRect;`
     : ''
 }
 ${shapeShareGLSL()}
-float snowHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+${detailNoiseGLSL()}
+${snowLookGLSL()}
+// Smooth noise (0-1) for the snowy roads' tracks: a lookup in the shared noise texture.
 float snowNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(snowHash(i), snowHash(i + vec2(1.0, 0.0)), u.x), mix(snowHash(i + vec2(0.0, 1.0)), snowHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  return sdNoise(p, 13.0);
 }
 vec3 snowOn(vec3 albedo) {
 #ifdef FORWARD_PASS
@@ -193,10 +196,13 @@ vec3 snowOn(vec3 albedo) {
   float depth = max(share * uSnow.x, uSnow.z);
   // Upward faces only: ground, roofs under 45°, the tops of crowns, hoods.
   float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
-  // Under about 10 cm it lies in patches with the ground showing through.
+  // Under about 10 cm it lies in patches with the ground showing through, their edges ragged
+  // the thinner it is; thin snow is grainy, deep snow smooth (snowTexture, High and Ultra).
+  vec3 sfw = fwidth(vPositionW);
+  float sfp = max(sfw.x, max(sfw.y, sfw.z));
   float thin = clamp(depth / 10.0, 0.0, 1.0);
   if (uSnow.y > 0.5) {
-    float noise = snowNoise(vPositionW.xz * 0.31) * 0.65 + snowNoise(vPositionW.xz * 1.7) * 0.35;
+    float noise = snowPatchNoise(vPositionW.xz, depth, sfp);
     thin = smoothstep(noise - 0.12, noise + 0.12, thin * 1.15);
   }
   cover *= thin;
@@ -232,18 +238,54 @@ vec3 snowOn(vec3 albedo) {
   if (shaded) return night ? mix(albedo, vec3(0.15, 0.17, 0.21), 0.85) : mix(albedo, vec3(0.34, 0.34, 0.35), 0.65);
   float tracks = 0.75 + 0.25 * snowNoise(vPositionW.xz * vec2(0.9, 0.25));
   return mix(albedo, vec3(0.6, 0.62, 0.65), 0.8 * tracks);`
-      : `vec3 snow = vec3(0.86, 0.89, 0.94);
+      : `vec3 snow = vec3(0.86, 0.89, 0.94) * snowTexture(vPositionW.xz, depth, sfp);
   return mix(albedo, snow, cover);`
   }
 #else
   return albedo;
 #endif
 }
+${detail ? surfaceDetailGLSL(detail) : ''}
 void getAlbedo() {
 ${albedo}
-  dAlbedo = snowOn(dAlbedo);
+  dAlbedo = snowOn(${detail ? 'surfaceDetail(dAlbedo)' : 'dAlbedo'});
 }
 `;
+}
+
+/**
+ * Turns [surface detail](specs/35-graphics.md#surface-detail) on (High, Ultra) or off for every
+ * material that has it, and binds the noise texture it shares with the snow, at every level.
+ */
+export function useSurfaceDetail(device: GraphicsDevice, on: boolean) {
+  device.scope.resolve('uDetail').setValue(new Float32Array([on ? 1 : 0, 0, 0, 0]));
+  device.scope.resolve('uDetailNoise').setValue(detailNoise(device));
+}
+
+const noiseTextures = new WeakMap<GraphicsDevice, Texture>();
+/**
+ * The detail's noise, made in code once (256 KB, mipmapped so far-off noise evens out). The
+ * texture keeps its texels, so the engine restores it after a graphics reset.
+ */
+function detailNoise(device: GraphicsDevice) {
+  let t = noiseTextures.get(device);
+  if (!t) {
+    const n = detailNoiseSize;
+    t = new Texture(device, {
+      name: 'Surface detail noise',
+      width: n,
+      height: n,
+      format: PIXELFORMAT_R8,
+      mipmaps: true,
+      minFilter: FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: FILTER_LINEAR,
+      addressU: ADDRESS_REPEAT,
+      addressV: ADDRESS_REPEAT,
+      levels: [detailNoiseTexels()],
+    });
+    noiseTextures.set(device, t);
+  }
+  return t;
 }
 
 /**
@@ -317,13 +359,13 @@ const projectionOnlyVS = `
 `;
 
 let terrain: StandardMaterial | undefined;
-/** The ground: the shared material with its snow share in the vertex alpha instead of a depth layer (it's always layer 0). */
+/** The ground: the shared material with its snow share in the vertex alpha instead of a depth layer (it's always layer 0), and the ground's detail. */
 export function terrainMaterial() {
   if (!terrain) {
     terrain = lowPolyMaterial().clone() as StandardMaterial;
     const chunks = terrain.getShaderChunks('glsl');
     chunks.set('litUserMainEndVS', projectionOnlyVS);
-    chunks.set('diffusePS', snowAlbedoPS('terrain'));
+    chunks.set('diffusePS', snowAlbedoPS('terrain', undefined, undefined, 'ground'));
     terrain.update();
   }
   return terrain;
@@ -348,6 +390,19 @@ export function lowPolyMaterial() {
     shared.update();
   }
   return shared;
+}
+
+const buildings = new Map<'siding' | 'stucco', StandardMaterial>();
+/** Buildings drawn in full detail: the shared material with siding or stucco walls and shingled or gravel roofs. */
+export function buildingMaterial(walls: 'siding' | 'stucco') {
+  let m = buildings.get(walls);
+  if (!m) {
+    m = lowPolyMaterial().clone() as StandardMaterial;
+    m.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('shape', undefined, undefined, walls));
+    m.update();
+    buildings.set(walls, m);
+  }
+  return m;
 }
 
 /**

@@ -7,7 +7,7 @@ Every model in the game is generated in code in one consistent style: low poly, 
 ## Rules
 
 - **One builder.** All geometry goes through `MeshData` in `src/world/lowpoly.ts`. Faces are wound counter-clockwise from outside, and each face has its own vertices so lighting stays faceted. A plain color becomes a gradient from 20% darker at the bottom to 8% lighter at the top of the primitive.
-- **One material.** A single matte, vertex-colored material from `src/engine/meshes.ts` draws everything except the sky and water.
+- **One material.** A single matte, vertex-colored material from `src/engine/meshes.ts` draws everything except the sky and water. Its copies for the ground, the roads and the buildings close by only add [surface detail](35-graphics.md#surface-detail) on High and Ultra: patterns worked out in the shader from where each spot is, still with no image textures.
 - **Models fit their physics.** Vehicle models are built from `src/gameplay/vehicles.ts`. Their wheels sit exactly where the physics wheels are, and the driver's or pilot's eye is inside the cabin. Tires have 16 sides, with a corner straight down so each tire touches the ground at exactly its radius.
 - **Wheels that hold steady at speed.**
   - Each frame a drawn wheel sits on its strut under the body as drawn: its rest position, raised by how far the suspension has compressed (`Wheel.rise`). The physics finds a wheel's center before the body moves in each step, and a frame ends with a leftover step of any length, so a wheel taken from there trailed its strut by speed × step (up to 25 cm at 30 m/s, different every frame): the wheels wobbled and slid into the arches. The wheel centers are put back on their struts after every step, too, for skid marks and debris.

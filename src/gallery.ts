@@ -26,7 +26,7 @@ import {
   Quat,
   Vec3,
 } from 'playcanvas';
-import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection } from './engine/meshes';
+import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
 import { foldPoint } from './gameplay/gear';
@@ -85,6 +85,8 @@ async function start() {
   const material = lowPolyMaterial();
   material.vertexColorGamma = true;
   material.update();
+  // The shared material reads the noise texture for its snow: bind it, with no surface detail.
+  useSurfaceDetail(device, false);
   const sky = new Color(0.72, 0.84, 0.86);
   app.scene.ambientLight = new Color(0.62, 0.66, 0.68);
 

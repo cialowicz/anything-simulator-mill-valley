@@ -1,0 +1,258 @@
+// Surface detail (specs/35-graphics.md#surface-detail): the shader's recipe, in TypeScript.
+import { describe, expect, it } from 'vitest';
+import { snowAlbedoPS } from '../../src/engine/meshes';
+import {
+  asphaltDetail,
+  asphaltShare,
+  buildingDetail,
+  detailFade,
+  detailNoise,
+  detailNoiseGLSL,
+  detailNoiseSize,
+  detailNoiseTexels,
+  detailOn,
+  detailRules,
+  earthShare,
+  gravelDetail,
+  groundDetail,
+  latticeNoise,
+  snowLook,
+  snowPatchNoise,
+  snowTexture,
+  paintDetail,
+  roadDetail,
+  shingleAt,
+  shingleDetail,
+  sidingDetail,
+  stuccoDetail,
+  surfaceDetailGLSL,
+  wallKind,
+} from '../../src/gameplay/surface-detail';
+
+const rgb = (c: number): [number, number, number] => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+const near = 0.002;
+
+/** The average and range of `f` over 200,000 spots spread over 600 m (a fixed, made-up scatter). */
+function stats(f: (x: number, z: number) => number) {
+  let sum = 0,
+    lo = Infinity,
+    hi = -Infinity,
+    seed = 12345;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = 200_000;
+  for (let i = 0; i < n; i++) {
+    const v = f(-300 + rand() * 600, -300 + rand() * 600);
+    sum += v;
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  return { mean: sum / n, lo, hi };
+}
+
+describe('surface detail', () => {
+  it('shows on High and Ultra only', () => {
+    expect(detailOn('low')).toBe(false);
+    expect(detailOn('medium')).toBe(false);
+    expect(detailOn('high')).toBe(true);
+    expect(detailOn('ultra')).toBe(true);
+  });
+
+  it('keeps every surface within its strength and, over the town, its painted color', () => {
+    const r = detailRules;
+    const checks: [string, (x: number, z: number) => number, number][] = [
+      ['ground', (x, z) => groundDetail(x, z, near)[1], 2 * r.ground.mottle + r.ground.grainAmp + r.ground.tint],
+      ['asphalt', (x, z) => asphaltDetail(x, z, near), r.asphalt.gritAmp + r.asphalt.speckleAmp + r.asphalt.wearAmp + r.asphalt.patchDark],
+      ['paint', (x, z) => paintDetail(x, z, near), r.paint.wearDark],
+      ['siding', (x, z) => sidingDetail(x * 0.7 + z * 0.3, near), r.siding.lineDark + r.siding.boardAmp],
+      ['stucco', (x, z) => stuccoDetail(x, z, near), r.stucco.grainAmp + r.stucco.stainAmp],
+      ['shingles', (x, z) => shingleDetail([x, z * 0.5, 3], [0, 0.85, 0.527], near), r.shingle.lineDark + r.shingle.tabAmp],
+      ['gravel', (x, z) => gravelDetail(x, z, near), r.gravel.amp],
+    ];
+    for (const [name, f, strength] of checks) {
+      const s = stats(f);
+      expect(s.lo, name).toBeGreaterThanOrEqual(1 - strength - 1e-9);
+      expect(s.hi, name).toBeLessThanOrEqual(1 + strength + 1e-9);
+      expect(Math.abs(s.mean - 1), name).toBeLessThan(0.015);
+      // And it does something.
+      expect(s.hi - s.lo, name).toBeGreaterThan(0.03);
+    }
+  });
+
+  it('fades each pattern out once a pixel covers half its finest step, broad ones last', () => {
+    expect(detailFade(1, 0.2)).toBe(1);
+    expect(detailFade(1, 0.5)).toBe(0);
+    expect(detailFade(1, 0.37)).toBeGreaterThan(0);
+    expect(detailFade(1, 0.37)).toBeLessThan(1);
+    // Far off, a pixel 40 cm across: the asphalt's speckle is gone but its wear still shows.
+    const far = stats((x, z) => asphaltDetail(x, z, 0.4));
+    expect(far.hi - far.lo).toBeGreaterThan(0.03);
+    // Spots 1 cm apart differ by the grit close up, and hardly at all with it faded.
+    const step = (fp: number) => stats((x, z) => Math.abs(asphaltDetail(x, z, fp) - asphaltDetail(x + 0.01, z, fp))).hi;
+    expect(step(near)).toBeGreaterThan(0.03);
+    expect(step(0.4)).toBeLessThan(0.008);
+    // A pixel 10 m across: none at all.
+    for (const [x, z] of [[1, 2], [300.3, -50.7], [-4000.1, 2.2]]) {
+      expect(asphaltDetail(x, z, 10)).toBeCloseTo(1, 12);
+      expect(groundDetail(x, z, 10)).toEqual([1, 1, 1]);
+      expect(sidingDetail(x, 10)).toBeCloseTo(1, 12);
+      expect(shingleDetail([x, z, 1], [0, 0.9, 0.436], 10)).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('puts asphalt detail on gray road surfaces, the ground’s on dirt and park grass, and none on pools', () => {
+    for (const gray of [0x5a5e61, 0x4b4f52, 0x676a6b, 0xc2bcae]) expect(asphaltShare(rgb(gray))).toBeCloseTo(1, 6);
+    for (const colored of [0x4fb7c9, 0x6ea34f, 0x3f7f5a, 0xb59c72]) expect(asphaltShare(rgb(colored))).toBe(0);
+    expect(earthShare(rgb(0xb59c72))).toBe(1);
+    expect(earthShare(rgb(0xc4ab84))).toBe(1);
+    expect(earthShare(rgb(0x4fb7c9))).toBe(0);
+    expect(earthShare(rgb(0x4f8ea3))).toBe(0);
+    expect(earthShare(rgb(0x6ea34f))).toBe(1);
+    expect(earthShare(rgb(0x5f9a45))).toBe(1);
+    // A pool is drawn as painted.
+    const pool = stats((x, z) => {
+      const k = roadDetail(x, z, rgb(0x4fb7c9), 0, near);
+      return Math.abs(k[0] - 1) + Math.abs(k[1] - 1) + Math.abs(k[2] - 1);
+    });
+    expect(pool.hi).toBe(0);
+    // Asphalt matches the asphalt recipe; dirt the ground's.
+    expect(roadDetail(12.3, 4.5, rgb(0x5a5e61), 8, near)[0]).toBeCloseTo(asphaltDetail(12.3, 4.5, near), 9);
+    expect(roadDetail(12.3, 4.5, rgb(0xb59c72), 8, near)).toEqual(groundDetail(12.3, 4.5, near));
+    expect(roadDetail(12.3, 4.5, rgb(0x6ea34f), 2, near)).toEqual(groundDetail(12.3, 4.5, near));
+    // Paint is worn by its own recipe, whatever its color.
+    expect(roadDetail(12.3, 4.5, rgb(0xe3b833), 16, near)[2]).toBeCloseTo(paintDetail(12.3, 4.5, near), 9);
+  });
+
+  it('runs lap siding a board every 20 cm up a wall, with a shadow line under each', () => {
+    const board = detailRules.siding.board;
+    for (let k = 3; k < 20; k++) {
+      // Just under the board above: in the shadow. Mid-board: not.
+      const line = sidingDetail(k * board - 0.01, near),
+        mid = sidingDetail(k * board - board / 2, near);
+      expect(line).toBeLessThan(mid);
+      expect(1 - line).toBeGreaterThan(0.15);
+    }
+  });
+
+  it('lays shingle courses 33 cm apart along the slope on any pitch, staggered by half a tab', () => {
+    for (const pitch of [22, 35]) {
+      const a = (pitch * Math.PI) / 180;
+      // A roof facing south (+z), rising toward -z.
+      const n: [number, number, number] = [0, Math.cos(a), Math.sin(a)];
+      const at = (along: number, across: number) => shingleAt([across, 5 + along * Math.sin(a), -along * Math.cos(a)], n);
+      // Ten courses along 3.3 m of slope.
+      expect(at(3.3 + 0.001, 0).row - at(0.001, 0).row).toBe(10);
+      // Neighboring courses' tab edges are half a tab apart.
+      const lower = at(0.1, 0.0),
+        upper = at(0.1 + detailRules.shingle.course, 0.0);
+      expect(Math.abs(lower.along - upper.along)).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  it('details only the wall and roof themselves, not trim, windows or soffits', () => {
+    const wall: [number, number, number] = [1, 0, 0];
+    const p: [number, number, number] = [3.2, 4.37, -8.1];
+    let changed = 0;
+    for (let y = 0; y < 2; y += 0.013) {
+      if (buildingDetail('siding', [p[0], y, p[2]], wall, 0, near) !== 1) changed++;
+      for (const layer of [4, 5, 8, 10, 12]) expect(buildingDetail('siding', [p[0], y, p[2]], wall, layer, near)).toBe(1);
+      expect(buildingDetail('stucco', [p[0], y, p[2]], [0, -1, 0], 0, near)).toBe(1);
+    }
+    expect(changed).toBeGreaterThan(50);
+    expect(buildingDetail('stucco', p, [0, 1, 0], 0, near)).toBe(gravelDetail(p[0], p[2], near));
+    expect(wallKind('house')).toBe('siding');
+    expect(wallKind('houseboat')).toBe('siding');
+    expect(wallKind('commercial')).toBe('stucco');
+  });
+
+  it('reads its noise from a 256 KB texture made in code, which tiles without a seam', () => {
+    const t = detailNoiseTexels();
+    expect(detailNoiseSize).toBe(512);
+    expect(t.length).toBe(512 * 512);
+    // Each texel is the smooth noise at its center.
+    for (const [i, j] of [[0, 0], [17, 300], [511, 511], [256, 3]])
+      expect(t[j * 512 + i] / 255).toBeCloseTo(latticeNoise((i + 0.5) / detailRules.perCell, (j + 0.5) / detailRules.perCell), 2);
+    // Across the texture's edge the noise runs on as smoothly as anywhere inside it.
+    const cell = 1 / detailRules.perCell;
+    let edge = 0,
+      inside = 0;
+    for (let k = 0; k < 512; k++) {
+      const y = k * cell;
+      edge = Math.max(edge, Math.abs(detailNoise(detailRules.wrap - 0.01, y) - detailNoise(detailRules.wrap + 0.01, y)));
+      inside = Math.max(inside, Math.abs(detailNoise(40 - 0.01, y) - detailNoise(40 + 0.01, y)));
+    }
+    expect(edge).toBeLessThan(Math.max(inside * 2, 0.02));
+  });
+
+  it('is the same pattern 11 km out as near the origin', () => {
+    const w = detailRules.wrap;
+    for (const [x, z] of [[0.37, 1.91], [5.5, -3.25]]) expect(detailNoise(x + w * 43, z - w * 17, 3)).toBeCloseTo(detailNoise(x, z, 3), 6);
+    const cell = detailRules.asphalt.speckle;
+    expect(detailNoise(11_000 / cell, 0.3, 4)).toBeGreaterThanOrEqual(0);
+    expect(detailNoise(11_000 / cell, 0.3, 4)).toBeLessThanOrEqual(1);
+  });
+
+  it('writes the same numbers into the shader, gated by uDetail and the main pass', () => {
+    for (const kind of ['ground', 'road', 'siding', 'stucco'] as const) {
+      const glsl = surfaceDetailGLSL(kind);
+      expect(glsl).toContain('vec3 surfaceDetail(vec3 albedo)');
+      expect(glsl).toContain('uDetail.x < 0.5');
+      expect(glsl).toContain('#ifdef FORWARD_PASS');
+      // Noise is one texture lookup, from the shared prelude, not worked out per pixel.
+      expect(glsl).not.toContain('uDetailNoise');
+      // No reserved words of later GLSL versions as names.
+      expect(glsl).not.toMatch(/\b(patch|sample|input|output|filter)\b/);
+      // ASCII only: some GLSL compilers refuse anything else, even in comments.
+      expect(glsl).toMatch(/^[\x00-\x7f]*$/);
+    }
+    expect(detailNoiseGLSL()).toContain('texture2D(uDetailNoise');
+    expect(detailNoiseGLSL()).toMatch(/^[\x00-\x7f]*$/);
+    expect(surfaceDetailGLSL('road')).toContain(detailRules.asphalt.patchShare.toFixed(6));
+    expect(surfaceDetailGLSL('siding')).toContain(detailRules.siding.board.toFixed(6));
+    expect(surfaceDetailGLSL('stucco')).toContain(detailRules.stucco.grain.toFixed(6));
+  });
+
+  it('feeds the snow its noise from the same texture, declared once in every shader', () => {
+    for (const kind of ['shape', 'terrain', 'road'] as const)
+      for (const detail of [undefined, 'ground', 'road', 'siding', 'stucco'] as const) {
+        const glsl = snowAlbedoPS(kind, undefined, undefined, detail);
+        expect(glsl.match(/uniform sampler2D uDetailNoise;/g)).toHaveLength(1);
+        expect(glsl.match(/float sdNoise\(/g)).toHaveLength(1);
+        // No noise worked out per pixel from sines.
+        expect(glsl).not.toContain('fract(sin(');
+        expect(glsl.match(/uniform vec4 uDetail;/g)).toHaveLength(1);
+        expect(glsl).toContain('snowPatchNoise(vPositionW.xz, depth, sfp)');
+      }
+  });
+
+  it('makes thin snow grainy with ragged patches and deep snow smooth', () => {
+    const range = (depth: number) => stats((x, z) => snowTexture(x, z, depth, near));
+    const thin = range(3),
+      deep = range(60);
+    // A dusting is grainy: up to its grain and clumps either way, its average still white.
+    expect(thin.hi - thin.lo).toBeGreaterThan(0.12);
+    expect(thin.hi).toBeLessThanOrEqual(1 + snowLook.grainAmp + snowLook.clumpAmp + 1e-9);
+    expect(Math.abs(thin.mean - 1)).toBeLessThan(0.01);
+    // Deep snow has only its soft drifts.
+    expect(deep.hi).toBeLessThanOrEqual(1 + snowLook.driftAmp + 1e-9);
+    expect(deep.lo).toBeGreaterThanOrEqual(1 - snowLook.driftAmp - 1e-9);
+    expect(deep.hi - deep.lo).toBeLessThan((thin.hi - thin.lo) / 2);
+    // And spots 5 cm apart in deep snow hardly differ, while in a dusting they do.
+    const step = (depth: number) => stats((x, z) => Math.abs(snowTexture(x, z, depth, near) - snowTexture(x + 0.05, z, depth, near))).hi;
+    expect(step(60)).toBeLessThan(0.003);
+    expect(step(3)).toBeGreaterThan(0.02);
+    // Far off, the grain is gone.
+    expect(stats((x, z) => snowTexture(x, z, 3, 0.5)).hi).toBeLessThan(1 + snowLook.clumpAmp + 1e-9);
+  });
+
+  it('roughens the edges of thin snow’s patches, and leaves deep snow’s as they were', () => {
+    // At 10 cm and deeper the patch noise is the two broad layers alone.
+    const plain = (x: number, z: number) => detailNoise(x * snowLook.broad, z * snowLook.broad, 13) * 0.65 + detailNoise(x * snowLook.fine, z * snowLook.fine, 13) * 0.35;
+    for (const [x, z] of [[3.3, 7.1], [-120.4, 55.5]]) expect(snowPatchNoise(x, z, 12, near)).toBeCloseTo(plain(x, z), 12);
+    // A dusting's edges wander over 17 cm cells, up to the ragged share either way.
+    const r = stats((x, z) => snowPatchNoise(x, z, 2, near) - plain(x, z));
+    expect(r.hi - r.lo).toBeGreaterThan(0.15);
+    expect(Math.max(r.hi, -r.lo)).toBeLessThanOrEqual(snowLook.ragged / 2 + 1e-9);
+    // Far off, no ragged edges to shimmer.
+    expect(snowPatchNoise(3.3, 7.1, 2, 1)).toBeCloseTo(plain(3.3, 7.1), 12);
+  });
+});

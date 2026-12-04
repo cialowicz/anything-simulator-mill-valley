@@ -119,6 +119,7 @@ Snow is drawn by shaders. There is no new geometry.
   - **Coverage:** how upward-facing the surface is × the snow share × how deep the snow is.
   - **Color:** blends the surface toward a snow white with a faint blue in shadow.
   - **Thin snow** (under about 10 cm) breaks up into patches with a world-space noise, so ground shows through instead of a flat tint. Downtown's 3–11 cm is a patchy dusting.
+  - **Thin snow is rough, deep snow smooth, as outdoors.** The thinner the snow, the more raggedly its patches end: a finer noise 17 cm across wanders their edges (fully on bare ground, none from 10 cm). On High and Ultra a dusting is grainy too, with grain 9 cm across (up to 9%) and clumps 60 cm across (up to 6%) in its white, fading out between 3 and 20 cm deep; deep snow has only soft drifts 7 m across (up to 2.5%), fading in from 10 to 40 cm. Like the [surface detail](35-graphics.md#surface-detail), each fades out with distance and keeps the snow's white on average. (`snowLook` in `src/gameplay/surface-detail.ts`.)
 - **The terrain** carries its snow share per vertex in the vertex color's alpha, built with the mesh, not shipped. The terrain is always depth layer 0, so its own material (`terrainMaterial()`) skips the depth-layer pull that reads the alpha elsewhere.
 - **The shore** fade is looked for only on ground lower than 15 m, by rings of 5 m out to 50 m. Higher ground that close to the water is too steep to hold snow anyway.
 - **Other surfaces work it out in the shader** from height and the normal:
@@ -134,7 +135,7 @@ Snow is drawn by shaders. There is no new geometry.
 
 ### Graphics levels
 
-Snow is drawn at every level. Low skips the frost line and the thin-snow noise. Snow and ice never cost more than 1 ms per frame on the reference iPad over summer at the same place.
+Snow is drawn at every level. Low skips the frost line and the thin-snow noise. The thin-snow patches and the tire tracks on packed roads read their noise from the [surface detail's noise texture](35-graphics.md#surface-detail), one lookup a layer, rather than working it out for every pixel. Snow and ice never cost more than 1 ms per frame on the reference iPad over summer at the same place.
 
 ## Grip
 
@@ -560,6 +561,7 @@ None at the moment.
 | Winter weather (`weather.test.ts`) | Winter's kinds are Sunny, Snowy and Stormy with odds 0.45, 0.35 and 0.20 over 1,000 days of the schedule, ±0.03. Snowy falls snow and Stormy hail. Two devices with the same game hours agree on the kind and the town's snow. |
 | The town's snow (`snow.test.ts`) | It starts at 45 cm, grows while snowing, melts only in sunny daylight, and stays within 25–90 cm. It's a function of game hours alone. |
 | Where snow lies (`snow.test.ts`) | On the real map: share ≥ 0.95 on Tam's summit, 0.1–0.2 at Lytton Square, 0 within 10 m of the bay. A north-facing slope holds more than a south-facing one at the same height. A cliff over 50° holds none. Under trees there's half as much as in the open beside them. The CPU and shader recipes agree within 0.02 at 1,000 sampled points. |
+| Snow's look (`surface-detail.test.ts`) | A 3 cm dusting varies more than 12% in its white, within its grain and clumps, averaging white; 60 cm of snow only within its 2.5% drifts, with spots 5 cm apart differing under 0.3%. From 10 cm the patches' noise is the two broad layers alone; at 2 cm their edges wander by more than 0.15, within the ragged share, and not at all far off. Every snow shader declares the shared noise texture once and works out no noise from sines. |
 | Traffic's braking (`traffic.test.ts`) | Driving up a street to its end on packed snow and on ice, a traffic car never brakes harder than the condition's grip allows, is slower 30 m from the end on packed snow than dry and slower still on ice, and turns round more than 1 m/s slower on ice than dry. On a dry road its turns and planned braking are as before. |
 | The plow route's drive (`snow-roads.test.ts`) | On a grid of streets, the drive starts at the street end nearest the plow ahead of it, takes every route street exactly once, joins up end to end, follows one-way streets, and crosses only on streets off the route. Arrows every 15 m point along the drive, each a unit vector. On the real map every route's drive is connected and covers at least 90% of the route's streets. |
 | The plow route's arrows (`plow-arrows.test.ts`) | Each arrow hovers 0.35 m over the ground under every corner of it, in its orange, and its material is 70% opaque, unlit, doesn't write depth, and has no snow in its shader. |

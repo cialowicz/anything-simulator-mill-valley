@@ -34,7 +34,8 @@ import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stab
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
 import { FarView } from './far-view';
@@ -93,7 +94,7 @@ let roadMaterial: StandardMaterial | undefined;
 export function roadSurfaceMaterial() {
   if (!roadMaterial) {
     roadMaterial = (lowPolyMaterial().clone() as StandardMaterial);
-    roadMaterial.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('road'));
+    roadMaterial.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('road', undefined, undefined, 'road'));
     roadMaterial.depthBias = -2;
     roadMaterial.slopeDepthBias = -2;
     roadMaterial.update();
@@ -658,7 +659,8 @@ export class WorldRenderer {
   /** Builds the chunk's buildings in full detail, front doors toward the nearest street. */
   private buildHomes(c: Chunk) {
     const w = this.world;
-    const mesh = new MeshData();
+    // Houses' walls are sided and the rest stuccoed (specs/35-graphics.md#surface-detail): one mesh for each.
+    const meshes = { siding: new MeshData(), stucco: new MeshData() };
     const lit = new LitWindows(),
       lamps = new LitWindows(),
       pools = new LitWindows(),
@@ -668,11 +670,12 @@ export class WorldRenderer {
     for (const i of c.buildings) {
       const b = w.buildings[i];
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
-      addDetailedBuilding(mesh, b, i, { lit, lamps, pools, spill, front });
+      addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front });
       addHolidayLights(holiday, b, i, holidayGlow, hasHolidayLights(b, i) && litsYard(i) ? this.yardTree(b) : null);
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
-    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', mesh, { letGo: true }));
+    for (const walls of ['siding', 'stucco'] as const)
+      if (meshes[walls].vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', meshes[walls], { letGo: true, material: buildingMaterial(walls) }));
     this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
