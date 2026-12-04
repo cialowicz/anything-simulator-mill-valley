@@ -34,7 +34,8 @@ import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stab
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, windowMaterial } from './meshes';
+import { buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { CloseTreeSet, closeTreeRules } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
@@ -183,6 +184,10 @@ export class WorldRenderer {
   /** The chunks nearest first, sorted again only once the camera has moved (see `ChunkOrder`). */
   private order = new ChunkOrder(this.chunks);
   private treeMeshes = new Map<string, Mesh>();
+  /** The close trees' fuller crowns (specs/23-parks-and-trees.md#close-trees), and their instance buffers. */
+  private closeSet = new CloseTreeSet();
+  private closeTrees: Entity | null = null;
+  private closeBuffers: VertexBuffer[] = [];
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
   /** The flowing-water material for creeks (set by the water renderer). */
@@ -246,6 +251,7 @@ export class WorldRenderer {
    */
   rebuildChunks() {
     this.far.drop();
+    this.dropCloseTrees();
     for (const c of this.chunks) {
       this.dropTrees(c);
       c.terrain?.destroy();
@@ -347,7 +353,9 @@ export class WorldRenderer {
 
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2) {
+    const felled = this.forest.changed.length > 0;
     this.refellTrees();
+    this.updateCloseTrees(camera, felled);
     this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
     for (const g of this.glows) g.enabled = night.on;
@@ -447,6 +455,8 @@ export class WorldRenderer {
   setQuality(quality: Graphics) {
     this.quality = quality;
     for (const c of this.chunks) if (c.trees?.render) c.trees.render.castShadows = quality.shadows > 0;
+    setCloseTrees(this.app.graphicsDevice, quality.closeTrees);
+    if (!quality.closeTrees) this.dropCloseTrees();
     this.far.setEnabled(quality.far, { buildings: quality.detail, trees: quality.trees });
     const k = quality.view / 9500;
     this.sky.setLocalScale(k, k, k);
@@ -737,11 +747,11 @@ export class WorldRenderer {
     c.buffers = [];
   }
 
-  private treeMesh(kind: TreeKind, variant: number, far = false) {
-    const key = kind + variant + (far ? 'far' : '');
+  private treeMesh(kind: TreeKind, variant: number, form: 'usual' | 'far' | 'close' = 'usual') {
+    const key = kind + variant + form;
     let mesh = this.treeMeshes.get(key);
     if (!mesh) {
-      mesh = toMesh(this.app.graphicsDevice, far ? treeFarModel(kind, variant) : treeModel(kind, variant));
+      mesh = toMesh(this.app.graphicsDevice, form === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, form === 'close'));
       // Shared by many chunks: keep it alive when a chunk releases its instances.
       mesh.incRefCount();
       this.treeMeshes.set(key, mesh);
@@ -749,17 +759,15 @@ export class WorldRenderer {
     return mesh;
   }
 
-  private buildTrees(c: Chunk, far: boolean) {
-    const size = CHUNK_CELLS * this.world.terrain.cell;
-    const minX = c.center.x - size / 2,
-      minZ = c.center.z - size / 2;
+  /** Each tree's instance matrix, grouped by the model drawn (kind and variant), and the height they span. */
+  private treeInstances(trees: Iterable<{ x: number; y: number; z: number; yaw: number; spread: number; scale: number; height: number; kind: TreeKind; variant: number }>) {
     const groups = new Map<string, number[]>();
     let top = 0,
       bottom = Infinity;
     const m = new Mat4(),
       q = new Quat();
     const tip = new Quat();
-    for (const t of this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01)) {
+    for (const t of trees) {
       const key = t.kind + '|' + (t.variant % 2);
       let list = groups.get(key);
       if (!list) groups.set(key, (list = []));
@@ -772,12 +780,13 @@ export class WorldRenderer {
       top = Math.max(top, t.y + t.height);
       bottom = Math.min(bottom, t.y);
     }
-    const entity = new Entity(`Trees ${c.ci},${c.cj}`);
+    return { groups, top, bottom };
+  }
+
+  /** An entity drawing `groups` of instanced trees in `form`, culled whole by `aabb`; its buffers go to `buffers`. */
+  private treeEntity(name: string, groups: Map<string, number[]>, form: 'usual' | 'far' | 'close', aabb: BoundingBox, buffers: VertexBuffer[]) {
+    const entity = new Entity(name);
     const instances: MeshInstance[] = [];
-    const aabb = new BoundingBox(
-      new Vec3(c.center.x, (top + bottom) / 2, c.center.z),
-      new Vec3(size / 2 + 20, Math.max(5, (top - bottom) / 2 + 5), size / 2 + 20),
-    );
     for (const [key, data] of groups) {
       const [kind, variant] = key.split('|');
       const vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, data.length / 16, {
@@ -785,19 +794,58 @@ export class WorldRenderer {
         data: new Float32Array(data),
       });
       letGoOfCopy(vb);
-      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), far), lowPolyMaterial());
+      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), form), treeMaterial(form === 'close' ? 'close' : 'usual'));
       instance.setInstancing(vb, true);
       instances.push(instance);
-      c.buffers.push(vb);
+      buffers.push(vb);
     }
     if (instances.length) {
-      entity.addComponent('render', { meshInstances: instances, castShadows: this.quality.shadows > 0, receiveShadows: true });
-      // Cull the whole chunk by its bounds; the render component owns the custom box.
+      entity.addComponent('render', { meshInstances: instances, castShadows: form !== 'close' && this.quality.shadows > 0, receiveShadows: true });
+      // Cull the whole set by its bounds; the render component owns the custom box.
       entity.render!.customAabb = aabb;
     }
     this.root.addChild(entity);
-    c.trees = entity;
+    return entity;
+  }
+
+  private buildTrees(c: Chunk, far: boolean) {
+    const size = CHUNK_CELLS * this.world.terrain.cell;
+    const minX = c.center.x - size / 2,
+      minZ = c.center.z - size / 2;
+    const { groups, top, bottom } = this.treeInstances(this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01));
+    const aabb = new BoundingBox(
+      new Vec3(c.center.x, (top + bottom) / 2, c.center.z),
+      new Vec3(size / 2 + 20, Math.max(5, (top - bottom) / 2 + 5), size / 2 + 20),
+    );
+    c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, far ? 'far' : 'usual', aabb, c.buffers);
     c.farTrees = far;
+  }
+
+  /**
+   * Gathers the close trees again once the camera has moved far enough, a tree fell or stood,
+   * or the radius changed (specs/23-parks-and-trees.md#close-trees). The chunks' trees within the
+   * radius hide themselves on the graphics chip.
+   */
+  private updateCloseTrees(camera: Vec3, felled: boolean) {
+    const radius = this.quality.closeTrees;
+    if (!radius || !this.closeSet.due(camera.x, camera.z, radius, felled)) return;
+    this.dropCloseTrees();
+    const trees = this.closeSet.gather((a, b, c, d) => this.forest.within(a, b, c, d), camera.x, camera.z, radius);
+    const { groups, top, bottom } = this.treeInstances(trees);
+    const g = closeTreeRules.gather(radius);
+    const aabb = new BoundingBox(
+      new Vec3(camera.x, (top + bottom) / 2, camera.z),
+      new Vec3(g + 20, Math.max(5, (top - bottom) / 2 + 5), g + 20),
+    );
+    this.closeTrees = this.treeEntity('Close trees', groups, 'close', aabb, this.closeBuffers);
+  }
+
+  private dropCloseTrees() {
+    this.closeTrees?.destroy();
+    this.closeTrees = null;
+    for (const vb of this.closeBuffers) vb.destroy();
+    this.closeBuffers = [];
+    this.closeSet.reset();
   }
 
   // ---------------------------------------------------------------------------------------

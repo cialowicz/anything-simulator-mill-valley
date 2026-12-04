@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, openSettings, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -132,4 +132,47 @@ test('a car driven corner-first into a tree stops at its drawn trunk', async ({ 
   const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active.speed);
   expect(Math.abs(after)).toBeLessThan(7);
   await info.attach(`car-against-${setup!.kind}`, { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('on High the trees close by get fuller crowns, gathered again as you move, and none on Medium', async ({ page, browserName }, info) => {
+  test.setTimeout(240_000);
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)/i.test(m.text())) shaderErrors.push(m.text().slice(0, 300));
+  });
+  await startPlaying(page, browserName, '?quality=high&traffic=off&hour=11');
+  const park = await page.evaluate(() => {
+    const { world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.pois.find((q) => q.name === 'Old Mill Park')!;
+    return { x: p.x, z: p.z };
+  });
+  await standAt(page, park.x + 30, park.z, Math.PI / 2);
+  const count = () =>
+    page.evaluate(() => {
+      const { app, scenery } = (window as unknown as { simulator: Sim }).simulator;
+      const sum = (es: import('playcanvas').Entity[]) => {
+        let n = 0;
+        for (const e of es) for (const mi of e.render?.meshInstances ?? []) n += mi.instancingCount;
+        return n;
+      };
+      const close = app.root.find((e) => e.name === 'Close trees') as import('playcanvas').Entity[];
+      const at = (scenery as { closeSet: { at: { x: number; z: number } | null } }).closeSet.at;
+      return { close: sum(close), usual: sum(app.root.find((e) => e.name.startsWith('Trees ')) as import('playcanvas').Entity[]), at };
+    });
+  const first = await count();
+  expect(first.close).toBeGreaterThan(20);
+  expect(first.close).toBeLessThan(first.usual);
+  await info.attach('close-trees', { body: await page.screenshot(), contentType: 'image/png' });
+  // Moving on 40 m gathers them again around where you are.
+  await standAt(page, park.x + 70, park.z, Math.PI / 2);
+  const moved = await count();
+  expect(Math.hypot(moved.at!.x - first.at!.x, moved.at!.z - first.at!.z)).toBeGreaterThan(30);
+  expect(moved.close).toBeGreaterThan(20);
+  expect(shaderErrors).toEqual([]);
+  // Medium draws none.
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Graphics').selectOption('medium');
+  await advanceTime(page, 500);
+  expect((await count()).close).toBe(0);
 });

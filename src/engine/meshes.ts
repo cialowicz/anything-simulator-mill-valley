@@ -406,6 +406,34 @@ export function buildingMaterial(walls: 'siding' | 'stucco') {
 }
 
 /**
+ * Close trees (specs/23-parks-and-trees.md#close-trees): each tree is drawn in its usual form
+ * or its fuller one by where it stands, `uCloseTrees` meters from the camera (`uRelOrigin`), so
+ * the two sets never both draw a tree. 0 turns the fuller ones off.
+ */
+const treeForms = new Map<'usual' | 'close', StandardMaterial>();
+export function treeMaterial(form: 'usual' | 'close') {
+  let m = treeForms.get(form);
+  if (!m) {
+    m = lowPolyMaterial().clone() as StandardMaterial;
+    const chunks = m.getShaderChunks('glsl');
+    chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uCloseTrees;\n');
+    const close = 'distance(dModelMatrix[3].xyz, uRelOrigin) < uCloseTrees';
+    const cut = form === 'usual' ? `uCloseTrees > 0.0 && ${close}` : `!(${close})`;
+    // Shadows come from the usual crowns alone (the close ones cast none), which saves drawing
+    // every close tree again for each shadow cascade.
+    chunks.set('litUserMainEndVS', depthLayerVS + `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`);
+    m.update();
+    treeForms.set(form, m);
+  }
+  return m;
+}
+
+/** Sets the close trees' radius for every tree material (0 on Low and Medium). */
+export function setCloseTrees(device: GraphicsDevice, radius: number) {
+  device.scope.resolve('uCloseTrees').setValue(radius);
+}
+
+/**
  * The far view's near cut (specs/35-graphics.md#ultra-everything-in-view): its buildings don't
  * draw within `uFarNear` meters of the camera (`uFarEye`), where the town's own stand.
  */

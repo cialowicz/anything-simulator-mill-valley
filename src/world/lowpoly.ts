@@ -406,6 +406,73 @@ export class MeshData {
     return this;
   }
 
+  /**
+   * A fuller leafy lump (close trees, specs/23-parks-and-trees.md#close-trees): the twenty-faced
+   * lump's faces each split in four and pushed out to a sphere, with every corner pulled in by
+   * up to `dent` (the same for a given `seed`), so it reads as clusters of leaves. Eighty faces.
+   * It reaches exactly as far as the lump on each axis (0.851 of each radius), so a crown keeps
+   * its height and spread.
+   */
+  leafy(x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Paint, seed = 0, dent = 0.12) {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const ico: Vec3[] = [
+      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
+    ];
+    const faces = [
+      [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+      [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+      [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+    ];
+    // Corners on the unit sphere: the twelve, then one per edge midpoint, shared by both faces.
+    const unit: Vec3[] = ico.map((p) => {
+      const l = Math.hypot(...p);
+      return [p[0] / l, p[1] / l, p[2] / l];
+    });
+    const mids = new Map<string, number>();
+    const mid = (a: number, b: number) => {
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      let i = mids.get(key);
+      if (i === undefined) {
+        const p: Vec3 = [unit[a][0] + unit[b][0], unit[a][1] + unit[b][1], unit[a][2] + unit[b][2]];
+        const l = Math.hypot(...p);
+        i = unit.push([p[0] / l, p[1] / l, p[2] / l]) - 1;
+        mids.set(key, i);
+      }
+      return i;
+    };
+    const tris: number[][] = [];
+    for (const [a, b, c] of faces) {
+      const ab = mid(a, b),
+        bc = mid(b, c),
+        ca = mid(c, a);
+      tris.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+    }
+    // Each corner pulled in a repeatable amount; the six points out along the axes (the top
+    // among them) stay where the lump's farthest reach is, so the crown keeps its size.
+    const reach = t / Math.hypot(1, t);
+    const pull = (i: number) => {
+      if (Math.max(Math.abs(unit[i][0]), Math.abs(unit[i][1]), Math.abs(unit[i][2])) > 0.999) return 1;
+      let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(seed + 13, 0x85ebca6b);
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+      h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+      return 1 - dent * (((h ^ (h >>> 15)) >>> 0) / 4294967296);
+    };
+    const v = unit.map((p, i): Vec3 => {
+      const k = pull(i) * reach;
+      return [x + p[0] * k * rx, y + p[1] * k * ry, z + p[2] * k * rz];
+    });
+    const center: Vec3 = [x, y, z];
+    for (const f of tris) {
+      const tri = f.map((i) => v[i]);
+      const outward = dot(newell(tri), sub(centroid(tri), center)) > 0;
+      this.paintedPolygon(outward ? tri : tri.reverse(), paint, y - ry, y + ry);
+    }
+    return this;
+  }
+
   /** A polygon with consecutive duplicate points removed; skipped if fewer than three remain. */
   private face(points: Vec3[], paint: Paint, y0: number, y1: number) {
     const unique = points.filter((p, i) => {
