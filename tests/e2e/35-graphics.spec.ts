@@ -64,6 +64,96 @@ const headlights = (page: import('@playwright/test').Page) =>
     return { beams: beams.map((b) => ({ shadows: b.light.castShadows, size: b.light.shadowResolution })), pools: pools.length };
   });
 
+test('High works surface detail into the ground, roads and houses, with no shader errors, and Medium paints them flat', async ({ page, browserName }) => {
+  // High draws slowly in software (headless macOS, Linux CI).
+  test.setTimeout(240_000);
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)/i.test(m.text())) shaderErrors.push(m.text());
+  });
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await advanceTime(page, 400);
+  const detail = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      return (app.graphicsDevice.scope.resolve('uDetail').value as Float32Array | undefined)?.[0] ?? 0;
+    });
+  expect(await detail()).toBe(1);
+  // The ground, the roads and the houses near you are drawn by materials that carry it.
+  const carriers = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const has = (pattern: RegExp) =>
+      (app.root.find((e) => pattern.test(e.name)) as import('playcanvas').Entity[]).some((e) =>
+        e.render?.meshInstances.some((mi) => ((mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').get('diffusePS') ?? '').includes('surfaceDetail(dAlbedo)')),
+      );
+    return { ground: has(/^Terrain /), roads: has(/^Detail /), buildings: has(/^Detailed buildings$/) };
+  });
+  expect(carriers).toEqual({ ground: true, roads: true, buildings: true });
+  // Down a street among houses: the same frame has more fine contrast with the detail than without.
+  await page.evaluate(() => {
+    type Sim = { app: import('playcanvas').AppBase; world: import('../../src/world/map').MillValley };
+    const { app, world } = (window as unknown as { simulator: Sim }).simulator;
+    const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+    const start = world.places.start;
+    const house = world.buildings
+      .filter((b) => b.type === 'house')
+      .map((b) => ({ b, d: Math.hypot((b.minX + b.maxX) / 2 - start.x, (b.minZ + b.maxZ) / 2 - start.z) }))
+      .sort((p, q) => p.d - q.d)[0].b;
+    const cx = (house.minX + house.maxX) / 2,
+      cz = (house.minZ + house.maxZ) / 2;
+    const ground = (x: number, z: number) => world.ground(x, z, 1e4).y;
+    app.on('update', () => {
+      camera.setPosition(cx + 10, ground(cx, cz) + 6, cz + 12);
+      camera.lookAt(cx, ground(cx, cz) + 1, cz);
+    });
+    const gl = (app.graphicsDevice as unknown as { gl: WebGL2RenderingContext }).gl;
+    const read = () =>
+      new Promise<number>((resolve) => {
+        let count = 3;
+        const after = () => {
+          if (--count > 0) return;
+          app.off('postrender', after);
+          const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+          const w = gl.drawingBufferWidth,
+            h = gl.drawingBufferHeight;
+          const px = new Uint8Array(w * h * 4);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+          // The summed step in brightness from each pixel to the next across.
+          let sum = 0;
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x + 1 < w; x++) {
+              const i = (y * w + x) * 4;
+              sum += Math.abs(px[i] + px[i + 1] + px[i + 2] - px[i + 4] - px[i + 5] - px[i + 6]);
+            }
+          resolve(sum / (w * h));
+        };
+        app.on('postrender', after);
+      });
+    (window as unknown as { contrastRead: () => Promise<number> }).contrastRead = read;
+    const scope = app.graphicsDevice.scope.resolve('uDetail');
+    (window as unknown as { setDetail: (on: number) => void }).setDetail = (on: number) => scope.setValue(new Float32Array([on, 0, 0, 0]));
+  });
+  const measure = async (on: number) => {
+    await page.evaluate((on) => (window as unknown as { setDetail: (on: number) => void }).setDetail(on), on);
+    const reading = page.evaluate(() => (window as unknown as { contrastRead: () => Promise<number> }).contrastRead());
+    await advanceTime(page, 200);
+    return reading;
+  };
+  await advanceTime(page, 1500);
+  const flat = await measure(0),
+    detailed = await measure(1);
+  expect(detailed).toBeGreaterThan(flat * 1.05);
+  expect(shaderErrors).toEqual([]);
+  // Medium paints them flat.
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Graphics').selectOption('medium');
+  await advanceTime(page, 200);
+  expect(await detail()).toBe(0);
+});
+
 test('your headlights cast shadows on High, and traffic lights the road ahead of it at night', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=high');

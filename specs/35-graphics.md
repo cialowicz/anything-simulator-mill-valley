@@ -6,12 +6,12 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 
 ## By graphics level
 
-| Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows | Smoothed edges |
-| --- | --- | --- | --- | --- | --- | --- |
-| Low | As painted | Off | Off | Off | Off | The canvas's own |
-| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 | The canvas's own |
-| High | Graded | On | On | 2048, 200 m, 3 cascades | 2048 | 4× multisampling in its pass |
-| Ultra | As High | As High | As High | As High | As High | As High |
+| Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows | Smoothed edges | Surface detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Low | As painted | Off | Off | Off | Off | The canvas's own | Off |
+| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 | The canvas's own | Off |
+| High | Graded | On | On | 2048, 200 m, 3 cascades | 2048 | 4× multisampling in its pass | On |
+| Ultra | As High | As High | As High | As High | As High | As High | As High |
 
 - **No film curve.** Colors go to the screen as painted. A tone-mapping curve was tried, but its toe crushed the dark night scene to black.
 - **Grading (High).** 10% more color. Contrast stays as it is: raising it pivots on mid-gray and crushed the dark night to black.
@@ -19,6 +19,23 @@ The low-poly town gets a finish: richer color and glowing lights at night on Hig
 - **Bloom (High).** Bright things spill light around them: lamps, lit windows, headlights, signals and the moon at night, and the sun's glints by day. Bloom is stronger at night than by day.
 - **Ambient occlusion (High).** Corners, the bases of walls and the ground under cars and trees darken softly.
 - **Halos (all levels).** Lamps and signals also wear simple halos drawn in geometry, so they glow on Low and Medium too.
+
+## Surface detail
+
+On High and Ultra the shader works fine detail into the painted colors of the ground, the roads and the buildings close by, so they read as grass, asphalt, siding and shingles rather than flat paint. It is drawn from each spot's place in the world, not from pictures: there are still no image textures and nothing is added to the models. Low and Medium draw exactly as before.
+
+- **Cheap on the GPU.** The noise behind every pattern is worked out once, as the game starts, into a 512 × 512 texture of one byte a texel (256 KB, made in code, tiling seamlessly, 128 noise cells across), and each layer of a pattern is one filtered lookup in it. Working the noise out for every pixel instead (four hashes a layer, up to six layers on a road) cost the M1's frame rate dearly on High. Only the siding's boards and the shingles' tabs still hash, once a pixel. The [snow](48-seasons.md#how-it-looks) reads the same texture for its patches and tire tracks, so it's bound at every level.
+
+- **Only shading.** Detail brightens or darkens a spot's painted color a little (and tints the ground a touch); it never changes a shape, the lighting or the depth. Averaged over the town each surface keeps its painted color, so its look from afar is unchanged: where a pattern darkens some spots (siding lines, sealed patches, worn paint) it lightens the rest by as much.
+- **No shimmer.** Each pattern fades out as a pixel grows to cover a sizeable share of its finest step (from a quarter to a half), so fine grain shows close by and smooths away with distance instead of crawling as the camera moves. Broad patterns carry on farther than fine ones.
+- **The ground.** Two broad blotches, about 9 m and 3 m across, lighten and darken it (mostly within 5%, at most 20%), leaning a little greener where lighter and a little more golden where darker, so the hills aren't one even color. A fine grain about 35 cm across, up to 8%, shows underfoot.
+- **Asphalt.** On the roads' gray (asphalt, runways, service roads and concrete; the less gray a road surface, the less of it): grit 2.5 cm across (up to 6%) and stones 8 cm across (up to 5%); broad wear about 12 m across, up to 12%; and darker sealed patches here and there, about 4 m across and 12% darker, with soft edges. Dirt roads, trails, pitches and park grass get the ground's blotches and grain. Pools and creeks get none.
+- **Road paint.** Lines and dashes are worn: darker specks about 15 cm across, up to 18%, over some of the paint.
+- **Walls.** Only on the wall itself (decal layer 0), not on trim, windows, doors, shutters, signs or the foundation band. Houses, sheds, garages and houseboats have lap siding: a board every 20 cm up the wall, with a thin darker shadow line under each board, and each board a touch lighter or darker than the next. Shops, offices and the rest have stucco: a fine grain about 8 cm across (up to 5%) and broad weathering about 3 m across (up to 8%).
+- **Roofs.** Pitched roofs have shingles: courses 33 cm apart measured along the slope, each with a darker line along its lower edge, cut into tabs 90 cm wide, staggered by half a tab every other course, each tab a little lighter or darker than its neighbors. Flat roofs have gravel: a speckle about 10 cm across.
+- **Under snow.** Snow lies over the detail as it lies over the paint; where it's thin the detail shows through in its gaps.
+- **Not yet.** Trees, vehicles, people, props and the far view are drawn as before.
+
 
 ## Sun shadows
 
@@ -133,6 +150,8 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Cloud shadows (`cloud-shadows.test.ts`) | The layout is the same every time, 60 clouds over the map and 1.5 km past it, above 1 km, in groups of four, each 250–700 m across. Their tint is over 0.85 at noon, warmer near sunset, and at night brighter than the sky's horizon but darker than by day. The drift follows the wind and wraps within the map's span. A shadow falls away from the sun by the cloud's height, and only the nearest few are sent. Shade is over 0.15 at noon, at most 0.3, and none at night or in a storm. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Shadow casters (`lowpoly.test.ts`, `35-graphics.spec.ts`) | A mesh splits into pieces by ground square with every triangle, normal and color kept. In the browser, no mesh that casts the sun's shadows is more than 2.2 km across. |
+| Surface detail (`surface-detail.test.ts`) | On only on High and Ultra. Every pattern stays within its strength of the painted color, and over 600 m its average is within 1.5% of it. Each fades out completely once a pixel covers half its finest step: far off, spots 1 cm apart on asphalt hardly differ, while its broad wear still shows. Asphalt detail is full on gray asphalt, none on a pool's blue or a pitch's green; dirt and grass get the ground's, a pool none. The shader is ASCII only. Siding has a darker line every 20 cm up a wall; shingle courses are 33 cm apart along a 22° and a 35° roof alike, and neighboring courses' tabs are offset by half a tab. Only wall faces at decal layer 0 get detail; trim, windows and soffits don't. Each noise repeats every 128 of its cells, so 11 km out it is as fine as near the middle of the map. The noise texture is 512 × 512, each texel the smooth noise at its center, and the noise runs across its edge as smoothly as anywhere inside it; the shader reads it with one lookup a layer. |
+| Surface detail (e2e, `35-graphics.spec.ts`) | On High the town's ground, roads and buildings compile with no shader errors and the detail is on; the frame has more fine contrast with it than without; switched to Medium it's off. |
 | Smoothed edges (`graphics.test.ts`) | High's pass multisamples 4×; Low and Medium leave it to the canvas. |
 | Ultra levels (`graphics.test.ts`) | Ultra keeps High's radii, shadows, bloom, ambient occlusion and grading, drawn through the same post-processing pass (High and Ultra are the only levels with one), draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
 | Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |

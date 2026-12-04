@@ -46,6 +46,12 @@ test('winter brings an earlier sunset and a low noon sun, and summer brings them
 
 test('winter covers the hills in snow, names its weather, and summer melts it', async ({ page, browserName }) => {
   test.setTimeout(150_000);
+  // The snow's shaders compile (one that doesn't only logs an error and draws nothing). Their
+  // text is the same at every level, which only sets uniforms, so Low checks High's too.
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)/i.test(m.text())) shaderErrors.push(m.text());
+  });
   await startPlaying(page, browserName);
   const snow = () => page.evaluate(() => (window as unknown as { simulator: { world: { snow: number } } }).simulator.world.snow);
   expect(await snow()).toBe(0);
@@ -69,6 +75,7 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   await page.keyboard.press('Escape');
   await openSettings(page);
   await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy']);
+  expect(shaderErrors).toEqual([]);
 });
 
 type Skater = {
