@@ -6,6 +6,7 @@ import { testGame } from './helpers';
 import { obstacleContact } from '../../src/physics/world';
 import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
 import { ambushLines, driveRules } from '../../src/gameplay/drives';
+import { poolRules } from '../../src/gameplay/tide-pools';
 
 const map: StoryMap = {
   characters: {
@@ -51,6 +52,20 @@ const map: StoryMap = {
   },
   keepsake: { x: 5, z: -12 },
   glows: [],
+  // Tide Pools' beach, far from everything else: three clusters along it, the surf 40 m off.
+  pools: {
+    eggs: [
+      { x: -2000, z: 2000 },
+      { x: -1980, z: 2015 },
+      { x: -1960, z: 2030 },
+    ],
+    surf: [
+      { x: -2040, z: 2000 },
+      { x: -2020, z: 2015 },
+      { x: -2000, z: 2030 },
+    ],
+    wake: { x: -1900, z: 1800, yaw: 0 },
+  },
   discoveries: [],
   acorns: [],
   aid: [],
@@ -365,5 +380,93 @@ describe('the nest fight (specs/22-story.md#the-nest-fight)', () => {
     expect(helpers.length).toBeGreaterThan(6);
     expect(helpers.length).toBeLessThanOrEqual(8);
     expect(helpers.some((m) => m.kind === 'runner')).toBe(true);
+  });
+});
+
+describe('Tide Pools (specs/49-the-tide-things.md#tide-pools)', () => {
+  const pools = (rallied = true, eggs: number[] = []): Progress => ({ ...freshProgress(), step: 'pools', ...(rallied ? { rallied: true } : {}), ...(eggs.length ? { eggs } : {}) });
+  const beach = map.pools.eggs[0];
+  const by = (d: number) => ({ x: beach.x + d, z: beach.z });
+  const of = (monsters: Monsters, kind: string) => monsters.monsters.filter((m) => m.kind === kind && m.state !== 'defeated');
+
+  it("brings out the clusters after Coach Sam's briefing for whoever is near, not those smashed, and takes them away with nobody near", () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(50)], pools(false));
+    expect(of(monsters, 'clutch')).toHaveLength(0);
+    world.step(0.1, 2, [by(poolRules.appear + 50)], pools());
+    expect(of(monsters, 'clutch')).toHaveLength(0);
+    world.step(0.1, 3, [far, by(poolRules.appear - 50)], pools(true, [1]));
+    const clutches = of(monsters, 'clutch');
+    expect(clutches).toHaveLength(2);
+    expect(clutches.map((c) => [c.x, c.z])).toEqual([
+      [map.pools.eggs[0].x, map.pools.eggs[0].z],
+      [map.pools.eggs[2].x, map.pools.eggs[2].z],
+    ]);
+    world.step(0.1, 4, [far], pools(true, [1]));
+    expect(monsters.monsters).toHaveLength(0);
+  });
+
+  it('sends scuttlers out of the surf for whoever is within 120 m: two every 5 s, six at most', () => {
+    const { world, monsters } = setup();
+    const out = world.step(0.1, 1, [by(200)], pools());
+    expect(of(monsters, 'scuttler')).toHaveLength(0);
+    expect(out).toEqual([]);
+    let news: string[] = [];
+    let t = 2;
+    const step = (seconds: number, at = by(10)) => {
+      for (const end = t + seconds; t < end - 1e-9; t += 0.1) news = [...news, ...world.step(0.1, t, [at], pools()).map((e) => e.news)];
+    };
+    step(0.1);
+    const first = of(monsters, 'scuttler');
+    expect(first).toHaveLength(poolRules.per);
+    expect(news).toEqual(["Scuttlers! They're coming out of the surf!"]);
+    // Out of the water off a cluster, coming for you.
+    for (const s of first) {
+      expect(Math.min(...map.pools.surf.map((p) => Math.hypot(s.x - p.x, s.z - p.z)))).toBeLessThan(5);
+      expect(s.state).toBe('chase');
+    }
+    step(poolRules.every - 0.3);
+    expect(of(monsters, 'scuttler')).toHaveLength(2);
+    step(0.4);
+    expect(of(monsters, 'scuttler')).toHaveLength(4);
+    step(60);
+    expect(of(monsters, 'scuttler')).toHaveLength(poolRules.most);
+    // Said once.
+    expect(news).toEqual(["Scuttlers! They're coming out of the surf!"]);
+    // One down: another in its place, in time.
+    monsters.hit(of(monsters, 'scuttler')[0], 999, { x: 0, z: 0 }, false);
+    step(poolRules.every + 0.1);
+    expect(of(monsters, 'scuttler')).toHaveLength(poolRules.most);
+  });
+
+  it('says which cluster is smashed, and the last sends the scuttlers back to the sea and moves on to Dee\'s Boat', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(10)], pools());
+    const clutch = (i: number) => monsters.monsters.find((m) => m.kind === 'clutch' && m.x === map.pools.eggs[i].x)!;
+    monsters.hit(clutch(1), 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [by(10)], pools())).toEqual([{ news: 'Eggs smashed · 1 / 3', smashed: 1 }]);
+    monsters.hit(clutch(0), 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 3, [by(10)], pools(true, [1]))).toEqual([{ news: 'Eggs smashed · 2 / 3', smashed: 0 }]);
+    monsters.hit(clutch(2), 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 4, [by(10)], pools(true, [0, 1]))).toEqual([
+      { news: 'The eggs are smashed! The scuttlers fled into the sea, toward the bay. You’ll need a boat…', smashed: 2, advance: 'boat' },
+    ]);
+    // The scuttlers left head back into the water, and nothing more comes.
+    const fled = of(monsters, 'scuttler');
+    expect(fled.length).toBeGreaterThan(0);
+    for (const s of fled) expect(map.pools.surf.some((p) => s.goal && Math.hypot(s.goal.x - p.x, s.goal.z - p.z) < 1)).toBe(true);
+    world.step(0.1, 5, [by(10)], { ...freshProgress(), step: 'boat' });
+    expect(of(monsters, 'clutch')).toHaveLength(0);
+    expect(of(monsters, 'scuttler').length).toBe(fled.length);
+    for (let t = 6; t < 20; t += 0.1) world.step(0.1, t, [by(10)], { ...freshProgress(), step: 'boat' });
+    expect(of(monsters, 'scuttler').length).toBe(fled.length);
+  });
+
+  it('starts over clean', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(10)], pools());
+    expect(monsters.monsters.length).toBeGreaterThan(0);
+    world.reset();
+    expect(monsters.monsters).toHaveLength(0);
   });
 });

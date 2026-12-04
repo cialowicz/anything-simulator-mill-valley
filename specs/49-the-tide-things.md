@@ -1,6 +1,6 @@
 # The Tide Things: the story's second act
 
-**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phase 1 (Sea Smell and Glow Watch) is built; what's later is marked *(not yet)*.
+**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phases 1 (Sea Smell and Glow Watch) and 2 (Tide Pools) are built; what's later is marked *(not yet)*.
 
 The nest on Mt. Tamalpais was a seed. At the end of [the first act](22-story.md), Dr. Patel noticed that the last of its goo smells like the sea. Something out past the Golden Gate sent it, and it's still out there: the **Tide Mother**. She's starting a new nest under Richardson Bay, and on dark nights her brood comes ashore. The second act takes the story out of the hills and onto the coast, the bay and the air, with a job for each of the six that uses their skill, built for playing together, and a partner for anyone playing alone.
 
@@ -14,7 +14,7 @@ The act carries on in the same story save, after the first act's ending. **New s
 | --- | --- | --- | --- |
 | 1 | **Sea Smell** | Talk to Dr. Patel at the library | |
 | 2 | **Glow Watch** | Talk to Pilot Frank at the airfield, then fly the coast at night and spot three green glows from the air | Pilot and spotter. Alone, Frank rides along |
-| 3 | **Tide Pools** | Coach Sam's kids found glowing eggs at Muir Beach: smash the clusters while **scuttlers** come out of the surf *(not yet)* | Fight together. Alone, Kai comes along |
+| 3 | **Tide Pools** | Coach Sam's kids found glowing eggs at Muir Beach: smash the clusters while **scuttlers** come out of the surf | Fight together. Alone, Kai comes along |
 | 4 | **Dee's Boat** | Dee builds the *Sea Pickle* at the Sausalito marina: a bowrider with a deck gun *(not yet)* | Driver and gunner |
 | 5 | **Run the Bay** | At night, clear three rafts of floating pods on Richardson Bay while **swimmers** leap at the boat *(not yet)* | Driver and gunner. Alone, Kai mans the gun |
 | 6 | **The Dive** | Dive off Fort Baker following the glow, and pop three pods underwater, coming up for air *(not yet)* | Boat and diver. Alone, Dee holds the boat |
@@ -49,27 +49,54 @@ Dr. Patel has tested the last of the goo: sea water, kelp and sand. The nest did
 
 **Done.** With all three spotted, the story moves on to Tide Pools: `All three glows spotted! Coach Sam's kids found something at Muir Beach.` The night ends and the sun comes up. Alone, the clock moves on to morning; in co-op the sky eases back to the town's clock.
 
-## Tide Pools, and what's next
+## Tide Pools
 
-*(Phase 2, not yet.)* Until it's built, Tide Pools' objective reads `To be continued: Coach Sam's kids found something at Muir Beach`, with no beacon, and nobody has a **!**.
+**The briefing.** Talk to Coach Sam at Tam Valley Elementary (he has the yellow **!**). His kids were on a field trip to Muir Beach, and they found eggs in the tide pools, glowing green, and crab-things walking out of the waves that came for them. Everyone got away. He asks you to smash the eggs before they hatch, and tells you to take Ranger Kai along. The end of his talk starts the fight.
+
+**The eggs.** Three egg clusters along the south end of Muir Beach, where the first glow was: the first where the glow was, the others 15–30 m on down the beach, each on dry sand within 25 m of the water and outside every safe area by 80 m. A cluster is a heap of glowing green eggs about 1 m high. It doesn't move or fight back; it takes 150 damage to smash (the bat does double, so three swings), from any weapon, a hero's power or Kai's rifle. Each smashed shows `Eggs smashed · 1 / 3`, and is saved: a cluster smashed stays smashed, even after a knockout or a reload. The clusters are out while anyone is within 400 m of the beach, and the green column of light still rises over the first one until all three are smashed.
+
+**Scuttlers.** While anyone is within 120 m of a cluster still standing, scuttlers walk out of the surf: two at a time, every 5 s, up to 6 at once, from 30–50 m out in the water off the clusters, coming straight for you. The first time they come: `Scuttlers! They're coming out of the surf!`. A scuttler is a crab of green goo about the size of a dog, with two claws and glowing eyes:
+
+| | Health | Speed | Attack | Weak to |
+| --- | --- | --- | --- | --- |
+| Scuttler | 30 | Scuttles at 4 m/s | A pinch, 4 damage every 1 s; claws at vehicles like the others | Any hit flips it on its back for a moment, as runners go down. A car over 4 m/s runs it over. |
+
+Scuttlers walk in the water as on land (the only monsters that do), so the sea isn't a way out from them. They don't have to be beaten: smashing the clusters is the mission. With nobody within 400 m, the clusters and scuttlers go (the smashed ones stay smashed); coming back brings them out again.
+
+**Kai rides along.** After the briefing, Ranger Kai rides along as he does up the grade ([Kai rides along](22-story.md#ranger-kai-rides-along)): drive past the Old Railroad Grade in something with a free seat and he gets in (`Kai: Eggs on the beach? I'm coming. I'll ride shotgun!`), and he shoots scuttlers and clusters within 45 m of the vehicle you're in, or of the one you left him in while you're within 60 m of it. In co-op he's with one player at a time.
+
+**Knocked out.** On Tide Pools after the briefing, a knockout wakes you beside the vehicle you last drove if it's fit and within 300 m of the beach, or else at the edge of the Muir Beach safe area nearest the eggs: `You come to at Muir Beach. Back into the fight!`. Fast travel brings your armed car along, as on Hold the Line and The Nest.
+
+**The objective** reads `Talk to Coach Sam at Tam Valley Elementary` until the briefing, then `Smash the eggs at Muir Beach · 1 / 3`, its beacon on the nearest cluster still standing.
+
+**Done.** With all three smashed, any scuttlers left scuttle back into the sea, and the story moves on to Dee's Boat: `The eggs are smashed! The scuttlers fled into the sea, toward the bay. You'll need a boat…`. Kai goes back to his place.
+
+**Co-op.** The clusters and scuttlers are the server's, out for everyone; each cluster smashed is smashed for the party, and the briefing heard is the party's.
+
+## Dee's Boat, and what's next
+
+*(Phase 3, not yet.)* Until it's built, Dee's Boat's objective reads `To be continued: Dee has an idea for a boat`, with no beacon, and nobody has a **!**.
 
 ## The journal and the Activities tab
 
 - The journal shows the act's missions as it does the first act's: the mission, its objective, and the missions finished so far.
-- The [Activities tab](46-activities-tab.md)'s Main story section lists the second act as its own row, **The Tide Things**: `After The Night Things` with no button until the first act is over; then `Mission 2 of 8 · Glow Watch`, with **Continue** taking you to whoever you talk to next, or the nearest place to start from.
+- The [Activities tab](46-activities-tab.md)'s Main story section lists the second act as its own row, **The Tide Things**: `After The Night Things` with no button until the first act is over; then `Mission 2 of 8 · Glow Watch` and so on, with **Continue** taking you to whoever you talk to next, or the nearest place to start from.
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
 | The act begins (`story.test.ts`) | After the ending, the step stays on the first act's end until you're 350 m from the square, then moves to Sea Smell with the message, and Patel has news. Loading a finished story moves on at once. The Golden Pickle and the calmer hills stay. New story starts from the first act. |
-| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and merge in co-op as a set. The briefing heard saves and merges on Glow Watch. The party's step list is the story's. |
+| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and the clusters smashed on Tide Pools only; both merge in co-op as sets. The briefing heard saves and merges on Glow Watch and Tide Pools. The party's step list is the story's. |
 | Sea Smell and the briefing (`story.test.ts`) | Talking to Patel on Sea Smell moves to Glow Watch. On Glow Watch the objective is Frank until his talk ends, then the glows, with the nearest not yet spotted as its target and the count. |
 | Spotting (`glow-watch.test.ts`, `story.test.ts`) | A glow is spotted only after the briefing, at least 30 m up and within 600 m across, once each, with the message and count; on the ground beside it, it isn't. With all three, the story moves to Tide Pools. |
 | Calls (`glow-watch.test.ts`) | The clock position is twelve straight ahead, three to the right, six behind and nine to the left. Calls come 3 s after you're in the air, then every 15 s, not over another message, not on the ground, and not before the briefing. They name the nearest glow not yet spotted, as Frank aboard or on the radio, and say "right below us" within 600 m. |
 | Frank (`glow-watch.test.ts`, `story.test.ts`) | After the briefing he boards an aircraft with a free seat within 30 m of his place, not a car, not a full aircraft, and not before the briefing or another player has him. He's away from his place while with you, is listed aboard, and is back once Glow Watch is over. |
+| Tide Pools (`story.test.ts`) | On Tide Pools, Coach Sam has news until his talk; then the objective is the nearest cluster standing, with the count. A cluster smashed is saved and counted; with all three the story moves to Dee's Boat with the message. Kai rides along after the briefing, not before. A knockout wakes you by your car near the beach, or at Muir Beach. |
+| The fight (`story-world.test.ts`) | The clusters come out with someone within 400 m after the briefing, not before, and not those smashed; they go with nobody near. Scuttlers come out of the surf points with someone within 120 m, two at a time, every 5 s, never more than 6. Smashing a cluster says so and reports which; the last one sends the rest back to the sea and moves the story on. |
+| Scuttlers and clusters (`monsters.test.ts`) | A scuttler walks into and through water where a zombie turns back, and any hit flips it over. A cluster never moves or attacks, and the bat does double. |
 | Night (`park-night.test.ts`) | The story's night falls on Glow Watch after the briefing and holds; with the step moved on, dawn comes. |
-| Places (`mill-valley.test.ts`) | On the real map, the three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. |
+| Places (`mill-valley.test.ts`) | On the real map, the three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. The three clusters are on dry ground by the water, outside every safe area by 80 m, 12–40 m apart; each has a surf point in the water 30–50 m off; the wake-up spot is dry, open ground in the Muir Beach safe area within 300 m. |
 | Lines (`story.test.ts`) | Everyone has lines for every step of both acts. |
 | Activities (`activity-list.test.ts`) | The Tide Things row waits for the first act, then shows its mission and Continue. |
-| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. |
+| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. On Tide Pools, Coach Sam's talk brings out the clusters at Muir Beach and scuttlers from the surf; smashing the three moves the story to Dee's Boat. |

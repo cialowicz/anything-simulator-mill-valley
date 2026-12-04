@@ -162,6 +162,22 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         { text: "Take any plane with a free seat and taxi over here. I'll hop in and spot for you." },
         { text: "Fly low over each glow, so we can get a good look. I'll call out where they are. Clear prop!" },
       ];
+    case 'coach:pools':
+      return [
+        { text: `${n}! Am I glad to see you. My kids had a field trip to Muir Beach today.` },
+        { text: 'In the tide pools they found eggs. Big ones, glowing green, like the pods on the nest.' },
+        {
+          text: 'Then things like crabs, all made of goo, came walking right out of the waves at them!',
+          choices: [
+            { label: 'Is everyone OK?', next: 3 },
+            { label: 'Where are the eggs?', next: 4 },
+          ],
+        },
+        { text: "Everyone got away. The kids say it was the best field trip ever. I'm still shaking." },
+        { text: "On the south end of the beach, right by the water. If they hatch, there'll be hundreds of those things." },
+        { text: "Smash every egg. And take Ranger Kai with you: he's at the Old Railroad Grade, and he's a fine shot." },
+        { text: 'Watch the water. Those crabs walk right out of it!' },
+      ];
     case 'pilot:sea':
       return say("Dr. Patel's looking for you at the library. Something about that goo!", "Funny thing: I keep seeing green lights out on the coast at night.");
     default:
@@ -209,6 +225,7 @@ function idleLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] {
 /** Small talk in the second act (specs/49-the-tide-things.md): everyone's thinking about the sea. */
 function actTwoIdle(id: CharacterId, step: StepId, name: string): Line[] {
   const watching = step === 'glow';
+  const beach = step === 'pools';
   switch (id) {
     case 'mayor':
       return say(`${name}! The Golden Pickle is a big hit with the tourists. But Dr. Patel looks worried.`);
@@ -218,12 +235,17 @@ function actTwoIdle(id: CharacterId, step: StepId, name: string): Line[] {
     case 'mechanic':
       return say("Heard there's trouble at sea. I've been thinking about boats. Big ones. With guns.", 'Need a repair? Drive onto any garage pad in town and stop.');
     case 'coach':
-      return say("The kids are on a field trip to the beach next week. I hope it's not a slimy one!");
+      if (beach) return say('Smash those eggs at Muir Beach! The kids drew me a map, but you know the way.');
+      if (step === 'sea' || watching) return say("The kids are on a field trip to the beach tomorrow. I hope it's not a slimy one!");
+      return say('The kids want to go back to Muir Beach. Not a chance, until the sea is safe!');
     case 'ranger':
+      if (beach) return say(`Eggs on the beach? Pick me up in something with a free seat, ${name}. I'll ride shotgun!`);
       return say(`The mountain's quiet, ${name}. It's the coast I'm watching now.`);
     case 'pilot':
       if (watching) return say('Take any plane with a free seat and come get me!');
-      return say("Those glows gave me the creeps. Let's hope Coach Sam's kids know what they are.");
+      if (beach) return say("Coach Sam's kids found something on Muir Beach, right where I saw the first glow.");
+      if (step === 'sea') return say('Funny thing: I keep seeing green lights out on the coast at night.');
+      return say("Muir Beach, Stinson, Bolinas... I'll be watching the coast every night now.");
   }
 }
 
@@ -252,5 +274,6 @@ export const storyTeller: Record<StepId, CharacterId | null> = {
   done: null,
   sea: 'scientist',
   glow: 'pilot',
-  pools: null,
+  pools: 'coach',
+  boat: null,
 };

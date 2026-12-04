@@ -137,7 +137,7 @@ export class TownHost {
   }
 
   /** The story's monsters for the party at `progress`, for the players in the town now. */
-  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number }[]; world: PartyWorld } {
+  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number }[]; world: PartyWorld } {
     const players = [...this.seats.values()].filter((s) => this.now - s.time <= presenceRules.stale).map((s) => ({ x: s.pose.x, z: s.pose.z }));
     const events = this.story.step(dt, this.time, players, progress);
     const s = this.story;

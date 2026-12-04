@@ -2,7 +2,7 @@
 // at 'done', then the second, "The Tide Things" (specs/49-the-tide-things.md). Kept apart from
 // story.ts so the story's world can read them without importing the story.
 
-export const stepIds = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools'] as const;
+export const stepIds = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools', 'boat'] as const;
 export type StepId = (typeof stepIds)[number];
 
 /** The second act's steps built so far, from its first. */

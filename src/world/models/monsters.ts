@@ -147,3 +147,51 @@ export function podGlow(): MeshData {
   m.blob(0, 1.35, 0, 0.85, 0.7, 0.85, { bottom: 0xc8f04a, top: 0xfaffb0 }, 7);
   return m;
 }
+
+/**
+ * A scuttler (specs/49-the-tide-things.md#tide-pools): a crab of green goo about the size of a
+ * dog, facing -z, with two claws up front, three legs a side and eyes on stalks.
+ */
+export function scuttlerModel(): MeshData {
+  const m = new MeshData();
+  const shell = { bottom: 0x1f6b34, top: 0x7fe08a };
+  m.blob(0, 0.3, 0, 0.45, 0.2, 0.38, shell, 7);
+  m.blob(0, 0.42, 0.04, 0.26, 0.1, 0.22, 0x9cf0a4, 5);
+  for (const s of [-1, 1]) {
+    // A claw: an arm forward, and a pincer.
+    m.cylinder([s * 0.28, 0.3, -0.22], [s * 0.46, 0.36, -0.52], 0.07, 0.05, 5, 0x2e8a44);
+    m.blob(s * 0.48, 0.38, -0.62, 0.15, 0.1, 0.17, shell, 5);
+    m.cylinder([s * 0.44, 0.4, -0.72], [s * 0.4, 0.42, -0.84], 0.05, 0.01, 4, 0x1f6b34);
+    m.cylinder([s * 0.54, 0.36, -0.72], [s * 0.5, 0.34, -0.82], 0.05, 0.01, 4, 0x1f6b34);
+    // Three legs, out and down to the ground.
+    for (const z of [-0.12, 0.08, 0.26]) {
+      m.cylinder([s * 0.34, 0.28, z], [s * 0.62, 0.32, z * 1.2], 0.045, 0.035, 4, 0x2e8a44);
+      m.cylinder([s * 0.62, 0.32, z * 1.2], [s * 0.74, 0, z * 1.35], 0.035, 0.015, 4, 0x2e8a44);
+    }
+    // An eye stalk (the eyes themselves glow, drawn by the renderer).
+    m.cylinder([s * 0.12, 0.44, -0.26], [s * 0.14, 0.58, -0.3], 0.03, 0.025, 4, 0x2e8a44);
+  }
+  return m;
+}
+
+/** An egg cluster on Tide Pools' beach: a dark mound of goo, its eggs drawn glowing by `clutchGlow`. */
+export function clutchModel(): MeshData {
+  const m = new MeshData();
+  m.blob(0, 0.12, 0, 1.05, 0.25, 0.95, { bottom: 0x14301c, top: 0x2a5a34 }, 8);
+  return m;
+}
+
+export function clutchGlow(): MeshData {
+  const m = new MeshData();
+  const eggs: [number, number, number][] = [
+    [0, 0, 0.42],
+    [0.5, 0.25, 0.32],
+    [-0.45, 0.3, 0.34],
+    [0.2, -0.5, 0.3],
+    [-0.35, -0.4, 0.28],
+    [0.6, -0.25, 0.24],
+    [0.05, 0.05, 0.3],
+  ];
+  eggs.forEach(([x, z, r], i) => m.blob(x, r * 1.1 + (i === 6 ? 0.55 : 0.1), z, r, r * 1.35, r, { bottom: 0x2c9a44, top: 0xb8ffc4 }, 6));
+  return m;
+}

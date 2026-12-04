@@ -11,8 +11,8 @@ import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
-export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod';
-export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod';
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod' | 'scuttler' | 'clutch';
 /** `webbed`: held in Webshot's web (specs/37-superheroes.md). */
 export type MonsterState = 'wander' | 'chase' | 'down' | 'webbed' | 'defeated';
 
@@ -38,6 +38,8 @@ interface KindRules {
   splits?: MonsterKind;
   /** Never moves or attacks (the nest). */
   stationary?: boolean;
+  /** Walks in water as on land (scuttlers). */
+  wades?: boolean;
 }
 
 export const monsterRules = {
@@ -51,6 +53,9 @@ export const monsterRules = {
     nest: { health: 1500, walk: 0, run: 0, damage: 0, every: 99, radius: 2.2, height: 3.6, weak: { shotgun: 1.5, rifle: 1.2, rpg: 1.5 }, immovable: true, stationary: true },
     // A glowing pod on the nest's shell (specs/22-story.md#the-nest-fight): pop all three to open it.
     pod: { health: 120, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 2.1, weak: { bat: 1.5 }, immovable: true, stationary: true },
+    // The second act's (specs/49-the-tide-things.md#tide-pools): crabs of goo out of the surf, and the egg clusters they guard.
+    scuttler: { health: 30, walk: 1.2, run: 4, damage: 4, every: 1, radius: 0.45, height: 0.55, weak: {}, fragile: true, wades: true },
+    clutch: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 1, weak: { bat: 2 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
   senseNight: 60,
@@ -623,7 +628,8 @@ export class Monsters {
     m.speed = speed;
     if (speed <= 0) return 'straight';
     const step = speed * dt;
-    const open = (d: { x: number; z: number }) => this.habitat(m.x + d.x * step, m.z + d.z * step) !== 'water' && !this.isSafe(m.x + d.x * step, m.z + d.z * step);
+    const wades = monsterRules.kinds[m.kind].wades === true;
+    const open = (d: { x: number; z: number }) => (wades || this.habitat(m.x + d.x * step, m.z + d.z * step) !== 'water') && !this.isSafe(m.x + d.x * step, m.z + d.z * step);
     let way = 'straight' as 'straight' | 'skirted';
     if (!open(dir)) {
       // The side it skirted last first, so it doesn't dither.

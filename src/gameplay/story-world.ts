@@ -8,6 +8,7 @@ import { actOneOver } from './story-steps';
 import { climbLines, climbRules, slicks } from './climb';
 import { nestRules, type NestView } from './nest-fight';
 import { ambushLines, driveRules } from './drives';
+import { eggIndex, TidePools } from './tide-pools';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -35,6 +36,8 @@ export interface StoryWorldEvent {
   advance?: StepId;
   /** A fight on the climb up the grade won, by index (specs/22-story.md#the-climb). */
   won?: number;
+  /** An egg cluster on Tide Pools smashed, by index (specs/49-the-tide-things.md#tide-pools). */
+  smashed?: number;
 }
 
 type Point = { x: number; z: number };
@@ -67,11 +70,17 @@ export class StoryWorld {
     puddles: { id: number; x: number; z: number; until: number }[];
   } | null = null;
   private nextLob = 1;
+  /** Tide Pools (specs/49-the-tide-things.md#tide-pools). */
+  private readonly tide: TidePools;
+  /** Clusters defeated since the last step, by index. */
+  private smashed: number[] = [];
 
   constructor(
     readonly map: StoryMap,
     readonly monsters: Monsters,
-  ) {}
+  ) {
+    this.tide = new TidePools(map.pools, monsters);
+  }
 
   /** The wave is on, and how many of it are left. */
   get waveOn() {
@@ -120,7 +129,8 @@ export class StoryWorld {
     else if (progress.step === 'nest') {
       this.climb(progress, near, out);
       this.nest(dt, time, near, players, out);
-    }
+    } else if (progress.step === 'pools') this.tide.step(dt, near, progress, this.smashed.splice(0), out);
+    if (progress.step !== 'pools') this.tide.end();
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
     if (progress.step !== 'nest') this.endClimb();
@@ -137,6 +147,8 @@ export class StoryWorld {
     this.endWave();
     this.dropNest();
     this.endClimb();
+    this.tide.reset();
+    this.smashed = [];
     this.goo = [];
     this.calm(false);
   }
@@ -161,6 +173,8 @@ export class StoryWorld {
     for (const d of m.defeats) {
       // A sample only while the party needs them: after, they were picked up and counted forever.
       if ((d.kind === 'slime' || d.kind === 'smallSlime') && progress.step === 'samples') this.goo.push({ id: this.nextGoo++, x: d.x, z: d.z, expires: time + storyWorldRules.gooLife });
+      const egg = eggIndex(d.tag);
+      if (egg !== null && progress.step === 'pools') this.smashed.push(egg);
       if (d.tag === 'nest' && progress.step === 'nest') {
         this.nestMonster = null;
         this.fight = null;
