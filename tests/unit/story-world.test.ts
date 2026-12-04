@@ -50,6 +50,7 @@ const map: StoryMap = {
     pilot: { x: 1, z: 4, yaw: 0 },
   },
   keepsake: { x: 5, z: -12 },
+  glows: [],
   discoveries: [],
   acorns: [],
   aid: [],

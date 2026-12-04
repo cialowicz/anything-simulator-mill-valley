@@ -77,10 +77,19 @@ export class ParkNight {
     this.fair = 0;
   }
 
-  /** The hour to show, `dt` seconds on, with the clock at `base` and the story at `stage`. */
+  /** The hour to show, `dt` seconds on, with the clock at `base` and the island story at `stage`. */
   update(dt: number, base: number, stage: string): number {
+    return this.hold(dt, base, nightStages.has(stage), stage === 'done');
+  }
+
+  /**
+   * The hour to show, `dt` seconds on, with the clock at `base`: night while `dark`, and once it
+   * isn't, dawn if the danger is `over`, or the clock straight back if not (the story left or
+   * started over). The main story's second act holds its night this way too
+   * (specs/49-the-tide-things.md#the-missions).
+   */
+  hold(dt: number, base: number, dark: boolean, over: boolean): number {
     const r = nightRules;
-    const dark = nightStages.has(stage);
     const deep = (h: number) => h >= r.deep.from || h <= r.deep.to;
     if (dark && this.phase !== 'falling' && this.phase !== 'night') {
       const now = this.shown ?? base;
@@ -91,7 +100,7 @@ export class ParkNight {
     } else if (!dark && (this.phase === 'falling' || this.phase === 'night')) {
       // Over: dawn if it's finished and the clock has a morning to come up to.
       const morning = base > r.sunUp && forward(r.firstLight, base) < 15;
-      this.go(stage === 'done' && morning ? 'dawn' : 'release', this.shown ?? base);
+      this.go(over && morning ? 'dawn' : 'release', this.shown ?? base);
     }
     this.started = true;
     this.t += dt;

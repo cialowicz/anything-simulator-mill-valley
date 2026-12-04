@@ -41,7 +41,9 @@ test('the Activities tab lists what there is to do, and its buttons take you the
 
   await openActivities();
   await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
-  await expect(panel.getByRole('listitem').filter({ hasText: 'The Night Things' })).toContainText('Mission 1 of 9 · Strange Things');
+  // By the exact name: the second act's row says it comes after The Night Things.
+  await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Night Things', { exact: true }) })).toContainText('Mission 1 of 9 · Strange Things');
+  await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Tide Things', { exact: true }) })).toContainText('After The Night Things');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Jet pack · Swift' })).toContainText('0 of 3 medals');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Miller Avenue Sprint' })).toContainText('Not raced');
   // Horses, acorns and discoveries say how far you've got; acorns and discoveries are to come across, with no button.

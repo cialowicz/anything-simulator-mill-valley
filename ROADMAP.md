@@ -397,7 +397,7 @@ Making the game more complete, in phases with a check-in after each:
 2. ~~Graphics: distance haze, color grading, night bloom, skid marks, dust on dirt roads, wet roads in rain, spray from boats and floats; longer-range shadows and ambient occlusion on High. Night lights: streetlights in dense areas, glowing signals, windows by bedtime, porch lights, the Milky Way and the moon. Headlight shadows from your car, and headlight pools from traffic.~~ Done.
 3. ~~Finish multiplayer (the phases above): one shared town on the server, deathmatch and capture the flag, co-op missions.~~ Done.
 4. ~~Traffic and townspeople: pulling over for sirens, reacting to crashes, swerving and emergency stops, buses and a school bus, parking and pulling out, and more natural pedestrian traffic.~~ (done)
-5. More story: ~~repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions~~ (done, [jobs](specs/42-jobs.md)), and a second act written for co-op.
+5. More story: ~~repeatable jobs (taxi, ambulance, fire, pizza, seaplane tours, cargo drops), the sergeant's missions~~ (done, [jobs](specs/42-jobs.md)), and a second act written for co-op (in progress: [The Tide Things](specs/49-the-tide-things.md), below).
 
 Military base and armed vehicles, in phases with a check-in after each:
 
@@ -438,7 +438,12 @@ Military base and armed vehicles, in phases with a check-in after each:
 2. ~~The nest as a boss fight in stages: armored until its three glowing pods are popped, then cracked open, lobbing goo (a ring shows where) and slamming anyone close, then a last push from half its health; Kai's advice matches ([the nest fight](specs/22-story.md#the-nest-fight)).~~ Done.
 3. ~~Action on the other story drives: the Crossing on the way to the school, the Pack and the Big One on the way to Kai (lurkers in the trees spring when you come close), and radio calls from the story's people on the way to the school, to Kai and home ([on the road](specs/22-story.md#on-the-road)).~~ Done.
 4. ~~Act 1's loose ends: clues that add up (the sightings drawn in the world, Patel's railroad gravel, Coach Sam's kids' green glow, Kai's storm and redwood), Pilot Frank spotting from the air on the radio, and an ending with all six gathered at Lytton Square and the Golden Pickle left in it ([the mystery](specs/22-story.md#the-mystery), [the ending](specs/22-story.md#the-ending)).~~ Done.
-5. A second act, written for co-op.
+5. A second act, written for co-op: [The Tide Things](specs/49-the-tide-things.md). The Tide Mother, out past the Golden Gate, sent the nest as a seed; her brood comes ashore at night. Eight missions in five phases, with a check-in after each:
+   1. ~~Sea Smell and Glow Watch: the act begins in the same save after the first act's ending; Dr. Patel's goo smells of the sea; Pilot Frank's briefing brings a held night, he rides along in any aircraft with a free seat, and calls out the three green glows on Muir Beach, Stinson Beach and Bolinas Lagoon by clock position until you've spotted each from the air; then the sun comes up.~~ Done.
+   2. Tide Pools: scuttlers, the first monsters that come out of the water, guarding the eggs at Muir Beach.
+   3. Dee's Boat and Run the Bay: the *Sea Pickle*, an armed bowrider with a gunner's seat for a friend or Kai, and swimmers leaping at it on a night patrol.
+   4. The Dive: pods to pop underwater off Fort Baker, with Dee holding the boat.
+   5. The Tide Mother, in three stages across the bay, and Homecoming.
 
 ## Ideas for next time
 

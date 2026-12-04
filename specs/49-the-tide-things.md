@@ -1,0 +1,75 @@
+# The Tide Things: the story's second act
+
+**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phase 1 (Sea Smell and Glow Watch) is built; what's later is marked *(not yet)*.
+
+The nest on Mt. Tamalpais was a seed. At the end of [the first act](22-story.md), Dr. Patel noticed that the last of its goo smells like the sea. Something out past the Golden Gate sent it, and it's still out there: the **Tide Mother**. She's starting a new nest under Richardson Bay, and on dark nights her brood comes ashore. The second act takes the story out of the hills and onto the coast, the bay and the air, with a job for each of the six that uses their skill, built for playing together, and a partner for anyone playing alone.
+
+It's as forgiving as the first act: attacks show where they'll land, damage is modest, and every set piece is a checkpoint.
+
+## The missions
+
+The act carries on in the same story save, after the first act's ending. **New story** starts again from the first act. In co-op the party's story goes on into the second act in the same way ([co-op](31-multiplayer.md#co-op)).
+
+| # | Mission | What you do | Playing together / alone |
+| --- | --- | --- | --- |
+| 1 | **Sea Smell** | Talk to Dr. Patel at the library | |
+| 2 | **Glow Watch** | Talk to Pilot Frank at the airfield, then fly the coast at night and spot three green glows from the air | Pilot and spotter. Alone, Frank rides along |
+| 3 | **Tide Pools** | Coach Sam's kids found glowing eggs at Muir Beach: smash the clusters while **scuttlers** come out of the surf *(not yet)* | Fight together. Alone, Kai comes along |
+| 4 | **Dee's Boat** | Dee builds the *Sea Pickle* at the Sausalito marina: a bowrider with a deck gun *(not yet)* | Driver and gunner |
+| 5 | **Run the Bay** | At night, clear three rafts of floating pods on Richardson Bay while **swimmers** leap at the boat *(not yet)* | Driver and gunner. Alone, Kai mans the gun |
+| 6 | **The Dive** | Dive off Fort Baker following the glow, and pop three pods underwater, coming up for air *(not yet)* | Boat and diver. Alone, Dee holds the boat |
+| 7 | **The Tide Mother** | The finale, in three stages: she rises at the Sausalito waterfront, you chase her up the bay and shoot her glowing barnacles, then a last stand at the Mill Valley shore. Frank strafes from the air, Kai fights from the shore *(not yet)* | Everyone |
+| 8 | **Homecoming** | All six at Lytton Square; the *Sea Pickle* moored for good, and lanterns across the bay *(not yet)* | |
+
+**Night.** Glow Watch, Run the Bay and the finale hold the night: the clock wheels round to 10:30 pm over 10 s (unless it's already deep night) and holds there, as on [Mesozoic Mountain](45-mesozoic-mountain.md#night-and-dawn), and when the danger's over the sun comes up slowly. The other missions follow the clock.
+
+## The act begins
+
+- Once the first act is over (Mayor Rosa's ending heard, the Golden Pickle in the square), the second act begins when the gathering breaks up: once you're 350 m from the square, or straight away on loading a finished story. The message reads `Dr. Patel has found something in the last of the goo. Visit her at the library!`, and Dr. Patel has a yellow **!**.
+- The Golden Pickle stays in the square, and half as many monster groups roam the hills, through the second act and after it.
+- The first act's people stay at their places, with new idle talk for the second act.
+
+## Sea Smell
+
+Dr. Patel has tested the last of the goo: sea water, kelp and sand. The nest didn't start on the mountain: something sent it there, like a seed, from the sea. And Pilot Frank has been seeing green lights along the coast at night. The end of the talk moves the story on to Glow Watch: `New mission: fly the coast at night with Pilot Frank`.
+
+## Glow Watch
+
+**The briefing.** Talk to Pilot Frank on the airfield apron. He's seen green lights on three beaches, only after dark: Muir Beach, Stinson Beach and Bolinas Lagoon. "Take any plane with a free seat and I'll ride along and spot." The end of his talk starts the night (above) and the watch.
+
+**The glows.** Three, one on each beach: a cluster of glowing green eggs half sunk in the sand at the water's edge, with a faint green column of light rising from it, pulsing slowly, that you can see from kilometers away at night. Each is on dry sand within 25 m of the water, outside every safe area by at least 80 m (so the scuttlers can come for them later), at the south end of Muir Beach, on Stinson's beach northwest of the town, and at the mouth of Bolinas Lagoon. They're drawn from Glow Watch on, through Tide Pools.
+
+**Spotting.** A glow is spotted when you're in the air, at least 30 m above the ground or water below you, and within 600 m of it across the ground: in any aircraft, from any seat, or with a jet pack or a hero's flight. Each shows a message, `Spotted: a green glow at Muir Beach · 1 / 3`, and is saved. In co-op, whoever spots it spots it for the party, so a friend in the passenger seat can be the spotter while you fly.
+
+**The objective** reads `Talk to Pilot Frank at the airfield` until the briefing, then `Fly the coast and spot the green glows · 1 / 3`, its beacon on the nearest glow not yet spotted. Once you're off the ground, it shows in place of the flying hints (as a flying job's does); on the runway the takeoff hints still show.
+
+**Frank rides along.** After the briefing, he gets into an aircraft (any airplane, helicopter or gyrocopter) with a free seat that comes within 30 m of where he stands, with a message (`Frank: Mind if I ride along? I'll keep an eye out for those glows!`). He stays with you as Ranger Kai does on the climb ([Kai rides along](22-story.md#ranger-kai-rides-along)): the HUD lists him aboard, he isn't standing at the airfield, he waits in the aircraft you got out of while you're near it, and he moves into the next aircraft you take within 30 m of his. He doesn't shoot. In co-op he rides with one player at a time. When Glow Watch is over (or the story is reset, or co-op ends), he's back at his place.
+
+**Calls.** While you're in the air after the briefing, someone calls out the nearest glow not yet spotted: 3 s after you're up, then every 15 s, never over another message. The call gives the glow's clock position from your heading and how far it is: `Frank: Green glow at two o'clock, 3.4 km. That's Muir Beach!`. With Frank aboard it's him beside you; otherwise it's him on the radio from the airfield, `📻 Pilot Frank: …`. Within 600 m it says to look down: `Frank: Right below us! Muir Beach!`.
+
+**Done.** With all three spotted, the story moves on to Tide Pools: `All three glows spotted! Coach Sam's kids found something at Muir Beach.` The night ends and the sun comes up. Alone, the clock moves on to morning; in co-op the sky eases back to the town's clock.
+
+## Tide Pools, and what's next
+
+*(Phase 2, not yet.)* Until it's built, Tide Pools' objective reads `To be continued: Coach Sam's kids found something at Muir Beach`, with no beacon, and nobody has a **!**.
+
+## The journal and the Activities tab
+
+- The journal shows the act's missions as it does the first act's: the mission, its objective, and the missions finished so far.
+- The [Activities tab](46-activities-tab.md)'s Main story section lists the second act as its own row, **The Tide Things**: `After The Night Things` with no button until the first act is over; then `Mission 2 of 8 · Glow Watch`, with **Continue** taking you to whoever you talk to next, or the nearest place to start from.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| The act begins (`story.test.ts`) | After the ending, the step stays on the first act's end until you're 350 m from the square, then moves to Sea Smell with the message, and Patel has news. Loading a finished story moves on at once. The Golden Pickle and the calmer hills stay. New story starts from the first act. |
+| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and merge in co-op as a set. The briefing heard saves and merges on Glow Watch. The party's step list is the story's. |
+| Sea Smell and the briefing (`story.test.ts`) | Talking to Patel on Sea Smell moves to Glow Watch. On Glow Watch the objective is Frank until his talk ends, then the glows, with the nearest not yet spotted as its target and the count. |
+| Spotting (`glow-watch.test.ts`, `story.test.ts`) | A glow is spotted only after the briefing, at least 30 m up and within 600 m across, once each, with the message and count; on the ground beside it, it isn't. With all three, the story moves to Tide Pools. |
+| Calls (`glow-watch.test.ts`) | The clock position is twelve straight ahead, three to the right, six behind and nine to the left. Calls come 3 s after you're in the air, then every 15 s, not over another message, not on the ground, and not before the briefing. They name the nearest glow not yet spotted, as Frank aboard or on the radio, and say "right below us" within 600 m. |
+| Frank (`glow-watch.test.ts`, `story.test.ts`) | After the briefing he boards an aircraft with a free seat within 30 m of his place, not a car, not a full aircraft, and not before the briefing or another player has him. He's away from his place while with you, is listed aboard, and is back once Glow Watch is over. |
+| Night (`park-night.test.ts`) | The story's night falls on Glow Watch after the briefing and holds; with the step moved on, dawn comes. |
+| Places (`mill-valley.test.ts`) | On the real map, the three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. |
+| Lines (`story.test.ts`) | Everyone has lines for every step of both acts. |
+| Activities (`activity-list.test.ts`) | The Tide Things row waits for the first act, then shows its mission and Continue. |
+| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. |

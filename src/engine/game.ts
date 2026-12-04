@@ -56,7 +56,7 @@ import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
 import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
-import { mistColor, stormMist } from '../gameplay/park-night';
+import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows, cloudTint } from '../gameplay/cloud-shadows';
@@ -69,7 +69,7 @@ import { SoundSystem } from '../audio/sound';
 import { loadHero } from '../gameplay/character';
 import { shopSpots } from '../gameplay/shops';
 import { garageSpots } from '../gameplay/garage';
-import { Story, characterIds } from '../gameplay/story';
+import { Story, characterIds, stepIds } from '../gameplay/story';
 import { storyMap } from '../gameplay/story-map';
 import { barricade } from '../gameplay/climb';
 import { StoryRenderer } from './story-actors';
@@ -503,6 +503,21 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const withPark = world.obstacles;
     world.obstacles = (x, z, r) => [...withPark(x, z, r), ...park.obstacles(x, z, r)];
   }
+  // The main story's held night, and whether it was dark last frame.
+  const storyNight = new ParkNight();
+  let storyDark = false;
+  // Co-op: Pilot Frank rides with one player at a time on Glow Watch (specs/49-the-tide-things.md#glow-watch).
+  story.frankLink = {
+    taken: () => {
+      const c = lobby.client;
+      const holder = game.shared && c ? c.state['story:frank'] : '';
+      return typeof holder === 'string' && holder !== '' && holder !== c?.id;
+    },
+    hold: (mine) => {
+      const c = lobby.client;
+      if (game.shared && c?.id) c.send({ t: 'ask', name: 'story:frank', value: mine ? c.id : '' });
+    },
+  };
   // Co-op: Ranger Kai rides with one player at a time (specs/22-story.md#ranger-kai-rides-along).
   story.kaiLink = {
     taken: () => {
@@ -715,7 +730,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const goal = () =>
     wanted.objective() ??
-    (game.plane && !activities.flying() ? null : (winter.skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
+    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
@@ -728,6 +744,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           ...(park?.passengers() ?? []),
           // Ranger Kai, up the grade (specs/22-story.md#ranger-kai-rides-along).
           ...(story.kai.with && story.kai.aboard === game.current?.id ? [{ name: 'Ranger Kai', color: '#a8c070' }] : []),
+          // Pilot Frank, on Glow Watch (specs/49-the-tide-things.md#glow-watch).
+          ...(story.frank.with && story.frank.aboard === game.current?.id ? [{ name: 'Pilot Frank', color: '#8fc0ff' }] : []),
         ];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);
@@ -851,6 +869,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       park.light(dt, clock, weather);
       weather.storm = park.storm.strength;
       for (const d of park.thunder.splice(0)) audio.thunder(d);
+    }
+    // The main story's night: Glow Watch, from Frank's briefing until the glows are found
+    // (specs/49-the-tide-things.md#the-missions). The island's night, if it's on, comes first.
+    {
+      const dark = story.nightHeld;
+      const over = !dark && stepIds.indexOf(story.progress.step) > stepIds.indexOf('glow');
+      // Alone, the clock moves on to morning as the watch ends; together, the sky eases back to the town's.
+      if (storyDark && over && !shared) clock.morning(nightRules.dawnHour);
+      storyDark = dark;
+      const hour = storyNight.hold(game.paused ? 0 : dt, clock.base, dark, over);
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : null;
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);

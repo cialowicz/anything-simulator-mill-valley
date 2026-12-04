@@ -45,6 +45,12 @@ const map: StoryMap = {
     pilot: { x: 1, z: 4, yaw: 0 },
   },
   keepsake: { x: 5, z: -12 },
+  // The second act's three green glows, out at the edges (specs/49-the-tide-things.md#glow-watch).
+  glows: [
+    { x: -2500, z: 2000, name: 'Muir Beach' },
+    { x: -2500, z: -2600, name: 'Stinson Beach' },
+    { x: 2600, z: 2600, name: 'Bolinas Lagoon' },
+  ],
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -615,6 +621,139 @@ describe('the nest fight (specs/22-story.md#the-nest-fight)', () => {
     // (One more may be in the air as you go.)
     run(game, nestRules.puddle.life + nestRules.lob.flight + 1);
     expect(story.gripAt(lob!.x, lob!.z)).toBe(1);
+  });
+});
+
+describe('the second act (specs/49-the-tide-things.md)', () => {
+  it('begins once the gathering breaks up, with Dr. Patel to see', () => {
+    const { game, story, messages } = setup('home');
+    story.finishTalk('mayor', game);
+    go(game, 300, 0);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('done');
+    go(game, 400, 0);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('sea');
+    expect(messages).toContain('Dr. Patel has found something in the last of the goo. Visit her at the library!');
+    expect(story.hasNews('scientist')).toBe(true);
+    // The Golden Pickle stays.
+    expect(story.keepsake).toBe(true);
+  });
+
+  it('begins at once on loading a finished story, and New story goes back to the first act', () => {
+    const { game, story } = setup('done');
+    run(game, 0.1);
+    expect(story.progress.step).toBe('sea');
+    story.reset();
+    expect(story.progress.step).toBe('meet');
+    expect(story.keepsake).toBe(false);
+  });
+
+  it('moves from Sea Smell to Glow Watch when Dr. Patel has told you', () => {
+    const { game, story, messages } = setup('sea');
+    expect(story.objective(game).target).toMatchObject({ x: map.characters.scientist.x, z: map.characters.scientist.z });
+    expect(story.conversation('scientist').some((l) => /sea water/i.test(l.text))).toBe(true);
+    story.finishTalk('scientist', game);
+    expect(story.progress.step).toBe('glow');
+    expect(messages).toContain('New mission: fly the coast at night with Pilot Frank');
+  });
+
+  it("points at Frank until he's briefed you, then at the nearest glow, counting", () => {
+    const { game, story } = setup('glow');
+    expect(story.objective(game).text).toBe('Talk to Pilot Frank at the airfield');
+    expect(story.hasNews('pilot')).toBe(true);
+    expect(story.nightHeld).toBe(false);
+    expect(story.flown).toBe(false);
+    story.finishTalk('pilot', game);
+    expect(story.progress.rallied).toBe(true);
+    expect(story.hasNews('pilot')).toBe(false);
+    expect(story.nightHeld).toBe(true);
+    // A mission flown: its objective shows in the air, in place of the flying hints.
+    expect(story.flown).toBe(true);
+    const o = story.objective(game);
+    expect(o.text).toBe('Fly the coast and spot the green glows · 0 / 3');
+    expect(o.target).toMatchObject({ x: -2500, z: 2000, label: 'Glow' });
+    story.progress.glows = [0];
+    expect(story.objective(game).target).toMatchObject({ x: -2500, z: -2600 });
+    expect(story.objective(game).text).toMatch(/· 1 \/ 3$/);
+  });
+
+  it('spots a glow from 30 m up and within 600 m, once each, and moves on to Tide Pools with all three', () => {
+    const { game, story, messages } = setup('glow');
+    const over = (i: number, y: number) => {
+      const g = map.glows[i];
+      Object.assign(game.walker, { x: g.x + (g.x < 0 ? 300 : -300), y, z: g.z });
+      run(game, dt);
+    };
+    // Not before Frank's briefing, and not from the ground.
+    over(0, 120);
+    expect(story.progress.glows ?? []).toEqual([]);
+    story.finishTalk('pilot', game);
+    over(0, 0);
+    expect(story.progress.glows ?? []).toEqual([]);
+    over(0, 120);
+    expect(story.progress.glows).toEqual([0]);
+    expect(messages).toContain('Spotted: a green glow at Muir Beach · 1 / 3');
+    over(0, 120);
+    expect(story.progress.glows).toEqual([0]);
+    over(1, 120);
+    over(2, 120);
+    expect(story.progress.step).toBe('pools');
+    expect(messages).toContain("All three glows spotted! Coach Sam's kids found something at Muir Beach.");
+    expect(story.nightHeld).toBe(false);
+    // Tide Pools waits for the next phase: nobody has news, and there's no beacon.
+    expect(story.objective(game)).toEqual({ text: "To be continued: Coach Sam's kids found something at Muir Beach", target: null });
+    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+  });
+
+  it('takes Frank along in an aircraft near him after his briefing, not in a car, and he goes home after', () => {
+    const f = map.characters.pilot;
+    const { game, story, messages } = setup('glow', [
+      { id: 'cessna', model: 'plane', x: f.x + 12, z: f.z, yaw: 0 },
+      { id: 'van', model: 'minivan', x: f.x - 12, z: f.z, yaw: 0 },
+    ]);
+    const board = (id: string) => {
+      if (game.mode !== 'foot') game.interact();
+      Object.assign(game.walker, game.entryPoint(id, -1));
+      game.interact();
+      expect(game.mode).toBe(id);
+      run(game, 0.2);
+    };
+    board('cessna');
+    expect(story.frank.with).toBe(false);
+    game.interact();
+    story.finishTalk('pilot', game);
+    board('van');
+    expect(story.frank.with).toBe(false);
+    board('cessna');
+    expect(story.frank.with).toBe(true);
+    expect(story.frank.aboard).toBe('cessna');
+    expect(messages).toContain("Frank: Mind if I ride along? I'll keep an eye out for those glows!");
+    expect(story.away('pilot')).toBe(true);
+    story.progress.step = 'pools';
+    run(game, 0.1);
+    expect(story.frank.with).toBe(false);
+    expect(story.away('pilot')).toBe(false);
+  });
+
+  it('keeps the briefing and the glows spotted in a save on Glow Watch only', () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'glow', rallied: true, glows: [0, 2] });
+    expect(loadProgress(storage)).toMatchObject({ step: 'glow', rallied: true, glows: [0, 2] });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'glow', glows: [1, 7, 'x', 1] }));
+    expect(loadProgress(storage).glows).toEqual([1]);
+    saveProgress(storage, { ...freshProgress(), step: 'pools', rallied: true, glows: [0, 1, 2] });
+    expect(loadProgress(storage).glows).toBeUndefined();
+    expect(loadProgress(storage).rallied).toBeUndefined();
+  });
+
+  it("lists the act's missions in the journal, and not the first act's end as one", () => {
+    const { game, story } = setup('glow');
+    const j = story.journal(game);
+    expect(j.mission).toBe('Glow Watch');
+    expect(j.finished).toContain('Sea Smell');
+    expect(j.finished).toContain('Home');
+    expect(j.finished).not.toContain('Mill Valley is safe (mostly)');
   });
 });
 

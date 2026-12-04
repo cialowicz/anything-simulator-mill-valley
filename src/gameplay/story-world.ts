@@ -4,6 +4,7 @@
 // specs/22-story.md and specs/31-multiplayer.md#co-op.
 import type { Monster, Monsters, SafeArea } from './monsters';
 import type { Progress, StepId, StoryMap } from './story';
+import { actOneOver } from './story-steps';
 import { climbLines, climbRules, slicks } from './climb';
 import { nestRules, type NestView } from './nest-fight';
 import { ambushLines, driveRules } from './drives';
@@ -108,7 +109,7 @@ export class StoryWorld {
 
   step(dt: number, time: number, players: Point[], progress: Progress): StoryWorldEvent[] {
     const out: StoryWorldEvent[] = [];
-    this.calm(progress.step === 'done');
+    this.calm(actOneOver(progress.step));
     this.goo = this.goo.filter((g) => g.expires > time);
     this.readMonsters(time, progress, out);
     if (!players.length) return out;

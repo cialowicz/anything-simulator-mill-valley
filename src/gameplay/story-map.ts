@@ -10,6 +10,7 @@ import { characterIds, type CharacterId, type Place, type StoryMap } from './sto
 import { climbRules, type ClimbFight } from './climb';
 import { alongRoute, drivePlans, driveRules, type Drive, type DriveStep } from './drives';
 import { findRoute } from './navigation';
+import { glowRules, type Glow } from './glow-watch';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
@@ -80,6 +81,51 @@ const slug = (s: string) =>
 
 const discoveryKinds = new Set(['park', 'playground', 'viewpoint', 'attraction', 'museum', 'library', 'townhall']);
 const aidKinds = new Set(['fire_station', 'school', 'library', 'townhall']);
+
+/** A latitude and longitude in map meters, as the map build projects them (scripts/map-area.mjs). */
+function at(lat: number, lon: number): Place {
+  const rad = Math.PI / 180;
+  return { x: (lon + 122.54801) * rad * 6378137 * Math.cos(37.90649 * rad), z: -(lat - 37.90649) * rad * 6378137 };
+}
+
+/**
+ * The second act's green glows (specs/49-the-tide-things.md#glow-watch): on dry sand at the water's
+ * edge, outside every safe area, as near as can be to a spot on each beach.
+ */
+function coastGlows(world: MillValley, safe: SafeArea[]): Glow[] {
+  const beaches: [name: string, lat: number, lon: number][] = [
+    ['Muir Beach', 37.8605, -122.5765],
+    ['Stinson Beach', 37.902, -122.652],
+    ['Bolinas Lagoon', 37.91, -122.683],
+  ];
+  const dry = (x: number, z: number) => {
+    const y = world.ground(x, z, 1e4).y;
+    return y > world.waterLevel + 0.5 && y < world.waterLevel + 4;
+  };
+  const wet = (x: number, z: number) => world.ground(x, z, 1e4).y < world.waterLevel;
+  const shore = (x: number, z: number) => {
+    for (let a = 0; a < 16; a++) {
+      const t = (a / 16) * Math.PI * 2;
+      if (wet(x + Math.cos(t) * glowRules.water, z + Math.sin(t) * glowRules.water)) return true;
+    }
+    return false;
+  };
+  const out: Glow[] = [];
+  for (const [name, lat, lon] of beaches) {
+    const c = at(lat, lon);
+    search: for (let r = 0; r <= 900; r += 10)
+      for (let k = 0; k < 64; k++) {
+        const t = (k / 64) * Math.PI * 2;
+        const x = c.x + Math.cos(t) * r,
+          z = c.z + Math.sin(t) * r;
+        if (!dry(x, z) || safe.some((s) => Math.hypot(s.x - x, s.z - z) < s.radius + glowRules.margin)) continue;
+        if (!shore(x, z) || world.solid(x, z, 3, -1e4, 1e4)) continue;
+        out.push({ name, x, z });
+        break search;
+      }
+  }
+  return out;
+}
 
 export function storyMap(world: MillValley, layout: Layout, garages: Garage[], safe: SafeArea[]): StoryMap {
   const p = world.places;
@@ -266,5 +312,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (spot) aid.push(spot);
   }
 
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows: coastGlows(world, safe), drives, discoveries, acorns, aid };
 }

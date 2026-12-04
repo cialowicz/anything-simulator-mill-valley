@@ -676,6 +676,11 @@ export class ParkScene {
     this.lights.flare(this.flare ? { x: this.flare.x, y: this.world.ground(this.flare.x, this.flare.z, 1e4).y + 0.15, z: this.flare.z } : null, this.time);
   }
 
+  /** Whether the island story is holding the night. */
+  get nightActive() {
+    return this.night.active;
+  }
+
   /** The story's night over the game clock, and its dawn (specs/45-mesozoic-mountain.md#night-and-dawn). */
   light(dt: number, clock: GameClock, weather: Weather) {
     const stage = this.get('bo:stage') as string;
