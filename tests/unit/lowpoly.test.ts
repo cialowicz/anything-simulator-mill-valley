@@ -136,6 +136,26 @@ describe('low-poly helpers for the model library', () => {
     expectOutward(lump, [1, 2, 3]);
   });
 
+  it('builds fuller leafy lumps the same size as a lump, dented the same way every time', () => {
+    const lump = new MeshData().lump(1, 2, 3, 1, 0.6, 1.4, 0x808080);
+    const leafy = new MeshData().leafy(1, 2, 3, 1, 0.6, 1.4, 0x808080, 5);
+    expect(leafy.triangleCount).toBe(80);
+    expectOutward(leafy, [1, 2, 3]);
+    const a = lump.bounds(),
+      b = leafy.bounds();
+    for (const k of [0, 1, 2]) {
+      expect(b.min[k]).toBeCloseTo(a.min[k], 9);
+      expect(b.max[k]).toBeCloseTo(a.max[k], 9);
+    }
+    expect(new MeshData().leafy(1, 2, 3, 1, 0.6, 1.4, 0x808080, 5).positions).toEqual(leafy.positions);
+    expect(new MeshData().leafy(1, 2, 3, 1, 0.6, 1.4, 0x808080, 6).positions).not.toEqual(leafy.positions);
+    // Dented: some corners sit well inside the sphere through the six outer points.
+    const p = leafy.positions;
+    let inside = 0;
+    for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - 1, (p[i + 1] - 2) / 0.6, (p[i + 2] - 3) / 1.4) < 0.851 * 0.95) inside++;
+    expect(inside).toBeGreaterThan(30);
+  });
+
   it('insets convex polygons by an even margin and lifts them off the surface', () => {
     const square: Vec3[] = [
       [0, 0, 0],

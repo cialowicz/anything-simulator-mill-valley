@@ -30,6 +30,7 @@ import {
   treeFarModel,
   treeKinds,
   treeModel,
+  treeParts,
   type ParkKind,
   type PersonModel,
 } from '../../src/world/models';
@@ -111,6 +112,36 @@ describe('car models', () => {
       if (Math.abs(Math.hypot(y, z) - spec.wheelRadius) < 1e-6) tread.add(Math.atan2(y, z).toFixed(4));
     }
     expect(tread.size).toBeGreaterThanOrEqual(16);
+    // Town cars (not the special vehicles with builders of their own) get alloy rims and round arches.
+    const shaped = !['humvee', 'webcar', 'fireEngine', 'bus', 'schoolBus', 'snowmobile', 'plow'].includes(spec.style);
+    if (shaped) expect(model.wheel.triangleCount).toBeLessThan(300);
+    // Alloy rims: spokes in the rim color stand proud of a darker dish, on both faces.
+    const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;
+    const n = model.wheel.positions;
+    const proud = new Set<string>();
+    for (let i = 0; i < n.length; i += 9) {
+      const x = n[i];
+      if (Math.abs(n[i + 3] - x) > 1e-9 || Math.abs(n[i + 6] - x) > 1e-9 || Math.abs(x) < spec.wheelWidth / 2 + 0.009) continue;
+      // A face out on a rim face: which way round the wheel its middle points, between hub and lip.
+      const y = (n[i + 1] + n[i + 4] + n[i + 7]) / 3,
+        z = (n[i + 2] + n[i + 5] + n[i + 8]) / 3;
+      const r = Math.hypot(y, z) / spec.wheelRadius;
+      if (r > 0.2 && r < 0.45) proud.add(Math.sign(x) + ':' + Math.floor(((Math.atan2(y, z) + 2 * Math.PI) % (2 * Math.PI)) / ((2 * Math.PI) / spokes)));
+    }
+    if (shaped) expect(proud.size).toBe(spokes * 2);
+    // Round wheel arches: the body's side has a corner on the arch every 22.5°, over both axles.
+    const b = model.body.positions;
+    for (const axle of shaped ? [-spec.wheelbase / 2 - spec.cgBehind, spec.wheelbase / 2 - spec.cgBehind] : []) {
+      const R = spec.wheelRadius * 1.1;
+      for (let k = -3; k <= 3; k++) {
+        const a = (k * Math.PI) / 8;
+        const z = axle + R * Math.sin(a),
+          y = spec.wheelRadius + R * Math.cos(a);
+        let found = false;
+        for (let i = 0; i < b.length && !found; i += 3) found = Math.abs(b[i]) > spec.width / 2 - 0.15 && Math.hypot(b[i + 1] - y, b[i + 2] - z) < 0.01;
+        expect(found, `arch corner at ${k * 22.5}°`).toBe(true);
+      }
+    }
     expect(signedVolume(model.body)).toBeGreaterThan(0);
     expect(model.body.triangleCount).toBeLessThan(1800);
     const { min, max } = model.body.bounds();
@@ -604,7 +635,19 @@ describe('people', () => {
         expectWellFormed(part.mesh);
         triangles += part.mesh.triangleCount;
       }
-      expect(triangles).toBeLessThan(1000);
+      expect(triangles).toBeLessThan(1200);
+      // Round limbs and heads: eight corners round the thigh's top, the shin's calf, the upper arm and the head.
+      const around = (m: MeshData, y: number) => {
+        const angles = new Set<string>();
+        const p = m.positions;
+        for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 1] - y) < 1e-6) angles.add(Math.atan2(p[i + 2], p[i]).toFixed(3));
+        return angles.size;
+      };
+      const ys = (m: MeshData) => m.positions.filter((_, i) => i % 3 === 1);
+      expect(around(parts.leftThigh.mesh, Math.max(...ys(parts.leftThigh.mesh)))).toBeGreaterThanOrEqual(8);
+      expect(around(parts.leftUpperArm.mesh, Math.max(...ys(parts.leftUpperArm.mesh)))).toBeGreaterThanOrEqual(8);
+      const shinTop = Math.max(...ys(parts.leftShin.mesh));
+      expect(Math.max(...[...new Set(ys(parts.leftShin.mesh))].filter((y) => y > shinTop - 0.25).map((y) => around(parts.leftShin.mesh, y)))).toBeGreaterThanOrEqual(8);
       expect(jointAt(person, 'leftUpperArm')[0]).toBeLessThan(0);
       expect(jointAt(person, 'rightUpperArm')[0]).toBeGreaterThan(0);
       expect(jointAt(person, 'leftThigh')[0]).toBeLessThan(0);
@@ -668,6 +711,29 @@ describe('trees', () => {
     }
     expect(meshes[0].positions).not.toEqual(meshes[1].positions);
     sameArrays(treeModel(kind, 2), meshes[2]);
+  });
+});
+
+describe('close trees', () => {
+  const extent = (m: MeshData) => {
+    const { min, max } = m.bounds();
+    return { height: max[1], wide: max[0] - min[0], deep: max[2] - min[2] };
+  };
+  it.each(treeKinds.map((k) => [k] as const))('%s gets a fuller crown on the very same trunk', (kind) => {
+    for (const variant of [0, 1, 2, 3]) {
+      const usual = treeModel(kind, variant),
+        close = treeModel(kind, variant, true);
+      expectWellFormed(close);
+      expect(close.triangleCount).toBeLessThan(kind === 'bush' ? 140 : 380);
+      expect(close.triangleCount).toBeGreaterThan(usual.triangleCount * 1.9);
+      sameArrays(treeParts(kind, variant, true).trunk, treeParts(kind, variant).trunk);
+      const a = extent(usual),
+        b = extent(close);
+      near(b.height, a.height, 0.03);
+      near(b.wide, a.wide, 0.03);
+      near(b.deep, a.deep, 0.03);
+      sameArrays(treeModel(kind, variant, true), close);
+    }
   });
 });
 

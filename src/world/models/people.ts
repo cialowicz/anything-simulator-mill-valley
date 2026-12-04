@@ -1,6 +1,6 @@
 // Chunky, toy-like townsfolk with knees and elbows. Each segment hangs from its own joint
 // so the renderer can animate walking, running, jumping and tumbling.
-import { MeshData, shade } from '../lowpoly';
+import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import type { PersonLook, PersonModel } from './types';
 import { suitModel } from './suits';
 import { camouflage, headGear } from './army';
@@ -88,6 +88,22 @@ const jackets = [0x3e5f8a, 0x2b2b2e, 0x5b6b3a, 0xa8835a, 0x23324d, 0x9e3b32];
 /** Builds a person whose top of head is at `look.height`, feet at y = 0, facing -z. A hero wears his suit (and stands his own height). */
 export function personModel(look: PersonLook): PersonModel {
   return look.suit ? suitModel(look, bodyModel) : bodyModel(look);
+}
+
+/**
+ * A limb as a tapered tube eight sides round: `rings` of [y, half-width across, half-depth],
+ * top down, closed at both ends.
+ */
+function limbTube(m: MeshData, rings: [number, number, number][], paint: Color) {
+  m.tube(
+    rings.map(([y, rx, rz]) =>
+      Array.from({ length: 8 }, (_, i): Vec3 => {
+        const a = (Math.PI * 2 * (i + 0.5)) / 8;
+        return [Math.cos(a) * rx, y, Math.sin(a) * rz];
+      }),
+    ),
+    paint,
+  );
 }
 
 function bodyModel(look: PersonLook): PersonModel {
@@ -179,7 +195,7 @@ function bodyModel(look: PersonLook): PersonModel {
     rz = ry * 0.88;
   const cy = neck + ry;
   head.cylinder([0, -0.03, 0], [0, neck + 0.04, 0], 0.045 * s, 0.045 * s, 6, look.skin);
-  head.blob(0, cy, 0, rx, ry, rz, look.skin, 6);
+  head.blob(0, cy, 0, rx, ry, rz, look.skin, 8);
   // Ears, eyes (whites with pupils), eyebrows, nose and mouth.
   for (const sign of [-1, 1]) {
     head.blob(sign * rx * 0.98, cy, rz * 0.05, rx * 0.16, ry * 0.24, rz * 0.12, shade(look.skin, -0.05), 4);
@@ -265,19 +281,19 @@ function bodyModel(look: PersonLook): PersonModel {
   const armR = 0.05 * s * (1 + look.build * 0.2);
   const upperArmL = armL * 0.48;
   const upperArm = new MeshData();
-  const drawUpperArm = (m: MeshData) => m.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 6, top === 'tank' ? look.skin : sleeve);
+  const drawUpperArm = (m: MeshData) => m.cylinder([0, 0.045, 0], [0, -upperArmL - 0.02, 0], armR * 1.12, armR, 8, top === 'tank' ? look.skin : sleeve);
   if (top === 'tank') drawUpperArm(upperArm);
   else cloth(upperArm, drawUpperArm);
-  if (top === 'tee') cloth(upperArm, (m) => m.cylinder([0, -upperArmL * 0.45, 0], [0, -upperArmL * 0.55, 0], armR * 1.16, armR * 1.12, 6, shade(look.shirt, -0.06)));
+  if (top === 'tee') cloth(upperArm, (m) => m.cylinder([0, -upperArmL * 0.45, 0], [0, -upperArmL * 0.55, 0], armR * 1.16, armR * 1.12, 8, shade(look.shirt, -0.06)));
   const forearm = new MeshData();
   const longSleeve = top === 'long' || top === 'hoodie' || top === 'jacket';
   if (longSleeve) {
     cloth(forearm, (m) => {
-      m.cylinder([0, 0.02, 0], [0, -armL * 0.34, 0], armR * 0.92, armR * 0.85, 6, sleeve);
-      m.cylinder([0, -armL * 0.33, 0], [0, -armL * 0.37, 0], armR * 0.9, armR * 0.9, 6, shade(sleeve, -0.1));
+      m.cylinder([0, 0.02, 0], [0, -armL * 0.34, 0], armR * 0.92, armR * 0.85, 8, sleeve);
+      m.cylinder([0, -armL * 0.33, 0], [0, -armL * 0.37, 0], armR * 0.9, armR * 0.9, 8, shade(sleeve, -0.1));
     });
-    forearm.cylinder([0, -armL * 0.37, 0], [0, -armL * 0.41, 0], armR * 0.72, armR * 0.72, 6, look.skin);
-  } else forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 6, look.skin);
+    forearm.cylinder([0, -armL * 0.37, 0], [0, -armL * 0.41, 0], armR * 0.72, armR * 0.72, 8, look.skin);
+  } else forearm.cylinder([0, 0.02, 0], [0, -armL * 0.4, 0], armR * 0.85, armR * 0.75, 8, look.skin);
   const palmY = -armL * 0.44;
   forearm.box(0, palmY, 0, armR * 1.25, armR * 1.6, armR * 1.6, look.skin);
   forearm.box(0, palmY - armR * 1.15, 0.002, armR * 1.15, armR * 0.9, armR * 1.45, look.skin, [1, 0.9]);
@@ -290,12 +306,33 @@ function bodyModel(look: PersonLook): PersonModel {
   const thighL = (hipY - shoeH) * 0.5;
   const shinL = hipY - thighL;
   const thigh = new MeshData();
-  const drawThigh = (m: MeshData) => m.box(0, (0.03 - thighL - 0.02) / 2, 0, legW, thighL + 0.05, legW * 1.05, bottom === 'skirt' ? look.skin : look.pants);
+  // Out to the old box's faces at the hip, narrowing to the knee, where the shin meets it.
+  const drawThigh = (m: MeshData) =>
+    limbTube(
+      m,
+      [
+        [0.03, legW * 0.5, legW * 0.525],
+        [-thighL * 0.5, legW * 0.48, legW * 0.51],
+        [-thighL - 0.02, legW * 0.46, legW * 0.49],
+      ],
+      bottom === 'skirt' ? look.skin : look.pants,
+    );
   if (bottom === 'skirt') drawThigh(thigh);
   else cloth(thigh, drawThigh);
   if (bottom === 'shorts') cloth(thigh, (m) => m.box(0, -thighL + 0.02, 0, legW * 1.06, 0.05 * s, legW * 1.1, shade(look.pants, -0.08)));
   const shin = new MeshData();
-  const drawShin = (m: MeshData) => m.box(0, (0.02 - (shinL - shoeH)) / 2, 0, legW * 0.92, shinL - shoeH + 0.02, legW * 0.98, bottom === 'pants' ? look.pants : look.skin);
+  // From the knee down past the calf, then narrowing to the ankle.
+  const shinH = shinL - shoeH;
+  const drawShin = (m: MeshData) =>
+    limbTube(
+      m,
+      [
+        [0.02, legW * 0.46, legW * 0.49],
+        [-shinH * 0.3, legW * 0.46, legW * 0.49],
+        [-shinH, legW * 0.34, legW * 0.37],
+      ],
+      bottom === 'pants' ? look.pants : look.skin,
+    );
   if (bottom === 'pants') cloth(shin, drawShin);
   else drawShin(shin);
   // Army boots: black, or tan with desert camouflage, in place of the shoes.

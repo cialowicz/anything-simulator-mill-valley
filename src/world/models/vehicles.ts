@@ -78,8 +78,12 @@ function clipZ(points: ZY[], a: number, b: number): ZY[] {
   );
 }
 
-/** A small tire with a beveled tread, a painted rim and a hub nut on both faces. */
-export function wheelMesh(radius: number, width: number, rim: Color, tire: Color = rubber) {
+/**
+ * A small tire with a beveled tread, a painted rim and a hub nut on both faces. With `spokes`,
+ * the rim is an alloy one (specs/07-low-poly-look.md): a dark dish under a bright lip and that
+ * many spokes, standing a few millimeters proud of it.
+ */
+export function wheelMesh(radius: number, width: number, rim: Color, tire: Color = rubber, spokes = 0) {
   const m = new MeshData();
   const w = width / 2;
   // 16 sides, with a vertex straight down so the tire sits on the ground at one radius.
@@ -93,7 +97,24 @@ export function wheelMesh(radius: number, width: number, rim: Color, tire: Color
     [ring(-w, radius * 0.84), ring(-w * 0.55, radius), ring(w * 0.55, radius), ring(w, radius * 0.84)],
     tire,
   );
-  m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, rim);
+  m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, spokes ? shade(rim, -0.4) : rim);
+  if (spokes)
+    for (const sx of [-1, 1]) {
+      const x = sx * (w + 0.012);
+      const at = (a: number, r: number, across = 0): Vec3 => [x, (Math.sin(a) * r + Math.cos(a) * across) * radius, (Math.cos(a) * r - Math.sin(a) * across) * radius];
+      const out: Vec3 = [sx * 10, 0, 0];
+      // The lip: a ring from half the radius out over the dish's edge.
+      for (let i = 0; i < 16; i++) {
+        const a0 = (Math.PI * 2 * i) / 16,
+          a1 = (Math.PI * 2 * (i + 1)) / 16;
+        m.paintedPolygon(orientToward([at(a0, 0.5), at(a1, 0.5), at(a1, 0.58), at(a0, 0.58)], out), rim, -radius, radius);
+      }
+      // Spokes from the hub to the lip, tapering, between the tread's straight-down facet.
+      for (let k = 0; k < spokes; k++) {
+        const a = ((k + 0.5) * Math.PI * 2) / spokes;
+        m.paintedPolygon(orientToward([at(a, 0.18, -0.06), at(a, 0.5, -0.04), at(a, 0.5, 0.04), at(a, 0.18, 0.06)], out), rim, -radius, radius);
+      }
+    }
   m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 8, shade(rim, -0.3));
   return m;
 }
@@ -614,8 +635,11 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
   for (const a of [f.fa, f.ra]) {
     if (a - R <= s.front || a + R >= s.back) continue;
     stations.push({ z: a - R, yb: f.clr, order: 0 }, { z: a - R, yb: f.r, order: 1 });
-    for (const d of [-0.75, -0.3, 0.3, 0.75])
-      stations.push({ z: a + d * R, yb: f.r + R * Math.sqrt(1 - d * d), order: 0.5 });
+    // A corner every 22.5° round the arch, so it reads round.
+    for (let k = -3; k <= 3; k++) {
+      const t = (k * Math.PI) / 8;
+      stations.push({ z: a + Math.sin(t) * R, yb: f.r + Math.cos(t) * R, order: 0.5 });
+    }
     stations.push({ z: a + R, yb: f.r, order: 0 }, { z: a + R, yb: f.clr, order: 1 });
   }
   stations.sort((p, q) => p.z - q.z || p.order - q.order);
@@ -632,10 +656,12 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
     const yt = ym + chamfer;
     const yc = Math.min(profile, yt);
     const yr = Math.min(Math.max(f.clr + 0.13, yb), ym);
+    // The shoulder rounds over from the side to the top in two facets.
     const left: Vec3[] = [
       [-w, yb, z],
       [-w, yr, z],
       [-w, ym, z],
+      [-w * 0.965, ym + chamfer * 0.71, z],
       [-w * 0.88, yt, z],
       [-w * middle, yc, z],
     ];
@@ -648,11 +674,11 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
     rings,
     (segment, side) => {
       if (segment < 0 || segment >= rings.length - 1) return paint;
-      if (side === 9) return underbody;
-      if (side === 0 || side === 8) return rocker;
+      if (side === 11) return underbody;
+      if (side === 0 || side === 10) return rocker;
       const mid = (stations[segment].z + stations[segment + 1].z) / 2;
-      if (side >= 3 && side <= 5) {
-        if (mid > cabinStart && mid < cabinEnd && (middle === 0.5 || side === 4)) return interior;
+      if (side >= 4 && side <= 6) {
+        if (mid > cabinStart && mid < cabinEnd && (middle === 0.5 || side === 5)) return interior;
         if (style === 'pickup' && mid > cabinEnd) return 0x3b3a38;
       }
       return paint;
@@ -1081,7 +1107,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     halos = new MeshData(),
     brakes = new MeshData();
   trim(body, f, s, spec.style, lamps, halos, brakes);
-  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5);
   details(body, f, s, spec.style, paint, wheel);
   const beacons = spec.style === 'police' ? policeKit(body, f, s) : undefined;
   // Mesozoic Mountain's paint wears its markings (./liveries.ts).

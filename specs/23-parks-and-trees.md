@@ -35,6 +35,15 @@ In the game each tree model is scaled so its top is the measured height and its 
 
 Trunks are solid exactly where they're drawn. Each model's trunk is measured from its own mesh in two height bands, 0–1.1 m and 1.1–2.2 m. In each band, the trunk gets a circle just inside the corners of its faceted outline. The upper circle reaches up the whole tree. A bay laurel gets a circle for each of its three stems. In the world, a trunk's circles are scaled, turned and sunk just as its model is drawn: as wide as the crown's scale, as tall as the height's. Because the whole model is drawn as wide as the crown, a broad old redwood stands on a fat trunk. Wherever a drawn trunk would come within 0.3 m of a road or path, that tree is drawn narrower, down to 0.4 times its height's scale, until its trunk is clear. Bushes are never solid. The renderer draws two variants of each tree kind, and the trees carry the variant that's drawn.
 
+### Close trees
+
+On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the crowns they have now, and farther out the single-crown stand-ins as before; Low and Medium draw as before.
+
+- **Fuller crowns.** Each leafy lump of an oak, a bay, a eucalyptus or a bush is a rounded, slightly lumpy ball of 80 faces instead of 20: the faces of a twice-finer sphere, each corner pulled in by up to 12% (the same every time), so the crown reads as clusters of leaves. Redwood tiers keep the six corners of their cones, with a ragged notch drawn in to 60% between each pair. A crown keeps its height and its spread within 3%.
+- **Same trunks.** Trunks and limbs are exactly those of the trees farther out, so they stay as solid as drawn.
+- **Where each tree is drawn.** A tree within 150 m of the camera (by where it stands) is drawn only in its fuller form and one farther away only in its usual form, decided per tree on the graphics chip, so none is ever drawn twice or missing as you move. The close set is gathered for 190 m around a spot and gathered again once the camera is 20 m from that spot (or a tree falls or stands again), so it always holds every tree within 150 m.
+- **Budget.** A close tree is under 380 triangles and a close bush under 140. Close trees cast no shadows of their own: the usual crowns, hidden in the main view, cast them, which saves drawing every close tree again for each shadow cascade. Only about a tenth of the trees in reach are within 150 m, so this costs far less than fuller crowns everywhere would (2–3 million more triangles a frame over the town and the hills).
+
 ## Parks
 
 - **Pitches.** Each `leisure=pitch` gets a minimum-area rectangle, which sets the direction of its lines and equipment. It is drawn on the ground in its sport's colors:
@@ -63,3 +72,6 @@ Trunks are solid exactly where they're drawn. Each model's trunk is measured fro
 | Solid where drawn (`colliders.test.ts`) | At every height from 0.3 m to 1.8 m, no part of any piece's or tree trunk's model is more than 0.1 m outside its solid parts (0.12 m for trunks), and no solid part reaches more than 0.3 m past the model (0.15 m for trunks). |
 | Into a tree (`colliders.test.ts`, and the e2e test in the browser) | A car driven corner-first into a trunk stops with less than 0.12 m of the trunk inside its body outline (0.15 m in the browser). In the browser it touches the trunk, glances off and loses speed. |
 | In the browser | The e2e test flies the camera over Old Mill Park and a playground, finds tree, park and playground geometry in the scene, and screenshots them. |
+| Close trees (`models.test.ts`) | Each kind's close model is well formed, within its budget (380, bushes 140), nearly twice the triangles of its usual model or more, as tall within 3% and as wide within 3%, with exactly the usual model's trunk and limb triangles, and the same every time. |
+| Close trees (`close-trees.test.ts`) | The close set is gathered again only once the camera is 20 m from where it was gathered, and always holds every tree within 150 m of the camera; a tree that falls gathers it again. |
+| Close trees (e2e, `23-parks-and-trees.spec.ts`) | On High, in a forest, the close trees are drawn and number fewer than the usual trees in reach; on Medium there are none. |
