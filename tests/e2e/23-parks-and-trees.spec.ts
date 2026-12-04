@@ -176,3 +176,71 @@ test('on High the trees close by get fuller crowns, gathered again as you move, 
   await advanceTime(page, 500);
   expect((await count()).close).toBe(0);
 });
+
+test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page, browserName }, info) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=high&traffic=off&hour=11');
+  const park = await page.evaluate(() => {
+    const { world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.pois.find((q) => q.name === 'Old Mill Park')!;
+    return { x: p.x, z: p.z };
+  });
+  await standAt(page, park.x + 30, park.z, Math.PI / 2);
+  // Every tree mesh the renderer draws, read back from its buffers: how many of its crown's
+  // triangles (the green ones, not the bark) shade softly across (corners with different
+  // normals), and its crown's top quarter's color against its bottom quarter's.
+  const meshes = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    const out: { name: string; triangles: number; soft: number; topOverBottom: number }[] = [];
+    const seen = new Set<import('playcanvas').Mesh>();
+    for (const e of app.root.find((e) => e.name === 'Close trees' || e.name.startsWith('Trees ')) as import('playcanvas').Entity[])
+      for (const mi of e.render?.meshInstances ?? []) {
+        const mesh = mi.mesh;
+        if (!mesh || seen.has(mesh) || !mi.instancingCount) continue;
+        seen.add(mesh);
+        const p: number[] = [],
+          n: number[] = [],
+          c: number[] = [];
+        mesh.getPositions(p);
+        mesh.getNormals(n);
+        mesh.getColors(c);
+        const count = p.length / 3;
+        const green = (v: number) => c[v * 4 + 1] > c[v * 4] && c[v * 4 + 1] >= c[v * 4 + 2];
+        let soft = 0,
+          leafy = 0;
+        for (let t = 0; t < count; t += 3) {
+          if (!green(t) || !green(t + 1) || !green(t + 2)) continue;
+          leafy++;
+          const differs = (a: number, b: number) => Math.abs(n[a * 3] - n[b * 3]) + Math.abs(n[a * 3 + 1] - n[b * 3 + 1]) + Math.abs(n[a * 3 + 2] - n[b * 3 + 2]) > 3e-3;
+          if (differs(t, t + 1) || differs(t, t + 2)) soft++;
+        }
+        const crown = Array.from({ length: count }, (_, v) => v).filter(green);
+        const ys = crown.map((v) => p[v * 3 + 1]).sort((a, b) => a - b);
+        const lo = ys[Math.floor(ys.length / 4)],
+          hi = ys[Math.floor((ys.length * 3) / 4)];
+        const lum = (keep: (y: number) => boolean) => {
+          let sum = 0,
+            k = 0;
+          for (const v of crown)
+            if (keep(p[v * 3 + 1])) {
+              sum += 0.3 * c[v * 4] + 0.59 * c[v * 4 + 1] + 0.11 * c[v * 4 + 2];
+              k++;
+            }
+          return sum / k;
+        };
+        out.push({ name: e.name, triangles: count / 3, soft: soft / leafy, topOverBottom: lum((y) => y >= hi) / lum((y) => y <= lo) });
+      }
+    return out;
+  });
+  await info.attach('tree-meshes', { body: JSON.stringify(meshes, null, 1), contentType: 'application/json' });
+  await info.attach('crowns', { body: await page.screenshot(), contentType: 'image/png' });
+  // The usual trees and the close ones, several kinds of each.
+  expect(meshes.filter((m) => m.name === 'Close trees').length).toBeGreaterThan(3);
+  expect(meshes.filter((m) => m.name !== 'Close trees').length).toBeGreaterThan(3);
+  // Full trees (not the far stand-ins, about a fifth of a tree): crowns shaded softly, and
+  // lighter high in the crown than low in it.
+  for (const m of meshes.filter((m) => m.triangles > 60)) {
+    expect(m.soft, m.name).toBeGreaterThan(0.8);
+    expect(m.topOverBottom, m.name).toBeGreaterThan(1.1);
+  }
+});

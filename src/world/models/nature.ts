@@ -1,6 +1,6 @@
 // Mill Valley trees, built for hardware instancing: every tree is one small mesh with its
 // base at the origin. Variants 0–3 change proportions and shades deterministically.
-import { MeshData, mix, shade, turn, type Color, type Vec3 } from '../lowpoly';
+import { MeshData, mix, shade, type Color, type Vec3 } from '../lowpoly';
 import type { Collider } from '../../physics/world';
 
 export const treeKinds = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'] as const;
@@ -45,66 +45,259 @@ export interface TreeParts {
   crown: MeshData;
 }
 
-/** A leafy lump: the usual twenty faces, or a close tree's fuller eighty. */
-function leaves(m: MeshData, rich: boolean, seed: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: { bottom: Color; top: Color }) {
-  if (rich) m.leafy(x, y, z, rx, ry, rz, paint, seed);
-  else m.lump(x, y, z, rx, ry, rz, paint);
+/** Unit-sphere corners and triangles of an icosahedron split `level` times (each split keeps the corners before it, in order). */
+function icosphere(level: number) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const norm = (p: Vec3): Vec3 => {
+    const l = Math.hypot(...p);
+    return [p[0] / l, p[1] / l, p[2] / l];
+  };
+  const verts: Vec3[] = (
+    [
+      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
+    ] as Vec3[]
+  ).map(norm);
+  let faces = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ];
+  for (let l = 0; l < level; l++) {
+    const mids = new Map<string, number>();
+    const mid = (a: number, b: number) => {
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      let i = mids.get(key);
+      if (i === undefined) {
+        i = verts.push(norm([verts[a][0] + verts[b][0], verts[a][1] + verts[b][1], verts[a][2] + verts[b][2]])) - 1;
+        mids.set(key, i);
+      }
+      return i;
+    };
+    faces = faces.flatMap(([a, b, c]) => {
+      const ab = mid(a, b),
+        bc = mid(b, c),
+        ca = mid(c, a);
+      return [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]];
+    });
+  }
+  return { verts, faces };
+}
+
+/** One crown's shape (specs/23-parks-and-trees.md#crowns). */
+interface CrownShape {
+  /** Half-sizes of the mass before its lobes. */
+  radius: Vec3;
+  /** How far the top leans over, as a share of the half-width, toward a heading of its own. */
+  lean: number;
+  /** Lobes bulging out (how many, how far) and gaps pulled in (how many, how deep). */
+  lobes: [number, number];
+  gaps: [number, number];
+  /** The underside squashed to this share of the half-height (an oak is flat beneath). */
+  belly: number;
+  dark: Color;
+  light: Color;
 }
 
 /**
- * A close redwood tier: the usual six-sided cone's outline, its six corners kept and a point
- * drawn in to `inner` between each pair (ragged boughs), so it keeps the cone's spread and
- * height in 24 triangles.
+ * One irregular crown mass around the origin: a sphere pushed out into a few lobes and pulled
+ * in at a few gaps, leaning, flatter beneath, darker in the dents and underneath and lighter on
+ * the lobes facing up. `level` 1 is the usual 80 faces, 2 a close tree's 320 (with the same
+ * lobes), 0 a bush's 20. Facet normals: `crownNormals` softens them afterward.
  */
-function tier(m: MeshData, height: number, r: number, inner: number, paint: { bottom: Color; top: Color }) {
-  const points = 12;
-  // Winds as `MeshData.cone` does round +y, its corners at the same angles, so (p[i], p[i+1], apex) faces out.
-  const foot = Array.from({ length: points }, (_, i): Vec3 => {
-    const a = (2 * Math.PI * i) / points,
-      k = i % 2 ? inner : 1;
-    return [-Math.sin(a) * r * k, 0, -Math.cos(a) * r * k];
+function crownMass(shape: CrownShape, seed: number, level: number) {
+  const { verts, faces } = icosphere(level);
+  const dirs = (n: number, slot: number, up: number): Vec3[] =>
+    Array.from({ length: n }, (_, i) => {
+      const a = hash(seed, slot + i * 2) * Math.PI * 2;
+      const y = Math.max(-1, Math.min(1, (hash(seed, slot + i * 2 + 1) * 2 - 1) * 0.6 + up));
+      const r = Math.sqrt(1 - y * y);
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    });
+  const lobes = dirs(shape.lobes[0], 10, 0.25);
+  const gaps = dirs(shape.gaps[0], 40, 0.1);
+  const heading = hash(seed, 3) * Math.PI * 2;
+  const [rx, ry, rz] = shape.radius;
+  const reach = (d: Vec3) => {
+    let f = 1;
+    for (const l of lobes) f += shape.lobes[1] * Math.exp(-(1 - (d[0] * l[0] + d[1] * l[1] + d[2] * l[2])) / 0.25);
+    for (const g of gaps) f -= shape.gaps[1] * Math.exp(-(1 - (d[0] * g[0] + d[1] * g[1] + d[2] * g[2])) / 0.06);
+    return f;
+  };
+  // Each corner a little in or out of the smooth shape: leaf clusters.
+  const amount = verts.map((d, i) => reach(d) * (1 + (hash(seed, 100 + i) - 0.5) * 0.28));
+  const mean = amount.reduce((a, b) => a + b, 0) / amount.length;
+  const points = verts.map((d, i): Vec3 => {
+    const k = amount[i];
+    let y = d[1] * k * ry;
+    if (y < 0) y *= shape.belly;
+    const tilt = (shape.lean * (y + ry)) / (2 * ry);
+    return [d[0] * k * rx + Math.cos(heading) * tilt * rx, y, d[2] * k * rz + Math.sin(heading) * tilt * rz];
   });
-  const apex: Vec3 = [0, height, 0],
-    center: Vec3 = [0, 0, 0];
-  for (let i = 0; i < points; i++) {
-    const j = (i + 1) % points;
-    m.paintedPolygon([foot[i], foot[j], apex], paint, 0, height);
-    m.paintedPolygon([center, foot[j], foot[i]], paint, 0, height);
-  }
+  const tone = verts.map((d, i) => {
+    const out = Math.max(-1, Math.min(1, (amount[i] - mean) / 0.25));
+    return Math.max(0, Math.min(1, 0.5 + 0.35 * d[1] + 0.3 * out));
+  });
+  const m = new MeshData();
+  for (const f of faces)
+    m.polygon(
+      f.map((i) => points[i]),
+      f.map((i) => mix(shape.dark, shape.light, tone[i])),
+    );
+  return m;
 }
 
-/** Coast redwood: a tall reddish trunk under stacked, faceted cones. */
+/** Moves and stretches `m` so its bounds become `to`'s (a close crown onto its usual one). */
+function fitBounds(m: MeshData, to: { min: Vec3; max: Vec3 }) {
+  const { min, max } = m.bounds();
+  for (let v = 0; v < m.vertexCount; v++)
+    for (let k = 0; k < 3; k++) {
+      const span = max[k] - min[k] || 1;
+      m.positions[v * 3 + k] = to.min[k] + ((m.positions[v * 3 + k] - min[k]) / span) * (to.max[k] - to.min[k]);
+    }
+  return m;
+}
+
+/**
+ * Shades a crown as one form: each corner's normal is mostly the outward normal of the
+ * ellipsoid the crown fills (its middle a little below its bounds' middle, as a crown is
+ * fuller low), with `facet` of its own face's kept so the clusters still show (more on a
+ * small bush, whose clusters are what it is).
+ */
+function crownNormals(m: MeshData, facet = 0.35) {
+  const { min, max } = m.bounds();
+  const c: Vec3 = [(min[0] + max[0]) / 2, min[1] + (max[1] - min[1]) * 0.42, (min[2] + max[2]) / 2];
+  const r: Vec3 = [(max[0] - min[0]) / 2 || 1, (max[1] - min[1]) / 2 || 1, (max[2] - min[2]) / 2 || 1];
+  for (let v = 0; v < m.vertexCount; v++) {
+    const g: Vec3 = [0, 1, 2].map((k) => (m.positions[v * 3 + k] - c[k]) / (r[k] * r[k])) as Vec3;
+    const gl = Math.hypot(...g) || 1;
+    const f: Vec3 = [m.normals[v * 3], m.normals[v * 3 + 1], m.normals[v * 3 + 2]];
+    const n: Vec3 = [0, 1, 2].map((k) => f[k] * facet + (g[k] / gl) * (1 - facet)) as Vec3;
+    // Never turned away from its own face (a dent's or an underside's): pulled round until it isn't.
+    const d = n[0] * f[0] + n[1] * f[1] + n[2] * f[2];
+    if (d < 0.15) for (let k = 0; k < 3; k++) n[k] += (0.15 - d) * f[k];
+    const nl = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) m.normals[v * 3 + k] = n[k] / nl;
+  }
+  return m;
+}
+
+/**
+ * A leafy crown, top at `top` over the trunk, bottom no lower than `low` (clear of the trunk's
+ * solid bands and of people's heads) and reaching `wide` from the trunk on average (the old
+ * crowns' reach: the world draws a tree as wide as its measured crown over the model's, trunk
+ * and all, so this sets how thick its trunk is drawn): the usual
+ * mass, or for a close tree the finer mass with the same lobes, fitted to the usual one's
+ * bounds exactly.
+ */
+function crown(shape: CrownShape, seed: number, rich: boolean, top: number, low: number, wide: number, bush = false) {
+  const level = bush ? 0 : 1;
+  const usual = crownMass(shape, seed, level);
+  const { min, max } = usual.bounds();
+  // Top at `top`; a bush also sits on the ground. Lobes and lean scale with the width.
+  const k = (4 * wide) / (max[0] - min[0] + max[2] - min[2]);
+  const to = { min: [min[0] * k, bush ? -0.05 : Math.max(low, min[1] + top - max[1]), min[2] * k] as Vec3, max: [max[0] * k, top, max[2] * k] as Vec3 };
+  return crownNormals(fitBounds(rich ? crownMass(shape, seed, level + 1) : usual, to), bush ? 0.6 : 0.35);
+}
+
+/** One redwood tier. */
+interface Tier {
+  /** Where the tier meets the trunk, its height, how far its boughs reach, and the turn of its corners. */
+  y: number;
+  height: number;
+  r: number;
+  turn: number;
+}
+
+/**
+ * Coast redwood tiers (specs/23-parks-and-trees.md#crowns): each a ragged umbrella of boughs
+ * reaching out from the trunk and drooping at the tips. Six bough tips at uneven reach and
+ * droop under a point on the trunk; for a close tree a notch between each pair and a ring
+ * halfway out where the boughs arch, on the same tips. The underside rises from the tips to
+ * the trunk, so it is hollow from below.
+ */
+function redwoodTier(m: MeshData, t: Tier, v: number, k: number, rich: boolean, paint: (p: Vec3, out: number) => Color) {
+  const n = 6;
+  const tips = Array.from({ length: n }, (_, i): Vec3 => {
+    const a = t.turn + ((i + (hash(v, 200 + k * 16 + i) - 0.5) * 0.5) * Math.PI * 2) / n;
+    const r = t.r * (0.78 + hash(v, 300 + k * 16 + i) * 0.44);
+    const droop = t.r * (0.22 + hash(v, 400 + k * 16 + i) * 0.2);
+    return [Math.cos(a) * r, t.y - droop, Math.sin(a) * r];
+  });
+  const apex: Vec3 = [(hash(v, 500 + k) - 0.5) * t.r * 0.12, t.y + t.height, (hash(v, 510 + k) - 0.5) * t.r * 0.12];
+  const under: Vec3 = [0, t.y + t.height * 0.12, 0];
+  let rim: Vec3[] = tips;
+  if (rich)
+    rim = tips.flatMap((p, i) => {
+      const q = tips[(i + 1) % n];
+      const notch: Vec3 = [(p[0] + q[0]) * 0.31, (p[1] + q[1]) / 2 + t.r * 0.12, (p[2] + q[2]) * 0.31];
+      return [p, notch];
+    });
+  const out = (p: Vec3) => Math.min(1, Math.hypot(p[0], p[2]) / t.r);
+  const tri = (pts: Vec3[]) => m.polygon(pts, pts.map((p) => paint(p, out(p))));
+  const N = rim.length;
+  if (rich) {
+    // The boughs arch: halfway out they stand above the straight line from trunk to tip.
+    const mid = rim.map((p): Vec3 => [apex[0] + (p[0] - apex[0]) * 0.5, apex[1] + (p[1] - apex[1]) * 0.5 + t.height * 0.1, apex[2] + (p[2] - apex[2]) * 0.5]);
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      tri([rim[i], mid[j], rim[j]]);
+      tri([rim[i], mid[i], mid[j]]);
+      tri([mid[i], apex, mid[j]]);
+    }
+  } else for (let i = 0; i < N; i++) tri([rim[i], apex, rim[(i + 1) % N]]);
+  for (let i = 0; i < N; i++) tri([rim[i], rim[(i + 1) % N], under]);
+}
+
+/** Coast redwood: a tall reddish trunk under ragged, drooping tiers that narrow to a spire. */
 function redwood(v: number, rich: boolean): TreeParts {
   const trunk = new MeshData(),
     crown = new MeshData();
   const H = 26 + hash(v, 0) * 12 * 0.98;
   const base = 1.2 + hash(v, 1) * 0.45;
-  const green = mix(0x30603a, 0x3d6e3c, hash(v, 2));
+  const green = mix(0x2c5c37, 0x3a6a3a, hash(v, 2));
   // Massive, buttressed, fibrous red trunk, bare for the lower third.
   limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, { bottom: 0x6a3322, top: 0x93502f });
   limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x8c4a2c, top: 0x9a5434 });
-  // A narrow, columnar crown of drooping tiers that taper only near the top.
-  const crownBottom = H * (0.3 + hash(v, 3) * 0.06);
-  const tiers = 6;
+  // A narrow, columnar crown that tapers only near the top, then to a spire.
+  const crownBottom = H * (0.33 + hash(v, 3) * 0.06);
+  const span = H - crownBottom;
   const width = H * (0.1 + hash(v, 4) * 0.025);
+  const tiers = 7;
+  const dark = shade(green, -0.55),
+    light = shade(green, 0.22);
+  const paint = (p: Vec3, out: number) => mix(dark, light, Math.max(0, Math.min(1, 0.6 * ((p[1] - crownBottom) / span) + 0.4 * out)));
   for (let k = 0; k < tiers; k++) {
-    const t = k / tiers;
-    const y = crownBottom + (H - crownBottom) * t * 0.86;
-    const r = width * (1 - t * t * 0.75) * (0.9 + hash(v, 10 + k) * 0.2);
-    const top = k === tiers - 1 ? H : y + (H - crownBottom) * 0.26;
-    const paint = { bottom: shade(green, -0.3 + k * 0.03), top: shade(green, 0.04 + k * 0.03) };
-    const cone = new MeshData();
-    if (rich) tier(cone, top - y, r, 0.6, paint);
-    else cone.cone([0, 0, 0], [0, top - y, 0], r, 6, paint);
-    crown.append(cone, ...turn('y', k * 1.1 + v, [(hash(v, 20 + k) - 0.5) * r * 0.3, y, (hash(v, 30 + k) - 0.5) * r * 0.3]));
+    // Unevenly spaced and sized: some layers full, some thin, the odd one set off the trunk.
+    const t = Math.max(0, (k + (k ? (hash(v, 40 + k) - 0.5) * 0.3 : 0)) / tiers);
+    const y = crownBottom + span * t * 0.84;
+    const r = width * (1 - Math.pow(t, 2.6) * 0.85) * (0.78 + hash(v, 10 + k) * 0.44);
+    const height = k === tiers - 1 ? H - y : span * (0.18 + hash(v, 50 + k) * 0.08);
+    const tier = new MeshData();
+    redwoodTier(tier, { y, height, r, turn: hash(v, 20 + k) * Math.PI * 2 }, v, k, rich, paint);
+    const off = k < tiers - 1 ? r * 0.18 * hash(v, 60 + k) : 0,
+      a = hash(v, 70 + k) * Math.PI * 2;
+    crown.append(tier, (p) => [p[0] + Math.cos(a) * off * (1 - (p[1] - y) / height), p[1], p[2] + Math.sin(a) * off * (1 - (p[1] - y) / height)]);
   }
+  // As wide as the old six-cone crown, about `width` from the trunk: the world draws a tree as wide
+  // as its measured crown over the model's, trunk and all, so a wider model would thin every
+  // redwood's trunk.
+  const { min, max } = crown.bounds();
+  const k = (4 * width) / (max[0] - min[0] + max[2] - min[2]);
+  for (let i = 0; i < crown.positions.length; i += 3) {
+    crown.positions[i] *= k;
+    crown.positions[i + 2] *= k;
+  }
+  // Shaded as one tall form round the trunk.
+  crownNormals(crown);
   return { trunk, crown };
 }
 
-/** Coast live oak: a short trunk, two big limbs and a broad, lumpy, dark crown. */
+/** Coast live oak: a short trunk, two big limbs and a broad, low, lopsided dark crown, flat beneath. */
 function oak(v: number, rich: boolean): TreeParts {
-  const trunk = new MeshData(),
-    crown = new MeshData();
+  const trunk = new MeshData();
   const H = 7.4 + hash(v, 0) * 3.4;
   const bark = { bottom: 0x4a3a2d, top: 0x6f5946 };
   const green = mix(0x55712f, 0x67803a, hash(v, 1));
@@ -115,23 +308,13 @@ function oak(v: number, rich: boolean): TreeParts {
     limb(trunk, [0, H * 0.35, 0], [Math.cos(a) * H * 0.3, H * 0.6, Math.sin(a) * H * 0.3], 0.3, 0.14, 5, bark);
   }
   const spread = H * (0.62 + hash(v, 3) * 0.12);
-  leaves(crown, rich, v * 8, 0, H * 0.7, 0, spread * 0.72, H * 0.32, spread * 0.68, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
-  for (let k = 0; k < 3; k++) {
-    const a = lean + (k * Math.PI * 2) / 3 + 0.4;
-    const r = H * (0.3 + hash(v, 4 + k) * 0.06);
-    const y = H - 0.851 * r * 0.75 - hash(v, 8 + k) * H * 0.12;
-    leaves(crown, rich, v * 8 + 1 + k, Math.cos(a) * spread * 0.55, y, Math.sin(a) * spread * 0.55, r, r * 0.75, r, {
-      bottom: shade(green, -0.32),
-      top: shade(green, 0.06 + k * 0.04),
-    });
-  }
-  return { trunk, crown };
+  const shape: CrownShape = { radius: [spread * 0.9, H * 0.4, spread * 0.82], lean: 0.45, lobes: [5, 0.42], gaps: [4, 0.5], belly: 0.45, dark: shade(green, -0.6), light: shade(green, 0.18) };
+  return { trunk, crown: crown(shape, v * 31 + 3, rich, H, H * 0.38, spread * 0.88) };
 }
 
 /** California bay laurel: several trunks under a dense, upright, rounded olive crown. */
 function bay(v: number, rich: boolean): TreeParts {
-  const trunk = new MeshData(),
-    crown = new MeshData();
+  const trunk = new MeshData();
   const H = 9 + hash(v, 0) * 4.6;
   const bark = { bottom: 0x4f4636, top: 0x6c604a };
   const green = mix(0x587a35, 0x6a8a3a, hash(v, 1));
@@ -140,63 +323,33 @@ function bay(v: number, rich: boolean): TreeParts {
     limb(trunk, [Math.cos(a) * 0.25, -0.2, Math.sin(a) * 0.25], [Math.cos(a) * H * 0.12, H * 0.5, Math.sin(a) * H * 0.12], 0.26, 0.13, 5, bark);
   }
   const w = H * (0.26 + hash(v, 2) * 0.06);
-  // Stacked lumps make a tall dome; the top one sets the height exactly.
-  const topR = H * 0.2;
-  leaves(crown, rich, v * 8, 0, H - 0.851 * topR, 0, topR * 1.2, topR, topR * 1.15, { bottom: shade(green, -0.2), top: shade(green, 0.12) });
-  for (let k = 0; k < 3; k++) {
-    const a = (k * Math.PI * 2) / 3 + 0.6 + v * 0.5;
-    leaves(crown, rich, v * 8 + 1 + k, Math.cos(a) * w * 0.4, H * (0.5 + hash(v, 3 + k) * 0.1), Math.sin(a) * w * 0.4, w, H * 0.22, w, {
-      bottom: shade(green, -0.32),
-      top: shade(green, 0.04),
-    });
-  }
-  return { trunk, crown };
+  const shape: CrownShape = { radius: [w * 1.3, H * 0.36, w * 1.24], lean: 0.55, lobes: [5, 0.42], gaps: [4, 0.5], belly: 0.65, dark: shade(green, -0.58), light: shade(green, 0.15) };
+  return { trunk, crown: crown(shape, v * 31 + 5, rich, H, H * 0.32, w * 1.15) };
 }
 
-/** Blue gum eucalyptus: a tall pale trunk that forks into wispy, blue-green clumps. */
+/** Blue gum eucalyptus: a tall pale trunk that forks under a high, open, lopsided blue-green crown. */
 function eucalyptus(v: number, rich: boolean): TreeParts {
-  const trunk = new MeshData(),
-    crown = new MeshData();
+  const trunk = new MeshData();
   const H = 22 + hash(v, 0) * 7.6;
   const bark = { bottom: 0x9c8a70, top: 0xe3dccb };
   const green = mix(0x6f9682, 0x86a892, hash(v, 1));
   const lean = (hash(v, 2) - 0.5) * 1.2;
   const fork: Vec3 = [lean, H * 0.55, 0];
   limb(trunk, [0, -0.2, 0], fork, 0.85, 0.42, 6, bark);
-  const tips: Vec3[] = [];
   for (let k = 0; k < 2; k++) {
     const a = hash(v, 3) * Math.PI * 2 + k * Math.PI;
-    const tip: Vec3 = [fork[0] + Math.cos(a) * H * 0.12, H * 0.78, Math.sin(a) * H * 0.12];
-    tips.push(tip);
-    limb(trunk, fork, tip, 0.3, 0.14, 5, bark);
+    limb(trunk, fork, [fork[0] + Math.cos(a) * H * 0.07, H * 0.71, Math.sin(a) * H * 0.07], 0.3, 0.14, 5, bark);
   }
-  const clumps: [Vec3, number][] = [
-    [[tips[0][0], H * 0.8, tips[0][2]], H * 0.12],
-    [[tips[1][0], H * 0.74, tips[1][2]], H * 0.11],
-    [[lean * 0.5, H * 0.62, -H * 0.08], H * 0.09],
-  ];
-  clumps.forEach(([[x, y, z], r], k) => leaves(crown, rich, v * 8 + k, x, y, z, r * 0.75, r * 1.45, r * 0.75, { bottom: shade(green, -0.3), top: shade(green, 0.1) }));
-  const topR = H * 0.1;
-  leaves(crown, rich, v * 8 + 5, lean * 0.6, H - 0.851 * topR * 1.3, 0, topR * 0.8, topR * 1.3, topR * 0.8, {
-    bottom: shade(green, -0.2),
-    top: shade(green, 0.14),
-  });
-  return { trunk, crown };
+  const shape: CrownShape = { radius: [H * 0.2, H * 0.25, H * 0.18], lean: 0.5, lobes: [5, 0.75], gaps: [5, 0.6], belly: 0.45, dark: shade(green, -0.55), light: shade(green, 0.12) };
+  return { trunk, crown: crown(shape, v * 31 + 7, rich, H, H * 0.5, H * 0.16) };
 }
 
-/** A roadside shrub: two overlapping lumps. */
+/** A roadside shrub: one low, lumpy mass on the ground. */
 function bush(v: number, rich: boolean): TreeParts {
-  const crown = new MeshData();
   const H = 1 + hash(v, 0) * 0.95;
   const green = mix(0x4f7a32, 0x6b8f3a, hash(v, 1));
-  const ry = H / (2 * 0.851);
-  leaves(crown, rich, v * 8, 0, H / 2 - 0.05, 0, ry * 1.25, ry, ry * 1.15, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
-  const a = hash(v, 2) * Math.PI * 2;
-  crown.blob(Math.cos(a) * ry * 0.8, H * 0.32, Math.sin(a) * ry * 0.8, ry * 0.8, H * 0.32, ry * 0.75, {
-    bottom: shade(green, -0.25),
-    top: shade(green, 0.16),
-  }, 4);
-  return { trunk: new MeshData(), crown };
+  const shape: CrownShape = { radius: [H * 0.75, H * 0.5, H * 0.68], lean: 0.35, lobes: [4, 0.5], gaps: [3, 0.45], belly: 0.7, dark: shade(green, -0.6), light: shade(green, -0.02) };
+  return { trunk: new MeshData(), crown: crown(shape, v * 31 + 11, rich, H, 0, H * 0.69, true) };
 }
 
 const builders: Record<TreeKind, (variant: number, rich: boolean) => TreeParts> = { redwood, oak, bay, eucalyptus, bush };
@@ -338,12 +491,14 @@ export function treeFarModel(kind: TreeKind, variant: number): MeshData {
   const m = new MeshData();
   const bottom = H * look.crownBottom;
   limb(m, [0, -0.2, 0], [0, bottom + (H - bottom) * 0.2, 0], R * 0.12, R * 0.08, 4, look.bark);
+  // Shaded as one form, like the nearer crowns, so nothing changes but the outline as it swaps.
+  const crown = new MeshData();
   if (kind === 'redwood') {
-    m.cone([0, bottom, 0], [0, H, 0], R, 6, { bottom: shade(green, -0.25), top: shade(green, 0.08) });
+    crown.cone([0, bottom, 0], [0, H, 0], R, 6, { bottom: shade(green, -0.25), top: shade(green, 0.08) });
   } else {
     // A lump's vertices reach 0.851 of its radii.
     const ry = (H - bottom) / (2 * 0.851);
-    m.lump(0, H - 0.851 * ry, 0, R / 0.851, ry, R / 0.851, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
+    crown.lump(0, H - 0.851 * ry, 0, R / 0.851, ry, R / 0.851, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
   }
-  return m;
+  return m.append(crownNormals(crown));
 }

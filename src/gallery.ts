@@ -10,6 +10,7 @@
 //   &bump=off      ignore the bump limit, to see where the tire would poke through the body
 //   &steer=<deg>   turn the steered wheels (positive is left)
 //   &gear=<0–1>    retractable gear: 1 down (default), 0 up
+//   &trees=close   draw trees with the fuller crowns close trees get on High
 import {
   AppBase,
   AppOptions,
@@ -53,7 +54,6 @@ import {
 } from './world/models';
 import { horseKinds } from './world/models/animals';
 import { dinoModel, dinoSpecies } from './world/models/dinosaurs';
-import { crownSketches } from './gallery-protos';
 
 // &shade=smooth|soft[&angle=<deg>]: try smoothing groups on every model. Faces meeting at less
 // than `angle` (default 40°) share an averaged normal; "soft" goes only halfway there from flat.
@@ -323,29 +323,12 @@ async function start() {
     jointed(species, [d.parts.map((p) => ({ name: p.name, mesh: p.mesh, pivot: p.pivot, parent: p.parent }))], 1);
   }
 
-  // Sketch crowns for the form rework: &crown=flat|crown (normals), &level=1|2 (80 or 320 faces).
-  {
-    const group = new Entity('crowns');
-    const boxes: MeshData[] = [];
-    for (const c of crownSketches(params.get('crown') === 'flat' ? 'flat' : 'crown', Number(params.get('level') ?? 1))) {
-      const e = meshEntity(device, c.name, c.mesh);
-      e.setLocalPosition(c.x, 0, 0);
-      group.addChild(e);
-      const b = c.mesh.bounds();
-      const box = new MeshData();
-      box.positions.push(b.min[0] + c.x, b.min[1], b.min[2], b.max[0] + c.x, b.max[1], b.max[2]);
-      boxes.push(box);
-      stats['crown ' + c.name] = c.mesh.triangleCount;
-    }
-    add('crowns', group, boxes);
-  }
-
   for (const kind of treeKinds) {
     const group = new Entity(kind);
     const meshes: MeshData[] = [];
     const spacing = { redwood: 14, oak: 13, bay: 11, eucalyptus: 12, bush: 2.6 }[kind];
     for (let v = 0; v < 4; v++) {
-      const mesh = treeModel(kind, v);
+      const mesh = treeModel(kind, v, params.get('trees') === 'close');
       const e = meshEntity(device, kind + v, mesh);
       e.setLocalPosition((v - 1.5) * spacing, 0, 0);
       group.addChild(e);
