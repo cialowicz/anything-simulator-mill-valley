@@ -279,6 +279,90 @@ test.describe('the touch controls, dragged', () => {
   });
 });
 
+type Seat = { mode: string; speed: number; steer: number; throttle: number; brake: number; crashed: boolean };
+/** What you're driving or flying, and its controls. */
+const seat = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const p = game.current!.physics as unknown as { speed: number; crashed?: boolean; controls: { steer: number; throttle: number; brake: number } };
+    return { mode: game.mode, speed: p.speed, steer: p.controls.steer, throttle: p.controls.throttle, brake: p.controls.brake, crashed: Boolean(p.crashed) } as Seat;
+  });
+
+/** Stands you at the door of vehicle `id` (traffic off, nothing in the way) and taps Use to get in. */
+async function boardByTouch(page: Page, id: string) {
+  await page.evaluate((id) => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const door = game.entryPoint(id, -1);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+  }, id);
+  await expect(page.getByRole('button', { name: 'Use', exact: true })).toHaveClass(/ready/, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Use', exact: true }).tap();
+  await expect.poll(async () => (await seat(page).catch(() => null))?.mode, { timeout: 30_000 }).toBe(id);
+}
+
+// specs/30-touch-controls.md#how-far-you-push and specs/05-flight.md#taxiing-by-touch
+test.describe('how far the stick is pushed', () => {
+  test.use({ hasTouch: true });
+  test.describe.configure({ timeout: 240_000 });
+
+  async function stickCenter(page: Page) {
+    const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
+    return { cx: stick.x + stick.width / 2, cy: stick.y + stick.height / 2 };
+  }
+
+  test('a car steers and takes gas only as far as the stick is pushed', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
+    await boardByTouch(page, yours);
+    const { cx, cy } = await stickCenter(page);
+    // A third of the way up and a little right: a little gas and a little steering, not full.
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 18, cy - 22, { steps: 4 });
+    await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBeGreaterThan(0.1);
+    const s = await seat(page);
+    expect(s.throttle).toBeLessThan(0.5);
+    expect(s.steer).toBeGreaterThan(0.05);
+    expect(s.steer).toBeLessThan(0.5);
+    await page.mouse.up();
+    // Let go: the keys and the push are gone.
+    await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBe(0);
+  });
+
+  test('an airplane taxis at the speed the stick asks for, steers gently, and stops when let go', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await page.getByRole('tab', { name: 'Travel' }).tap();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await boardByTouch(page, 'jet');
+    const { cx, cy } = await stickCenter(page);
+    // Halfway up: past the 15% dead band, asking for about 4 m/s.
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx, cy - 28, { steps: 4 });
+    await expect.poll(async () => (await seat(page)).speed, { timeout: 60_000 }).toBeGreaterThan(3);
+    // A slight push right steers the nose wheel a little, not full lock.
+    await page.mouse.move(cx + 14, cy - 28, { steps: 2 });
+    await expect.poll(async () => (await seat(page)).steer, { timeout: 30_000 }).toBeGreaterThan(0.05);
+    const s = await seat(page);
+    expect(s.steer).toBeLessThan(0.4);
+    expect(s.speed).toBeLessThan(6);
+    await page.mouse.up();
+    // Let go: idle and brakes, down to a stop, and never tipped over.
+    await expect.poll(async () => (await seat(page)).brake, { timeout: 30_000 }).toBeGreaterThan(0.5);
+    await expect.poll(async () => Math.abs((await seat(page)).speed), { timeout: 60_000 }).toBeLessThan(0.3);
+    expect((await seat(page)).crashed).toBe(false);
+    expect((await seat(page)).throttle).toBe(0);
+  });
+});
+
 /**
  * Puts long texts in everything that comes and goes, and measures before the next frame rewrites
  * them: which panels and controls overlap or leave the screen, and how much of it the panels cover.

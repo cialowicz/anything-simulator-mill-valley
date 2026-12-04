@@ -41,6 +41,28 @@ export const floatRules = {
 /** Launching on foot: the angle you hold the wing at above your path, how much the bar changes it, and how firmly. */
 export const feetRules = { launch: 9 * degrees, bar: 4 * degrees, stiffness: 40, damping: 12 };
 
+/**
+ * Steering on the ground (specs/05-flight.md#model): the nose wheel's most turn at a crawl
+ * (rad), the speed where that halves, and the share of the gear's tip-over limit a turn may use.
+ */
+export const groundSteerRules = { noseWheel: 0.6, halfAt: 14, tipShare: 0.5 };
+
+/**
+ * How hard a tricycle-geared aircraft can corner before it rolls over, m/s²: gravity times the
+ * distance from the center of gravity (under the body's origin) out to the line between the
+ * nose wheel and a main wheel, over the center of gravity's height.
+ */
+export function tipAcceleration(spec: PlaneSpec) {
+  const [nose, ...mains] = spec.gear;
+  let reach = Infinity;
+  for (const main of mains) {
+    const dx = main[0] - nose[0],
+      dz = main[2] - nose[2];
+    reach = Math.min(reach, Math.abs(nose[0] * dz - nose[2] * dx) / Math.hypot(dx, dz));
+  }
+  return (gravity * reach) / spec.cgHeight;
+}
+
 /** Near the ground, the elevator never raises the nose more than this above the horizon. */
 const maxGroundAttitude = 10 * degrees;
 
@@ -136,6 +158,10 @@ export class Plane extends Vehicle {
   readonly stallSpeed: number;
   private readonly rollRate: number;
   private readonly handling: Handling;
+  /** The sideways acceleration a turn on the wheels may use: a share of the tip-over limit, m/s². */
+  readonly groundTurnLimit: number;
+  /** From the nose wheel back to the main wheels' axle, m. */
+  private readonly wheelbase: number;
   private lastAlpha: number | null = null;
 
   constructor(readonly spec: PlaneSpec) {
@@ -208,6 +234,8 @@ export class Plane extends Vehicle {
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
     this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
     this.handling = { ...defaultHandling, ...spec.handling };
+    this.wheelbase = Math.abs(spec.gear[1][2] - spec.gear[0][2]);
+    this.groundTurnLimit = groundSteerRules.tipShare * tipAcceleration(spec);
     const f = spec.floats;
     this.draft = f ? Math.min(f.depth, spec.mass / (water * floatRules.fullness * 2 * f.width * (f.back - f.front))) : 0;
   }
@@ -351,13 +379,24 @@ export class Plane extends Vehicle {
     // Skids and floats slide on the ground, and hold still when stopped.
     if (this.spec.pads)
       return { drive: 0, brake: (this.spec.mass * gravity * 0.5) / this.wheels.length, locked: speed > 0.3, grip: 0.5 };
-    wheel.steer = index === 0 ? this.controls.steer * 0.6 * (1 / (1 + (speed / 14) ** 2)) : 0;
+    wheel.steer = index === 0 ? this.noseWheelAngle(speed) : 0;
     return {
       drive: 0,
       brake: index === 0 ? 0 : (this.controls.brake * this.spec.mass * gravity * 0.45) / 2,
       locked: false,
       grip: 0.9,
     };
+  }
+
+  /**
+   * The nose wheel's angle for the steering: less as the speed grows, and never so far that the
+   * turn would corner harder than the gear can stand (specs/05-flight.md#model).
+   */
+  private noseWheelAngle(speed: number) {
+    const r = groundSteerRules;
+    const angle = this.controls.steer * r.noseWheel * (1 / (1 + (speed / r.halfAt) ** 2));
+    const most = Math.atan((this.groundTurnLimit * this.wheelbase) / Math.max(speed * speed, 1e-6));
+    return clamp(angle, -most, most);
   }
 
   protected applyForces(dt: number, world: PhysicsWorld) {
@@ -437,13 +476,22 @@ export class Plane extends Vehicle {
     // turn rate and wing loading of a level turn at this speed, so the bank where the
     // outer-wing overbanking overcomes it is the same at any speed.
     const level = speed > 5 ? (gravity / speed) * (this.stallSpeed / speed) ** 2 : 0;
+    // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
+    // 0.7 rad/s. On the wheels it gets only the turn the nose wheel leaves over: together they
+    // never ask for a faster turn than the gear can stand at this speed.
+    let rudder = controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58;
+    if (this.onGround && !spec.pads && !spec.feet) {
+      const along = Math.max(Math.abs(this.speed), 1);
+      const most = this.groundTurnLimit / along;
+      const wheel = (along * Math.tan(this.noseWheelAngle(along))) / this.wheelbase;
+      rudder = clamp(rudder, -most - wheel, most - wheel);
+    }
     const desired = new V3(
       0,
-      // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
-      // 0.7 rad/s. The weathervane always pushes back, so a held rudder settles into a steady
-      // skid of about 16°, as on a real airplane. Adverse yaw: the down aileron's extra drag pulls
-      // the nose away from the roll, more the harder the wing is working.
-      -(controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58) -
+      // The weathervane always pushes back, so a held rudder settles into a steady skid of about
+      // 16°, as on a real airplane. Adverse yaw: the down aileron's extra drag pulls the nose
+      // away from the roll, more the harder the wing is working.
+      -rudder -
         beta * 2.5 +
         h.adverseYaw * share * aileron,
       // Roll: the ailerons, the dihedral rolling the wings away from a sideslip, and the outer
@@ -580,6 +628,11 @@ export const autopilotRules = {
   maxLoad: 2,
   /** It never trims the wing past this share of the stall angle. */
   stallMargin: 0.9,
+  /**
+   * On the ground it steers toward where the nose will point this many seconds on at the rate
+   * it's turning, so the nose wheel straightens before the nose swings past the aim.
+   */
+  groundLead: 0.6,
 };
 
 /**
@@ -587,7 +640,8 @@ export const autopilotRules = {
  * banks by how far the aim is to the side of the flight path, pulls the lift that climbs or
  * dives toward the aim's height (more in a bank, to hold it), and works the rudder to keep
  * the turn coordinated, rolling the wings level as the airplane comes onto the aim's heading.
- * On the ground it steers the nose wheel toward the aim; the tail-strike protection in the
+ * On the ground it steers the nose wheel toward the aim, easing off as the nose swings onto
+ * it (see `groundLead`); the tail-strike protection in the
  * pitch model keeps the nose down however high the aim is.
  */
 export function mouseAim(plane: Plane, aim: V3) {
@@ -598,8 +652,11 @@ export function mouseAim(plane: Plane, aim: V3) {
   const level = clamp(b.right.y * 3, -1, 1);
   // On the ground: trim the wing to the aim's angle above the horizon, so the airplane lifts
   // off once that wing carries it.
-  if (plane.onGround)
-    return { pitch: plane.pitchFor(Math.asin(clamp(dir.y, -1, 1))), roll: level, yaw: clamp(sideways * 2, -1, 1) * 0.4, steer: clamp(sideways * 2.5, -1, 1) };
+  if (plane.onGround) {
+    // Turning right, the yaw rate is negative and the aim's angle to the right shrinks.
+    const ahead = sideways + b.angular.y * autopilotRules.groundLead;
+    return { pitch: plane.pitchFor(Math.asin(clamp(dir.y, -1, 1))), roll: level, yaw: clamp(ahead * 2, -1, 1) * 0.4, steer: clamp(ahead * 2.5, -1, 1) };
+  }
   const spec = plane.spec;
   // Through the air, which a flight challenge's wind and thermals can move.
   const v = b.velocity.sub(plane.air);

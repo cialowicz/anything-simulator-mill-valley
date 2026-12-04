@@ -8,6 +8,7 @@ import {
   knobOffset,
   menuItems,
   stickKeys,
+  stickPush,
   touchActions,
   touchButtons,
   touchRules,
@@ -359,6 +360,7 @@ export class TouchControls {
     const knob = knobOffset(dx, dy, touchRules.radius);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
     this.holdStick(stickKeys(dx, dy, touchRules.radius));
+    this.game.stick = stickPush(dx, dy, touchRules.radius);
   }
 
   private endStick() {
@@ -366,6 +368,7 @@ export class TouchControls {
     this.stick.classList.remove('down');
     this.knob.style.transform = '';
     this.holdStick([]);
+    this.game.stick = null;
   }
 
   /** Presses the stick's new keys and lets go of the old ones. */

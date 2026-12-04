@@ -4,6 +4,7 @@ import {
   knobOffset,
   menuItems,
   stickKeys,
+  stickPush,
   touchActions,
   touchButtons,
   touchPrompt,
@@ -58,6 +59,26 @@ describe('the movement stick', () => {
     const far = knobOffset(r * 3, -r * 4, r);
     expect(Math.hypot(far.x, far.y)).toBeCloseTo(r);
     expect(far.x / far.y).toBeCloseTo(-0.75);
+  });
+
+  // specs/30-touch-controls.md#how-far-you-push
+  it('says how far it is pushed sideways, past a dead band of 15%', () => {
+    expect(stickPush(0, 0, r).x).toBe(0);
+    expect(stickPush(r * 0.15, -r * 0.8, r).x).toBe(0);
+    expect(stickPush(r * 0.6, 0, r).x).toBeCloseTo(0.45 / 0.85, 6);
+    expect(stickPush(-r * 0.6, 0, r).x).toBeCloseTo(-0.45 / 0.85, 6);
+    expect(stickPush(r, 0, r).x).toBe(1);
+    expect(stickPush(-r * 3, r, r).x).toBe(-1);
+    // Small corrections start inside the keys' dead zone, before A or D is pressed.
+    expect(stickPush(r * 0.2, 0, r).x).toBeCloseTo(0.05 / 0.85, 6);
+  });
+
+  it('says how far it is pushed forward (screen y grows downward), and back as negative', () => {
+    expect(stickPush(0, 0, r).y).toBe(0);
+    expect(stickPush(r * 0.8, -r * 0.1, r).y).toBe(0);
+    expect(stickPush(0, -r * 0.6, r).y).toBeCloseTo(0.45 / 0.85, 6);
+    expect(stickPush(0, r * 0.6, r).y).toBeCloseTo(-0.45 / 0.85, 6);
+    expect(stickPush(0, -r * 2, r).y).toBe(1);
   });
 });
 
@@ -346,7 +367,7 @@ describe('what people say names buttons, not keys', () => {
     ],
     [
       "Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, throttle up and pull back on the mouse!",
-      "Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, push the stick up to throttle up, and drag up to climb!",
+      "Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, hold the stick all the way up for take-off power, and drag up to climb!",
     ],
     [
       'Runway Rings: Space burns full, Shift holds your height, and W, A, S and D lean you. Fly the 6 rings up the runway.',

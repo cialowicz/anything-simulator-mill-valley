@@ -26,18 +26,33 @@ The HUD shows the yoke's position as a dot in a small square, the trim as a mark
 
 | Input | On the ground | In the air |
 | --- | --- | --- |
-| Mouse | Moves the aim circle, at 0.0016 radians per pixel. Left and right steer the nose wheel toward it. Pulling the mouse back raises the aim and lifts the nose for take-off. | Moves the aim circle: left and right turn, back climbs, forward dives. The autopilot banks toward the circle and pulls to hold the circle's height, then rolls the wings level as the airplane comes onto its heading. |
+| Mouse | Moves the aim circle, at 0.0016 radians per pixel. Left and right steer the nose wheel toward it, easing off ahead of time as the nose swings onto it so it doesn't swing past. Pulling the mouse back raises the aim and lifts the nose for take-off. | Moves the aim circle: left and right turn, back climbs, forward dives. The autopilot banks toward the circle and pulls to hold the circle's height, then rolls the wings level as the airplane comes onto its heading. |
 | `W` / `S` | Raise or lower the throttle. It holds its setting when released. | Same |
 | `A` / `D` | Steer the nose wheel directly. | Rudder: yaw the nose left or right into a skid. The aim circle follows where the airplane is actually going, so it keeps the new heading and settles calmly when you let go. |
 | `↓` / `↑` | Raise or lower the nose, like pulling back or pushing forward on a yoke, overriding the mouse. | Same |
 | `Space` | Wheel brakes | — |
 | `V` | Chase view or cockpit view. Both look along the aim. | Same |
 
+### Taxiing by touch
+
+On a touch screen the stick can't hold a throttle setting the way a key held for a moment does, so on the ground it asks for a speed instead. This holds for every airplane with an engine on its wheels or floats (not the hang glider or the helicopters), while it's slower than 16 m/s:
+
+| Stick | What happens |
+| --- | --- |
+| Pushed forward | Taxis at up to 8 m/s, as far as it's pushed. The game sets the throttle from the airplane's thrust and weight to get there and stay there, and brakes if it's going too fast, as down a slope. |
+| Let go, or pulled back | Throttle to idle and brakes on, down to a stop, and it holds there. |
+| Held all the way forward for 1 s | **Take-off power**: the throttle goes to full and stays full, whether you keep holding the stick or not, until you're in the air or pull the stick back. |
+
+Faster than 16 m/s, on a landing roll say, the throttle works as it does in the air: the stick raises or lowers it and it holds where it's left, and **Brake** stops you. Below 16 m/s the hold takes over again and brings you to a stop.
+
+Before this, the stick raised the throttle by half its range a second and left it there, and the F-16's engine takes a couple of seconds to follow, so a light push overshot taxi speed and a car-like tap did nothing.
+
 The HUD draws the aim circle and a small cross where the nose points. In both modes it shows airspeed in mph, altitude above sea level in feet, vertical speed in feet per minute, throttle, and a stall warning.
 
 ## Model
 
 - **Rigid body.** This is the same 3D rigid body the cars use. Three landing-gear wheels use the car suspension and tire model. The nose wheel steers, and the main wheels brake.
+- **Steering on the ground never tips it over.** Each wheeled aircraft's gear sets how hard it can corner before it rolls over: the distance from its center of gravity out to the line between the nose wheel and a main wheel, over the center of gravity's height. That's about 0.45 g for the F-16, whose main wheels sit close together under a tall fuselage, 0.65 g for the Cessna, 0.75 g for the C-130 and 1.15 g for the A-37B. The nose wheel turns up to 0.6 rad (34°) at a crawl and less as the speed grows (half as far at 14 m/s), and never so far that the turn would need more than half of that limit. On the ground the rudder asks for no faster turn than that half allows either. So at a crawl every airplane turns as tightly as before, and at taxi and take-off speeds full steering makes a wide turn instead of rolling it over. Before this, full steering rolled the F-16 over from 7 m/s, the sleigh from 5 m/s, and with full rudder too, the gyrocopter from 12 m/s and the Cessna at 30 m/s.
 - **Lift and drag.** Angle of attack is measured between the airflow and the wing. The lift coefficient rises linearly from the spec's zero-angle lift to its maximum, then falls past the stall. Lift acts at right angles to the airflow. Drag is parasitic drag plus induced drag. Sideslip produces a side force.
 - **Thrust.** Propeller thrust fades with airspeed. Jet thrust stays nearly constant.
 - **Authority.** Every control and stability moment grows with dynamic pressure, up to 1.3 times its strength at 1.2 times the stall speed, so the controls are soft when slow and crisp at cruise.
@@ -162,6 +177,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | --- | --- |
 | Tail-strike protection | With the aim 40° up, or with full throttle and the yoke held fully back, the A-37B takes off within 850 m without its nose passing 12.5° while within 2 m of the ground, and climbs past 20 m without a strike. |
 | Rests on its gear | Both aircraft settle on three wheels, level, with their weight on the mains. |
+| Steering never tips it over | Each wheeled aircraft (the Cessna, both C-130s, the A-37B, the F-16, the gyrocopter and the sleigh), held at speeds from 3 m/s up to 45 m/s or 70% of its stall speed, whichever is lower, with full nose wheel steering, full rudder and the nose held down for 6 s, never crashes or banks more than 5°, and each main wheel keeps at least 15% of its share of the weight. At 3 m/s, full steering still turns each tightly, at least this far in 6 s: 300° the Cessna, 250° the A-37B, 140° the F-16 and 50° the C-130s, as before; the gyrocopter 280° and the sleigh 230°, a little wider than before (330° and 280°, when the sleigh's inside wheel kept only a third of its weight). |
 | Take-off roll | With full throttle and the aim raised 10°, the Cessna leaves the ground between 22 and 30 m/s within 600 m. The A-37B leaves between 42 and 56 m/s within 850 m. Below those speeds, nose-up input does not lift the airplane. |
 | Yoke-style pitch and gentler aim | In mouse aim, moving the mouse down raises the aim. Each pixel moves the aim 0.0016 rad. `↓` pitches the nose up. |
 | Elevator trims the angle of attack | Trimmed for level flight at 50 m/s, the Cessna holds its height within 40 m for 30 s with no input. Each airplane's pitch input for an angle of attack (`pitchFor`) undoes `pitchTarget`. Full back from cruise stalls the Cessna within 8 s. |
@@ -170,6 +186,8 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Adverse yaw | From level flight at 35 m/s, a second of full right aileron with no rudder slips the Cessna more than 6° with the nose left of the flight path; the A-37B at 110 m/s slips less than 3°. Holding full rudder into the roll (D with right aileron), the Cessna slips less than half as much. |
 | Yoke in the game | Moving the mouse right rolls right and stays deflected; back raises the nose (forward with the yoke style off). 350 px is full deflection. The wheel and `[`/`]` trim by 0.02 per step up to ±0.6, and boarding resets yoke and trim. Middle click or `C` centers the yoke. Holding the right button turns the view without moving the yoke. A full-throttle take-off with the yoke pulled halfway back lifts the Cessna off between 22 and 30 m/s within 600 m. |
 | Mouse aim on touch | On a touch screen the airplanes fly by mouse aim whatever the setting. |
+| Aim steering on the ground | Taxiing at 3 or 8 m/s, with the aim swung 20° or 90° to one side, the Cessna, the A-37B, the F-16 and the C-130 come onto the new heading without the nose swinging more than 4° past it (before, up to 11° in the Cessna), and settle within 2° of it within 8 s (14 s for the C-130, which turns slowly at any speed). |
+| Taxiing by touch | By touch on the ground, the Cessna, the F-16 and the C-130, with the stick pushed all the way forward (short of take-off power), settle at 7–9 m/s within 15 s and stay there; pushed halfway, at 3–5 m/s. Let go, each stops within 10 s and stays put. Held at the rim for 1 s, take-off power runs the throttle to full and keeps it there with the stick let go; half a second does nothing. Pulling back cancels it and stops. Faster than 16 m/s on the ground, letting go leaves the throttle where it was. With a mouse or keys, `W` raises the throttle as before. |
 | Mouse aim turns | In level cruise, aiming 90° to the right turns the heading at least 80° to the right within 25 s, never banked more than the autopilot's limit plus 5°. The airplane banks right while turning and returns to wings level within 15° once the aim is reached. Dragging the aim steadily at 15°/s, the Cessna's bank stays within 15° of its mean once the turn is under way. |
 | Climb and descend | Aiming 10° above the horizon at full throttle climbs. Aiming 5° below descends. Altitude holds roughly level when the aim is on the horizon. |
 | Stall | Holding the nose high with no throttle lets airspeed bleed off until lift drops and the nose falls. |

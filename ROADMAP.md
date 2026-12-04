@@ -347,6 +347,11 @@
   - [The pause menu](specs/41-menus.md#the-pause-menu) no longer rings Resume (or the journal's Close, the garage's and creator's Done) with a focus outline when it focuses it for Enter.
   - [Sailing weather and the wind dial](specs/40-watercraft.md#sailing-weather): aboard a sailboat the wind turns lively for you, with a sailing breeze, gusts, shifts and squalls, and a dial beside the speed points the way it blows over the bow, longer in more wind. The sailboat now sails like a real 24-footer: it had crawled in light air, under half a real boat's speed in a breeze, and couldn't point closer than 45° to the true wind.
   - [Flight challenges' beacon](specs/43-flight-challenges.md#whats-in-a-course) rises only to the bottom of the next ring (or balloon) instead of through it and 120 m into the sky.
+- Control on the iPad:
+  - [Steering on the ground never tips an aircraft over](specs/05-flight.md#model): the nose wheel and rudder never ask for more cornering than each one's gear can stand (the F-16 rolled over from 7 m/s at full steering, the sleigh from 5 m/s).
+  - [Taxiing by touch](specs/05-flight.md#taxiing-by-touch): on the ground the stick asks for a taxi speed (up to 8 m/s) and the game works the throttle and brakes; let go and it stops; a second at the rim is take-off power.
+  - [How far you push](specs/30-touch-controls.md#how-far-you-push): the touch stick steers, gives gas or brakes in cars, boats and aircraft as far as it's pushed, instead of all or nothing.
+  - [Aim steering on the ground](specs/05-flight.md#controls) eases off as the nose swings onto the aim, so it no longer swings past (11° in the Cessna).
 
 ## In progress
 
