@@ -3,6 +3,7 @@
 // added on the parts they move with. Faces that show keep the player's skin tone.
 import { MeshData, shade, type Color } from '../lowpoly';
 import type { PersonLook, PersonModel, SuitId } from './types';
+import { measureBody as measure, type Body } from './body-shell';
 
 /** Each hero's height, m. */
 export const suitHeights: Record<SuitId, number> = { webshot: 1.78, wolfclaw: 1.6, eyeblast: 1.88, steelsuit: 1.9, billionaire: 1.88, hangreen: 2.6 };
@@ -39,39 +40,6 @@ function baseLook(suit: SuitId, skin: Color): PersonLook {
   }
 }
 
-/** The body's measurements, as `personModel` lays them out (adults only: every hero is). */
-function measure(look: PersonLook) {
-  const H = look.height;
-  const s = H / 1.75;
-  const hipY = H * 0.5;
-  const shoulderY = H * 0.8;
-  const wide = 1 + look.build * 0.22;
-  const shoulderHalf = 0.17 * s * wide;
-  const hipHalf = 0.085 * s * wide;
-  const depth = 0.2 * s * (1 + look.build * 0.15);
-  const hipW = hipHalf * 2 + 0.1 * s;
-  const torsoH = shoulderY - hipY;
-  const waist = torsoH * 0.38;
-  const chestH = torsoH - waist;
-  const crown = H - shoulderY;
-  const neck = 0.05 * crown;
-  const hairCap = look.hairStyle === 'bald' ? 0 : 0.022 * s;
-  const ry = (crown - neck - hairCap) / 2;
-  const rx = ry * 0.8,
-    rz = ry * 0.88;
-  const cy = neck + ry;
-  const armL = H * 0.4;
-  const armR = 0.05 * s * (1 + look.build * 0.2);
-  const upperArmL = armL * 0.48;
-  const palmY = -armL * 0.44;
-  const shoeH = 0.08 * s;
-  const legW = hipHalf * 1.05 + 0.03 * s;
-  const thighL = (hipY - shoeH) * 0.5;
-  const shinL = hipY - thighL;
-  return { H, s, hipY, depth, hipW, shoulderHalf, waist, chestH, rx, ry, rz, cy, armR, upperArmL, palmY, shoeH, legW, thighL, shinL };
-}
-
-type Body = ReturnType<typeof measure>;
 
 /** A mitten glove over the hand (palm, fingers and thumb). */
 function glove(forearm: MeshData, b: Body, color: Color, cuff = 1.3) {

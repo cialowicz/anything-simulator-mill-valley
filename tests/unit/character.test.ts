@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bags, beards, bootKinds, bottoms, camos, defaultHero, glassesKinds, hairStyles, loadHero, palettes, randomHero, sanitizeHero, saveHero, tops, type Hero } from '../../src/gameplay/character';
 import { camoColors, personModel } from '../../src/world/models';
+import { partSurface } from '../../src/gameplay/skinning';
 import { shade } from '../../src/world/lowpoly';
 import { nightVisionBrightness, nightVisionSky, skyAt } from '../../src/gameplay/sky';
 import { parseLook } from '../../src/net/presence';
@@ -119,8 +120,10 @@ describe('every look builds', () => {
   });
 
   it('changes the chest and arms for each top, the hips and legs for bottoms, and the chest for a backpack', () => {
-    const parts = (o: object) => personModel({ ...defaultHero.look, ...o }).parts;
-    const key = (o: object, names: string[]) => JSON.stringify(names.map((n) => parts(o)[n as 'chest'].mesh.positions.length + ':' + parts(o)[n as 'chest'].mesh.colors.join()));
+    const key = (o: object, names: string[]) => {
+      const m = personModel({ ...defaultHero.look, ...o });
+      return JSON.stringify(names.map((n) => partSurface(m, n as 'chest')).map((s) => s.positions.length + ':' + s.colors.join()));
+    };
     expect(new Set(tops.map((top) => key({ top }, ['chest', 'leftUpperArm', 'leftForearm']))).size).toBe(tops.length);
     expect(new Set(bottoms.map((bottom) => key({ bottom }, ['torso', 'leftThigh', 'leftShin']))).size).toBe(bottoms.length);
     expect(key({ bag: 'backpack' }, ['chest'])).not.toBe(key({ bag: 'none' }, ['chest']));
@@ -234,7 +237,7 @@ describe('army gear', () => {
   it('has winter’s snow camouflage: white with grey and pale blue blotches (specs/48-seasons.md#clothes)', () => {
     expect(camos).toContain('snow');
     const m = personModel({ ...defaultHero.look, camo: 'snow', top: 'long' });
-    const colors = colorsOf(m.parts.chest.mesh);
+    const colors = colorsOf(partSurface(m, 'chest'));
     expect(camoColors.snow.filter((c) => colors.has(c)).length).toBeGreaterThanOrEqual(3);
     expect(sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, camo: 'snow' } })?.look.camo).toBe('snow');
   });
@@ -243,7 +246,7 @@ describe('army gear', () => {
     for (const camo of ['woodland', 'desert'] as const) {
       const m = personModel({ ...defaultHero.look, camo, top: 'long' });
       for (const part of ['chest', 'leftUpperArm', 'leftThigh', 'leftShin'] as const) {
-        const colors = colorsOf(m.parts[part].mesh);
+        const colors = colorsOf(partSurface(m, part));
         expect(camoColors[camo].filter((c) => colors.has(c)).length).toBeGreaterThanOrEqual(3);
       }
       const head = colorsOf(m.parts.head.mesh);
@@ -251,7 +254,7 @@ describe('army gear', () => {
     }
     const bare = personModel({ ...defaultHero.look, camo: 'woodland', top: 'tank', bottom: 'shorts' });
     for (const part of ['leftUpperArm', 'leftForearm', 'leftShin'] as const) {
-      const colors = colorsOf(bare.parts[part].mesh);
+      const colors = colorsOf(partSurface(bare, part));
       expect(camoColors.woodland.some((c) => colors.has(c))).toBe(false);
     }
   });

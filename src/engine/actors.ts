@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mat4, Mesh, Quat, type RenderComponent, SHADOW_PCF3_32F, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -23,13 +23,15 @@ import { beaconColor } from '../gameplay/police';
 import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
 import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
+import { Animator, eulerQuat, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh } from './meshes';
+import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, toSkinnedMesh } from './meshes';
+import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
+import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
 import { foldPoint } from '../gameplay/gear';
@@ -39,6 +41,20 @@ import { navColors } from '../world/models/vehicles';
 import { ReindeerActor, TeamGait } from './reindeer-actor';
 
 const meshes = new Map<string, Mesh>();
+
+/** A person's body as one skinned mesh, shared by everyone who looks the same. */
+function skinnedPerson(app: AppBase, key: string, model: PersonModel) {
+  const cacheKey = `${key}:skin`;
+  let mesh = meshes.get(cacheKey);
+  if (!mesh) {
+    const rest = restOrigins(model);
+    const origins = [...personJoints, ...halfJoints].map((j) => rest[j]);
+    mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model), origins, [...personJoints, ...halfJoints.map((j) => `${j} half`)]);
+    mesh.incRefCount();
+    meshes.set(cacheKey, mesh);
+  }
+  return mesh;
+}
 export function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
   let mesh = meshes.get(key);
   if (!mesh) {
@@ -833,7 +849,10 @@ export class PersonActor {
   readonly root: Entity;
   /** Carries the hip bob so the whole body moves together. */
   private readonly body: Entity;
+  /** The joints, which the body's skin follows; things hang on them. */
   private parts = new Map<PersonPart, Entity>();
+  /** The half-turn bones at the shoulders, elbows, hips and knees (see `halfJoints`). */
+  private readonly halves: Entity[] = [];
   readonly animator: Animator;
   readonly hipHeight: number;
   readonly rig: BodyRig;
@@ -857,15 +876,29 @@ export class PersonActor {
     this.animator = new Animator(this.rig, seed);
     const names = Object.keys(model.parts) as PersonPart[];
     for (const name of names) {
-      const part = model.parts[name];
-      const entity = meshEntity(app.graphicsDevice, name, cached(app, `${key}:${name}`, () => part.mesh));
-      entity.setLocalPosition(...part.pivot);
+      const entity = new Entity(name);
+      entity.setLocalPosition(...model.parts[name].pivot);
       this.parts.set(name, entity);
     }
-    for (const name of names) {
+    const parentOf = (name: PersonPart) => {
       const parent = model.parts[name].parent;
-      (parent ? this.parts.get(parent)! : this.body).addChild(this.parts.get(name)!);
+      return parent ? this.parts.get(parent)! : this.body;
+    };
+    for (const name of names) parentOf(name).addChild(this.parts.get(name)!);
+    for (const name of halfJoints) {
+      const half = new Entity(`${name} half`);
+      half.setLocalPosition(...model.parts[name].pivot);
+      parentOf(name).addChild(half);
+      this.halves.push(half);
     }
+    // One skinned mesh for the whole body (specs/07-low-poly-look.md#people).
+    const mesh = skinnedPerson(app, key, model);
+    const instance = new MeshInstance(mesh, lowPolyMaterial());
+    instance.skinInstance = new SkinInstance(mesh.skin!);
+    instance.skinInstance.bones = [...personJoints.map((j) => this.parts.get(j)!), ...this.halves];
+    const skin = new Entity('Skin');
+    skin.addComponent('render', { meshInstances: [instance], castShadows: true, receiveShadows: true });
+    this.root.addChild(skin);
     app.root.addChild(this.root);
   }
 
@@ -902,6 +935,20 @@ export class PersonActor {
   apply(pose: Pose) {
     this.body.setLocalPosition(0, pose.bob, 0);
     for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
+    halfJoints.forEach((joint, i) => {
+      const q = halfTurn(eulerQuat(pose.joints[joint]));
+      this.halves[i].setLocalRotation(q.x, q.y, q.z, q.w);
+    });
+  }
+
+  /**
+   * Folds a part away, with everything hung below it (gore's halves): its bones shrink to
+   * nothing at its joint, and the skin over them follows.
+   */
+  fold(name: PersonPart) {
+    this.parts.get(name)!.setLocalScale(0, 0, 0);
+    const i = halfJoints.indexOf(name as (typeof halfJoints)[number]);
+    if (i >= 0) this.halves[i].setLocalScale(0, 0, 0);
   }
 
   /** Stands the person at their feet facing `yaw`. */

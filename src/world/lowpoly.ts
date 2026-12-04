@@ -523,6 +523,56 @@ export class MeshData {
     return this;
   }
 
+  /**
+   * Soft edges (specs/07-low-poly-look.md#form): every corner's normal becomes the area-weighted
+   * average of the faces meeting at that point less than `angle` degrees from its own face, so a
+   * round form shades round while its outline stays faceted. Edges sharper than that (a box's,
+   * a hem's) stay hard. Positions and colors don't change.
+   */
+  smooth(angle = 55) {
+    const p = this.positions;
+    const faces = p.length / 9;
+    const face: Vec3[] = [];
+    const area: number[] = [];
+    for (let t = 0; t < faces; t++) {
+      const o = t * 9;
+      const n = cross([p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]]);
+      const l = Math.hypot(...n);
+      face.push(l > 1e-12 ? [n[0] / l, n[1] / l, n[2] / l] : [0, 0, 0]);
+      area.push(l);
+    }
+    const key = (v: number) => `${Math.round(p[v * 3] * 1e4)},${Math.round(p[v * 3 + 1] * 1e4)},${Math.round(p[v * 3 + 2] * 1e4)}`;
+    const meeting = new Map<string, number[]>();
+    for (let v = 0; v < faces * 3; v++) {
+      const k = key(v);
+      const list = meeting.get(k);
+      if (list) {
+        if (list[list.length - 1] !== Math.floor(v / 3)) list.push(Math.floor(v / 3));
+      } else meeting.set(k, [Math.floor(v / 3)]);
+    }
+    const limit = Math.cos((angle * Math.PI) / 180);
+    for (let v = 0; v < faces * 3; v++) {
+      const f = face[Math.floor(v / 3)];
+      if (area[Math.floor(v / 3)] <= 1e-12) continue;
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (const t of meeting.get(key(v))!) {
+        const g = face[t];
+        if (dot(f, g) < limit) continue;
+        x += g[0] * area[t];
+        y += g[1] * area[t];
+        z += g[2] * area[t];
+      }
+      const l = Math.hypot(x, y, z);
+      if (l < 1e-12) continue;
+      this.normals[v * 3] = x / l;
+      this.normals[v * 3 + 1] = y / l;
+      this.normals[v * 3 + 2] = z / l;
+    }
+    return this;
+  }
+
   /** Mirrors the mesh across x = 0 and appends the mirror, keeping faces outward. */
   mirrorX() {
     const copy = new MeshData();

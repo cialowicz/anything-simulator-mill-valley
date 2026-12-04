@@ -257,3 +257,53 @@ describe('appending a big mesh', () => {
     expect(into.positions.length).toBe(big.positions.length);
   });
 });
+
+describe('soft and hard edges (specs/07-low-poly-look.md#form)', () => {
+  const normalAt = (m: MeshData, i: number): Vec3 => [m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]];
+  const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-6;
+
+  it('shares normals between faces less than the angle apart, so a round form shades round', () => {
+    const m = new MeshData().blob(0, 0, 0, 1, 1, 1, 0x808080, 8);
+    const flat = new MeshData().blob(0, 0, 0, 1, 1, 1, 0x808080, 8);
+    m.smooth();
+    // Every corner's normal now points (nearly) away from the middle, not along its face.
+    let worst = 1;
+    for (let i = 0; i < m.vertexCount; i++) {
+      const p: Vec3 = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]];
+      const l = Math.hypot(...p);
+      const n = normalAt(m, i);
+      worst = Math.min(worst, (n[0] * p[0] + n[1] * p[1] + n[2] * p[2]) / l);
+    }
+    expect(worst).toBeGreaterThan(0.9);
+    expect(m.normals).not.toEqual(flat.normals);
+    expect(m.positions).toEqual(flat.positions);
+    expect(m.colors).toEqual(flat.colors);
+  });
+
+  it("keeps a box's 90° edges hard", () => {
+    const m = new MeshData().box(0, 0, 0, 1, 1, 1, 0x808080);
+    const before = [...m.normals];
+    m.smooth();
+    expect(m.normals).toEqual(before);
+  });
+
+  it('turns about the angle, and leaves unit normals', () => {
+    // Two quads meeting at 30°: smoothed at 40°, kept hard at 20°.
+    const hinge = () => {
+      const m = new MeshData();
+      m.polygon([[0, 0, 0], [1, 0, 0], [1, 0, -1], [0, 0, -1]], 0x808080);
+      const t = (30 * Math.PI) / 180;
+      m.polygon([[1, 0, 0], [1 + Math.cos(t), Math.sin(t), 0], [1 + Math.cos(t), Math.sin(t), -1], [1, 0, -1]], 0x808080);
+      return m;
+    };
+    const soft = hinge().smooth(40),
+      hard = hinge().smooth(20);
+    // The corners at (1, 0, 0), from both quads.
+    const shared = [...Array(soft.vertexCount).keys()].filter((i) => Math.abs(soft.positions[i * 3] - 1) < 1e-9 && Math.abs(soft.positions[i * 3 + 2]) < 1e-9);
+    expect(shared.length).toBeGreaterThan(1);
+    const normals = shared.map((i) => normalAt(soft, i));
+    expect(normals.every((n) => near(n, normals[0]))).toBe(true);
+    expect(shared.map((i) => normalAt(hard, i)).some((n) => !near(n, normalAt(hard, shared[0])))).toBe(true);
+    for (let i = 0; i < soft.vertexCount; i++) expect(Math.hypot(...normalAt(soft, i))).toBeCloseTo(1, 6);
+  });
+});

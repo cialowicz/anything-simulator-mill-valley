@@ -11,9 +11,14 @@ import {
   type GraphicsDevice,
   Entity,
   type IndexBuffer,
+  Mat4,
   Mesh,
   MeshInstance,
+  SEMANTIC_BLENDINDICES,
+  SEMANTIC_BLENDWEIGHT,
+  Skin,
   StandardMaterial,
+  TYPE_UINT8,
   Texture,
   PIXELFORMAT_R8,
   FILTER_NEAREST,
@@ -668,6 +673,31 @@ export function toMesh(device: GraphicsDevice, data: MeshData) {
   for (let i = 0; i < count; i++) indices[i] = i;
   mesh.setIndices(indices);
   mesh.update();
+  return mesh;
+}
+
+/**
+ * A skinned mesh (specs/07-low-poly-look.md#people): each vertex follows up to four bones by
+ * weight. A bone at rest sits at `rest[b]`, unturned, in the mesh's frame.
+ */
+export function toSkinnedMesh(device: GraphicsDevice, data: { mesh: MeshData; joints: number[]; weights: number[] }, rest: { x: number; y: number; z: number }[], names: string[]) {
+  // Every stream goes in before the one update that builds the vertex buffer.
+  const mesh = new Mesh(device);
+  const n = data.mesh.vertexCount;
+  mesh.setPositions(data.mesh.positions);
+  mesh.setNormals(data.mesh.normals);
+  mesh.setColors32(data.mesh.colors);
+  mesh.setVertexStream(SEMANTIC_BLENDINDICES, new Uint8Array(data.joints), 4, n, TYPE_UINT8);
+  mesh.setVertexStream(SEMANTIC_BLENDWEIGHT, new Float32Array(data.weights), 4, n);
+  const indices = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+  for (let i = 0; i < n; i++) indices[i] = i;
+  mesh.setIndices(indices);
+  mesh.update();
+  mesh.skin = new Skin(
+    device,
+    rest.map((o) => new Mat4().setTranslate(-o.x, -o.y, -o.z)),
+    names,
+  );
   return mesh;
 }
 

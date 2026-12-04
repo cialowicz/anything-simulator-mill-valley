@@ -26,9 +26,12 @@ import {
   Quat,
   Vec3,
 } from 'playcanvas';
-import { lowPolyMaterial, meshEntity, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
+import { lowPolyMaterial, meshEntity as plainMeshEntity, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
 import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
+import type { Angles, Pose } from './gameplay/animation';
+import { posedPerson } from './gameplay/skinning';
+import { personJoints } from './world/models/types';
 import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
@@ -43,7 +46,68 @@ import {
   treeKinds,
   treeModel,
   vehicleModel,
+  animalModel,
+  dogKinds,
+  monsterLook,
+  type AnimalKind,
 } from './world/models';
+import { horseKinds } from './world/models/animals';
+import { dinoModel, dinoSpecies } from './world/models/dinosaurs';
+import { crownSketches } from './gallery-protos';
+
+// &shade=smooth|soft[&angle=<deg>]: try smoothing groups on every model. Faces meeting at less
+// than `angle` (default 40°) share an averaged normal; "soft" goes only halfway there from flat.
+const shadeParams = new URLSearchParams(location.search);
+const shadeMode = shadeParams.get('shade');
+const smoothAngle = Number(shadeParams.get('angle') ?? 40);
+function smoothed(data: MeshData): MeshData {
+  const out = new MeshData();
+  out.positions.push(...data.positions);
+  out.colors.push(...data.colors);
+  const P = data.positions;
+  const n = P.length / 9;
+  const face: number[][] = [];
+  const area: number[] = [];
+  for (let t = 0; t < n; t++) {
+    const o = t * 9;
+    const ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2];
+    const vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    const l = Math.hypot(cx, cy, cz) || 1;
+    face.push([cx / l, cy / l, cz / l]);
+    area.push(l);
+  }
+  const key = (i: number) => `${Math.round(P[i * 3] * 1000)},${Math.round(P[i * 3 + 1] * 1000)},${Math.round(P[i * 3 + 2] * 1000)}`;
+  const at = new Map<string, number[]>();
+  for (let v = 0; v < n * 3; v++) {
+    const k = key(v);
+    if (!at.has(k)) at.set(k, []);
+    at.get(k)!.push(Math.floor(v / 3));
+  }
+  const cos = Math.cos((smoothAngle * Math.PI) / 180);
+  for (let v = 0; v < n * 3; v++) {
+    const f = face[Math.floor(v / 3)];
+    let x = 0, y = 0, z = 0;
+    for (const t of new Set(at.get(key(v)))) {
+      const g = face[t];
+      if (g[0] * f[0] + g[1] * f[1] + g[2] * f[2] < cos) continue;
+      x += g[0] * area[t];
+      y += g[1] * area[t];
+      z += g[2] * area[t];
+    }
+    let l = Math.hypot(x, y, z) || 1;
+    [x, y, z] = [x / l, y / l, z / l];
+    if (shadeMode === 'soft') {
+      [x, y, z] = [x + f[0], y + f[1], z + f[2]];
+      l = Math.hypot(x, y, z) || 1;
+      [x, y, z] = [x / l, y / l, z / l];
+    }
+    out.normals.push(x, y, z);
+  }
+  return out;
+}
+const meshEntity: typeof plainMeshEntity = (device, name, data, options) =>
+  plainMeshEntity(device, name, shadeMode && data instanceof MeshData ? smoothed(data) : data, options);
 
 interface Item {
   name: string;
@@ -198,33 +262,16 @@ async function start() {
       const p = new Entity('person');
       const x = (i - (looks.length - 1) / 2) * spacing;
       p.setLocalPosition(x, 0, 0);
-      let tris = 0;
-      const entities = new Map<string, Entity>();
-      const jointAt = (name: keyof typeof person.parts): number[] => {
-        const part = person.parts[name];
-        const base = part.parent ? jointAt(part.parent) : [0, 0, 0];
-        return base.map((v, k) => v + part.pivot[k]);
-      };
-      for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
-        const part = person.parts[name];
-        const e = meshEntity(device, name, part.mesh);
-        e.setLocalPosition(...part.pivot);
-        // A mid-stride pose shows off the knees and elbows.
-        const pose: Record<string, number> = { leftUpperArm: 18, leftForearm: 30, rightUpperArm: -12, rightForearm: 15, leftThigh: -15, rightThigh: 22, rightShin: -35 };
-        e.setLocalEulerAngles(pose[name] ?? 0, 0, 0);
-        entities.set(name, e);
-        tris += part.mesh.triangleCount;
-        const b = part.mesh.bounds();
-        const at = jointAt(name);
-        const m = new MeshData();
-        m.positions.push(...b.min.map((v, k) => v + at[k] + (k === 0 ? x : 0)));
-        m.positions.push(...b.max.map((v, k) => v + at[k] + (k === 0 ? x : 0)));
-        crowdMeshes.push(m);
-      }
-      for (const name of Object.keys(person.parts) as (keyof typeof person.parts)[]) {
-        const parent = person.parts[name].parent;
-        (parent ? entities.get(parent)! : p).addChild(entities.get(name)!);
-      }
+      // A mid-stride pose shows off the knees and elbows, the skin bent over them.
+      const stride: Record<string, Angles> = { leftUpperArm: [18, 0, 0], leftForearm: [30, 0, 0], rightUpperArm: [-12, 0, 0], rightForearm: [15, 0, 0], leftThigh: [-15, 0, 0], rightThigh: [22, 0, 0], rightShin: [-35, 0, 0] };
+      const pose = { bob: 0, joints: Object.fromEntries(personJoints.map((j) => [j, stride[j] ?? [0, 0, 0]])) } as Pose;
+      const body = posedPerson(person, pose);
+      p.addChild(meshEntity(device, 'body', body));
+      const tris = body.triangleCount;
+      const b = body.bounds();
+      const box = new MeshData();
+      box.positions.push(b.min[0] + x, b.min[1], b.min[2], b.max[0] + x, b.max[1], b.max[2]);
+      crowdMeshes.push(box);
       stats[name + ' ' + i] = tris;
       crowd.addChild(p);
     });
@@ -232,6 +279,66 @@ async function start() {
   };
   people('people', Array.from({ length: 8 }, (_, i) => randomLook(random, i >= 5)), 0.9);
   people('heroes', heroIds.map((suit) => ({ ...heroLook, suit })), 1.4);
+
+  // Animals, dinosaurs and monsters: jointed models standing at rest, side by side.
+  type Jointed = { name: string; mesh: MeshData; pivot: V3; parent: string | null };
+  const jointed = (name: string, models: Jointed[][], spacing: number) => {
+    const group = new Entity(name);
+    const boxes: MeshData[] = [];
+    models.forEach((parts, i) => {
+      const x = (i - (models.length - 1) / 2) * spacing;
+      const root = new Entity(name + i);
+      root.setLocalPosition(x, 0, 0);
+      const entities = new Map<string, Entity>();
+      const at = (n: string): V3 => {
+        const p = parts.find((q) => q.name === n)!;
+        const base = p.parent ? at(p.parent) : ([0, 0, 0] as V3);
+        return [base[0] + p.pivot[0], base[1] + p.pivot[1], base[2] + p.pivot[2]];
+      };
+      let tris = 0;
+      for (const p of parts) {
+        const e = meshEntity(device, p.name, p.mesh);
+        e.setLocalPosition(...p.pivot);
+        entities.set(p.name, e);
+        tris += p.mesh.triangleCount;
+        const b = p.mesh.bounds();
+        const o = at(p.name);
+        const box = new MeshData();
+        box.positions.push(b.min[0] + o[0] + x, b.min[1] + o[1], b.min[2] + o[2], b.max[0] + o[0] + x, b.max[1] + o[1], b.max[2] + o[2]);
+        boxes.push(box);
+      }
+      for (const p of parts) (p.parent ? entities.get(p.parent)! : root).addChild(entities.get(p.name)!);
+      group.addChild(root);
+      stats[`${name} ${i}`] = tris;
+    });
+    add(name, group, boxes);
+  };
+  const animal = (kind: AnimalKind): Jointed[] => Object.entries(animalModel(kind).parts).map(([n, p]) => ({ name: n, mesh: p.mesh, pivot: p.pivot, parent: p.parent }));
+  jointed('dogs', dogKinds.map(animal), 1.6);
+  jointed('deer', (['doe', 'buck', 'fawn', 'coyote', 'lion'] as AnimalKind[]).map(animal), 2.2);
+  jointed('horses', horseKinds.slice(0, 4).map(animal), 3.2);
+  people('zombies', (['zombie', 'runner', 'brute'] as const).flatMap((k) => [0, 1].map((v) => monsterLook(k, v))), 1.1);
+  for (const species of dinoSpecies) {
+    const d = dinoModel(species);
+    jointed(species, [d.parts.map((p) => ({ name: p.name, mesh: p.mesh, pivot: p.pivot, parent: p.parent }))], 1);
+  }
+
+  // Sketch crowns for the form rework: &crown=flat|crown (normals), &level=1|2 (80 or 320 faces).
+  {
+    const group = new Entity('crowns');
+    const boxes: MeshData[] = [];
+    for (const c of crownSketches(params.get('crown') === 'flat' ? 'flat' : 'crown', Number(params.get('level') ?? 1))) {
+      const e = meshEntity(device, c.name, c.mesh);
+      e.setLocalPosition(c.x, 0, 0);
+      group.addChild(e);
+      const b = c.mesh.bounds();
+      const box = new MeshData();
+      box.positions.push(b.min[0] + c.x, b.min[1], b.min[2], b.max[0] + c.x, b.max[1], b.max[2]);
+      boxes.push(box);
+      stats['crown ' + c.name] = c.mesh.triangleCount;
+    }
+    add('crowns', group, boxes);
+  }
 
   for (const kind of treeKinds) {
     const group = new Entity(kind);

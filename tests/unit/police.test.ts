@@ -145,10 +145,11 @@ describe('officers on duty', () => {
     expect(o.doll).not.toBeNull();
     expect(o.down).toBeGreaterThan(0);
     expect(offenses).toContain('police');
-    // Up again where the doll came to rest, then back to the post.
+    // Up again where the doll came to rest (the rolling car can push it a long way down the
+    // road), then back to the post.
     hold(game, [], 6);
     expect(o.doll).toBeNull();
-    hold(game, [], 20);
+    hold(game, [], 40);
     expect(Math.hypot(o.x - o.post.x, o.z - o.post.z)).toBeLessThan(0.2);
   });
 });
