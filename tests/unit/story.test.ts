@@ -75,6 +75,16 @@ const map: StoryMap = {
     kai: { x: -1600, z: -2400, yaw: 0 },
     pickle: 'pickle',
   },
+  // The Dive's pods (on the flat test ground, reached on foot), Dee's dock and the wake-up spot.
+  dive: {
+    pods: [
+      { x: 2400, y: 0.5, z: 2500 },
+      { x: 2415, y: 0.5, z: 2500 },
+      { x: 2430, y: 0.5, z: 2500 },
+    ],
+    dee: { x: 2000, z: 2000, yaw: 0 },
+    wake: { x: 2300, z: 2400, yaw: 0 },
+  },
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -907,10 +917,95 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.progress.step).toBe('dive');
     expect(messages).toContain('All three rafts sunk! Their last pods drifted off toward Fort Baker…');
     expect(story.nightHeld).toBe(false);
-    expect(story.objective(game)).toEqual({ text: 'To be continued: something glows under the water off Fort Baker', target: null });
-    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    expect(story.objective(game).text).toBe('Talk to Dee on the dock at Schoonmaker Point');
+    expect(story.hasNews('mechanic')).toBe(true);
     run(game, 0.1);
     expect(story.kai.with).toBe(false);
+  });
+
+  it('on The Dive, Dee waits on the dock with news; after her talk she rides along in a boat, not a car, and the pods are the objective', () => {
+    const d = map.dive.dee;
+    const { game, story, messages } = setup('dive', [
+      { id: 'skiff', model: 'runabout', x: d.x + 12, z: d.z, yaw: 0 },
+      { id: 'van', model: 'minivan', x: d.x - 12, z: d.z, yaw: 0 },
+    ]);
+    expect(story.placeOf('mechanic')).toEqual(d);
+    expect(story.hasNews('mechanic')).toBe(true);
+    expect(story.conversation('mechanic').some((l) => /hold C/.test(l.text))).toBe(true);
+    expect(story.objective(game)).toMatchObject({ text: 'Talk to Dee on the dock at Schoonmaker Point', target: { x: d.x, z: d.z } });
+    const board = (id: string) => {
+      if (game.mode !== 'foot') game.interact();
+      Object.assign(game.walker, game.entryPoint(id, -1));
+      game.interact();
+      expect(game.mode).toBe(id);
+      run(game, 0.2);
+    };
+    board('skiff');
+    expect(story.dee.with).toBe(false);
+    game.interact();
+    story.finishTalk('mechanic', game);
+    expect(story.progress.rallied).toBe(true);
+    expect(story.hasNews('mechanic')).toBe(false);
+    board('van');
+    expect(story.dee.with).toBe(false);
+    board('skiff');
+    expect(story.dee.with).toBe(true);
+    expect(story.dee.aboard).toBe('skiff');
+    expect(messages).toContain("Dee: Off to Fort Baker! I'll hold the boat while you dive.");
+    expect(story.away('mechanic')).toBe(true);
+    const [a] = map.dive.pods;
+    expect(story.objective(game)).toMatchObject({ text: 'Dive for the pods off Fort Baker · 0 / 3', target: { x: a.x, z: a.z, label: 'Pod' } });
+    story.progress.step = 'mother';
+    run(game, 0.1);
+    expect(story.dee.with).toBe(false);
+    expect(story.away('mechanic')).toBe(false);
+    expect(story.placeOf('mechanic')).toEqual(map.characters.mechanic);
+  });
+
+  it('on The Dive, calls the spot once within 60 m, saves each pod popped, and three move on to The Tide Mother', () => {
+    const { game, story, messages, storage } = setup('dive');
+    story.progress.rallied = true;
+    const [a, b, c] = map.dive.pods;
+    const spot = () => messages.filter((m) => /This is the spot/.test(m));
+    go(game, a.x - 100, a.z);
+    run(game, 0.1);
+    expect(spot()).toHaveLength(0);
+    go(game, a.x - 50, a.z);
+    run(game, 0.1);
+    expect(spot()).toEqual(['📻 Dee: This is the spot! Over the side, dive down and swim into the pods. Come up for air!']);
+    go(game, a.x - 1, a.z);
+    run(game, 0.1);
+    expect(story.progress.pods).toEqual([0]);
+    expect(messages).toContain('Pod popped · 1 / 3');
+    expect(loadProgress(storage)).toMatchObject({ step: 'dive', pods: [0] });
+    go(game, a.x - 50, a.z);
+    run(game, 0.1);
+    expect(spot()).toHaveLength(1);
+    expect(story.objective(game)).toMatchObject({ text: 'Dive for the pods off Fort Baker · 1 / 3', target: { x: b.x, z: b.z, label: 'Pod' } });
+    go(game, b.x, b.z + 1);
+    run(game, 0.1);
+    go(game, c.x, c.z + 1);
+    run(game, 0.1);
+    expect(story.progress.step).toBe('mother');
+    expect(messages).toContain('All three pods popped! Far out past the Golden Gate, something huge is stirring…');
+    expect(story.objective(game)).toEqual({ text: 'To be continued: the Tide Mother is rising', target: null });
+    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+  });
+
+  it('on The Dive wakes you on the dock at Horseshoe Cove', () => {
+    const { game, story } = setup('dive');
+    expect(story.checkpoint(game)).toEqual({ ...map.dive.wake, text: 'You come to on the dock at Horseshoe Cove. Catch your breath and dive again!' });
+  });
+
+  it('keeps the pods popped and the briefing on The Dive in a save', () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'dive', rallied: true, pods: [2, 0] });
+    expect(loadProgress(storage)).toMatchObject({ step: 'dive', rallied: true, pods: [2, 0] });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'dive', pods: [1, 3, 'x'] }));
+    expect(loadProgress(storage).pods).toEqual([1]);
+    saveProgress(storage, { ...freshProgress(), step: 'mother', rallied: true, pods: [0, 1, 2] });
+    expect(loadProgress(storage).pods).toBeUndefined();
+    expect(loadProgress(storage).rallied).toBeUndefined();
   });
 
   it('on Run the Bay wakes you on the dock', () => {

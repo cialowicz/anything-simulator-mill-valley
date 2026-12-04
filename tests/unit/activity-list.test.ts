@@ -229,7 +229,7 @@ describe('the statuses', () => {
 });
 
 describe('the story’s Continue', () => {
-  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot', boat: 'mechanic' };
+  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot', boat: 'mechanic', dive: 'mechanic' };
 
   it('leads beside the person to talk to, or near a field mission’s goal', () => {
     const { row, story, you } = setUp();
@@ -245,7 +245,7 @@ describe('the story’s Continue', () => {
       const at = r.go(you)!;
       const who = person[step];
       if (who) {
-        const c = story.map.characters[who];
+        const c = story.placeOf(who);
         expect(dist(at, c), step).toBeLessThan(25);
         expect(standable(at), step).toBe(true);
         expect(off(at, c), step).toBeLessThan(0.1);

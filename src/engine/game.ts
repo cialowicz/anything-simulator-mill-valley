@@ -518,6 +518,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (game.shared && c?.id) c.send({ t: 'ask', name: 'story:frank', value: mine ? c.id : '' });
     },
   };
+  // Co-op: Dee rides with one player at a time on The Dive (specs/49-the-tide-things.md#the-dive).
+  story.deeLink = {
+    taken: () => {
+      const c = lobby.client;
+      const holder = game.shared && c ? c.state['story:dee'] : '';
+      return typeof holder === 'string' && holder !== '' && holder !== c?.id;
+    },
+    hold: (mine) => {
+      const c = lobby.client;
+      if (game.shared && c?.id) c.send({ t: 'ask', name: 'story:dee', value: mine ? c.id : '' });
+    },
+  };
   // Co-op: Ranger Kai rides with one player at a time (specs/22-story.md#ranger-kai-rides-along).
   story.kaiLink = {
     taken: () => {
@@ -746,6 +758,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
           ...(story.kai.with && story.kai.aboard === game.current?.id ? [{ name: 'Ranger Kai', color: '#a8c070' }] : []),
           // Pilot Frank, on Glow Watch (specs/49-the-tide-things.md#glow-watch).
           ...(story.frank.with && story.frank.aboard === game.current?.id ? [{ name: 'Pilot Frank', color: '#8fc0ff' }] : []),
+          // Dee, holding the boat on The Dive (specs/49-the-tide-things.md#the-dive).
+          ...(story.dee.with && story.dee.aboard === game.current?.id ? [{ name: 'Dee', color: '#f0b060' }] : []),
         ];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);

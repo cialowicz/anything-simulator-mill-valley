@@ -8,6 +8,7 @@ import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/cli
 import { ambushLines, driveRules } from '../../src/gameplay/drives';
 import { poolRules } from '../../src/gameplay/tide-pools';
 import { bayRules } from '../../src/gameplay/run-the-bay';
+import { diveRules } from '../../src/gameplay/the-dive';
 
 const map: StoryMap = {
   characters: {
@@ -76,6 +77,16 @@ const map: StoryMap = {
     ],
     kai: { x: 2000, z: -1500, yaw: 0 },
     pickle: 'pickle',
+  },
+  // The Dive's pods on the bottom, in a row.
+  dive: {
+    pods: [
+      { x: -2500, y: -6, z: 2500 },
+      { x: -2485, y: -6, z: 2500 },
+      { x: -2470, y: -6, z: 2500 },
+    ],
+    dee: { x: -2000, z: 2000, yaw: 0 },
+    wake: { x: -2300, z: 2400, yaw: 0 },
   },
   discoveries: [],
   acorns: [],
@@ -479,6 +490,32 @@ describe('Tide Pools (specs/49-the-tide-things.md#tide-pools)', () => {
     expect(monsters.monsters.length).toBeGreaterThan(0);
     world.reset();
     expect(monsters.monsters).toHaveLength(0);
+  });
+});
+
+describe('The Dive (specs/49-the-tide-things.md#the-dive)', () => {
+  const dive = (pods: number[] = []): Progress => ({ ...freshProgress(), step: 'dive', ...(pods.length ? { pods } : {}) });
+  const [a, b, c] = map.dive.pods;
+
+  it('pops a pod for whoever swims within 2 m of it, once and not from the surface, and the last moves the story on', () => {
+    const { world } = setup();
+    // At the surface over it, and just out of reach.
+    expect(world.step(0.1, 1, [{ x: a.x, y: a.y + 5, z: a.z }], dive())).toEqual([]);
+    expect(world.step(0.1, 2, [{ x: a.x + diveRules.touch + 0.1, y: a.y, z: a.z }], dive())).toEqual([]);
+    expect(world.step(0.1, 3, [far, { x: a.x + 1, y: a.y - 0.5, z: a.z + 1 }], dive())).toEqual([{ news: 'Pod popped · 1 / 3', popped: 0 }]);
+    // Once, before the save catches up, and not again after.
+    expect(world.step(0.1, 4, [{ x: a.x, y: a.y, z: a.z }], dive())).toEqual([]);
+    expect(world.step(0.1, 5, [{ x: a.x, y: a.y, z: a.z }], dive([0]))).toEqual([]);
+    expect(world.step(0.1, 6, [{ x: c.x, y: c.y, z: c.z + diveRules.touch - 0.1 }], dive([0]))).toEqual([{ news: 'Pod popped · 2 / 3', popped: 2 }]);
+    expect(world.step(0.1, 7, [{ ...b }], dive([0, 2]))).toEqual([{ news: 'All three pods popped! Far out past the Golden Gate, something huge is stirring…', popped: 1, advance: 'mother' }]);
+  });
+
+  it('starts over after a reset, and pops nothing on another mission', () => {
+    const { world } = setup();
+    expect(world.step(0.1, 1, [{ ...a }], { ...dive(), step: 'bay' })).toEqual([]);
+    expect(world.step(0.1, 2, [{ ...a }], dive())).toHaveLength(1);
+    world.reset();
+    expect(world.step(0.1, 3, [{ ...a }], dive())).toHaveLength(1);
   });
 });
 

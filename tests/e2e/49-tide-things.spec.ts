@@ -1,7 +1,8 @@
 // The Tide Things, the story's second act (specs/49-the-tide-things.md): Dr. Patel sends you to
 // Frank, Frank's briefing brings the night, and from a plane with Frank aboard a glow is spotted;
 // on Tide Pools, Coach Sam sends you to Muir Beach to smash the eggs as scuttlers come ashore;
-// Dee's Sea Pickle takes you out on Run the Bay at night, with Kai aboard, to sink the pod rafts.
+// Dee's Sea Pickle takes you out on Run the Bay at night, with Kai aboard, to sink the pod rafts;
+// on The Dive, Dee holds the boat off Fort Baker while you dive to the pods on the floor.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, startPlaying } from './controls';
 
@@ -19,7 +20,7 @@ type Sim = {
 async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach' | 'mechanic') {
   await page.evaluate((id) => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;
-    const c = story.map.characters[id];
+    const c = story.placeOf(id);
     if (game.mode !== 'foot') game.interact();
     Object.assign(game.walker, { x: c.x - Math.sin(c.yaw) * 1.5, z: c.z - Math.cos(c.yaw) * 1.5 });
   }, who);
@@ -129,7 +130,8 @@ test("Tide Pools: Coach Sam's talk brings out the eggs at Muir Beach and scuttle
 });
 
 test("Dee's Boat to Run the Bay: the Sea Pickle, night, Kai aboard, then the rafts and swimmers on the bay; three sunk move on", async ({ page, browserName }) => {
-  test.setTimeout(180_000);
+  // The night's 11 s of frames crawl when the machine is busy.
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 200);
   await page.evaluate(() => {
@@ -194,5 +196,70 @@ test("Dee's Boat to Run the Bay: the Sea Pickle, night, Kai aboard, then the raf
   });
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('dive');
-  await expect(page.locator('#objective')).toHaveText(/To be continued: something glows under the water off Fort Baker/);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dee on the dock at Schoonmaker Point/);
+});
+
+test('The Dive: Dee on the dock, aboard the Sea Pickle to Fort Baker, then diving with C to a pod pops it, and three move on', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'dive';
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dee on the dock at Schoonmaker Point/);
+  await talkTo(page, 'mechanic');
+  await expect(page.locator('#objective')).toHaveText(/Dive for the pods off Fort Baker · 0 \/ 3/);
+
+  // At the Sea Pickle's helm, by her dock: Dee hops in.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('marina-0-seaPickle', -1));
+    game.interact();
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#aboard')).toContainText('Dee');
+
+  // Off Fort Baker: the pods glow on the floor, a column of light over them.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const p = story.map.dive.pods[0];
+    const e = game.entry('marina-0-seaPickle')!;
+    e.physics.place(game.world, p.x + 15, p.z, 0);
+    e.physics.body.wake();
+    game.center();
+  });
+  await advanceTime(page, 1000);
+  expect(await page.evaluate(() => ['Sunken pod 1', 'Dive glow beam'].map((n) => (window as unknown as { simulator: Sim }).simulator.app.root.findByName(n) !== null))).toEqual([true, true]);
+
+  // Over the side, above the first pod, and down with C: it pops.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    game.interact();
+    const p = story.map.dive.pods[0];
+    Object.assign(game.walker, { x: p.x + 0.5, z: p.z, y: game.world.waterLevel - 0.5, vy: 0 });
+  });
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming)).toBe(true);
+  await page.keyboard.down('c');
+  for (let i = 0; i < 16 && !(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.pods?.length)); i++) await advanceTime(page, 500);
+  await page.keyboard.up('c');
+  const under = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    return { pods: story.progress.pods, underwater: game.walker.underwater };
+  });
+  expect(under).toEqual({ pods: [0], underwater: true });
+  await expect(page.locator('#objective')).toHaveText(/· 1 \/ 3/);
+
+  // The other two, swum to: on to The Tide Mother.
+  for (const i of [1, 2]) {
+    await page.evaluate((k) => {
+      const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+      const p = story.map.dive.pods[k];
+      Object.assign(game.walker, { x: p.x + 0.5, y: p.y, z: p.z });
+    }, i);
+    await advanceTime(page, 200);
+  }
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('mother');
+  await expect(page.locator('#objective')).toHaveText(/To be continued: the Tide Mother is rising/);
 });

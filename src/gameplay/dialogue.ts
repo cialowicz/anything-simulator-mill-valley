@@ -193,6 +193,19 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         { text: 'Moored at Schoonmaker Point Marina in Sausalito. Take her out and run the bay. Kai will meet you on the dock.' },
         { text: "Those pods on the water are what's hatching the swimmers. Sink every raft. And bring her back in one piece!" },
       ];
+    case 'mechanic:dive':
+      return [
+        { text: `${n}! Nice work out there last night. But I watched the last pods from this dock. They sank off Fort Baker, at the mouth of Horseshoe Cove, still glowing.` },
+        {
+          text: "So we're going down after them. I'll hold the boat while you dive.",
+          choices: [
+            { label: 'How do I dive?', next: 2 },
+            { label: "Let's go!", next: 3 },
+          ],
+        },
+        { text: 'Hop over the side and hold C to dive. Swim right into a pod to pop it. And come up for air before your breath runs out! The bar shows how much you have left.' },
+        { text: "Bring a boat by and I'll hop in. Follow the green glow on the water: that's the spot." },
+      ];
     case 'pilot:sea':
       return say("Dr. Patel's looking for you at the library. Something about that goo!", "Funny thing: I keep seeing green lights out on the coast at night.");
     default:
@@ -250,7 +263,8 @@ function actTwoIdle(id: CharacterId, step: StepId, name: string): Line[] {
       return say('Green glowing eggs on a beach... I need to see those under the microscope. Carefully.');
     case 'mechanic':
       if (bay) return say('The Sea Pickle is waiting at Schoonmaker Point. Go get those rafts!', 'Need a repair? Drive onto any garage pad in town and stop.');
-      if (step === 'dive') return say("Fort Baker, huh? I'll get a mask and fins ready. And somebody has to hold the boat.");
+      if (step === 'dive') return say("Fort Baker, Horseshoe Cove. Bring a boat by and I'll hold her while you dive.");
+      if (step === 'mother') return say('Something huge out past the Golden Gate? The Sea Pickle is gassed up and ready.');
       return say("Heard there's trouble at sea. I've been thinking about boats. Big ones. With guns.", 'Need a repair? Drive onto any garage pad in town and stop.');
     case 'coach':
       if (beach) return say('Smash those eggs at Muir Beach! The kids drew me a map, but you know the way.');
@@ -296,5 +310,6 @@ export const storyTeller: Record<StepId, CharacterId | null> = {
   pools: 'coach',
   boat: 'mechanic',
   bay: null,
-  dive: null,
+  dive: 'mechanic',
+  mother: null,
 };

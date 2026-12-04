@@ -13,6 +13,7 @@ import { findRoute } from './navigation';
 import { glowRules, type Glow } from './glow-watch';
 import type { PoolsMap } from './tide-pools';
 import type { BayMap } from './run-the-bay';
+import { diveRules, type DiveMap } from './the-dive';
 import { at as chart } from './marinas';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
@@ -164,6 +165,66 @@ function runTheBay(world: MillValley, layout: Layout, safe: SafeArea[]): BayMap 
       if (world.ground(x, z, 10).y > world.waterLevel + 0.2 && !layout.vehicles.some((v) => v !== pickle && Math.hypot(v.x - x, v.z - z) < 2.5) && r < kai.d) kai = { x, z, d: r };
     }
   return { rafts, kai: { x: kai.x, z: kai.z, yaw: Math.atan2(-(pickle.x - kai.x), -(pickle.z - kai.z)) }, pickle: pickle.id };
+}
+
+/**
+ * The Dive (specs/49-the-tide-things.md#the-dive): three pods in a line on the floor at the mouth
+ * of Horseshoe Cove, south of Travis Marina, in water deep enough to dive to on one breath; Dee on
+ * Schoonmaker Point's dock where fast travel lands, and the wake-up on Travis Marina's.
+ */
+function theDive(world: MillValley, layout: Layout): DiveMap {
+  const place = (name: string) => {
+    const p = layout.places.find((q) => q.name === name)?.place ?? layout.start;
+    return { x: p.x, z: p.z, yaw: p.yaw ?? 0 };
+  };
+  const dee = place('Schoonmaker Point Marina'),
+    wake = place('Travis Marina');
+  const travis = layout.marinas?.find((m) => m.name === 'Travis Marina');
+  if (!travis) return { pods: [], dee, wake };
+  const moored = layout.vehicles.filter((v) => v.id.startsWith('marina-') || v.id.startsWith('anchored-'));
+  const [shallow, deep] = diveRules.depth;
+  const floor = (x: number, z: number) => world.ground(x, z, world.waterLevel - 1).y;
+  // Inside the range with a little to spare, all round, so it doesn't sit on a ledge.
+  const ok = (x: number, z: number) =>
+    [
+      [0, 0],
+      [2, 0],
+      [-2, 0],
+      [0, 2],
+      [0, -2],
+    ].every(([dx, dz]) => {
+      const d = world.waterLevel - floor(x + dx, z + dz);
+      return d >= shallow + 0.3 && d <= deep - 0.3;
+    }) &&
+    Math.hypot(x - travis.x, z - travis.z) <= diveRules.reach - 20 &&
+    moored.every((v) => Math.hypot(v.x - x, v.z - z) >= diveRules.boats + 5);
+  const pods: Place[] = [];
+  const c = chart(37.83125, -122.47685);
+  first: for (let r = 0; r <= 300; r += 5)
+    for (let k = 0, n = Math.max(1, Math.round(r / 4)); k < n; k++) {
+      const t = (k / n) * Math.PI * 2;
+      const x = c.x + Math.cos(t) * r,
+        z = c.z + Math.sin(t) * r;
+      if (!ok(x, z)) continue;
+      pods.push({ x, z });
+      break first;
+    }
+  while (pods.length && pods.length < 3) {
+    const last = pods[pods.length - 1];
+    let best: Place | null = null;
+    for (let r = diveRules.gap[0] + 2; r <= diveRules.gap[1] - 2; r += 2)
+      for (let k = 0; k < 36; k++) {
+        const t = (k / 36) * Math.PI * 2;
+        const x = last.x + Math.cos(t) * r,
+          z = last.z + Math.sin(t) * r;
+        if (!ok(x, z) || pods.some((q) => Math.hypot(q.x - x, q.z - z) < diveRules.gap[0])) continue;
+        // On in a line, away from the first.
+        if (!best || Math.hypot(x - pods[0].x, z - pods[0].z) > Math.hypot(best.x - pods[0].x, best.z - pods[0].z)) best = { x, z };
+      }
+    if (!best) break;
+    pods.push(best);
+  }
+  return { pods: pods.map((q) => ({ x: q.x, y: floor(q.x, q.z) + diveRules.rise, z: q.z })), dee, wake };
 }
 
 /**
@@ -415,5 +476,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   }
 
   const glows = coastGlows(world, safe);
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), dive: theDive(world, layout), drives, discoveries, acorns, aid };
 }

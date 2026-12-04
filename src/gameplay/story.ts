@@ -25,6 +25,7 @@ import { Radio, type Drive } from './drives';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { poolRules, type PoolsMap } from './tide-pools';
 import type { BayMap } from './run-the-bay';
+import { DeeRide, diveLines, diveRules, type DiveMap } from './the-dive';
 import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
@@ -59,6 +60,7 @@ export const missionTitles: Record<StepId, string> = {
   boat: "Dee's Boat",
   bay: 'Run the Bay',
   dive: 'The Dive',
+  mother: 'The Tide Mother',
 };
 
 export const storyRules = {
@@ -121,6 +123,8 @@ export interface StoryMap {
   pools: PoolsMap;
   /** Run the Bay's rafts, Kai's spot on the dock, and the Sea Pickle (specs/49-the-tide-things.md#run-the-bay). */
   bay: BayMap;
+  /** The Dive's pods off Fort Baker, Dee's spot on the dock, and where a knockout wakes you (specs/49-the-tide-things.md#the-dive). */
+  dive: DiveMap;
   /** The long drives, with their ambushes (src/gameplay/drives.ts). */
   drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
@@ -152,6 +156,8 @@ export interface Progress {
   eggs?: number[];
   /** Run the Bay: the rafts sunk so far, by index (specs/49-the-tide-things.md#run-the-bay). */
   rafts?: number[];
+  /** The Dive: the pods popped so far, by index (specs/49-the-tide-things.md#the-dive). */
+  pods?: number[];
 }
 
 export interface Pickup {
@@ -202,6 +208,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       ...(p.step === 'glow' && Array.isArray(p.glows) ? { glows: list<number>(p.glows, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'pools' && Array.isArray(p.eggs) ? { eggs: list<number>(p.eggs, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'bay' && Array.isArray(p.rafts) ? { rafts: list<number>(p.rafts, (v) => isCount(v, 2)) } : {}),
+      ...(p.step === 'dive' && Array.isArray(p.pods) ? { pods: list<number>(p.pods, (v) => isCount(v, 2)) } : {}),
     };
   } catch {
     return freshProgress();
@@ -209,14 +216,14 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
 }
 
 /** The missions whose giver's talk starts them (`rallied`). */
-const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools', 'boat'];
+const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools', 'boat', 'dive'];
 
 export function saveProgress(storage: StorageLike | undefined, progress: Progress) {
   try {
-    const { climb, glows, eggs, rafts, ...rest } = progress;
+    const { climb, glows, eggs, rafts, pods, ...rest } = progress;
     storage?.setItem(
       storyRules.storageKey,
-      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}), ...(progress.step === 'bay' && rafts ? { rafts } : {}) }),
+      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}), ...(progress.step === 'bay' && rafts ? { rafts } : {}), ...(progress.step === 'dive' && pods ? { pods } : {}) }),
     );
   } catch {
     // Storage blocked or full: the story carries on unsaved.
@@ -253,6 +260,12 @@ export class Story {
   readonly frank = new FrankRide();
   /** Co-op: whether another player has Frank with them, and telling the party whether you have him. */
   frankLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** Dee, holding the boat on The Dive (specs/49-the-tide-things.md#the-dive). */
+  readonly dee = new DeeRide();
+  /** Co-op: whether another player has Dee with them, and telling the party whether you have her. */
+  deeLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** The Dive's spot called out, this time out. */
+  private diveTold = false;
   /** The calls pointing to the next glow. */
   private readonly glowCalls = new GlowCalls();
   /** The goo's grip, worked out again when the climb changes. */
@@ -334,6 +347,7 @@ export class Story {
     if (!this.link) return;
     this.kai.reset();
     this.frank.reset();
+    this.dee.reset();
     this.link = null;
     this.remote = null;
     this.world?.reset();
@@ -369,6 +383,7 @@ export class Story {
     delete this.progress.glows;
     delete this.progress.eggs;
     delete this.progress.rafts;
+    delete this.progress.pods;
     if (news) sim.message(news, 4);
     this.world?.calm(actOneOver(step));
     this.changed();
@@ -385,6 +400,8 @@ export class Story {
     const step = this.progress.step;
     // Kai waits on the dock by the Sea Pickle on Run the Bay (specs/49-the-tide-things.md#run-the-bay).
     if (id === 'ranger' && step === 'bay') return this.map.bay.kai;
+    // Dee waits on the dock at Schoonmaker Point on The Dive (specs/49-the-tide-things.md#the-dive).
+    if (id === 'mechanic' && step === 'dive') return this.map.dive.dee;
     return step === 'home' || (step === 'done' && this.lingering) ? this.map.gathering[id] : this.map.characters[id];
   }
 
@@ -413,6 +430,7 @@ export class Story {
   away(id: CharacterId) {
     if (id === 'ranger') return this.kaiAway;
     if (id === 'pilot') return this.frank.with || (this.progress.step === 'glow' && (this.frankLink?.taken() ?? false));
+    if (id === 'mechanic') return this.dee.with || (this.progress.step === 'dive' && (this.deeLink?.taken() ?? false));
     return false;
   }
 
@@ -447,6 +465,8 @@ export class Story {
     this.kaiLink?.hold(false);
     this.frank.reset();
     this.frankLink?.hold(false);
+    this.dee.reset();
+    this.deeLink?.hold(false);
     this.world?.reset();
     this.progress = { ...freshProgress(), acorns: this.progress.acorns, found: this.progress.found };
     this.placePickups();
@@ -475,7 +495,7 @@ export class Story {
     const step = this.progress.step;
     if (storyTeller[step] !== id) return false;
     if (step === 'samples') return this.progress.items.goo >= storyRules.samples;
-    if (step === 'glow' || step === 'pools' || step === 'boat') return !this.progress.rallied;
+    if (step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive') return !this.progress.rallied;
     return true;
   }
 
@@ -505,7 +525,7 @@ export class Story {
       this.changed();
     } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
     else if (step === 'sea') this.advance('glow', sim, 'New mission: fly the coast at night with Pilot Frank');
-    else if ((step === 'glow' || step === 'pools' || step === 'boat') && !this.progress.rallied) {
+    else if ((step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive') && !this.progress.rallied) {
       // Frank's briefing starts the night and the watch, Coach Sam's the fight on the beach (specs/49-the-tide-things.md).
       this.progress.rallied = true;
       this.changed();
@@ -534,6 +554,7 @@ export class Story {
   checkpoint(sim: Simulation): { x: number; z: number; yaw: number; text: string } | null {
     const step = this.progress.step;
     if (step === 'bay') return { ...this.map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back out on the bay!' };
+    if (step === 'dive') return { ...this.map.dive.wake, text: diveLines.wake };
     const pools = step === 'pools' && this.progress.rallied === true && this.map.pools.eggs.length > 0;
     if (step !== 'defend' && step !== 'nest' && !pools) return null;
     const fight = step === 'defend' ? this.map.school : step === 'nest' ? this.map.nest : this.map.pools.eggs[0];
@@ -644,9 +665,20 @@ export class Story {
           .sort((u, v) => Math.hypot(u.r.x - a.x, u.r.z - a.z) - Math.hypot(v.r.x - a.x, v.r.z - a.z))[0];
         return { text: `Sink the pod rafts on Richardson Bay · ${sunk.length} / ${rafts.length}`, target: next ? { x: next.r.x, z: next.r.z, label: 'Raft' } : null };
       }
-      case 'dive':
-        // The next phase (specs/49-the-tide-things.md#the-dive-and-whats-next).
-        return { text: 'To be continued: something glows under the water off Fort Baker', target: null };
+      case 'dive': {
+        if (!p.rallied) return { text: 'Talk to Dee on the dock at Schoonmaker Point', target: who('mechanic') };
+        const a = sim.active;
+        const popped = p.pods ?? [];
+        const pods = this.map.dive.pods;
+        const next = pods
+          .map((q, i) => ({ q, i }))
+          .filter(({ i }) => !popped.includes(i))
+          .sort((u, v) => Math.hypot(u.q.x - a.x, u.q.z - a.z) - Math.hypot(v.q.x - a.x, v.q.z - a.z))[0];
+        return { text: `Dive for the pods off Fort Baker · ${popped.length} / ${pods.length}`, target: next ? { x: next.q.x, z: next.q.z, label: 'Pod' } : null };
+      }
+      case 'mother':
+        // The next phase (specs/49-the-tide-things.md#whats-next).
+        return { text: 'To be continued: the Tide Mother is rising', target: null };
     }
   }
 
@@ -680,10 +712,15 @@ export class Story {
         this.progress.rafts = [...(this.progress.rafts ?? []), e.sunk];
         this.changed();
       }
+      if (e.popped !== undefined && this.progress.step === 'dive' && !this.progress.pods?.includes(e.popped)) {
+        this.progress.pods = [...(this.progress.pods ?? []), e.popped];
+        this.changed();
+      }
       this.onChange?.();
     }
     this.stepKai(dt, sim);
     this.stepGlows(dt, sim);
+    this.stepDive(sim);
     this.stepNest(sim);
     const call = this.radio.update(dt, this.progress.step, sim.active, this.map.drives.find((d) => d.step === this.progress.step), sim.notice !== '');
     if (call) sim.message(call, 5);
@@ -761,6 +798,42 @@ export class Story {
         sim.hurt(nestRules.slam.foot);
         if (sim.hero !== 'hangreen') sim.tumble(new V3(slam.x * 8, 4, slam.z * 8), 'flop');
       }
+    }
+  }
+
+  /** The Dive (specs/49-the-tide-things.md#the-dive): Dee rides along in a boat, and calls the spot once you're there. */
+  private stepDive(sim: Simulation) {
+    const p = this.progress;
+    const on = p.step === 'dive' && p.rallied === true;
+    const c = sim.mode === 'passenger' ? undefined : sim.current;
+    const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
+    const at = (e: NonNullable<typeof c>) => e.physics.body.position;
+    const had = this.dee.with;
+    const { joined } = this.dee.step({
+      on,
+      taken: this.deeLink?.taken() ?? false,
+      post: this.map.dive.dee,
+      you: sim.active,
+      // Boats only: she holds the boat.
+      driving: c && c.spec.kind === 'boat' ? { id: c.id, x: at(c).x, z: at(c).z, seats: c.spec.seats - 1, fit: fit(c) } : null,
+      vehicle: (id) => {
+        const e = sim.entry(id);
+        return e ? { x: at(e).x, z: at(e).z, fit: fit(e) } : null;
+      },
+    });
+    // In co-op, two took her at once: the server kept her with the other.
+    if (this.dee.with && this.deeLink?.taken()) this.dee.reset();
+    if (had !== this.dee.with) this.deeLink?.hold(this.dee.with);
+    if (joined) sim.message(diveLines.joined, 4);
+    if (!on) {
+      this.diveTold = false;
+      return;
+    }
+    const a = sim.active;
+    const popped = p.pods ?? [];
+    if (!this.diveTold && this.map.dive.pods.some((q, i) => !popped.includes(i) && Math.hypot(q.x - a.x, q.z - a.z) <= diveRules.spot)) {
+      this.diveTold = true;
+      sim.message(`${this.dee.with ? 'Dee:' : '📻 Dee:'} ${diveLines.spot}`, 6);
     }
   }
 

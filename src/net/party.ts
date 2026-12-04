@@ -3,7 +3,7 @@
 // imports, so Node runs it as is. See specs/31-multiplayer.md#co-op.
 
 /** The story's missions, in order (the same as `stepIds` in src/gameplay/story.ts). */
-export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools', 'boat', 'bay', 'dive'] as const;
+export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools', 'boat', 'bay', 'dive', 'mother'] as const;
 export type PartyStep = (typeof partySteps)[number];
 
 /** Santa's rescue, in order (the same as `santaSteps` in src/gameplay/santa.ts), and how many reindeer. */
@@ -15,11 +15,13 @@ const climbFights = 4;
 /** How many green glows there are on Glow Watch (specs/49-the-tide-things.md#glow-watch). */
 const glowCount = 3;
 /** The missions whose giver's talk starts them: Coach Sam's wave, Frank's watch. */
-const rallySteps: readonly PartyStep[] = ['defend', 'glow', 'pools', 'boat'];
+const rallySteps: readonly PartyStep[] = ['defend', 'glow', 'pools', 'boat', 'dive'];
 /** How many egg clusters there are on Tide Pools (specs/49-the-tide-things.md#tide-pools). */
 const eggCount = 3;
 /** Run the Bay's rafts (specs/49-the-tide-things.md#run-the-bay). */
 const raftCount = 3;
+/** The Dive's pods (specs/49-the-tide-things.md#the-dive). */
+const podCount = 3;
 
 /** Santa's rescue for the party (specs/48-seasons.md#santa): its step, and the reindeer home. Delivery rounds stay each player's. */
 export interface PartySanta {
@@ -48,6 +50,8 @@ export interface PartyProgress {
   eggs?: number[];
   /** Run the Bay: the rafts sunk. */
   rafts?: number[];
+  /** The Dive: the pods popped. */
+  pods?: number[];
   /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
   santa?: PartySanta;
 }
@@ -86,12 +90,13 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     ...mergeSet('glows', 'glow', step, a, b),
     ...mergeSet('eggs', 'pools', step, a, b),
     ...mergeSet('rafts', 'bay', step, a, b),
+    ...mergeSet('pods', 'dive', step, a, b),
     ...(santa ? { santa } : {}),
   };
 }
 
 /** A mission's set (the glows spotted on Glow Watch, the clusters smashed on Tide Pools), from either, on that mission only. */
-function mergeSet<K extends 'glows' | 'eggs' | 'rafts'>(key: K, on: PartyStep, step: PartyStep, a: PartyProgress, b: PartyProgress): Partial<Record<K, number[]>> {
+function mergeSet<K extends 'glows' | 'eggs' | 'rafts' | 'pods'>(key: K, on: PartyStep, step: PartyStep, a: PartyProgress, b: PartyProgress): Partial<Record<K, number[]>> {
   if (step !== on) return {};
   const seen = union(a.step === on ? (a[key] ?? []) : [], b.step === on ? (b[key] ?? []) : []).sort((x, y) => x - y);
   return seen.length ? ({ [key]: seen } as Partial<Record<K, number[]>>) : {};
@@ -136,6 +141,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (p.glows !== undefined && (!Array.isArray(p.glows) || p.glows.length > glowCount || !p.glows.every((c) => count(c, glowCount - 1)))) return null;
   if (p.eggs !== undefined && (!Array.isArray(p.eggs) || p.eggs.length > eggCount || !p.eggs.every((c) => count(c, eggCount - 1)))) return null;
   if (p.rafts !== undefined && (!Array.isArray(p.rafts) || p.rafts.length > raftCount || !p.rafts.every((c) => count(c, raftCount - 1)))) return null;
+  if (p.pods !== undefined && (!Array.isArray(p.pods) || p.pods.length > podCount || !p.pods.every((c) => count(c, podCount - 1)))) return null;
   const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
   if (santa === null) return null;
   return {
@@ -150,6 +156,7 @@ export function parseParty(v: unknown): PartyProgress | null {
     ...(p.step === 'glow' && Array.isArray(p.glows) && p.glows.length ? { glows: union(p.glows as number[], []) } : {}),
     ...(p.step === 'pools' && Array.isArray(p.eggs) && p.eggs.length ? { eggs: union(p.eggs as number[], []) } : {}),
     ...(p.step === 'bay' && Array.isArray(p.rafts) && p.rafts.length ? { rafts: union(p.rafts as number[], []) } : {}),
+    ...(p.step === 'dive' && Array.isArray(p.pods) && p.pods.length ? { pods: union(p.pods as number[], []) } : {}),
     ...(santa ? { santa } : {}),
   };
 }

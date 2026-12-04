@@ -123,4 +123,13 @@ describe("the party's Santa rescue", () => {
     expect(parseParty(at('bay', { rafts: [3] }))).toBeNull();
     expect(parseParty(at('pools', { rafts: [1] }))?.rafts).toBeUndefined();
   });
+
+  it('joins the pods popped on The Dive, and keeps the briefing there (specs/49-the-tide-things.md#the-dive)', () => {
+    expect(mergeProgress(at('dive', { rallied: true }), at('dive')).rallied).toBe(true);
+    expect(mergeProgress(at('dive', { pods: [2] }), at('dive', { pods: [0] })).pods).toEqual([0, 2]);
+    expect(mergeProgress(at('dive', { pods: [0, 1] }), at('mother'))).toEqual(at('mother'));
+    expect(parseParty(at('dive', { pods: [1, 2] }))).toEqual(at('dive', { pods: [1, 2] }));
+    expect(parseParty(at('dive', { pods: [3] }))).toBeNull();
+    expect(parseParty(at('bay', { pods: [1] }))?.pods).toBeUndefined();
+  });
 });

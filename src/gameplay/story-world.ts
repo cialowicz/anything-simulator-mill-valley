@@ -10,6 +10,7 @@ import { nestRules, type NestView } from './nest-fight';
 import { ambushLines, driveRules } from './drives';
 import { eggIndex, TidePools } from './tide-pools';
 import { RunTheBay } from './run-the-bay';
+import { TheDive, type Diver } from './the-dive';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -41,6 +42,8 @@ export interface StoryWorldEvent {
   smashed?: number;
   /** A raft on Run the Bay sunk, by index (specs/49-the-tide-things.md#run-the-bay). */
   sunk?: number;
+  /** A pod on The Dive popped, by index (specs/49-the-tide-things.md#the-dive). */
+  popped?: number;
 }
 
 type Point = { x: number; z: number };
@@ -77,6 +80,8 @@ export class StoryWorld {
   private readonly tide: TidePools;
   /** Run the Bay (specs/49-the-tide-things.md#run-the-bay). */
   private readonly bay: RunTheBay;
+  /** The Dive (specs/49-the-tide-things.md#the-dive). */
+  private readonly dive: TheDive;
   /** Clusters defeated since the last step, by index. */
   private smashed: number[] = [];
 
@@ -86,6 +91,7 @@ export class StoryWorld {
   ) {
     this.tide = new TidePools(map.pools, monsters);
     this.bay = new RunTheBay(map.bay, monsters);
+    this.dive = new TheDive(map.dive);
   }
 
   /** The wave is on, and how many of it are left. */
@@ -122,7 +128,8 @@ export class StoryWorld {
     return true;
   }
 
-  step(dt: number, time: number, players: Point[], progress: Progress): StoryWorldEvent[] {
+  /** `players`: everyone's position, with its height where known (for The Dive's pods). */
+  step(dt: number, time: number, players: Diver[], progress: Progress): StoryWorldEvent[] {
     const out: StoryWorldEvent[] = [];
     this.calm(actOneOver(progress.step));
     this.goo = this.goo.filter((g) => g.expires > time);
@@ -137,6 +144,8 @@ export class StoryWorld {
       this.nest(dt, time, near, players, out);
     } else if (progress.step === 'pools') this.tide.step(dt, near, progress, this.smashed.splice(0), out);
     else if (progress.step === 'bay') this.bay.step(dt, near, progress, out);
+    else if (progress.step === 'dive') this.dive.step(players, progress, out);
+    if (progress.step !== 'dive') this.dive.end();
     if (progress.step !== 'pools') this.tide.end();
     if (progress.step !== 'bay') this.bay.end();
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
@@ -157,6 +166,7 @@ export class StoryWorld {
     this.endClimb();
     this.tide.reset();
     this.bay.reset();
+    this.dive.end();
     this.smashed = [];
     this.goo = [];
     this.calm(false);
