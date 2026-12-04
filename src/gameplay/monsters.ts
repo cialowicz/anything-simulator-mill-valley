@@ -11,8 +11,8 @@ import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type
 import type { WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
-export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer';
-export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer';
+export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer' | 'mother' | 'barnacle';
+export type GroupKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer' | 'mother' | 'barnacle';
 /** `webbed`: held in Webshot's web (specs/37-superheroes.md). */
 export type MonsterState = 'wander' | 'chase' | 'down' | 'webbed' | 'defeated';
 
@@ -58,6 +58,9 @@ export const monsterRules = {
     // The second act's (specs/49-the-tide-things.md#tide-pools): crabs of goo out of the surf, and the egg clusters they guard.
     scuttler: { health: 30, walk: 1.2, run: 4, damage: 4, every: 1, radius: 0.45, height: 0.55, weak: {}, fragile: true, wades: true },
     swimmer: { health: 40, walk: 2, run: 6, damage: 6, every: 2, radius: 0.5, height: 0.6, weak: {}, swims: true },
+    // The Tide Mother and the barnacles on her sides (specs/49-the-tide-things.md#the-tide-mother).
+    mother: { health: 2000, walk: 0, run: 0, damage: 0, every: 99, radius: 7, height: 15, weak: {}, immovable: true, stationary: true },
+    barnacle: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 1.1, height: 2, weak: {}, immovable: true, stationary: true },
     clutch: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 1, weak: { bat: 2 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
   sense: 40,
@@ -183,6 +186,11 @@ export class Monsters {
   /** True inside a safe area (with an optional margin). */
   isSafe(x: number, z: number, margin = 0) {
     return this.options.safe.some((a) => Math.hypot(x - a.x, z - a.z) < a.radius + margin);
+  }
+
+  /** Whether (x, z) is water a swimmer can be in. */
+  isWater(x: number, z: number) {
+    return this.habitat(x, z) === 'water';
   }
 
   /** The sea's level, for what floats or swims. */

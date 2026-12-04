@@ -194,6 +194,56 @@ export function swimmerModel(): MeshData {
   return m;
 }
 
+/**
+ * The Tide Mother (specs/49-the-tide-things.md#the-tide-mother): a hill of dark goo rising about
+ * 15 m out of the water, her origin 1 m under it, facing -z, with kelp ridges down her back and
+ * tentacles out into the water (her eye and the spots along her glow, drawn by `tideMotherGlow`).
+ */
+export function tideMotherModel(): MeshData {
+  const m = new MeshData();
+  const s = 1.5;
+  const skin = { bottom: 0x123d24, top: 0x3f8a4c };
+  m.blob(0, 2.5 * s, 0, 5.2 * s, 8.5 * s, 4.6 * s, skin, 9);
+  m.blob(0, 8.6 * s, -0.6 * s, 3.2 * s, 2.6 * s, 3 * s, skin, 8);
+  // Kelp ridges down her back, and lumps of goo.
+  for (let k = 0; k < 5; k++) m.cylinder([0, (10.4 - k * 1.6) * s, (1.2 + k * 0.7) * s], [0, (11.3 - k * 1.6) * s, (2.4 + k * 0.8) * s], 0.5 * s, 0.05 * s, 4, 0x5d7f2e);
+  for (const [x, y, z, r] of [
+    [-3.4, 4, -2.4, 1.2],
+    [3.2, 5.5, -1.8, 1],
+    [-2.6, 7, 2, 0.9],
+    [3.5, 2.5, 2.2, 1.3],
+  ])
+    m.blob(x * s, y * s, z * s, r * s, r * 0.8 * s, r * s, 0x24583a, 6);
+  // Tentacles, out into the water on each side.
+  for (const side of [-1, 1])
+    for (const z of [-2.5, 0.5, 3]) {
+      m.cylinder([side * 4.2 * s, 2 * s, z * s], [side * 7.5 * s, 0.6 * s, z * 1.4 * s], 0.9 * s, 0.5 * s, 6, 0x1c4a2c);
+      m.cylinder([side * 7.5 * s, 0.6 * s, z * 1.4 * s], [side * 10 * s, -0.4 * s, z * 1.8 * s], 0.5 * s, 0.1 * s, 5, 0x1c4a2c);
+    }
+  // A wide mouth of goo under the eye.
+  m.box(0, 4.6 * s, -4.4 * s, 3.2 * s, 0.5 * s, 0.4 * s, 0x081a10);
+  return m;
+}
+
+/** Her glowing eye, and the spots of light down her back and sides. */
+export function tideMotherGlow(): MeshData {
+  const m = new MeshData();
+  const s = 1.5;
+  const glow = { bottom: 0x7cff5a, top: 0xf0ffb0 };
+  m.blob(0, 7.2 * s, -4.2 * s, 1.7 * s, 1.3 * s, 0.7 * s, glow, 8);
+  for (const [x, y, z, r] of [
+    [0, 10.6, 0.4, 0.45],
+    [0, 9.4, 2.2, 0.4],
+    [0, 7.8, 3.6, 0.4],
+    [-4.4, 4.5, 1.2, 0.35],
+    [4.5, 3.8, 0.4, 0.35],
+    [-3, 8, -1.2, 0.3],
+    [3, 8.4, -1, 0.3],
+  ])
+    m.blob(x * s, y * s, z * s, r * s, r * s, r * s, 0xc8ff8a, 5);
+  return m;
+}
+
 /** An egg cluster on Tide Pools' beach: a dark mound of goo, its eggs drawn glowing by `clutchGlow`. */
 export function clutchModel(): MeshData {
   const m = new MeshData();

@@ -11,6 +11,7 @@ import { ambushLines, driveRules } from './drives';
 import { eggIndex, TidePools } from './tide-pools';
 import { RunTheBay } from './run-the-bay';
 import { TheDive, type Diver } from './the-dive';
+import { TideMother, type MotherView } from './tide-mother';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -44,6 +45,8 @@ export interface StoryWorldEvent {
   sunk?: number;
   /** A pod on The Dive popped, by index (specs/49-the-tide-things.md#the-dive). */
   popped?: number;
+  /** A stage of the Tide Mother won: how many so far (specs/49-the-tide-things.md#the-tide-mother). */
+  stage?: number;
 }
 
 type Point = { x: number; z: number };
@@ -82,6 +85,8 @@ export class StoryWorld {
   private readonly bay: RunTheBay;
   /** The Dive (specs/49-the-tide-things.md#the-dive). */
   private readonly dive: TheDive;
+  /** The Tide Mother (specs/49-the-tide-things.md#the-tide-mother). */
+  private readonly tideMother: TideMother;
   /** Clusters defeated since the last step, by index. */
   private smashed: number[] = [];
 
@@ -92,6 +97,7 @@ export class StoryWorld {
     this.tide = new TidePools(map.pools, monsters);
     this.bay = new RunTheBay(map.bay, monsters);
     this.dive = new TheDive(map.dive);
+    this.tideMother = new TideMother(map.mother, monsters);
   }
 
   /** The wave is on, and how many of it are left. */
@@ -105,6 +111,11 @@ export class StoryWorld {
   nestHealth(): number | null {
     const n = this.nestMonster;
     return n ? Math.max(0, Math.round((n.health / storyWorldRules.nest.health) * 100)) : null;
+  }
+
+  /** How the Tide Mother stands, while she's up (specs/49-the-tide-things.md#the-tide-mother). */
+  mother(): MotherView | null {
+    return this.tideMother.view();
   }
 
   /** The nest fight as it stands, for the devices to draw and feel; null with no nest out. */
@@ -145,6 +156,8 @@ export class StoryWorld {
     } else if (progress.step === 'pools') this.tide.step(dt, near, progress, this.smashed.splice(0), out);
     else if (progress.step === 'bay') this.bay.step(dt, near, progress, out);
     else if (progress.step === 'dive') this.dive.step(players, progress, out);
+    else if (progress.step === 'mother') this.tideMother.step(dt, players, near, progress, out);
+    if (progress.step !== 'mother') this.tideMother.end();
     if (progress.step !== 'dive') this.dive.end();
     if (progress.step !== 'pools') this.tide.end();
     if (progress.step !== 'bay') this.bay.end();
@@ -167,6 +180,7 @@ export class StoryWorld {
     this.tide.reset();
     this.bay.reset();
     this.dive.end();
+    this.tideMother.reset();
     this.smashed = [];
     this.goo = [];
     this.calm(false);

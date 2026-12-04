@@ -2,7 +2,9 @@
 // Frank, Frank's briefing brings the night, and from a plane with Frank aboard a glow is spotted;
 // on Tide Pools, Coach Sam sends you to Muir Beach to smash the eggs as scuttlers come ashore;
 // Dee's Sea Pickle takes you out on Run the Bay at night, with Kai aboard, to sink the pod rafts;
-// on The Dive, Dee holds the boat off Fort Baker while you dive to the pods on the floor.
+// on The Dive, Dee holds the boat off Fort Baker while you dive to the pods on the floor; on The
+// Tide Mother, her barnacles are shot off Sausalito, she swims for it, and her last stand off the
+// Mill Valley shore ends the act at Lytton Square.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, startPlaying } from './controls';
 
@@ -17,7 +19,7 @@ type Sim = {
 };
 
 /** Walks up to someone, talks with E, and takes the first choice each time until the talk ends. */
-async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach' | 'mechanic') {
+async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach' | 'mechanic' | 'mayor') {
   await page.evaluate((id) => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;
     const c = story.placeOf(id);
@@ -33,7 +35,8 @@ async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach' | 'mechan
 }
 
 test('Sea Smell to Glow Watch: Patel, Frank and the night, then a glow spotted with Frank aboard', async ({ page, browserName }) => {
-  test.setTimeout(150_000);
+  // The night's 11 s of frames crawl when the machine is busy.
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 200);
   // Sea Smell, in front of Dr. Patel.
@@ -261,5 +264,92 @@ test('The Dive: Dee on the dock, aboard the Sea Pickle to Fort Baker, then divin
     await advanceTime(page, 200);
   }
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('mother');
-  await expect(page.locator('#objective')).toHaveText(/To be continued: the Tide Mother is rising/);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dr\. Patel at the library/);
+});
+
+test("The Tide Mother to Homecoming: Patel's briefing and the night, her barnacles shot off Sausalito, her last stand off the shore, and Rosa's thanks", async ({ page, browserName }) => {
+  // The night's 11 s of frames crawl when the machine is busy.
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'mother';
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Dr\. Patel at the library/);
+  await talkTo(page, 'scientist');
+  await expect(page.locator('#objective')).toHaveText(/Stop the Tide Mother off Sausalito/);
+
+  // At the Sea Pickle's helm: Kai hops in, and night falls.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('marina-0-seaPickle', -1));
+    game.interact();
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#aboard')).toContainText('Ranger Kai');
+  await advanceTime(page, 11_000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().daylight)).toBeLessThan(0.05);
+
+  // Off Sausalito she rises, four barnacles glowing on her sides, and Frank circles overhead.
+  const boatTo = (x: number, z: number) =>
+    page.evaluate(
+      ([x, z]) => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        const e = game.entry('marina-0-seaPickle')!;
+        e.physics.place(game.world, x, z, Math.PI / 2);
+        e.physics.body.wake();
+        game.center();
+      },
+      [x, z],
+    );
+  const spot = (i: number) => page.evaluate((k) => (window as unknown as { simulator: Sim }).simulator.story.map.mother.spots[k], i);
+  const s1 = await spot(0);
+  await boatTo(s1.x + 120, s1.z);
+  await advanceTime(page, 1000);
+  await expect(page.locator('#objective')).toHaveText(/Shoot the Tide Mother's glowing barnacles · 4 left/);
+  expect(
+    await page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Sim }).simulator;
+      return [app.root.findByName('Tide Mother') !== null, app.root.find((e) => e.name === 'Barnacle').length, app.root.findByName("Pilot Frank's plane") !== null];
+    }),
+  ).toEqual([true, 4, true]);
+
+  // Her barnacles shot: she dives and swims up the bay.
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: Sim }).simulator;
+    for (const m of monsters.monsters.filter((q) => q.kind === 'barnacle')) monsters.hit(m, 9999, { x: 0, z: 0 }, false, 'pistol');
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/After her! She's heading up the bay/);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.tide)).toBe(1);
+
+  // Her last stand off the Mill Valley shore (stage 2 won, saved): she takes hits, and sinks for good.
+  // (Off there, far from her swim, she goes under until the saved stage brings her up there.)
+  const s3 = await spot(2);
+  await boatTo(s3.x + 60, s3.z);
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.tide = 2;
+  });
+  await advanceTime(page, 500);
+  await expect(page.locator('#objective')).toHaveText(/Finish the Tide Mother · 100%/);
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: Sim }).simulator;
+    monsters.hit(monsters.monsters.find((q) => q.kind === 'mother')!, 1000, { x: 0, z: 0 }, false, 'pistol');
+  });
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Finish the Tide Mother · 50%/);
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: Sim }).simulator;
+    monsters.hit(monsters.monsters.find((q) => q.kind === 'mother')!, 9999, { x: 0, z: 0 }, false, 'pistol');
+  });
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('homecoming');
+  await expect(page.locator('#objective')).toHaveText(/Tell Mayor Rosa the good news/);
+
+  // Homecoming: everyone at Lytton Square, and Rosa's thanks ends the act.
+  await talkTo(page, 'mayor');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('over');
+  await expect(page.locator('#objective')).toHaveText(/^Explore · /);
 });

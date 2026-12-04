@@ -1469,7 +1469,7 @@ export class SoundSystem {
   monster(kind: MonsterKind, at: Heard, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
-    if (kind !== 'nest' && kind !== 'pod' && kind !== 'clutch' && this.voice(monsterCall(kind), at, choice)) return;
+    if (kind !== 'nest' && kind !== 'pod' && kind !== 'clutch' && kind !== 'barnacle' && this.voice(monsterCall(kind), at, choice)) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
     const t = ctx.currentTime;

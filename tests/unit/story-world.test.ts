@@ -9,6 +9,7 @@ import { ambushLines, driveRules } from '../../src/gameplay/drives';
 import { poolRules } from '../../src/gameplay/tide-pools';
 import { bayRules } from '../../src/gameplay/run-the-bay';
 import { diveRules } from '../../src/gameplay/the-dive';
+import { motherRules } from '../../src/gameplay/tide-mother';
 
 const map: StoryMap = {
   characters: {
@@ -87,6 +88,26 @@ const map: StoryMap = {
     ],
     dee: { x: -2000, z: 2000, yaw: 0 },
     wake: { x: -2300, z: 2400, yaw: 0 },
+  },
+  // The Tide Mother's three spots down a line of water, the swims between them, and the shore by the last.
+  mother: {
+    spots: [
+      { x: -2500, z: -2500 },
+      { x: -2500, z: -1500 },
+      { x: -2500, z: -500 },
+    ],
+    paths: [
+      [
+        { x: -2500, z: -2500 },
+        { x: -2500, z: -2000 },
+        { x: -2500, z: -1500 },
+      ],
+      [
+        { x: -2500, z: -1500 },
+        { x: -2500, z: -500 },
+      ],
+    ],
+    shore: { x: -2600, z: -300, yaw: 0 },
   },
   discoveries: [],
   acorns: [],
@@ -490,6 +511,139 @@ describe('Tide Pools (specs/49-the-tide-things.md#tide-pools)', () => {
     expect(monsters.monsters.length).toBeGreaterThan(0);
     world.reset();
     expect(monsters.monsters).toHaveLength(0);
+  });
+});
+
+describe('The Tide Mother (specs/49-the-tide-things.md#the-tide-mother)', () => {
+  const fight = (tide = 0, rallied = true): Progress => ({ ...freshProgress(), step: 'mother', ...(rallied ? { rallied: true } : {}), ...(tide ? { tide } : {}) });
+  const [s1, s2, s3] = map.mother.spots;
+  const by = (p: { x: number; z: number }, d: number) => ({ x: p.x + d, z: p.z });
+  /** The bay: water up to z = −400, the shore beyond. */
+  function bay() {
+    const game = testGame({ waterLevel: 0 }, []);
+    const monsters = new Monsters(game.world, (_x, z) => (z < -400 ? 'water' : 'open'), { seed: 4, night: () => false, safe: [], groupsDay: 0, groupsNight: 0 });
+    return { world: new StoryWorld(map, monsters), monsters };
+  }
+  const mother = (monsters: Monsters) => monsters.monsters.find((m) => m.kind === 'mother');
+  const barnacles = (monsters: Monsters) => monsters.monsters.filter((m) => m.kind === 'barnacle' && m.state !== 'defeated');
+  const brood = (monsters: Monsters) => monsters.monsters.filter((m) => (m.kind === 'swimmer' || m.kind === 'scuttler') && m.state !== 'defeated');
+  const pop = (monsters: Monsters, list: ReturnType<typeof barnacles>) => list.forEach((q) => monsters.hit(q, 9999, { x: 0, z: 0 }, false));
+
+  it('rises off Sausalito for whoever is within 1500 m after the briefing, four barnacles on her, and shrugs off hits while they stand', () => {
+    const { world, monsters } = bay();
+    expect(world.step(0.1, 1, [by(s1, 100)], fight(0, false))).toEqual([]);
+    expect(mother(monsters)).toBeUndefined();
+    expect(world.step(0.1, 2, [by(s1, motherRules.appear + 50)], fight())).toEqual([]);
+    expect(mother(monsters)).toBeUndefined();
+    expect(world.step(0.1, 3, [far, by(s1, motherRules.appear - 50)], fight())).toEqual([{ news: 'The Tide Mother rises off Sausalito! Shoot her glowing barnacles!' }]);
+    const m = mother(monsters)!;
+    expect(Math.hypot(m.x - s1.x, m.z - s1.z)).toBeLessThan(1e-6);
+    const b = barnacles(monsters);
+    expect(b).toHaveLength(motherRules.barnacles.count);
+    for (const q of b) {
+      expect(Math.hypot(q.x - m.x, q.z - m.z)).toBeCloseTo(motherRules.barnacles.ring, 6);
+      expect(q.y).toBeGreaterThanOrEqual(motherRules.barnacles.low - 1e-6);
+      expect(q.y).toBeLessThanOrEqual(motherRules.barnacles.high + 1e-6);
+    }
+    monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    world.step(0.1, 4, [by(s1, motherRules.appear - 50)], fight());
+    expect(m.state).not.toBe('defeated');
+    expect(world.mother()).toMatchObject({ stage: 1, barnacles: 4, swimming: false, x: s1.x, z: s1.z, health: 100 });
+    // With nobody within 2500 m she goes back under.
+    world.step(0.1, 5, [far], fight());
+    expect(monsters.monsters).toHaveLength(0);
+    expect(world.mother()).toBeNull();
+  });
+
+  it('dives with the four popped and swims up the bay at 6 m/s to fight with four new, and starts there after a reset with the stage saved', () => {
+    const { world, monsters } = bay();
+    world.step(0.1, 1, [by(s1, 300)], fight());
+    pop(monsters, barnacles(monsters).slice(0, 3));
+    expect(world.step(0.1, 2, [by(s1, 300)], fight())).toContainEqual({ news: 'Barnacles left · 1' });
+    pop(monsters, barnacles(monsters));
+    expect(world.step(0.1, 3, [by(s1, 300)], fight())).toContainEqual({ news: "She's diving! After her, up the bay!", stage: 1 });
+    const m = mother(monsters)!;
+    const start = { x: m.x, z: m.z };
+    world.step(1, 4, [by(s1, 300)], fight(1));
+    expect(Math.hypot(m.x - start.x, m.z - start.z)).toBeCloseTo(motherRules.speed, 5);
+    expect(world.mother()).toMatchObject({ stage: 2, swimming: true, barnacles: 0 });
+    for (let t = 5; t < 400 && world.mother()?.swimming; t++) world.step(1, t, [by(m, 300)], fight(1));
+    expect(Math.hypot(m.x - s2.x, m.z - s2.z)).toBeLessThan(1e-6);
+    expect(barnacles(monsters)).toHaveLength(4);
+    expect(world.mother()).toMatchObject({ stage: 2, swimming: false });
+    world.reset();
+    expect(mother(monsters)).toBeUndefined();
+    world.step(0.1, 500, [by(s2, 300)], fight(1));
+    expect(Math.hypot(mother(monsters)!.x - s2.x, mother(monsters)!.z - s2.z)).toBeLessThan(1e-6);
+    expect(barnacles(monsters)).toHaveLength(4);
+    // The second four sends her on to the shore.
+    pop(monsters, barnacles(monsters));
+    expect(world.step(0.1, 501, [by(s2, 300)], fight(1))).toContainEqual({ news: "She's heading for Mill Valley! Stop her at the shore!", stage: 2 });
+  });
+
+  it('in the last stand takes hits on her 2000 health, and at zero moves the story on as her brood goes', () => {
+    const { world, monsters } = bay();
+    world.step(0.1, 1, [by(s3, 100)], fight(2));
+    const m = mother(monsters)!;
+    expect(Math.hypot(m.x - s3.x, m.z - s3.z)).toBeLessThan(1e-6);
+    expect(barnacles(monsters)).toHaveLength(0);
+    expect(m.health).toBe(motherRules.health);
+    monsters.hit(m, 500, { x: 0, z: 0 }, false);
+    world.step(0.1, 2, [by(s3, 100)], fight(2));
+    expect(world.mother()).toMatchObject({ stage: 3, health: 75, swimming: false });
+    expect(brood(monsters).length).toBeGreaterThan(0);
+    monsters.hit(m, 1500, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 3, [by(s3, 100)], fight(2))).toContainEqual({ news: "The Tide Mother sinks beneath the bay for good! Everyone's gathering at Lytton Square.", advance: 'homecoming' });
+    expect(brood(monsters)).toHaveLength(0);
+  });
+
+  it('sends her brood for whoever is within 250 m: two every 6 s round her, six at most, scuttlers too in the last stand', () => {
+    const { world, monsters } = bay();
+    world.step(0.1, 1, [by(s1, motherRules.brood.near + 50)], fight());
+    expect(brood(monsters)).toHaveLength(0);
+    const news: string[] = [];
+    let t = 2;
+    const run = (seconds: number, at: { x: number; z: number }, progress: Progress) => {
+      for (const end = t + seconds; t < end - 1e-9; t += 0.1) news.push(...world.step(0.1, t, [at], progress).map((e) => e.news));
+    };
+    run(0.1, by(s1, 100), fight());
+    const first = brood(monsters);
+    expect(first).toHaveLength(motherRules.brood.per);
+    expect(news).toContain('Her brood is coming! Watch the water!');
+    for (const q of first) {
+      const d = Math.hypot(q.x - s1.x, q.z - s1.z);
+      expect(d).toBeGreaterThanOrEqual(motherRules.brood.ring[0] - 1e-6);
+      expect(d).toBeLessThanOrEqual(motherRules.brood.ring[1] + 1e-6);
+    }
+    run(motherRules.brood.every, by(s1, 100), fight());
+    expect(brood(monsters)).toHaveLength(motherRules.brood.per * 2);
+    run(60, by(s1, 100), fight());
+    expect(brood(monsters).length).toBeLessThanOrEqual(motherRules.brood.most);
+    expect(brood(monsters).every((q) => q.kind === 'swimmer')).toBe(true);
+    const last = bay();
+    for (let k = 0; k < 200; k++) last.world.step(0.1, k / 10, [by(s3, 100)], fight(2));
+    expect(brood(last.monsters).some((q) => q.kind === 'scuttler')).toBe(true);
+  });
+
+  it('has Frank strafe every 20 s with someone within 600 m: a barnacle, or her in the last stand', () => {
+    const { world, monsters } = bay();
+    const news: string[] = [];
+    let t = 1;
+    const run = (seconds: number, at: { x: number; z: number }, progress: Progress) => {
+      for (const end = t + seconds; t < end - 1e-9; t += 0.1) news.push(...world.step(0.1, t, [at], progress).map((e) => e.news));
+    };
+    const strafe = '📻 Pilot Frank: Strafing run! Keep your heads down!';
+    run(motherRules.frank.every - 0.5, by(s1, 300), fight());
+    expect(news.filter((n) => n === strafe)).toHaveLength(0);
+    run(1, by(s1, 300), fight());
+    expect(news.filter((n) => n === strafe)).toHaveLength(1);
+    expect(barnacles(monsters).map((q) => q.health).sort((a, b) => a - b)).toEqual([150 - motherRules.frank.damage, 150, 150, 150]);
+    // Too far: no run.
+    run(motherRules.frank.every + 1, by(s1, motherRules.frank.near + 100), fight());
+    expect(news.filter((n) => n === strafe)).toHaveLength(1);
+    const last = bay();
+    for (let k = 0; k <= motherRules.frank.every * 10 + 5; k++) last.world.step(0.1, k / 10, [by(s3, 300)], fight(2));
+    expect(mother(last.monsters)!.health).toBe(motherRules.health - motherRules.frank.damage);
   });
 });
 

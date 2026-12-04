@@ -225,11 +225,17 @@ describe('the statuses', () => {
     expect(row('tide').button()).toBe('Continue');
     // Beside Pilot Frank, for his briefing.
     expect(Math.hypot(row('tide').go({ x: 0, z: 0 })!.x - story.map.characters.pilot.x, row('tide').go({ x: 0, z: 0 })!.z - story.map.characters.pilot.z)).toBeLessThan(25);
+    story.progress.step = 'homecoming';
+    expect(row('tide').status()).toBe('Mission 8 of 8 · Homecoming');
+    story.progress.step = 'over';
+    expect(row('tide').status()).toBe('Finished');
+    expect(row('tide').button()).toBeNull();
+    expect(row('tide').go({ x: 0, z: 0 })).toBeNull();
   });
 });
 
 describe('the story’s Continue', () => {
-  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot', boat: 'mechanic', dive: 'mechanic' };
+  const person: Partial<Record<StepId, (typeof characterIds)[number]>> = { meet: 'mayor', report: 'scientist', gear: 'mechanic', defend: 'coach', source: 'ranger', home: 'mayor', sea: 'scientist', glow: 'pilot', boat: 'mechanic', dive: 'mechanic', mother: 'scientist', homecoming: 'mayor' };
 
   it('leads beside the person to talk to, or near a field mission’s goal', () => {
     const { row, story, you } = setUp();

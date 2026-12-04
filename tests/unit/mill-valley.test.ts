@@ -376,6 +376,41 @@ describe('the real Mill Valley map', () => {
     });
   });
 
+  it("lays the Tide Mother's stages along Richardson Bay: off Sausalito, mid-bay and off the Mill Valley shore, with water between them (specs/49-the-tide-things.md#the-tide-mother)", () => {
+    const safe = townSafeAreas(world);
+    const layout = millValleyLayout(world);
+    const { spots, paths, shore } = storyMap(world, layout, garageSpots(world), safe).mother;
+    const depth = (x: number, z: number) => world.waterLevel - world.ground(x, z, world.waterLevel - 1).y;
+    expect(spots).toHaveLength(3);
+    spots.forEach((p, i) => {
+      expect(depth(p.x, p.z), `spot ${i}`).toBeGreaterThanOrEqual(3);
+      expect(safe.every((a) => Math.hypot(p.x - a.x, p.z - a.z) >= a.radius + 200), `spot ${i}`).toBe(true);
+    });
+    const sausalito = layout.places.find((p) => p.name === 'Sausalito')!.place;
+    expect(Math.hypot(spots[0].x - sausalito.x, spots[0].z - sausalito.z)).toBeLessThan(1200);
+    // The last 60–200 m off dry land, and her shore spot on it.
+    let land = Infinity;
+    for (let r = 10; r <= 250 && land === Infinity; r += 5)
+      for (let k = 0; k < 72; k++) if (depth(spots[2].x + Math.cos((k / 72) * Math.PI * 2) * r, spots[2].z + Math.sin((k / 72) * Math.PI * 2) * r) <= 0) land = Math.min(land, r);
+    expect(land).toBeGreaterThanOrEqual(60);
+    expect(land).toBeLessThanOrEqual(200);
+    expect(depth(shore.x, shore.z)).toBeLessThan(0);
+    expect(world.solid(shore.x, shore.z, 0.5, -1e4, 1e4)).toBeFalsy();
+    expect(Math.hypot(shore.x - spots[2].x, shore.z - spots[2].z)).toBeLessThanOrEqual(200);
+    // A swim of water at least 1.5 m deep from each to the next.
+    expect(paths).toHaveLength(2);
+    paths.forEach((path, i) => {
+      expect(path[0]).toEqual(spots[i]);
+      expect(path.at(-1)).toEqual(spots[i + 1]);
+      for (let k = 1; k < path.length; k++) {
+        const a = path[k - 1],
+          b = path[k];
+        const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 10);
+        for (let j = 0; j <= n; j++) expect(depth(a.x + ((b.x - a.x) * j) / n, a.z + ((b.z - a.z) * j) / n), `path ${i} leg ${k}`).toBeGreaterThanOrEqual(1.5);
+      }
+    });
+  });
+
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);

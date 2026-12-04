@@ -4,7 +4,7 @@
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import { monsterRules, type Monster, type Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
-import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel } from '../world/models';
+import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel, tideMotherGlow, tideMotherModel } from '../world/models';
 import { PersonActor } from './actors';
 import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -22,6 +22,9 @@ interface Actor {
   crab?: boolean;
   /** A swimmer, bobbing and leaping. */
   swim?: boolean;
+  /** The Tide Mother, rising and sinking; a barnacle on her side. */
+  mother?: boolean;
+  barnacle?: boolean;
 }
 
 export class MonsterRenderer {
@@ -93,6 +96,21 @@ export class MonsterRenderer {
       this.app.root.addChild(blob);
       return { blob, eyes, scale: 1, time: m.id, crab: true };
     }
+    if (m.kind === 'mother') {
+      // The Tide Mother (specs/49-the-tide-things.md#the-tide-mother): rising out of the bay, her eye always glowing.
+      const blob = meshEntity(this.app.graphicsDevice, 'Tide Mother', this.mesh('tide-mother', tideMotherModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Tide Mother eye', this.mesh('tide-mother-eye', tideMotherGlow), { castShadows: false, receiveShadows: false, material: glowMaterial() });
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: 0, nest: true, mother: true };
+    }
+    if (m.kind === 'barnacle') {
+      const blob = meshEntity(this.app.graphicsDevice, 'Barnacle', this.mesh('pod', podModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Barnacle glow', this.mesh('pod-glow', podGlow), { castShadows: false, receiveShadows: false, material: glowMaterial() });
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 0.9, time: m.id, nest: true, barnacle: true };
+    }
     if (m.kind === 'swimmer') {
       const blob = meshEntity(this.app.graphicsDevice, 'Swimmer', this.mesh('swimmer', swimmerModel));
       const eyes = glow(0.1, 0.16, -0.9);
@@ -145,6 +163,21 @@ export class MonsterRenderer {
         a.blob.setPosition(m.x, m.y + (lying ? 0.6 * fade : 0), m.z);
         a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI + skitter, lying ? 180 : 0);
         a.blob.setLocalScale(fade, fade, fade);
+        continue;
+      }
+      if (a.blob && a.mother) {
+        // Rising out of the bay over 3 s, swaying, and sinking away once beaten.
+        const rise = Math.min(1, a.time / 3);
+        const sink = m.state === 'defeated' ? 1 - fade : 0;
+        a.blob.setPosition(m.x, m.y - 16 * (1 - rise) - 16 * sink + Math.sin(a.time * 0.7) * 0.3, m.z);
+        a.blob.setEulerAngles(Math.sin(a.time * 0.5) * 2, (m.yaw * 180) / Math.PI, Math.cos(a.time * 0.6) * 2);
+        continue;
+      }
+      if (a.blob && a.barnacle) {
+        // Its glow at the barnacle's middle; shrinking away once popped.
+        const s = a.scale * fade * (1 + Math.sin(a.time * 2.2) * 0.06);
+        a.blob.setPosition(m.x, m.y + 1 - 1.35 * a.scale, m.z);
+        a.blob.setLocalScale(s, s, s);
         continue;
       }
       if (a.blob && a.swim) {

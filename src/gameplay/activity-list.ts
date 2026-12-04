@@ -270,16 +270,19 @@ export function activityList({ world, layout, activities, story, objective, plan
     go: () => (actOneOver(story.progress.step) ? null : continueTo()),
   };
 
+  /** In the second act, and not yet finished. */
+  const tideOn = () => story.progress.step !== 'over' && actTwoSteps.includes(story.progress.step as (typeof actTwoSteps)[number]);
   // The second act, once the first is over (specs/49-the-tide-things.md#the-journal-and-the-activities-tab).
   const tideRow: ActivityRow = {
     id: 'tide',
     name: 'The Tide Things',
     status: () => {
+      if (story.progress.step === 'over') return 'Finished';
       const i = actTwoSteps.indexOf(story.progress.step as (typeof actTwoSteps)[number]);
       return i < 0 ? 'After The Night Things' : `Mission ${i + 1} of ${actTwoMissions} · ${missionTitles[story.progress.step]}`;
     },
-    button: () => (actTwoSteps.includes(story.progress.step as (typeof actTwoSteps)[number]) && objective() ? 'Continue' : null),
-    go: () => (actTwoSteps.includes(story.progress.step as (typeof actTwoSteps)[number]) ? continueTo() : null),
+    button: () => (tideOn() && objective() ? 'Continue' : null),
+    go: () => (tideOn() ? continueTo() : null),
   };
 
   const giverStatus: Record<GiverId, () => string> = {

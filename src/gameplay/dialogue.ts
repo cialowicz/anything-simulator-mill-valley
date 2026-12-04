@@ -206,6 +206,33 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
         { text: 'Hop over the side and hold C to dive. Swim right into a pod to pop it. And come up for air before your breath runs out! The bar shows how much you have left.' },
         { text: "Bring a boat by and I'll hop in. Follow the green glow on the water: that's the spot." },
       ];
+    case 'scientist:mother':
+      return [
+        { text: `${n}, I've worked it out. The goo, the eggs, the rafts, the pods: they all came from one creature. A mother.` },
+        { text: 'The Tide Mother. She lives out past the Golden Gate, and everything we fought was one of her children.' },
+        {
+          text: "That glow you popped off Fort Baker woke her. She's coming into the bay tonight.",
+          choices: [
+            { label: 'How do we stop her?', next: 3 },
+            { label: 'Who is helping?', next: 4 },
+          ],
+        },
+        { text: 'Look for the glowing barnacles on her sides. They protect her. Pop them all, and she has to dive and run.' },
+        { text: "Everyone! Kai is waiting on the dock by the Sea Pickle, and Frank will fly cover from above. Dee says don't scratch the paint." },
+        { text: "She'll rise off Sausalito. Take the Sea Pickle, and good luck. The whole town is counting on you." },
+      ];
+    case 'mayor:homecoming':
+      // Everyone's gathered at Lytton Square again (specs/49-the-tide-things.md#homecoming).
+      return [
+        { text: `${n}! You did it again! The whole town watched from the shore. She's really gone?` },
+        { who: 'ranger', text: 'Gone for good. I saw her sink from the Sea Pickle. The water was glowing green for a whole minute, then nothing.' },
+        { who: 'pilot', text: 'From up top it looked like the whole bay sighed. Best strafing run of my life, too.' },
+        { who: 'mechanic', text: "The Sea Pickle stays at Schoonmaker Point, for good. She's yours whenever you want her. Not a scratch on her. Well, a few." },
+        { who: 'coach', text: 'The kids want to go back to Muir Beach now. This time, just for the tide pools!' },
+        { who: 'scientist', text: 'The water tests are clean. No goo, no glow. Just sea water, and some very confused crabs.' },
+        { text: "Tonight, the people of Sausalito are floating lanterns across the bay, to say thank you. Look for them after dark." },
+        { text: "And I've had the Golden Pickle's plaque redone. Two adventures now. The bay is safe, thanks to you!" },
+      ];
     case 'pilot:sea':
       return say("Dr. Patel's looking for you at the library. Something about that goo!", "Funny thing: I keep seeing green lights out on the coast at night.");
     default:
@@ -255,29 +282,41 @@ function actTwoIdle(id: CharacterId, step: StepId, name: string): Line[] {
   const watching = step === 'glow';
   const beach = step === 'pools';
   const bay = step === 'boat' || step === 'bay';
+  // The finale won: gathered at the square, and after (specs/49-the-tide-things.md#homecoming).
+  const done = step === 'homecoming' || step === 'over';
   switch (id) {
     case 'mayor':
+      if (step === 'mother') return say(`${name}! Everyone's watching the bay tonight. Be careful out there!`);
+      if (done) return say(`${name}! The lanterns on the bay are beautiful at night. Go and see them!`);
       return say(`${name}! The Golden Pickle is a big hit with the tourists. But Dr. Patel looks worried.`);
     case 'scientist':
+      if (step === 'mother') return say('Pop her barnacles first! While they glow, nothing can hurt her.');
+      if (done) return say('Not a drop of goo left in the whole bay. I checked twice. For science.');
       if (watching) return say('Frank knows the coast better than anyone. Fly with him and find those green lights!');
       return say('Green glowing eggs on a beach... I need to see those under the microscope. Carefully.');
     case 'mechanic':
       if (bay) return say('The Sea Pickle is waiting at Schoonmaker Point. Go get those rafts!', 'Need a repair? Drive onto any garage pad in town and stop.');
       if (step === 'dive') return say("Fort Baker, Horseshoe Cove. Bring a boat by and I'll hold her while you dive.");
-      if (step === 'mother') return say('Something huge out past the Golden Gate? The Sea Pickle is gassed up and ready.');
+      if (step === 'mother') return say('The Sea Pickle is gassed up and ready at Schoonmaker Point. Go get her!');
+      if (done) return say('The Sea Pickle is all yours now. Take her out any time!', 'Need a repair? Drive onto any garage pad in town and stop.');
       return say("Heard there's trouble at sea. I've been thinking about boats. Big ones. With guns.", 'Need a repair? Drive onto any garage pad in town and stop.');
     case 'coach':
       if (beach) return say('Smash those eggs at Muir Beach! The kids drew me a map, but you know the way.');
+      if (step === 'mother') return say("The kids are all at the shore with flashlights. Go get her, champ!");
+      if (done) return say('Field trip to Muir Beach next week. For the tide pools, this time!');
       if (step === 'sea' || watching) return say("The kids are on a field trip to the beach tomorrow. I hope it's not a slimy one!");
       return say('The kids want to go back to Muir Beach. Not a chance, until the sea is safe!');
     case 'ranger':
       if (beach) return say(`Eggs on the beach? Pick me up in something with a free seat, ${name}. I'll ride shotgun!`);
-      if (step === 'bay') return say(`Ready when you are, ${name}. Bring the Sea Pickle round and I'll hop in.`);
+      if (step === 'bay' || step === 'mother') return say(`Ready when you are, ${name}. Bring the Sea Pickle round and I'll hop in.`);
+      if (done) return say(`The mountain's quiet and so is the bay, ${name}. Just how I like it.`);
       return say(`The mountain's quiet, ${name}. It's the coast I'm watching now.`);
     case 'pilot':
       if (watching) return say('Take any plane with a free seat and come get me!');
       if (beach) return say("Coach Sam's kids found something on Muir Beach, right where I saw the first glow.");
       if (step === 'sea') return say('Funny thing: I keep seeing green lights out on the coast at night.');
+      if (step === 'mother') return say("I'll be up over her the whole time. Watch for my strafing runs!");
+      if (done) return say('No more green lights on the coast. Just the lanterns on the bay. Lovely from up top.');
       return say("Muir Beach, Stinson, Bolinas... I'll be watching the coast every night now.");
   }
 }
@@ -311,5 +350,7 @@ export const storyTeller: Record<StepId, CharacterId | null> = {
   boat: 'mechanic',
   bay: null,
   dive: 'mechanic',
-  mother: null,
+  mother: 'scientist',
+  homecoming: 'mayor',
+  over: null,
 };

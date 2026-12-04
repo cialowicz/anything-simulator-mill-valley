@@ -6,10 +6,12 @@ import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { actOneOver, characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import { slicks, standing } from '../gameplay/climb';
 import { diveRules } from '../gameplay/the-dive';
+import { motherRules } from '../gameplay/tide-mother';
+import { specs } from '../gameplay/vehicles';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
-import { personModel, podGlow, podModel, type PersonLook } from '../world/models';
+import { personModel, planeModel, podGlow, podModel, type PersonLook } from '../world/models';
 import { PersonActor } from './actors';
 import { bulbGlowMaterial, glowMaterial, meshEntity, toMesh } from './meshes';
 
@@ -272,6 +274,8 @@ export class StoryRenderer {
   players: () => { x: number; y: number; z: number }[] = () => [];
   /** Who the hero is talking with. */
   talking: () => CharacterId | null = () => null;
+  /** Whether it's dark out: the lanterns on the bay show only then. */
+  night: () => boolean = () => false;
   private items = new Map<number, Entity>();
   private meshes = new Map<string, Mesh>();
   private beacon: Entity;
@@ -294,6 +298,10 @@ export class StoryRenderer {
   /** The Dive's pods on the bay floor, and the column of light over them (specs/49-the-tide-things.md#the-dive). */
   private divePods: (Entity | null)[] = [];
   private diveBeam: Entity | null = null;
+  /** Pilot Frank's plane, circling over the Tide Mother (specs/49-the-tide-things.md#the-tide-mother). */
+  private frankPlane: Entity | null = null;
+  /** Sausalito's thank-you lanterns on Richardson Bay at night, after the second act (specs/49-the-tide-things.md#homecoming). */
+  private lanterns: Entity | null = null;
 
   constructor(
     private readonly app: AppBase,
@@ -476,6 +484,44 @@ export class StoryRenderer {
     }
   }
 
+  /** Frank's plane circles high over the Tide Mother while she's up. */
+  private frank(near: (q: { x: number; z: number }, range: number) => boolean) {
+    const v = this.story.motherView();
+    const show = v !== null && near(v, 3000);
+    if (show && !this.frankPlane) {
+      this.frankPlane = meshEntity(this.app.graphicsDevice, "Pilot Frank's plane", this.mesh('frank-plane', () => planeModel(specs.plane as Parameters<typeof planeModel>[0]).body));
+      this.app.root.addChild(this.frankPlane);
+    } else if (!show && this.frankPlane) {
+      this.frankPlane.destroy();
+      this.frankPlane = null;
+    }
+    if (!this.frankPlane || !v) return;
+    const { circle, height } = motherRules.frank;
+    // Round her once a minute or so, banked into the turn; nose along the circle (models face -z).
+    const a = (this.time * 55) / circle;
+    this.frankPlane.setPosition(v.x + Math.cos(a) * circle, this.world.waterLevel + height, v.z + Math.sin(a) * circle);
+    this.frankPlane.setEulerAngles(0, (-a * 180) / Math.PI, 0);
+    this.frankPlane.rotateLocal(0, 0, 25);
+  }
+
+  /** The lanterns, floating out across the bay after dark once the second act is over. */
+  private lanternsOut(near: (q: { x: number; z: number }, range: number) => boolean) {
+    const spots = this.story.map.mother.spots;
+    const show = this.story.progress.step === 'over' && this.night() && spots.some((q) => near(q, 6000));
+    if (show && !this.lanterns) {
+      this.lanterns = meshEntity(this.app.graphicsDevice, 'Bay lanterns', this.mesh('bay-lanterns', () => lanternsModel(this.story.map.mother.spots, this.world)), {
+        castShadows: false,
+        receiveShadows: false,
+        material: bulbGlowMaterial(),
+      });
+      this.app.root.addChild(this.lanterns);
+    } else if (!show && this.lanterns) {
+      this.lanterns.destroy();
+      this.lanterns = null;
+    }
+    if (this.lanterns) this.lanterns.setPosition(Math.sin(this.time * 0.05) * 3, Math.sin(this.time * 0.8) * 0.05, Math.cos(this.time * 0.04) * 3);
+  }
+
   /** Run the Bay's rafts not yet sunk, bobbing on the water. */
   private bay(near: (q: { x: number; z: number }, range: number) => boolean) {
     const p = this.story.progress;
@@ -552,6 +598,8 @@ export class StoryRenderer {
     this.coast(near, camera);
     this.bay(near);
     this.dive(near, camera);
+    this.frank(near);
+    this.lanternsOut(near);
     for (const id of characterIds) {
       // At their place, or gathered round Rosa for the ending.
       const c = this.story.placeOf(id);
@@ -622,7 +670,8 @@ export class StoryRenderer {
     // Under something in the air (a challenge's ring), it rises only to its `top`.
     const y = target ? this.world.ground(target.x, target.z, 1e4).y : 0;
     const height = target?.top === undefined ? beaconHeight : target.top - y;
-    const show = target !== null && !near(target, 30) && target.label !== 'Glow' && height > 1;
+    // She's big and bright enough to see from 250 m.
+    const show = target !== null && !near(target, target.label === 'Tide Mother' ? 250 : 30) && target.label !== 'Glow' && height > 1;
     this.beacon.enabled = show;
     if (show) {
       this.beacon.setPosition(target!.x, y, target!.z);
@@ -630,4 +679,28 @@ export class StoryRenderer {
       this.beacon.setLocalScale(pulse, height / beaconHeight, pulse);
     }
   }
+}
+
+/**
+ * Forty paper lanterns in two drifts, where the Tide Mother rose off Sausalito and where she fell
+ * off the Mill Valley shore: each a warm glowing lantern on the water, scattered within 120 m
+ * (seeded, so the same on every device), none on land.
+ */
+function lanternsModel(spots: { x: number; z: number }[], world: PhysicsWorld) {
+  const m = new MeshData();
+  const drifts = [spots[0], spots[spots.length - 1]].filter(Boolean);
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 40 && drifts.length; i++) {
+    const c = drifts[i % drifts.length];
+    const a = random() * Math.PI * 2,
+      r = 15 + Math.sqrt(random()) * 105;
+    const x = c.x + Math.cos(a) * r,
+      z = c.z + Math.sin(a) * r;
+    if (world.ground(x, z, world.waterLevel - 1).y > world.waterLevel - 0.5) continue;
+    const y = world.waterLevel + 0.1;
+    const warm = random() < 0.5 ? 0xffb347 : 0xffd27a;
+    m.box(x, y + 0.6, z, 0.9, 1.2, 0.9, { bottom: warm, top: 0xfff1c4 }, [0.75, 0.75]);
+  }
+  return m;
 }
