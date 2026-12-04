@@ -99,6 +99,28 @@ describe('getting out at speed', () => {
     expect(game.health).toBe(100);
   });
 
+  it('sets the parking brake stepping out of a car rolling slowly, so it stays put on a hill', () => {
+    for (const slope of [0, 0.15, 0.3])
+      for (const speed of [0, 1, 3]) {
+        const game = testGame({ slope });
+        game.resume();
+        game.interact();
+        const car = game.entry('maluch')!.physics;
+        car.body.wake();
+        // Rolling downhill (+z), not quite stopped.
+        car.body.velocity = new V3(0, 0, speed);
+        hold(game, [], 0.05);
+        game.interact();
+        expect(game.mode, `slope ${slope}, ${speed} m/s`).toBe('foot');
+        expect(game.walker.tumble).toBeNull();
+        const left = car.body.position.clone();
+        hold(game, [], 6);
+        // Stopped within a couple of meters and held there.
+        expect(car.body.position.sub(left).length(), `slope ${slope}, ${speed} m/s`).toBeLessThan(2);
+        expect(Math.abs(car.speed), `slope ${slope}, ${speed} m/s`).toBeLessThan(0.05);
+      }
+  });
+
   it('ragdolls at 8 m/s, then gets up and walks again while the car coasts on', () => {
     const game = testGame();
     inMaluch(game, 8);

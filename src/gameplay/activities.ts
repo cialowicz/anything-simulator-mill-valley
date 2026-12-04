@@ -550,6 +550,32 @@ export class Activities {
   // -------------------------------------------------------------------------------------
   // Starting and stopping
 
+  /** What's running, named for asking before it ends ("End the pizza shift?"); null if nothing. */
+  runningName(): string | null {
+    const r = this.running;
+    if (!r) return null;
+    switch (r.kind) {
+      case 'trial':
+        return this.map.trials[r.trial].name;
+      case 'challenge':
+        return this.map.courses[r.course].name;
+      case 'dog':
+        return 'the search for Biscuit';
+      case 'pizza':
+        return 'the pizza shift';
+      case 'fare':
+        return r.job === 'taxi' ? 'the taxi shift' : 'the ambulance shift';
+      case 'tour':
+        return 'the floatplane tours';
+      case 'drop':
+        return 'the supply drops';
+      case 'fire':
+        return 'the firefighting shift';
+      case 'mission':
+        return `the ${missionNames[r.id].toLowerCase()}`;
+    }
+  }
+
   /** Quits whatever is running. */
   quit(host: ActivityHost, why = 'Activity ended') {
     if (!this.running) return;

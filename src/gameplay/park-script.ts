@@ -80,12 +80,14 @@ export const scenes = {
     lines: [
       founder('Triceratops Flats! Three horns and a frill. Don’t crowd them; they hate surprises.'),
       scientist('Look at the size of that frill. I’m not crying. It’s the wind.'),
+      founder('Next stop: Brachiosaur Valley! Just follow the arrows on the road.'),
     ],
   },
   brachioStop: {
     lines: [
       founder('Brachiosaur Valley, our gentle giants! At the fence, press E to offer them lunch.'),
       scientist('Twelve meters tall. They move like slow buildings.'),
+      founder('Last stop after this: Stegosaur Ridge, up the road!'),
     ],
   },
   stegoStop: { lines: [founder('Stegosaur Ridge! Those plates are for... well, they’re very handsome...')] },

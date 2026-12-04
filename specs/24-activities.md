@@ -7,10 +7,19 @@ Things to do around Mill Valley besides the story, any time and as often as you 
 ## Starting and stopping
 
 - Only one activity runs at a time, and its objective replaces the story's in the HUD, the gold beacon and the minimap star. The story keeps going underneath, and its objective comes back when the activity ends.
-- **X** quits the running activity. **R** races the last time trial again (see Racing again).
+- **X** twice ends the running activity (see [Ending early](#ending-early)). **R** races the last time trial again (see Racing again).
 - The minimap shows a checkered flag at each time trial's start, a camera at each photo spot (gray once photographed), and a blue dot for Maya and Chef Gio.
 - Maya and Chef Gio stand at their places with a blue **?** over them while they have something for you. They talk with **E** like the story's people.
 - The journal (**J**) lists your medals and best times, Biscuit rescues, deliveries, and a photo album.
+
+## Ending early
+
+Anything running can be ended on purpose, and is never ended by surprise. That covers an activity or job (a time trial, a flight or speedboat challenge, a shift for Gio, Lou, Dana, Chief Ruiz, Captain Vanessa or Jo, a police mission, the search for Biscuit), [Blackout, the island story](45-mesozoic-mountain.md#the-story-blackout), and winter's plow runs, ski runs and rounds of presents. The main story's missions aren't ended this way: they're where the story stands.
+
+- **X** asks first: *Press X again to end the pizza shift* (on a touch screen, *Tap End again*, from the **End activity** button). A second press within 4 s ends it, and the HUD says *Ended the pizza shift*.
+- **The pause menu** shows an **End the pizza shift** button under Resume while something runs. It asks in a dialog (*End the pizza shift?*) before ending it.
+- **Fast travel** (the Travel tab, or a button on the [Activities tab](46-activities-tab.md#going-there)) while something runs asks first: *Fast travel ends the island story. End it and go?* Cancel keeps it running and stays in the menu; OK ends it and goes. Where fast travel isn't allowed, nothing is asked or ended, and you're told why.
+- Ending the island story this way puts the park back and leaves its people behind on the island.
 
 ## Time trials
 
@@ -25,7 +34,7 @@ Four routes follow real roads. Each is built from the edges with its road's name
 
 - **Starting.** Drive into the start gate in any car, truck or bike and stop: within 8 m, under 1.5 m/s, for one second. You must have come from at least 20 m away, so a car parked in a gate doesn't start a trial. A 3-2-1 countdown follows, then the clock runs. A car waits by each start gate ([Activities tab](46-activities-tab.md#where-you-land)).
 - **Checkpoints.** Gates stand every 250 m along the route and at the finish. You must pass each one in order, within the road's half-width plus 6 m. Only the next gate and the start gates are drawn, and only drawn gates are solid: their legs, the ballast blocks at their feet, and the banner hanging 3.7 m up. The air race's gates on the Old Railroad Grade are always solid.
-- **Quitting.** Getting out, flying, going 60 s without reaching the next gate, or pressing **X** abandons the run.
+- **Quitting.** Getting out, flying, or going 60 s without reaching the next gate abandons the run; so does [ending it](#ending-early) with **X** twice.
 - **Medals.** A reference time comes from driving the route at its limits. Speed is capped by the bends, at most √(6 m/s² × radius), and by the road: 28 m/s paved, 16 m/s dirt. A forward pass accelerates at 3.5 m/s², and a backward pass brakes at 6 m/s². Gold is within 115% of the reference, silver within 140%, bronze within 175%.
 - **Records.** Your best time and best medal per trial are saved, along with the checkpoint times (splits) of your best run. A finish shows your time, the medal, and how it compares with your record: "New record, 1.2 s faster!" or "0.8 s off your best".
 - **Splits.** Once a trial has a saved best run, each checkpoint shows how you compare with that run at the same gate: "Checkpoint 3 / 10 · 0:42.1 · 1.2 s ahead of your best", "0.4 s behind your best", or "level with your best" within 0.05 s. The latest split stays on the objective line until the next checkpoint. A record saved before splits existed shows none until you set a new best.
@@ -70,4 +79,5 @@ Progress is saved under `anything-simulator.activities.v1` and photos under `any
 | Deliveries | Talking to Chef Gio starts a shift. Order targets are houses 400–1800 m away, at the curb. Delivering early gives 3 stars, and time running out ends the shift. |
 | Photos | Every spot has a subject in line of sight. P near a spot facing the subject takes the photo, and facing away gives a hint. |
 | Saving | Saved progress loads back. Bad data (unknown trial, a negative time, a fractional count, an unknown photo) is dropped without losing the rest. |
-| In the browser | The e2e test drives a time trial to its first checkpoint, presses R to race again from the start gate, sees a split against a saved best, finds Biscuit and brings him home, delivers a pizza, and takes a photo, checking the HUD and journal along the way. |
+| Ending early (`mission-end.test.ts`, `activities.test.ts`) | X asks, and a second X within 4 s ends it; later, or about something else, it asks again. The first thing running is the one ended. A time trial is named by its name, Gio's shift as the pizza shift, and nothing running has no name. |
+| In the browser | The e2e test drives a time trial to its first checkpoint, presses R to race again from the start gate, sees a split against a saved best, presses X once to be asked and again to end it, finds Biscuit and brings him home, delivers a pizza, ends the shift from the pause menu's End button (answering its dialog), and takes a photo, checking the HUD and journal along the way. |

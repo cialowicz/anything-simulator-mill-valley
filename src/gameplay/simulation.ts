@@ -97,6 +97,8 @@ const flightMargin = { warn: 2000, crash: 3000 };
 /** Hiding in Mesozoic Mountain's shelters (specs/45-mesozoic-mountain.md#shelters), m. */
 export const shelterRules = { door: 2.4, reach: 2.2, tower: 2.8, deck: 5.2 };
 
+/** Getting out of a moving vehicle: up to `stepOut` m/s you step out (and set a car's parking brake); faster, you tumble and it coasts on. */
+export const exitRules = { stepOut: 4 };
 export const healthRules = { max: 100, regenDelay: 5, regenRate: 1.5, grace: 1.5, knockout: 3 };
 /** Creeping's speed, m/s. */
 export const creepSpeed = 1.5;
@@ -1480,14 +1482,15 @@ export class Simulation {
       const floor = this.world.ground(exit.x, exit.z, exit.y + 1).y;
       // Out into the water at the door's depth, or onto the ground.
       this.placeWalker({ x: exit.x, z: exit.z, y: wet ? Math.max(floor, Math.min(exit.y - 0.8, this.surfaceAt(exit.x, exit.z) - 1.25)) : floor, yaw: b.yaw }, { swimming: wet });
-      if (p instanceof Car && moving > 0.5) {
-        // Nobody at the wheel: the car coasts on.
+      // Stepping out of a car still rolling slowly, you set the parking brake, so it stays put on a
+      // hill (specs/08-player-and-carjacking.md#getting-out-at-speed); bailing out, it coasts on.
+      if (p instanceof Car && moving > exitRules.stepOut) {
         p.driven = false;
         p.controls = { throttle: 0, brake: 0.02, steer: 0, handbrake: false };
       } else this.park(p);
       this.mode = 'foot';
       this.center();
-      if (moving > 4) {
+      if (moving > exitRules.stepOut) {
         const out = b.right.scale(exit.side * 1.5);
         this.tumble(velocity.add(out).add(new V3(0, 1.5, 0)));
         this.hurt(0.45 * (moving - 4) ** 2);
@@ -1611,7 +1614,7 @@ export class Simulation {
     const side = seatPoints(spec)[p.seat][0] < 0 ? -1 : 1;
     this.leaveRide('', this.seatDoor(ride, p.seat));
     const moving = Math.hypot(ride.velocity.x, ride.velocity.z);
-    if (moving > 4) {
+    if (moving > exitRules.stepOut) {
       const out = ride.orientation.rotate(new V3(side * 1.5, 0, 0));
       this.tumble(ride.velocity.add(out).add(new V3(0, 1.5, 0)));
       this.hurt(0.45 * (moving - 4) ** 2);
@@ -1923,19 +1926,29 @@ export class Simulation {
     return true;
   }
 
+  /** Why fast travel isn't allowed now ('' with nothing to say, knocked out), or null if it is. */
+  travelBlocked(): string | null {
+    if (this.inMatch) return 'Not during a match';
+    if (this.wanted?.jailed) return 'Not from in here';
+    if (this.wanted && this.wanted.state !== 'clear') return 'Not with the police after you';
+    if (this.knockedOut > 0) return '';
+    if (this.grabbed) return 'Not while you’re being held';
+    // Mid-way into or out of the C-130's hold: let the car finish rolling first.
+    if (this.transfer) return 'Wait a moment';
+    return null;
+  }
+
   /**
    * Fast travel: on foot to `place`. From a vehicle (or a friend's seat) you're popped out
    * first, leaving it parked where it is; an airplane in flight flies on empty, as after a bail-out.
    * False, with why, if you can't go.
    */
   travel(place: { x: number; z: number; yaw: number }) {
-    if (this.inMatch) return this.message('Not during a match'), false;
-    if (this.wanted?.jailed) return this.message('Not from in here'), false;
-    if (this.wanted && this.wanted.state !== 'clear') return this.message('Not with the police after you'), false;
-    if (this.knockedOut > 0) return false;
-    if (this.grabbed) return this.message('Not while you’re being held'), false;
-    // Mid-way into or out of the C-130's hold: let the car finish rolling first.
-    if (this.transfer) return this.message('Wait a moment'), false;
+    const no = this.travelBlocked();
+    if (no !== null) {
+      if (no) this.message(no);
+      return false;
+    }
     const e = this.current;
     const p = e?.physics;
     if (e && p instanceof Plane && p.airborne && !p.crashed)

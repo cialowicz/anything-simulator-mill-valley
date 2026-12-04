@@ -37,6 +37,7 @@ import { follow, Guard, officerRules, parkRiders, type Follower } from '../gamep
 import { V3 } from '../physics/math';
 import { ParkExtras, extraSpots, guide } from '../gameplay/park-extras';
 import { saveKeys } from '../gameplay/saves';
+import type { Running } from '../gameplay/mission-end';
 
 /** What the game says as the story reaches each part. */
 /** A thrown flare burns this long, s (specs/45-mesozoic-mountain.md#the-round-up). */
@@ -80,7 +81,6 @@ export class ParkScene {
   /** The story's stage last frame, for its news. */
   private stage = 'off';
   private shared = false;
-  private quitAsked = -Infinity;
   /** The flare you last threw, burning where it landed until then. */
   private flare: { x: number; z: number; until: number } | null = null;
   /** The pen whose fence you were last told about, and when; and the strays out last frame. */
@@ -255,17 +255,16 @@ export class ParkScene {
     return species !== null;
   }
 
-  /** X: ends the story, asked twice. False if it isn't running. */
-  quit(): boolean {
-    if (!this.on) return false;
-    if (this.time - this.quitAsked > 4) {
-      this.quitAsked = this.time;
-      this.sim.message('Press X again to end the island story', 3);
-      return true;
-    }
-    if (this.shared) this.link.use(parkStoryRules.quit);
-    else this.story.quit();
-    return true;
+  /** The story while it runs, to end once asked (gameplay/mission-end.ts). */
+  running(): Running | null {
+    if (!this.on) return null;
+    return {
+      name: 'the island story',
+      end: () => {
+        if (this.shared) this.link.use(parkStoryRules.quit);
+        else this.story.quit();
+      },
+    };
   }
 
   /** For the Activities tab (gameplay/activity-list.ts). */
@@ -450,15 +449,19 @@ export class ParkScene {
     Object.assign(this.hiker, { x: v.x, z: v.z, speed });
     if (speed > 0.1) this.hiker.yaw = Math.atan2(-(v.x - before.x), -(v.z - before.z));
     turnTo(this.hiker);
-    if (following) follow(this.officer, { ...this.hiker, yaw: this.hiker.yaw }, 1.2, 0.2, dt, riding);
+    // With you (not left waiting far behind), they ride in your vehicle or shelter in your hut.
+    const withMe = this.extras.withYou(at);
+    const aboard = riding && withMe;
+    if (following) follow(this.officer, { ...this.hiker, yaw: this.hiker.yaw }, 1.2, 0.2, dt, aboard);
     else Object.assign(this.officer, { x: v.x + 1.4, z: v.z, speed: 0 });
-    const away = (following && (riding || hidden)) || !near(v, 250);
+    const away = (withMe && (riding || hidden)) || !near(v, 250);
     // In the shared town Officer Brooks darts only for the one she's with.
-    const aim = this.cover(dt, riding, at, away, shared && guide !== 'mine', guide === 'mine');
-    if (guide === 'mine' && !(riding || hidden)) sent.push(member(2, this.hiker), member(1, this.officer, aim));
+    const aim = this.cover(dt, aboard, at, away, shared && guide !== 'mine', guide === 'mine');
+    if (guide === 'mine' && !((riding || hidden) && withMe)) sent.push(member(2, this.hiker), member(1, this.officer, aim));
     if (away) {
+      // Riding with you, she's in the car too: not left standing where she climbed in.
       this.people.hide('hiker');
-      if (!(following && riding)) this.people.hide('officer');
+      this.people.hide('officer');
       return;
     }
     // Waving you over while stranded.
@@ -582,7 +585,7 @@ export class ParkScene {
 
   /** Who of the park's people ride with you. */
   passengers() {
-    return this.sim.mode === 'foot' ? [] : parkRiders(this.on, this.extras.visitorState === 'following');
+    return this.sim.mode === 'foot' ? [] : parkRiders(this.on, this.extras.withYou(this.sim.active));
   }
 
   /** The line being said, for the HUD's caption. */

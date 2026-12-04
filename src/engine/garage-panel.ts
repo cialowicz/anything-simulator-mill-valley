@@ -2,6 +2,7 @@
 // Changes apply to the car as you pick them; Done (or Escape) closes the panel.
 import { mountStats, paints, type Loadout, type MountId } from '../gameplay/garage';
 import type { Tires } from '../physics/world';
+import { quietFocus } from './quiet-focus';
 
 export interface GarageChange {
   weapon?: MountId | null;
@@ -127,7 +128,7 @@ export class GaragePanel {
     this.panel.hidden = false;
     this.open = true;
     document.body.classList.add('creating');
-    document.getElementById('garage-done')?.focus({ preventScroll: true });
+    quietFocus(document.getElementById('garage-done'));
   }
 
   close() {

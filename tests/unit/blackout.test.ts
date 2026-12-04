@@ -139,13 +139,20 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
     step(story, [at(0)]);
     story.act('start', at(0));
     const labels: string[] = [];
-    const seen = () => labels.push(story.objective().label!);
+    const texts: string[] = [];
+    const seen = () => {
+      labels.push(story.objective().label!);
+      texts.push(story.objective().text);
+    };
     seen();
     for (const p of spots.tour) {
       step(story, [at(p.x)]);
       seen();
     }
     expect(labels).toEqual(['Triceratops Flats', 'Brachiosaur Valley', 'Stegosaur Ridge', 'Fort McDowell']);
+    // The tour says where to go next, not just to tour the park.
+    expect(texts.slice(0, 3)).toEqual([1, 2, 3].map((n) => `Opening night: drive to tour stop ${n} of 3`));
+    for (const t of texts) expect(t.length).toBeLessThanOrEqual(44);
     for (const [stage, label] of [
       ['radio', 'Radio mast'],
       ['camp', 'Camp Reynolds'],

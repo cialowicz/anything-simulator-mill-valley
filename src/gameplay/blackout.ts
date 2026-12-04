@@ -234,9 +234,9 @@ export class Blackout {
       case 'tour': {
         const mask = this.number('bo:tour');
         const next = spots.tour.findIndex((_, i) => !(mask & (1 << i)));
-        const seen = spots.tour.filter((_, i) => mask & (1 << i)).length;
         const label = next < 0 ? undefined : (spots.tourNames?.[next] ?? `Tour stop ${next + 1}`);
-        return { text: `Opening night: tour the park (${seen} / ${spots.tour.length})`, target: spots.tour[next] ?? null, label };
+        // Where to go, said plainly; the line under it names the place and how far.
+        return { text: `Opening night: drive to tour stop ${next + 1} of ${spots.tour.length}`, target: spots.tour[next] ?? null, label };
       }
       case 'crossing':
         return { text: s.get('bo:chase') === 1 ? 'The T. rex is behind you! Keep driving!' : 'The power is out! Get to Fort McDowell', target: spots.generator, label: 'Fort McDowell' };

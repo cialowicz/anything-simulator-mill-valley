@@ -73,8 +73,22 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
   expect((await sim(page)).running).toBe('fare');
 
-  // A time trial's button quits the shift and puts you beside the car waiting by its gate.
+  // A time trial's button asks before it ends the shift (specs/24-activities.md#ending-early).
   await openActivities();
+  // The pause menu offers to end it too.
+  await expect(page.locator('#end-running')).toHaveText('End the taxi shift');
+  const asked: string[] = [];
+  page.once('dialog', (d) => {
+    asked.push(d.message());
+    void d.dismiss();
+  });
+  await panel.getByRole('button', { name: 'Go: Miller Avenue Sprint' }).click();
+  // Kept on: still in the menu, still driving fares.
+  await expect.poll(() => asked).toEqual(['Fast travel ends the taxi shift. End it and go?']);
+  await expect(page.locator('#menu')).toBeVisible();
+  expect((await sim(page)).running).toBe('fare');
+  // Ended: beside the car waiting by the trial's gate.
+  page.once('dialog', (d) => void d.accept());
   await panel.getByRole('button', { name: 'Go: Miller Avenue Sprint' }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await advanceTime(page, 600);

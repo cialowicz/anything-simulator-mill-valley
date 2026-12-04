@@ -2,6 +2,7 @@ import { Simulation } from '../gameplay/simulation';
 import type { WeaponId } from '../gameplay/weapons';
 import { inputMode, playMode } from './input-mode';
 import { bindMenuTabs } from '../engine/menu-tabs';
+import { quietFocus } from '../engine/quiet-focus';
 import { needsTouchTip, touchTipShown } from '../gameplay/first-run';
 
 function localSaves() {
@@ -83,7 +84,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     }
     if (!playing) touchTip.hidden = true;
     // Just paused: Resume has the focus, so Enter goes back in (specs/41-menus.md#the-pause-menu).
-    if (wasPlaying && !playing && !menu.hidden) button.focus({ preventScroll: true });
+    if (wasPlaying && !playing && !menu.hidden) quietFocus(button);
     wasPlaying = playing;
   };
   const release = () => {
