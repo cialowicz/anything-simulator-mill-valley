@@ -94,6 +94,19 @@ export interface ActivityProgress {
 }
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
+/**
+ * Where an objective points: the HUD's arrow, the minimap star and the beacon. The beacon's
+ * column of light rises from the ground to `top` (m above the sea) where it's given, so it
+ * stops under what it marks in the air.
+ */
+export interface ObjectiveTarget {
+  x: number;
+  z: number;
+  label: string;
+  radius?: number;
+  top?: number;
+}
+
 export interface MissionRunner {
   start(id: MissionId, host: ActivityHost): boolean;
   /** Its outcome once it's over, else null. */
@@ -1360,7 +1373,7 @@ export class Activities {
   // -------------------------------------------------------------------------------------
   // What the HUD and journal show
 
-  objective(host: ActivityHost): { text: string; target: { x: number; z: number; label: string; radius?: number } | null } | null {
+  objective(host: ActivityHost): { text: string; target: ObjectiveTarget | null } | null {
     const r = this.running;
     if (!r) return null;
     if (r.kind === 'trial') {
@@ -1432,12 +1445,13 @@ export class Activities {
     if (c.climb !== undefined && f) parts.push(`climb ${Math.max(0, Math.round((c.climb - f.y) * 3.28084)).toLocaleString('en-US')} ft more`);
     const ring = c.rings[run.next];
     const balloon = c.balloons.find((_, i) => !run.popped.has(i));
-    const target = ring
-      ? { x: ring.x, z: ring.z, label: `${boat ? 'Gate' : 'Ring'} ${run.next + 1}` }
+    // The beacon over a ring or a balloon stops at its bottom (specs/43-flight-challenges.md#whats-in-a-course).
+    const target: ObjectiveTarget | null = ring
+      ? { x: ring.x, z: ring.z, label: `${boat ? 'Gate' : 'Ring'} ${run.next + 1}`, ...(boat ? {} : { top: ring.y - ring.radius }) }
       : c.target
         ? { x: c.target.x, z: c.target.z, label: boat ? "Grandma's dock" : 'Landing target', radius: c.target.radius }
         : balloon
-          ? { x: balloon.x, z: balloon.z, label: 'Balloon' }
+          ? { x: balloon.x, z: balloon.z, label: 'Balloon', top: balloon.y - challengeRules.balloonBottom }
           : null;
     return { text: parts.join(' · '), target };
   }
