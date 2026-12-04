@@ -712,6 +712,148 @@ describe('trees', () => {
   });
 });
 
+describe('crowns shaped from the LiDAR (specs/07-low-poly-look.md#form)', () => {
+  const lum = (m: MeshData, v: number) => 0.3 * m.colors[v * 4] + 0.59 * m.colors[v * 4 + 1] + 0.11 * m.colors[v * 4 + 2];
+  const at = (m: MeshData, v: number): Vec3 => [m.positions[v * 3], m.positions[v * 3 + 1], m.positions[v * 3 + 2]];
+  const middle = (m: MeshData): Vec3 => {
+    const c: Vec3 = [0, 0, 0];
+    for (let v = 0; v < m.vertexCount; v++) for (let k = 0; k < 3; k++) c[k] += m.positions[v * 3 + k] / m.vertexCount;
+    return c;
+  };
+  /** How many separate surfaces: triangles joined where they share a corner. */
+  const pieces = (m: MeshData) => {
+    const parent = Array.from({ length: m.triangleCount }, (_, i) => i);
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const seen = new Map<string, number>();
+    for (let v = 0; v < m.vertexCount; v++) {
+      const key = at(m, v).map((x) => Math.round(x * 1e4)).join();
+      const t = Math.floor(v / 3);
+      const other = seen.get(key);
+      if (other === undefined) seen.set(key, t);
+      else parent[find(t)] = find(other);
+    }
+    return new Set(parent.map((_, i) => find(i))).size;
+  };
+  /** How far the crown reaches from its middle at eight headings. */
+  const reach = (m: MeshData) => {
+    const c = middle(m);
+    const out = new Array<number>(8).fill(0);
+    for (let v = 0; v < m.vertexCount; v++) {
+      const [x, , z] = at(m, v);
+      const a = Math.atan2(z - c[2], x - c[0]);
+      const k = ((Math.round((a / (Math.PI * 2)) * 8) % 8) + 8) % 8;
+      out[k] = Math.max(out[k], Math.hypot(x - c[0], z - c[2]));
+    }
+    return out;
+  };
+  const kinds = ['oak', 'bay', 'eucalyptus', 'bush'] as const;
+
+  it.each(kinds.map((k) => [k] as const))('%s: one irregular, lopsided mass, near and close', (kind) => {
+    for (const variant of [0, 1, 2, 3])
+      for (const rich of [false, true]) {
+        const crown = treeParts(kind, variant, rich).crown;
+        expect(pieces(crown), `${kind} ${variant}`).toBe(1);
+        const r = reach(crown);
+        expect(Math.max(...r) / Math.min(...r), `${kind} ${variant}`).toBeGreaterThan(1.15);
+      }
+  });
+
+  it.each(treeKinds.map((k) => [k] as const))('%s: shaded from its middle, soft across its facets, darker inside and underneath', (kind) => {
+    for (const variant of [0, 1, 2, 3])
+      for (const rich of [false, true]) {
+        const crown = treeParts(kind, variant, rich).crown;
+        const name = `${kind} ${variant}${rich ? ' close' : ''}`;
+        // Normals point out from the crown's middle (its axis, for a redwood's tiers).
+        const c = middle(crown);
+        let outward = 0,
+          soft = 0;
+        for (let v = 0; v < crown.vertexCount; v++) {
+          const p = at(crown, v);
+          const d: Vec3 = kind === 'redwood' ? [p[0] - c[0], 0, p[2] - c[2]] : [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+          const l = Math.hypot(...d) || 1;
+          outward += (crown.normals[v * 3] * d[0] + crown.normals[v * 3 + 1] * d[1] + crown.normals[v * 3 + 2] * d[2]) / l / crown.vertexCount;
+        }
+        for (let t = 0; t < crown.triangleCount; t++) {
+          const n = (k: number) => crown.normals.slice((t * 3 + k) * 3, (t * 3 + k) * 3 + 3);
+          if (n(0).some((x, i) => Math.abs(x - n(1)[i]) > 1e-3 || Math.abs(x - n(2)[i]) > 1e-3)) soft++;
+        }
+        expect(outward, name).toBeGreaterThan(kind === 'redwood' ? 0.3 : 0.6);
+        expect(soft / crown.triangleCount, name).toBeGreaterThan(0.8);
+        // Lighter on top than underneath, and lighter out on the lobes than in the dents.
+        const ys = Array.from({ length: crown.vertexCount }, (_, v) => at(crown, v)[1]).sort((a, b) => a - b);
+        const lo = ys[Math.floor(ys.length / 4)],
+          hi = ys[Math.floor((ys.length * 3) / 4)];
+        const mean = (keep: (v: number) => boolean) => {
+          let sum = 0,
+            n = 0;
+          for (let v = 0; v < crown.vertexCount; v++)
+            if (keep(v)) {
+              sum += lum(crown, v);
+              n++;
+            }
+          return sum / n;
+        };
+        expect(mean((v) => at(crown, v)[1] >= hi), name).toBeGreaterThan(mean((v) => at(crown, v)[1] <= lo) * 1.15);
+        // Within the middle band of height, the outermost third against the innermost third.
+        const band = Array.from({ length: crown.vertexCount }, (_, v) => v).filter((v) => at(crown, v)[1] > lo && at(crown, v)[1] < hi);
+        const out = (v: number) => Math.hypot(at(crown, v)[0] - c[0], at(crown, v)[2] - c[2]);
+        const byOut = band.slice().sort((a, b) => out(a) - out(b));
+        const third = Math.floor(byOut.length / 3);
+        const inner = new Set(byOut.slice(0, third)),
+          outer = new Set(byOut.slice(-third));
+        expect(mean((v) => outer.has(v)), name).toBeGreaterThan(mean((v) => inner.has(v)));
+      }
+  });
+
+  it('gives redwoods ragged, irregular tiers that droop and narrow to a spire', () => {
+    /** The crown's widest reach from the trunk where the plane at height `y` cuts its surface. */
+    const slice = (m: MeshData, y: number, heading?: number) => {
+      let r = 0;
+      for (let t = 0; t < m.triangleCount; t++)
+        for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+          const p = at(m, t * 3 + i),
+            q = at(m, t * 3 + j);
+          if ((p[1] - y) * (q[1] - y) > 0 || p[1] === q[1]) continue;
+          const k = (y - p[1]) / (q[1] - p[1]);
+          const x = p[0] + (q[0] - p[0]) * k,
+            z = p[2] + (q[2] - p[2]) * k;
+          if (heading !== undefined && Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - heading), Math.cos(Math.atan2(z, x) - heading))) > 0.3) continue;
+          r = Math.max(r, Math.hypot(x, z));
+        }
+      return r;
+    };
+    for (const variant of [0, 1, 2, 3])
+      for (const rich of [false, true]) {
+        const name = `redwood ${variant}${rich ? ' close' : ''}`;
+        const crown = treeParts('redwood', variant, rich).crown;
+        const { min, max } = crown.bounds();
+        // The outline up the tree: a sawtooth, one tooth a tier, each bough layer wider at its
+        // drooping tips than the layer just above it.
+        const bins = 60;
+        const step = (max[1] - min[1]) / bins;
+        const r = Array.from({ length: bins }, (_, b) => slice(crown, min[1] + (b + 0.5) * step));
+        let teeth = 0;
+        // A tooth: a peak (the lowest bin counts) the outline falls 10% from within four bins.
+        for (let b = 0; b < bins - 4; b++) if (r[b] >= (r[b - 1] ?? 0) && r[b] > r[b + 1] && Math.min(...r.slice(b + 1, b + 5)) < r[b] * 0.9) teeth++;
+        expect(teeth, name).toBeGreaterThanOrEqual(5);
+        const widest = Math.max(...r);
+        // A spire: the top tenth is a narrow point.
+        expect(Math.max(...r.slice(Math.floor(bins * 0.9))), name).toBeLessThan(widest * 0.3);
+        // Not round: the tiers reach out unevenly.
+        const around = reach(crown);
+        expect(Math.max(...around) / Math.min(...around), name).toBeGreaterThan(1.1);
+        // Drooping: the lowest bough tips hang below where the lowest tier meets the trunk, and
+        // the outer corners are the bottom edges of their tiers, with nothing reaching as far out just under them.
+        const corners = Array.from({ length: crown.vertexCount }, (_, v) => at(crown, v));
+        const axis = corners.filter((p) => Math.hypot(p[0], p[2]) < widest * 0.15);
+        const tips = corners.filter((p) => Math.hypot(p[0], p[2]) > widest * 0.5);
+        expect(Math.min(...tips.map((p) => p[1])), name).toBeLessThan(Math.min(...axis.map((p) => p[1])) - 0.2);
+        const edges = tips.filter((p) => slice(crown, p[1] - 0.25, Math.atan2(p[2], p[0])) < Math.hypot(p[0], p[2]) * 0.9);
+        expect(edges.length / tips.length, name).toBeGreaterThan(0.6);
+      }
+  });
+});
+
 describe('close trees', () => {
   const extent = (m: MeshData) => {
     const { min, max } = m.bounds();
