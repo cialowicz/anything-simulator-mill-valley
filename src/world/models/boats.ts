@@ -1,3 +1,4 @@
+import { section } from './sections';
 // The watercraft ([watercraft](../../../specs/40-watercraft.md)): a bowrider with an outboard,
 // a classic deep-V speedboat on a sterndrive, a jet ski, a sloop with a mainsail and jib that swing to the wind, and a flybridge cruiser.
 // Model frame as the boats' physics: the origin on the hull's bottom below the center of
@@ -81,6 +82,9 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
   };
   m.tube(rings, paint, { caps: !o.open });
   if (o.open) {
+    // Close the narrow stem between the sides of the open hull.
+    const bow = rings[0];
+    m.polygon([bow[10], bow[9], bow[8], bow[3], bow[2], bow[1], bow[0]], o.topsides);
     // The transom: the solid part below the cockpit floor, and the two walls above it.
     const r = rings[rings.length - 1];
     m.polygon([r[0], r[1], r[2], r[5], r[6], r[9], r[10]], o.topsides);
@@ -124,7 +128,7 @@ function navLights(spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: nu
 function bowrider(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
   const floor = 0.45;
-  const shape = hull(m, spec, { rise: 0.12, dead: 0.2, bottom: spec.trim, topsides: spec.paint, deck: 0x9aa3a8, open: { floor, wall: 0.09 } });
+  const shape = hull(m, spec, { rise: 0.12, dead: 0.26, bottom: spec.trim, topsides: spec.paint, deck: 0x9aa3a8, open: { floor, wall: 0.09 } });
   const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.09;
   // The split windshield and its two consoles: the helm on the right with the wheel and a
   // throttle, the passenger's on the left.
@@ -281,10 +285,10 @@ function speedboat(spec: BoatSpec): VehicleModel {
 
 function jetski(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const shape = hull(m, spec, { rise: 0.12, dead: 0.12, bottom: spec.trim, topsides: spec.paint, deck: shade(spec.paint, -0.12) });
+  const shape = hull(m, spec, { rise: 0.12, dead: 0.31, bottom: spec.trim, topsides: spec.paint, deck: shade(spec.paint, -0.12) });
   // The hood over the engine at the front, and its windscreen-like nose.
-  m.box(0, spec.depth + 0.12, -0.95, 0.86, 0.3, 1.05, spec.paint, [0.75, 0.7]);
-  m.box(0, spec.depth + 0.3, -0.72, 0.5, 0.08, 0.4, shade(spec.paint, -0.15), [0.8, 0.7]);
+  m.tube([section(-1.74, 0.78, 0.88, 0.14), section(-0.84, 0.73, 1.06, 0.44, 0.29), section(-0.41, 0.73, 0.91, 0.28, 0.19)], spec.paint);
+  m.tube([section(-1.18, 0.96, 1, 0.14), section(-0.67, 1, 1.14, 0.26, 0.19)], black);
   // The long saddle, astride, in two tones.
   m.box(0, spec.depth + 0.07, 0.35, 0.46, 0.2, 1.3, black, [0.92, 0.95]);
   m.box(0, spec.depth + 0.17, 0.35, 0.36, 0.06, 1.2, 0x3a3d42);
@@ -308,7 +312,7 @@ function jetski(spec: BoatSpec): VehicleModel {
 function sloop(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
   const rise = 0.18;
-  const shape = hull(m, spec, { rise, dead: 0.12, bottom: antifouling, topsides: spec.paint, deck: nonSkid });
+  const shape = hull(m, spec, { rise, dead: 0.21, bottom: antifouling, topsides: spec.paint, deck: nonSkid });
   const rig = spec.sail!;
   const deckAt = (z: number) => sheerAt(spec, shape, z, rise) + 0.04;
   // The cabin trunk, its ports, and the companionway into it.
@@ -374,9 +378,16 @@ function cruiser(spec: BoatSpec): VehicleModel {
   // The saloon: a long cabin with dark windows all round and a raked windshield.
   const s0 = -2.9,
     s1 = 3.3;
-  m.box(0, deck + 0.55, (s0 + s1) / 2, 3.4, 1.1, s1 - s0, spec.paint, [0.94, 0.95]);
-  for (const side of [-1, 1]) m.box(side * 1.62, deck + 0.62, (s0 + s1) / 2 + 0.2, 0.04, 0.42, s1 - s0 - 1.4, spec.trim);
-  panel(m, [[-1.5, deck + 0.35, s0 - 0.02], [1.5, deck + 0.35, s0 - 0.02], [1.35, deck + 1.05, s0 + 0.5], [-1.35, deck + 1.05, s0 + 0.5]], glass);
+  // Window band in the shell itself, with a swept-back front face.
+  const saloon = (h: number, w: number, bow: number): Vec3[] => [
+    [-w, deck + h, bow],
+    [w, deck + h, bow],
+    [w, deck + h, s1],
+    [-w, deck + h, s1],
+  ];
+  m.tube([saloon(0, 1.7, s0 - 0.48), saloon(0.34, 1.68, s0 - 0.32), saloon(0.92, 1.56, s0 + 0.42), saloon(1.1, 1.56, s0 + 0.5)], (segment, side) =>
+    segment === 1 && side !== 2 ? glass : spec.paint,
+  );
   m.box(0, deck + 0.65, s1 + 0.01, 2.6, 0.7, 0.03, spec.trim);
   // A hull window band and a foredeck hatch.
   for (const side of [-1, 1]) m.box(side * (shape.halfBeam(-1) + 0.01), spec.depth - 0.45, -1.0, 0.02, 0.2, 2.4, spec.trim);

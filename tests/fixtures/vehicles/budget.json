@@ -1,0 +1,237 @@
+{
+  "maluch": {
+    "body": 1666,
+    "total": 3302,
+    "passes": 9
+  },
+  "compact": {
+    "body": 1408,
+    "total": 3044,
+    "passes": 9
+  },
+  "coupe": {
+    "body": 1336,
+    "total": 2972,
+    "passes": 9
+  },
+  "hatchback": {
+    "body": 1318,
+    "total": 2954,
+    "passes": 9
+  },
+  "minivan": {
+    "body": 1280,
+    "total": 2916,
+    "passes": 9
+  },
+  "offroad": {
+    "body": 1630,
+    "total": 3282,
+    "passes": 9
+  },
+  "pickup": {
+    "body": 1792,
+    "total": 3444,
+    "passes": 9
+  },
+  "sedan": {
+    "body": 1344,
+    "total": 2980,
+    "passes": 9
+  },
+  "police": {
+    "body": 1428,
+    "total": 3088,
+    "passes": 11
+  },
+  "sport": {
+    "body": 1356,
+    "total": 2992,
+    "passes": 9
+  },
+  "suv": {
+    "body": 1332,
+    "total": 2968,
+    "passes": 9
+  },
+  "wagon": {
+    "body": 1390,
+    "total": 3026,
+    "passes": 9
+  },
+  "rs6": {
+    "body": 1458,
+    "total": 3094,
+    "passes": 9
+  },
+  "nightcar": {
+    "body": 1380,
+    "total": 3016,
+    "passes": 9
+  },
+  "webcar": {
+    "body": 1266,
+    "total": 2810,
+    "passes": 9
+  },
+  "bmx": {
+    "body": 328,
+    "total": 896,
+    "passes": 3
+  },
+  "roadBike": {
+    "body": 368,
+    "total": 936,
+    "passes": 3
+  },
+  "mountainBike": {
+    "body": 328,
+    "total": 896,
+    "passes": 3
+  },
+  "scooter": {
+    "body": 228,
+    "total": 920,
+    "passes": 7
+  },
+  "dirtBike": {
+    "body": 252,
+    "total": 1120,
+    "passes": 7
+  },
+  "sportBike": {
+    "body": 252,
+    "total": 944,
+    "passes": 7
+  },
+  "cruiser": {
+    "body": 264,
+    "total": 956,
+    "passes": 7
+  },
+  "snowmobile": {
+    "body": 312,
+    "total": 1444,
+    "passes": 9
+  },
+  "humvee": {
+    "body": 300,
+    "total": 1760,
+    "passes": 11
+  },
+  "tank": {
+    "body": 684,
+    "total": 1484,
+    "passes": 7
+  },
+  "fireEngine": {
+    "body": 576,
+    "total": 2044,
+    "passes": 13
+  },
+  "plow": {
+    "body": 400,
+    "total": 1748,
+    "passes": 11
+  },
+  "bus": {
+    "body": 396,
+    "total": 1696,
+    "passes": 9
+  },
+  "schoolBus": {
+    "body": 360,
+    "total": 1714,
+    "passes": 11
+  },
+  "plane": {
+    "body": 778,
+    "total": 1524,
+    "passes": 8
+  },
+  "cub": {
+    "body": 1020,
+    "total": 1178,
+    "passes": 5
+  },
+  "beaver": {
+    "body": 1104,
+    "total": 1286,
+    "passes": 5
+  },
+  "cargo": {
+    "body": 782,
+    "total": 2054,
+    "passes": 15
+  },
+  "spooky": {
+    "body": 782,
+    "total": 2158,
+    "passes": 17
+  },
+  "glider": {
+    "body": 276,
+    "total": 276,
+    "passes": 1
+  },
+  "gyro": {
+    "body": 428,
+    "total": 1126,
+    "passes": 6
+  },
+  "sleigh": {
+    "body": 768,
+    "total": 5520,
+    "passes": 43
+  },
+  "md500": {
+    "body": 716,
+    "total": 1028,
+    "passes": 6
+  },
+  "apache": {
+    "body": 678,
+    "total": 1014,
+    "passes": 8
+  },
+  "f16": {
+    "body": 998,
+    "total": 1814,
+    "passes": 10
+  },
+  "jet": {
+    "body": 1040,
+    "total": 1868,
+    "passes": 10
+  },
+  "runabout": {
+    "body": 683,
+    "total": 719,
+    "passes": 2
+  },
+  "seaPickle": {
+    "body": 683,
+    "total": 835,
+    "passes": 4
+  },
+  "speedboat": {
+    "body": 1195,
+    "total": 1231,
+    "passes": 2
+  },
+  "jetski": {
+    "body": 320,
+    "total": 356,
+    "passes": 2
+  },
+  "sloop": {
+    "body": 516,
+    "total": 600,
+    "passes": 4
+  },
+  "yacht": {
+    "body": 620,
+    "total": 668,
+    "passes": 2
+  }
+}

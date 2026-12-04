@@ -219,3 +219,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 - **MD 500 hover release.** In powered flight at least 100 m above flat ground, hold a forward cyclic command until flying at 30 m/s or more. Hold Space (Hover on touch) until horizontal speed is below 1 m/s and vertical speed below 0.5 m/s. Release it with no further input. For the next 5 s horizontal speed must stay below 2 m/s and height within 3 m of release height. The prior forward tilt clears when leaving hover. A fresh pitch input after release must tilt the helicopter in the requested direction within 1 s.
 
 After approval, write the failing unit cases in the helicopter suite first. After implementation, exercise the hover-release sequence through the browser controls, and check the takeoff hint in both yoke modes on desktop and touch.
+
+## Model references
+
+The aircraft use fitted fuselage contours and separate wing, float, rotor and tail landmarks. The glider tips slope down within the wing-contact tolerance. The Hercules tail sides meet the closed ramp while leaving the central opening clear. See [spec 50](50-vehicle-silhouettes.md) for the comparison views and budgets.

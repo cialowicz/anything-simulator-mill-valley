@@ -599,3 +599,7 @@ None at the moment.
 | iPad | On the reference iPad, winter at downtown Mill Valley and on Tam's summit runs within 1 ms per frame of summer there, and uses no more than 10 MB more memory (measured with footprint). |
 | Activities tab (`activity-list.test.ts`) | Birch, Hal, Juniper, the skate racks and the snowmobiles have rows. Rows for winter-only activities say "Winter". |
 | In the browser (`48-seasons.spec.ts`) | Switch Season to Winter in the settings and see snow on the ground. Drive on an icy road and see "Icy pavement". Fit snow tires in the garage. Skate on the bay at Bayfront Park. Take a ski challenge from Birch and pass the first gate. See no bush by the West Run in winter, and the woods back by it in summer. Plow a few cells and see them clear. Watch the tree light at sunset. Find the first reindeer. At Richardson Bay Airfield find Santa's sleigh where the A-37B was, board it and take off. Switch back to Summer and see the snow gone and the A-37B back. |
+
+## Model references
+
+The sleigh has swept gold runners and a raised, light-lined rim. Its detached form omits the harness. The flying team uses the same four pairs and leg pivots. The snowmobile shows its skis and track while the four simulated contacts remain hidden. See [spec 50](50-vehicle-silhouettes.md) for the comparison views and budgets.

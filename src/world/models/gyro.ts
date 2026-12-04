@@ -20,7 +20,7 @@ function podRing(z: number, bottom: number, top: number, half: number): Vec3[] {
     [-0.9 * half, bottom + 0.22 * h, z],
     [-half, bottom + 0.5 * h, z],
     [-0.88 * half, bottom + 0.82 * h, z],
-    [-0.4 * half, top, z],
+    [-0.53 * half, top, z],
   ];
   return [...left, ...left.map(([x, y]): Vec3 => [-x, y, z]).reverse()];
 }
@@ -47,9 +47,9 @@ export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
     [-1.98, 0.66, 0.76, 0.05],
     [-1.8, 0.52, 0.94, 0.28],
     [-1.35, 0.45, 1.06, 0.4],
-    [-0.8, 0.43, 0.96, 0.44],
-    [-0.1, 0.43, 0.94, 0.43],
-    [0.45, 0.47, 1.0, 0.38],
+    [-0.87, 0.43, 0.89, 0.44],
+    [0, 0.43, 0.88, 0.43],
+    [0.45, 0.47, 1.02, 0.38],
   ];
   m.tube(
     stations.map(([z, b, t, h]) => podRing(z, b, t, h)),

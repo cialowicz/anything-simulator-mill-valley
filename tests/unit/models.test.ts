@@ -302,6 +302,226 @@ describe('the Maluch (Fiat 126p)', () => {
   });
 });
 
+describe('car form (specs/07-low-poly-look.md#cars)', () => {
+  const town = cars.filter((s) => !s.tracks && s.style in shapeStyles);
+  const upright = ['offroad', 'maluch'];
+  const deg = (r: number) => (r * 180) / Math.PI;
+  // A paint no trim uses, so the body's own faces can be told from its trim.
+  const paint = 0x3c8f4a;
+  const rgbOf = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  /** Whether a face is a shade of `base` (its sunlit gradient): the same hue, 55–130% as bright. */
+  const shadeOf = (m: MeshData, t: number, base: number) => {
+    const b = rgbOf(base);
+    for (let v = t * 3; v < t * 3 + 3; v++) {
+      const c = [m.colors[v * 4], m.colors[v * 4 + 1], m.colors[v * 4 + 2]];
+      const lc = Math.hypot(...c),
+        lb = Math.hypot(...b);
+      if ((c[0] * b[0] + c[1] * b[1] + c[2] * b[2]) / (lc * lb || 1) < 0.995 || lc / lb < 0.55 || lc / lb > 1.3) return false;
+    }
+    return true;
+  };
+  const faceNormal = (m: MeshData, t: number): Vec3 => {
+    const p = m.positions.slice(t * 9, t * 9 + 9);
+    const n = cross([p[3] - p[0], p[4] - p[1], p[5] - p[2]], [p[6] - p[0], p[7] - p[1], p[8] - p[2]]);
+    const l = Math.hypot(...n) || 1;
+    return [n[0] / l, n[1] / l, n[2] / l];
+  };
+  /** Where the faces `keep` picks cross the plane where coordinate `axis` is `at`: segments in the other two. */
+  const slice = (m: MeshData, axis: 1 | 2, at: number, keep: (t: number) => boolean) => {
+    const [u, w] = axis === 2 ? [0, 1] : [0, 2];
+    const out: { a: [number, number]; b: [number, number]; n: Vec3 }[] = [];
+    const p = m.positions;
+    for (let t = 0; t < p.length / 9; t++) {
+      if (!keep(t)) continue;
+      const pts: [number, number][] = [];
+      for (let k = 0; k < 3; k++) {
+        const i = t * 9 + k * 3,
+          j = t * 9 + ((k + 1) % 3) * 3;
+        const da = p[i + axis] - at,
+          db = p[j + axis] - at;
+        if (da < 0 !== db < 0) {
+          const f = da / (da - db);
+          pts.push([p[i + u] + (p[j + u] - p[i + u]) * f, p[i + w] + (p[j + w] - p[i + w]) * f]);
+        }
+      }
+      if (pts.length === 2) out.push({ a: pts[0], b: pts[1], n: faceNormal(m, t) });
+    }
+    return out;
+  };
+  /** The highest of the segments over `x`. */
+  const topAt = (segments: ReturnType<typeof slice>, x: number) => {
+    let top = -Infinity;
+    for (const { a, b } of segments)
+      if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) top = Math.max(top, a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]));
+    return top;
+  };
+  const roofColor = (spec: CarSpec) => {
+    const s = carShape(spec);
+    return s.roofPaint ?? paint;
+  };
+  const sideGlass = (spec: CarSpec) => {
+    const m = carModel(spec, paint);
+    const tris: number[] = [];
+    for (const pane of m.panes!.filter((p) => p.kind === 'window'))
+      for (let t = pane.start / 3; t < pane.end / 3; t++) if (Math.abs(faceNormal(m.body, t)[0]) > 0.7) tris.push(t);
+    return { m, tris };
+  };
+
+  // The real car each style is traced from, and its windshield's lean from the horizontal there.
+  const reference: Record<string, [string, number]> = {
+    hatchback: ['VW Golf GTI (Mk2)', 37.7],
+    compact: ['Dodge Neon (1996)', 34],
+    sedan: ['BMW 3 Series (F30)', 28],
+    police: ['Ford Crown Victoria', 31.1],
+    coupe: ['Honda Civic Si Coupe (1999)', 31],
+    sport: ['Porsche 718 Cayman GT4', 27.9],
+    minivan: ['Toyota Sienna', 22.8],
+    suv: ['Ford Explorer (2017)', 32],
+    wagon: ['Mercedes-Benz W123 estate', 41.6],
+    rs6: ['Audi RS 6 Avant', 26.7],
+    pickup: ['Toyota pickup (1985)', 43.6],
+  };
+
+  it.each(town.map((s) => [s.name, s] as const))('%s leans its windshield back like the real car, over the front axle and ahead of the driver', (_, spec) => {
+    const s = carShape(spec);
+    const [[z0, y0], [z1, y1]] = s.cabin;
+    const rake = deg(Math.atan2(y1 - y0, z1 - z0));
+    const real = reference[spec.style];
+    if (upright.includes(spec.style)) expect(rake).toBeGreaterThan(44);
+    else if (real) expect(Math.abs(rake - real[1]), real[0]).toBeLessThan(2.5);
+    else {
+      expect(rake).toBeGreaterThan(26);
+      expect(rake).toBeLessThan(34);
+    }
+    expect(z0).toBeGreaterThan(-spec.wheelbase / 2 - spec.cgBehind);
+    // The Nightcar's driver sits forward under its glass canopy.
+    if (spec.style !== 'nightcar') expect(z1 - spec.eye[2]).toBeLessThanOrEqual(0.15);
+    expect(y1 - spec.eye[1]).toBeGreaterThan(0.18);
+    // The driver sits high enough to see out over the dashboard, as in the real car.
+    if (real) expect(spec.eye[1] - y0).toBeGreaterThan(0.125);
+  });
+
+  it.each(town.map((s) => [s.name, s] as const))('%s crowns its roof and rounds it soft', (_, spec) => {
+    const m = carModel(spec, paint).body;
+    const s = carShape(spec);
+    const roof = Math.max(...s.cabin.map(([, y]) => y));
+    const flat = s.cabin.filter(([, y]) => y >= roof - 0.02).map(([z]) => z);
+    const color = roofColor(spec);
+    const cut = slice(m, 2, (Math.min(...flat) + Math.max(...flat)) / 2, (t) => shadeOf(m, t, color));
+    // The crown's edge: the outermost face that is nearly level (the rail's steps are steeper).
+    const edge = Math.max(...cut.filter((c) => c.n[1] > 0.97 && Math.min(c.a[1], c.b[1]) > roof - 0.15).flatMap((c) => [Math.abs(c.a[0]), Math.abs(c.b[0])]));
+    const rise = topAt(cut, 0) - topAt(cut, 0.8 * edge);
+    expect(rise).toBeGreaterThan(spec.style === 'offroad' ? 0.01 : 0.02);
+    expect(rise).toBeLessThan(0.05);
+    // Soft: the roof's corners carry normals shared with their neighbors, not their own face's.
+    let soft = 0,
+      all = 0;
+    for (let t = 0; t < m.triangleCount; t++) {
+      const n = faceNormal(m, t);
+      if (n[1] < 0.9 || !shadeOf(m, t, color) || m.positions[t * 9 + 1] < roof - 0.12) continue;
+      for (let v = t * 3; v < t * 3 + 3; v++) {
+        all++;
+        if (n[0] * m.normals[v * 3] + n[1] * m.normals[v * 3 + 1] + n[2] * m.normals[v * 3 + 2] < Math.cos((0.3 * Math.PI) / 180)) soft++;
+      }
+    }
+    expect(all).toBeGreaterThan(0);
+    expect(soft / all).toBeGreaterThan(0.8);
+  });
+
+  it.each(town.map((s) => [s.name, s] as const))('%s glazes most of its cabin side, from near the beltline to near the roof', (_, spec) => {
+    const s = carShape(spec);
+    const { m, tris } = sideGlass(spec);
+    const ys = tris.flatMap((t) => [0, 1, 2].map((k) => m.body.positions[t * 9 + k * 3 + 1]));
+    const belt = s.cabin[0][1],
+      roof = Math.max(...s.cabin.map(([, y]) => y));
+    expect((Math.max(...ys) - Math.min(...ys)) / (roof - belt)).toBeGreaterThan(0.5);
+    expect(Math.min(...ys) - belt).toBeLessThan(0.06);
+  });
+
+  it.each(town.map((s) => [s.name, s] as const))('%s leans its side glass in and narrows its cabin toward the back', (_, spec) => {
+    const { m, tris } = sideGlass(spec);
+    expect(tris.length).toBeGreaterThan(0);
+    for (const t of tris) {
+      const n = faceNormal(m.body, t);
+      const lean = deg(Math.atan2(n[1], Math.abs(n[0])));
+      if (spec.style === 'offroad') expect(lean).toBeLessThan(5);
+      else if (spec.style === 'nightcar') expect(lean).toBeGreaterThan(20);
+      else {
+        expect(lean).toBeGreaterThan(5);
+        expect(lean).toBeLessThan(20);
+      }
+    }
+    // Along the bottom of the left side's glass, front to back.
+    const p = m.body.positions;
+    const left = tris.flatMap((t) => [0, 1, 2].map((k) => t * 9 + k * 3)).filter((i) => p[i] < 0);
+    const low = Math.min(...left.map((i) => p[i + 1]));
+    // (The Nightcar's sill rises a little toward the back.)
+    const bottom = left.filter((i) => p[i + 1] < low + 0.03);
+    const front = bottom.reduce((a, b) => (p[b + 2] < p[a + 2] ? b : a)),
+      back = bottom.reduce((a, b) => (p[b + 2] > p[a + 2] ? b : a));
+    expect(Math.abs(p[back]) / Math.abs(p[front])).toBeLessThan(0.98);
+  });
+
+  it.each(town.map((s) => [s.name, s] as const))('%s wraps its windshield at the top corners', (_, spec) => {
+    const m = carModel(spec, paint);
+    const pane = m.panes!.find((p) => p.kind === 'windshield')!;
+    const p = m.body.positions;
+    const ids = Array.from({ length: pane.end - pane.start }, (_, k) => (pane.start + k) * 3);
+    const ys = ids.map((i) => p[i + 1]);
+    const upper = ids.filter((i) => p[i + 1] > (Math.min(...ys) + Math.max(...ys)) / 2);
+    const middle = upper.reduce((a, b) => (Math.abs(p[b]) < Math.abs(p[a]) - 1e-6 || (Math.abs(Math.abs(p[b]) - Math.abs(p[a])) <= 1e-6 && p[b + 1] > p[a + 1]) ? b : a));
+    const corner = upper.reduce((a, b) => (Math.abs(p[b]) > Math.abs(p[a]) + 1e-6 || (Math.abs(Math.abs(p[b]) - Math.abs(p[a])) <= 1e-6 && p[b + 1] > p[a + 1]) ? b : a));
+    expect(p[corner + 2] - p[middle + 2]).toBeGreaterThan(spec.style === 'offroad' ? -0.01 : 0.03);
+  });
+
+  it.each(town.map((s) => [s.name, s] as const))('%s rounds its nose and tail in plan, and keeps the shoulder line a crease', (_, spec) => {
+    const m = carModel(spec, paint).body;
+    const s = carShape(spec);
+    const corners = (end: number, dir: number) => {
+      // Through the body's side, between the rocker and the shoulder at that end.
+      const y = (spec.clearance + 0.13 + interpTop(s.top, end) - 0.07) / 2;
+      const cut = slice(m, 1, y, (t) => shadeOf(m, t, paint)).flatMap((c) => [c.a, c.b]);
+      // Behind the nose's (or tail's) face, which a slice cuts at every x.
+      const near = cut.filter(([x, z]) => x < 0 && (z - end) * dir < 0.45 && (z - end) * dir > 0.005);
+      const xs = near.map(([x]) => Math.abs(x));
+      const lo = Math.min(...xs),
+        hi = Math.max(...xs);
+      return new Set(xs.filter((x) => x > lo + 0.005 && x < hi - 0.005).map((x) => x.toFixed(3))).size;
+    };
+    expect(corners(s.front, 1)).toBeGreaterThanOrEqual(2);
+    if (spec.style !== 'offroad') expect(corners(s.back, -1)).toBeGreaterThanOrEqual(2);
+    // The shoulder line: where the side's vertical faces meet the rounding above them, the
+    // corners keep two normals.
+    const p = m.positions,
+      n = m.normals;
+    const byPlace = new Map<string, number[]>();
+    for (let v = 0; v < m.vertexCount; v++) {
+      if (Math.abs(p[v * 3]) < spec.width / 2 - 0.002) continue;
+      const key = p.slice(v * 3, v * 3 + 3).map((x) => x.toFixed(4)).join();
+      byPlace.set(key, [...(byPlace.get(key) ?? []), v]);
+    }
+    let creases = 0;
+    for (const vs of byPlace.values()) if (vs.some((v) => Math.abs(n[v * 3]) > 0.97) && vs.some((v) => n[v * 3 + 1] > 0.4)) creases++;
+    expect(creases).toBeGreaterThanOrEqual(4);
+  });
+});
+
+/** y along a [z, y] polyline. */
+function interpTop(points: [number, number][], z: number) {
+  if (z <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++)
+    if (z <= points[i][0]) {
+      const [z0, y0] = points[i - 1],
+        [z1, y1] = points[i];
+      return z1 === z0 ? y1 : y0 + ((y1 - y0) * (z - z0)) / (z1 - z0);
+    }
+  return points[points.length - 1][1];
+}
+
+function cross(a: number[], b: number[]): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
 /**
  * Pairs of triangles lying in one plane, facing the same way, overlapping by more than a
  * sliver, in different colors or the same depth layer: the depth buffer can't tell which is
@@ -407,7 +627,8 @@ describe('park liveries (specs/45-mesozoic-mountain.md#vehicles)', () => {
     }
     expect([...new Set(zFighting(park))]).toEqual([]);
     sameArrays(park, carModel(spec, paint).body);
-    expect(park.triangleCount).toBeLessThan(plain.triangleCount + 600);
+    // Cutting the paint at the fade's edges and round the claw marks adds a few hundred.
+    expect(park.triangleCount).toBeLessThan(plain.triangleCount + 700);
     // The badge on both front doors: amber.
     const [ar, ag, ab] = rgb(parkBadge.amber);
     const amber = vertices(park).filter((v) => Math.abs(v[3] - ar) < 3 && Math.abs(v[4] - ag) < 3 && Math.abs(v[5] - ab) < 3);

@@ -135,9 +135,9 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
     const end = z < 0 ? (z < nose + 0.05 ? 2 : z < nose + 0.15 ? 1 : 0) : z > back - 0.05 ? 2 : z > back - 0.15 ? 1 : 0;
     const k = [1, 0.95, 0.8][end];
     const drop = [0, 0.07, 0.18][end];
-    const bulge = Math.max(0.68, yb + 0.06) - drop * 0.4,
-      shoulder = Math.max(0.86, yb + 0.13) - drop * 0.8,
-      edge = Math.max(0.96, yb + 0.17) - drop;
+    const bulge = Math.max(0.68, yb + 0.035) - drop * 0.4,
+      shoulder = Math.max(0.86, yb + 0.075) - drop * 0.8,
+      edge = Math.max(0.91, yb + 0.095) - drop;
     const open = inCockpit(z);
     const middle = open ? cockpit.floor : (z < 0 ? hood : deck) - drop;
     const rim = open ? edge : Math.max(middle, edge - 0.03);
@@ -170,9 +170,17 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
   const body = new MeshData().append(shell);
 
   // The seat in the middle, its back up behind him, and the wheel before him.
+  // Low raked flyscreen ahead of the driver.
+  const screen = (x: number): Vec3[] => [
+    [x, 0.85, -0.61],
+    [x * 0.83, 1.15, -0.39],
+    [x * 0.83, 1.15, -0.36],
+    [x, 0.85, -0.57],
+  ];
+  body.tube([screen(-0.36), screen(0.36)], 0x263957);
   const seatZ = webcarSeat.behind;
   body.box(0, (cockpit.floor + webcarSeat.top) / 2, seatZ, 0.6, webcarSeat.top - cockpit.floor, 0.5, blue);
-  body.box(0, webcarSeat.top + 0.13, seatZ + 0.3, 0.58, 0.32, 0.12, blue, [0.9, 1]);
+  body.box(0, webcarSeat.top + 0.19, seatZ + 0.3, 0.58, 0.44, 0.12, blue, [0.9, 1]);
   body.cylinder([0, hood - 0.04, cockpit.front - 0.02], [0, 0.98, seatZ - 0.42], 0.035, 0.035, 6, navy);
   body.cylinder([0, 0.96, seatZ - 0.41], [0, 1.01, seatZ - 0.47], 0.17, 0.17, 8, navy);
 
@@ -295,7 +303,7 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
   for (const f of [0.4, 0.75]) line(body, spread.map((x) => spoke(x, f)), 0.02, black, up, decalLayer(0.006));
 
   // The big blue wing over the tail, on two struts, with end plates and ribs along it.
-  const wing = { x: W - 0.06, y0: 1.42, y1: spec.height, z0: back - 0.42, z1: back };
+  const wing = { x: W - 0.14, y0: 1.49, y1: spec.height, z0: back - 0.42, z1: back };
   // The wing's underside, rising from its leading edge to its trailing edge; the struts' tops
   // reach 2 cm into it.
   const under = (z: number) => wing.y0 + ((z - wing.z0) * (wing.y1 - 0.06 - wing.y0)) / (wing.z1 - wing.z0) + 0.02;

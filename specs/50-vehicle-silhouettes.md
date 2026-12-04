@@ -1,0 +1,127 @@
+# 50 · Vehicle proportions and silhouettes
+
+**Implemented following review.** Scope covers the 47 vehicle IDs below and Santa’s reindeer. Open the [comparison gallery](../docs/vehicle-comparison/index.html) for the five views and measurements.
+
+## What changes in the game
+
+Given a vehicle ID, paint and animation state, the existing procedural builder returns a model with the reference’s recognizable outline, glazing and characteristic details. The same shape appears in the gallery, parked fleet, traffic and player vehicles. No runtime images, imported meshes, new materials, extra draw calls or changes to save/network IDs.
+
+The [vehicle specs](../src/gameplay/vehicles.ts) remain authoritative for length, width or span, height, wheelbase, track, wheel radius, clearance, contact points, seat/eye positions and moving-part pivots. Keep handling, collision shapes, buoyancy, camera, animation and controls unchanged. Fit the reference inside those constraints. For example, the Neon keeps its 3.7 m game length even if its roof and trunk need compressing. Report irreconcilable differences for review before changing any constraint.
+
+The sheets supersede the SRT-4, G20, 2020 Civic and Tahoe references in [spec 07](07-low-poly-look.md). Replace their photo-specific angle targets with measured, fitted targets. Retain the existing first-person clearance, wheel travel, soft shading, creases and anti-flicker checks. Preserve paint overrides, park liveries and functional lights. Use black as the pickup’s default paint to match Marty’s truck. Keep other defaults and omit badges, lettering and fine tread unless already present.
+
+## How to fit and verify a shape
+
+1. Before editing a builder, record independent reference data per ID. Trace the three straight views in the linked PNG, marking the outer contour, visible openings and at least five defining landmarks across the views. Include the cues in the table. Store sparse normalized points, view bounds, anchors and any exclusions as test fixtures. Exclude shadows, reflections and perspective-only details.
+2. Align the side profile to the ground or hull datum. For wheeled vehicles, map nose, axle centers and tail to their game positions by piecewise linear interpolation. Fit other bodies to their specified length and height. Use front and rear views for width, shoulders and taper. Fit appendages separately where the game defines them outside the main envelope. Use the two oblique views to resolve depth and cross-sections. Keep functional asymmetry even if the image mirrors it.
+3. Compare the actual assembled mesh to the fitted reference in three level orthographic projections. Use one fixed scale and origin per model, without resizing the output to pass. For each solid body, require silhouette intersection-over-union of at least **0.85 in each view**. For each marked landmark, require horizontal and vertical error each ≤ **5% of the corresponding fitted view extent**. Compare glass boundaries as landmarks even where they do not affect the outline.
+4. For sparse structures such as bicycle frames, glider wires, rotors, rails, antlers and rigging, use endpoints, centerlines and opening widths with the same 5% tolerance instead of area overlap. Identify these parts in fixtures before implementation. Check counts, placement and orientation of signature features separately. Never exclude a missing feature to pass.
+5. Capture all five views before and after at identical framing, neutral lighting and fixed pose. Compare the two oblique views visually against the sheet for taper, stance, negative space and recognizable details at both gallery and gameplay size. Keep a model unchanged if it already passes. Record deviations and the reason beside the comparison.
+
+Use straight wheels, resting suspension, lowered landing gear, closed doors and ramps, stationary rotors and hoisted sails for comparisons where applicable. Use the game’s blade counts, door sides and attachment locations when the generated angles disagree. The Hilux lamps face forward with dark backs. Check both Land Rover spares without obstructing the driver’s view.
+
+## Triangle and rendering limits
+
+The table records default **body** triangles measured from `vehicleModel(specs[id])` in the working tree on 2026-12-04. Separate wheels, sails, animated assemblies and reindeer are excluded. Recheck the baseline before implementation and flag any drift.
+
+| Mesh | Strict upper bound in triangles |
+|---|---:|
+| Road and tracked vehicle body, including snowmobile | 1,800 |
+| Bicycle or motorcycle body | 1,200 |
+| Profile-built car wheel | 300 |
+| Aircraft or sleigh body | 3,000 |
+| Watercraft body | 2,500 |
+| Mainsail and jib combined | 200 |
+
+Keep all stricter existing tests and the existing park-livery allowance. **Additional limit** for each default body and each complete vehicle is at most 110% of its own baseline, rounded down, subject to the strict caps above. Count every rendered instance of wheels, moving parts and all eight reindeer, even when meshes are shared. Compare like-for-like states and variants. Record total triangles and draw calls before editing.
+
+Reshape existing sections first. Spend triangles on changes of contour, wheel openings and distinctive appendages. Use vertex colors and shared normals for surface detail. Remove hidden geometry only when it stays hidden through the full animation. The pickup has room for just seven additional body triangles under the strict cap. Reallocate existing faces before adding lamps. If a target cannot fit, bring the comparison and cost back for review.
+
+## Reference checklist
+
+Each ID opens its source sheet. The listed cues are required visual checks.
+
+| Game ID and reference | Baseline body triangles | Defining features |
+|---|---:|---|
+| [`hatchback`](../docs/vehicle-references/hatchback-vw-golf-mk2-gti.png) | 1318 | Mk2 Golf GTI · upright three-door hatch, sloped tail, four round lamps |
+| [`compact`](../docs/vehicle-references/compact-dodge-neon.png) | 1408 | 1996 Dodge Neon · arched cab-forward roof, short trunk, oval lamps |
+| [`sedan`](../docs/vehicle-references/sedan-bmw-f30.png) | 1344 | BMW F30 · long hood, rear-set cabin, paired grille |
+| [`police`](../docs/vehicle-references/police-ford-crown-victoria.png) | 1428 | Crown Victoria · long rear deck, push bar, roof lights |
+| [`coupe`](../docs/vehicle-references/coupe-honda-civic-si.png) | 1336 | 1999 Civic Si · two-door roof arc, quarter glass, small spoiler |
+| [`sport`](../docs/vehicle-references/sport-porsche-718-gt4.png) | 1356 | 718 Cayman GT4 · raised fenders, teardrop canopy, fixed wing |
+| [`minivan`](../docs/vehicle-references/minivan-toyota-sienna.png) | 1280 | 2016 Sienna · sloping nose, long sliding-door glass, upright hatch |
+| [`suv`](../docs/vehicle-references/suv-ford-explorer.png) | 1332 | 2017 Explorer · high square nose, dark pillars, roof rails |
+| [`wagon`](../docs/vehicle-references/wagon-mercedes-s123.png) | 1390 | W123 estate · upright grille, long level roof, tall rear glass |
+| [`rs6`](../docs/vehicle-references/rs6-audi-rs6-avant.png) | 1458 | C8 Avant · low roof, flared shoulders, raked hatch |
+| [`offroad`](../docs/vehicle-references/offroad-land-rover-110.png) | 1630 | 1985 One Ten · upright five-door body, flat hood spare and vertical rear spare |
+| [`pickup`](../docs/vehicle-references/pickup-toyota-hilux.png) | 1792 | Marty’s Hilux · lifted stance, extended cab, open bed, four lamps over cab and two on front bar |
+| [`plane`](../docs/vehicle-references/air/cessna-172.png) | 778 | Strut-braced high wing, tricycle gear |
+| [`cub`](../docs/vehicle-references/air/super-cub.png) | 1020 | Slim tandem cabin, paired floats |
+| [`beaver`](../docs/vehicle-references/air/beaver.png) | 1104 | Round radial cowling, broad cabin, paired floats |
+| [`cargo`](../docs/vehicle-references/air/hercules.png) | 782 | High straight wing, four nacelles, tall fin, ramp |
+| [`spooky`](../docs/vehicle-references/air/spooky.png) | 782 | Shared Hercules shape, dark finish and existing asymmetric details |
+| [`glider`](../docs/vehicle-references/air/hang-glider.png) | 276 | Swept delta, kingpost, triangular control frame |
+| [`gyro`](../docs/vehicle-references/air/gyrocopter.png) | 428 | Open tandem pod, pusher, mast, low tail boom |
+| [`md500`](../docs/vehicle-references/air/md-500.png) | 716 | Egg canopy, slender boom, skids |
+| [`apache`](../docs/vehicle-references/air/apache.png) | 678 | Stepped tandem canopy, cheek fairings, stub wings |
+| [`f16`](../docs/vehicle-references/air/falcon.png) | 998 | Bubble canopy, chin intake, swept wings, single fin |
+| [`jet`](../docs/vehicle-references/air/dragonfly.png) | 1040 | Broad canopy, straight wings, paired tip tanks |
+| [`maluch`](../docs/vehicle-references/land/maluch.png) | 1666 | Short boxy cabin, rear vents |
+| [`nightcar`](../docs/vehicle-references/land/nightcar.png) | 1380 | Long tapered nose, swept fins, central exhaust |
+| [`webcar`](../docs/vehicle-references/land/webcar.png) | 1266 | Single open seat, high arches, chunky wheels, wing |
+| [`bmx`](../docs/vehicle-references/land/bmx.png) | 328 | Low frame, small wheels, raised crossbar |
+| [`roadBike`](../docs/vehicle-references/land/road-bike.png) | 368 | Thin tires, drop bars, high saddle |
+| [`mountainBike`](../docs/vehicle-references/land/mountain-bike.png) | 328 | Sloping top tube, wide bars, thick tires |
+| [`scooter`](../docs/vehicle-references/land/scooter.png) | 228 | Step-through floor, curved leg shield |
+| [`dirtBike`](../docs/vehicle-references/land/dirt-bike.png) | 252 | High mudguard, slim saddle, tall fork |
+| [`sportBike`](../docs/vehicle-references/land/sport-bike.png) | 252 | Full fairing, low bars, raised tail |
+| [`cruiser`](../docs/vehicle-references/land/cruiser.png) | 264 | Low seat, swept bars, raked fork |
+| [`humvee`](../docs/vehicle-references/land/humvee.png) | 300 | Wide square hood, low cab |
+| [`tank`](../docs/vehicle-references/land/abrams.png) | 684 | Low tracked hull, angular turret outline |
+| [`fireEngine`](../docs/vehicle-references/land/fire-engine.png) | 576 | Flat cab, roof ladder, side lockers |
+| [`bus`](../docs/vehicle-references/land/city-bus.png) | 396 | Flat nose, continuous left windows, right doors |
+| [`schoolBus`](../docs/vehicle-references/land/school-bus.png) | 360 | Projecting hood, rub rails, left stop arm |
+| [`runabout`](../docs/vehicle-references/water/bowrider.png) | 683 | Open bow, split windscreen, single outboard |
+| [`seaPickle`](../docs/vehicle-references/water/sea-pickle.png) | 683 | Shared bowrider hull, green finish, existing bow fixture |
+| [`speedboat`](../docs/vehicle-references/water/speedboat.png) | 1195 | Long closed foredeck, aft cockpit, deep V |
+| [`jetski`](../docs/vehicle-references/water/jet-ski.png) | 320 | Pointed cowl, narrow saddle, rear step |
+| [`sloop`](../docs/vehicle-references/water/sailboat.png) | 516 | Single mast, two sails, fin keel |
+| [`yacht`](../docs/vehicle-references/water/flybridge.png) | 620 | Stepped cabin, open upper helm, swim platform |
+| [`sleigh`](../docs/vehicle-references/winter/sleigh.png) | 768 | Raised back, curled runners, two-seat bench, sack and rim lights |
+| [`snowmobile`](../docs/vehicle-references/winter/snowmobile.png) | 312 | Two front skis, long saddle, single rear track |
+| [`plow`](../docs/vehicle-references/winter/snowplow.png) | 400 | Angled yellow blade, high steel bed, rear spreader |
+
+Compare the [reindeer](../docs/vehicle-references/winter/reindeer.png) separately in a standing pose. Preserve articulated legs, antlers, pale rump and bell collar. Use the [team panorama](../docs/vehicle-references/winter/team.png) for formation only. Keep the game’s traces, four pairs spaced 2 m between rows, approximately 3 m sleigh and 13.5 m full length. Verify both the detached sleigh and animated team.
+
+## Delivery and acceptance
+
+- [x] After approval, capture baselines and write unit tests first for reference coverage, fitted contours, landmarks, counts and budgets. Verify failures on mismatched models and on a deliberately distorted shape.
+- [x] Start with the F30, Explorer, Land Rover and Hilux to exercise cabin fitting, spares and the tightest budget. Reuse the existing lofted car shells in [the model builders](../src/world/models/vehicles.ts). Finish the remaining cars, then aircraft, winter, watercraft and other land vehicles in reviewable batches.
+- [x] After each batch, add browser checks using the actual rendered meshes. Check player, traffic and parked variants where supported, first-person sightlines, full steering and suspension travel, moving parts and lights. Check the floatplanes on water, the cargo ramp open, sails swung and the sleigh in flight.
+- [x] Produce a comparison gallery and per-ID report with three overlap scores where applicable, landmark errors, triangle and draw-call deltas, and visual review status. All 47 IDs and the reindeer must pass or have an explicitly approved exception.
+- [x] Run unit and end-to-end regression suites. Update spec 07, affected vehicle specs, the roadmap and this checklist. Keep reference PNGs and comparison tooling out of the production bundle.
+
+## Implementation notes
+
+The per-ID report includes the original sheet, two sets of five rest-pose views, fitted mask overlays, maximum landmark error and triangle deltas. The procedural meshes use their default paint. The offline captures omit engine lighting, translucent effects and shadows. The browser regression reads the game’s vertex buffers and compares them with the builders.
+
+- **Contour scope.** Front and rear orthographic silhouettes are mirrored. The [targets](../tests/fixtures/vehicles/targets.ts) share end profiles for related shapes. Ground vehicles use the assembled outline. Aircraft use the first fuselage loft, ending at the hold opening on the Hercules. Boats use the primary hull. Sparse structures and selected appendages use [landmarks](../tests/fixtures/vehicles/landmarks.ts). The tests cannot establish exact agreement to the original pixels or verify every detail.
+- **Fitting.** Target positions were refined during implementation where the game’s fixed tail heights, contact points or attachment locations conflicted with the illustrations. The ship hulls retain the game’s beam and draft. Interior joins can be hidden by the outer contour. Those landmarks use projected triangle edges. Mask bounds stay fixed across changes.
+- **Geometry.** The minimum scored overlap is 85.34% and the largest measured landmark error is 4.98%. Across one of each default vehicle, body triangles rose from 39,819 to 40,246. Fully instanced triangles fell from 89,701 to 89,192, including optional lighting geometry. The count of drawable instances fell from 395 to 391. This measures potential mesh submissions, without counting engine batching, shadow passes or the rest of the scene.
+- **Visual review.** Checked all five projections of the fleet and reindeer at thumbnail size. The Fiat, Humvee, MD 500 and A-37B retain their original main silhouettes. Cars retain their existing eye points and game dimensions. The glider’s tip drop is limited to 23 cm. The snowmobile keeps its flag. The pickup’s six lamps have dark backs. The sleigh uses the original leg pivots and traces in flight and omits the traces when detached.
+
+The production build, type checking, lint and all 3,683 unit tests passed. The fleet check passed in Chromium and Firefox. The full Chromium run passed. During the Firefox run, both proportional touch-stick tests failed on this version and on the unchanged base commit `4e597db`. The multiplayer sound test passed on retry. The full Firefox run was still in progress at commit time.
+
+## Reproducing the review
+
+Run from the project root with the project’s Node dependencies and Python with NumPy and Pillow. These scripts are offline development tools. The baseline renders, bounds and triangle counts are frozen.
+
+```sh
+npx vitest run tests/unit/vehicle-silhouettes.test.ts tests/unit/models.test.ts
+node scripts/vehicles/export.mjs | python3 scripts/vehicles/gallery.py after
+node scripts/vehicles/measure.mjs --masks | python3 scripts/vehicles/report.py
+npm run build
+npx playwright test 50-vehicle-silhouettes
+```
+
+The development gallery accepts `?only=cargo&ramp=open`, `?only=sloop&sail=25`, `?only=pickup&rise=full&steer=30` and `?only=offroad&view=eye`. The production game and comparison gallery use the same procedural geometry.

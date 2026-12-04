@@ -217,3 +217,56 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   expect(halves.map((h) => h.folded)).toEqual(expect.arrayContaining([[false, true, false], [true, false, false]]));
   for (const h of halves) expect(h).toMatchObject({ skins: 1, bones: 19 });
 });
+
+test('cars are drawn with their windshields leaning back and their forms shaded soft', async ({ page, browserName }, info) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await advanceTime(page, 2000);
+  // Every car body the renderer draws (a body with wheels), read back from its buffers: how
+  // many of its triangles shade softly (corners with different normals), and how far its
+  // windshield leans back from the horizontal (the forward-facing glass across its middle).
+  const cars = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const out: { triangles: number; soft: number; rake: number | null }[] = [];
+    const seen = new Set<import('playcanvas').Mesh>();
+    for (const e of app.root.find((e) => e.name === 'Body') as import('playcanvas').Entity[]) {
+      if (!e.parent?.children.some((c) => c.name === 'Wheel')) continue;
+      for (const mi of e.render?.meshInstances ?? []) {
+        const mesh = mi.mesh;
+        if (!mesh || seen.has(mesh)) continue;
+        seen.add(mesh);
+        const p: number[] = [],
+          n: number[] = [],
+          c: number[] = [];
+        mesh.getPositions(p);
+        mesh.getNormals(n);
+        mesh.getColors(c);
+        let soft = 0,
+          rakes: number[] = [];
+        for (let t = 0; t < p.length / 3; t += 3) {
+          const differs = (a: number, b: number) => Math.abs(n[a * 3] - n[b * 3]) + Math.abs(n[a * 3 + 1] - n[b * 3 + 1]) + Math.abs(n[a * 3 + 2] - n[b * 3 + 2]) > 3e-3;
+          if (differs(t, t + 1) || differs(t, t + 2)) soft++;
+          // Glass: blue-green, bluer than it is red.
+          const glass = [t, t + 1, t + 2].every((v) => c[v * 4 + 2] > c[v * 4] + 20 && c[v * 4 + 1] > c[v * 4]);
+          const middle = [t, t + 1, t + 2].every((v) => Math.abs(p[v * 3]) < 0.3);
+          const ny = (n[t * 3 + 1] + n[t * 3 + 4] + n[t * 3 + 7]) / 3,
+            nz = (n[t * 3 + 2] + n[t * 3 + 5] + n[t * 3 + 8]) / 3;
+          // Facing forward (toward -z) and up.
+          if (glass && middle && ny > 0.2 && nz < -0.2) rakes.push((Math.atan2(-nz, ny) * 180) / Math.PI);
+        }
+        rakes = rakes.sort((a, b) => a - b);
+        out.push({ triangles: p.length / 9, soft: soft / (p.length / 9), rake: rakes.length ? rakes[Math.floor(rakes.length / 2)] : null });
+      }
+    }
+    return out;
+  });
+  await info.attach('car-bodies', { body: JSON.stringify(cars, null, 1), contentType: 'application/json' });
+  // Your Maluch and the town's traffic and parked cars (bikes, buses and the like have builders
+  // of their own and stay flat), shading their forms softly: the greenhouse, the shoulder's
+  // rounding, the rounded ends.
+  const town = cars.filter((c) => c.soft > 0.25);
+  expect(town.length, JSON.stringify(cars)).toBeGreaterThan(4);
+  // Most lean their windshields back like real ones (the Maluch and the off-roader stand upright).
+  const raked = town.filter((c) => c.rake !== null && c.rake > 21 && c.rake < 46);
+  expect(raked.length / town.filter((c) => c.rake !== null).length).toBeGreaterThan(0.6);
+});

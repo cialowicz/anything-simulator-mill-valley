@@ -99,18 +99,39 @@ export function parkLivery(body: MeshData, paint: Color, at: LiveryFrame): MeshD
   for (let i = 0; i < p.length; i += 9) {
     const points = [0, 1, 2].map((k) => ({ p: [p[i + k * 3], p[i + k * 3 + 1], p[i + k * 3 + 2]] as Vec3, k: (i / 3 + k) * 4 }));
     const shades = points.map((v) => shadeOf(c[v.k], c[v.k + 1], c[v.k + 2]));
+    // Each corner's own normal, so a softly shaded form stays soft under its new paint.
+    const corner = [0, 1, 2].map((k): Vec3 => [n[i + k * 3], n[i + k * 3 + 1], n[i + k * 3 + 2]]);
     if (shades.some((f) => f === null)) {
-      for (const v of points) {
+      for (const [k, v] of points.entries()) {
         out.positions.push(...v.p);
-        out.normals.push(n[i], n[i + 1], n[i + 2]);
+        out.normals.push(...corner[k]);
         out.colors.push(c[v.k], c[v.k + 1], c[v.k + 2], c[v.k + 3]);
       }
       continue;
     }
     const layer = 255 - c[points[0].k + 3];
     const triangle: Point[] = points.map((v, k) => ({ p: v.p, f: shades[k]! }));
+    const [a, b, d] = points.map((v) => v.p);
+    const face = cross(sub(b, a), sub(d, a));
+    const area = dot(face, face) || 1;
+    // A point's normal blended from the corners', by where it lies in the triangle.
+    const normalAt = (q: Vec3): Vec3 => {
+      const wb = dot(cross(sub(q, a), sub(d, a)), face) / area,
+        wd = dot(cross(sub(b, a), sub(q, a)), face) / area;
+      const w = [1 - wb - wd, wb, wd];
+      const m = [0, 1, 2].map((k) => corner[0][k] * w[0] + corner[1][k] * w[1] + corner[2][k] * w[2]);
+      const l = Math.hypot(m[0], m[1], m[2]) || 1;
+      return [m[0] / l, m[1] / l, m[2] / l];
+    };
     const add = (piece: Point[], color: (q: Point) => Color) => {
-      if (piece.length >= 3) out.polygon(piece.map((q) => q.p), piece.map((q) => shade(color(q), q.f - 1)), layer);
+      if (piece.length < 3) return;
+      const start = out.vertexCount;
+      out.polygon(piece.map((q) => q.p), piece.map((q) => shade(color(q), q.f - 1)), layer);
+      for (let v = start; v < out.vertexCount; v++) {
+        const blended = normalAt([out.positions[v * 3], out.positions[v * 3 + 1], out.positions[v * 3 + 2]]);
+        // Kept only where it still faces the piece's own way.
+        if (dot(blended, [out.normals[v * 3], out.normals[v * 3 + 1], out.normals[v * 3 + 2]]) > 0.2) out.normals.splice(v * 3, 3, ...blended);
+      }
     };
     const up = n[i + 1];
     const roof = tour && up > 0.6 && points.every((v) => v.p[1] > at.height - 0.25);
@@ -152,3 +173,7 @@ export function parkLivery(body: MeshData, paint: Color, at: LiveryFrame): MeshD
   for (const side of [-1, 1]) drawBadge(out, [side * at.half, (at.sill + at.belt) / 2, at.hood + 0.42], [side, 0, 0], [0, 0, -side], radius);
   return out;
 }
+
+const sub = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+const dot = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+const cross = (p: Vec3, q: Vec3): Vec3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];

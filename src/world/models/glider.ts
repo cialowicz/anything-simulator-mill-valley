@@ -23,7 +23,7 @@ export function gliderFrame(spec: PlaneSpec) {
   return {
     nose: [0, y + 0.08, -1.95] as Vec3,
     tail: [0, y - 0.02, 2.45] as Vec3,
-    tip: (side: number): Vec3 => [side * half, y, 0.95],
+    tip: (side: number): Vec3 => [side * half, y - 0.23, 0.95],
     /** The keel's hang point, where the frame and the harness strap meet. */
     hang: [0, y, 0.05] as Vec3,
     king: [0, spec.height - 0.02, 0.05] as Vec3,
@@ -45,7 +45,7 @@ export function hangGliderModel(spec: PlaneSpec): VehicleModel & { harness: { st
   for (const side of [-1, 1]) {
     const tip = f.tip(side);
     const lead = (t: number): Vec3 => [f.nose[0] + (tip[0] - f.nose[0]) * t, f.nose[1] + (tip[1] - f.nose[1]) * t, f.nose[2] + (tip[2] - f.nose[2]) * t];
-    const trail = (t: number): Vec3 => [tip[0] * (1 - t), tip[1] + 0.02 * t, tip[2] + (f.tail[2] - tip[2]) * t - Math.sin(t * Math.PI) * 0.12];
+    const trail = (t: number): Vec3 => [tip[0] * (1 - t), tip[1] + (f.tail[1] - tip[1]) * t, tip[2] + (f.tail[2] - tip[2]) * t - Math.sin(t * Math.PI) * 0.12];
     // From the tip in: a stripe, then plain sail out to the keel.
     panel(m, [lead(1), lead(0.8), trail(0.2), trail(0)], stripe);
     panel(m, [lead(0.8), lead(0.66), trail(0.34), trail(0.2)], sail);
@@ -54,7 +54,7 @@ export function hangGliderModel(spec: PlaneSpec): VehicleModel & { harness: { st
     panel(m, [f.nose, trail(0.7), trail(0.4)], sail);
     panel(m, [f.nose, f.tail, trail(0.7)], sail);
     // The leading edge tube.
-    m.cylinder(f.nose, tip, 0.03, 0.025, 5, tube);
+    m.cylinder(f.nose, tip, 0.05, 0.025, 5, stripe);
     // The crossbar, from the hang point out to each leading edge.
     m.cylinder(f.hang, lead(0.55), 0.025, 0.025, 5, tube);
   }

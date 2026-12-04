@@ -33,6 +33,7 @@ import { heroIds } from './gameplay/heroes';
 import type { Angles, Pose } from './gameplay/animation';
 import { posedPerson } from './gameplay/skinning';
 import { personJoints } from './world/models/types';
+import { assemble, vertices } from './gallery-parts';
 import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
@@ -209,9 +210,10 @@ async function start() {
     const model = vehicleModel(spec);
     const root = new Entity(id);
     root.addChild(meshEntity(device, id + ' body', model.body));
-    const wheelMesh = model.wheels.length ? toMesh(device, model.wheel) : null;
+    const mounts = model.hiddenWheels ? [] : model.wheels;
+    const wheelMesh = mounts.length ? toMesh(device, model.wheel) : null;
     const down = Math.min(1, Math.max(0, Number(params.get('gear') ?? 1)));
-    model.wheels.forEach((w, i) => {
+    mounts.forEach((w, i) => {
       const e = meshEntity(device, 'wheel', wheelMesh!);
       const travel = 'travel' in spec ? spec.travel : 0;
       const asked = params.get('rise') === 'full' ? travel : Number(params.get('rise') ?? 0);
@@ -230,26 +232,23 @@ async function start() {
         root.addChild(l);
       }
     });
-    let tris = model.body.triangleCount + model.wheel.triangleCount * model.wheels.length;
-    if (model.propeller) {
-      const p = meshEntity(device, 'propeller', model.propeller.mesh);
-      p.setLocalPosition(...model.propeller.hub);
-      p.setLocalEulerAngles(0, 0, 20);
-      root.addChild(p);
-      tris += model.propeller.mesh.triangleCount;
-    }
-    // A sailboat's sails, swung out a little as on a reach.
-    for (const part of model.sails ? [model.sails.main, model.sails.jib] : []) {
-      const e = meshEntity(device, 'sail', part.mesh);
-      e.setLocalPosition(...part.pivot);
-      e.setLocalEulerAngles(0, 25, 0);
-      root.addChild(e);
+    const posed = new MeshData();
+    let tris = 0;
+    for (const part of assemble(model)) {
+      if (part.name === 'effect') continue;
       tris += part.mesh.triangleCount;
+      for (const point of vertices(part)) posed.positions.push(...point);
+      if (['body', 'wheel', 'gear'].includes(part.name)) continue;
+      const e = meshEntity(device, part.name, part.mesh);
+      e.setLocalPosition(...part.at);
+      const pitch = part.name === 'ramp' && params.get('ramp') === 'open' ? model.ramp!.open : part.pitch;
+      e.setLocalEulerAngles(pitch * 180 / Math.PI, part.name === 'sail' ? Number(params.get('sail') ?? 25) : 0, 0);
+      root.addChild(e);
     }
     stats[id + ' body'] = model.body.triangleCount;
     stats[id + ' wheel'] = model.wheel.triangleCount;
     stats[id + ' total'] = tris;
-    add(id, root, model.body);
+    add(id, root, posed);
   }
 
   // People: a few adults and children, and the superheroes in their suits.

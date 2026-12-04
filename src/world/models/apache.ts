@@ -12,12 +12,13 @@ const glass: Paint = { bottom: 0x1b3443, top: 0x5f97a8 };
 
 /** One fuselage section: z, bottom, top and half-width; as an eight-sided ring. */
 function ring([z, yb, yt, hw]: [number, number, number, number]): Vec3[] {
+  const bevel = z >= -5 && z <= -1.5 ? 0.65 : 0.25;
   return [
     [-hw, yb + 0.15, z],
-    [-hw, yt - 0.25, z],
+    [-hw, yt - bevel, z],
     [-hw * 0.6, yt, z],
     [hw * 0.6, yt, z],
-    [hw, yt - 0.25, z],
+    [hw, yt - bevel, z],
     [hw, yb + 0.15, z],
     [hw * 0.6, yb, z],
     [-hw * 0.6, yb, z],
@@ -33,17 +34,17 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
   const sections: [number, number, number, number][] = [
     [nose, 1.25, 1.55, 0.1],
     [nose + 0.8, 0.9, 1.9, 0.45],
-    [-5.0, 0.85, 2.25, 0.6],
+    [-5.0, 0.85, 2.18, 0.6],
     [-3.0, 0.85, 2.7, 0.65],
     [-1.5, 0.9, 2.75, 0.75],
     [0.5, 0.95, 2.7, 0.75],
-    [2.0, 1.25, 2.3, 0.5],
-    [4.0, 1.6, 2.1, 0.3],
-    [6.5, 1.8, 2.15, 0.22],
+    [2.0, 1.18, 2.12, 0.5],
+    [4.0, 1.44, 2.02, 0.3],
+    [6.5, 1.68, 2.06, 0.22],
     [tail, 1.85, 2.3, 0.18],
   ];
   // The canopy: the upper sides and top of the two cockpits are glass.
-  m.tube(sections.map(ring), (segment, side) => (segment >= 1 && segment <= 3 && side >= 1 && side <= 4 ? glass : side >= 6 ? shade(paint, -0.08) : paint), { y0: 0.8, y1: 2.8 });
+  m.tube(sections.map(ring), (segment, side) => (segment >= 1 && segment <= 3 && side >= 1 && side <= 3 ? glass : side >= 6 ? shade(paint, -0.08) : paint), { y0: 0.8, y1: 2.8 });
   // The sensor turret on the nose, and the canopy's frame between the two seats.
   m.box(0, 1.25, nose + 0.35, 0.42, 0.42, 0.5, dark);
   m.box(0, 2.5, -4.0, 1.22, 0.06, 0.08, trim);

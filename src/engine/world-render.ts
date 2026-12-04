@@ -597,7 +597,7 @@ export class WorldRenderer {
       if (full) {
         const model = carModel(spec, s.paint);
         m.append(model.body);
-        for (const w of model.wheels) m.append(model.wheel, ([x, y, z]) => [x + w.position[0], y + w.position[1], z + w.position[2]]);
+        if (!model.hiddenWheels) for (const w of model.wheels) m.append(model.wheel, ([x, y, z]) => [x + w.position[0], y + w.position[1], z + w.position[2]]);
       } else {
         const h = spec.height;
         m.box(0, spec.clearance + (h - spec.clearance) * 0.3, 0, spec.width, (h - spec.clearance) * 0.6, spec.length, s.paint);
