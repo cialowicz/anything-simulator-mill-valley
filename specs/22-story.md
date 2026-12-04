@@ -111,10 +111,10 @@ The objective shows its health (`Destroy the nest · 62%`) once it's open. In co
 
 ### Ranger Kai rides along
 
-- During The Nest, Kai comes with you. He gets in when you drive a vehicle with a free seat within 30 m of where he stands at the foot of the grade, with a message (`Kai: I'm coming with you. I'll ride shotgun!`), and stays with you until the mission ends: in co-op, with whoever drove up first.
+- During The Nest (and again on the second act's [Tide Pools](49-the-tide-things.md#tide-pools)), Kai comes with you. He gets in when you drive a vehicle with a free seat within 30 m of where he stands at the foot of the grade, with a message (`Kai: I'm coming with you. I'll ride shotgun!`), and stays with you until the mission ends: in co-op, with whoever drove up first.
 - While he's with you, he isn't standing at the foot of the grade, on any device, and the HUD lists him aboard.
 - He shoots monsters within 45 m out of the window of the vehicle you're in, or of the one you last drove while it's fit and within 60 m of you (he waits in it while you're on foot): one shot every 0.9 s, hitting 85% of the time, for 25 as a rifle does. His hits count on the server in co-op. Others see and hear his shots.
-- If the vehicle he's waiting in is wrecked, he gets into the next one you drive. Once The Nest is over (or the story is reset, or co-op ends), he's back at his place.
+- If the vehicle he's waiting in is wrecked, he gets into the next one you drive. Once The Nest (or Tide Pools) is over, or the story is reset, or co-op ends, he's back at his place.
 - A superhero has no seat for him: he stays at the foot of the grade and says so.
 - **Bringing your car.** Fast travel or **Continue** in the middle of Hold the Line or The Nest brings the armed car you last drove along, parked beside where you land with a door facing you, if it's fit to drive and there's room. Between the fights your cars stay where you left them.
 - After the story, half as many monster groups roam, and the journal says Mill Valley is safe (mostly).

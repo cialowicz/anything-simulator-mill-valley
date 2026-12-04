@@ -397,6 +397,10 @@ export class StoryRenderer {
         this.glows[i] = e = null;
       }
       if (!e) return;
+      // On Tide Pools after Coach Sam's talk, Muir Beach's eggs are the clusters to smash, drawn as monsters (specs/49-the-tide-things.md#tide-pools).
+      e.eggs.enabled = !(step === 'pools' && this.story.progress.rallied === true && g.name === 'Muir Beach');
+      // By day on the beach it's a wall of light: the column guides you in from afar, and the clusters take over close up.
+      e.beam.enabled = step !== 'pools' || Math.hypot(g.x - camera.x, g.z - camera.z) > 250;
       // Pulsing slowly, each a little out of step, and wider from far off so it's still a few pixels across.
       const far = Math.min(5, Math.max(1, Math.hypot(g.x - camera.x, g.z - camera.z) / 1000));
       const pulse = (1 + Math.sin(this.time * 1.3 + i * 2) * 0.25) * far;

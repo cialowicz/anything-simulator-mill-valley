@@ -4,7 +4,7 @@
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Monster, Monsters } from '../gameplay/monsters';
 import { MeshData } from '../world/lowpoly';
-import { monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, slimeModel } from '../world/models';
+import { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, personModel, podGlow, podModel, scuttlerModel, slimeModel } from '../world/models';
 import { PersonActor } from './actors';
 import { dollPose } from '../gameplay/ragdoll';
 import { glowMaterial, meshEntity, night, toMesh } from './meshes';
@@ -18,6 +18,8 @@ interface Actor {
   nest?: boolean;
   /** The nest drawn open (specs/22-story.md#the-nest-fight). */
   open?: boolean;
+  /** A scuttler: it skitters, its eyes always glow, and it goes down on its back. */
+  crab?: boolean;
 }
 
 export class MonsterRenderer {
@@ -74,6 +76,21 @@ export class MonsterRenderer {
       this.app.root.addChild(blob);
       return { blob, eyes, scale: 1, time: m.id, nest: true };
     }
+    if (m.kind === 'clutch') {
+      // Tide Pools' eggs (specs/49-the-tide-things.md#tide-pools): glowing, pulsing slowly.
+      const blob = meshEntity(this.app.graphicsDevice, 'Egg cluster', this.mesh('clutch', clutchModel));
+      const eyes = meshEntity(this.app.graphicsDevice, 'Egg glow', this.mesh('clutch-glow', clutchGlow), { castShadows: false, receiveShadows: false, material: glowMaterial() });
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: m.id, nest: true };
+    }
+    if (m.kind === 'scuttler') {
+      const blob = meshEntity(this.app.graphicsDevice, 'Scuttler', this.mesh('scuttler', scuttlerModel));
+      const eyes = glow(0.14, 0.6, -0.31);
+      blob.addChild(eyes);
+      this.app.root.addChild(blob);
+      return { blob, eyes, scale: 1, time: m.id, crab: true };
+    }
     if (m.kind === 'slime' || m.kind === 'smallSlime') {
       const small = m.kind === 'smallSlime';
       const blob = meshEntity(this.app.graphicsDevice, 'Slime', this.mesh('slime-' + small, () => slimeModel(small)));
@@ -109,10 +126,18 @@ export class MonsterRenderer {
       }
       if (!a) this.actors.set(m.id, (a = this.build(m)));
       a.time += dt;
-      a.eyes.enabled = night.on || Boolean(a.nest);
+      a.eyes.enabled = night.on || Boolean(a.nest) || Boolean(a.crab);
       // Shrink away once defeated.
       const fade = m.state === 'defeated' ? Math.max(0, m.timer / 2) : 1;
       const lying = m.state === 'down' || m.state === 'defeated';
+      if (a.blob && a.crab) {
+        // Skittering side to side as it goes; flipped on its back while down.
+        const skitter = m.speed > 0 ? Math.sin(a.time * 16) * 12 : 0;
+        a.blob.setPosition(m.x, m.y + (lying ? 0.6 * fade : 0), m.z);
+        a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI + skitter, lying ? 180 : 0);
+        a.blob.setLocalScale(fade, fade, fade);
+        continue;
+      }
       if (a.blob) {
         const swell = m.kind === 'nest' ? this.nestSwell() * 0.18 : 0;
         const wobble = 1 + Math.sin(a.time * (a.nest ? (a.open ? 3.2 : 1.6) : m.speed > 0 ? 9 : 3)) * (a.nest ? 0.05 : 0.08);

@@ -1,6 +1,7 @@
 // The Tide Things, the story's second act (specs/49-the-tide-things.md): Dr. Patel sends you to
-// Frank, Frank's briefing brings the night, and from a plane with Frank aboard a glow is spotted.
-import { expect, test } from '@playwright/test';
+// Frank, Frank's briefing brings the night, and from a plane with Frank aboard a glow is spotted;
+// on Tide Pools, Coach Sam sends you to Muir Beach to smash the eggs as scuttlers come ashore.
+import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -9,38 +10,42 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   story: import('../../src/gameplay/story').Story;
   sky: () => { daylight: number };
+  app: import('playcanvas').AppBase;
+  monsters: import('../../src/gameplay/monsters').Monsters;
 };
+
+/** Walks up to someone, talks with E, and takes the first choice each time until the talk ends. */
+async function talkTo(page: Page, who: 'scientist' | 'pilot' | 'coach') {
+  await page.evaluate((id) => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const c = story.map.characters[id];
+    if (game.mode !== 'foot') game.interact();
+    Object.assign(game.walker, { x: c.x - Math.sin(c.yaw) * 1.5, z: c.z - Math.cos(c.yaw) * 1.5 });
+  }, who);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await expect(page.locator('#dialogue')).toBeVisible();
+  for (let i = 0; i < 10 && (await page.locator('#dialogue').isVisible()); i++) await page.locator('#dialogue-choices button').first().click();
+  await expect(page.locator('#dialogue')).toBeHidden();
+  await advanceTime(page, 100);
+}
 
 test('Sea Smell to Glow Watch: Patel, Frank and the night, then a glow spotted with Frank aboard', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 200);
   // Sea Smell, in front of Dr. Patel.
-  const talkTo = async (who: 'scientist' | 'pilot') => {
-    await page.evaluate((id) => {
-      const { game, story } = (window as unknown as { simulator: Sim }).simulator;
-      const c = story.map.characters[id];
-      if (game.mode !== 'foot') game.interact();
-      Object.assign(game.walker, { x: c.x - Math.sin(c.yaw) * 1.5, z: c.z - Math.cos(c.yaw) * 1.5 });
-    }, who);
-    await advanceTime(page, 300);
-    await page.keyboard.press('e');
-    await expect(page.locator('#dialogue')).toBeVisible();
-    for (let i = 0; i < 10 && (await page.locator('#dialogue').isVisible()); i++) await page.locator('#dialogue-choices button').first().click();
-    await expect(page.locator('#dialogue')).toBeHidden();
-    await advanceTime(page, 100);
-  };
   await page.evaluate(() => {
     (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'sea';
   });
   await advanceTime(page, 100);
   await expect(page.locator('#objective')).toHaveText(/Visit Dr. Patel at the library/);
-  await talkTo('scientist');
+  await talkTo(page, 'scientist');
   await expect(page.locator('#objective')).toHaveText(/Talk to Pilot Frank at the airfield/);
 
   // Frank's briefing: the watch begins, and night falls.
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().daylight)).toBeGreaterThan(0.5);
-  await talkTo('pilot');
+  await talkTo(page, 'pilot');
   await expect(page.locator('#objective')).toHaveText(/Fly the coast and spot the green glows · 0 \/ 3/);
   await advanceTime(page, 11_000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.sky().daylight)).toBeLessThan(0.05);
@@ -82,4 +87,42 @@ test('Sea Smell to Glow Watch: Patel, Frank and the night, then a glow spotted w
   expect(after.drawn).toBe(3);
   expect(after.glows).toEqual([0]);
   await expect(page.locator('#objective')).toHaveText(/· 1 \/ 3/);
+});
+
+test("Tide Pools: Coach Sam's talk brings out the eggs at Muir Beach and scuttlers from the surf; smashing the three moves on", async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'pools';
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Coach Sam at Tam Valley Elementary/);
+  await talkTo(page, 'coach');
+  await expect(page.locator('#objective')).toHaveText(/Smash the eggs at Muir Beach · 0 \/ 3/);
+
+  // On the sand a few steps from the first cluster: the clusters are out, drawn, and scuttlers come ashore.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const [e, f] = story.map.pools.eggs;
+    const x = e.x + (e.x - f.x) * 0.2,
+      z = e.z + (e.z - f.z) * 0.2;
+    Object.assign(game.walker, { x, y: game.world.ground(x, z, 1e4).y, z });
+  });
+  await advanceTime(page, 1000);
+  const out = await page.evaluate(() => {
+    const { monsters, app } = (window as unknown as { simulator: Sim }).simulator;
+    const kinds = monsters.monsters.map((m) => m.kind);
+    return { clutches: kinds.filter((k) => k === 'clutch').length, scuttlers: kinds.filter((k) => k === 'scuttler').length, drawn: [app.root.findByName('Egg cluster') !== null, app.root.findByName('Scuttler') !== null] };
+  });
+  expect(out).toEqual({ clutches: 3, scuttlers: 2, drawn: [true, true] });
+
+  // All three smashed: on to Dee's Boat.
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: Sim }).simulator;
+    for (const m of monsters.monsters.filter((q) => q.kind === 'clutch')) monsters.hit(m, 9999, { x: 0, z: 0 }, true, 'bat');
+  });
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('boat');
+  await expect(page.locator('#objective')).toHaveText(/To be continued: Dee has an idea for a boat/);
 });

@@ -190,6 +190,45 @@ describe('each monster', () => {
     expect(monsters.monsters.filter((m) => m.kind === 'smallSlime')).toHaveLength(2);
   });
 
+  // The second act's (specs/49-the-tide-things.md#tide-pools).
+  it('scuttlers walk out of the sea where a zombie turns back, pinch for 4, and flip over at any hit', () => {
+    const { game } = setup();
+    // The sea east of x = 340; you stand on the beach west of it.
+    const sea = new Monsters(game.world, (x) => (x > 340 ? 'water' : 'open'), { seed: 5, night: () => false, safe, groupsDay: 0, groupsNight: 0 });
+    game.monsters = sea;
+    const [s] = sea.addGroup('scuttler', 380, 0, 1);
+    const [z] = sea.addGroup('zombie', 330, 30, 1);
+    s.state = 'chase';
+    let dry = Infinity;
+    const health = game.health;
+    // 80 m at 4 m/s, 40 of it through the water.
+    run(game, 25, () => {
+      expect(z.x).toBeLessThan(341);
+      if (s.x < 340) dry = Math.min(dry, game.time);
+    });
+    expect(dry).toBeLessThan(25);
+    expect(dist(s, game.walker)).toBeLessThan(3);
+    expect(health - game.health).toBeGreaterThan(0);
+    expect((health - game.health) % 4).toBe(0);
+    sea.hit(s, 1, { x: 1, z: 0 }, false, 'pistol');
+    expect(s.state).toBe('down');
+    expect(s.health).toBe(29);
+  });
+
+  it('an egg cluster never moves or fights back, and the bat does double', () => {
+    const { game, monsters } = setup();
+    const [c] = monsters.addGroup('clutch', 302, 0, 1);
+    const health = game.health;
+    run(game, 5);
+    expect([c.x, c.z]).toEqual([302, 0]);
+    expect(game.health).toBe(health);
+    monsters.hit(c, 34, { x: 1, z: 0 }, true, 'bat');
+    expect(c.health).toBe(monsterRules.kinds.clutch.health - 68);
+    expect(c.state).not.toBe('down');
+    monsters.hit(c, 999, { x: 1, z: 0 }, false, 'rifle');
+    expect(c.state).toBe('defeated');
+  });
+
   it('zombies take extra from shotgun pellets, and the defeated fade away', () => {
     const { game, monsters } = setup();
     const [z] = monsters.addGroup('zombie', 340, 0, 1);

@@ -11,6 +11,7 @@ import { climbRules, type ClimbFight } from './climb';
 import { alongRoute, drivePlans, driveRules, type Drive, type DriveStep } from './drives';
 import { findRoute } from './navigation';
 import { glowRules, type Glow } from './glow-watch';
+import type { PoolsMap } from './tide-pools';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
@@ -125,6 +126,69 @@ function coastGlows(world: MillValley, safe: SafeArea[]): Glow[] {
       }
   }
   return out;
+}
+
+/**
+ * Tide Pools' beach (specs/49-the-tide-things.md#tide-pools), from Muir Beach's glow: three
+ * clusters on along the sand by the water, away from town; a surf point in the water off each;
+ * and where a knockout wakes you, in the safe area nearest the eggs.
+ */
+function tidePools(world: MillValley, glow: Glow | undefined, safe: SafeArea[]): PoolsMap {
+  if (!glow) return { eggs: [], surf: [], wake: { x: 0, z: 0, yaw: 0 } };
+  const ground = (x: number, z: number) => world.ground(x, z, 1e4).y;
+  const wet = (x: number, z: number, below = 0) => ground(x, z) < world.waterLevel - below;
+  const shore = (x: number, z: number) => {
+    for (let a = 0; a < 16; a++) {
+      const t = (a / 16) * Math.PI * 2;
+      if (wet(x + Math.cos(t) * glowRules.water, z + Math.sin(t) * glowRules.water)) return true;
+    }
+    return false;
+  };
+  // How far outside the nearest safe area's edge.
+  const clear = (x: number, z: number) => Math.min(...safe.map((s) => Math.hypot(s.x - x, s.z - z) - s.radius));
+  const eggs: Place[] = [{ x: glow.x, z: glow.z }];
+  while (eggs.length < 3) {
+    const last = eggs[eggs.length - 1];
+    let best: Place | null = null;
+    for (let r = 18; r <= 30; r += 3)
+      for (let k = 0; k < 32; k++) {
+        const t = (k / 32) * Math.PI * 2;
+        const x = last.x + Math.cos(t) * r,
+          z = last.z + Math.sin(t) * r;
+        const y = ground(x, z);
+        if (y < world.waterLevel + 0.5 || y > world.waterLevel + 4 || !shore(x, z) || world.solid(x, z, 2, -1e4, 1e4)) continue;
+        if (clear(x, z) <= glowRules.margin || eggs.some((e) => Math.hypot(e.x - x, e.z - z) < 15)) continue;
+        // On down the beach, away from town.
+        if (!best || clear(x, z) > clear(best.x, best.z)) best = { x, z };
+      }
+    if (!best) break;
+    eggs.push(best);
+  }
+  // Off each, straight out to sea: the deepest water 40 m away (not along the shore, by the next cluster).
+  const surf = eggs.map((e) => {
+    let best = { x: e.x, z: e.z, y: Infinity };
+    for (let k = 0; k < 48; k++) {
+      const t = (k / 48) * Math.PI * 2;
+      const x = e.x + Math.cos(t) * 40,
+        z = e.z + Math.sin(t) * 40;
+      const y = ground(x, z);
+      if (y < best.y) best = { x, z, y };
+    }
+    return { x: best.x, z: best.z };
+  });
+  // Waking: open, dry ground just inside the safe area nearest the eggs, facing them.
+  let wake = { x: glow.x, z: glow.z, yaw: 0 };
+  search: for (let r = 20; r <= 300; r += 5)
+    for (let k = 0; k < 48; k++) {
+      const t = (k / 48) * Math.PI * 2;
+      const x = glow.x + Math.cos(t) * r,
+        z = glow.z + Math.sin(t) * r;
+      if (clear(x, z) > -3 || ground(x, z) < world.waterLevel + 0.5 || world.solid(x, z, 2, -1e4, 1e4)) continue;
+      // Forward is (−sin yaw, −cos yaw).
+      wake = { x, z, yaw: Math.atan2(-(glow.x - x), -(glow.z - z)) };
+      break search;
+    }
+  return { eggs, surf, wake };
 }
 
 export function storyMap(world: MillValley, layout: Layout, garages: Garage[], safe: SafeArea[]): StoryMap {
@@ -312,5 +376,6 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     if (spot) aid.push(spot);
   }
 
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows: coastGlows(world, safe), drives, discoveries, acorns, aid };
+  const glows = coastGlows(world, safe);
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), drives, discoveries, acorns, aid };
 }

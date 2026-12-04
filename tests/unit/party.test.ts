@@ -108,4 +108,11 @@ describe("the party's Santa rescue", () => {
     expect(parseParty(at('glow', { glows: [3] }))).toBeNull();
     expect(parseParty(at('sea', { glows: [1] }))?.glows).toBeUndefined();
   });
+  it("joins the clusters smashed and keeps Coach Sam's briefing, on Tide Pools only (specs/49-the-tide-things.md#tide-pools)", () => {
+    expect(mergeProgress(at('pools', { eggs: [2] }), at('pools', { rallied: true, eggs: [0] }))).toMatchObject({ rallied: true, eggs: [0, 2] });
+    expect(mergeProgress(at('pools', { rallied: true, eggs: [0, 1] }), at('boat'))).toEqual(at('boat'));
+    expect(parseParty(at('pools', { rallied: true, eggs: [1, 2] }))).toEqual(at('pools', { rallied: true, eggs: [1, 2] }));
+    expect(parseParty(at('pools', { eggs: [3] }))).toBeNull();
+    expect(parseParty(at('glow', { eggs: [1] }))?.eggs).toBeUndefined();
+  });
 });

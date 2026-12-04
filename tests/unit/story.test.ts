@@ -51,6 +51,20 @@ const map: StoryMap = {
     { x: -2500, z: -2600, name: 'Stinson Beach' },
     { x: 2600, z: 2600, name: 'Bolinas Lagoon' },
   ],
+  // Tide Pools' clusters along the beach from Muir Beach's glow, the surf 40 m out, and where you wake.
+  pools: {
+    eggs: [
+      { x: -2500, z: 2000 },
+      { x: -2480, z: 2015 },
+      { x: -2460, z: 2030 },
+    ],
+    surf: [
+      { x: -2540, z: 2000 },
+      { x: -2520, z: 2015 },
+      { x: -2500, z: 2030 },
+    ],
+    wake: { x: -2400, z: 1800, yaw: 0 },
+  },
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -701,9 +715,9 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.progress.step).toBe('pools');
     expect(messages).toContain("All three glows spotted! Coach Sam's kids found something at Muir Beach.");
     expect(story.nightHeld).toBe(false);
-    // Tide Pools waits for the next phase: nobody has news, and there's no beacon.
-    expect(story.objective(game)).toEqual({ text: "To be continued: Coach Sam's kids found something at Muir Beach", target: null });
-    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    // Coach Sam has the news now.
+    expect(story.objective(game).text).toBe('Talk to Coach Sam at Tam Valley Elementary');
+    expect(story.hasNews('coach')).toBe(true);
   });
 
   it('takes Frank along in an aircraft near him after his briefing, not in a car, and he goes home after', () => {
@@ -742,9 +756,89 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(loadProgress(storage)).toMatchObject({ step: 'glow', rallied: true, glows: [0, 2] });
     storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'glow', glows: [1, 7, 'x', 1] }));
     expect(loadProgress(storage).glows).toEqual([1]);
-    saveProgress(storage, { ...freshProgress(), step: 'pools', rallied: true, glows: [0, 1, 2] });
+    saveProgress(storage, { ...freshProgress(), step: 'boat', rallied: true, glows: [0, 1, 2] });
     expect(loadProgress(storage).glows).toBeUndefined();
     expect(loadProgress(storage).rallied).toBeUndefined();
+  });
+
+  it("on Tide Pools, sends you to Coach Sam, then to the nearest cluster standing, counting", () => {
+    const { game, story } = setup('pools');
+    expect(story.objective(game)).toMatchObject({ text: 'Talk to Coach Sam at Tam Valley Elementary', target: { x: map.characters.coach.x, z: map.characters.coach.z } });
+    expect(story.hasNews('coach')).toBe(true);
+    expect(story.conversation('coach').some((l) => /Muir Beach/.test(l.text))).toBe(true);
+    story.finishTalk('coach', game);
+    expect(story.progress.rallied).toBe(true);
+    expect(story.hasNews('coach')).toBe(false);
+    go(game, -2440, 2040);
+    expect(story.objective(game)).toMatchObject({ text: 'Smash the eggs at Muir Beach · 0 / 3', target: { x: -2460, z: 2030, label: 'Eggs' } });
+    story.progress.eggs = [2];
+    expect(story.objective(game)).toMatchObject({ text: 'Smash the eggs at Muir Beach · 1 / 3', target: { x: -2480, z: 2015 } });
+  });
+
+  it("smashing the clusters saves each, and with all three moves on to Dee's Boat", () => {
+    const { game, story, monsters, messages, storage } = setup('pools');
+    story.finishTalk('coach', game);
+    go(game, -2470, 1990);
+    run(game, 0.1);
+    const clutches = monsters.monsters.filter((m) => m.kind === 'clutch');
+    expect(clutches).toHaveLength(3);
+    monsters.hit(clutches[0], 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.eggs).toEqual([0]);
+    expect(messages).toContain('Eggs smashed · 1 / 3');
+    expect(loadProgress(storage)).toMatchObject({ step: 'pools', rallied: true, eggs: [0] });
+    for (const c of clutches.slice(1)) monsters.hit(c, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.step).toBe('boat');
+    expect(story.progress.eggs).toBeUndefined();
+    expect(messages).toContain('The eggs are smashed! The scuttlers fled into the sea, toward the bay. You’ll need a boat…');
+    // Dee's Boat waits for the next phase.
+    expect(story.objective(game)).toEqual({ text: 'To be continued: Dee has an idea for a boat', target: null });
+    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+  });
+
+  it("takes Kai along after Coach Sam's briefing, not before, and he goes home after", () => {
+    const { game, story, messages } = setup('pools', [{ id: 'jeep', model: 'maluch', x: 12, z: -200, yaw: 0 }]);
+    const board = () => {
+      if (game.mode !== 'foot') game.interact();
+      Object.assign(game.walker, game.entryPoint('jeep', -1));
+      game.interact();
+      expect(game.mode).toBe('jeep');
+      run(game, 0.2);
+    };
+    board();
+    expect(story.kai.with).toBe(false);
+    expect(story.kaiAway).toBe(false);
+    story.finishTalk('coach', game);
+    board();
+    expect(story.kai.with).toBe(true);
+    expect(story.kaiAway).toBe(true);
+    expect(messages).toContain("Kai: Eggs on the beach? I'm coming. I'll ride shotgun!");
+    story.progress.step = 'boat';
+    run(game, 0.1);
+    expect(story.kai.with).toBe(false);
+  });
+
+  it('on Tide Pools wakes you beside your car near the beach, or else at Muir Beach', () => {
+    const { game, story } = setup('pools', [{ id: 'jeep', model: 'maluch', x: -2440, z: 1900, yaw: 0 }]);
+    expect(story.checkpoint(game)).toBeNull();
+    story.finishTalk('coach', game);
+    expect(story.checkpoint(game)).toEqual({ ...map.pools.wake, text: 'You come to at Muir Beach. Back into the fight!' });
+    Object.assign(game.walker, game.entryPoint('jeep', -1));
+    game.interact();
+    run(game, 0.1);
+    game.interact();
+    expect(story.checkpoint(game)?.text).toBe('You come to beside the Fiat 126p · Maluch. Back into the fight!');
+  });
+
+  it('keeps the briefing and the clusters smashed in a save on Tide Pools only', () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'pools', rallied: true, eggs: [2, 0] });
+    expect(loadProgress(storage)).toMatchObject({ step: 'pools', rallied: true, eggs: [2, 0] });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'pools', eggs: [1, 3, 'x', 1] }));
+    expect(loadProgress(storage).eggs).toEqual([1]);
+    saveProgress(storage, { ...freshProgress(), step: 'boat', eggs: [0, 1, 2] });
+    expect(loadProgress(storage).eggs).toBeUndefined();
   });
 
   it("lists the act's missions in the journal, and not the first act's end as one", () => {

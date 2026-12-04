@@ -295,6 +295,38 @@ describe('the real Mill Valley map', () => {
     for (const a of m.glows) for (const b of m.glows) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2000);
   });
 
+  it("puts Tide Pools' clusters along Muir Beach by the water, the surf off them, and the wake-up spot in Muir Beach (specs/49-the-tide-things.md#tide-pools)", () => {
+    const safe = townSafeAreas(world);
+    const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
+    const { eggs, surf, wake } = m.pools;
+    expect(eggs).toHaveLength(3);
+    expect(eggs[0]).toMatchObject({ x: m.glows[0].x, z: m.glows[0].z });
+    const wetNear = (x: number, z: number, r: number) => {
+      for (let a = 0; a < 32; a++) if (world.ground(x + Math.cos(a * 0.196) * r, z + Math.sin(a * 0.196) * r, 1e4).y < world.waterLevel) return true;
+      return false;
+    };
+    eggs.forEach((e, i) => {
+      expect(world.ground(e.x, e.z, 1e4).y, `egg ${i}`).toBeGreaterThan(world.waterLevel + 0.3);
+      expect(world.solid(e.x, e.z, 1.5, -1e4, 1e4), `egg ${i}`).toBeNull();
+      expect(wetNear(e.x, e.z, 25), `egg ${i}`).toBe(true);
+      expect(safe.every((s) => Math.hypot(e.x - s.x, e.z - s.z) > s.radius + 80), `egg ${i}`).toBe(true);
+      for (const o of eggs.slice(0, i)) expect(Math.hypot(e.x - o.x, e.z - o.z)).toBeGreaterThanOrEqual(12);
+      if (i) expect(Math.min(...eggs.slice(0, i).map((o) => Math.hypot(e.x - o.x, e.z - o.z)))).toBeLessThanOrEqual(40);
+      // Its surf point: in the water, 30–50 m off.
+      const s = surf[i];
+      expect(world.ground(s.x, s.z, 1e4).y, `surf ${i}`).toBeLessThan(world.waterLevel - 0.5);
+      const d = Math.hypot(s.x - e.x, s.z - e.z);
+      expect(d).toBeGreaterThan(29.9);
+      expect(d).toBeLessThanOrEqual(50);
+    });
+    expect(surf).toHaveLength(3);
+    // Waking: dry, open ground inside the Muir Beach safe area, near enough to walk back.
+    expect(world.ground(wake.x, wake.z, 1e4).y).toBeGreaterThan(world.waterLevel + 0.5);
+    expect(world.solid(wake.x, wake.z, 1.5, -1e4, 1e4)).toBeNull();
+    expect(safe.some((s) => Math.hypot(wake.x - s.x, wake.z - s.z) < s.radius)).toBe(true);
+    expect(Math.hypot(wake.x - eggs[0].x, wake.z - eggs[0].z)).toBeLessThan(300);
+  });
+
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);
