@@ -1,6 +1,6 @@
 # The Tide Things: the story's second act
 
-**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phases 1 (Sea Smell and Glow Watch), 2 (Tide Pools) and 3 (Dee's Boat and Run the Bay) are built; what's later is marked *(not yet)*.
+**Status** — Approved (2026-12-03), built in five phases with a check-in after each. Phases 1 (Sea Smell and Glow Watch), 2 (Tide Pools), 3 (Dee's Boat and Run the Bay) and 4 (The Dive) are built; what's later is marked *(not yet)*.
 
 The nest on Mt. Tamalpais was a seed. At the end of [the first act](22-story.md), Dr. Patel noticed that the last of its goo smells like the sea. Something out past the Golden Gate sent it, and it's still out there: the **Tide Mother**. She's starting a new nest under Richardson Bay, and on dark nights her brood comes ashore. The second act takes the story out of the hills and onto the coast, the bay and the air, with a job for each of the six that uses their skill, built for playing together, and a partner for anyone playing alone.
 
@@ -17,7 +17,7 @@ The act carries on in the same story save, after the first act's ending. **New s
 | 3 | **Tide Pools** | Coach Sam's kids found glowing eggs at Muir Beach: smash the clusters while **scuttlers** come out of the surf | Fight together. Alone, Kai comes along |
 | 4 | **Dee's Boat** | Dee builds the *Sea Pickle* at the Sausalito marina: a bowrider with a deck gun | Driver and gunner |
 | 5 | **Run the Bay** | At night, clear three rafts of floating pods on Richardson Bay while **swimmers** leap at the boat | Driver and gunner. Alone, you drive and fire the gun, and Kai rides along with his rifle |
-| 6 | **The Dive** | Dive off Fort Baker following the glow, and pop three pods underwater, coming up for air *(not yet)* | Boat and diver. Alone, Dee holds the boat |
+| 6 | **The Dive** | Dive off Fort Baker following the glow, and pop three pods underwater, coming up for air | Boat and diver. Alone, Dee holds the boat |
 | 7 | **The Tide Mother** | The finale, in three stages: she rises at the Sausalito waterfront, you chase her up the bay and shoot her glowing barnacles, then a last stand at the Mill Valley shore. Frank strafes from the air, Kai fights from the shore *(not yet)* | Everyone |
 | 8 | **Homecoming** | All six at Lytton Square; the *Sea Pickle* moored for good, and lanterns across the bay *(not yet)* | |
 
@@ -105,9 +105,27 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 
 **Co-op.** The rafts and swimmers are the server's, out for everyone; each raft sunk is sunk for the party, and Dee's briefing heard is the party's.
 
-## The Dive, and what's next
+## The Dive
 
-*(Phase 4, not yet.)* Until it's built, The Dive's objective reads `To be continued: something glows under the water off Fort Baker`, with no beacon, and nobody has a **!**.
+**The briefing.** Dee waits on the dock at Schoonmaker Point Marina, where you fast travel to, not at the garage (she has the yellow **!**). She saw the last pods sink off Fort Baker, at the mouth of Horseshoe Cove, still glowing. "Hop over the side and hold **C** to dive. Swim into a pod to pop it, and come up for air before your breath runs out." The end of her talk starts the dive. It's daytime: the clock runs as usual.
+
+**The pods.** Three glowing pods about 1.5 m high on the bay floor at the mouth of Horseshoe Cove, south of Travis Marina, in water 4–8 m deep, 12–20 m apart in a line, 40 m or more from any moored boat. A column of green light rises from the water over them, so you can find the spot from far off, until all three are popped. Swimming within 2 m of a pod's middle pops it, from anyone: `Pod popped · 1 / 3`, saved, so a pod popped stays popped. You can't pop one from the surface. Nothing attacks you on the dive: holding your breath ([swimming and diving](20-water.md#swimming-and-diving)) is the danger.
+
+**Dee holds the boat.** After the briefing she gets into a boat with a free seat that comes within 30 m of where she stands (`Dee: Off to Fort Baker! I'll hold the boat while you dive.`), and rides along as Frank does on Glow Watch: boats only, listed aboard, waiting in the boat while you dive, moving into the next boat you take within 30 m of hers. She doesn't shoot. In co-op she rides with one player at a time.
+
+**At the spot.** The first time you're within 60 m of the pods after the briefing: `Dee: This is the spot! Over the side, dive down and swim into the pods. Come up for air!`, or `📻 Dee: …` on the radio if she isn't with you.
+
+**Knocked out.** On The Dive, a knockout (drowning, say) wakes you on the dock at Travis Marina in Horseshoe Cove: `You come to on the dock at Horseshoe Cove. Catch your breath and dive again!`.
+
+**The objective** reads `Talk to Dee on the dock at Schoonmaker Point` until the briefing, then `Dive for the pods off Fort Baker · 1 / 3`, its beacon on the nearest pod not yet popped.
+
+**Done.** With all three popped, the story moves on to The Tide Mother: `All three pods popped! Far out past the Golden Gate, something huge is stirring…`. Dee goes back to the garage.
+
+**Co-op.** The pods are popped for the party, by whoever swims into them (the server checks everyone's position), and the briefing heard is the party's.
+
+## What's next
+
+*(Phase 5, not yet.)* Until it's built, The Tide Mother's objective reads `To be continued: the Tide Mother is rising`, with no beacon, and nobody has a **!**.
 
 ## The journal and the Activities tab
 
@@ -119,7 +137,7 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 | Check | Pass condition |
 | --- | --- |
 | The act begins (`story.test.ts`) | After the ending, the step stays on the first act's end until you're 350 m from the square, then moves to Sea Smell with the message, and Patel has news. Loading a finished story moves on at once. The Golden Pickle and the calmer hills stay. New story starts from the first act. |
-| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and the clusters smashed on Tide Pools only; both merge in co-op as sets. The briefing heard saves and merges on Glow Watch, Tide Pools and Dee's Boat; the rafts sunk save and merge on Run the Bay. The party's step list is the story's. |
+| Saves and co-op (`story.test.ts`, `party.test.ts`) | Act 2's steps save and load. The glows spotted save on Glow Watch only, and the clusters smashed on Tide Pools only; both merge in co-op as sets. The briefing heard saves and merges on Glow Watch, Tide Pools, Dee's Boat and The Dive; the rafts sunk save and merge on Run the Bay, and the pods popped on The Dive. The party's step list is the story's. |
 | Sea Smell and the briefing (`story.test.ts`) | Talking to Patel on Sea Smell moves to Glow Watch. On Glow Watch the objective is Frank until his talk ends, then the glows, with the nearest not yet spotted as its target and the count. |
 | Spotting (`glow-watch.test.ts`, `story.test.ts`) | A glow is spotted only after the briefing, at least 30 m up and within 600 m across, once each, with the message and count; on the ground beside it, it isn't. With all three, the story moves to Tide Pools. |
 | Calls (`glow-watch.test.ts`) | The clock position is twelve straight ahead, three to the right, six behind and nine to the left. Calls come 3 s after you're in the air, then every 15 s, not over another message, not on the ground, and not before the briefing. They name the nearest glow not yet spotted, as Frank aboard or on the radio, and say "right below us" within 600 m. |
@@ -132,8 +150,10 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 | The rafts (`story-world.test.ts`) | The rafts come out for whoever is within 600 m, not those sunk, floating; they go with nobody within 900 m. Swimmers come for whoever is within 250 m: two every 6 s, six at most, around the raft. Popping a raft's three pods says so and reports which; the last moves the story on and the swimmers go. |
 | Swimmers (`monsters.test.ts`) | A swimmer swims to you through water but stops at the shore, stays at the surface, and claws a boat it reaches. |
 | The gunner's seat (`gunner.test.ts`) | In co-op, riding in the seat beside the helm of a boat with a gun, the mouse aims and fires it from the gun's muzzle, hitting what's in front; the driver's gun follows the gunner's aim and doesn't fire while they're there; with nobody there, the driver fires it. The aim travels in the seat's pose. |
+| The Dive (`story.test.ts`) | On The Dive, Dee waits on the dock at Schoonmaker Point and has news until her talk; then the objective is the nearest pod not popped, with the count. She boards a boat with a free seat within 30 m of her after the briefing, not a car, and not before; she's listed aboard and back at the garage once it's over. The spot's message comes once within 60 m. A pod popped is saved; with all three the story moves on to The Tide Mother. A knockout wakes you on the dock at Horseshoe Cove. |
+| The pods (`story-world.test.ts`) | Someone within 2 m of a pod pops it, once, with the message and which; someone at the surface above it doesn't; pods popped stay popped; the last moves the story on. |
 | Night (`park-night.test.ts`) | The story's night falls on Glow Watch after the briefing and holds; with the step moved on, dawn comes. |
-| Places (`mill-valley.test.ts`) | On the real map, the *Sea Pickle* is moored at Schoonmaker Point Marina, and Kai's spot is on its dock beside it; the three rafts are in water at least 2.5 m deep, 600 m apart or more, 300 m from every safe area and 60 m from every moored or anchored boat. The three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. The three clusters are on dry ground by the water, outside every safe area by 80 m, 12–40 m apart; each has a surf point in the water 30–50 m off; the wake-up spot is dry, open ground in the Muir Beach safe area within 300 m. |
+| Places (`mill-valley.test.ts`) | On the real map, the *Sea Pickle* is moored at Schoonmaker Point Marina, and Kai's spot is on its dock beside it; the three rafts are in water at least 2.5 m deep, 600 m apart or more, 300 m from every safe area and 60 m from every moored or anchored boat. The Dive's three pods are on the bay floor 4–8 m down within 600 m of Travis Marina, 12–20 m apart and 40 m from every moored boat; Dee's dock spot is Schoonmaker Point's arrival, and the wake-up spot is Travis Marina's, both on a dock. The three glows are on dry ground within 25 m of the water, outside every safe area by 80 m, at least 2 km apart, at Muir Beach, Stinson Beach and Bolinas Lagoon. The three clusters are on dry ground by the water, outside every safe area by 80 m, 12–40 m apart; each has a surf point in the water 30–50 m off; the wake-up spot is dry, open ground in the Muir Beach safe area within 300 m. |
 | Lines (`story.test.ts`) | Everyone has lines for every step of both acts. |
 | Activities (`activity-list.test.ts`) | The Tide Things row waits for the first act, then shows its mission and Continue. |
-| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. On Tide Pools, Coach Sam's talk brings out the clusters at Muir Beach and scuttlers from the surf; smashing the three moves the story to Dee's Boat. Dee's talk brings the *Sea Pickle*; at its helm night falls on Run the Bay, swimmers come, and sinking the three rafts moves on to The Dive. |
+| In the browser (e2e, `49-tide-things.spec.ts`) | On Sea Smell, talking to Patel gives Glow Watch; Frank's talk turns the objective to the glows and night falls; in a plane with Frank aboard, flown over a glow, it's spotted. On Tide Pools, Coach Sam's talk brings out the clusters at Muir Beach and scuttlers from the surf; smashing the three moves the story to Dee's Boat. Dee's talk brings the *Sea Pickle*; at its helm night falls on Run the Bay, swimmers come, and sinking the three rafts moves on to The Dive. On The Dive, Dee's talk on the dock starts it; diving to each pod pops it, and the three move on to The Tide Mother. |

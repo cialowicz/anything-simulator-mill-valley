@@ -349,6 +349,33 @@ describe('the real Mill Valley map', () => {
     });
   });
 
+  it("lays The Dive's pods on the floor of Horseshoe Cove's mouth, with Dee on Schoonmaker Point's dock and the wake-up on Travis Marina's (specs/49-the-tide-things.md#the-dive)", () => {
+    const layout = millValleyLayout(world);
+    const m = storyMap(world, layout, garageSpots(world), townSafeAreas(world));
+    const { pods, dee, wake } = m.dive;
+    const travis = layout.marinas!.find((h) => h.name === 'Travis Marina')!;
+    const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
+    expect(dee).toMatchObject({ x: place('Schoonmaker Point Marina').x, z: place('Schoonmaker Point Marina').z });
+    expect(wake).toMatchObject({ x: place('Travis Marina').x, z: place('Travis Marina').z });
+    for (const p of [dee, wake]) expect(world.ground(p.x, p.z, 10).y).toBeGreaterThan(world.waterLevel + 0.2);
+    expect(pods).toHaveLength(3);
+    const moored = layout.vehicles.filter((v) => v.id.startsWith('marina-') || v.id.startsWith('anchored-'));
+    pods.forEach((p, i) => {
+      const floor = world.ground(p.x, p.z, world.waterLevel - 1).y;
+      expect(world.waterLevel - floor, `pod ${i}`).toBeGreaterThanOrEqual(4);
+      expect(world.waterLevel - floor, `pod ${i}`).toBeLessThanOrEqual(8);
+      expect(p.y - floor, `pod ${i}`).toBeGreaterThan(0);
+      expect(p.y - floor, `pod ${i}`).toBeLessThan(1.5);
+      expect(Math.hypot(p.x - travis.x, p.z - travis.z)).toBeLessThan(600);
+      expect(moored.every((v) => Math.hypot(v.x - p.x, v.z - p.z) >= 40), `pod ${i}`).toBe(true);
+      if (i > 0) {
+        const d = Math.hypot(p.x - pods[i - 1].x, p.z - pods[i - 1].z);
+        expect(d).toBeGreaterThanOrEqual(12);
+        expect(d).toBeLessThanOrEqual(20);
+      }
+    });
+  });
+
   it('lays ambushes along the long drives: on the route, on the road, outside every safe area, in order', () => {
     const safe = townSafeAreas(world);
     const m = storyMap(world, millValleyLayout(world), garageSpots(world), safe);

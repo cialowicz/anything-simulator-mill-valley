@@ -319,6 +319,8 @@ const speechWords: [RegExp, string][] = [
   [/\bRamp open with B, then F to push the crate out\./, 'Ramp open from ⋯, then Drop pushes the crate out.'],
   [/\bOpen the ramp with B, and F pushes\b/, 'Open the ramp from ⋯, and Drop pushes'],
   [/\bthrottle up and pull back on the mouse!/, 'push the stick up to throttle up, and drag up to climb!'],
+  // Dee's briefing on The Dive (specs/49-the-tide-things.md#the-dive).
+  [/\bhold C to dive\b/, 'hold Dive'],
   [/\bSpace burns full, Shift holds your height, and W, A, S and D lean you\./, 'Thrust burns full, Hover holds your height, and the stick leans you.'],
 ];
 

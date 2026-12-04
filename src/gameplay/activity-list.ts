@@ -93,7 +93,7 @@ interface Sources {
   world: MillValley;
   layout: Layout;
   activities: Pick<Activities, 'map' | 'progress' | 'season'>;
-  story: Pick<Story, 'map' | 'progress'>;
+  story: Pick<Story, 'map' | 'progress' | 'placeOf'>;
   /** Where the story wants you now. */
   objective: () => Point | null;
   /** Bushes and trunks, so you don't land in them. */
@@ -254,8 +254,9 @@ export function activityList({ world, layout, activities, story, objective, plan
   const continueTo = () => {
     const goal = objective();
     if (!goal) return null;
-    const who = characterIds.find((id) => dist(story.map.characters[id], goal) < 0.5);
-    return who ? besidePerson(story.map.characters[who]) : nearestPlace(goal);
+    // Where they stand now (Dee waits on a dock on The Dive).
+    const who = characterIds.find((id) => dist(story.placeOf(id), goal) < 0.5);
+    return who ? besidePerson(story.placeOf(who)) : nearestPlace(goal);
   };
 
   const storyRow: ActivityRow = {

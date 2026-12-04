@@ -5,10 +5,11 @@ import { watchedBy } from '../gameplay/notice';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { actOneOver, characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import { slicks, standing } from '../gameplay/climb';
+import { diveRules } from '../gameplay/the-dive';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
-import { personModel, type PersonLook } from '../world/models';
+import { personModel, podGlow, podModel, type PersonLook } from '../world/models';
 import { PersonActor } from './actors';
 import { bulbGlowMaterial, glowMaterial, meshEntity, toMesh } from './meshes';
 
@@ -290,6 +291,9 @@ export class StoryRenderer {
   private glows: ({ eggs: Entity; beam: Entity } | null)[] = [];
   /** Run the Bay's rafts afloat: mats of goo and kelp the pods sit on (specs/49-the-tide-things.md#run-the-bay). */
   private rafts: (Entity | null)[] = [];
+  /** The Dive's pods on the bay floor, and the column of light over them (specs/49-the-tide-things.md#the-dive). */
+  private divePods: (Entity | null)[] = [];
+  private diveBeam: Entity | null = null;
 
   constructor(
     private readonly app: AppBase,
@@ -428,6 +432,50 @@ export class StoryRenderer {
     });
   }
 
+  /** The Dive's pods not yet popped, glowing on the floor, with a column of light over them from the water. */
+  private dive(near: (q: { x: number; z: number }, range: number) => boolean, camera: { x: number; z: number }) {
+    const p = this.story.progress;
+    const pods = this.story.map.dive.pods;
+    const on = p.step === 'dive';
+    pods.forEach((q, i) => {
+      const show = on && !p.pods?.includes(i) && near(q, 600);
+      let e = this.divePods[i] ?? null;
+      if (show && !e) {
+        e = meshEntity(this.app.graphicsDevice, `Sunken pod ${i + 1}`, this.mesh('pod', podModel));
+        const glow = meshEntity(this.app.graphicsDevice, 'Sunken pod glow', this.mesh('pod-glow', podGlow), { castShadows: false, receiveShadows: false, material: glowMaterial() });
+        e.addChild(glow);
+        e.setPosition(q.x, q.y - diveRules.rise, q.z);
+        e.setEulerAngles(0, i * 70, 0);
+        this.app.root.addChild(e);
+        this.divePods[i] = e;
+      } else if (!show && e) {
+        e.destroy();
+        this.divePods[i] = e = null;
+      }
+      if (e) {
+        const swell = diveRules.scale * (1 + Math.sin(this.time * 1.6 + i * 2) * 0.05);
+        e.setLocalScale(swell, swell, swell);
+      }
+    });
+    const left = pods.filter((_, i) => !p.pods?.includes(i));
+    const mid = left[Math.floor(left.length / 2)];
+    const show = on && mid !== undefined && near(mid, 9000);
+    if (show && !this.diveBeam) {
+      this.diveBeam = meshEntity(this.app.graphicsDevice, 'Dive glow beam', this.mesh('glow-beam', glowBeamModel), { castShadows: false, receiveShadows: false, material: bulbGlowMaterial() });
+      this.app.root.addChild(this.diveBeam);
+    } else if (!show && this.diveBeam) {
+      this.diveBeam.destroy();
+      this.diveBeam = null;
+    }
+    if (this.diveBeam && mid) {
+      this.diveBeam.setPosition(mid.x, this.world.waterLevel - 0.2, mid.z);
+      // Thin up close, so it doesn't wall off the view, and wider from far off.
+      const d = Math.hypot(mid.x - camera.x, mid.z - camera.z);
+      const w = Math.min(5, Math.max(0.35, d / 1000)) * (1 + Math.sin(this.time * 1.3) * 0.2);
+      this.diveBeam.setLocalScale(w, 1, w);
+    }
+  }
+
   /** Run the Bay's rafts not yet sunk, bobbing on the water. */
   private bay(near: (q: { x: number; z: number }, range: number) => boolean) {
     const p = this.story.progress;
@@ -503,6 +551,7 @@ export class StoryRenderer {
     this.clues(near);
     this.coast(near, camera);
     this.bay(near);
+    this.dive(near, camera);
     for (const id of characterIds) {
       // At their place, or gathered round Rosa for the ending.
       const c = this.story.placeOf(id);
