@@ -26,6 +26,7 @@ import { NestFx, nestRules, type NestView } from './nest-fight';
 import { poolRules, type PoolsMap } from './tide-pools';
 import type { BayMap } from './run-the-bay';
 import { DeeRide, diveLines, diveRules, type DiveMap } from './the-dive';
+import type { MotherMap, MotherView } from './tide-mother';
 import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
@@ -61,6 +62,8 @@ export const missionTitles: Record<StepId, string> = {
   bay: 'Run the Bay',
   dive: 'The Dive',
   mother: 'The Tide Mother',
+  homecoming: 'Homecoming',
+  over: 'The bay is safe',
 };
 
 export const storyRules = {
@@ -125,6 +128,8 @@ export interface StoryMap {
   bay: BayMap;
   /** The Dive's pods off Fort Baker, Dee's spot on the dock, and where a knockout wakes you (specs/49-the-tide-things.md#the-dive). */
   dive: DiveMap;
+  /** The Tide Mother's three stages on the bay, the swims between, and the shore (specs/49-the-tide-things.md#the-tide-mother). */
+  mother: MotherMap;
   /** The long drives, with their ambushes (src/gameplay/drives.ts). */
   drives: Drive[];
   discoveries: (Place & { id: string; name: string })[];
@@ -158,6 +163,8 @@ export interface Progress {
   rafts?: number[];
   /** The Dive: the pods popped so far, by index (specs/49-the-tide-things.md#the-dive). */
   pods?: number[];
+  /** The Tide Mother: the stages won so far, 1–2 (specs/49-the-tide-things.md#the-tide-mother). */
+  tide?: number;
 }
 
 export interface Pickup {
@@ -209,6 +216,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       ...(p.step === 'pools' && Array.isArray(p.eggs) ? { eggs: list<number>(p.eggs, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'bay' && Array.isArray(p.rafts) ? { rafts: list<number>(p.rafts, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'dive' && Array.isArray(p.pods) ? { pods: list<number>(p.pods, (v) => isCount(v, 2)) } : {}),
+      ...(p.step === 'mother' && isCount(p.tide, 2) && p.tide ? { tide: p.tide } : {}),
     };
   } catch {
     return freshProgress();
@@ -216,14 +224,14 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
 }
 
 /** The missions whose giver's talk starts them (`rallied`). */
-const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools', 'boat', 'dive'];
+const rallySteps: readonly StepId[] = ['defend', 'glow', 'pools', 'boat', 'dive', 'mother'];
 
 export function saveProgress(storage: StorageLike | undefined, progress: Progress) {
   try {
-    const { climb, glows, eggs, rafts, pods, ...rest } = progress;
+    const { climb, glows, eggs, rafts, pods, tide, ...rest } = progress;
     storage?.setItem(
       storyRules.storageKey,
-      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}), ...(progress.step === 'bay' && rafts ? { rafts } : {}), ...(progress.step === 'dive' && pods ? { pods } : {}) }),
+      JSON.stringify({ ...rest, found: [...new Set(progress.found)], ...(progress.step === 'nest' && climb ? { climb } : {}), ...(progress.step === 'glow' && glows ? { glows } : {}), ...(progress.step === 'pools' && eggs ? { eggs } : {}), ...(progress.step === 'bay' && rafts ? { rafts } : {}), ...(progress.step === 'dive' && pods ? { pods } : {}), ...(progress.step === 'mother' && tide ? { tide } : {}) }),
     );
   } catch {
     // Storage blocked or full: the story carries on unsaved.
@@ -373,9 +381,10 @@ export class Story {
 
   private advance(step: StepId, sim: Simulation, news?: string) {
     // The ending's over: everyone stays for the party (specs/22-story.md#the-ending).
-    if (this.progress.step === 'home' && step === 'done') {
+    // And the second act's (specs/49-the-tide-things.md#homecoming).
+    if ((this.progress.step === 'home' && step === 'done') || (this.progress.step === 'homecoming' && step === 'over')) {
       this.lingering = true;
-      this.lastStep = 'done';
+      this.lastStep = step;
     }
     this.progress.step = step;
     delete this.progress.rallied;
@@ -384,6 +393,7 @@ export class Story {
     delete this.progress.eggs;
     delete this.progress.rafts;
     delete this.progress.pods;
+    delete this.progress.tide;
     if (news) sim.message(news, 4);
     this.world?.calm(actOneOver(step));
     this.changed();
@@ -402,7 +412,10 @@ export class Story {
     if (id === 'ranger' && step === 'bay') return this.map.bay.kai;
     // Dee waits on the dock at Schoonmaker Point on The Dive (specs/49-the-tide-things.md#the-dive).
     if (id === 'mechanic' && step === 'dive') return this.map.dive.dee;
-    return step === 'home' || (step === 'done' && this.lingering) ? this.map.gathering[id] : this.map.characters[id];
+    // And on the finale (specs/49-the-tide-things.md#the-tide-mother).
+    if (id === 'ranger' && step === 'mother') return this.map.bay.kai;
+    const gathered = step === 'home' || step === 'homecoming' || ((step === 'done' || step === 'over') && this.lingering);
+    return gathered ? this.map.gathering[id] : this.map.characters[id];
   }
 
   /** Whether the Golden Pickle stands in the square: from the first act's end on. */
@@ -412,7 +425,14 @@ export class Story {
 
   /** The story holds the night: Glow Watch, once Frank has briefed you (specs/49-the-tide-things.md#the-missions). */
   get nightHeld() {
-    return (this.progress.step === 'glow' && this.progress.rallied === true) || this.progress.step === 'bay';
+    const p = this.progress;
+    return ((p.step === 'glow' || p.step === 'mother') && p.rallied === true) || p.step === 'bay';
+  }
+
+  /** How the Tide Mother stands, from the story world here or the server's (specs/49-the-tide-things.md#the-tide-mother). */
+  motherView(): MotherView | null {
+    if (this.progress.step !== 'mother') return null;
+    return this.remote ? (this.remote.mother ?? null) : (this.world?.mother() ?? null);
   }
 
   /** The Sea Pickle is at Schoonmaker Point Marina: from Dee's briefing on, for good (specs/49-the-tide-things.md#dees-boat). */
@@ -442,7 +462,7 @@ export class Story {
   /** Kai rides along: on The Nest, and on Tide Pools once Coach Sam has briefed you (specs/49-the-tide-things.md#tide-pools). */
   get kaiOn() {
     const p = this.progress;
-    return p.step === 'nest' || (p.step === 'pools' && p.rallied === true) || p.step === 'bay';
+    return p.step === 'nest' || ((p.step === 'pools' || p.step === 'mother') && p.rallied === true) || p.step === 'bay';
   }
 
   /** How well a tire grips at (x, z), as a share: a quarter on the climb's goo (specs/22-story.md#the-climb). */
@@ -495,7 +515,7 @@ export class Story {
     const step = this.progress.step;
     if (storyTeller[step] !== id) return false;
     if (step === 'samples') return this.progress.items.goo >= storyRules.samples;
-    if (step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive') return !this.progress.rallied;
+    if (step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive' || step === 'mother') return !this.progress.rallied;
     return true;
   }
 
@@ -525,12 +545,13 @@ export class Story {
       this.changed();
     } else if (step === 'source') this.advance('nest', sim, 'New mission: destroy the nest on Mt. Tamalpais');
     else if (step === 'sea') this.advance('glow', sim, 'New mission: fly the coast at night with Pilot Frank');
-    else if ((step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive') && !this.progress.rallied) {
+    else if ((step === 'glow' || step === 'pools' || step === 'boat' || step === 'dive' || step === 'mother') && !this.progress.rallied) {
       // Frank's briefing starts the night and the watch, Coach Sam's the fight on the beach (specs/49-the-tide-things.md).
       this.progress.rallied = true;
       this.changed();
     }
     else if (step === 'home') this.advance('done', sim, `Mill Valley is safe! Thank you, ${this.heroName}!`);
+    else if (step === 'homecoming') this.advance('over', sim, `The bay is safe! Thank you, ${this.heroName}!`);
   }
 
   /**
@@ -555,6 +576,8 @@ export class Story {
     const step = this.progress.step;
     if (step === 'bay') return { ...this.map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back out on the bay!' };
     if (step === 'dive') return { ...this.map.dive.wake, text: diveLines.wake };
+    if (step === 'mother')
+      return (this.progress.tide ?? 0) >= 2 ? { ...this.map.mother.shore, text: 'You come to on the shore. Back into the fight!' } : { ...this.map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back after her!' };
     const pools = step === 'pools' && this.progress.rallied === true && this.map.pools.eggs.length > 0;
     if (step !== 'defend' && step !== 'nest' && !pools) return null;
     const fight = step === 'defend' ? this.map.school : step === 'nest' ? this.map.nest : this.map.pools.eggs[0];
@@ -623,6 +646,7 @@ export class Story {
       case 'home':
         return { text: 'Tell Mayor Rosa the good news', target: who('mayor') };
       case 'done':
+      case 'over':
         return {
           text: `Explore · ${p.found.length} / ${this.map.discoveries.length} places · ${p.acorns.length} / ${this.map.acorns.length} acorns`,
           target: null,
@@ -676,9 +700,22 @@ export class Story {
           .sort((u, v) => Math.hypot(u.q.x - a.x, u.q.z - a.z) - Math.hypot(v.q.x - a.x, v.q.z - a.z))[0];
         return { text: `Dive for the pods off Fort Baker · ${popped.length} / ${pods.length}`, target: next ? { x: next.q.x, z: next.q.z, label: 'Pod' } : null };
       }
-      case 'mother':
-        // The next phase (specs/49-the-tide-things.md#whats-next).
-        return { text: 'To be continued: the Tide Mother is rising', target: null };
+      case 'mother': {
+        if (!p.rallied) return { text: 'Talk to Dr. Patel at the library', target: who('scientist') };
+        const v = this.motherView();
+        const won = Math.min(2, p.tide ?? 0);
+        if (!v) {
+          const at = this.map.mother.spots[won];
+          const text = won === 0 ? 'Stop the Tide Mother off Sausalito' : won === 1 ? 'Stop the Tide Mother in the middle of the bay' : 'Stop the Tide Mother at the Mill Valley shore';
+          return { text, target: at ? { x: at.x, z: at.z, label: 'Tide Mother' } : null };
+        }
+        const target = { x: v.x, z: v.z, label: 'Tide Mother' };
+        if (v.swimming) return { text: v.stage === 3 ? "After her! She's heading for the Mill Valley shore" : "After her! She's heading up the bay", target };
+        if (v.stage === 3) return { text: `Finish the Tide Mother · ${v.health}%`, target };
+        return { text: `Shoot the Tide Mother's glowing barnacles · ${v.barnacles} left`, target };
+      }
+      case 'homecoming':
+        return { text: 'Tell Mayor Rosa the good news', target: who('mayor') };
     }
   }
 
@@ -716,6 +753,10 @@ export class Story {
         this.progress.pods = [...(this.progress.pods ?? []), e.popped];
         this.changed();
       }
+      if (e.stage !== undefined && this.progress.step === 'mother' && e.stage > (this.progress.tide ?? 0)) {
+        this.progress.tide = Math.min(2, e.stage);
+        this.changed();
+      }
       this.onChange?.();
     }
     this.stepKai(dt, sim);
@@ -748,8 +789,8 @@ export class Story {
   /** After the ending: everyone stays for the party, and the Golden Pickle's plaque (specs/22-story.md#the-ending). */
   private stepEnding(sim: Simulation) {
     const step = this.progress.step;
-    if (this.lastStep === 'home' && step === 'done') this.lingering = true;
-    if (step !== 'done') this.lingering = false;
+    if ((this.lastStep === 'home' && step === 'done') || (this.lastStep === 'homecoming' && step === 'over')) this.lingering = true;
+    if (step !== 'done' && step !== 'over') this.lingering = false;
     this.lastStep = step;
     const a = sim.active;
     const rosa = this.map.characters.mayor;
@@ -764,7 +805,9 @@ export class Story {
     if (d > storyRules.plaque.again) this.plaqueRead = false;
     if (!this.plaqueRead && sim.mode === 'foot' && d <= storyRules.plaque.read) {
       this.plaqueRead = true;
-      sim.message(`The Golden Pickle · Mill Valley's highest honor · For ${this.heroName}, who saved the town from the Night Things`, 6);
+      // Redone after the second act (specs/49-the-tide-things.md#homecoming).
+      const both = this.progress.step === 'over' ? ' and the Tide Things' : '';
+      sim.message(`The Golden Pickle · Mill Valley's highest honor · For ${this.heroName}, who saved the town from the Night Things${both}`, 6);
     }
   }
 
@@ -894,6 +937,13 @@ export class Story {
     if (call) sim.message(call, 5);
   }
 
+  /** What Kai can shoot: not the Tide Mother while her barnacles stand (specs/49-the-tide-things.md#the-tide-mother). */
+  private kaiTargets() {
+    const live = this.monsters?.monsters.filter((m) => m.state !== 'defeated' && !m.carried) ?? [];
+    const v = this.motherView();
+    return v && (v.barnacles > 0 || v.swimming) ? live.filter((m) => m.kind !== 'mother') : live;
+  }
+
   /** Ranger Kai: gets in, rides along, and shoots out of the window (or over the side) during The Nest, Tide Pools and Run the Bay. */
   private stepKai(dt: number, sim: Simulation) {
     this.hero = Boolean(sim.hero);
@@ -916,7 +966,7 @@ export class Story {
           return e ? { x: at(e).x, z: at(e).z, fit: fit(e) } : null;
         },
       },
-      this.monsters?.monsters.filter((m) => m.state !== 'defeated' && !m.carried) ?? [],
+      this.kaiTargets(),
       Math.random,
     );
     // In co-op, two took him at once: the server kept him with the other.
@@ -925,7 +975,13 @@ export class Story {
     const step = this.progress.step;
     if (joined)
       sim.message(
-        step === 'pools' ? "Kai: Eggs on the beach? I'm coming. I'll ride shotgun!" : step === 'bay' ? "Kai: Ready to run the bay! You drive, I'll watch the water." : "Kai: I'm coming with you. I'll ride shotgun!",
+        step === 'pools'
+          ? "Kai: Eggs on the beach? I'm coming. I'll ride shotgun!"
+          : step === 'bay'
+            ? "Kai: Ready to run the bay! You drive, I'll watch the water."
+            : step === 'mother'
+              ? "Kai: This is it! Let's end this."
+              : "Kai: I'm coming with you. I'll ride shotgun!",
         4,
       );
     if (!shot) return;

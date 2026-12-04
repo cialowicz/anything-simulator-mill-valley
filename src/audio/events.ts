@@ -97,7 +97,7 @@ export function dinoVoice(what: DinoCall['what']): Voice | null {
 }
 
 /** A monster's groan, roar or squelch. */
-export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod' | 'clutch'>): Voice {
+export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod' | 'clutch' | 'barnacle'>): Voice {
   switch (kind) {
     case 'zombie':
       return { sample: 'zombie', level: 0.55, pitch: 1, range: 120 };
@@ -115,5 +115,8 @@ export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod' | 'clutch'
     // A deep wet gurgle off the water.
     case 'swimmer':
       return { sample: 'slime', level: 0.5, pitch: 0.7, range: 120 };
+    // A roar from deep in the bay.
+    case 'mother':
+      return { sample: 'brute', level: 1, pitch: 0.5, range: 900 };
   }
 }

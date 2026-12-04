@@ -12,6 +12,8 @@ export interface PartyWorld {
   left: number;
   nest: number | null;
   goo: { id: number; x: number; z: number }[];
+  /** The Tide Mother, while she's up (src/gameplay/tide-mother.ts). */
+  mother?: { stage: 1 | 2 | 3; x: number; z: number; barnacles: number; health: number; swimming: boolean } | null;
   /** The nest fight, while the nest is out (src/gameplay/nest-fight.ts). */
   boss?: {
     stage: 1 | 2 | 3;
@@ -229,7 +231,7 @@ export class Lobby {
   }
 
   /** The story's monsters: their news, the mission they move the party to, and what they're doing. True if anything changed. */
-  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number }[], world: PartyWorld) {
+  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number; stage?: number }[], world: PartyWorld) {
     let changed = false;
     for (const e of events) {
       this.announce(e.news);
@@ -241,6 +243,7 @@ export class Lobby {
         delete this.party.eggs;
         delete this.party.rafts;
         delete this.party.pods;
+        delete this.party.tide;
       }
       // A fight won on the climb up the grade (specs/22-story.md#the-climb).
       if (e.won !== undefined && this.party.step === 'nest' && !this.party.climb?.includes(e.won)) this.party = { ...this.party, climb: [...(this.party.climb ?? []), e.won].sort((x, y) => x - y) };
@@ -250,6 +253,8 @@ export class Lobby {
       if (e.sunk !== undefined && this.party.step === 'bay' && !this.party.rafts?.includes(e.sunk)) this.party = { ...this.party, rafts: [...(this.party.rafts ?? []), e.sunk].sort((x, y) => x - y) };
       // A pod popped on The Dive (specs/49-the-tide-things.md#the-dive).
       if (e.popped !== undefined && this.party.step === 'dive' && !this.party.pods?.includes(e.popped)) this.party = { ...this.party, pods: [...(this.party.pods ?? []), e.popped].sort((x, y) => x - y) };
+      // A stage of the Tide Mother won (specs/49-the-tide-things.md#the-tide-mother).
+      if (e.stage !== undefined && this.party.step === 'mother' && e.stage > (this.party.tide ?? 0)) this.party = { ...this.party, tide: Math.min(2, e.stage) };
     }
     if (JSON.stringify(world) !== JSON.stringify(this.partyWorld)) {
       this.partyWorld = world;

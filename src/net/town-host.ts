@@ -33,6 +33,7 @@ import { blackoutState } from '../gameplay/blackout';
 import { kaiState } from '../gameplay/kai';
 import { frankState } from '../gameplay/glow-watch';
 import { deeState } from '../gameplay/the-dive';
+import type { MotherView } from '../gameplay/tide-mother';
 import type { NestView } from '../gameplay/nest-fight';
 import { ParkStory } from '../gameplay/park-story';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
@@ -138,13 +139,13 @@ export class TownHost {
   }
 
   /** The story's monsters for the party at `progress`, for the players in the town now. */
-  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number }[]; world: PartyWorld } {
+  storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number; stage?: number }[]; world: PartyWorld } {
     const players = [...this.seats.values()].filter((s) => this.now - s.time <= presenceRules.stale).map((s) => ({ x: s.pose.x, y: s.pose.y, z: s.pose.z }));
     const events = this.story.step(dt, this.time, players, progress);
     const s = this.story;
     return {
       events,
-      world: { wave: s.waveOn, left: s.waveLeft(), nest: s.nestHealth(), goo: s.goo.map((g) => ({ id: g.id, x: r2(g.x), z: r2(g.z) })), boss: roundBoss(s.boss()) },
+      world: { wave: s.waveOn, left: s.waveLeft(), nest: s.nestHealth(), goo: s.goo.map((g) => ({ id: g.id, x: r2(g.x), z: r2(g.z) })), boss: roundBoss(s.boss()), mother: roundMother(s.mother()) },
     };
   }
 
@@ -429,6 +430,10 @@ export class TownHost {
 }
 
 /** The nest fight for the devices, in centimeters (specs/22-story.md#the-nest-fight). */
+function roundMother(m: MotherView | null): PartyWorld['mother'] {
+  return m ? { ...m, x: r2(m.x), z: r2(m.z) } : null;
+}
+
 function roundBoss(b: NestView | null): PartyWorld['boss'] {
   if (!b) return null;
   const at = (l: { id: number; x: number; z: number }) => ({ id: l.id, x: r2(l.x), z: r2(l.z) });

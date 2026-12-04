@@ -3,7 +3,7 @@
 // imports, so Node runs it as is. See specs/31-multiplayer.md#co-op.
 
 /** The story's missions, in order (the same as `stepIds` in src/gameplay/story.ts). */
-export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools', 'boat', 'bay', 'dive', 'mother'] as const;
+export const partySteps = ['meet', 'scout', 'report', 'samples', 'gear', 'defend', 'source', 'nest', 'home', 'done', 'sea', 'glow', 'pools', 'boat', 'bay', 'dive', 'mother', 'homecoming', 'over'] as const;
 export type PartyStep = (typeof partySteps)[number];
 
 /** Santa's rescue, in order (the same as `santaSteps` in src/gameplay/santa.ts), and how many reindeer. */
@@ -15,7 +15,7 @@ const climbFights = 4;
 /** How many green glows there are on Glow Watch (specs/49-the-tide-things.md#glow-watch). */
 const glowCount = 3;
 /** The missions whose giver's talk starts them: Coach Sam's wave, Frank's watch. */
-const rallySteps: readonly PartyStep[] = ['defend', 'glow', 'pools', 'boat', 'dive'];
+const rallySteps: readonly PartyStep[] = ['defend', 'glow', 'pools', 'boat', 'dive', 'mother'];
 /** How many egg clusters there are on Tide Pools (specs/49-the-tide-things.md#tide-pools). */
 const eggCount = 3;
 /** Run the Bay's rafts (specs/49-the-tide-things.md#run-the-bay). */
@@ -52,6 +52,8 @@ export interface PartyProgress {
   rafts?: number[];
   /** The Dive: the pods popped. */
   pods?: number[];
+  /** The Tide Mother: the stages won (1–2). */
+  tide?: number;
   /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
   santa?: PartySanta;
 }
@@ -91,6 +93,7 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     ...mergeSet('eggs', 'pools', step, a, b),
     ...mergeSet('rafts', 'bay', step, a, b),
     ...mergeSet('pods', 'dive', step, a, b),
+    ...mergeTide(step, a, b),
     ...(santa ? { santa } : {}),
   };
 }
@@ -100,6 +103,13 @@ function mergeSet<K extends 'glows' | 'eggs' | 'rafts' | 'pods'>(key: K, on: Par
   if (step !== on) return {};
   const seen = union(a.step === on ? (a[key] ?? []) : [], b.step === on ? (b[key] ?? []) : []).sort((x, y) => x - y);
   return seen.length ? ({ [key]: seen } as Partial<Record<K, number[]>>) : {};
+}
+
+/** The Tide Mother's stages won, the furthest of either, on that mission only. */
+function mergeTide(step: PartyStep, a: PartyProgress, b: PartyProgress): { tide?: number } {
+  if (step !== 'mother') return {};
+  const won = Math.max(a.step === 'mother' ? (a.tide ?? 0) : 0, b.step === 'mother' ? (b.tide ?? 0) : 0);
+  return won ? { tide: won } : {};
 }
 
 /** The fights won on the climb, from either, on The Nest only. */
@@ -142,6 +152,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (p.eggs !== undefined && (!Array.isArray(p.eggs) || p.eggs.length > eggCount || !p.eggs.every((c) => count(c, eggCount - 1)))) return null;
   if (p.rafts !== undefined && (!Array.isArray(p.rafts) || p.rafts.length > raftCount || !p.rafts.every((c) => count(c, raftCount - 1)))) return null;
   if (p.pods !== undefined && (!Array.isArray(p.pods) || p.pods.length > podCount || !p.pods.every((c) => count(c, podCount - 1)))) return null;
+  if (p.tide !== undefined && !count(p.tide, 2)) return null;
   const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
   if (santa === null) return null;
   return {
@@ -157,6 +168,7 @@ export function parseParty(v: unknown): PartyProgress | null {
     ...(p.step === 'pools' && Array.isArray(p.eggs) && p.eggs.length ? { eggs: union(p.eggs as number[], []) } : {}),
     ...(p.step === 'bay' && Array.isArray(p.rafts) && p.rafts.length ? { rafts: union(p.rafts as number[], []) } : {}),
     ...(p.step === 'dive' && Array.isArray(p.pods) && p.pods.length ? { pods: union(p.pods as number[], []) } : {}),
+    ...(p.step === 'mother' && p.tide ? { tide: p.tide as number } : {}),
     ...(santa ? { santa } : {}),
   };
 }

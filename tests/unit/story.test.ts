@@ -85,6 +85,26 @@ const map: StoryMap = {
     dee: { x: 2000, z: 2000, yaw: 0 },
     wake: { x: 2300, z: 2400, yaw: 0 },
   },
+  // The Tide Mother's three spots down a line of water, the swims between them, and the shore by the last.
+  mother: {
+    spots: [
+      { x: 2700, z: 2700 },
+      { x: 2700, z: 1700 },
+      { x: 2700, z: 700 },
+    ],
+    paths: [
+      [
+        { x: 2700, z: 2700 },
+        { x: 2700, z: 2200 },
+        { x: 2700, z: 1700 },
+      ],
+      [
+        { x: 2700, z: 1700 },
+        { x: 2700, z: 700 },
+      ],
+    ],
+    shore: { x: 2600, z: 500, yaw: 0 },
+  },
   discoveries: [
     { id: 'test-park', name: 'Test Park', x: 60, z: 60 },
     ...Array.from({ length: 12 }, (_, i) => ({ id: `spot-${i}`, name: `Spot ${i}`, x: -500 - i * 100, z: 300 })),
@@ -988,8 +1008,8 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     run(game, 0.1);
     expect(story.progress.step).toBe('mother');
     expect(messages).toContain('All three pods popped! Far out past the Golden Gate, something huge is stirring…');
-    expect(story.objective(game)).toEqual({ text: 'To be continued: the Tide Mother is rising', target: null });
-    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    expect(story.objective(game).text).toBe('Talk to Dr. Patel at the library');
+    expect(story.hasNews('scientist')).toBe(true);
   });
 
   it('on The Dive wakes you on the dock at Horseshoe Cove', () => {
@@ -1003,7 +1023,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(loadProgress(storage)).toMatchObject({ step: 'dive', rallied: true, pods: [2, 0] });
     storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'dive', pods: [1, 3, 'x'] }));
     expect(loadProgress(storage).pods).toEqual([1]);
-    saveProgress(storage, { ...freshProgress(), step: 'mother', rallied: true, pods: [0, 1, 2] });
+    saveProgress(storage, { ...freshProgress(), step: 'homecoming', rallied: true, pods: [0, 1, 2] });
     expect(loadProgress(storage).pods).toBeUndefined();
     expect(loadProgress(storage).rallied).toBeUndefined();
   });
@@ -1023,6 +1043,93 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(loadProgress(storage).rafts).toEqual([1]);
     saveProgress(storage, { ...freshProgress(), step: 'dive', rafts: [0, 1, 2] });
     expect(loadProgress(storage).rafts).toBeUndefined();
+  });
+
+  it('on The Tide Mother, Patel has news until her talk; then the night holds, Kai waits on the dock, and the objective follows her', () => {
+    const { game, story, monsters, messages } = setup('mother');
+    const [s1] = map.mother.spots;
+    expect(story.objective(game)).toMatchObject({ text: 'Talk to Dr. Patel at the library', target: { x: map.characters.scientist.x, z: map.characters.scientist.z } });
+    expect(story.hasNews('scientist')).toBe(true);
+    expect(story.conversation('scientist').some((l) => /Tide Mother/.test(l.text))).toBe(true);
+    expect(story.nightHeld).toBe(false);
+    story.finishTalk('scientist', game);
+    expect(story.progress.rallied).toBe(true);
+    expect(story.hasNews('scientist')).toBe(false);
+    expect(story.nightHeld).toBe(true);
+    expect(story.placeOf('ranger')).toEqual(map.bay.kai);
+    expect(story.objective(game)).toMatchObject({ text: 'Stop the Tide Mother off Sausalito', target: { x: s1.x, z: s1.z, label: 'Tide Mother' } });
+    go(game, s1.x - 300, s1.z);
+    run(game, 0.1);
+    expect(messages).toContain('The Tide Mother rises off Sausalito! Shoot her glowing barnacles!');
+    expect(story.objective(game)).toMatchObject({ text: "Shoot the Tide Mother's glowing barnacles · 4 left", target: { x: s1.x, z: s1.z, label: 'Tide Mother' } });
+    for (const b of monsters.monsters.filter((m) => m.kind === 'barnacle')) monsters.hit(b, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.tide).toBe(1);
+    expect(messages).toContain("She's diving! After her, up the bay!");
+    expect(story.objective(game).text).toBe("After her! She's heading up the bay");
+  });
+
+  it('on The Tide Mother, her last stand shows her health, and beating her moves on to Homecoming at dawn', () => {
+    const { game, story, monsters, messages } = setup('mother');
+    Object.assign(story.progress, { rallied: true, tide: 2 });
+    const s3 = map.mother.spots[2];
+    go(game, s3.x - 100, s3.z);
+    run(game, 0.1);
+    const m = monsters.monsters.find((q) => q.kind === 'mother')!;
+    expect(story.objective(game)).toMatchObject({ text: 'Finish the Tide Mother · 100%', target: { x: s3.x, z: s3.z, label: 'Tide Mother' } });
+    monsters.hit(m, 740, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.objective(game).text).toBe('Finish the Tide Mother · 63%');
+    monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.step).toBe('homecoming');
+    expect(messages).toContain("The Tide Mother sinks beneath the bay for good! Everyone's gathering at Lytton Square.");
+    expect(story.nightHeld).toBe(false);
+    expect(story.objective(game)).toMatchObject({ text: 'Tell Mayor Rosa the good news', target: { x: map.characters.mayor.x, z: map.characters.mayor.z } });
+  });
+
+  it('on The Tide Mother wakes you on the dock, or on the shore in her last stand', () => {
+    const { game, story } = setup('mother');
+    expect(story.checkpoint(game)).toEqual({ ...map.bay.kai, text: 'You come to on the dock at Schoonmaker Point. Back after her!' });
+    story.progress.tide = 2;
+    expect(story.checkpoint(game)).toEqual({ ...map.mother.shore, text: 'You come to on the shore. Back into the fight!' });
+  });
+
+  it('keeps the stages won and the briefing on The Tide Mother in a save', () => {
+    const { storage } = setup();
+    saveProgress(storage, { ...freshProgress(), step: 'mother', rallied: true, tide: 2 });
+    expect(loadProgress(storage)).toMatchObject({ step: 'mother', rallied: true, tide: 2 });
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'mother', tide: 7 }));
+    expect(loadProgress(storage).tide).toBeUndefined();
+    saveProgress(storage, { ...freshProgress(), step: 'homecoming', rallied: true, tide: 2 });
+    expect(loadProgress(storage).tide).toBeUndefined();
+    expect(loadProgress(storage).rallied).toBeUndefined();
+  });
+
+  it("on Homecoming gathers everyone round Rosa; her talk ends the act, everyone stays a while, and the plaque names both acts", () => {
+    const { game, story, messages } = setup('homecoming');
+    story.heroName = 'Alex';
+    const others = characterIds.filter((id) => id !== 'mayor');
+    for (const id of others) expect(story.placeOf(id)).toEqual(map.gathering[id]);
+    expect(story.hasNews('mayor')).toBe(true);
+    const lines = story.conversation('mayor');
+    expect(new Set(lines.map((l) => l.who ?? 'mayor'))).toEqual(new Set(characterIds));
+    expect(lines.at(-1)!.who ?? 'mayor').toBe('mayor');
+    story.finishTalk('mayor', game);
+    expect(story.progress.step).toBe('over');
+    expect(messages).toContain('The bay is safe! Thank you, Alex!');
+    for (const id of characterIds) expect(story.hasNews(id), id).toBe(false);
+    expect(story.objective(game).text).toMatch(/^Explore · /);
+    go(game, 300, 0);
+    run(game, 0.2);
+    expect(story.placeOf('coach')).toEqual(map.gathering.coach);
+    go(game, 400, 0);
+    run(game, 0.2);
+    for (const id of others) expect(story.placeOf(id)).toEqual(map.characters[id]);
+    expect(story.progress.step).toBe('over');
+    go(game, map.keepsake.x, map.keepsake.z + 2);
+    run(game, 0.2);
+    expect(messages.find((m) => m.startsWith('The Golden Pickle'))).toBe("The Golden Pickle · Mill Valley's highest honor · For Alex, who saved the town from the Night Things and the Tide Things");
   });
 
   it("lists the act's missions in the journal, and not the first act's end as one", () => {

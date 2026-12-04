@@ -14,6 +14,7 @@ import { glowRules, type Glow } from './glow-watch';
 import type { PoolsMap } from './tide-pools';
 import type { BayMap } from './run-the-bay';
 import { diveRules, type DiveMap } from './the-dive';
+import type { MotherMap } from './tide-mother';
 import { at as chart } from './marinas';
 
 /** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
@@ -225,6 +226,119 @@ function theDive(world: MillValley, layout: Layout): DiveMap {
     pods.push(best);
   }
   return { pods: pods.map((q) => ({ x: q.x, y: floor(q.x, q.z) + diveRules.rise, z: q.z })), dee, wake };
+}
+
+/**
+ * The Tide Mother's stages (specs/49-the-tide-things.md#the-tide-mother): deep water off Sausalito,
+ * mid-bay, and 60–200 m off the Mill Valley shore by Bayfront Park, each well outside the safe
+ * areas; the swims between them through water at least 1.5 m deep; and dry land on the shore by the
+ * last, where a knockout wakes you.
+ */
+function tideMother(world: MillValley, safe: SafeArea[]): MotherMap {
+  const depth = (x: number, z: number) => world.waterLevel - world.ground(x, z, world.waterLevel - 1).y;
+  const clear = (x: number, z: number) => safe.every((a) => Math.hypot(x - a.x, z - a.z) >= a.radius + 220);
+  /** The nearest dry land, m, out to `max`. */
+  const land = (x: number, z: number, max: number) => {
+    for (let r = 10; r <= max; r += 5)
+      for (let k = 0; k < 72; k++) if (depth(x + Math.cos((k / 72) * Math.PI * 2) * r, z + Math.sin((k / 72) * Math.PI * 2) * r) <= 0) return r;
+    return Infinity;
+  };
+  // Deep under her and all round her body.
+  const roomy = (x: number, z: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => depth(x + Math.cos((k * Math.PI) / 4) * 10, z + Math.sin((k * Math.PI) / 4) * 10) >= 3) && depth(x, z) >= 3.5;
+  const near = (c: Place, ok: (x: number, z: number) => boolean) => {
+    for (let r = 0; r <= 800; r += 10)
+      for (let k = 0, n = Math.max(1, Math.round(r / 8)); k < n; k++) {
+        const t = (k / n) * Math.PI * 2;
+        const x = c.x + Math.cos(t) * r,
+          z = c.z + Math.sin(t) * r;
+        if (ok(x, z)) return { x, z };
+      }
+    return null;
+  };
+  const shoreOk = (x: number, z: number) => {
+    const d = land(x, z, 200);
+    return d >= 70 && d <= 190;
+  };
+  const spots = [
+    near(chart(37.86247, -122.47685), (x, z) => roomy(x, z) && clear(x, z)),
+    near(chart(37.87729, -122.49108), (x, z) => roomy(x, z) && clear(x, z)),
+    near(chart(37.88493, -122.51886), (x, z) => roomy(x, z) && clear(x, z) && shoreOk(x, z)),
+  ];
+  if (spots.some((p) => !p)) return { spots: [], paths: [], shore: { x: 0, z: 0, yaw: 0 } };
+  const [a, b, c] = spots as Place[];
+  // The shore: the nearest dry, open ground to the last spot, a few meters up the bank.
+  let shore = { x: c.x, z: c.z, yaw: 0 };
+  search: for (let r = 60; r <= 200; r += 2)
+    for (let k = 0; k < 120; k++) {
+      const t = (k / 120) * Math.PI * 2;
+      const x = c.x + Math.cos(t) * (r + 6),
+        z = c.z + Math.sin(t) * (r + 6);
+      if (depth(c.x + Math.cos(t) * r, c.z + Math.sin(t) * r) > 0 || depth(x, z) > -0.3 || world.solid(x, z, 0.5, -1e4, 1e4) || r + 6 > 200) continue;
+      shore = { x, z, yaw: Math.atan2(-(c.x - x), -(c.z - z)) };
+      break search;
+    }
+  return { spots: [a, b, c], paths: [swimPath(depth, a, b), swimPath(depth, b, c)], shore };
+}
+
+/** A swim from `from` to `to` through water at least 1.5 m deep: a search over a 25 m grid, then pulled tight. */
+function swimPath(depth: (x: number, z: number) => number, from: Place, to: Place): Place[] {
+  const wet = (p: Place, q: Place) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 3));
+    for (let j = 0; j <= n; j++) if (depth(p.x + ((q.x - p.x) * j) / n, p.z + ((q.z - p.z) * j) / n) < 1.6) return false;
+    return true;
+  };
+  if (wet(from, to)) return [from, to];
+  const cell = 25,
+    margin = 1500;
+  const x0 = Math.min(from.x, to.x) - margin,
+    z0 = Math.min(from.z, to.z) - margin;
+  const w = Math.ceil((Math.max(from.x, to.x) + margin - x0) / cell),
+    h = Math.ceil((Math.max(from.z, to.z) + margin - z0) / cell);
+  const centre = (i: number) => ({ x: x0 + (i % w) * cell, z: z0 + Math.floor(i / w) * cell });
+  const index = (p: Place) => Math.round((p.z - z0) / cell) * w + Math.round((p.x - x0) / cell);
+  const start = index(from),
+    goal = index(to);
+  const back = new Int32Array(w * h).fill(-1);
+  back[start] = start;
+  const queue = [start];
+  for (let q = 0; q < queue.length && back[goal] < 0; q++) {
+    const i = queue[q];
+    const p = i === start ? from : centre(i);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]) {
+      const ix = (i % w) + dx,
+        iz = Math.floor(i / w) + dz;
+      if (ix < 0 || iz < 0 || ix >= w || iz >= h) continue;
+      const j = iz * w + ix;
+      if (back[j] >= 0) continue;
+      const to2 = j === goal ? to : centre(j);
+      if (!wet(p, to2)) continue;
+      back[j] = i;
+      queue.push(j);
+    }
+  }
+  if (back[goal] < 0) return [from, to];
+  const raw: Place[] = [to];
+  for (let i = back[goal]; i !== start; i = back[i]) raw.push(centre(i));
+  raw.push(from);
+  raw.reverse();
+  // Pulled tight: from each corner, straight on to the furthest point still in the water.
+  const path = [from];
+  for (let i = 0; i < raw.length - 1; ) {
+    let j = raw.length - 1;
+    while (j > i + 1 && !wet(raw[i], raw[j])) j--;
+    path.push(raw[j]);
+    i = j;
+  }
+  return path;
 }
 
 /**
@@ -476,5 +590,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   }
 
   const glows = coastGlows(world, safe);
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), dive: theDive(world, layout), drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), dive: theDive(world, layout), mother: tideMother(world, safe), drives, discoveries, acorns, aid };
 }

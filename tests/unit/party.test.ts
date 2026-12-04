@@ -124,6 +124,16 @@ describe("the party's Santa rescue", () => {
     expect(parseParty(at('pools', { rafts: [1] }))?.rafts).toBeUndefined();
   });
 
+  it('keeps the furthest stage won on The Tide Mother, and the briefing there (specs/49-the-tide-things.md#the-tide-mother)', () => {
+    expect(mergeProgress(at('mother', { rallied: true }), at('mother')).rallied).toBe(true);
+    expect(mergeProgress(at('mother', { tide: 1 }), at('mother', { tide: 2 })).tide).toBe(2);
+    expect(mergeProgress(at('mother', { tide: 2 }), at('mother')).tide).toBe(2);
+    expect(mergeProgress(at('mother', { tide: 2 }), at('homecoming'))).toEqual(at('homecoming'));
+    expect(parseParty(at('mother', { tide: 2 }))).toEqual(at('mother', { tide: 2 }));
+    expect(parseParty(at('mother', { tide: 3 }))).toBeNull();
+    expect(parseParty(at('dive', { tide: 1 }))?.tide).toBeUndefined();
+  });
+
   it('joins the pods popped on The Dive, and keeps the briefing there (specs/49-the-tide-things.md#the-dive)', () => {
     expect(mergeProgress(at('dive', { rallied: true }), at('dive')).rallied).toBe(true);
     expect(mergeProgress(at('dive', { pods: [2] }), at('dive', { pods: [0] })).pods).toEqual([0, 2]);

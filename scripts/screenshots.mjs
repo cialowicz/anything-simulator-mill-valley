@@ -1422,6 +1422,37 @@ const shots = {
     await snap(page, 'the-nest');
     await page.mouse.up({ button: 'right' });
   },
+  async 'tide-mother'(page) {
+    await play(page);
+    // The finale, briefed: the night comes down over the bay (specs/49-the-tide-things.md#the-tide-mother).
+    await sim(page, () => {
+      const { story } = window.simulator;
+      story.progress.step = 'mother';
+      story.progress.rallied = true;
+    });
+    await wait(page, 500);
+    await board(page, 'marina-0-seaPickle');
+    await sim(page, () => {
+      const { game, story } = window.simulator;
+      const s = story.map.mother.spots[0];
+      const e = game.entry('marina-0-seaPickle');
+      e.physics.place(game.world, s.x + 32, s.z + 14, Math.atan2(32, 14));
+      e.physics.body.wake();
+      game.center();
+    });
+    await wait(page, 14000);
+    await hideHud(page);
+    // Low over the water behind the Sea Pickle, looking up at her and her glowing barnacles.
+    await sim(page, () => {
+      const { story, game } = window.simulator;
+      const s = story.map.mother.spots[0];
+      const w = game.world.waterLevel;
+      window.shotAt = { eye: [s.x + 50, w + 3, s.z + 26], at: [s.x, w + 8, s.z] };
+    });
+    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
+    await wait(page, 1500);
+    await snap(page, 'the-tide-mother');
+  },
   async ipad(_, ctx) {
     // An iPad Air in landscape: touch controls laid out for thumbs.
     const page = await open(ctx.browser, ctx.url, { context: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true }, query: '&input=touch' });

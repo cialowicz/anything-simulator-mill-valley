@@ -636,6 +636,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   npcs.players = playersOnFoot;
   storyActors.players = playersOnFoot;
   storyActors.talking = () => dialogue.speaking();
+  storyActors.night = () => sky.lightsOn;
   const officers = new OfficerRenderer(app, police);
   const jail = wanted.cell ? new JailRenderer(app, wanted.cell, world.ground(wanted.cell.x, wanted.cell.z, 1e4).y, wanted) : null;
   const rig = new CameraRig(camera, world);
