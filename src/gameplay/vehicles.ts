@@ -1674,10 +1674,11 @@ export const specs = withoutPrototype({
     // The F110 with its afterburner lit, at full throttle.
     thrust: 127000,
     thrustFade: 1200,
-    // Automatic leading-edge flaps: more lift at low speed than its thin wing alone.
+    // Automatic leading-edge flaps, and the strakes along its nose whose vortices keep the wing
+    // lifting to about 22°: more lift than its thin wing alone.
     liftSlope: 4.5,
     liftZero: 0.2,
-    maxLift: 1.6,
+    maxLift: 1.9,
     dragZero: 0.024,
     // A short, broad wing: aspect ratio 3.2.
     induced: 0.12,

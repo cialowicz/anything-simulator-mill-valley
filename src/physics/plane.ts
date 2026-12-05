@@ -3,7 +3,7 @@ import { gearRules } from '../gameplay/gear';
 import { Quat, V3, approach, clamp, degrees } from './math';
 import { gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
-import type { PhysicsWorld } from './world';
+import { grip, type PhysicsWorld } from './world';
 
 const air = 1.225;
 const water = 1000;
@@ -85,6 +85,26 @@ export const pitchRules = {
   /** Past the stall the nose drops, as if trimmed this much lower. */
   stallBreak: 3 * (Math.PI / 180),
 };
+
+/**
+ * The most load each airframe is built to carry, g (specs/05-flight.md#model): in the air the
+ * elevator never trims the wing to more lift than that, so a full pull at speed reaches the
+ * limit and no more. Slower, the wing stalls first.
+ */
+export const loadLimits: Record<PlaneSpec['style'], number> = {
+  cessna: 3.8,
+  cub: 3.8,
+  beaver: 3.8,
+  a37: 6,
+  f16: 9,
+  cargo: 3,
+  glider: 4,
+  gyro: 3.5,
+  sleigh: 4,
+  md500: 3.5,
+  apache: 3.5,
+};
+export const loadLimit = (spec: PlaneSpec) => loadLimits[spec.style];
 
 /** Lateral feel: rates (rad/s) per unit of lift share × aileron, sideslip, and yaw rate. */
 export interface Handling {
@@ -406,7 +426,11 @@ export class Plane extends Vehicle {
    */
   private noseWheelAngle(speed: number) {
     const r = groundSteerRules;
-    const lock = r.castor + (r.noseWheel - r.castor) * clamp((speed - r.walk) / (r.taxi - r.walk), 0, 1);
+    // On soft or slippery ground a sharply turned nose wheel plows instead of rolling: it castors
+    // past `noseWheel` only on firm ground (full on dry pavement, none on grass).
+    const firm = clamp((this.wheels[0].surfaceGrip - grip.grass) / (grip.pavement - grip.grass), 0, 1);
+    const castor = r.noseWheel + (r.castor - r.noseWheel) * firm;
+    const lock = castor + (r.noseWheel - castor) * clamp((speed - r.walk) / (r.taxi - r.walk), 0, 1);
     const angle = this.controls.steer * lock * (1 / (1 + (speed / r.halfAt) ** 2));
     // As the rudder bites, the nose wheel hands it its share of what the gear can stand.
     const most = Math.min(
@@ -474,6 +498,11 @@ export class Plane extends Vehicle {
     // Tail-strike protection: near the ground the wing never trims to an angle of attack that
     // would raise the nose more than 10° above the horizon, however hard the pull.
     if (this.onGround || this.clearance < 3) target = Math.min(target, maxGroundAttitude - (speed > 3 ? Math.asin(clamp(v.y / speed, -1, 1)) : 0));
+    // The airframe's g limit: never trimmed to more lift than it's built to carry.
+    if (!this.onGround && q > 0 && this.liftShare > 0) {
+      const most = (loadLimit(spec) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
+      target = Math.min(target, (most - spec.liftZero) / spec.liftSlope);
+    }
     let pitchAccel =
       authority * pitchRules.stiffness * (target - alpha) -
       Math.sqrt(authority) * (pitchRules.damping * alphaRate + pitchRules.rateDamping * rates.x) -
