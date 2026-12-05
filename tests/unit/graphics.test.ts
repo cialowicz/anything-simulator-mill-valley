@@ -4,40 +4,42 @@ import { skyAt } from '../../src/gameplay/sky';
 import { qualityLevels } from '../../src/settings';
 
 describe('graphics levels', () => {
-  it('keeps bloom, ambient occlusion and grading to High', () => {
-    expect(postFor('medium', 0).grading).toBeNull();
-    expect(postFor('high', 0).grading).not.toBeNull();
-    expect(postFor('low', 1).bloom).toBe(0);
-    expect(postFor('medium', 1).bloom).toBe(0);
-    expect(postFor('low', 0).ssao || postFor('medium', 0).ssao).toBe(false);
-    expect(postFor('high', 0).ssao).toBe(true);
-    expect(postFor('high', 1).bloom).toBeGreaterThan(postFor('high', 0).bloom);
-    expect(postFor('high', 0).bloom).toBeGreaterThan(0);
+  it('keeps ambient occlusion and grading to High', () => {
+    expect(postFor('medium').grading).toBeNull();
+    expect(postFor('high').grading).not.toBeNull();
+    expect(postFor('low').ssao || postFor('medium').ssao).toBe(false);
+    expect(postFor('high').ssao).toBe(true);
+  });
+
+  // Bloom cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible
+  // (docs/performance-findings-2026-12-04.md, finding 2).
+  it('uses no bloom on any level', () => {
+    for (const level of ['low', 'medium', 'high', 'ultra'] as const) expect(postFor(level).bloom).toBe(0);
   });
 
   // High drew through its own pass with one sample, so its edges were jagged where Low and
   // Medium had the canvas's own smoothing.
   it('smooths edges on High with 4× multisampling in its pass', () => {
-    expect(postFor('high', 0).samples).toBe(4);
-    expect(postFor('low', 0).samples).toBe(1);
-    expect(postFor('medium', 0).samples).toBe(1);
+    expect(postFor('high').samples).toBe(4);
+    expect(postFor('low').samples).toBe(1);
+    expect(postFor('medium').samples).toBe(1);
   });
 
   it('finishes Ultra as High', () => {
-    for (const night of [0, 1]) expect(postFor('ultra', night)).toEqual(postFor('high', night));
+    expect(postFor('ultra')).toEqual(postFor('high'));
     // Through the same pass: Ultra had none, so it looked flatter than High.
     expect(qualityLevels.filter(postPass)).toEqual(['high', 'ultra']);
   });
 
   it('casts longer shadows on High', () => {
-    expect(postFor('high', 0).shadows).toEqual({ distance: 200, cascades: 3 });
-    expect(postFor('medium', 0).shadows).toEqual({ distance: 75, cascades: 2 });
+    expect(postFor('high').shadows).toEqual({ distance: 200, cascades: 3 });
+    expect(postFor('medium').shadows).toEqual({ distance: 75, cascades: 2 });
   });
 
   it('casts headlight shadows on Medium and High only', () => {
-    expect(postFor('low', 1).headlightShadows).toBe(0);
-    expect(postFor('medium', 1).headlightShadows).toBe(512);
-    expect(postFor('high', 1).headlightShadows).toBe(2048);
+    expect(postFor('low').headlightShadows).toBe(0);
+    expect(postFor('medium').headlightShadows).toBe(512);
+    expect(postFor('high').headlightShadows).toBe(2048);
   });
 
   it('throws your headlight beam far, fading with the square of the distance', () => {

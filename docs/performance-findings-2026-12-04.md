@@ -67,9 +67,11 @@ On High and Ultra, PlayCanvas draws every solid object twice. Its post-processin
 - Options: drop 4× MSAA and use a cheaper edge-smoothing pass (CameraFrame has TAA), keeping ambient occlusion from the scene depth; or keep MSAA and move ambient occlusion to Ultra. Both need a look by eye.
 - Code: `src/engine/post.ts` (`samples`, `ssao.type`), `src/gameplay/graphics.ts` (`postFor`).
 
-### 2. Bloom costs 2–3 ms of graphics card time even by day
+### 2. Bloom costs 2–3 ms of graphics card time even by day ✅
 
 Setting bloom to zero saved 1.6–3.9 ms on the graphics card across all six High and Ultra views. Daytime bloom is 0.012 (night 0.04), almost invisible, but the 7-level blur chain runs at full resolution regardless. Turning bloom off while `night` is near 0, or blurring fewer levels, is a small change in `PostEffects.update`; check that the sun's glints still read.
+
+*Done 2026-12-04:* bloom is off on every level, by day and at night (`postFor`'s `bloom` is 0, which makes the pass skip it).
 
 ### 3. The ground is one draw per 320 m chunk
 
@@ -87,9 +89,11 @@ Each entry in `game.vehicles` gets a `PlayerVehicleActor`: airfield planes, boat
 
 `Traffic.step` was 17.7% of the main thread including what it calls, the largest piece of the game's own code; `drive()` alone was 12.4%. Each car checks every possible obstacle (people, animals, vehicle circles) every physics step, and the step builds new arrays, objects and a parked-car key string each time (`src/gameplay/traffic.ts:1764-1909`). A spatial grid for obstacles and reused arrays would fix it.
 
-### 7. The chunk-streaming loop visits every chunk twice a frame
+### 7. The chunk-streaming loop visits every chunk twice a frame ✅
 
 `WorldRenderer.update` walks all ~5,950 chunks twice per frame, once to set the ground material and once to stream detail (`world-render.ts:370`, `:376`): 3.6–4.2% of the main thread, about 1 ms. Visiting only chunks within the largest view radius, and setting the ground material only when the far view changes, is an easy fix.
+
+*Done 2026-12-04:* each frame looks only at the chunks within reach of anything that changes with distance (533 on High instead of 5,952), plus any left outside it still holding detail until they let go; the far view's ground is refitted to every chunk only when it changes (`ChunkOrder`, `WorldRenderer.update`).
 
 ### Smaller items
 

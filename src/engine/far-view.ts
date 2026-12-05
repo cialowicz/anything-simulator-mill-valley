@@ -63,6 +63,8 @@ interface TreeBlock {
 export class FarView {
   /** On while the graphics level has a far view. */
   enabled = false;
+  /** Counts every change to what `groundFor` gives, so the terrain refits its ground only then. */
+  groundVersion = 0;
   private readonly root = new Entity('Far view');
   private readonly grid: ReturnType<typeof roadTileGrid>;
   private ground: (StandardMaterial | null)[] = [];
@@ -119,6 +121,7 @@ export class FarView {
     this.treeMaterial = farMaterial(lowPolyMaterial(), near.trees, 'instance');
     this.textures = Array(this.grid.across * this.grid.down).fill(null);
     this.ground = Array(this.grid.across * this.grid.down).fill(null);
+    this.groundVersion++;
   }
 
   /** Lets go of everything built, to build again (after a graphics reset, or for good when off). */
@@ -133,6 +136,7 @@ export class FarView {
     for (const t of this.textures) t?.destroy();
     this.textures = this.textures.map(() => null);
     this.ground = this.ground.map(() => null);
+    this.groundVersion++;
     if (!this.enabled) {
       if (this.windowMaterial) dropFarWindowMaterial(this.windowMaterial);
       this.buildingMaterial = this.windowMaterial = this.treeMaterial = null;
@@ -239,6 +243,7 @@ export class FarView {
     m.update();
     this.textures[k] = texture;
     this.ground[k] = m;
+    this.groundVersion++;
   }
 
   private *buildBuildings(block: FarBlock, built: { mesh: MeshData; lit: LitWindows }): Job {

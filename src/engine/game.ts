@@ -253,7 +253,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.root.addChild(sun);
   const post = new PostEffects(app, camera, sun);
   post.setQuality(settings.quality);
-  headlightShadows.size = postFor(settings.quality, 0).headlightShadows;
+  headlightShadows.size = postFor(settings.quality).headlightShadows;
   const moon = new Entity('Moon');
   moon.addComponent('light', { type: 'directional', intensity: 0, color: new Color(0.55, 0.65, 0.95), castShadows: false });
   app.root.addChild(moon);
@@ -340,7 +340,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.color = horizon;
     camera.camera!.clearColor = horizon;
     setNightGlow(sky.lightsOn, sky.glow);
-    post.update(1 - sky.daylight);
   };
 
   // The Mill Valley Police Department: two officers on duty at its door.

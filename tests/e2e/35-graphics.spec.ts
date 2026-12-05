@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying, openSettings } from './controls';
+import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -40,14 +40,15 @@ const sceneryCopies = (page: import('@playwright/test').Page) =>
 
 const sim = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.active);
 
-test('High graphics blooms the lights at night, and Low draws without the extra pass', async ({ page, browserName }) => {
+// Bloom cost 2–3 ms of the graphics card's frame at any hour (docs/performance-findings-2026-12-04.md).
+test('High graphics draws through its pass at night with no bloom, and Low draws without the extra pass', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=high');
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(23, 'cycle'));
   await advanceTime(page, 600);
   expect(await sim(page)).toBe(true);
   const bloom = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.bloom.intensity);
-  expect(bloom).toBeGreaterThan(0.02);
+  expect(bloom).toBe(0);
   // Its edges smoothed, as the canvas smooths them on Low and Medium.
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.rendering.samples)).toBe(4);
   await page.goto('/?quality=low');
@@ -485,6 +486,46 @@ test('the town keeps no copy of its scenery in memory, and rebuilds it after a g
   expect((await sceneryCopies(page)).copies).toBeLessThan(10e6);
   expect(errors).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('after-reset.png') });
+});
+
+// Each frame walked all ~5,950 chunks though only those within a few kilometers ever change
+// (docs/performance-findings-2026-12-04.md, finding 7). Fast travel is the hard case: the place
+// you left is outside the reach at once, yet must still let go of what it built.
+test('the town looks only at the chunks within reach each frame, and the place you left lets go after fast travel', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 1000);
+  type Chunk = { center: { x: number; z: number }; detail: unknown; homes: unknown; trees: unknown; terrain: unknown; lod: number };
+  const look = () =>
+    page.evaluate(() => {
+      const { app, scenery } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; scenery: unknown } }).simulator;
+      const s = scenery as { chunks: Chunk[]; order: { order: Chunk[] } };
+      const eye = app.root.findByName('Camera')!.getPosition();
+      const dist = (c: Chunk) => Math.hypot(c.center.x - eye.x, c.center.z - eye.z);
+      const holding = s.chunks.filter((c) => c.detail || c.homes || c.trees);
+      return {
+        all: s.chunks.length,
+        looked: s.order.order.length,
+        holding: holding.length,
+        farthest: Math.max(...holding.map(dist)),
+        terrain: s.chunks.filter((c) => c.terrain).length,
+      };
+    });
+  const home = await look();
+  expect(home.holding).toBeGreaterThan(5);
+  expect(home.looked).toBeLessThan(home.all / 5);
+  // Every chunk keeps its terrain, so the ground reaches the edge of the view.
+  expect(home.terrain).toBe(home.all);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Bolinas Mesa Air Base');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 3000);
+  const away = await look();
+  expect(away.holding).toBeGreaterThan(5);
+  // Low lets detail go 1 km out (700 m + 300 m), measured to a chunk's nearest corner.
+  expect(away.farthest).toBeLessThan(1000 + 230 + 40);
+  expect(away.looked).toBeLessThan(away.all / 5);
+  expect(away.terrain).toBe(away.all);
 });
 
 test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {

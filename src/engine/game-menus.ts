@@ -195,7 +195,7 @@ export function installMenus(setting: MenusSetting) {
       sun.light!.castShadows = gfx.quality.shadows > 0;
       if (gfx.quality.shadows) sun.light!.shadowResolution = gfx.quality.shadows;
       post.setQuality(s.quality);
-      headlightShadows.size = postFor(s.quality, 0).headlightShadows;
+      headlightShadows.size = postFor(s.quality).headlightShadows;
       traffic.resize(gfx.quality.cars, game.active);
     } else if (changed === 'traffic') {
       // The shared town's traffic is everyone's: the setting waits for single player.
