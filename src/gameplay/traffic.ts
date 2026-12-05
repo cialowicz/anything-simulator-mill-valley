@@ -1488,7 +1488,7 @@ export class Traffic implements Npcs {
     let away = new V3(nx, 0, nz).reject(along);
     if (away.length() < 0.2) away = new V3(-along.z, 0, along.x).scale(p.id % 2 ? 1 : -1);
     this.knock(p, v, { vehicle: true, away });
-    h.driver?.offense(p.officer ? 'police' : 'person');
+    h.driver?.offense(p.officer ? 'takedown' : 'person');
     // The vehicle loses the person's momentum, and its driver hears it.
     if (h.body) {
       const mass = hitRules.mass * (p.child ? 0.5 : 1);
@@ -1557,6 +1557,7 @@ export class Traffic implements Npcs {
           radius: p.down > 0 ? 0.8 : 0.35,
           police: p.officer,
           ref: { on: 'person', id: p.id },
+          down: () => p.down > 0,
           hit: (_damage, push, point, melee, weapon) =>
             weapon === 'web' ? this.web(p, { x: p.x - push.x * 10, z: p.z - push.z * 10 }) : this.knock(p, new V3(push.x, 0, push.z), { at: point }, melee ? 2 : hitRules.lie),
         });
@@ -1589,7 +1590,7 @@ export class Traffic implements Npcs {
     for (const b of this.boxes) {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
-        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, down: () => b.car.health <= 0 || b.car.fire > 0 || b.car.burnt, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
     }
     // The airplanes overhead (specs/06-living-town.md#aircraft-and-boats).
     if (this.air) out.push(...this.air.targets(x, z, range));

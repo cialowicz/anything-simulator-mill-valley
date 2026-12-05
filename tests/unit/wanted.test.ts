@@ -7,7 +7,7 @@ import { V3 } from '../../src/physics/math';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { Plane } from '../../src/physics/plane';
-import type { Simulation } from '../../src/gameplay/simulation';
+import type { Simulation, Target } from '../../src/gameplay/simulation';
 import type { FlatWorldOptions } from '../../src/physics/world';
 import { dt, testGame } from './helpers';
 
@@ -230,8 +230,36 @@ describe('offenses', () => {
     run(t.game, 0.5);
     expect(cop.down).toBeGreaterThan(0);
     expect(t.wanted.state).toBe('chase');
+    // Knocked out: a takedown, straight to three stars.
+    expect(t.wanted.stars).toBe(3);
   });
 });
+
+/** The town with a walled courtyard 150 m east of the street, 10 m tall walls all round, to hide in. */
+function courtyardTown() {
+  const [x, z] = [150, 0];
+  return town({
+    boxes: [
+      [x - 7, z - 7, x - 5, z + 7, 10],
+      [x + 5, z - 7, x + 7, z + 7, 10],
+      [x - 5, z - 7, x + 5, z - 5, 10],
+      [x - 5, z + 5, x + 5, z + 7, 10],
+    ],
+  });
+}
+
+/** You, on foot in the middle of the courtyard. */
+function hideInCourtyard(t: ReturnType<typeof town>) {
+  t.game.mode = 'foot';
+  Object.assign(t.game.walker, { x: 150, z: 0, yaw: 0 });
+}
+
+/** Sets the chase at `stars`: by the clock up to two, by police takedowns past that. */
+function atStars(t: ReturnType<typeof town>, stars: number) {
+  t.wanted.chaseTime = Math.min(stars - 1, 1) * wantedRules.escalate + 1;
+  t.wanted.takedowns = Math.max(0, stars - 2);
+  expect(t.wanted.stars).toBe(stars);
+}
 
 /** Starts a chase the way an offense would, with an officer watching. */
 function chased(t: ReturnType<typeof town>) {
@@ -241,17 +269,16 @@ function chased(t: ReturnType<typeof town>) {
 }
 
 describe('the chase', () => {
-  it('escalates: two cruisers from 30 s, a roadblock ahead at 60 s, three ramming at 90 s', () => {
+  it('escalates to two stars on the clock and no further; each police takedown is a star past that', () => {
     const t = town();
     drive(t.game);
     chased(t);
     const p = t.game.current!.physics;
-    let z = 0,
-      x = 2;
+    let z = 0;
     const along = () => {
       // Driving north up the street at 15 m/s, whatever's in the way.
       z -= 15 * dt;
-      p.body.position = new V3(x, p.body.position.y, z);
+      p.body.position = new V3(2, p.body.position.y, z);
     };
     cruise(t.game, 15, 1, along);
     expect(t.wanted.pursuers).toHaveLength(1);
@@ -260,9 +287,19 @@ describe('the chase', () => {
     expect(t.wanted.state).toBe('chase');
     expect(t.wanted.pursuers).toHaveLength(2);
     expect(t.wanted.stars).toBe(2);
+    // On the clock alone, that's as far as it goes.
+    cruise(t.game, 15, 70, along);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.chaseTime).toBeGreaterThan(90);
+    expect(t.wanted.stars).toBe(2);
+    expect(t.wanted.pursuers).toHaveLength(2);
     expect(t.wanted.roadblock).toHaveLength(0);
-    cruise(t.game, 15, 30, along);
+    expect(t.wanted.ramming).toBe(false);
+    // A police takedown: three stars, half as many cruisers again, and a roadblock ahead.
+    t.game.offense('takedown');
+    cruise(t.game, 15, 1, along);
     expect(t.wanted.stars).toBe(3);
+    expect(t.wanted.pursuers).toHaveLength(3);
     expect(t.wanted.roadblock).toHaveLength(2);
     for (const e of t.wanted.roadblock) {
       const ahead = z - at(e).z;
@@ -273,13 +310,11 @@ describe('the chase', () => {
       expect(e.siren).toBe(true);
     }
     expect(t.wanted.ramming).toBe(false);
-    // Off the road past the roadblock: through it would be ramming the police, which brings
-    // the stars on faster.
-    x = 30;
-    cruise(t.game, 15, 30, along);
-    expect(t.wanted.state).toBe('chase');
+    // Another: four stars, twice as many cruisers, ramming.
+    t.game.offense('takedown');
+    cruise(t.game, 15, 1, along);
     expect(t.wanted.stars).toBe(4);
-    expect(t.wanted.pursuers).toHaveLength(3);
+    expect(t.wanted.pursuers).toHaveLength(6);
     expect(t.wanted.ramming).toBe(true);
   });
 
@@ -409,7 +444,7 @@ describe('the chase', () => {
     expect(crashed).toBeLessThan(5);
   });
 
-  it('ends after 20 s unseen; being seen restarts the count; unseen, they head for where you were', () => {
+  it('ends after 15 s unseen at one star; being seen restarts the count; unseen, they head for where you were', () => {
     const t = town();
     chased(t);
     t.game.police = undefined;
@@ -427,9 +462,9 @@ describe('the chase', () => {
     Object.assign(t.game.walker, { x: c.x + 30, z: c.z });
     run(t.game, 0.5);
     hide();
-    run(t.game, 15);
+    run(t.game, 13);
     expect(t.wanted.state).toBe('chase');
-    run(t.game, 6);
+    run(t.game, 3);
     expect(t.wanted.state).toBe('clear');
     expect(t.game.notice).toContain('You lost them!');
   });
@@ -440,9 +475,9 @@ describe('the chase', () => {
     const t = town();
     chased(t);
     t.game.police = undefined;
-    t.wanted.chaseTime = 95;
+    atStars(t, 4);
     run(t.game, 1);
-    expect(t.wanted.pursuers).toHaveLength(3);
+    expect(t.wanted.pursuers).toHaveLength(6);
     Object.assign(t.game.walker, { x: 900, z: 400 });
     run(t.game, 15);
     expect(t.wanted.state).toBe('chase');
@@ -451,6 +486,94 @@ describe('the chase', () => {
     // Out past where you were, apart from each other.
     expect(Math.max(...spots.map((p) => near(p, seen)))).toBeGreaterThan(60);
     for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(near(spots[i], spots[j]), `${i} ${j}`).toBeGreaterThan(25);
+  });
+
+  it('takes longer to lose them the more stars you have, and the stars don’t rise while you hide', () => {
+    for (const { stars, still, gone } of [
+      { stars: 4, still: 55, gone: 60 },
+      { stars: 2, still: 25, gone: 30 },
+      { stars: 1, still: 12, gone: 15 },
+    ]) {
+      const t = courtyardTown();
+      chased(t);
+      t.game.police = undefined;
+      // Near the next rise on the clock: hiding would cross it if the clock ran on.
+      atStars(t, stars);
+      if (stars === 1) t.wanted.chaseTime = wantedRules.escalate - 2;
+      hideInCourtyard(t);
+      run(t.game, 1);
+      expect(t.wanted.objective()?.text).toBe(`Wanted ${'★'.repeat(stars)} · Hidden: ${wantedRules.hunt[stars - 1].escape - 1} s`);
+      run(t.game, still - 1);
+      expect(t.wanted.state, `${stars}`).toBe('chase');
+      expect(t.wanted.stars).toBe(stars);
+      run(t.game, gone - still + 0.5);
+      expect(t.wanted.state, `${stars}`).toBe('clear');
+      expect(t.game.notice).toContain('You lost them!');
+    }
+  });
+
+  it('from two stars, search from where you would have got to, and farther out the more stars', () => {
+    const spots: Record<number, number> = {};
+    for (const stars of [1, 2, 4]) {
+      const t = town();
+      drive(t.game);
+      chased(t);
+      atStars(t, stars);
+      // Seen driving north at 20 m/s, then gone.
+      cruise(t.game, 20, 0.5);
+      const seen = { ...t.wanted.lastSeen! };
+      expect(seen.speed).toBeGreaterThan(19);
+      t.game.police = undefined;
+      const p = t.game.current!.physics;
+      p.place(t.game.world, 2, -2500, 0);
+      p.body.velocity = new V3();
+      run(t.game, 0.5);
+      const from = t.wanted.searching!;
+      const ahead = stars === 1 ? 0 : seen.speed * wantedRules.hunt[stars - 1].lead;
+      expect(near(from, { x: seen.x, z: seen.z - ahead }), `${stars}`).toBeLessThan(3);
+      run(t.game, 7.5);
+      spots[stars] = near(t.wanted.searchSpot(0)!, from);
+    }
+    expect(spots[4]).toBeGreaterThan(spots[1] + 30);
+  });
+
+  it('at three stars and up, a tip-off every so often brings the search to near where you hide', () => {
+    const t = courtyardTown();
+    officers(t.game, { x: 12, z: -1500 });
+    Object.assign(t.game.walker, { x: 5, z: -1500 });
+    t.wanted.startChase(t.game);
+    atStars(t, 4);
+    run(t.game, 1);
+    t.game.police = undefined;
+    hideInCourtyard(t);
+    run(t.game, wantedRules.hunt[3].tip - 1);
+    expect(t.wanted.tips).toBe(0);
+    for (const e of t.wanted.pursuers) expect(near(at(e), t.game.walker)).toBeGreaterThan(1000);
+    run(t.game, 1.5);
+    expect(t.wanted.tips).toBe(1);
+    expect(t.game.notice).toContain('Someone tipped off the police!');
+    expect(near(t.wanted.searching!, t.game.walker)).toBeLessThan(60);
+    // Brought in on the roads near there.
+    run(t.game, 2);
+    expect(t.wanted.pursuers.length).toBeGreaterThan(0);
+    for (const e of t.wanted.pursuers) expect(near(at(e), t.game.walker)).toBeLessThan(400);
+    expect(t.wanted.state).toBe('chase');
+  });
+
+  it('gets no tip-off at two stars, nor while you’re in the air', () => {
+    for (const air of [false, true]) {
+      const t = courtyardTown();
+      chased(t);
+      t.game.police = undefined;
+      atStars(t, air ? 4 : 2);
+      hideInCourtyard(t);
+      if (air) {
+        t.game.hero = 'steelsuit';
+        Object.assign(t.game.walker, { y: 30, airborne: true, flight: { velocity: new V3(0, 0, 0), boost: false } });
+      }
+      run(t.game, 19);
+      expect(t.wanted.tips, `${air}`).toBe(0);
+    }
   });
 
   it('loses you once you fly', () => {
@@ -467,7 +590,7 @@ describe('the chase', () => {
     plane.engine = 0.7;
     plane.controls = { ...plane.controls, throttle: 0.7 };
     t.game.center();
-    run(t.game, wantedRules.escape + 1);
+    run(t.game, wantedRules.hunt[0].escape + 1);
     expect(t.wanted.state).toBe('clear');
   });
 });
@@ -503,6 +626,68 @@ describe('getting caught on foot', () => {
   });
 });
 
+describe('police takedowns', () => {
+  /** What a hit near (x, z) would strike: everything the simulation's weapons and blasts reach. */
+  const targets = (g: Simulation, x: number, z: number) => (g as unknown as { targetsNear(x: number, z: number, r: number): Target[] }).targetsNear(x, z, 1);
+  const swing = (tgt: Target, weapon: 'bat' | 'web') => tgt.hit(30, { x: 0, z: -1 }, new V3(tgt.x, 1, tgt.z), weapon === 'bat', weapon);
+
+  it('count an officer knocked out, not one webbed or already down', () => {
+    const t = town();
+    const [cop] = officers(t.game, { x: 20, z: 0 });
+    const officer = () => targets(t.game, cop.x, cop.z).find((x) => x.ref?.on === 'officer')!;
+    // Webbed: attacking the police, a chase at one star, but nobody's knocked out.
+    swing(officer(), 'web');
+    expect(cop.down).toBe(0);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.stars).toBe(1);
+    // Knocked out: three stars. Hit again while down: still three.
+    swing(officer(), 'bat');
+    expect(cop.down).toBeGreaterThan(0);
+    expect(t.wanted.stars).toBe(3);
+    swing(officer(), 'bat');
+    expect(t.wanted.stars).toBe(3);
+  });
+
+  it('count an officer run down', () => {
+    const t = town();
+    drive(t.game);
+    const [cop] = officers(t.game, { x: 2, z: -20 });
+    cruise(t.game, 12, 2.5);
+    expect(cop.down).toBeGreaterThan(0);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.stars).toBe(3);
+  });
+
+  it('count a patrol car wrecked in traffic', () => {
+    const t = town();
+    const car = patrol(t.traffic, t.edge, -40);
+    run(t.game, dt);
+    t.game.blast(new V3(car.x, car.y + 0.5, car.z), { radius: 6, damage: 2000, shove: 2 });
+    expect(car.health).toBeLessThanOrEqual(0);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.stars).toBe(3);
+  });
+
+  it('count a chasing cruiser you hit that is then wrecked, not one wrecked without you', () => {
+    for (const yours of [false, true]) {
+      const t = town();
+      t.wanted.cell = null;
+      chased(t);
+      run(t.game, 0.5);
+      const cruiser = t.wanted.pursuers[0];
+      if (yours) {
+        const c = at(cruiser);
+        const hit = targets(t.game, c.x, c.z).find((x) => x.kind === 'vehicle' && x.police)!;
+        hit.hit(10, { x: 0, z: -1 }, new V3(c.x, c.y, c.z), false, 'pistol');
+      }
+      t.game.damageVehicle(cruiser, 10_000);
+      run(t.game, 0.5);
+      expect(t.wanted.pursuers, `${yours}`).not.toContain(cruiser);
+      expect(t.wanted.stars, `${yours}`).toBe(yours ? 3 : 1);
+    }
+  });
+});
+
 describe('chase upkeep', () => {
   // The roadblock was marked done before it was placed, so a chase off the road at 60 s never
   // got one.
@@ -511,7 +696,7 @@ describe('chase upkeep', () => {
     chased(t);
     t.game.police = undefined;
     Object.assign(t.game.walker, { x: 200, z: -100 });
-    t.wanted.chaseTime = 2 * wantedRules.escalate + 1;
+    atStars(t, 3);
     run(t.game, 2);
     expect(t.wanted.roadblock).toHaveLength(0);
     Object.assign(t.game.walker, { x: 2, z: -100 });

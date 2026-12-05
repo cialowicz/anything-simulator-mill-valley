@@ -144,7 +144,8 @@ describe('officers on duty', () => {
     }
     expect(o.doll).not.toBeNull();
     expect(o.down).toBeGreaterThan(0);
-    expect(offenses).toContain('police');
+    // Knocked out: a police takedown (specs/32-wanted.md#the-chase).
+    expect(offenses).toContain('takedown');
     // Up again where the doll came to rest (the rolling car can push it a long way down the
     // road), then back to the post.
     hold(game, [], 6);

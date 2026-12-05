@@ -1,7 +1,9 @@
 // Wanted and jail: cops who see you speeding pull you over; carjacking, hitting people or
 // attacking the police in a cop's sight starts a chase. Chasing cruisers are real cars that
-// escalate (more cruisers, a roadblock, then ramming); nobody shoots. Lose them for 20 s, or
-// get caught and spend a minute in the cell at the station. See specs/32-wanted.md.
+// escalate (a second on the clock; past that, only taking down the police brings more
+// cruisers, a roadblock, then ramming); nobody shoots. Stay hidden long enough
+// (longer the more stars) to lose them, or get caught and spend a minute in the cell at the
+// station. See specs/32-wanted.md.
 import { Kind, type Edge, type Place, type Point } from '../world/map';
 import { Car, type CarControls } from '../physics/car';
 import { V3, clamp } from '../physics/math';
@@ -27,25 +29,36 @@ export const wantedRules = {
   stopped: 0.9,
   /** After a warning or a chase, no pull-over for this long, s. */
   grace: 30,
-  /** Seconds between rises in the wanted level. */
+  /** Seconds a cop sees you before ★★ (hidden, the clock stops). The clock goes no further: past that, each police takedown is a star. */
   escalate: 30,
+  /** Cruisers chasing you, by the stars (★ first): half as many again at ★★★, twice as many at ★★★★. */
+  pursuers: [1, 2, 3, 6],
   /**
    * Seconds an offense during a chase brings the next rise nearer: ramming or hitting the
    * police, hurting someone, taking another car. At most one every `heatGap` s.
    */
   heat: { police: 15, person: 10, carjacking: 10 } satisfies Record<'carjacking' | 'person' | 'police', number>,
   heatGap: 3,
-  /** Unseen this long, s, and you've lost them. */
-  escape: 20,
   /**
-   * Unseen, cruisers search on from where you were last seen, each along its own line fanned
-   * about the way you faced (radians off it): out from `searchFrom` m at `searchSpeed` m/s, as
-   * far as `searchReach` m.
+   * How hard they look, by the stars (★ first): unseen `escape` s and you've lost them. They
+   * search at `pace` m/s out to `reach` m, from `lead` s on along the way you were going when
+   * last seen (at most `leadMost` m on), and every `tip` s hidden someone tips them off.
+   */
+  hunt: [
+    { escape: 15, pace: 8, reach: 150, lead: 0, tip: 0 },
+    { escape: 30, pace: 10, reach: 250, lead: 4, tip: 0 },
+    { escape: 45, pace: 12, reach: 350, lead: 4, tip: 15 },
+    { escape: 60, pace: 14, reach: 450, lead: 4, tip: 10 },
+  ],
+  leadMost: 120,
+  /** A tip-off says where you are this far off, m. */
+  tipOff: 50,
+  /**
+   * Unseen, cruisers search on from where they think you are, each along its own line fanned
+   * about the way you faced (radians off it), out from `searchFrom` m.
    */
   searchFan: [0, 0.7, -0.7, 1.4, -1.4, Math.PI],
   searchFrom: 15,
-  searchSpeed: 8,
-  searchReach: 250,
   /** Held this long beside a cop, s, and you're caught. */
   caught: 3,
   /** In a vehicle, held below this, m/s (3 mph)… */
@@ -79,7 +92,8 @@ export const wantedRules = {
   replan: 3,
 };
 
-export type Offense = 'carjacking' | 'person' | 'police';
+/** `takedown`: an officer knocked out or a police car wrecked, which the police always know of. */
+export type Offense = 'carjacking' | 'person' | 'police' | 'takedown';
 export type WantedState = 'clear' | 'pullover' | 'chase' | 'jail';
 
 /** What the police need to know about the roads. */
@@ -431,8 +445,12 @@ export class Wanted {
     return [...this.pursuers, ...this.roadblock, ...this.leaving];
   }
   private drivers = new Map<VehicleEntry, Driver>();
-  /** Seconds into the chase. */
+  /** Seconds into the chase that a cop has seen you, and the heat of what you did meanwhile. */
   chaseTime = 0;
+  /** Officers knocked out and police cars wrecked in this chase: each a star past ★★. */
+  takedowns = 0;
+  /** Cruisers of this chase you've hit: wrecked, they count as takedowns. */
+  private struckCars = new Set<VehicleEntry>();
   /** Seconds before another offense in this chase raises the heat again. */
   private heatWait = 0;
   /** Seconds no cop has seen you. */
@@ -447,6 +465,14 @@ export class Wanted {
   grace = 0;
   /** Where a cop last saw you. */
   lastSeen: { x: number; z: number; speed: number; yaw: number } | null = null;
+  /** Unseen: where the search starts from (ahead of where you were seen, or a tip-off), else null. */
+  searching: { x: number; z: number; yaw: number } | null = null;
+  /** Seconds since the search started from there. */
+  private searchTime = 0;
+  /** Seconds hidden since the last tip-off (or since you were seen). */
+  private tipIn = 0;
+  /** Tip-offs in this chase. */
+  tips = 0;
   /** Called once you're busted: end activities and the like. */
   onBusted?: () => void;
   private seen = false;
@@ -464,11 +490,18 @@ export class Wanted {
   ) {}
 
   get stars() {
-    return this.state === 'chase' ? Math.min(4, 1 + Math.floor(this.chaseTime / wantedRules.escalate)) : 0;
+    if (this.state !== 'chase') return 0;
+    if (this.takedowns > 0) return Math.min(4, 2 + this.takedowns);
+    return Math.min(2, 1 + Math.floor(this.chaseTime / wantedRules.escalate));
+  }
+
+  /** How hard they look at your stars now. */
+  get hunt() {
+    return wantedRules.hunt[Math.max(0, this.stars - 1)];
   }
 
   get ramming() {
-    return this.state === 'chase' && this.chaseTime >= 3 * wantedRules.escalate;
+    return this.stars >= 4;
   }
 
   get jailed() {
@@ -511,19 +544,28 @@ export class Wanted {
   }
 
   /**
-   * An offense where a cop may be watching. Hitting the police: they always saw it. During a
-   * chase, one they see brings the next star nearer (specs/32-wanted.md#the-chase).
+   * An offense where a cop may be watching. Hitting or taking down the police: they always
+   * know. During a chase, one they see brings ★★ nearer, and each takedown is a star past it
+   * (specs/32-wanted.md#the-chase).
    */
   report(offense: Offense, sim: Simulation) {
+    const police = offense === 'police' || offense === 'takedown';
     if (this.state === 'chase') {
-      if (this.heatWait > 0 || (offense !== 'police' && !this.seen)) return;
-      this.chaseTime += wantedRules.heat[offense];
+      if (offense === 'takedown') this.takedowns++;
+      if (this.heatWait > 0 || (!police && !this.seen)) return;
+      this.chaseTime += wantedRules.heat[offense === 'takedown' ? 'police' : offense];
       this.heatWait = wantedRules.heatGap;
       return;
     }
     if (this.state === 'jail' || this.flying(sim)) return;
-    if (offense !== 'police' && !this.witness(sim)) return;
+    if (!police && !this.witness(sim)) return;
     this.startChase(sim);
+    if (offense === 'takedown') this.takedowns = 1;
+  }
+
+  /** You hit cruiser `e` of this chase (shot, blasted, rammed): if it's wrecked, that's a takedown. */
+  struck(e: VehicleEntry) {
+    if (this.pursuers.includes(e) || this.roadblock.includes(e)) this.struckCars.add(e);
   }
 
   /** Calls off the police at once (a match starts): no pull-over, chase or cell. */
@@ -541,11 +583,16 @@ export class Wanted {
     if (this.state === 'chase' || this.state === 'jail') return;
     this.state = 'chase';
     this.chaseTime = 0;
+    this.takedowns = 0;
+    this.struckCars.clear();
     this.heatWait = 0;
     this.unseen = 0;
     this.held = 0;
     this.blocked = false;
     this.seen = true;
+    this.searching = null;
+    this.tipIn = 0;
+    this.tips = 0;
     const me = sim.active;
     this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     // The patrol car that saw you, or else the nearest one in traffic.
@@ -569,7 +616,7 @@ export class Wanted {
 
   /** A cruiser joins the chase from a road out of sight near where you were last seen. */
   private arrive(sim: Simulation) {
-    const goal = this.lastSeen ?? sim.active;
+    const goal = (!this.seen && this.searching) || this.lastSeen || sim.active;
     const [min, max] = wantedRules.spawn;
     const all = this.roads.around(goal.x, goal.z, min, max);
     if (!all.length) return false;
@@ -640,13 +687,16 @@ export class Wanted {
 
   /**
    * A cruiser burnt out, blown up, wrecked or sunk is out of the chase: it no longer sees you
-   * or catches you, and another is sent in its place. It goes once you can't see it.
+   * or catches you, and another is sent in its place. It goes once you can't see it. One you
+   * hit and wrecked is a takedown.
    */
   private retireWrecks(sim: Simulation) {
-    const done = (e: VehicleEntry) => !sim.entry(e.id) || e.burnt || e.burning !== undefined || e.condition <= 0 || (e.physics instanceof Car && e.physics.flooded);
+    const wrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
+    const done = (e: VehicleEntry) => !sim.entry(e.id) || wrecked(e) || (e.physics instanceof Car && e.physics.flooded);
     for (const list of [this.pursuers, this.roadblock])
       for (const e of [...list]) {
         if (!done(e)) continue;
+        if (this.struckCars.delete(e) && sim.entry(e.id) && wrecked(e)) this.takedowns++;
         list.splice(list.indexOf(e), 1);
         this.drivers.delete(e);
         e.siren = false;
@@ -667,6 +717,9 @@ export class Wanted {
     this.pursuers = [];
     this.roadblock = [];
     this.drivers.clear();
+    this.struckCars.clear();
+    this.takedowns = 0;
+    this.searching = null;
     this.state = 'clear';
     this.chaseTime = 0;
     this.heatWait = 0;
@@ -726,7 +779,6 @@ export class Wanted {
   }
 
   private stepChase(dt: number, sim: Simulation, looking: boolean) {
-    this.chaseTime += dt;
     this.heatWait = Math.max(0, this.heatWait - dt);
     const me = sim.active;
     if (looking) {
@@ -734,21 +786,30 @@ export class Wanted {
       // Only where a cop actually saw you, not wherever you've got to since.
       if (this.seen) this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     }
-    if (this.seen) this.unseen = 0;
-    else {
+    if (this.seen) {
+      // The stars rise only while they can see you.
+      this.chaseTime += dt;
+      this.unseen = 0;
+      this.searching = null;
+      this.tipIn = 0;
+    } else {
       this.unseen += dt;
-      if (this.unseen >= wantedRules.escape) {
+      const hunt = this.hunt;
+      if (this.unseen >= hunt.escape) {
         this.endChase(sim, false);
         sim.message('You lost them!', 3);
         return;
       }
+      if (!this.searching) this.searching = this.searchStart();
+      this.searchTime += dt;
+      this.tipIn += dt;
+      if (hunt.tip && this.tipIn >= hunt.tip) this.tipOff(sim);
     }
     this.retireWrecks(sim);
     // Escalation: more cruisers, a roadblock, then ramming.
-    const want = this.chaseTime >= 3 * wantedRules.escalate ? 3 : this.chaseTime >= wantedRules.escalate ? 2 : 1;
-    if (this.pursuers.length < want) this.arrive(sim);
+    if (this.pursuers.length < wantedRules.pursuers[this.stars - 1]) this.arrive(sim);
     // Ahead on a road, if there's one ahead of you: tried again on each look until it's up.
-    if (this.chaseTime >= 2 * wantedRules.escalate && !this.blocked && looking) this.blocked = this.placeRoadblock(sim);
+    if (this.stars >= 3 && !this.blocked && looking) this.blocked = this.placeRoadblock(sim);
     this.planned = false;
     for (const e of this.pursuers) this.drive(e, dt, sim);
     // Caught: stopped beside a cop for long enough. On foot, an officer on foot right beside you
@@ -768,21 +829,46 @@ export class Wanted {
     if (this.held >= wantedRules.caught) this.bust(sim);
   }
 
+  /**
+   * Where the search starts once they lose you: where you were last seen, or from two stars
+   * where you'd have got to since, going on the way you were (specs/32-wanted.md#the-chase).
+   */
+  private searchStart() {
+    const seen = this.lastSeen ?? { x: 0, z: 0, speed: 0, yaw: 0 };
+    const on = Math.min(wantedRules.leadMost, seen.speed * this.hunt.lead);
+    this.searchTime = 0;
+    return { x: seen.x - Math.sin(seen.yaw) * on, z: seen.z - Math.cos(seen.yaw) * on, yaw: seen.yaw };
+  }
+
+  /** Someone tells them roughly where you are, and the search starts over from there. Nobody can point you out in the air. */
+  private tipOff(sim: Simulation) {
+    this.tipIn = 0;
+    if (this.flying(sim)) return;
+    const me = sim.active;
+    // Off by a set distance, a different way each time (the golden angle apart).
+    const a = ++this.tips * 2.39996;
+    this.searching = { x: me.x + Math.cos(a) * wantedRules.tipOff, z: me.z + Math.sin(a) * wantedRules.tipOff, yaw: me.yaw };
+    this.searchTime = 0;
+    sim.message('Someone tipped off the police!', 2.5);
+  }
+
   /** One chasing cruiser's driving for this step. */
   private drive(e: VehicleEntry, dt: number, sim: Simulation) {
     const car = e.physics as Car;
     const d = this.drivers.get(e)!;
     const me = sim.active;
     const live = this.seen;
-    const goal = this.lastSeen ?? me;
     const pos = car.body.position;
-    const far = Math.hypot(goal.x - pos.x, goal.z - pos.z);
-    // Too far from where you were last seen, or stuck too long: brought in on a road near
-    // there, out of sight.
+    // Unseen: searching on past where they think you are, each its own way, rather than all
+    // parking there.
+    const target = (!live && this.searchSpot(this.pursuers.indexOf(e))) || me;
+    const far = Math.hypot(target.x - pos.x, target.z - pos.z);
+    // Too far from where it's headed, or stuck too long: brought in on a road near there, out
+    // of sight.
     if ((far > wantedRules.far || d.lost > wantedRules.lost) && sim.outOfSight(pos.x, pos.z)) {
-      const spots = this.roads.around(goal.x, goal.z, 60, wantedRules.spawn[1]);
-      spots.sort((a, b) => Math.hypot(a.x - goal.x, a.z - goal.z) - Math.hypot(b.x - goal.x, b.z - goal.z));
-      const facing = (s: Place) => Math.cos(wrap(yawOf(goal.x - s.x, goal.z - s.z) - s.yaw)) > 0;
+      const spots = this.roads.around(target.x, target.z, 60, wantedRules.spawn[1]);
+      spots.sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z));
+      const facing = (s: Place) => Math.cos(wrap(yawOf(target.x - s.x, target.z - s.z) - s.yaw)) > 0;
       const p = spots.find((s) => facing(s) && sim.outOfSight(s.x, s.z)) ?? spots.find((s) => sim.outOfSight(s.x, s.z));
       if (p) {
         car.place(sim.world, p.x, p.z, p.yaw);
@@ -793,8 +879,6 @@ export class Wanted {
     car.driven = true;
     car.body.wake();
     let controls: CarControls;
-    // Unseen: searching on past where you were, each its own way, rather than all parking there.
-    const target = live ? me : this.searchPoint(this.pursuers.indexOf(e), goal);
     const routed = this.followRoute(car, d, target, dt);
     if (routed) controls = routed;
     else if (this.ramming && live) {
@@ -802,7 +886,7 @@ export class Wanted {
       controls = pursue(car, { x: me.x + v.x * 0.4, z: me.z + v.z * 0.4 }, car.spec.topSpeed, 0);
     } else if (live) controls = pursue(car, me, Math.abs(me.speed), wantedRules.follow + wantedRules.headway * Math.abs(car.speed));
     // Unseen: on along its search line at a searching pace, looking around.
-    else controls = pursue(car, target, wantedRules.searchSpeed, 0, wantedRules.searchSpeed * 1.5);
+    else controls = pursue(car, target, this.hunt.pace, 0, this.hunt.pace * 1.5);
     if (d.reverse > 0) {
       d.reverse -= dt;
       controls = { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
@@ -818,15 +902,18 @@ export class Wanted {
   }
 
   /**
-   * Where pursuer `i` searches now you're unseen: out from where you were last seen along its
-   * own line, fanned about the way you faced, farther the longer you've been gone
-   * (specs/32-wanted.md#getting-away-or-getting-caught).
+   * Where pursuer `i` searches now you're unseen, or null while you're seen: out from where the
+   * search started along its own line, fanned about the way you faced, farther the longer
+   * they've been at it, and faster and farther the more stars (specs/32-wanted.md#the-chase).
    */
-  private searchPoint(i: number, seen: { x: number; z: number; yaw?: number }) {
+  searchSpot(i: number): Point | null {
+    const from = this.searching;
+    if (!from) return null;
     const R = wantedRules;
-    const yaw = (seen.yaw ?? 0) + R.searchFan[Math.max(0, i) % R.searchFan.length];
-    const reach = Math.min(R.searchReach, R.searchFrom + this.unseen * R.searchSpeed);
-    return { x: seen.x - Math.sin(yaw) * reach, z: seen.z - Math.cos(yaw) * reach };
+    const { pace, reach: most } = this.hunt;
+    const yaw = from.yaw + R.searchFan[Math.max(0, i) % R.searchFan.length];
+    const reach = Math.min(most, R.searchFrom + this.searchTime * pace);
+    return { x: from.x - Math.sin(yaw) * reach, z: from.z - Math.cos(yaw) * reach };
   }
 
   /** A chasing cruiser follows the roads when it's far from where it's headed. */
@@ -896,6 +983,6 @@ export class Wanted {
     }
     if (this.state !== 'chase') return null;
     const stars = '★'.repeat(this.stars);
-    return { text: this.seen ? `Wanted ${stars} · Lose them` : `Wanted ${stars} · Hidden: ${Math.ceil(wantedRules.escape - this.unseen)} s`, target: null };
+    return { text: this.seen ? `Wanted ${stars} · Lose them` : `Wanted ${stars} · Hidden: ${Math.ceil(this.hunt.escape - this.unseen)} s`, target: null };
   }
 }

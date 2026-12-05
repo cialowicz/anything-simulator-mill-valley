@@ -390,7 +390,8 @@ export class PoliceForce {
           if (toward > hitRules.speed) {
             const along = new V3(m.velocity.x, 0, m.velocity.z).normalize();
             this.knock(o, new V3(m.velocity.x, 0, m.velocity.z), { vehicle: true, away: new V3(dx / d, 0, dz / d).reject(along) });
-            m.driver?.offense('police');
+            // Run down: knocked out, a takedown.
+            m.driver?.offense('takedown');
           } else {
             o.x += (dx / d) * overlap;
             o.z += (dz / d) * overlap;
@@ -469,6 +470,7 @@ export class PoliceForce {
         radius: o.down > 0 ? 0.8 : 0.35,
         police: true,
         ref: { on: 'officer', id: o.id },
+        down: () => o.down > 0,
         hit: (_damage, push, point, _melee, weapon) => {
           if (weapon === 'web') o.webbed = webRules.hold.person;
           else {
