@@ -501,7 +501,7 @@ export function createHud(
       goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
-        ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep, or turn at speed · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane

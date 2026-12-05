@@ -28,8 +28,16 @@ export const heliRules = {
    * while it slows, even with the collective down.
    */
   flareLift: 0.6,
-  /** Sideways speed with A or D held, m/s. */
+  /** Sideways speed with A or D held in a hover, m/s. */
   sidestep: 8,
+  /**
+   * Flying forward, A and D work the pedals instead: from `pedalsFrom` m/s they blend from
+   * sidestepping into swinging the heading, fully by `pedalsFull`, at up to `pedalRate` rad/s,
+   * and no faster than its path can follow at its steepest bank (`maxBank`), so it doesn't slide.
+   */
+  pedalsFrom: 10,
+  pedalsFull: 20,
+  pedalRate: 0.8,
   /** Near the ground the descent eases off to `flare` m/s plus `flareRate` per meter of height. */
   flare: 0.4,
   flareRate: 0.45,

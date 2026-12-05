@@ -66,6 +66,8 @@ vec4 projectRelative(vec4 world) {
  * anywhere on the map (see `relative-view.ts`). Then pulls it toward the camera by its depth
  * layer (`255 − alpha`, see `MeshData.polygon`), so windows, trim, road paint and overlapping
  * road ribbons keep a fixed order in the depth buffer at any distance instead of flickering.
+ * It also hands the fragment shader where a shape's snow patches go and whether it takes snow
+ * at all (`snowSpaceVS`).
  * The depth prepass (for ambient occlusion on High) projects the same way, so the main pass
  * finds the same depths in it.
  */
@@ -73,9 +75,29 @@ export const depthLayerVS = `
 #if defined(FORWARD_PASS) || defined(PREPASS_PASS)
   gl_Position = projectRelative(vec4(dPositionW, 1.0));
 #endif
+vSnowP.w = 0.0;
 #ifdef VERTEX_COLOR
-  ${depthPull('(1.0 - vertex_color.a) * 255.0')}
+  // A layer of 128 or more flags glass (src/world/models/glass.ts): no snow, and the layer under it.
+  float layer = (1.0 - vertex_color.a) * 255.0;
+  float snowless = step(127.5, layer);
+  vSnowP.w = snowless;
+  ${depthPull('(layer - 128.0 * snowless)')}
 #endif
+#ifdef INSTANCING
+  vSnowP.xyz = dPositionW;
+#else
+  vSnowP.xyz = vertex_position.xyz;
+#endif
+`;
+
+/**
+ * Where a shape's snow patches are taken (specs/48-seasons.md#how-it-looks), set by
+ * `depthLayerVS`: the vertex's place in its own model, so the snow on a car rides along with
+ * it; or in the world for instanced trees, which never move, so like trees differ. Its `w` is 1
+ * on glass, which takes no snow (specs/48-seasons.md#snow-on-vehicles).
+ */
+export const snowSpaceVS = `
+varying vec4 vSnowP;
 `;
 
 /**
@@ -151,14 +173,16 @@ export function useCloudShadows(app: AppBase) {
  * Snow (specs/48-seasons.md#how-it-looks): the albedo step of the lit shader, blending the
  * surface toward snow where it faces up, by the spot's snow share and the town's snow. `uSnow`
  * is the town's snow (cm at share 1, 0 for none: summer draws exactly as before), whether to break
- * thin snow into patches (1) or not (Low), and spare. How a material finds its share:
- * - `shape`: from height and the normal (roofs, trees, cars, anything);
+ * thin snow into patches (1) or not (Low), the least that lies anywhere (a plow run's storm),
+ * and how much of it vehicles wear (0–1). How a material finds its share:
+ * - `shape`: from height and the normal (roofs, trees, anything), none on glass;
+ * - `vehicle`: as `shape`, times the vehicles' own snow, `uSnow.w` (specs/48-seasons.md#snow-on-vehicles);
  * - `terrain`: the vertex alpha carries it, worked out on the CPU with cover and the shore;
  * - `road`: from height, packed by traffic to a dull grey-white with the asphalt showing.
  * `albedo` is GLSL that sets `dAlbedo` before the snow goes on. `detail` works that kind of
  * [surface detail](specs/35-graphics.md#surface-detail) into it first, on High and Ultra.
  */
-export type SnowKind = 'shape' | 'terrain' | 'road';
+export type SnowKind = 'shape' | 'vehicle' | 'terrain' | 'road';
 const plainAlbedo = `
   dAlbedo = material_diffuse.rgb;
   #ifdef STD_DIFFUSE_VERTEX
@@ -166,8 +190,12 @@ const plainAlbedo = `
   #endif
 `;
 export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;', detail?: DetailKind) {
+  // Where the patches are taken: shapes in their own frame (see snowSpaceVS), the ground in the world.
+  const shaped = kind === 'shape' || kind === 'vehicle';
+  const at = shaped ? 'vSnowP' : 'vPositionW';
   return `
 ${declarations}
+${shaped ? snowSpaceVS : ''}
 uniform vec4 uSnow;
 ${
   kind === 'road'
@@ -198,19 +226,19 @@ vec3 snowOn(vec3 albedo) {
       : 'float share = snowShapeShare(vPositionW.y, n);'
   }
   // A plow run's storm lays at least uSnow.z cm everywhere (specs/48-seasons.md#the-snowplow).
-  float depth = max(share * uSnow.x, uSnow.z);
+  float depth = max(share * uSnow.x, uSnow.z)${kind === 'vehicle' ? ' * uSnow.w' : ''};
   // Upward faces only: ground, roofs under 45°, the tops of crowns, hoods.
   float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
   // Under about 10 cm it lies in patches with the ground showing through, their edges ragged
   // the thinner it is; thin snow is grainy, deep snow smooth (snowTexture, High and Ultra).
-  vec3 sfw = fwidth(vPositionW);
+  vec3 sfw = fwidth(${at}.xyz);
   float sfp = max(sfw.x, max(sfw.y, sfw.z));
   float thin = clamp(depth / 10.0, 0.0, 1.0);
   if (uSnow.y > 0.5) {
-    float noise = snowPatchNoise(vPositionW.xz, depth, sfp);
+    float noise = snowPatchNoise(${at}.xz, depth, sfp);
     thin = smoothstep(noise - 0.12, noise + 0.12, thin * 1.15);
   }
-  cover *= thin;
+  cover *= thin;${shaped ? '\n  cover *= 1.0 - vSnowP.w;' : ''}
   ${
     kind === 'road'
       ? `// The road's state, by the same rule as the physics (src/gameplay/snow-roads.ts).
@@ -243,7 +271,7 @@ vec3 snowOn(vec3 albedo) {
   if (shaded) return night ? mix(albedo, vec3(0.15, 0.17, 0.21), 0.85) : mix(albedo, vec3(0.34, 0.34, 0.35), 0.65);
   float tracks = 0.75 + 0.25 * snowNoise(vPositionW.xz * vec2(0.9, 0.25));
   return mix(albedo, vec3(0.6, 0.62, 0.65), 0.8 * tracks);`
-      : `vec3 snow = vec3(0.86, 0.89, 0.94) * snowTexture(vPositionW.xz, depth, sfp);
+      : `vec3 snow = vec3(0.86, 0.89, 0.94) * snowTexture(${at}.xz, depth, sfp);
   return mix(albedo, snow, cover);`
   }
 #else
@@ -295,17 +323,19 @@ function detailNoise(device: GraphicsDevice) {
 
 /**
  * Feeds the town's snow to the shaders: cm at share 1 (0 for none), whether thin snow lies in
- * patches, and the least that lies anywhere (cm, a plow run's storm).
+ * patches, the least that lies anywhere (cm, a plow run's storm), and how much of it vehicles
+ * wear (0–1, specs/48-seasons.md#snow-on-vehicles).
  */
 export function useSnow(app: AppBase) {
   const snow = app.graphicsDevice.scope.resolve('uSnow');
   const value = new Float32Array(4);
   snow.setValue(value);
-  return (depth: number, patches: boolean, floor = 0) => {
-    if (value[0] === depth && value[1] === (patches ? 1 : 0) && value[2] === floor) return;
+  return (depth: number, patches: boolean, floor = 0, vehicles = 0) => {
+    if (value[0] === depth && value[1] === (patches ? 1 : 0) && value[2] === floor && value[3] === vehicles) return;
     value[0] = depth;
     value[1] = patches ? 1 : 0;
     value[2] = floor;
+    value[3] = vehicles;
     snow.setValue(value);
   };
 }
@@ -387,6 +417,7 @@ export function lowPolyMaterial() {
     shared.metalness = 0;
     shared.gloss = 0.22;
     // Clones (roads, windows) copy this too.
+    shared.getShaderChunks('glsl').set('litUserDeclarationVS', snowSpaceVS);
     shared.getShaderChunks('glsl').set('litUserCodeVS', relativeProjectionVS);
     shared.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS);
     shared.getShaderChunks('glsl').set('litUserCodePS', cloudShadowPS);
@@ -490,11 +521,25 @@ export function dropFarWindowMaterial(m: StandardMaterial) {
   farWindowMaterials.delete(m);
 }
 
+let vehicles: StandardMaterial | undefined;
+/**
+ * Vehicles: the shared material wearing the vehicles' own snow, which comes and goes with the
+ * snowfall rather than lying all winter (specs/48-seasons.md#snow-on-vehicles).
+ */
+export function vehicleMaterial() {
+  if (!vehicles) {
+    vehicles = lowPolyMaterial().clone() as StandardMaterial;
+    vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle'));
+    vehicles.update();
+  }
+  return vehicles;
+}
+
 let charred: StandardMaterial | undefined;
 /** A burnt-out vehicle: its own colors darkened to soot. */
 export function charredMaterial() {
   if (!charred) {
-    charred = lowPolyMaterial().clone() as StandardMaterial;
+    charred = vehicleMaterial().clone() as StandardMaterial;
     charred.diffuse = new Color(0.17, 0.15, 0.14);
     charred.gloss = 0.05;
     charred.update();
@@ -527,6 +572,7 @@ export function darkenMaterial() {
     darken.emissiveVertexColor = true;
     darken.emissive = new Color(1, 1, 1);
     darken.useLighting = false;
+    darken.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     darken.useFog = false;
     darken.blendType = BLEND_MULTIPLICATIVE;
     darken.depthWrite = false;
@@ -581,6 +627,18 @@ export function bulbGlowMaterial() {
   return bulbHalo;
 }
 
+/**
+ * The albedo of the overlays (light pools, ground shadows, skid marks): their plain black, no
+ * snow. Unlit, they still add the ambient light times their albedo, so snow there would paint
+ * patches of its own over what's under them (specs/48-seasons.md#how-it-looks).
+ */
+const overlayAlbedoPS = `
+uniform vec3 material_diffuse;
+void getAlbedo() {
+  dAlbedo = material_diffuse.rgb;
+}
+`;
+
 let pool: StandardMaterial | undefined;
 /**
  * Pools of light on the ground under lamps: added onto whatever is there, in their vertex
@@ -595,6 +653,7 @@ export function poolMaterial() {
     pool.emissive = new Color(1, 1, 1);
     pool.emissiveIntensity = 0;
     pool.useLighting = false;
+    pool.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     pool.useFog = false;
     pool.blendType = BLEND_ADDITIVE;
     pool.depthWrite = false;
@@ -618,6 +677,7 @@ export function groundShadowMaterial() {
     groundShade.emissiveVertexColor = true;
     groundShade.emissive = new Color(1, 1, 1);
     groundShade.useLighting = false;
+    groundShade.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     groundShade.useFog = false;
     groundShade.blendType = BLEND_MULTIPLICATIVE;
     groundShade.depthWrite = false;

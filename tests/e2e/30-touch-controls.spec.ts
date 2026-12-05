@@ -361,6 +361,47 @@ test.describe('how far the stick is pushed', () => {
     expect((await seat(page)).crashed).toBe(false);
     expect((await seat(page)).throttle).toBe(0);
   });
+
+  test('an airplane turns right around with the stick pushed to the side alone, at a walking pace', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await page.getByRole('tab', { name: 'Travel' }).tap();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await boardByTouch(page, 'jet');
+    const heading = () =>
+      page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+        return game.current!.physics.body.yaw;
+      });
+    const { cx, cy } = await stickCenter(page);
+    // All the way right, not forward at all: it creeps off and swings round.
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 70, cy, { steps: 4 });
+    let turned = 0,
+      last = await heading(),
+      fastest = 0;
+    await expect
+      .poll(
+        async () => {
+          const now = await heading();
+          turned -= Math.atan2(Math.sin(now - last), Math.cos(now - last));
+          last = now;
+          fastest = Math.max(fastest, (await seat(page)).speed);
+          return turned;
+        },
+        { timeout: 120_000 },
+      )
+      .toBeGreaterThan(Math.PI);
+    expect(fastest).toBeLessThan(4);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await seat(page)).speed), { timeout: 60_000 }).toBeLessThan(0.3);
+    expect((await seat(page)).crashed).toBe(false);
+  });
 });
 
 /**

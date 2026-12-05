@@ -74,10 +74,10 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 | A car, truck, bike or tank | Steers that far (the car still eases the wheel in and out, and never corners past its grip) | Gas that much; back brakes that hard, and once stopped, reverses at that much gas |
 | A powerboat | Steers that far | The throttle that much, ahead or astern |
 | A sailboat | Steers that far | Hauls the sail in or lets it out, as before |
-| An airplane, the gyrocopter or the sleigh on its wheels | Steers the nose wheel that far | A taxi speed ([taxiing by touch](05-flight.md#taxiing-by-touch)) |
+| An airplane, the gyrocopter or the sleigh on its wheels | Steers the nose wheel that far, and eases the taxi speed toward a walking pace to turn in | A taxi speed ([taxiing by touch](05-flight.md#taxiing-by-touch)) |
 | An airplane in the air | Rudder that far | Raises or lowers the throttle, as before |
 | The hang glider on your feet | Turns you that fast | Runs, as before |
-| A helicopter | Sidesteps that fast | Raises or lowers the collective, as before |
+| A helicopter | Sidesteps that fast in a hover; flying forward, swings the nose that fast ([the pedals](05-flight.md#the-helicopter)) | Raises or lowers the collective, as before |
 
 Before this, any sideways push past 22.5° from straight up or down was full lock, full rudder or full steering, and any push forward was full gas. A slight drift on a straight road meant swerving, and pulling out of a parking spot meant a lurch.
 

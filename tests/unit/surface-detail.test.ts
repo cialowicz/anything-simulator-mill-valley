@@ -1,6 +1,21 @@
 // Surface detail (specs/35-graphics.md#surface-detail): the shader's recipe, in TypeScript.
 import { describe, expect, it } from 'vitest';
-import { snowAlbedoPS } from '../../src/engine/meshes';
+import type { StandardMaterial } from 'playcanvas';
+import {
+  buildingMaterial,
+  charredMaterial,
+  darkenMaterial,
+  depthLayerVS,
+  farMaterial,
+  groundShadowMaterial,
+  lowPolyMaterial,
+  poolMaterial,
+  snowAlbedoPS,
+  snowSpaceVS,
+  treeMaterial,
+  vehicleMaterial,
+  windowMaterial,
+} from '../../src/engine/meshes';
 import {
   asphaltDetail,
   asphaltShare,
@@ -212,7 +227,7 @@ describe('surface detail', () => {
   });
 
   it('feeds the snow its noise from the same texture, declared once in every shader', () => {
-    for (const kind of ['shape', 'terrain', 'road'] as const)
+    for (const kind of ['shape', 'vehicle', 'terrain', 'road'] as const)
       for (const detail of [undefined, 'ground', 'road', 'siding', 'stucco'] as const) {
         const glsl = snowAlbedoPS(kind, undefined, undefined, detail);
         expect(glsl.match(/uniform sampler2D uDetailNoise;/g)).toHaveLength(1);
@@ -220,8 +235,45 @@ describe('surface detail', () => {
         // No noise worked out per pixel from sines.
         expect(glsl).not.toContain('fract(sin(');
         expect(glsl.match(/uniform vec4 uDetail;/g)).toHaveLength(1);
-        expect(glsl).toContain('snowPatchNoise(vPositionW.xz, depth, sfp)');
+        // The ground and roads in the world; shapes in their own frame (below).
+        expect(glsl).toContain(kind === 'shape' || kind === 'vehicle' ? 'snowPatchNoise(vSnowP.xz, depth, sfp)' : 'snowPatchNoise(vPositionW.xz, depth, sfp)');
       }
+  });
+
+  // specs/48-seasons.md#how-it-looks: the patches stay on what they lie on.
+  it("takes a shape's snow patches in its model's frame, so they ride along with a car", () => {
+    const shape = snowAlbedoPS('shape');
+    expect(shape).toContain('varying vec4 vSnowP;');
+    expect(shape).toContain('snowTexture(vSnowP.xz, depth, sfp)');
+    expect(shape).toContain('fwidth(vSnowP.xyz)');
+    expect(shape).not.toMatch(/snow(PatchNoise|Texture)\(vPositionW/);
+    // The ground and the roads stay in the world, and don't read the shapes' varying.
+    for (const kind of ['terrain', 'road'] as const) expect(snowAlbedoPS(kind)).not.toContain('vSnowP');
+    // The vertex shader hands it over: the model's own position, or the world's for instances (trees).
+    expect(snowSpaceVS).toContain('varying vec4 vSnowP;');
+    expect(depthLayerVS).toMatch(/#ifdef INSTANCING\s+vSnowP\.xyz = dPositionW;\s+#else\s+vSnowP\.xyz = vertex_position\.xyz;/);
+    // Glass is flagged 128 layers up (specs/48-seasons.md#snow-on-vehicles): no snow, and pulled by its own layer alone.
+    expect(depthLayerVS).toContain('float snowless = step(127.5, layer);');
+    expect(depthLayerVS).toContain('vSnowP.w = snowless;');
+    expect(depthLayerVS).toContain('(layer - 128.0 * snowless)');
+    expect(shape).toContain('cover *= 1.0 - vSnowP.w;');
+    // Vehicles carry their own amount of snow (uSnow.w); buildings and trees the town's.
+    expect(snowAlbedoPS('vehicle')).toContain('* uSnow.w');
+    expect(shape).not.toContain('uSnow.w');
+  });
+
+  it('gives every material with the shapes\' snow the varying it reads, and the overlays no snow', () => {
+    const chunks = (m: StandardMaterial) => m.getShaderChunks('glsl');
+    const shaped = [lowPolyMaterial(), vehicleMaterial(), buildingMaterial('siding'), buildingMaterial('stucco'), treeMaterial('usual'), treeMaterial('close'), charredMaterial(), windowMaterial(), farMaterial(lowPolyMaterial(), 500, 'pixel'), farMaterial(lowPolyMaterial(), 500, 'instance')];
+    for (const m of shaped) {
+      expect(chunks(m).get('diffusePS')).toContain('vSnowP');
+      expect(chunks(m).get('litUserDeclarationVS')).toContain('varying vec4 vSnowP;');
+      expect(chunks(m).get('litUserMainEndVS')).toContain('vSnowP.xyz = vertex_position.xyz;');
+    }
+    // Light pools, ground shadows and skid marks add to or darken what's under them: no snow of their own.
+    for (const m of [poolMaterial(), groundShadowMaterial(), darkenMaterial()]) expect(chunks(m).get('diffusePS')).not.toContain('snowOn');
+    // Vehicles, burnt out too, wear the vehicles' snow.
+    for (const m of [vehicleMaterial(), charredMaterial()]) expect(chunks(m).get('diffusePS')).toContain('* uSnow.w');
   });
 
   it('makes thin snow grainy with ragged patches and deep snow smooth', () => {

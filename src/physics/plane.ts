@@ -42,10 +42,13 @@ export const floatRules = {
 export const feetRules = { launch: 9 * degrees, bar: 4 * degrees, stiffness: 40, damping: 12 };
 
 /**
- * Steering on the ground (specs/05-flight.md#model): the nose wheel's most turn at a crawl
- * (rad), the speed where that halves, and the share of the gear's tip-over limit a turn may use.
+ * Steering on the ground (specs/05-flight.md#model): the nose wheel's most turn (rad) at a
+ * walking pace, where it castors furthest, up to `walk` m/s, and from `taxi` m/s on, easing
+ * between; the speed where that halves; the share of the gear's tip-over limit a turn may use; the
+ * fastest the nose wheel swings the nose round (rad/s); and how fast (per second) the tires
+ * scrub off a turn faster than that limit allows.
  */
-export const groundSteerRules = { noseWheel: 0.6, halfAt: 14, tipShare: 0.5 };
+export const groundSteerRules = { castor: 1.1, noseWheel: 0.6, walk: 2, taxi: 5, halfAt: 14, tipShare: 0.77, yawRate: 1.1, scrub: 20 };
 
 /**
  * How hard a tricycle-geared aircraft can corner before it rolls over, m/s²: gravity times the
@@ -389,13 +392,27 @@ export class Plane extends Vehicle {
   }
 
   /**
-   * The nose wheel's angle for the steering: less as the speed grows, and never so far that the
-   * turn would corner harder than the gear can stand (specs/05-flight.md#model).
+   * How much the rudder bites at `speed` m/s, 0–1: its authority, which grows with dynamic
+   * pressure to full at 1.2 times the stall speed (see `applyForces`).
+   */
+  rudderBite(speed: number) {
+    return Math.min(1, (speed / (this.stallSpeed * 1.2)) ** 2);
+  }
+
+  /**
+   * The nose wheel's angle for the steering: furthest at a walking pace, less as the speed grows,
+   * and never so far that the turn would corner harder than the gear can stand
+   * (specs/05-flight.md#model).
    */
   private noseWheelAngle(speed: number) {
     const r = groundSteerRules;
-    const angle = this.controls.steer * r.noseWheel * (1 / (1 + (speed / r.halfAt) ** 2));
-    const most = Math.atan((this.groundTurnLimit * this.wheelbase) / Math.max(speed * speed, 1e-6));
+    const lock = r.castor + (r.noseWheel - r.castor) * clamp((speed - r.walk) / (r.taxi - r.walk), 0, 1);
+    const angle = this.controls.steer * lock * (1 / (1 + (speed / r.halfAt) ** 2));
+    // As the rudder bites, the nose wheel hands it its share of what the gear can stand.
+    const most = Math.min(
+      Math.atan((this.groundTurnLimit * (1 - this.rudderBite(speed)) * this.wheelbase) / Math.max(speed * speed, 1e-6)),
+      Math.atan((r.yawRate * this.wheelbase) / Math.max(speed, 1e-6)),
+    );
     return clamp(angle, -most, most);
   }
 
@@ -477,14 +494,16 @@ export class Plane extends Vehicle {
     // outer-wing overbanking overcomes it is the same at any speed.
     const level = speed > 5 ? (gravity / speed) * (this.stallSpeed / speed) ** 2 : 0;
     // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
-    // 0.7 rad/s. On the wheels it gets only the turn the nose wheel leaves over: together they
-    // never ask for a faster turn than the gear can stand at this speed.
+    // 0.7 rad/s. On the wheels it gets the turn the nose wheel leaves over, which grows as the
+    // rudder bites (the nose wheel hands it its share): together they never ask for a faster turn
+    // than the gear can stand at this speed. And the yaw settles toward both together, so the
+    // tail doesn't damp out the nose wheel's turn on the take-off roll.
     let rudder = controls.yaw * 0.35 + Math.sign(controls.yaw) * Math.max(0, Math.abs(controls.yaw) - 0.4) * 0.58;
     if (this.onGround && !spec.pads && !spec.feet) {
       const along = Math.max(Math.abs(this.speed), 1);
       const most = this.groundTurnLimit / along;
       const wheel = (along * Math.tan(this.noseWheelAngle(along))) / this.wheelbase;
-      rudder = clamp(rudder, -most - wheel, most - wheel);
+      rudder = clamp(rudder, -most - wheel, most - wheel) + wheel;
     }
     const desired = new V3(
       0,
@@ -503,10 +522,17 @@ export class Plane extends Vehicle {
     );
     const gain = 3 * authority;
     const inertia = body.inertia;
+    // On the wheels, past the fastest turn the gear can stand the tires scrub the extra off,
+    // whatever swung it there (specs/05-flight.md#model).
+    let scrub = 0;
+    if (this.onGround && !spec.pads && !spec.feet) {
+      const most = this.groundTurnLimit / Math.max(Math.abs(this.speed), 1);
+      scrub = -Math.sign(rates.y) * Math.max(0, Math.abs(rates.y) - most) * groundSteerRules.scrub;
+    }
     body.applyLocalTorque(
       new V3(
         inertia.x * pitchAccel,
-        inertia.y * (desired.y - rates.y) * gain,
+        inertia.y * ((desired.y - rates.y) * gain + scrub),
         inertia.z * (desired.z - rates.z) * gain,
       ),
     );

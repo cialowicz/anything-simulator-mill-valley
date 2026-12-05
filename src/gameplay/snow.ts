@@ -182,3 +182,26 @@ export function snowUnder(t: Terrain, x: number, z: number, surface: Surface, to
   if (cm < g.packedFrom) return null;
   return { condition: cm > g.powderFrom ? 'powder' : 'packed', depth: cm / 100 };
 }
+
+/**
+ * Snow on vehicles (specs/48-seasons.md#snow-on-vehicles): it settles on them once it has been
+ * snowing for `settleAfter` s, covering them over `settle` s, and stays once it stops, until the
+ * sun is up or the sky is sunny, when it melts away over `melt` s. Never in summer.
+ */
+export const carSnowRules = { settleAfter: 30, settle: 20, melt: 90 };
+
+/** How much of their snow vehicles wear (0–1), and how long it has been snowing (s). */
+export interface CarSnow {
+  amount: number;
+  snowingFor: number;
+}
+
+export function stepCarSnow(s: CarSnow, w: { winter: boolean; falling: boolean; sunUp: boolean; sunny: boolean }, dt: number): CarSnow {
+  const r = carSnowRules;
+  if (!w.winter) return { amount: 0, snowingFor: 0 };
+  if (w.falling) {
+    const snowingFor = s.snowingFor + dt;
+    return { amount: snowingFor >= r.settleAfter ? Math.min(1, s.amount + dt / r.settle) : s.amount, snowingFor };
+  }
+  return { amount: w.sunUp || w.sunny ? Math.max(0, s.amount - dt / r.melt) : s.amount, snowingFor: 0 };
+}

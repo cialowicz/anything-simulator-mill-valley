@@ -4,7 +4,7 @@ import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Quat, V3 } from '../../src/physics/math';
-import type { Simulation } from '../../src/gameplay/simulation';
+import { taxiRules, type Simulation } from '../../src/gameplay/simulation';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -150,7 +150,7 @@ describe('steering on the ground', () => {
   });
 
   it.each([
-    ['plane', 300],
+    ['plane', 290],
     ['gyro', 280],
     ['sleigh', 230],
     ['jet', 250],
@@ -170,6 +170,81 @@ describe('steering on the ground', () => {
       last = plane.body.yaw;
     }
     expect(-turned).toBeGreaterThan(degreesTurned * rad);
+  });
+
+  // The nose wheel castors further at a walking pace, so each turns about a point near its gear.
+  it.each([
+    ['plane', 2.5, 6],
+    ['jet', 3, 6],
+    ['f16', 3.5, 7],
+    ['cargo', 8, 18],
+    ['gyro', 2, 5],
+    ['sleigh', 2.5, 6],
+  ] as const)('%s turns around at a walking pace within %f m of its turn\'s center, in %i s', (key, radius, seconds) => {
+    const { plane, world } = build(specs[key] as PlaneSpec);
+    let turned = 0,
+      last = plane.body.yaw,
+      t = 0,
+      path = 0;
+    for (; t < 30 && -turned < Math.PI; t += dt) {
+      const error = 1.5 - plane.speed;
+      plane.controls = { ...plane.controls, pitch: 0, roll: 0, yaw: 1, steer: 1, throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0 };
+      const from = plane.body.position;
+      plane.step(dt, world);
+      path += plane.body.position.sub(from).length();
+      turned += Math.atan2(Math.sin(plane.body.yaw - last), Math.cos(plane.body.yaw - last));
+      last = plane.body.yaw;
+    }
+    expect(-turned).toBeGreaterThanOrEqual(Math.PI);
+    expect(t).toBeLessThan(seconds);
+    // The path's length over the angle turned: the radius the center of gravity swings on.
+    expect(path / -turned).toBeLessThan(radius);
+    expect(plane.crashed).toBe(false);
+  });
+
+  // The rudder takes over from the nose wheel as it bites: at 70% of the stall speed, 3 s of A or D.
+  it.each([
+    ['plane', 18],
+    ['jet', 15],
+    ['cargo', 10],
+    ['sleigh', 28],
+  ] as const)('%s steers on the take-off roll, at least %i° in 3 s', (key, degreesTurned) => {
+    const { plane, world } = build(specs[key] as PlaneSpec);
+    const speed = 0.7 * plane.stallSpeed;
+    taxi(plane, world, speed, 40, 0);
+    let turned = 0,
+      last = plane.body.yaw;
+    taxi(plane, world, speed, 3, 1, () => {
+      turned -= Math.atan2(Math.sin(plane.body.yaw - last), Math.cos(plane.body.yaw - last));
+      last = plane.body.yaw;
+    });
+    expect(plane.onGround).toBe(true);
+    expect(turned).toBeGreaterThan(degreesTurned * rad);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it.each([
+    ['plane', 17],
+    ['f16', 25],
+    ['cargo', 26],
+    ['sleigh', 23],
+  ] as const)('%s turns at 8 m/s no wider than %i m', (key, radius) => {
+    const { plane, world } = build(specs[key] as PlaneSpec);
+    taxi(plane, world, 8, 10, 0);
+    let last = plane.body.yaw;
+    taxi(plane, world, 8, 4, 1, () => (last = plane.body.yaw));
+    // Once the turn is steady: the path's length over the angle turned.
+    let turned = 0,
+      path = 0,
+      from = plane.body.position;
+    taxi(plane, world, 8, 4, 1, () => {
+      turned -= Math.atan2(Math.sin(plane.body.yaw - last), Math.cos(plane.body.yaw - last));
+      last = plane.body.yaw;
+      path += plane.body.position.sub(from).length();
+      from = plane.body.position;
+    });
+    expect(turned).toBeGreaterThan(0);
+    expect(path / turned).toBeLessThan(radius);
   });
 });
 
@@ -524,6 +599,73 @@ describe('taxiing by touch', () => {
     expect(plane.controls.throttle).toBe(0.5);
   });
 
+  /** The stick held at (x, y), with the keys it would press, for `seconds`, counting the turn (radians, right positive). */
+  const steer = (game: Simulation, plane: Plane, x: number, y: number, seconds: number, each?: () => void) => {
+    game.stick = { x, y };
+    const keys = [...(y > 0.3 ? ['KeyW'] : y < -0.3 ? ['KeyS'] : []), ...(x > 0.3 ? ['KeyD'] : x < -0.3 ? ['KeyA'] : [])];
+    let turned = 0,
+      last = plane.body.yaw;
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      hold(game, keys, 1 / 60);
+      turned -= Math.atan2(Math.sin(plane.body.yaw - last), Math.cos(plane.body.yaw - last));
+      last = plane.body.yaw;
+      each?.();
+    }
+    return turned;
+  };
+
+  it.each([
+    ['plane', 7, 8, 3.5],
+    ['f16', 9, 12, 4],
+    ['cargo', 18, 25, 8],
+  ] as const)('the %s turns around with the stick pushed to the side alone, within %i s and %i m, and back the other way in %i s', (id, seconds, reach, back) => {
+    const { game, plane } = seated(id);
+    hold(game, [], 1);
+    const start = plane.body.position;
+    let fastest = 0,
+      farthest = 0;
+    const turned = steer(game, plane, 1, 0, seconds, () => {
+      fastest = Math.max(fastest, plane.speed);
+      farthest = Math.max(farthest, plane.body.position.sub(start).length());
+    });
+    expect(turned).toBeGreaterThan(Math.PI);
+    expect(fastest).toBeLessThan(taxiRules.turning + 0.6);
+    expect(farthest).toBeLessThan(reach);
+    // Turning left as well (a heavy airplane takes longer to stop swinging), then let go: it stops.
+    expect(steer(game, plane, -1, 0, back)).toBeLessThan(-0.5);
+    push(game, 0, 8);
+    expect(Math.abs(plane.speed)).toBeLessThan(0.2);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it('slows for a turn with the stick pushed forward and to the side', () => {
+    const { game, plane } = seated('f16');
+    push(game, 0.85, 15);
+    expect(plane.speed).toBeGreaterThan(7);
+    const turned = steer(game, plane, 0.75, 0.75, 14);
+    expect(plane.speed).toBeLessThan(5.5);
+    expect(turned).toBeGreaterThan(Math.PI);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it('stops with the stick pulled back and to the side', () => {
+    const { game, plane } = seated('plane');
+    push(game, 0.5, 6);
+    steer(game, plane, 0.4, -0.8, 6);
+    expect(Math.abs(plane.speed)).toBeLessThan(0.2);
+  });
+
+  it('rolls on along its new heading once the stick lets go of a turn, not back toward the old aim', () => {
+    const { game, plane } = seated('plane');
+    push(game, 0.5, 6);
+    steer(game, plane, 1, 0.5, 3);
+    const heading = plane.body.yaw;
+    expect(Math.abs(heading)).toBeGreaterThan(45 * rad);
+    push(game, 0.5, 4);
+    const swing = Math.atan2(Math.sin(plane.body.yaw - heading), Math.cos(plane.body.yaw - heading));
+    expect(Math.abs(swing)).toBeLessThan(10 * rad);
+  });
+
   it('works as before with keys: W raises the throttle and holds it', () => {
     const { game, plane } = seated('plane', false);
     hold(game, ['KeyW'], 1);
@@ -648,7 +790,7 @@ describe('the rudder', () => {
     expect(most).toBeLessThan(15 * rad);
   });
 
-  it('still steers the nose wheel with A and D on the ground', () => {
+  it('steers the nose wheel and the rudder with A and D on the ground', () => {
     const game = testGame();
     game.flight = 'aim';
     game.resume();
@@ -658,7 +800,7 @@ describe('the rudder', () => {
     game.center();
     hold(game, ['KeyD'], 0.5);
     expect(plane.controls.steer).toBeGreaterThan(0.9);
-    expect(plane.controls.yaw).toBeCloseTo(0, 6);
+    expect(plane.controls.yaw).toBeGreaterThan(0.9);
   });
 
   // specs/30-touch-controls.md#how-far-you-push

@@ -86,6 +86,31 @@ describe('every car at rest', () => {
   });
 });
 
+describe('launching from a stop', () => {
+  // Real cars lose time to their gears and to wheelspin; the quick ones are held off the line by
+  // a launch limit (specs/04-driving-physics.md#launch).
+  const sixty = (spec: CarSpec) => {
+    const world = flatWorld();
+    const car = new Car(spec);
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    // As the game drives it: full throttle, and the 2% brake it always holds.
+    car.controls = { ...idle, throttle: 1, brake: 0.02 };
+    let t = 0;
+    for (; t < 15 && car.speed < 26.82; t += dt) car.step(dt, world);
+    return t;
+  };
+  it.each([
+    ['sport', 3.7, 4.3],
+    ['rs6', 3.7, 4.3],
+    ['sportBike', 2.7, 3.3],
+  ] as const)('%s reaches 60 mph in %s–%s s', (style, low, high) => {
+    const t = sixty(specs[style] as CarSpec);
+    expect(t).toBeGreaterThan(low);
+    expect(t).toBeLessThan(high);
+  });
+});
+
 describe('weight transfer', () => {
   it('squats under acceleration and reaches its top speed', () => {
     const world = flatWorld();

@@ -147,7 +147,7 @@ export class Car extends Vehicle {
     if (driven && !this.flooded) {
       const speed = Math.abs(this.speed);
       // Power-limited force, generous at low speed so heavy cars still climb.
-      const available = (spec.power * this.power) / Math.max(speed, 4);
+      const available = this.available(speed);
       // Bikes: traction control holds the drive below what would lift the front wheel. On a
       // motorcycle it also keeps enough weight on the front in a turn to steer, as a rider
       // eases the throttle. (Pedals never get near lifting it.)
@@ -337,6 +337,19 @@ export class Car extends Vehicle {
   }
 
   /**
+   * The engine's full drive force at a speed, N: its power, held to the car's launch limit
+   * going straight. The limit lifts as the steering turns in, gone at full lock, so the
+   * powerful cars still kick their tails out in a slow corner (specs/04-driving-physics.md#launch).
+   */
+  private available(speed: number) {
+    const { spec } = this;
+    const force = (spec.power * this.power) / Math.max(speed, 4);
+    if (spec.launch === undefined) return force;
+    const straight = 1 - Math.abs(this.steerInput);
+    return straight <= 0 ? force : Math.min(force, (spec.launch * spec.mass * gravity) / straight);
+  }
+
+  /**
    * How hard the engine pulls, as a share of half the car's grip (0 to 1): full throttle at
    * low speed asks a lot of the driven tires, at high speed (where power runs out) little.
    * Bikes and reverse gear: 0.
@@ -344,7 +357,7 @@ export class Car extends Vehicle {
   private pull() {
     const { spec, controls } = this;
     if (spec.bike || controls.throttle <= 0) return 0;
-    const available = (spec.power * this.power) / Math.max(Math.abs(this.speed), 4);
+    const available = this.available(Math.abs(this.speed));
     return controls.throttle * Math.min(1, available / (0.5 * spec.mass * gravity * spec.grip));
   }
 
