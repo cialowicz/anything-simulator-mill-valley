@@ -115,7 +115,7 @@ A phone held sideways in Safari has less than 300 px of height left under the ad
 | Bottom right | The buttons in three columns, **⋯** above **Fire** |
 | Bottom center | The prompt, between the stick and the buttons, and what someone is saying above it |
 
-The menus that open from **☰** and **⋯** scroll if they're taller than the screen. The game menu is compact too, with the title on one line and smaller words, so **Play** is in view without scrolling.
+The menus that open from **☰** and **⋯** scroll if they're taller than the screen. The game menu is compact too, with the title on one line, smaller words, and **Play** level with the top of the choices beside it, so **Play** is in view without scrolling.
 
 ## Full screen
 
