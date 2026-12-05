@@ -543,7 +543,7 @@ const withoutPrototype = <T extends object>(o: T): T => Object.assign(Object.cre
 
 export const specs = withoutPrototype({
   maluch: car('maluch', {
-    name: 'Fiat 126p · Maluch',
+    name: 'Maluch 126p',
     paint: 0x80c84d,
     length: 3.05,
     width: 1.38,
@@ -892,10 +892,10 @@ export const specs = withoutPrototype({
     seat: 1.17,
     seatBack: 0.54,
   }),
-  // Audi's fast estate: a 441 kW twin-turbo V8, quattro all-wheel drive, wide tires and a low
+  // The RS Wagon, a fast estate: a 441 kW twin-turbo V8, quattro all-wheel drive, wide tires and a low
   // stance, so it corners almost like the sports car while seating five.
   rs6: car('rs6', {
-    name: 'Audi RS 6 Avant',
+    name: 'RS Wagon',
     // The Audi RS 6 Avant (C8)'s (specs/50-vehicle-silhouettes.md#closer-fit).
     paint: 0x8b9195,
     length: 4.995,

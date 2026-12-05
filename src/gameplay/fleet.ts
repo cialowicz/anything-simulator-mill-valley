@@ -533,7 +533,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spots = bikeSpots(world, near, models.length, vehicles, near.yaw ?? 0, arrivals, plants);
     models.forEach((model, i) => spots[i] && vehicles.push({ id: model, model, ...spots[i] }));
   }
-  // The Audi RS 6 waits downtown, off the street near where you start (or by a curb spot), clear of the bikes.
+  // The RS Wagon waits downtown, off the street near where you start (or by a curb spot), clear of the bikes.
   for (const near of [p.start, ...p.parking]) {
     const spot = carSpot(world, near, vehicles, arrivals, plants);
     if (!spot) continue;

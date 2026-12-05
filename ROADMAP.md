@@ -366,6 +366,7 @@
 - [Menu tidy](specs/41-menus.md#the-pause-menu): Resume's focus ring no longer comes back after switching apps or taking a screenshot, a ring that is drawn shows whole instead of cut off by the menu's edge, and the menu scrolls without a scrollbar standing in the middle of the screen.
 
 - Faster graphics, from the [performance findings](docs/performance-findings-2026-12-04.md): [no bloom](specs/35-graphics.md#by-graphics-level) on any level (it cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible), and [each frame looks only at the chunks within reach](specs/35-graphics.md#memory) of anything that changes with distance, 533 on High instead of all 5,952.
+- [Your car in sections](specs/25-your-car.md#pick-from-the-list-pause-menu): the Your car list is grouped into Everyday, Performance, Off Road and Trail, Two Wheels, Specialty, Military and Superhero; the Audi is now the RS Wagon and the Fiat the Maluch 126p.
 ## In progress
 
 Building in phases, with a check-in after each:

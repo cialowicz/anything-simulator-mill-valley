@@ -868,7 +868,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     game.interact();
     run(game, 0.1);
     game.interact();
-    expect(story.checkpoint(game)?.text).toBe('You come to beside the Fiat 126p · Maluch. Back into the fight!');
+    expect(story.checkpoint(game)?.text).toBe('You come to beside the Maluch 126p. Back into the fight!');
   });
 
   it('keeps the briefing and the clusters smashed in a save on Tide Pools only', () => {

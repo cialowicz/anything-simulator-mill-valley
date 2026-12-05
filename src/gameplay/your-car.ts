@@ -47,6 +47,22 @@ export function carChoices(): { model: ModelId; name: string }[] {
   return modelIds.filter((m) => specs[m].kind === 'car').map((model) => ({ model, name: specs[model].name }));
 }
 
+/** The Your car list's sections, in menu order. A new car or bike goes in one of them (the unit test checks). */
+const sections: readonly { label: string; models: readonly ModelId[] }[] = [
+  { label: 'Everyday', models: ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv'] },
+  { label: 'Performance', models: ['sport', 'rs6'] },
+  { label: 'Off Road and Trail', models: ['pickup', 'offroad'] },
+  { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
+  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'bus', 'schoolBus', 'fireEngine'] },
+  { label: 'Military', models: ['humvee', 'tank'] },
+  { label: 'Superhero', models: ['webcar', 'nightcar'] },
+];
+
+/** Every car and bike you can make yours, grouped into the menu's sections. */
+export function carSections(): { label: string; cars: { model: ModelId; name: string }[] }[] {
+  return sections.map(({ label, models }) => ({ label, cars: models.map((model) => ({ model, name: specs[model].name })) }));
+}
+
 /** A saved car, checked: a known car or bike, a real color, and fittings only on cars. */
 export function sanitizeCar(raw: unknown): CarChoice | null {
   if (!raw || typeof raw !== 'object') return null;

@@ -342,7 +342,7 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   await expect.poll(() => seen(kim, 'Gus'), { timeout: 30_000 }).not.toBeNull();
   await kim.evaluate((door) => Object.assign((window as unknown as { simulator: { game: Game } }).simulator.game.walker, door), door);
   await expect.poll(async () => (await game(kim)).nearby, { timeout: 30_000 }).toBe('ride:' + gusId);
-  await expect(kim.locator('#prompt')).toContainText('Audi RS 6 Avant with Gus');
+  await expect(kim.locator('#prompt')).toContainText('RS Wagon with Gus');
   await kim.keyboard.press('KeyE');
   await expect.poll(async () => (await game(kim)).mode).toBe('passenger');
   expect((await game(kim)).passenger).toMatchObject({ driver: gusId, seat: 1 });

@@ -29,7 +29,7 @@ import { graphics, type Season, type Settings, type WeatherSetting } from '../se
 import { Vec3 } from 'playcanvas';
 import { activityList } from '../gameplay/activity-list';
 import { bindSettingsPanel } from './settings-panel';
-import { carChoices } from '../gameplay/your-car';
+import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
 import { fillTravelMenus } from './travel-menu';
 import { headlightShadows } from './actors';
@@ -89,11 +89,11 @@ export function installMenus(setting: MenusSetting) {
   // Your car, picked from the pause menu.
   const yourCar = document.getElementById('your-car') as HTMLSelectElement;
   const yourCarNote = document.getElementById('your-car-note')!;
-  for (const { model, name } of carChoices()) {
-    const option = document.createElement('option');
-    option.value = model;
-    option.textContent = name;
-    yourCar.appendChild(option);
+  for (const { label, cars } of carSections()) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const { model, name } of cars) group.appendChild(new Option(name, model));
+    yourCar.appendChild(group);
   }
   yourCar.value = game.yourCar()?.model ?? '';
   yourCar.addEventListener('input', () => {
