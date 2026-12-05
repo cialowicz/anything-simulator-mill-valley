@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Car } from '../../src/physics/car';
+import { flatWorld } from '../../src/physics/world';
+import { V3 } from '../../src/physics/math';
+import { gravity } from '../../src/physics/rigid-body';
+import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { hold, testGame } from './helpers';
 
 // How far the touch stick is pushed, in cars and boats (specs/30-touch-controls.md#how-far-you-push).
@@ -62,6 +66,71 @@ describe('the touch stick in a car', () => {
     hold(game, ['KeyW', 'KeyD'], 0.2);
     expect(car.controls.throttle).toBe(1);
     expect(car.controls.steer).toBe(1);
+  });
+
+  // specs/30-touch-controls.md#steering-by-speed
+  it('steers by speed while a finger is on the stick, but not on the keys or the old stick', () => {
+    const { game, car } = seated();
+    game.stick = { x: 0.3, y: 0.6 };
+    hold(game, ['KeyW', 'KeyD'], 0.1);
+    expect(car.controls.byStick).toBe(true);
+    game.stick = null;
+    hold(game, ['KeyW', 'KeyD'], 0.1);
+    expect(car.controls.byStick).toBeFalsy();
+    game.stickScheme = 'old';
+    game.stick = { x: 0.3, y: 0.6 };
+    hold(game, ['KeyW', 'KeyD'], 0.1);
+    expect(car.controls.byStick).toBeFalsy();
+  });
+});
+
+// specs/30-touch-controls.md#steering-by-speed
+describe('steering by speed', () => {
+  const dt = 1 / 120;
+  /** How hard it corners, g, held at `speed` with the steering at `steer` for 4 s. */
+  const cornering = (spec: CarSpec, speed: number, steer: number, byStick: boolean) => {
+    const world = flatWorld();
+    const car = new Car(spec);
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    car.body.velocity = new V3(0, 0, -speed);
+    let sum = 0,
+      n = 0;
+    for (let t = 0; t < 4; t += dt) {
+      const v = car.body.velocity.length();
+      const err = speed - v;
+      car.controls = { throttle: Math.max(0, Math.min(1, err * 0.8 + 0.15)), brake: err < -1 ? Math.min(1, -err * 0.3) : 0, steer, handbrake: false, byStick };
+      car.step(dt, world);
+      if (t > 2.5) {
+        sum += Math.abs(car.pathRate * v) / gravity;
+        n++;
+      }
+    }
+    return sum / n;
+  };
+  const tested = ['sedan', 'sport', 'pickup', 'bus', 'sportBike'] as const;
+
+  it.each(tested)('the %s corners at a share of its most by how far the stick is pushed, at 10, 20 and 30 m/s', (name) => {
+    const spec = specs[name] as CarSpec;
+    for (const speed of [10, 20, 30]) {
+      const most = cornering(spec, speed, 1, false);
+      const at = (steer: number) => cornering(spec, speed, steer, true) / most;
+      expect(at(1), `${speed} m/s, all the way`).toBeGreaterThan(0.9);
+      expect(at(0.275), `${speed} m/s, half way`).toBeGreaterThan(0.15);
+      expect(at(0.275), `${speed} m/s, half way`).toBeLessThan(0.45);
+      expect(at(0.04), `${speed} m/s, a tenth`).toBeLessThan(0.1);
+    }
+  });
+
+  it('slow, full push is full lock, as on the keys', () => {
+    const spec = specs.sedan as CarSpec;
+    expect(cornering(spec, 4, 1, true)).toBeCloseTo(cornering(spec, 4, 1, false), 3);
+    expect(cornering(spec, 4, 0.5, true)).toBeCloseTo(cornering(spec, 4, 0.5, false), 3);
+  });
+
+  it("a tank's steering turns its hull, and isn't scaled", () => {
+    const spec = specs.tank as CarSpec;
+    expect(cornering(spec, 6, 0.5, true)).toBeCloseTo(cornering(spec, 6, 0.5, false), 4);
   });
 });
 

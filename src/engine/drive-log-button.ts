@@ -15,7 +15,11 @@ export interface DriveRecorder {
   file(): ReturnType<typeof driveLogFile>;
 }
 
-export function startDriveLog(game: Simulation, activities: Activities, touch: { finger: { x: number; y: number } | null }): DriveRecorder {
+export function startDriveLog(
+  game: Simulation,
+  activities: Activities,
+  touch: { finger: { x: number; y: number } | null; reach: number; scheme: 'new' | 'old' },
+): DriveRecorder {
   const log = new DriveLog();
   // One state per trial run, read live, so the log sees the run's last gate the step it ends.
   const states = new WeakMap<object, TrialState>();
@@ -74,7 +78,8 @@ export function startDriveLog(game: Simulation, activities: Activities, touch: {
     const t = activities.map.trials.find((x) => x.id === id);
     return t && { id: t.id, name: t.name, points: t.points.map((p) => ({ x: p.x, z: p.z })), halfWidths: t.gates.map((g) => g.radius - medalRules.gateMargin) };
   };
-  const file = () => driveLogFile(log, routeOf, { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, { reach: touchRules.radius, band: touchRules.band });
+  const stick = () => ({ reach: touch.reach, band: touch.scheme === 'old' ? touchRules.band : touchRules.dead, scheme: touch.scheme });
+  const file = () => driveLogFile(log, routeOf, { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, stick());
 
   // Save drive log, beside Play in the pause menu: a tap is a user gesture, so Safari will download.
   const button = document.createElement('button');

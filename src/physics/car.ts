@@ -13,6 +13,26 @@ export interface CarControls {
   /** -1 (full left) to 1 (full right). */
   steer: number;
   handbrake: boolean;
+  /**
+   * Steering from the touch stick: a share of the hardest steady turn the tires hold at this
+   * speed, not of full lock (specs/30-touch-controls.md#steering-by-speed).
+   */
+  byStick?: boolean;
+}
+
+export const stickSteering = {
+  /** The front tires' slip added to the turn's geometric angle, as a share of their peak slip (a car's 8° gives 1.4°). */
+  slip: 0.18,
+};
+
+/**
+ * The front wheels' angle that full stick asks for at `speed`, m/s: the angle for a steady turn
+ * at the cornering rating (wheelbase × sideways acceleration / speed²), plus a little for the
+ * tires' slip (`peakSlip`, rad), and never past full lock. Slow, it's full lock.
+ */
+export function stickLock(spec: CarSpec, speed: number, peakSlip: number) {
+  const v = Math.max(Math.abs(speed), 1);
+  return Math.min(spec.steer, (spec.wheelbase * spec.cornering * gravity) / (v * v) + stickSteering.slip * peakSlip);
 }
 
 /** How much more the rear tires grip than the fronts, by default (all-wheel drive). */
@@ -195,7 +215,7 @@ export class Car extends Vehicle {
     // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
     this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
     if (spec.tracks) this.turnTracks();
-    let target = this.steerInput * spec.steer;
+    let target = this.steerInput * (controls.byStick && !spec.tracks ? stickLock(spec, speed, this.wheels[0].peakSlip) : spec.steer);
     // Rolling forward, the front wheels turn only so far past the way the front of the car is
     // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
     // on a slippery surface). So full steering corners at the rating at any speed, never skids

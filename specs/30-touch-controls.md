@@ -33,7 +33,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 
 | Where | Control | What it does |
 | --- | --- | --- |
-| Bottom left | **Movement stick** | Drag the knob. On foot it walks in 8 directions, and pushing it all the way forward runs (Shift). In a car it's gas, brake or reverse, and steering, each as far as it's pushed. In a plane it asks for a taxi speed on the ground ([taxiing by touch](05-flight.md#taxiing-by-touch)) and is the throttle in the air, and it steers on the ground and is the rudder in the air, as much as you push it sideways ([how far you push](#how-far-you-push)). In a parachute it's faster, slower and turning. The knob springs back when you let go. |
+| Bottom left | **Movement stick** | Touch anywhere in its corner and drag: the stick centers where your thumb lands ([how far you push](#how-far-you-push)). On foot it walks in 8 directions, and pushing it all the way forward runs (Shift). In a car it's gas, brake or reverse, and steering, each as far as it's pushed. In a plane it asks for a taxi speed on the ground ([taxiing by touch](05-flight.md#taxiing-by-touch)) and is the throttle in the air, and it steers on the ground and is the rudder in the air, as much as you push it sideways ([how far you push](#how-far-you-push)). In a parachute it's faster, slower and turning. The knob springs back when you let go. |
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
@@ -67,11 +67,20 @@ A control holds its finger until it lifts. Dragging off a button doesn't let go 
 
 ## How far you push
 
-The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle it also says how far it's pushed, so a small push makes a small correction instead of full lock or full throttle. Past a dead band of 15% of the stick's reach, each way (sideways, and forward or back) grows evenly to 1 at the rim (and stays 1 past it). Forward, it's how fast an airplane on the ground [taxis](05-flight.md#taxiing-by-touch).
+The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle it also says how far it's pushed, so a small push makes a small correction instead of full lock or full throttle.
+
+**Where it starts.** The stick centers where your thumb lands: touching anywhere in its corner of the screen (the left 45%, below the top 40%) moves the stick there, and pushing starts from that point, so a thumb that lands off-center doesn't start a turn. The stick stays wholly on the screen: a touch nearer an edge than the stick's radius puts it as close as it fits, and the push starts from there. It goes back to its place when you let go.
+
+**Its reach** is the drawn ring's radius: 70 px on an iPad and larger screens, 56 px on a phone ([Phones](#phones)). The knob stops at the ring.
+
+**How far it reads.** Within 12% of the reach, nothing. Past that, the push grows evenly to its full size at the ring, in any direction. Its output is square, not round: the way it's pushed is stretched out to the square's edge, so anywhere on the ring within 45° of straight up is full forward, and the ring's diagonal is full forward and full sideways at once. Sliding the thumb along the top of the ring keeps full gas and steers from straight ahead to full lock. Past the ring it reads as at the ring.
+
+**A gentle center.** Sideways, the push is eased: 0.4 x + 0.6 x³ of it, so the first half of the way gives a little over a quarter of the steering, for small corrections, and the ring is still full.
 
 | In | A sideways push | A push forward or back |
 | --- | --- | --- |
-| A car, truck, bike or tank | Steers that far (the car still eases the wheel in and out, and never corners past its grip) | Gas that much; back brakes that hard, and once stopped, reverses at that much gas |
+| A car, truck or bike | Steers that share of the hardest turn its tires hold at this speed ([steering by speed](#steering-by-speed)) | Gas that much; back brakes that hard, and once stopped, reverses at that much gas |
+| A tank | Steers that far, as on the keys | As a car |
 | A powerboat | Steers that far | The throttle that much, ahead or astern |
 | A sailboat | Steers that far | Hauls the sail in or lets it out, as before |
 | An airplane, the gyrocopter or the sleigh on its wheels | Steers the nose wheel that far, and eases the taxi speed toward a walking pace to turn in | A taxi speed ([taxiing by touch](05-flight.md#taxiing-by-touch)) |
@@ -79,7 +88,23 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 | The hang glider on your feet | Turns you that fast | Runs, as before |
 | A helicopter | Sidesteps that fast in a hover; flying forward, swings the nose that fast ([the pedals](05-flight.md#the-helicopter)) | Raises or lowers the collective, as before |
 
-Before this, any sideways push past 22.5° from straight up or down was full lock, full rudder or full steering, and any push forward was full gas. A slight drift on a straight road meant swerving, and pulling out of a parking spot meant a lurch.
+### Steering by speed
+
+On the keys and on a stick alike, a car corners only as hard as its tires grip: the front wheels turn only so far past the way the front of the car is going ([driving physics](04-driving-physics.md)). Past about 8 m/s that's less than full lock, and at 30 m/s it's a few degrees. With steering as a share of full lock, the whole of the steering a car could use at 25–35 m/s lay within 7% of the push, 3–4 px of thumb, and every car reached its grip by 10%; at 15 m/s by 20%.
+
+So by stick (not on the keys, which are all or nothing), steering is a share of the hardest steady turn the tires hold at this speed: the front wheels' angle for a turn at the car's cornering rating, from its wheelbase and speed, with a little more for the tires' slip, and never more than full lock. Full push is that turn at any speed, and the eased push a share of it. Slow, below about 8 m/s, it's full lock as before. The car still eases the wheel in and out, bites in a little turning in hard, and never corners past its grip. A tank's steering turns its hull, so it isn't scaled.
+
+| Pushed sideways, past the dead band | How hard it corners at 10, 20 and 30 m/s, of the most it can (sedan, sports car, pickup, bus, sport bike) |
+| --- | --- |
+| All the way | At least 90% |
+| Half way (eased to 0.275) | 15–45% |
+| A tenth (eased to 0.04) | Under 10% |
+
+### The old stick
+
+`?steer=old` in the address brings back the stick as it was, for comparing the two in [playtests](#drive-log): fixed in its place, full at 56 px everywhere, a dead band of 15% each way (sideways, and forward or back) growing evenly and separately to 1, no easing, and steering as a share of full lock. Its ring's diagonal reads 66% of each, and full gas with full lock took the thumb 79 px out, past the ring.
+
+Before the stick read how far it's pushed, any sideways push past 22.5° from straight up or down was full lock, full rudder or full steering, and any push forward was full gas. A slight drift on a straight road meant swerving, and pulling out of a parking spot meant a lurch.
 
 ## Drive log
 
@@ -92,7 +117,7 @@ A tool for playtesting the driving controls, by touch or on the keys: `?drivelog
 | `t` | Game seconds since the page loaded |
 | `v` | The vehicle's id |
 | `touch` | Driving by touch (else the keys) |
-| `fx`, `fy` | Where the finger on the stick is from its middle, px (right and down positive), or none |
+| `fx`, `fy` | Where the finger on the stick is from where the push starts, px (right and down positive), or none |
 | `px`, `py` | The stick's push, each way -1…1, as the car reads it ([how far you push](#how-far-you-push)), or none |
 | `keys` | The driving keys held: `W`, `A`, `S`, `D`, `R` for Shift (run), `H` for Space (handbrake) |
 | `steer`, `gas`, `brake` | What the car is asked for: steering -1…1, gas -1…1 (negative is reverse), brake 0…1 |
@@ -116,7 +141,7 @@ It keeps the newest 20 minutes.
 | `gripLimited` | Seconds turning at 90% of the cornering rating or more |
 | `reversals` | Steering reversals a minute: the eased steering changing direction by at least 0.02 (about 1° at the front wheels), the standard measure of how hard a driver works to hold a line |
 
-**Saving.** With `?drivelog` the pause menu has a **Save drive log** button (with the number of runs). It saves `drive-log-<date>.json`: the device's screen size and pixel ratio, the stick's reach and dead band, every sample, and each run with its trial's route (the center line and half-widths) and its measures. On an iPad, Safari asks to download it, and it goes to Files.
+**Saving.** With `?drivelog` the pause menu has a **Save drive log** button (with the number of runs). It saves `drive-log-<date>.json`: the device's screen size and pixel ratio, the stick's reach, dead band and scheme (`new` or `old`), every sample, and each run with its trial's route (the center line and half-widths) and its measures. On an iPad, Safari asks to download it, and it goes to Files.
 
 ## Phones
 

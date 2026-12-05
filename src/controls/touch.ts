@@ -9,6 +9,8 @@ import {
   menuItems,
   stickKeys,
   stickPush,
+  stickSchemeOf,
+  stickStart,
   touchActions,
   touchButtons,
   touchRules,
@@ -100,6 +102,10 @@ export class TouchControls {
   private stickHeld: string[] = [];
   /** The finger on the stick from its middle, px, right and down positive, for the drive log (specs/30-touch-controls.md#drive-log). */
   finger: { x: number; y: number } | null = null;
+  /** The stick as it is, or the old one (?steer=old) for comparing in playtests (specs/30-touch-controls.md#the-old-stick). */
+  readonly scheme = stickSchemeOf(location.search);
+  /** The stick's reach for the finger on it, px: the drawn ring's radius (the old stick's 56 px everywhere). */
+  reach: number = touchRules.radius;
   /** Fingers looking around, and where each was last. */
   private readonly lookers = new Map<number, { x: number; y: number }>();
   /** Buttons under a finger, and the keys they hold. */
@@ -121,6 +127,7 @@ export class TouchControls {
     private readonly keys: TouchKeys,
     private readonly hooks: TouchHooks,
   ) {
+    game.stickScheme = this.scheme;
     const main = document.querySelector('main') ?? document.body;
     this.layer = element('div', '', main);
     this.layer.id = 'touch';
@@ -330,7 +337,13 @@ export class TouchControls {
     const inStickZone = e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4;
     if (inStickZone && !this.stickFinger) {
       const box = this.stick.getBoundingClientRect();
-      this.stickFinger = { id: e.pointerId, x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const home = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      // The stick centers where the thumb lands, its ring on the screen (specs/30-touch-controls.md#how-far-you-push).
+      const old = this.scheme === 'old';
+      const at = old ? home : stickStart(e.clientX, e.clientY, box.width / 2, { width: innerWidth, height: innerHeight });
+      this.reach = old ? touchRules.radius : box.width / 2;
+      this.stickFinger = { id: e.pointerId, x: at.x, y: at.y };
+      if (!old) this.stick.style.translate = `${at.x - home.x}px ${at.y - home.y}px`;
       this.stick.classList.add('down');
       this.moveStick(e.clientX, e.clientY);
       return;
@@ -360,16 +373,17 @@ export class TouchControls {
     const dx = x - f.x,
       dy = y - f.y;
     this.finger = { x: dx, y: dy };
-    const knob = knobOffset(dx, dy, touchRules.radius);
+    const knob = knobOffset(dx, dy, this.reach);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
-    this.holdStick(stickKeys(dx, dy, touchRules.radius));
-    this.game.stick = stickPush(dx, dy, touchRules.radius);
+    this.holdStick(stickKeys(dx, dy, this.reach));
+    this.game.stick = stickPush(dx, dy, this.reach, this.scheme);
   }
 
   private endStick() {
     this.stickFinger = null;
     this.finger = null;
     this.stick.classList.remove('down');
+    this.stick.style.translate = '';
     this.knob.style.transform = '';
     this.holdStick([]);
     this.game.stick = null;

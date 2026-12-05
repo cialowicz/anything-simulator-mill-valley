@@ -6,25 +6,58 @@ import type { WeaponId } from '../gameplay/weapons';
 import { emoteRules, emotes } from '../gameplay/emotes';
 
 export const touchRules = {
-  /** The stick's reach from its center, px. */
+  /** The stick's reach from its center, px: a phone's, and the old stick's everywhere. Elsewhere the drawn ring's radius. */
   radius: 56,
+  /** Less than this share of the reach, in any direction, says nothing (specs/30-touch-controls.md#how-far-you-push). */
+  dead: 0.12,
   /** Less than this share of the reach does nothing. */
   deadZone: 0.25,
   /** Pushed this far forward, you run. */
   run: 0.9,
   /** A direction's share of the push before it counts: sin 22.5°, for 8 even directions. */
   diagonal: 0.38,
-  /** Each way, a push within this share of the reach says nothing (specs/30-touch-controls.md#how-far-you-push). */
+  /** The old stick (?steer=old): each way, a push within this share of the reach says nothing. */
   band: 0.15,
 };
 
+/** The stick as it is, or as it was before steering by speed, for comparing in playtests (?steer=old). */
+export type StickScheme = 'new' | 'old';
+
+/** The stick's scheme from the address: ?steer=old brings back the old one. */
+export function stickSchemeOf(search: string): StickScheme {
+  return new URLSearchParams(search).get('steer') === 'old' ? 'old' : 'new';
+}
+
+/** The sideways push eased for a gentle center: a little over a quarter of the steering halfway out, still full at the ring. */
+export function steerEase(x: number) {
+  return Math.sign(x) * (0.4 * Math.abs(x) + 0.6 * Math.abs(x) ** 3) || 0;
+}
+
 /**
- * How far the stick is pushed, each way past its dead band: x from -1 (full left) to 1 (full
- * right), y from -1 (full back) to 1 (full forward). Screen y grows downward.
+ * How far the stick is pushed (specs/30-touch-controls.md#how-far-you-push): x from -1 (full
+ * left) to 1 (full right), y from -1 (full back) to 1 (full forward). Screen y grows downward.
+ * Past a round dead band the push grows evenly to the ring, stretched out to the square so the
+ * ring's diagonal is full both ways, and eased sideways. The old stick read each way separately.
  */
-export function stickPush(dx: number, dy: number, radius = touchRules.radius) {
-  const one = (d: number) => Math.sign(d) * Math.max(0, (Math.min(1, Math.abs(d) / radius) - touchRules.band) / (1 - touchRules.band));
-  return { x: one(dx), y: 0 - one(dy) };
+export function stickPush(dx: number, dy: number, radius = touchRules.radius, scheme: StickScheme = 'new') {
+  if (scheme === 'old') {
+    const one = (d: number) => Math.sign(d) * Math.max(0, (Math.min(1, Math.abs(d) / radius) - touchRules.band) / (1 - touchRules.band));
+    return { x: one(dx), y: 0 - one(dy) };
+  }
+  const length = Math.hypot(dx, dy);
+  const size = Math.min(1, Math.max(0, (length / radius - touchRules.dead) / (1 - touchRules.dead)));
+  if (size <= 0) return { x: 0, y: 0 };
+  const ux = dx / length,
+    uy = -dy / length;
+  const square = size / Math.max(Math.abs(ux), Math.abs(uy));
+  const clamp1 = (v: number) => Math.min(1, Math.max(-1, v));
+  return { x: steerEase(clamp1(ux * square)), y: clamp1(uy * square) || 0 };
+}
+
+/** Where the stick centers for a thumb landing at (x, y): there, but with its ring wholly on the screen. */
+export function stickStart(x: number, y: number, ring: number, view: { width: number; height: number }) {
+  const fit = (v: number, size: number) => Math.min(Math.max(v, ring), size - ring);
+  return { x: fit(x, view.width), y: fit(y, view.height) };
 }
 
 /** The keys a stick pushed by (dx, dy) presses; screen y grows downward. */
