@@ -409,6 +409,8 @@ export interface Target {
   radius: number;
   /** An officer, a police cruiser: hitting it is attacking the police. */
   police?: boolean;
+  /** Knocked out, or wrecked: a hit that brings this about on the police is a takedown (specs/32-wanted.md#the-chase). */
+  down?: () => boolean;
   /** Which NPC this is, so a hit can be told to a shared town's server. */
   ref?: TargetRef;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
@@ -3904,8 +3906,10 @@ export class Simulation {
         ? {
             ...t,
             hit: (...a: Parameters<Target['hit']>) => {
+              // Knocked out or wrecked by this hit: a police takedown.
+              const was = t.down?.();
               t.hit(...a);
-              this.offense(t.police ? 'police' : 'person');
+              this.offense(t.police ? (!was && t.down?.() ? 'takedown' : 'police') : 'person');
             },
           }
         : t,
@@ -3916,6 +3920,7 @@ export class Simulation {
   private vehicleHit(e: VehicleEntry): Target['hit'] {
     return (damage, push, point, _melee, weapon) => {
       if (weapon === 'web') return;
+      if (e.pursuer) this.wanted?.struck(e);
       this.shootVehicle(e, damage, point, push);
       // Mr. Hangreen's fists shove a car too, lighter cars more (specs/37-superheroes.md).
       if (weapon === 'smash' && e !== this.held) {
@@ -5700,7 +5705,10 @@ export class Simulation {
           const other = c === list[i] ? list[j] : list[i];
           if (impact > 0 && c.physics instanceof Car) this.yourHits.add(other);
           // Ramming a cruiser chasing you makes it worse (specs/32-wanted.md#the-chase).
-          if (impact > 2 && other.pursuer) this.offense('police');
+          if (impact > 2 && other.pursuer) {
+            this.wanted?.struck(other);
+            this.offense('police');
+          }
           this.feel(c.physics);
         }
       }

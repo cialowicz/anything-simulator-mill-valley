@@ -37,7 +37,8 @@ test('hit an officer in front of another: wanted, a cruiser with its siren on, b
   await advanceTime(page, 300);
   const hit = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.police!.officers[0].down);
   expect(hit).toBeGreaterThan(0);
-  await expect(page.locator('#objective')).toHaveText(/Wanted ★/);
+  // Knocked out: a police takedown, straight to three stars.
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★ /);
 
   // A cruiser on its way, lights and siren on, drawn in the town.
   const cruiser = await page.evaluate(() => {
@@ -80,4 +81,39 @@ test('hit an officer in front of another: wanted, a cruiser with its siren on, b
     return Math.hypot(game.walker.x - c.x, game.walker.z - c.z);
   });
   expect(out).toBeGreaterThan(3);
+});
+
+test('at four stars, hiding takes far longer: the goal line counts down from 60 s', async ({ page, browserName }) => {
+  test.setTimeout(90_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Wanted at ★★★★ (two police takedowns).
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.wanted!.startChase(game);
+    game.wanted!.takedowns = 2;
+  });
+  // Once they've lost sight of you (seen, a far-off cruiser is brought in on a road near you)…
+  for (let i = 0; i < 20 && !(await page.locator('#objective').textContent())?.includes('Hidden'); i++) await advanceTime(page, 250);
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★ · Hidden/);
+  // …off on a road more than a kilometre away, far from any cop.
+  const moved = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.wanted!;
+    const me = game.walker;
+    const cops = game.police?.officers ?? [];
+    const spot = w.roads
+      .around(me.x, me.z, 1000, 1400)
+      .find((p) => cops.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 300) && w.pursuers.every((e) => Math.hypot(e.physics.body.position.x - p.x, e.physics.body.position.z - p.z) > 500));
+    if (!spot) return false;
+    game.placeWalker(spot);
+    game.center();
+    return true;
+  });
+  expect(moved).toBe(true);
+  // Before the first tip-off (10 s hidden): counting down from a minute.
+  await advanceTime(page, 1000);
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★ · Hidden: (60|5\d) s/);
+  await advanceTime(page, 2000);
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★ · Hidden: 5\d s/);
 });
