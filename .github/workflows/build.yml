@@ -3,6 +3,8 @@ name: Build and test
 on:
   push:
     branches: [main]
+  # Dependabot's pull requests. Deploy stays main-only (its ref check below).
+  pull_request:
   workflow_dispatch:
 
 permissions:

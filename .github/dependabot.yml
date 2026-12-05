@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # npm: playcanvas plus the build/test toolchain in package.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # One PR a week for minor and patch bumps; majors stay separate
+      # so a breaking change (playcanvas, vite, typescript) is reviewed on its own.
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Actions used by .github/workflows/build.yml.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
