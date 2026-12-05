@@ -2,6 +2,7 @@
 // helmet and night vision goggles that go on the head.
 import { MeshData, shade, type Vec3 } from '../lowpoly';
 import type { PersonLook } from './types';
+import { skullCover, type Body } from './body-shell';
 
 /** Each pattern's four colors, from the one that covers most to the least. */
 export const camoColors = {
@@ -66,16 +67,6 @@ export function camouflage(mesh: MeshData, camo: Camo): MeshData {
   return out;
 }
 
-/** The head's measurements, as `bodyModel` lays it out. */
-interface HeadSize {
-  s: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  hairCap: number;
-}
-
 /** A cylinder squashed to the head's oval: radius `kx` side to side and `kz` front to back per meter of `radius`. */
 function band(m: MeshData, y0: number, y1: number, r0: number, r1: number, kx: number, kz: number, color: number) {
   const ring = new MeshData().cylinder([0, y0, 0], [0, y1, 0], r0, r1, 10, color);
@@ -83,19 +74,16 @@ function band(m: MeshData, y0: number, y1: number, r0: number, r1: number, kx: n
 }
 
 /** The helmet (olive, or in camouflage) with its chin strap, and night vision goggles up or down. */
-export function headGear(head: MeshData, look: PersonLook, { s, cy, rx, ry, rz, hairCap }: HeadSize) {
+export function headGear(head: MeshData, look: PersonLook, b: Body) {
+  const { s, cy, rx, ry, rz, hairCap } = b;
   const helmet = look.helmet === 'army';
   if (helmet) {
+    // A shell over the skull and hair, down to the brow, over the tops of the ears and the back of the head, with a darker rim.
     const shell = new MeshData();
-    const brim = cy + ry * 0.46,
-      dome = cy + ry * 0.8,
-      top = cy + ry + hairCap + 0.012 * s;
-    band(shell, brim, dome, 1, 0.94, rx * 1.24, rz * 1.24, olive);
-    band(shell, dome, top, 0.94, 0.45, rx * 1.24, rz * 1.24, olive);
-    band(shell, brim - ry * 0.07, brim + ry * 0.03, 1.05, 1.04, rx * 1.24, rz * 1.24, shade(olive, -0.12));
-    // It comes down over the back of the head and the tops of the ears.
-    shell.box(0, cy + ry * 0.2, rz * 0.92, rx * 1.9, ry * 0.55, rz * 0.4, olive);
-    for (const side of [-1, 1]) shell.box(side * rx * 1.08, cy + ry * 0.32, rz * 0.2, rx * 0.22, ry * 0.34, rz * 1.0, olive);
+    const hem = { front: 0.74, side: 0.54, nape: 0.4 };
+    const over = hairCap + 0.016 * s;
+    skullCover(shell, b, over, { ...hem, peak: 0.008 * s }, olive);
+    skullCover(shell, b, over + 0.005 * s, { ...hem, band: 0.05 }, shade(olive, -0.12));
     head.append(look.camo && look.camo !== 'none' ? camouflage(shell, look.camo) : shell);
     for (const side of [-1, 1]) head.box(side * rx * 1.0, cy - ry * 0.12, -rz * 0.22, 0.012 * s, ry * 1.1, 0.016 * s, 0x2a2b22);
     head.box(0, cy - ry * 0.92, -rz * 0.5, rx * 1.1, 0.016 * s, 0.022 * s, 0x2a2b22);

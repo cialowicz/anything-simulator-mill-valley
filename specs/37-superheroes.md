@@ -42,6 +42,8 @@ Every suit has the same jointed body as everyone else, so it walks, runs, swims,
 - **Brooding Benevolent Billionaire** — gray with a black bat on the chest, a yellow utility belt, black gloves and boots, a black cowl with pointed ears that shows his jaw, and a black cape down his back.
 - **Mr. Hangreen** — green skin, huge shoulders and arms, dark messy hair, and torn purple shorts. He's 2.6 m tall.
 
+The cowls (Wolfclaw's, Eyeblast's and the Billionaire's) fit over the whole back and sides of the head, the ears and the neck, in the cowl's color, leaving only the lower face bare ([headgear](07-low-poly-look.md#people)).
+
 ## Wolfclaw (phase 1)
 
 - **1** draws the claws (they're out when you become him), and **Q** sheathes them. Click to slash, every 0.3 s. Each slash does 60 damage and shoves 5 m/s, and two wreck a sedan.

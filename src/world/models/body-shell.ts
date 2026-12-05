@@ -1,7 +1,7 @@
 // A skinned shell lofted through rings (specs/07-low-poly-look.md#people): each ring follows two
 // bones, each band between two rings has its own color, and the corners share their normals
 // (soft) except at a crease, where a hem or a cuff stays a hard edge.
-import { MeshData, type Color, type Vec3 } from '../lowpoly';
+import { MeshData, orientToward, type Color, type Vec3 } from '../lowpoly';
 import type { PersonLook } from './types';
 
 export interface Ring {
@@ -196,3 +196,141 @@ export function measureBody(look: PersonLook) {
   return { H, child, s, hipY, shoulderY, wide, belly, shoulderHalf, hipHalf, depth, hipW, torsoH, waist, chestH, crown, hairCap, chin, face, rx, ry, rz, cy, neckR, armL, armR, upperArmL, armX, palmY, shoeH, legW, thighL, shinL, footL, footW };
 }
 export type Body = ReturnType<typeof measureBody>;
+
+/**
+ * The head's loft, chin to crown: [height as a share of the face, half-width, depth in front of
+ * the neck's line, depth behind it], all as shares of the face's height. A forward chin, the
+ * jaw angling back, cheek planes, the brow over the eyes, and the skull rounding over the top.
+ */
+export const headRings: [number, number, number, number][] = [
+  [0, 0.12, 0.36, -0.02],
+  [0.08, 0.27, 0.4, 0.14],
+  [0.22, 0.33, 0.44, 0.32],
+  [0.4, 0.36, 0.45, 0.43],
+  [0.55, 0.37, 0.47, 0.47],
+  [0.66, 0.365, 0.47, 0.49],
+  [0.8, 0.335, 0.41, 0.47],
+  [0.92, 0.25, 0.28, 0.36],
+];
+/** The skull's sides and superellipse roundness, as `bodyModel` lofts it. */
+export const skullSides = 12,
+  skullRound = 2.25;
+
+/** The skull's shape for a body: its ring at a height (`ring(u)`, u a share of the face from the chin) and the face's surface. */
+export function headShape(b: Body) {
+  const { chin, face, child } = b;
+  const widen = child ? 0.39 / 0.37 : 1;
+  /** [half-width before widening, depth in front of the neck's line, depth behind it], m. */
+  const ring = (u: number) => {
+    let k = 0;
+    while (k < headRings.length - 2 && headRings[k + 1][0] < u) k++;
+    const a = headRings[k],
+      c = headRings[k + 1];
+    const t = Math.max(0, Math.min(1, (u - a[0]) / (c[0] - a[0])));
+    return [1, 2, 3].map((i) => (a[i] + (c[i] - a[i]) * t) * face) as [number, number, number];
+  };
+  const yAt = (u: number) => chin + face * u;
+  /** The face's surface at a height (share of the face from the chin) and across. */
+  const faceZ = (u: number, x: number) => {
+    const [w, f, k] = ring(u);
+    const c = (k - f) / 2,
+      d = (k + f) / 2;
+    const across = Math.min(1, Math.abs(x) / (w * widen));
+    return c - d * Math.sqrt(1 - across * across);
+  };
+  return { ring, yAt, faceZ, widen };
+}
+
+/** Where a skull cover stops and how it is shaped (see `skullCover`). */
+export interface CoverCut {
+  /** The hem: shares of the face from the chin over the brow, above the ears and at the nape (below 0 falls past the chin). */
+  front?: number;
+  side?: number;
+  nape?: number;
+  /** Ruffles the thickness this much (a share of `grow`), for curls. */
+  bump?: number;
+  /** Stops at this height (a share of the face) without closing the top: hair under a hat. */
+  crown?: number;
+  /** Only this tall a strip above the hem (a share of the face): a hat's band or a folded brim. */
+  band?: number;
+  /** Below this height the cover hangs straight down from the skull's ring there (long hair). */
+  fall?: number;
+  /** Lifts the top's apex this much higher, m (a knit hat's slack). */
+  peak?: number;
+}
+
+/**
+ * A layer lofted over the skull's own rings and corners, `grow` proud of them, so it covers the
+ * skull everywhere above its hem however it is shaped: hair, hats, helmets and the heroes'
+ * cowls. The hem runs from `front` over the brow through `side` above the ears to `nape`
+ * behind, corner by corner, so it slants smoothly. `paint(u)` colors it by height.
+ */
+export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut, paint: Color | ((u: number) => Color)) {
+  const { front = 0.8, side = 0.5, nape = 0.22, bump = 0, crown = 1, band, fall = 0, peak = 0 } = cut;
+  const { ring, yAt, widen } = headShape(b);
+  const sides = skullSides,
+    e = 2 / skullRound;
+  const colorAt = typeof paint === 'number' ? () => paint : paint;
+  const hairline = (frontness: number) => (frontness > 0 ? side + (front - side) * frontness : side + (nape - side) * -frontness);
+  const angle = (i: number) => (Math.PI * 2 * (i + 0.5)) / sides;
+  const hems = Array.from({ length: sides }, (_, i) => hairline(-Math.sin(angle(i))));
+  const low = Math.min(...hems),
+    high = band === undefined ? Math.min(crown, 0.92) : Math.max(...hems) + band;
+  // Rows at the skull's own rings (so the cover's faces lie parallel to its), plus two for long hair,
+  // each corner's clamped between its own hem and its top.
+  // A ring just above the lowest hem would only add a sliver, so it's left out.
+  const rows = [low, -0.45, -0.2, ...headRings.map(([u]) => u), high].filter((u) => u === low || (u >= low + 0.05 && u <= high));
+  const us = [...new Set(rows)].sort((a, b) => a - b);
+  const uOf = (k: number, i: number) => Math.min(band === undefined ? high : hems[i] + band, Math.max(hems[i], us[k]));
+  const corner = (k: number, i: number): Vec3 => {
+    const u = uOf(k, i);
+    const [w, f, b2] = ring(Math.max(u, fall));
+    const c = Math.cos(angle(i)),
+      sn = Math.sin(angle(i));
+    const g = grow * (1 + bump * ((((i * 7 + k * 3) % 5) / 4) * 2 - 1));
+    const x = (w * widen + g) * Math.sign(c) * Math.abs(c) ** e;
+    const z = (b2 - f) / 2 + ((b2 + f) / 2 + g) * Math.sign(sn) * Math.abs(sn) ** e;
+    return [x, yAt(u), z];
+  };
+  const middle: Vec3 = [0, b.cy, b.rz * 0.06];
+  const outward = (points: Vec3[]) => {
+    const m = points.reduce((a, p) => [a[0] + p[0] / points.length, a[1] + p[1] / points.length, a[2] + p[2] / points.length] as Vec3, [0, 0, 0] as Vec3);
+    return orientToward(points, [m[0] * 2 - middle[0], m[1] * 2 - middle[1], m[2] * 2 - middle[2]]);
+  };
+  // A corner whose hem is above the cut (the forehead, under a hat) has nothing to cover.
+  const empty = (i: number) => band === undefined && hems[i] >= high - 1e-9;
+  for (let k = 0; k < us.length - 1; k++)
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      if (empty(i) || empty(j)) continue;
+      // Corners clamped onto the same height meet; skip them, and whatever is left with no area.
+      const quad: [number, number][] = [
+        [k, i],
+        [k, j],
+        [k + 1, j],
+        [k + 1, i],
+      ];
+      const points: Vec3[] = [];
+      for (const [r, c] of quad) {
+        const p = corner(r, c);
+        if (!points.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 1e-7)) points.push(p);
+      }
+      if (points.length < 3) continue;
+      const mid = (uOf(k, i) + uOf(k, j) + uOf(k + 1, i) + uOf(k + 1, j)) / 4;
+      mesh.polygon(outward(points), colorAt(mid));
+    }
+  if (band !== undefined || crown < 0.92) return mesh;
+  // The top: a dome over the crown, a ring drawn in and raised, then a fan up to the apex.
+  const top = us.length - 1;
+  const [, f, b2] = ring(0.92);
+  const axis = (b2 - f) / 2;
+  const apex: Vec3 = [0, yAt(0.995) + grow + peak, axis];
+  const rim = Array.from({ length: sides }, (_, i) => corner(top, i));
+  const dome = rim.map(([x, y, z]): Vec3 => [x * 0.68, y + (apex[1] - y) * 0.6, axis + (z - axis) * 0.68]);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    mesh.polygon(outward([rim[i], rim[j], dome[j], dome[i]]), colorAt(1));
+    mesh.polygon(outward([dome[i], dome[j], apex]), colorAt(1));
+  }
+  return mesh;
+}

@@ -1,6 +1,6 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
-//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, or "people")
+//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes" or "headgear")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -278,6 +278,21 @@ async function start() {
   };
   people('people', Array.from({ length: 8 }, (_, i) => randomLook(random, i >= 5)), 0.9);
   people('heroes', heroIds.map((suit) => ({ ...heroLook, suit })), 1.4);
+  // Every hat and helmet, on an adult and a child.
+  const bare: PersonLook = { ...heroLook, height: 1.75, beard: 'none', glasses: 'none', cap: 0x2f5f9e };
+  people(
+    'headgear',
+    [
+      { ...bare, hairStyle: 'cap' },
+      { ...bare, hairStyle: 'beanie', cap: 0x5d8f37 },
+      { ...bare, hairStyle: 'sunhat', cap: 0xebe6da },
+      { ...bare, hairStyle: 'short', helmet: 'army', camo: 'woodland' },
+      { ...bare, hairStyle: 'long', helmet: 'army', nvg: 'goggles' },
+      { ...bare, height: 1.3, hairStyle: 'cap', cap: 0xb33a35 },
+      { ...bare, height: 1.3, hairStyle: 'beanie', cap: 0xe6b532 },
+    ],
+    0.9,
+  );
 
   // Animals, dinosaurs and monsters: jointed models standing at rest, side by side.
   type Jointed = { name: string; mesh: MeshData; pivot: V3; parent: string | null };
