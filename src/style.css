@@ -362,6 +362,14 @@ body.touch-play .wind-dial {
   width: 2rem;
   height: 2rem;
 }
+.wind-dial .arrow line {
+  stroke: #c5e78a;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wind-dial .arrow path {
+  fill: #c5e78a;
+}
 #keys,
 #prompt {
   position: absolute;
