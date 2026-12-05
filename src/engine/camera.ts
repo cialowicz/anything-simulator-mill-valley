@@ -1,13 +1,14 @@
-import { type Entity, Vec3 } from 'playcanvas';
+import { type Entity, Quat, Vec3 } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
-import { type Quat as BodyQuat, V3 } from '../physics/math';
+import { Quat as BodyQuat, V3 } from '../physics/math';
 import { specs, type VehicleSpec } from '../gameplay/vehicles';
 import { gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
 import { fitFov } from '../gameplay/lens';
 import { clearReach, easeReach } from '../gameplay/camera-reach';
+import { easeGlance, glancePose, type Glance } from '../gameplay/glance';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** A blend that was `amount` per frame at 60 fps, adjusted for a frame of `dt` seconds. */
@@ -72,10 +73,22 @@ export class CameraRig {
   /** The degrees a tall screen opened the view by last frame, taken back off likewise. */
   private opened = 0;
 
+  /** The glance the view shows: the simulation's while glancing, swinging back ahead after. */
+  private glance: Glance = { yaw: 0, pitch: 0 };
+  /**
+   * What the view just placed turns about when glancing: the focus of a third-person view, the
+   * eye of a first-person one, or null for views that don't glance (aiming, the intro).
+   */
+  private pivot: Vec3 | null = null;
+
   update(dt: number, sim: Simulation, intro: boolean) {
     const lens = this.camera.camera!;
     lens.fov -= this.widened + this.opened;
+    this.pivot = null;
     this.place(dt, sim, intro);
+    this.glance = easeGlance(this.glance, { yaw: sim.glanceYaw, pitch: sim.glancePitch }, sim.glancing, sim.paused ? 0 : dt);
+    if (intro || !this.pivot) this.glance = { yaw: 0, pitch: 0 };
+    else if (this.glance.yaw || this.glance.pitch) this.turnByGlance(this.pivot);
     // Fast enough, the view widens a little.
     const zoomed = sim.binoculars > 0 || (sim.armory.current === 'rifle' && sim.armory.aiming);
     const c = sim.mode === 'passenger' ? null : sim.current;
@@ -155,6 +168,7 @@ export class CameraRig {
         this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 6)) : point;
         cam.setPosition(this.smoothed);
         cam.lookAt(focus);
+        this.pivot = focus;
         return;
       }
       if (sim.binoculars) {
@@ -190,6 +204,7 @@ export class CameraRig {
         // Riding with the pistol out, the eyes follow the aim rather than the horse.
         const yaw = rider ? rider.yaw + sim.lookYaw : w.yaw;
         cam.setPosition(eye);
+        this.pivot = eye;
         cam.lookAt(eye.clone().add(new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))));
         return;
       }
@@ -206,6 +221,7 @@ export class CameraRig {
       this.footReach = easeReach(footPrior, clearReach(this.world, focus, desired), dt);
       cam.setPosition(new Vec3().lerp(focus, desired, this.footReach));
       cam.lookAt(focus);
+      this.pivot = focus;
       return;
     }
     const p = c.physics;
@@ -217,6 +233,22 @@ export class CameraRig {
       // Flying by the yoke, the view looks along the nose (and around, with the right button).
       aim: c.spec.kind === 'plane' && !sim.yoking ? sim.viewAim : null,
     });
+  }
+
+  /**
+   * Turns the view just placed by the glance about `pivot` (specs/01-browser-prototype.md#camera-and-mouse):
+   * round the focus in third person, clear of walls and the ground, or in place in first person.
+   */
+  private turnByGlance(pivot: Vec3) {
+    const cam = this.camera;
+    const p = cam.getPosition(),
+      r = cam.getRotation();
+    const pose = glancePose(new V3(p.x, p.y, p.z), new BodyQuat(r.x, r.y, r.z, r.w), new V3(pivot.x, pivot.y, pivot.z), this.glance.yaw, this.glance.pitch);
+    const at = new Vec3(pose.position.x, pose.position.y, pose.position.z);
+    const orbit = at.distance(pivot) > 0.01;
+    cam.setPosition(orbit ? this.clear(pivot, at) : at);
+    const q = pose.rotation;
+    cam.setRotation(new Quat(q.x, q.y, q.z, q.w));
   }
 
   /** Over a rider's right shoulder, looking exactly where the crosshair points. */
@@ -266,6 +298,7 @@ export class CameraRig {
     }
     if (sim.firstPerson) {
       cam.setPosition(eye.x, eye.y, eye.z);
+      this.pivot = new Vec3(eye.x, eye.y, eye.z);
       let dir: V3;
       let view = up;
       if (at.aim) {
@@ -290,6 +323,7 @@ export class CameraRig {
       this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 12)) : point;
       cam.setPosition(this.smoothed);
       cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
+      this.pivot = focus;
       return;
     }
     // Chase camera: swing in behind the car's heading, a little lazily.
@@ -303,6 +337,7 @@ export class CameraRig {
       this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 20)) : point;
       cam.setPosition(this.smoothed);
       cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
+      this.pivot = sight;
       return;
     }
     // A boat: from its own distance, looking at its deck rather than up its mast.
@@ -324,5 +359,6 @@ export class CameraRig {
       : point;
     cam.setPosition(this.smoothed);
     cam.lookAt(focus);
+    this.pivot = focus;
   }
 }

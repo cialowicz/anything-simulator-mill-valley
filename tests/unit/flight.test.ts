@@ -921,6 +921,122 @@ describe('the rudder', () => {
   });
 });
 
+// specs/05-flight.md#controls: S past idle works the wheel brakes on the ground.
+describe('braking with S', () => {
+  function rolling(flight: 'yoke' | 'aim') {
+    const game = testGame();
+    game.flight = flight;
+    game.resume();
+    game.mode = 'plane';
+    const plane = game.entry('plane')!.physics as Plane;
+    plane.driven = true;
+    hold(game, [], 0.1);
+    return { game, plane };
+  }
+
+  it.each(['yoke', 'aim'] as const)('flying by the %s, eases the throttle to idle, then the brakes on, and coasts when let go', (flight) => {
+    const { game, plane } = rolling(flight);
+    hold(game, ['KeyW'], 0.8);
+    expect(plane.controls.throttle).toBeCloseTo(0.4, 1);
+    hold(game, ['KeyS'], 0.5);
+    expect(plane.controls.throttle).toBeGreaterThan(0.1);
+    expect(plane.controls.brake).toBe(0);
+    hold(game, ['KeyS'], 0.3);
+    expect(plane.controls.throttle).toBe(0);
+    hold(game, ['KeyS'], 0.5);
+    expect(plane.controls.brake).toBeGreaterThan(0.3);
+    expect(plane.controls.brake).toBeLessThan(0.8);
+    hold(game, ['KeyS'], 0.6);
+    expect(plane.controls.brake).toBe(1);
+    hold(game, [], 0.05);
+    expect(plane.controls.brake).toBe(0);
+    expect(plane.controls.throttle).toBe(0);
+    // Pressed again at idle, the brakes come on gradually from nothing.
+    hold(game, ['KeyS'], 0.2);
+    expect(plane.controls.brake).toBeGreaterThan(0);
+    expect(plane.controls.brake).toBeLessThan(0.4);
+  });
+
+  it('with A or D held, brakes only that side', () => {
+    const { game, plane } = rolling('yoke');
+    hold(game, ['KeyS', 'KeyA'], 1.2);
+    expect(plane.controls.brake).toBe(1);
+    expect(plane.controls.brakeSide).toBe(-1);
+    hold(game, ['KeyS', 'KeyD'], 0.1);
+    expect(plane.controls.brakeSide).toBe(1);
+    hold(game, ['KeyS'], 0.1);
+    expect(plane.controls.brakeSide).toBe(0);
+  });
+
+  it.each([specs.plane, specs.jet, specs.f16].map((s) => [s.name, s] as const))(
+    '%s pivots harder on the inside brake than on the nose wheel alone, without tipping',
+    (_, spec) => {
+      const turn = (brakeSide: number) => {
+        const world = flatWorld();
+        const plane = new Plane(spec);
+        plane.place(world, 0, 0, 0);
+        plane.body.wake();
+        plane.driven = true;
+        for (let t = 0; t < 1; t += dt) plane.step(dt, world);
+        plane.body.velocity = new V3(0, 0, -4);
+        let tilt = 0;
+        for (let t = 0; t < 2; t += dt) {
+          plane.controls = { ...plane.controls, throttle: 0.15, steer: -1, brake: brakeSide ? 1 : 0, brakeSide };
+          plane.step(dt, world);
+          tilt = Math.max(tilt, Math.abs(plane.body.right.y));
+        }
+        expect(tilt).toBeLessThan(0.1);
+        expect(plane.crashed).toBe(false);
+        return plane.body.yaw;
+      };
+      const nose = turn(0),
+        braked = turn(-1);
+      expect(nose).toBeGreaterThan(0);
+      expect(braked).toBeGreaterThan(nose * 1.3);
+    },
+  );
+
+  it('only lowers the throttle in the air', () => {
+    const { game, plane } = rolling('yoke');
+    plane.body.position = new V3(0, 500, 0);
+    plane.body.velocity = new V3(0, 0, -45);
+    plane.airborne = true;
+    hold(game, ['KeyS'], 2);
+    expect(plane.controls.throttle).toBe(0);
+    expect(plane.controls.brake).toBe(0);
+  });
+
+  it('still brakes fully on Space, as the touch Brake button does', () => {
+    const { game, plane } = rolling('aim');
+    hold(game, ['Space'], 0.05);
+    expect(plane.controls.brake).toBe(1);
+  });
+
+  it.each([specs.plane, specs.jet, specs.f16, specs.spooky].map((s) => [s.name, s] as const))(
+    '%s stops from 25 m/s within 56 m on full brakes, without tipping onto its nose',
+    (_, spec) => {
+      const world = flatWorld();
+      const plane = new Plane(spec);
+      plane.place(world, 0, 0, 0);
+      plane.body.wake();
+      plane.driven = true;
+      for (let t = 0; t < 1; t += dt) plane.step(dt, world);
+      plane.body.velocity = new V3(0, 0, -25);
+      plane.controls = { ...plane.controls, throttle: 0, brake: 1 };
+      const z = plane.body.position.z;
+      let nose = 0;
+      for (let t = 0; t < 10 && plane.speed > 0.2; t += dt) {
+        plane.step(dt, world);
+        nose = Math.min(nose, plane.body.forward.y);
+      }
+      expect(plane.speed).toBeLessThan(0.2);
+      expect(z - plane.body.position.z).toBeLessThan(56);
+      expect(Math.asin(nose)).toBeGreaterThan(-6 * rad);
+      expect(plane.crashed).toBe(false);
+    },
+  );
+});
+
 describe('the yoke', () => {
   function seated(model: 'plane' | 'heli' = 'plane') {
     const game = testGame({}, [...testLayout().vehicles, { id: 'heli', model: 'md500', x: -100, z: -200, yaw: 0 }]);

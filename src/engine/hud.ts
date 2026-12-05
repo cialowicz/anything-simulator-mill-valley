@@ -505,7 +505,7 @@ export function createHud(
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle · A/D rudder · ↓/↑ pitch · Space brakes · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle (S brakes past idle on the ground) · A/D rudder · ↓/↑ pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
@@ -1097,7 +1097,8 @@ export function createHud(
     // A crosshair for guns, a dot for the bat.
     const gunner = game.current?.spec;
     // At a turret's gun, yours or a friend's from the gunner's seat (specs/49-the-tide-things.md#dees-boat).
-    const aimingTurret = (Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id) || game.gunnerSeat !== null;
+    // Glancing around, the gun stays where it was aimed, so its crosshair goes (specs/01-browser-prototype.md#camera-and-mouse).
+    const aimingTurret = ((Boolean(gunner && gunOf(gunner)) && game.mode === game.current?.id) || game.gunnerSeat !== null) && !game.glancing;
     if (((game.armory.current || game.aimingPower) && !game.binoculars && (game.mode === 'foot' || game.rider) && !game.helpless && !game.paused) || (aimingTurret && !game.paused)) {
       overlayDrawn = true;
       const cx = w / 2,
