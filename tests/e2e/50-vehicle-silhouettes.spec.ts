@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { modelIds, specs } from '../../src/gameplay/vehicles';
+import { gunOf, modelIds, specs, type ModelId } from '../../src/gameplay/vehicles';
 import { vehicleModel } from '../../src/world/models/vehicles';
+import { closerFit, things } from '../fixtures/vehicles/sheets';
 import { advanceTime, startPlaying } from './controls';
 
 test('every vehicle uploads its fitted default mesh and keeps its moving parts', async ({ page, browserName }) => {
@@ -50,5 +51,39 @@ test('every vehicle uploads its fitted default mesh and keeps its moving parts',
       Turret: Number(!!m.turret),
       Lamps: Number(!!m.lamps?.vertexCount),
     })) expect(children.filter((child) => child === name), id + ' ' + name).toHaveLength(expected);
+  }
+});
+
+test('cars refitted closer to their sheets are drawn in the game at their real length and height', async ({ page, browserName }) => {
+  test.setTimeout(90000);
+  // Cars only. Aircraft are measured with their spinners in the unit tests: here the body alone
+  // counts. Boats carry outboards, drives and swim platforms past their hulls, and a jet ski's
+  // height is its rider's head; a helicopter's height is to its rotor, the sleigh's and the
+  // snowmobile's to their sack and flag: the unit suite checks those against each spec.
+  // A bike's body is its frame alone, shorter than tire to tire: the unit suite measures bikes whole.
+  const cars = (Object.keys(closerFit) as ModelId[]).filter((id) => specs[id].kind !== 'plane' && specs[id].kind !== 'boat' && !things.has(id) && !('bike' in specs[id]));
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.evaluate((ids) => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    for (const [i, model] of ids.entries()) game.parkExtra({ id: 'closer-' + model, model, x: 100 + i * 50, z: 160, yaw: 0 });
+  }, cars);
+  await advanceTime(page, 100);
+  const extents = await page.evaluate((ids) => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    return ids.map((id) => {
+      const root = app.root.find((e) => e.name === id && e.children.some((c) => c.name === 'Body')).at(-1);
+      if (!root) throw Error('Missing rig ' + id);
+      const p: number[] = [];
+      (root.children.find((c) => c.name === 'Body') as import('playcanvas').Entity).render!.meshInstances[0].mesh!.getPositions(p);
+      const ys = p.filter((_, i) => i % 3 === 1),
+        zs = p.filter((_, i) => i % 3 === 2);
+      return { id, length: Math.max(...zs) - Math.min(...zs), height: Math.max(...ys) };
+    });
+  }, cars);
+  for (const { id, length, height } of extents) {
+    expect(length, id).toBeGreaterThan(specs[id].length * 0.97);
+    expect(length, id).toBeLessThan(specs[id].length * 1.02);
+    // A turret's own entity can carry what stands above the body (a pumper's monitor; the unit test measures it).
+    if (!gunOf(specs[id])) expect(height, id).toBeCloseTo(specs[id].height, 1);
   }
 });

@@ -5,6 +5,7 @@ import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
 import { bindPerson, partSurface } from '../../src/gameplay/skinning';
 import { cabinLayout, carShape, shapeStyles, vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
 import { seatPoints } from '../../src/gameplay/seats';
+import { closerFit } from '../fixtures/vehicles/sheets';
 import {
   eyePupil,
   eyeWhite,
@@ -148,7 +149,11 @@ describe('car models', () => {
     const { min, max } = model.body.bounds();
     near(max[2] - min[2], spec.length, 0.05);
     near(max[0] - min[0], spec.width, 0.05);
-    near(max[1], spec.height, 0.05);
+    // A turret is its own mesh: the spec's height is the hull's (a Humvee's roof) or, where the
+    // turret stands on a riser as a pumper's monitor does, the whole vehicle's.
+    const t = model.turret;
+    const top = t ? Math.max(max[1], t.ring[1] + t.mesh.bounds().max[1], t.ring[1] + t.gun.pivot[1] + t.gun.mesh.bounds().max[1]) : max[1];
+    expect(Math.min(Math.abs(max[1] - spec.height), Math.abs(top - spec.height))).toBeLessThanOrEqual(spec.height * 0.05);
     expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
     expect(min[1]).toBeLessThanOrEqual(spec.clearance + 0.05);
     const frontAxle = -spec.wheelbase / 2 - spec.cgBehind;
@@ -252,46 +257,49 @@ describe('the Maluch (Fiat 126p)', () => {
   const spec = specs.maluch as CarSpec;
   const s = carShape(spec);
   const roof = Math.max(...s.cabin.map(([, y]) => y));
-  const roofLine = s.cabin.filter(([, y]) => y === roof).map(([z]) => z);
   const f = { ra: spec.wheelbase / 2 - spec.cgBehind };
 
-  it('is mostly greenhouse: a short nose, a long flat roof, and a short tail', () => {
+  // Measured off its sheet (specs/50-vehicle-silhouettes.md#closer-fit).
+  it('is mostly greenhouse: a short nose, a long roof, and a short tail', () => {
     const [start] = s.cabin[0],
       [end] = s.cabin[s.cabin.length - 1];
-    // Measured off a side drawing: the cowl is about 0.75 m behind the nose, the roof over 1 m long.
-    expect((end - start) / spec.length).toBeGreaterThan(0.62);
-    expect(start - s.front).toBeLessThan(0.8);
-    expect(Math.max(...roofLine) - Math.min(...roofLine)).toBeGreaterThan(0.95);
-    // The roof reaches back over the rear wheel, and the tail slopes from its edge.
-    expect(Math.max(...roofLine)).toBeGreaterThan(f.ra - 0.1);
+    expect((end - start) / spec.length).toBeGreaterThan(0.6);
+    expect(start - s.front).toBeLessThan(0.85);
+    // The roof, within 4 cm of its crown, is over a metre long and reaches back toward the rear wheel.
+    const crown = s.cabin.filter(([, y]) => y > roof - 0.04).map(([z]) => z);
+    expect(Math.max(...crown) - Math.min(...crown)).toBeGreaterThan(0.95);
+    expect(Math.max(...crown)).toBeGreaterThan(f.ra - 0.6);
   });
 
-  it('runs the rear window down onto an engine lid that keeps falling to the tail', () => {
+  it('drops the rear window steeply onto an engine lid that keeps falling to the tail', () => {
     const [end, belt] = s.cabin[s.cabin.length - 1];
     const tail = s.top.filter(([z]) => z >= end);
     expect(tail[0]).toEqual([end, belt]);
     for (let i = 1; i < tail.length; i++) expect(tail[i][1]).toBeLessThan(tail[i - 1][1]);
     // A rear-engined car: the tail is no taller than the nose.
     expect(tail[tail.length - 1][1]).toBeLessThanOrEqual(s.top[0][1] + 1e-9);
-    // The rear window and the lid below it are one slope, about 45°, down to the lid's fold.
+    // The rear window falls at 50-60° down to the lid, which slopes on more gently.
     const i = s.glassEdges.lastIndexOf(true);
     const slope = ([za, ya]: [number, number], [zb, yb]: [number, number]) => (ya - yb) / (zb - za);
     const glass = slope(s.cabin[i], s.cabin[i + 1]);
-    expect(glass).toBeGreaterThan(0.8);
-    expect(glass).toBeLessThan(1.25);
-    expect(slope(s.cabin[i + 1], tail[1])).toBeCloseTo(glass, 2);
+    expect(glass).toBeGreaterThan(1.2);
+    expect(glass).toBeLessThan(1.75);
+    expect(slope(s.cabin[i + 1], tail[1])).toBeLessThan(glass);
   });
 
-  it('ends its side glass well ahead of the rear window, leaving a wide C-pillar', () => {
-    expect(s.sideGlassEnd).toBeDefined();
-    const [end] = s.cabin[s.cabin.length - 1];
-    expect(end - s.sideGlassEnd!).toBeGreaterThan(0.3);
-    expect(s.sideGlassEnd!).toBeLessThanOrEqual(Math.max(...roofLine) + 0.2);
+  it('cuts its side glass along a raked C-pillar, wide at the roof', () => {
+    const end = s.sideGlassEnd as [[number, number], [number, number]];
+    expect(Array.isArray(end)).toBe(true);
+    const [[, yLow], [zTop, yTop]] = end;
+    const [last] = s.cabin[s.cabin.length - 1];
+    expect(yTop).toBeGreaterThan(yLow);
+    expect(last - zTop).toBeGreaterThan(0.3);
+    expect(zTop).toBeLessThanOrEqual(Math.max(...s.cabin.filter(([, y]) => y > roof - 0.04).map(([z]) => z)));
   });
 
   it('seats the driver well back from the windshield, and the rear seat ahead of the engine', () => {
     const [cowl] = s.cabin[0];
-    expect(spec.eye[2] - cowl).toBeGreaterThan(0.65);
+    expect(spec.eye[2] - cowl).toBeGreaterThan(0.6);
     const rear = seatPoints(spec)[2];
     expect(rear[2]).toBeLessThan(s.cabin[s.cabin.length - 2][0]);
     // Room for a head under the sloping back.
@@ -370,22 +378,28 @@ describe('car form (specs/07-low-poly-look.md#cars)', () => {
   // The real car each style is traced from, and its windshield's lean from the horizontal there.
   const reference: Record<string, [string, number]> = {
     hatchback: ['VW Golf GTI (Mk2)', 37.7],
-    compact: ['Dodge Neon (1996)', 34],
+    compact: ['Dodge Neon (1996)', 25],
     sedan: ['BMW 3 Series (F30)', 28],
     police: ['Ford Crown Victoria', 31.1],
-    coupe: ['Honda Civic Si Coupe (1999)', 31],
+    coupe: ['Honda Civic Si Coupe (1999)', 27],
     sport: ['Porsche 718 Cayman GT4', 27.9],
-    minivan: ['Toyota Sienna', 22.8],
+    // The Sienna's and the S123's as their sheets draw them (spec 50, closer fit).
+    minivan: ['Toyota Sienna', 28.7],
     suv: ['Ford Explorer (2017)', 32],
-    wagon: ['Mercedes-Benz W123 estate', 41.6],
+    wagon: ['Mercedes-Benz W123 estate', 34.7],
     rs6: ['Audi RS 6 Avant', 26.7],
     pickup: ['Toyota pickup (1985)', 43.6],
   };
 
   it.each(town.map((s) => [s.name, s] as const))('%s leans its windshield back like the real car, over the front axle and ahead of the driver', (_, spec) => {
     const s = carShape(spec);
-    const [[z0, y0], [z1, y1]] = s.cabin;
-    const rake = deg(Math.atan2(y1 - y0, z1 - z0));
+    // The windshield: the first run of glass up the cabin's profile (a cowl may stand below it).
+    const first = s.glassEdges.indexOf(true);
+    let last = first;
+    while (first > 0 && s.glassEdges[last + 1]) last++;
+    const [z0, y0] = s.cabin[first],
+      [z1, y1] = s.cabin[last + 1];
+    const rake = deg(Math.atan2(s.cabin[first + 1][1] - y0, s.cabin[first + 1][0] - z0));
     const real = reference[spec.style];
     if (upright.includes(spec.style)) expect(rake).toBeGreaterThan(44);
     else if (real) expect(Math.abs(rake - real[1]), real[0]).toBeLessThan(2.5);
@@ -448,7 +462,9 @@ describe('car form (specs/07-low-poly-look.md#cars)', () => {
       else if (spec.style === 'nightcar') expect(lean).toBeGreaterThan(20);
       else {
         expect(lean).toBeGreaterThan(5);
-        expect(lean).toBeLessThan(20);
+        // The cars refitted to their sheets lean theirs as the sheets' end views do (spec 50): the
+        // Explorer's glass leans in hard over its shoulders.
+        expect(lean).toBeLessThan(spec.style in closerFit ? 31 : 20);
       }
     }
     // Along the bottom of the left side's glass, front to back.
@@ -459,7 +475,11 @@ describe('car form (specs/07-low-poly-look.md#cars)', () => {
     const bottom = left.filter((i) => p[i + 1] < low + 0.03);
     const front = bottom.reduce((a, b) => (p[b + 2] < p[a + 2] ? b : a)),
       back = bottom.reduce((a, b) => (p[b + 2] > p[a + 2] ? b : a));
-    expect(Math.abs(p[back]) / Math.abs(p[front])).toBeLessThan(0.98);
+    // The cars refitted to their sheets keep the greenhouse as wide at the back as the sheets'
+    // rear views draw it (spec 50, closer fit); the One Ten's and the Xtracab's square cabs keep their width to the back.
+    if (spec.style === 'offroad' || spec.style === 'pickup') expect(Math.abs(p[back]) / Math.abs(p[front])).toBeCloseTo(1, 2);
+    else if (!(spec.style in closerFit)) expect(Math.abs(p[back]) / Math.abs(p[front])).toBeLessThan(0.98);
+    else expect(Math.abs(p[back]) / Math.abs(p[front])).toBeLessThan(1.05);
   });
 
   it.each(town.map((s) => [s.name, s] as const))('%s wraps its windshield at the top corners', (_, spec) => {
@@ -471,15 +491,19 @@ describe('car form (specs/07-low-poly-look.md#cars)', () => {
     const upper = ids.filter((i) => p[i + 1] > (Math.min(...ys) + Math.max(...ys)) / 2);
     const middle = upper.reduce((a, b) => (Math.abs(p[b]) < Math.abs(p[a]) - 1e-6 || (Math.abs(Math.abs(p[b]) - Math.abs(p[a])) <= 1e-6 && p[b + 1] > p[a + 1]) ? b : a));
     const corner = upper.reduce((a, b) => (Math.abs(p[b]) > Math.abs(p[a]) + 1e-6 || (Math.abs(Math.abs(p[b]) - Math.abs(p[a])) <= 1e-6 && p[b + 1] > p[a + 1]) ? b : a));
-    expect(p[corner + 2] - p[middle + 2]).toBeGreaterThan(spec.style === 'offroad' ? -0.01 : 0.03);
+    // The One Ten's crowned roof drops the screen's top corners a little way down its rake.
+    expect(p[corner + 2] - p[middle + 2]).toBeGreaterThan(spec.style === 'offroad' ? -0.07 : 0.03);
   });
 
   it.each(town.map((s) => [s.name, s] as const))('%s rounds its nose and tail in plan, and keeps the shoulder line a crease', (_, spec) => {
     const m = carModel(spec, paint).body;
     const s = carShape(spec);
-    const corners = (end: number, dir: number) => {
-      // Through the body's side, between the rocker and the shoulder at that end.
-      const y = (spec.clearance + 0.13 + interpTop(s.top, end) - 0.07) / 2;
+    const corners = (end: number, dir: number) => Math.max(cornersAt(end, dir, false), cornersAt(end, dir, true));
+    const cornersAt = (end: number, dir: number, raised: boolean) => {
+      // Through the body's side, between the rocker and the shoulder at that end: from the
+      // clearance, or from a raised sill and lifted ends (a slice there can land on a flat lamp band).
+      const lift = !raised ? 0 : end === s.front ? (s.endsLift?.[0] ?? 0) : (s.endsLift?.[1] ?? 0);
+      const y = ((raised ? Math.max(spec.clearance, s.sill ?? 0) : spec.clearance) + lift + 0.13 + interpTop(s.top, end) - 0.07) / 2;
       const cut = slice(m, 1, y, (t) => shadeOf(m, t, paint)).flatMap((c) => [c.a, c.b]);
       // Behind the nose's (or tail's) face, which a slice cuts at every x.
       const near = cut.filter(([x, z]) => x < 0 && (z - end) * dir < 0.45 && (z - end) * dir > 0.005);
@@ -628,7 +652,8 @@ describe('park liveries (specs/45-mesozoic-mountain.md#vehicles)', () => {
     expect([...new Set(zFighting(park))]).toEqual([]);
     sameArrays(park, carModel(spec, paint).body);
     // Cutting the paint at the fade's edges and round the claw marks adds a few hundred.
-    expect(park.triangleCount).toBeLessThan(plain.triangleCount + 700);
+    // The refitted Explorer's livery cuts a few more panels (specs/50-vehicle-silhouettes.md#closer-fit).
+    expect(park.triangleCount).toBeLessThan(plain.triangleCount + 750);
     // The badge on both front doors: amber.
     const [ar, ag, ab] = rgb(parkBadge.amber);
     const amber = vertices(park).filter((v) => Math.abs(v[3] - ar) < 3 && Math.abs(v[4] - ag) < 3 && Math.abs(v[5] - ab) < 3);

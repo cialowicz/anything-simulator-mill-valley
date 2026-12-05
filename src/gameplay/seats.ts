@@ -45,11 +45,15 @@ export function seatPoints(spec: VehicleSpec): Vec3[] {
   const out: Vec3[] = [];
   rows(spec.seats).forEach((n, r) => {
     const z = ez + r * 0.9;
-    const xs = n === 1 ? [ex] : n === 2 ? [-side, side] : [-side, 0, side];
+    // Three abreast keep a shoulder's width apart even in a narrow car (the Golf).
+    const wide = Math.max(side, 0.36);
+    const xs = n === 1 ? [ex] : n === 2 ? [-side, side] : [-wide, 0, wide];
     if (r === 0) {
-      // The driver on the left of the front row, then the rest of it.
+      // The driver on the left of the front row, then the rest of it: three on a bench spaced out
+      // from the driver (a narrow cab's driver sits nearer the middle than a shoulder's width).
       out.push([...spec.eye]);
-      for (const x of xs) if (Math.abs(x - ex) > 1e-6 && out.length < n) out.push([x, ey, z]);
+      const row = n === 3 ? [ex, ex + wide, ex + 2 * wide] : xs;
+      for (const x of row) if (Math.abs(x - ex) > 1e-6 && out.length < n) out.push([x, ey, z]);
     } else for (const x of xs) out.push([x, ey + 0.02, z]);
   });
   return out;

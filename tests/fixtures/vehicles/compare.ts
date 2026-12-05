@@ -103,7 +103,7 @@ export function compare(id: ModelId, m: VehicleModel) {
     // Score silhouette corners. Internal joins and support roots aren't
     // exposed boundaries. Keep them in the mask but score the appendage tips.
     const joins: Partial<Record<ModelId, number[]>> = side
-      ? { webcar: [5, 6], tank: [11], plow: [6, 10], speedboat: [1] }
+      ? { webcar: [5, 6], plow: [6, 10], speedboat: [1] }
       : { nightcar: [2, 4, 7, 9], sleigh: [2, 7, 15, 18] };
     const distances = polygons.flat().map(([x, y]) => Math.min(...edge.map(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)))) / N);
     // These stations are visible in the surface but can be covered in silhouette

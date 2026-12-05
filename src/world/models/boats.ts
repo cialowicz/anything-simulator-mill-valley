@@ -13,8 +13,7 @@ const black = 0x1f2124,
   teak = 0xa77a4f,
   nonSkid = 0xd9d6cc,
   steel = 0xc8cdd1,
-  sailcloth = 0xf5f3ec,
-  antifouling = 0x283a5e;
+  sailcloth = 0xf5f3ec;
 const navRed = 0xff3a2a,
   navGreen = 0x2cff6a,
   navWhite = 0xfff6dc;
@@ -41,6 +40,26 @@ interface HullOptions {
   deck: Color;
   /** An open cockpit: its floor's height, and how thick the sides are. Closed (decked over) if unset. */
   open?: { floor: number; wall: number };
+  /**
+   * The section's half-widths at the chine, the boot top and the sheer, as shares of the
+   * half-beam ([0.85, 1, 0.97], widest at the waterline, if unset). A flared hull widens to its
+   * sheer ([0.78, 0.92, 1]).
+   */
+  beam?: [chine: number, boot: number, sheer: number];
+  /** How high the bottom paint reaches, m above the hull's bottom (the waterline if unset). */
+  boot?: number;
+  /** A raked stem: the drawn bow's foot runs from just under the sheer at the bow back to the keel `rake` m aft. */
+  rake?: number;
+  /** Sections from bow to stern (9 if unset). */
+  stations?: number;
+  /** How far the drawn keel rises from amidships to the transom, m (a little rocker). */
+  rocker?: number;
+  /** The V at the transom, easing from `dead` amidships (constant if unset). */
+  deadAft?: number;
+  /** The drawn sheer's height at the transom, m, in place of the spec's depth. */
+  sheer?: number;
+  /** The color of the faces from the chine up to the boot top (by the boat's style if unset). */
+  lower?: Color;
 }
 
 /**
@@ -51,24 +70,41 @@ interface HullOptions {
 function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
   const shape = hullShape(spec);
   const waterline = spec.draft + 0.06;
+  const [bc, bw, bs] = o.beam ?? [0.85, 1, 0.97];
+  const lines = (z: number) => {
+    const hb = Math.max(0.04, shape.halfBeam(z));
+    const top = sheerAt(o.sheer === undefined ? spec : { ...spec, depth: o.sheer }, shape, z, o.rise);
+    const lift = o.rocker ? o.rocker * Math.max(0, (2 * z - shape.bow - shape.stern) / (shape.stern - shape.bow)) : 0;
+    const yb = o.rake ? Math.max(shape.bottom(z) + lift, (top - 0.08) * (1 - (z - shape.bow) / o.rake)) : shape.bottom(z);
+    const aft = o.deadAft === undefined ? 0 : Math.max(0, (2 * z - shape.bow - shape.stern) / (shape.stern - shape.bow));
+    const chine = Math.min(top - 0.08, yb + (o.dead + ((o.deadAft ?? o.dead) - o.dead) * aft) * hb);
+    const water = Math.min(top - 0.05, Math.max(chine + 0.02, o.boot ?? waterline));
+    return { hb, top, yb, chine, water };
+  };
+  /** The hull's outer half-width at a height, m, at z. */
+  const side = (z: number, y: number) => {
+    const { hb, top, yb, chine, water } = lines(z);
+    if (y <= yb) return 0;
+    if (y < chine) return (bc * hb * (y - yb)) / Math.max(0.01, chine - yb);
+    if (y < water) return bc * hb + ((bw - bc) * hb * (y - chine)) / Math.max(0.01, water - chine);
+    return bw * hb + ((bs - bw) * hb * Math.min(1, (y - water) / Math.max(0.01, top - water)));
+  };
   const ring = (z: number): Vec3[] => {
-    const hb = Math.max(0.04, shape.halfBeam(z)),
-      yb = shape.bottom(z);
-    const top = sheerAt(spec, shape, z, o.rise);
-    const chine = yb + o.dead * hb;
-    const water = Math.min(top - 0.05, Math.max(chine + 0.02, waterline));
+    const { hb, top, yb, chine, water } = lines(z);
     const right: Vec3[] = [
-      [0.85 * hb, chine, z],
-      [hb, water, z],
-      [0.97 * hb, top, z],
+      [bc * hb, chine, z],
+      [bw * hb, water, z],
+      [bs * hb, top, z],
     ];
     const left = right.map(([x, y]): Vec3 => [-x, y, z]).reverse();
     if (!o.open) return [[0, yb, z], ...right, [0, top + 0.04, z], ...left];
     const w = Math.min(o.open.wall, hb * 0.5);
     const floor = Math.max(chine + 0.03, Math.min(o.open.floor, top - 0.1));
-    return [[0, yb, z], ...right, [0.97 * hb - w, top, z], [0.97 * hb - w, floor, z], [-(0.97 * hb - w), floor, z], [-(0.97 * hb - w), top, z], ...left];
+    // A flared hull is narrower low down: the floor stops inside its sides at its height.
+    const fx = o.beam ? Math.min(bs * hb - w, side(z, floor) - 0.03) : bs * hb - w;
+    return [[0, yb, z], ...right, [bs * hb - w, top, z], [fx, floor, z], [-fx, floor, z], [-(bs * hb - w), top, z], ...left];
   };
-  const rings = stations(shape, 9).map(ring);
+  const rings = stations(shape, o.stations ?? 9).map(ring);
   const n = rings[0].length;
   // Sides, counted from the keel round the right side: the bottom, the boot top, the topsides,
   // then the deck (or the cockpit's walls and floor), and back down the left.
@@ -76,18 +112,44 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
     const mirrored = Math.min(side, n - 1 - side);
     if (mirrored === 0) return o.bottom;
     // A sporty boat's lower hull in its trim color; a cruising boat's a shade of its topsides.
+    if (mirrored === 1 && o.lower !== undefined) return o.lower;
     if (mirrored === 1) return spec.style === 'speedboat' ? o.topsides : spec.style === 'runabout' || spec.style === 'jetski' ? spec.trim : shade(o.topsides, -0.06);
     if (mirrored === 2) return o.topsides;
     return o.deck;
   };
-  m.tube(rings, paint, { caps: !o.open });
+  // The boot line is level: where the raked bow lifts the bottom's faces above it, they're topsides.
+  const level = (segment: number, side: number, color: Color) => {
+    if (o.boot === undefined || color === o.topsides || segment < 0 || segment >= rings.length - 1) return color;
+    const q = [rings[segment][side], rings[segment + 1][side], rings[segment + 1][(side + 1) % n], rings[segment][(side + 1) % n]];
+    return q.reduce((t, p) => t + p[1], 0) / 4 > o.boot + 0.03 ? o.topsides : color;
+  };
+  // A closed hull with a boot line has its transom painted to it: the bottom paint below, the
+  // topsides above (and its tiny bow end in the topsides).
+  const split = !o.open && o.boot !== undefined;
+  m.tube(rings, (segment, side) => level(segment, side, paint(segment, side)), { caps: !o.open && !split });
+  if (split) {
+    // Facing along +z (aft) or -z (forward), whichever way round the points come.
+    const facing = (pts: Vec3[], aft: boolean) => {
+      const area = pts.reduce((t, p, i) => t + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0);
+      return area > 0 === aft ? pts : pts.slice().reverse();
+    };
+    const t = rings[rings.length - 1];
+    m.polygon(facing([t[0], t[1], t[2], t[6], t[7]], true), o.bottom);
+    m.polygon(facing([t[2], t[3], t[4], t[5], t[6]], true), o.topsides);
+    m.polygon(facing(rings[0], false), o.topsides);
+  }
   if (o.open) {
     // Close the narrow stem between the sides of the open hull.
     const bow = rings[0];
     m.polygon([bow[10], bow[9], bow[8], bow[3], bow[2], bow[1], bow[0]], o.topsides);
     // The transom: the solid part below the cockpit floor, and the two walls above it.
     const r = rings[rings.length - 1];
-    m.polygon([r[0], r[1], r[2], r[5], r[6], r[9], r[10]], o.topsides);
+    // With a boot line, the bottom paint carries across the transom up to it.
+    if (o.boot === undefined) m.polygon([r[0], r[1], r[2], r[5], r[6], r[9], r[10]], o.topsides);
+    else {
+      m.polygon([r[0], r[1], r[2], r[9], r[10]], o.bottom);
+      m.polygon([r[2], r[5], r[6], r[9]], o.topsides);
+    }
     m.polygon([r[2], r[3], r[4], r[5]], o.topsides);
     m.polygon([r[6], r[7], r[8], r[9]], o.topsides);
     // A rub rail round the gunwale.
@@ -95,10 +157,10 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
       for (const k of [3, 8]) {
         const a = rings[i - 1][k],
           b = rings[i][k];
-        m.cylinder([a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.035, 0.035, 4, o.bottom === antifouling ? steel : shade(o.topsides, -0.1));
+        m.cylinder([a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.035, 0.035, 3, shade(o.topsides, -0.1));
       }
   }
-  return shape;
+  return Object.assign(shape, { side });
 }
 
 /** Double-sided flat panel (a sail, a windshield). */
@@ -113,61 +175,135 @@ function panel(m: MeshData, points: Vec3[], color: Color | typeof glass) {
 }
 
 /** Red and green sidelights forward, white at the stern (and a masthead light if given). */
-function navLights(spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: number, mast?: Vec3) {
+function navLights(spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: number, mast?: Vec3, sheer = spec.depth) {
   const lamps = new MeshData();
   const z = shape.bow + spec.length * 0.12;
   const hb = shape.halfBeam(z);
-  const y = sheerAt(spec, shape, z, rise) + 0.05;
+  const y = sheerAt({ ...spec, depth: sheer }, shape, z, rise) + 0.05;
   lamps.box(-hb - 0.01, y, z, 0.05, 0.06, 0.1, navRed);
   lamps.box(hb + 0.01, y, z, 0.05, 0.06, 0.1, navGreen);
-  lamps.box(0, spec.depth + 0.12, shape.stern + 0.01, 0.1, 0.06, 0.04, navWhite);
+  lamps.box(0, sheer + 0.12, shape.stern + 0.01, 0.1, 0.06, 0.04, navWhite);
   if (mast) lamps.box(mast[0], mast[1], mast[2], 0.08, 0.08, 0.08, navWhite);
   return lamps;
 }
 
+/**
+ * The bowrider (and the Sea Pickle, the same boat armed): a deep-V hull flaring out to a rub
+ * rail at the sheer, its stem raked, the bottom paint up to half its depth; a framed wraparound
+ * windshield with a walk-through, consoles behind it, seats, and the outboard on the transom.
+ * The Sea Pickle's foredeck is closed over for its gun, and its seats are grey.
+ */
 function bowrider(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const floor = 0.45;
-  const shape = hull(m, spec, { rise: 0.12, dead: 0.26, bottom: spec.trim, topsides: spec.paint, deck: 0x9aa3a8, open: { floor, wall: 0.09 } });
-  const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.09;
-  // The split windshield and its two consoles: the helm on the right with the wheel and a
-  // throttle, the passenger's on the left.
-  const wz = -0.35;
-  for (const side of [-1, 1]) {
-    const inner = 0.16 * side,
-      outer = (hb(wz) - 0.02) * side;
-    const lo = spec.depth + 0.02,
-      hi = spec.height;
-    panel(m, [[inner, lo, wz], [outer, lo, wz], [outer * 0.94, hi, wz + 0.35], [inner, hi, wz + 0.3]], glass);
-    m.box(side * 0.58, floor + 0.3, wz + 0.2, 0.62, 0.6, 0.5, shade(spec.paint, -0.05), [1, 0.85]);
+  const armed = Boolean(spec.turret);
+  // The bowrider's sheer dips a little toward the bow, its tip a point just under the deck;
+  // the Sea Pickle's rises to a higher, closed bow.
+  const floor = 0.45,
+    rise = armed ? 0.1 : -0.06;
+  const seat = armed ? 0x5d6062 : cushion,
+    accent = armed ? 0x3f4244 : spec.trim;
+  const shape = hull(m, spec, {
+    rise,
+    dead: 0.38,
+    bottom: spec.trim,
+    topsides: spec.paint,
+    deck: armed ? shade(spec.paint, -0.04) : 0xeeece6,
+    open: { floor, wall: 0.09 },
+    beam: armed ? [0.74, 0.9, 0.99] : [0.8, 0.93, 0.99],
+    boot: spec.depth * (armed ? 0.45 : 0.5),
+    rake: 0.75,
+    stations: 11,
+    rocker: 0.08,
+  });
+  const hb = (z: number) => shape.halfBeam(z) - 0.09;
+  const deckAt = (z: number) => sheerAt(spec, shape, z, rise);
+  // The windshield: a walk-through pane in the middle, a pane each side of it raked back 45°,
+  // and side panes wrapping back along the gunwales, all in black frames.
+  const w0 = -1.75,
+    top = spec.height - 0.03;
+  const base = (x: number): Vec3 => {
+    // Its foot follows the deck round, from the middle forward to the sides further aft.
+    const z = w0 + 0.5 * Math.abs(x) ** 2;
+    return [x * 0.91, deckAt(z) + 0.02, z];
+  };
+  const crown = (x: number): Vec3 => [x * 0.78, top - 0.06 * Math.abs(x), -1.05 + 0.22 * Math.abs(x) ** 2];
+  const frame = (a: Vec3, b: Vec3) => m.cylinder(a, b, 0.022, 0.022, 3, black);
+  const xs = [-1, -0.62, -0.24, 0.24, 0.62, 1];
+  for (let i = 1; i < xs.length; i++) {
+    const [x0, x1] = [xs[i - 1], xs[i]];
+    // The Sea Pickle's screen is two halves, open in the middle for the gunner's view.
+    if (armed && x0 === -0.24) continue;
+    panel(m, [base(x0), base(x1), crown(x1), crown(x0)], glass);
+    frame(crown(x0), crown(x1));
+    frame(base(x0), crown(x0));
   }
-  // The wheel, tilted back toward the skipper, and the throttle lever beside it.
-  m.cylinder([0.55, 1.0, -0.02], [0.55, 1.08, 0.05], 0.18, 0.18, 8, black);
-  m.cylinder([0.8, 0.95, 0.0], [0.8, 1.15, 0.08], 0.025, 0.02, 4, steel);
-  // Seats: two at the consoles, a bench across the stern, and cushions round the open bow.
   for (const side of [-1, 1]) {
-    m.box(side * 0.55, floor + 0.17, 0.6, 0.5, 0.34, 0.46, cushion);
-    m.box(side * 0.55, floor + 0.55, 0.86, 0.5, 0.42, 0.1, cushion);
+    const x = side;
+    frame(base(-x), crown(-x));
+    // The side pane back along the gunwale, its top dropping to a slanted rear edge.
+    const zb = -0.05,
+      back: Vec3 = [side * (hb(zb) + 0.03), deckAt(zb) + 0.02, zb],
+      high: Vec3 = [side * (hb(zb) - 0.12), top - 0.24, zb - 0.2];
+    panel(m, [base(x), crown(x), high, back], glass);
+    frame(crown(x), high);
+    frame(high, back);
   }
-  const back = shape.stern - 0.45;
-  m.box(0, floor + 0.17, back, hb(back) * 2 - 0.05, 0.34, 0.55, cushion);
-  m.box(0, floor + 0.5, back + 0.3, hb(back) * 2 - 0.05, 0.36, 0.1, cushion);
-  for (const z of [-1.95, -1.4])
-    for (const side of [-1, 1]) m.box(side * (hb(z) - 0.2), floor + 0.17, z, 0.36, 0.34, 0.5, cushion);
+  // Consoles behind it: the helm on the right with the wheel and a throttle, the passenger's on the left.
+  for (const side of [-1, 1]) m.box(side * 0.6, floor + 0.32, -0.62, 0.66, 0.64, 0.75, shade(spec.paint, -0.05), [1, 0.85]);
+  m.cylinder([0.55, 1.0, -0.2], [0.55, 1.08, -0.12], 0.18, 0.18, 8, black);
+  m.cylinder([0.85, 0.97, -0.25], [0.85, 1.15, -0.17], 0.025, 0.02, 4, steel);
+  // Seats: two bucket seats at the consoles, a bench across the stern, and (on the bowrider)
+  // cushions round the open bow.
+  for (const side of [-1, 1]) {
+    m.box(side * 0.55, floor + 0.2, 0.6, 0.52, 0.36, 0.5, seat);
+    m.box(side * 0.55, floor + 0.62, 0.88, 0.52, 0.5, 0.12, seat, [0.85, 1]);
+    m.box(side * 0.55, floor + 0.05, 0.6, 0.3, 0.12, 0.3, shade(spec.paint, -0.1));
+  }
+  const back = shape.stern - 0.5;
+  m.box(0, floor + 0.2, back, hb(back) * 2 - 0.05, 0.36, 0.6, seat);
+  m.box(0, floor + 0.55, back + 0.32, hb(back) * 2 - 0.05, 0.42, 0.12, seat);
+  m.box(0, floor + 0.36, back - 0.29, hb(back) * 2 - 0.1, 0.05, 0.02, accent);
+  if (armed) {
+    // The foredeck closed over from the bow back to the windshield, with grab rails.
+    deckLid(m, spec, shape, rise, shape.bow, w0 + 0.05, 0.05, spec.paint);
+    for (const side of [-1, 1])
+      for (const z of [-2.9, -2.0]) {
+        const x = side * (shape.halfBeam(z) - 0.2);
+        m.cylinder([x, deckAt(z) + 0.02, z - 0.2], [x, deckAt(z) + 0.1, z - 0.15], 0.018, 0.018, 4, black);
+        m.cylinder([x, deckAt(z) + 0.1, z - 0.15], [x, deckAt(z) + 0.1, z + 0.15], 0.018, 0.018, 4, black);
+        m.cylinder([x, deckAt(z) + 0.1, z + 0.15], [x, deckAt(z) + 0.02, z + 0.2], 0.018, 0.018, 4, black);
+      }
+  } else {
+    // Inside the hull's sides at the cushions' foot, which narrow toward the bow.
+    for (const z of [-2.45, -1.95])
+      for (const side of [-1, 1]) {
+        const inner = Math.min(shape.side(z - 0.26, floor + 0.02), shape.side(z + 0.26, floor + 0.02)) - 0.04;
+        m.box(side * (inner - 0.2), floor + 0.2, z, 0.4, 0.36, 0.52, seat);
+        m.box(side * (Math.min(hb(z - 0.26), shape.side(z - 0.26, floor + 0.38)) - 0.06), floor + 0.48, z, 0.08, 0.3, 0.52, seat);
+      }
+    // Steel bow cleats and grab rails on the gunwales.
+    for (const side of [-1, 1]) {
+      const z = -2.7,
+        x = side * (shape.halfBeam(z) - 0.06);
+      m.cylinder([x, deckAt(z) + 0.02, z - 0.2], [x, deckAt(z) + 0.08, z], 0.015, 0.015, 4, steel);
+      m.cylinder([x, deckAt(z) + 0.08, z], [x, deckAt(z) + 0.02, z + 0.2], 0.015, 0.015, 4, steel);
+    }
+  }
   // The outboard: its cowling on the transom, the leg down into the water, the cavitation
   // plate and the propeller's hub.
-  const tz = shape.stern + 0.32;
-  m.box(0, spec.depth + 0.05, tz, 0.48, 0.6, 0.62, black, [0.9, 0.85]);
-  m.box(0, spec.depth + 0.38, tz, 0.4, 0.08, 0.5, spec.trim, [0.8, 0.8]);
-  m.box(0, (spec.depth - 0.25 - spec.keel) / 2, tz + 0.05, 0.12, spec.depth - 0.25 + spec.keel, 0.3, 0x2a2c2f);
+  const tz = shape.stern + 0.3;
+  const cowl = armed ? 0.62 : 0.5;
+  m.box(0, spec.depth - 0.08, tz, cowl, 0.6, 0.66, black, [0.82, 0.8]);
+  m.box(0, spec.depth - 0.6, tz - 0.04, 0.3, 0.44, 0.5, 0x2a2c2f, [0.85, 0.75]);
+  m.box(0, (spec.depth - 0.8 - spec.keel) / 2, tz + 0.02, 0.13, spec.depth - 0.8 + spec.keel, 0.32, 0x2a2c2f);
   m.box(0, 0.05, tz, 0.36, 0.03, 0.45, 0x2a2c2f);
   m.cylinder([0, -spec.keel + 0.12, tz - 0.12], [0, -spec.keel + 0.12, tz + 0.25], 0.07, 0.05, 6, steel);
   return {
     body: m,
     wheel: new MeshData(),
     wheels: [],
-    lamps: navLights(spec, shape, 0.12),
-    seat: [0.55, floor + 0.36, 0.6],
+    lamps: navLights(spec, shape, rise),
+    seat: [0.55, floor + 0.38, 0.6],
     ...(spec.turret ? { turret: deckGun(spec.turret) } : {}),
   };
 }
@@ -212,22 +348,26 @@ function deckLid(m: MeshData, spec: BoatSpec, shape: ReturnType<typeof hullShape
  */
 function speedboat(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
+  // A low, pointed nose: the sheer drops toward the stem, the crowned foredeck climbing aft
+  // from it; the sides flare out to a sharp sheer over a narrower deep V.
   const floor = 0.5,
-    rise = 0.12;
+    rise = -0.3;
   const white = spec.trim;
-  const shape = hull(m, spec, { rise, dead: 0.3, bottom: white, topsides: spec.paint, deck: 0xe6e1d5, open: { floor, wall: 0.1 } });
+  const shape = hull(m, spec, { rise, dead: 0.34, deadAft: 0.2, beam: [0.74, 0.92, 1], bottom: white, topsides: spec.paint, deck: 0xe6e1d5, open: { floor, wall: 0.1 }, stations: 12 });
   const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.1;
   const deckAt = (z: number) => sheerAt(spec, shape, z, rise);
   // The cockpit: the skipper's seat under the eye, the windshield ahead of it.
   const [ex, , ez] = spec.eye;
-  const wz = ez - 0.85;
+  const wz = ez - 0.85,
+    // The windshield's foot, well forward of the dash.
+    w0 = -1.35;
   // The long foredeck from the bow back to the windshield, a white stripe down its middle, and
   // a white band along each side above the waterline.
-  deckLid(m, spec, shape, rise, shape.bow, wz, 0.1, spec.paint);
+  deckLid(m, spec, shape, rise, shape.bow, w0 + 0.05, 0.1, spec.paint);
   const s0 = shape.bow + 1.2;
   for (let k = 0; k < 8; k++) {
-    const z0 = s0 + ((wz - 0.3 - s0) * k) / 8,
-      z1 = s0 + ((wz - 0.3 - s0) * (k + 1)) / 8;
+    const z0 = s0 + ((w0 - 0.3 - s0) * k) / 8,
+      z1 = s0 + ((w0 - 0.3 - s0) * (k + 1)) / 8;
     const y = (z: number) => deckAt(z) + 0.01 + 0.1 * Math.min(1, shape.halfBeam(z) / (spec.width / 2));
     m.box(0, (y(z0) + y(z1)) / 2 + 0.005, (z0 + z1) / 2, 0.3, 0.02, z1 - z0, white);
   }
@@ -236,17 +376,19 @@ function speedboat(spec: BoatSpec): VehicleModel {
     for (const side of [-1, 1]) {
       if (shape.halfBeam(zs[i - 1]) < 0.35) continue;
       const y = spec.draft + 0.3;
-      m.cylinder([side * (shape.halfBeam(zs[i - 1]) + 0.005), y, zs[i - 1]], [side * (shape.halfBeam(zs[i]) + 0.005), y, zs[i]], 0.05, 0.05, 4, white);
+      m.cylinder([side * (shape.side(zs[i - 1], y) + 0.005), y, zs[i - 1]], [side * (shape.side(zs[i], y) + 0.005), y, zs[i]], 0.05, 0.05, 4, white);
     }
-  // The low wraparound windshield: a middle pane and a pane each side, swept back.
-  const lo = deckAt(wz) + 0.06,
-    hi = spec.height;
-  const w0 = hb(wz) + 0.06;
-  panel(m, [[-0.6, lo, wz - 0.15], [0.6, lo, wz - 0.15], [0.55, hi, wz + 0.12], [-0.55, hi, wz + 0.12]], glass);
-  for (const side of [-1, 1])
-    panel(m, side > 0 ? [[0.6, lo, wz - 0.15], [w0, lo, wz + 0.4], [w0 - 0.05, hi - 0.08, wz + 0.55], [0.55, hi, wz + 0.12]] : [[-w0, lo, wz + 0.4], [-0.6, lo, wz - 0.15], [-0.55, hi, wz + 0.12], [-(w0 - 0.05), hi - 0.08, wz + 0.55]], glass);
+  // The wraparound windshield: rounded at the front, sweeping back and down to the gunwales.
+  const hi = spec.height - 0.02;
+  const base = (x: number): Vec3 => {
+    const z = w0 + 1.8 * x * x;
+    return [x * hb(z), deckAt(z) + 0.06, z];
+  };
+  const crown = (x: number): Vec3 => [x * 0.85, hi - 0.1 * x * x, w0 + 0.5 + 1.25 * x * x];
+  const xs = [-1, -0.7, -0.4, -0.13, 0.13, 0.4, 0.7, 1];
+  for (let i = 1; i < xs.length; i++) panel(m, [base(xs[i - 1]), base(xs[i]), crown(xs[i]), crown(xs[i - 1])], glass);
   // The dash under it, the wheel before the skipper on the right, and the two throttles.
-  m.box(0, deckAt(wz) - 0.15, wz + 0.2, hb(wz) * 2, 0.34, 0.4, 0x2a2c30, [1, 0.8]);
+  m.box(0, deckAt(wz) - 0.15, (w0 + wz + 0.4) / 2, hb(wz) * 2, 0.34, wz + 0.4 - w0, 0x2a2c30, [1, 0.9]);
   m.cylinder([ex, 1.18, wz + 0.42], [ex, 1.26, wz + 0.5], 0.18, 0.18, 8, black);
   for (const dx of [0.3, 0.4]) m.cylinder([ex + dx, 1.08, ez - 0.45], [ex + dx, 1.28, ez - 0.38], 0.02, 0.018, 4, steel);
   // Two bolster seats, and the bench behind them across the cockpit.
@@ -265,12 +407,12 @@ function speedboat(spec: BoatSpec): VehicleModel {
   m.box(0, top + 0.07, h0 + hatch / 2, 0.9, 0.14, hatch - 0.4, spec.paint, [0.8, 0.9]);
   for (const side of [-1, 1])
     for (let k = 0; k < 5; k++) m.box(side * 0.75, top + 0.005, h0 + 0.5 + k * 0.32, 0.4, 0.02, 0.08, 0x1d1f22);
-  // The two sterndrives under the transom, and a pair of chrome exhaust tips each side of it.
+  // The two sterndrives close together under the transom, and a pair of chrome exhaust tips each side.
   const tz = shape.stern + 0.24;
   for (const side of [-1, 1]) {
-    const x = side * 0.5;
+    const x = side * 0.3;
     m.box(x, (0.3 - spec.keel) / 2, tz, 0.15, 0.3 + spec.keel, 0.38, 0x2a2c2f, [0.9, 0.8]);
-    m.box(x, 0.08, tz + 0.03, 0.42, 0.03, 0.45, 0x2a2c2f);
+    m.box(x, 0.08, tz + 0.03, 0.3, 0.03, 0.45, 0x2a2c2f);
     m.cylinder([x, -spec.keel + 0.12, tz - 0.12], [x, -spec.keel + 0.12, tz + 0.3], 0.09, 0.06, 6, steel);
     for (const dx of [0.72, 0.95]) m.cylinder([side * dx, spec.draft + 0.15, shape.stern - 0.02], [side * dx, spec.draft + 0.15, shape.stern + 0.1], 0.08, 0.08, 6, steel);
   }
@@ -283,61 +425,118 @@ function speedboat(spec: BoatSpec): VehicleModel {
   };
 }
 
+/**
+ * The jet ski: a black hull, widest at its bumper about half a meter up, a pointed nose and a
+ * low platform aft; on it a narrower body in the paint, rising at the front into the hood under
+ * a smoked visor, the bars on a riser behind it, and the long saddle stepping up toward the back.
+ */
 function jetski(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const shape = hull(m, spec, { rise: 0.12, dead: 0.31, bottom: spec.trim, topsides: spec.paint, deck: shade(spec.paint, -0.12) });
-  // The hood over the engine at the front, and its windscreen-like nose.
-  m.tube([section(-1.74, 0.78, 0.88, 0.14), section(-0.84, 0.73, 1.06, 0.44, 0.29), section(-0.41, 0.73, 0.91, 0.28, 0.19)], spec.paint);
-  m.tube([section(-1.18, 0.96, 1, 0.14), section(-0.67, 1, 1.14, 0.26, 0.19)], black);
-  // The long saddle, astride, in two tones.
-  m.box(0, spec.depth + 0.07, 0.35, 0.46, 0.2, 1.3, black, [0.92, 0.95]);
-  m.box(0, spec.depth + 0.17, 0.35, 0.36, 0.06, 1.2, 0x3a3d42);
-  // The handlebars on a column, and the jet nozzle out the back.
-  const bars = 1.12;
-  m.cylinder([0, spec.depth + 0.25, -0.55], [0, bars - 0.03, -0.42], 0.05, 0.04, 5, black);
-  m.cylinder([-0.36, bars, -0.4], [0.36, bars, -0.4], 0.025, 0.025, 5, black);
-  for (const side of [-1, 1]) m.cylinder([side * 0.36, bars, -0.4], [side * 0.44, bars, -0.4], 0.04, 0.04, 6, 0x4a4d52);
-  m.cylinder([0, 0.12, shape.stern - 0.1], [0, 0.12, shape.stern + 0.15], 0.09, 0.07, 6, 0x2a2c2f);
-  // A stripe down each side.
-  for (const side of [-1, 1]) m.box(side * (shape.halfBeam(0.2) + 0.005), spec.depth - 0.12, 0.2, 0.01, 0.08, 1.8, spec.trim);
+  const dark = shade(spec.trim, 0.05),
+    sheer = 0.55;
+  const shape = hull(m, spec, { rise: -0.04, dead: 0.31, beam: [0.8, 1, 0.94], boot: 0.4, sheer, stations: 11, bottom: spec.trim, topsides: dark, deck: dark });
+  // The body over the hull: the hood forward, under the saddle aft.
+  const base = sheer - 0.02;
+  m.tube(
+    [
+      section(-2.0, base, sheer + 0.05, 0.1, 0.06),
+      section(-1.65, base, 0.76, 0.42, 0.22),
+      section(-1.15, base, 0.88, 0.5, 0.28),
+      section(-0.8, base, 0.98, 0.5, 0.24),
+      section(-0.5, base, 0.74, 0.5, 0.34),
+      section(0.5, base, 0.72, 0.5, 0.34),
+      section(0.75, base, 0.62, 0.46, 0.3),
+    ],
+    spec.paint,
+  );
+  // The smoked visor standing off the hood.
+  panel(m, [[-0.18, 0.8, -1.63], [0.18, 0.8, -1.63], [0.12, 1.03, -1.06], [-0.12, 1.03, -1.06]], glass);
+  for (const side of [-1, 1]) panel(m, [[side * 0.18, 0.8, -1.63], [side * 0.12, 1.03, -1.06], [side * 0.3, 0.87, -1.06], [side * 0.3, 0.74, -1.55]], glass);
+  // The saddle, stepping up to the passenger's seat.
+  m.tube(
+    [
+      section(-0.55, 0.68, 0.76, 0.2, 0.14),
+      section(-0.3, 0.68, 0.82, 0.26, 0.2),
+      section(0.3, 0.68, 0.86, 0.27, 0.21),
+      section(0.45, 0.68, 0.93, 0.26, 0.2),
+      section(0.68, 0.6, 0.93, 0.25, 0.19),
+      section(0.8, 0.6, 0.76, 0.2, 0.12),
+    ],
+    black,
+  );
+  // The bars on their riser, behind the visor, and the jet nozzle out the back.
+  const bars = 1.04;
+  m.cylinder([0, 0.88, -0.86], [0, bars + 0.03, -0.66], 0.05, 0.04, 5, black);
+  m.box(0, bars + 0.05, -0.64, 0.12, 0.08, 0.16, black);
+  m.cylinder([-0.36, bars, -0.64], [0.36, bars, -0.64], 0.025, 0.025, 5, black);
+  for (const side of [-1, 1]) m.cylinder([side * 0.34, bars, -0.64], [side * 0.46, bars, -0.64], 0.04, 0.04, 6, 0x4a4d52);
+  m.cylinder([0, 0.3, shape.stern - 0.1], [0, 0.3, shape.stern + 0.15], 0.11, 0.09, 6, 0x2a2c2f);
   return {
     body: m,
     wheel: new MeshData(),
     wheels: [],
-    lamps: navLights(spec, shape, 0.12),
-    seat: [0, spec.depth + 0.2, 0.15],
+    lamps: navLights(spec, shape, -0.04, undefined, sheer),
+    seat: [0, 0.86, 0.15],
   };
 }
 
+/**
+ * The sloop: a cream hull all the way down, a navy cove stripe under its sheer, a grey fin keel
+ * and rudder; a low cabin trunk with ports, the cockpit aft with a wheel; the mast held up by a
+ * forestay, a backstay and cap shrouds to the sheer over spreaders, and the lifelines round it.
+ */
 function sloop(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
   const rise = 0.18;
-  const shape = hull(m, spec, { rise, dead: 0.21, bottom: antifouling, topsides: spec.paint, deck: nonSkid });
+  const keelGrey = 0x8e9399;
+  const shape = hull(m, spec, { rise, dead: 0.21, bottom: shade(spec.paint, -0.05), lower: shade(spec.paint, -0.03), topsides: spec.paint, deck: nonSkid });
   const rig = spec.sail!;
   const deckAt = (z: number) => sheerAt(spec, shape, z, rise) + 0.04;
+  // The cove stripe, a hand below the sheer: a band standing just off each side.
+  const zs = stations(shape, 9);
+  for (let i = 2; i < zs.length; i++)
+    for (const side of [-1, 1]) {
+      const at = (z: number, dy: number): Vec3 => {
+        const y = sheerAt(spec, shape, z, rise) - 0.13 + dy;
+        return [side * (shape.side(z, y) + 0.015), y, z];
+      };
+      const band = [at(zs[i - 1], -0.035), at(zs[i], -0.035), at(zs[i], 0.035), at(zs[i - 1], 0.035)];
+      m.polygon(side > 0 ? band.reverse() : band, spec.trim);
+    }
   // The cabin trunk, its ports, and the companionway into it.
   const cz = -0.45;
   m.box(0, deckAt(cz) + 0.22, cz, 1.7, 0.44, 2.2, spec.paint, [0.85, 0.9]);
   for (const side of [-1, 1]) m.box(side * 0.79, deckAt(cz) + 0.26, cz, 0.02, 0.12, 1.3, 0x22313b);
   m.box(0, deckAt(cz) + 0.45, cz - 0.4, 0.9, 0.04, 0.9, shade(spec.paint, -0.06));
-  // The cockpit well, with benches either side, and the tiller.
+  // The cockpit well, with benches either side, and the wheel on its pedestal.
   const ck0 = 0.9,
     ck1 = shape.stern - 0.35;
   m.box(0, deckAt(ck0) + 0.006, (ck0 + ck1) / 2, 1.2, 0.012, ck1 - ck0, 0x8c8a82);
   for (const side of [-1, 1]) m.box(side * 0.55, deckAt(ck0) + 0.03, (ck0 + ck1) / 2, 0.36, 0.06, ck1 - ck0, teak);
-  const rz = shape.stern - 0.45;
-  m.cylinder([0, deckAt(rz) + 0.1, rz], [0, deckAt(rz) + 0.3, rz - 1.0], 0.03, 0.025, 5, teak);
-  // The keel fin with its bulb, and the rudder under the stern.
-  m.box(0, -spec.keel / 2 + 0.05, -0.15, 0.14, spec.keel + 0.1, 1.15, antifouling, [1, 0.75]);
-  m.blob(0, -spec.keel + 0.08, -0.1, 0.16, 0.12, 0.6, 0x3a3f45);
-  m.box(0, -0.25, rz, 0.06, 0.75, 0.4, antifouling, [1, 0.8]);
+  const rz = shape.stern - 0.45,
+    wz = 1.75;
+  m.cylinder([0, deckAt(ck0), wz], [0, deckAt(ck0) + 0.75, wz], 0.06, 0.05, 5, steel);
+  const hub: Vec3 = [0, deckAt(ck0) + 0.8, wz];
+  const rim = (k: number): Vec3 => [hub[0] + 0.36 * Math.cos((k * Math.PI) / 4), hub[1] + 0.36 * Math.sin((k * Math.PI) / 4), wz];
+  for (let k = 0; k < 8; k++) m.cylinder(rim(k), rim(k + 1), 0.02, 0.02, 3, 0x6b6f74);
+  for (const k of [0, 2]) m.cylinder(rim(k), rim(k + 4), 0.012, 0.012, 3, 0x6b6f74);
+  // The keel fin, tapering down, and the rudder under the stern.
+  m.box(0, -spec.keel / 2 + 0.05, -0.15, 0.14, spec.keel + 0.1, 1.15, keelGrey, [1, 0.75]);
+  m.blob(0, -spec.keel + 0.08, -0.1, 0.16, 0.12, 0.6, shade(keelGrey, -0.1));
+  m.box(0, -0.25, rz, 0.06, 0.75, 0.4, keelGrey, [1, 0.8]);
   // The mast, the forestay to the bow and the backstay to the stern, and the spreaders.
   const mastFoot: Vec3 = [0, deckAt(rig.mast), rig.mast];
   m.cylinder(mastFoot, [0, rig.top, rig.mast], 0.075, 0.055, 6, 0xd7dade);
   const tack: Vec3 = [0, deckAt(shape.bow + 0.2) + 0.05, shape.bow + 0.2];
   m.cylinder(tack, [0, rig.top - 0.6, rig.mast], 0.012, 0.012, 4, 0x9aa0a6);
   m.cylinder([0, deckAt(shape.stern) + 0.05, shape.stern - 0.05], [0, rig.top - 0.1, rig.mast + 0.03], 0.012, 0.012, 4, 0x9aa0a6);
-  m.box(0, rig.top * 0.55, rig.mast, 1.5, 0.04, 0.05, 0xd7dade);
+  // The cap shrouds from the masthead to the sheer either side, over the spreaders.
+  const chain = shape.halfBeam(rig.mast) - 0.04,
+    foot = deckAt(rig.mast) - 0.04,
+    spread = rig.top * 0.4;
+  for (const side of [-1, 1]) m.cylinder([side * chain, foot, rig.mast + 0.1], [0, rig.top - 0.1, rig.mast], 0.012, 0.012, 3, 0x9aa0a6);
+  const reach = (chain * (rig.top - 0.1 - spread)) / (rig.top - 0.1 - foot);
+  m.box(0, spread, rig.mast, reach * 2, 0.04, 0.05, 0xd7dade);
   // Lifelines round the deck on stanchions.
   for (const side of [-1, 1]) {
     const posts = [-1.8, -0.4, 1.0, 2.3].map((z): Vec3 => [side * (shape.halfBeam(z) - 0.08), deckAt(z), z]);
@@ -370,57 +569,75 @@ function sloop(spec: BoatSpec): VehicleModel {
   };
 }
 
+/**
+ * The flybridge cruiser: a white hull on a charcoal bottom with two long window slots in each
+ * side, a saloon behind a long raked windshield with dark windows all round, the flybridge on
+ * its roof under a hardtop on raked legs carrying the radar dome and an antenna, a rail round
+ * the foredeck, and a teak swim platform across the transom.
+ */
 function cruiser(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const rise = 0.35;
-  const shape = hull(m, spec, { rise, dead: 0.18, bottom: antifouling, topsides: spec.paint, deck: nonSkid });
+  const rise = 0.12;
+  const windows = 0x23272c,
+    bottom = 0x3b3f45;
+  const shape = hull(m, spec, { rise, dead: 0.18, bottom, lower: bottom, boot: 0.7, topsides: spec.paint, deck: nonSkid });
   const deck = spec.depth + 0.04;
-  // The saloon: a long cabin with dark windows all round and a raked windshield.
-  const s0 = -2.9,
-    s1 = 3.3;
-  // Window band in the shell itself, with a swept-back front face.
+  // The saloon: horizontal slices stacked up from the deck, its front raked back from the
+  // foredeck to the roof, the dark window band low in it and the flybridge's deck thick above.
+  const s1 = 3.0;
   const saloon = (h: number, w: number, bow: number): Vec3[] => [
     [-w, deck + h, bow],
     [w, deck + h, bow],
     [w, deck + h, s1],
     [-w, deck + h, s1],
   ];
-  m.tube([saloon(0, 1.7, s0 - 0.48), saloon(0.34, 1.68, s0 - 0.32), saloon(0.92, 1.56, s0 + 0.42), saloon(1.1, 1.56, s0 + 0.5)], (segment, side) =>
-    segment === 1 && side !== 2 ? glass : spec.paint,
+  m.tube([saloon(0, 1.72, -3.4), saloon(0.1, 1.71, -3.25), saloon(0.64, 1.62, -2.3), saloon(1.12, 1.55, -1.6), saloon(1.29, 1.5, -1.35)], (segment, side) =>
+    segment === 1 && side !== 2 ? windows : spec.paint,
   );
-  m.box(0, deck + 0.65, s1 + 0.01, 2.6, 0.7, 0.03, spec.trim);
-  // A hull window band and a foredeck hatch.
-  for (const side of [-1, 1]) m.box(side * (shape.halfBeam(-1) + 0.01), spec.depth - 0.45, -1.0, 0.02, 0.2, 2.4, spec.trim);
+  m.box(0, deck + 0.5, s1 + 0.01, 2.6, 0.9, 0.03, windows);
+  // The hull's two long window slots each side, their ends raked.
+  for (const side of [-1, 1])
+    for (const [z0, z1] of [
+      [-5.0, -3.6],
+      [-3.2, -0.6],
+    ]) {
+      const at = (z: number, y: number): Vec3 => [side * (shape.side(z, y) + 0.04), y, z];
+      panel(m, [at(z0 + 0.25, 1.28), at(z1, 1.28), at(z1 - 0.25, 1.56), at(z0, 1.56)], windows);
+    }
   m.box(0, sheerAt(spec, shape, -4, rise) + 0.08, -4, 0.7, 0.08, 0.7, shade(spec.paint, -0.08));
-  // The flybridge on the saloon's roof: its deck, a helm console, seats and a rail, and the
-  // radar arch over the back of it.
-  const fly = deck + 1.1;
-  m.box(0, fly + 0.05, 0.7, 3.2, 0.1, 4.6, spec.paint);
-  m.box(0.6, fly + 0.45, -0.3, 1.1, 0.7, 0.55, spec.paint, [1, 0.7]);
-  panel(m, [[0.05, fly + 0.8, -0.58], [1.15, fly + 0.8, -0.58], [1.15, fly + 1.1, -0.45], [0.05, fly + 1.1, -0.45]], glass);
-  m.cylinder([0.6, fly + 0.85, -0.05], [0.6, fly + 0.92, 0.02], 0.2, 0.2, 8, black);
+  // The flybridge on the saloon's roof, aft of its middle: a helm console, seats and a rail.
+  const fly = deck + 1.29;
+  m.box(0, fly + 0.04, 1.35, 3.1, 0.08, 4.7, spec.paint);
+  m.box(0.6, fly + 0.25, 0.3, 1.1, 0.42, 0.5, spec.paint, [1, 0.7]);
+  panel(m, [[0.05, fly + 0.46, 0.06], [1.15, fly + 0.46, 0.06], [1.15, fly + 0.62, 0.16], [0.05, fly + 0.62, 0.16]], glass);
+  m.cylinder([0.6, fly + 0.48, 0.55], [0.6, fly + 0.55, 0.62], 0.2, 0.2, 8, black);
   for (const x of [-0.7, 0.6]) {
-    m.box(x, fly + 0.28, 0.95, 0.6, 0.36, 0.55, cushion);
-    m.box(x, fly + 0.66, 1.2, 0.6, 0.45, 0.1, cushion);
+    m.box(x, fly + 0.24, 0.95, 0.6, 0.32, 0.55, cushion);
+    m.box(x, fly + 0.52, 1.2, 0.6, 0.3, 0.1, cushion);
   }
-  m.box(0, fly + 0.25, 2.3, 2.6, 0.32, 0.6, cushion);
-  for (const side of [-1, 1]) m.cylinder([side * 1.55, fly + 0.85, -1.5], [side * 1.55, fly + 0.85, 2.9], 0.025, 0.025, 4, steel);
-  for (const side of [-1, 1]) m.cylinder([side * 1.45, fly + 0.1, 2.75], [side * 1.0, spec.height - 0.15, 2.45], 0.09, 0.07, 5, spec.paint);
-  m.box(0, spec.height - 0.08, 2.45, 2.2, 0.16, 0.4, spec.paint);
-  m.box(0, spec.height + 0.02, 2.2, 0.8, 0.06, 0.25, 0xe8e8e6);
-  // The bow rail, the swim platform across the transom, and a dark boot stripe.
+  m.box(0, fly + 0.25, 2.4, 2.6, 0.32, 0.6, cushion);
+  for (const side of [-1, 1]) m.cylinder([side * 1.45, fly + 0.42, 0.2], [side * 1.45, fly + 0.42, 3.2], 0.025, 0.025, 4, steel);
+  // The hardtop on two raked legs, aft of the helm (the skipper's head stays clear of it), the
+  // radar dome and an antenna on top.
+  const roof = 4.0;
+  m.box(0, roof, 2.45, 2.6, 0.12, 2.3, spec.paint, [0.92, 0.95]);
+  for (const side of [-1, 1]) m.cylinder([side * 1.15, fly + 0.08, 3.6], [side * 1.0, roof - 0.05, 3.1], 0.1, 0.08, 5, spec.paint);
+  m.box(0, roof + 0.1, 2.95, 0.3, 0.1, 0.3, 0xe0e0dd);
+  m.blob(0, roof + 0.33, 2.95, 0.3, 0.2, 0.3, 0xeeeeec);
+  m.cylinder([-0.3, roof + 0.05, 3.2], [-0.3, spec.height, 3.2], 0.025, 0.015, 4, steel);
+  // The rail round the foredeck, inside the sheer, and the swim platform across the transom.
   for (const side of [-1, 1]) {
-    const posts = [-5.6, -4.6, -3.6, -2.6].map((z): Vec3 => [side * (shape.halfBeam(z) - 0.1), sheerAt(spec, shape, z, rise), z]);
-    for (const p of posts) m.cylinder(p, [p[0], p[1] + 0.6, p[2]], 0.02, 0.02, 4, steel);
-    for (let i = 1; i < posts.length; i++) m.cylinder([posts[i - 1][0], posts[i - 1][1] + 0.6, posts[i - 1][2]], [posts[i][0], posts[i][1] + 0.6, posts[i][2]], 0.02, 0.02, 4, steel);
+    const posts = [-6.4, -5.2, -4.0, -2.8, -1.6].map((z): Vec3 => [side * (shape.halfBeam(z) - 0.3), sheerAt(spec, shape, z, rise), z]);
+    for (const p of posts) m.cylinder(p, [p[0], p[1] + 0.32, p[2]], 0.02, 0.02, 4, steel);
+    for (let i = 1; i < posts.length; i++) m.cylinder([posts[i - 1][0], posts[i - 1][1] + 0.32, posts[i - 1][2]], [posts[i][0], posts[i][1] + 0.32, posts[i][2]], 0.02, 0.02, 4, steel);
   }
   m.box(0, spec.draft + 0.15, shape.stern + 0.45, 3.6, 0.12, 0.9, teak);
   return {
     body: m,
     wheel: new MeshData(),
     wheels: [],
-    lamps: navLights(spec, shape, rise, [0, spec.height + 0.1, 2.45]),
-    seat: [0.6, fly + 0.47, 0.95],
+    lamps: navLights(spec, shape, rise, [-0.3, spec.height + 0.04, 3.2]),
+    seat: [0.6, fly + 0.4, 0.95],
   };
 }
 

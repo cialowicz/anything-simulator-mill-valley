@@ -4,23 +4,23 @@
 // propeller and up to the fin, rudder and stabilizer. Three wheels on spring legs. Model frame
 // as for the airplanes: the nose along -z, the origin on the ground under the center of gravity.
 import type { PlaneSpec } from '../../gameplay/vehicles';
-import { MeshData, turn, type Paint, type Vec3 } from '../lowpoly';
+import { MeshData, shade, turn, type Paint, type Vec3 } from '../lowpoly';
 import type { VehicleModel, WheelMount } from './types';
 import { wheelMesh } from './vehicles';
 
 const steel = 0x9aa0a6;
 const dark = 0x2c2f33;
-const glass: Paint = { bottom: 0x1b3443, top: 0x8fb8c8 };
+const glass: Paint = { bottom: 0x2a3a48, top: 0x7d93a3 };
 
-/** A rounded cross-section of the pod at `z`, from `bottom` to `top`, `half` wide. */
+/** A cross-section of the pod at `z`, from `bottom` to `top`, `half` wide: a tub, widest low. */
 function podRing(z: number, bottom: number, top: number, half: number): Vec3[] {
   const h = top - bottom;
   const left: Vec3[] = [
-    [-0.45 * half, bottom, z],
-    [-0.9 * half, bottom + 0.22 * h, z],
-    [-half, bottom + 0.5 * h, z],
-    [-0.88 * half, bottom + 0.82 * h, z],
-    [-0.53 * half, top, z],
+    [-0.55 * half, bottom, z],
+    [-0.94 * half, bottom + 0.18 * h, z],
+    [-half, bottom + 0.4 * h, z],
+    [-0.88 * half, bottom + 0.8 * h, z],
+    [-0.62 * half, top, z],
   ];
   return [...left, ...left.map(([x, y]): Vec3 => [-x, y, z]).reverse()];
 }
@@ -42,76 +42,111 @@ export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
   const f = gyroFrame(spec);
   const y0 = 0.3,
     y1 = spec.height;
-  // The pod: a pointed nose, deepest under the windscreen, open on top over the seats.
+  // The pod (specs/50-vehicle-silhouettes.md#closer-fit): a pointed nose, a tub widest low,
+  // open on top from the windscreen back past both seats.
   const stations: [number, number, number, number][] = [
-    [-1.98, 0.66, 0.76, 0.05],
-    [-1.8, 0.52, 0.94, 0.28],
-    [-1.35, 0.45, 1.06, 0.4],
-    [-0.87, 0.43, 0.89, 0.44],
-    [0, 0.43, 0.88, 0.43],
-    [0.45, 0.47, 1.02, 0.38],
+    [-1.98, 0.64, 0.72, 0.05],
+    [-1.84, 0.57, 0.84, 0.24],
+    [-1.7, 0.54, 0.93, 0.34],
+    [-1.52, 0.51, 1.03, 0.44],
+    [-1.28, 0.48, 1.12, 0.52],
+    [-0.9, 0.47, 1.06, 0.58],
+    [-0.4, 0.48, 0.98, 0.6],
+    [0.1, 0.5, 1.02, 0.56],
+    [0.45, 0.52, 1.1, 0.46],
+    [0.66, 0.56, 1.04, 0.32],
   ];
   m.tube(
     stations.map(([z, b, t, h]) => podRing(z, b, t, h)),
-    (_segment, side) => (side === 1 || side === 8 ? trim : paint),
+    (_segment, side) => (side === 0 || side === 9 ? shade(paint, -0.12) : paint),
     { y0, y1 },
   );
-  // The cockpit's dark floor and seats, seen from above.
-  m.box(0, 0.86, -0.55, 0.62, 0.04, 1.0, dark);
-  m.box(0, 1.08, -0.18, 0.5, 0.42, 0.08, dark);
-  m.box(0, 1.12, 0.32, 0.46, 0.46, 0.08, dark);
+  // The cockpit's dark floor, and two bucket seats, the back one higher.
+  m.box(0, 0.86, -0.4, 0.8, 0.04, 1.3, dark);
+  for (const [z, base, top] of [
+    [-0.18, 0.88, 1.4],
+    [0.3, 0.98, 1.56],
+  ]) {
+    m.box(0, base + 0.06, z - 0.25, 0.48, 0.12, 0.46, dark);
+    m.box(0, (base + top) / 2, z, 0.5, top - base, 0.12, dark, [0.85, 1]);
+    m.box(0, top + 0.05, z + 0.01, 0.26, 0.14, 0.1, dark);
+  }
   // A little panel and the stick.
-  m.box(0, 1.02, -1.18, 0.6, 0.12, 0.18, dark);
-  m.cylinder([0, 0.86, -0.92], [0, 1.18, -0.86], 0.02, 0.02, 4, 0x1a1c1e);
+  m.box(0, 1.0, -1.12, 0.7, 0.12, 0.18, dark);
+  m.cylinder([0, 0.86, -0.82], [0, 1.18, -0.76], 0.02, 0.02, 4, 0x1a1c1e);
   // The windscreen: raked back over the nose.
   const screen: Vec3[] = [
-    [-0.38, 1.04, -1.3],
-    [0.38, 1.04, -1.3],
-    [0.3, 1.55, -0.98],
-    [-0.3, 1.55, -0.98],
+    [-0.46, 1.1, -1.3],
+    [0.46, 1.1, -1.3],
+    [0.3, 1.63, -0.9],
+    [-0.3, 1.63, -0.9],
   ];
   // Both faces, so it shows from the seat too.
-  m.paintedPolygon(screen, glass, 1.04, 1.55);
-  m.paintedPolygon(screen.slice().reverse(), glass, 1.04, 1.55);
-  // The engine behind the seats, its exhaust, and the radiator.
-  m.box(0, 1.2, 0.78, 0.66, 0.58, 0.62, { bottom: dark, top: 0x4a4f55 });
-  m.box(0, 1.5, 1.08, 0.22, 0.22, 0.12, 0x3a3d40);
-  m.cylinder([0.28, 0.98, 0.9], [0.36, 0.86, 1.12], 0.04, 0.04, 5, 0x6a6358);
-  // The mast, from the keel up behind the seats to the rotor head.
+  m.paintedPolygon(screen, glass, 1.1, 1.63);
+  m.paintedPolygon(screen.slice().reverse(), glass, 1.1, 1.63);
+  // The engine behind the seats, its cylinders out to each side, the exhaust and radiator.
+  m.box(0, 1.3, 1.0, 0.44, 0.44, 0.34, { bottom: dark, top: 0x4a4f55 });
+  for (const side of [-1, 1]) m.box(side * 0.27, 1.24, 0.98, 0.12, 0.22, 0.3, 0x5a5f65);
+  m.box(0, 1.08, 0.86, 0.2, 0.36, 0.3, dark);
+  m.cylinder([0.24, 1.08, 1.04], [0.3, 0.92, 1.14], 0.04, 0.04, 5, 0x6a6358);
+  // The mast, from behind the seats up to the rotor head, and the two struts from the pod's
+  // sides that brace it.
   const [hx, hy, hz] = g.hub;
-  m.cylinder([0, 0.6, 0.42], [hx, hy - 0.12, hz + 0.05], 0.07, 0.06, 6, steel);
+  m.cylinder([hx, 0.55, hz], [hx, hy - 0.14, hz], 0.07, 0.06, 6, paint);
+  for (const side of [-1, 1]) m.cylinder([side * 0.36, 0.95, hz - 0.15], [hx, hy - 0.3, hz], 0.04, 0.035, 5, paint);
   m.box(hx, hy - 0.08, hz, 0.16, 0.16, 0.22, dark);
-  // The keel tube: under the propeller, then rising to the tail.
+  // The keel: a square tube back from under the pod, rising a little to the tail so it clears
+  // the runway nose-up (as the physics' hull has it).
   const tail = f.tail;
-  m.cylinder([0, 0.45, 0.2], [0, 0.5, 1.5], 0.06, 0.06, 6, steel);
-  m.cylinder([0, 0.5, 1.5], [0, 0.82, tail + 0.15], 0.06, 0.05, 6, steel);
-  // The fin and rudder, and the stabilizer, from the keel's end.
-  m.polygon(
+  m.tube(
+    [0.5, tail + 0.1].map((z, i): Vec3[] => {
+      const y = i ? 0.72 : 0.46;
+      return [
+        [-0.05, y - 0.05, z],
+        [0.05, y - 0.05, z],
+        [0.05, y + 0.05, z],
+        [-0.05, y + 0.05, z],
+      ];
+    }),
+    paint,
+    { y0, y1 },
+  );
+  // The fin, swept at its leading edge and square at the top, and a wide stabilizer across it.
+  const finRing = (y: number, le: number, te: number, t: number): Vec3[] => [
+    [0, y, le],
+    [t / 2, y, le + (te - le) * 0.3],
+    [0, y, te],
+    [-t / 2, y, le + (te - le) * 0.3],
+  ];
+  m.tube([finRing(0.66, tail - 0.6, tail + 0.14, 0.09), finRing(1.78, tail - 0.18, tail + 0.14, 0.06)], paint, { y0, y1 });
+  m.tube(
     [
-      [0, 0.82, tail - 0.45],
-      [0, 0.82, tail + 0.25],
-      [0, spec.height - 0.55, tail + 0.3],
-      [0, spec.height - 0.55, tail - 0.05],
+      [
+        [-0.95, 0.86, tail - 0.4],
+        [-0.95, 0.86, tail + 0.25],
+        [-0.95, 0.9, tail - 0.3],
+      ],
+      [
+        [0, 0.84, tail - 0.85],
+        [0, 0.84, tail + 0.38],
+        [0, 0.92, tail - 0.7],
+      ],
+      [
+        [0.95, 0.86, tail - 0.4],
+        [0.95, 0.86, tail + 0.25],
+        [0.95, 0.9, tail - 0.3],
+      ],
     ],
     paint,
+    { y0, y1 },
   );
-  m.polygon(
-    [
-      [0, spec.height - 0.55, tail - 0.05],
-      [0, spec.height - 0.55, tail + 0.3],
-      [0, 0.82, tail + 0.25],
-      [0, 0.82, tail - 0.45],
-    ],
-    paint,
-  );
-  m.box(0, (0.82 + spec.height - 0.55) / 2, tail + 0.32, 0.05, spec.height - 0.55 - 0.82, 0.16, trim);
-  m.box(0, 0.86, tail - 0.1, 1.5, 0.04, 0.42, trim);
   // The landing gear: a spring axle out to the mains, and the nose wheel's fork.
   const [nose, left] = spec.gear;
   const r = spec.wheelRadius;
   for (const side of [-1, 1]) {
-    m.cylinder([side * 0.28, 0.48, left[2]], [side * Math.abs(left[0]), r + 0.02, left[2]], 0.035, 0.03, 5, steel);
-    m.blob(side * Math.abs(left[0]), r + 0.06, left[2] - 0.02, 0.1, 0.16, 0.3, paint, 5);
+    // A flat spring leg out at the hubs' height, then the stub axle down into the wheel.
+    m.box(side * (0.3 + Math.abs(left[0]) - 0.08) / 2, 0.5, left[2], Math.abs(left[0]) - 0.38, 0.06, 0.12, paint);
+    m.cylinder([side * (Math.abs(left[0]) - 0.1), 0.5, left[2]], [side * (Math.abs(left[0]) - 0.1), r, left[2]], 0.035, 0.035, 5, paint);
   }
   m.cylinder([0, 0.55, nose[2] + 0.2], [0, r, nose[2]], 0.035, 0.03, 5, steel);
   // The rotor: two long, thin blades, their tips painted, about the hub.

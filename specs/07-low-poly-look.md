@@ -71,22 +71,22 @@ Townsfolk, officers, zombies, heroes in their suits and you are drawn the same w
 
 ## Cars
 
-The [five-view references and fit checks](50-vehicle-silhouettes.md) guide the body profiles, side glass and trim. The original vehicle dimensions, axles and driver eye points constrain each fit. The angles below are design targets measured from the horizontal. The Maluch and Nightcar keep their own profiles.
+The [five-view references and fit checks](50-vehicle-silhouettes.md) guide the body profiles, side glass and trim. The original vehicle dimensions, axles and driver eye points constrain each fit, except on the cars [refitted closer](50-vehicle-silhouettes.md#closer-fit), which take their real car's dimensions (the Golf, for one: 4.04 × 1.68 × 1.405 m on a 2.475 m wheelbase). The angles below are measured from the horizontal, as each refitted car's sheet draws its windshield. The Maluch and Nightcar keep their own profiles.
 
 | Style | Real car | Windshield from the horizontal |
 |---|---|---|
 | Hatchback | VW Golf GTI (Mk2) | 38° |
-| Compact | Dodge Neon (1996) | 34° |
+| Compact | Dodge Neon (1996) | 25° |
 | Sedan | BMW 3 Series (F30) | 28° |
 | Police | Ford Crown Victoria Police Interceptor | 31° |
-| Coupe | Honda Civic Si Coupe (1999) | 31° |
+| Coupe | Honda Civic Si Coupe (1999) | 27° |
 | Sports car | Porsche 718 Cayman GT4 | 28° |
-| Minivan | Toyota Sienna | 23° |
-| SUV | Ford Explorer (2017) | 32° |
-| Wagon | Mercedes-Benz W123 estate | 42° |
-| RS6 | Audi RS 6 Avant (C8) | 27° |
-| Off-roader | Land Rover Defender 110 | 69° |
-| Pickup | Toyota pickup (1985 SR5 Xtracab) | 44° |
+| Minivan | Toyota Sienna | 30° |
+| SUV | Ford Explorer (2017) | 31° |
+| Wagon | Mercedes-Benz W123 estate | 35° |
+| RS6 | Audi RS 6 Avant (C8) | 29° |
+| Off-roader | Land Rover Defender 110 | 65° |
+| Pickup | Toyota pickup (1985 SR5 Xtracab) | 42° |
 
 - **Drivers sit as high as in the real cars.** The original driver position is preserved, at least 12.5 cm above the windshield's base (the Neon, Civic and Cayman raised to 13 cm, so the dashboard and wheel stay in view), at least 18 cm below the windshield's top and no more than 15 cm in front of it, so the first-person view looks out over the dashboard and through the glass. Sitting this high (15–25 cm higher than before) is what lets the window line rise to the real car's and the glass shrink to its real height.
 - **Decks and window lines follow the fitted profiles.** Where the real car's trunk lid stands above its side windows' bottom edge (the BMW, the Crown Victoria, the Neon, the Civic), the rear window comes down onto the deck, not to the window line. The pickup’s bed rails stand at its window line. Its black default finish, open bed, braced bar and six forward-facing lamps follow the Hilux sheet. The Land Rover carries both spares.
