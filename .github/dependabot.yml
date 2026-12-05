@@ -4,11 +4,10 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
-      # One PR a week for minor and patch bumps; majors stay separate
+      # One PR a month for minor and patch bumps; majors stay separate
       # so a breaking change (playcanvas, vite, typescript) is reviewed on its own.
       npm-minor-patch:
         update-types: [minor, patch]
@@ -17,8 +16,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       actions:
         patterns: ["*"]
