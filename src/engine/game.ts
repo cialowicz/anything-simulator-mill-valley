@@ -340,6 +340,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.color = horizon;
     camera.camera!.clearColor = horizon;
     setNightGlow(sky.lightsOn, sky.glow);
+    post.update(1 - sky.daylight);
   };
 
   // The Mill Valley Police Department: two officers on duty at its door.

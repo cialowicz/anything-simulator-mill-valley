@@ -71,9 +71,12 @@ describe('settings', () => {
     expect(graphics.high.haze).toBeLessThan(graphics.high.detail);
   });
 
-  it('adds Ultra: High near you, then the whole map out to 40 km', () => {
+  it('adds Ultra: High near you, built 1.5 times as far out, then the whole map out to 40 km', () => {
     const { view, airHaze, haze, far } = graphics.ultra;
-    for (const k of ['detail', 'close', 'trees', 'fineTerrain', 'shadows', 'cars', 'pixelRatio'] as const) expect(graphics.ultra[k]).toBe(graphics.high[k]);
+    for (const k of ['shadows', 'cars', 'pixelRatio', 'closeTrees'] as const) expect(graphics.ultra[k]).toBe(graphics.high[k]);
+    // Twice as far cost twice the graphics card's frame and 3.2 GB of its memory; 1.5 times, about
+    // 1–3 ms and 600 MB (docs/performance-findings-2026-12-04.md).
+    for (const k of ['detail', 'close', 'trees', 'fineTerrain'] as const) expect(graphics.ultra[k]).toBe(graphics.high[k] * 1.5);
     expect({ view, haze, airHaze, far }).toEqual({ view: 40_000, haze: 16_000, airHaze: 38_000, far: true });
     // The other levels draw to 9.5 km, their haze 5.5 km farther from the air, as before.
     for (const level of ['low', 'medium', 'high'] as const) {

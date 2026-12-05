@@ -12,21 +12,24 @@ describe('graphics levels', () => {
   });
 
   // Bloom cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible
-  // (docs/performance-findings-2026-12-04.md, finding 2).
-  it('uses no bloom on any level', () => {
-    for (const level of ['low', 'medium', 'high', 'ultra'] as const) expect(postFor(level).bloom).toBe(0);
+  // (docs/performance-findings-2026-12-04.md, finding 2): Ultra alone keeps it.
+  it('blooms on Ultra only, stronger at night', () => {
+    for (const level of ['low', 'medium', 'high'] as const) for (const night of [0, 1]) expect(postFor(level, night).bloom).toBe(0);
+    expect(postFor('ultra', 0).bloom).toBeGreaterThan(0);
+    expect(postFor('ultra', 1).bloom).toBeGreaterThan(postFor('ultra', 0).bloom);
   });
 
-  // High drew through its own pass with one sample, so its edges were jagged where Low and
-  // Medium had the canvas's own smoothing.
-  it('smooths edges on High with 4× multisampling in its pass', () => {
-    expect(postFor('high').samples).toBe(4);
+  // Any multisampling, 2× too, makes ambient occlusion draw the whole scene twice: about 2,400
+  // more draw calls and 4 ms of the processor's frame on High (finding 1).
+  it('smooths edges with 4× multisampling on Ultra only', () => {
+    expect(postFor('ultra').samples).toBe(4);
+    expect(postFor('high').samples).toBe(1);
     expect(postFor('low').samples).toBe(1);
     expect(postFor('medium').samples).toBe(1);
   });
 
-  it('finishes Ultra as High', () => {
-    expect(postFor('ultra')).toEqual(postFor('high'));
+  it('finishes Ultra as High, with bloom and smoothed edges', () => {
+    for (const night of [0, 1]) expect({ ...postFor('ultra', night), bloom: 0, samples: 1 }).toEqual(postFor('high', night));
     // Through the same pass: Ultra had none, so it looked flatter than High.
     expect(qualityLevels.filter(postPass)).toEqual(['high', 'ultra']);
   });

@@ -49,8 +49,8 @@ test('High graphics draws through its pass at night with no bloom, and Low draws
   expect(await sim(page)).toBe(true);
   const bloom = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.bloom.intensity);
   expect(bloom).toBe(0);
-  // Its edges smoothed, as the canvas smooths them on Low and Medium.
-  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.rendering.samples)).toBe(4);
+  // Not multisampled: any multisampling makes ambient occlusion draw the whole scene twice.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.rendering.samples)).toBe(1);
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   expect(await sim(page)).toBe(false);
@@ -542,8 +542,8 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
     world: import('../../src/world/map').MillValley;
     game: import('../../src/gameplay/simulation').Simulation;
     app: import('playcanvas').AppBase;
-    scenery: { far: Far; updateFar: (eye: { x: number; y: number; z: number }, budget: number, steps: number) => void };
-    post: { active: boolean };
+    scenery: { far: Far; quality: { detail: number; trees: number }; updateFar: (eye: { x: number; y: number; z: number }, budget: number, steps: number) => void };
+    post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number } } };
   };
   const farParts = () =>
     page.evaluate(() => {
@@ -571,6 +571,7 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   });
   await advanceTime(page, 1500);
   expect((await farParts()).blocks).toBe(0);
+  const highRadii = await page.evaluate(() => ({ ...(window as unknown as { simulator: Ultra }).simulator.scenery.quality }));
 
   await page.keyboard.press('Escape');
   await openSettings(page);
@@ -588,8 +589,17 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
     expect(ultra.progress[part].done, part).toBe(ultra.progress[part].of);
   }
   expect(ultra.far).toBe(40_000);
-  // Near you it's High: through the same pass, with its ambient occlusion, bloom and grading.
+  // Near you it's High: through the same pass, with its ambient occlusion and grading, plus
+  // bloom and smoothed edges, and the town built farther out.
   expect(ultra.post).toBe(true);
+  const finish = await page.evaluate(() => {
+    const { post, scenery } = (window as unknown as { simulator: Ultra }).simulator;
+    return { bloom: post.frame.bloom.intensity, samples: post.frame.rendering.samples, detail: scenery.quality.detail, trees: scenery.quality.trees };
+  });
+  expect(finish.bloom).toBeGreaterThan(0);
+  expect(finish.samples).toBe(4);
+  expect(finish.detail).toBeGreaterThan(highRadii.detail);
+  expect(finish.trees).toBeGreaterThan(highRadii.trees);
   expect(ultra.painted).toBeGreaterThan(100);
   expect(ultra.blocks).toBeGreaterThan(40);
   // The sky dome is the backdrop: drawn in the sky layer, after the land, and leaving no depth.

@@ -1,6 +1,7 @@
 // The finish on the rendered frame for each graphics level: on High a post-processing pass
-// with ambient occlusion and a touch of grading (no bloom), and on Ultra the same, with surface
-// detail worked into the ground, roads and buildings. See specs/35-graphics.md.
+// with ambient occlusion and a touch of grading, and on Ultra the same with bloom (stronger at
+// night) and smoothed edges. Both work surface detail into the ground, roads and buildings.
+// See specs/35-graphics.md.
 import { type AppBase, CameraFrame, type Entity, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
 import { postFor, postPass } from '../gameplay/graphics';
 import { detailOn } from '../gameplay/surface-detail';
@@ -10,6 +11,7 @@ import type { QualityLevel } from '../settings';
 export class PostEffects {
   private frame: CameraFrame | null = null;
   private level: QualityLevel = 'low';
+  private bloom = -1;
 
   constructor(
     private readonly app: AppBase,
@@ -46,15 +48,28 @@ export class PostEffects {
         f.grading.saturation = post.grading.saturation;
         f.grading.brightness = 1;
       }
-      // At 0 the pass skips its bloom altogether: it cost 2–3 ms of the graphics card's frame
-      // (docs/performance-findings-2026-12-04.md).
-      f.bloom.intensity = post.bloom;
-      f.update();
+      // At 0 (all but Ultra) the pass skips its bloom altogether: it costs 2–3 ms of the
+      // graphics card's frame (docs/performance-findings-2026-12-04.md).
+      f.bloom.blurLevel = 7;
+      f.bloom.threshold = 0.85;
+      this.bloom = -1;
       cam.toneMapping = TONEMAP_LINEAR;
     } else {
       if (this.frame) this.frame.enabled = false;
       cam.toneMapping = TONEMAP_LINEAR;
     }
+    this.update(0);
+  }
+
+  /** Strengthens Ultra's bloom as night falls (`night` 0–1); applies the level's settings. */
+  update(night: number) {
+    const f = this.frame;
+    if (!f || !postPass(this.level)) return;
+    const bloom = postFor(this.level, night).bloom;
+    if (Math.abs(bloom - this.bloom) < 0.0005) return;
+    this.bloom = bloom;
+    f.bloom.intensity = bloom;
+    f.update();
   }
 
   get active() {
