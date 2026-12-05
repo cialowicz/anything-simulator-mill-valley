@@ -34,6 +34,7 @@ import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds,
 import { conditionLoss, damageRules, enginePower, onBody, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
+import { turnGlance } from './glance';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
 import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
 import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
@@ -557,6 +558,9 @@ export interface Passenger {
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
   Number(keys.has(positive)) - Number(keys.has(negative));
 
+/** S on the ground in an airplane (specs/05-flight.md#controls): past idle, the wheel brakes come on over `rise` seconds. */
+export const groundBrakeRules = { rise: 1 };
+
 /** Taxiing by touch (specs/05-flight.md#taxiing-by-touch). */
 export const taxiRules = {
   /** The speed the stick asks for pushed forward this far (just short of take-off power), m/s. */
@@ -788,10 +792,20 @@ export class Simulation {
   yokePitch = 0;
   /** Pitch trim, added to the yoke's pitch. */
   trim = 0;
+  /** How far S has pressed an airplane's wheel brakes on the ground, 0–1; let go and it coasts. */
+  private wheelBrake = 0;
   /** The airplane the yoke and trim were last set for; boarding another resets them. */
   private yokeFor: VehicleEntry | null = null;
   /** Holding the right button in the yoke looks around instead. */
   private freeLook = false;
+  /**
+   * Glancing around: the right button held where it has no other job turns the view alone, by
+   * this much (yaw positive left, pitch positive up), the camera's own business
+   * (specs/01-browser-prototype.md#camera-and-mouse). Letting go sets it back to zero.
+   */
+  glanceYaw = 0;
+  glancePitch = 0;
+  glancing = false;
   health = healthRules.max;
   /** Playing as a superhero, and his powers (specs/37-superheroes.md); `null` is Human. */
   private heroId: HeroId | null = null;
@@ -1315,6 +1329,8 @@ export class Simulation {
   center() {
     this.lookYaw = 0;
     this.lookPitch = 0;
+    this.glanceYaw = 0;
+    this.glancePitch = 0;
     const c = this.current;
     if (c) {
       const f = c.physics.body.forward;
@@ -1322,6 +1338,16 @@ export class Simulation {
       // A helicopter's look pitches its nose (the cyclic), so it starts level.
       this.aimPitch = c.physics instanceof Helicopter ? 0 : Math.asin(clamp(f.y, -1, 1));
     }
+  }
+  /**
+   * Whether the right button is free to glance around with: not where it aims a weapon or a
+   * power, nor where it already looks around its own way (the yoke, the Apache), nor through
+   * binoculars or at the AC-130's gun.
+   */
+  get glanceFree() {
+    if (this.gunner || this.yoking || this.binoculars) return false;
+    if (this.plane instanceof Helicopter && this.plane.spec.gun) return false;
+    return !((this.mode === 'foot' || this.rider) && (this.armory.current || this.aimingPower));
   }
   /** Flying a fixed-wing airplane by the yoke (rather than by mouse aim, or a helicopter). */
   get yoking() {
@@ -1349,6 +1375,13 @@ export class Simulation {
     if (this.gunner) {
       this.lookYaw = clamp(this.lookYaw - dx * lookSpeed * 0.5, -0.9, 0.9);
       this.lookPitch = clamp(this.lookPitch - dy * lookSpeed * 0.5, -0.9, 0.5);
+      return;
+    }
+    // Glancing around: only the view turns.
+    if (this.glancing) {
+      const g = turnGlance({ yaw: this.glanceYaw, pitch: this.glancePitch }, -dx * lookSpeed, -dy * lookSpeed);
+      this.glanceYaw = g.yaw;
+      this.glancePitch = g.pitch;
       return;
     }
     if (this.yoking && !this.freeLook) {
@@ -5211,6 +5244,8 @@ export class Simulation {
     if (this.paused) return;
     if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
+    this.glancing = keys.has('Mouse2') && this.glanceFree;
+    if (!this.glancing) this.glanceYaw = this.glancePitch = 0;
     this.packHome();
     this.gearHome();
     if (this.noticeTime > 0) {
@@ -5510,9 +5545,16 @@ export class Simulation {
     // A burning or burnt-out engine gives nothing.
     const taxi = this.taxiHold(e, p, keys, dt);
     const throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
-    if (this.flight === 'yoke') this.flyYoke(e, p, keys, throttle);
-    else this.flyAim(p, keys, throttle);
+    // On the ground, S brings the throttle back to idle, then puts the brakes on gradually;
+    // letting go coasts. Space brakes fully, as the touch Brake button does.
+    const braking = keys.has('KeyS') && !keys.has('KeyW') && p.onGround && throttle <= 0;
+    this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
+    const brake = keys.has('Space') ? 1 : this.wheelBrake;
+    if (this.flight === 'yoke') this.flyYoke(e, p, keys, throttle, brake);
+    else this.flyAim(p, keys, throttle, brake);
     if (taxi) p.controls.brake = Math.max(p.controls.brake, taxi.brake);
+    // A or D (the stick to the side) while braking brakes that side's main wheel alone.
+    p.controls.brakeSide = p.onGround ? this.sideways(keys) : 0;
   }
 
   /**
@@ -5553,7 +5595,7 @@ export class Simulation {
   }
 
   /** Flying by mouse aim: the autopilot flies toward the aim; A and D steer or yaw, ↓/↑ override the pitch. */
-  private flyAim(p: Plane, keys: ReadonlySet<string>, throttle: number) {
+  private flyAim(p: Plane, keys: ReadonlySet<string>, throttle: number, brake: number) {
     const aim = mouseAim(p, this.aim);
     const side = this.sideways(keys);
     // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
@@ -5575,7 +5617,7 @@ export class Simulation {
       }
     }
     if (nose) aim.pitch = nose;
-    p.controls = { ...aim, throttle, brake: keys.has('Space') ? 1 : 0 };
+    p.controls = { ...aim, throttle, brake };
   }
 
   /**
@@ -5600,7 +5642,7 @@ export class Simulation {
    * Flying by the yoke: the mouse's yoke and the trim move the elevator and ailerons directly,
    * A and D are the rudder (and the nose wheel on the ground), ↓/↑ pull or push fully.
    */
-  private flyYoke(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, throttle: number) {
+  private flyYoke(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, throttle: number, brake = 0) {
     if (this.yokeFor !== e) {
       this.yokeFor = e;
       this.centerYoke();
@@ -5621,7 +5663,7 @@ export class Simulation {
       roll: this.yokeRoll,
       yaw: side,
       steer: p.onGround ? side : 0,
-      brake: keys.has('Space') ? 1 : 0,
+      brake,
     };
   }
 

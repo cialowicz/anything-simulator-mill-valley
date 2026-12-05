@@ -136,10 +136,23 @@ export interface PlaneControls {
   steer: number;
   /** 0–1 wheel brakes. */
   brake: number;
+  /**
+   * Differential braking, -1…1: toward -1 only the left main wheel brakes, toward 1 only the
+   * right, and the nose wheel lets go, so it pivots round the braked wheel. 0 or missing: both.
+   */
+  brakeSide?: number;
 }
 
 /** A crashed aircraft: the share of its speed and spin it keeps, and the air's drag on it (per second at 10 m/s and up). */
 export const wreckRules = { keep: 0.3, drag: 0.08 };
+
+/**
+ * The wheel brakes at full pedal, as shares of the weight: the two main wheels together, and the
+ * nose wheel. The tires give the brakes only the grip that steering leaves (src/physics/vehicle.ts),
+ * so the nose wheel's never costs steering. Before, only the mains braked, at 0.45: about 68 m
+ * to stop from 25 m/s; now 42–55 m (specs/05-flight.md#model).
+ */
+export const wheelBrakes = { mains: 0.6, nose: 0.15 };
 
 export class Plane extends Vehicle {
   controls: PlaneControls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
@@ -403,9 +416,12 @@ export class Plane extends Vehicle {
     if (this.spec.pads)
       return { drive: 0, brake: (this.spec.mass * gravity * 0.5) / this.wheels.length, locked: speed > 0.3, grip: 0.5 };
     wheel.steer = index === 0 ? this.noseWheelAngle(speed) : 0;
+    // Braking one side harder pivots it round that wheel.
+    const side = clamp(this.controls.brakeSide ?? 0, -1, 1);
+    const share = index === 0 ? wheelBrakes.nose * (1 - Math.abs(side)) : (wheelBrakes.mains / 2) * clamp(1 + side * Math.sign(this.spec.gear[index][0]), 0, 1);
     return {
       drive: 0,
-      brake: index === 0 ? 0 : (this.controls.brake * this.spec.mass * gravity * 0.45) / 2,
+      brake: this.controls.brake * this.spec.mass * gravity * share,
       locked: false,
       grip: 0.9,
     };

@@ -49,7 +49,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 - **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, on the runway side of the flight line, clear of the other aircraft and off the runway. Like any vehicle, it goes home once it's out of sight.
 - **Kestrel**, the gyro instructor, stands on the apron beside it with a blue **?** over him while he has challenges for you. You arrive at Richardson Bay Airfield within sight of him.
-- **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **Space** the brakes, **E** to get out or bail out.
+- **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **S** past idle the brakes (with **A**/**D**, one side's), **Space** full brakes, **E** to get out or bail out.
 - **The rotor.**
   - Parked, it's still. Once you're aboard on the ground, the pre-rotator spins it up to 60% of its flying speed in about 5 s.
   - Air flowing through it as you roll spins it the rest of the way, reaching full speed by about 14 m/s (31 mph). In the air it stays at full speed.

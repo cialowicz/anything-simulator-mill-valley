@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, state } from './controls';
+import { expect, test, type Page } from '@playwright/test';
+import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from './controls';
 
 // Limit software-renderer pixel cost during the clock-driven control sequences.
 test.use({ deviceScaleFactor: 0.5 });
@@ -58,5 +58,49 @@ test('start beside the Maluch, switch views, then drive the trail pickup with pa
   await advanceTime(page, 800);
   const back = await state(page);
   expect(Math.hypot(back.x - trailhead.x, back.z - trailhead.z)).toBeLessThan(3);
+  expect(errors).toEqual([]);
+});
+
+/** The camera's heading, and the glance and look the simulation holds. */
+async function view(page: Page) {
+  return page.evaluate(() => {
+    const { game, cameraRig } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation; cameraRig: import('../../src/engine/camera').CameraRig } }).simulator;
+    const f = cameraRig.camera.forward;
+    return { heading: Math.atan2(-f.x, -f.z), yaw: game.active.yaw, lookYaw: game.lookYaw, glancing: game.glancing };
+  });
+}
+const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+// specs/01-browser-prototype.md#camera-and-mouse
+test('holding the right button glances around on foot and driving, and lets go back to ahead', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startPlaying(page, browserName);
+  await advanceTime(page, 160);
+
+  for (const where of ['foot', 'car'] as const) {
+    if (where === 'car') {
+      await page.keyboard.press('e');
+      await advanceTime(page, 400);
+      await expect(page.locator('#mode')).toContainText('Maluch');
+    }
+    const before = await view(page);
+    await page.mouse.down({ button: 'right' });
+    await advanceTime(page, 50);
+    await look(page, 400, 0);
+    await advanceTime(page, 50);
+    const glancing = await view(page);
+    expect(glancing.glancing).toBe(true);
+    // The view turned well round; you, the car and its cabin look did not.
+    expect(turned(glancing.heading, before.heading)).toBeGreaterThan(0.6);
+    expect(turned(glancing.yaw, before.yaw)).toBeLessThan(0.02);
+    expect(glancing.lookYaw).toBe(before.lookYaw);
+    await page.mouse.up({ button: 'right' });
+    await advanceTime(page, 600);
+    const after = await view(page);
+    expect(after.glancing).toBe(false);
+    expect(turned(after.heading, before.heading)).toBeLessThan(0.1);
+  }
   expect(errors).toEqual([]);
 });

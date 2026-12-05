@@ -1,10 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { aimSpeed } from '../../src/gameplay/simulation';
 import { advanceTime, captureMouse, driveFor, look, startPlaying, state, openSettings, jumpTo } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = import('../../src/gameplay/simulation').Simulation;
+/**
+ * The mouse aim's radians per pixel, as in src/gameplay/simulation.ts (pinned by player.test.ts).
+ * Not imported: loading simulation.ts here pulls in clips.json, which Node 24's loader refuses
+ * without an import attribute, so the whole file failed to load and none of its tests ran.
+ */
+const aimSpeed = 0.0016;
 const sim = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
     const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
@@ -581,4 +586,57 @@ test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('MD 500 helicopter');
   await expect(page.locator('#objective')).toContainText('Rotor spooling up');
+});
+
+// specs/05-flight.md#controls: S past idle brakes on the ground; with A or D, one side.
+test('braking with S: the A-37B rolls, S idles then brakes it to a stop, letting go coasts, and S with A brakes the left wheel', async ({ page, browserName }) => {
+  test.setTimeout(360_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const wheels = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+      const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+      return { throttle: p.controls.throttle, brake: p.controls.brake, side: p.controls.brakeSide ?? 0, speed: Math.abs(p.speed) };
+    });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await driveFor(page, ['w'], 1500);
+  await advanceTime(page, 1200);
+  const rolling = await wheels();
+  expect(rolling.speed).toBeGreaterThan(1);
+  expect(rolling.brake).toBe(0);
+  // S: the throttle comes back first, with the brakes still off.
+  await page.keyboard.down('s');
+  await advanceTime(page, 400);
+  const idling = await wheels();
+  expect(idling.throttle).toBeGreaterThan(0);
+  expect(idling.brake).toBe(0);
+  await advanceTime(page, 2600);
+  const braked = await wheels();
+  expect(braked.throttle).toBe(0);
+  expect(braked.brake).toBe(1);
+  // The jet spools down for a couple of seconds after idle, then the brakes win.
+  await advanceTime(page, 3000);
+  expect((await wheels()).speed).toBeLessThan(0.5);
+  await page.keyboard.up('s');
+  await advanceTime(page, 100);
+  expect((await wheels()).brake).toBe(0);
+  // S with A: only the left main wheel.
+  await page.keyboard.down('s');
+  await page.keyboard.down('a');
+  await advanceTime(page, 500);
+  const pivot = await wheels();
+  expect(pivot.brake).toBeGreaterThan(0);
+  expect(pivot.side).toBe(-1);
+  await page.keyboard.up('a');
+  await page.keyboard.up('s');
+  expect(errors).toEqual([]);
 });
