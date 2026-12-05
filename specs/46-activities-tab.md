@@ -25,6 +25,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | | Ride and tame horses | "2 of 3 tamed" (the wild ones) | **Go** | Horse Hill Stables |
 | | Golden acorns | "3 of 20 found" | — (they're hidden: finding them is the point) | — |
 | | Discover places | "4 of 40 · gold paint at 10", then "· gold paint earned" | — | — |
+| | Hold off the military ★★★★★ | "12 police takedowns in one chase, then 4 minutes" | — (it comes to you: [five stars](32-wanted.md#five-stars-the-military)) | — |
 
 Statuses are up to date whenever the menu opens.
 

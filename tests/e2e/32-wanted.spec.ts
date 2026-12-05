@@ -117,3 +117,30 @@ test('at four stars, hiding takes far longer: the goal line counts down from 60 
   await advanceTime(page, 2000);
   await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★ · Hidden: 5\d s/);
 });
+
+test('at five stars the military comes in: Humvees, Apaches and Spooky, and the goal line says hold out', async ({ page, browserName }) => {
+  test.setTimeout(90_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Wanted, with twelve police takedowns: ★★★★★.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.wanted!.startChase(game);
+    game.wanted!.takedowns = 12;
+  });
+  await advanceTime(page, 500);
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★★ · Hold out [34]:\d\d/);
+  // Drawn in the town: three Humvees after you, two Apaches and Spooky in the air.
+  const force = await page.evaluate(() => {
+    const { game, vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.wanted!;
+    const air = w.strike!.air;
+    const ground = (e: (typeof air)[number]) => game.world.ground(e.physics.body.position.x, e.physics.body.position.z, 1e4).y;
+    return {
+      humvees: w.pursuers.filter((e) => e.model === 'humvee' && vehicles.has(e.id)).length,
+      apaches: air.filter((e) => e.model === 'apache' && vehicles.has(e.id) && e.physics.body.position.y > ground(e) + 20).length,
+      spooky: air.filter((e) => e.model === 'spooky' && vehicles.has(e.id) && e.physics.body.position.y > ground(e) + 200).length,
+    };
+  });
+  expect(force).toEqual({ humvees: 3, apaches: 2, spooky: 1 });
+});

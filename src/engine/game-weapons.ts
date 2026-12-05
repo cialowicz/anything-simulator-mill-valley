@@ -135,6 +135,14 @@ export function installWeapons(setting: WeaponsSetting) {
       if (sharing) sentFx.shot(shot);
     }
     story.kaiShots.length = 0;
+    // At five stars, the military's guns, rockets and shells at you (specs/32-wanted.md#five-stars-the-military): heard from where
+    // they're fired, a round striking near you heard there; others see and hear them too.
+    for (const shot of game.wanted?.strike?.shots.splice(0) ?? []) {
+      if (shot.to !== shot.from) effects.shot(shot);
+      audio.shotAt(shot.weapon === 'lmg' || shot.weapon === 'chaingun' || shot.weapon === 'rockets' ? shot.weapon : 'cannon', shot.from);
+      if (shot.hit) audio.impact(shot.hit === 'vehicle' ? 'metal' : shot.hit === 'world' ? 'world' : 'flesh', shot.to);
+      if (sharing) sentFx.shot(shot);
+    }
     // Rockets in flight, their bursts, and an empty mount's click.
     effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
     for (const b of game.blasts) {

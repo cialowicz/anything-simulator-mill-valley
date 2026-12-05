@@ -2,13 +2,13 @@
 
 **Status** — Approved and implemented
 
-The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you'll be told to pull over. Carjack, hit someone or attack the police where a cop can see, and they give chase. Get caught and you spend a minute in a cell at the station. Nobody shoots: cruisers chase, block the road and, in the end, ram.
+The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you'll be told to pull over. Carjack, hit someone or attack the police where a cop can see, and they give chase. Get caught and you spend a minute in a cell at the station. The police never shoot: cruisers chase, block the road and, in the end, ram. Cause enough trouble, though, and the [military comes in](#five-stars-the-military), and they do.
 
 ## Who's watching
 
 - **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, and the cruisers in a chase.
 - A cop **sees you** within 60 m with nothing in the way: no hill, no building. Cruisers in a chase keep track of you out to 150 m.
-- Nobody chases you in the air. Airplanes never get pulled over, and once you're flying the police lose sight of you. On foot, flying on a jet pack or as a hero, gliding, swinging or under a parachute counts as flying.
+- Nobody chases you in the air, until [★★★★★](#five-stars-the-military). Airplanes never get pulled over, and once you're flying the police lose sight of you. On foot, flying on a jet pack or as a hero, gliding, swinging or under a parachute counts as flying.
 
 ## Pull over
 
@@ -52,6 +52,7 @@ Each starts a chase only when a cop sees you at that moment.
 | Seen for 30 s | ★★ | A second cruiser joins. |
 | A police takedown | ★★★ | Half as many again: a third cruiser joins. And a roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing (once you're on a road, if you weren't). |
 | A second takedown | ★★★★ | Twice as many: six cruisers chase you, and they all ram you instead of pulling up beside you. |
+| Ten more takedowns (twelve in the chase) | ★★★★★ | [The military](#five-stars-the-military): Humvees, two Apaches and Spooky, all shooting at you. |
 
 - **Making it worse.** What you do during a chase brings ★★ nearer, as if that much more time had passed: ramming a chasing cruiser, a roadblock or a patrol car, or hitting an officer, 15 s; hurting someone or taking another car where a cop sees it, 10 s. At most one counts every 3 s, so one long shove is one offense.
 
@@ -70,6 +71,42 @@ Each starts a chase only when a cop sees you at that moment.
 - Nobody can tip them off about you in the air.
 - A cruiser stuck for 2 s (barely moving with the throttle down) backs up and tries again. One more than 300 m from where it's headed (you, or the point on its search line), or stuck for 10 s, is moved to a road out of your sight near there. New cruisers arrive near where they're searching.
 - The goal line reads **Wanted ★★ · Lose them** while a cop can see you, and **Wanted ★★ · Hidden: 14 s** while none can, counting down to an escape (from 15 s at ★ to 60 s at ★★★★).
+
+## Five stars: the military
+
+Only a real rampage gets here: **ten more police takedowns at ★★★★**, twelve in one chase (★★★ and ★★★★ are the first two). Wrecking the military's own vehicles counts too. **Military coming in!**
+
+| Unit | How many | What it does |
+| --- | --- | --- |
+| **Humvee** | 3, in place of the cruisers, which pull back and leave it to the military | Drives after you like a cruiser, but holds back about 25 m instead of ramming, its roof gunner firing the M249 in bursts. |
+| **Apache** | 2 | Flies in low (60 m over the ground) and circles you about 250 m out, nose on you, firing the 30 mm chain gun in bursts and a pair of Hydra rockets every so often. |
+| **Spooky** (the AC-130) | 1 | Circles you a kilometer out and about 650 m up, left wing in, firing its 105 mm howitzer every 8 s. |
+
+- **They always know where you are.** Watched from the air, you can't hide, and flying doesn't hide you either: the Apaches and Spooky go after airplanes, helicopters and jet packs too. Nobody tips anyone off; there's no need.
+- **Survivable for a while.** Every gunner needs a clear line to you, and fires in bursts with pauses between. The farther you are and the faster you move, the more they miss; standing still in the open is the worst thing you can do. Shells and rockets are aimed where you're going, but loosely: drive fast and turn, and they land behind you.
+
+| Weapon | Fires | A round that hits you | Chance a round hits (still, close in) |
+| --- | --- | --- | --- |
+| Humvee M249 (out to 200 m) | Bursts of 8, 2.5 s apart | 4 on foot, 12 wear to a vehicle | 30% |
+| Apache chain gun (out to 600 m) | Bursts of 6, 3 s apart | 6 on foot, 20 wear to a vehicle | 25% |
+| Apache Hydra rockets (out to 600 m) | A pair every 10 s, 150 m/s | A blast: 35 at its middle, 7 m out | Aimed where you'll be, 10 m off on average |
+| Spooky 105 mm (out to 2 km) | One shell every 8 s, the first 8 s after it arrives, 470 m/s | A blast: 100 at its middle, 12 m out | Aimed where you'll be, 20 m off on average |
+
+- **A round's chance** falls off with distance (to 40% of it at the gun's reach), and with your speed: halved at 10 m/s, a third at 20 m/s. Shells and rockets land farther off the faster you go (half again at 20 m/s).
+- Their hits, rounds and blasts alike, count against your health the way most hits do: several in a moment hurt no more than the worst of them (`healthRules.grace`). In a vehicle, a round wears it down and you take a fifth of the round's damage; a blast wears it as any blast does. An armored car or a tank lasts much longer.
+- **Their own fire** never wrecks their own vehicles, and never counts as your offense: people their shells knock over aren't on your record.
+- **The military doesn't arrest anyone**: stopping beside a Humvee doesn't get you caught. **Knocked out at ★★★★★**, though, and you're **Busted!**, wherever you are.
+- **Shooting them down.** Every Humvee, Apache and Spooky can be hit like any vehicle; a wrecked one you hit is a takedown. An Apache brought down falls burning out of the sky; another comes in 30 s later. A wrecked Humvee is replaced like a cruiser. Spooky is the only one: shoot it down and it isn't replaced.
+
+### Holding out
+
+- The goal line reads **Wanted ★★★★★ · Hold out 3:12**, counting down from 4 minutes.
+- **Survive 4 minutes** and **You held them off! The military pulls out.** The Humvees turn their guns away and park where they are (going once you can't see them), the aircraft fly off, and the chase drops back to ★★★★: six ramming cruisers come back, to lose the usual way. Ten more takedowns bring them back.
+- Being busted, losing them some other way, or a match starting ends it all at once, as for any chase.
+
+### Seen by others
+
+In the shared town, the Humvees and aircraft chasing you are drawn for other players with your cruisers, who can shoot them as they can your cruisers. Only you are shot at.
 
 ## Getting away, or getting caught
 
@@ -117,4 +154,14 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | In the browser, longer hiding | `tests/e2e/32-wanted.spec.ts`: wanted at ★★★★, out of sight, the goal line reads **Hidden: 5x s** (or 60). |
 | Caught on foot | Standing still while a cruiser pulls up beside you, or walking around within 4 m of an officer, gets you busted. |
 | Busted | 3 s stopped beside a pursuer puts you in the cell, sends your vehicle home and ends the chase. In jail you can't leave the cell, enter a vehicle, use weapons or travel. After 60 s you're outside the cell with **Free to go**. |
+| Five stars (`strike-force.test.ts`) | Eleven takedowns: still ★★★★. The twelfth: ★★★★★, three Humvees as the only pursuers, two Apaches and one Spooky flying, with **Military coming in!**. |
+| Holding back (`strike-force.test.ts`) | Humvees chasing you, standing on the flat town, stay more than 12 m away (they stop about 30 m off; blasts throw you about), and you aren't caught. |
+| Flying them (`strike-force.test.ts`) | After 20 s, each Apache is within 400 m of you and 40–90 m over the ground; Spooky is 700–1300 m from you and more than 500 m up. Neither has hit the ground. |
+| Their fire (`strike-force.test.ts`) | Standing still in the open on foot, three Humvees, two Apaches and Spooky knock you out in 15–90 s (about 20 s, as tuned). Driving a Humvee at 25 m/s across open ground, you're not knocked out within 60 s. Their bursts and shells never wear their own vehicles (only bumping each other does), and the people they knock over don't add to your record. |
+| Cover (`strike-force.test.ts`) | Behind a building from the only Humvee, nothing hits you. |
+| No hiding (`strike-force.test.ts`) | At ★★★★★, flying or hidden for 120 s, still ★★★★★. |
+| Outlasting (`strike-force.test.ts`) | 240 s at ★★★★★ (your health kept up): **You held them off!**, ★★★★, no aircraft chasing and no Humvee shooting. |
+| Busted (`strike-force.test.ts`) | Knocked out at ★★★★★ far from any cop: **Busted!**, in the cell, and every aircraft gone. |
+| Shot down (`strike-force.test.ts`) | An Apache you hit and wreck falls, is a takedown, and another arrives 30 s later. Spooky shot down isn't replaced. |
+| In the browser, five stars | `tests/e2e/32-wanted.spec.ts`: set at twelve takedowns, the goal line reads **Wanted ★★★★★ · Hold out**, and an Apache and Spooky are in the air. |
 | In the browser | `tests/e2e/32-wanted.spec.ts`: hit an officer at the station in front of the other, see **Wanted ★**, a cruiser arrives with its siren on, stop and get **Busted!**, see the countdown in the cell, and walk out when it ends. |
