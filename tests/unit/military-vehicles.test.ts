@@ -122,6 +122,20 @@ describe('the turret', () => {
     run(tank, 2);
     expect(tank.current!.turret!.pitch).toBeCloseTo(20 * rad, 3);
   });
+
+  it('says when the crosshair is past where the gun can reach (a red X)', () => {
+    const tank = driving('tank');
+    tank.lookPitch = 10 * rad;
+    run(tank, 0.2);
+    expect(tank.gunOutOfReach).toBe(false);
+    tank.lookPitch = 30 * rad;
+    run(tank, 0.2);
+    expect(tank.gunOutOfReach).toBe(true);
+    // Out of the vehicle, there's no gun to reach with.
+    tank.interact();
+    run(tank, 0.2);
+    expect(tank.gunOutOfReach).toBe(false);
+  });
 });
 
 /** One long north–south street through the origin, with townspeople standing where asked. */
@@ -326,13 +340,17 @@ describe('the Apache', () => {
     run(game, 1, look);
     expect(game.current!.turret!.yaw).toBeCloseTo(-60 * rad, 2);
     expect(Math.abs(angle(game.plane!.body.yaw - heading))).toBeLessThan(2 * rad);
+    expect(game.gunOutOfReach).toBe(false);
     game.lookYaw = -130 * rad;
     run(game, 1, look);
     expect(game.current!.turret!.yaw).toBeCloseTo(-100 * rad, 3);
+    // Past its limit, the crosshair shows a red X.
+    expect(game.gunOutOfReach).toBe(true);
     game.lookYaw = 0;
     game.lookPitch = -70 * rad;
     run(game, 1.5, look);
     expect(game.current!.turret!.pitch).toBeCloseTo(-60 * rad, 3);
+    expect(game.gunOutOfReach).toBe(true);
   });
 
   it('fires the chain gun from under the chin, about ten rounds a second, knocking someone over', () => {
@@ -523,6 +541,38 @@ describe('the AC-130', () => {
     game.blasts.length = 0;
     run(game, 6);
     expect(game.blasts.some((x) => x.at.y < 50)).toBe(true);
+  });
+
+  it('fires with a click while you fly it too, out the left and downward, but not on the ground', () => {
+    const ground = testGame({}, [{ id: 'cargo', model: 'spooky', x: 0, z: 0, yaw: 0 }]);
+    ground.resume();
+    Object.assign(ground.walker, ground.entryPoint('cargo', -1));
+    ground.interact();
+    run(ground, 0.5, new Set(['Mouse0']));
+    expect(ground.rockets.filter((r) => r.shell).length).toBe(0);
+    const game = aloft();
+    expect(game.gunner).toBe(false);
+    game.rockets.length = 0;
+    game.shots.length = 0;
+    run(game, 0.2, new Set(['Mouse0']));
+    expect(game.rockets.filter((r) => r.shell).length).toBe(1);
+    const shell = game.rockets.find((r) => r.shell)!;
+    const b = game.plane!.body;
+    const leftWorld = b.orientation.rotate(new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(-1, 0, 0));
+    expect(shell.velocity.normalize().dot(leftWorld)).toBeGreaterThan(0.2);
+    expect(shell.velocity.y).toBeLessThan(0);
+    // Still one shell per 3 s.
+    run(game, 2.5, new Set(['Mouse0']));
+    expect(game.shots.filter((s) => s.weapon === 'cannon').length).toBe(1);
+  });
+
+  it('can’t reach ahead while you fly it, but reaches out the left side and down from the gunner’s seat', () => {
+    const game = aloft();
+    run(game, 0.2);
+    expect(game.gunOutOfReach).toBe(true);
+    game.toggleGunner();
+    run(game, 0.2);
+    expect(game.gunOutOfReach).toBe(false);
   });
 });
 

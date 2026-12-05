@@ -132,7 +132,7 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
   await expect(page.locator('#ammo')).toContainText('M61 Vulcan');
 });
 
-test('board the AC-130 on the base apron, take it up, and from the gunner’s seat fire the howitzer out the left side', async ({ page, browserName }) => {
+test('board the AC-130 on the base apron, take it up, fire the howitzer flying it, then from the gunner’s seat out the left side', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -162,21 +162,31 @@ test('board the AC-130 on the base apron, take it up, and from the gunner’s se
     b.wake();
   });
   await advanceTime(page, 500);
-  await page.keyboard.press('k');
-  await advanceTime(page, 300);
-  await expect(page.locator('#keys')).toContainText('Mouse aims the howitzer');
   const gunner = () =>
     page.evaluate(() => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
-      return { gunner: game.gunner, shells: game.rockets.filter((r) => r.shell).length };
+      return { gunner: game.gunner, shells: game.rockets.filter((r) => r.shell).length, outOfReach: game.gunOutOfReach };
     });
-  expect((await gunner()).gunner).toBe(true);
-  // Let the gun swing round to the crosshair, then fire.
-  await advanceTime(page, 2500);
+  // Flying it, a click fires too; looking ahead, the gun can't reach the crosshair (a red X).
+  await expect(page.locator('#keys')).toContainText('Click howitzer');
+  expect((await gunner()).outOfReach).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('out-of-reach.png') });
   await page.mouse.down();
   await advanceTime(page, 150);
   await page.mouse.up();
   expect((await gunner()).shells).toBe(1);
+  await page.keyboard.press('k');
+  await advanceTime(page, 300);
+  await expect(page.locator('#keys')).toContainText('Mouse aims the howitzer');
+  expect((await gunner()).gunner).toBe(true);
+  // Let the gun swing round to the crosshair (and reload), then fire.
+  await advanceTime(page, 3000);
+  expect((await gunner()).outOfReach).toBe(false);
+  const before = (await gunner()).shells;
+  await page.mouse.down();
+  await advanceTime(page, 150);
+  await page.mouse.up();
+  expect((await gunner()).shells).toBe(before + 1);
   await page.screenshot({ path: test.info().outputPath('gunner.png') });
   await page.keyboard.press('k');
   await advanceTime(page, 200);

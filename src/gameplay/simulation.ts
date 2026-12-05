@@ -35,7 +35,7 @@ import { conditionLoss, damageRules, enginePower, onBody, type Dent } from './da
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
 import { turnGlance } from './glance';
-import { aimOf, gunDirection, gunnerPitch, muzzleOf, slewTurret, turretWeapons, type TurretAim } from './turrets';
+import { aimOf, gunDirection, gunnerPitch, muzzleOf, reaches, slewTurret, turretWeapons, type TurretAim } from './turrets';
 import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
 import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
@@ -767,6 +767,8 @@ export class Simulation {
    */
   gunnerAim: TurretAim | null = null;
   crewAim: TurretAim | null = null;
+  /** At a vehicle's gun, the crosshair is past where it can swing to: drawn as a red X (specs/39-military-vehicles.md#the-turret). */
+  gunOutOfReach = false;
   private gunnerReload = 0;
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
@@ -4245,7 +4247,9 @@ export class Simulation {
       const flat = Math.hypot(f.x, f.z) || 1;
       local = q.unrotate(new V3((f.x / flat) * Math.cos(this.lookPitch), Math.sin(this.lookPitch), (f.z / flat) * Math.cos(this.lookPitch)));
     }
-    slewTurret(aim, aimOf(local), t, dt);
+    const want = aimOf(local);
+    this.gunOutOfReach = !reaches(t, want);
+    slewTurret(aim, want, t, dt);
     const held = keys.has('Mouse0');
     this.gunnerReload = Math.max(held ? -dt : 0, this.gunnerReload - dt);
     if (!held) return;
@@ -4344,7 +4348,9 @@ export class Simulation {
       const c0 = Math.cos(this.lookPitch);
       local = b.orientation.unrotate(new V3((level.x / flat) * c0, Math.sin(this.lookPitch), (level.z / flat) * c0));
     }
-    slewTurret(aim, aimOf(local), t, dt);
+    const want = aimOf(local);
+    this.gunOutOfReach = !reaches(t, want);
+    slewTurret(aim, want, t, dt);
     const held = keys.has('Mouse0') && c.condition > 0;
     c.reload = Math.max(held ? -dt : 0, (c.reload ?? 0) - dt);
     if (!held) return;
@@ -4384,8 +4390,9 @@ export class Simulation {
       }
     } else {
       if (c.reload > 1e-9) return;
-      // The tank's cannon, or the AC-130's howitzer (only from the gunner's seat).
-      if (t.weapon === 'howitzer' && !c.orbit) return;
+      // The tank's cannon, or the AC-130's howitzer: flying it or from the gunner's seat, but only
+      // in the air, where its shells land well clear of it.
+      if (t.weapon === 'howitzer' && !(p instanceof Plane && p.airborne && !p.crashed)) return this.message('Take off first', 2);
       const w = t.weapon === 'howitzer' ? turretWeapons.howitzer : turretWeapons.cannon;
       c.reload = w.reload;
       const { from, dir } = fire();
@@ -5329,6 +5336,8 @@ export class Simulation {
     this.hearAircraftDown();
     this.stirWater();
     this.stepCargo(dt);
+    // Set again below while you're at a gun.
+    this.gunOutOfReach = false;
     if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);

@@ -380,6 +380,7 @@
 - [Braking on S](specs/05-flight.md#controls): in an airplane on the ground, holding S takes the throttle to idle and then brings the wheel brakes on over a second; letting go coasts (Space still brakes fully). With A or D (or the touch stick back and to the side) only that side's main wheel brakes, pivoting it round; the brakes are stronger too, the nose wheel braking a little with the mains (25 m/s stops in 42–55 m, was about 68 m).
 - [Headgear covers the head](specs/07-low-poly-look.md#people): caps, beanies, sun hats, the army helmet and the heroes' cowls are lofted over the skull's own shape, so no skin or hair pokes through them; crowns round over as domes, the cowls cover the ears and the neck, and hair stops inside a helmet.
 - [JSON imports load in the e2e specs](specs/00-project-scaffold.md): every JSON import in `src/` carries `with { type: 'json' }`, so a browser test importing game code (the flight spec's `aimSpeed` again) no longer fails every shard under Node 24; Dependabot holds back TypeScript 7 (typescript-eslint 8 rejects it) and Playwright past 1.60 (its Firefox loses WebGL 2 on CI).
+- [The howitzer from the pilot's seat](specs/39-military-vehicles.md#the-ac-130): a click fires Spooky's howitzer while you fly it (in the air only), not just from the gunner's seat, with a touch Fire button; and at any vehicle gun (Humvee, tank, Apache, AC-130) the [crosshair turns into a red X](specs/39-military-vehicles.md#the-turret) where the gun can't swing to it.
 
 ## In progress
 
