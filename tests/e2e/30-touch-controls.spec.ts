@@ -288,7 +288,7 @@ const seat = (page: Page) =>
     return { mode: game.mode, speed: p.speed, steer: p.controls.steer, throttle: p.controls.throttle, brake: p.controls.brake, crashed: Boolean(p.crashed) } as Seat;
   });
 
-/** Stands you at the door of vehicle `id` (traffic off, nothing in the way) and taps Use to get in. */
+/** Stands you at the door of vehicle `id` (traffic off, nothing in the way) and presses Use to get in. */
 async function boardByTouch(page: Page, id: string) {
   await page.evaluate((id) => {
     const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
@@ -296,13 +296,14 @@ async function boardByTouch(page: Page, id: string) {
     Object.assign(game.walker, { x: door.x, z: door.z });
   }, id);
   await expect(page.getByRole('button', { name: 'Use', exact: true })).toHaveClass(/ready/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Use', exact: true }).tap();
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
   await expect.poll(async () => (await seat(page).catch(() => null))?.mode, { timeout: 30_000 }).toBe(id);
 }
 
 // specs/30-touch-controls.md#how-far-you-push and specs/05-flight.md#taxiing-by-touch
+// Like the drags above, these run without touch emulation (Firefox's sends no pointer events for
+// mouse drags, so the stick never moved there); ?input=touch gives the controls, pressed by click.
 test.describe('how far the stick is pushed', () => {
-  test.use({ hasTouch: true });
   test.describe.configure({ timeout: 240_000 });
 
   async function stickCenter(page: Page) {
@@ -313,7 +314,7 @@ test.describe('how far the stick is pushed', () => {
   test('a car steers and takes gas only as far as the stick is pushed', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off');
     await waitForPlay(page);
-    await page.getByRole('button', { name: 'Play' }).tap();
+    await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
     await boardByTouch(page, yours);
@@ -335,11 +336,11 @@ test.describe('how far the stick is pushed', () => {
   test('an airplane taxis at the speed the stick asks for, steers gently, and stops when let go', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off');
     await waitForPlay(page);
-    await page.getByRole('button', { name: 'Play' }).tap();
+    await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
-    await page.getByRole('button', { name: 'Pause' }).tap();
-    await page.getByRole('tab', { name: 'Travel' }).tap();
-    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
     const { cx, cy } = await stickCenter(page);
@@ -365,11 +366,11 @@ test.describe('how far the stick is pushed', () => {
   test('an airplane turns right around with the stick pushed to the side alone, at a walking pace', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off');
     await waitForPlay(page);
-    await page.getByRole('button', { name: 'Play' }).tap();
+    await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
-    await page.getByRole('button', { name: 'Pause' }).tap();
-    await page.getByRole('tab', { name: 'Travel' }).tap();
-    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
     const heading = () =>
