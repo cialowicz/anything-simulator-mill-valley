@@ -404,8 +404,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     { id: 'pickup', model: 'pickup', ...p.trailhead },
     { id: 'plane', model: 'plane', ...p.aircraft[0] },
     { id: 'jet', model: 'jet', ...p.aircraft[1] },
-    // The Hercules, past the Cessna along the apron, wingtips well clear.
-    { id: 'cargo', model: 'cargo', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
+    // The Hercules, past the Cessna along the apron, wingtips well clear: Spooky, the AC-130
+    // (specs/27-cargo-plane.md). Its id stays 'cargo', as Jo's drops and saved places know it.
+    { id: 'cargo', model: 'spooky', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
     ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
   ];
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).

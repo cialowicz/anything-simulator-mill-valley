@@ -93,7 +93,7 @@ describe('spec 50 · fitted reference shapes', () => {
     expect([...groups.values()].map((g) => g.size)).toEqual([8, 8, 8, 8, 8, 8]);
   });
   it('preserves aircraft and watercraft assemblies', () => {
-    for (const id of ['cargo', 'spooky'] as const) {
+    for (const id of ['spooky'] as const) {
       const m = vehicleModel(specs[id]);
       expect(m.propellers!.hubs).toHaveLength(4);
       expect(m.ramp!.closed).toBeLessThan(m.ramp!.open);

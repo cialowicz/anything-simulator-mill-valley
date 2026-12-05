@@ -97,8 +97,8 @@ describe('its buildings', () => {
       const front = { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };
       expect(front.x * frame.out.x + front.z * frame.out.z).toBeLessThan(-0.99);
     }
-    expect(militarySizes.bigHangar.door).toBeGreaterThan(specs.cargo.wingspan + 4);
-    expect(militarySizes.bigHangar.depth).toBeGreaterThan(specs.cargo.length + 4);
+    expect(militarySizes.bigHangar.door).toBeGreaterThan(specs.spooky.wingspan + 4);
+    expect(militarySizes.bigHangar.depth).toBeGreaterThan(specs.spooky.length + 4);
     expect(militarySizes.shelter.door).toBeGreaterThan(specs.jet.wingspan + 4);
     expect(militarySizes.shelter.depth).toBeGreaterThan(specs.jet.length + 4);
   });

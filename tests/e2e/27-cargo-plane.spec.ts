@@ -9,7 +9,7 @@ type Sim = {
   app: import('playcanvas').AppBase;
 };
 
-test('drive the Maluch into the Hercules, fly it, drive out, then jump with the parachute', async ({ page, browserName }) => {
+test('drive the Maluch into the Hercules (Spooky), fly it, drive out, then jump with the parachute', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -33,9 +33,9 @@ test('drive the Maluch into the Hercules, fly it, drive out, then jump with the 
   for (let i = 0; i < 40; i++) {
     await driveFor(page, ['w'], 250);
     await advanceTime(page, 150);
-    if ((await page.locator('#mode').textContent())?.includes('Hercules')) break;
+    if ((await page.locator('#mode').textContent())?.includes('Spooky')) break;
   }
-  await expect(page.locator('#mode')).toHaveText('C-130 Hercules');
+  await expect(page.locator('#mode')).toHaveText('AC-130 Spooky');
   await expect(page.locator('#prompt')).toContainText('Loaded the Maluch 126p');
   // Up with the ramp, and into the air (set up directly: a whole flight takes too long here).
   await page.keyboard.press('b');

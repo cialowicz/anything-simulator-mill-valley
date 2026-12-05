@@ -83,7 +83,7 @@ describe('on the ground', () => {
 
 describe('aim steering on the ground', () => {
   it.each(
-    (['plane', 'jet', 'f16', 'cargo'] as const).flatMap((key) =>
+    (['plane', 'jet', 'f16', 'spooky'] as const).flatMap((key) =>
       ([3, 8] as const).flatMap((speed) => ([20, 90] as const).map((turn) => [key, speed, turn] as const)),
     ),
   )('the %s at %i m/s comes onto an aim %i° to the side without swinging past it', (key, speed, turn) => {
@@ -107,14 +107,14 @@ describe('aim steering on the ground', () => {
     }
     expect(past).toBeLessThan(4 * rad);
     // The C-130 turns slowly at any speed: at a crawl it can't swing 90° in 8 s even at full lock.
-    expect(settled).toBeLessThan(key === 'cargo' ? 14 : 8);
+    expect(settled).toBeLessThan(key === 'spooky' ? 14 : 8);
     expect(plane.crashed).toBe(false);
   });
 });
 
 describe('steering on the ground', () => {
   // Every aircraft that rolls on wheels: not the floatplanes, the helicopters or the hang glider.
-  const wheeled = (['plane', 'cargo', 'spooky', 'jet', 'f16', 'gyro', 'sleigh'] as const).map((k) => [k, specs[k] as PlaneSpec] as const);
+  const wheeled = (['plane', 'spooky', 'jet', 'f16', 'gyro', 'sleigh'] as const).map((k) => [k, specs[k] as PlaneSpec] as const);
   const build = (spec: PlaneSpec) => {
     const world = flatWorld();
     const plane = spec.gyro ? new Gyro(spec) : new Plane(spec);
@@ -155,7 +155,7 @@ describe('steering on the ground', () => {
     ['sleigh', 230],
     ['jet', 250],
     ['f16', 140],
-    ['cargo', 50],
+    ['spooky', 50],
     ['spooky', 50],
   ] as const)('%s still turns tightly at a crawl (at least %i° in 6 s)', (key, degreesTurned) => {
     const { plane, world } = build(specs[key] as PlaneSpec);
@@ -177,7 +177,7 @@ describe('steering on the ground', () => {
     ['plane', 2.5, 6],
     ['jet', 3, 6],
     ['f16', 3.5, 7],
-    ['cargo', 8, 18],
+    ['spooky', 8, 18],
     ['gyro', 2, 5],
     ['sleigh', 2.5, 6],
   ] as const)('%s turns around at a walking pace within %f m of its turn\'s center, in %i s', (key, radius, seconds) => {
@@ -231,7 +231,7 @@ describe('steering on the ground', () => {
   it.each([
     ['plane', 18],
     ['jet', 15],
-    ['cargo', 10],
+    ['spooky', 10],
     ['sleigh', 28],
   ] as const)('%s steers on the take-off roll, at least %i° in 3 s', (key, degreesTurned) => {
     const { plane, world } = build(specs[key] as PlaneSpec);
@@ -251,7 +251,7 @@ describe('steering on the ground', () => {
   it.each([
     ['plane', 17],
     ['f16', 25],
-    ['cargo', 26],
+    ['spooky', 26],
     ['sleigh', 23],
   ] as const)('%s turns at 8 m/s no wider than %i m', (key, radius) => {
     const { plane, world } = build(specs[key] as PlaneSpec);
@@ -380,7 +380,7 @@ const holdHeight = (plane: Plane, trim: number) => () => ({
 
 describe('flying by hand', () => {
   it('trims the wing to an angle of attack, and holds level flight hands off', () => {
-    for (const spec of [specs.plane, specs.jet, specs.cargo, specs.cub, specs.beaver]) {
+    for (const spec of [specs.plane, specs.jet, specs.spooky, specs.cub, specs.beaver]) {
       const plane = new Plane(spec);
       for (const alpha of [-8, -2, 0, 4, 10, 15].map((a) => a * rad))
         if (alpha > plane.pitchTarget(-1) && alpha < plane.pitchTarget(1))
@@ -436,7 +436,7 @@ describe('flying by hand', () => {
     ['Cessna', specs.plane, 55, 3.8],
     ['A-37B', specs.jet, 150, 6],
     ['F-16', specs.f16, 200, 9],
-    ['C-130', specs.cargo, 130, 3],
+    ['C-130', specs.spooky, 130, 3],
     ['Beaver', specs.beaver, 60, 3.8],
   ] as const)('the %s, rolled to 90° and pulled fully back at speed, turns up to its g limit and no harder', (_, spec, speed, limit) => {
     expect(loadLimit(spec)).toBe(limit);
@@ -450,7 +450,7 @@ describe('flying by hand', () => {
   it('sweeps the F-16 round faster than the transports, and half the yoke pulls a good share of it', () => {
     const f16 = pullAt90(specs.f16, 200, 1).rate;
     expect(f16).toBeGreaterThan(23);
-    expect(f16).toBeGreaterThan(pullAt90(specs.cargo, 130, 1).rate * 1.8);
+    expect(f16).toBeGreaterThan(pullAt90(specs.spooky, 130, 1).rate * 1.8);
     expect(pullAt90(specs.f16, 200, 0.5).rate).toBeGreaterThan(14);
     // Slower, the wing runs out of lift before the limit: still the most it can turn.
     expect(pullAt90(specs.f16, 150, 1).rate).toBeGreaterThan(19);
@@ -611,7 +611,7 @@ describe('taxiing by touch', () => {
     const game = testGame({}, [
       ...testLayout().vehicles,
       { id: 'f16', model: 'f16', x: -300, z: -200, yaw: 0 },
-      { id: 'cargo', model: 'cargo', x: -700, z: -200, yaw: 0 },
+      { id: 'cargo', model: 'spooky', x: -700, z: -200, yaw: 0 },
     ]);
     game.flight = 'aim';
     game.touch = touch;
@@ -854,7 +854,7 @@ describe('the rudder', () => {
 
   it.each([
     ['jet', 'jet'],
-    ['cargo', 'cargo'],
+    ['spooky', 'spooky'],
   ] as const)('the %s also settles calmly after full rudder', (_, model) => {
     const game = testGame({}, [{ id: 'x', model, x: 0, z: 0, yaw: 0 }]);
     game.flight = 'aim';

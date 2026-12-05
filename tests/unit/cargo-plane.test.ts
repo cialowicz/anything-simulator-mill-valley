@@ -8,12 +8,12 @@ import { specs } from '../../src/gameplay/vehicles';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
-const hercules = specs.cargo;
+const hercules = specs.spooky;
 
 describe('the Hercules in the air', () => {
-  it('is a big four-propeller freighter', () => {
+  it('is a big four-propeller freighter (the gunship, at Richardson Bay)', () => {
     expect(hercules.kind).toBe('plane');
-    expect(hercules.name).toBe('C-130 Hercules');
+    expect(hercules.name).toBe('AC-130 Spooky');
     expect(hercules.wingspan).toBeCloseTo(40.4, 1);
     expect(hercules.propellers).toHaveLength(4);
   });
@@ -113,7 +113,7 @@ import { chuteRules, type Simulation } from '../../src/gameplay/simulation';
 /** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
 function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
   const game = testGame({}, [
-    { id: 'cargo', model: 'cargo', x: 0, z: 0, yaw: 0 },
+    { id: 'cargo', model: 'spooky', x: 0, z: 0, yaw: 0 },
     { id: 'car', model: 'sedan', x: options.carX ?? 0, z: options.carZ ?? 24, yaw: options.carYaw ?? 0 },
     { id: 'bike', model: 'bmx', x: 8, z: 24, yaw: 0 },
   ]);
@@ -185,7 +185,7 @@ describe('taking a car along', () => {
     expect(car.aboard).toBe('cargo');
     expect(game.mode).toBe('cargo');
     const at = inPlane(game, 'car');
-    const h = specs.cargo.hold!;
+    const h = specs.spooky.hold!;
     expect(at.z).toBeGreaterThan(h.front);
     expect(at.z).toBeLessThan(h.back);
     expect(Math.abs(at.x)).toBeLessThan(0.5);
@@ -283,7 +283,7 @@ describe('taking a car along', () => {
     expect(game.entry('car')!.aboard).toBeUndefined();
     expect(game.entry('cargo')!.cargo).toBeUndefined();
     const at = inPlane(game, 'car');
-    expect(at.z).toBeGreaterThan(specs.cargo.hold!.back + 3);
+    expect(at.z).toBeGreaterThan(specs.spooky.hold!.back + 3);
     expect(game.entry('car')!.physics.body.position.y).toBeLessThan(2);
     // Again, but raise the ramp first: you leave on foot and the car stays aboard.
     const second = apron();

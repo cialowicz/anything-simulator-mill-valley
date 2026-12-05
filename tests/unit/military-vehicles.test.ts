@@ -438,7 +438,9 @@ describe('the AC-130', () => {
   it("is the C-130 as a gunship, with a 105 mm howitzer firing out its left side", () => {
     expect(spooky.name).toBe('AC-130 Spooky');
     expect(spooky.style).toBe('cargo');
-    expect(spooky.mass).toBe((specs.cargo as PlaneSpec).mass);
+    expect(spooky.mass).toBe(40000);
+    expect(spooky.ramp).toBeDefined();
+    expect(spooky.hold).toBeDefined();
     expect(spooky.gun?.weapon).toBe('howitzer');
     expect(spooky.gun?.yawCenter).toBeCloseTo(Math.PI / 2, 6);
     expect(spooky.gun!.ring[0]).toBeLessThan(-1.5);

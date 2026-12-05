@@ -16,7 +16,7 @@ describe('seats', () => {
       rs6: 5,
       minivan: 7,
       maluch: 4,
-      cargo: 12,
+      spooky: 12,
       bmx: 1,
       roadBike: 1,
       mountainBike: 1,
@@ -46,8 +46,8 @@ describe('seats', () => {
   });
 
   it('puts the C-130 passengers in the hold, and a pillion rider behind the motorcycle rider', () => {
-    const hold = specs.cargo.hold!;
-    for (const [x, y, z] of seatPoints(specs.cargo).slice(2)) {
+    const hold = specs.spooky.hold!;
+    for (const [x, y, z] of seatPoints(specs.spooky).slice(2)) {
       expect(Math.abs(x)).toBeLessThan(hold.width / 2);
       expect(y).toBeGreaterThan(hold.floor);
       expect(z).toBeGreaterThan(hold.front);

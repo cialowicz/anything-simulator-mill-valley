@@ -198,13 +198,25 @@ describe("room on Richardson Bay Airfield's apron", () => {
   });
 });
 
+describe("Richardson Bay Airfield's Hercules", () => {
+  it('is Spooky, the AC-130 gunship, and there is no plain cargo C-130 (specs/27-cargo-plane.md)', () => {
+    const herc = layout.vehicles.find((v) => v.id === 'cargo')!;
+    expect(herc.model).toBe('spooky');
+    expect(specs.spooky.name).toBe('AC-130 Spooky');
+    expect(specs.spooky.ramp).toBeDefined();
+    expect(specs.spooky.hold).toBeDefined();
+    expect('cargo' in specs).toBe(false);
+    expect(layout.vehicles.filter((v) => specs[v.model].kind === 'plane' && (specs[v.model] as PlaneSpec).style === 'cargo').every((v) => v.model === 'spooky')).toBe(true);
+  });
+});
+
 describe("Richardson Bay Airfield's windsock", () => {
   const field = world.airfield;
   const frame = baseFrame(field);
   const [a, b] = field.centerline;
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   const socks = allAirfieldProps(world).filter((p) => p.kind === 'windsock' && Math.hypot(p.x - middle.x, p.z - middle.z) < 450);
-  const hercules = (specs.cargo as PlaneSpec).wingspan / 2;
+  const hercules = specs.spooky.wingspan / 2;
 
   it('stands in the grass, where a Hercules taxis and rolls past it with 2 m to spare', () => {
     expect(socks).toHaveLength(1);

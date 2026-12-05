@@ -24,7 +24,7 @@ describe('the chase camera behind an airplane', () => {
   it('keeps the light airplanes where they were and pulls well back from the C-130', () => {
     expect(planeChase(specs.plane, [0, 0, -1]).range).toBe(14.5);
     expect(planeChase(specs.jet, [0, 0, -1]).range).toBe(17);
-    expect(planeChase(specs.cargo, [0, 0, -1]).range).toBeGreaterThan(specs.cargo.length);
+    expect(planeChase(specs.spooky, [0, 0, -1]).range).toBeGreaterThan(specs.spooky.length);
   });
 });
 

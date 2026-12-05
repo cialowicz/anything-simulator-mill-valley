@@ -87,8 +87,7 @@ Each ID opens its source sheet. The listed cues are required visual checks.
 | [`plane`](../docs/vehicle-references/air/cessna-172.png) | 778 | Strut-braced high wing, tricycle gear |
 | [`cub`](../docs/vehicle-references/air/super-cub.png) | 1020 | Slim tandem cabin, paired floats |
 | [`beaver`](../docs/vehicle-references/air/beaver.png) | 1104 | Round radial cowling, broad cabin, paired floats |
-| [`cargo`](../docs/vehicle-references/air/hercules.png) | 782 | High straight wing, four nacelles, tall fin, ramp |
-| [`spooky`](../docs/vehicle-references/air/spooky.png) | 782 | Shared Hercules shape, dark finish and existing asymmetric details |
+| [`spooky`](../docs/vehicle-references/air/spooky.png) | 782 | The Hercules shape ([reference](../docs/vehicle-references/air/hercules.png)): high straight wing, four nacelles, tall fin, ramp; dark finish and the howitzer's asymmetric details. The plain `cargo` C-130 is gone ([cargo plane](27-cargo-plane.md)). |
 | [`glider`](../docs/vehicle-references/air/hang-glider.png) | 276 | Swept delta, kingpost, triangular control frame |
 | [`gyro`](../docs/vehicle-references/air/gyrocopter.png) | 428 | Open tandem pod, pusher, mast, low tail boom |
 | [`md500`](../docs/vehicle-references/air/md-500.png) | 716 | Egg canopy, slender boom, skids |
@@ -153,4 +152,4 @@ npm run build
 npx playwright test 50-vehicle-silhouettes
 ```
 
-The development gallery accepts `?only=cargo&ramp=open`, `?only=sloop&sail=25`, `?only=pickup&rise=full&steer=30` and `?only=offroad&view=eye`. The production game and comparison gallery use the same procedural geometry.
+The development gallery accepts `?only=spooky&ramp=open`, `?only=sloop&sail=25`, `?only=pickup&rise=full&steer=30` and `?only=offroad&view=eye`. The production game and comparison gallery use the same procedural geometry.

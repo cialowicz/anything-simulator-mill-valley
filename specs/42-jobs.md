@@ -11,7 +11,7 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 | Taxi | Lou, the cab dispatcher | At the gas station nearest downtown |
 | Ambulance | Dana, a paramedic | At the fire station nearest downtown |
 | Seaplane tours | Captain Vanessa | On the seaplane base's dock |
-| Cargo drops | Jo, the loadmaster | Beside the C-130 at Richardson Bay Airfield |
+| Cargo drops | Jo, the loadmaster | Beside the C-130 (Spooky, the AC-130) at Richardson Bay Airfield |
 | The sergeant's missions | Sergeant Ogden | At the police station's door |
 | Fires | Chief Ruiz | Beside Dana at the fire station, where the fire engine is parked |
 
