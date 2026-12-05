@@ -60,18 +60,20 @@ Draw calls removed by switching each source off, High, street view (6,384 draws 
 | Street furniture | 199 |
 | Detailed homes | 135 |
 
-### 1. Ambient occlusion with 4× smoothing forces a full depth prepass
+### 1. Ambient occlusion with 4× smoothing forces a full depth prepass ✅
 
 On High and Ultra, PlayCanvas draws every solid object twice. Its post-processing setup (`CameraFrame`) can't read the scene's own depth when `rendering.samples > 1`, so ambient occlusion falls back to a separate prepass (`sceneTexturesUnsupportedReason` in PlayCanvas). Switching off either ambient occlusion or the 4× smoothing removed 2,300–3,300 draws and 3–5 ms of processor time in every view; the graphics card saved 0–1.5 ms.
 
 - Options: drop 4× MSAA and use a cheaper edge-smoothing pass (CameraFrame has TAA), keeping ambient occlusion from the scene depth; or keep MSAA and move ambient occlusion to Ultra. Both need a look by eye.
 - Code: `src/engine/post.ts` (`samples`, `ssao.type`), `src/gameplay/graphics.ts` (`postFor`).
 
+*Done 2026-12-04:* 2× multisampling turned out no cheaper where it matters: it keeps the prepass (about 5,900 draws on High, as with 4×) and saved only 0.2–0.6 ms of graphics card time. High now draws with no multisampling (about 2,400 fewer draws, 4 ms less processor time); Ultra keeps 4×.
+
 ### 2. Bloom costs 2–3 ms of graphics card time even by day ✅
 
 Setting bloom to zero saved 1.6–3.9 ms on the graphics card across all six High and Ultra views. Daytime bloom is 0.012 (night 0.04), almost invisible, but the 7-level blur chain runs at full resolution regardless. Turning bloom off while `night` is near 0, or blurring fewer levels, is a small change in `PostEffects.update`; check that the sun's glints still read.
 
-*Done 2026-12-04:* bloom is off on every level, by day and at night (`postFor`'s `bloom` is 0, which makes the pass skip it).
+*Done 2026-12-04:* bloom is off on every level but Ultra, which keeps it, stronger at night (at 0 the pass skips it). Ultra also builds the town 1.5 times as far out as High: twice as far measured 34 ms of graphics card time and 3.2 GB of its memory over the town, 1.5 times 17 ms and 2.1 GB (from 16 ms and 1.5 GB).
 
 ### 3. The ground is one draw per 320 m chunk
 
