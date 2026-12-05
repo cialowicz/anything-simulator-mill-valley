@@ -354,6 +354,7 @@
   - [Taxiing by touch](specs/05-flight.md#taxiing-by-touch): on the ground the stick asks for a taxi speed (up to 8 m/s) and the game works the throttle and brakes; let go and it stops; a second at the rim is take-off power.
   - [How far you push](specs/30-touch-controls.md#how-far-you-push): the touch stick steers, gives gas or brakes in cars, boats and aircraft as far as it's pushed, instead of all or nothing.
   - [Aim steering on the ground](specs/05-flight.md#controls) eases off as the nose swings onto the aim, so it no longer swings past (11° in the Cessna).
+- [Menu tidy](specs/41-menus.md#the-pause-menu): Resume's focus ring no longer comes back after switching apps or taking a screenshot, a ring that is drawn shows whole instead of cut off by the menu's edge, and the menu scrolls without a scrollbar standing in the middle of the screen.
 
 ## In progress
 
