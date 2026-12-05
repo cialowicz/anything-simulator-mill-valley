@@ -2,13 +2,13 @@
 
 **Status** — Approved and implemented
 
-A **Settings** panel in the start and pause menus lets you tune the game to your computer and to how you like to play. Changes apply right away, so you can see the difference before you press Resume. The browser remembers your choices for next time.
+A **Settings** panel in the start and pause menus lets you tune the game to your computer and to how you like to play. The season, time of day, weather and graphics level sit beside Play instead ([menus](41-menus.md#next-to-play)), always in view. Changes apply right away, so you can see the difference before you press Resume. The browser remembers your choices for next time.
 
 ## Options
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| Graphics | Low, Medium, High, Ultra | High; Medium on touch screens until you pick one |
+| Graphics | Low, Medium, High, Ultra (a toggle beside Play) | None: [picked on the first visit](#picking-a-level-first). For players from before that: High; Medium on touch screens until they pick one |
 | Traffic | On, Off | On |
 | Mouse sensitivity | 25% to 250% | 100% |
 | Flying | Yoke, Mouse aim | Yoke |
@@ -18,6 +18,15 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Weather | Changing, Clear, Windy, Stormy | Changing |
 | Season | Summer, Winter ([seasons](48-seasons.md)) | Summer |
 | Blood and gore | On, Off | On |
+
+## Picking a level first
+
+The graphics level is the one setting the game can't guess well: a fast computer wants Ultra and an old laptop or a phone wants Low or Medium, and the wrong one either wastes the computer or closes the tab. So the first time ever, you pick it before playing.
+
+- **Beside Play**, under Season, **Graphics** is a toggle of four: **Low | Medium | High | Ultra**, like the season's. It's the Graphics setting, saved and applied at once like the rest, and always in view, before playing and paused. It's no longer in the Settings tab.
+- **On the first visit ever** none of the four is chosen, and a line under them says **Pick one to start: High suits most computers, Medium phones and tablets.** Until you pick one, Play, the three how-to-play cards and Join game don't start anything: pressing one brings the toggle into view, highlights it and says **Pick a graphics level to start: …**, with the focus on it. Picking one lets them all work at once, and the line goes. Meanwhile the town behind the menu is drawn at the old default (High, Medium on a touch screen).
+- **A first visit** is one with no level picked here, never having pressed Play or a how-to-play card (the menu's [welcome](41-menus.md#how-to-play)), and no saved settings. Someone who has played before is never stopped: they keep the level they had. A backup restored onto a new browser counts as having played.
+- **`?quality=`** in the URL counts as a pick for that visit (tests and the screenshot script use it), without saving one.
 
 ## Graphics levels
 
@@ -60,6 +69,7 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Check | Pass condition |
 | --- | --- |
 | Defaults and validation | With empty, broken or throwing storage, loading returns the defaults. Values out of range are clamped, unknown choices fall back to the default, and a saved and reloaded settings object comes back unchanged. |
+| Picking first | With nothing stored, a level must be picked; not once a level was picked, Play was pressed before (welcomed), or settings were saved; nor with `?quality=` in the URL. Throwing storage asks too (nothing is known). |
 | Touch screens | With nothing saved, or settings saved without a picked level, a touch screen loads Medium and a computer loads High. Once a level is picked in Settings, it loads on either, Ultra included. `?quality=` still overrides it. |
 | Detail radius | Each level lets go of roads and buildings 300 m past its radius: 1 km on Low. Low draws at most 1.25 pixels per point, Medium and High 1.5. |
 | Roads in pieces (`scenery.test.ts`) | Every road's pieces run end to end over its whole length, each inside one chunk. Drawn piece by piece, the Bolinas Mesa runway, a long highway and a long bridge each cover the same ground as drawn whole, with the same paint, and every piece's vertices lie within its chunk (widened by the road's half-width, and by the 38 m threshold markings at a runway's ends). |
@@ -67,5 +77,5 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
 | Flying | Flying defaults to Yoke; saved settings without it load as Yoke, an unknown value falls back to Yoke, and Mouse aim saves and loads back. |
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
-| In the browser (e2e) | Open Settings, choose Low graphics and turn traffic off: the town has no NPCs and shadows are off. After a reload, the choices are still selected. A computer and a touch screen both list Ultra; a touch screen starts on Medium. |
+| In the browser (e2e) | On a first visit no level is chosen and Play doesn't start the game: the line asks for a pick. Picking High lets Play start, with shadows. Pausing, picking Low beside Resume and turning traffic off in Settings: the town has no NPCs and shadows are off. After a reload, Low is still chosen, traffic still off, and nothing asks for a pick. On a touch screen all four are offered with none chosen; a pick of Ultra is kept. |
 | Runway in view (e2e) | On Low, standing at the north-west end of the Bolinas Mesa runway, far from its other end, the runway's chunks around you are built with their stretch of it. |

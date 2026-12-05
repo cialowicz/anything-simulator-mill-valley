@@ -1,21 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, look, openSettings, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, jumpTo, look, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
 type Sky = { lightsOn: boolean; daylight: number; sunElevation: number };
 const skyNow = (page: Page) => page.evaluate(() => (window as unknown as { simulator: { sky: () => Sky } }).simulator.sky());
 
-/** Picks a setting in the menu's Settings and plays on. */
+/** Picks a setting beside Resume and plays on. */
 async function choose(page: Page, label: string, value: string) {
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  // The season is a toggle beside Resume; the rest are in Settings.
+  // The season, time of day and weather are all beside Resume (specs/41-menus.md#next-to-play).
   if (label === 'Season') await page.getByRole('radiogroup', { name: 'Season' }).getByText(new RegExp(value, 'i')).click();
-  else {
-    await openSettings(page);
-    await page.getByLabel(label).selectOption(value);
-  }
+  else await page.getByLabel(label).selectOption(value);
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.locator('#hud')).toBeVisible();
   await advanceTime(page, 400);
@@ -60,7 +57,6 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   expect(await snow()).toBeGreaterThanOrEqual(25);
   expect(await snow()).toBeLessThanOrEqual(90);
   await page.keyboard.press('Escape');
-  await openSettings(page);
   await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Sunny', 'Snowy', 'Stormy']);
   await page.getByLabel('Weather').selectOption('windy');
   await page.getByRole('button', { name: /Resume/ }).click();
@@ -77,7 +73,6 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   expect(await onVehicles()).toBeGreaterThan(0.5);
   const covered = await onVehicles();
   await page.keyboard.press('Escape');
-  await openSettings(page);
   await page.getByLabel('Weather').selectOption({ label: 'Sunny' });
   await page.getByRole('button', { name: /Resume/ }).click();
   await advanceTime(page, 10_000);
@@ -85,7 +80,6 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   await choose(page, 'Season', 'summer');
   expect(await snow()).toBe(0);
   await page.keyboard.press('Escape');
-  await openSettings(page);
   await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy']);
   expect(shaderErrors).toEqual([]);
 });

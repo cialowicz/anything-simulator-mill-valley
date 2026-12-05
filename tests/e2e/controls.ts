@@ -104,6 +104,11 @@ export async function openSettings(page: Page) {
   await page.getByRole('tab', { name: 'Settings' }).click();
 }
 
+/** Picks a graphics level with the toggle beside Play or Resume (specs/09-settings.md#picking-a-level-first). */
+export async function pickGraphics(page: Page, level: 'Low' | 'Medium' | 'High' | 'Ultra') {
+  await page.getByRole('radiogroup', { name: 'Graphics' }).getByText(level, { exact: true }).click();
+}
+
 /** Opens the menu's You tab: your character, Human or Superhero, and your car (specs/41-menus.md). */
 export async function openYou(page: Page, tap = false) {
   const tab = page.getByRole('tab', { name: 'You' });

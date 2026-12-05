@@ -46,30 +46,55 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   test.setTimeout(120_000);
   const tab = (name: string) => page.getByRole('tab', { name });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // Before playing: the Play tab, and beside Play where you start, your car and the season.
+    // Before playing: the Play tab, and beside Play where you start, your car, the season, the
+    // time of day and the weather, in that order.
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByLabel('Start at')).toBeVisible();
     await expect(page.getByLabel('Your car')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
+    await expect(page.locator('.launch-options')).toContainText(/Season.*Time of day.*Weather.*Graphics/s);
+    await expect(page.getByLabel('Time of day')).toHaveValue('cycle');
+    await expect(page.getByLabel('Weather')).toHaveValue('changing');
+    // Summer's and Winter's words sit on one line, as tall as Graphics', and Graphics ends where the lists do.
+    const layout = await page.evaluate(() => {
+      const words = [...document.querySelectorAll('.season-toggle label, .quality-toggle label')].map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents([...label.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).pop()!);
+        return { bottom: range.getBoundingClientRect().bottom - label.getBoundingClientRect().top, height: label.getBoundingClientRect().height };
+      });
+      const right = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().right;
+      return { words, overhang: right('.quality-toggle') - right('#weather') };
+    });
+    for (const word of layout.words) {
+      expect(word.bottom).toBeCloseTo(layout.words[0].bottom, 0);
+      expect(word.height).toBeCloseTo(layout.words[0].height, 0);
+    }
+    expect(Math.abs(layout.overhang)).toBeLessThan(1);
     // Start at and Directions list the places in their groups.
     const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military'];
     for (const list of ['Start at', 'Directions'])
       expect(await page.getByLabel(list).locator('optgroup').evaluateAll((all) => all.map((g) => (g as HTMLOptGroupElement).label))).toEqual(groups);
     expect((await page.getByLabel('Directions').locator('option').allTextContents()).slice(0, 3)).toEqual(['Follow the current goal', 'Nearest ride', 'No directions']);
     await expect(page.getByRole('group', { name: 'Play as' })).toBeHidden();
-    await expect(page.getByLabel('Graphics')).toBeHidden();
+    // Graphics too, with the URL's level chosen, so nothing asks for a pick.
+    await expect(page.getByRole('radiogroup', { name: 'Graphics' }).getByRole('radio', { name: 'Low' })).toBeChecked();
+    await expect(page.locator('#quality-note')).toBeEmpty();
     // You: your character, Human or Superhero, and your car.
     await tab('You').click();
     await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Character' })).toBeVisible();
     await openSettings(page);
-    await expect(page.getByLabel('Graphics')).toBeVisible();
+    await expect(page.getByLabel('Traffic')).toBeVisible();
     // Whatever the tab, the start row stays beside Play.
+    await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
     await expect(page.getByLabel('Start at')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
     await tab('Controls').click();
     await expect(page.getByRole('tabpanel', { name: 'Controls' })).toContainText('Z then 1–4');
-    await expect(page.getByLabel('Graphics')).toBeHidden();
+    await expect(page.getByLabel('Traffic')).toBeHidden();
+    await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
+    await expect(page.getByLabel('Time of day')).toBeVisible();
+    await expect(page.getByLabel('Weather')).toBeVisible();
     // The arrow keys step through the tabs.
     await tab('Controls').press('ArrowLeft');
     await expect(tab('Settings')).toBeFocused();
@@ -94,8 +119,9 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(page.locator('#start-choices')).toBeHidden();
   await expect(page.getByLabel('Your car')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
   await openSettings(page);
-  await expect(page.getByLabel('Graphics')).toBeVisible();
+  await expect(page.getByLabel('Traffic')).toBeVisible();
 });
 
 test('the season toggle beside Play turns winter on and off, and remembers it', async ({ page }) => {

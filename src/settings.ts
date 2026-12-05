@@ -155,6 +155,20 @@ export function markQualityPicked(storage: SettingsStorage | undefined) {
   }
 }
 
+/**
+ * Whether the graphics level must be picked before playing (specs/09-settings.md#picking-a-level-first):
+ * only on a first visit ever, with no level picked here, Play never pressed and nothing saved.
+ * `?quality=` counts as a pick for the visit.
+ */
+export function needsQualityPick(storage: SettingsStorage | undefined, search: string) {
+  if (qualityLevels.includes(new URLSearchParams(search).get('quality') as QualityLevel)) return false;
+  try {
+    return !storage || [pickedKey, saveKeys.welcomed.key, key].every((k) => storage.getItem(k) === null);
+  } catch {
+    return true;
+  }
+}
+
 export function saveSettings(storage: SettingsStorage | undefined, settings: Settings) {
   try {
     storage?.setItem(key, JSON.stringify(sanitize(settings)));

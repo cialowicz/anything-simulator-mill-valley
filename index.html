@@ -109,6 +109,39 @@
                 </div>
                 <small class="by-host launch-note">Set by the host</small>
               </div>
+              <!-- The time of day and the weather: the host's in a lobby, like the season. -->
+              <div class="launch-option">
+                <label for="time-of-day">Time of day</label>
+                <select id="time-of-day" name="time" form="settings">
+                  <option value="cycle">Cycle</option>
+                  <option value="morning">Morning</option>
+                  <option value="noon">Noon</option>
+                  <option value="sunset">Sunset</option>
+                  <option value="night">Night</option>
+                </select>
+                <small class="by-host launch-note">Set by the host</small>
+              </div>
+              <div class="launch-option">
+                <label for="weather">Weather</label>
+                <select id="weather" name="weather" form="settings">
+                  <option value="changing">Changing</option>
+                  <option value="clear">Clear</option>
+                  <option value="windy">Windy</option>
+                  <option value="stormy">Stormy</option>
+                </select>
+                <small class="by-host launch-note">Set by the host</small>
+              </div>
+              <!-- Graphics: picked before playing on the first visit ever (specs/09-settings.md#picking-a-level-first). -->
+              <div class="launch-option" id="quality-row">
+                <span id="quality-label">Graphics</span>
+                <div class="season-toggle quality-toggle" id="quality-toggle" role="radiogroup" aria-labelledby="quality-label" aria-describedby="quality-note">
+                  <label><input type="radio" name="quality" value="low" form="settings" /> Low</label>
+                  <label><input type="radio" name="quality" value="medium" form="settings" /> Medium</label>
+                  <label><input type="radio" name="quality" value="high" form="settings" /> High</label>
+                  <label><input type="radio" name="quality" value="ultra" form="settings" /> Ultra</label>
+                </div>
+                <span id="quality-note" class="launch-note" aria-live="polite"></span>
+              </div>
             </div>
           </div>
           <!-- How to play, on every start (specs/41-menus.md#how-to-play). -->
@@ -155,14 +188,6 @@
           </section>
           <section class="menu-panel" role="tabpanel" id="settings-panel" data-tab="settings" aria-labelledby="tab-settings" hidden>
             <form id="settings" class="settings">
-              <label>Graphics
-                <select name="quality">
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="ultra">Ultra</option>
-                </select>
-              </label>
               <label class="check"><input type="checkbox" name="traffic" /> Traffic</label>
               <label class="check"><input type="checkbox" name="gore" /> Blood and gore (dinosaur bites)</label>
               <label>Mouse sensitivity
@@ -177,25 +202,6 @@
               <label class="check"><input type="checkbox" name="yoke" /> Pull back to climb (yoke)</label>
               <label>Volume
                 <input type="range" name="volume" min="0" max="1" step="0.05" /><output></output>
-              </label>
-              <label>Weather
-                <select name="weather">
-                  <option value="changing">Changing</option>
-                  <option value="clear">Clear</option>
-                  <option value="windy">Windy</option>
-                  <option value="stormy">Stormy</option>
-                </select>
-                <small class="by-host">Set by the host</small>
-              </label>
-              <label>Time of day
-                <select name="time">
-                  <option value="cycle">Cycle</option>
-                  <option value="morning">Morning</option>
-                  <option value="noon">Noon</option>
-                  <option value="sunset">Sunset</option>
-                  <option value="night">Night</option>
-                </select>
-                <small class="by-host">Set by the host</small>
               </label>
             </form>
             <div class="menu-row" id="full-screen-row" hidden>

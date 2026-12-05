@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings } from './controls';
+import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings, pickGraphics } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -149,8 +149,7 @@ test('High works surface detail into the ground, roads and houses, with no shade
   expect(shaderErrors).toEqual([]);
   // Medium paints them flat.
   await page.keyboard.press('Escape');
-  await openSettings(page);
-  await page.getByLabel('Graphics').selectOption('medium');
+  await pickGraphics(page, 'Medium');
   await advanceTime(page, 200);
   expect(await detail()).toBe(0);
 });
@@ -191,8 +190,7 @@ test('on Low, with no shadow map, soft shadows sit on the ground under you and t
   expect(await shadows()).toBeGreaterThanOrEqual(2);
   await page.keyboard.press('Escape');
   await advanceTime(page, 100);
-  await openSettings(page);
-  await page.getByLabel('Graphics').selectOption('high');
+  await pickGraphics(page, 'High');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 300);
   expect(await shadows()).toBe(0);
@@ -574,8 +572,7 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   const highRadii = await page.evaluate(() => ({ ...(window as unknown as { simulator: Ultra }).simulator.scenery.quality }));
 
   await page.keyboard.press('Escape');
-  await openSettings(page);
-  await page.getByLabel('Graphics').selectOption('ultra');
+  await pickGraphics(page, 'Ultra');
   // Build the whole far view at once (in play it's built a few milliseconds a frame), then draw it.
   await page.evaluate(() => {
     const { scenery, game } = (window as unknown as { simulator: Ultra }).simulator;
@@ -616,8 +613,7 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
 
   // High lets the far view go.
   await page.keyboard.press('Escape');
-  await openSettings(page);
-  await page.getByLabel('Graphics').selectOption('high');
+  await pickGraphics(page, 'High');
   await advanceTime(page, 50);
   const high = await farParts();
   expect({ far: high.far, enabled: high.enabled, blocks: high.blocks, painted: high.painted, post: high.post }).toEqual({ far: 9500, enabled: false, blocks: 0, painted: 0, post: true });
