@@ -80,6 +80,7 @@ import { Fires } from '../gameplay/fires';
 import { FireRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
+import { startDriveLog } from './drive-log-button';
 import { arrowsAhead, findRoute, routeArrows, type Route, type RouteArrow } from '../gameplay/navigation';
 import { RouteArrows } from './plow-arrows';
 import { ActivityRenderer } from './activity-actors';
@@ -832,6 +833,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyArrows.show(String(l.id), arrowsAhead(l.arrows, drive.along));
   };
 
+  // ?drivelog: records how you drive, for playtesting the controls (specs/30-touch-controls.md#drive-log).
+  const driveLog = new URLSearchParams(location.search).has('drivelog') ? startDriveLog(game, activities, touchControls) : null;
   let played = false,
     hudTime = 0,
     skyTime = 0;
@@ -855,6 +858,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       game.eye = { x: eyePos.x, y: eyePos.y, z: eyePos.z, dx: look.x / flat, dz: look.z / flat };
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
+        driveLog?.step(h, keys);
         stepped();
       }
       multiplayer.step(dt);
@@ -1169,5 +1173,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, plowed: winter.plowed, skiRuns: winter.skiRuns, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator } });
+  Object.assign(window, { simulator: { santa, plowed: winter.plowed, skiRuns: winter.skiRuns, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
 }

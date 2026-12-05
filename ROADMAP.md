@@ -371,6 +371,8 @@
 - [Ultra sees farther](specs/35-graphics.md#ultra-everything-in-view): Ultra builds the town 1.5 times as far out as High (roads and buildings to 5.4 km, trees to 2.85 km) and keeps [bloom](specs/35-graphics.md#by-graphics-level) and 4× smoothing to itself; High no longer multisamples, which made ambient occlusion draw the whole scene twice (about 2,400 draw calls and 4 ms a frame).
 - [Graphics picked first](specs/09-settings.md#picking-a-level-first): Graphics is a Low | Medium | High | Ultra toggle beside Play, under Season, instead of in the Settings tab; on the first visit ever none is chosen, and Play, the how-to-play cards and Join game wait until one is.
 - [Five stars: the military](specs/32-wanted.md#five-stars-the-military): ten more police takedowns at ★★★★ (twelve in one chase) bring ★★★★★: three Humvees with roof M249s replace the cruisers, two Apaches circle low with the chain gun and Hydra rockets, and Spooky circles high with its 105 mm, all shooting at you in bursts that miss more the faster and farther you go. You can't hide from the air; hold out 4 minutes and they pull out, back to ★★★★, or get knocked out and busted. Their kills aren't on your record, and shooting them down counts as takedowns.
+- [Drive log](specs/30-touch-controls.md#drive-log): `?drivelog` records how you drive a car, truck or bike 30 times a second (the finger on the stick, its push, keys, steering, gas, speed, position), cuts time trials into runs with measures (lap time, time off the road, steering reversals a minute, full gas with full lock, time at the rim), and saves it all from the pause menu, for playtesting the touch driving controls.
+
 ## In progress
 
 Building in phases, with a check-in after each:

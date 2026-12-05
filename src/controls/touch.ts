@@ -98,6 +98,8 @@ export class TouchControls {
   /** The finger on the stick, where the stick's center is, and the keys it holds. */
   private stickFinger: { id: number; x: number; y: number } | null = null;
   private stickHeld: string[] = [];
+  /** The finger on the stick from its middle, px, right and down positive, for the drive log (specs/30-touch-controls.md#drive-log). */
+  finger: { x: number; y: number } | null = null;
   /** Fingers looking around, and where each was last. */
   private readonly lookers = new Map<number, { x: number; y: number }>();
   /** Buttons under a finger, and the keys they hold. */
@@ -357,6 +359,7 @@ export class TouchControls {
     const f = this.stickFinger!;
     const dx = x - f.x,
       dy = y - f.y;
+    this.finger = { x: dx, y: dy };
     const knob = knobOffset(dx, dy, touchRules.radius);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
     this.holdStick(stickKeys(dx, dy, touchRules.radius));
@@ -365,6 +368,7 @@ export class TouchControls {
 
   private endStick() {
     this.stickFinger = null;
+    this.finger = null;
     this.stick.classList.remove('down');
     this.knob.style.transform = '';
     this.holdStick([]);
