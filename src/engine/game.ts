@@ -69,7 +69,7 @@ import { SoundSystem } from '../audio/sound';
 import { loadHero } from '../gameplay/character';
 import { shopSpots } from '../gameplay/shops';
 import { garageSpots } from '../gameplay/garage';
-import { Story, characterIds, stepIds } from '../gameplay/story';
+import { Story, characterIds, onMayoralBusiness, stepIds } from '../gameplay/story';
 import { storyMap } from '../gameplay/story-map';
 import { barricade } from '../gameplay/climb';
 import { StoryRenderer } from './story-actors';
@@ -204,6 +204,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).
   game.trees = forest;
+  // Bushes to hide from the police in (specs/32-wanted.md#hiding-in-the-bushes).
+  game.bushes = forest;
   if (settings.traffic) {
     game.npcs = traffic;
     traffic.spawnAll(game.active, 25, 700);
@@ -568,6 +570,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ride: (sim) => story.ride(sim),
   };
   game.onDuty = () => activities.onDuty;
+  // On a story mission, a honk lets you off with the police (specs/32-wanted.md#official-mayoral-business).
+  game.mayoral = () => onMayoralBusiness(story.progress.step);
   const storyActors = new StoryRenderer(app, world, story);
   // The game resumes once the mouse is captured (or touch controls are back): resumed here, a
   // refused capture left it running behind the menu.

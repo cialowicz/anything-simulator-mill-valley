@@ -31,7 +31,7 @@ import { V3 } from '../physics/math';
 
 export const characterIds = ['mayor', 'scientist', 'mechanic', 'coach', 'ranger', 'pilot'] as const;
 export type CharacterId = (typeof characterIds)[number];
-export { stepIds, actOneOver, inActTwo, actTwoSteps, actTwoMissions, actOneMissions, type StepId } from './story-steps';
+export { stepIds, actOneOver, inActTwo, actTwoSteps, actTwoMissions, actOneMissions, onMayoralBusiness, type StepId } from './story-steps';
 export type ItemId = 'goo' | 'firstAid' | 'acorn';
 
 /** Short names for objectives, full names for conversations. */

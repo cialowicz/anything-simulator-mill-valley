@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Story, loadProgress, saveProgress, freshProgress, characterIds, characterNames, stepIds, storyRules, type StoryMap } from '../../src/gameplay/story';
+import { Story, loadProgress, saveProgress, freshProgress, characterIds, characterNames, stepIds, storyRules, onMayoralBusiness, type StoryMap } from '../../src/gameplay/story';
 import { giverNames } from '../../src/gameplay/activities';
 import { linesFor } from '../../src/gameplay/dialogue';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
@@ -1322,5 +1322,12 @@ describe('names (specs/22-story.md#the-people)', () => {
           for (const b of words(people[j])) expect(apart(a.toLowerCase(), b.toLowerCase()), `${people[i]} and ${people[j]}`).toBeGreaterThan(1);
     expect(characterNames.pilot.full).toBe('Pilot Frank Fontaine');
     expect(giverNames.lou).toBe('Lou');
+  });
+});
+
+describe('official mayoral business (specs/32-wanted.md#official-mayoral-business)', () => {
+  it('is on from the second mission through the last of each act, not before the mayor, between the acts or after the end', () => {
+    const off = ['meet', 'done', 'over'];
+    for (const step of stepIds) expect(onMayoralBusiness(step), step).toBe(!off.includes(step));
   });
 });

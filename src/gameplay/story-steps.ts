@@ -16,3 +16,8 @@ export const actOneMissions = stepIds.indexOf('done');
 export const actOneOver = (step: StepId) => stepIds.indexOf(step) >= stepIds.indexOf('done');
 /** Playing the second act. */
 export const inActTwo = (step: StepId) => stepIds.indexOf(step) > stepIds.indexOf('done');
+/**
+ * On the story's business for the mayor: a mission under way, from after the first talk with
+ * her to the end of each act (specs/32-wanted.md#official-mayoral-business).
+ */
+export const onMayoralBusiness = (step: StepId) => step !== 'meet' && step !== 'done' && step !== 'over';

@@ -321,9 +321,14 @@ describe('webs over the network', () => {
       h.pose('sam', foot, now);
       h.step(1 / 30, now);
     }
-    const near = <T extends { x: number; z: number }>(list: T[]) => list.filter((q) => Math.hypot(q.x - foot.x, q.z - foot.z) < 25);
-    const person = near(h.systems.traffic.people).find((p) => !p.doll && p.down <= 0 && !p.cycle)!;
+    // The nearest townsperson on foot (whoever the draw put about), and Sam steps up beside them.
+    const away = (q: { x: number; z: number }) => Math.hypot(q.x - foot.x, q.z - foot.z);
+    const person = h.systems.traffic.people.filter((p) => !p.doll && p.down <= 0 && !p.cycle).sort((a, b) => away(a) - away(b))[0];
     expect(person).toBeTruthy();
+    Object.assign(foot, { x: person.x + 1, z: person.z, y: h.world.ground(person.x + 1, person.z, 500).y });
+    now += 1 / 30;
+    h.pose('sam', foot, now);
+    h.step(1 / 30, now);
     const web = (on: 'person' | 'car' | 'monster', id: number, at: { x: number; z: number }) =>
       h.event('sam', { k: 'hit', on, id, dmg: 0, push: [0, 0], at: [at.x, 1, at.z], melee: false, w: 'web' });
     web('person', person.id, person);

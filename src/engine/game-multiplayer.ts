@@ -389,6 +389,8 @@ export function installMultiplayer(setting: MultiplayerSetting) {
     const bell = spec?.kind === 'car' && spec.bike === 'bicycle';
     audio.honk(bell);
     if (lobby.client?.status === 'open') sentFx.honk(bell);
+    // On the story's business, the police let you off (specs/32-wanted.md#official-mayoral-business).
+    game.honked();
     // A horn sends the island's raptors and compys running.
     if (!bell) {
       if (game.shared) lobby.client?.townEvent({ k: 'alarm', x: game.active.x, z: game.active.z, r: 30 });
