@@ -5,6 +5,8 @@ import {
   menuItems,
   stickKeys,
   stickPush,
+  stickStart,
+  steerEase,
   touchActions,
   touchButtons,
   touchPrompt,
@@ -62,23 +64,72 @@ describe('the movement stick', () => {
   });
 
   // specs/30-touch-controls.md#how-far-you-push
-  it('says how far it is pushed sideways, past a dead band of 15%', () => {
-    expect(stickPush(0, 0, r).x).toBe(0);
-    expect(stickPush(r * 0.15, -r * 0.8, r).x).toBe(0);
-    expect(stickPush(r * 0.6, 0, r).x).toBeCloseTo(0.45 / 0.85, 6);
-    expect(stickPush(-r * 0.6, 0, r).x).toBeCloseTo(-0.45 / 0.85, 6);
-    expect(stickPush(r, 0, r).x).toBe(1);
-    expect(stickPush(-r * 3, r, r).x).toBe(-1);
-    // Small corrections start inside the keys' dead zone, before A or D is pressed.
-    expect(stickPush(r * 0.2, 0, r).x).toBeCloseTo(0.05 / 0.85, 6);
+  it('reads nothing within 12% of its reach, in any direction', () => {
+    expect(stickPush(0, 0, r)).toEqual({ x: 0, y: 0 });
+    expect(stickPush(r * 0.08, -r * 0.08, r)).toEqual({ x: 0, y: 0 });
+    expect(stickPush(-r * 0.11, 0, r)).toEqual({ x: 0, y: 0 });
   });
 
-  it('says how far it is pushed forward (screen y grows downward), and back as negative', () => {
-    expect(stickPush(0, 0, r).y).toBe(0);
-    expect(stickPush(r * 0.8, -r * 0.1, r).y).toBe(0);
-    expect(stickPush(0, -r * 0.6, r).y).toBeCloseTo(0.45 / 0.85, 6);
-    expect(stickPush(0, r * 0.6, r).y).toBeCloseTo(-0.45 / 0.85, 6);
-    expect(stickPush(0, -r * 2, r).y).toBe(1);
+  it('grows evenly from the dead band to full at the ring, forward and back as they are', () => {
+    expect(stickPush(0, -r * 0.56, r).y).toBeCloseTo(0.5, 6);
+    expect(stickPush(0, r * 0.56, r).y).toBeCloseTo(-0.5, 6);
+    expect(stickPush(0, -r, r).y).toBeCloseTo(1, 6);
+    // Past the ring reads as at the ring.
+    expect(stickPush(0, -r * 2, r).y).toBeCloseTo(1, 6);
+    expect(stickPush(0, -r * 0.56, r).x).toBe(0);
+  });
+
+  it('eases sideways: a gentle center, still full at the ring', () => {
+    expect(steerEase(0)).toBe(0);
+    expect(steerEase(0.5)).toBeCloseTo(0.275, 6);
+    expect(steerEase(-0.5)).toBeCloseTo(-0.275, 6);
+    expect(steerEase(1)).toBeCloseTo(1, 6);
+    expect(stickPush(r * 0.56, 0, r).x).toBeCloseTo(0.275, 6);
+    expect(stickPush(-r, 0, r).x).toBeCloseTo(-1, 6);
+    expect(stickPush(r * 3, 0, r).x).toBeCloseTo(1, 6);
+  });
+
+  it('is square: the ring within 45° of straight up is full gas, and its diagonal full gas with full lock', () => {
+    const at = (deg: number, k = 1) => stickPush(r * k * Math.sin((deg * Math.PI) / 180), -r * k * Math.cos((deg * Math.PI) / 180), r);
+    expect(at(45).x).toBeCloseTo(1, 6);
+    expect(at(45).y).toBeCloseTo(1, 6);
+    expect(at(-45).x).toBeCloseTo(-1, 6);
+    // 30° right of up: full gas, and the steering of a push of tan 30° eased.
+    expect(at(30).y).toBeCloseTo(1, 6);
+    expect(at(30).x).toBeCloseTo(steerEase(Math.tan(Math.PI / 6)), 6);
+    // Halfway out on the diagonal: both halfway (the sideways eased).
+    expect(at(45, 0.56).y).toBeCloseTo(0.5, 6);
+    expect(at(45, 0.56).x).toBeCloseTo(0.275, 6);
+    // Back and to the side: brake and steer, at the ring both full.
+    expect(at(135).y).toBeCloseTo(-1, 6);
+    expect(at(135).x).toBeCloseTo(1, 6);
+  });
+
+  it('the old stick (?steer=old): 15% each way, growing evenly and separately', () => {
+    const old = (dx: number, dy: number) => stickPush(dx, dy, 56, 'old');
+    expect(old(0, 0).x).toBe(0);
+    expect(old(56 * 0.15, -56 * 0.8).x).toBe(0);
+    expect(old(56 * 0.6, 0).x).toBeCloseTo(0.45 / 0.85, 6);
+    expect(old(-56 * 0.6, 0).x).toBeCloseTo(-0.45 / 0.85, 6);
+    expect(old(56, 0).x).toBe(1);
+    expect(old(-56 * 3, 56).x).toBe(-1);
+    expect(old(56 * 0.2, 0).x).toBeCloseTo(0.05 / 0.85, 6);
+    expect(old(56 * 0.8, -56 * 0.1).y).toBe(0);
+    expect(old(0, -56 * 0.6).y).toBeCloseTo(0.45 / 0.85, 6);
+    expect(old(0, 56 * 0.6).y).toBeCloseTo(-0.45 / 0.85, 6);
+    expect(old(0, -56 * 2).y).toBe(1);
+    // Its ring's diagonal: 66% of each.
+    const d = old(56 * Math.SQRT1_2, -56 * Math.SQRT1_2);
+    expect(d.x).toBeCloseTo(d.y, 6);
+    expect(d.x).toBeCloseTo((Math.SQRT1_2 - 0.15) / 0.85, 6);
+  });
+
+  it('starts where the thumb lands, the ring wholly on the screen', () => {
+    const view = { width: 1180, height: 820 };
+    expect(stickStart(200, 600, 70, view)).toEqual({ x: 200, y: 600 });
+    expect(stickStart(10, 600, 70, view)).toEqual({ x: 70, y: 600 });
+    expect(stickStart(200, 815, 70, view)).toEqual({ x: 200, y: 750 });
+    expect(stickStart(-5, 900, 56, view)).toEqual({ x: 56, y: 764 });
   });
 });
 

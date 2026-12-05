@@ -335,6 +335,58 @@ test.describe('how far the stick is pushed', () => {
     await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBe(0);
   });
 
+  // specs/30-touch-controls.md#how-far-you-push
+  test('the stick centers where the thumb lands, so landing off-center starts no turn, and goes back when let go', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
+    await boardByTouch(page, yours);
+    const { cx, cy } = await stickCenter(page);
+    const lands = { x: cx + 40, y: cy - 30 };
+    await page.mouse.move(lands.x, lands.y);
+    await page.mouse.down();
+    // The ring moves under the thumb, and nothing is pushed.
+    await expect.poll(async () => {
+      const c = await stickCenter(page);
+      return Math.hypot(c.cx - lands.x, c.cy - lands.y);
+    }, { timeout: 30_000 }).toBeLessThan(1);
+    const still = await page.evaluate(() => (window as unknown as { simulator: { game: { stick: { x: number; y: number } | null } } }).simulator.game.stick);
+    expect(still).toEqual({ x: 0, y: 0 });
+    // From there, a push up and a little right: some gas, a little steering.
+    await page.mouse.move(lands.x + 18, lands.y - 30, { steps: 4 });
+    await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBeGreaterThan(0.1);
+    const s = await seat(page);
+    expect(s.throttle).toBeLessThan(0.6);
+    expect(s.steer).toBeGreaterThan(0.02);
+    expect(s.steer).toBeLessThan(0.3);
+    await page.mouse.up();
+    await expect.poll(async () => {
+      const c = await stickCenter(page);
+      return Math.hypot(c.cx - cx, c.cy - cy);
+    }, { timeout: 30_000 }).toBeLessThan(1);
+  });
+
+  // specs/30-touch-controls.md#the-old-stick
+  test('?steer=old keeps the old stick: fixed in its place, pushed from its middle', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off&steer=old');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
+    await boardByTouch(page, yours);
+    const { cx, cy } = await stickCenter(page);
+    // Landing 30 px right of its middle is already a push: (30/56 − 0.15) / 0.85 of full right.
+    await page.mouse.move(cx + 30, cy);
+    await page.mouse.down();
+    await expect.poll(async () => (await seat(page)).steer, { timeout: 30_000 }).toBeCloseTo((30 / 56 - 0.15) / 0.85, 2);
+    const c = await stickCenter(page);
+    expect(Math.hypot(c.cx - cx, c.cy - cy)).toBeLessThan(1);
+    expect(await page.evaluate(() => (window as unknown as { simulator: { game: { stickScheme: string } } }).simulator.game.stickScheme)).toBe('old');
+    await page.mouse.up();
+  });
+
   // specs/30-touch-controls.md#drive-log
   test('with ?drivelog, the drive is recorded, finger and all, and the pause menu saves it', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off&drivelog');
@@ -384,13 +436,13 @@ test.describe('how far the stick is pushed', () => {
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
     const { cx, cy } = await stickCenter(page);
-    // Halfway up: past the 15% dead band, asking for about 4 m/s.
+    // Halfway up the 70 px reach: past the dead band, asking for about 4 m/s.
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy - 28, { steps: 4 });
+    await page.mouse.move(cx, cy - 35, { steps: 4 });
     await expect.poll(async () => (await seat(page)).speed, { timeout: 60_000 }).toBeGreaterThan(3);
     // A slight push right steers the nose wheel a little, not full lock.
-    await page.mouse.move(cx + 14, cy - 28, { steps: 2 });
+    await page.mouse.move(cx + 14, cy - 35, { steps: 2 });
     await expect.poll(async () => (await seat(page)).steer, { timeout: 30_000 }).toBeGreaterThan(0.05);
     const s = await seat(page);
     expect(s.steer).toBeLessThan(0.4);

@@ -280,7 +280,7 @@ export function driveLogFile(
   log: DriveLog,
   routeOf: (id: string) => TrialRoute | undefined,
   device: { width: number; height: number; dpr: number },
-  stick: { reach: number; band: number },
+  stick: { reach: number; band: number; scheme?: 'new' | 'old' },
 ) {
   return {
     kind: 'drive-log',

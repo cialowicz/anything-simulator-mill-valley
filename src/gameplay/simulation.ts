@@ -776,6 +776,8 @@ export class Simulation {
    * it's pushed rather than all or nothing (specs/30-touch-controls.md#how-far-you-push).
    */
   stick: { x: number; y: number } | null = null;
+  /** The old stick (?steer=old) steers a car as a share of full lock, not of the grip at its speed (specs/30-touch-controls.md#the-old-stick). */
+  stickScheme: 'new' | 'old' = 'new';
   /** Playing by touch: on the ground an airplane asks the stick for a speed (specs/05-flight.md#taxiing-by-touch). */
   touch = false;
   /** The airplane on take-off power by touch, and how long the stick has been held at the rim. */
@@ -5496,7 +5498,7 @@ export class Simulation {
         if (forward > 0.8) brake = -gas;
         else throttle = gas;
       }
-      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: this.sideways(keys), handbrake: keys.has('Space') };
+      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: this.sideways(keys), handbrake: keys.has('Space'), byStick: this.stick !== null && this.stickScheme === 'new' };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;

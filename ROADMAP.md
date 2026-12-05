@@ -374,6 +374,8 @@
 - [Drive log](specs/30-touch-controls.md#drive-log): `?drivelog` records how you drive a car, truck or bike 30 times a second (the finger on the stick, its push, keys, steering, gas, speed, position), cuts time trials into runs with measures (lap time, time off the road, steering reversals a minute, full gas with full lock, time at the rim), and saves it all from the pause menu, for playtesting the touch driving controls.
 
 - [Gentler police at one star](specs/32-wanted.md#hiding-in-the-bushes): a quarter as many patrol cars and officers (1 in 64); at ★ the cruiser drives at three-quarters throttle and 80% of its top speed, you lose them in 12 s, it takes 4 s stopped to be caught and 45 s in sight to reach ★★; a nudge into a patrol car isn't an attack (only hits over 5 m/s, which also fixes hard rams never counting); keeping still in a bush hides you at ★ and ★★ (**Quick, hide in the bushes!**); and on a story mission, [honking](specs/32-wanted.md#official-mayoral-business) gets you off a pull-over or chase: "Sorry, official mayoral business!", unless you went for the police in that chase.
+- [Touch steering by speed](specs/30-touch-controls.md#how-far-you-push): by the touch stick a car, truck or bike steers as a share of the hardest turn its tires hold at its speed, not of full lock (at highway speed all its steering had been in 3–4 px of thumb); the stick centers where your thumb lands, reaches to its drawn ring (70 px on an iPad), reads a round 12% dead band, and is square, so the ring's diagonal is full gas with full lock; sideways is eased for a gentle center. `?steer=old` brings back the old stick for [playtests](specs/30-touch-controls.md#drive-log).
+
 ## In progress
 
 Building in phases, with a check-in after each:
