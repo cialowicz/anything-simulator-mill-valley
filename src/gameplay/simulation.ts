@@ -90,6 +90,16 @@ export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
 export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
+
+/**
+ * The pitch input for a yoke position (-1 to 1) and the trim: the trim sets where the yoke's
+ * center sits, and its travel spans from there to the stops, so full back is full back however
+ * it's trimmed (specs/05-flight.md#yoke-the-default-with-a-mouse).
+ */
+export function yokeToPitch(yoke: number, trim: number) {
+  const y = clamp(yoke, -1, 1);
+  return trim + y * (y >= 0 ? 1 - trim : 1 + trim);
+}
 /** A flight challenge started in the air with an engine flies on at this throttle (specs/43-flight-challenges.md#starting). */
 export const flightStartRules = { cruise: 0.7 };
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
@@ -5549,7 +5559,7 @@ export class Simulation {
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     p.controls = {
       throttle,
-      pitch: nose || clamp(this.yokePitch + this.trim, -1, 1),
+      pitch: nose || yokeToPitch(this.yokePitch, this.trim),
       roll: this.yokeRoll,
       yaw: side,
       steer: p.onGround ? side : 0,

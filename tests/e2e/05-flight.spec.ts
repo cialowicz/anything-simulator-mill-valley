@@ -164,6 +164,63 @@ test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take of
   expect(await page.locator('#objective').textContent()).not.toContain('Crash');
 });
 
+test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweeps round at its 9 g', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    Object.assign(game.walker, game.entryPoint('rb-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
+  // 1500 m up at 180 m/s, trimmed level, the yoke centered.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+    p.body.position = p.body.position.add(p.body.up.scale(1500));
+    p.body.velocity = p.body.forward.scale(180);
+    p.airborne = true;
+    p.engine = 1;
+    p.controls = { ...p.controls, throttle: 1 };
+    game.center();
+    const lift = (p.spec.mass * 9.81) / (0.5 * 1.225 * 180 * 180 * p.spec.wingArea);
+    game.trim = Math.max(-0.6, p.pitchFor((lift - p.spec.liftZero) / p.spec.liftSlope));
+  });
+  await page.keyboard.down('w');
+  // Full right yoke until it's banked past 80°, then center it.
+  await look(page, 350, 0);
+  for (let i = 0; i < 20 && (await sim(page)).bank < (80 * Math.PI) / 180; i++) await advanceTime(page, 50);
+  await look(page, -350, 0);
+  expect((await sim(page)).bank).toBeGreaterThan((80 * Math.PI) / 180);
+  const track = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+      const v = game.entry(game.mode)!.physics.body.velocity;
+      return Math.atan2(-v.x, -v.z);
+    });
+  const before = await track();
+  // The mouse fully back: full back from the trim, up to the F-16's 9 g.
+  await look(page, 0, 350);
+  expect((await sim(page)).yokePitch).toBe(1);
+  await advanceTime(page, 2000);
+  await page.keyboard.up('w');
+  const after = await track();
+  const turned = Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before)));
+  expect(turned).toBeGreaterThan((35 * Math.PI) / 180);
+  const stalled = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    return (game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane).stalled;
+  });
+  expect(stalled).toBe(false);
+});
+
 test('bail out of the A-37B in flight with E, then open the parachute with E', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

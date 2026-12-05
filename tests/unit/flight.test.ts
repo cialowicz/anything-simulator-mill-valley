@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Plane, mouseAim } from '../../src/physics/plane';
+import { Plane, groundSteerRules, loadLimit, mouseAim } from '../../src/physics/plane';
 import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Quat, V3 } from '../../src/physics/math';
-import { taxiRules, type Simulation } from '../../src/gameplay/simulation';
+import { taxiRules, yokeToPitch, type Simulation } from '../../src/gameplay/simulation';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -202,6 +202,31 @@ describe('steering on the ground', () => {
     expect(plane.crashed).toBe(false);
   });
 
+  // On soft ground a sharply turned nose wheel plows instead of rolling: it castors further only
+  // on firm ground. From a stop, on a little power with A or D held, a quarter turn on grass.
+  it.each([
+    ['plane', 0.3, 6],
+    ['jet', 0.25, 4.4],
+    ['f16', 0.15, 5.5],
+  ] as const)('%s turns a quarter round from a stop on grass as briskly as before the castor', (key, throttle, seconds) => {
+    const world = flatWorld({ surface: 'grass' });
+    const plane = new Plane(specs[key] as PlaneSpec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.driven = true;
+    const from = plane.body.yaw;
+    let t = 0;
+    let most = 0;
+    for (; t < 15 && -Math.atan2(Math.sin(plane.body.yaw - from), Math.cos(plane.body.yaw - from)) < Math.PI / 2; t += dt) {
+      plane.controls = { ...plane.controls, pitch: 0, roll: 0, yaw: 1, steer: 1, throttle, brake: 0 };
+      plane.step(dt, world);
+      // (A wheel reads the ground under it as it steps: from the second step on.)
+      if (t > dt) most = Math.max(most, Math.abs(plane.wheels[0].steer));
+    }
+    expect(t).toBeLessThan(seconds);
+    expect(most).toBeLessThanOrEqual(groundSteerRules.noseWheel + 1e-9);
+  });
+
   // The rudder takes over from the nose wheel as it bites: at 70% of the stall speed, 3 s of A or D.
   it.each([
     ['plane', 18],
@@ -365,6 +390,70 @@ describe('flying by hand', () => {
     let worst = 0;
     hand(plane, world, 30, () => ({ pitch: trim }), () => (worst = Math.max(worst, Math.abs(plane.body.position.y - 800))));
     expect(worst).toBeLessThan(40);
+  });
+
+  it('spans the yoke from the trim to the stops, so full back is full back however it is trimmed', () => {
+    for (const trim of [-0.6, -0.35, 0, 0.3, 0.6]) {
+      expect(yokeToPitch(0, trim)).toBeCloseTo(trim, 9);
+      expect(yokeToPitch(1, trim)).toBeCloseTo(1, 9);
+      expect(yokeToPitch(-1, trim)).toBeCloseTo(-1, 9);
+      expect(yokeToPitch(0.5, trim)).toBeCloseTo((trim + 1) / 2, 9);
+      expect(yokeToPitch(-0.5, trim)).toBeCloseTo((trim - 1) / 2, 9);
+    }
+  });
+
+  /**
+   * Trimmed level at `speed`, banked 90°, the yoke pulled `yoke` of the way back from the trim:
+   * the turn rate (°/s, from 1 s to 2.5 s in) and the most g it pulls.
+   */
+  const pullAt90 = (spec: PlaneSpec, speed: number, yoke: number) => {
+    const { plane, world, trim } = trimmed(spec, speed, 90);
+    plane.engine = 1;
+    const track = () => Math.atan2(-plane.body.velocity.x, -plane.body.velocity.z);
+    let from = 0,
+      to = 0,
+      most = 0,
+      last = plane.body.velocity;
+    let t = 0;
+    hand(
+      plane,
+      world,
+      2.5,
+      () => ({ throttle: 1, pitch: yokeToPitch(yoke, Math.max(-0.6, Math.min(0.6, trim))) }),
+      () => {
+        t += dt;
+        const v = plane.body.velocity;
+        most = Math.max(most, v.sub(last).scale(1 / dt).add(new V3(0, 9.81, 0)).dot(plane.body.up) / 9.81);
+        last = v;
+        if (Math.abs(t - 1) < dt / 2) from = track();
+        to = track();
+      },
+    );
+    return { rate: Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from))) / 1.5 / rad, most };
+  };
+
+  it.each([
+    ['Cessna', specs.plane, 55, 3.8],
+    ['A-37B', specs.jet, 150, 6],
+    ['F-16', specs.f16, 200, 9],
+    ['C-130', specs.cargo, 130, 3],
+    ['Beaver', specs.beaver, 60, 3.8],
+  ] as const)('the %s, rolled to 90° and pulled fully back at speed, turns up to its g limit and no harder', (_, spec, speed, limit) => {
+    expect(loadLimit(spec)).toBe(limit);
+    const { rate, most } = pullAt90(spec as PlaneSpec, speed, 1);
+    expect(most).toBeLessThan(limit * 1.08);
+    expect(most).toBeGreaterThan(limit * 0.85);
+    // At that g, the nose sweeps round at about g × limit / speed.
+    expect(rate).toBeGreaterThan(((limit * 9.81) / speed / rad) * 0.75);
+  });
+
+  it('sweeps the F-16 round faster than the transports, and half the yoke pulls a good share of it', () => {
+    const f16 = pullAt90(specs.f16, 200, 1).rate;
+    expect(f16).toBeGreaterThan(23);
+    expect(f16).toBeGreaterThan(pullAt90(specs.cargo, 130, 1).rate * 1.8);
+    expect(pullAt90(specs.f16, 200, 0.5).rate).toBeGreaterThan(14);
+    // Slower, the wing runs out of lift before the limit: still the most it can turn.
+    expect(pullAt90(specs.f16, 150, 1).rate).toBeGreaterThan(19);
   });
 
   it('stalls with the yoke held fully back', () => {
@@ -875,7 +964,7 @@ describe('the yoke', () => {
     expect(game.yokeRoll).toBeCloseTo(-0.2, 6);
   });
 
-  it('trims with the wheel and the brackets, adding to the yoke, up to ±0.6', () => {
+  it('trims with the wheel and the brackets, centering the yoke there, up to ±0.6', () => {
     const { game, plane } = seated();
     for (let i = 0; i < 5; i++) game.wheel(1);
     expect(game.trim).toBeCloseTo(0.1, 6);
@@ -883,7 +972,8 @@ describe('the yoke', () => {
     expect(game.trim).toBeCloseTo(0.08, 6);
     game.look(0, 35);
     hold(game, [], 0.1);
-    expect(plane.controls.pitch).toBeCloseTo(0.18, 6);
+    // The yoke's travel spans from the trim to the stops: 35 px is 0.1 of the way back from 0.08.
+    expect(plane.controls.pitch).toBeCloseTo(0.08 + 0.1 * 0.92, 6);
     for (let i = 0; i < 60; i++) game.trimStep(1);
     expect(game.trim).toBeCloseTo(0.6, 6);
     for (let i = 0; i < 80; i++) game.trimStep(-1);
