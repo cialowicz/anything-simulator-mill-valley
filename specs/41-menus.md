@@ -16,7 +16,9 @@ The choices you make before setting off sit beside the **Play** (or **Resume**) 
 
 - **Start at**: where you start ([in its groups](13-navigation.md#places), remembered). Only before you've played: paused, the places to jump to are in **Travel**.
 - **Your car** ([your car](25-your-car.md)), before playing and paused alike.
-- **Season**: a toggle between **☀ Summer** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host", as for the weather and time of day).
+- **Season**: a toggle between **☀ Summer** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host").
+- **Time of day** and **Weather**: the Time of day and Weather settings ([settings](09-settings.md#other-settings)), as lists, under Season and always in view, before playing and paused. Like the season they're the host's in a lobby, and say "Set by the host".
+- **Graphics**: a toggle of **Low | Medium | High | Ultra**, styled like Season's, always in view, before playing and paused. It's the Graphics setting ([settings](09-settings.md#graphics-levels)), and each player's own, lobby or not. On the first visit ever nothing is chosen, and Play, the how-to-play cards and Join game wait for a pick ([picking a level first](09-settings.md#picking-a-level-first)).
 
 **Join game**, when the game is served from the Mac, sits under Play.
 
@@ -36,7 +38,7 @@ On a first visit (the story not begun, and none of them nor Play pressed before)
   - **Activities**: [what there is to do](46-activities-tab.md), each with a button that takes you there.
   - **Play**: directions and **New story**. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name.
   - **You**: **Character**, and playing as a Human or a Superhero (and which hero).
-  - **Settings**: graphics, traffic, the mouse, flying, volume, weather and time of day (the season is next to Play), as before ([settings](09-settings.md)), and [your save](#your-save).
+  - **Settings**: traffic, blood and gore, the mouse, flying and volume (the season, time of day, weather and graphics are next to Play), as before ([settings](09-settings.md)), and [your save](#your-save).
   - **Controls**: the keys, grouped as above, and the map data and credits link.
 - The **Play** tab is open to start with. Clicking a tab, or the arrow keys on a focused tab, switches; the tabs are a real tab list, so screen readers name them. The tab you had open is kept while you play, so pausing comes back to it, except that pausing from the **Play** tab opens **Travel**.
 
@@ -64,7 +66,7 @@ The Settings tab ends with **Your save**:
 
 ## The pause menu
 
-- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car and the season stay beside Resume. While an activity, the island story or a winter run is going on, an **End …** button under Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
+- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car, the season, time of day, weather and graphics stay beside Resume. While an activity, the island story or a winter run is going on, an **End …** button under Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
 - On a touch screen the ❚❚ button pauses, as before.
 - **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them. No focus ring is drawn around a button focused this way, even after the browser window loses the focus and gets it back (switching apps, taking a screenshot); moving the focus yourself (Tab) draws them as usual. A ring that is drawn shows whole, not cut off by the edge of the menu.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
@@ -84,7 +86,7 @@ The Settings tab ends with **Your save**:
 | --- | --- |
 | Mouse refused (e2e, `22-story.spec.ts`) | With pointer capture refused, closing the journal leaves the game paused. |
 | Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Activities, Play, You, Settings and Controls; paused, Activities, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
-| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab; Start at, Your car and the Season toggle show beside Play whichever tab is open. Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at, while Your car and Season stay; Settings still opens there. |
+| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab; Start at, Your car, Season, Time of day, Weather and Graphics show beside Play, in that order, whichever tab is open. Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at, while Your car, Season, Time of day, Weather and Graphics stay; Settings still opens there. |
 | Season toggle (e2e, `41-menus.spec.ts`) | Clicking Winter beside Play turns the season to winter and saves it; Summer turns it back. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden. |
 | Failures (`startup.test.ts`, `map-pack.test.ts`) | A map of another version than the code is refused, and the line says the game has just been updated; the map is asked for with its version. A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |

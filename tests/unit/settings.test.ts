@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, detailMargin, flightMode, graphics, loadSettings, markQualityPicked, saveSettings, type Settings } from '../../src/settings';
+import { defaultSettings, detailMargin, flightMode, graphics, loadSettings, markQualityPicked, needsQualityPick, saveSettings, type Settings } from '../../src/settings';
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -113,6 +113,27 @@ describe('settings', () => {
     // The URL still overrides it for one visit.
     expect(loadSettings(memory(), '?quality=high', touch).quality).toBe('high');
     expect(() => markQualityPicked(broken)).not.toThrow();
+  });
+
+  it('asks for a graphics level on the first visit ever, and never again (specs/09-settings.md#picking-a-level-first)', () => {
+    expect(needsQualityPick(memory(), '')).toBe(true);
+    // A level picked here, Play pressed before, or settings saved: someone who has played.
+    const picked = memory();
+    markQualityPicked(picked);
+    expect(needsQualityPick(picked, '')).toBe(false);
+    expect(needsQualityPick(memory({ 'anything-simulator:welcomed': '1' }), '')).toBe(false);
+    const saved = memory();
+    saveSettings(saved, { ...defaultSettings, volume: 0.4 });
+    expect(needsQualityPick(saved, '')).toBe(false);
+    // The URL's level counts as a pick for the visit, and isn't saved as one.
+    const visit = memory();
+    expect(needsQualityPick(visit, '?quality=low')).toBe(false);
+    expect(needsQualityPick(visit, '?quality=extreme')).toBe(true);
+    expect(needsQualityPick(visit, '?traffic=off')).toBe(true);
+    expect(visit.data).toEqual({});
+    // Storage that can't be read knows nothing of earlier visits.
+    expect(needsQualityPick(broken, '')).toBe(true);
+    expect(needsQualityPick(undefined, '')).toBe(true);
   });
 
   it('lets go of roads and buildings 300 m past the radius, and draws fewer pixels on Low', () => {

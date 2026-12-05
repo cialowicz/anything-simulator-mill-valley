@@ -25,10 +25,11 @@ import type { browserStorage } from './settings-panel';
 import type { WorldRenderer } from './world-render';
 import { type ModelId } from '../gameplay/vehicles';
 import { type Place } from '../world/map';
-import { graphics, type Season, type Settings, type WeatherSetting } from '../settings';
+import { graphics, needsQualityPick, type Season, type Settings, type WeatherSetting } from '../settings';
 import { Vec3 } from 'playcanvas';
 import { activityList } from '../gameplay/activity-list';
 import { bindSettingsPanel } from './settings-panel';
+import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
 import { fillTravelMenus } from './travel-menu';
@@ -181,7 +182,7 @@ export function installMenus(setting: MenusSetting) {
     if (season === labeledFor) return;
     labeledFor = season;
     const labels = weatherLabels(season);
-    for (const option of document.querySelectorAll<HTMLOptionElement>('#settings select[name="weather"] option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
+    for (const option of document.querySelectorAll<HTMLOptionElement>('#weather option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
   };
   labelWeather(clock.season);
   const applySetting = (s: Settings, changed: keyof Settings) => {
@@ -226,5 +227,7 @@ export function installMenus(setting: MenusSetting) {
     else if (changed === 'volume') audio.volume = s.volume;
   };
   bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
+  // The first visit ever: no graphics level until one is picked (specs/09-settings.md#picking-a-level-first).
+  askForQuality(needsQualityPick(storage, location.search));
   return { labelWeather };
 }

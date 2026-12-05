@@ -408,7 +408,7 @@ test('the host sets the time of day and the weather for everyone', async ({ brow
   const choose = (page: Page, name: string, value: string) =>
     page.evaluate(
       ([name, value]) => {
-        const select = document.querySelector(`#settings select[name="${name}"]`) as HTMLSelectElement;
+        const select = document.querySelector(`select[name="${name}"][form="settings"]`) as HTMLSelectElement;
         select.value = value;
         select.dispatchEvent(new Event('input'));
       },
@@ -422,7 +422,7 @@ test('the host sets the time of day and the weather for everyone', async ({ brow
   await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.weather.setting), { timeout: 30_000 }).toBe('stormy');
   await expect(guest.locator('#lobby')).toContainText('Ada set the time to night.');
   // The guest's own settings stay as they were, marked as the host's call.
-  await expect(guest.locator('#settings select[name="time"]')).toHaveValue('cycle');
+  await expect(guest.locator('#time-of-day')).toHaveValue('cycle');
   expect(await guest.evaluate(() => document.body.classList.contains('sky-by-host'))).toBe(true);
   expect(await host.evaluate(() => document.body.classList.contains('sky-by-host'))).toBe(false);
   // The guest can't change it for everyone.

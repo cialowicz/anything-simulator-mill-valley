@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, openSettings, startPlaying } from './controls';
+import { advanceTime, pickGraphics, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -171,8 +171,7 @@ test('on High the trees close by get fuller crowns, gathered again as you move, 
   expect(shaderErrors).toEqual([]);
   // Medium draws none.
   await page.keyboard.press('Escape');
-  await openSettings(page);
-  await page.getByLabel('Graphics').selectOption('medium');
+  await pickGraphics(page, 'Medium');
   await advanceTime(page, 500);
   expect((await count()).close).toBe(0);
 });

@@ -1,11 +1,25 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay, openSettings } from './controls';
+import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-test('lower the graphics and turn traffic off from the menu, and keep the choices after a reload', async ({ page, browserName }) => {
+test('a first visit picks a graphics level before playing; lowering it and turning traffic off are kept after a reload', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '');
+  const toggle = page.getByRole('radiogroup', { name: 'Graphics' });
+  const note = page.locator('#quality-note');
+  await startPlaying(page, browserName, '', async () => {
+    // Nothing chosen, and Play waits for a pick (specs/09-settings.md#picking-a-level-first).
+    for (const level of ['Low', 'Medium', 'High', 'Ultra']) await expect(toggle.getByRole('radio', { name: level })).not.toBeChecked();
+    await expect(note).toHaveText(/^Pick one to start/);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#menu')).toBeVisible();
+    await expect(page.locator('#hud')).toBeHidden();
+    await expect(note).toHaveText(/^Pick a graphics level to start/);
+    await expect(toggle).toHaveClass(/asking/);
+    await pickGraphics(page, 'High');
+    await expect(toggle.getByRole('radio', { name: 'High' })).toBeChecked();
+    await expect(note).toBeEmpty();
+  });
   await advanceTime(page, 300);
   const npcs = () =>
     page.evaluate(() => {
@@ -18,9 +32,9 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
+  // Graphics stays beside Resume; Traffic is in Settings.
+  await pickGraphics(page, 'Low');
   await openSettings(page);
-  await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(1);
-  await page.getByLabel('Graphics').selectOption('low');
   await page.getByLabel('Traffic').uncheck();
   await expect(page.locator('#settings output').first()).toHaveText('100%');
   await advanceTime(page, 200);
@@ -28,27 +42,28 @@ test('lower the graphics and turn traffic off from the menu, and keep the choice
 
   await page.reload();
   await waitForPlay(page);
+  await expect(toggle.getByRole('radio', { name: 'Low' })).toBeChecked();
+  await expect(note).toBeEmpty();
   await openSettings(page);
-  await expect(page.getByLabel('Graphics')).toHaveValue('low');
   await expect(page.getByLabel('Traffic')).not.toBeChecked();
 });
 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true });
 
-  test('starts on Medium until a level is picked, lists Ultra, and keeps the pick', async ({ page }) => {
+  test('offers all four levels with none chosen on a first visit, Ultra included, and keeps the pick', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/');
     await waitForPlay(page);
-    await openSettings(page);
-    await expect(page.getByLabel('Graphics')).toHaveValue('medium');
-    // Many tablets can take Ultra: it's listed, and a pick of it is kept.
-    await expect(page.locator('#settings option[value="ultra"]')).toHaveCount(1);
-    await page.getByLabel('Graphics').selectOption('ultra');
+    const toggle = page.getByRole('radiogroup', { name: 'Graphics' });
+    await expect(toggle.getByRole('radio')).toHaveCount(4);
+    for (const level of ['Low', 'Medium', 'High', 'Ultra']) await expect(toggle.getByRole('radio', { name: level })).not.toBeChecked();
+    // Many tablets can take Ultra: it's offered, and a pick of it is kept.
+    await pickGraphics(page, 'Ultra');
     await page.reload();
     await waitForPlay(page);
-    await openSettings(page);
-    await expect(page.getByLabel('Graphics')).toHaveValue('ultra');
+    await expect(toggle.getByRole('radio', { name: 'Ultra' })).toBeChecked();
+    await expect(page.locator('#quality-note')).toBeEmpty();
   });
 });
 

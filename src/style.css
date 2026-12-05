@@ -1206,6 +1206,21 @@ body.talking #menu {
 .season-toggle label:hover {
   background: #ffffff1f;
 }
+/* The ☀ and ❄ come from fallback fonts with taller lines of their own, which pushed Summer's
+   baseline below Winter's: kept to a line of 1em, they leave the text's line alone. */
+.season-toggle label > span {
+  display: inline-block;
+  line-height: 1;
+}
+/* Four choices fill the column, flush with the lists above, instead of running past them. */
+.quality-toggle {
+  justify-self: stretch;
+}
+.quality-toggle label {
+  flex: 1 1 auto;
+  text-align: center;
+  padding-inline: 0.45rem;
+}
 .season-toggle input {
   position: absolute;
   opacity: 0;
@@ -1220,6 +1235,30 @@ body.talking #menu {
 .season-toggle label:has(input:focus-visible) {
   outline: 2px solid #c5e78a;
   outline-offset: -2px;
+}
+/* Graphics on the first visit ever, until a level is picked (specs/09-settings.md#picking-a-level-first):
+   pressing Play nudges the toggle and lights up the line under it. */
+.quality-toggle.asking {
+  outline: 2px solid #c5e78a;
+  outline-offset: 2px;
+  animation: ask-for-pick 0.4s ease 2;
+}
+#quality-note.asking {
+  color: #c5e78a;
+  font-weight: 650;
+}
+@keyframes ask-for-pick {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quality-toggle.asking {
+    animation: none;
+  }
 }
 /* How to play, on every start (specs/41-menus.md#how-to-play): three cards in a row. */
 .start-choices {
