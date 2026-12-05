@@ -894,7 +894,8 @@ describe('the airfield and dogs', () => {
   });
 
   it('gives about a quarter of adults a dog that stays on its leash', () => {
-    const { game, t } = traffic(grid(7, 150), 0, 120, 11);
+    // Enough people that the share isn't at the mercy of the draw (about 100 adults left it 2 sd out).
+    const { game, t } = traffic(grid(7, 150), 0, 400, 11);
     t.spawnAll(game.active, 0, 500);
     const adults = t.people.filter((p) => !p.child);
     const share = adults.filter((p) => p.dog).length / adults.length;
@@ -1219,8 +1220,12 @@ describe('townspeople reacting', () => {
     const { game, t, net } = scene();
     const target = t.addPerson(net.edges[0], true, 60);
     const aside = t.addPerson(net.edges[0], true, 60);
+    // Stepped 3 m aside already, not drifting there over the first steps (in the line of aim).
     aside.side += 3;
+    aside.x += 3;
     const far = t.addPerson(net.edges[0], true, 80);
+    // All on foot: a cyclist is never held up, so a bystander on a bike would prove nothing.
+    for (const p of [target, aside, far]) p.cycle = null;
     const officer = t.addPerson(net.edges[0], true, 57);
     officer.officer = true;
     // You stand 10 m short of them, facing up the path, pistol out.

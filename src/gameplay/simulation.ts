@@ -26,7 +26,7 @@ import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
 import type { Leader, PoliceForce } from './police';
-import type { Offense, Wanted } from './wanted';
+import { wantedRules, type Offense, type Wanted } from './wanted';
 import { strikeRules } from './strike-force';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
@@ -685,6 +685,10 @@ export class Simulation {
   onTalk?: (id: string) => void;
   /** Whether you're out on a job or a mission, when the police let you speed (specs/32-wanted.md#pull-over). */
   onDuty?: () => boolean;
+  /** Whether a story mission is under way: honk, and the police let you off (specs/32-wanted.md#official-mayoral-business). */
+  mayoral?: () => boolean;
+  /** The map's bushes: how deep a circle is into the nearest, 0 outside (specs/32-wanted.md#hiding-in-the-bushes). */
+  bushes?: { brush(x: number, z: number, radius: number): number };
   /** Streetlights, signs and signal poles: solid, and knocked flat by fast vehicles. */
   furniture?: Furniture;
   /**
@@ -1787,6 +1791,12 @@ export class Simulation {
   offense(what: Offense) {
     if (this.inMatch) return;
     this.wanted?.report(what, this);
+  }
+
+  /** You sounded your horn or bell: on the story's business, the police may let you off (specs/32-wanted.md#official-mayoral-business). */
+  honked() {
+    if (!this.current || this.inMatch) return;
+    this.wanted?.honk(this);
   }
 
   private removeVehicle(e: VehicleEntry) {
@@ -5774,12 +5784,15 @@ export class Simulation {
             continue;
           }
         }
+        // How fast you hit a patrol car, measured before a hard hit shoves it out of traffic.
+        const rammed = box.police ? Vehicle.closing(c.physics, box) : 0;
         // Hard enough to shove it: out of traffic as a real car, and the crash shared by mass.
         const thrown = this.loosen(c, box);
         const impact = Vehicle.collide(c.physics, thrown ? thrown.physics : box);
         if (thrown) this.yourHits.add(thrown);
         else if (impact > 0.5) box.onHit?.(b.position, impact);
-        if (impact > 2 && box.police) this.offense('police');
+        // Ramming a patrol car is attacking the police; a nudge in traffic isn't (specs/32-wanted.md#offenses-that-start-a-chase-at-once).
+        if (rammed > wantedRules.bump) this.offense('police');
         this.feel(c.physics);
       }
     }

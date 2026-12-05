@@ -756,7 +756,8 @@ export class Traffic implements Npcs {
     // About one vehicle in ten is a motorcycle, and one car in sixteen a police cruiser; the
     // town's buses come first, on the big roads, and its school bus anywhere.
     const kinds = this.rand() < 0.1 ? npcMotorcycles : npcStyles;
-    const police = kinds === npcStyles && this.rand() < 1 / 16;
+    // About one car in 64 is a patrol car (specs/29-police.md#police-in-town).
+    const police = kinds === npcStyles && this.rand() < 1 / 64;
     const buses = this.cars.filter((c) => c.style === 'bus').length;
     const style: CarStyle =
       this.options.schoolBus && !this.cars.some((c) => c.style === 'schoolBus')
@@ -832,8 +833,8 @@ export class Traffic implements Npcs {
   addPerson(edge: Edge, forward: boolean, s: number): Person {
     const id = this.nextId++;
     const child = this.people.length % 6 === 5;
-    // About one grown-up in sixteen is a police officer walking the beat, alone and on foot.
-    const officer = !child && this.rand() < 1 / 16;
+    // About one grown-up in 64 is a police officer walking the beat, alone and on foot (specs/29-police.md#police-in-town).
+    const officer = !child && this.rand() < 1 / 64;
     // One in eight rides a bicycle: a mountain bike off-road, otherwise a road bike or BMX.
     const cycle = officer ? null : this.rand() < 0.125 ? (edge.kind >= Kind.Track && edge.kind <= Kind.Path ? 'mountainBike' : child ? 'bmx' : 'roadBike') : null;
     const pace = cycle ? 4 + this.rand() : child ? 1.05 + this.rand() * 0.25 : 1.2 + this.rand() * 0.4;

@@ -32,7 +32,7 @@ export const wantedRules = {
   /** After a warning or a chase, no pull-over for this long, s. */
   grace: 30,
   /** Seconds a cop sees you before ★★ (hidden, the clock stops). The clock goes no further: past that, each police takedown is a star. */
-  escalate: 30,
+  escalate: 45,
   /** Cruisers chasing you, by the stars (★ first): half as many again at ★★★, twice as many at ★★★★; at ★★★★★, Humvees instead. */
   pursuers: [1, 2, 3, 6, strikeRules.humvees],
   /**
@@ -44,16 +44,25 @@ export const wantedRules = {
   /**
    * How hard they look, by the stars (★ first): unseen `escape` s and you've lost them. They
    * search at `pace` m/s out to `reach` m, from `lead` s on along the way you were going when
-   * last seen (at most `leadMost` m on), and every `tip` s hidden someone tips them off.
+   * last seen (at most `leadMost` m on), and every `tip` s hidden someone tips them off. Held
+   * `caught` s beside a cop, you're caught. Cruisers drive at no more than `throttle`, and no
+   * faster than `top` of their top speed. `bushes`: a bush hides you (specs/32-wanted.md#hiding-in-the-bushes).
    */
   hunt: [
-    { escape: 15, pace: 8, reach: 150, lead: 0, tip: 0 },
-    { escape: 30, pace: 10, reach: 250, lead: 4, tip: 0 },
-    { escape: 45, pace: 12, reach: 350, lead: 4, tip: 15 },
-    { escape: 60, pace: 14, reach: 450, lead: 4, tip: 10 },
+    // ★: they go easy.
+    { escape: 12, pace: 8, reach: 150, lead: 0, tip: 0, caught: 4, throttle: 0.75, top: 0.8, bushes: true },
+    { escape: 30, pace: 10, reach: 250, lead: 4, tip: 0, caught: 3, throttle: 1, top: 1, bushes: true },
+    { escape: 45, pace: 12, reach: 350, lead: 4, tip: 15, caught: 3, throttle: 1, top: 1, bushes: false },
+    { escape: 60, pace: 14, reach: 450, lead: 4, tip: 10, caught: 3, throttle: 1, top: 1, bushes: false },
     // ★★★★★: watched from the air, you can't hide; only holding out ends it.
-    { escape: Infinity, pace: 14, reach: 450, lead: 4, tip: 0 },
+    { escape: Infinity, pace: 14, reach: 450, lead: 4, tip: 0, caught: 3, throttle: 1, top: 1, bushes: false },
   ],
+  /** Hidden in a bush, a cop sees you only from this close, m… */
+  bushSight: 8,
+  /** …while you keep slower than this, m/s. */
+  bushStill: 1,
+  /** Ramming a patrol car in traffic harder than this is attacking the police, m/s (11 mph): a nudge isn't. */
+  bump: 5,
   leadMost: 120,
   /** A tip-off says where you are this far off, m. */
   tipOff: 50,
@@ -63,8 +72,6 @@ export const wantedRules = {
    */
   searchFan: [0, 0.7, -0.7, 1.4, -1.4, Math.PI],
   searchFrom: 15,
-  /** Held this long beside a cop, s, and you're caught. */
-  caught: 3,
   /** In a vehicle, held below this, m/s (3 mph)… */
   catchSpeed: 1.34,
   /** …with a cop within this, m. */
@@ -484,6 +491,12 @@ export class Wanted {
   tips = 0;
   /** Called once you're busted: end activities and the like. */
   onBusted?: () => void;
+  /** You attacked or took down the police in this chase: no mayoral pass for the rest of it. */
+  private copHit = false;
+  /** On this look: honking would let you off (specs/32-wanted.md#official-mayoral-business). */
+  private pass = false;
+  /** On this look: keeping still in a bush hides you (specs/32-wanted.md#hiding-in-the-bushes). */
+  private bushed = false;
   private seen = false;
   private lookIn = 0;
   /** The patrol car that told you to pull over. */
@@ -537,8 +550,8 @@ export class Wanted {
     return sim.mode === 'foot' && Boolean(w.jet || w.flight || w.glide || w.swing || w.fling || w.fall);
   }
 
-  /** The nearest cop who can see you now, if any. */
-  private witness(sim: Simulation): Cop | null {
+  /** The nearest cop who can see you now, if any: none farther than `reach` m. */
+  private witness(sim: Simulation, reach = Infinity): Cop | null {
     if (this.flying(sim)) return null;
     const me = sim.active;
     const eye = { x: me.x, y: me.y + 1, z: me.z };
@@ -546,7 +559,7 @@ export class Wanted {
       bestD = Infinity;
     for (const c of this.cops(sim)) {
       const d = Math.hypot(c.x - me.x, c.z - me.z);
-      if (d > c.range || d >= bestD || !sim.canSee(c, eye, 2)) continue;
+      if (d > c.range || d > reach || d >= bestD || !sim.canSee(c, eye, 2)) continue;
       best = c;
       bestD = d;
     }
@@ -561,6 +574,7 @@ export class Wanted {
   report(offense: Offense, sim: Simulation) {
     const police = offense === 'police' || offense === 'takedown';
     if (this.state === 'chase') {
+      if (police) this.copHit = true;
       if (offense === 'takedown') this.takedowns++;
       if (this.heatWait > 0 || (!police && !this.seen)) return;
       this.chaseTime += wantedRules.heat[offense === 'takedown' ? 'police' : offense];
@@ -569,8 +583,39 @@ export class Wanted {
     }
     if (this.state === 'jail' || this.flying(sim)) return;
     if (!police && !this.witness(sim)) return;
-    this.startChase(sim);
-    if (offense === 'takedown') this.takedowns = 1;
+    this.startChase(sim, offense);
+  }
+
+  /**
+   * On a story mission, in a vehicle, having left the police alone in this chase: honking
+   * would let you off (specs/32-wanted.md#official-mayoral-business).
+   */
+  private passable(sim: Simulation) {
+    return !!sim.current && !this.copHit && !this.strike && !!sim.mayoral?.();
+  }
+
+  /**
+   * You honked. On the story's business, being pulled over or in a chase a cop can see, they
+   * let you off as with a warning, unless you went for the police in this chase.
+   */
+  honk(sim: Simulation) {
+    if (!this.passable(sim)) return false;
+    if (this.state === 'pullover') {
+      if (this.caller !== undefined) sim.npcs?.siren?.(this.caller, false);
+      this.caller = undefined;
+      this.state = 'clear';
+      this.grace = wantedRules.grace;
+    } else if (this.state === 'chase' && this.seen) this.endChase(sim, false);
+    else return false;
+    sim.message('📣 "Sorry, official mayoral business!" · "Oh! Carry on, then."', 4);
+    return true;
+  }
+
+  /** Keeping still in a bush, at stars where a bush hides you (specs/32-wanted.md#hiding-in-the-bushes). */
+  private inBush(sim: Simulation) {
+    if (!this.hunt.bushes || this.strike || !sim.bushes) return false;
+    const me = sim.active;
+    return Math.abs(me.speed) < wantedRules.bushStill && sim.bushes.brush(me.x, me.z, 0) > 0;
   }
 
   /** You hit cruiser `e` of this chase (shot, blasted, rammed): if it's wrecked, that's a takedown. */
@@ -588,12 +633,14 @@ export class Wanted {
     this.grace = wantedRules.grace;
   }
 
-  /** The chase is on: one cruiser to start with. */
-  startChase(sim: Simulation) {
+  /** The chase is on, for `offense` if it was one: one cruiser to start with. */
+  startChase(sim: Simulation, offense?: Offense) {
     if (this.state === 'chase' || this.state === 'jail') return;
     this.state = 'chase';
     this.chaseTime = 0;
-    this.takedowns = 0;
+    this.takedowns = offense === 'takedown' ? 1 : 0;
+    this.copHit = offense === 'police' || offense === 'takedown';
+    this.bushed = false;
     this.struckCars.clear();
     this.heatWait = 0;
     this.unseen = 0;
@@ -621,7 +668,11 @@ export class Wanted {
     const pose = car !== undefined ? sim.npcs?.removeCar?.(car) : undefined;
     if (pose) this.add(sim, { x: pose.x, z: pose.z, yaw: pose.yaw }, pose.speed, pose.y);
     else this.arrive(sim);
-    sim.message('Police! Lose them, or pull over and give up', 3);
+    // What to try: honk on the story's business, else hide while a bush would still do.
+    this.pass = this.passable(sim);
+    if (this.pass) sim.message("Police! Honk: you're on official mayoral business", 4);
+    else if (this.hunt.bushes) sim.message('Police! Quick, hide in the bushes!', 4);
+    else sim.message('Police! Lose them, or pull over and give up', 3);
   }
 
   /** A cruiser joins the chase from a road out of sight near where you were last seen. */
@@ -739,6 +790,8 @@ export class Wanted {
     this.struckCars.clear();
     this.takedowns = 0;
     this.searching = null;
+    this.pass = false;
+    this.bushed = false;
     this.state = 'clear';
     this.chaseTime = 0;
     this.heatWait = 0;
@@ -798,7 +851,7 @@ export class Wanted {
       return;
     }
     if (this.pullOverLeft <= 0) return this.startChase(sim);
-    sim.message(`Pull over! ${Math.ceil(this.pullOverLeft)}`, 0.3);
+    sim.message(`Pull over! ${Math.ceil(this.pullOverLeft)}${this.passable(sim) ? ' · Honk: official mayoral business' : ''}`, 0.3);
   }
 
   private stepChase(dt: number, sim: Simulation, looking: boolean) {
@@ -815,7 +868,10 @@ export class Wanted {
       this.seen = true;
       this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     } else if (looking) {
-      this.seen = this.witness(sim) !== null;
+      // Keeping still in a bush, only a cop right beside you sees you.
+      this.bushed = this.inBush(sim);
+      this.seen = this.witness(sim, this.bushed ? wantedRules.bushSight : Infinity) !== null;
+      this.pass = this.passable(sim);
       // Only where a cop actually saw you, not wherever you've got to since.
       if (this.seen) this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     }
@@ -864,7 +920,7 @@ export class Wanted {
         return level && ((slow && d <= wantedRules.catchCar) || (foot && !c.cruiser && d <= wantedRules.catchFoot));
       });
     this.held = caught ? this.held + dt : 0;
-    if (this.held >= wantedRules.caught) this.bust(sim);
+    if (this.held >= this.hunt.caught) this.bust(sim);
   }
 
   /**
@@ -966,6 +1022,9 @@ export class Wanted {
     } else if (live) controls = pursue(car, me, Math.abs(me.speed), wantedRules.follow + wantedRules.headway * Math.abs(car.speed));
     // Unseen: on along its search line at a searching pace, looking around.
     else controls = pursue(car, target, this.hunt.pace, 0, this.hunt.pace * 1.5);
+    // At ★ the police go easy: part throttle, and short of their top speed.
+    const { throttle, top } = this.hunt;
+    if (e.model === 'police' && controls.throttle > 0) controls.throttle = car.speed > car.spec.topSpeed * top ? 0 : Math.min(controls.throttle, throttle);
     if (d.reverse > 0) {
       d.reverse -= dt;
       controls = { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
@@ -1066,6 +1125,8 @@ export class Wanted {
       const s = Math.max(0, Math.ceil(this.strike.left));
       return { text: `Wanted ${stars} · Hold out ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, target: null };
     }
-    return { text: this.seen ? `Wanted ${stars} · Lose them` : `Wanted ${stars} · Hidden: ${Math.ceil(this.hunt.escape - this.unseen)} s`, target: null };
+    const left = Math.ceil(this.hunt.escape - this.unseen);
+    const text = this.seen ? (this.pass ? 'Honk: official business' : 'Lose them') : this.bushed ? `In the bushes: ${left} s` : `Hidden: ${left} s`;
+    return { text: `Wanted ${stars} · ${text}`, target: null };
   }
 }

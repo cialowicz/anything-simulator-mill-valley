@@ -283,7 +283,7 @@ describe('the chase', () => {
     cruise(t.game, 15, 1, along);
     expect(t.wanted.pursuers).toHaveLength(1);
     expect(t.wanted.stars).toBe(1);
-    cruise(t.game, 15, 30, along);
+    cruise(t.game, 15, wantedRules.escalate, along);
     expect(t.wanted.state).toBe('chase');
     expect(t.wanted.pursuers).toHaveLength(2);
     expect(t.wanted.stars).toBe(2);
@@ -343,7 +343,11 @@ describe('the chase', () => {
     t.game.offense('person');
     t.game.offense('person');
     expect(t.wanted.chaseTime - after).toBeCloseTo(wantedRules.heat.person, 1);
-    run(t.game, wantedRules.heatGap + 0.1);
+    // Driving on (stopped, the cruiser would pull up and catch you), hurting two more people:
+    // about 11 s in, well short of the 45 s it takes on the clock.
+    cruise(t.game, 10, wantedRules.heatGap + 0.1);
+    t.game.offense('person');
+    cruise(t.game, 10, wantedRules.heatGap + 0.1);
     t.game.offense('person');
     expect(t.wanted.stars).toBe(2);
     expect(t.wanted.state).toBe('chase');
@@ -383,7 +387,7 @@ describe('the chase', () => {
     let closest = Infinity;
     cruise(t.game, 15, 20, () => (closest = Math.min(closest, near(at(cruiser), p.body.position))));
     expect(closest).toBeLessThan(25);
-    // Stop: it pulls up within 8 m, gently, and 3 s later you're caught.
+    // Stop: it pulls up within 8 m, gently, and 4 s later (at ★) you're caught.
     p.body.velocity = new V3();
     let fastest = 0;
     const set = new Set(['Space']);
@@ -444,7 +448,7 @@ describe('the chase', () => {
     expect(crashed).toBeLessThan(5);
   });
 
-  it('ends after 15 s unseen at one star; being seen restarts the count; unseen, they head for where you were', () => {
+  it('ends after 12 s unseen at one star; being seen restarts the count; unseen, they head for where you were', () => {
     const t = town();
     chased(t);
     t.game.police = undefined;
@@ -462,9 +466,9 @@ describe('the chase', () => {
     Object.assign(t.game.walker, { x: c.x + 30, z: c.z });
     run(t.game, 0.5);
     hide();
-    run(t.game, 13);
+    run(t.game, 10);
     expect(t.wanted.state).toBe('chase');
-    run(t.game, 3);
+    run(t.game, 2.5);
     expect(t.wanted.state).toBe('clear');
     expect(t.game.notice).toContain('You lost them!');
   });
@@ -492,7 +496,7 @@ describe('the chase', () => {
     for (const { stars, still, gone } of [
       { stars: 4, still: 55, gone: 60 },
       { stars: 2, still: 25, gone: 30 },
-      { stars: 1, still: 12, gone: 15 },
+      { stars: 1, still: 9, gone: 12 },
     ]) {
       const t = courtyardTown();
       chased(t);
@@ -617,7 +621,7 @@ describe('getting caught on foot', () => {
     t.wanted.onBusted = () => busted++;
     const [cop] = officers(t.game, { x: 30, z: 30 });
     t.wanted.startChase(t.game);
-    for (let i = 0; i < 4 / dt && t.wanted.state === 'chase'; i++) {
+    for (let i = 0; i < 6 / dt && t.wanted.state === 'chase'; i++) {
       const a = i * dt;
       Object.assign(t.game.walker, { x: cop.x + Math.cos(a) * 3, z: cop.z + Math.sin(a) * 3 });
       t.game.step(dt, new Set());
@@ -746,7 +750,7 @@ describe('busted', () => {
     chased(t);
     const cruiser = t.wanted.pursuers[0];
     cruiser.physics.place(t.game.world, -2, -200, 0);
-    stop(t.game, wantedRules.caught + 0.5);
+    stop(t.game, wantedRules.hunt[0].caught + 0.5);
     expect(t.wanted.state).toBe('jail');
     expect(t.game.notice).toContain('Busted!');
     expect(t.game.mode).toBe('foot');
@@ -777,5 +781,197 @@ describe('busted', () => {
     // Free: you can walk away from the cell.
     run(t.game, 2, ['KeyW']);
     expect(near(t.game.walker, cell)).toBeGreaterThan(cell.half + 1);
+  });
+});
+
+describe('going easy at one star', () => {
+  it('drives the cruiser at no more than three-quarters throttle and 80% of its top speed; at two stars, flat out', () => {
+    for (const stars of [1, 2]) {
+      const t = town();
+      drive(t.game);
+      chased(t);
+      atStars(t, stars);
+      const car = t.wanted.pursuers[0].physics as Car;
+      // 150 m behind you on the street, facing north after you.
+      car.place(t.game.world, 2, 150, 0);
+      car.body.wake();
+      let most = 0;
+      cruise(t.game, 30, 3, () => (most = Math.max(most, car.controls.throttle)));
+      if (stars === 1) expect(most).toBeLessThanOrEqual(0.75);
+      else expect(most).toBeGreaterThan(0.9);
+      // Going faster than 80% of its top speed: off the throttle at one star.
+      car.body.velocity = car.body.forward.scale(car.spec.topSpeed * 0.85);
+      cruise(t.game, 30, 2 * dt);
+      if (stars === 1) expect(car.controls.throttle).toBe(0);
+    }
+  });
+});
+
+describe('nudges', () => {
+  // Any bump into a patrol car in traffic was attacking the police: a fender-bender started a chase.
+  it('a bump into a patrol car in traffic starts no chase; ramming it does', () => {
+    for (const [speed, chase] of [
+      [3, false],
+      [8, true],
+    ] as const) {
+      const t = town();
+      const car = patrol(t.traffic, t.edge, -40);
+      car.stunned = 100;
+      car.speed = 0;
+      run(t.game, dt);
+      const p = drive(t.game);
+      // Behind it, nose to its tail, facing north into it.
+      p.place(t.game.world, car.x, car.z + 5.5, 0);
+      p.body.wake();
+      p.body.velocity = p.body.forward.scale(speed);
+      run(t.game, 1);
+      expect(t.wanted.state, `${speed}`).toBe(chase ? 'chase' : 'clear');
+    }
+  });
+});
+
+/** A bush of `radius` m at (x, z), as the forest reports one: how deep a circle is into it. */
+function bush(game: Simulation, x: number, z: number, radius: number) {
+  game.bushes = { brush: (bx, bz, r) => Math.max(0, 1 - Math.hypot(bx - x, bz - z) / (radius + r)) };
+}
+
+describe('hiding in the bushes', () => {
+  /** On foot 100 m east of the street, facing it, an officer in plain view at `officer` m east; chased at `stars`. */
+  function inTheOpen(stars = 1, officer = 130) {
+    const t = town();
+    officers(t.game, { x: officer, z: 0 });
+    Object.assign(t.game.walker, { x: 100, z: 0, yaw: Math.PI / 2 });
+    t.wanted.startChase(t.game);
+    atStars(t, stars);
+    return t;
+  }
+
+  it('at one star, keeping still in a bush hides you from a cop 30 m off, and you lose them', () => {
+    const t = inTheOpen();
+    expect(t.game.notice).toContain('Quick, hide in the bushes!');
+    run(t.game, 1);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★ · Lose them');
+    bush(t.game, 100, 0, 1.5);
+    run(t.game, 1);
+    expect(t.wanted.objective()?.text).toMatch(/^Wanted ★ · In the bushes: \d+ s$/);
+    run(t.game, wantedRules.hunt[0].escape);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('You lost them!');
+  });
+
+  it('doesn’t hide you moving, within 8 m of a cop, or from three stars', () => {
+    // Walking through a big bush.
+    let t = inTheOpen();
+    bush(t.game, 100, 0, 20);
+    run(t.game, 1, ['KeyW']);
+    expect(Math.abs(t.game.walker.x - 100)).toBeGreaterThan(0.5);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★ · Lose them');
+    // Still, but 6 m from the officer.
+    t = inTheOpen(1, 106);
+    bush(t.game, 100, 0, 1.5);
+    run(t.game, 1);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★ · Lose them');
+    // Three stars.
+    t = inTheOpen(3);
+    bush(t.game, 100, 0, 1.5);
+    run(t.game, 1);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★★★ · Lose them');
+  });
+
+  it('hides a car stopped with its middle in a bush, not one rolling through', () => {
+    for (const rolling of [false, true]) {
+      const t = town();
+      officers(t.game, { x: 130, z: 0 });
+      const p = drive(t.game);
+      p.place(t.game.world, 100, 0, 0);
+      p.body.wake();
+      bush(t.game, 100, 0, rolling ? 20 : 2);
+      t.wanted.startChase(t.game);
+      if (rolling) cruise(t.game, 3, 1.5);
+      else stop(t.game, 1.5);
+      const text = t.wanted.objective()?.text;
+      if (rolling) expect(text).toBe('Wanted ★ · Lose them');
+      else expect(text).toMatch(/^Wanted ★ · In the bushes: \d+ s$/);
+    }
+  });
+});
+
+describe('official mayoral business', () => {
+  const onStory = (t: ReturnType<typeof town>) => (t.game.mayoral = () => true);
+
+  it('on a story mission, honking lets you off a pull-over', () => {
+    const t = town();
+    officers(t.game, { x: 14, z: -10 });
+    drive(t.game);
+    onStory(t);
+    cruise(t.game, limit * 2.05, 1);
+    expect(t.wanted.state).toBe('pullover');
+    expect(t.game.notice).toContain('Honk');
+    t.game.honked();
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('official mayoral business');
+    expect(t.wanted.grace).toBeGreaterThan(wantedRules.grace - 0.1);
+  });
+
+  it('on a story mission, honking in a chase a cop can see ends it, and the cruiser switches off its siren', () => {
+    const t = town();
+    drive(t.game);
+    onStory(t);
+    chased(t);
+    expect(t.game.notice).toContain('Honk');
+    run(t.game, 0.5);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★ · Honk: official business');
+    const cruiser = t.wanted.pursuers[0];
+    t.game.honked();
+    expect(t.wanted.state).toBe('clear');
+    expect(t.game.notice).toContain('official mayoral business');
+    expect(cruiser.siren).toBe(false);
+  });
+
+  it('does nothing off the story, on foot, unseen, or once you went for the police in this chase; the next chase it works', () => {
+    // Off the story: the message says to hide instead.
+    let t = town();
+    drive(t.game);
+    chased(t);
+    expect(t.game.notice).not.toContain('Honk');
+    expect(t.game.notice).toContain('hide in the bushes');
+    t.game.honked();
+    expect(t.wanted.state).toBe('chase');
+    // On foot: no horn.
+    t = town();
+    onStory(t);
+    chased(t);
+    expect(t.game.notice).not.toContain('Honk');
+    t.game.honked();
+    expect(t.wanted.state).toBe('chase');
+    // Unseen: they can't hear you.
+    t = town();
+    drive(t.game);
+    onStory(t);
+    chased(t);
+    t.game.police = undefined;
+    const p = t.game.current!.physics;
+    p.place(t.game.world, 900, 400, 0);
+    p.body.wake();
+    run(t.game, 1);
+    expect(t.wanted.objective()?.text).toContain('Hidden');
+    t.game.honked();
+    expect(t.wanted.state).toBe('chase');
+    // Went for the police: no pass for the rest of this chase.
+    t = town();
+    drive(t.game);
+    onStory(t);
+    chased(t);
+    t.game.offense('police');
+    run(t.game, 0.5);
+    expect(t.wanted.objective()?.text).toBe('Wanted ★ · Lose them');
+    t.game.honked();
+    expect(t.wanted.state).toBe('chase');
+    // The next chase, it works again.
+    t.wanted.callOff(t.game);
+    t.wanted.startChase(t.game);
+    run(t.game, 0.5);
+    t.game.honked();
+    expect(t.wanted.state).toBe('clear');
   });
 });

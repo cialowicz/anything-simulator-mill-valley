@@ -7,6 +7,7 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   app: import('playcanvas').AppBase;
   vehicles: Map<string, unknown>;
+  story: import('../../src/gameplay/story').Story;
 };
 
 test('hit an officer in front of another: wanted, a cruiser with its siren on, busted, the cell, and out again', async ({ page, browserName }) => {
@@ -143,4 +144,29 @@ test('at five stars the military comes in: Humvees, Apaches and Spooky, and the 
     };
   });
   expect(force).toEqual({ humvees: 3, apaches: 2, spooky: 1 });
+});
+
+test('on a story mission, honking at a one-star chase gets you off: official mayoral business', async ({ page, browserName }) => {
+  test.setTimeout(90_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Checking the sightings for the mayor, in your car 12 m in front of an officer on duty, chased.
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'scout';
+    const id = game.layout.yours;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+    game.interact();
+    const o = game.police!.officers[0];
+    game.current!.physics.place(game.world, o.x - Math.sin(o.yaw) * 12, o.z - Math.cos(o.yaw) * 12, o.yaw);
+    game.wanted!.startChase(game);
+  });
+  await advanceTime(page, 500);
+  await expect(page.locator('#prompt')).toContainText('Honk');
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★ · Honk: official business/);
+  await page.keyboard.press('h');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('official mayoral business');
+  await expect(page.locator('#objective')).not.toHaveText(/Wanted/);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.wanted!.state)).toBe('clear');
 });

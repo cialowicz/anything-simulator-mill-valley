@@ -63,20 +63,22 @@ describe('police in town', () => {
   it('puts a cruiser in traffic now and then, in police paint', () => {
     const game = testGame({}, []);
     const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 11 });
-    for (let i = 0; i < 600; i++) t.addCar(network.edges[0], true, 10 + (i % 50) * 10);
+    // About one in 64.
+    for (let i = 0; i < 3000; i++) t.addCar(network.edges[0], true, 10 + (i % 50) * 10);
     const police = t.cars.filter((c) => c.style === 'police');
-    expect(police.length / 600).toBeGreaterThan(0.03);
-    expect(police.length / 600).toBeLessThan(0.1);
+    expect(police.length / 3000).toBeGreaterThan(0.008);
+    expect(police.length / 3000).toBeLessThan(0.025);
     for (const c of police) expect(c.paint).toBe(specs.police.paint);
   });
 
   it('has officers on foot among the pedestrians: grown-ups walking alone', () => {
     const game = testGame({}, []);
     const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 11 });
-    for (let i = 0; i < 600; i++) t.addPerson(network.edges[0], true, 10 + (i % 50) * 10);
+    // About one in 64.
+    for (let i = 0; i < 3000; i++) t.addPerson(network.edges[0], true, 10 + (i % 50) * 10);
     const officers = t.people.filter((p) => p.officer);
-    expect(officers.length / 600).toBeGreaterThan(0.02);
-    expect(officers.length / 600).toBeLessThan(0.09);
+    expect(officers.length / 3000).toBeGreaterThan(0.008);
+    expect(officers.length / 3000).toBeLessThan(0.025);
     for (const o of officers) {
       expect(o.child).toBe(false);
       expect(o.dog).toBeNull();
