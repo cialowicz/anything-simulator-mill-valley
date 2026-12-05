@@ -367,6 +367,7 @@
 
 - Faster graphics, from the [performance findings](docs/performance-findings-2026-12-04.md): [no bloom](specs/35-graphics.md#by-graphics-level) on any level (it cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible), and [each frame looks only at the chunks within reach](specs/35-graphics.md#memory) of anything that changes with distance, 533 on High instead of all 5,952.
 - [Your car in sections](specs/25-your-car.md#pick-from-the-list-pause-menu): the Your car list is grouped into Everyday, Performance, Off Road and Trail, Two Wheels, Specialty, Military and Superhero; the Audi is now the RS Wagon and the Fiat the Maluch 126p.
+- [RS Tron](specs/51-rs-tron.md): a rally-raid racer after the RS Q e-tron waits at the Old Railroad Grade trailhead and is in Your car's Off Road and Trail list: 480 kW to all four wheels, 60 mph in about 3.5 s, 39-inch tires in open arches on 40 cm of soft long-travel suspension, the best grip on dirt in town, the V8's sound, a roof scoop with a red fin, an angular camouflage livery, and a rally cockpit with roll cage and screens.
 ## In progress
 
 Building in phases, with a check-in after each:

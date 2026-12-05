@@ -51,7 +51,7 @@ export function carChoices(): { model: ModelId; name: string }[] {
 const sections: readonly { label: string; models: readonly ModelId[] }[] = [
   { label: 'Everyday', models: ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv'] },
   { label: 'Performance', models: ['sport', 'rs6'] },
-  { label: 'Off Road and Trail', models: ['pickup', 'offroad'] },
+  { label: 'Off Road and Trail', models: ['pickup', 'offroad', 'rstron'] },
   { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
   { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'bus', 'schoolBus', 'fireEngine'] },
   { label: 'Military', models: ['humvee', 'tank'] },

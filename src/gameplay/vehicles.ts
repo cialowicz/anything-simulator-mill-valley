@@ -22,6 +22,7 @@ export type CarStyle =
   | 'wagon'
   | 'police'
   | 'rs6'
+  | 'rstron'
   | 'nightcar'
   | 'webcar'
   | 'humvee'
@@ -925,6 +926,44 @@ export const specs = withoutPrototype({
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
     seat: 1.17,
     seatBack: 0.45,
+  }),
+  // The RS Tron (specs/51-rs-tron.md), after the Audi RS Q e-tron rally-raid car: long-travel
+  // suspension on 39-inch tires, a motor at every wheel and a wide stance, so it is the quickest car
+  // off the line and the most capable off the road.
+  rstron: car('rstron', {
+    name: 'RS Tron',
+    paint: 0x6e7277,
+    length: 4.5,
+    width: 2.3,
+    // To the top of its roof scoop.
+    height: 1.95,
+    wheelbase: 3.1,
+    track: 1.94,
+    // 39-inch tires, as big as its sheet draws them.
+    wheelRadius: 0.5,
+    wheelWidth: 0.36,
+    frontOverhang: 0.78,
+    clearance: 0.33,
+    mass: 2100,
+    power: 480000,
+    // About 3.5 s to 60 mph, on knobby tires.
+    launch: 0.85,
+    drive: 'all',
+    // Low for its height: the battery sits in the floor.
+    cgHeight: 0.62,
+    cgBehind: 0.05,
+    // Soft and long, with firm shocks: planted over whoops at speed without wallowing.
+    springHz: 0.8,
+    travel: 0.4,
+    damping: 0.55,
+    grip: 1.55,
+    cornering: 1.05,
+    topSpeed: 62,
+    steer: 0.6,
+    offroadGrip: 1.4,
+    seats: 2,
+    seat: 1.47,
+    seatBack: 0.4,
   }),
   // Brooding Benevolent Billionaire's car (specs/37-superheroes.md): long, low and armored, with a big V8 to the rear
   // wheels and grip like a race car. It only comes when Brooding Benevolent Billionaire calls it.

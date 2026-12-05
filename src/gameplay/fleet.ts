@@ -540,6 +540,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     vehicles.push({ id: 'rs6', model: 'rs6', ...spot });
     break;
   }
+  // The RS Tron waits at the Old Railroad Grade trailhead, beside the trail pickup (specs/51-rs-tron.md).
+  {
+    const spot = carSpot(world, p.trailhead, vehicles, arrivals, plants, 'rstron');
+    if (spot) vehicles.push({ id: 'rstron', model: 'rstron', ...spot });
+  }
   // Aircraft around town and the jet pack racks, clear of the challenges' landing targets and where you arrive.
   const keepOut = [
     ...flightCourses(world, lookout).flatMap((c) => (c.target ? [{ x: c.target.x, z: c.target.z, radius: c.target.radius + 10 }] : [])),

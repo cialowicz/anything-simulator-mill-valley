@@ -200,6 +200,8 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'sport':
     case 'police':
     case 'rs6':
+    // Electric, really, but it sounds the part with the V8 (specs/51-rs-tron.md).
+    case 'rstron':
     case 'nightcar':
     case 'webcar':
       return engines.v8;

@@ -7,6 +7,7 @@ import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
 import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel } from './armor';
 import { webCarModel } from './webcar';
+import { rstronModel } from './rstron';
 import { snowmobileModel } from './snowmobile';
 import { apacheModel } from './apache';
 import { hangGliderModel } from './glider';
@@ -428,7 +429,7 @@ export interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>, (f: Frame, paint: Color) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>, (f: Frame, paint: Color) => CarShape> = {
   // The Fiat 126p, measured off a side drawing and front and rear photos: a short nose sloping
   // from a high cowl to square headlights at its corners, no grille, a long flat roof, and one
   // 45° slope from the roof's back edge down through the rear window and the louvered engine
@@ -2464,10 +2465,11 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.style === 'fireEngine') return fireEngineModel(spec, paint);
   if (spec.style === 'bus' || spec.style === 'schoolBus') return busModel(spec, paint);
   if (spec.style === 'webcar') return webCarModel(spec, paint);
+  if (spec.style === 'rstron') return rstronModel(spec, paint);
   if (spec.style === 'snowmobile') return snowmobileModel(spec, paint);
   if (spec.style === 'plow') return plowTruckModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>](f, paint);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow'>](f, paint);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint, greenhouseFit(f, s).floor);
