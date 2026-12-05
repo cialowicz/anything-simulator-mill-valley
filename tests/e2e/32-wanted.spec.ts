@@ -170,3 +170,28 @@ test('on a story mission, honking at a one-star chase gets you off: official may
   await expect(page.locator('#objective')).not.toHaveText(/Wanted/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.wanted!.state)).toBe('clear');
 });
+
+test('trouble nobody from the police sees: someone calls them, and two quiet cruisers come to look', async ({ page, browserName }) => {
+  test.setTimeout(90_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Two townspeople hit, 2 s apart, with nobody from the police about.
+  const hit = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.offense('person'));
+  await hit();
+  await advanceTime(page, 2100);
+  await hit();
+  await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toContainText('Someone called the police!');
+  const came = await page.evaluate(() => {
+    const { game, vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.wanted!;
+    return { state: w.state, cruisers: w.responders.map((e) => ({ model: e.model, siren: e.siren, drawn: vehicles.has(e.id) })) };
+  });
+  expect(came).toEqual({
+    state: 'clear',
+    cruisers: [
+      { model: 'police', siren: false, drawn: true },
+      { model: 'police', siren: false, drawn: true },
+    ],
+  });
+});

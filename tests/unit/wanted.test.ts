@@ -975,3 +975,150 @@ describe('official mayoral business', () => {
     expect(t.wanted.state).toBe('clear');
   });
 });
+
+describe('wrecking a car', () => {
+  const targets = (g: Simulation, x: number, z: number) => (g as unknown as { targetsNear(x: number, z: number, r: number): Target[] }).targetsNear(x, z, 1);
+
+  it('starts a chase when an officer sees a car in traffic shot to a wreck; one of your own vehicles doesn’t', () => {
+    for (const whose of ['traffic', 'yours'] as const) {
+      const t = town();
+      officers(t.game, { x: 20, z: -5 });
+      let at: { x: number; z: number };
+      if (whose === 'traffic') {
+        const car = t.traffic.addCar(t.edge, true, 1000 - 40, 'cautious');
+        run(t.game, dt);
+        at = { x: car.x, z: car.z };
+      } else at = t.game.entry('maluch')!.physics.body.position;
+      const hit = targets(t.game, at.x, at.z).find((x) => (x.kind === 'car' || x.kind === 'vehicle') && Math.hypot(x.x - at.x, x.z - at.z) < 3)!;
+      // One shot big enough to wreck it, and nobody else hurt.
+      hit.hit(5000, { x: 0, z: -1 }, new V3(hit.x, 1, hit.z), false, 'pistol');
+      expect(hit.down?.(), whose).toBe(true);
+      run(t.game, 0.2);
+      expect(t.wanted.state, whose).toBe(whose === 'traffic' ? 'chase' : 'clear');
+      if (whose === 'traffic') expect(t.wanted.stars).toBe(1);
+    }
+  });
+});
+
+describe('someone calls the police', () => {
+  const R = wantedRules.calls;
+  /** Two people hit, nobody from the police watching: a call. */
+  function twoHit(t: ReturnType<typeof town>) {
+    t.game.offense('person');
+    run(t.game, R.gap + 0.1);
+    t.game.offense('person');
+  }
+
+  it('comes for two people hit, or one car blown up; not for one person, one car taken, or two a minute apart', () => {
+    // One person hit, one car taken: separately, no call.
+    for (const what of ['person', 'carjacking'] as const) {
+      const t = town();
+      t.game.offense(what);
+      run(t.game, 1);
+      expect(t.wanted.call, what).toBeNull();
+      expect(t.wanted.responders).toHaveLength(0);
+    }
+    // Two people hit, 2 s apart: two quiet cruisers 250–400 m away.
+    let t = town();
+    twoHit(t);
+    expect(t.game.notice).toContain('Someone called the police!');
+    expect(t.wanted.call).not.toBeNull();
+    expect(t.wanted.state).toBe('clear');
+    expect(t.wanted.responders).toHaveLength(2);
+    for (const e of t.wanted.responders) {
+      expect(e.siren).toBe(false);
+      expect(e.model).toBe('police');
+      const d = near(at(e), { x: 5, z: 0 });
+      expect(d).toBeGreaterThan(R.spawn[0] - 10);
+      expect(d).toBeLessThan(R.spawn[1] + 10);
+    }
+    // One car in traffic blown up, nobody watching.
+    t = town();
+    const car = t.traffic.addCar(t.edge, true, 1000 - 40, 'cautious');
+    run(t.game, dt);
+    t.game.blast(new V3(car.x, car.y + 0.5, car.z), { radius: 6, damage: 2000, shove: 2 });
+    run(t.game, 0.5);
+    expect(car.health).toBeLessThanOrEqual(0);
+    expect(t.wanted.responders).toHaveLength(2);
+    // One hit, a minute's wait, another: the first has faded.
+    t = town();
+    t.game.offense('person');
+    run(t.game, 60);
+    t.game.offense('person');
+    run(t.game, 0.5);
+    expect(t.wanted.call).toBeNull();
+  });
+
+  it('comes slowly, by the road, and a chase at one star with them all if they find you where you were', () => {
+    const t = town();
+    twoHit(t);
+    const scene = { x: t.game.walker.x, z: t.game.walker.z };
+    const last = new Map(t.wanted.responders.map((e) => [e, { x: at(e).x, z: at(e).z }]));
+    // Not within 40 m inside 20 s, and never moved closer.
+    for (let s = 0; s < 20; s += 0.5) {
+      run(t.game, 0.5);
+      for (const e of t.wanted.responders) {
+        expect(near(at(e), scene), `${s} s`).toBeGreaterThan(R.there);
+        expect(near(at(e), last.get(e)!)).toBeLessThan(R.pace * 0.5 + 3);
+        last.set(e, { x: at(e).x, z: at(e).z });
+      }
+    }
+    const came = [...t.wanted.responders];
+    for (let s = 0; s < 40 && t.wanted.state === 'clear'; s += 0.5) run(t.game, 0.5);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.stars).toBe(1);
+    expect(t.wanted.responders).toHaveLength(0);
+    expect(t.wanted.call).toBeNull();
+    for (const e of came) {
+      expect(t.wanted.pursuers).toContain(e);
+      expect(e.siren).toBe(true);
+    }
+  });
+
+  it('gives up after 2 minutes if you’re out of sight, and the cruisers go', () => {
+    const t = courtyardTown();
+    twoHit(t);
+    const came = t.wanted.responders.map((e) => e.id);
+    hideInCourtyard(t);
+    run(t.game, 60);
+    // They got there and are looking around.
+    expect(t.wanted.call!.looking).toBeGreaterThan(0);
+    run(t.game, R.give - 60 + 0.5);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.wanted.call).toBeNull();
+    expect(t.wanted.responders).toHaveLength(0);
+    expect(t.game.notice).toContain('The police stopped looking');
+    // Gone once you can't see them: you far off.
+    Object.assign(t.game.walker, { x: 150, z: -2000 });
+    run(t.game, 1);
+    for (const id of came) expect(t.game.entry(id), id).toBeUndefined();
+  });
+
+  it('sends one more for each further call, to where you are now, up to four', () => {
+    const t = courtyardTown();
+    twoHit(t);
+    hideInCourtyard(t);
+    run(t.game, 5);
+    expect(t.wanted.call!.left).toBeLessThan(R.give - 4);
+    twoHit(t);
+    expect(t.wanted.responders).toHaveLength(3);
+    expect(near(t.wanted.call!, { x: 150, z: 0 })).toBeLessThan(1);
+    expect(t.wanted.call!.left).toBeCloseTo(R.give, 0);
+    run(t.game, R.gap + 0.1);
+    twoHit(t);
+    expect(t.wanted.responders).toHaveLength(4);
+    run(t.game, R.gap + 0.1);
+    twoHit(t);
+    expect(t.wanted.responders).toHaveLength(4);
+  });
+
+  it('goes at once when the police are called off for a match', () => {
+    const t = town();
+    twoHit(t);
+    const came = t.wanted.responders.map((e) => e.id);
+    t.wanted.callOff(t.game);
+    expect(t.wanted.call).toBeNull();
+    expect(t.wanted.responders).toHaveLength(0);
+    for (const id of came) expect(t.game.entry(id)).toBeUndefined();
+  });
+});

@@ -217,7 +217,7 @@ export interface NetTakenCar {
 export type TownEffect =
   | { k: 'hurt'; n: number }
   | { k: 'tumble'; v: [number, number, number]; m?: 'tuck' | 'flop' }
-  | { k: 'offense'; what: 'carjacking' | 'person' | 'police' | 'takedown' }
+  | { k: 'offense'; what: 'carjacking' | 'person' | 'police' | 'takedown' | 'wreck' }
   | { k: 'thump'; s: number }
   | { k: 'damage'; n: number }
   | { k: 'shove'; v: [number, number, number] }
