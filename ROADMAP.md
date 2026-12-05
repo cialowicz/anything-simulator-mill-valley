@@ -381,6 +381,7 @@
 - [Headgear covers the head](specs/07-low-poly-look.md#people): caps, beanies, sun hats, the army helmet and the heroes' cowls are lofted over the skull's own shape, so no skin or hair pokes through them; crowns round over as domes, the cowls cover the ears and the neck, and hair stops inside a helmet.
 - [JSON imports load in the e2e specs](specs/00-project-scaffold.md): every JSON import in `src/` carries `with { type: 'json' }`, so a browser test importing game code (the flight spec's `aimSpeed` again) no longer fails every shard under Node 24; Dependabot holds back TypeScript 7 (typescript-eslint 8 rejects it) and Playwright past 1.60 (its Firefox loses WebGL 2 on CI).
 - [The howitzer from the pilot's seat](specs/39-military-vehicles.md#the-ac-130): a click fires Spooky's howitzer while you fly it (in the air only), not just from the gunner's seat, with a touch Fire button; and at any vehicle gun (Humvee, tank, Apache, AC-130) the [crosshair turns into a red X](specs/39-military-vehicles.md#the-turret) where the gun can't swing to it.
+- [Graphics toggle in full](specs/41-menus.md#next-to-play): on a wide screen with Join game shown, Join sat beside Play and squeezed the choices' column until Ultra was cut off; Join now sits under Play, as specified, and the column is never narrower than the Season and Graphics toggles (the choices drop under Play instead). The Directions list narrows on an upright phone rather than running off the menu.
 
 ## In progress
 
