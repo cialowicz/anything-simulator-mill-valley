@@ -6,7 +6,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 ## The words
 
-- **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and how to play all fit on a laptop's screen without scrolling. Above it, the eyebrow says **Free roam**, or **Paused**.
+- **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and how to play all fit on a laptop's screen without scrolling. Where the menu does scroll (a long tab, a short screen), it scrolls by wheel, trackpad or touch without a scrollbar of its own, which would stand in the middle of the screen. Above it, the eyebrow says **Free roam**, or **Paused**.
 - **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. Paused, it says so instead (see [the prototype](01-browser-prototype.md)).
 - **Controls** is grouped by what you're doing: On foot, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), K (the AC-130's gunner), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
 
@@ -66,7 +66,7 @@ The Settings tab ends with **Your save**:
 
 - Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car and the season stay beside Resume. While an activity, the island story or a winter run is going on, an **End …** button under Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
 - On a touch screen the ❚❚ button pauses, as before.
-- **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them. No focus ring is drawn around a button focused this way; moving the focus yourself (Tab) draws them as usual.
+- **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them. No focus ring is drawn around a button focused this way, even after the browser window loses the focus and gets it back (switching apps, taking a screenshot); moving the focus yourself (Tab) draws them as usual. A ring that is drawn shows whole, not cut off by the edge of the menu.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
 
 ## Loading

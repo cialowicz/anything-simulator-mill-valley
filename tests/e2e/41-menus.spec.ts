@@ -143,10 +143,21 @@ test('pausing puts the focus on Resume, and the journal on its Close button, so 
   // Focused for Enter, without a focus ring drawn around it; tabbing to it draws one.
   const ring = (id: string) => page.locator(id).evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(await ring('#play')).toBe('none');
+  // The window losing the focus (another app, a screenshot) blurs Resume but leaves it focused:
+  // coming back draws no ring either.
+  await page.locator('#play').evaluate((el) => el.dispatchEvent(new FocusEvent('blur')));
+  await expect(page.locator('#play')).toHaveClass(/quiet-focus/);
+  expect(await ring('#play')).toBe('none');
+  // The menu scrolls without a scrollbar standing in the middle of the screen.
+  expect(await page.locator('.menu-content').evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe('none');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('#play')).toBeFocused();
   expect(await ring('#play')).toBe('solid');
+  // Drawn whole: the ring (3 px, 5 px out) is inside the menu's scroll box, not cut off by it.
+  const [ringBox, scrollBox] = await Promise.all(['#play', '.menu-content'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON())));
+  expect(ringBox.left - 8).toBeGreaterThanOrEqual(scrollBox.left);
+  expect(ringBox.top - 8).toBeGreaterThanOrEqual(scrollBox.top);
   // Back in, then the journal.
   await page.locator('#play').click();
   await expect(page.locator('#hud')).toBeVisible();
