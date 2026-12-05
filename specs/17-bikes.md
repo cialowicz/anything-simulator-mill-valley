@@ -58,3 +58,7 @@ These checks are unit tests in `tests/unit/bikes.test.ts`, `tests/unit/car-physi
 | Fleet | Seven bikes are parked in the places listed, each on standable ground. |
 | Traffic | Over many spawns, motorcycles make up 5–15% of NPC vehicles, and cyclists 8–18% of pedestrians, with mountain bikes on trails. |
 | In the browser (e2e) | Walk to the BMX beside the start and ride it. It speeds up, and your character is drawn riding it. |
+
+## Model references
+
+Bicycle wheels have open spokes and distinct tire widths. The top tubes, handlebars and motorcycle fairings vary by style. Rider points and paired physics contacts stay fixed. See [spec 50](50-vehicle-silhouettes.md) for the comparison views and budgets.

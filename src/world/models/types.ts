@@ -24,6 +24,8 @@ export interface VehicleModel {
   /** One wheel centered on the origin with its axle along x. Symmetric, so it fits either side. */
   wheel: MeshData;
   wheels: WheelMount[];
+  /** Contact wheels are simulated but enclosed in the track and skis. */
+  hiddenWheels?: boolean;
   /** Headlight and taillight faces that glow at night, just proud of the body. */
   lamps?: MeshData;
   /** Soft halos round the headlights and taillights, glowing at night (additive). */

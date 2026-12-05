@@ -57,10 +57,7 @@ export class SantaRenderer {
     const c = this.quest.places.crash;
     this.crashed = meshEntity(device, "Santa's sleigh (crashed)", cached(this.app, 'sleigh-crashed', () => {
       // The sleigh alone, without its team.
-      const whole = sleighModel(specs.sleigh as PlaneSpec).body;
-      const m = new MeshData();
-      m.append(whole);
-      return m;
+      return sleighModel(specs.sleigh as PlaneSpec, false).body;
     }));
     this.crashed.setPosition(c.x, this.world.terrain.heightAt(c.x, c.z) - 0.3, c.z);
     this.crashed.setEulerAngles(8, 35, -14);

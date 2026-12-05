@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mill Valley · Vehicle model review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1200px;padding:clamp(16px,3vw,42px);background:#f7f5f0;color:#263348;font:16px/1.45 system-ui}a{color:#005b68}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-top:4px solid #006c73;padding-top:16px}h1{font-size:clamp(25px,4vw,42px);letter-spacing:-.04em;margin:3px 0 14px}small{letter-spacing:.12em;font-weight:700;color:#006c73}button,select{font:inherit;color:inherit;background:white;border:1px solid #b7c3c6;padding:8px 14px;border-radius:8px;cursor:pointer}button[aria-pressed=true]{background:#263348;color:white}select{min-width:170px}button:disabled{opacity:.45;cursor:default}p{margin:12px 0}figure{margin:12px 0;background:#eeebe7;border-radius:12px;overflow:hidden}img{display:block;width:100%;max-height:66vh;object-fit:contain}#figureLink{display:block}figcaption{padding:10px 18px;background:#e1e6e5;font-size:14px}.row{font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}.row span{background:white;border:1px solid #d6dcda;padding:8px 14px;border-radius:8px}details{margin:20px 0}summary{cursor:pointer;font-weight:bold}details p{max-width:80ch}table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}th,td{padding:8px;text-align:right;white-space:nowrap;border-bottom:1px solid #d6dcda}th:first-child,td:first-child{text-align:left}tbody tr:hover{background:white}#table{overflow:auto}#note{color:#49586a;font-size:15px;max-width:90ch}h2{font-size:22px;margin:26px 0 8px}
+</style>
+<header><small>MILL VALLEY &nbsp; / &nbsp; SPEC 50</small><a href="#summary">Fleet measurements ↓</a></header>
+<h1>Vehicle model review</h1>
+<nav aria-label="Select a vehicle"><button id="prev" aria-label="Previous model">←</button>
+<select id="pick" aria-label="Model"></select><button id="next" aria-label="Next model">→</button></nav>
+<p id="features"></p>
+<nav id="modes" aria-label="Compare views"></nav>
+<figure><a id="figureLink"><img id="sheet" alt=""></a><figcaption id="caption"></figcaption></figure>
+<div class="row" id="numbers"></div><p id="note"></p>
+<details><summary>How to read the measurements</summary>
+<p>Before and after use the same five orthographic cameras and default paint. The offline renderer shows mesh geometry and vertex colors. It omits glow, shadows, animation and the game’s shader. Click an image for full resolution.</p>
+<p>Overlap is intersection divided by union against a sparse, hand-fitted outline. Targets respect game dimensions, wheel positions and attachment heights. Front and rear silhouettes are mirror projections of the same orthographic outline. The two oblique views are for visual review. These scores do not measure pixel agreement with the original art.</p>
+<p>Aircraft scores cover the main fuselage or pod. Boat scores cover the hull. Separate landmarks check appendages. Bikes, the hang glider and reindeer use landmarks only. The sleigh score covers the sleigh alone. Error is the greatest normalized coordinate discrepancy among tested landmarks. At covered joints the test measures projected surface edges.</p>
+<p>Costs count all mesh instances in one default model, including conditional lighting passes and the full reindeer team. Passes are a conservative count of drawable parts, not measured frame draw calls. The scene, batching, shadows and lighting affect actual frame cost.</p></details>
+<h2 id="summary">Fleet measurements</h2><p>Overlap and maximum landmark error are percentages. Costs show the new count and change from baseline.</p>
+<div id="table"><table><thead><tr><th>ID</th><th>Front</th><th>Side</th><th>Rear</th><th>Error</th><th>Body △</th><th>All △</th><th>Passes</th></tr></thead><tbody id="entries"></tbody></table></div>
+<script src="data.js"></script><script>
+const el=id=>document.getElementById(id);
+const labels={after:'In-game shape',before:'Before',reference:'Reference',masks:'Overlap'};
+let mode='after';
+const notes={
+ compact:'The Neon retains its short game wheelbase. Its roof and trunk are compressed to fit.',
+ pickup:'The four raised lamps face forward. The backs are dark. The bed is empty.',
+ offroad:'The shallow hood spare sits below the eye line. The rear spare retains the full wheel mesh.',
+ glider:'Tip droop stays inside the existing wing-contact tolerance.',
+ snowmobile:'The safety flag is retained. Physics wheels are hidden inside the track and skis.',
+ sleigh:'The parked sleigh has no traces. See team for the flight assembly.',
+ team:'The original panorama guides formation only. The game retains its two traces and animated leg pivots.',
+ reindeer:'Costs for all eight animals are included in sleigh.',
+ bus:'Passenger access stays on the right.',
+ plow:'The short cab and blade position follow the existing driver and axle positions.',
+ speedboat:'The game retains its paired stern drives.',
+ humvee:'Existing shape retained.',md500:'Existing shape and five-blade rotor retained.',jet:'Existing airframe and tip tanks retained.',
+ maluch:'Existing Fiat silhouette retained.',
+};
+const cost=([a,b])=>b.toLocaleString()+' ('+(b>a?'+':'')+(b-a)+')';
+for(const r of fleet){
+ el('pick').add(new Option(r.id,r.id));
+ if(!r.cost)continue;
+ const tr=el('entries').insertRow(),a=document.createElement('a');
+ a.textContent=r.id;a.href='#'+r.id;a.onclick=()=>window.scrollTo(0,0);
+ tr.insertCell().append(a);
+ for(const n of [...(r.overlaps.length?r.overlaps:['—','—','—']),r.error,...Object.values(r.cost).map(cost)])tr.insertCell().textContent=n;
+}
+for(const [key,label] of Object.entries(labels)){
+ const b=document.createElement('button');b.id=key;b.textContent=label;
+ b.onclick=()=>{mode=key;show()};el('modes').append(b);
+}
+function show(){
+ const r=fleet.find(i=>i.id===el('pick').value);
+ el('masks').disabled=!r.overlaps?.length;
+ if(mode==='masks'&&el('masks').disabled)mode='after';
+ for(const key of Object.keys(labels))el(key).setAttribute('aria-pressed',String(mode===key));
+ const path=mode==='reference'?'../vehicle-references/'+r.ref:mode+'/'+r.id+'.png';
+ el('sheet').src=path;el('sheet').alt=labels[mode]+' · '+r.id;el('figureLink').href=path;
+ el('features').textContent=r.cues;
+ el('note').textContent=notes[r.id]||'';
+ el('caption').textContent=mode==='masks'?'Front / side / rear · Navy = overlap · Orange = mesh only · Teal = target only · Axes normalized independently':
+ mode==='reference'?'Original reference art · Scale and camera angles vary':'Front / side / rear above · Front and rear three-quarter below';
+ el('numbers').replaceChildren();
+ function badge(s){const b=document.createElement('span');b.textContent=s;el('numbers').append(b)}
+ if(r.overlaps?.length)badge((r.ref.startsWith('air/')?'Fuselage':r.ref.startsWith('water/')?'Hull':'Outline')+' · '+r.overlaps.join(' / ')+'%');
+ if(r.error!==undefined)badge('Max error · '+r.error+'%');
+ if(r.cost){badge('Body △ '+cost(r.cost.body));badge('All △ '+cost(r.cost.total));badge('Passes '+cost(r.cost.passes))}
+}
+function select(){const id=location.hash.slice(1);if(fleet.some(r=>r.id===id))el('pick').value=id;show()}
+el('pick').value='pickup';el('pick').onchange=()=>{location.hash=el('pick').value;show()};
+for(const [name,d] of [['next',1],['prev',-1]])el(name).onclick=()=>{el('pick').selectedIndex=(el('pick').selectedIndex+d+fleet.length)%fleet.length;el('pick').onchange()};
+window.onhashchange=select;select();
+</script></html>

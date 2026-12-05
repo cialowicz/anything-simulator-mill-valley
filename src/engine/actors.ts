@@ -285,7 +285,7 @@ export class VehicleRig {
       this.pool.enabled = false;
       this.root.addChild(this.pool);
     }
-    const wheel = model.wheels.length ? cached(app, key + ':wheel', () => model.wheel) : null;
+    const wheel = !model.hiddenWheels && model.wheels.length ? cached(app, key + ':wheel', () => model.wheel) : null;
     for (const mount of wheel ? model.wheels : []) {
       const holder = new Entity('Wheel');
       holder.setLocalPosition(...mount.position);

@@ -190,6 +190,7 @@
 - [Surface detail](specs/35-graphics.md#surface-detail) — On High and Ultra the shader works fine detail into the ground (broad greener and more golden blotches, grain underfoot), the roads (grit, wear, sealed patches, worn paint) and the buildings close by (lap siding on houses, stucco on the rest, shingled and gravel roofs), from where each spot is: still no image textures, fading out with distance so it never shimmers. The noise is worked out once into a small texture made in code, so it costs the GPU almost nothing; the snow reads it too, and now lies grainy with ragged patches where it's thin and smooth with soft drifts where it's deep.
 - [People shaped from references](specs/07-low-poly-look.md#people) — Townsfolk, officers, zombies, heroes and you are one skinned body each, proportioned from the ANSUR II survey: sloping shoulders over rounded deltoids, a shaped chest and pelvis, knees and elbows that bend without pinching (half-turn bones), a face built from planes, mitten hands with a thumb, shoes with a heel, instep and toe spring, and hair lofted over the skull with a real hairline. One draw per person instead of eleven; gore folds a half's bones away.
 - [Crowns as one form](specs/23-parks-and-trees.md#crowns) — Oaks, bays, eucalyptus and bushes each have one irregular, leaning leafy mass instead of a pile of balls; redwoods have ragged, uneven tiers of drooping boughs, hollow beneath, narrowing to a spire. Every crown shades as one form from its middle, darker in its dents and underneath, near, close and far alike, at the same cost.
+- [Vehicle proportions and silhouettes](specs/50-vehicle-silhouettes.md) — All 47 vehicle IDs have fitted shape checks and triangle budgets. The [comparison gallery](docs/vehicle-comparison/index.html) shows the five views before and after, the original art and silhouette overlays. The [car profiles](specs/07-low-poly-look.md#cars) include the 1996 Neon, BMW F30, 1999 Civic and Ford Explorer.
 - [More detailed models](specs/07-low-poly-look.md) — On High and Ultra, trees within 150 m get [fuller crowns](specs/23-parks-and-trees.md#close-trees) (rounded leafy lumps, ragged redwood boughs), chosen per tree on the graphics chip with shadows left to the usual crowns; town cars get alloy-spoked rims, rounder wheel arches and a rounded shoulder; people get tapered round legs, eight-sided arms and rounder heads.
 - [The Tide Things, finished](specs/49-the-tide-things.md#the-tide-mother) — The second act ends with the Tide Mother: her glowing barnacles shot off Sausalito, a chase up Richardson Bay, and a last stand off the Mill Valley shore with her brood coming, Kai aboard and Frank strafing; then Homecoming at Lytton Square, a plaque for both acts, and lanterns on the bay at night.
 - Fixes from the [29 November review](docs/review-2026-11-29.md):
@@ -460,7 +461,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 
 1. ~~People and zombies: one skinned body on the existing rig, formed shoulders and hips, feet with heel and toe, a shaped chest and pelvis, a face from planes, lofted hair.~~ Done.
 2. ~~Trees: each crown one irregular, leaning mass shaded from its middle and darker inside; redwoods in ragged, drooping tiers to a spire.~~ Done.
-3. Cars: greenhouses lofted from cross-sections, a crowned roof, glass leaning in at the real 29–37°, and plan taper.
+3. ~~Cars: greenhouses lofted from cross-sections, a crowned roof, glass leaning in at the real 29–37°, and plan taper.~~ Done.
 4. Animals and dinosaurs: skinned bodies on their rigs, from conformation references.
 5. Aircraft: fuselages lofted through stations.
 
@@ -472,4 +473,3 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 - A parachute and mountain bikes for the fire roads.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.
-

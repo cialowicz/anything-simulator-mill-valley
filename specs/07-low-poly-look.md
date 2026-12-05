@@ -47,7 +47,7 @@ Models are shaped from references, not by adding triangles: blueprints and spec 
   | Model, usual view | Distance | Facets around |
   | --- | --- | --- |
   | Person, on foot nearby | 4 m | limbs 8, torso 12, head 12 |
-  | Car, chase camera | 7 m | roof crown 5 across, arches every 22.5°, wheels 16 |
+  | Car, chase camera | 7 m | roof crown 6 across, arches every 22.5°, nose and tail corners 3, wheels 16 |
   | Animal, nearby | 5 m | legs 6–8, body 10–12, neck 8 |
   | Tree crown, close (30–150 m) | | a 320-face mass |
   | Tree crown, usual | 150 m and more | an 80-face mass |
@@ -69,6 +69,31 @@ Townsfolk, officers, zombies, heroes in their suits and you are drawn the same w
 - **Hair** is lofted over the skull's own rings, a little proud of it, and cut at a hairline: high over the brow, above the ears, low at the nape. Long hair falls past the chin to the shoulders, curls are a thicker, ruffled shell, and under a cap, beanie or sun hat only what shows below the hat is drawn. Hat crowns are oval, like the skull.
 - **Gore** cuts a body in half by folding away one half's bones (scaling them to nothing), since the parts are no longer separate meshes.
 
+## Cars
+
+The [five-view references and fit checks](50-vehicle-silhouettes.md) guide the body profiles, side glass and trim. The original vehicle dimensions, axles and driver eye points constrain each fit. The angles below are design targets measured from the horizontal. The Maluch and Nightcar keep their own profiles.
+
+| Style | Real car | Windshield from the horizontal |
+|---|---|---|
+| Hatchback | VW Golf GTI (Mk2) | 38° |
+| Compact | Dodge Neon (1996) | 34° |
+| Sedan | BMW 3 Series (F30) | 28° |
+| Police | Ford Crown Victoria Police Interceptor | 31° |
+| Coupe | Honda Civic Si Coupe (1999) | 31° |
+| Sports car | Porsche 718 Cayman GT4 | 28° |
+| Minivan | Toyota Sienna | 23° |
+| SUV | Ford Explorer (2017) | 32° |
+| Wagon | Mercedes-Benz W123 estate | 42° |
+| RS6 | Audi RS 6 Avant (C8) | 27° |
+| Off-roader | Land Rover Defender 110 | 69° |
+| Pickup | Toyota pickup (1985 SR5 Xtracab) | 44° |
+
+- **Drivers sit as high as in the real cars.** The original driver position is preserved, at least 12.5 cm above the windshield's base (the Neon, Civic and Cayman raised to 13 cm, so the dashboard and wheel stay in view), at least 18 cm below the windshield's top and no more than 15 cm in front of it, so the first-person view looks out over the dashboard and through the glass. Sitting this high (15–25 cm higher than before) is what lets the window line rise to the real car's and the glass shrink to its real height.
+- **Decks and window lines follow the fitted profiles.** Where the real car's trunk lid stands above its side windows' bottom edge (the BMW, the Crown Victoria, the Neon, the Civic), the rear window comes down onto the deck, not to the window line. The pickup’s bed rails stand at its window line. Its black default finish, open bed, braced bar and six forward-facing lamps follow the Hilux sheet. The Land Rover carries both spares.
+- **The greenhouse is lofted, not extruded.** It is built through a cross-section at every corner of the side profile: the side glass leaning in (13–17° on the sedans, the coupe and the sports car, 6–10° on the boxy and tall cars, 3° on the off-roader), a roof rail rounding over in two steps of about 7 cm (4 cm down), and a roof crowned 2–5 cm across six facets. The side windows fill the side from the window line up to the rail, framed 3.5 cm all round. In plan the cabin narrows 6% from front to back, and the windshield's top and the rear window's top bow back at their corners, so the glass wraps. The glass lies on the same curved surface, 6 mm proud of it.
+- **Rounded ends in plan.** The nose and tail round off at their corners over about 30 cm in three facets, instead of one chamfer, and the bumpers wrap around them.
+- **Soft forms, hard creases.** The greenhouse shades as one rounded form, from the side glass over the rail to the crown, and so do the shoulder's rounding, the corners of the nose and tail and the glass. The shoulder line along the top of the side stays a crease, as do the glass's edges, the bumpers, lamps and trim.
+
 ## The Maluch
 
 The green Fiat 126p you start beside is drawn to look like one, measured off a side drawing and front and rear photos of the real car:
@@ -89,6 +114,8 @@ The green Fiat 126p you start beside is drawn to look like one, measured off a s
 | Traffic cars alive (`graphics.test.ts`) | Turning steadily at 0.5 rad/s at 8 m/s, the drawn front wheels steer by atan(wheelbase × turn ÷ speed), the other way for the other way, and straight ahead not at all; at a crawl, no more than full lock. Turning left it leans right, no more than 4°; braking the nose dips and speeding up it squats, no more than 2°. |
 | Propellers (`graphics.test.ts`) | At full power, at 30, 60, 120 and 144 frames a second, a drawn propeller turns forward and at most 36° a frame; idling, exactly as fast as it turns. |
 | Dashboards (`models.test.ts`) | In every car with a profile shape, the steering wheel sits behind the dashboard and ahead of the driver's eye. A dashboard risen over the hood starts behind the windshield's glass at its top, with the wheel more than 30 cm from the eye. Where the eye is 12 cm or more above the beltline, the dashboard's top and the wheel's rim rise over it. |
+| Car form (`models.test.ts`) | For every town car: the windshield leans within 2.5° of its real car's (the off-roader's and the Maluch's over 44°, the Nightcar's 26–34°), with its base behind the front axle and its top over 18 cm above the driver's eye and no more than 15 cm behind it (except the Nightcar's, whose driver sits forward under the canopy); the driver's eye is over 12.5 cm above the windshield's base. Sliced through the middle of the roof, the roof's middle stands 2–5 cm above it at 80% of the crown's half-width (the off-roader's at least 1 cm). The side glass leans in 5–20° (the off-roader under 5°, the Nightcar more), is at least 2% narrower at its back than at its front, starts within 6 cm of the window line and spans over half the cabin's height. The windshield's top corners sit at least 3 cm behind its middle (the off-roader's flat one stays flat). In plan, the nose's outline turns through at least two corners between the side and the nose's face, and so does the tail's (but the off-roader's, behind its spare wheel). At least 80% of the roof's corners are shaded soft, and the shoulder line is a crease. |
+| Car form (`07-low-poly-look.spec.ts`) | In the browser, read back from the meshes the game draws: your Maluch and at least four of the town's cars shade more than a quarter of their triangles softly, and more than 60% of those cars' windshields lean back 21–46°, the range of their real cars' (the Maluch's and the off-roader's stand upright). |
 | The Maluch (`models.test.ts`) | The greenhouse spans more than 62% of the car's length and starts within 80 cm of its nose, under more than 95 cm of flat roof that reaches back to within 10 cm of the rear axle. Behind the greenhouse, the profile falls all the way to the tail, which is no taller than the nose. The rear window slopes between 39° and 51°, and the lid continues it at the same angle. The side glass ends more than 30 cm ahead of the greenhouse's back edge, no more than 20 cm behind the roof. The driver's eye is more than 65 cm behind the cowl, and the rear seat sits ahead of the engine lid, more than 15 cm under the sloping back. |
 | People's form (`people.test.ts`) | For an adult, a child and every hero: the shell's vertices each follow one or two of the nineteen skin bones with weights summing to 1, and every joint but the head carries some; the foot is 14–17% of height long with the ankle over its back third; the head is 1/7–1/6 of an adult's height (1/6–1/5 of a child's); the shoulders slope 15–25° from the neck; within the people budget above. |
 | Joints stay closed (`people.test.ts`) | Every baked clip, every few frames, and the procedural poses (idle, walk, run, ragdoll flop) bend the skinned body on its joints: each limb tube's buried root stays inside the body (or the neck's inside the head), and every joint's cross-section keeps at least 60% of its resting area. The same body with its half-turn bones folded back into their joints fails the check with the arm raised 160° and the thigh swung 150°, while the real body passes. |

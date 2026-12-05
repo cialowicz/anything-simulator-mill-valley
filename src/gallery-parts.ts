@@ -1,0 +1,51 @@
+import type { MeshData, Vec3 } from './world/lowpoly';
+import type { VehicleModel } from './world/models/types';
+
+export type Part = { mesh: MeshData; at: Vec3; pitch: number; name: string };
+const origin: Vec3 = [0, 0, 0];
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+// Rest pose. Count instances, including the normally conditional light passes.
+export function assemble(m: VehicleModel) {
+  const parts: Part[] = [];
+  const put = (name: string, mesh: MeshData | undefined, at = origin, pitch = 0) => {
+    if (mesh?.triangleCount) parts.push({ name, mesh, at, pitch });
+  };
+  put('body', m.body);
+  if (!m.hiddenWheels) for (const wheel of m.wheels) put('wheel', m.wheel, wheel.position);
+  for (const p of [m.propeller, m.rotor, m.tailRotor]) if (p) put('blade', p.mesh, p.hub);
+  for (const h of m.propellers?.hubs ?? []) put('blade', m.propellers!.mesh, h);
+  for (const g of m.gear ?? []) put('gear', g.mesh, g.pivot);
+  if (m.ramp) put('ramp', m.ramp.mesh, m.ramp.hinge, m.ramp.closed);
+  if (m.turret) {
+    put('turret', m.turret.mesh, m.turret.ring);
+    put('attachment', m.turret.gun.mesh, add(m.turret.ring, m.turret.gun.pivot));
+  }
+  if (m.sails) for (const s of Object.values(m.sails)) put('sail', s.mesh, s.pivot);
+  if (m.team)
+    for (const d of m.team.deer) {
+      put('deer', m.team.body, d);
+      for (const h of m.team.hips) put('deer', m.team.leg, add(d, h));
+    }
+  for (const pass of [
+    m.lamps,
+    m.halos,
+    m.brakes,
+    m.beam,
+    m.beacons?.red,
+    m.beacons?.blue,
+    m.navLights?.position,
+    m.navLights?.beacon,
+    m.navLights?.strobe,
+  ])
+    put('effect', pass);
+  return parts;
+}
+export function vertices(p: Part): Vec3[] {
+  const v = p.mesh.positions,
+    c = Math.cos(p.pitch),
+    s = Math.sin(p.pitch),
+    out: Vec3[] = [];
+  for (let i = 0; i < v.length; i += 3) out.push(add(p.at, [v[i], v[i + 1] * c - v[i + 2] * s, v[i + 2] * c + v[i + 1] * s]));
+  return out;
+}

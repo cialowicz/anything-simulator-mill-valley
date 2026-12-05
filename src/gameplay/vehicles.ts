@@ -580,6 +580,9 @@ export const specs = withoutPrototype({
     topSpeed: 46,
     steer: 0.6,
     seats: 4,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.14,
+    seatBack: 0.48,
   }),
   coupe: car('coupe', {
     name: 'Coupe',
@@ -603,8 +606,10 @@ export const specs = withoutPrototype({
     cornering: 0.92,
     topSpeed: 66,
     steer: 0.55,
-    seat: 1.0,
     seats: 4,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.07,
+    seatBack: 0.51,
   }),
   hatchback: car('hatchback', {
     name: 'Hatchback',
@@ -629,6 +634,9 @@ export const specs = withoutPrototype({
     topSpeed: 52,
     steer: 0.58,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.17,
+    seatBack: 0.55,
   }),
   minivan: car('minivan', {
     name: 'Minivan',
@@ -653,8 +661,10 @@ export const specs = withoutPrototype({
     cornering: 0.78,
     topSpeed: 50,
     steer: 0.55,
-    seat: 1.22,
     seats: 7,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.39,
+    seatBack: 0.41,
   }),
   offroad: car('offroad', {
     name: 'Off-roader',
@@ -679,12 +689,14 @@ export const specs = withoutPrototype({
     cornering: 0.75,
     topSpeed: 45,
     steer: 0.6,
-    seat: 1.38,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.5,
+    seatBack: 0.48,
   }),
   pickup: car('pickup', {
     name: 'Trail pickup',
-    paint: 0xe07b2c,
+    paint: 0x202126,
     length: 5.6,
     width: 2.0,
     height: 1.91,
@@ -705,8 +717,10 @@ export const specs = withoutPrototype({
     cornering: 0.78,
     topSpeed: 52,
     steer: 0.58,
-    seat: 1.42,
     seats: 3,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.55,
+    seatBack: 0.42,
   }),
   sedan: car('sedan', {
     name: 'Sedan',
@@ -731,6 +745,9 @@ export const specs = withoutPrototype({
     topSpeed: 56,
     steer: 0.55,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.17,
+    seatBack: 0.51,
   }),
   police: car('police', {
     name: 'Police cruiser',
@@ -756,6 +773,9 @@ export const specs = withoutPrototype({
     topSpeed: 60,
     steer: 0.55,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.18,
+    seatBack: 0.55,
   }),
   sport: car('sport', {
     name: 'Sports car',
@@ -779,8 +799,10 @@ export const specs = withoutPrototype({
     cornering: 1,
     topSpeed: 75,
     steer: 0.52,
-    seat: 0.92,
     seats: 2,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.0,
+    seatBack: 0.55,
   }),
   suv: car('suv', {
     name: 'SUV',
@@ -805,8 +827,10 @@ export const specs = withoutPrototype({
     cornering: 0.8,
     topSpeed: 55,
     steer: 0.55,
-    seat: 1.3,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.45,
+    seatBack: 0.46,
   }),
   wagon: car('wagon', {
     name: 'Wagon',
@@ -831,6 +855,9 @@ export const specs = withoutPrototype({
     topSpeed: 54,
     steer: 0.55,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.19,
+    seatBack: 0.54,
   }),
   // Audi's fast estate: a 441 kW twin-turbo V8, quattro all-wheel drive, wide tires and a low
   // stance, so it corners almost like the sports car while seating five.
@@ -858,8 +885,10 @@ export const specs = withoutPrototype({
     cornering: 0.98,
     topSpeed: 80,
     steer: 0.55,
-    seat: 0.98,
     seats: 5,
+    // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
+    seat: 1.17,
+    seatBack: 0.45,
   }),
   // Brooding Benevolent Billionaire's car (specs/37-superheroes.md): long, low and armored, with a big V8 to the rear
   // wheels and grip like a race car. It only comes when Brooding Benevolent Billionaire calls it.
