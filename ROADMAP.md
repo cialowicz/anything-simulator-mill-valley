@@ -378,6 +378,7 @@
 - [Spooky at Richardson Bay](specs/27-cargo-plane.md): the Hercules on the Richardson Bay apron is now the AC-130 gunship, a second Spooky with its howitzer and gunner's seat, keeping the ramp, the hold, jumping and Jo's cargo drops; the plain cargo C-130 model is gone.
 - [Glancing around](specs/01-browser-prototype.md#camera-and-mouse): holding the right mouse button turns the view alone in any mode where it doesn't aim (on foot, skis, horseback, driving, boats, mouse-aim flying, helicopters, riding along), orbiting a third-person camera round its focus or turning your head in first person, without touching heading, aim, steering or a turret; letting go swings back ahead in about a quarter second.
 - [Braking on S](specs/05-flight.md#controls): in an airplane on the ground, holding S takes the throttle to idle and then brings the wheel brakes on over a second; letting go coasts (Space still brakes fully). With A or D (or the touch stick back and to the side) only that side's main wheel brakes, pivoting it round; the brakes are stronger too, the nose wheel braking a little with the mains (25 m/s stops in 42–55 m, was about 68 m).
+- [Headgear covers the head](specs/07-low-poly-look.md#people): caps, beanies, sun hats, the army helmet and the heroes' cowls are lofted over the skull's own shape, so no skin or hair pokes through them; crowns round over as domes, the cowls cover the ears and the neck, and hair stops inside a helmet.
 
 ## In progress
 

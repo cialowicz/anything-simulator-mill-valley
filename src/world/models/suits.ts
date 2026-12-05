@@ -3,7 +3,7 @@
 // added on the parts they move with. Faces that show keep the player's skin tone.
 import { MeshData, shade, type Color } from '../lowpoly';
 import type { PersonLook, PersonModel, SuitId } from './types';
-import { measureBody as measure, type Body } from './body-shell';
+import { headShape, measureBody as measure, skullCover, type Body } from './body-shell';
 
 /** Each hero's height, m. */
 export const suitHeights: Record<SuitId, number> = { webshot: 1.78, wolfclaw: 1.6, eyeblast: 1.88, steelsuit: 1.9, billionaire: 1.88, hangreen: 2.6 };
@@ -28,13 +28,13 @@ function baseLook(suit: SuitId, skin: Color): PersonLook {
     case 'webshot':
       return { ...plain, skin: red, hair: black, shirt: red, pants: blue, shoes: red };
     case 'wolfclaw':
-      return { ...plain, skin, hair: black, shirt: 0xf2c218, pants: 0xf2c218, shoes: blue };
+      return { ...plain, skin, hair: black, shirt: 0xf2c218, pants: 0xf2c218, shoes: blue, neck: blue };
     case 'eyeblast':
-      return { ...plain, skin, hair: 0x4a3224, shirt: 0x1d2f6e, pants: 0x1d2f6e, shoes: 0xe9b929 };
+      return { ...plain, skin, hair: 0x4a3224, shirt: 0x1d2f6e, pants: 0x1d2f6e, shoes: 0xe9b929, neck: 0x1d2f6e };
     case 'steelsuit':
       return { ...plain, skin: red, hair: black, shirt: red, pants: red, shoes: red };
     case 'billionaire':
-      return { ...plain, skin, hair: black, shirt: 0x7d828c, pants: 0x7d828c, shoes: black };
+      return { ...plain, skin, hair: black, shirt: 0x7d828c, pants: 0x7d828c, shoes: black, neck: black };
     case 'hangreen':
       return { ...plain, skin: 0x5d9e3a, hair: 0x1b1d17, shirt: 0x5d9e3a, pants: 0x6a3a8c, shoes: 0x5d9e3a, top: 'tank', bottom: 'shorts', hairStyle: 'short' };
   }
@@ -65,12 +65,15 @@ function belt(torso: MeshData, b: Body, color: Color, buckle?: Color) {
 }
 
 /**
- * A cowl over the top, back and sides of the head that leaves the lower face bare, with eye
- * holes left as the eyes poke through it.
+ * A cowl over the top, back and sides of the head that leaves the lower face bare (the mask
+ * covers the eyes): lofted over the skull itself, so none of it shows through.
  */
 function cowl(head: MeshData, b: Body, color: Color) {
-  const { rx, ry, rz, cy } = b;
-  head.blob(0, cy + ry * 0.15, rz * 0.12, rx * 1.08, ry * 0.96, rz * 0.99, color, 6);
+  skullCover(head, b, 0.007 * b.s, { front: 0.62, side: 0.28, nape: 0.06 }, color);
+  // The ears stand out past it: the cowl covers them too.
+  const { ring, yAt, widen } = headShape(b);
+  const [w] = ring(0.5);
+  for (const sign of [-1, 1]) head.blob(sign * w * widen * 0.98, yAt(0.5), b.face * 0.04, b.face * 0.075, b.face * 0.15, b.face * 0.085, color, 4);
 }
 
 /** A mask over the upper face, from the brow to just below the eyes, hiding them. */

@@ -194,6 +194,8 @@ export interface PersonLook {
   uniform?: 'police';
   /** Playing as a superhero: his suit replaces the clothes and hair (specs/37-superheroes.md). */
   suit?: SuitId;
+  /** The neck's color where a suit's cowl covers it (built from the suit, not saved); bare skin otherwise. */
+  neck?: number;
 }
 
 /** The superheroes' suits. */

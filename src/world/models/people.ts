@@ -5,7 +5,7 @@ import { gradient, MeshData, orientToward, shade, type Color, type Vec3 } from '
 import { halfJoints, personJoints, type PersonLook, type PersonModel, type PersonPart } from './types';
 import { suitModel } from './suits';
 import { camoAt, camouflage, headGear } from './army';
-import { measureBody, ShellBuilder, type Ring } from './body-shell';
+import { headRings, headShape, measureBody, ShellBuilder, skullCover, skullRound, skullSides, type CoverCut, type Ring } from './body-shell';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];
 const hairs = [0x2a1d15, 0x46301f, 0x6e4526, 0xa8743d, 0xd9b56c, 0x9b3d1f, 0x8e8e8c, 0x1b1b1d];
@@ -98,22 +98,6 @@ export function personModel(look: PersonLook): PersonModel {
 const bone = (j: PersonPart) => personJoints.indexOf(j as (typeof personJoints)[number]);
 const half = (j: PersonPart) => personJoints.length + halfJoints.indexOf(j as (typeof halfJoints)[number]);
 
-/**
- * The head's loft, chin to crown: [height as a share of the face, half-width, depth in front of
- * the neck's line, depth behind it], all as shares of the face's height. A forward chin, the
- * jaw angling back, cheek planes, the brow over the eyes, and the skull rounding over the top.
- */
-const headRings: [number, number, number, number][] = [
-  [0, 0.12, 0.36, -0.02],
-  [0.08, 0.27, 0.4, 0.14],
-  [0.22, 0.33, 0.44, 0.32],
-  [0.4, 0.36, 0.45, 0.43],
-  [0.55, 0.37, 0.47, 0.47],
-  [0.66, 0.365, 0.47, 0.49],
-  [0.8, 0.335, 0.41, 0.47],
-  [0.92, 0.25, 0.28, 0.36],
-];
-
 function bodyModel(look: PersonLook): PersonModel {
   const b = measureBody(look);
   const { H, child, s, hipY, shoulderY, shoulderHalf, hipHalf, depth, hipW, waist, chestH, chin, face, rx, ry, rz, cy, neckR, armL, armR, upperArmL, armX, shoeH, legW, thighL, shinL } = b;
@@ -159,7 +143,7 @@ function bodyModel(look: PersonLook): PersonModel {
     { at: [0, shoulderY + 0.04 * s, 0.012 * s], along: up, width: neckR, depth: neckR * 1.05, bones: [C, Hd, 0.67], crease: true },
     { at: [0, chinY + face * 0.24, 0.004 * s], along: up, width: neckR * 0.9, depth: neckR * 0.95, bones: [Hd, Hd, 1] },
   ];
-  const torsoPaint = (band: number, at: Vec3) => (band <= 2 ? clothes(look.pants)(band, at) : band <= 9 ? clothes(body)(band, at) : look.skin);
+  const torsoPaint = (band: number, at: Vec3) => (band <= 2 ? clothes(look.pants)(band, at) : band <= 9 ? clothes(body)(band, at) : (look.neck ?? look.skin));
   const torsoStart = shell.mesh.vertexCount;
   const torsoRing = shell.tube(torsoRings, 10, torsoPaint);
   const torsoEnd = shell.mesh.vertexCount;
@@ -281,28 +265,11 @@ function bodyModel(look: PersonLook): PersonModel {
 
   // Head: the skull from planes, then the face's features and the hair. Its top lands on `H`.
   const head = new MeshData();
-  const ring = (u: number) => {
-    let k = 0;
-    while (k < headRings.length - 2 && headRings[k + 1][0] < u) k++;
-    const a = headRings[k],
-      c = headRings[k + 1];
-    const t = Math.max(0, Math.min(1, (u - a[0]) / (c[0] - a[0])));
-    return [1, 2, 3].map((i) => (a[i] + (c[i] - a[i]) * t) * face) as [number, number, number];
-  };
-  const widen = child ? 0.39 / 0.37 : 1;
-  /** The face's surface at a height (share of the face from the chin) and across. */
-  const faceZ = (u: number, x: number) => {
-    const [w, f, k] = ring(u);
-    const c = (k - f) / 2,
-      d = (k + f) / 2;
-    const across = Math.min(1, Math.abs(x) / (w * widen));
-    return c - d * Math.sqrt(1 - across * across);
-  };
-  const yAt = (u: number) => chin + face * u;
+  const { ring, yAt, faceZ, widen } = headShape(b);
   const skull = new ShellBuilder();
   skull.tube(
-    headRings.map(([u, w, f, k], i): Ring => ({ at: [0, yAt(u), ((k - f) / 2) * face], along: up, width: w * face * widen, depth: ((k + f) / 2) * face, round: 2.25, bones: [Hd, Hd, 1], crease: i === 1 })),
-    12,
+    headRings.map(([u, w, f, k], i): Ring => ({ at: [0, yAt(u), ((k - f) / 2) * face], along: up, width: w * face * widen, depth: ((k + f) / 2) * face, round: skullRound, bones: [Hd, Hd, 1], crease: i === 1 })),
+    skullSides,
     () => look.skin,
   );
   head.append(skull.mesh);
@@ -347,48 +314,20 @@ function bodyModel(look: PersonLook): PersonModel {
   // A helmet takes a hat's place, and flattens all but long hair.
   const style = look.helmet === 'army' && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
   const hat = look.cap ?? shade(look.shirt, -0.25);
+  // Under a helmet the hair stops inside it.
+  const underHelmet = look.helmet === 'army' ? { crown: 0.6 } : {};
   const hairCap = b.hairCap;
   /**
-   * Hair lofted over the skull's own rings, `grow` proud of it, cut at a hairline that runs from
-   * `front` over the brow through `side` above the ears to `nape` behind (shares of the face from
-   * the chin; below 0, long hair falls past the chin, straight down from the skull's widest).
-   * `bump` ruffles its thickness into curls; under a hat it stops at `crown`, inside the hat.
+   * Hair lofted over the skull (see `skullCover`), `grow` proud of it, cut at a hairline (below 0,
+   * long hair falls past the chin, straight down from the skull's widest). Under a hat it stops
+   * at `crown`, inside the hat. Darker underneath, where the light doesn't reach.
    */
-  const hairShell = (grow: number, { front = 0.8, side = 0.5, nape = 0.22, bump = 0, crown = 1 } = {}) => {
-    const sides = 12,
-      e = 2 / 2.25;
-    const low = Math.min(side, nape);
-    const us = [...[-0.45, -0.2, 0.05].filter((u) => u >= low - 1e-9), low, 0.3, 0.42, 0.55, 0.66, 0.8, 0.92].filter((u, i, all) => u >= low && u <= crown && all.indexOf(u) === i).sort((a, b) => a - b);
-    const corner = (k: number, i: number): Vec3 => {
-      const u = us[k];
-      const [w, f, b2] = ring(Math.max(u, low < 0.2 ? 0.42 : 0));
-      const a = (Math.PI * 2 * (i + 0.5)) / sides;
-      const c = Math.cos(a),
-        sn = Math.sin(a);
-      const g = grow * (1 + bump * ((((i * 7 + k * 3) % 5) / 4) * 2 - 1));
-      const x = (w * widen + g) * Math.sign(c) * Math.abs(c) ** e;
-      const z = (b2 - f) / 2 + ((b2 + f) / 2 + g) * Math.sign(sn) * Math.abs(sn) ** e;
-      return [x, yAt(u), z];
-    };
-    const hairline = (frontness: number) => (frontness > 0 ? side + (front - side) * frontness : side + (nape - side) * -frontness);
-    const middle: Vec3 = [0, cy, rz * 0.06];
-    const outward = (points: Vec3[]) => {
-      const m = points.reduce((a, p) => [a[0] + p[0] / points.length, a[1] + p[1] / points.length, a[2] + p[2] / points.length] as Vec3, [0, 0, 0] as Vec3);
-      return orientToward(points, [m[0] * 2 - middle[0], m[1] * 2 - middle[1], m[2] * 2 - middle[2]]);
-    };
-    for (let k = 0; k < us.length - 1; k++)
-      for (let i = 0; i < sides; i++) {
-        const frontness = -Math.sin((Math.PI * 2 * (i + 1)) / sides);
-        if ((us[k] + us[k + 1]) / 2 < hairline(frontness)) continue;
-        // Darker underneath, where the light doesn't reach.
-        head.polygon(outward([corner(k, i), corner(k, (i + 1) % sides), corner(k + 1, (i + 1) % sides), corner(k + 1, i)]), us[k] < 0.4 ? shade(hair, -0.08) : hair);
-      }
-    if (crown < 1) return;
-    const top = us.length - 1;
-    const [, f, b2] = ring(0.92);
-    const apex: Vec3 = [0, yAt(0.995) + grow, (b2 - f) / 2];
-    for (let i = 0; i < sides; i++) head.polygon(outward([corner(top, i), corner(top, (i + 1) % sides), apex]), hair);
+  const hairShell = (grow: number, cut: CoverCut = {}) => {
+    const { front = 0.8, side = 0.5, nape = 0.22 } = cut;
+    skullCover(head, b, grow, { front, side, nape, fall: Math.min(side, nape) < 0.2 ? 0.42 : 0, ...cut }, (u) => (u < 0.45 ? shade(hair, -0.08) : hair));
   };
+  /** A hat lofted over the hair, `over` proud of the skull: it covers everything above its hem. */
+  const hatShell = (over: number, cut: CoverCut, color: Color) => skullCover(head, b, over, cut, color);
   /** A hat's crown: a cylinder squashed to the skull's oval, a little behind the neck's line like it. */
   const oval = (y0: number, y1: number, r0: number, r1: number, sides: number, color: Color) => {
     const ring = new MeshData().cylinder([0, y0, 0], [0, y1, 0], r0, r1, sides, color);
@@ -397,35 +336,40 @@ function bodyModel(look: PersonLook): PersonModel {
   if (style === 'short' || style === 'long' || style === 'ponytail' || style === 'mohawk') {
     // Hair over the skull, clear of the face; long hair falls to the shoulders.
     if (style === 'mohawk') hairShell(0.004 * s, { front: 0.82, nape: 0.25 });
-    else hairShell(hairCap, style === 'long' ? { side: -0.25, nape: -0.45 } : {});
+    else hairShell(hairCap, { ...(style === 'long' ? { side: -0.25, nape: -0.45 } : {}), ...underHelmet });
     if (style === 'ponytail') {
       head.blob(0, cy + ry * 0.2, rz * 1.02, rx * 0.32, ry * 0.3, rz * 0.3, hair, 5);
       head.cylinder([0, cy + ry * 0.1, rz * 1.15], [0, cy - ry * 0.9, rz * 1.3], rx * 0.25, rx * 0.12, 5, hair);
     }
     if (style === 'mohawk') head.box(0, cy + ry + hairCap, rz * 0.1, rx * 0.32, 0.12 * s, rz * 1.7, shade(hair, 0.08), [0.6, 0.9]);
   } else if (style === 'buzz') {
-    hairShell(hairCap * 0.4, { front: 0.82, nape: 0.25 });
+    hairShell(hairCap * 0.4, { front: 0.82, nape: 0.25, ...underHelmet });
   } else if (style === 'curly') {
     // Curls: a thicker, ruffled shell.
     hairShell(hairCap * 1.6, { side: 0.4, nape: 0.15, bump: 0.5 });
   } else if (style === 'cap') {
-    oval(cy + ry * 0.25, cy + ry + hairCap, rx * 1.06, rx * 0.78, 8, hat);
-    head.box(0, cy + ry * 0.32, -rz * 1.25, rx * 1.4, 0.025 * s, rz * 0.8, hat);
+    // A baseball cap: the crown down to the brow and round above the ears, and a brim off the front.
+    const hem = { front: 0.74, side: 0.6, nape: 0.46 };
+    hatShell(hairCap, hem, hat);
+    const zf = -ring(hem.front)[1] - hairCap;
+    head.box(0, yAt(hem.front) - 0.006 * s, zf - rz * 0.38, rx * 1.45, 0.02 * s, rz * 0.85, hat, [0.92, 1]);
     // Hair showing under it, behind and over the ears.
     hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.66 });
   } else if (style === 'beanie') {
     // A knit hat pulled down to the brows, with a folded band.
-    head.blob(0, cy + ry * 0.32, rz * 0.05, rx * 1.1, ry * 0.68 + hairCap, rz * 1.06, hat, 6);
-    oval(cy + ry * 0.12, cy + ry * 0.42, rx * 1.14, rx * 1.1, 8, shade(hat, -0.1));
+    const hem = { front: 0.72, side: 0.52, nape: 0.38 };
+    hatShell(hairCap * 1.25, { ...hem, peak: 0.012 * s }, hat);
+    hatShell(hairCap * 1.7, { ...hem, band: 0.13 }, shade(hat, -0.1));
     // Hair showing under it, behind and over the ears.
     hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.55 });
   } else if (style === 'sunhat') {
-    // A round crown and a wide, drooping brim.
-    oval(cy + ry * 0.3, cy + ry + hairCap, rx * 1.08, rx * 0.92, 8, hat);
-    oval(cy + ry * 0.3, cy + ry * 0.36, rx * 2.1, rx * 1.15, 10, shade(hat, -0.06));
-    oval(cy + ry * 0.32, cy + ry * 0.45, rx * 1.1, rx * 1.09, 8, shade(hat, -0.3));
+    // A round crown with a dark ribbon, and a wide, drooping brim.
+    const hem = { front: 0.62, side: 0.62, nape: 0.62 };
+    hatShell(hairCap * 1.1, hem, hat);
+    hatShell(hairCap * 1.4, { front: 0.645, side: 0.645, nape: 0.645, band: 0.1 }, shade(hat, -0.3));
+    oval(yAt(0.53), yAt(0.645), rx * 2.2, rx * 1.18, 10, shade(hat, -0.06));
     // Hair showing under it, behind and over the ears.
-    hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.66 });
+    hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.6 });
   }
 
   // Facial hair, in the hair color.
@@ -449,7 +393,7 @@ function bodyModel(look: PersonLook): PersonModel {
     }
     head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }
-  headGear(head, look, { s, cy, rx, ry, rz, hairCap });
+  headGear(head, look, b);
 
   // Hands: a rounded mitten palm with its thumb forward, over the wrist.
   const forearm = new MeshData();
