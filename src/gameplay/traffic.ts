@@ -1056,12 +1056,12 @@ export class Traffic implements Npcs {
     }
     car.trail = { x: x - dx * axle, z: z - dz * axle };
     car.yaw = Math.atan2(-dx, -dz);
-    const half = car.length / 2;
-    const front = this.heightOn(car.edge, car.forward, car.s + half, x + dx * half, z + dz * half);
-    const back = this.heightOn(car.edge, car.forward, car.s - half, x - dx * half, z - dz * half);
+    // It stands on its wheels: the road's height under each axle.
+    const front = this.heightOn(car.edge, car.forward, car.s + axle, x + dx * axle, z + dz * axle);
+    const back = this.heightOn(car.edge, car.forward, car.s - axle, x - dx * axle, z - dz * axle);
     car.y = (front + back) / 2;
     // Never more than 25° nose up or down, even where a bridge meets the road.
-    car.pitch = Math.max(-0.44, Math.min(0.44, Math.atan2(front - back, car.length)));
+    car.pitch = Math.max(-0.44, Math.min(0.44, Math.atan2(front - back, axle * 2)));
   }
 
   private placePerson(p: Person, dt = 0) {

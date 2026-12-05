@@ -2,7 +2,7 @@ import { section } from './sections';
 // Low-poly bicycles and motorcycles built from their specs: two wheels in line, a frame of
 // tubes or a bodywork shell, a saddle, and bars. Model frame as for cars: facing -z, the
 // origin on the ground below the center of gravity.
-import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
+import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
@@ -22,8 +22,12 @@ const black = 0x1c1d1f,
   chrome = 0xc9cdd0,
   rubber = 0x242526;
 
-/** A tire with spokes or a cast rim, centered on the origin with its axle along x. */
-function wheel(radius: number, width: number, spokes: boolean, rim: Color) {
+/**
+ * A tire with spokes or a cast rim, centered on the origin with its axle along x. Given a
+ * `tire` depth, a bicycle's: a tire that deep around a flat rim band (seen side on, both
+ * faces), spokes from the band to the hub.
+ */
+function wheel(radius: number, width: number, spokes: boolean, rim: Color, tire?: number) {
   const m = new MeshData();
   const w = width / 2,
     sides = 16;
@@ -32,9 +36,29 @@ function wheel(radius: number, width: number, spokes: boolean, rim: Color) {
       const a = (Math.PI * 2 * i) / sides;
       return [x, Math.sin(a) * r, Math.cos(a) * r];
     });
-  const inner = spokes ? Math.max(0.73, 0.97 - width / radius) : 0.7;
+  const inner = tire !== undefined ? 1 - tire / radius : spokes ? Math.max(0.73, 0.97 - width / radius) : 0.7;
   m.tube([ring(-w, radius * inner), ring(-w * 0.5, radius), ring(w * 0.5, radius), ring(w, radius * inner)], rubber, { caps: false });
-  if (spokes) {
+  if (spokes && tire !== undefined) {
+    const out = radius * inner,
+      band = out - Math.min(0.03, radius * 0.1),
+      x = w * 0.6;
+    for (const s of [-1, 1]) {
+      const a = ring(s * x, band),
+        b = ring(s * x, out);
+      for (let i = 0; i < sides; i++) {
+        const n = (i + 1) % sides;
+        m.polygon([a[i], a[n], b[n], b[i]], rim);
+        m.polygon([a[i], b[i], b[n], a[n]], rim);
+      }
+    }
+    m.tube([ring(-x, band), ring(x, band)], rim, { caps: false });
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 8;
+      const y = Math.sin(a) * band,
+        z = Math.cos(a) * band;
+      m.cylinder([(i % 2 ? 1 : -1) * x * 0.5, -y, -z], [(i % 2 ? -1 : 1) * x * 0.5, y, z], 0.0035, 0.0035, 3, metal);
+    }
+  } else if (spokes) {
     // Wind the inner rim towards the hub. Neither ring has a disk across it.
     m.loft([ring(-w, radius * inner), ring(w, radius * inner)], rim, false);
     for (let i = 0; i < 6; i++) {
@@ -50,6 +74,375 @@ function wheel(radius: number, width: number, spokes: boolean, rim: Color) {
 
 const tube = (m: MeshData, a: Vec3, b: Vec3, r: number, color: Color) => m.cylinder(a, b, r, r, 6, color);
 
+/** A point on a bicycle's side: z measured back from the front axle, and height. */
+type ZY = [z: number, y: number];
+
+/**
+ * A bicycle's frame, read off its reference sheet ([spec 50](../../../specs/50-vehicle-silhouettes.md#closer-fit)):
+ * the joints of the tubes, the saddle and bars, in meters from the front axle back and up.
+ */
+interface Frame {
+  headTop: ZY;
+  headLow: ZY;
+  bb: ZY;
+  /** The seat tube's top, where the seat post comes out. */
+  seatTop: ZY;
+  /** Where the top tube meets the seat tube, and the seat stays leave it. */
+  topBack: ZY;
+  stays: ZY;
+  /** Radii: top, down, seat tube, stays, head tube. */
+  tubes: [number, number, number, number, number];
+  post: ZY;
+  /** The saddle's nose and tail tops, its half-width at the tail, and its depth. */
+  saddle: [nose: ZY, tail: ZY, half: number, depth: number];
+  /** The bars' clamp on the stem. */
+  stem: ZY;
+  bars: 'drop' | 'riser' | 'bmx';
+  /** Half the bars' width, grip ends. */
+  barHalf: number;
+  fork: 'rigid' | 'suspension';
+  /** The fork legs' distance from the centerline at the axle, their radius, and their spread at the crown (a share of that). */
+  forkLegs: [number, number, number];
+  /** How far the front pedal sits below the bottom bracket (the back one as far above). */
+  pedalDrop: number;
+  crank: number;
+  ring: number;
+  /** The pedals' outer ends from the centerline. */
+  pedals: number;
+}
+
+const frames: Record<'bmx' | 'roadBike' | 'mountainBike', Frame> = {
+  // A freestyle BMX: a short low frame on fat 20" tires, a pivotal saddle, tall bars with a crossbar.
+  bmx: {
+    headTop: [0.15, 0.71],
+    headLow: [0.115, 0.6],
+    bb: [0.61, 0.307],
+    seatTop: [0.7, 0.57],
+    topBack: [0.68, 0.545],
+    stays: [0.68, 0.53],
+    tubes: [0.024, 0.026, 0.022, 0.016, 0.03],
+    post: [0.72, 0.62],
+    saddle: [[0.58, 0.72], [0.84, 0.67], 0.085, 0.08],
+    stem: [0.1, 0.78],
+    bars: 'bmx',
+    barHalf: 0.36,
+    fork: 'rigid',
+    forkLegs: [0.085, 0.022, 1],
+    pedalDrop: 0.035,
+    crank: 0.165,
+    ring: 0.065,
+    pedals: 0.25,
+  },
+  // A road bike: a level top tube, a long seat post, drop bars on a short stem, thin 700c tires.
+  roadBike: {
+    headTop: [0.235, 0.83],
+    headLow: [0.165, 0.69],
+    bb: [0.597, 0.284],
+    seatTop: [0.762, 0.8],
+    topBack: [0.758, 0.79],
+    stays: [0.758, 0.78],
+    tubes: [0.024, 0.03, 0.022, 0.012, 0.028],
+    post: [0.83, 0.99],
+    saddle: [[0.684, 1.008], [0.978, 1.033], 0.07, 0.038],
+    stem: [0.13, 0.89],
+    bars: 'drop',
+    barHalf: 0.21,
+    fork: 'rigid',
+    forkLegs: [0.068, 0.018, 0.7],
+    pedalDrop: 0.01,
+    crank: 0.17,
+    ring: 0.1,
+    pedals: 0.15,
+  },
+  // A hardtail: a steeply sloping top tube, a suspension fork, a flat-topped saddle, wide riser bars.
+  mountainBike: {
+    headTop: [0.27, 0.93],
+    headLow: [0.228, 0.82],
+    bb: [0.684, 0.308],
+    seatTop: [0.82, 0.71],
+    topBack: [0.79, 0.635],
+    stays: [0.795, 0.625],
+    tubes: [0.026, 0.033, 0.024, 0.014, 0.032],
+    post: [0.877, 0.9],
+    saddle: [[0.72, 0.975], [1.01, 0.975], 0.075, 0.05],
+    stem: [0.222, 0.995],
+    bars: 'riser',
+    barHalf: 0.35,
+    fork: 'suspension',
+    forkLegs: [0.085, 0.022, 1],
+    pedalDrop: 0.03,
+    crank: 0.17,
+    ring: 0.075,
+    pedals: 0.18,
+  },
+};
+
+/** A bicycle after its frame: tubes, fork, drivetrain, saddle and bars ([spec 50](../../../specs/50-vehicle-silhouettes.md#closer-fit)). */
+function bicycle(body: MeshData, spec: CarSpec, paint: Color, zf: number, zr: number) {
+  const g = frames[spec.style as keyof typeof frames];
+  const at = ([z, y]: ZY, x = 0): Vec3 => [x, y, zf + z];
+  const r = spec.wheelRadius;
+  const front: ZY = [0, r],
+    rear: ZY = [zr - zf, r];
+  const [rt, rd, rs, rst, rh] = g.tubes;
+  // Main triangle.
+  const lerp = (a: ZY, b: ZY, t: number): ZY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  tube(body, at(lerp(g.headLow, g.headTop, 0.8)), at(g.topBack), rt, paint);
+  tube(body, at(lerp(g.headLow, g.headTop, 0.25)), at(g.bb), rd, paint);
+  tube(body, at(g.bb), at(g.seatTop), rs, paint);
+  body.cylinder(at([g.headLow[0] - 0.006, g.headLow[1] - 0.01]), at([g.headTop[0] + 0.004, g.headTop[1] + 0.01]), rh, rh, 8, paint);
+  // Stays to the rear axle, a pair either side of the wheel.
+  for (const s of [-1, 1]) {
+    tube(body, at(g.bb, s * 0.03), at(rear, s * 0.06), rst * 1.15, paint);
+    tube(body, at(g.stays, s * 0.015), at(rear, s * 0.06), rst, paint);
+  }
+  // Fork: legs from the crown to the axle; a suspension fork has silver stanchions into black lowers.
+  const [legX, legR, spread] = g.forkLegs;
+  const crown = lerp(g.headLow, front, 0.06);
+  body.box(0, crown[1], zf + crown[0], legX * 2 + legR * 2, 0.035, 0.05, g.fork === 'suspension' ? black : paint);
+  if (g.fork === 'suspension') {
+    const knee = lerp(crown, front, 0.3);
+    for (const s of [-1, 1]) {
+      tube(body, at(crown, s * legX), at(knee, s * legX), legR * 0.7, chrome);
+      tube(body, at(knee, s * legX), at(front, s * legX), legR, black);
+    }
+    body.box(0, knee[1] + 0.02, zf + knee[0] - 0.03, legX * 2, 0.03, 0.03, black);
+  } else for (const s of [-1, 1]) body.cylinder(at(crown, s * legX * spread), at(front, s * legX), legR * 1.2, legR * 0.8, 6, paint);
+  // Seat post and saddle: narrow at the nose, wide at the tail.
+  tube(body, at(g.seatTop), at(g.post), 0.015, black);
+  const [nose, tail, half, depth] = g.saddle;
+  const mid = lerp(nose, tail, 0.55);
+  body.tube(
+    [
+      section(zf + nose[0], nose[1] - depth * 0.7, nose[1], half * 0.3, half * 0.25),
+      section(zf + mid[0], mid[1] - depth, mid[1], half * 0.7, half * 0.65),
+      section(zf + tail[0], tail[1] - depth, tail[1], half, half * 0.9),
+    ],
+    black,
+  );
+  // Stem and bars.
+  const head = at(g.headTop);
+  tube(body, [0, head[1] + 0.015, head[2]], at(g.stem), 0.018, black);
+  const [sz, sy] = g.stem,
+    w = g.barHalf;
+  if (g.bars === 'drop') {
+    body.cylinder(at(g.stem, -w + 0.01), at(g.stem, w - 0.01), 0.013, 0.013, 6, black);
+    for (const s of [-1, 1]) {
+      const path: Vec3[] = [
+        at(g.stem, s * (w - 0.01)),
+        at([sz - 0.09, sy + 0.015], s * w),
+        at([sz - 0.17, sy + 0.035], s * w),
+        at([sz - 0.2, sy - 0.03], s * (w + 0.01)),
+        at([sz - 0.17, sy - 0.11], s * (w + 0.02)),
+        at([sz - 0.08, sy - 0.13], s * (w + 0.025)),
+      ];
+      for (let i = 1; i < path.length; i++) body.cylinder(path[i - 1], path[i], 0.014, 0.014, 6, black);
+      // The lever's hood and blade.
+      body.cylinder(at([sz - 0.15, sy + 0.04], s * w), at([sz - 0.2, sy + 0.05], s * w), 0.02, 0.016, 6, black);
+      body.cylinder(at([sz - 0.19, sy + 0.03], s * w), at([sz - 0.22, sy - 0.1], s * w), 0.009, 0.007, 4, metal);
+    }
+  } else if (g.bars === 'riser') {
+    const rise: ZY = [sz + 0.02, sy + 0.025];
+    for (const s of [-1, 1]) {
+      body.cylinder(at(g.stem), at(rise, s * 0.16), 0.012, 0.012, 6, black);
+      body.cylinder(at(rise, s * 0.16), at([sz + 0.035, sy + 0.03], s * (w - 0.13)), 0.012, 0.012, 6, black);
+      body.cylinder(at([sz + 0.035, sy + 0.03], s * (w - 0.13)), at([sz + 0.04, sy + 0.03], s * w), 0.017, 0.017, 6, rubber);
+      body.cylinder(at([sz + 0.01, sy + 0.03], s * (w - 0.15)), at([sz - 0.05, sy + 0.02], s * (w - 0.08)), 0.007, 0.007, 4, metal);
+    }
+  } else {
+    // BMX: two uprights from the clamp, a crossbar, and the grips swept out at the top.
+    const top: ZY = [sz + 0.08, sy + 0.215];
+    body.box(0, sy, zf + sz, 0.08, 0.05, 0.11, black);
+    for (const s of [-1, 1]) {
+      body.cylinder(at(g.stem, s * 0.04), at(top, s * 0.2), 0.014, 0.014, 6, paint);
+      body.cylinder(at(top, s * 0.2), at(top, s * (w - 0.1)), 0.014, 0.014, 6, paint);
+      body.cylinder(at(top, s * (w - 0.11)), at(top, s * w), 0.021, 0.021, 6, rubber);
+    }
+    body.cylinder(at(lerp(g.stem, top, 0.72), -0.165), at(lerp(g.stem, top, 0.72), 0.165), 0.011, 0.011, 6, paint);
+  }
+  // Drivetrain on the right (+x): the ring, a crank forward and one back, pedals, the chain.
+  const bb = at(g.bb);
+  body.cylinder([-0.06, bb[1], bb[2]], [0.06, bb[1], bb[2]], 0.025, 0.025, 6, metal);
+  const silver = spec.style === 'bmx' ? black : chrome;
+  body.cylinder([0.04, bb[1], bb[2]], [0.047, bb[1], bb[2]], g.ring, g.ring, 12, silver);
+  for (const s of [-1, 1]) {
+    const toe = zf + g.bb[0] - s * Math.sqrt(g.crank ** 2 - g.pedalDrop ** 2),
+      low = bb[1] - s * g.pedalDrop;
+    body.cylinder([s * 0.06, bb[1], bb[2]], [s * 0.065, low, toe], 0.012, 0.012, 4, black);
+    body.box(s * (g.pedals - 0.045), low, toe, 0.09, 0.025, 0.07, black);
+  }
+  const cog = at(rear, 0.045);
+  body.cylinder([0.035, cog[1], cog[2]], [0.06, cog[1], cog[2]], spec.style === 'bmx' ? 0.03 : 0.045, spec.style === 'bmx' ? 0.03 : 0.045, 8, silver);
+  for (const s of [-1, 1]) body.cylinder([0.056, bb[1] + s * g.ring, bb[2]], [0.056, cog[1] + s * 0.045, cog[2]], 0.004, 0.004, 3, black);
+  if (spec.style !== 'bmx') body.box(0.055, cog[1] - 0.12, cog[2] + 0.015, 0.025, 0.12, 0.05, black);
+  return { seat: [0, tail[1] + 0.02, zf + lerp(nose, tail, 0.7)[0]] as Vec3, bars: at(g.stem), feet: bb };
+}
+
+/** A solid cut from a side outline (z from the front axle, y), `half` wide either side, its edges beveled in. */
+function slab(m: MeshData, outline: ZY[], zf: number, half: number | ((z: number, y: number) => number), paint: Paint, bevel = 0.02) {
+  const h = typeof half === 'number' ? () => half : half;
+  const cz = outline.reduce((t, p) => t + p[0], 0) / outline.length,
+    cy = outline.reduce((t, p) => t + p[1], 0) / outline.length;
+  const ring = (side: number, d: number) =>
+    outline.map(([z, y]): Vec3 => {
+      const l = Math.hypot(z - cz, y - cy) || 1;
+      return [side * h(z, y) - side * (d > 0 ? bevel * 0.6 : 0), y - ((y - cy) / l) * d, zf + z - ((z - cz) / l) * d];
+    });
+  m.tube([ring(-1, bevel), ring(-0.82, 0), ring(0.82, 0), ring(1, bevel)], paint);
+}
+
+/** A curved band around a wheel (a fender): `inner` to `outer` radius about `hub`, from angle `a0` to `a1` (radians, 0 ahead, π/2 up). */
+function band(m: MeshData, hub: ZY, zf: number, inner: number, outer: number, a0: number, a1: number, half: number, paint: Paint, steps = 8) {
+  const rings: Vec3[][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = a0 + ((a1 - a0) * i) / steps;
+    const at = (r: number, x: number): Vec3 => [x, hub[1] + Math.sin(a) * r, zf + hub[0] - Math.cos(a) * r];
+    rings.push([at(inner, -half * 0.8), at(inner, half * 0.8), at(outer, half), at(outer + 0.012, 0), at(outer, -half)]);
+  }
+  m.tube(rings, paint);
+}
+
+/**
+ * A motorcycle's bodywork after its sheet ([spec 50](../../../specs/50-vehicle-silhouettes.md#closer-fit)):
+ * side outlines measured in meters from the front axle back and up, cut as beveled slabs.
+ */
+function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number, zr: number) {
+  const r = spec.wheelRadius,
+    wb = zr - zf;
+  const at = ([z, y]: ZY, x = 0): Vec3 => [x, y, zf + z];
+  const coat = { bottom: shade(paint, -0.2), top: paint };
+  const dark = 0x2b2d31,
+    gold = 0xb08a4e;
+  const fork = (top: ZY, x: number, upper: number, lower: number, uColor: Color, lColor: Color, split = 0.45) => {
+    const knee: ZY = [top[0] * split, r + (top[1] - r) * split];
+    for (const s of [-1, 1]) {
+      tube(body, at(top, s * x), at(knee, s * x), upper, uColor);
+      tube(body, at(knee, s * x), at([0, r], s * x), lower, lColor);
+    }
+  };
+  const swingarm = (pivot: ZY, x: number, color: Color, depth = 0.07) => {
+    for (const s of [-1, 1]) body.cylinder(at(pivot, s * x * 0.8), at([wb, r], s * x), depth / 2, depth / 2.6, 4, color);
+  };
+  const bar = (clamp: ZY, grip: ZY, half: number, color: Paint, grips: Color = rubber) => {
+    for (const s of [-1, 1]) {
+      body.cylinder(at(clamp, s * 0.06), at(grip, s * (half - 0.12)), 0.014, 0.014, 6, color);
+      body.cylinder(at(grip, s * (half - 0.13)), at([grip[0] + 0.02, grip[1]], s * half), 0.02, 0.02, 6, grips);
+    }
+  };
+  const mirrors = (base: ZY, head: ZY, x0: number, x1: number, color: Color, glass = 0x6a7480) => {
+    for (const s of [-1, 1]) {
+      tube(body, at(base, s * x0), at(head, s * x1), 0.007, color);
+      body.box(s * x1, head[1] + 0.03, zf + head[0], 0.1, 0.065, 0.025, glass);
+    }
+  };
+  const pegs = (p: ZY, x: number) => {
+    for (const s of [-1, 1]) body.box(s * x, p[1], zf + p[0], 0.11, 0.025, 0.04, black);
+  };
+  const style = spec.style;
+  if (style === 'dirtBike') {
+    // A motocross bike: a beak of a fender, a number plate over the lamp, radiator shrouds, a
+    // long flat seat running back to a tail that sweeps up, the silencer high on the right.
+    fork([0.41, 1.21], 0.075, 0.027, 0.033, gold, dark, 0.5);
+    for (const s of [-1, 1]) body.cylinder(at([0.06, 0.45], s * 0.08), at([0.22, 0.74], s * 0.08), 0.042, 0.036, 4, paint);
+    for (const y of [1.21, 1.03]) body.box(0, y, zf + (y > 1.1 ? 0.41 : 0.33), 0.2, 0.04, 0.07, dark);
+    bar([0.41, 1.23], [0.5, 1.27], 0.41, black);
+    for (const s of [-1, 1]) body.box(s * 0.39, 1.27, zf + 0.47, 0.11, 0.06, 0.12, paint);
+    slab(body, [[0.25, 0.96], [0.31, 0.95], [0.46, 1.23], [0.42, 1.27]], zf, 0.11, coat, 0.01);
+    slab(body, [[-0.38, 0.84], [-0.1, 0.92], [0.1, 0.95], [0.33, 0.99], [0.35, 0.94], [0.1, 0.875], [-0.1, 0.85], [-0.37, 0.815]], zf, 0.075, coat, 0.01);
+    slab(body, [[0.31, 0.93], [0.6, 1.03], [0.68, 0.95], [0.62, 0.8], [0.46, 0.65], [0.32, 0.8]], zf, (z) => 0.2 - (z - 0.3) * 0.1, coat, 0.025);
+    slab(body, [[0.6, 1.05], [0.64, 1.035], [1.42, 1.0], [1.45, 0.97], [1.0, 0.93], [0.64, 0.95]], zf, 0.12, black, 0.015);
+    slab(body, [[0.95, 0.93], [1.55, 0.97], [1.5, 0.87], [1.25, 0.74], [1.07, 0.6], [1.0, 0.6], [0.92, 0.8]], zf, (z) => 0.15 - Math.max(0, z - 1.2) * 0.12, coat, 0.02);
+    slab(body, [[1.3, 0.965], [1.76, 1.025], [1.75, 1.0], [1.4, 0.91], [1.3, 0.9]], zf, (z) => 0.12 - (z - 1.3) * 0.12, coat, 0.01);
+    slab(body, [[0.56, 0.78], [0.86, 0.78], [0.94, 0.55], [0.9, 0.42], [0.75, 0.34], [0.55, 0.37], [0.52, 0.55]], zf, 0.13, { bottom: dark, top: 0x55595e }, 0.025);
+    for (const [a, b] of [[[0.33, 1.0], [0.6, 0.4]], [[0.6, 0.95], [0.98, 0.62]], [[0.98, 0.62], [0.95, 0.45]]] as [ZY, ZY][])
+      for (const s of [-1, 1]) tube(body, at(a, s * 0.06), at(b, s * 0.09), 0.018, dark);
+    swingarm([0.94, 0.47], 0.08, chrome, 0.08);
+    body.cylinder(at([0.99, 0.62]), at([1.02, 0.47]), 0.035, 0.035, 6, paint);
+    body.cylinder(at([1.22, 0.69], 0.14), at([1.62, 0.93], 0.14), 0.06, 0.05, 8, chrome);
+    pegs([0.89, 0.44], 0.2);
+    return { seat: at([1.0, 1.0]), bars: at([0.5, 1.27]), feet: at([0.89, 0.44]), lights: { head: at([0.25, 1.1]), tail: at([1.7, 0.99]) } };
+  }
+  if (style === 'sportBike') {
+    // A sport bike: a nose fairing with twin lamps under a smoked screen, a fat tank, a stepped
+    // seat and a short pointed tail, clip-on bars and mirrors on the fairing.
+    fork([0.25, 0.88], 0.09, 0.025, 0.035, gold, dark, 0.55);
+    slab(body, [[-0.155, 0.72], [-0.1, 0.8], [0.07, 0.95], [0.22, 0.9], [0.26, 0.78], [0.17, 0.62], [0.04, 0.6], [-0.12, 0.66]], zf, (z, y) => 0.13 + Math.max(0, z) * 0.45 + (y - 0.6) * 0.25, coat, 0.03);
+    slab(body, [[0.12, 0.62], [0.26, 0.8], [0.45, 0.83], [0.6, 0.7], [0.56, 0.5], [0.45, 0.36], [0.32, 0.14], [0.3, 0.55]], zf, (_, y) => 0.15 + Math.max(0, y - 0.3) * 0.17, coat, 0.03);
+    slab(body, [[0.31, 0.135], [0.75, 0.13], [1.12, 0.18], [1.1, 0.25], [0.8, 0.3], [0.45, 0.36]], zf, 0.12, dark, 0.02);
+    slab(body, [[-0.02, 0.86], [0.19, 1.15], [0.27, 1.07], [0.12, 0.9]], zf, (z) => 0.06 + z * 0.3, 0x2c3138, 0.008);
+    slab(body, [[0.38, 0.92], [0.46, 0.975], [0.63, 1.015], [0.86, 1.0], [0.94, 0.88], [0.9, 0.79], [0.6, 0.72], [0.42, 0.77]], zf, (z) => 0.19 - Math.max(0, z - 0.7) * 0.25, coat, 0.04);
+    slab(body, [[0.88, 0.83], [1.0, 0.85], [1.15, 0.875], [1.27, 0.935], [1.3, 0.9], [1.1, 0.8], [0.9, 0.78]], zf, 0.13, black, 0.02);
+    slab(body, [[1.08, 0.86], [1.3, 1.0], [1.67, 1.035], [1.66, 1.0], [1.4, 0.89], [1.15, 0.78]], zf, (z) => 0.12 - (z - 1.08) * 0.13, coat, 0.02);
+    slab(body, [[1.5, 0.97], [1.6, 0.97], [1.76, 0.66], [1.7, 0.64]], zf, 0.05, black, 0.01);
+    slab(body, [[0.24, 0.86], [0.42, 0.88], [1.0, 0.62], [1.02, 0.45], [0.9, 0.42], [0.3, 0.72]], zf, 0.11, dark, 0.02);
+    slab(body, [[0.9, 0.8], [1.4, 0.9], [1.5, 0.8], [1.3, 0.62], [1.02, 0.52]], zf, 0.09, dark, 0.02);
+    slab(body, [[-0.17, 0.58], [0.0, 0.635], [0.12, 0.62], [0.08, 0.58], [-0.12, 0.55]], zf, 0.07, coat, 0.01);
+    slab(body, [[0.57, 0.6], [0.9, 0.6], [0.96, 0.4], [0.85, 0.2], [0.6, 0.2], [0.55, 0.4]], zf, 0.15, { bottom: dark, top: 0x3b3e43 }, 0.03);
+    swingarm([0.96, 0.5], 0.1, dark, 0.09);
+    body.cylinder(at([1.05, 0.33], 0.12), at([1.35, 0.4], 0.14), 0.06, 0.05, 6, dark);
+    bar([0.28, 0.9], [0.42, 0.88], 0.34, black);
+    mirrors([0.12, 0.92], [0.1, 1.0], 0.22, 0.36, black, dark);
+    pegs([0.92, 0.45], 0.18);
+    return { seat: at([1.02, 0.88]), bars: at([0.42, 0.88]), feet: at([0.92, 0.45]), lights: { head: at([-0.1, 0.77]), tail: at([1.66, 1.0]) } };
+  }
+  if (style === 'scooter') {
+    // A step-through scooter: a domed fender, a leg shield up into the headset with its round
+    // lamp, a flat floor with a mat, a bulbous cowl under a long seat.
+    slab(body, [[-0.19, 0.43], [-0.1, 0.55], [0.02, 0.6], [0.14, 0.59], [0.23, 0.29], [0.18, 0.28], [0.08, 0.5], [-0.05, 0.5], [-0.15, 0.4]], zf, (_, y) => 0.06 + (y - 0.28) * 0.18, coat, 0.03);
+    slab(body, [[0.11, 0.62], [0.23, 0.96], [0.31, 0.93], [0.37, 0.51], [0.42, 0.37], [0.35, 0.3], [0.23, 0.3], [0.16, 0.4]], zf, (_, y) => (y > 0.85 ? 0.22 - (y - 0.85) * 0.8 : 0.22), coat, 0.03);
+    slab(body, [[0.22, 0.99], [0.25, 1.13], [0.31, 1.18], [0.45, 1.12], [0.47, 1.02], [0.4, 0.95], [0.28, 0.93]], zf, (_, y) => 0.1 + Math.max(0, 0.07 - Math.abs(y - 1.04)) * 1.6, coat, 0.03);
+    body.cylinder(at([0.25, 1.075]), at([0.205, 1.075]), 0.085, 0.08, 10, chrome);
+    body.cylinder(at([0.207, 1.075]), at([0.2, 1.075]), 0.07, 0.07, 10, 0xfff3cf);
+    slab(body, [[0.35, 0.3], [0.42, 0.37], [0.76, 0.38], [0.8, 0.3], [0.75, 0.25], [0.4, 0.25]], zf, 0.14, coat, 0.02);
+    body.box(0, 0.385, zf + 0.6, 0.2, 0.012, 0.32, black);
+    slab(body, [[0.74, 0.38], [0.73, 0.67], [1.0, 0.7], [1.47, 0.68], [1.6, 0.55], [1.58, 0.38], [1.45, 0.31], [0.9, 0.3]], zf, (_, y) => 0.19 + Math.min(0.05, (0.62 - Math.abs(y - 0.5)) * 0.1), coat, 0.05);
+    slab(body, [[0.71, 0.73], [0.72, 0.81], [1.0, 0.84], [1.4, 0.88], [1.43, 0.8], [1.38, 0.72], [0.9, 0.7]], zf, 0.14, black, 0.025);
+    body.box(0.06, 0.24, zf + 1.3, 0.12, 0.17, 0.42, metal);
+    tube(body, at([0.24, 0.92], -0.05), at([0.02, r], -0.05), 0.022, metal);
+    bar([0.42, 1.03], [0.47, 1.03], 0.37, coat);
+    mirrors([0.42, 1.1], [0.53, 1.25], 0.2, 0.36, chrome, 0x6a7480);
+    return { seat: at([0.95, 0.87]), bars: at([0.47, 1.03]), feet: at([0.6, 0.39]), lights: { head: at([0.19, 1.075]), tail: at([1.6, 0.56]) } };
+  }
+  // A cruiser: deep fenders round both wheels, a raked chrome fork and a lamp bucket, a teardrop
+  // tank, a low stepped seat, a V-twin with its pipes swept back along the right.
+  const hub: ZY = [0, r],
+    back: ZY = [wb, r],
+    // Chrome on a black bike, toned as the sheet shows it: mostly reflected dark.
+    polished = 0x8c9196;
+  band(body, hub, zf, r + 0.035, r + 0.075, 0.4, Math.PI + 0.25, 0.085, coat, 10);
+  band(body, back, zf, r + 0.04, r + 0.08, 0.75, Math.PI - 0.3, 0.13, coat);
+  slab(body, [[1.33, 0.74], [1.6, 0.74], [1.55, 0.52], [1.33, 0.55]], zf, 0.13, coat, 0.02);
+  fork([0.42, 1.0], 0.1, 0.026, 0.026, polished, polished, 0.5);
+  body.cylinder(at([0.33, 0.95]), at([0.2, 0.95]), 0.085, 0.09, 10, chrome);
+  body.cylinder(at([0.202, 0.95]), at([0.195, 0.95]), 0.075, 0.075, 10, 0xfff3cf);
+  slab(body, [[0.49, 0.96], [0.55, 1.0], [0.75, 0.975], [1.01, 0.8], [0.98, 0.76], [0.6, 0.82], [0.5, 0.88]], zf, (z) => 0.19 - Math.max(0, z - 0.75) * 0.2, coat, 0.04);
+  slab(body, [[0.98, 0.8], [1.05, 0.76], [1.2, 0.75], [1.33, 0.8], [1.4, 0.89], [1.73, 0.89], [1.75, 0.84], [1.6, 0.78], [1.25, 0.68], [1.0, 0.7]], zf, 0.16, black, 0.03);
+  slab(body, [[1.0, 0.72], [1.3, 0.7], [1.15, 0.5], [1.0, 0.55]], zf, 0.12, coat, 0.02);
+  slab(body, [[0.6, 0.45], [1.0, 0.45], [1.05, 0.3], [0.9, 0.23], [0.62, 0.24]], zf, 0.13, { bottom: 0x6c7075, top: 0xa9aeb2 }, 0.03);
+  // The V-twin's finned cylinders, as wide as the real heads.
+  slab(body, [[0.64, 0.42], [0.5, 0.7], [0.55, 0.75], [0.7, 0.75], [0.78, 0.45]], zf, 0.15, { bottom: 0x3c3f43, top: 0x6a6e73 }, 0.03);
+  slab(body, [[0.8, 0.45], [0.86, 0.75], [1.01, 0.75], [1.04, 0.7], [0.92, 0.42]], zf, 0.15, { bottom: 0x3c3f43, top: 0x6a6e73 }, 0.03);
+  tube(body, at([0.42, 1.0]), at([0.48, 0.25]), 0.025, black);
+  for (const [path, x] of [
+    [[[0.56, 0.5], [0.62, 0.22], [1.75, 0.22]], 0.12],
+    [[[0.98, 0.5], [1.0, 0.36], [1.75, 0.36]], 0.14],
+  ] as [ZY[], number][])
+    for (let i = 1; i < path.length; i++) body.cylinder(at(path[i - 1], x), at(path[i], x), 0.045, 0.045, 6, polished);
+  for (const s of [-1, 1]) body.box(s * 0.22, 0.3, zf + 0.62, 0.14, 0.025, 0.28, black);
+  // Pull-back bars: up out of the clamp, then back and out to the grips.
+  for (const s of [-1, 1]) {
+    body.cylinder(at([0.42, 1.03], s * 0.05), at([0.48, 1.13], s * 0.12), 0.014, 0.014, 6, polished);
+    body.cylinder(at([0.48, 1.13], s * 0.12), at([0.58, 1.1], s * 0.25), 0.014, 0.014, 6, polished);
+    body.cylinder(at([0.58, 1.1], s * 0.25), at([0.62, 1.08], s * 0.37), 0.02, 0.02, 6, rubber);
+  }
+  mirrors([0.55, 1.1], [0.62, 1.25], 0.22, 0.33, polished, 0x3a3f45);
+  for (const s of [-1, 1]) {
+    body.cylinder(at([0.27, 0.87], s * 0.15), at([0.23, 0.87], s * 0.17), 0.025, 0.025, 6, 0xf08a1c);
+    body.cylinder(at([1.88, 0.63], s * 0.13), at([1.92, 0.63], s * 0.15), 0.025, 0.025, 6, 0xf08a1c);
+  }
+  return { seat: at([1.15, 0.76]), bars: at([0.6, 1.12]), feet: at([0.62, 0.3]), lights: { head: at([0.19, 0.95]), tail: at([1.98, 0.68]) } };
+}
+
 export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   const r = spec.wheelRadius,
     wb = spec.wheelbase;
@@ -60,139 +453,41 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   const body = new MeshData();
   const motorcycle = spec.bike === 'motorcycle';
   const style = spec.style;
-  let seat: Vec3, bars: Vec3, feet: Vec3;
+  let seat: Vec3,
+    bars: Vec3,
+    feet: Vec3,
+    lights: { head: Vec3; tail: Vec3 } | undefined;
 
-  if (!motorcycle) {
-    // A diamond frame of thin tubes, scaled to the wheel size.
-    const k = r / 0.34;
-    const BB: Vec3 = [0, spec.clearance, zr - wb * 0.42];
-    const seatTop: Vec3 = [0, BB[1] + (style === 'bmx' ? 0.42 : 0.56) * k, BB[2] + 0.13 * k];
-    const headLow: Vec3 = [0, r + 0.22 * k, zf + 0.12 * k];
-    const headTop: Vec3 = [0, headLow[1] + (style === 'bmx' ? 0.12 : 0.18) * k, zf + 0.16 * k];
-    const t = style === 'mountainBike' ? 0.024 : 0.018;
-    tube(body, BB, headLow, t, paint);
-    const join = style === 'bmx' ? 0.5 : style === 'mountainBike' ? 0.64 : 0.82;
-    tube(body, headTop, [0, BB[1] + join * (seatTop[1] - BB[1]), BB[2] + join * (seatTop[2] - BB[2])], t * 0.9, paint);
-    tube(body, BB, seatTop, t, paint);
-    tube(body, BB, [0, R[1], R[2]], t * 0.7, paint);
-    tube(body, seatTop, [0, R[1], R[2]], t * 0.6, paint);
-    tube(body, headLow, headTop, t * 1.3, paint);
-    // Fork: suspension legs on the mountain bike.
-    tube(body, headLow, [0, F[1], F[2]], style === 'mountainBike' ? 0.028 : 0.016, style === 'mountainBike' ? black : paint);
-    // Saddle on its post, cranks, and the bars on a stem.
-    const saddle: Vec3 = [0, seatTop[1] + 0.1 * k, seatTop[2] + 0.02];
-    tube(body, seatTop, saddle, 0.013, metal);
-    body.box(saddle[0], saddle[1] + 0.02, saddle[2] - 0.03, 0.13, 0.05, 0.26, black, [0.75, 1]);
-    body.cylinder([-0.06, BB[1], BB[2]], [0.06, BB[1], BB[2]], 0.05, 0.05, 8, metal);
-    for (const s of [-1, 1]) body.box(s * 0.085, BB[1], BB[2], 0.02, 0.32, 0.03, black);
-    for (const s of [-1, 1]) body.box(s * 0.11, BB[1] + s * 0.16, BB[2], 0.09, 0.02, 0.05, black);
-    const stem: Vec3 = [0, headTop[1] + (style === 'bmx' ? 0.16 : 0.06), headTop[2] - 0.05];
-    tube(body, headTop, stem, 0.015, metal);
-    const half = spec.width / 2;
-    tube(body, [-half, stem[1], stem[2]], [half, stem[1], stem[2]], 0.012, style === 'roadBike' ? black : metal);
-    if (style === 'bmx') for (const sign of [-1, 1]) body.cylinder(headTop, [sign * half * 0.68, stem[1], stem[2]], 0.014, 0.014, 4, paint);
-    if (style === 'roadBike')
-      for (const sign of [-1, 1])
-        body.cylinder([sign * half, stem[1] - 0.12, stem[2] - 0.08], [sign * half, stem[1] - 0.14, stem[2] + 0.04], 0.014, 0.014, 4, black);
-    if (style === 'roadBike')
-      for (const s of [-1, 1]) tube(body, [s * half, stem[1], stem[2]], [s * half, stem[1] - 0.12, stem[2] - 0.08], 0.012, black);
-    // Grips over the bar's ends, capping them (flush caps would flicker).
-    for (const s of [-1, 1]) body.cylinder([s * (half - 0.09), stem[1], stem[2]], [s * (half + 0.01), stem[1], stem[2]], 0.017, 0.017, 6, black);
-    seat = [0, saddle[1] + 0.05, saddle[2]];
-    bars = stem;
-    feet = BB;
-  } else {
-    // Bodywork around a central engine, by style.
-    const engine = shade(paint, -0.5);
-    const tank = { bottom: shade(paint, -0.15), top: paint };
-    if (style === 'scooter') {
-      body.tube(
-        [section(zr - 0.71, 0.22, 0.53, 0.16), section(zr - 0.24, 0.24, 0.57, 0.24, 0.18), section(zr + 0.19, 0.34, 0.49, 0.16, 0.11)],
-        tank,
-      );
-      body.box(0, 0.24, zf + 0.55, 0.36, 0.08, 0.6, black);
-      body.tube(
-        [section(zf + 0.1, 0.45, 0.76, 0.13), section(zf + 0.21, 0.24, 0.94, 0.23, 0.18), section(zf + 0.3, 0.24, 0.94, 0.2, 0.16)],
-        tank,
-      );
-      body.box(0, 0.6, zr - 0.35, 0.3, 0.12, 0.62, black, [0.9, 0.95]);
-      seat = [0, 0.66, zr - 0.38];
-      feet = [0, 0.3, zf + 0.6];
-    } else if (style === 'cruiser') {
-      body.box(0, 0.46, zr - wb * 0.5, 0.32, 0.38, 0.37, metal, [1.2, 1.6]);
-      body.cylinder([0, 0.78, zf + 0.45], [0, 0.74, zr - 0.62], 0.19, 0.1, 8, tank);
-      body.box(0, 0.62, zr - 0.38, 0.36, 0.1, 0.48, black, [0.95, 1]);
-      body.cylinder([0.16, 0.3, zr - wb * 0.55], [0.18, 0.3, zr + 0.1], 0.045, 0.04, 6, chrome);
-      body.tube([section(zr - 0.38, 0.46, 0.58, 0.14), section(zr, 0.65, 0.72, 0.14), section(zr + 0.3, 0.5, 0.58, 0.1)], paint);
-      body.cylinder([0.18, 0.38, zr - wb * 0.48], [0.2, 0.38, zr + 0.05], 0.035, 0.035, 4, chrome);
-      seat = [0, 0.67, zr - 0.4];
-      feet = [0, 0.33, zf + 0.35];
-    } else if (style === 'sportBike') {
-      body.box(0, 0.5, zr - wb * 0.5, 0.34, 0.36, 0.55, engine);
-      body.tube(
-        [
-          section(zf - 0.04, 0.71, 0.85, 0.13),
-          section(zf + 0.24, 0.59, 0.99, 0.21, 0.18),
-          section(zf + 0.39, 0.23, 0.92, 0.15, 0.22),
-          section(zr - 0.66, 0.23, 1.03, 0.16, 0.17),
-          section(zr - 0.47, 0.42, 0.9, 0.12),
-        ],
-        tank,
-      );
-
-      body.box(0, 0.86, zr - 0.25, 0.26, 0.1, 0.5, black, [0.8, 0.9]);
-      body.tube([section(zr - 0.28, 0.7, 0.86, 0.13), section(zr + 0.23, 0.94, 1.04, 0.08)], tank);
-      body.tube([section(zf + 0.03, 0.87, 0.91, 0.16), section(zf + 0.29, 1.07, 1.12, 0.11)], 0x3a5668);
-      seat = [0, 0.95, zr - 0.3];
-      feet = [0, 0.48, zr - 0.15];
-    } else {
-      // Dirt bike: tall, skinny and high-fendered.
-      body.box(0, 0.55, zr - wb * 0.5, 0.28, 0.32, 0.45, engine);
-      body.tube([section(zf + 0.27, 0.83, 0.98, 0.13), section(zf + 0.48, 0.61, 1.03, 0.16), section(zf + 0.88, 0.73, 0.93, 0.1)], tank);
-      body.box(0, 0.93, zr - 0.35, 0.24, 0.08, 0.75, black);
-      body.box(0, r * 2 + 0.06, zf + 0.05, 0.16, 0.04, 0.5, tank);
-      body.tube([section(zr - 0.39, 0.68, 0.91, 0.13), section(zr + 0.37, 0.97, 1.02, 0.07)], tank);
-      body.cylinder([0.13, 0.67, zr - 0.45], [0.14, 0.86, zr + 0.18], 0.05, 0.04, 4, chrome);
-      body.box(0, 1.05, zf + 0.2, 0.26, 0.2, 0.03, 0xf4f1ea);
-      seat = [0, 0.98, zr - 0.38];
-      feet = [0, 0.48, zr - 0.6];
-    }
-    // Fork from the steering head down to the front axle, bars and a headlight.
-    const head: Vec3 = [0, style === 'cruiser' ? 0.95 : style === 'scooter' ? 0.95 : 1.0, zf + (style === 'cruiser' ? 0.45 : 0.3)];
-    for (const s of [-1, 1]) tube(body, [s * 0.08, head[1], head[2]], [s * 0.08, F[1], F[2]], 0.025, chrome);
-    tube(body, [0, R[1], R[2]], [0, 0.45, zr - wb * 0.35], 0.03, metal);
-    const half = spec.width / 2;
-    bars = [0, head[1] + (style === 'sportBike' ? -0.02 : style === 'cruiser' ? 0.18 : 0.12), head[2] + 0.06];
-    tube(body, head, bars, 0.022, metal);
-    tube(body, [-half, bars[1], bars[2]], [half, bars[1], bars[2]], 0.016, black);
-    body.cylinder([0, head[1] - 0.05, head[2] - 0.05], [0, head[1] - 0.05, head[2] - 0.13], 0.075, 0.09, 8, chrome);
-    body.cylinder([0, head[1] - 0.05, head[2] - 0.135], [0, head[1] - 0.05, head[2] - 0.14], 0.07, 0.07, 8, 0xfff3cf);
-    for (const s of [-1, 1]) body.box(s * 0.16, feet[1], feet[2], 0.12, 0.03, 0.05, black);
-  }
+  if (!motorcycle) ({ seat, bars, feet } = bicycle(body, spec, paint, zf, zr));
+  else ({ seat, bars, feet, lights } = motorcycleBody(body, spec, paint, zf, zr));
 
   const spoked = !motorcycle || style === 'dirtBike';
-  const rim = motorcycle ? (style === 'cruiser' ? chrome : 0x3c3f42) : 0xb8bcc0;
+  const rim = motorcycle ? (style === 'cruiser' ? 0x7a7f85 : style === 'scooter' ? 0x9aa0a4 : 0x2c2e31) : 0xb8bcc0;
   // The narrow visual tread is independent of the paired physics contacts.
   const tread =
     style === 'roadBike'
-      ? 0.03
+      ? 0.032
       : style === 'bmx'
-        ? 0.052
+        ? 0.07
         : style === 'mountainBike'
-          ? 0.065
+          ? 0.075
           : style === 'scooter' || style === 'dirtBike'
             ? 0.12
             : 0.155;
-  const tire = wheel(r, Math.min(spec.wheelWidth, tread), spoked, rim);
+  // Bicycle tires stand this deep off their rims.
+  const depth = motorcycle ? undefined : style === 'roadBike' ? 0.026 : style === 'bmx' ? 0.058 : 0.062;
+  const tire = wheel(r, Math.min(spec.wheelWidth, tread), spoked, motorcycle ? rim : style === 'bmx' ? 0x3c3f42 : 0xc2c6ca, depth);
   const lamps = new MeshData();
   const halos = new MeshData();
   const brakes = new MeshData();
-  if (motorcycle) {
-    lamps.box(0, bars[1] - 0.2, zf + 0.1, 0.12, 0.08, 0.02, 0xfffbe8);
-    lamps.box(0, r + 0.3, zr + 0.18, 0.12, 0.05, 0.02, 0xff2a18);
-    brakes.box(0, r + 0.3, zr + 0.195, 0.14, 0.065, 0.02, 0xff3a22);
-    lampHalo(halos, 0, bars[1] - 0.2, zf + 0.02, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
-    lampHalo(halos, 0, r + 0.3, zr + 0.26, headTailHalos.tail.radius * 0.8, headTailHalos.tail.color);
+  if (lights) {
+    const [hx, hy, hz] = lights.head,
+      [, ty, tz] = lights.tail;
+    lamps.box(hx, hy, hz + 0.01, 0.12, 0.08, 0.02, 0xfffbe8);
+    lamps.box(0, ty, tz, 0.12, 0.05, 0.02, 0xff2a18);
+    brakes.box(0, ty, tz + 0.015, 0.14, 0.065, 0.02, 0xff3a22);
+    lampHalo(halos, 0, hy, hz - 0.08, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
+    lampHalo(halos, 0, ty, tz + 0.08, headTailHalos.tail.radius * 0.8, headTailHalos.tail.color);
   }
   return {
     body,

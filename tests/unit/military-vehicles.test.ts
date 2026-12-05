@@ -384,7 +384,9 @@ describe('the Apache', () => {
     expect(Math.abs(gun.min[2] + apache.gun!.barrel)).toBeLessThan(0.2);
     const { min, max } = model.body.bounds();
     expect(min[1]).toBeGreaterThanOrEqual(-1e-6);
-    expect(max[1]).toBeCloseTo(apache.height, 1);
+    // Its height is to the top of the rotor head, as the real one's is; the body stops at the mast.
+    expect(model.rotor!.hub[1] + r.max[1]).toBeCloseTo(apache.height, 1);
+    expect(max[1]).toBeLessThan(apache.height);
     expect(max[2] - min[2]).toBeCloseTo(apache.length, 0);
   });
 });

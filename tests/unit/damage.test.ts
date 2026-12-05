@@ -207,9 +207,10 @@ describe('broken glass', () => {
       expect(m.panes?.length, spec.style).toBeGreaterThanOrEqual(3);
       const shield = m.panes!.filter((p) => p.kind === 'windshield');
       expect(shield.length, spec.style).toBe(1);
-      // The windshield is the frontmost pane.
-      const zs = m.panes!.map((p) => centerOf(m.body.positions, p)[2]);
-      expect(centerOf(m.body.positions, shield[0])[2]).toBe(Math.min(...zs));
+      // The windshield reaches furthest forward (a quarter window by its foot may sit ahead of
+      // its middle, as the Sienna's does).
+      const front = (p: { start: number; end: number }) => Math.min(...Array.from({ length: p.end - p.start }, (_, k) => m.body.positions[(p.start + k) * 3 + 2]));
+      expect(front(shield[0])).toBe(Math.min(...m.panes!.map(front)));
     }
   });
 

@@ -681,9 +681,10 @@ describe('hills, walls and other cars', () => {
       velocity: new V3(0, 0, -15),
     };
     expect(Car.collide(car, box)).toBeGreaterThan(1);
-    // Pushed off sideways, still going 15 m/s forward.
+    // Pushed off sideways, still going 15 m/s forward (within 1%: the footprint's circles differ
+    // in size, so the push between unlike pairs isn't purely sideways).
     expect(car.body.velocity.x).toBeLessThan(0.5);
-    expect(car.body.velocity.z).toBeCloseTo(-15, 1);
+    expect(Math.abs(car.body.velocity.z + 15)).toBeLessThan(0.15);
   });
 
   it('floods its engine in deep water', () => {
@@ -762,11 +763,13 @@ describe('trucks', () => {
   // Among the town's cars: the military's Humvee and tank, the buses and the snowplow are built bigger still.
   const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus' && c.style !== 'plow');
   it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
-    const others = town.filter((c) => !trucks.includes(c));
+    // Their real tires (specs/50-vehicle-silhouettes.md#closer-fit); only the Webcar's buggy wheels
+    // are as big as the Explorer's.
+    const others = town.filter((c) => !trucks.includes(c) && c.style !== 'webcar');
     for (const t of trucks) for (const c of others) expect(t.wheelRadius).toBeGreaterThan(c.wheelRadius);
-    expect(specs.offroad.wheelRadius).toBeCloseTo(0.425, 6);
-    expect(specs.pickup.wheelRadius).toBeCloseTo(0.435, 6);
-    expect(specs.suv.wheelRadius).toBeCloseTo(0.405, 6);
+    expect(specs.offroad.wheelRadius).toBeCloseTo(0.4, 6);
+    expect(specs.pickup.wheelRadius).toBeCloseTo(0.41, 6);
+    expect(specs.suv.wheelRadius).toBeCloseTo(0.3755, 6);
   });
   it('the off-roader and trail pickup have the longest suspension travel', () => {
     for (const t of [specs.offroad, specs.pickup] as CarSpec[]) {

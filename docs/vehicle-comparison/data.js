@@ -6,11 +6,11 @@ const fleet = [
     "cost": {
       "body": [
         1666,
-        1666
+        1792
       ],
       "total": [
         3302,
-        3302
+        3428
       ],
       "passes": [
         9,
@@ -18,11 +18,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      89.37,
-      93.94,
-      89.37
+      88.55,
+      94.1,
+      88.55
     ],
-    "error": 4.02,
+    "error": 4.3,
     "count": 30
   },
   {
@@ -32,11 +32,11 @@ const fleet = [
     "cost": {
       "body": [
         1408,
-        1412
+        1790
       ],
       "total": [
         3044,
-        3048
+        3426
       ],
       "passes": [
         9,
@@ -44,11 +44,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.27,
-      92.07,
-      91.27
+      92.04,
+      95.07,
+      92.04
     ],
-    "error": 4.83,
+    "error": 4.14,
     "count": 34
   },
   {
@@ -58,11 +58,11 @@ const fleet = [
     "cost": {
       "body": [
         1336,
-        1392
+        1680
       ],
       "total": [
         2972,
-        3028
+        3316
       ],
       "passes": [
         9,
@@ -70,11 +70,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.6,
-      91.53,
-      91.6
+      91.64,
+      94.12,
+      91.64
     ],
-    "error": 4.48,
+    "error": 3.14,
     "count": 32
   },
   {
@@ -84,11 +84,11 @@ const fleet = [
     "cost": {
       "body": [
         1318,
-        1410
+        1724
       ],
       "total": [
         2954,
-        3046
+        3360
       ],
       "passes": [
         9,
@@ -96,12 +96,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      92.68,
-      94.74,
-      92.68
+      90.92,
+      96.03,
+      90.92
     ],
-    "error": 2.52,
-    "count": 29
+    "error": 4.3,
+    "count": 33
   },
   {
     "id": "minivan",
@@ -110,11 +110,11 @@ const fleet = [
     "cost": {
       "body": [
         1280,
-        1324
+        1698
       ],
       "total": [
         2916,
-        2976
+        3350
       ],
       "passes": [
         9,
@@ -122,11 +122,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.95,
-      92.72,
-      91.95
+      88.73,
+      95.46,
+      88.73
     ],
-    "error": 2.2,
+    "error": 3.83,
     "count": 30
   },
   {
@@ -136,11 +136,11 @@ const fleet = [
     "cost": {
       "body": [
         1630,
-        1666
+        1790
       ],
       "total": [
         3282,
-        3318
+        3442
       ],
       "passes": [
         9,
@@ -148,12 +148,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      96.09,
-      93.39,
-      96.09
+      89.59,
+      95.76,
+      89.59
     ],
-    "error": 4.09,
-    "count": 39
+    "error": 2.67,
+    "count": 61
   },
   {
     "id": "pickup",
@@ -162,11 +162,11 @@ const fleet = [
     "cost": {
       "body": [
         1792,
-        1648
+        1788
       ],
       "total": [
         3444,
-        3300
+        3440
       ],
       "passes": [
         9,
@@ -174,12 +174,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      87.93,
-      87.96,
-      87.93
+      84.55,
+      90.57,
+      84.55
     ],
-    "error": 3.45,
-    "count": 34
+    "error": 3.23,
+    "count": 65
   },
   {
     "id": "sedan",
@@ -188,11 +188,11 @@ const fleet = [
     "cost": {
       "body": [
         1344,
-        1394
+        1666
       ],
       "total": [
         2980,
-        3046
+        3318
       ],
       "passes": [
         9,
@@ -200,11 +200,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.85,
-      91.88,
-      90.85
+      93.11,
+      93.17,
+      93.11
     ],
-    "error": 4.83,
+    "error": 4.92,
     "count": 32
   },
   {
@@ -214,11 +214,11 @@ const fleet = [
     "cost": {
       "body": [
         1428,
-        1416
+        1774
       ],
       "total": [
         3088,
-        3076
+        3434
       ],
       "passes": [
         11,
@@ -226,11 +226,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      88.29,
-      91.25,
-      88.29
+      90.82,
+      92.65,
+      90.82
     ],
-    "error": 3.54,
+    "error": 4.24,
     "count": 38
   },
   {
@@ -240,11 +240,11 @@ const fleet = [
     "cost": {
       "body": [
         1356,
-        1380
+        1706
       ],
       "total": [
         2992,
-        3032
+        3358
       ],
       "passes": [
         9,
@@ -252,12 +252,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.44,
-      91.01,
-      91.44
+      89.48,
+      91.56,
+      89.48
     ],
-    "error": 2.92,
-    "count": 32
+    "error": 3.87,
+    "count": 38
   },
   {
     "id": "suv",
@@ -266,11 +266,11 @@ const fleet = [
     "cost": {
       "body": [
         1332,
-        1390
+        1748
       ],
       "total": [
         2968,
-        3026
+        3384
       ],
       "passes": [
         9,
@@ -278,11 +278,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      93.57,
-      94.79,
-      93.57
+      88.93,
+      95.42,
+      88.93
     ],
-    "error": 2.45,
+    "error": 4.8,
     "count": 30
   },
   {
@@ -292,11 +292,11 @@ const fleet = [
     "cost": {
       "body": [
         1390,
-        1418
+        1694
       ],
       "total": [
         3026,
-        3054
+        3330
       ],
       "passes": [
         9,
@@ -304,11 +304,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.5,
-      91.91,
-      90.5
+      88.19,
+      94.37,
+      88.19
     ],
-    "error": 4.07,
+    "error": 4.98,
     "count": 29
   },
   {
@@ -318,11 +318,11 @@ const fleet = [
     "cost": {
       "body": [
         1458,
-        1474
+        1788
       ],
       "total": [
         3094,
-        3126
+        3440
       ],
       "passes": [
         9,
@@ -330,11 +330,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.91,
-      92.23,
-      90.91
+      90.41,
+      95.17,
+      90.41
     ],
-    "error": 3.97,
+    "error": 3.52,
     "count": 31
   },
   {
@@ -396,11 +396,11 @@ const fleet = [
     "cost": {
       "body": [
         328,
-        352
+        588
       ],
       "total": [
         896,
-        760
+        1284
       ],
       "passes": [
         3,
@@ -408,8 +408,8 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 2.03,
-    "count": 8
+    "error": 2.43,
+    "count": 9
   },
   {
     "id": "roadBike",
@@ -418,11 +418,11 @@ const fleet = [
     "cost": {
       "body": [
         368,
-        392
+        732
       ],
       "total": [
         936,
-        800
+        1428
       ],
       "passes": [
         3,
@@ -430,7 +430,7 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 1.37,
+    "error": 1.61,
     "count": 9
   },
   {
@@ -440,11 +440,11 @@ const fleet = [
     "cost": {
       "body": [
         328,
-        328
+        644
       ],
       "total": [
         896,
-        736
+        1340
       ],
       "passes": [
         3,
@@ -452,8 +452,8 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 2.54,
-    "count": 8
+    "error": 2.67,
+    "count": 9
   },
   {
     "id": "scooter",
@@ -462,11 +462,11 @@ const fleet = [
     "cost": {
       "body": [
         228,
-        244
+        608
       ],
       "total": [
         920,
-        912
+        1276
       ],
       "passes": [
         7,
@@ -474,7 +474,7 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 3.75,
+    "error": 4.02,
     "count": 9
   },
   {
@@ -484,11 +484,11 @@ const fleet = [
     "cost": {
       "body": [
         252,
-        272
+        776
       ],
       "total": [
         1120,
-        980
+        1484
       ],
       "passes": [
         7,
@@ -496,8 +496,8 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 3.75,
-    "count": 8
+    "error": 3.37,
+    "count": 9
   },
   {
     "id": "sportBike",
@@ -506,11 +506,33 @@ const fleet = [
     "cost": {
       "body": [
         252,
-        264
+        844
       ],
       "total": [
         944,
-        932
+        1512
+      ],
+      "passes": [
+        7,
+        7
+      ]
+    },
+    "overlaps": [],
+    "error": 4.57,
+    "count": 9
+  },
+  {
+    "id": "cruiser",
+    "ref": "land/cruiser.png",
+    "cues": "Low seat, swept bars, raked fork",
+    "cost": {
+      "body": [
+        264,
+        1028
+      ],
+      "total": [
+        956,
+        1696
       ],
       "passes": [
         7,
@@ -522,39 +544,17 @@ const fleet = [
     "count": 9
   },
   {
-    "id": "cruiser",
-    "ref": "land/cruiser.png",
-    "cues": "Low seat, swept bars, raked fork",
-    "cost": {
-      "body": [
-        264,
-        284
-      ],
-      "total": [
-        956,
-        952
-      ],
-      "passes": [
-        7,
-        7
-      ]
-    },
-    "overlaps": [],
-    "error": 4.38,
-    "count": 9
-  },
-  {
     "id": "snowmobile",
     "ref": "winter/snowmobile.png",
     "cues": "Two front skis, long saddle, single rear track",
     "cost": {
       "body": [
         312,
-        296
+        728
       ],
       "total": [
         1444,
-        644
+        1076
       ],
       "passes": [
         9,
@@ -562,12 +562,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      85.42,
-      86.84,
-      85.42
+      75.76,
+      74.65,
+      75.76
     ],
-    "error": 4.52,
-    "count": 80
+    "error": 8.77,
+    "count": 85
   },
   {
     "id": "humvee",
@@ -576,11 +576,11 @@ const fleet = [
     "cost": {
       "body": [
         300,
-        300
+        396
       ],
       "total": [
         1760,
-        1760
+        1856
       ],
       "passes": [
         11,
@@ -588,12 +588,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      88.35,
-      91.26,
-      88.35
+      83.61,
+      86.91,
+      83.61
     ],
-    "error": 4.3,
-    "count": 32
+    "error": 5.95,
+    "count": 40
   },
   {
     "id": "tank",
@@ -602,11 +602,11 @@ const fleet = [
     "cost": {
       "body": [
         684,
-        740
+        880
       ],
       "total": [
         1484,
-        1540
+        1676
       ],
       "passes": [
         7,
@@ -614,12 +614,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      87.77,
-      85.72,
-      87.77
+      84.14,
+      84.64,
+      84.14
     ],
-    "error": 3.42,
-    "count": 40
+    "error": 9.86,
+    "count": 59
   },
   {
     "id": "fireEngine",
@@ -628,11 +628,11 @@ const fleet = [
     "cost": {
       "body": [
         576,
-        564
+        808
       ],
       "total": [
         2044,
-        2032
+        2300
       ],
       "passes": [
         13,
@@ -640,12 +640,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.54,
-      87.8,
-      91.54
+      84.56,
+      86.95,
+      84.56
     ],
-    "error": 4.23,
-    "count": 15
+    "error": 5.98,
+    "count": 38
   },
   {
     "id": "plow",
@@ -654,11 +654,11 @@ const fleet = [
     "cost": {
       "body": [
         400,
-        400
+        1304
       ],
       "total": [
         1748,
-        1748
+        2652
       ],
       "passes": [
         11,
@@ -666,12 +666,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      92.39,
-      86.44,
-      92.39
+      87.28,
+      71.65,
+      87.28
     ],
-    "error": 4.98,
-    "count": 31
+    "error": 11.43,
+    "count": 36
   },
   {
     "id": "bus",
@@ -680,11 +680,11 @@ const fleet = [
     "cost": {
       "body": [
         396,
-        420
+        548
       ],
       "total": [
         1696,
-        1720
+        1848
       ],
       "passes": [
         9,
@@ -692,12 +692,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      95.04,
-      95.45,
-      95.04
+      92.97,
+      94.56,
+      92.97
     ],
-    "error": 2.73,
-    "count": 18
+    "error": 5.36,
+    "count": 41
   },
   {
     "id": "schoolBus",
@@ -706,11 +706,11 @@ const fleet = [
     "cost": {
       "body": [
         360,
-        384
+        762
       ],
       "total": [
         1714,
-        1738
+        2116
       ],
       "passes": [
         11,
@@ -718,12 +718,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      95.27,
-      96.87,
-      95.27
+      92.43,
+      93.54,
+      92.43
     ],
-    "error": 2.73,
-    "count": 20
+    "error": 4.45,
+    "count": 35
   },
   {
     "id": "plane",
@@ -732,11 +732,11 @@ const fleet = [
     "cost": {
       "body": [
         778,
-        778
+        730
       ],
       "total": [
         1524,
-        1524
+        1476
       ],
       "passes": [
         8,
@@ -744,12 +744,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      94.35,
-      88.18,
-      94.35
+      94.03,
+      98.94,
+      94.03
     ],
-    "error": 4.83,
-    "count": 38
+    "error": 4.2,
+    "count": 40
   },
   {
     "id": "cub",
@@ -758,11 +758,11 @@ const fleet = [
     "cost": {
       "body": [
         1020,
-        1020
+        1036
       ],
       "total": [
         1178,
-        1178
+        1194
       ],
       "passes": [
         5,
@@ -770,12 +770,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      92.07,
-      87.36,
-      92.07
+      93.48,
+      98.65,
+      93.48
     ],
-    "error": 4.52,
-    "count": 40
+    "error": 4.2,
+    "count": 43
   },
   {
     "id": "beaver",
@@ -796,12 +796,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      94.38,
-      92.77,
-      94.38
+      94.54,
+      99.2,
+      94.54
     ],
     "error": 4.2,
-    "count": 39
+    "count": 44
   },
   {
     "id": "cargo",
@@ -822,12 +822,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.65,
-      97.11,
-      90.65
+      90.66,
+      99.4,
+      90.66
     ],
     "error": 3.05,
-    "count": 40
+    "count": 41
   },
   {
     "id": "spooky",
@@ -848,12 +848,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.65,
-      97.11,
-      90.65
+      90.66,
+      99.4,
+      90.66
     ],
     "error": 3.05,
-    "count": 40
+    "count": 41
   },
   {
     "id": "glider",
@@ -862,11 +862,11 @@ const fleet = [
     "cost": {
       "body": [
         276,
-        276
+        420
       ],
       "total": [
         276,
-        276
+        420
       ],
       "passes": [
         1,
@@ -874,7 +874,7 @@ const fleet = [
       ]
     },
     "overlaps": [],
-    "error": 0.08,
+    "error": 0.38,
     "count": 7
   },
   {
@@ -884,11 +884,11 @@ const fleet = [
     "cost": {
       "body": [
         428,
-        428
+        546
       ],
       "total": [
         1126,
-        1126
+        1244
       ],
       "passes": [
         6,
@@ -896,12 +896,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      92.5,
-      91.28,
-      92.5
+      67.83,
+      52.53,
+      67.83
     ],
-    "error": 4.98,
-    "count": 37
+    "error": 35.55,
+    "count": 38
   },
   {
     "id": "sleigh",
@@ -910,11 +910,11 @@ const fleet = [
     "cost": {
       "body": [
         768,
-        704
+        1012
       ],
       "total": [
         5520,
-        5952
+        7340
       ],
       "passes": [
         43,
@@ -922,11 +922,11 @@ const fleet = [
       ]
     },
     "overlaps": [
-      87.71,
-      85.73,
-      87.71
+      74.74,
+      72.31,
+      74.74
     ],
-    "error": 4.02,
+    "error": 12.67,
     "count": 79
   },
   {
@@ -936,11 +936,11 @@ const fleet = [
     "cost": {
       "body": [
         716,
-        716
+        980
       ],
       "total": [
         1028,
-        1028
+        1292
       ],
       "passes": [
         6,
@@ -948,12 +948,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.56,
-      89.68,
-      90.56
+      78.83,
+      67.21,
+      78.83
     ],
-    "error": 4.73,
-    "count": 42
+    "error": 30.86,
+    "count": 44
   },
   {
     "id": "apache",
@@ -962,11 +962,11 @@ const fleet = [
     "cost": {
       "body": [
         678,
-        678
+        1390
       ],
       "total": [
         1014,
-        1014
+        1726
       ],
       "passes": [
         8,
@@ -974,12 +974,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      89.27,
-      89.08,
-      89.27
+      64.58,
+      51.36,
+      64.58
     ],
-    "error": 4.58,
-    "count": 39
+    "error": 51.95,
+    "count": 41
   },
   {
     "id": "f16",
@@ -988,11 +988,11 @@ const fleet = [
     "cost": {
       "body": [
         998,
-        998
+        1032
       ],
       "total": [
         1814,
-        1814
+        1848
       ],
       "passes": [
         10,
@@ -1000,12 +1000,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      92.32,
-      91.82,
-      92.32
+      90.68,
+      98.58,
+      90.68
     ],
     "error": 3.05,
-    "count": 39
+    "count": 45
   },
   {
     "id": "jet",
@@ -1014,11 +1014,11 @@ const fleet = [
     "cost": {
       "body": [
         1040,
-        1040
+        1054
       ],
       "total": [
         1868,
-        1868
+        1882
       ],
       "passes": [
         10,
@@ -1026,12 +1026,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.3,
-      87.85,
-      91.3
+      90.68,
+      97.99,
+      90.68
     ],
-    "error": 4.3,
-    "count": 40
+    "error": 3.05,
+    "count": 42
   },
   {
     "id": "runabout",
@@ -1040,11 +1040,11 @@ const fleet = [
     "cost": {
       "body": [
         683,
-        688
+        972
       ],
       "total": [
         719,
-        724
+        1008
       ],
       "passes": [
         2,
@@ -1052,12 +1052,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      88.14,
-      94.63,
-      88.14
+      96.58,
+      97.58,
+      96.58
     ],
-    "error": 2.55,
-    "count": 24
+    "error": 2.86,
+    "count": 63
   },
   {
     "id": "seaPickle",
@@ -1066,11 +1066,11 @@ const fleet = [
     "cost": {
       "body": [
         683,
-        688
+        976
       ],
       "total": [
         835,
-        840
+        1128
       ],
       "passes": [
         4,
@@ -1078,12 +1078,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      88.26,
-      94.84,
-      88.26
+      97.06,
+      97.04,
+      97.06
     ],
-    "error": 2.55,
-    "count": 24
+    "error": 2.86,
+    "count": 59
   },
   {
     "id": "speedboat",
@@ -1092,11 +1092,11 @@ const fleet = [
     "cost": {
       "body": [
         1195,
-        1200
+        1258
       ],
       "total": [
         1231,
-        1236
+        1294
       ],
       "passes": [
         2,
@@ -1104,12 +1104,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      91.31,
-      91.1,
-      91.31
+      97.99,
+      97.51,
+      97.98
     ],
-    "error": 3.36,
-    "count": 23
+    "error": 2.03,
+    "count": 78
   },
   {
     "id": "jetski",
@@ -1118,11 +1118,11 @@ const fleet = [
     "cost": {
       "body": [
         320,
-        328
+        400
       ],
       "total": [
         356,
-        364
+        436
       ],
       "passes": [
         2,
@@ -1130,12 +1130,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      88.03,
-      95.72,
-      88.03
+      95.54,
+      98.11,
+      95.53
     ],
-    "error": 3.2,
-    "count": 23
+    "error": 2.08,
+    "count": 60
   },
   {
     "id": "sloop",
@@ -1144,11 +1144,11 @@ const fleet = [
     "cost": {
       "body": [
         516,
-        516
+        644
       ],
       "total": [
         600,
-        600
+        728
       ],
       "passes": [
         4,
@@ -1170,11 +1170,11 @@ const fleet = [
     "cost": {
       "body": [
         620,
-        608
+        704
       ],
       "total": [
         668,
-        656
+        752
       ],
       "passes": [
         2,
@@ -1182,18 +1182,18 @@ const fleet = [
       ]
     },
     "overlaps": [
-      86.66,
-      95.5,
-      86.66
+      97.4,
+      98.19,
+      97.4
     ],
-    "error": 4.95,
-    "count": 23
+    "error": 2.45,
+    "count": 52
   },
   {
     "id": "reindeer",
     "ref": "winter/reindeer.png",
     "cues": "Standing pose · articulated legs, pale rump, branching antlers and bell",
-    "error": 0.95
+    "error": 3.09
   },
   {
     "id": "team",

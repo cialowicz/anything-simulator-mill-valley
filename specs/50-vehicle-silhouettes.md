@@ -20,6 +20,34 @@ The sheets supersede the SRT-4, G20, 2020 Civic and Tahoe references in [spec 07
 
 Use straight wheels, resting suspension, lowered landing gear, closed doors and ramps, stationary rotors and hoisted sails for comparisons where applicable. Use the game’s blade counts, door sides and attachment locations when the generated angles disagree. The Hilux lamps face forward with dark backs. Check both Land Rover spares without obstructing the driver’s view.
 
+## Closer fit
+
+**Requested 2026-12-04, after review of the fitted fleet.** The fitted cars still read as generic: one slab body, glass in a thin strip on a shelf, small wheels, missing black trim. The town cars now take their real proportions and follow their sheets more densely. The Golf went first as a pilot (approved 2026-12-04); the other eleven cars, then the other families, followed it.
+
+- **Real proportions.** Each town car takes its real counterpart's length, width, height, wheelbase and wheel size, from published figures. Mass, power and handling numbers stay as they were; the driving checks must still pass. This supersedes "the vehicle specs remain authoritative" above for these dimensions on the cars that are refitted. Shape is still fitted to the sheet, which runs taller than the real cars: the sheet is scaled to the real car's bounds, not the other way round.
+- **Dense masks.** Each refitted car's three straight views are cut from its sheet by colour into outline, glass and black trim (bumpers, flares, strips, grille, tires), framed by the car's own bounds (end views by the body's width, mirrors left out) and stored as [fixtures](../tests/fixtures/vehicles/sheets/). The model's three views are drawn the same way, depth-buffered, painted a red the classes can't mistake. A refitted car's coarse end outline in the [targets](../tests/fixtures/vehicles/targets.ts) is read off its sheet too, since the shared one doesn't fit a narrow greenhouse on a wide body. The tools are in [scripts/vehicles/sheets](../scripts/vehicles/sheets/): `fixture.py` writes a fixture from a sheet, and `export.mjs` with `score.py` scores a model and draws a review image of where it misses (reference, model, outline and glass overlaid, black trim overlaid).
+- **Acceptance per refitted car.** In each view: outline overlap at least **0.93**, glass at least **0.80**, black trim at least **0.45** (wheels left out of the trim). A squashed greenhouse must fail the glass check. The coarse checks above, the strict triangle caps and the first-person checks still apply. The 110%-of-baseline limit does not: the waist, flares, mirrors and black trim the closer fit asks for cost a few hundred triangles (the Golf's body went from 1,318 to about 1,720 of its 1,800).
+- **Limits per vehicle.** Each refitted vehicle's limits are listed in [the sheets fixture](../tests/fixtures/vehicles/sheets.ts) (`closerFit`), as one number for every view or one per view (front, side, rear). A class a sheet can't show, such as glass on an open boat, is not scored. Where a car falls short of 0.93 / 0.80 / 0.45, the reason is written beside it. The F30's and the Civic's blue paint reads as glass. The Crown Victoria's black paint catches the light, and its end views are drawn wider at the roof. The pickup's black paint can't be told from its trim, and its side view is drawn in perspective. The RS6's tinted side glass reads as black. The Cayman's sheet shows its wrapped windshield through the side. The Sienna's sheet draws its tires wider than the real ones. The other families are scored on outline first. Their sheets' glass and trim are often drawn in a way a colour test can't read:
+  - **Fixed-wing aircraft** are framed by their whole extents, with the spinning propeller left out.
+  - **Bikes** are scored on outline, paint and black trim. Their wheels count as solid discs side on, and the masks grow by two cells before comparing, since the frames are a cell or two thick.
+  - **Boats** stand on their hull's bottom and count what their rails and stays enclose.
+  - **Rotorcraft, the glider, the sleigh (and its lead reindeer), the snowmobile and the plow** are scored on outline only, through `thingScores`.
+  - **The heavy land vehicles and the Maluch** (`band` fits) frame their end views by the widest the vehicle is between 12% and 55% of its height, as their sheets do. Their glass isn't scored where the sheet has no rear window.
+  - **The Nightcar and the Webcar** keep their own designs. Their sheets show well-known film and comic cars, and the game doesn't copy those.
+- **Cutting a fixture.** `fixture.py <sheet> <id> [flags]` records its flags in the fixture, so it can be cut again the same way. The flags are:
+  - **Kind:** `--bike` or `--boat` (`--faint` for a hull the shadow's own grey).
+  - **Glass:** `--tint`, `--glass-sat` and `--glass-lum` for paints that pass for glass.
+  - **Shapes:** `--white` for white paint near the backdrop, `--chrome` for a chrome grille, `--fin` for a roof antenna, and `--roll-bar` for sky seen through a roll bar or an open frame.
+  - **The floor:** `--floor-cut`, `--reflection` and `--floor` for the floor under a car.
+  - **Pale or heavy vehicles:**
+    - `--light` finds the backdrop by flooding in from the border, for a white bus on the pale backdrop. `--light-floor` adds the floor seen under its body.
+    - `--shadow` drops a heavy contact shadow.
+    - `--tires`, `--blobs` and `--axles=A,B` find the side view's tires where the rims don't stand out. `--wheel-cols` fills spoke gaps over the wheels only.
+
+  Per-sheet colour settings that only the Explorer, the One Ten and the Hilux need sit in `extract.py`'s `OPTIONS`.
+- **Seats and traffic.** In a narrow cab, three abreast are spaced out from the driver, a shoulder's width (0.36 m) apart. A traffic car stands on the road under its axles, not under its nose and tail ([spec 06](06-living-town.md)). A long body over a humped bridge's crest otherwise sits above the deck.
+- **What the builder gains.** The body's side can lean in above its widest line (tumblehome), the side glass's frame and roof rail can be thinner, bumpers sit at the sheet's heights, black arch flares and side strips are drawn where the car has them, the sills can stand above the underbody, the C-pillar can slant across the side glass, a sail under the A-pillar can carry door mirrors, and black panels can sit under the bumpers. Each is opt-in per shape, so cars not yet refitted keep their look.
+
 ## Triangle and rendering limits
 
 The table records default **body** triangles measured from `vehicleModel(specs[id])` in the working tree on 2026-12-04. Separate wheels, sails, animated assemblies and reindeer are excluded. Recheck the baseline before implementation and flag any drift.
