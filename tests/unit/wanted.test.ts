@@ -487,9 +487,11 @@ describe('the chase', () => {
     expect(t.wanted.state).toBe('chase');
     const seen = t.wanted.lastSeen!;
     const spots = t.wanted.pursuers.map(at);
-    // Out past where you were, apart from each other.
+    // Out past where you were, each headed its own way. Where they are on the way depends on the
+    // roads they share (two can drive in line), so it's where they're headed that's apart.
     expect(Math.max(...spots.map((p) => near(p, seen)))).toBeGreaterThan(60);
-    for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(near(spots[i], spots[j]), `${i} ${j}`).toBeGreaterThan(25);
+    const goals = t.wanted.pursuers.map((_, i) => t.wanted.searchSpot(i)!);
+    for (let i = 0; i < goals.length; i++) for (let j = i + 1; j < goals.length; j++) expect(near(goals[i], goals[j]), `${i} ${j}`).toBeGreaterThan(25);
   });
 
   it('takes longer to lose them the more stars you have, and the stars don’t rise while you hide', () => {

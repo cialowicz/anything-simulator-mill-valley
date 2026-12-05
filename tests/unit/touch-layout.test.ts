@@ -7,6 +7,7 @@ import {
   stickPush,
   stickStart,
   steerEase,
+  steerEaseAt,
   touchActions,
   touchButtons,
   touchPrompt,
@@ -65,9 +66,9 @@ describe('the movement stick', () => {
 
   // specs/30-touch-controls.md#how-far-you-push
   it('reads nothing within 12% of its reach, in any direction', () => {
-    expect(stickPush(0, 0, r)).toEqual({ x: 0, y: 0 });
-    expect(stickPush(r * 0.08, -r * 0.08, r)).toEqual({ x: 0, y: 0 });
-    expect(stickPush(-r * 0.11, 0, r)).toEqual({ x: 0, y: 0 });
+    expect(stickPush(0, 0, r)).toEqual({ x: 0, y: 0, side: 0 });
+    expect(stickPush(r * 0.08, -r * 0.08, r)).toEqual({ x: 0, y: 0, side: 0 });
+    expect(stickPush(-r * 0.11, 0, r)).toEqual({ x: 0, y: 0, side: 0 });
   });
 
   it('grows evenly from the dead band to full at the ring, forward and back as they are', () => {
@@ -87,6 +88,38 @@ describe('the movement stick', () => {
     expect(stickPush(r * 0.56, 0, r).x).toBeCloseTo(0.275, 6);
     expect(stickPush(-r, 0, r).x).toBeCloseTo(-1, 6);
     expect(stickPush(r * 3, 0, r).x).toBeCloseTo(1, 6);
+  });
+
+  // specs/30-touch-controls.md#how-far-you-push: in a car the easing straightens out with speed.
+  it('in a car, eases less the faster it goes: as on foot to 10 m/s, 0.7 x + 0.3 x³ by 30', () => {
+    for (const v of [0, 5, 10]) for (const x of [-1, -0.5, 0.1, 0.5, 1]) expect(steerEaseAt(x, v)).toBeCloseTo(steerEase(x), 9);
+    expect(steerEaseAt(0.5, 30)).toBeCloseTo(0.3875, 6);
+    expect(steerEaseAt(-0.5, 30)).toBeCloseTo(-0.3875, 6);
+    expect(steerEaseAt(0.5, -30)).toBeCloseTo(0.3875, 6);
+    expect(steerEaseAt(0.5, 50)).toBeCloseTo(0.3875, 6);
+    // Halfway in speed, halfway between.
+    expect(steerEaseAt(0.5, 20)).toBeCloseTo((0.275 + 0.3875) / 2, 6);
+    expect(steerEaseAt(1, 30)).toBeCloseTo(1, 9);
+    expect(steerEaseAt(0, 30)).toBe(0);
+    // Never less than on foot, and always growing with the push.
+    let last = 0;
+    for (let x = 0.01; x <= 1; x += 0.01) {
+      const e = steerEaseAt(x, 25);
+      expect(e).toBeGreaterThanOrEqual(steerEase(x));
+      expect(e).toBeGreaterThan(last);
+      last = e;
+    }
+  });
+
+  it('says how far it is pushed sideways before easing, for a car to ease by its speed', () => {
+    expect(stickPush(r * 0.56, 0, r).side).toBeCloseTo(0.5, 6);
+    expect(stickPush(-r, 0, r).side).toBeCloseTo(-1, 6);
+    expect(stickPush(0, -r, r).side).toBe(0);
+    expect(stickPush(0, 0, r).side).toBe(0);
+    // On the diagonal, square: full both ways.
+    expect(stickPush(r * Math.SQRT1_2, -r * Math.SQRT1_2, r).side).toBeCloseTo(1, 6);
+    // The old stick has no easing: its push is its side.
+    expect(stickPush(56 * 0.6, 0, 56, 'old').side).toBeCloseTo(0.45 / 0.85, 6);
   });
 
   it('is square: the ring within 45° of straight up is full gas, and its diagonal full gas with full lock', () => {

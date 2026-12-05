@@ -353,7 +353,7 @@ test.describe('how far the stick is pushed', () => {
       return Math.hypot(c.cx - lands.x, c.cy - lands.y);
     }, { timeout: 30_000 }).toBeLessThan(1);
     const still = await page.evaluate(() => (window as unknown as { simulator: { game: { stick: { x: number; y: number } | null } } }).simulator.game.stick);
-    expect(still).toEqual({ x: 0, y: 0 });
+    expect(still).toEqual({ x: 0, y: 0, side: 0 });
     // From there, a push up and a little right: some gas, a little steering.
     await page.mouse.move(lands.x + 18, lands.y - 30, { steps: 4 });
     await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBeGreaterThan(0.1);
@@ -366,6 +366,38 @@ test.describe('how far the stick is pushed', () => {
       const c = await stickCenter(page);
       return Math.hypot(c.cx - cx, c.cy - cy);
     }, { timeout: 30_000 }).toBeLessThan(1);
+  });
+
+  // specs/30-touch-controls.md#how-far-you-push: in a car the easing straightens out with speed.
+  test('the same push sideways steers a car more on the highway than parked, as a share of its steering', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
+    await boardByTouch(page, yours);
+    const { cx, cy } = await stickCenter(page);
+    // The reach is the drawn ring's radius.
+    const reach = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!.width / 2;
+    // Half way right, past the 12% dead band: 0.275 of the steering, parked.
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + reach * (0.12 + 0.5 * 0.88), cy, { steps: 4 });
+    await expect.poll(async () => (await seat(page)).steer, { timeout: 30_000 }).toBeCloseTo(0.275, 2);
+    // At 30 m/s the same push is 0.39 (kept rolling at that speed while the game reads it).
+    const fast = async () => {
+      await page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+        const car = game.current!.physics as unknown as { body: { velocity: unknown; forward: { scale(v: number): unknown } } };
+        car.body.velocity = car.body.forward.scale(30);
+      });
+      return seat(page);
+    };
+    await expect.poll(async () => {
+      const s = await fast();
+      return s.speed > 27 ? s.steer : 0;
+    }, { timeout: 30_000 }).toBeGreaterThan(0.36);
+    await page.mouse.up();
   });
 
   // specs/30-touch-controls.md#the-old-stick

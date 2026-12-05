@@ -4,6 +4,7 @@ import { flatWorld } from '../../src/physics/world';
 import { V3 } from '../../src/physics/math';
 import { gravity } from '../../src/physics/rigid-body';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
+import { steerEase, steerEaseAt } from '../../src/controls/touch-layout';
 import { hold, testGame } from './helpers';
 
 // How far the touch stick is pushed, in cars and boats (specs/30-touch-controls.md#how-far-you-push).
@@ -60,6 +61,24 @@ describe('the touch stick in a car', () => {
     expect(car.speed).toBeLessThan(-0.5);
   });
 
+  // specs/30-touch-controls.md#how-far-you-push
+  it('eases the sideways push by the car\'s speed: gently when slow, straighter on the highway', () => {
+    const { game, car } = seated();
+    game.stick = { x: steerEase(0.5), y: 0, side: 0.5 };
+    hold(game, [], 0.1);
+    expect(car.controls.steer).toBeCloseTo(steerEaseAt(0.5, Math.abs(car.speed)), 4);
+    expect(car.controls.steer).toBeCloseTo(0.275, 2);
+    car.body.velocity = car.body.forward.scale(30);
+    hold(game, [], 1 / 60);
+    expect(car.controls.steer).toBeGreaterThan(0.37);
+    expect(car.controls.steer).toBeCloseTo(steerEaseAt(0.5, Math.abs(car.speed)), 4);
+    // The old stick reads its push as it is.
+    game.stickScheme = 'old';
+    game.stick = { x: 0.5, y: 0, side: 0.5 };
+    hold(game, [], 1 / 60);
+    expect(car.controls.steer).toBe(0.5);
+  });
+
   it('drives on the keys alone when no finger is on the stick, as before', () => {
     const { game, car } = seated();
     game.stick = null;
@@ -114,11 +133,18 @@ describe('steering by speed', () => {
     const spec = specs[name] as CarSpec;
     for (const speed of [10, 20, 30]) {
       const most = cornering(spec, speed, 1, false);
-      const at = (steer: number) => cornering(spec, speed, steer, true) / most;
+      const at = (push: number) => cornering(spec, speed, steerEaseAt(push, speed), true) / most;
       expect(at(1), `${speed} m/s, all the way`).toBeGreaterThan(0.9);
-      expect(at(0.275), `${speed} m/s, half way`).toBeGreaterThan(0.15);
-      expect(at(0.275), `${speed} m/s, half way`).toBeLessThan(0.45);
-      expect(at(0.04), `${speed} m/s, a tenth`).toBeLessThan(0.1);
+      if (speed === 10) {
+        expect(at(0.5), `${speed} m/s, half way`).toBeGreaterThan(0.15);
+        expect(at(0.5), `${speed} m/s, half way`).toBeLessThan(0.45);
+        expect(at(0.1), `${speed} m/s, a tenth`).toBeLessThan(0.1);
+      }
+      if (speed === 30) {
+        expect(at(0.5), `${speed} m/s, half way`).toBeGreaterThan(0.35);
+        expect(at(0.5), `${speed} m/s, half way`).toBeLessThan(0.6);
+        expect(at(0.1), `${speed} m/s, a tenth`).toBeLessThan(0.12);
+      }
     }
   });
 

@@ -75,7 +75,7 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 
 **How far it reads.** Within 12% of the reach, nothing. Past that, the push grows evenly to its full size at the ring, in any direction. Its output is square, not round: the way it's pushed is stretched out to the square's edge, so anywhere on the ring within 45° of straight up is full forward, and the ring's diagonal is full forward and full sideways at once. Sliding the thumb along the top of the ring keeps full gas and steers from straight ahead to full lock. Past the ring it reads as at the ring.
 
-**A gentle center.** Sideways, the push is eased: 0.4 x + 0.6 x³ of it, so the first half of the way gives a little over a quarter of the steering, for small corrections, and the ring is still full.
+**A gentle center.** Sideways, the push is eased: 0.4 x + 0.6 x³ of it, so the first half of the way gives a little over a quarter of the steering, for small corrections, and the ring is still full. In a car, truck or bike the easing straightens out with speed, from that up to 10 m/s to 0.7 x + 0.3 x³ by 30 m/s: half way is 0.275 slow and 0.39 at highway speed, where a car turns only so fast at its grip and a quarter of the steering felt like nothing (2026-12-05).
 
 | In | A sideways push | A push forward or back |
 | --- | --- | --- |
@@ -92,13 +92,13 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 
 On the keys and on a stick alike, a car corners only as hard as its tires grip: the front wheels turn only so far past the way the front of the car is going ([driving physics](04-driving-physics.md)). Past about 8 m/s that's less than full lock, and at 30 m/s it's a few degrees. With steering as a share of full lock, the whole of the steering a car could use at 25–35 m/s lay within 7% of the push, 3–4 px of thumb, and every car reached its grip by 10%; at 15 m/s by 20%.
 
-So by stick (not on the keys, which are all or nothing), steering is a share of the hardest steady turn the tires hold at this speed: the front wheels' angle for a turn at the car's cornering rating, from its wheelbase and speed, with a little more for the tires' slip, and never more than full lock. Full push is that turn at any speed, and the eased push a share of it. Slow, below about 8 m/s, it's full lock as before. The car still eases the wheel in and out, bites in a little turning in hard, and never corners past its grip. A tank's steering turns its hull, so it isn't scaled.
+So by stick (not on the keys, which are all or nothing), steering is a share of the hardest steady turn the tires hold at this speed: the front wheels' angle for a turn at the car's cornering rating at that speed ([which rises a little with speed](04-driving-physics.md#grip-at-speed)), from its wheelbase and speed, with a little more for the tires' slip, and never more than full lock. Full push is that turn at any speed, and the eased push a share of it, eased less the faster it goes ([a gentle center](#how-far-you-push)). Slow, below about 8 m/s, it's full lock as before. The car still eases the wheel in and out, bites in a little turning in hard, and never corners past its grip. A tank's steering turns its hull, so it isn't scaled.
 
-| Pushed sideways, past the dead band | How hard it corners at 10, 20 and 30 m/s, of the most it can (sedan, sports car, pickup, bus, sport bike) |
+| Pushed sideways, past the dead band | How hard it corners, of the most it can at that speed (sedan, sports car, pickup, bus, sport bike) |
 | --- | --- |
-| All the way | At least 90% |
-| Half way (eased to 0.275) | 15–45% |
-| A tenth (eased to 0.04) | Under 10% |
+| All the way | At least 90%, at 10, 20 and 30 m/s |
+| Half way | 15–45% at 10 m/s (eased to 0.275); 35–60% at 30 m/s (eased to 0.39) |
+| A tenth | Under 10% at 10 m/s; under 12% at 30 m/s |
 
 ### The old stick
 

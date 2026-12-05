@@ -26,13 +26,27 @@ export const stickSteering = {
 };
 
 /**
+ * Grip at speed (specs/04-driving-physics.md#grip-at-speed): the cornering rating holds up to
+ * `from` m/s and rises evenly by `most` of itself by `to`. At a fixed rating a car's turn rate
+ * falls with speed (g / speed), and steering felt as if it faded on the highway.
+ */
+export const speedGrip = { from: 12, to: 30, most: 0.12 };
+
+/** How hard a vehicle corners at full steering at `speed`, m/s, in g: its rating, more at speed, never past 85% of its grip. A tank's tracks keep theirs. */
+export function ratingAt(spec: CarSpec, speed: number) {
+  if (spec.tracks) return spec.cornering;
+  const rise = clamp((Math.abs(speed) - speedGrip.from) / (speedGrip.to - speedGrip.from), 0, 1) * speedGrip.most;
+  return Math.max(spec.cornering, Math.min(spec.cornering * (1 + rise), 0.85 * spec.grip));
+}
+
+/**
  * The front wheels' angle that full stick asks for at `speed`, m/s: the angle for a steady turn
- * at the cornering rating (wheelbase × sideways acceleration / speed²), plus a little for the
- * tires' slip (`peakSlip`, rad), and never past full lock. Slow, it's full lock.
+ * at the cornering rating at that speed (wheelbase × sideways acceleration / speed²), plus a
+ * little for the tires' slip (`peakSlip`, rad), and never past full lock. Slow, it's full lock.
  */
 export function stickLock(spec: CarSpec, speed: number, peakSlip: number) {
   const v = Math.max(Math.abs(speed), 1);
-  return Math.min(spec.steer, (spec.wheelbase * spec.cornering * gravity) / (v * v) + stickSteering.slip * peakSlip);
+  return Math.min(spec.steer, (spec.wheelbase * ratingAt(spec, speed) * gravity) / (v * v) + stickSteering.slip * peakSlip);
 }
 
 /** How much more the rear tires grip than the fronts, by default (all-wheel drive). */
@@ -203,12 +217,12 @@ export class Car extends Vehicle {
 
   protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, controls, body } = this;
-    // The keys turn the wheel in over about 0.12 s when slow, easing to 0.45 s at 30 m/s (a bike
-    // 0.14 s to 0.5 s), so a tap at speed is a small correction; it comes back to center in 60%
+    // The keys turn the wheel in over about 0.12 s when slow, easing to 0.36 s at 30 m/s (a bike
+    // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
     // of that. `quick` makes every vehicle's steering 10% more responsive than it first was.
     const speed = Math.abs(this.speed);
     const quick = 1.1;
-    const turnIn = (spec.bike ? 0.15 + 0.4 * clamp(speed / 30, 0, 1) : 0.13 + 0.37 * clamp(speed / 30, 0, 1)) / quick;
+    const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / quick;
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     const before = Math.abs(this.steerInput);
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
@@ -235,7 +249,8 @@ export class Car extends Vehicle {
       const sliding = !spec.bike && front.some((w) => w.contact && looseUnder(w));
       // On the throttle, front drive runs a little wide and rear drive tucks in a little.
       const power = this.pull() * this.feel.onPower;
-      const steady = peak * Math.min(0.85, spec.cornering / grip) * (1 + power);
+      const rated = ratingAt(spec, speed);
+      const steady = peak * Math.min(0.85, rated / grip) * (1 + power);
       slip = sliding ? peak * 1.8 : steady;
       // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
       // turning in hard, or sliding.
@@ -250,7 +265,7 @@ export class Car extends Vehicle {
       // allows at this speed, plus 10%. Turning faster means the rear is stepping out, so the
       // steering backs off in step. Positive yaw turns left, where the steering is negative.
       // It allows more on loose ground, and while a powerful rear-drive car is floored.
-      const rating = Math.min(spec.cornering, 0.85 * grip);
+      const rating = Math.min(rated, 0.85 * grip);
       const leeway =
         (sliding ? 1.25 : powerSlides(spec) && controls.throttle > 0.7 ? 1.6 : 1.1) + 0.1 * bite + this.pull() * this.feel.leeway;
       const most = ((rating * gravity) / Math.max(this.speed, 3)) * leeway;
