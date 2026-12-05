@@ -505,7 +505,7 @@ export function createHud(
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle (S brakes past idle on the ground) · A/D rudder · ↓/↑ pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle (S brakes past idle on the ground) · A/D rudder · ↓/↑ pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'Click howitzer · K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
@@ -1108,7 +1108,18 @@ export function createHud(
       octx.shadowColor = 'rgba(0,0,0,0.6)';
       octx.shadowBlur = 3;
       octx.lineWidth = 2;
-      if (game.armory.current === 'bat') {
+      if (aimingTurret && game.gunOutOfReach) {
+        // Past where the gun can swing to: a red X (specs/39-military-vehicles.md#the-turret).
+        const r = 9;
+        octx.strokeStyle = 'rgba(235,50,40,0.95)';
+        octx.lineWidth = 3;
+        octx.beginPath();
+        octx.moveTo(cx - r, cy - r);
+        octx.lineTo(cx + r, cy + r);
+        octx.moveTo(cx + r, cy - r);
+        octx.lineTo(cx - r, cy + r);
+        octx.stroke();
+      } else if (game.armory.current === 'bat') {
         octx.beginPath();
         octx.arc(cx, cy, 2.5, 0, Math.PI * 2);
         octx.fill();

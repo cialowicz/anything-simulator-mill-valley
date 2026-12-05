@@ -258,8 +258,11 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   } else if (s.mode === 'plane' && s.armed) {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
-  } else if (s.mode === 'plane' && s.gunner) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
-  else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
+  } else if (s.mode === 'plane' && s.gunship) {
+    // The AC-130's howitzer fires flying it or from the gunner's seat; Jo's drops fly in it too.
+    list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
+    if (s.drop && !s.gunner) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
+  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
   // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
   if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });

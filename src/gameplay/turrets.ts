@@ -52,6 +52,13 @@ export function slewTurret(aim: TurretAim, want: TurretAim, spec: TurretSpec, dt
   aim.pitch += Math.max(-step, Math.min(step, pitch - aim.pitch));
 }
 
+/** Whether a turret can point where `want` asks, within its yaw limits and elevation (else the crosshair is a red X). */
+export function reaches(spec: TurretSpec, want: TurretAim) {
+  const off = Math.abs(wrap(want.yaw - (spec.yawCenter ?? 0)));
+  const slack = 1e-6;
+  return off <= (spec.yawLimit ?? Infinity) + slack && want.pitch >= spec.elevation[0] - slack && want.pitch <= spec.elevation[1] + slack;
+}
+
 /** A direction in the hull's frame (x right, y up, −z forward) as a turret aim. */
 export function aimOf(local: { x: number; y: number; z: number }): TurretAim {
   const l = Math.hypot(local.x, local.y, local.z) || 1;

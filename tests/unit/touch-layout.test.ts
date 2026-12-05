@@ -322,13 +322,15 @@ describe('winter gear', () => {
 });
 
 describe('the AC-130', () => {
-  it('offers the gunner’s seat in ⋯, and a Fire button once there', () => {
+  it('offers the gunner’s seat in ⋯, and a Fire button flying it and at the gun', () => {
     const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', gunship: true };
     expect(touchActions(plane).find((x) => x.id === 'gunner')).toMatchObject({ label: 'Gunner', key: 'KeyK' });
-    expect(touchButtons(plane).find((x) => x.id === 'fire')).toBeUndefined();
+    expect(touchButtons(plane).find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
     const seated = { ...plane, gunner: true };
     expect(touchActions(seated).find((x) => x.id === 'gunner')).toMatchObject({ label: 'Fly', key: 'KeyK' });
     expect(touchButtons(seated).find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
+    // Jo's cargo drops fly in it too: Drop shows beside Fire while flying.
+    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'drop')).toMatchObject({ key: 'KeyF' });
   });
 });
 
