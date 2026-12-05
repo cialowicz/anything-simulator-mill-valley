@@ -1,15 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, look, startPlaying, state, openSettings, jumpTo } from './controls';
+import { aimSpeed } from '../../src/gameplay/simulation';
 
 test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = import('../../src/gameplay/simulation').Simulation;
-/**
- * The mouse aim's radians per pixel, as in src/gameplay/simulation.ts (pinned by player.test.ts).
- * Not imported: loading simulation.ts here pulls in clips.json, which Node 24's loader refuses
- * without an import attribute, so the whole file failed to load and none of its tests ran.
- */
-const aimSpeed = 0.0016;
 const sim = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
     const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;

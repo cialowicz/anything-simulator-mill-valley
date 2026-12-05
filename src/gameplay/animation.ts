@@ -11,7 +11,7 @@ import { heroLook, personModel } from '../world/models/people';
 import { weaponGrips } from '../world/models/weapons';
 import { bodyRig, eulerQuat, jointFrames, joints, nearestAngles, solveArm, type Angles, type BodyRig, type Joint, type Skeleton } from './ik';
 import { ridingAim, weaponStats, type WeaponId } from './weapons';
-import clipData from './clips.json';
+import clipData from './clips.json' with { type: 'json' };
 import { helpCurve } from './help-up';
 
 export { eulerQuat, joints, skeleton, type Angles, type Bone, type Joint, type Skeleton } from './ik';
