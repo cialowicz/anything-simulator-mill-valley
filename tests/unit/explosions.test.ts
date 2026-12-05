@@ -39,6 +39,7 @@ describe('toughness', () => {
       minivan: 120,
       offroad: 140,
       pickup: 140,
+      rstron: 150,
       humvee: 700,
       fireEngine: 260,
       bus: 240,

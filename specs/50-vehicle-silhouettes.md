@@ -81,6 +81,7 @@ Each ID opens its source sheet. The listed cues are required visual checks.
 | [`suv`](../docs/vehicle-references/suv-ford-explorer.png) | 1332 | 2017 Explorer · high square nose, dark pillars, roof rails |
 | [`wagon`](../docs/vehicle-references/wagon-mercedes-s123.png) | 1390 | W123 estate · upright grille, long level roof, tall rear glass |
 | [`rs6`](../docs/vehicle-references/rs6-audi-rs6-avant.png) | 1458 | C8 Avant · low roof, flared shoulders, raked hatch |
+| [`rstron`](../docs/vehicle-references/audi-rs-q-e-tron-exterior.png) | 1508 | RS Q e-tron rally-raid car, added 2026-12-04 ([spec 51](51-rs-tron.md)) · open arches, roof scoop and fin, long-travel suspension; coarse trace only |
 | [`offroad`](../docs/vehicle-references/offroad-land-rover-110.png) | 1630 | 1985 One Ten · upright five-door body, flat hood spare and vertical rear spare |
 | [`pickup`](../docs/vehicle-references/pickup-toyota-hilux.png) | 1792 | Marty’s Hilux · lifted stance, extended cab, open bed, four lamps over cab and two on front bar |
 | [`plane`](../docs/vehicle-references/air/cessna-172.png) | 778 | Strut-braced high wing, tricycle gear |

@@ -23,6 +23,7 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | Nightcar ([superheroes](37-superheroes.md#the-nightcar)) | 250 |
 | SUV | 130 |
 | Off-roader, trail pickup | 140 |
+| RS Tron ([spec 51](51-rs-tron.md)) | 150 |
 | Police cruiser | 160 |
 | Humvee ([military vehicles](39-military-vehicles.md)) | 700 |
 | Fire engine ([jobs](42-jobs.md#fires)) | 260 |

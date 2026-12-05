@@ -67,6 +67,8 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   suv: 130,
   offroad: 140,
   pickup: 140,
+  // A chromoly roll cage (specs/51-rs-tron.md).
+  rstron: 150,
   // Military: armored ([military vehicles](../../specs/39-military-vehicles.md)).
   // The Humvee takes two RPG rockets or tank shells before it burns; the tank is near
   // indestructible (about 13 rockets) and drives over smaller vehicles (specs/39-military-vehicles.md).

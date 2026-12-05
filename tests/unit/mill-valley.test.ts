@@ -856,7 +856,11 @@ describe('the real Mill Valley map', () => {
     const rs6 = layout.vehicles.find((v) => v.id === 'rs6')!;
     expect(rs6.model).toBe('rs6');
     expect(Math.hypot(rs6.x - layout.start.x, rs6.z - layout.start.z)).toBeLessThan(200);
-    for (const id of ['suv', 'compact', 'rs6']) {
+    // The RS Tron waits at the trailhead (specs/51-rs-tron.md).
+    const tron = layout.vehicles.find((v) => v.id === 'rstron')!;
+    expect(tron.model).toBe('rstron');
+    expect(Math.hypot(tron.x - world.places.trailhead.x, tron.z - world.places.trailhead.z)).toBeLessThan(60);
+    for (const id of ['suv', 'compact', 'rs6', 'rstron']) {
       const c = layout.vehicles.find((v) => v.id === id)!;
       const y = world.ground(c.x, c.z, 1e4).y;
       expect(y).toBeGreaterThan(world.waterLevel + 0.3);

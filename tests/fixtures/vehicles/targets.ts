@@ -59,6 +59,14 @@ export const targets: Record<string, Target> = {
     '0,27 2,44 1,52 6,62 0,66 0,73 11,73 17,88 28,92 28,100 72,100 72,92 83,88 89,73 100,73 100,66 94,62 99,52 98,44 100,27',
     [18, 77],
   ),
+  // Traced off its sheet (specs/51-rs-tron.md): the nose's sloping face, the windshield, the roof, the
+  // scoop rising behind it and sloping to the tail; the sills and the bumpers' feet. End views: the
+  // fenders as wide as the tires, the cabin and scoop narrowing above the belt. Mirrors left out.
+  rstron: car(
+    '0,51 3,57 6,59 10,62 17,64 27,67 35,76 45,86 50,86 52,99 56,100 63,98 70,93 75,89 80,83 85,77 90,72 95,67 100,66 100,47 97,15 73,21 27,21 4,15 0,44',
+    '0,20 100,20 100,62 96,66 91,70 80,75 77,80 73,85 69,90 67,95 55,100 45,100 33,95 31,90 27,85 23,80 20,75 9,70 4,66 0,62',
+    [17, 86],
+  ),
   nightcar: car(
     '0,13 6,43 43,57 53,76 62,76 72,56 81,79 99,100 94,69 100,55 100,13',
     '0,12 0,52 13,60 17,98 23,60 34,77 66,77 77,60 83,98 87,60 100,52 100,12',

@@ -809,17 +809,18 @@ describe('trucks', () => {
   const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus' && c.style !== 'plow');
   it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
     // Their real tires (specs/50-vehicle-silhouettes.md#closer-fit); only the Webcar's buggy wheels
-    // are as big as the Explorer's.
-    const others = town.filter((c) => !trucks.includes(c) && c.style !== 'webcar');
+    // are as big as the Explorer's. The RS Tron's racing tires are bigger still (tests/unit/rs-tron.test.ts).
+    const others = town.filter((c) => !trucks.includes(c) && c.style !== 'webcar' && c.style !== 'rstron');
     for (const t of trucks) for (const c of others) expect(t.wheelRadius).toBeGreaterThan(c.wheelRadius);
     expect(specs.offroad.wheelRadius).toBeCloseTo(0.4, 6);
     expect(specs.pickup.wheelRadius).toBeCloseTo(0.41, 6);
     expect(specs.suv.wheelRadius).toBeCloseTo(0.3755, 6);
   });
-  it('the off-roader and trail pickup have the longest suspension travel', () => {
+  it('the off-roader and trail pickup have the longest suspension travel, bar the RS Tron', () => {
     for (const t of [specs.offroad, specs.pickup] as CarSpec[]) {
       expect(t.travel).toBeGreaterThanOrEqual(0.32);
-      for (const c of town) if (c !== specs.offroad && c !== specs.pickup) expect(t.travel).toBeGreaterThan(c.travel + 0.05);
+      // Bar the RS Tron's racing suspension (tests/unit/rs-tron.test.ts).
+      for (const c of town) if (c !== specs.offroad && c !== specs.pickup && c !== specs.rstron) expect(t.travel).toBeGreaterThan(c.travel + 0.05);
     }
   });
 });
