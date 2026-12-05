@@ -378,6 +378,9 @@ type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'dampi
   seatBack?: number;
 };
 
+/** Every wheeled vehicle turns its front wheels this much further than the numbers below (2026-12-04). */
+const widerLock = 1.1;
+
 function car(style: CarStyle, n: CarNumbers): CarSpec {
   // Eye: left seat, about a fifth of the wheelbase behind the front axle's midpoint.
   const frontAxle = -n.wheelbase / 2 - n.cgBehind;
@@ -389,6 +392,7 @@ function car(style: CarStyle, n: CarNumbers): CarSpec {
     wheelWidth: n.wheelRadius * 0.7,
     damping: 0.35,
     ...numbers,
+    steer: n.steer * widerLock,
     eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * seatBack],
   };
 }
@@ -448,7 +452,9 @@ export function ridesInView(spec: VehicleSpec) {
 /** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */
 export function leanAngle(speed: number, yawRate: number) {
   const a = Math.atan((speed * yawRate) / 9.81);
-  return Math.max(-Math.PI / 4, Math.min(Math.PI / 4, a));
+  // Up to 52°: the sport bike at its 1.04 g leans about 46°.
+  const most = (52 * Math.PI) / 180;
+  return Math.max(-most, Math.min(most, a));
 }
 
 function plane(n: Omit<PlaneSpec, 'kind'>): PlaneSpec {
@@ -549,7 +555,7 @@ export const specs = withoutPrototype({
     springHz: 1.5,
     travel: 0.14,
     grip: 1.235,
-    cornering: 0.7,
+    cornering: 0.75,
     topSpeed: 33,
     steer: 0.6,
     seat: 1.05,
@@ -577,7 +583,7 @@ export const specs = withoutPrototype({
     springHz: 1.6,
     travel: 0.14,
     grip: 1.3,
-    cornering: 0.85,
+    cornering: 0.91,
     topSpeed: 46,
     steer: 0.6,
     seats: 4,
@@ -605,7 +611,7 @@ export const specs = withoutPrototype({
     springHz: 1.9,
     travel: 0.12,
     grip: 1.365,
-    cornering: 0.92,
+    cornering: 0.98,
     topSpeed: 66,
     steer: 0.55,
     seats: 4,
@@ -633,7 +639,7 @@ export const specs = withoutPrototype({
     springHz: 1.7,
     travel: 0.14,
     grip: 1.3,
-    cornering: 0.95,
+    cornering: 1.0,
     topSpeed: 52,
     steer: 0.58,
     seats: 5,
@@ -663,7 +669,7 @@ export const specs = withoutPrototype({
     travel: 0.16,
     damping: 0.4,
     grip: 1.235,
-    cornering: 0.78,
+    cornering: 0.83,
     topSpeed: 50,
     steer: 0.55,
     seats: 7,
@@ -688,11 +694,13 @@ export const specs = withoutPrototype({
     drive: 'all',
     cgHeight: 0.775,
     cgBehind: 0,
-    springHz: 0.9,
+    // Firm enough not to wallow on its tall body (about 6° in a brisk lane change, the SUV's 4°),
+    // soft enough to keep its wheels down on a rutted fire road.
+    springHz: 1.1,
     travel: 0.32,
     damping: 0.5,
     grip: 1.3,
-    cornering: 0.75,
+    cornering: 0.8,
     topSpeed: 45,
     steer: 0.6,
     seats: 5,
@@ -718,12 +726,12 @@ export const specs = withoutPrototype({
     drive: 'all',
     cgHeight: 0.775,
     cgBehind: -0.3,
-    // Soft on its lifted springs: the real wheelbase pitches into ruts on stiffer ones.
-    springHz: 0.95,
+    // Soft on its lifted springs, firm enough not to wallow.
+    springHz: 1.1,
     travel: 0.34,
     damping: 0.45,
     grip: 1.365,
-    cornering: 0.78,
+    cornering: 0.83,
     topSpeed: 52,
     steer: 0.58,
     seats: 3,
@@ -751,7 +759,7 @@ export const specs = withoutPrototype({
     springHz: 1.5,
     travel: 0.14,
     grip: 1.3,
-    cornering: 0.88,
+    cornering: 0.94,
     topSpeed: 56,
     steer: 0.55,
     seats: 5,
@@ -780,7 +788,7 @@ export const specs = withoutPrototype({
     springHz: 1.5,
     travel: 0.14,
     grip: 1.3,
-    cornering: 0.9,
+    cornering: 0.96,
     topSpeed: 60,
     steer: 0.55,
     seats: 5,
@@ -809,7 +817,7 @@ export const specs = withoutPrototype({
     springHz: 2.1,
     travel: 0.1,
     grip: 1.495,
-    cornering: 1,
+    cornering: 1.06,
     topSpeed: 75,
     steer: 0.52,
     seats: 2,
@@ -839,7 +847,7 @@ export const specs = withoutPrototype({
     travel: 0.2,
     damping: 0.45,
     grip: 1.3,
-    cornering: 0.8,
+    cornering: 0.85,
     topSpeed: 55,
     steer: 0.55,
     seats: 5,
@@ -868,7 +876,7 @@ export const specs = withoutPrototype({
     springHz: 1.5,
     travel: 0.14,
     grip: 1.3,
-    cornering: 0.86,
+    cornering: 0.92,
     topSpeed: 54,
     steer: 0.55,
     seats: 5,
@@ -900,7 +908,7 @@ export const specs = withoutPrototype({
     travel: 0.12,
     damping: 0.4,
     grip: 1.5,
-    cornering: 0.98,
+    cornering: 1.04,
     topSpeed: 80,
     steer: 0.55,
     seats: 5,
@@ -1092,14 +1100,19 @@ export const specs = withoutPrototype({
     clearance: 0.18,
     mass: 270,
     power: 80000,
-    cgHeight: 0.8,
+    // With its rider tucked over the tank: low enough to pull about 1 g before the front lifts
+    // and brake about 1.05 g before the rear does.
+    cgHeight: 0.55,
     springHz: 2,
     travel: 0.1,
     damping: 0.45,
-    grip: 1.15,
-    cornering: 0.95,
+    // Sticky sport tires: corners at 1.04 g, leaned over about 46°. (Much grippier and it
+    // rocks on its narrow track when parked across a slope.)
+    grip: 1.35,
+    cornering: 1.04,
     topSpeed: 65,
-    steer: 0.4,
+    // Enough lock to hold its rating in a slow, tight turn.
+    steer: 0.45,
     offroadGrip: 0.85,
     seats: 2,
   }),

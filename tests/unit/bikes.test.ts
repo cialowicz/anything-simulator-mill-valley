@@ -73,12 +73,41 @@ describe('bikes', () => {
     expect(gain('dirtBike')).toBeGreaterThan(gain('sportBike'));
   });
 
-  it('leans into turns, never past 45°', () => {
+  it('launches, stops and corners the sport bike like a real one: 0–100 km/h under 3.2 s, 100–0 in under 38 m, 1.04 g', () => {
+    const spec = specs.sportBike as CarSpec;
+    const world = flatWorld();
+    const dt = 1 / 120;
+    let bike = new Car(spec);
+    bike.place(world, 0, 0, 0);
+    bike.body.wake();
+    bike.controls = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+    let t = 0;
+    for (; t < 10 && bike.speed < 27.78; t += dt) {
+      bike.step(dt, world);
+      expect(bike.body.up.y, 'stays upright').toBeGreaterThan(0.98);
+    }
+    expect(t).toBeLessThan(3.2);
+    bike = new Car(spec);
+    bike.place(world, 0, 0, 0);
+    bike.body.wake();
+    bike.body.velocity = new V3(0, 0, -27.78);
+    bike.controls = { throttle: 0, brake: 1, steer: 0, handbrake: false };
+    for (let s = 0; s < 10 && bike.speed > 0.2; s += dt) {
+      bike.step(dt, world);
+      expect(bike.body.up.y, 'stays upright').toBeGreaterThan(0.98);
+    }
+    expect(Math.abs(bike.body.position.z)).toBeLessThan(38);
+    expect(spec.cornering).toBe(1.04);
+  });
+
+  it('leans into turns, never past 52°', () => {
     expect(leanAngle(10, 0)).toBe(0);
     // Turning left (positive yaw rate) leans left (positive roll toward -x).
     expect(leanAngle(10, 0.5)).toBeGreaterThan(0.3);
     expect(leanAngle(10, -0.5)).toBeLessThan(-0.3);
-    expect(Math.abs(leanAngle(60, 3))).toBeLessThanOrEqual(Math.PI / 4 + 1e-9);
+    expect(Math.abs(leanAngle(60, 3))).toBeLessThanOrEqual((52 * Math.PI) / 180 + 1e-9);
+    // The sport bike at its 1.04 g leans about 46°.
+    expect((leanAngle(20, (1.04 * 9.81) / 20) * 180) / Math.PI).toBeGreaterThan(45.5);
   });
 
   it.each(bikes.map((b) => [b.style, b] as const))('%s model has two wheels in line at its wheelbase', (_, spec) => {

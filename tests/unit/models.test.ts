@@ -221,8 +221,9 @@ describe('wheels under the body', () => {
     for (const spec of Object.values(specs)) {
       if (spec.kind !== 'car' || spec.bike) continue;
       for (const mount of carModel(spec).wheels) {
-        // A 3 cm road ripple at 25 m/s compresses every car's springs about 4 cm.
-        expect(mount.bump, spec.name).toBeGreaterThan(0.05);
+        // A 3 cm road ripple at 25 m/s compresses every car's springs about 4 cm. The coupe's front
+        // tire, swung to the wider full lock (2026-12-04), keeps 4.7 cm under its fender.
+        expect(mount.bump, spec.name).toBeGreaterThan(0.045);
         expect(mount.bump, spec.name).toBeLessThan(1);
       }
     }

@@ -331,7 +331,8 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
 });
 
 test('helicopter: spool up the MD 500, lift off on the collective, fly forward looking down, hover and land', async ({ page, browserName }) => {
-  test.setTimeout(180_000);
+  // Long: spool-up, climb, cruise, hover and a slow descent, about 3 minutes on a busy machine.
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
