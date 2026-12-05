@@ -1,10 +1,10 @@
-// What each graphics level draws on top of the scene (bloom, ambient occlusion, grading and
-// shadow reach), and the blue haze over the far hills. See specs/35-graphics.md.
+// What each graphics level draws on top of the scene (ambient occlusion, grading and shadow
+// reach; no bloom), and the blue haze over the far hills. See specs/35-graphics.md.
 import type { QualityLevel } from '../settings';
 import type { Rgb, Sky } from './sky';
 
 export interface Post {
-  /** Bloom intensity, 0 for none. */
+  /** Bloom intensity, 0 for none: no level uses it (specs/35-graphics.md#by-graphics-level). */
   bloom: number;
   ssao: boolean;
   grading: { contrast: number; saturation: number } | null;
@@ -16,17 +16,19 @@ export interface Post {
 }
 
 /**
- * Whether a graphics level draws through the post-processing pass (bloom, ambient occlusion,
- * grading and its own smoothing): High, and Ultra, which is High near you.
+ * Whether a graphics level draws through the post-processing pass (ambient occlusion, grading
+ * and its own smoothing): High, and Ultra, which is High near you.
  */
 export const postPass = (level: QualityLevel) => level === 'high' || level === 'ultra';
 
-/** The finish for a graphics level, `night` 0 (day) to 1 (night): bloom is stronger at night. */
-export function postFor(level: QualityLevel, night: number): Post {
+/** The finish for a graphics level. */
+export function postFor(level: QualityLevel): Post {
   if (!postPass(level))
     return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1 };
   return {
-    bloom: 0.012 + 0.028 * night,
+    // Bloom (0.012 by day, 0.04 at night) cost 2–3 ms of the graphics card's frame at any
+    // hour, and by day was all but invisible (docs/performance-findings-2026-12-04.md).
+    bloom: 0,
     ssao: true,
     grading: { contrast: 1, saturation: 1.1 },
     shadows: { distance: 200, cascades: 3 },

@@ -50,6 +50,8 @@ import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/pa
 
 /** Chunks closer than this draw full trees; farther ones a single crown each. */
 const NEAR_TREES = 420;
+/** The terrain's level of detail past the detail radius: one vertex every 8 cells (40 m). */
+const FAR_LOD = 8;
 
 interface Chunk {
   ci: number;
@@ -183,6 +185,10 @@ export class WorldRenderer {
   private chunks: Chunk[] = [];
   /** The chunks nearest first, sorted again only once the camera has moved (see `ChunkOrder`). */
   private order = new ChunkOrder(this.chunks);
+  /** The far view's ground version the terrain was last fitted to. */
+  private groundSeen = -1;
+  /** A chunk past every radius with nothing left to let go of (see `ChunkOrder`). */
+  private readonly settled = (c: Chunk) => !!c.terrain && c.lod === FAR_LOD && !c.detail && !c.homes && !c.trees;
   private treeMeshes = new Map<string, Mesh>();
   /** The close trees' fuller crowns (specs/23-parks-and-trees.md#close-trees), and their instance buffers. */
   private closeSet = new CloseTreeSet();
@@ -250,6 +256,7 @@ export class WorldRenderer {
    * and the rest over the following frames, as on arrival.
    */
   rebuildChunks() {
+    this.order.invalidate();
     this.far.drop();
     this.dropCloseTrees();
     for (const c of this.chunks) {
@@ -364,19 +371,20 @@ export class WorldRenderer {
     const q = this.quality;
     // Distance to a chunk's nearest corner, roughly: its center less half its diagonal.
     const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
-    const ranked = this.order.around(camera);
+    // Past the farthest radius where anything is built or let go, a chunk only keeps its
+    // 40 m terrain, so only the chunks within it (and any still to settle) are looked at.
+    const reach = Math.max(q.fineTerrain, q.detail + detailMargin, q.close + 150, q.trees + 600) + half;
+    const ranked = this.order.around(camera, reach, this.settled);
     let work = 0;
-    // Past the roads built around you, the far view's ground has them painted on.
-    for (const c of this.chunks) {
-      const instance = c.terrain?.render?.meshInstances[0];
-      if (!instance) continue;
-      const want = (!c.detail && this.far.groundFor(c.center)) || terrainMaterial();
-      if (instance.material !== want) instance.material = want;
+    // The far view's ground changed: fit every chunk to it once.
+    if (this.far.groundVersion !== this.groundSeen) {
+      this.groundSeen = this.far.groundVersion;
+      for (const c of this.chunks) this.fitGround(c);
     }
     for (const c of ranked) {
       const d = Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half);
       // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
-      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : 8;
+      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : FAR_LOD;
       if (c.lod !== c.wanted && (work < budget || !c.terrain)) {
         this.setTerrain(c, c.wanted);
         work++;
@@ -413,8 +421,17 @@ export class WorldRenderer {
         this.buildTrees(c, far);
         work++;
       } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
+      this.fitGround(c);
     }
     return work;
+  }
+
+  /** Past the roads built around you, the far view's ground has them painted on. */
+  private fitGround(c: Chunk) {
+    const instance = c.terrain?.render?.meshInstances[0];
+    if (!instance) return;
+    const want = (!c.detail && this.far.groundFor(c.center)) || terrainMaterial();
+    if (instance.material !== want) instance.material = want;
   }
 
   /** Adds a prop that's built with the chunk it stands in (before the chunk is built). */

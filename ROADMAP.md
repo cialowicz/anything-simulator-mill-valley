@@ -363,6 +363,7 @@
 - [Snow on vehicles](specs/48-seasons.md#snow-on-vehicles): it settles after 30 s of snowfall, stays through the night, and melts after sunrise or under a sunny sky; never on the glass; its patches ride along with the car instead of sliding over it as it drives, and headlight pools, ground shadows and skid marks no longer paint snow patches of their own.
 - [Menu tidy](specs/41-menus.md#the-pause-menu): Resume's focus ring no longer comes back after switching apps or taking a screenshot, a ring that is drawn shows whole instead of cut off by the menu's edge, and the menu scrolls without a scrollbar standing in the middle of the screen.
 
+- Faster graphics, from the [performance findings](docs/performance-findings-2026-12-04.md): [no bloom](specs/35-graphics.md#by-graphics-level) on any level (it cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible), and [each frame looks only at the chunks within reach](specs/35-graphics.md#memory) of anything that changes with distance, 533 on High instead of all 5,952.
 ## In progress
 
 Building in phases, with a check-in after each:

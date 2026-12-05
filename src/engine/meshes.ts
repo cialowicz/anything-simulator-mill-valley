@@ -696,7 +696,7 @@ export const night = { on: false, glow: 0 };
 export function setNightGlow(lightsOn: boolean, amount: number) {
   night.on = lightsOn;
   night.glow = amount;
-  // Lit windows burn brighter than anything a lamp lights, so bloom catches them.
+  // Lit windows burn brighter than anything a lamp lights.
   const w = windowMaterial();
   const pane = amount * windowGlow;
   // At night lights shine through the haze: what glows isn't faded out by distance.
@@ -707,7 +707,7 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
       m.useFog = fog;
       m.update();
     }
-  // Lamps burn brighter than daylight at night, so bloom catches them.
+  // Lamps burn brighter than daylight at night.
   const g = glowMaterial();
   const lamp = lightsOn ? 1 + 1.5 * amount : 1;
   if (Math.abs(g.emissiveIntensity - lamp) > 0.01 || g.useFog !== fog) {
