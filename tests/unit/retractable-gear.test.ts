@@ -33,7 +33,7 @@ function flying(spec: PlaneSpec, speed: number, altitude = 400) {
 describe('which aircraft retract', () => {
   it('the A-37B in 5 s and the C-130 in 8 s; the rest are fixed', () => {
     expect(specs.jet.retract).toBe(5);
-    expect(specs.cargo.retract).toBe(8);
+    expect(specs.spooky.retract).toBe(8);
     expect(specs.f16.retract).toBe(4);
     for (const id of ['plane', 'cub', 'beaver', 'md500'] as const) expect((specs[id] as PlaneSpec).retract, id).toBeUndefined();
   });
@@ -55,7 +55,7 @@ describe('the gear in flight', () => {
 
   it.each([
     ['A-37B', specs.jet, 100],
-    ['C-130', specs.cargo, 90],
+    ['C-130', specs.spooky, 90],
   ] as const)('the %s raises and lowers it in its time, and turns it around mid-way', (_, spec, speed) => {
     const { plane, world } = flying(spec, speed);
     const time = spec.retract!;
@@ -196,7 +196,7 @@ describe('in the game', () => {
 describe('the models', () => {
   it.each([
     ['A-37B', specs.jet],
-    ['C-130', specs.cargo],
+    ['C-130', specs.spooky],
   ] as const)('the %s folds each leg up into the airplane', (_, spec) => {
     const model = planeModel(spec);
     expect(model.gear?.length).toBe(spec.gear.length);

@@ -483,7 +483,7 @@ function floatplane(n: Omit<PlaneSpec, 'kind' | 'gear' | 'pads' | 'wheelRadius'>
   return plane({ ...n, gear, pads: true, wheelRadius: 0.08 });
 }
 
-/** The C-130 Hercules, the cargo plane at Richardson Bay ([cargo plane](../../specs/27-cargo-plane.md)). */
+/** The C-130 Hercules airframe, with its ramp and hold ([cargo plane](../../specs/27-cargo-plane.md)): flown only as Spooky, the AC-130, below. */
 const hercules = plane({
   style: 'cargo',
   handling: { adverseYaw: 0.3, dihedral: 0.6, overbank: 1.0, spiral: 0.8 },
@@ -1499,9 +1499,9 @@ export const specs = withoutPrototype({
     seats: 6,
     nav: { tip: [7.3, 3.5, -0.9], tail: [0, 2.85, 6.4], beacons: [[0, 4.3, 6.0]], strobeBehind: 0.2 },
   }),
-  cargo: hercules,
   // The AC-130 gunship (specs/39-military-vehicles.md#the-ac-130): the Hercules with a 105 mm
-  // howitzer firing out its left side, at the air base.
+  // howitzer firing out its left side, at the air base and at Richardson Bay, where it took the
+  // plain cargo C-130's place, ramp, hold and all (specs/27-cargo-plane.md).
   spooky: {
     ...hercules,
     name: 'AC-130 Spooky',

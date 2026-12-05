@@ -375,6 +375,7 @@
 
 - [Gentler police at one star](specs/32-wanted.md#hiding-in-the-bushes): a quarter as many patrol cars and officers (1 in 64); at ★ the cruiser drives at three-quarters throttle and 80% of its top speed, you lose them in 12 s, it takes 4 s stopped to be caught and 45 s in sight to reach ★★; a nudge into a patrol car isn't an attack (only hits over 5 m/s, which also fixes hard rams never counting); keeping still in a bush hides you at ★ and ★★ (**Quick, hide in the bushes!**); and on a story mission, [honking](specs/32-wanted.md#official-mayoral-business) gets you off a pull-over or chase: "Sorry, official mayoral business!", unless you went for the police in that chase.
 - [Touch steering by speed](specs/30-touch-controls.md#how-far-you-push): by the touch stick a car, truck or bike steers as a share of the hardest turn its tires hold at its speed, not of full lock (at highway speed all its steering had been in 3–4 px of thumb); the stick centers where your thumb lands, reaches to its drawn ring (70 px on an iPad), reads a round 12% dead band, and is square, so the ring's diagonal is full gas with full lock; sideways is eased for a gentle center. `?steer=old` brings back the old stick for [playtests](specs/30-touch-controls.md#drive-log).
+- [Spooky at Richardson Bay](specs/27-cargo-plane.md): the Hercules on the Richardson Bay apron is now the AC-130 gunship, a second Spooky with its howitzer and gunner's seat, keeping the ramp, the hold, jumping and Jo's cargo drops; the plain cargo C-130 model is gone.
 
 ## In progress
 

@@ -57,7 +57,6 @@ export const closerFit: Record<string, Fit> = {
   plane: { outline: [0.63, 0.9, 0.5], glass: [0.87, 0.78, null], black: null },
   cub: { outline: [0.61, 0.88, 0.59], glass: [0.92, 0.67, null], black: [null, 0.37, null] },
   beaver: { outline: [0.74, 0.76, 0.67], glass: [0.84, 0.45, null], black: [0.65, null, null] },
-  cargo: { outline: [0.75, 0.93, 0.65], glass: [0.55, 0.55, null], black: null },
   // Dark grey: its shaded underside reads as black on the sheet.
   spooky: { outline: [0.71, 0.84, 0.6], glass: [0.33, 0.48, null], black: null },
   f16: { outline: [0.72, 0.88, 0.75], glass: [0.84, 0.82, null], black: [0.42, null, null] },

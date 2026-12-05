@@ -164,11 +164,6 @@
     "total": 1286,
     "passes": 5
   },
-  "cargo": {
-    "body": 782,
-    "total": 2054,
-    "passes": 15
-  },
   "spooky": {
     "body": 782,
     "total": 2158,

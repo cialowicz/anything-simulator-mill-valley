@@ -145,7 +145,7 @@ describe('riding along in another player’s vehicle', () => {
     expect(cessna.game.walker.y).toBeGreaterThan(290);
     expect(cessna.game.walker.fall!.vz).toBeCloseTo(-50, 0);
 
-    const herc = setup('cargo');
+    const herc = setup('spooky');
     stand(herc.game, door(herc.ride, 5));
     herc.game.interact();
     expect(herc.game.passenger?.seat).toBeGreaterThanOrEqual(2);
@@ -155,7 +155,7 @@ describe('riding along in another player’s vehicle', () => {
     expect(herc.game.mode).toBe('foot');
     expect(herc.game.walker.fall).not.toBeNull();
     // Out the back, behind the hold.
-    expect(herc.game.walker.z).toBeGreaterThan(herc.ride.position.z + specs.cargo.hold!.back);
+    expect(herc.game.walker.z).toBeGreaterThan(herc.ride.position.z + specs.spooky.hold!.back);
   });
 
   it('puts you out where your seat was when the ride ends', () => {
