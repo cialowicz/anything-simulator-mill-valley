@@ -27,6 +27,7 @@ import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
 import type { Leader, PoliceForce } from './police';
 import type { Offense, Wanted } from './wanted';
+import { strikeRules } from './strike-force';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
@@ -367,7 +368,12 @@ export interface VehicleEntry {
   reload?: number;
   /** A gunship's rocket pods: seconds to the next rocket, and which pod it comes from. */
   pods?: { next: number; side: number };
+  /** Flown by the game directly, not by its physics: the military's aircraft at five stars (specs/32-wanted.md#five-stars-the-military). */
+  flown?: boolean;
 }
+
+/** The military's rockets and shells burst passing this close to you, m. */
+const policeFuse = 2.5;
 
 /** A rocket (or a shell) in flight. */
 export interface Rocket {
@@ -385,6 +391,8 @@ export interface Rocket {
   missile?: boolean;
   /** A locked Sidewinder's target: where it was last seen, and how it was moving. */
   seek?: { at: V3; velocity: V3; distance: number };
+  /** Fired at you by the military (specs/32-wanted.md#five-stars-the-military): it bursts beside you, spares their own and is no offense of yours. */
+  police?: boolean;
 }
 
 /** What the simulation needs from a car about to be taken. */
@@ -3857,7 +3865,7 @@ export class Simulation {
    * Everything shootable near (x, z): townspeople, dogs, NPC cars, animals and (unless `fleet`
    * is false) your parked vehicles.
    */
-  private targetsNear(x: number, z: number, range: number, fleet = true): Target[] {
+  private targetsNear(x: number, z: number, range: number, fleet = true, innocent = false): Target[] {
     const out = [
       ...(this.npcs?.targets?.(x, z, range) ?? []),
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
@@ -3900,7 +3908,8 @@ export class Simulation {
             },
           };
       }
-    // Hitting the police, or a person, is an offense if a cop sees it.
+    // Hitting the police, or a person, is an offense if a cop sees it: not when it's the military's fire.
+    if (innocent) return out;
     return out.map((t) =>
       t.police || t.kind === 'person'
         ? {
@@ -4561,9 +4570,15 @@ export class Simulation {
       const speed = r.velocity.length();
       const step = speed * dt;
       const dir = r.velocity.scale(1 / speed);
-      const hit = this.raycast(r.position, dir, step);
+      let hit = this.raycast(r.position, dir, step);
+      // The military's: through their own, and bursting as it passes you.
+      if (r.police) {
+        if (hit?.target?.police && hit.target.kind === 'vehicle') hit = null;
+        const near = this.policeFuse(r.position, dir, step);
+        if (near !== null && (!hit || near < hit.point.sub(r.position).length())) hit = { point: r.position.addScaled(dir, near) };
+      }
       if (hit || r.travelled + step >= (r.range ?? stats.range)) {
-        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power, r.shell, r.gunship);
+        this.burst(hit ? hit.point : r.position.addScaled(dir, step), r.power, r.shell, r.gunship, r.police);
         this.rockets.splice(this.rockets.indexOf(r), 1);
         continue;
       }
@@ -4573,9 +4588,29 @@ export class Simulation {
   }
 
   /** A rocket's burst: damage falling off to nothing at the blast radius, shoving things away. */
-  private burst(point: V3, power?: BlastPower, shell?: boolean, gunship?: boolean) {
+  private burst(point: V3, power?: BlastPower, shell?: boolean, gunship?: boolean, police?: boolean) {
     const { damage, radius } = mountStats.rockets;
-    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true, shell, gunship });
+    this.blast(point, power ?? { damage, radius: radius!, shove: 6 }, { rocket: true, shell, gunship, police });
+  }
+
+  /** How far along a step (from `from`, `step` m along `dir`) the military's rocket or shell passes within its fuse of you, or null. */
+  private policeFuse(from: V3, dir: V3, step: number) {
+    const c = this.current;
+    const me = c && this.mode === c.id ? c.physics.body.position : new V3(this.walker.x, this.walker.y + 1, this.walker.z);
+    const t = clamp(me.sub(from).dot(dir), 0, step);
+    return from.addScaled(dir, t).sub(me).length() < policeFuse ? t : null;
+  }
+
+  /**
+   * A round from the military's guns that hits you (specs/32-wanted.md#five-stars-the-military):
+   * `foot` damage on foot; in a vehicle, `wear` to it and a share of that to you. Hits a moment
+   * apart hurt no more than the worst of them.
+   */
+  policeRound(foot: number, wear: number, at: V3, dir: V3) {
+    const c = this.current;
+    if (!c || this.mode !== c.id) return this.hurt(foot);
+    this.shootVehicle(c, wear / 0.3, at, { x: dir.x, z: dir.z });
+    this.hurt(wear * strikeRules.cabin);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -4677,18 +4712,23 @@ export class Simulation {
    * nothing at the edge. `source` is the vehicle that blew up (spared), `spare` leaves you out
    * (thrown out and hurt already), and `remote` skips the NPCs the server has blasted itself.
    */
-  blast(point: V3, power: BlastPower, o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; gunship?: boolean; weapon?: HitWeapon } = {}) {
-    let targets = this.targetsNear(point.x, point.z, power.radius + 8, false);
+  blast(
+    point: V3,
+    power: BlastPower,
+    o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; gunship?: boolean; weapon?: HitWeapon; police?: boolean } = {},
+  ) {
+    let targets = this.targetsNear(point.x, point.z, power.radius + 8, false, o.police);
     if (o.gunship) targets = targets.map((t) => (t.ref?.on === 'dino' ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
     blastTargets(targets, point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
     // Other players' police it caught: their devices take the blast, and it's attacking the police.
-    if (!o.remote && this.escorts?.blast(point, power)) this.offense('police');
+    if (!o.remote && !o.police && this.escorts?.blast(point, power)) this.offense('police');
     // Parked cars still drawn as scenery that it reaches become real, to be worn and shoved below.
     if (!o.remote)
       for (const s of this.parkedScenery(point.x, point.z, power.radius + 4))
         if (this.parkedBody(s).some((c) => falloff(blastDistance(c, point), power.radius) > 0)) this.wakeParked(s);
     for (const e of this.vehicles) {
-      if (e === o.source || this.riding(e)) continue;
+      // The military's fire spares their own.
+      if (e === o.source || this.riding(e) || (o.police && e.pursuer)) continue;
       const pos = e.physics.body.position;
       if (Math.hypot(pos.x - point.x, pos.z - point.z) > power.radius + 10) continue;
       const d = Math.min(...e.physics.footprint().map((c) => blastDistance(c, point)));
@@ -4696,7 +4736,8 @@ export class Simulation {
       if (f <= 0) continue;
       const points = power.damage * f;
       this.wear(e, points);
-      if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, true);
+      // The military's blasts, like their rounds, hurt no more than the worst of several at once.
+      if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, !o.police);
       // Away and up, less for heavy vehicles: wrecks too.
       const p = e.physics;
       const away = new V3(pos.x - point.x, 0, pos.z - point.z);
@@ -4720,7 +4761,7 @@ export class Simulation {
         const dir = away.length() > 0.01 ? away.normalize() : new V3(0, 0, 1);
         this.tumble(dir.scale(power.shove * f).add(new V3(0, power.shove * f * 0.6, 0)), 'flop');
       }
-      if (damage > 0) this.hurt(damage, true);
+      if (damage > 0) this.hurt(damage, !o.police);
     }
     // A shockwave is dust, not fire.
     if (!o.dust) this.blasts.push({ at: point, time: this.time, big: power === blastRules.vehicle || undefined, shell: o.shell || undefined, remote: o.remote || undefined });
@@ -5220,7 +5261,7 @@ export class Simulation {
     for (let i = 0; i < substeps; i++) {
       this.moveAir();
       if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
-      for (const e of this.vehicles) if (!this.riding(e)) e.physics.step(h, this.world);
+      for (const e of this.vehicles) if (!this.riding(e) && !e.flown) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.feel(c.physics);
       this.collideVehicles();
       // The strongest hit on each vehicle this frame, for damage: cars, aircraft and boats alike.

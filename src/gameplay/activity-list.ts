@@ -13,6 +13,7 @@ import type { Layout } from './fleet';
 import { missionOrder } from './missions';
 import { actOneMissions, actOneOver, actTwoMissions, actTwoSteps, characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
+import { strikeRules } from './strike-force';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
 
@@ -365,6 +366,14 @@ export function activityList({ world, layout, activities, story, objective, plan
         const n = story.progress.found.length;
         return `${n} of ${story.map.discoveries.length} · gold paint ${n >= storyRules.rewardEvery ? 'earned' : `at ${storyRules.rewardEvery}`}`;
       },
+      button: () => null,
+      go: () => null,
+    },
+    // Five stars (specs/32-wanted.md#five-stars-the-military): it comes to you, so no button.
+    {
+      id: 'military',
+      name: 'Hold off the military ★★★★★',
+      status: () => `${strikeRules.takedowns} police takedowns in one chase, then ${strikeRules.holdOut / 60} minutes`,
       button: () => null,
       go: () => null,
     },
