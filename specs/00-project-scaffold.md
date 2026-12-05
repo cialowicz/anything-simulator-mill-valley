@@ -29,6 +29,10 @@ On Linux, Chromium runs as the full browser in its new headless mode (`channel: 
 
 On these software renderers, the map takes several seconds to load before Play is enabled. Tests wait for Play through the shared `waitForPlay` helper, which allows 30 s rather than Playwright's 5 s default.
 
+Playwright loads the browser-test files, and any game module they import, with Node's own module loader rather than Vite. Node 24 refuses a JSON module imported without `with { type: 'json' }`, and one such import anywhere below a test file stops the whole file loading, failing every shard before a test runs. So every JSON import in `src/` carries the attribute, which a unit test checks.
+
+Dependabot proposes updates monthly: npm minor and patch bumps as one grouped pull request, each major bump on its own, and GitHub Actions bumps grouped. Pull requests run the same **Build and test** jobs, without the deploy. Two updates are held back in `.github/dependabot.yml`: TypeScript 7, which typescript-eslint 8 doesn't accept yet, and Playwright past 1.60, whose newer Firefox loses its WebGL 2 context on CI's llvmpipe (no WebGL 2, crashed pages, no game after a reload), on a different shard each run.
+
 ## Playing on the web
 
 The game is at <https://cialowicz.github.io/anything-simulator-mill-valley/>, linked from the top of the README. GitHub Pages serves the built `dist/` as static files, so there is no server of our own.

@@ -4,7 +4,7 @@
 // sound's own length (and, for a loop, how much of its own end it was given in front, so its
 // seam sits in sound, not silence), and the game measures the delay once, on a short chirp
 // encoded the same way, and cuts every sound out of what it decodes.
-import manifest from './encoded.json';
+import manifest from './encoded.json' with { type: 'json' };
 import { calibrationSamples } from './chirp';
 
 export { calibrationFile, calibrationSamples } from './chirp';

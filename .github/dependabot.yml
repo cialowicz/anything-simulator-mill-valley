@@ -11,6 +11,16 @@ updates:
       # so a breaking change (playcanvas, vite, typescript) is reviewed on its own.
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8.x accepts typescript <6.1, so a TypeScript 7 bump can't even
+      # install. Drop this once typescript-eslint supports 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Playwright 1.65's Firefox loses its WebGL 2 context on CI's llvmpipe: "no WebGL 2",
+      # crashed pages, and no game after a reload, on different shards each time. Upgrade
+      # Playwright by hand once that's understood; patch releases of 1.60 still come through.
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # Actions used by .github/workflows/build.yml.
   - package-ecosystem: github-actions
