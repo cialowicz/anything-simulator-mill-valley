@@ -1,6 +1,6 @@
 // Rain makes the ground slippery: see specs/04-driving-physics.md (Wet ground).
 import { describe, expect, it } from 'vitest';
-import { Car, type CarControls } from '../../src/physics/car';
+import { Car, ratingAt, type CarControls } from '../../src/physics/car';
 import { lateralCurve } from '../../src/physics/vehicle';
 import { flatWorld, grip, gripOn, rollingDrag, rollingDragOn, surfaceLabel, wetGrip, wetRollingDrag, type Ground, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
@@ -114,7 +114,8 @@ describe('driving in the wet', () => {
     };
     const dry = turnIn(0),
       wet = turnIn(1);
-    expect(wet.slip).toBeGreaterThan(dry.slip + 1.5 * (Math.PI / 180));
+    // 1.5° before the wheel turned in quicker at speed (2026-12-05) and the dry turn-in slid a little further.
+    expect(wet.slip).toBeGreaterThan(dry.slip + 1.25 * (Math.PI / 180));
     expect(wet.straight).toBeLessThan(2);
   });
 
@@ -173,8 +174,9 @@ describe('driving in the wet', () => {
         n++;
       }
     }
+    // The wet ground, not the grip at speed, sets the limit: at least 75% of the plain rating.
     expect(g / n).toBeGreaterThan(0.75 * spec.cornering);
-    expect(g / n).toBeLessThan(spec.cornering + 0.03);
+    expect(g / n).toBeLessThan(ratingAt(spec, 18) + 0.03);
     expect(skid).toBeLessThan(0.1);
   });
 

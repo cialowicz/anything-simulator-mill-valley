@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Car, powerSlides, reverse, type CarControls } from '../../src/physics/car';
+import { Car, powerSlides, ratingAt, reverse, speedGrip, type CarControls } from '../../src/physics/car';
 import { flatWorld, grip as surfaceGrip, type PhysicsWorld, type Surface } from '../../src/physics/world';
 import { leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
@@ -296,14 +296,36 @@ describe('cornering ratings', () => {
   });
 
   // A tracked tank steers its tracks, not its wheels (tests/unit/military-vehicles.test.ts).
-  it.each(cars.filter((s) => !s.tracks).map((s) => [s.name, s] as const))('%s corners at its rating at any speed, without skidding', (_, spec) => {
+  it.each(cars.filter((s) => !s.tracks).map((s) => [s.name, s] as const))('%s corners at its rating at that speed, without skidding', (_, spec) => {
     const speeds = (spec.bike ? [6, 12, 20, 30] : [10, 18, 26, 34]).filter((v) => v <= spec.topSpeed * 0.85);
     for (const speed of speeds) {
       const r = skidpad(spec, speed);
-      expect(r.g, `${speed} m/s`).toBeGreaterThan(spec.cornering - 0.07);
-      expect(r.g, `${speed} m/s`).toBeLessThan(spec.cornering + 0.07);
+      expect(r.g, `${speed} m/s`).toBeGreaterThan(ratingAt(spec, speed) - 0.07);
+      expect(r.g, `${speed} m/s`).toBeLessThan(ratingAt(spec, speed) + 0.07);
       expect(r.skid, `${speed} m/s: skidding`).toBeLessThan(0.1);
     }
+  });
+
+  // specs/04-driving-physics.md#grip-at-speed
+  it('grips up to 12% more at speed: the rating to 12 m/s, rising evenly to 30 m/s, never past 85% of the grip', () => {
+    const sedan = specs.sedan as CarSpec;
+    expect(speedGrip).toEqual({ from: 12, to: 30, most: 0.12 });
+    expect(ratingAt(sedan, 0)).toBeCloseTo(sedan.cornering, 6);
+    expect(ratingAt(sedan, 12)).toBeCloseTo(sedan.cornering, 6);
+    expect(ratingAt(sedan, 21)).toBeCloseTo(sedan.cornering * 1.06, 6);
+    expect(ratingAt(sedan, 30)).toBeCloseTo(sedan.cornering * 1.12, 6);
+    expect(ratingAt(sedan, 50)).toBeCloseTo(sedan.cornering * 1.12, 6);
+    expect(ratingAt(sedan, -30)).toBeCloseTo(sedan.cornering * 1.12, 6);
+    for (const s of cars) expect(ratingAt(s, 40), s.name).toBeLessThanOrEqual(0.85 * s.grip + 1e-9);
+    // A tank's steering turns its hull: no grip at speed.
+    expect(ratingAt(specs.tank as CarSpec, 15)).toBe((specs.tank as CarSpec).cornering);
+  });
+
+  it('the sedan turns faster at 30 m/s than at its plain rating', () => {
+    const r = skidpad(specs.sedan as CarSpec, 30);
+    const yaw = ((r.g * gravity) / 30) * (180 / Math.PI);
+    expect(yaw).toBeGreaterThan(18.5);
+    expect(r.skid).toBeLessThan(0.1);
   });
 
   it('turns the front wheels 10% further at full lock than first tuned: the sedan 34.7°, the BMX 37.8°', () => {
@@ -335,9 +357,9 @@ describe('cornering ratings', () => {
     const slow = settle(3, 0, 1),
       fast = settle(30, 0, 1);
     expect(slow).toBeLessThan(0.18);
-    // 0.45 s before steering was made 10% quicker (2026-12-04).
-    expect(fast).toBeGreaterThan(0.37);
-    expect(fast).toBeLessThan(0.43);
+    // 0.45 s before steering was made 10% quicker (2026-12-04), 0.41 s before it was quickened at speed (2026-12-05).
+    expect(fast).toBeGreaterThan(0.29);
+    expect(fast).toBeLessThan(0.36);
     expect(settle(30, 1, 0)).toBeLessThan(fast * 0.8);
   });
 });

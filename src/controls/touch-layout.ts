@@ -34,24 +34,43 @@ export function steerEase(x: number) {
 }
 
 /**
+ * In a car, truck or bike the easing straightens out with speed (m/s): as `steerEase` up to
+ * 10 m/s, 0.7 x + 0.3 x³ by 30, so half way is 0.39 on the highway rather than 0.275
+ * (specs/30-touch-controls.md#how-far-you-push).
+ */
+export function steerEaseAt(x: number, speed: number) {
+  const linear = 0.4 + 0.3 * Math.min(1, Math.max(0, (Math.abs(speed) - 10) / 20));
+  return Math.sign(x) * (linear * Math.abs(x) + (1 - linear) * Math.abs(x) ** 3) || 0;
+}
+
+/** The stick's push: x eased sideways, y forward, and `side` the sideways push before easing, for a car to ease by its speed. */
+export interface StickPush {
+  x: number;
+  y: number;
+  side?: number;
+}
+
+/**
  * How far the stick is pushed (specs/30-touch-controls.md#how-far-you-push): x from -1 (full
  * left) to 1 (full right), y from -1 (full back) to 1 (full forward). Screen y grows downward.
  * Past a round dead band the push grows evenly to the ring, stretched out to the square so the
  * ring's diagonal is full both ways, and eased sideways. The old stick read each way separately.
  */
-export function stickPush(dx: number, dy: number, radius = touchRules.radius, scheme: StickScheme = 'new') {
+export function stickPush(dx: number, dy: number, radius = touchRules.radius, scheme: StickScheme = 'new'): StickPush {
   if (scheme === 'old') {
     const one = (d: number) => Math.sign(d) * Math.max(0, (Math.min(1, Math.abs(d) / radius) - touchRules.band) / (1 - touchRules.band));
-    return { x: one(dx), y: 0 - one(dy) };
+    const x = one(dx);
+    return { x, y: 0 - one(dy), side: x };
   }
   const length = Math.hypot(dx, dy);
   const size = Math.min(1, Math.max(0, (length / radius - touchRules.dead) / (1 - touchRules.dead)));
-  if (size <= 0) return { x: 0, y: 0 };
+  if (size <= 0) return { x: 0, y: 0, side: 0 };
   const ux = dx / length,
     uy = -dy / length;
   const square = size / Math.max(Math.abs(ux), Math.abs(uy));
   const clamp1 = (v: number) => Math.min(1, Math.max(-1, v));
-  return { x: steerEase(clamp1(ux * square)), y: clamp1(uy * square) || 0 };
+  const side = clamp1(ux * square) || 0;
+  return { x: steerEase(side), y: clamp1(uy * square) || 0, side };
 }
 
 /** Where the stick centers for a thumb landing at (x, y): there, but with its ring wholly on the screen. */

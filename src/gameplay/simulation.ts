@@ -3,6 +3,7 @@
 // Physics lives in src/physics; this file decides what the player's keys and mouse do and
 // keeps score.
 import { stormRules } from './storm';
+import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { island } from '../world/mesozoic';
 import type { Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -786,7 +787,7 @@ export class Simulation {
    * (see stickPush in src/controls/touch-layout.ts). Aircraft steer, yaw and sidestep by how far
    * it's pushed rather than all or nothing (specs/30-touch-controls.md#how-far-you-push).
    */
-  stick: { x: number; y: number } | null = null;
+  stick: StickPush | null = null;
   /** The old stick (?steer=old) steers a car as a share of full lock, not of the grip at its speed (specs/30-touch-controls.md#the-old-stick). */
   stickScheme: 'new' | 'old' = 'new';
   /** Playing by touch: on the ground an airplane asks the stick for a speed (specs/05-flight.md#taxiing-by-touch). */
@@ -5565,7 +5566,10 @@ export class Simulation {
         if (forward > 0.8) brake = -gas;
         else throttle = gas;
       }
-      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: this.sideways(keys), handbrake: keys.has('Space'), byStick: this.stick !== null && this.stickScheme === 'new' };
+      // By the stick the sideways push is eased less the faster the car goes (specs/30-touch-controls.md#how-far-you-push).
+      const byStick = this.stick !== null && this.stickScheme === 'new';
+      const side = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) || axis(keys, 'KeyD', 'KeyA') : this.sideways(keys);
+      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: side, handbrake: keys.has('Space'), byStick };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;
