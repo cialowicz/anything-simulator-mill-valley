@@ -183,11 +183,12 @@ export class Car extends Vehicle {
 
   protected applyForces(dt: number, world: PhysicsWorld) {
     const { spec, controls, body } = this;
-    // The keys turn the wheel in over about 0.13 s when slow, easing to 0.5 s at 30 m/s (a bike
-    // 0.15 s to 0.55 s), so a tap at speed is a small correction; it comes back to center in 60%
-    // of that.
+    // The keys turn the wheel in over about 0.12 s when slow, easing to 0.45 s at 30 m/s (a bike
+    // 0.14 s to 0.5 s), so a tap at speed is a small correction; it comes back to center in 60%
+    // of that. `quick` makes every vehicle's steering 10% more responsive than it first was.
     const speed = Math.abs(this.speed);
-    const turnIn = spec.bike ? 0.15 + 0.4 * clamp(speed / 30, 0, 1) : 0.13 + 0.37 * clamp(speed / 30, 0, 1);
+    const quick = 1.1;
+    const turnIn = (spec.bike ? 0.15 + 0.4 * clamp(speed / 30, 0, 1) : 0.13 + 0.37 * clamp(speed / 30, 0, 1)) / quick;
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     const before = Math.abs(this.steerInput);
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
@@ -237,7 +238,7 @@ export class Car extends Vehicle {
       const over = Math.abs(yaw) - most;
       if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
     }
-    this.steerAngle = approach(this.steerAngle, target, (spec.bike ? 6 : 7) * dt);
+    this.steerAngle = approach(this.steerAngle, target, (spec.bike ? 6 : 7) * quick * dt);
     // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
     // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
     const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / this.wheels[0].peakSlip) * assist) : 0;

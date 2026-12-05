@@ -263,10 +263,10 @@ function skidpad(spec: CarSpec, speed: number, surface: Surface = 'pavement') {
 }
 
 describe('cornering ratings', () => {
-  it('rates each vehicle in g: the sports car 1.0, the hot hatch 0.95, the SUV 0.8, all within their tires’ grip', () => {
-    expect(specs.sport.cornering).toBe(1);
-    expect(specs.hatchback.cornering).toBe(0.95);
-    expect(specs.suv.cornering).toBe(0.8);
+  it('rates each vehicle in g: the sports car 1.06, the hot hatch 1.0, the SUV 0.85, all within their tires’ grip', () => {
+    expect(specs.sport.cornering).toBe(1.06);
+    expect(specs.hatchback.cornering).toBe(1);
+    expect(specs.suv.cornering).toBe(0.85);
     for (const s of cars) expect(s.cornering, s.name).toBeLessThan(s.grip * 0.95);
   });
 
@@ -279,6 +279,18 @@ describe('cornering ratings', () => {
       expect(r.g, `${speed} m/s`).toBeLessThan(spec.cornering + 0.07);
       expect(r.skid, `${speed} m/s: skidding`).toBeLessThan(0.1);
     }
+  });
+
+  it('turns the front wheels 10% further at full lock than first tuned: the sedan 34.7°, the BMX 37.8°', () => {
+    expect(deg(specs.sedan.steer)).toBeCloseTo(34.7, 1);
+    expect(deg(specs.bmx.steer)).toBeCloseTo(37.8, 1);
+    // Parked at full lock and rolling at walking pace, the sedan turns on a circle of about wheelbase / tan(lock).
+    const world = flatWorld();
+    const car = launched(specs.sedan, 2, world);
+    car.steerInput = -1;
+    drive(car, world, 3, { steer: -1, throttle: 0.05 });
+    const radius = Math.abs(car.speed / car.body.angular.y);
+    expect(radius).toBeLessThan((specs.sedan.wheelbase / Math.tan(0.55)) * 0.95);
   });
 
   it('turns the wheel in quickly at low speed and gently at speed, and lets it back quicker', () => {
@@ -297,9 +309,10 @@ describe('cornering ratings', () => {
     };
     const slow = settle(3, 0, 1),
       fast = settle(30, 0, 1);
-    expect(slow).toBeLessThan(0.2);
-    expect(fast).toBeGreaterThan(0.4);
-    expect(fast).toBeLessThan(0.47);
+    expect(slow).toBeLessThan(0.18);
+    // 0.45 s before steering was made 10% quicker (2026-12-04).
+    expect(fast).toBeGreaterThan(0.37);
+    expect(fast).toBeLessThan(0.43);
     expect(settle(30, 1, 0)).toBeLessThan(fast * 0.8);
   });
 });
@@ -395,7 +408,8 @@ describe('staying composed', () => {
         slip = Math.max(slip, Math.abs(Math.atan2(v.dot(car.body.right), Math.max(1, v.dot(car.body.forward)))));
       }
       expect(skid, `${spec.name}: skidding`).toBeGreaterThan(0.2);
-      expect(slip, `${spec.name}: sideways`).toBeGreaterThan(4 * (Math.PI / 180));
+      // 3.5°: the sedan slides 4.0° since full lock widened 10% (2026-12-04).
+      expect(slip, `${spec.name}: sideways`).toBeGreaterThan(3.5 * (Math.PI / 180));
       expect(slip, `${spec.name}: sideways`).toBeLessThan(40 * (Math.PI / 180));
       // Straighten up: it's going where it points again within 2 s.
       car.controls = { ...idle, throttle: 0.3 };
@@ -717,7 +731,8 @@ describe('engine damage', () => {
 describe('bumpy roads', () => {
   const small = ['compact', 'coupe', 'sport', 'maluch'] as const;
   const trucks = ['pickup', 'offroad', 'suv'] as const;
-  function ride(spec: CarSpec, height: (x: number, z: number) => number, speed: number) {
+  /** Six seconds over the ground; `hold` keeps every car at the same speed (as a driver would), rather than at one throttle. */
+  function ride(spec: CarSpec, height: (x: number, z: number) => number, speed: number, hold = false) {
     const world = flatWorld({ height, surface: 'dirt' });
     const car = launched(spec, speed, world);
     let contact = 0,
@@ -726,6 +741,10 @@ describe('bumpy roads', () => {
       n = 0;
     car.controls = { ...idle, throttle: 0.45 };
     for (let t = 0; t < 6; t += dt) {
+      if (hold) {
+        const v = car.body.velocity.dot(car.body.forward);
+        car.controls = { ...idle, throttle: Math.max(0, Math.min(1, (speed - v) * 0.5)), brake: v > speed + 1 ? 0.3 : 0 };
+      }
       car.step(dt, world);
       n++;
       const c = car.wheels.filter((w) => w.contact).length;
@@ -748,11 +767,12 @@ describe('bumpy roads', () => {
 
   it('keeps their wheels down over a rutted fire road, with firmer shocks than a car', () => {
     const ruts = (x: number, z: number) => 0.25 * Math.sin(z * 0.55) + 0.12 * Math.sin(z * 1.1 + x * 0.6);
-    const compact = ride(specs.compact as CarSpec, ruts, 14);
+    // Held at the same 14 m/s: at one throttle the cars slow over the ruts and the big engines don't.
+    const compact = ride(specs.compact as CarSpec, ruts, 14, true);
     for (const style of trucks) {
       const spec = specs[style] as CarSpec;
       expect(spec.damping).toBeGreaterThan((specs.compact as CarSpec).damping);
-      expect(ride(spec, ruts, 14).air).toBeLessThan(compact.air);
+      expect(ride(spec, ruts, 14, true).air).toBeLessThan(compact.air);
     }
   });
 });

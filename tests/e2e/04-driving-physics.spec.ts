@@ -60,7 +60,7 @@ test('D turns the wheel in quicker when slow than at speed, and a car holds its 
   await driveFor(page, ['w', 'd'], 100);
   const fast = await input();
   expect(slow).toBeGreaterThan(fast * 1.8);
-  // Held at full steering, coasting, the Maluch settles into a turn near its rating (0.7 g).
+  // Held at full steering, coasting, the Maluch settles into a turn near its rating (0.75 g).
   await roll(15);
   await driveFor(page, ['d'], 2000);
   const g = await page.evaluate(() => {
