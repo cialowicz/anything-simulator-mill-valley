@@ -718,6 +718,8 @@ body.sky-by-host #menu .by-host {
   font-size: 0.9rem;
 }
 .directions select {
+  /* Narrows on a phone held upright rather than running past the menu's edge. */
+  min-width: 0;
   font: inherit;
   font-weight: 500;
   background: #f3ead2;
@@ -776,8 +778,10 @@ button.secondary {
 button.secondary:hover {
   background: #ffffff;
 }
-/* Ending what's running: under Resume, quieter than it (specs/24-activities.md#ending-early). */
-.menu-buttons:has(#end-running:not([hidden])) {
+/* Ending what's running: under Resume, quieter than it (specs/24-activities.md#ending-early).
+   Join game sits under Play too (specs/41-menus.md#next-to-play), leaving the choices beside them room. */
+.menu-buttons:has(#end-running:not([hidden])),
+.menu-buttons:has(#join:not([hidden])) {
   flex-direction: column;
   align-items: stretch;
   gap: 0.5rem;
@@ -1159,7 +1163,9 @@ body.talking #menu {
 .launch-options {
   flex: 1 1 220px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* Never narrower than the toggles: without the room they'd be cut off, so the choices drop
+     under Play instead. The lists (width: 100%) give way and ask for none of it. */
+  grid-template-columns: auto minmax(min-content, 1fr);
   align-items: center;
   gap: 0.4rem 0.7rem;
   font-size: 0.85rem;
@@ -1172,7 +1178,7 @@ body.talking #menu {
 .launch-options select {
   font: inherit;
   font-weight: 500;
-  max-width: 100%;
+  width: 100%;
   background: #f3ead2;
   color: #1b2b20;
   border: 0;

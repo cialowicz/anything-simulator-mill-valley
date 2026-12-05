@@ -70,6 +70,23 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
       expect(word.height).toBeCloseTo(layout.words[0].height, 0);
     }
     expect(Math.abs(layout.overhang)).toBeLessThan(1);
+    // On a wide, short screen with Join game shown (served from the Mac), Join sits under Play and
+    // every choice on both toggles shows in full, none cut off at the end.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 2560, height: 900 });
+    const wide = await page.evaluate(() => {
+      const join = document.getElementById('join')!;
+      const wasHidden = join.hidden;
+      join.hidden = false;
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const cut = [...document.querySelectorAll<HTMLElement>('.season-toggle')].map((t) => t.scrollWidth - t.clientWidth);
+      const result = { cut, joinTop: box('#join').top, playBottom: box('#play').bottom };
+      join.hidden = wasHidden;
+      return result;
+    });
+    await page.setViewportSize(viewport);
+    expect(wide.cut).toEqual([0, 0]);
+    expect(wide.joinTop).toBeGreaterThanOrEqual(wide.playBottom);
     // Start at and Directions list the places in their groups.
     const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military'];
     for (const list of ['Start at', 'Directions'])
