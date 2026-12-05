@@ -314,6 +314,8 @@ test.describe('how far the stick is pushed', () => {
   test('a car steers and takes gas only as far as the stick is pushed', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off');
     await waitForPlay(page);
+    // Without ?drivelog, nothing is recorded or offered.
+    await expect(page.locator('#save-drive-log')).toHaveCount(0);
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
@@ -331,6 +333,44 @@ test.describe('how far the stick is pushed', () => {
     await page.mouse.up();
     // Let go: the keys and the push are gone.
     await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBe(0);
+  });
+
+  // specs/30-touch-controls.md#drive-log
+  test('with ?drivelog, the drive is recorded, finger and all, and the pause menu saves it', async ({ page }) => {
+    await page.goto('/?quality=low&input=touch&traffic=off&drivelog');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
+    await boardByTouch(page, yours);
+    const { cx, cy } = await stickCenter(page);
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 18, cy - 30, { steps: 4 });
+    type Logged = { fx?: number; fy?: number; py?: number; gas: number; v: string };
+    const fingered = () =>
+      page.evaluate(() => {
+        const { driveLog } = (window as unknown as { simulator: { driveLog: { log: { samples: Logged[] } } } }).simulator;
+        return driveLog.log.samples.filter((s) => s.fx !== undefined);
+      });
+    await expect.poll(async () => (await fingered()).length, { timeout: 30_000 }).toBeGreaterThan(10);
+    const last = (await fingered()).at(-1)!;
+    expect(last.v).toBe(yours);
+    expect(last.fx).toBeCloseTo(18, 0);
+    expect(last.fy).toBeCloseTo(-30, 0);
+    expect(last.py).toBeGreaterThan(0);
+    expect(last.gas).toBeCloseTo(last.py!, 2);
+    await page.mouse.up();
+
+    await page.getByRole('button', { name: 'Pause' }).click();
+    const save = page.getByRole('button', { name: /Save drive log \(0 runs\)/ });
+    await expect(save).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+    expect(download.suggestedFilename()).toMatch(/^drive-log-.*\.json$/);
+    const file = JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8'));
+    expect(file.kind).toBe('drive-log');
+    expect(file.stick.reach).toBeGreaterThan(0);
+    expect(file.samples.some((s: Logged) => s.fx !== undefined)).toBe(true);
   });
 
   test('an airplane taxis at the speed the stick asks for, steers gently, and stops when let go', async ({ page }) => {

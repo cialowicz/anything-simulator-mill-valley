@@ -81,6 +81,43 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 
 Before this, any sideways push past 22.5° from straight up or down was full lock, full rudder or full steering, and any push forward was full gas. A slight drift on a straight road meant swerving, and pulling out of a parking spot meant a lurch.
 
+## Drive log
+
+A tool for playtesting the driving controls, by touch or on the keys: `?drivelog` in the address records how you drive, and the pause menu saves it as a file. Without it nothing is recorded and nothing changes.
+
+**What it records.** While you drive a car, truck or bike (not a boat or aircraft), 30 times a second of game time:
+
+| Field | What |
+| --- | --- |
+| `t` | Game seconds since the page loaded |
+| `v` | The vehicle's id |
+| `touch` | Driving by touch (else the keys) |
+| `fx`, `fy` | Where the finger on the stick is from its middle, px (right and down positive), or none |
+| `px`, `py` | The stick's push, each way -1…1, as the car reads it ([how far you push](#how-far-you-push)), or none |
+| `keys` | The driving keys held: `W`, `A`, `S`, `D`, `R` for Shift (run), `H` for Space (handbrake) |
+| `steer`, `gas`, `brake` | What the car is asked for: steering -1…1, gas -1…1 (negative is reverse), brake 0…1 |
+| `wheel` | The steering as the car eases it in and out, -1…1 |
+| `speed` | m/s, negative backing up |
+| `x`, `z`, `yaw` | Where the car is and which way it points |
+| `g` | How hard it's turning: its sideways acceleration, as a share of its cornering rating |
+| `trial`, `clock`, `gate` | In a time trial, its id, its clock and the next gate's index |
+
+It keeps the newest 20 minutes.
+
+**Runs.** Each [time trial](24-activities.md#time-trials) driven while recording is a run, from the end of the countdown until it's finished or abandoned. A run records whether it finished, its time, the gates passed, and these measures:
+
+| Measure | What |
+| --- | --- |
+| `time` | The finish time, s, or none if abandoned |
+| `offRoad` | Seconds with the car's middle farther from the route's center line than the road's half-width |
+| `meanOffset`, `maxOffset` | How far from the center line, on average and at most, m |
+| `atRim` | Seconds with the finger at or past the stick's reach (touch only) |
+| `fullBoth` | Seconds asking for at least 95% steering one way and 95% gas at once |
+| `gripLimited` | Seconds turning at 90% of the cornering rating or more |
+| `reversals` | Steering reversals a minute: the eased steering changing direction by at least 0.02 (about 1° at the front wheels), the standard measure of how hard a driver works to hold a line |
+
+**Saving.** With `?drivelog` the pause menu has a **Save drive log** button (with the number of runs). It saves `drive-log-<date>.json`: the device's screen size and pixel ratio, the stick's reach and dead band, every sample, and each run with its trial's route (the center line and half-widths) and its measures. On an iPad, Safari asks to download it, and it goes to Files.
+
 ## Phones
 
 Phones get a smaller version of the same controls, so the panels leave more of the view. A phone here is a screen up to 520 px wide held upright, or up to 500 px tall held sideways. iPads and wider screens don't change.
