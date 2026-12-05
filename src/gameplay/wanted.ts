@@ -39,7 +39,7 @@ export const wantedRules = {
    * Seconds an offense during a chase brings the next rise nearer: ramming or hitting the
    * police, hurting someone, taking another car. At most one every `heatGap` s.
    */
-  heat: { police: 15, person: 10, carjacking: 10 } satisfies Record<'carjacking' | 'person' | 'police', number>,
+  heat: { police: 15, person: 10, carjacking: 10, wreck: 10 } satisfies Record<Exclude<Offense, 'takedown'>, number>,
   heatGap: 3,
   /**
    * How hard they look, by the stars (★ first): unseen `escape` s and you've lost them. They
@@ -101,10 +101,37 @@ export const wantedRules = {
   direct: 60,
   /** Seconds between plans of a cruiser's route. */
   replan: 3,
+  /**
+   * Trouble no cop sees adds up to a call (specs/32-wanted.md#someone-calls-the-police):
+   * `points` for each kind, at most one of a kind every `gap` s, each counting for `lasts` s. At
+   * `call`, someone calls: `first` cruisers come (one more for each further call, at most
+   * `most`) from `spawn` m off, at no more than `pace` m/s. Within `there` m of the spot, they
+   * look around it, out along their lines to `reach` m at `look` m/s, then round. They give up
+   * `give` s after the last call.
+   */
+  calls: {
+    points: { person: 1, carjacking: 1, wreck: 2 } satisfies Record<Exclude<Offense, 'police' | 'takedown'>, number>,
+    gap: 2,
+    lasts: 60,
+    call: 2,
+    first: 2,
+    most: 4,
+    spawn: [250, 400] as const,
+    pace: 10,
+    there: 40,
+    reach: 120,
+    look: 6,
+    /** Each one's line out from the spot, radians off the way you faced: ahead, behind, to either side. */
+    fan: [0, Math.PI, Math.PI / 2, -Math.PI / 2],
+    give: 120,
+  },
 };
 
-/** `takedown`: an officer knocked out or a police car wrecked, which the police always know of. */
-export type Offense = 'carjacking' | 'person' | 'police' | 'takedown';
+/**
+ * `takedown`: an officer knocked out or a police car wrecked, which the police always know of.
+ * `wreck`: a car of the town's (in traffic, parked, or taken from traffic) wrecked or set alight.
+ */
+export type Offense = 'carjacking' | 'person' | 'police' | 'takedown' | 'wreck';
 export type WantedState = 'clear' | 'pullover' | 'chase' | 'jail';
 
 /** What the police need to know about the roads. */
@@ -144,6 +171,8 @@ interface Cop {
 
 const carKinds = new Set([Kind.Motorway, Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential, Kind.Link]);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Burnt out, burning, or worn to nothing. */
+const wrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
 /** The car roads of a road network, hashed for quick lookups. */
@@ -456,9 +485,29 @@ export class Wanted {
   /** Military aircraft flying off after they pulled out. */
   private outbound: StrikeForce[] = [];
 
-  /** Every vehicle of this chase still about: chasing, in the roadblock, leaving, or in the air (others see them all until they go). */
+  /** Trouble no cop has seen, toward a call: its points, and seconds before each stops counting (specs/32-wanted.md#someone-calls-the-police). */
+  private troubles: { points: number; left: number }[] = [];
+  get trouble() {
+    return this.troubles.reduce((n, t) => n + t.points, 0);
+  }
+  /** Seconds before each kind of trouble counts again. */
+  private troubleWait: Partial<Record<Offense, number>> = {};
+  /**
+   * Where the police were called to look around: the spot, the way you faced there, seconds
+   * left before they give up, and seconds since one got there (0 until then).
+   */
+  call: { x: number; z: number; yaw: number; left: number; looking: number } | null = null;
+  /** Cruisers called to look around, quietly. */
+  responders: VehicleEntry[] = [];
+
+  /** Every police vehicle still about: chasing, in the roadblock, called to look, leaving, or in the air (others see them all until they go). */
   cruisers(): VehicleEntry[] {
-    return [...this.pursuers, ...this.roadblock, ...this.leaving, ...(this.strike?.air ?? []), ...this.outbound.flatMap((s) => s.air)];
+    return [...this.pursuers, ...this.roadblock, ...this.responders, ...this.leaving, ...(this.strike?.air ?? []), ...this.outbound.flatMap((s) => s.air)];
+  }
+
+  /** The cruisers the game is driving now: chasing, or called to look around. */
+  driving(): VehicleEntry[] {
+    return [...this.pursuers, ...this.responders];
   }
   private drivers = new Map<VehicleEntry, Driver>();
   /** Seconds into the chase that a cop has seen you, and the heat of what you did meanwhile. */
@@ -539,7 +588,16 @@ export class Wanted {
       const p = e.physics.body.position;
       out.push({ x: p.x, y: p.y + 0.6, z: p.z, range: wantedRules.chaseSight, cruiser: true });
     }
+    out.push(...this.responderCops());
     return out;
+  }
+
+  /** The cruisers called to look around, as cops who might see you. */
+  private responderCops(): Cop[] {
+    return this.responders.map((e) => {
+      const p = e.physics.body.position;
+      return { x: p.x, y: p.y + 0.6, z: p.z, range: wantedRules.sight, cruiser: true };
+    });
   }
 
   /** In an airplane in the air, or on foot borne up by a jet pack, a hero's power or a parachute. */
@@ -551,13 +609,13 @@ export class Wanted {
   }
 
   /** The nearest cop who can see you now, if any: none farther than `reach` m. */
-  private witness(sim: Simulation, reach = Infinity): Cop | null {
+  private witness(sim: Simulation, reach = Infinity, cops = this.cops(sim)): Cop | null {
     if (this.flying(sim)) return null;
     const me = sim.active;
     const eye = { x: me.x, y: me.y + 1, z: me.z };
     let best: Cop | null = null,
       bestD = Infinity;
-    for (const c of this.cops(sim)) {
+    for (const c of cops) {
       const d = Math.hypot(c.x - me.x, c.z - me.z);
       if (d > c.range || d > reach || d >= bestD || !sim.canSee(c, eye, 2)) continue;
       best = c;
@@ -581,9 +639,110 @@ export class Wanted {
       this.heatWait = wantedRules.heatGap;
       return;
     }
-    if (this.state === 'jail' || this.flying(sim)) return;
-    if (!police && !this.witness(sim)) return;
+    if (this.state === 'jail') return;
+    // Unseen (in the air, nobody can see you), it adds up toward someone calling the police.
+    if (!police && (this.flying(sim) || !this.witness(sim))) return this.complain(offense, sim);
+    if (this.flying(sim)) return;
     this.startChase(sim, offense);
+  }
+
+  /** Trouble nobody from the police saw: enough of it, and someone calls them (specs/32-wanted.md#someone-calls-the-police). */
+  private complain(offense: Offense, sim: Simulation) {
+    if (offense === 'police' || offense === 'takedown' || (this.troubleWait[offense] ?? 0) > 0) return;
+    const R = wantedRules.calls;
+    this.troubleWait[offense] = R.gap;
+    this.troubles.push({ points: R.points[offense], left: R.lasts });
+    if (this.trouble < R.call) return;
+    this.troubles = [];
+    this.callPolice(sim);
+  }
+
+  /** Someone calls the police to where you are: cruisers come to look around, one more for each further call. */
+  private callPolice(sim: Simulation) {
+    const R = wantedRules.calls;
+    const me = sim.active;
+    const want = this.call ? Math.min(R.most, this.responders.length + 1) : R.first;
+    // The look starts again from here.
+    this.call = { x: me.x, z: me.z, yaw: me.yaw, left: R.give, looking: 0 };
+    while (this.responders.length < want) {
+      const spot = this.spotNear(sim, this.call, R.spawn, this.responders);
+      if (!spot) break;
+      this.add(sim, spot, R.pace, undefined, 'respond');
+    }
+    sim.message('📞 Someone called the police! Get out of sight', 4);
+  }
+
+  /** The police called to look around give up, or are called off: they drive off, and go once you can't see them (or at once). */
+  private endCall(sim: Simulation, now: boolean) {
+    for (const e of this.responders) {
+      this.drivers.delete(e);
+      this.struckCars.delete(e);
+      e.physics.driven = false;
+      if (e.physics instanceof Car) e.physics.controls = { throttle: 0, brake: 1, steer: 0, handbrake: false };
+      if (now) sim.dropVehicle(e);
+      else this.leaving.push(e);
+    }
+    this.responders = [];
+    this.call = null;
+  }
+
+  /** While they're called to look around: they drive there and look, and if one sees you, it's a chase. */
+  private stepCall(dt: number, sim: Simulation, looking: boolean) {
+    const c = this.call;
+    if (!c) return;
+    const R = wantedRules.calls;
+    c.left -= dt;
+    // One burnt out, wrecked or sunk drops out; the rest look on.
+    for (const e of [...this.responders])
+      if (this.gone(sim, e)) {
+        this.responders.splice(this.responders.indexOf(e), 1);
+        this.drivers.delete(e);
+        e.physics.driven = false;
+        if (sim.entry(e.id)) this.leaving.push(e);
+      }
+    if (c.left <= 0) {
+      this.endCall(sim, false);
+      sim.message('The police stopped looking', 3);
+      return;
+    }
+    if (c.looking > 0 || this.responders.some((e) => Math.hypot(e.physics.body.position.x - c.x, e.physics.body.position.z - c.z) <= R.there)) c.looking += dt;
+    this.planned = false;
+    this.responders.forEach((e, i) => this.respond(e, i, dt));
+    if (!looking || !this.responders.length) return;
+    // They see you as any cop does: still in a bush, only from close by.
+    const reach = this.inBush(sim) ? wantedRules.bushSight : Infinity;
+    if (this.witness(sim, reach, this.responderCops())) this.startChase(sim);
+  }
+
+  /** Where cruiser `i` called to look around is headed: the spot, then out along its own line and round. */
+  lookSpot(i: number): Point | null {
+    const c = this.call;
+    if (!c) return null;
+    if (c.looking <= 0) return c;
+    const R = wantedRules.calls;
+    const from = wantedRules.searchFrom;
+    const out = Math.min(R.reach, from + c.looking * R.look);
+    // Once out at its reach, on round the spot at the same pace.
+    const round = (Math.max(0, c.looking - (R.reach - from) / R.look) * R.look) / R.reach;
+    const yaw = c.yaw + R.fan[i % R.fan.length] + round;
+    return { x: c.x - Math.sin(yaw) * out, z: c.z - Math.cos(yaw) * out };
+  }
+
+  /** One cruiser called to look around: by the roads at an easy pace, then looking about. */
+  private respond(e: VehicleEntry, i: number, dt: number) {
+    const R = wantedRules.calls;
+    const car = e.physics as Car;
+    const d = this.drivers.get(e)!;
+    const target = this.lookSpot(i)!;
+    car.driven = true;
+    car.body.wake();
+    const controls = this.followRoute(car, d, target, dt) ?? pursue(car, target, R.look, 0, R.pace);
+    // Never past an easy pace: a call isn't a chase.
+    if (car.speed > R.pace) {
+      controls.throttle = 0;
+      if (car.speed > R.pace + 3) controls.brake = Math.max(controls.brake, 0.5);
+    }
+    car.controls = this.unstick(d, car, controls, dt);
   }
 
   /**
@@ -620,12 +779,14 @@ export class Wanted {
 
   /** You hit cruiser `e` of this chase (shot, blasted, rammed): if it's wrecked, that's a takedown. */
   struck(e: VehicleEntry) {
-    if (this.pursuers.includes(e) || this.roadblock.includes(e) || this.strike?.air.includes(e)) this.struckCars.add(e);
+    if (this.pursuers.includes(e) || this.roadblock.includes(e) || this.responders.includes(e) || this.strike?.air.includes(e)) this.struckCars.add(e);
   }
 
   /** Calls off the police at once (a match starts): no pull-over, chase or cell. */
   callOff(sim: Simulation) {
     if (this.state === 'chase') this.endChase(sim, true);
+    this.endCall(sim, true);
+    this.troubles = [];
     if (this.caller !== undefined) sim.npcs?.siren?.(this.caller, false);
     this.caller = undefined;
     this.state = 'clear';
@@ -633,7 +794,10 @@ export class Wanted {
     this.grace = wantedRules.grace;
   }
 
-  /** The chase is on, for `offense` if it was one: one cruiser to start with. */
+  /**
+   * The chase is on, for `offense` if it was one: one cruiser to start with, or every cruiser
+   * called to look around.
+   */
   startChase(sim: Simulation, offense?: Offense) {
     if (this.state === 'chase' || this.state === 'jail') return;
     this.state = 'chase';
@@ -641,7 +805,13 @@ export class Wanted {
     this.takedowns = offense === 'takedown' ? 1 : 0;
     this.copHit = offense === 'police' || offense === 'takedown';
     this.bushed = false;
-    this.struckCars.clear();
+    // Cruisers called to look around join in, sirens on (one you just hit stays struck).
+    for (const e of this.struckCars) if (!this.responders.includes(e)) this.struckCars.delete(e);
+    const joined = this.responders.splice(0);
+    for (const e of joined) e.siren = true;
+    this.pursuers.push(...joined);
+    this.call = null;
+    this.troubles = [];
     this.heatWait = 0;
     this.unseen = 0;
     this.held = 0;
@@ -654,7 +824,7 @@ export class Wanted {
     this.lastSeen = { x: me.x, z: me.z, speed: Math.abs(me.speed), yaw: me.yaw };
     // The patrol car that saw you, or else the nearest one in traffic.
     let car = this.caller;
-    if (car === undefined) {
+    if (car === undefined && !joined.length) {
       let best = wantedRules.patrolReach;
       for (const c of sim.npcs?.cops?.() ?? []) {
         const d = Math.hypot(c.x - me.x, c.z - me.z);
@@ -667,7 +837,7 @@ export class Wanted {
     this.caller = undefined;
     const pose = car !== undefined ? sim.npcs?.removeCar?.(car) : undefined;
     if (pose) this.add(sim, { x: pose.x, z: pose.z, yaw: pose.yaw }, pose.speed, pose.y);
-    else this.arrive(sim);
+    else if (!joined.length) this.arrive(sim);
     // What to try: honk on the story's business, else hide while a bush would still do.
     this.pass = this.passable(sim);
     if (this.pass) sim.message("Police! Honk: you're on official mayoral business", 4);
@@ -678,23 +848,33 @@ export class Wanted {
   /** A cruiser joins the chase from a road out of sight near where you were last seen. */
   private arrive(sim: Simulation, model: 'police' | 'humvee' = 'police') {
     const goal = (!this.seen && this.searching) || this.lastSeen || sim.active;
-    const [min, max] = wantedRules.spawn;
-    const around = this.roads.around(goal.x, goal.z, min, max);
-    if (!around.length) return false;
     // Three Humvees come at once: not on top of each other.
-    const clear = model === 'humvee' ? around.filter((p) => this.pursuers.every((e) => Math.hypot(e.physics.body.position.x - p.x, e.physics.body.position.z - p.z) > 20)) : around;
-    const all = clear.length ? clear : around;
-    // The nearest spot out of your sight, facing toward you; tested nearest first, since each
-    // look is a long line-of-sight check.
-    all.sort((a, b) => Math.hypot(a.x - goal.x, a.z - goal.z) - Math.hypot(b.x - goal.x, b.z - goal.z));
-    const facing = (p: Place) => Math.cos(wrap(yawOf(goal.x - p.x, goal.z - p.z) - p.yaw)) > 0;
-    const spot = all.find((p) => facing(p) && sim.outOfSight(p.x, p.z)) ?? all.find(facing) ?? all[0];
-    this.add(sim, spot, 10, undefined, false, model);
+    const spot = this.spotNear(sim, goal, wantedRules.spawn, model === 'humvee' ? this.pursuers : []);
+    if (!spot) return false;
+    this.add(sim, spot, 10, undefined, 'chase', model);
     return true;
   }
 
-  /** A new chasing (or parked) cruiser with its lights and siren on. */
-  private add(sim: Simulation, place: Place, speed: number, y?: number, parked = false, model: 'police' | 'humvee' = 'police') {
+  /**
+   * A spot on a road `min`–`max` m from `goal` for a cruiser to come from: the nearest out of
+   * your sight and facing `goal`, and more than 20 m from any of `apart` if it can be.
+   */
+  private spotNear(sim: Simulation, goal: Point, [min, max]: readonly [number, number], apart: VehicleEntry[]): Place | null {
+    const around = this.roads.around(goal.x, goal.z, min, max);
+    if (!around.length) return null;
+    const clear = around.filter((p) => apart.every((e) => Math.hypot(e.physics.body.position.x - p.x, e.physics.body.position.z - p.z) > 20));
+    const all = clear.length ? clear : around;
+    // Tested nearest first, since each look is a long line-of-sight check.
+    all.sort((a, b) => Math.hypot(a.x - goal.x, a.z - goal.z) - Math.hypot(b.x - goal.x, b.z - goal.z));
+    const facing = (p: Place) => Math.cos(wrap(yawOf(goal.x - p.x, goal.z - p.z) - p.yaw)) > 0;
+    return all.find((p) => facing(p) && sim.outOfSight(p.x, p.z)) ?? all.find(facing) ?? all[0];
+  }
+
+  /**
+   * A new cruiser: chasing, with its lights and siren on; parked across the road, lights and
+   * siren on; or called to look around, quietly.
+   */
+  private add(sim: Simulation, place: Place, speed: number, y?: number, as: 'chase' | 'parked' | 'respond' = 'chase', model: 'police' | 'humvee' = 'police') {
     const spec = specs[model];
     if (spec.kind !== 'car') throw new Error(model);
     const physics = new Car(spec);
@@ -710,17 +890,17 @@ export class Wanted {
       taken: false,
       condition: 100,
       dents: [],
-      siren: model === 'police',
+      siren: model === 'police' && as !== 'respond',
       pursuer: true,
     };
-    if (parked) {
+    if (as === 'parked') {
       physics.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
       this.roadblock.push(entry);
     } else {
       physics.body.wake();
       physics.body.velocity = physics.body.forward.scale(speed);
       physics.driven = true;
-      this.pursuers.push(entry);
+      (as === 'respond' ? this.responders : this.pursuers).push(entry);
       this.drivers.set(entry, { stuck: 0, reverse: 0, lost: 0, route: null, routeTo: null, along: 0, replan: 0 });
     }
     sim.addVehicle(entry);
@@ -746,7 +926,7 @@ export class Wanted {
     if (!spot) return false;
     const rx = Math.cos(spot.yaw),
       rz = -Math.sin(spot.yaw);
-    for (const side of [-1, 1]) this.add(sim, { x: spot.x + rx * side * 2.6, z: spot.z + rz * side * 2.6, yaw: wrap(spot.yaw + (side * Math.PI) / 2) }, 0, undefined, true);
+    for (const side of [-1, 1]) this.add(sim, { x: spot.x + rx * side * 2.6, z: spot.z + rz * side * 2.6, yaw: wrap(spot.yaw + (side * Math.PI) / 2) }, 0, undefined, 'parked');
     return true;
   }
 
@@ -756,11 +936,9 @@ export class Wanted {
    * hit and wrecked is a takedown.
    */
   private retireWrecks(sim: Simulation) {
-    const wrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
-    const done = (e: VehicleEntry) => !sim.entry(e.id) || wrecked(e) || (e.physics instanceof Car && e.physics.flooded);
     for (const list of [this.pursuers, this.roadblock, this.strike?.air ?? []])
       for (const e of [...list]) {
-        if (!done(e)) continue;
+        if (!this.gone(sim, e)) continue;
         if (this.struckCars.delete(e) && sim.entry(e.id) && wrecked(e)) this.takedowns++;
         // An aircraft shot down falls out of the sky.
         if (e.flown) this.strike?.downed(e);
@@ -770,6 +948,11 @@ export class Wanted {
         e.physics.driven = false;
         if (sim.entry(e.id)) this.leaving.push(e);
       }
+  }
+
+  /** Out of it: gone from the town, burnt out, blown up, wrecked or sunk. */
+  private gone(sim: Simulation, e: VehicleEntry) {
+    return !sim.entry(e.id) || wrecked(e) || (e.physics instanceof Car && e.physics.flooded);
   }
 
   /** Everyone off duty: the cruisers leave once you can't see them (or at once). */
@@ -812,15 +995,20 @@ export class Wanted {
         this.leaving.splice(this.leaving.indexOf(e), 1);
       }
     }
+    // Trouble stops counting after a while, and each kind may count again after a moment.
+    for (const t of this.troubles) t.left -= dt;
+    if (this.troubles.length) this.troubles = this.troubles.filter((t) => t.left > 0);
+    for (const k in this.troubleWait) this.troubleWait[k as Offense]! -= dt;
     if (this.state === 'jail') return this.stepJail(dt, sim);
     this.grace = Math.max(0, this.grace - dt);
     this.lookIn -= dt;
     const looking = this.lookIn <= 0;
     if (looking) this.lookIn = wantedRules.look;
-    if (this.state === 'clear') {
+    if (this.state !== 'chase') this.stepCall(dt, sim, looking);
+    if (this.state === 'chase') this.stepChase(dt, sim, looking);
+    else if (this.state === 'clear') {
       if (looking) this.checkSpeed(sim);
-    } else if (this.state === 'pullover') this.stepPullOver(dt, sim);
-    else this.stepChase(dt, sim, looking);
+    } else this.stepPullOver(dt, sim);
   }
 
   private checkSpeed(sim: Simulation) {
@@ -1025,10 +1213,16 @@ export class Wanted {
     // At ★ the police go easy: part throttle, and short of their top speed.
     const { throttle, top } = this.hunt;
     if (e.model === 'police' && controls.throttle > 0) controls.throttle = car.speed > car.spec.topSpeed * top ? 0 : Math.min(controls.throttle, throttle);
+    car.controls = this.unstick(d, car, controls, dt);
+  }
+
+  /** Stuck (barely moving with the throttle down) for a while: back up a moment, then try again. */
+  private unstick(d: Driver, car: Car, controls: CarControls, dt: number): CarControls {
     if (d.reverse > 0) {
       d.reverse -= dt;
-      controls = { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
-    } else if (controls.throttle > 0.3 && Math.abs(car.speed) < 1) {
+      return { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
+    }
+    if (controls.throttle > 0.3 && Math.abs(car.speed) < 1) {
       d.stuck += dt;
       d.lost += dt;
       if (d.stuck > wantedRules.stuck) {
@@ -1036,7 +1230,7 @@ export class Wanted {
         d.reverse = 1.5;
       }
     } else d.stuck = 0;
-    car.controls = controls;
+    return controls;
   }
 
   /**

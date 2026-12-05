@@ -1591,7 +1591,7 @@ export class Traffic implements Npcs {
     for (const b of this.boxes) {
       if (!near(b.car, b.car.length)) continue;
       for (const c of b.circles)
-        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', ref: { on: 'car', id: b.car.id }, down: () => b.car.health <= 0 || b.car.fire > 0 || b.car.burnt, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
+        out.push({ kind: 'car', x: c.x, z: c.z, y0: c.y0, y1: c.y1, radius: c.radius, police: b.car.style === 'police', townCar: b.car.style !== 'police', ref: { on: 'car', id: b.car.id }, down: () => b.car.health <= 0 || b.car.fire > 0 || b.car.burnt, hit: (damage, _push, _point, _melee, weapon) => (weapon === 'web' ? this.webCar(b.car) : this.damageCar(b.car, damage)) });
     }
     // The airplanes overhead (specs/06-living-town.md#aircraft-and-boats).
     if (this.air) out.push(...this.air.targets(x, z, range));

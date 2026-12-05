@@ -6,7 +6,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 
 ## Who's watching
 
-- **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, and the cruisers in a chase.
+- **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, the cruisers [called to look around](#someone-calls-the-police), and the cruisers in a chase.
 - A cop **sees you** within 60 m with nothing in the way: no hill, no building. Cruisers in a chase keep track of you out to 150 m.
 - Nobody chases you in the air, until [★★★★★](#five-stars-the-military). Airplanes never get pulled over, and once you're flying the police lose sight of you. On foot, flying on a jet pack or as a hero, gliding, swinging or under a parachute counts as flying.
 - In a chase at ★ or ★★, keeping still [in a bush](#hiding-in-the-bushes) hides you from any cop more than 8 m away.
@@ -40,6 +40,21 @@ Each starts a chase only when a cop sees you at that moment.
 | Attacking the police | Hitting an officer, a cruiser in traffic or a chasing cruiser (yours, or another player's in the shared town) with a weapon, or ramming a cruiser in traffic (hitting it at more than 5 m/s, 11 mph: a nudge in traffic doesn't count) or another player's chasing cruiser. The officer you hit always sees it. |
 | Hitting townspeople | Hitting a person with a weapon. |
 | Taking down the police | Knocking out an officer (with a weapon, a blast, or running them down), or wrecking a police car (a patrol car in traffic with a weapon or a blast; a cruiser in the chase however you wear it down after hitting it, until it's wrecked or burning). Like attacking the police, they always know. It starts the chase at ★★★. |
+| Wrecking a car | Wrecking or setting alight a car in traffic, or one parked about town, with a weapon, a blast or a power. Your own vehicles, and the ones left about town for you to use, don't count. |
+
+## Someone calls the police
+
+With so few cops about, most trouble goes unseen. Not for long: cause enough of it and someone calls the police, who come to look around.
+
+- **Trouble that nobody from the police sees** adds up: hitting a person, 1; taking a car from traffic, 1; wrecking a car, 2. Each kind counts at most once every 2 s (one blast through a crowd is one), and each counts for a minute. It counts in the air too: the police can't see you up there, but someone still calls.
+- **At 2, someone calls it in.** So one car blown up, two people hit or two cars taken in a minute. **📞 Someone called the police! Get out of sight.** The count starts again from nothing.
+- **Two cruisers come to look,** with no lights or siren, from roads 250–400 m from where you were, out of your sight. They drive there at an easy 10 m/s (22 mph), by the roads.
+- **Once one gets there** (within 40 m), they look around: each drives out from the spot along its own line (the first the way you were facing, the second the other way, the third and fourth to either side), out to 120 m at 6 m/s, then round it.
+- **Another call while they look**, from more trouble, sends one more cruiser (at most four), brings the look to where you are now, and starts its time again.
+- **They give up** 2 minutes after the last call: **The police stopped looking.** They drive off and go once you can't see them.
+- **If one of them sees you** (the way any cop does: within 60 m, nothing in the way; still in a bush, only from within 8 m; never in the air), **it's a chase at ★**, and every cruiser that came joins it, sirens on. The rest is the usual [chase](#the-chase), [mayoral pass](#official-mayoral-business) included.
+- They're the police: hitting or ramming one is attacking the police, and doing something in front of one is seen.
+- Nothing builds up during a chase (it has its own [heat](#the-chase)), in jail, or in a match. A match starting sends them away at once.
 
 ## The chase
 
@@ -58,7 +73,7 @@ Each starts a chase only when a cop sees you at that moment.
 | A second takedown | ★★★★ | Twice as many: six cruisers chase you, and they all ram you instead of pulling up beside you. |
 | Ten more takedowns (twelve in the chase) | ★★★★★ | [The military](#five-stars-the-military): Humvees, two Apaches and Spooky, all shooting at you. |
 
-- **Making it worse.** What you do during a chase brings ★★ nearer, as if that much more time had passed: ramming a chasing cruiser, a roadblock or a patrol car, or hitting an officer, 15 s; hurting someone or taking another car where a cop sees it, 10 s. At most one counts every 3 s, so one long shove is one offense.
+- **Making it worse.** What you do during a chase brings ★★ nearer, as if that much more time had passed: ramming a chasing cruiser, a roadblock or a patrol car, or hitting an officer, 15 s; hurting someone, taking another car or wrecking one where a cop sees it, 10 s. At most one counts every 3 s, so one long shove is one offense.
 
 - Before they start ramming, cruisers keep a safe distance behind you (6 m plus about 0.8 s of travel), slow down as they close, and pull up beside you when you stop.
 - More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s, and waiting as long before trying again when there's no way by road), slowing for the bends. Closer in, they drive straight at you.
@@ -162,6 +177,13 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | Seen | A cop 50 m away pulls you over. One 80 m away, or with a building between you, doesn't. |
 | Pull over | Stopping within 5 s gives the warning, switches the patrol car's lights off, and no pull-over follows for 30 s. Not stopping starts a chase with that patrol car as the first pursuer. |
 | Offenses | Carjacking and hitting a person each start a chase when a cop sees it, and not when none does. Hitting an officer always does: they saw you. |
+| Wrecking a car (`wanted.test.ts`) | Blowing up a car in traffic where an officer sees it starts a chase at ★; one of your own vehicles doesn't. |
+| Calls (`wanted.test.ts`) | Nobody watching: hitting one person, or taking one car, brings no call; hitting two (2 s apart) does, with **Someone called the police!** and two quiet cruisers 250–400 m away, out of sight. Blowing up one car does too. Hitting one person, waiting 60 s, then another, doesn't. |
+| Coming slowly (`wanted.test.ts`) | Called to you 300 m away down the street, they take more than 20 s to get within 40 m of where you were, and are never moved closer. |
+| Spotted (`wanted.test.ts`) | Standing where you were when they reach it: a chase at ★, with both cruisers as pursuers, sirens on. Hidden in the walled courtyard 150 m off for 2 minutes after the call: no chase, **The police stopped looking**, and they go. |
+| More calls (`wanted.test.ts`) | Two more people hit while they look: a third cruiser, and the look starts again from where you are. Never more than four. |
+| Calls and matches (`wanted.test.ts`) | Calling off the police (a match starting) drops the cruisers that came to look at once. |
+| In the browser, a call | `tests/e2e/32-wanted.spec.ts`: two townspeople hit with nobody from the police about: **Someone called the police!**, and two police cars drawn in the town, sirens off. |
 | Escalation | One pursuer at the start and two from 45 s; still two, and no roadblock, at 100 s. Knock out an officer: three, and a roadblock of two cruisers across the road ahead. Wreck a chasing cruiser you shot: six ramming pursuers. The stars go 1, 2, 3, 4. Hidden, they don't rise. |
 | Going easy at ★ (`wanted.test.ts`) | At ★ a chasing cruiser on an open street never goes above three-quarters throttle nor 80% of its top speed; at ★★ it uses full throttle. |
 | Nudges (`wanted.test.ts`) | Bumping a patrol car in traffic at 3 m/s starts no chase; ramming it at 8 m/s does. |

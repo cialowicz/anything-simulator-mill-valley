@@ -359,7 +359,7 @@ describe('recruits', () => {
 
   it('can’t be asked along while you’re wanted', () => {
     const { game, police } = station();
-    game.wanted = { stars: 1, jailed: false, step() {} } as never;
+    game.wanted = { stars: 1, jailed: false, step() {}, driving: () => [] } as never;
     Object.assign(game.walker, { x: 1, z: -10 });
     hold(game, [], 0.1);
     game.interact();

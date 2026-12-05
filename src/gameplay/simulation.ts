@@ -376,6 +376,9 @@ export interface VehicleEntry {
 /** The military's rockets and shells burst passing this close to you, m. */
 const policeFuse = 2.5;
 
+/** Burnt out, burning, or worn to nothing. */
+const isWrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
+
 /** A rocket (or a shell) in flight. */
 export interface Rocket {
   position: V3;
@@ -420,6 +423,8 @@ export interface Target {
   police?: boolean;
   /** Knocked out, or wrecked: a hit that brings this about on the police is a takedown (specs/32-wanted.md#the-chase). */
   down?: () => boolean;
+  /** A car of the town's (in traffic, parked about town, or taken from traffic): wrecking it is an offense (specs/32-wanted.md#offenses-that-start-a-chase-at-once). */
+  townCar?: boolean;
   /** Which NPC this is, so a hit can be told to a shared town's server. */
   ref?: TargetRef;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
@@ -3928,7 +3933,8 @@ export class Simulation {
       const b = e.physics.body.position;
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
       const hit = this.vehicleHit(e);
-      for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, hit });
+      const townCar = e.parked !== undefined || e.taken;
+      for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, townCar, down: () => isWrecked(e), hit });
     }
     // Other players' police, hit here and worn down on their devices.
     if (fleet) out.push(...(this.escorts?.targets(x, z, range) ?? []));
@@ -3938,7 +3944,11 @@ export class Simulation {
         if (a[4] === 'web' || this.parkedLive.has(s.id)) return;
         this.vehicleHit(this.wakeParked(s))(...a);
       };
-      for (const c of this.parkedBody(s)) out.push({ kind: 'vehicle', ...c, hit });
+      const down = () => {
+        const e = this.entry('parked-' + s.id);
+        return !!e && isWrecked(e);
+      };
+      for (const c of this.parkedBody(s)) out.push({ kind: 'vehicle', ...c, townCar: true, down, hit });
     }
     // In a shared town, hits on its NPCs go to the server too.
     const shared = this.shared;
@@ -3955,7 +3965,8 @@ export class Simulation {
             },
           };
       }
-    // Hitting the police, or a person, is an offense if a cop sees it: not when it's the military's fire.
+    // Hitting the police or a person, or wrecking a town car, is an offense if a cop sees it
+    // (and adds up toward a call if none does): not when it's the military's fire.
     if (innocent) return out;
     return out.map((t) =>
       t.police || t.kind === 'person'
@@ -3968,7 +3979,16 @@ export class Simulation {
               this.offense(t.police ? (!was && t.down?.() ? 'takedown' : 'police') : 'person');
             },
           }
-        : t,
+        : t.townCar
+          ? {
+              ...t,
+              hit: (...a: Parameters<Target['hit']>) => {
+                const was = t.down?.();
+                t.hit(...a);
+                if (!was && t.down?.()) this.offense('wreck');
+              },
+            }
+          : t,
     );
   }
 
@@ -4787,7 +4807,10 @@ export class Simulation {
       const f = falloff(d, power.radius);
       if (f <= 0) continue;
       const points = power.damage * f;
+      const was = isWrecked(e);
       this.wear(e, points);
+      // A town car wrecked by it is an offense (not when it's the military's, or another device's, blast).
+      if (!was && isWrecked(e) && (e.parked !== undefined || e.taken) && !o.police && !o.remote) this.offense('wreck');
       // The military's blasts, like their rounds, hurt no more than the worst of several at once.
       if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, !o.police);
       // Away and up, less for heavy vehicles: wrecks too.
@@ -5850,7 +5873,7 @@ export class Simulation {
       }
     }
     // Chasing cruisers bump into traffic too.
-    for (const e of this.wanted?.pursuers ?? []) {
+    for (const e of this.wanted?.driving() ?? []) {
       const b = e.physics.body;
       if (b.sleeping) continue;
       for (const box of this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []) {
