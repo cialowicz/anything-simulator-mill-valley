@@ -41,7 +41,8 @@ import { hasHolidayLights } from '../world/holiday-lights';
 import { hash01 } from '../net/objects';
 import { marinas } from '../gameplay/marinas';
 import { skyAt } from '../gameplay/sky';
-import { packSnow, snowShare, snowUnder } from '../gameplay/snow';
+import { type CarSnow, packSnow, snowShare, snowUnder, stepCarSnow } from '../gameplay/snow';
+import { seasonDays } from '../net/town-clock';
 import { windDrift } from '../gameplay/graphics';
 
 /** What winter needs of the game around it. */
@@ -324,13 +325,22 @@ export function installWinter(setting: WinterSetting) {
     if (swap.sleigh === 'park') game.parkExtra(airfieldSpot);
     else if (swap.sleigh === 'drop' && sleigh) game.dropVehicle(sleigh.e);
   };
+  /** The snow vehicles wear (specs/48-seasons.md#snow-on-vehicles). */
+  let carSnow: CarSnow = { amount: 0, snowingFor: 0 };
   /** The town's snow, the roads' state, the bay's ice, the racks, the snowmobiles and the plow's blade: before the ground's wetness. */
   const frameSnow = (dt: number) => {
     // The town's snow, from the weather's schedule alone (none in summer), on every surface facing up.
     world.snow = weather.snowDepth(Math.floor(weatherClock.hours * 100) / 100);
     // A plow run's storm lays fresh snow over the roads and the ground (specs/48-seasons.md#the-snowplow).
     const deep = world.snow > 0 ? stormSnow() : 0;
-    setSnow(world.snow, settings.quality !== 'low', deep);
+    // On vehicles it settles while it snows and melts after sunrise or under a sunny sky.
+    const day = seasonDays[clock.season];
+    carSnow = stepCarSnow(
+      carSnow,
+      { winter: world.snow > 0, falling: weather.snow > 0.1 || deep > 0, sunUp: clock.hour >= day.sunrise && clock.hour < day.sunset, sunny: weather.kind === 'sunny' },
+      dt,
+    );
+    setSnow(world.snow, settings.quality !== 'low', deep, carSnow.amount);
     Object.assign(roadWeather, { town: world.snow, falling: weather.snow + weather.hail, since: weather.sinceSnow(weatherClock.hours), hour: clock.hour, deep });
     if (world.snow <= 0) plowed.clear();
     else {

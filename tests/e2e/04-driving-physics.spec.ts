@@ -112,6 +112,38 @@ test('the sports car kicks its tail out flooring it in a slow corner, and the ti
   expect(sideways).toBeGreaterThan((10 * Math.PI) / 180);
 });
 
+test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('sport', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(page.locator('#mode')).toHaveText('Sports car');
+  // Stopped at the start of the runway, long, flat and paved.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const [a, b] = world.airfields[0].centerline;
+    const car = game.current!.physics;
+    car.place(game.world, a.x + (b.x - a.x) * 0.05, a.z + (b.z - a.z) * 0.05, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
+    car.body.wake();
+  });
+  await advanceTime(page, 1500);
+  await page.keyboard.down('w');
+  let t = 0;
+  while (t < 6000 && (await state(page)).speed < 26.82) {
+    await advanceTime(page, 100);
+    t += 100;
+  }
+  await page.keyboard.up('w');
+  expect(t).toBeGreaterThan(3600);
+  expect(t).toBeLessThan(4600);
+});
+
 test('in a storm the road gets wet: the details say so and the Maluch takes further to stop', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

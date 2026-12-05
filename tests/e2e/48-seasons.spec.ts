@@ -45,7 +45,7 @@ test('winter brings an earlier sunset and a low noon sun, and summer brings them
 });
 
 test('winter covers the hills in snow, names its weather, and summer melts it', async ({ page, browserName }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   // The snow's shaders compile (one that doesn't only logs an error and draws nothing). Their
   // text is the same at every level, which only sets uniforms, so Low checks High's too.
   const shaderErrors: string[] = [];
@@ -70,6 +70,18 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
     return { kind: weather.kind, falls: weather.falls };
   });
   expect(falling).toMatchObject({ kind: 'snowy', falls: 'snow' });
+  // Snow settles on vehicles once it has snowed for 30 s, and a sunny sky melts it (specs/48-seasons.md#snow-on-vehicles).
+  const onVehicles = () => page.evaluate(() => (window as unknown as { simulator: { app: { graphicsDevice: { scope: { resolve(n: string): { value: Float32Array } } } } } }).simulator.app.graphicsDevice.scope.resolve('uSnow').value[3]);
+  expect(await onVehicles()).toBe(0);
+  await advanceTime(page, 45_000);
+  expect(await onVehicles()).toBeGreaterThan(0.5);
+  const covered = await onVehicles();
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByLabel('Weather').selectOption({ label: 'Sunny' });
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await advanceTime(page, 10_000);
+  expect(await onVehicles()).toBeLessThan(covered - 0.05);
   await choose(page, 'Season', 'summer');
   expect(await snow()).toBe(0);
   await page.keyboard.press('Escape');

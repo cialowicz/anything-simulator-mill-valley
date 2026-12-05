@@ -442,6 +442,65 @@ test('helicopter: pulled back at 150 mph it flares to a stop, and turned around 
   expect(await page.locator('#objective').textContent()).not.toContain('strike');
 });
 
+test('helicopter: A and D swing the nose in forward flight, as the pedals do, and sidestep in a hover', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const door = game.entryPoint('heli', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 7000);
+  await driveFor(page, ['w'], 2600);
+  await advanceTime(page, 3000);
+  type Flight = { yaw: number; ahead: number; across: number };
+  const flight = () =>
+    page.evaluate((): Flight => {
+      const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const b = game.plane!.body;
+      const v = b.velocity;
+      return { yaw: b.yaw, ahead: -Math.sin(b.yaw) * v.x - Math.cos(b.yaw) * v.z, across: Math.cos(b.yaw) * v.x - Math.sin(b.yaw) * v.z };
+    });
+  // 300 m up, flying the way it faces at 40 m/s (90 mph) on a hover's collective.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const h = game.plane as import('../../src/physics/helicopter').Helicopter;
+    const b = h.body;
+    b.position.y += 300;
+    b.velocity.x = -Math.sin(b.yaw) * 40;
+    b.velocity.y = 0;
+    b.velocity.z = -Math.cos(b.yaw) * 40;
+    h.command.collective = 0.6;
+  });
+  const before = await flight();
+  // D swings the nose right, and it banks round without sliding.
+  let slide = 0;
+  for (let i = 0; i < 10; i++) {
+    await driveFor(page, ['d'], 200);
+    slide = Math.max(slide, Math.abs((await flight()).across));
+  }
+  const after = await flight();
+  const turned = Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw));
+  expect(turned).toBeLessThan((-15 * Math.PI) / 180);
+  expect(slide).toBeLessThan(5);
+  expect(after.ahead).toBeGreaterThan(25);
+  // Brought to a hover, A sidesteps it left and leaves the nose where it was.
+  await driveFor(page, ['Space'], 12000);
+  const still = await flight();
+  await driveFor(page, ['a'], 3000);
+  const side = await flight();
+  expect(side.across).toBeLessThan(-5);
+  expect(Math.abs(Math.atan2(Math.sin(side.yaw - still.yaw), Math.cos(side.yaw - still.yaw)))).toBeLessThan((5 * Math.PI) / 180);
+  expect(await page.locator('#objective').textContent()).not.toContain('strike');
+});
+
 test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500 on the ball field', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

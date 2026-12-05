@@ -542,6 +542,8 @@ export const taxiRules = {
   /** The speed the stick asks for pushed forward this far (just short of take-off power), m/s. */
   speed: 8,
   full: 0.85,
+  /** The speed it asks for pushed all the way to the side, to turn around in: a walking pace, m/s. */
+  turning: 3,
   /** Faster than this on the ground, the throttle works as in the air. */
   ceiling: 16,
   /** Seconds at the rim for take-off power. */
@@ -5458,6 +5460,7 @@ export class Simulation {
       return null;
     }
     const forward = this.stick ? this.stick.y : axis(keys, 'KeyW', 'KeyS');
+    const side = Math.abs(this.sideways(keys));
     if (forward < 0) this.takeoffFor = null;
     const rim = keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
     this.rimTime = rim ? this.rimTime + dt : 0;
@@ -5468,7 +5471,10 @@ export class Simulation {
     if (this.takeoffFor === e) return { throttle: 1, brake: 0 };
     const speed = p.speed;
     if (Math.abs(speed) > r.ceiling) return null;
-    const ask = clamp(forward / r.full, 0, 1) * r.speed;
+    // Pushed to the side, it slows toward a walking pace to turn in, or creeps off at one from a
+    // stop; pulled back more than it's pushed aside, it stops.
+    const ahead = forward < 0 && -forward >= side ? 0 : clamp(forward / r.full, 0, 1) * r.speed;
+    const ask = forward < 0 && -forward >= side ? 0 : ahead + (r.turning - ahead) * side;
     if (ask <= 0) return { throttle: 0, brake: Math.abs(speed) > 0.5 ? r.stopping : 1 };
     // The thrust for the acceleration that closes on the speed, plus what rolling takes.
     const want = clamp((ask - speed) * r.gain, -r.accel, r.accel);
@@ -5485,8 +5491,14 @@ export class Simulation {
     // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     if (side) {
-      if (p.onGround) aim.steer = side;
-      else {
+      if (p.onGround) {
+        // The nose wheel and the rudder, which takes over as it bites on the take-off roll, and the
+        // aim follows the nose, so the autopilot neither steers against the turn nor swings back
+        // to the old heading once you let go.
+        aim.steer = side;
+        aim.yaw = side;
+        this.aimYaw = p.body.yaw;
+      } else {
         // The rudder: yaw the nose into a skid; the aim circle follows the flight path, so the
         // autopilot neither fights the rudder nor rolls over chasing the nose once you let go.
         aim.yaw = side;
@@ -5568,10 +5580,19 @@ export class Simulation {
     // Yoke convention, as in the airplanes: ↓ pulls the nose up, ↑ pushes it down.
     const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
     if (nose) pitch = nose > 0 ? r.backTilt : -r.maxTilt;
+    // A and D: sidestep in a hover; flying forward, the pedals, swinging the heading as the
+    // mouse does (D to the right).
+    const side = this.sideways(keys);
+    const v = p.body.velocity;
+    const f = p.body.forward;
+    const along = (v.x * f.x + v.z * f.z) / Math.max(Math.hypot(f.x, f.z), 1e-6);
+    const pedals = clamp((along - r.pedalsFrom) / (r.pedalsFull - r.pedalsFrom), 0, 1);
+    const rate = Math.min(r.pedalRate, (gravity * Math.tan(r.maxBank)) / Math.max(along, 1));
+    this.aimYaw -= side * pedals * rate * dt;
     p.command = {
       collective,
       pitch,
-      side: this.sideways(keys) * r.sidestep,
+      side: side * (1 - pedals) * r.sidestep,
       heading: this.aimYaw,
       // The hover autopilot, once off the ground.
       hover: keys.has('Space') && p.airborne ? 0 : undefined,

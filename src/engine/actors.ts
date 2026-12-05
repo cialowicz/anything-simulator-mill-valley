@@ -29,7 +29,8 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, toSkinnedMesh } from './meshes';
+import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
+import { keepSnowOffGlass } from '../world/models/glass';
 import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
 import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
@@ -246,6 +247,8 @@ export class VehicleRig {
 
   constructor(app: AppBase, key: string, model: VehicleModel, ownBody = false) {
     this.model = model;
+    // No snow on the glass (specs/48-seasons.md#snow-on-vehicles), marked before any mesh is made from it.
+    keepSnowOffGlass(model);
     this.root = new Entity(key);
     if (ownBody) this.body = toMesh(app.graphicsDevice, model.body);
     this.root.addChild(meshEntity(app.graphicsDevice, 'Body', this.body ?? cached(app, key + ':body', () => model.body)));
@@ -376,6 +379,8 @@ export class VehicleRig {
       this.root.addChild(hinge);
       this.ramp = hinge;
     }
+    // Every part in the shared colors wears the vehicles' snow, which comes and goes with the snowfall.
+    for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === lowPolyMaterial()) mi.material = vehicleMaterial();
     app.root.addChild(this.root);
   }
 
@@ -397,8 +402,8 @@ export class VehicleRig {
   char(on: boolean) {
     if (on === this.charred) return;
     this.charred = on;
-    const from = on ? lowPolyMaterial() : charredMaterial(),
-      to = on ? charredMaterial() : lowPolyMaterial();
+    const from = on ? vehicleMaterial() : charredMaterial(),
+      to = on ? charredMaterial() : vehicleMaterial();
     for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === from) mi.material = to;
     if (on) {
       this.nightLights(false);
@@ -525,7 +530,7 @@ export class PlayerVehicleActor {
     const { radius, width } = this.wheelSize;
     this.rig.wheels.forEach((holder, i) => {
       const r = radius[i] ?? radius[0];
-      const e = meshEntity(this.device, 'Tire dress', cached(this.app, `tires:${tires}:${r.toFixed(3)}:${width.toFixed(3)}`, () => tireDressModel(tires, r, width)), { castShadows: false });
+      const e = meshEntity(this.device, 'Tire dress', cached(this.app, `tires:${tires}:${r.toFixed(3)}:${width.toFixed(3)}`, () => tireDressModel(tires, r, width)), { castShadows: false, material: vehicleMaterial() });
       // On the tire, so it turns and steers with it.
       (holder.children[0] as Entity | undefined)?.addChild(e);
       this.dressed.entities.push(e);
@@ -545,7 +550,7 @@ export class PlayerVehicleActor {
     if (!lo || spec.kind !== 'car') return;
     const mesh = carParts(spec, lo);
     if (!mesh.triangleCount) return;
-    this.parts = meshEntity(this.device, 'Garage parts', toMesh(this.device, mesh));
+    this.parts = meshEntity(this.device, 'Garage parts', toMesh(this.device, mesh), { material: vehicleMaterial() });
     this.rig.root.addChild(this.parts);
   }
 

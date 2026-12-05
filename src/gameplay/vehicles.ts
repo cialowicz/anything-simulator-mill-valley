@@ -56,6 +56,12 @@ export interface CarSpec {
   mass: number;
   /** Peak engine power in watts. */
   power: number;
+  /**
+   * The most its drivetrain pushes it off the line, in g: gear changes and launch control keep a
+   * quick car from putting all its power down from a stop (specs/04-driving-physics.md#launch).
+   * Unlimited by default.
+   */
+  launch?: number;
   drive: 'front' | 'rear' | 'all';
   /** Center of gravity height above the ground at rest. */
   cgHeight: number;
@@ -811,6 +817,8 @@ export const specs = withoutPrototype({
     clearance: 0.11,
     mass: 1300,
     power: 290000,
+    // About 4 s to 60 mph, as the real GT4 does.
+    launch: 0.72,
     drive: 'rear',
     cgHeight: 0.45,
     cgBehind: 0.1,
@@ -901,6 +909,8 @@ export const specs = withoutPrototype({
     clearance: 0.12,
     mass: 2075,
     power: 441000,
+    // About 4 s to 60 mph: it carries a lot of weight off the line.
+    launch: 0.72,
     drive: 'all',
     cgHeight: 0.52,
     cgBehind: -0.15,

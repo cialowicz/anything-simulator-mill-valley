@@ -490,6 +490,42 @@ describe('flying it in the game', () => {
     expect(game.entry('heli')!.complete).toBe(true);
   });
 
+  it('yaws on A and D at speed, as the pedals do, and sidesteps on them in a hover', () => {
+    const game = inHeli();
+    const h = game.plane as Helicopter;
+    hold(game, [], heliRules.spoolUp + 1);
+    hold(game, ['KeyW'], 2.5);
+    hold(game, [], 6);
+    // Flying forward at speed.
+    aimUp(game, -30 * rad);
+    hold(game, [], 12);
+    expect(h.speed).toBeGreaterThan(25);
+    const heading = h.body.yaw;
+    const turned = () => Math.atan2(Math.sin(h.body.yaw - heading), Math.cos(h.body.yaw - heading));
+    // D swings the nose right (yaw falls), banking into the turn with it, and it doesn't slide.
+    let slide = 0;
+    for (let t = 0; t < 2; t += 0.1) {
+      hold(game, ['KeyD'], 0.1);
+      // Sideways speed over the ground, square to where the nose points.
+      const v = h.body.velocity;
+      slide = Math.max(slide, Math.abs(v.x * Math.cos(h.body.yaw) - v.z * Math.sin(h.body.yaw)));
+    }
+    // As fast as its path can follow at its steepest bank: about 12° a second at 35 m/s.
+    expect(turned()).toBeLessThan(-18 * rad);
+    expect(slide).toBeLessThan(4);
+    expect(h.crashed).toBe(false);
+    // Let go and it flies on the new heading.
+    const after = h.body.yaw;
+    hold(game, [], 3);
+    expect(Math.abs(Math.atan2(Math.sin(h.body.yaw - after), Math.cos(h.body.yaw - after)))).toBeLessThan(25 * rad);
+    // Hovering, A sidesteps left without turning.
+    hold(game, ['Space'], 15);
+    const still = h.body.yaw;
+    hold(game, ['KeyA'], 3);
+    expect(-h.body.velocity.dot(h.body.right)).toBeGreaterThan(heliRules.sidestep * 0.7);
+    expect(Math.abs(Math.atan2(Math.sin(h.body.yaw - still), Math.cos(h.body.yaw - still)))).toBeLessThan(5 * rad);
+  });
+
   it('settles to the ground by itself after you bail out', () => {
     const game = inHeli();
     const h = game.plane as Helicopter;

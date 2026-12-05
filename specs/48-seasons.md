@@ -118,20 +118,31 @@ Snow is drawn by shaders. There is no new geometry.
 - **A snow mask** goes in `lowPolyMaterial()`'s shader chunks (`src/engine/meshes.ts`), next to the cloud shadows' world-space mask:
   - **Coverage:** how upward-facing the surface is × the snow share × how deep the snow is.
   - **Color:** blends the surface toward a snow white with a faint blue in shadow.
-  - **Thin snow** (under about 10 cm) breaks up into patches with a world-space noise, so ground shows through instead of a flat tint. Downtown's 3–11 cm is a patchy dusting.
+  - **Thin snow** (under about 10 cm) breaks up into patches with a noise, so ground shows through instead of a flat tint. Downtown's 3–11 cm is a patchy dusting.
+  - **The patches stay on what they lie on.** The ground, the roads and the far ground take the noise at their place in the world. Everything drawn with the shared material (`lowPolyMaterial()` and its clones: cars, people, animals, props, buildings) takes it in the model's own frame, so the snow on a car's roof rides along with the car instead of sliding over it as it drives, turns or climbs. Instanced trees, which never move, take it in the world, so two trees of the same shape don't wear the same patches.
   - **Thin snow is rough, deep snow smooth, as outdoors.** The thinner the snow, the more raggedly its patches end: a finer noise 17 cm across wanders their edges (fully on bare ground, none from 10 cm). On High and Ultra a dusting is grainy too, with grain 9 cm across (up to 9%) and clumps 60 cm across (up to 6%) in its white, fading out between 3 and 20 cm deep; deep snow has only soft drifts 7 m across (up to 2.5%), fading in from 10 to 40 cm. Like the [surface detail](35-graphics.md#surface-detail), each fades out with distance and keeps the snow's white on average. (`snowLook` in `src/gameplay/surface-detail.ts`.)
 - **The terrain** carries its snow share per vertex in the vertex color's alpha, built with the mesh, not shipped. The terrain is always depth layer 0, so its own material (`terrainMaterial()`) skips the depth-layer pull that reads the alpha elsewhere.
 - **The shore** fade is looked for only on ground lower than 15 m, by rings of 5 m out to 50 m. Higher ground that close to the water is too steep to hold snow anyway.
 - **Other surfaces work it out in the shader** from height and the normal:
   - **Roofs:** pitched roofs under 45° and flat roofs hold snow.
   - **Trees:** crowns are white on their upper faces.
-  - **Cars:** parked ones carry a white layer on their roofs and hoods.
+  - **Vehicles:** a white layer on their roofs and hoods only while it snows and for a while after (see [Snow on vehicles](#snow-on-vehicles)), and never on their glass.
 - **Roads** show their condition: fresh snow, packed (dull grey-white with ruts), slush (wet grey), ice (dark and glossy with a cold sheen) or plowed (wet, dark asphalt with snow banked along the edges).
 - **Covered.** The far view (`farMaterial`, the far ground's `diffusePS`) and `glowMaterial` replace or skip the shared shader code. The far ground gets the terrain's snow blend under its painted roads, so far hills look snowy. The far buildings and trees are clones of the shared material and carry its blend. Lamps (`glowMaterial`) get no snow.
+- **Overlays get no snow.** The pools of light under headlights and lamps (`poolMaterial`), the soft ground shadows (`groundShadowMaterial`) and skid marks and ski grooves (`darkenMaterial`) are clones of the shared material that add onto or darken what's under them. They're unlit, but the ambient light still reaches their albedo, so with the snow blend a car's headlight pool painted its own snow patches over the road as it moved. They take their plain black albedo instead.
 - **Summer draws exactly as before:** with no town snow the blend returns the surface's color untouched.
 - **Ice must be seen before it's felt.** Icy road is darker and glossier than wet road. Under headlights and streetlights it glints, and at the edge of an icy patch there's a visible line of frost. Your HUD's surface label says "Icy pavement".
 - **Footprints and tire tracks** show behind you in snow deeper than 5 cm, as short-lived dark marks. They're cosmetic and local only.
 - **Snow thrown up** (`snowDebris` and `skiSpray` in `src/gameplay/graphics.ts`, drawn by `SurfaceEffects`): wheels driving faster than 4 m/s through snow deeper than 2 cm throw a fan of white powder and clumps behind them, most in powder, less on packed snow and slush, none off ice. A snowmobile's track throws a rooster tail (2.2× as much, higher). The snowplow's blade throws the snow it clears off to its right in an arc. Skis spray as they scrub (above).
+
+### Snow on vehicles
+
+Snow on cars, trucks, boats and aircraft (`vehicleMaterial()`, `carSnowRules` in `src/gameplay/snow.ts`) comes and goes with the snowfall instead of lying all winter like the snow on the ground:
+
+- **It settles while it snows.** Once it has been snowing for 30 s it starts to settle on them, covering them over the next 20 s. A flurry shorter than 30 s leaves nothing. A plow run's storm counts as snowing.
+- **It stays until the sun or a sunny sky melts it.** Once the snow stops, it stays on them through the night. After sunrise, or under a sunny sky, it melts away over 90 s, thinning into patches as it goes. In summer there's none.
+- **Never on the glass.** Windshields, windows and canopies stay clear. A car's panes are known by vertex (the same ones that break, [specs/14-car-damage.md](14-car-damage.md#broken-glass)); on other vehicles, faces painted in the glass's colors. Each such vertex gets 128 added to its depth layer, which the shared vertex shader reads as "no snow" and takes off again before pulling it by its layer (`src/world/models/glass.ts`). Depth layers in use stay under 64.
+- It's the same amount on every vehicle, local to each device, and only how it looks: grip and handling don't change.
 
 ### Graphics levels
 
