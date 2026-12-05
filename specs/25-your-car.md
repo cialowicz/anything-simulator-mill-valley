@@ -38,6 +38,7 @@ Every vehicle has a home: its parking spot. A vehicle that's away from home goes
 ### Pick from the list (pause menu)
 
 - The menu has a **Your car** list with every car and bike, beside Play (and Resume) ([menus](41-menus.md#next-to-play)).
+- The list is in sections, in this order: **Everyday** (Maluch 126p, Compact, Coupe, Hatchback, Minivan, Sedan, Wagon, SUV), **Performance** (Sports car, RS Wagon), **Off Road and Trail** (Trail pickup, Off-roader), **Two Wheels** (BMX, Road bike, Mountain bike, Scooter, Dirt bike, Cruiser, Sport bike), **Specialty** (Police cruiser, Snowmobile, Snowplow, City bus, School bus, Fire engine), **Military** (Humvee, M1 Abrams tank) and **Superhero** (Webcar, Nightcar). Every car and bike is in exactly one section.
 - Picking one puts a new one of that model, in its own colors and with nothing fitted, at the start in place of your old car.
 - You can't change it while you're driving your car. The menu says to step out first and keeps your current car.
 - Aircraft aren't on the list.
@@ -56,5 +57,6 @@ These are unit tests in `tests/unit/your-car.test.ts`, except where marked.
 | Taken cars | A car taken from traffic is removed once it's out of sight. |
 | Make this my car | At a garage, a fleet car becomes your car: its home is the start, the old car is gone, and a fresh fleet car returns to its spot once that spot is out of sight. |
 | Pick from the list | A different model appears at the start with stock paint and no fittings. This is refused while you're driving your car. |
+| Sections | The list's sections and their cars come in the order above; every car and bike is in exactly one, and no aircraft. |
 | Remembered | Your car's model, paint and fittings round-trip through storage. Bad saved data falls back to the Maluch. |
-| In the browser | `tests/e2e/25-your-car.spec.ts`: pick a car from the pause menu and see it at the start; reload and it's still there. |
+| In the browser | `tests/e2e/25-your-car.spec.ts`: pick a car from the pause menu and see it at the start, the list grouped into its sections; reload and it's still there. |

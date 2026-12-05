@@ -59,6 +59,10 @@ test('make a car yours at a garage, watch it go home, then pick another from the
   // Pick a dirt bike from the pause menu.
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
+  // The list comes in sections, the dirt bike under Two Wheels.
+  await expect(page.locator('#your-car optgroup')).toHaveCount(7);
+  await expect(page.locator('#your-car optgroup').first()).toHaveAttribute('label', 'Everyday');
+  await expect(page.locator('#your-car optgroup[label="Two Wheels"] option[value="dirtBike"]')).toHaveCount(1);
   await page.locator('#your-car').selectOption('dirtBike');
   mine = await yours(page);
   expect(mine).toMatchObject({ model: 'dirtBike', paint: undefined });

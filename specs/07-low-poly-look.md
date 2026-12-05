@@ -84,7 +84,7 @@ The [five-view references and fit checks](50-vehicle-silhouettes.md) guide the b
 | Minivan | Toyota Sienna | 30° |
 | SUV | Ford Explorer (2017) | 31° |
 | Wagon | Mercedes-Benz W123 estate | 35° |
-| RS6 | Audi RS 6 Avant (C8) | 29° |
+| RS Wagon | Audi RS 6 Avant (C8) | 29° |
 | Off-roader | Land Rover Defender 110 | 65° |
 | Pickup | Toyota pickup (1985 SR5 Xtracab) | 42° |
 

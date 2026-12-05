@@ -421,7 +421,7 @@ async function phoneLayout(page: Page) {
     $('#record').textContent = 'Mayor Rosa · 0.2 mi NW';
     $('#speed').textContent = '0 mph';
     $('#details').textContent = 'Pavement · 100% condition';
-    $('#prompt').textContent = 'Use · Enter Fiat 126p · Maluch';
+    $('#prompt').textContent = 'Use · Enter Maluch 126p';
     $('#direction').hidden = false;
     $('#direction .arrow').textContent = '↰';
     $('#direction .text').textContent = 'Turn left onto Millwood Street';

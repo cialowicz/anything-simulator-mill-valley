@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ParkingSpot } from '../../src/gameplay/fleet';
 import { mountStats, type Garage } from '../../src/gameplay/garage';
 import type { Npcs, Simulation } from '../../src/gameplay/simulation';
-import { carChoices, homeRules, loadCar, saveCar, sanitizeCar } from '../../src/gameplay/your-car';
+import { carChoices, carSections, homeRules, loadCar, saveCar, sanitizeCar } from '../../src/gameplay/your-car';
 import { hold, testGame } from './helpers';
 
 /** Stands the player at (x, z), looking along (dx, dz). */
@@ -248,5 +248,20 @@ describe('your car', () => {
     expect(ids).not.toContain('plane');
     expect(ids).not.toContain('jet');
     expect(new Set(carChoices().map((c) => c.name)).size).toBe(ids.length);
+  });
+
+  it('groups the list into sections, every car and bike in exactly one', () => {
+    expect(carSections().map((s) => [s.label, s.cars.map((c) => c.model)])).toEqual([
+      ['Everyday', ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv']],
+      ['Performance', ['sport', 'rs6']],
+      ['Off Road and Trail', ['pickup', 'offroad']],
+      ['Two Wheels', ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike']],
+      ['Specialty', ['police', 'snowmobile', 'plow', 'bus', 'schoolBus', 'fireEngine']],
+      ['Military', ['humvee', 'tank']],
+      ['Superhero', ['webcar', 'nightcar']],
+    ]);
+    const grouped = carSections().flatMap((s) => s.cars.map((c) => c.model));
+    expect([...grouped].sort()).toEqual(carChoices().map((c) => c.model).sort());
+    expect(carSections()[0].cars[0]).toEqual({ model: 'maluch', name: 'Maluch 126p' });
   });
 });

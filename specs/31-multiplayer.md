@@ -123,7 +123,7 @@ Several players can ride in one vehicle. Whoever gets in first drives it, and th
 | Vehicle | Seats | Vehicle | Seats |
 | --- | --- | --- | --- |
 | Minivan | 7 | Fiat 126p, compact, coupe | 4 |
-| Audi RS 6, SUV, hatchback, sedan, wagon, police cruiser, off-roader | 5 | Trail pickup (one bench) | 3 |
+| RS Wagon, SUV, hatchback, sedan, wagon, police cruiser, off-roader | 5 | Trail pickup (one bench) | 3 |
 | C-130 Hercules (2 in the cockpit, 10 in the hold) | 12 | Sports car, A-37 (side by side) | 2 |
 | Cessna 172 | 4 | Scooter, sport bike, cruiser (a pillion seat) | 2 |
 | de Havilland Beaver | 6 | Piper Super Cub (one behind the other) | 2 |
@@ -153,7 +153,7 @@ Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's sea
 | Seat poses (`presence.test.ts`) | A seat pose is accepted with only its known fields. A bad driver id or a seat outside 1–15 is refused. Poses blend within one seat, and hold across a change of seat or driver. |
 | Wound headings and fast moves (`presence.test.ts`) | A heading wound past many turns is wrapped to within half a turn, and a speed past its range is cut to it; neither drops the update, which would make its player vanish from other screens. A value that isn't a number still does. |
 | Riding along (`passengers.test.ts`) | Offered within 3 m of a door, ahead of the parked copy, but not while the vehicle moves, flies or is full. You ride in your seat as it moves, and can't drive, shoot, travel or reset. Getting out works beside your seat's door, tumbling over 4 m/s. An airplane in the air says to land, and the C-130's open ramp drops you in free fall. A ride that ends puts you out where you were. A contested seat moves you or puts you out. A knockout slumps you out. Touch shows only Use and the actions menu. |
-| Riding together in the browser (e2e) | One player takes the Audi's wheel. The other is offered "Audi RS 6 Avant with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |
+| Riding together in the browser (e2e) | One player takes the RS Wagon's wheel. The other is offered "RS Wagon with (name)", gets in beside them, and the driver sees "(name) hopped in". The passenger is carried over 10 m as the car drives, and gets out on foot beside the car. |
 
 
 ### The map

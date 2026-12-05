@@ -36,7 +36,7 @@ test('drive the Maluch into the Hercules, fly it, drive out, then jump with the 
     if ((await page.locator('#mode').textContent())?.includes('Hercules')) break;
   }
   await expect(page.locator('#mode')).toHaveText('C-130 Hercules');
-  await expect(page.locator('#prompt')).toContainText('Loaded the Fiat 126p');
+  await expect(page.locator('#prompt')).toContainText('Loaded the Maluch 126p');
   // Up with the ramp, and into the air (set up directly: a whole flight takes too long here).
   await page.keyboard.press('b');
   await advanceTime(page, 3200);
@@ -69,7 +69,7 @@ test('drive the Maluch into the Hercules, fly it, drive out, then jump with the 
   await advanceTime(page, 500);
   await page.keyboard.press('b');
   await advanceTime(page, 3200);
-  await expect(page.locator('#prompt')).toContainText('E · Drive the Fiat 126p');
+  await expect(page.locator('#prompt')).toContainText('E · Drive the Maluch 126p');
   await page.keyboard.press('e');
   await advanceTime(page, 2500);
   await expect(page.locator('#mode')).toContainText('Maluch');

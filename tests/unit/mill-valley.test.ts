@@ -852,7 +852,7 @@ describe('the real Mill Valley map', () => {
       const near = cars.filter((c) => Math.hypot(c.x - place.x, c.z - place.z) < 40);
       expect(near.length, name).toBeGreaterThan(0);
     }
-    // The Audi RS 6 waits downtown, a short walk from the start.
+    // The RS Wagon waits downtown, a short walk from the start.
     const rs6 = layout.vehicles.find((v) => v.id === 'rs6')!;
     expect(rs6.model).toBe('rs6');
     expect(Math.hypot(rs6.x - layout.start.x, rs6.z - layout.start.z)).toBeLessThan(200);

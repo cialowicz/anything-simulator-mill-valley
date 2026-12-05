@@ -19,7 +19,7 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | Hatchback | 85 |
 | Coupe, sports car | 90 |
 | Sedan, wagon | 100 |
-| Minivan, Audi RS 6 Avant | 120 |
+| Minivan, RS Wagon | 120 |
 | Nightcar ([superheroes](37-superheroes.md#the-nightcar)) | 250 |
 | SUV | 130 |
 | Off-roader, trail pickup | 140 |
