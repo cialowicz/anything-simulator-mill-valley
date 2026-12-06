@@ -48,7 +48,7 @@ test('your car catches fire, throws you out when it explodes, and Delete tows it
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#details')).toContainText('100% condition');
+  await expect(page.locator('#condition-value')).toHaveText('100%');
   // A wreck's worth of damage at once: it's at 0% and burning.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
@@ -78,7 +78,7 @@ test('your car catches fire, throws you out when it explodes, and Delete tows it
   await expect(page.locator('#prompt')).toContainText('Burnt out');
   await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
-  await expect(page.locator('#details')).toContainText('100% condition');
+  await expect(page.locator('#condition-value')).toHaveText('100%');
 });
 
 test('a blast nearby shakes the view, a far one barely does, and it settles', async ({ page, browserName }) => {

@@ -39,7 +39,7 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(speed).toBeGreaterThan(6);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.boat!.afloat)).toBe(true);
   await expect(page.locator('#speed')).toHaveText(/^[1-9]\d* mph$/);
-  await expect(page.locator('#details')).toContainText('condition');
+  await expect(page.locator('#condition-row')).toBeVisible();
   // It leaves a wake: sources trail behind it, and the wake lifts the water out to its sides.
   const wake = await page.evaluate(() => {
     const { game, wakes } = (window as unknown as { simulator: Sim }).simulator;

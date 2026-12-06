@@ -26,7 +26,7 @@ import type { SharedVehicle } from '../net/lobby';
 import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/escort-hits';
 import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
-import { pillion, type Ride, type Rides } from '../gameplay/seats';
+import { pillion, playersAboard, type Ride, type Rides } from '../gameplay/seats';
 import { BrakeLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
@@ -837,6 +837,22 @@ export class RemotePlayers implements Rides {
 
   get(driver: string) {
     return this.all().find((r) => r.driver === driver);
+  }
+
+  /**
+   * The other players riding with you, as drawn here, for the Aboard list: `driver` is whose
+   * vehicle you're in (your own id when you drive), null on foot (specs/08-player-and-carjacking.md#whos-aboard).
+   */
+  aboard(driver: string | null): { name: string; color: string }[] {
+    const client = this.client();
+    const view = client?.status === 'open' ? client.view : null;
+    if (!client?.id || !view) return [];
+    const players = view.players.map((p) => {
+      const pose = this.remotes.get(p.id)?.pose;
+      const seated = pose?.k === 'seat' ? pose : null;
+      return { id: p.id, name: p.name, color: playerColor(view, p.id), in: seated?.of ?? null, seat: seated?.seat ?? 0 };
+    });
+    return playersAboard(client.id, driver, players);
   }
 
   /** Everyone present, where they're drawn, in their colors: for the map. */

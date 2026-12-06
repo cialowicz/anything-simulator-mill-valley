@@ -545,7 +545,7 @@ async function phoneLayout(page: Page) {
     $('#objective').textContent = 'Talk to Mayor Rosa at Lytton Square';
     $('#record').textContent = 'Mayor Rosa · 0.2 mi NW';
     $('#speed').textContent = '0 mph';
-    $('#details').textContent = 'Pavement · 100% condition';
+    $('#details').textContent = 'Pavement';
     $('#prompt').textContent = 'Use · Enter Maluch 126p';
     $('#direction').hidden = false;
     $('#direction .arrow').textContent = '↰';
@@ -619,6 +619,42 @@ for (const [name, width, height] of [
       expect(outside).toEqual([]);
       expect(coverage).toBeLessThanOrEqual(0.25);
       expect(smallest).toBeGreaterThanOrEqual(56);
+    });
+  });
+}
+
+// On a bike with the pistol out, the status panel shows the Vehicle bar above Health, and the ammo
+// panel under it moves down to stay clear (specs/14-car-damage.md#condition).
+for (const [name, width, height] of [
+  ['upright', 390, 664],
+  ['sideways on a small phone', 667, 320],
+] as const) {
+  test.describe(`on a phone held ${name}, on a bike`, () => {
+    test.use({ hasTouch: true, viewport: { width, height } });
+
+    test('the status panel with its Vehicle bar and the ammo panel do not overlap', async ({ page }) => {
+      await playWithTouch(page);
+      await page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: { game: { entryPoint(id: string, side: number): { x: number; y: number; z: number }; walker: object } } }).simulator;
+        Object.assign(game.walker, game.entryPoint('bmx', -1));
+      });
+      await expect(page.locator('#prompt')).toContainText('BMX');
+      await page.keyboard.press('KeyE');
+      await expect(page.locator('#mode')).toHaveText('BMX');
+      await page.keyboard.press('Digit2');
+      await expect(page.locator('#ammo')).toContainText('Pistol');
+      await expect(page.locator('#condition-row')).toBeVisible();
+      await expect(page.locator('#condition-value')).toHaveText('100%');
+      const boxes = async () =>
+        page.evaluate(() => [document.querySelector('#hud .mode')!, document.getElementById('weapon')!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+      await expect
+        .poll(async () => {
+          const [status, ammo] = await boxes();
+          return ammo.left >= status.right || ammo.right <= status.left || ammo.top >= status.bottom || ammo.bottom <= status.top;
+        })
+        .toBe(true);
+      const [, ammo] = await boxes();
+      expect(ammo.bottom).toBeLessThanOrEqual(height);
     });
   });
 }

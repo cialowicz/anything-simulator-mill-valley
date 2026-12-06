@@ -133,6 +133,27 @@ export interface Ride {
   aboard: { id: string; seat: number }[];
 }
 
+/** Another player and the vehicle they sit in, if any: its driver's id, and their seat. */
+export interface SeatedPlayer {
+  id: string;
+  name: string;
+  color: string;
+  in: string | null;
+  seat: number;
+}
+
+/**
+ * The other players riding with you, for the Aboard list (specs/08-player-and-carjacking.md#whos-aboard):
+ * `vehicle` is the driver's id of the one you're in (yours when you drive), null on foot. Riding
+ * along, its driver comes first, marked; then the passengers, front to back, not you.
+ */
+export function playersAboard(me: string, vehicle: string | null, players: SeatedPlayer[]): { name: string; color: string }[] {
+  if (vehicle === null) return [];
+  const driver = vehicle === me ? undefined : players.find((p) => p.id === vehicle);
+  const riding = players.filter((p) => p.id !== me && p.in === vehicle).sort((a, b) => a.seat - b.seat);
+  return [...(driver ? [{ name: `${driver.name} (driving)`, color: driver.color }] : []), ...riding.map((p) => ({ name: p.name, color: p.color }))];
+}
+
 /** The vehicles other players are driving, for riding along. */
 export interface Rides {
   /** This device's player id. */

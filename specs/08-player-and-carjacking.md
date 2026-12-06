@@ -6,7 +6,7 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 
 ## Health
 
-- You have 100 health, shown as a bar under the vehicle name. A red flash shows each hit.
+- You have 100 health, shown as the bar labeled **Health** in the top-left panel. In a vehicle you drive, the vehicle's [condition](14-car-damage.md#condition) is the bar labeled **Vehicle** just above it, so the two are never mixed up. A red flash shows each hit.
 - Health regenerates at 1.5 per second once you have gone 5 seconds without getting hurt.
 - What hurts, with speeds in m/s:
 
@@ -64,7 +64,7 @@ People have knees and elbows now. Arms and legs are each split into two segments
 
 ## Who's aboard
 
-Passengers can't be seen inside a car, so while anyone but you is riding, the vehicle panel (top left) lists them under **Aboard**, each with a colored dot: a taxi fare or the ambulance's hiker, seaplane tourists, Biscuit, your police recruits, and Mesozoic Mountain's [Dr. Vance, Jamie and Officer Brooks](45-mesozoic-mountain.md#the-people). On foot there's no list.
+Passengers can't be seen inside a car, so while anyone but you is riding, the vehicle panel (top left) lists them under **Aboard**, each with a colored dot: a taxi fare or the ambulance's hiker, seaplane tourists, Biscuit, your police recruits, Mesozoic Mountain's [Dr. Vance, Jamie and Officer Brooks](45-mesozoic-mountain.md#the-people), and the story's riders. In [multiplayer](31-multiplayer.md#riding-together), other players are listed too, in their player colors: driving, everyone riding in your vehicle; riding along, the driver (marked *driving*) first, then the other passengers. On foot there's no list.
 
 ## What E does
 
@@ -87,6 +87,8 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | Bail out on a hill (`player.test.ts`) | Thrown downhill at 6–14 m/s on slopes up to 70%, you're up within 5 s (4 s down, 1 s rising) and within 40 m. A raptor's shove (a tuck) on a 35% slope stops too. Pressing W once you've slowed gets you up before the body would have settled; pressed in the first second, it doesn't. |
 | Tumble physics | A tumbling body stays above the ground, can't pass through a wall, and slows to a stop on flat ground. A ragdoll ends lying flat, with both its head-to-hips line and its shoulder line within 20° of level. A car hit at 5 m/s is a ragdoll, which settles before you get up. |
 | Limbs clear the ground | The posed skeleton puts a standing body's soles at its feet and head at its height. A thigh raised 90° puts the foot in front. A body lying sunk into flat or sloped ground is raised until every contact point is above the ground beneath it. |
+| Players aboard (`seats.test.ts`) | Driving, the Aboard list names every player seated in your vehicle, front seat first. Riding along, it names the driver first as *(driving)*, then the other passengers, never you. On foot, or with no one else aboard, it's empty; a driver who left still leaves the passengers listed. |
+| Labeled bars (e2e, `14-car-damage.spec.ts`) | In the Maluch the **Vehicle** bar reads 100%; after the wall it reads the car's condition and turns amber or red, the speed panel doesn't mention condition, and after **Delete** it's back to 100%. |
 | Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **R** resets it. |
 | What E does (`horses.test.ts`) | On horseback beside a barber's, E's action is getting off, and E gets you off without visiting the shop; off the horse beside it, E's action is the visit, and E visits. |
 | Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |

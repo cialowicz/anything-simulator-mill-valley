@@ -151,6 +151,8 @@ On a phone, the panels' words are smaller and their padding tighter, the minimap
 
 The panels, the prompt and the controls never overlap, even with long texts in all of them, and the panels (the minimap, status, mission, speed and ammo panels, the directions and the prompt) cover at most a fifth of the screen held upright and a quarter held sideways. Before this, they covered about a quarter held upright and 40–54 % held sideways, where they piled on top of each other and on the stick.
 
+The status panel grows in a vehicle, with the labeled **Vehicle** bar above **Health** ([car damage](14-car-damage.md#condition)), and with the [Aboard](08-player-and-carjacking.md#whos-aboard) list. The ammo panel under it moves down to stay 6 px clear (`clearBelow` in `src/gameplay/hud-layout.ts`), so riding a bike with the pistol out, or driving an armed pickup, the two never overlap.
+
 ### Held upright
 
 | Where | What |

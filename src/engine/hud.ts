@@ -11,7 +11,7 @@ import { onIsland } from '../world/mesozoic';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
-import { gaugeRules, gaugeTop } from '../gameplay/hud-layout';
+import { clearBelow, gaugeRules, gaugeTop } from '../gameplay/hud-layout';
 import { closestOnSegment, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
@@ -75,6 +75,22 @@ export function createHud(
     who.textContent = said.name;
     who.style.color = said.color;
     line.textContent = said.text;
+  };
+  const statusPanel = document.querySelector<HTMLElement>('#hud .mode')!;
+  /** How far the ammo panel is pushed down below the status panel (px). */
+  let weaponPush = 0;
+  const conditionRow = document.getElementById('condition-row')!;
+  const conditionValue = document.getElementById('condition-value')!;
+  const breathRow = document.getElementById('breath-row')!;
+  /** A 0–100 bar: its width, its value for screen readers, amber below 60 and red below 30. */
+  const meter = (id: string, value: number) => {
+    const bar = document.getElementById(id)!;
+    const span = bar.firstElementChild as HTMLElement;
+    const width = Math.round(value) + '%';
+    if (span.style.width !== width) span.style.width = width;
+    bar.setAttribute('aria-valuenow', String(Math.round(value)));
+    bar.classList.toggle('hurt', value < 60 && value >= 30);
+    bar.classList.toggle('low', value < 30);
   };
   const aboard = document.getElementById('aboard')!;
   let listed = '';
@@ -360,17 +376,15 @@ export function createHud(
       set('speed', speedText(plane.airspeed));
       const power =
         plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : plane.spec.feet ? (plane.airborne ? 'no engine' : 'on your feet') : `${Math.round(plane.controls.throttle * 100)}% throttle`;
-      // Condition only once it's been hit (specs/36-explosions.md).
-      const condition = c && c.condition < 100 ? ` · ${Math.round(c.condition)}% condition` : '';
       // Retractable gear (specs/05-flight.md#retractable-gear).
       const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
       // A gyrocopter's rotor, while it isn't up to speed on the ground.
       const rotor = plane instanceof Gyro && plane.onGround && plane.rotor < 0.95 ? ` · rotor ${Math.round(plane.rotor * 100)}%` : '';
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}${condition}`);
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}`);
     } else if (boat && c) {
       set('speed', speedText(p.speed));
       const wind = game.water?.wind?.() ?? { x: 0, z: 0 };
-      set('details', boatDetails(boat, wind) + ` · ${Math.round(c.condition)}% condition`);
+      set('details', boatDetails(boat, wind));
     } else if (c) {
       set('speed', speedText(p.speed));
       const car = game.car;
@@ -378,7 +392,7 @@ export function createHud(
         'details',
         car?.flooded
           ? 'Engine flooded'
-          : surfaceLabel(game.surface, game.world.wetness ?? 0, game.snow) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : '') + ` · ${Math.round(c.condition)}% condition`,
+          : surfaceLabel(game.surface, game.world.wetness ?? 0, game.snow) + (car?.wheels.some((w) => w.skidding) ? ' · skidding!' : ''),
       );
     } else {
       const w = game.walker;
@@ -429,13 +443,15 @@ export function createHud(
       }
     }
     showDial(boat?.spec.drive === 'sail' && c ? windDial(game.water?.wind?.() ?? { x: 0, z: 0 }, boat.body.forward) : null);
-    const health = document.getElementById('health')!;
-    const span = health.firstElementChild as HTMLElement;
-    const width = Math.round(game.health) + '%';
-    if (span.style.width !== width) span.style.width = width;
-    health.setAttribute('aria-valuenow', String(Math.round(game.health)));
-    health.classList.toggle('hurt', game.health < 60 && game.health >= 30);
-    health.classList.toggle('low', game.health < 30);
+    // Your health, and above it the condition of the vehicle you drive: each its own labeled bar
+    // (specs/08-player-and-carjacking.md#health, specs/14-car-damage.md#condition).
+    meter('health', game.health);
+    conditionRow.hidden = !c;
+    if (c) {
+      const shown = Math.max(0, Math.round(c.condition));
+      meter('condition', shown);
+      if (conditionValue.textContent !== shown + '%') conditionValue.textContent = shown + '%';
+    }
     // Calm and Hold on, while taming a wild horse.
     const taming = document.getElementById('taming')!;
     const struggle = game.horses?.struggle;
@@ -446,7 +462,7 @@ export function createHud(
     // Breath shows while you hold it.
     const breath = document.getElementById('breath')!;
     const holding = game.breath < 24.95 || game.walker.underwater || game.cabinFlooded();
-    breath.hidden = !holding;
+    breathRow.hidden = !holding;
     if (holding) {
       (breath.firstElementChild as HTMLElement).style.width = Math.round((game.breath / 25) * 100) + '%';
       breath.setAttribute('aria-valuenow', String(Math.round(game.breath)));
@@ -557,6 +573,12 @@ export function createHud(
     }
     const el = document.getElementById('ammo')!;
     if (ammo && el.textContent !== ammo) el.textContent = ammo;
+    // On a phone it sits under the status panel, which grows with the Vehicle bar and Aboard: kept clear of it.
+    const push = self.touch() && !weapon.hidden ? clearBelow(statusPanel.getBoundingClientRect(), weapon.getBoundingClientRect(), weaponPush) : 0;
+    if (push !== weaponPush) {
+      weaponPush = push;
+      weapon.style.translate = push ? `0 ${push}px` : '';
+    }
     const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x * feetPerMeter)} ft, north ${Math.round(-p.z * feetPerMeter)} ft, heading ${heading}°`);
     const threats = self.threats();
