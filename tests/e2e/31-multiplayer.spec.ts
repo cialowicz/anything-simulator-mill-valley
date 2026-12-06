@@ -581,7 +581,12 @@ test("one player's bat swings, punches, recoil, reloads, aim and binoculars show
   // She cheers from the actions menu, and Cal sees it.
   await pick('Cheer');
   await expect.poll(async () => ((await drew(cal)) as unknown as { emotes: Record<string, number> }).emotes.cheer ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
-  // What she's up to shows before her name: typing in the chat, then knocked out.
+  // What she's up to shows before her name: typing in the chat, then knocked out. Her fighting
+  // downtown may have had the police called on her or set them after her: call them off.
+  await ann.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    game.wanted?.callOff(game);
+  });
   const tag = cal.locator('.nametag', { hasText: 'Ann' });
   await expect(tag).toHaveText('Ann');
   await ann.getByRole('button', { name: 'Menu' }).click();
@@ -675,6 +680,8 @@ test("a friend's own car stays where they get out of it, as they left it, on you
   expect(Math.hypot(left.x - (spot.x - 8), left.z - spot.z)).toBeLessThan(3);
   expect(left.smoke).toBe('smoke');
   // Back in it, it's hers to drive again: drawn as she drives it, not left behind. Then out again.
+  // Traffic may have nudged it as she got out: she can get in once it's still.
+  await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.nearby()), { timeout: 30_000 }).toBe(mine);
   await ivy.keyboard.press('KeyE');
   await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles().length), { timeout: 30_000 }).toBe(0);
   await ivy.keyboard.press('KeyE');
