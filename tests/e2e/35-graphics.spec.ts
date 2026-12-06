@@ -473,6 +473,21 @@ test('loading builds the town around the start in steps, all of it before Play c
   expect(errors).toEqual([]);
 });
 
+// specs/35-graphics.md#memory: an iPhone 15 Pro gives a page 2 GiB, graphics included. Chrome's
+// engine holds garbage differently from Safari's, but what the game keeps alive is the same.
+test('after loading at Medium, the game keeps under 400 MB of JavaScript', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'reads the heap through the Chrome DevTools Protocol');
+  test.setTimeout(120_000);
+  await page.goto('/?quality=medium&traffic=off');
+  await waitForPlay(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.collectGarbage');
+  const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+  // About 280 MB on 6 December 2026; the switched lights' leak had it at 660 MB.
+  expect(usedSize / 1048576).toBeLessThan(400);
+});
+
 test('the town keeps no copy of its scenery in memory, and rebuilds it after a graphics reset', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
