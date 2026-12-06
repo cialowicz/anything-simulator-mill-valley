@@ -3,6 +3,7 @@
 // airfield, race and harbor props.
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { parkLamps } from '../world/park-tour';
+import { inSteps } from './startup';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
@@ -484,9 +485,17 @@ export class WorldRenderer {
     this.far.update(camera, budget, steps);
   }
 
-  /** Builds everything near a point synchronously (used at startup). */
+  /** Builds everything near a point synchronously (fast travel, where the game waits on it). */
   prime(camera: Vec3) {
     while (this.update(camera, 50) > 0);
+  }
+
+  /**
+   * Builds everything near a point a few chunks at a time, with a breath between, so loading's
+   * garbage is collected as it goes instead of piling up (specs/35-graphics.md#memory).
+   */
+  primeInSteps(camera: Vec3) {
+    return inSteps(() => this.update(camera, 4));
   }
 
   private setTerrain(c: Chunk, lod: number) {

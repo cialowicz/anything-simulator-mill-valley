@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings, pickGraphics } from './controls';
+import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings, pickGraphics, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -444,6 +444,33 @@ test('the wheels throw grass in clear weather and spray off a wet road in a stor
     spray = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.surfaceEffects.roadSpray.list.length);
   }
   expect(spray).toBeGreaterThan(0);
+});
+
+// specs/35-graphics.md#memory: loading builds the town a few chunks at a time, and is done before Play.
+test('loading builds the town around the start in steps, all of it before Play can be pressed', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.install({ time: new Date('2026-11-23T12:00:00Z') });
+  await page.goto('/?quality=low&traffic=off');
+  await waitForPlay(page);
+  await page.clock.pauseAt(new Date('2026-11-23T12:01:00Z'));
+  // The town's chunks with their roads and buildings built.
+  const details = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      return app.root
+        .findByName('Mill Valley')!
+        .children.filter((e) => /^Detail /.test(e.name))
+        .map((e) => e.name)
+        .sort();
+    });
+  const atReady = await details();
+  await advanceTime(page, 1000);
+  const later = await details();
+  expect(atReady.length).toBeGreaterThan(20);
+  expect(later).toEqual(atReady);
+  expect(errors).toEqual([]);
 });
 
 test('the town keeps no copy of its scenery in memory, and rebuilds it after a graphics reset', async ({ page, browserName }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
+import { inSteps, LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
 
 describe('PlayCanvas startup status', () => {
   it('shows readiness after the scene starts', async () => {
@@ -111,5 +111,28 @@ describe('the loading bar', () => {
     expect(status.textContent).toBe('Waking up the townspeople…');
     loading.done();
     expect(bar.hidden).toBe(true);
+  });
+});
+
+describe('Loading in steps (specs/35-graphics.md#memory)', () => {
+  it('runs until a step has nothing left, with a breath before each step after the first', async () => {
+    const log: string[] = [];
+    let left = 3;
+    await inSteps(
+      () => {
+        log.push('step');
+        return left-- > 0 ? 1 : 0;
+      },
+      async () => void log.push('breath'),
+    );
+    expect(log).toEqual(['step', 'breath', 'step', 'breath', 'step', 'breath', 'step']);
+  });
+
+  it('takes no breath when there is nothing to do', async () => {
+    const breath = vi.fn(async () => {});
+    const step = vi.fn(() => 0);
+    await inSteps(step, breath);
+    expect(step).toHaveBeenCalledOnce();
+    expect(breath).not.toHaveBeenCalled();
   });
 });
