@@ -15,7 +15,7 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#details')).toContainText('100% condition');
+  await expect(page.locator('#condition-value')).toHaveText('100%');
   // Point the Maluch at the nearest building wall, 25 m away, and floor it.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -54,7 +54,10 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
   }
   const hurt = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.condition);
   expect(hurt).toBeLessThan(60);
-  await expect(page.locator('#details')).toContainText(`${Math.round(hurt)}% condition`);
+  await expect(page.locator('#condition-value')).toHaveText(`${Math.round(hurt)}%`);
+  await expect(page.locator('#condition')).toHaveClass(/hurt|low/);
+  // The telemetry shows only speed and the surface; the condition has its own bar.
+  await expect(page.locator('#details')).not.toContainText('condition');
   const exhaust = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.exhaust);
   expect(['steam', 'smoke']).toContain(exhaust);
   // Hitting a wall that hard breaks glass.
@@ -62,7 +65,7 @@ test('crash the Maluch into a wall: it loses condition and smokes, and R tows it
 
   await page.keyboard.press('Backspace');
   await advanceTime(page, 300);
-  await expect(page.locator('#details')).toContainText('100% condition');
+  await expect(page.locator('#condition-value')).toHaveText('100%');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('mine')!.dents.length)).toBe(0);
   await advanceTime(page, 100);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.vehicles.get('mine')!.panesBroken)).toBe(0);

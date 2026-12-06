@@ -754,21 +754,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
-  // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
-  hud.aboard = () =>
-    game.mode === 'foot'
-      ? []
-      : [
-          ...activities.passengers(game),
-          ...police.recruits().filter((o) => o.riding).map((o) => ({ name: o.name, color: '#8fd0ff' })),
-          ...(park?.passengers() ?? []),
-          // Ranger Kai, up the grade (specs/22-story.md#ranger-kai-rides-along).
-          ...(story.kai.with && story.kai.aboard === game.current?.id ? [{ name: 'Ranger Kai', color: '#a8c070' }] : []),
-          // Pilot Frank, on Glow Watch (specs/49-the-tide-things.md#glow-watch).
-          ...(story.frank.with && story.frank.aboard === game.current?.id ? [{ name: 'Pilot Frank', color: '#8fc0ff' }] : []),
-          // Dee, holding the boat on The Dive (specs/49-the-tide-things.md#the-dive).
-          ...(story.dee.with && story.dee.aboard === game.current?.id ? [{ name: 'Dee', color: '#f0b060' }] : []),
-        ];
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game);
   // The police station on the maps, beside the activities.
@@ -790,6 +775,23 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // players and what they fire, matches, co-op, and what you send them.
   const multiplayer = installMultiplayer({ app, world, game, storage, settings, clock, weatherClock, hero: () => hero, enterGame, audio, camera, rig, fromEye, hud, town, horses, horseActors, gore, story, santa: () => santa, vehicles, extraKeys, ticks, emoting, wanted, activities, parkOut, hold: () => weapons.hold() });
   const { lobby, remotes, effects, sentFx, othersFx, matchPlay } = multiplayer;
+  // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
+  hud.aboard = () =>
+    game.mode === 'foot'
+      ? []
+      : [
+          // Other players: in multiplayer, the driver you ride with and the passengers.
+          ...remotes.aboard(game.mode === 'passenger' ? (game.passenger?.driver ?? null) : game.current ? remotes.me : null),
+          ...activities.passengers(game),
+          ...police.recruits().filter((o) => o.riding).map((o) => ({ name: o.name, color: '#8fd0ff' })),
+          ...(park?.passengers() ?? []),
+          // Ranger Kai, up the grade (specs/22-story.md#ranger-kai-rides-along).
+          ...(story.kai.with && story.kai.aboard === game.current?.id ? [{ name: 'Ranger Kai', color: '#a8c070' }] : []),
+          // Pilot Frank, on Glow Watch (specs/49-the-tide-things.md#glow-watch).
+          ...(story.frank.with && story.frank.aboard === game.current?.id ? [{ name: 'Pilot Frank', color: '#8fc0ff' }] : []),
+          // Dee, holding the boat on The Dive (specs/49-the-tide-things.md#the-dive).
+          ...(story.dee.with && story.dee.aboard === game.current?.id ? [{ name: 'Dee', color: '#f0b060' }] : []),
+        ];
   // Touch controls, like Minecraft on the iPad: shown while playing with touch.
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',

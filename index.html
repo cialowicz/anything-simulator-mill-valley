@@ -331,8 +331,19 @@
         <div id="speedlines" aria-hidden="true"></div>
         <div class="instrument mode">
           <small id="view"></small><strong id="mode"></strong>
-          <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
-          <div id="breath" role="meter" aria-label="Breath" aria-valuemin="0" aria-valuemax="25" aria-valuenow="25" hidden><span></span></div>
+          <div class="meters">
+            <div class="meter-row" id="condition-row" hidden
+              ><small>Vehicle</small
+              ><div id="condition" class="meter" role="meter" aria-label="Vehicle condition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div
+              ><b id="condition-value">100%</b></div
+            >
+            <div class="meter-row"
+              ><small>Health</small><div id="health" class="meter" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div
+            ></div>
+            <div class="meter-row" id="breath-row" hidden
+              ><small>Breath</small><div id="breath" class="meter" role="meter" aria-label="Breath" aria-valuemin="0" aria-valuemax="25" aria-valuenow="25"><span></span></div
+            ></div>
+          </div>
           <div id="taming" hidden><span>Calm</span><div class="calm"><span></span></div><span>Hold on</span><div class="grip"><span></span></div></div>
           <div id="aboard" hidden><small>Aboard</small><ul aria-label="Aboard"></ul></div>
         </div>

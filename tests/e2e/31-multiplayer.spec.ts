@@ -354,6 +354,9 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   // Gus hears about it.
   await gus.bringToFront();
   await expect.poll(async () => (await game(gus)).notice, { timeout: 30_000 }).toBe('Kim hopped in');
+  // Each lists the other under Aboard (specs/08-player-and-carjacking.md#whos-aboard): Gus lists Kim, and Kim lists Gus as driving.
+  await expect(gus.getByRole('list', { name: 'Aboard' })).toContainText('Kim', { timeout: 30_000 });
+  await expect(kim.getByRole('list', { name: 'Aboard' })).toContainText('Gus (driving)', { timeout: 30_000 });
 
   // Gus drives off; Kim goes along, in the seat beside the driver.
   const parked = (await game(kim)).walker;
@@ -380,6 +383,7 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   await kim.keyboard.press('KeyE');
   await expect.poll(async () => (await game(kim)).mode).toBe('foot');
   const out = (await game(kim)).walker;
+  await expect(kim.locator('#aboard')).toBeHidden();
   expect(Math.hypot(out.x - car.x, out.z - car.z)).toBeLessThan(5);
 
   // Gus gets out: the Audi is back on Kim's screen, where Gus left it.

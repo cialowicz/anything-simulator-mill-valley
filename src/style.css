@@ -640,13 +640,52 @@ body.touch-play .wind-dial {
   font-weight: 700;
 }
 
-#health {
-  margin-top: 0.35rem;
-  width: 150px;
+/* The vehicle's condition, your health and your breath, each labeled, under the vehicle's name
+   (specs/08-player-and-carjacking.md#health). */
+.meters {
+  display: grid;
+  grid-template-columns: auto 150px auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.4rem;
+}
+.meter-row {
+  display: contents;
+}
+.meter-row[hidden] {
+  display: none;
+}
+.meter-row small {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.meter-row b {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.meter {
+  grid-column: 2;
   height: 7px;
   border-radius: 4px;
   background: #ffffff26;
   overflow: hidden;
+}
+#condition span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #7fb2df, #b9d8f2);
+  transition: width 0.2s ease-out;
+}
+#condition.hurt span {
+  background: linear-gradient(90deg, #e0a73a, #f2d36b);
+}
+#condition.low span {
+  background: linear-gradient(90deg, #d4483b, #ef7a5e);
 }
 #health span {
   display: block;
@@ -969,14 +1008,6 @@ body.creating #hud {
   }
 }
 
-#breath {
-  margin-top: 0.3rem;
-  width: 150px;
-  height: 6px;
-  border-radius: 4px;
-  background: #ffffff26;
-  overflow: hidden;
-}
 #breath span {
   display: block;
   height: 100%;
@@ -2266,10 +2297,19 @@ body.touch-play #scoreboard {
   body.touch-play .weapon {
     box-sizing: border-box;
   }
-  body.touch-play :is(#health, #breath) {
-    width: 100%;
+  body.touch-play .meters {
+    grid-template-columns: auto 1fr auto;
+    gap: 0.15rem 0.35rem;
     margin-top: 0.2rem;
+  }
+  body.touch-play .meter {
     height: 5px;
+  }
+  body.touch-play .meter-row small {
+    font-size: 0.52rem;
+  }
+  body.touch-play .meter-row b {
+    font-size: 0.6rem;
   }
   body.touch-play #taming {
     grid-template-columns: auto 1fr;
