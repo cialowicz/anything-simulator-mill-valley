@@ -129,3 +129,11 @@ export function breathe() {
     channel.port2.postMessage(0);
   });
 }
+
+/**
+ * Runs `step` until it says there's nothing left (returns 0), with a breath between steps, so
+ * what each step throws away can be collected before the next (specs/35-graphics.md#memory).
+ */
+export async function inSteps(step: () => number, pause: () => Promise<void> = breathe) {
+  while (step() > 0) await pause();
+}

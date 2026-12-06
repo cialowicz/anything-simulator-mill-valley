@@ -234,7 +234,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 
 - **Snow camo** joins the character creator's camo choices (`camos` in `src/gameplay/character.ts`): white with grey and pale blue blotches.
 - **Winter wear** for the character: the creator already has a jacket top and a beanie, so winter adds none of its own.
-- **Townspeople** wear coats in winter, half of them beanies (no scarves yet). Their look is picked as now, with a winter layer over it: the same people in coats and long trousers. Their voices stay their summer look's. Officers keep their uniform.
+- **Townspeople** wear coats in winter, half of them beanies (no scarves yet). Their look is picked as now, with a winter layer over it: the same people in coats and long trousers. Their voices stay their summer look's. Officers keep their uniform. Cyclists dress for the season like everyone walking, and changing the season never leaves anyone in the other season's clothes.
 - **Snowshoes** come from racks at **Pantoll** (about −4973, 310) and **Mountain Home** (about −2524, −395). They're worn like skates. They're also a choice of footwear in the character creator (**Boots**: Shoes, Army boots, Snowshoes), worn in any season and working just like the racks' in snow.
 
 ## Cars in winter

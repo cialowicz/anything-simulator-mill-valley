@@ -40,6 +40,7 @@ import { armorRules } from '../gameplay/armor';
 import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
 import { ReindeerActor, TeamGait } from './reindeer-actor';
+import { personModelFor, townsfolkKey } from './person-models';
 
 const meshes = new Map<string, Mesh>();
 
@@ -1621,7 +1622,8 @@ export class NpcRenderer {
   private person(look: number, child: boolean) {
     const looks = child ? this.looks.child : this.looks.adult;
     const index = look % looks.length;
-    return new PersonActor(this.app, `${child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]));
+    const key = townsfolkKey(this.season, child ? 'kid' : 'adult', index);
+    return new PersonActor(this.app, key, personModelFor(key, looks[index]));
   }
 
   private cycleFor(id: number, style: CarStyle) {
@@ -1756,7 +1758,8 @@ export class NpcRenderer {
         if (far) continue;
         const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
         const index = p.look % looks.length;
-        actor = new PersonActor(this.app, `${this.season === 'winter' ? 'winter-' : ''}${p.officer ? 'officer' : p.child ? 'kid' : 'adult'}-${index}`, personModel(looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
+        const key = townsfolkKey(this.season, p.officer ? 'officer' : p.child ? 'kid' : 'adult', index);
+        actor = new PersonActor(this.app, key, personModelFor(key, looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
         this.people.set(p.id, actor);
       }
       actor.visible = !far;

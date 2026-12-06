@@ -355,7 +355,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   loading?.stage('town');
   await breathe();
   // Parked cars at the curbs and in driveways, kept clear of where things happen.
-  const trialStarts = activityMap(world).trials.map((t) => t.start);
+  // Worked out once: it also places the activities, below (specs/35-graphics.md#memory).
+  const activitySpots = activityMap(world, layout);
+  const trialStarts = activitySpots.trials.map((t) => t.start);
   game.parked = parkedCars(world, {
     plants: forest,
     keepClear: [
@@ -401,7 +403,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // tire shops and car dealers, each with a wrench sign (all street furniture, above).
   game.spots = shops;
   game.garages = garageList;
-  scenery.prime(new Vec3(layout.start.x, 0, layout.start.z));
+  await scenery.primeInSteps(new Vec3(layout.start.x, 0, layout.start.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
   const syncVehicles = () => {
@@ -447,7 +449,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   world.gripAt = (x, z) => story.gripAt(x, z);
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
-  const activities = new Activities(activityMap(world, layout), { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  const activities = new Activities(activitySpots, { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
   // Fires for Chief Ruiz's engine to put out (specs/42-jobs.md#fires).
   const fires = new Fires();
   game.fires = fires;
