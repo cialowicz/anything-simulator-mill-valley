@@ -95,6 +95,11 @@ export class TownHost {
   private gladesCut = false;
   /** Server time of the last step. */
   private now = 0;
+  /**
+   * The co-op story read the monsters' defeats and arrivals since the last step, emptying them.
+   * Without a story nothing reads them, so the step empties them instead.
+   */
+  private storyRead = false;
   /** Every kind of thing in the town (kinds.ts). */
   private readonly kinds: SharedKind[];
   /** Named values the town owns, which lobby-server.ts shares with everyone. */
@@ -142,6 +147,7 @@ export class TownHost {
   storyStep(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number; stage?: number }[]; world: PartyWorld } {
     const players = [...this.seats.values()].filter((s) => this.now - s.time <= presenceRules.stale).map((s) => ({ x: s.pose.x, y: s.pose.y, z: s.pose.z }));
     const events = this.story.step(dt, this.time, players, progress);
+    this.storyRead = true;
     const s = this.story;
     return {
       events,
@@ -292,10 +298,14 @@ export class TownHost {
     town.time = this.time;
     const s = this.systems;
     // Sounds and events only a device plays or reads: nobody here would empty them, and they'd
-    // pile up for as long as the server runs. Emptied before the step, not after, so the
-    // co-op story (stepped after the town) still reads this step's monster defeats. (Cries, calls and
-    // attacks go out as events: the kinds drain them after the step.)
-    for (const list of [s.traffic.honks, s.monsters.defeats, s.monsters.arrivals, s.police.shots]) list.length = 0;
+    // pile up for as long as the server runs. (Cries, calls and attacks go out as events: the
+    // kinds drain them after the step.)
+    for (const list of [s.traffic.honks, s.police.shots]) list.length = 0;
+    // Monster defeats and arrivals are the co-op story's to read and empty, after this step. A
+    // player's shot lands between steps, so emptying them here would lose the defeats it made
+    // (the nest would fade away and come back whole). With no story, nothing reads them.
+    if (!this.storyRead) for (const list of [s.monsters.defeats, s.monsters.arrivals]) list.length = 0;
+    this.storyRead = false;
     // The first player in finds the town already busy around them, as in single player.
     if (!s.traffic.cars.length && !s.traffic.people.length) s.traffic.spawnAll(town.players[0], 25, 700);
     s.traffic.step(dt, town);

@@ -13,6 +13,7 @@ import { readTerrain } from './map-files';
 import { poseFootprint } from '../../src/gameplay/town';
 import { Forest } from '../../src/world/trees';
 import { traceRuns } from '../../src/gameplay/skiing';
+import { freshParty } from '../../src/net/party';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -148,6 +149,31 @@ describe('the shared town on the server', () => {
     run(h, poses, 1, now);
     const left = [s.traffic.honks, s.traffic.cries, s.wildlife.calls, s.monsters.events, s.monsters.defeats, s.monsters.arrivals, s.dinos?.calls ?? [], s.police.shots];
     for (const list of left) expect(list.length).toBeLessThan(50);
+  });
+
+  it('wins the co-op nest fight when a player’s shot finishes the nest between the town’s steps', () => {
+    // A player's shots come in as messages between the steps; the defeat must still reach the
+    // story, or the nest fades away and comes back whole, forever.
+    const t = host();
+    const n = t.story.map.nest;
+    const pose = foot(n.x + 20, n.z, t.world.ground(n.x + 20, n.z, 500).y);
+    const progress = { ...freshParty(), step: 'nest' as const };
+    const dt = 1 / 30;
+    let clock = 0;
+    const tick = () => {
+      clock += dt;
+      t.pose('ana', pose, clock);
+      t.step(dt, clock);
+      return t.storyStep(dt, progress).events;
+    };
+    tick();
+    const nest = t.systems.monsters.monsters.find((m) => m.tag === 'nest')!;
+    expect(nest).toBeTruthy();
+    t.event('ana', { k: 'hit', on: 'monster', id: nest.id, dmg: 1e7, push: [0, 0], at: [nest.x, nest.y + 1, nest.z], melee: false, w: 'rpg' });
+    expect(nest.state).toBe('defeated');
+    const events = [];
+    for (let k = 0; k < 120; k++) events.push(...tick());
+    expect(events.some((e) => e.advance === 'home')).toBe(true);
   });
 
   it('steers its cars round a vehicle a player left in the road, rather than through it', () => {
