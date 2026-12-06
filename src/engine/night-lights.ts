@@ -5,6 +5,7 @@ import { type AppBase, Entity, type Material, type Mesh, MeshInstance } from 'pl
 import { holidayShare, litRanges, porchShare, windowShares } from '../gameplay/night-lights';
 import type { Season } from '../gameplay/seasons';
 import type { LitWindows } from '../world/lit-windows';
+import type { MeshData } from '../world/lowpoly';
 import { letGoOfCopy, toMesh } from './meshes';
 
 type Kind = 'window' | 'porch' | 'holiday';
@@ -34,18 +35,32 @@ export class SwitchedLights {
    */
   add(parent: Entity, name: string, lights: LitWindows, kind: Kind, glow: Material, dark: Material | null) {
     if (!lights.count) return;
-    const sorted = lights.sorted();
-    const device = this.app.graphicsDevice;
-    const part = (material: Material, label: string) => {
-      const mesh = toMesh(device, sorted.mesh);
-      // Switching only moves the drawn range, so the chunk's copy can go (it's rebuilt with the chunk).
-      letGoOfCopy(mesh);
-      const entity = new Entity(label);
-      entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: false, receiveShadows: dark !== null });
-      parent.addChild(entity);
-      return { entity, mesh };
-    };
-    const group: Group = { kind, levels: sorted.levels, ends: sorted.ends, glow: part(glow, name), dark: dark ? part(dark, name + ' (dark)') : null };
+    const { mesh, levels, ends } = lights.sorted();
+    const shaded = dark !== null;
+    // No closures here: one made here would share this call's scope, and keep `mesh` (hundreds
+    // of MB across the town) alive as long as the chunk stands (specs/35-graphics.md#memory).
+    this.track({
+      kind,
+      levels,
+      ends,
+      glow: this.part(parent, mesh, glow, name, shaded),
+      dark: dark ? this.part(parent, mesh, dark, name + ' (dark)', shaded) : null,
+    });
+  }
+
+  /** Uploads the lights as one mesh under `parent`, keeping no copy of them. */
+  private part(parent: Entity, data: MeshData, material: Material, label: string, shaded: boolean) {
+    const mesh = toMesh(this.app.graphicsDevice, data);
+    // Switching only moves the drawn range, so the chunk's copy can go (it's rebuilt with the chunk).
+    letGoOfCopy(mesh);
+    const entity = new Entity(label);
+    entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: false, receiveShadows: shaded });
+    parent.addChild(entity);
+    return { entity, mesh };
+  }
+
+  /** Switches the group with the rest from now on, until its chunk goes. */
+  private track(group: Group) {
     this.groups.add(group);
     group.glow.entity.on('destroy', () => this.groups.delete(group));
     this.apply(group);
