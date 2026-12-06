@@ -86,7 +86,8 @@
           <!-- Play, and beside it the choices made before setting off (specs/41-menus.md#next-to-play). -->
           <div class="launch">
             <div class="menu-buttons">
-              <button id="play" disabled>Play <span aria-hidden="true">▶</span></button>
+              <!-- autocomplete off: Firefox would otherwise put back "enabled" on a reload, before the game has loaded (specs/41-menus.md#loading). -->
+              <button id="play" disabled autocomplete="off">Play <span aria-hidden="true">▶</span></button>
               <button id="join" type="button" class="secondary" hidden>Join game</button>
               <!-- While something runs: ends it, asked first (specs/24-activities.md#ending-early). -->
               <button id="end-running" type="button" class="secondary" hidden></button>

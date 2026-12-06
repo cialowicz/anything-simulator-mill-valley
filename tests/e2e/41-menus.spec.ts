@@ -235,6 +235,8 @@ test('your save: back it up to a file, start over, and restore it from the file'
   // Start over: the progress goes, and the game starts again.
   page.once('dialog', (d) => void d.accept());
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start over' }).click()]);
+  // Loading again: Play is disabled until it's done, though Firefox puts back a button's state on a reload.
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   const step = () => page.evaluate(() => (JSON.parse(localStorage.getItem('anything-simulator.story.v1') ?? '{"step":"meet"}') as { step: string }).step);
   expect(await step()).toBe('meet');
