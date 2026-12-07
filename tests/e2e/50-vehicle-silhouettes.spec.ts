@@ -28,11 +28,13 @@ test('every vehicle uploads its fitted default mesh and keeps its moving parts',
         wheels: root.children.filter((c) => c.name === 'Wheel').length,
         children: root.children.map((c) => c.name),
         legs: root.find((e) => e.name === 'Reindeer leg').length,
-        deer: root.children.filter((c) => c.name === 'Reindeer').length,
+        // The team hangs in its chain of links (specs/48-seasons.md#the-sleigh).
+        deer: root.find((e) => e.name === 'Reindeer' && e.parent?.name === 'Team link').length,
+        links: root.find((e) => e.name === 'Team link').length,
       };
     });
   }, modelIds);
-  for (const { id, hash, count, wheels, deer, children, legs } of meshes) {
+  for (const { id, hash, count, wheels, deer, links, children, legs } of meshes) {
     const m = vehicleModel(specs[id]);
     const bits = new Uint32Array(new Float32Array(m.body.positions).buffer);
     expect(count, id).toBe(bits.length);
@@ -40,6 +42,7 @@ test('every vehicle uploads its fitted default mesh and keeps its moving parts',
     expect(wheels, id).toBe(m.hiddenWheels ? 0 : m.wheels.length);
     expect(deer, id).toBe(id === 'sleigh' ? 8 : 0);
     expect(legs, id).toBe(deer * 4);
+    expect(links, id).toBe(deer / 2);
     for (const [name, expected] of Object.entries({
       Propeller: m.propellers?.hubs.length ?? Number(!!m.propeller),
       'Gear leg': m.gear?.length ?? 0,

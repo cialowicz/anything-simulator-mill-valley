@@ -424,6 +424,37 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     expect(Math.abs(g.body.position.y - 300)).toBeLessThan(30);
   });
 
+  /** From `start` m/s level at 500 m, the throttle closed over 2 s as S does, the yoke at `pitch` (or mouse aim held level): the speeds each second for 12 s. */
+  const idle = (start: number, pitch: number | 'aim') => {
+    const world = flatWorld();
+    const plane = new Gyro(sleighSpec);
+    plane.place(world, 0, 0, 0);
+    plane.driven = true;
+    plane.body.wake();
+    plane.body.position = new V3(0, 500, 0);
+    plane.body.velocity = new V3(0, 0, -start);
+    plane.airborne = true;
+    plane.engine = 1;
+    const speeds: number[] = [];
+    for (let t = 0; t < 12; t += dt) {
+      const steer = pitch === 'aim' ? mouseAim(plane, new V3(0, 0, -1)) : { pitch, roll: 0, yaw: 0 };
+      plane.controls = { ...plane.controls, ...steer, throttle: Math.max(0, 1 - t * 0.5) };
+      plane.step(dt, world);
+      if (Math.abs(t - Math.round(t)) < dt / 2) speeds[Math.round(t)] = plane.body.velocity.length();
+    }
+    return { speeds, crashed: plane.crashed };
+  };
+
+  it('reins in with the throttle closed: from 35 m/s it slows below 15 m/s within 8 s, and stays slow, the yoke back or held level by mouse aim', () => {
+    for (const pitch of [0.5, 1, 'aim'] as const) {
+      const { speeds, crashed } = idle(35, pitch);
+      expect(crashed).toBe(false);
+      expect(Math.min(...speeds.slice(0, 9)), `yoke ${pitch}`).toBeLessThan(15);
+      // No diving back up to speed once slowed.
+      expect(Math.max(...speeds.slice(8)), `yoke ${pitch}`).toBeLessThan(20);
+    }
+  });
+
   it('stays on its runners at rest, or taxiing slowly, however the wind blows: the magic lifts only as the reindeer run', () => {
     const g = new Gyro(sleighSpec);
     expect(g.magicShare(10, true, 0)).toBe(0);
@@ -642,11 +673,19 @@ describe('the team bending (specs/48-seasons.md#the-sleigh)', () => {
     expect(hard.pitch).toBeCloseTo(bendRules.most.pitch);
     expect(hard.yaw).toBeCloseTo(-bendRules.most.yaw);
     expect(hard.roll).toBeCloseTo(bendRules.most.roll);
-    // Four joints of a 45° bank's turn at 25 m/s bend the leaders 5–20° off the sleigh's line.
+    // Four joints of a 45° bank's turn at 25 m/s bend the leaders 20–35° off the sleigh's line.
     const turn = 9.81 / 25;
     const lead = 4 * teamBend({ x: 0, y: -turn, z: 0 }).yaw;
-    expect(-lead).toBeGreaterThan(5 * rad);
-    expect(-lead).toBeLessThan(20 * rad);
+    expect(-lead).toBeGreaterThan(20 * rad);
+    expect(-lead).toBeLessThan(35 * rad);
+    // Fast, a gentle turn pulls hard sideways: at 30 m/s in a 30° bank the leaders swing past 20°
+    // too, though it turns at only 0.19 rad/s; a slow turn on the ground bends it as before.
+    const gentle = (9.81 * Math.tan(30 * rad)) / 30;
+    expect(-4 * teamBend({ x: 0, y: -gentle, z: 0 }, 30).yaw).toBeGreaterThan(20 * rad);
+    expect(-4 * teamBend({ x: 0, y: -gentle, z: 0 }).yaw).toBeLessThan(15 * rad);
+    expect(teamBend({ x: 0, y: -1, z: 0 }, 3).yaw).toBeCloseTo(-bendRules.most.yaw);
+    // So does a pull-up at speed.
+    expect(4 * teamBend({ x: 0.15, y: 0, z: 0 }, 30).pitch).toBeGreaterThan(15 * rad);
   });
 
   it('bends the drawn links by how the drawn sleigh turns: right, the leaders swing right; climbing, up; rolling right, twisted right', async () => {
@@ -664,8 +703,9 @@ describe('the team bending (specs/48-seasons.md#the-sleigh)', () => {
       }
       return teamLinks.map((l) => l.getLocalEulerAngles().clone());
     };
-    const right = turnFor({ x: 0, y: -0.3, z: 0 });
-    for (const e of right) expect(e.y).toBeCloseTo(teamBend({ x: 0, y: -0.3, z: 0 }).yaw / rad, 1);
+    // Turning gently at 20 m/s: the turn's pull adds to its rate.
+    const right = turnFor({ x: 0, y: -0.1, z: 0 });
+    for (const e of right) expect(e.y).toBeCloseTo(teamBend({ x: 0, y: -0.1, z: 0 }, 20).yaw / rad, 1);
     expect(right[3].y).toBeLessThan(0);
     for (const e of turnFor({ x: 0.3, y: 0, z: 0 })) expect(e.x).toBeGreaterThan(0);
     for (const e of turnFor({ x: 0, y: 0, z: -0.5 })) expect(e.z).toBeLessThan(0);
@@ -680,9 +720,9 @@ describe('the team bending (specs/48-seasons.md#the-sleigh)', () => {
     expect(bend.joints[0].yaw).toBeLessThan(0);
     expect(bend.joints[0].yaw).toBeGreaterThan(want);
     expect(Math.abs(bend.joints[3].yaw)).toBeLessThan(Math.abs(bend.joints[0].yaw));
-    for (let t = 0; t < 4; t += dt) bend.update(dt, turning);
+    for (let t = 0; t < 6; t += dt) bend.update(dt, turning);
     for (const j of bend.joints) expect(j.yaw).toBeCloseTo(want, 3);
-    for (let t = 0; t < 4; t += dt) bend.update(dt, { x: 0, y: 0, z: 0 });
+    for (let t = 0; t < 6; t += dt) bend.update(dt, { x: 0, y: 0, z: 0 });
     for (const j of bend.joints) expect(Math.abs(j.yaw)).toBeLessThan(1e-3);
   });
 });

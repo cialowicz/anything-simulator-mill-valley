@@ -105,6 +105,14 @@ export const magicRules = {
   gallop: 0.5,
   /** The slowest it's flown, m/s: the controls bite fully from 1.2 times this, as other aircraft's from their stall speed. */
   slowest: 5,
+  /**
+   * With the throttle closed the reindeer rein in, slowing it this much (m/s²) in the air, less as
+   * the throttle opens until none from `reinBelow`, and fading out below `reinFade` m/s: idle slows
+   * it to a crawl, and slow flight on a little throttle is left alone.
+   */
+  rein: 3,
+  reinBelow: 0.1,
+  reinFade: 5,
 };
 
 /**
@@ -530,6 +538,11 @@ export class Plane extends Vehicle {
     }
     const magic = this.magicShare(speed);
     if (magic > 0) body.applyForce(body.up.scale(magic * spec.mass * gravity));
+    // The reindeer reining in, against the airflow, as the throttle closes.
+    if (spec.gyro?.magic && !this.onGround && speed > 0.1) {
+      const rein = magicRules.rein * clamp(1 - this.engine / magicRules.reinBelow, 0, 1) * Math.min(1, speed / magicRules.reinFade);
+      if (rein > 0) body.applyForce(v.scale((-rein * spec.mass) / speed));
+    }
     this.angleOfAttack = alpha;
     // A gyrocopter's rotor never stalls.
     this.stalled = !spec.gyro && speed > 3 && !this.onGround && alpha > this.stallAngle;
