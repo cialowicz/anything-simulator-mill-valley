@@ -398,7 +398,7 @@ export class RemoteVehicle {
     }
     if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * (p.ro ?? 1) * drawnRotorRate));
     // Santa's team galloping, in the air or along the ground.
-    if (this.rig.team) this.gait.update(dt, this.rig.team, Math.abs(p.speed), p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5);
+    if (this.rig.team) this.gait.update(dt, this.rig, Math.abs(p.speed), p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5);
     this.rig.nightLights(true);
     this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed, p.bk === undefined ? undefined : p.bk === 1));
     this.flash = now ?? this.flash + dt;

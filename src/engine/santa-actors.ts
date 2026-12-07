@@ -173,7 +173,7 @@ export class SantaRenderer {
     // Nose up a little as it climbs.
     rig.root.setEulerAngles(s.airborne ? 8 : 0, (s.yaw * 180) / Math.PI, 0);
     rig.nightLights(false);
-    if (rig.team) this.gait.update(dt, rig.team, s.speed, s.airborne);
+    if (rig.team) this.gait.update(dt, rig, s.speed, s.airborne);
     // Santa on the seat's right side.
     const seat = (rig.model as Partial<{ seat: [number, number, number] }>).seat;
     const santa = this.people.get('santa')!;
