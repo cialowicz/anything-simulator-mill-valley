@@ -46,6 +46,33 @@ describe('sea life', () => {
     run(game, 30, check);
   });
 
+  it('keeps everything under the ice when the bay freezes, not on it', () => {
+    // As the map's ground: anything that reaches the ice's top 10 cm over the water stands on it.
+    const game = testGame({ height: (x) => height(x), waterLevel: 0 }, []);
+    game.resume();
+    Object.assign(game.walker, { x: 80, z: 0, y: 0.1 });
+    const below = game.world.ground.bind(game.world);
+    game.world.ground = (x, z, fromY) => (depthAt(x, z) > 0 && fromY + 0.5 >= 0.1 ? { y: 0.1, normal: new V3(0, 1, 0), surface: 'ice' } : below(x, z, fromY));
+    const life = new SeaLife(game.world, depthAt, { seed: 3 });
+    game.sealife = life;
+    life.spawnAll(game.active);
+    expect(life.creatures.length).toBeGreaterThan(10);
+    // Drawn 0.2 m up, a shark's fin 0.43 m over its middle: all of every one stays under the ice.
+    expect(seaRules.underIce).toBeGreaterThanOrEqual(0.2 + 0.43);
+    const check = () => {
+      for (const c of life.creatures) {
+        expect(c.y).toBeLessThanOrEqual(-seaRules.underIce + 1e-9);
+        expect(c.y).toBeGreaterThanOrEqual(height(c.x) - 0.05);
+      }
+    };
+    check();
+    // Seals come up for air and a knocked-out fish floats up: only as far as the ice.
+    life.knock(life.creatures.find((c) => c.kind === 'fish')!);
+    run(game, 30, check);
+    // Rays and crabs keep to the real floor, metres down.
+    for (const c of life.creatures.filter((c) => c.kind === 'crab' || c.kind === 'ray')) expect(c.y).toBeLessThan(height(c.x) + 1);
+  });
+
   it('scatters fish from a diver within 4 m', () => {
     const { game, life } = sea();
     const school = life.schools[0];
