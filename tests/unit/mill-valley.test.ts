@@ -23,6 +23,8 @@ import { findRoute } from '../../src/gameplay/navigation';
 import { characterIds } from '../../src/gameplay/story';
 import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
+// @ts-expect-error: a plain JavaScript build script
+import { watershedRia } from '../../scripts/coastline.mjs';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -496,20 +498,114 @@ describe('the real Mill Valley map', () => {
       const p = project(lat, lon);
       expect(t.heightAt(p.x, p.z), name).toBeLessThan(-3);
     }
-    // Sailing from Lake Lagunitas down the chain to the open sea, the water never runs out:
-    // every lake's water joins the sea's.
-    const start = project(37.94671, -122.59639);
-    const seen = new Uint8Array(t.cols * t.rows);
-    const queue = [Math.round((start.z - t.minZ) / t.cell) * t.cols + Math.round((start.x - t.minX) / t.cell)];
-    seen[queue[0]] = 1;
-    let reached = false;
-    for (let head = 0; head < queue.length && !reached; head++) {
-      const k = queue[head];
-      if (Math.floor(k / t.cols) < 20) reached = true;
-      for (const n of [k - 1, k + 1, k - t.cols, k + t.cols])
-        if (n >= 0 && n < seen.length && !seen[n] && t.height(n) < -0.5) (seen[n] = 1), queue.push(n);
+    // Sailing from Lake Lagunitas down the chain, or from Phoenix Lake down its inlet, to the
+    // open sea, the water never runs out: every lake's water joins the sea's.
+    for (const [name, lat, lon] of [
+      ['Lake Lagunitas', 37.94671, -122.59639],
+      ['Phoenix Lake', 37.95504, -122.57624],
+    ] as const) {
+      const start = project(lat, lon);
+      const seen = new Uint8Array(t.cols * t.rows);
+      const queue = [Math.round((start.z - t.minZ) / t.cell) * t.cols + Math.round((start.x - t.minX) / t.cell)];
+      seen[queue[0]] = 1;
+      let reached = false;
+      for (let head = 0; head < queue.length && !reached; head++) {
+        const k = queue[head];
+        if (Math.floor(k / t.cols) < 20) reached = true;
+        for (const n of [k - 1, k + 1, k - t.cols, k + t.cols])
+          if (n >= 0 && n < seen.length && !seen[n] && t.height(n) < -0.5) (seen[n] = 1), queue.push(n);
+      }
+      expect(reached, name).toBe(true);
     }
-    expect(reached).toBe(true);
+  });
+
+  it('keeps the roads over the new shores as gentle as they were: they hold their height', () => {
+    const t = world.terrain;
+    // Every 20 m stretch on dry ground, steeper than `limit`.
+    const steep = (name: string, limit: number) => {
+      let n = 0,
+        stretches = 0;
+      for (const e of world.edges.filter((e) => e.name === name))
+        for (let i = 1; i < e.points.length; i++) {
+          const a = e.points[i - 1],
+            b = e.points[i];
+          const len = Math.hypot(b.x - a.x, b.z - a.z);
+          for (let d = 0; d + 20 <= len; d += 10) {
+            const at = (s: number) => t.heightAt(a.x + ((b.x - a.x) * s) / len, a.z + ((b.z - a.z) * s) / len);
+            const h0 = at(d),
+              h1 = at(d + 20);
+            if (h0 < 0.5 || h1 < 0.5) continue;
+            stretches++;
+            if (Math.abs(h1 - h0) / 20 > limit) n++;
+          }
+        }
+      expect(stretches, name).toBeGreaterThan(50);
+      return n;
+    };
+    expect(steep('Ridgecrest Boulevard', 0.25)).toBe(0);
+    expect(steep('East Ridgecrest Boulevard', 0.25)).toBe(0);
+    // Only where they reach the water's edge.
+    expect(steep('Fairfax-Bolinas Road', 0.3)).toBeLessThanOrEqual(4);
+    expect(steep('Sky Oaks Road', 0.3)).toBeLessThanOrEqual(4);
+  });
+
+  it('drowns the valleys either side of the Meadow Club, keeping its peninsula, its roads and Bald Hill', () => {
+    const t = world.terrain;
+    for (const [name, lat, lon] of [
+      ["Kent Lake's valley", 37.9502, -122.6513],
+      ['Carson Creek', 37.968, -122.665],
+      ['Deer Park', 37.9655, -122.5915],
+      ["Bald Hill's west slope", 37.9675, -122.5880],
+    ] as const) {
+      const p = project(lat, lon);
+      expect(t.heightAt(p.x, p.z), name).toBeLessThan(-1);
+    }
+    // Bald Hill's top stands above the sea, an island.
+    expect(t.heightAt(-2840, -6780)).toBeGreaterThan(150);
+    // The Meadow Club, and the roads either side of it, stand on dry ground, with none of the new
+    // water within 40 m of them: only the fjords reach them, at Alpine Dam.
+    for (const [x, z] of [
+      [-6000, -7000],
+      [-5600, -6800],
+      [-6400, -7200],
+    ])
+      expect(t.heightAt(x, z), `${x}, ${z}`).toBeGreaterThan(2);
+    for (const [name, length] of [
+      ['Fairfax-Bolinas Road', 15900],
+      ['Sky Oaks Road', 1850],
+    ] as const) {
+      const edges = world.edges.filter((e) => e.name === name);
+      expect(edges.reduce((sum, e) => sum + e.length, 0), name).toBeGreaterThan(length);
+      for (const e of edges)
+        for (const p of e.points)
+          for (let a = 0; a < 8; a++) {
+            const x = p.x + Math.cos((a * Math.PI) / 4) * 40,
+              z = p.z + Math.sin((a * Math.PI) / 4) * 40;
+            if (t.heightAt(x, z) < 0) expect(waterName(x, z), `${name} at ${Math.round(p.x)}, ${Math.round(p.z)}`).toBe('Lagunitas Fjord');
+          }
+    }
+    // The coast between Bolinas Ridge and Ross, in and out of the valleys, is far longer than
+    // its guide: count the edges between dry and wet points, less a staircase's overcount.
+    const guide = watershedRia.guide.filter(([, , strength]: number[]) => strength > 0);
+    let guideLength = 0;
+    for (let i = 1; i < guide.length; i++) guideLength += Math.hypot(guide[i][0] - guide[i - 1][0], guide[i][1] - guide[i - 1][1]);
+    let edges = 0;
+    for (let r = 1; r < t.rows; r++)
+      for (let c = 1; c < t.cols; c++) {
+        const x = t.minX + c * t.cell,
+          z = t.minZ + r * t.cell;
+        if (x < -12500 || x > -2200 || z < -8500 || z > -3000) continue;
+        const k = r * t.cols + c;
+        const dry = t.height(k) > 0;
+        for (const n of [k - 1, k - t.cols]) {
+          if (t.height(n) > 0 === dry) continue;
+          const wet = dry ? n : k;
+          const wx = t.minX + (wet % t.cols) * t.cell,
+            wz = t.minZ + Math.floor(wet / t.cols) * t.cell;
+          if (waterName(wx, wz) !== 'Lagunitas Fjord') edges++;
+        }
+      }
+    expect(edges * t.cell * (Math.PI / 4)).toBeGreaterThan(2 * guideLength);
   });
 
   it('wraps the cut highways round into other roads', () => {

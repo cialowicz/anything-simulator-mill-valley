@@ -13,7 +13,7 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
-import { carveFjords, fjordLakes, shapeCoast } from './coastline.mjs';
+import { carveFjords, fjordLakes, riaRules, riaWater, shapeCoast, shoreIsland, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
@@ -84,6 +84,8 @@ for (let pass = 0; pass < 2; pass++) {
         (src[k] * 4 + (src[k - 1] + src[k + 1] + src[k - cols] + src[k + cols]) * 2 + src[k - cols - 1] + src[k - cols + 1] + src[k + cols - 1] + src[k + cols + 1]) / 16;
     }
 }
+// The ground as it was, for the drowned valleys to follow (see coastline.mjs).
+const natural = heights.slice();
 // The island: a made-up coast where the real land runs off the map (see coastline.mjs).
 const coast = shapeCoast({ heights, cols, rows, minX, minZ, cell: CELL });
 
@@ -111,15 +113,18 @@ const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
 const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
 const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
 
+// Where the fjords, the drowned valleys and the island reshaped the ground (1), so the LiDAR
+// scan, in the ground's real heights, is measured there against the ground as it was.
+const riaShaped = new Uint8Array(cols * rows);
 // The watershed's lakes, open to the sea: drowned into fjords, joined down their chain and out
-// to the sea (see coastline.mjs).
+// to the sea, and the sea come in up the valleys round them (see coastline.mjs).
 {
   const lakeRing = (name) => {
     const found = ways.filter((w) => w.tags?.name === name && (w.tags.natural === 'water' || w.tags.landuse === 'reservoir'));
     if (!found.length) throw new Error(`Fjord lake ${name} is missing from OpenStreetMap`);
     return toPoints(found.sort((a, b) => b.geometry.length - a.geometry.length)[0].geometry);
   };
-  const rings = new Map([...fjordLakes.chain, ...Object.keys(fjordLakes.outlets)].map((name) => [name, lakeRing(name)]));
+  const rings = new Map([...fjordLakes.chain, ...fjordLakes.open, ...Object.keys(fjordLakes.outlets)].map((name) => [name, lakeRing(name)]));
   // Each lake joins the next by the shortest channel between their shores.
   const channels = [];
   for (let i = 1; i < fjordLakes.chain.length; i++) {
@@ -130,8 +135,38 @@ const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon))
     channels.push([best.p, best.q]);
   }
   for (const line of Object.values(fjordLakes.outlets)) channels.push(line.map(([x, z]) => ({ x, z })));
-  const carved = carveFjords({ heights, cols, rows, minX, minZ, cell: CELL }, coast, { lakes: [...rings.values()], channels });
-  console.log(`Fjords: ${[...rings.keys()].join(', ')} drowned, ${((carved * CELL * CELL) / 1e6).toFixed(2)} km² below the sea`);
+  // The drowned valleys, from the ground as it was, kept clear of the roads and the golf course.
+  const keepClear = ways.filter((w) => w.tags?.highway && watershedRia.keepRoads.includes(w.tags.name)).map((w) => toPoints(w.geometry));
+  const keepRings = ways.filter((w) => watershedRia.keepLeisure.includes(w.tags?.leisure)).map((w) => toPoints(w.geometry));
+  for (const name of new Set([...watershedRia.keepRoads, ...watershedRia.holdRoads]))
+    if (!ways.some((w) => w.tags?.highway && w.tags.name === name)) throw new Error(`${name} is missing from OpenStreetMap`);
+  // The roads the shores hold to their height, as grid points.
+  const hold = new Uint8Array(cols * rows);
+  for (const w of ways.filter((w) => w.tags?.highway && watershedRia.holdRoads.includes(w.tags.name))) {
+    const line = toPoints(w.geometry);
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL / 2));
+      for (let s = 0; s <= steps; s++) {
+        const c = Math.round((a.x + ((b.x - a.x) * s) / steps - minX) / CELL),
+          r = Math.round((a.z + ((b.z - a.z) * s) / steps - minZ) / CELL);
+        if (c >= 0 && r >= 0 && c < cols && r < rows) hold[r * cols + c] = 1;
+      }
+    }
+  }
+  const sea = Uint8Array.from(coast.inland, (u) => (u < 0 ? 1 : 0));
+  const grid = { heights, cols, rows, minX, minZ, cell: CELL };
+  const before = heights.slice();
+  const ria = riaWater(grid, natural, { guide: watershedRia.guide, sea, keepClear, keepRings, island: watershedRia.island });
+  // The island stands where the made-up coast had cut it: its ground is its own again.
+  let isle = 0;
+  for (let k = 0; k < ria.island.length; k++)
+    if (ria.island[k]) (coast.inland[k] = 1e4), (coast.lowered[k] = 0), (coast.face[k] = 0), (sea[k] = 0), isle++;
+  const carved = carveFjords(grid, coast, { lakes: [...rings.values()], channels, water: ria.water, sea, cliff: ria.cliff, slope: riaRules.slope, beach: riaRules.beach, keep: hold });
+  shoreIsland(grid, coast, ria.island);
+  for (let k = 0; k < heights.length; k++) if (heights[k] !== before[k] || ria.island[k]) riaShaped[k] = 1;
+  console.log(`Fjords: ${[...rings.keys()].join(', ')} drowned, ${((carved * CELL * CELL) / 1e6).toFixed(2)} km² below the sea; ${watershedRia.island.name} an island of ${((isle * CELL * CELL) / 1e6).toFixed(2)} km²`);
 }
 const inGrid = (p) =>
   p.x > minX + 1 && p.z > minZ + 1 && p.x < minX + (cols - 2) * CELL && p.z < minZ + (rows - 2) * CELL;
@@ -248,6 +283,9 @@ const reshaped = (x, z) => {
   return (coast.lowered[k] || cut.lowered[k]) === 1;
 };
 const original = heights.slice();
+// The ground as it was before the fjords and drowned valleys reshaped it, for the LiDAR scan's trees.
+const asWas = original.slice();
+for (let k = 0; k < asWas.length; k++) if (riaShaped[k]) asWas[k] = natural[k];
 
 // Road kinds, in the order the runtime expects (see src/world/map-data.ts).
 const kinds = [
@@ -1265,7 +1303,7 @@ if (scannedNodes) {
       }
       const dem = heightAt(x, z, original);
       if (dem < 0.3) continue;
-      const g = ground[k] === Infinity ? dem : ground[k];
+      const g = ground[k] === Infinity ? heightAt(x, z, asWas) : ground[k];
       chm[k] = canopyTop[k] === -Infinity ? 0 : Math.min(90, Math.max(0, canopyTop[k] - g));
     }
   // Not inside buildings (or within 1 m of their walls): those points are roofs.
@@ -1301,16 +1339,21 @@ if (scannedNodes) {
   for (const t of [...thinTrees(trees), ...thinTrees(bushes, vegetationRules.bushSpacing)]) {
     const x = minX + t.x,
       z = minZ + t.z;
-    const y = heightAt(x, z, original);
+    // The ground it grew on, as it was (on the island and the new shores too), for its kind.
+    const y = heightAt(x, z, asWas);
     // The ground's slope and aspect, and whether it lies well below its surroundings.
-    const dx = (heightAt(x + 6, z, original) - heightAt(x - 6, z, original)) / 12,
-      dz = (heightAt(x, z + 6, original) - heightAt(x, z - 6, original)) / 12;
+    const dx = (heightAt(x + 6, z, asWas) - heightAt(x - 6, z, asWas)) / 12,
+      dz = (heightAt(x, z + 6, asWas) - heightAt(x, z - 6, asWas)) / 12;
     const slope = Math.hypot(dx, dz);
     const steep = slope / Math.sqrt(1 + slope * slope);
     // Uphill toward +z means the ground faces north (−z).
     const north = slope > 0.05 ? dz / slope : 0;
     let around = 0;
-    for (let a = 0; a < 8; a++) around += heightAt(x + Math.cos((a * Math.PI) / 4) * 120, z + Math.sin((a * Math.PI) / 4) * 120, original);
+    for (let a = 0; a < 8; a++) {
+      const ax = x + Math.cos((a * Math.PI) / 4) * 120,
+        az = z + Math.sin((a * Math.PI) / 4) * 120;
+      around += heightAt(ax, az, asWas);
+    }
     const canyon = around / 8 - y > 18;
     scanTrees.push({ x, z, h: t.h, crown: t.crown, kind: treeKind({ h: t.h, crown: t.crown, y, north, steep, canyon, roll: hash(x, z) }) });
   }
