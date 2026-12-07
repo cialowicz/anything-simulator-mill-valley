@@ -121,8 +121,8 @@ The user picked the recordings by ear (2026-12-06). They're cut into masters by 
 | `windAutumn` | Ambience loop | 1 | Pixabay "wind blowing sfx 01" (423673) | A seamless 12 s loop, mixed in by wind speed (Windy and Stormy) |
 | `crow` | One-shot set | 1 | Pixabay "crow sound effect HD" (336784) | Separate caws × 4; crows call from the trees by day |
 | `owl` | One-shot | 1 | Pixabay "owl hooting" (223549) | One hoot phrase; at night in the woods |
-| `mtbRoll` | Loop | 2 | Freesound 636542 (L.Finck, CC0) and Pixabay "bicycle forward movement" (31186) | 4–6 s of knobby tires rolling, sped up with speed |
-| `mtbFreewheel` | Loop | 2 | Pixabay "bicycle wheel spinning" (49716) | From its steady middle, sped up with the wheel |
+| `mtbRoll` | Loop, every season | 2 | Freesound 636542 (L.Finck, CC0) and Pixabay "bicycle forward movement" (31186) | 4–6 s of knobby tires rolling, sped up with speed |
+| `mtbFreewheel` | Loop, every season | 2 | Pixabay "bicycle wheel spinning" (49716) | From its steady middle, sped up with the wheel |
 | `mtbSkid` | One-shot set | 2 | Freesound 524276 (Garuda1982, CC0) | Skids on dirt × 3 |
 | `knock` | One-shot | 3 | Pixabay "intense door knocking" (637240) | Trimmed under 2 s |
 | `doorbell` | One-shot | 3 | Pixabay "doorbell" (223669) | The two-tone chime |
@@ -133,13 +133,13 @@ The user picked the recordings by ear (2026-12-06). They're cut into masters by 
 | `ghostScream` | One-shot | 3 | Pixabay "scream horror sfx" (490916) | The ghostly echo part, about 5 s |
 | `organ` | Song | 3 | Pixabay "Bach Toccata and Fugue in D minor" (250589) | Only the opening, about 15 s, easing out |
 | `organShort` | One-shot | 3 | Freesound 145421 "Haunted Organ 1" (Soughtaftersounds, **CC BY 3.0**) | Credit required |
-| `smash` | One-shot | 4 | Pixabay "slime impact" (352473) | A pumpkin smashing. The user suggests it as a variant of the existing `slime` set too |
+| `smash` | One-shot | 4 | Pixabay "slime impact" (352473) | A pumpkin smashing. It also joins the existing `slime` set as a variant in every season (the user's choice) |
 
 **Lengths and limits:** one-shots are capped at 2 s in `samples.test.ts`. The doorbell, witch laugh, trick-or-treat call, owl and ghost scream run 3–5 s, so they go under a longer cap, as the dinosaurs' 3.5 s and the propellers' 5 s do.
 
 **Budget:**
 - About 80 s of sound in all: roughly 0.65 MB of shipped MP3s and 3.5 MB of masters. Today they're 3.64 MB of a 4 MB cap and 17.0 MB of an 18 MB cap, so the caps rise to **5 MB** and **22 MB**.
-- Decoded on the iPad, a second of sound takes about 190 KB. Autumn's own sounds (about 30 s) cost about 6 MB while it's autumn. Halloween's (about 35 s) cost about 7 MB more once loaded, and the bike's about 2 MB once you ride.
+- Decoded on the iPad, a second of sound takes about 190 KB. Autumn's own sounds (about 30 s) cost about 6 MB while it's autumn. Halloween's (about 35 s) cost about 7 MB more once loaded. The bicycles' recordings (about 10 s) load in every season, about 2 MB.
 
 ## Downhill mountain biking *(phase 2)*
 
@@ -157,7 +157,7 @@ The user picked the recordings by ear (2026-12-06). They're cut into masters by 
   
   Landing crooked wipes you out, a tumble as on skis.
 - **Medals** come from a run's time with trick points taken off it, like the ski challenges. Each run gets a row on the Activities tab, which says "Autumn" out of season.
-- **Sounds:** `mtbRoll`, `mtbFreewheel` and `mtbSkid`. The pedaling sound could improve the bikes in every season, but in summer that's a change to summer, so only if the user asks.
+- **Sounds:** `mtbRoll`, `mtbFreewheel` and `mtbSkid`. The recorded pedaling and freewheel replace the bicycles' synthesized sound in **every season**, so they load with the game rather than with autumn (the user's choice; a deliberate change to summer).
 
 Controls, trick inputs and the features' exact places are settled at this phase's start.
 
@@ -168,7 +168,7 @@ Controls, trick inputs and the features' exact places are settled at this phase'
 - **Trick-or-treaters:** at dusk, children in costumes walk from door to door with their parents.
 - **Your trick-or-treat round:** a costume and a bag. You go door to door through a neighborhood, and at each door you knock or ring (`knock`, `doorbell`) and call out (`trickOrTreat`). You score the candy you collect against the clock, with medals.
 - **Costumes** in the character creator (ghost sheet, witch hat, skeleton, pumpkin head), wearable in any season.
-- **A haunted house** you can walk through, with the organ playing, creaking doors, a cackling witch and a ghostly scream. Its place is an [open question](#open-questions).
+- **A haunted house** at **Mountain Home Inn** (about −2524, −395) on Panoramic Highway, dark in Tam's woods but reachable by car. You walk through it, with the organ playing, creaking doors, a cackling witch and a ghostly scream. Winter's snowshoe rack stands there too, but the two never share a season.
 - **Spooky nights:** autumn nights get a thicker ground fog in the canyons, crows by day, and owls by night.
 
 ## The Bolinas pumpkin patch *(phase 4)*
@@ -203,20 +203,18 @@ Decided 2026-12-06:
 4. **The icon** is a plain leaf drawn to match ☀ and ❄, not an emoji.
 5. **Sound budget:** roughly 0.5–0.8 MB shipped, loaded only in autumn. The user picked the recordings (19 sounds from 21 files, in the table above).
 6. **The pumpkin patch** is at Bolinas.
+7. **The haunted house** is at Mountain Home Inn (the user offered it or West Point Inn; only Mountain Home Inn is named on the map).
+8. **Two changes to every season:** the bicycles play the recorded pedaling and freewheel, and the `slime` set gains the slime-impact recording.
 
 ## Open questions
 
 - Where does `Trick_Or_Treat_Sound_Effect.wav` come from, and under what license?
-- Where is the haunted house? (A big old house in Mill Valley's hills, or the Outdoor Art Club downtown?)
-- Should Weather's pinned middle choice in autumn be **Showers** (as proposed) or **Windy**?
-- Should the bike's recorded pedaling replace the synthesized sound in every season?
-- Should the `slime` set gain the slime-impact recording? That changes summer.
 
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
-| Summer and winter unchanged (`seasons.test.ts`, screenshots) | With Season on Summer or Winter, every existing unit test passes unchanged, and the screenshot script's shots match today's pixel for pixel. Their sun, light schedules, weather odds and schedules equal today's values. |
+| Summer and winter unchanged (`seasons.test.ts`, screenshots) | With Season on Summer or Winter, every existing unit test passes unchanged, and the screenshot script's shots match today's pixel for pixel. The only intended changes are the bicycles' recorded sound and the `slime` set's new variant. Their sun, light schedules, weather odds and schedules equal today's values. |
 | Autumn's day (`seasons.test.ts`) | Sunrise 7:28, sunset 18:17, sun 40° at noon; pinned Sunset holds 18:02; windows start coming on around 17:15. |
 | Autumn's weather (`weather.test.ts`) | Over many seeded days, each kind's share of the time is within 0.02 of its odds. Showers rain at 0.35. Summer's and winter's schedules draw the same kinds at the same hours as before. |
 | Season in the town clock (`town-clock.test.ts`) | `'autumn'` round-trips through the `sky` message. An unknown season reads as summer. |
