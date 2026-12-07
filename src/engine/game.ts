@@ -5,6 +5,8 @@ import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
 import { fenceObstacles } from '../world/mesozoic';
 import { seawallObstacles } from '../world/seawall';
+import { lighthouseLayout, lighthouseObstacles } from '../world/lighthouse';
+import { LighthouseLight } from './lighthouse-light';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
@@ -204,6 +206,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, (x, z) => world.terrain.heightAt(x, z))) fixedSolid.add(o);
   // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
   for (const wall of world.seawalls) for (const o of seawallObstacles(wall)) fixedSolid.add(o);
+  // Duxbury Point Light's tower and keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
+  const lighthouse = world.lighthouse ? lighthouseLayout(world.lighthouse, (x, z) => world.terrain.heightAt(x, z)) : null;
+  if (lighthouse) for (const o of lighthouseObstacles(lighthouse)) fixedSolid.add(o);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).
@@ -395,6 +400,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
   const dinoActors = town.dinos ? new DinoRenderer(app, town.dinos) : null;
+  const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
   const gore = new Gore(app, world);
   const horseActors = horses ? new HorseRenderer(app, horses) : null;
   const monsterActors = new MonsterRenderer(app, monsters);
@@ -1188,6 +1194,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     dinoActors?.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
+    lighthouseLight?.update(sharedClock());
     for (const b of game.bites.splice(0)) gore.bite(b, b.halved ? hero.look : null);
     gore.update(game.paused ? 0 : dt);
     officers.update(dt, eye, 250);

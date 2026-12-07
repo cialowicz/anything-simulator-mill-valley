@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Plane } from '../../src/physics/plane';
-import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
+import { deerParkSeaplane, seaplaneAnchor } from '../../src/gameplay/seaplane-base';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import type { Place } from '../../src/world/map';
 import { dockGround, mooringRules, seaplaneBase } from '../../src/gameplay/seaplane-base';
@@ -171,6 +171,22 @@ describe('the seaplane base in Mill Valley', () => {
     expect(layout.places.some((p) => p.name === 'Seaplane base')).toBe(true);
     // A car waits on the shore.
     expect(layout.vehicles.some((v) => v.id === 'seaplane-car')).toBe(true);
+  });
+
+  it('moors a second Beaver and Super Cub at Deer Park Landing on Phoenix Inlet, with 300 m of water ahead', () => {
+    const second = ['deer-park-beaver', 'deer-park-cub'].map((id) => layout.vehicles.find((v) => v.id === id)!);
+    for (const v of second) {
+      expect(v, 'moored').toBeDefined();
+      expect(Math.hypot(v.x - deerParkSeaplane.x, v.z - deerParkSeaplane.z)).toBeLessThan(800);
+      const plane = new Plane(specs[v.model] as PlaneSpec);
+      plane.place(mv, v.x, v.z, v.yaw);
+      expect(plane.afloat).toBe(true);
+    }
+    expect(clearWayOut(mv, { spot: second[1], spec: specs.cub as PlaneSpec }, { spot: second[0], spec: specs.beaver as PlaneSpec }, 60)).toBeGreaterThan(0.5);
+    // The HUD leads floatplanes home to the nearer base.
+    expect(layout.seaplaneBases?.length).toBe(2);
+    expect(layout.places.filter((p) => p.name === 'Seaplane base').length).toBe(1);
+    expect(layout.places.some((p) => p.name === 'Deer Park Landing')).toBe(true);
   });
 
   it('floats both airplanes at their moorings, facing a take-off run down the channel', () => {

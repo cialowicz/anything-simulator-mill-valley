@@ -7,6 +7,7 @@ import { groupPlaces } from '../../src/gameplay/travel';
 import { policeStation } from '../../src/gameplay/police';
 import { specs } from '../../src/gameplay/vehicles';
 import { readTerrain } from './map-files';
+import { lighthouseLayout, lighthouseRules } from '../../src/world/lighthouse';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -48,6 +49,7 @@ const added = [
   'Corte Madera Town Park',
   'College of Marin',
   'Meadow Club',
+  'Duxbury Point Light',
 ];
 
 describe('fast-travel destinations', () => {
@@ -88,6 +90,19 @@ describe('fast-travel destinations', () => {
     // Redwood High's MD 500 and the park's gyrocopter are a short walk away.
     expect(layout.vehicles.some((v) => v.model === 'md500' && dist(v, place('Redwood High School')) < 250)).toBe(true);
     expect(layout.vehicles.some((v) => v.model === 'gyro' && dist(v, place('Corte Madera Town Park')) < 250)).toBe(true);
+  });
+
+  it('has Duxbury Point Light: on its pad, facing the tower, clear of it and the cottage, with a car by the cottage', () => {
+    const light = world.lighthouse!;
+    const { tower, cottage } = lighthouseLayout(light, (x, z) => world.terrain.heightAt(x, z));
+    const at = place('Duxbury Point Light');
+    expect(dist(at, light)).toBeLessThan(light.radius);
+    expect(dist(at, tower)).toBeGreaterThan(lighthouseRules.towerBase / 2 + 2);
+    for (const c of [cottage, ...cottage.corners]) expect(dist(at, c)).toBeGreaterThan(2);
+    // Facing the tower: forward is (−sin yaw, −cos yaw).
+    const to = { x: tower.x - at.x, z: tower.z - at.z };
+    expect((-Math.sin(at.yaw) * to.x - Math.cos(at.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.7);
+    expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && dist(v, cottage) < 40)).toBe(true);
   });
 
   it('arrives on clear, dry ground, clear of the parked vehicles', () => {
@@ -141,6 +156,7 @@ describe('fast-travel destinations', () => {
       'Muir Beach',
       'Mt. Tam Peak',
       'Meadow Club',
+      'Duxbury Point Light',
       'Mesozoic Mountain Landing',
     ]);
     expect(new Set(layout.places.map((p) => p.name)).size).toBe(layout.places.length);

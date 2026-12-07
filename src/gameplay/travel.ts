@@ -36,6 +36,7 @@ const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
     'Muir Beach',
     'Mt. Tam Peak',
     'Meadow Club',
+    'Duxbury Point Light',
     'Mesozoic Mountain Landing',
   ],
   Airports: ['Richardson Bay Airfield', 'Seaplane base'],

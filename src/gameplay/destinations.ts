@@ -5,6 +5,7 @@ import type { MillValley, Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mesozoicRules } from '../world/mesozoic';
+import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
 
 type Point = { x: number; z: number };
 type Parked = Point & { id: string; model: ModelId; yaw: number };
@@ -12,7 +13,7 @@ type Clutter = { clutter(x: number, z: number, radius: number): boolean };
 
 /** How the layout finds room for things (fleet.ts). */
 export interface Placers {
-  carSpot(world: MillValley, near: Place, taken: Parked[], arrivals: Point[], plants?: Clutter, model?: ModelId): Place | null;
+  carSpot(world: MillValley, near: Place, taken: Parked[], arrivals: Point[], plants?: Clutter, model?: ModelId, ok?: (x: number, z: number) => boolean): Place | null;
 }
 
 /** Each Mill Valley school without a place of its own already: its fast-travel name and its name on the map. */
@@ -136,19 +137,21 @@ export function addDestinations(
    * reach: one already there, or one parked for it as `${id}-car`. Spots that are walled in
    * or have no room for the car are passed over.
    */
-  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean } = {}) => {
+  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean; clear?: (q: Point, margin: number) => boolean } = {}) => {
+    const { clear, ...where } = options;
     let car: Place | null = null;
     let yaw = 0;
     const find = (street: boolean) =>
       standSpot(world, near, within, vehicles, pieces, plants, {
-        ...options,
+        ...where,
         street,
         ok: (q) => {
+          if (clear && !clear(q, 1.5)) return false;
           const open = openYaw(world, q, toward(q, face), plants);
           if (open === null) return false;
           yaw = open;
           if (carNear(q)) return true;
-          car = carSpot(world, { ...q, yaw: 0 }, vehicles, [...arrivals, q], plants);
+          car = carSpot(world, { ...q, yaw: 0 }, vehicles, [...arrivals, q], plants, undefined, clear ? (x, z) => clear({ x, z }, 3.5) : undefined);
           return car !== null;
         },
       });
@@ -187,6 +190,12 @@ export function addDestinations(
   add('Corte Madera Town Park', 'corte-madera', corteMaderaPark, 150, vehicles.find((v) => v.id === 'corte-madera-gyro') ?? corteMaderaPark);
   add('College of Marin', 'college-of-marin', collegeOfMarin, 150, collegeOfMarin, { street: true });
   add('Meadow Club', 'meadow-club', meadowClub, 150, meadowClub);
+  // Duxbury Point Light: on its pad, facing the tower, clear of it and the keeper's cottage
+  // (specs/03-mill-valley-map.md#duxbury-point-light), which the layout doesn't see as solid.
+  if (world.lighthouse) {
+    const layout = lighthouseLayout(world.lighthouse, (x, z) => world.terrain.heightAt(x, z));
+    add('Duxbury Point Light', 'lighthouse', world.lighthouse, world.lighthouse.radius - 4, layout.tower, { clear: (q, margin) => lighthouseClear(layout, q.x, q.z, margin) });
+  }
 
   // Mayor's Lookout: beside its glider, looking down the launch. The glider is the ride.
   const launch = world.mayorsLaunch;

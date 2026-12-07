@@ -198,3 +198,30 @@ test('sailboats lie at anchor out in the bay: swim out to one and climb aboard',
   await expect(page.locator('#mode')).toHaveText('Sailboat');
   await page.screenshot({ path: test.info().outputPath('anchored-sailboat.png') });
 });
+
+test('Deer Park Landing on Phoenix Inlet: arrive on its dock, boats alongside and the second seaplane base nearby', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('button', { name: 'Deer Park Landing' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  const seen = await page.evaluate(() => {
+    const game = (window as unknown as { simulator: Sim }).simulator.game;
+    const me = game.active;
+    const near = (id: string) => {
+      const v = game.vehicles.find((e) => e.id === id);
+      return v ? Math.hypot(v.spot.x - me.x, v.spot.z - me.z) : Infinity;
+    };
+    const boats = game.vehicles.filter((e) => e.id.startsWith('marina-') && Math.hypot(e.spot.x - me.x, e.spot.z - me.z) < 40).map((e) => e.model);
+    return { mode: game.mode, x: me.x, z: me.z, boats, beaver: near('deer-park-beaver'), cub: near('deer-park-cub') };
+  });
+  expect(seen.mode).toBe('foot');
+  // Under the Meadow Club's peninsula, below where Bolinas–Fairfax Road meets Sky Oaks Road.
+  expect(Math.hypot(seen.x + 5001, seen.z + 7384)).toBeLessThan(800);
+  expect(seen.boats.length).toBeGreaterThanOrEqual(2);
+  expect(seen.beaver).toBeLessThan(400);
+  expect(seen.cub).toBeLessThan(400);
+});

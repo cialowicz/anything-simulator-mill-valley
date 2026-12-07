@@ -3,6 +3,7 @@
 // airfield, race and harbor props.
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
+import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
@@ -1059,6 +1060,9 @@ export class WorldRenderer {
     }
     // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
     if (this.world.seawalls.length) this.props.append(seawallMesh(this.world.seawalls));
+    // Duxbury Point Light and its keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
+    const light = this.world.lighthouse;
+    if (light) this.props.append(lighthouseMesh(lighthouseLayout(light, (x, z) => this.world.terrain.heightAt(x, z))));
   }
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */
