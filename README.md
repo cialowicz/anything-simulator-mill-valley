@@ -43,8 +43,8 @@ The **Season** toggle beside **Play** turns summer into winter at once. Snow lie
 | --- | --- |
 | ![Seen from above and to one side, a skier carving down a snowy run on Mt. Tamalpais, throwing snow, with the valley below](docs/screenshots/skiing.jpg) | ![Ice skating across frozen Richardson Bay toward a snow-capped Mt. Tamalpais](docs/screenshots/skating.jpg) |
 | **Ski** down Mt. Tam from the racks at the lookouts, and race Birch the ski patroller through the gates on three runs. | **Skate** on the frozen bay from the racks at Bayfront Park and Blackie's Pasture. |
-| ![The orange snowplow clearing a street at night in a snowstorm, holiday lights glowing downtown](docs/screenshots/snowplow.jpg) | ![Santa's reindeer sleigh flying over the lit-up town at dusk](docs/screenshots/santas-sleigh.jpg) |
-| **Plow the streets** for Hal in a snowstorm. Arrows show the route, and the blade clears the road behind you. | **Rescue Santa.** His sleigh has crashed on Mt. Tam and his reindeer have bolted. Round them up, then fly the sleigh and drop presents on the starred houses. |
+| ![The orange snowplow clearing a street at night in a snowstorm, holiday lights glowing downtown](docs/screenshots/snowplow.jpg) | ![Santa's reindeer sleigh flying over the lit-up town at night, presents scattering over the houses below](docs/screenshots/santas-sleigh.jpg) |
+| **Plow the streets** for Hal in a snowstorm. Arrows show the route, and the blade clears the road behind you. | **Rescue Santa.** On a night on Mt. Tam, round up his reindeer and get his sleigh fixed, then shower Mill Valley's lit-up houses with presents before he flies off. |
 
 ![Downtown Mill Valley at dusk in winter: the Depot plaza's fir wound with colored lights, snow on the roofs, and holiday lights along the shops](docs/screenshots/winter-downtown.jpg)
 
