@@ -28,6 +28,23 @@ export const baldHillHerd: HerdPlan = {
   ],
   wake: baldHill,
   roam: 90,
+  // Where its kinds may live, from the north finger to the south shoulder; each moves on now and then.
+  wild: {
+    haunts: [
+      { x: -2960, z: -7560 },
+      { x: -2800, z: -7200 },
+      { x: -3200, z: -7100 },
+      baldHillSummit,
+      { x: -3240, z: -6680 },
+      { x: -2520, z: -6800 },
+      { x: -2890, z: -6930 },
+      { x: -2990, z: -6430 },
+      { x: -2640, z: -6430 },
+      { x: -2890, z: -6280 },
+      { x: -3360, z: -6300 },
+      { x: -2900, z: -6050 },
+    ],
+  },
 };
 
 /**

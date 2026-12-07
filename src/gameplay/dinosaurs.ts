@@ -11,6 +11,7 @@ import type { HitWeapon, Target } from './simulation';
 import { inReach, type Town, type TownPlayer } from './town';
 import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, rexStep, wander, type Chase, type Herd } from './predators';
 import { packsThink, raptorStep, scatter, type Pack } from './raptor-pack';
+import { wildAct, wildStart, wildThink, wildWay, type WildPlan, type WildState } from './wild-hunt';
 
 export type DinoState =
   | 'graze'
@@ -72,6 +73,8 @@ export interface Dino {
   lured?: Point | null;
   /** After a car (the T. rex on the crossing). */
   chase?: Chase | null;
+  /** The dinosaur it's going for: a wild hunter's quarry, a triceratops' hunter (./wild-hunt.ts). */
+  quarry?: number | null;
 }
 
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
@@ -150,6 +153,8 @@ export interface HerdPlan {
   wake: Point & { radius: number };
   /** How far a free one wanders from its home, m (`dinoRules.roam` if not given). */
   roam?: number;
+  /** Wild: its kinds explore these haunts and its hunters go for the others (Bald Hill's). */
+  wild?: WildPlan;
 }
 
 /** Each species, how many, and which paddock (the park's order). */
@@ -213,6 +218,8 @@ export class Dinosaurs implements Herd {
   readonly plan: HerdPlan;
   /** What they're hit and held by, and their kind's name on the wire. */
   readonly name: string;
+  /** A wild herd's haunts and hunger (./wild-hunt.ts); null for the park's. */
+  wild: WildState | null = null;
 
   constructor(
     private readonly park: Pick<MesozoicPark, 'paddocks' | 'fences'>,
@@ -283,10 +290,16 @@ export class Dinosaurs implements Herd {
               : home;
         add(species, -1, at, { home, ...(species === 'ptero' ? { state: 'fly' as const, y: world.ground(home.x, home.z, 1e4).y + 40 } : {}) });
       }
+    this.wild = this.plan.wild ? wildStart(this, this.plan.wild) : null;
   }
 
   rand() {
     return this.random();
+  }
+
+  /** Dry ground at (x, z), where a dinosaur may walk. */
+  dryAt(x: number, z: number) {
+    return this.dry(x, z);
   }
 
   /** A dinosaur's sizes, a young one's smaller. */
@@ -489,6 +502,8 @@ export class Dinosaurs implements Herd {
       return { x: d.x, z: d.z };
     }
     if (this.held(d)) return this.spot(d.paddock, Dinosaurs.size(d).radius + 3);
+    // A wild one far from where its kind now lives makes its way there.
+    if (this.plan.wild && d.home && Math.hypot(d.home.x - d.x, d.home.z - d.z) > (this.plan.roam ?? dinoRules.roam)) return wildWay(this, d);
     const home = d.home ?? this.park.paddocks[Math.max(0, d.paddock)];
     for (let tries = 0; tries < 20; tries++) {
       const a = this.rand() * Math.PI * 2,
@@ -558,7 +573,9 @@ export class Dinosaurs implements Herd {
     const open = () => this.dry(x, z) && (!this.fenced || !!d.lured || this.penned(d.x, d.z) || !this.penned(x + f.x * radius, z + f.z * radius));
     if (v > 0 && !(this.held(d) && !d.lured ? this.inside(d.paddock, x, z, radius) : open())) {
       d.speed = 0;
-      return false;
+      // A wild one (Bald Hill's) blocked while still turning keeps turning on the spot: it gives up
+      // only once it faces the way it wants and still can't go.
+      return !!this.plan.wild && facing < 0.9;
     }
     d.x = x;
     d.z = z;
@@ -594,6 +611,7 @@ export class Dinosaurs implements Herd {
     this.settle(dt, town);
     for (const p of town.players) this.mercy.set(p.id, p.helpless ? predatorRules.mercy : Math.max(0, (this.mercy.get(p.id) ?? 0) - dt));
     packsThink(this, dt, town);
+    if (this.plan.wild && this.wild) wildThink(this, this.plan.wild, dt);
     for (const d of this.dinos) {
       d.since += dt;
       d.timer -= dt;
@@ -611,6 +629,7 @@ export class Dinosaurs implements Herd {
       }
       // Whatever stopped it holding on, it lets go.
       if (d.holding && d.state !== 'hold' && d.state !== 'carry') letGo(d, town);
+      if (this.wild && wildAct(this, d, dt, town)) continue;
       if (d.chase) chaseStep(this, d, dt, town);
       // On the way home (after a flare, or the power), whatever else is about.
       else if (d.lured) this.homeward(d, dt);

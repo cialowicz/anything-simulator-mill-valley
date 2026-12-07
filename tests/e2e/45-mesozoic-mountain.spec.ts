@@ -578,3 +578,35 @@ test('Bald Hill: wild dinosaurs on the island, the T. rex among them, an off-roa
   expect(near.gap).toBeLessThan(120);
   expect(near.park).toBe(false);
 });
+
+test('Bald Hill: a hungry T. rex runs down a parasaurolophus and feeds at it', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // Watching from a rise 80 m off, still, out of its notice; everyone else asleep.
+  const ids = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const herd = game.baldHill!;
+    const rex = herd.dinos.find((d) => d.species === 'rex')!;
+    const prey = herd.dinos.find((d) => d.species === 'parasaur')!;
+    for (const d of herd.dinos) if (d !== rex && d !== prey) Object.assign(d, { state: 'asleep', timer: 1e9 });
+    const at = (d: typeof rex, x: number, z: number) => Object.assign(d, { x, z, y: game.world.ground(x, z, 1e4).y, state: 'graze', timer: 30, speed: 0, calm: 0 });
+    at(rex, -2840, -6780);
+    at(prey, -2790, -6780);
+    herd.wild!.hunger.set(`rex:${rex.id}`, 0);
+    game.travel({ x: -2840, z: -6700, yaw: 0 });
+    return { rex: rex.id, prey: prey.id };
+  });
+  let seen = { fed: false, down: false };
+  for (let k = 0; k < 12 && !seen.fed; k++) {
+    await advanceTime(page, 5000);
+    seen = await page.evaluate(({ rex, prey }) => {
+      const herd = (window as unknown as { simulator: Sim }).simulator.game.baldHill!;
+      const r = herd.dinos.find((d) => d.id === rex)!;
+      const p = herd.dinos.find((d) => d.id === prey)!;
+      return { fed: r.state === 'eat', down: p.state === 'asleep' };
+    }, ids);
+  }
+  expect(seen).toEqual({ fed: true, down: true });
+  expect(await count(page, 'Dinosaur')).toBeGreaterThan(0);
+});
