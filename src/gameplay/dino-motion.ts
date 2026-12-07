@@ -46,6 +46,23 @@ export const dinoGait = {
   runStrides: 1.6,
 };
 
+/** Its stride at `speed`, m: walking, or a longer running one past `runStrides` a second. */
+export function gaitStride(model: DinoModel, speed: number) {
+  return speed / model.stride > dinoGait.runStrides ? model.stride * (model.run ?? 1.6) : model.stride;
+}
+
+/**
+ * How many of its feet plant (the moment each comes down, as drawn) as its walked distance
+ * goes from `from` to `to` at `speed` (specs/45-mesozoic-mountain.md#footfalls). The distance
+ * wraps at 8 walking strides, which ends a stride walking or running.
+ */
+export function footfalls(model: DinoModel, from: number, to: number, speed: number) {
+  if (speed <= 0.1) return 0;
+  const stride = gaitStride(model, speed);
+  const end = to < from ? to + 8 * model.stride : to;
+  return model.legs.reduce((n, leg) => n + Math.floor(end / stride + leg.phase) - Math.floor(from / stride + leg.phase), 0);
+}
+
 const deg = 180 / Math.PI;
 const fract = (v: number) => v - Math.floor(v);
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -135,7 +152,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
   const moving = m.speed > 0.1;
   const run = m.speed / model.stride > dinoGait.runStrides;
   const duty = run ? dinoGait.run : dinoGait.walk;
-  const stride = run ? model.stride * 1.6 : model.stride;
+  const stride = gaitStride(model, m.speed);
   let sunk = 0,
     bearing = 0;
   if (moving)

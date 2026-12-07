@@ -1,6 +1,7 @@
 // Which call each dinosaur gives as it starts on something
 // (specs/45-mesozoic-mountain.md#dinosaurs). The renderer listens for these.
-import { dinoRules, type Dino, type DinoCall } from './dinosaurs';
+import type { Dino, DinoCall } from './dinosaurs';
+import { dinoModel, footfalls } from './dino-motion';
 
 /** Seconds between a circling pteranodon's shrieks. */
 const shriekEvery = 2.4;
@@ -43,16 +44,15 @@ export function callRepeat(d: Pick<Dino, 'species' | 'state'>) {
 /**
  * What a dinosaur makes heard between two looks at it, the same on every device
  * (docs/object-model-design.md): its call when its state changes or comes round again, and a
- * T. rex's footfall each time its walked distance passes another step. Nothing on first sight.
+ * T. rex's footfall as each of its feet plants. Nothing on first sight.
  */
-export function dinoSounds(prev: Pick<Dino, 'state' | 'since' | 'distance'> | null, d: Pick<Dino, 'species' | 'state' | 'since' | 'distance'>): { what: 'call' | 'step'; n: number }[] {
+export function dinoSounds(prev: Pick<Dino, 'state' | 'since' | 'distance'> | null, d: Pick<Dino, 'species' | 'state' | 'since' | 'distance' | 'speed'>): { what: 'call' | 'step'; n: number }[] {
   const out: { what: 'call' | 'step'; n: number }[] = [];
   if (!prev) return out;
   // Each numbered by which call of the state, or which step, so every device picks the same recording.
   const repeat = callRepeat(d);
   const calls = repeat === null ? 0 : Math.floor(d.since / repeat);
   if (d.state !== prev.state || (repeat !== null && calls > Math.floor(prev.since / repeat))) out.push({ what: 'call', n: calls });
-  const steps = Math.floor(d.distance / dinoRules.rexStep);
-  if (d.species === 'rex' && steps !== Math.floor(prev.distance / dinoRules.rexStep)) out.push({ what: 'step', n: steps });
+  if (d.species === 'rex' && footfalls(dinoModel('rex'), prev.distance, d.distance, d.speed) > 0) out.push({ what: 'step', n: Math.floor((2 * d.distance) / dinoModel('rex').stride) });
   return out;
 }

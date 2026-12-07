@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dinoModel, dinoSpecies, type DinoModel } from '../../src/world/models/dinosaurs';
-import { dinoPose, footAt } from '../../src/gameplay/dino-motion';
+import { dinoPose, footAt, footfalls, gaitStride } from '../../src/gameplay/dino-motion';
 import { V3, Quat } from '../../src/physics/math';
 import { MeshData } from '../../src/world/lowpoly';
 
@@ -80,6 +80,49 @@ describe('dinosaur models', () => {
       expect(world.length).toBeGreaterThan(4);
       expect(Math.max(...world) - Math.min(...world), `${species} leg ${k}`).toBeLessThan(0.15);
     }
+  });
+
+  it('steps a T. rex\'s footfalls just as each drawn foot plants, walking and running (specs/45-mesozoic-mountain.md#footfalls)', () => {
+    const model = dinoModel('rex');
+    for (const speed of [1.5, 4, 9, 17]) {
+      let distance = 0.37,
+        was = dinoPose(model, { state: 'walk', speed, distance, time: 0 }).planted,
+        planted = 0,
+        heard = 0;
+      for (let i = 0; i < 2000; i++) {
+        const next = (distance + speed / 60) % (8 * model.stride);
+        const pose = dinoPose(model, { state: 'walk', speed, distance: next, time: i / 60 });
+        const now = pose.planted.filter((p, k) => p && !was[k]).length;
+        const steps = footfalls(model, distance, next, speed);
+        // The same frame, every time.
+        expect(steps, `${speed} m/s, frame ${i}`).toBe(now);
+        planted += now;
+        heard += steps;
+        was = pose.planted;
+        distance = next;
+      }
+      // Two to a stride.
+      const covered = (2000 * speed) / 60;
+      expect(heard).toBeGreaterThan((2 * covered) / gaitStride(model, speed) - 2);
+      expect(heard).toBeLessThan((2 * covered) / gaitStride(model, speed) + 2);
+      expect(planted).toBe(heard);
+    }
+  });
+
+  it('steps sparsely as a T. rex prowls and quickly as it runs, its running stride twice its walking one', () => {
+    const model = dinoModel('rex');
+    const perSecond = (speed: number) => (2 * speed) / gaitStride(model, speed);
+    expect(perSecond(1.5)).toBeLessThan(1);
+    expect(perSecond(17)).toBeGreaterThan(3.5);
+    expect(perSecond(17)).toBeLessThan(5);
+    expect(gaitStride(model, 17)).toBeCloseTo(2 * model.stride, 5);
+    expect(gaitStride(model, 2)).toBe(model.stride);
+  });
+
+  it.each(dinoSpecies.map((s) => [s] as const))('%s walks and runs whole strides in the distance its walked distance wraps at', (species) => {
+    const model = dinoModel(species);
+    const runs = (8 * model.stride) / gaitStride(model, 100);
+    expect(Math.abs(runs - Math.round(runs)), species).toBeLessThan(1e-9);
   });
 
   it('lies down asleep, lowering its head, and stands up again', () => {

@@ -86,6 +86,8 @@ export const samples = {
   dinoSnarl: { rate: other, files: variants('dino-snarl', 1) },
   dinoScreech: { rate: other, files: variants('dino-screech', 1) },
   dinoShriek: { rate: other, files: variants('dino-shriek', 2) },
+  /** A T. rex's stomp (specs/45-mesozoic-mountain.md#footfalls). */
+  dinoStep: { rate: other, files: variants('dino-step', 2) },
 } satisfies Record<string, { rate: number; files: string[] }>;
 
 export type SampleName = keyof typeof samples;

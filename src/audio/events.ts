@@ -1,6 +1,7 @@
 // One-off sounds the world makes, as plain choices: which recordings a crash layers up, and
 // which cry a townsperson, an animal or a monster lets out. sound.ts plays them.
 import type { SampleName } from './samples';
+import { attenuate } from './mix';
 import type { Call, Species } from '../gameplay/animals';
 import type { DinoCall } from '../gameplay/dinosaurs';
 import type { MonsterKind } from '../gameplay/monsters';
@@ -91,9 +92,44 @@ export function dinoVoice(what: DinoCall['what']): Voice | null {
       return { sample: 'dinoShriek', level: 0.85, pitch: 1, range: 300 };
     case 'chirp':
       return { sample: 'dinoShriek', level: 0.25, pitch: 1.7, range: 80 };
+    case 'step':
+      return { sample: 'dinoStep', level: 1, pitch: 1, range: stompRules.range };
     default:
       return null;
   }
+}
+
+export const stompRules = {
+  /** The thud is heard this far, m; its echo farther. */
+  range: 350,
+  echoRange: 600,
+  /** The echo takes over between these distances, m, from this share of the sound to that one. */
+  wetFrom: 25,
+  wetTo: 120,
+  wetLeast: 0.06,
+  wetMost: 0.85,
+  /** The echo's low-pass, Hz, close and far: deeper far off. */
+  cutoff: [1400, 320] as [number, number],
+  /** A step at a standstill pace lands this hard; a running one (`hard` m/s and up) fully. */
+  soft: 0.85,
+  hard: 12,
+};
+
+/**
+ * A T. rex's stomp `distance` m away at `speed` m/s (specs/45-mesozoic-mountain.md#footfalls):
+ * how loud its thud (`dry`) and its echo (`wet`), and the echo's low-pass (Hz). Close up it's
+ * nearly all thud; far off, mostly a deep echo.
+ */
+export function stompMix(distance: number, speed: number) {
+  const r = stompRules;
+  const t = Math.max(0, Math.min(1, (distance - r.wetFrom) / (r.wetTo - r.wetFrom)));
+  const share = r.wetLeast + (r.wetMost - r.wetLeast) * t * t * (3 - 2 * t);
+  const hard = r.soft + (1 - r.soft) * Math.min(1, Math.max(0, speed) / r.hard);
+  return {
+    dry: hard * attenuate(distance, r.range) * (1 - share),
+    wet: hard * attenuate(distance, r.echoRange) * share,
+    cutoff: r.cutoff[0] + (r.cutoff[1] - r.cutoff[0]) * t,
+  };
 }
 
 /** A monster's groan, roar or squelch. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callRepeat, voiceOf } from '../../src/gameplay/dino-voice';
-import { dinoVoice } from '../../src/audio/events';
+import { dinoVoice, stompMix } from '../../src/audio/events';
 import { samples } from '../../src/audio/samples';
 import type { DinoCall } from '../../src/gameplay/dinosaurs';
 
@@ -26,10 +26,10 @@ describe('dinosaur calls', () => {
     expect(callRepeat({ species: 'rex', state: 'hunt' })).toBeNull();
   });
 
-  it('are recordings, at a sensible level, pitch and range, all but the honk, footfalls and swish', () => {
+  it('are recordings, at a sensible level, pitch and range, all but the honk, stamps and swish', () => {
     for (const what of calls) {
       const v = dinoVoice(what);
-      if (['honk', 'stamp', 'swish', 'step'].includes(what)) {
+      if (['honk', 'stamp', 'swish'].includes(what)) {
         expect(v, what).toBeNull();
         continue;
       }
@@ -43,5 +43,35 @@ describe('dinosaur calls', () => {
     }
     // A T. rex is heard farthest.
     expect(dinoVoice('roar')!.range).toBe(400);
+  });
+});
+
+describe('a T. rex\'s stomp (specs/45-mesozoic-mountain.md#footfalls)', () => {
+  it('is a recording, heard far', () => {
+    const v = dinoVoice('step')!;
+    expect(v.sample).toBe('dinoStep');
+    expect(samples.dinoStep.files).toHaveLength(2);
+    expect(v.range).toBe(350);
+  });
+
+  it('is mostly the thud close up and mostly echo far off, deeper and fading with distance', () => {
+    const near = stompMix(10, 4),
+      mid = stompMix(60, 4),
+      far = stompMix(200, 4);
+    expect(near.dry).toBeGreaterThan(0.8);
+    expect(near.dry).toBeGreaterThan(near.wet * 4);
+    expect(far.wet).toBeGreaterThan(far.dry * 2);
+    expect(mid.dry).toBeLessThan(near.dry);
+    expect(far.dry).toBeLessThan(mid.dry);
+    expect(far.wet).toBeLessThan(stompMix(120, 4).wet);
+    expect(far.cutoff).toBeLessThan(near.cutoff);
+    expect(stompMix(360, 4).dry).toBe(0);
+    expect(stompMix(360, 4).wet).toBeGreaterThan(0);
+    expect(stompMix(610, 4)).toMatchObject({ dry: 0, wet: 0 });
+  });
+
+  it('lands harder running than walking', () => {
+    expect(stompMix(20, 17).dry).toBeGreaterThan(stompMix(20, 1.5).dry);
+    expect(stompMix(20, 17).dry).toBeLessThanOrEqual(1);
   });
 });

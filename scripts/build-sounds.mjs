@@ -208,6 +208,10 @@ const sounds = [
   { out: 'dino-screech-1', src: 'dino/gsmsea-dinosaur-roar-or-scream-2-431297.mp3', at: 0, length: 2.2, rate: other },
   { out: 'dino-shriek-1', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 0.4, length: 1.35, rate: other },
   { out: 'dino-shriek-2', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 1.9, length: 0.95, rate: other },
+  // The T. rex's footfalls: the two stomps in dragon-studio's colossal footsteps, driven hard so
+  // they stay loud and carry on small speakers.
+  { out: 'dino-step-1', src: 'dino/dragon-studio-colossal-footsteps-467495.mp3', at: 0, length: 1.05, rate: other, drive: 2 },
+  { out: 'dino-step-2', src: 'dino/dragon-studio-colossal-footsteps-467495.mp3', at: 1.1, length: 1.2, rate: other, drive: 2 },
   // Ambience on foot (specs/10-sound.md#ambience), each a steady stretch looped: birds in spring
   // (BurghRecords), crickets off a back porch (hdfreema), distant late-night traffic in a city
   // (janbezouska), and ocean waves (Noted451).
@@ -336,8 +340,11 @@ const sounds = [
   ].map(([src, at, length, hiss], i) => ({ out: `radio-${i + 1}`, src, at, length, rate: other, radio: { src: 'pixabay/freesound_community-fm-radio-static-82334.mp3', at: hiss } })),
 ];
 
-/** Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS. */
-export function cut(x, rate, at, length, fade) {
+/**
+ * Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS.
+ * With `drive`, it's saturated (tanh) that hard first: louder for its peak, and fuller.
+ */
+export function cut(x, rate, at, length, fade, drive) {
   const from = Math.min(x.length - 1, Math.round(at * rate));
   const window = x.subarray(from, Math.min(x.length, from + rate));
   const peak = window.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -352,6 +359,10 @@ export function cut(x, rate, at, length, fade) {
     if (i < fadeIn) out[i] *= i / fadeIn;
     const left = out.length - i;
     if (left < fadeOut) out[i] *= 0.5 - 0.5 * Math.cos((Math.PI * left) / fadeOut);
+  }
+  if (drive) {
+    const peak = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    for (let i = 0; i < out.length; i++) out[i] = Math.tanh((drive * out[i]) / peak);
   }
   const level = 10 ** (-1 / 20) / out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   for (let i = 0; i < out.length; i++) out[i] *= level;
@@ -476,7 +487,7 @@ try {
       const static_ = join(work, `${s.out}-hiss.wav`);
       execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.radio.src), static_]);
       sound = radioCall(samples, readWav(readFileSync(static_)).samples, rate, s.at, s.length, s.radio.at);
-    } else sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade);
+    } else sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade, s.drive);
     // A one-shot or song ends where it falls silent, not after (a loop must keep its length).
     if (!s.loop) sound = trimTail(sound, s.rate);
     const wav = writeWav(sound, s.rate);

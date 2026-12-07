@@ -8,7 +8,7 @@ import { mixFor, winterMix, airCutoff, airFloor, attenuate, recordedTwins, turbo
 import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, winterAmbience, winterLoops, winterSamples, winterSongs, type AmbienceName, type AnySampleName, type LoopName, type SampleName, type WinterAmbienceName, type WinterLoopName, type WinterSampleName } from './samples';
 import type { Season } from '../gameplay/seasons';
 import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
-import { crashLayers, dinoVoice, monsterCall, type Voice } from './events';
+import { crashLayers, dinoVoice, monsterCall, stompMix, type Voice } from './events';
 import { shotHeard } from './remote-sound';
 import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
 import type { FxWeapon } from '../net/outbox';
@@ -193,6 +193,8 @@ export class SoundSystem {
   private sirens!: { tone: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode }[];
   private chain!: GainNode;
   private echoes!: { street: GainNode; canyon: GainNode };
+  /** The echoes themselves, for a sound that sends its own share to one (a T. rex's stomp). */
+  private readonly reverbs: Partial<Record<'street' | 'canyon', ConvolverNode>> = {};
   private echoLevels = { street: 0, canyon: 0 };
   /** Where the listener is and faces, for placing sounds. */
   private eye: Vec = { x: 0, y: 0, z: 0 };
@@ -309,6 +311,7 @@ export class SoundSystem {
       response.copyToChannel(right, 1);
       const convolver = ctx.createConvolver();
       convolver.buffer = response;
+      this.reverbs[kind] = convolver;
       const send = ctx.createGain();
       send.gain.value = this.echoLevels[kind];
       this.master.connect(send).connect(convolver).connect(this.out);
@@ -1533,6 +1536,7 @@ export class SoundSystem {
   dino(what: DinoCall['what'], at: Heard, choice?: number) {
     const ctx = this.ctx;
     if (!ctx) return;
+    if (what === 'step') return this.stomp(at, choice);
     const recorded = dinoVoice(what);
     if (recorded && this.recordings.has(recorded.sample)) return void this.voice(recorded, at, choice);
     // Big voices carry.
@@ -1540,7 +1544,6 @@ export class SoundSystem {
     if (level <= 0) return;
     const t = ctx.currentTime;
     if (what === 'stamp') return this.tone(45, 0.6 * level, 0.3, at);
-    if (what === 'step') return this.tone(32, 0.9 * level, 0.45, at);
     if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass', at);
     const panner = this.at(at);
     /** One voice: a waveform gliding through `pitches`, softened by a filter. */
@@ -1582,6 +1585,45 @@ export class SoundSystem {
       voice('sawtooth', [70, 95, 52], 2.2, 0.35, 320);
       voice('sine', [46, 60, 38], 2.2, 0.3, 200);
     } else voice('sawtooth', [90, 70], 0.5, 0.25, 420);
+  }
+
+  /**
+   * A T. rex's stomp (specs/45-mesozoic-mountain.md#footfalls): its thud where it lands, and a
+   * deep echo through the hills' long echo, whatever the surroundings, that takes over far off.
+   */
+  private stomp(at: Heard, choice?: number) {
+    const ctx = this.ctx!;
+    const mix = stompMix(this.distanceTo(at), at.v ? Math.hypot(at.v.x, at.v.z) : 0);
+    if (mix.dry <= 0 && mix.wet <= 0) return;
+    const buffers = this.recordings.get('dinoStep');
+    // Until the recordings load, a low thump.
+    if (!buffers) return void this.tone(55, Math.min(1, mix.dry + mix.wet), 0.45, at);
+    const pick = choice !== undefined ? chosen('dinoStep', choice) : { variant: this.picker.pick('dinoStep'), pitch: pitchFor() };
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[Math.min(pick.variant, buffers.length - 1)];
+    src.playbackRate.value = pick.pitch * this.shift(at);
+    const dry = ctx.createGain();
+    dry.gain.value = mix.dry;
+    const out = this.at(at);
+    src.connect(dry).connect(out);
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = mix.cutoff;
+    const wet = ctx.createGain();
+    wet.gain.value = mix.wet;
+    const echo = this.reverbs.canyon;
+    if (echo) src.connect(low).connect(wet).connect(echo);
+    src.start();
+    this.lastSample = 'dinoStep';
+    this.recent.push('dinoStep');
+    if (this.recent.length > 8) this.recent.shift();
+    this.voices.push(src);
+    if (this.voices.length > voiceLimit) this.voices.shift()!.stop();
+    src.onended = () => {
+      const i = this.voices.indexOf(src);
+      if (i >= 0) this.voices.splice(i, 1);
+      this.release(src, dry, out, low, wet);
+    };
   }
 
   /** A pole knocked over: a crash with a metallic ring, where it happened. */

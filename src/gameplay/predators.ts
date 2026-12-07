@@ -5,7 +5,7 @@ import { V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import type { Point } from '../world/map';
 import { island } from '../world/mesozoic';
-import { dinoRules, type Dino, type DinoState } from './dinosaurs';
+import type { Dino, DinoState } from './dinosaurs';
 import { spared, type Pack } from './raptor-pack';
 import { aloft, inReach, type Town, type TownPlayer } from './town';
 
@@ -131,7 +131,7 @@ export interface Herd {
   canReach(d: Dino, x: number, z: number): boolean;
   /** Somewhere to wander to. */
   roam(d: Dino): Point;
-  call(d: Dino, what: 'roar' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'step'): void;
+  call(d: Dino, what: 'roar' | 'screech' | 'shriek' | 'chirp' | 'snarl'): void;
 }
 
 const forward = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
@@ -306,7 +306,6 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   }
   d.y = herd.world.ground(d.x, d.z, d.y + 3).y;
   d.speed = ran / Math.max(dt, 1e-6);
-  if (Math.floor((d.distance + ran) / dinoRules.rexStep) > Math.floor(d.distance / dinoRules.rexStep)) herd.call(d, 'step');
   d.distance += ran;
   if (c.rest <= 0 && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) {
     const dx = p.x - d.x,

@@ -32,6 +32,11 @@ export interface DinoModel {
   girth: number;
   /** A walking stride's length, m. */
   stride: number;
+  /**
+   * A running stride over a walking one (1.6 unless given). It must divide 8, so the walked
+   * distance's wrap at 8 walking strides ends a running stride too.
+   */
+  run?: number;
   /** Neck, neck and head turns (degrees about x) that bring the head down to eat. */
   graze: [number, number, number];
   /** The tip of the mouth, in the head's frame: where food goes and a held player hangs. */

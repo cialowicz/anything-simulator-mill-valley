@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { TownFeed, emptySnapshot } from '../../src/net/town-net';
 import { dinoKind } from '../../src/net/town-kinds';
-import { dinoPose, dinoPoseInputs, dinoModel } from '../../src/gameplay/dino-motion';
+import { dinoPose, dinoPoseInputs, dinoModel, gaitStride } from '../../src/gameplay/dino-motion';
 import { dinoSounds } from '../../src/gameplay/dino-voice';
-import { dinoRules, type Dinosaurs, type Dino } from '../../src/gameplay/dinosaurs';
+import type { Dinosaurs, Dino } from '../../src/gameplay/dinosaurs';
 
 /** The server's T. rex over 12 s, stepped 30 times a second: it stalks, then charges, keeping its walked distance and time in its state. */
 function serverRex() {
@@ -100,11 +100,12 @@ describe('dinosaurs on every device', () => {
     a.forEach((s, k) => expect(Math.abs(s.t - b[k].t)).toBeLessThan(0.07));
   });
 
-  it('step once each time a T. rex covers its step, as before', () => {
+  it('step as a T. rex\'s feet plant: two to a stride, walking then running', () => {
     const steps = device(1 / 60).heard.filter((s) => s.what === 'step').length;
     // About 11 s at 2 then 9 m/s, less the first 0.15 s drawn behind.
-    const covered = 4.85 * 2 + 6.5 * 9;
-    expect(steps).toBeGreaterThan(covered / dinoRules.rexStep - 3);
-    expect(steps).toBeLessThan(covered / dinoRules.rexStep + 3);
+    const model = dinoModel('rex');
+    const expected = (2 * 4.85 * 2) / gaitStride(model, 2) + (2 * 6.5 * 9) / gaitStride(model, 9);
+    expect(steps).toBeGreaterThan(expected - 3);
+    expect(steps).toBeLessThan(expected + 3);
   });
 });
