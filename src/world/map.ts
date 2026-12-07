@@ -83,6 +83,10 @@ export interface MapJson {
     military?: boolean;
     grounds?: number[];
   }[];
+  /** Low walls along made roads' seaward sides: points (dm) and their tops (cm). */
+  seawalls?: { p: number[]; t: number[] }[];
+  /** The lighthouse's level pad above Duxbury Point: name, center (dm), level (cm), radius (dm). */
+  lighthouse?: { n: string; x: number; z: number; y: number; r: number };
   /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
   controls?: { signals: number[]; stops: number[] };
   /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
@@ -572,6 +576,10 @@ export class MillValley implements PhysicsWorld {
   readonly airfield: Airfield;
   /** Every airfield, the main one first. */
   readonly airfields: Airfield[];
+  /** Low walls along Shore Drive's seaward side (specs/03-mill-valley-map.md#made-up-roads): points with their tops. */
+  readonly seawalls: { x: number; z: number; top: number }[][];
+  /** The lighthouse's level pad above Duxbury Point, if the map has it. */
+  readonly lighthouse: { name: string; x: number; z: number; y: number; radius: number } | null;
   /** Stretches of the race course that are mud: [start, end] distances along it. */
   mud: [number, number][] = [];
   /** Pitches, playgrounds, park areas and their mapped furniture. */
@@ -699,6 +707,9 @@ export class MillValley implements PhysicsWorld {
     };
     this.airfields = (json.airfields ?? [json.airfield]).map(field);
     this.airfield = this.airfields[0];
+    this.seawalls = (json.seawalls ?? []).map((w) => decode(w.p).map((p, i) => ({ ...p, top: w.t[i] / 100 })));
+    const l = json.lighthouse;
+    this.lighthouse = l ? { name: l.n, x: l.x / 10, z: l.z / 10, y: l.y / 100, radius: l.r / 10 } : null;
   }
 
   /** The road segment under (x, z), if any. Higher road classes win. */

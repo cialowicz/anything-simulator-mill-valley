@@ -88,7 +88,14 @@ describe('far roads', () => {
     premultiplied(roadColor(street.edge), data[o + 3]).forEach((v, k) => expect(Math.abs(data[o + k] - v)).toBeLessThanOrEqual(0.5));
 
     // A bridge over the water isn't painted on the bay floor under it.
-    const bridge = world.edges.filter((e) => e.deck && !e.unpaved).reduce((a, b) => (b.length > a.length ? b : a));
+    // (The longest one whose middle is over water: some bridges span dry hollows.)
+    const bridge = world.edges
+      .filter((e) => e.deck && !e.unpaved)
+      .filter((e) => {
+        const mid = middle(e.name, (o) => o === e);
+        return t.heightAt(mid.x, mid.z) < 0;
+      })
+      .reduce((a, b) => (b.length > a.length ? b : a));
     const m = middle(bridge.name, (e) => e === bridge);
     expect(t.heightAt(m.x, m.z)).toBeLessThan(0);
     expect(sample(m.x, m.z)[3]).toBe(0);

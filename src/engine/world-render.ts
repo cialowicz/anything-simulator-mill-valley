@@ -2,6 +2,7 @@
 // built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
 // airfield, race and harbor props.
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
+import { seawallMesh } from '../world/seawall';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
@@ -1056,6 +1057,8 @@ export class WorldRenderer {
       const floorAt = (along: number) => this.world.terrain.heightAt(dock.a.x + (u.x / length) * along, dock.a.z + (u.z / length) * along) - dock.y;
       this.props.append(placed(dockModel(dock, floorAt), dock.a.x, dock.y, dock.a.z, Math.atan2(-u.x, -u.z)));
     }
+    // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
+    if (this.world.seawalls.length) this.props.append(seawallMesh(this.world.seawalls));
   }
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */

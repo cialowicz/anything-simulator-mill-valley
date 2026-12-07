@@ -1,0 +1,427 @@
+// Made-up roads: where a road the map needs has no real line (see specs/03-mill-valley-map.md#made-up-roads),
+// a route over the ground that keeps to a sketched line, goes round what's too steep, bridges
+// water only where it's narrow, and bends as gently as a street; then its heights.
+
+/** Height of `grid` at (x, z), bilinear. */
+function sample(grid, x, z) {
+  const { heights, cols, rows, minX, minZ, cell } = grid;
+  const fx = Math.max(0, Math.min(cols - 1.001, (x - minX) / cell)),
+    fz = Math.max(0, Math.min(rows - 1.001, (z - minZ) / cell));
+  const c = Math.floor(fx),
+    r = Math.floor(fz);
+  const tx = fx - c,
+    tz = fz - r;
+  const k = r * cols + c;
+  const a = heights[k] + (heights[k + 1] - heights[k]) * tx,
+    b = heights[k + cols] + (heights[k + cols + 1] - heights[k + cols]) * tx;
+  return a + (b - a) * tz;
+}
+
+// Moves on the route's lattice: the 8 neighbours and the 8 knight's moves, so a route can run
+// in 16 directions and needn't zigzag.
+const moves = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+  [1, 2],
+  [2, 1],
+  [-1, 2],
+  [-2, 1],
+  [1, -2],
+  [2, -1],
+  [-1, -2],
+  [-2, -1],
+];
+
+/** A binary heap of lattice points by cost. */
+class Heap {
+  constructor() {
+    this.keys = [];
+    this.costs = [];
+  }
+  get size() {
+    return this.keys.length;
+  }
+  push(key, cost) {
+    const { keys, costs } = this;
+    let i = keys.length;
+    keys.push(key);
+    costs.push(cost);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (costs[up] <= cost) break;
+      keys[i] = keys[up];
+      costs[i] = costs[up];
+      i = up;
+    }
+    keys[i] = key;
+    costs[i] = cost;
+  }
+  pop() {
+    const { keys, costs } = this;
+    const top = keys[0];
+    const key = keys.pop(),
+      cost = costs.pop();
+    if (keys.length) {
+      let i = 0;
+      for (;;) {
+        let child = 2 * i + 1;
+        if (child >= keys.length) break;
+        if (child + 1 < keys.length && costs[child + 1] < costs[child]) child++;
+        if (costs[child] >= cost) break;
+        keys[i] = keys[child];
+        costs[i] = costs[child];
+        i = child;
+      }
+      keys[i] = key;
+      costs[i] = cost;
+    }
+    return top;
+  }
+}
+
+/** The cheapest lattice route from `a` to `b` (A*), as points. */
+function cheapest(grid, a, b, { step, margin, grade, steep, water, bounds }) {
+  const x0 = Math.max(bounds.x0, Math.min(a.x, b.x) - margin),
+    z0 = Math.max(bounds.z0, Math.min(a.z, b.z) - margin);
+  const x1 = Math.min(bounds.x1, Math.max(a.x, b.x) + margin),
+    z1 = Math.min(bounds.z1, Math.max(a.z, b.z) + margin);
+  const w = Math.floor((x1 - x0) / step) + 1,
+    h = Math.floor((z1 - z0) / step) + 1;
+  const at = (i) => ({ x: x0 + (i % w) * step, z: z0 + Math.floor(i / w) * step });
+  const height = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const p = at(i);
+    height[i] = sample(grid, p.x, p.z);
+  }
+  const wet = (y) => y < 0.5;
+  const index = (p) => Math.round((p.z - z0) / step) * w + Math.round((p.x - x0) / step);
+  const start = index(a),
+    goal = index(b);
+  const g = new Float64Array(w * h).fill(Infinity);
+  const from = new Int32Array(w * h).fill(-1);
+  const done = new Uint8Array(w * h);
+  const heap = new Heap();
+  const gx = goal % w,
+    gz = Math.floor(goal / w);
+  const guess = (i) => Math.hypot((i % w) - gx, Math.floor(i / w) - gz) * step;
+  g[start] = 0;
+  heap.push(start, guess(start));
+  while (heap.size) {
+    const i = heap.pop();
+    if (done[i]) continue;
+    done[i] = 1;
+    if (i === goal) break;
+    const x = i % w,
+      z = Math.floor(i / w);
+    for (const [dx, dz] of moves) {
+      const X = x + dx,
+        Z = z + dz;
+      if (X < 0 || Z < 0 || X >= w || Z >= h) continue;
+      const j = Z * w + X;
+      if (done[j]) continue;
+      const len = Math.hypot(dx, dz) * step;
+      // Over water: a bridge, dear by the meter. On land: dearer the steeper, and much dearer
+      // past what any grading should take on.
+      const mid = sample(grid, x0 + (x + dx / 2) * step, z0 + (z + dz / 2) * step);
+      let cost;
+      if (wet(height[i]) || wet(height[j]) || wet(mid)) cost = len * water;
+      else {
+        const slope = Math.max(Math.abs(height[j] - height[i]), Math.abs(mid - height[i]) * 2, Math.abs(height[j] - mid) * 2) / len;
+        cost = len * (1 + (slope / grade) ** 2) + (slope > steep ? len * 40 : 0);
+      }
+      const total = g[i] + cost;
+      if (total < g[j]) {
+        g[j] = total;
+        from[j] = i;
+        heap.push(j, total + guess(j));
+      }
+    }
+  }
+  if (from[goal] < 0 && goal !== start) throw new Error(`No route from ${a.x}, ${a.z} to ${b.x}, ${b.z}`);
+  const path = [];
+  for (let i = goal; i >= 0; i = from[i]) path.push(at(i));
+  path.reverse();
+  path[0] = { x: a.x, z: a.z };
+  path[path.length - 1] = { x: b.x, z: b.z };
+  return path;
+}
+
+/**
+ * `path` with its switchbacks cut short: wherever it comes back within `gap` m of an earlier
+ * point, by a way along it more than 1 / `ratio` times as long, it runs straight between the two.
+ * Smoothing would otherwise pull a switchback's legs together into a knot.
+ */
+export function untangle(path, { gap = 40, ratio = 0.5 } = {}) {
+  const along = [0];
+  for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+  const out = [];
+  for (let i = 0; i < path.length; ) {
+    out.push(path[i]);
+    // The furthest point it comes back near.
+    let to = i + 1;
+    for (let j = i + 2; j < path.length && along[j] - along[i] < gap / ratio + gap * 4; j++) {
+      const d = Math.hypot(path[j].x - path[i].x, path[j].z - path[i].z);
+      if (d < gap && d < (along[j] - along[i]) * ratio) to = j;
+    }
+    i = to;
+  }
+  return out;
+}
+
+/** Points every `step` m or closer along `pts`, keeping its corners. */
+export function resample(pts, step) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1],
+      b = pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step));
+    for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+  }
+  return out;
+}
+
+/** Evenly spaced points `step` m apart along `pts` (the last one at its end). */
+function even(pts, step) {
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const total = at[at.length - 1];
+  const n = Math.max(1, Math.round(total / step));
+  const out = [];
+  let i = 1;
+  for (let k = 0; k <= n; k++) {
+    const s = (total * k) / n;
+    while (i < pts.length - 1 && at[i] < s) i++;
+    const a = pts[i - 1],
+      b = pts[i];
+    const t = at[i] > at[i - 1] ? Math.max(0, Math.min(1, (s - at[i - 1]) / (at[i] - at[i - 1]))) : 0;
+    out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  }
+  return out;
+}
+
+/**
+ * A made-up road's line from `from` to `to` ({x, z}), through each of `via` in turn: the
+ * cheapest route on a `step` m lattice, where a meter of road costs more the steeper the ground
+ * (`grade` is where it costs double; past `steep` far more) and a meter over water (lower than
+ * 0.5 m) costs `water` meters, so it bridges only where the water is narrow. Then smoothed, so it
+ * bends no tighter than about 30 m round, as points at most 10 m apart, from exactly `from` to
+ * exactly `to`.
+ */
+export function routeRoad(grid, from, to, { via = [], step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
+  const bounds = { x0: grid.minX, z0: grid.minZ, x1: grid.minX + (grid.cols - 1) * grid.cell, z1: grid.minZ + (grid.rows - 1) * grid.cell };
+  const stops = [from, ...via, to];
+  let path = [];
+  for (let i = 1; i < stops.length; i++) {
+    const leg = cheapest(grid, stops[i - 1], stops[i], { step, margin, grade, steep, water, bounds });
+    path = path.concat(i > 1 ? leg.slice(1) : leg);
+  }
+  // Round off the lattice's corners: smooth points 5 m apart, the ends held.
+  let pts = even(untangle(path), 5);
+  for (let pass = 0; pass < 80; pass++) {
+    const next = pts.map((p) => ({ ...p }));
+    for (let i = 1; i < pts.length - 1; i++) {
+      next[i].x = (pts[i - 1].x + 2 * pts[i].x + pts[i + 1].x) / 4;
+      next[i].z = (pts[i - 1].z + 2 * pts[i].z + pts[i + 1].z) / 4;
+    }
+    pts = next;
+  }
+  pts = even(pts, 10);
+  pts[0] = { x: from.x, z: from.z };
+  pts[pts.length - 1] = { x: to.x, z: to.z };
+  return pts;
+}
+
+/**
+ * Heights for a road along `pts`: the ground under it (`heightAt(x, z)`), averaged over `smooth`
+ * m either way, but never steeper than `grade` from one point to the next, starting at `start`
+ * and ending at `end` (the streets it joins). Over water (`wet(x, z)`), a straight line between
+ * the banks.
+ */
+export function profileRoad(pts, heightAt, { grade = 0.1, start, end, wet = () => false, smooth = 40, cutFree = 5, cutCost = 40 } = {}) {
+  const n = pts.length;
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const ground = pts.map((p) => heightAt(p.x, p.z));
+  const over = pts.map((p) => Boolean(wet(p.x, p.z)));
+  const target = new Array(n);
+  for (let i = 0; i < n; i++) {
+    if (over[i]) continue;
+    let sum = 0,
+      count = 0;
+    for (let j = i; j >= 0 && s[i] - s[j] <= smooth; j--) if (!over[j]) (sum += ground[j]), count++;
+    for (let j = i + 1; j < n && s[j] - s[i] <= smooth; j++) if (!over[j]) (sum += ground[j]), count++;
+    target[i] = sum / count;
+  }
+  // Over water, straight from bank to bank.
+  for (let i = 0; i < n; ) {
+    if (!over[i]) {
+      i++;
+      continue;
+    }
+    let e = i;
+    while (e + 1 < n && over[e + 1]) e++;
+    const a = i > 0 ? i - 1 : -1,
+      b = e < n - 1 ? e + 1 : -1;
+    for (let k = i; k <= e; k++) {
+      if (a >= 0 && b >= 0) target[k] = target[a] + ((target[b] - target[a]) * (s[k] - s[a])) / (s[b] - s[a]);
+      else target[k] = a >= 0 ? target[a] : b >= 0 ? target[b] : 0;
+    }
+    i = e + 1;
+  }
+  const first = start ?? target[0],
+    last = end ?? target[n - 1];
+  // Where the ground falls (or rises) faster than the grade, the road can't follow it. Of all
+  // the lines at the grade from end to end, it takes the one that strays least from the ground
+  // in all (on heights `level` m apart): so it follows the ground where it can, and where it
+  // can't, it cuts as much as it fills, the climb centered on the slope; but it fills (or
+  // bridges) rather than cut more than `cutFree` m.
+  const level = 0.2;
+  const base = Math.min(first, last, ...target) - 5;
+  const levels = Math.ceil((Math.max(first, last, ...target) + 5 - base) / level) + 1;
+  const at = (h) => Math.max(0, Math.min(levels - 1, Math.round((h - base) / level)));
+  let cost = new Float64Array(levels).fill(Infinity);
+  cost[at(first)] = 0;
+  const from = [];
+  for (let i = 1; i < n; i++) {
+    const reach = Math.max(1, Math.floor((grade * (s[i] - s[i - 1])) / level + 1e-9));
+    const next = new Float64Array(levels).fill(Infinity),
+      back = new Int32Array(levels);
+    for (let h = 0; h < levels; h++) {
+      let best = Infinity,
+        arg = h;
+      for (let k = Math.max(0, h - reach); k <= Math.min(levels - 1, h + reach); k++)
+        if (cost[k] < best || (cost[k] === best && Math.abs(k - h) < Math.abs(arg - h))) (best = cost[k]), (arg = k);
+      if (best === Infinity) continue;
+      // A cut deeper than `cutFree` m costs `cutCost` times as much again: through a ridge another
+      // road crosses on top of, it would leave that road standing over it as a wall.
+      const off = base + h * level - target[i];
+      next[h] = best + (Math.abs(off) + Math.max(0, -off - cutFree) * cutCost) * (s[i] - s[i - 1]);
+      back[h] = arg;
+    }
+    from.push(back);
+    cost = next;
+  }
+  const y = new Array(n);
+  let h = at(last);
+  if (cost[h] === Infinity) throw new Error("A made road can't reach its far end at its grade");
+  for (let i = n - 1; i > 0; i--) {
+    y[i] = base + h * level;
+    h = from[i - 1][h];
+  }
+  y[0] = first;
+  y[n - 1] = last;
+  // Round off the steps between levels.
+  for (let pass = 0; pass < 2; pass++) for (let i = 1; i < n - 1; i++) y[i] = (y[i - 1] + y[i] + y[i + 1]) / 3;
+  return y;
+}
+
+/**
+ * The made-up roads the drowned coast needs (see specs/03-mill-valley-map.md#made-up-roads), each
+ * from a node of one street to a node of another (`{ street, near }`: the end of `street` nearest
+ * `near`) or to the lighthouse's pad. `hug`: points it keeps to, `inland` m in from the shore
+ * across a line along the coast (`along`), every `every` m. `via`: points it keeps to as well.
+ * `seawall`: a low wall along its seaward side ('left' of the way it runs). Where a road would
+ * stand on more than `bridgeOver` m of fill, it's a bridge instead.
+ */
+export const madeRoads = [
+  {
+    name: 'Duxbury Point Road',
+    kind: 3,
+    width: 7,
+    // On from where Shoreline Highway now stops at the sea, along the bluff above the shore, to
+    // the end of Mesa Road above Duxbury Point.
+    from: { street: 'Shoreline Highway', near: [-13780, -3894] },
+    to: { street: 'Mesa Road', near: [-16281, -2551] },
+    hug: { along: [[-14300, -3840], [-15300, -3300], [-16100, -2900]], inland: 150, every: 500 },
+  },
+  {
+    name: 'Lighthouse Road',
+    kind: 4,
+    width: 6,
+    from: { street: 'Mesa Road', near: [-16281, -2551] },
+    to: { pad: 'lighthouse' },
+  },
+  {
+    name: 'Phoenix Ridge Road',
+    kind: 3,
+    width: 7,
+    // From the end of Sky Oaks Road on the peninsula, east over the ridge and round the head of
+    // Phoenix Inlet's western arm, down to Phoenix Road in Ross.
+    from: { street: 'Sky Oaks Road', near: [-4335, -4844] },
+    to: { street: 'Phoenix Road', near: [-1911, -4359] },
+  },
+  {
+    name: 'Shore Drive',
+    kind: 4,
+    width: 7,
+    // Along Kentfield's shore, from the end of Lagunitas Road to Sir Francis Drake Boulevard's,
+    // behind a low seawall; the houses that stood between it and the water are gone.
+    from: { street: 'Lagunitas Road', near: [-1016, -6034] },
+    to: { street: 'Sir Francis Drake Boulevard', near: [-221, -5720] },
+    hug: { along: [[-940, -6150], [-300, -5900]], inland: 22, every: 70 },
+    seawall: 'left',
+  },
+];
+
+/** The lighthouse's level pad on the bluff above Duxbury Point: center, radius and blend, m. */
+export const lighthousePad = { name: 'Duxbury Point Light', x: -16625, z: -2440, radius: 24, blend: 15 };
+
+/** Made roads' grading: steepest grade, fill past which a road is a bridge, and its side slopes, m. */
+export const madeRules = { grade: 0.1, bridgeOver: 9, blend: 20, seawall: 0.9 };
+
+/**
+ * Points `inland` m in from the shore, every `every` m along `along`: across the line at each,
+ * from `seaward` m out to sea, the first ground at least 0.5 m up, then on inland.
+ */
+export function hugShore(along, heightAt, { inland, every, seaward = 300 }) {
+  const out = [];
+  for (let i = 1; i < along.length; i++) {
+    const [ax, az] = along[i - 1],
+      [bx, bz] = along[i];
+    const L = Math.hypot(bx - ax, bz - az);
+    // The land is on the right of the line's direction.
+    const nx = -(bz - az) / L,
+      nz = (bx - ax) / L;
+    for (let s = i === 1 ? 0 : every; s <= L + 1e-6; s += every) {
+      const x = ax + ((bx - ax) * s) / L,
+        z = az + ((bz - az) * s) / L;
+      let d = -seaward;
+      while (d < seaward && heightAt(x + nx * d, z + nz * d) < 0.5) d += 2;
+      out.push({ x: x + nx * (d + inland), z: z + nz * (d + inland) });
+    }
+  }
+  return out;
+}
+
+/** Splits a road along `pts` with heights `y` over ground `ground` into runs on the ground and on bridges (over water, or over more than `over` m of fill), each at least `min` m long. */
+export function bridgeRuns(pts, y, ground, wet, { over, min = 20 }) {
+  const n = pts.length;
+  const high = pts.map((p, i) => wet[i] || y[i] - ground[i] > over);
+  const runs = [];
+  for (let i = 0; i < n - 1; ) {
+    const bridge = high[i] || high[i + 1];
+    let j = i + 1;
+    while (j < n - 1 && (high[j] || high[j + 1]) === bridge) j++;
+    runs.push({ from: i, to: j, bridge });
+    i = j;
+  }
+  // A ground run too short to grade between two bridges joins them.
+  const length = (r) => {
+    let L = 0;
+    for (let k = r.from + 1; k <= r.to; k++) L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+    return L;
+  };
+  for (let k = 1; k < runs.length - 1; k++)
+    if (!runs[k].bridge && runs[k - 1].bridge && runs[k + 1].bridge && length(runs[k]) < min) {
+      runs[k - 1].to = runs[k + 1].to;
+      runs.splice(k, 2);
+      k--;
+    }
+  return runs;
+}

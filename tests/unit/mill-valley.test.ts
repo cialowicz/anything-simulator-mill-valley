@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson } from '../../src/world/map';
+import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson, type Point } from '../../src/world/map';
 import { Forest, placeTrunk } from '../../src/world/trees';
 import { deckHeight } from '../../src/world/road-mesh';
 import { Car } from '../../src/physics/car';
@@ -525,6 +525,12 @@ describe('the real Mill Valley map', () => {
     // heights, made steps of 50–70 m.
     const t = world.terrain;
     const steps: string[] = [];
+    const held = world.edges.filter((e) => ['Fairfax-Bolinas Road', 'Sky Oaks Road', 'Ridgecrest Boulevard'].includes(e.name)).flatMap((e) => e.points);
+    const underHeld = (x: number, z: number) => {
+      if (!held.some((p) => Math.abs(p.x - x) < 25 && Math.abs(p.z - z) < 25 && Math.hypot(p.x - x, p.z - z) < 25)) return false;
+      for (let a = 0; a < 16; a++) for (const d of [10, 20, 30, 40]) if (t.heightAt(x + Math.cos((a * Math.PI) / 8) * d, z + Math.sin((a * Math.PI) / 8) * d) < 0) return true;
+      return false;
+    };
     const c0 = Math.round((-14000 - t.minX) / t.cell),
       c1 = Math.round((-1500 - t.minX) / t.cell),
       r0 = Math.round((-9400 - t.minZ) / t.cell),
@@ -534,15 +540,36 @@ describe('the real Mill Valley map', () => {
         const i = r * t.cols + c;
         const h = t.height(i);
         if (h < 1) continue;
-        // Except where Sky Oaks Road, held at 222 m, crosses the drowned channel between Bon
-        // Tempe and Lagunitas: its banks stand over the water until a bridge spans it.
-        if (Math.hypot(t.minX + c * t.cell + 4570, t.minZ + r * t.cell + 5490) < 120) continue;
+        // Except where a held road runs along the brink with the water within 40 m: the ground
+        // under it stands over the water as a fjord's cliff (Bolinas–Fairfax Road by Alpine
+        // Dam's gorge, Sky Oaks Road round the head of Bon Tempe's arm).
         for (const o of [i + 1, i + t.cols]) {
           const g = t.height(o);
-          if (g >= 1 && Math.abs(g - h) > 20) steps.push(`${Math.round(t.minX + c * t.cell)}, ${Math.round(t.minZ + r * t.cell)}: ${h.toFixed(0)} to ${g.toFixed(0)}`);
+          if (g >= 1 && Math.abs(g - h) > 20 && !underHeld(t.minX + c * t.cell, t.minZ + r * t.cell)) steps.push(`${Math.round(t.minX + c * t.cell)}, ${Math.round(t.minZ + r * t.cell)}: ${h.toFixed(0)} to ${g.toFixed(0)}`);
         }
       }
-    expect(steps.slice(0, 10)).toEqual([]);
+    expect(steps.slice(0, 40)).toEqual([]);
+  });
+
+  it('leaves the hills north of the Meadow Club as hills: on their real slopes, with nothing on them but the two roads', () => {
+    const t = world.terrain;
+    // The coast runs a good 700 m north of Bolinas–Fairfax Road; between them, the ground as it
+    // was, falling to the sea (the road's junction with Sky Oaks Road about 154 m up, and ridges
+    // 100 m up 400–600 m north of the road, between the drowned valleys' coves).
+    expect(t.heightAt(-5001, -7384)).toBeGreaterThan(140);
+    expect(t.heightAt(-6400, -7800)).toBeGreaterThan(80);
+    expect(t.heightAt(-5000, -7900)).toBeGreaterThan(80);
+    // Neither road stops short of the other: they meet as they do, the junction a node of both.
+    const at = (name: string) => new Set(world.edges.filter((e) => e.name === name).flatMap((e) => [e.a, e.b]));
+    const fb = at('Fairfax-Bolinas Road'),
+      oaks = at('Sky Oaks Road');
+    const joined = [...fb].filter((n) => oaks.has(n)).map((n) => world.nodes[n]);
+    expect(joined.some((p) => Math.hypot(p.x + 5001, p.z + 7384) < 40)).toBe(true);
+    // No piece of Fairfax north of them: no buildings, and no other road.
+    const north = (p: Point) => p.z < -7750 && p.x > -7500 && p.x < -3800;
+    expect(world.buildings.filter((b) => b.ring.some(north)).length).toBe(0);
+    const others = world.edges.filter((e) => !['Fairfax-Bolinas Road', 'Sky Oaks Road'].includes(e.name) && e.points.some(north));
+    expect(others.map((e) => `${e.name} at ${Math.round(e.points[0].x)}, ${Math.round(e.points[0].z)}`)).toEqual([]);
   });
 
   it('rings Bald Hill with water: no dry ground within 60 m of the island that isn\'t the island', () => {
@@ -559,24 +586,33 @@ describe('the real Mill Valley map', () => {
 
   it('keeps the roads over the new shores as gentle as they were: they hold their height', () => {
     const t = world.terrain;
-    // Every 20 m stretch on dry ground, steeper than `limit`.
+    // Every 20 m stretch on dry ground, steeper than `limit`: north of the Meadow Club too, where
+    // the made-up coast once cut the hills away under Bolinas–Fairfax and Sky Oaks Roads.
     const steep = (name: string, limit: number) => {
       let n = 0,
         stretches = 0;
-      for (const e of world.edges.filter((e) => e.name === name))
-        for (let i = 1; i < e.points.length; i++) {
+      for (const e of world.edges.filter((e) => e.name === name && !e.deck)) {
+        // Along the whole piece, however close its points.
+        const at: number[] = [0];
+        for (let i = 1; i < e.points.length; i++) at.push(at[i - 1] + Math.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].z - e.points[i - 1].z));
+        const pointAt = (s: number) => {
+          let i = 1;
+          while (i < e.points.length - 1 && at[i] < s) i++;
           const a = e.points[i - 1],
             b = e.points[i];
-          const len = Math.hypot(b.x - a.x, b.z - a.z);
-          for (let d = 0; d + 20 <= len; d += 10) {
-            const at = (s: number) => t.heightAt(a.x + ((b.x - a.x) * s) / len, a.z + ((b.z - a.z) * s) / len);
-            const h0 = at(d),
-              h1 = at(d + 20);
-            if (h0 < 0.5 || h1 < 0.5) continue;
-            stretches++;
-            if (Math.abs(h1 - h0) / 20 > limit) n++;
-          }
+          const f = at[i] > at[i - 1] ? (s - at[i - 1]) / (at[i] - at[i - 1]) : 0;
+          return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+        };
+        for (let d = 0; d + 20 <= at[at.length - 1]; d += 10) {
+          const p0 = pointAt(d),
+            p1 = pointAt(d + 20);
+          const h0 = t.heightAt(p0.x, p0.z),
+            h1 = t.heightAt(p1.x, p1.z);
+          if (h0 < 0.5 || h1 < 0.5) continue;
+          stretches++;
+          if (Math.abs(h1 - h0) / 20 > limit) n++;
         }
+      }
       expect(stretches, name).toBeGreaterThan(50);
       return n;
     };
@@ -644,6 +680,129 @@ describe('the real Mill Valley map', () => {
         }
       }
     expect(edges * t.cell * (Math.PI / 4)).toBeGreaterThan(2 * guideLength);
+  });
+
+  it('crosses the drowned dams on bridges: Bolinas–Fairfax Road runs whole from Ridgecrest Boulevard to the Meadow Club', () => {
+    const t = world.terrain;
+    // Its old line along Alpine Lake's west shore is back, so it's one road, with no dead end
+    // round the fjord.
+    const fb = world.edges.filter((e) => e.name === 'Fairfax-Bolinas Road');
+    expect(fb.reduce((sum, e) => sum + e.length, 0)).toBeGreaterThan(15900 + 3400);
+    const degree = new Map<number, number>();
+    for (const e of world.edges) if (e.kind <= Kind.Track || e.kind === Kind.Link) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    for (const e of fb)
+      for (const [n, p] of [
+        [e.a, e.points[0]],
+        [e.b, e.points[e.points.length - 1]],
+      ] as const)
+        if (p.x > -8400 && p.x < -7000 && p.z > -5700 && p.z < -3200) expect(degree.get(n), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeGreaterThan(1);
+    // Where Alpine Dam stood, a bridge at the road's own height, high over the water, on its own
+    // ground at both ends.
+    for (const [name, x, z] of [['Fairfax-Bolinas Road', -7872, -3649]] as const) {
+      // The whole bridge: its deck pieces joined end to end, and the ends not shared.
+      const decks = world.edges.filter((e) => e.name === name && e.deck);
+      const first = decks.find((e) => e.points.some((p) => Math.hypot(p.x - x, p.z - z) < 80));
+      expect(first, name).toBeDefined();
+      const group = new Set([first!]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const e of decks) if (!group.has(e) && [...group].some((g) => [g.a, g.b].some((n) => n === e.a || n === e.b))) group.add(e), (grew = true);
+      }
+      const uses = new Map<number, number>();
+      for (const e of group) for (const n of [e.a, e.b]) uses.set(n, (uses.get(n) ?? 0) + 1);
+      const ends = [...group].flatMap((e) => [[e.a, e.points[0]] as const, [e.b, e.points[e.points.length - 1]] as const]).filter(([n]) => uses.get(n) === 1).map(([, p]) => p);
+      expect(ends.length, name).toBe(2);
+      const bridge = { deck: [...group].flatMap((e) => e.deck!), points: [...group].flatMap((e) => e.points) };
+      for (const p of ends) expect(t.heightAt(p.x, p.z), `${name} bank`).toBeGreaterThan(180);
+      // Straight from rim to rim: not along the road's mapped line down off the dam into the
+      // gorge and back, whose hairpins high in the air would throw a car off the side.
+      const deckLength = [...group].reduce((sum, e) => sum + e.length, 0);
+      expect(deckLength, name).toBeLessThan(Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z) * 1.05);
+      expect(Math.min(...bridge!.deck!), name).toBeGreaterThan(180);
+      expect(bridge!.points.some((p) => t.heightAt(p.x, p.z) < 0), `${name} over water`).toBe(true);
+    }
+  });
+
+  it('makes up the roads the drowned coast needs: joined at both ends, gently graded, dry or bridged', () => {
+    const t = world.terrain;
+    const degree = new Map<number, number>();
+    for (const e of world.edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    for (const [name, km, joins] of [
+      ['Duxbury Point Road', 2.5, ['Shoreline Highway', 'Mesa Road']],
+      ['Lighthouse Road', 0.25, ['Mesa Road']],
+      ['Phoenix Ridge Road', 3, ['Sky Oaks Road', 'Phoenix Road']],
+      ['Shore Drive', 0.7, ['Lagunitas Road', 'Sir Francis Drake Boulevard']],
+    ] as const) {
+      const road = world.edges.filter((e) => e.name === name);
+      expect(road.reduce((sum, e) => sum + e.length, 0), name).toBeGreaterThan(km * 1000);
+      // Its own pieces join end to end, and it meets each street it joins.
+      const ends = new Map<number, number>();
+      for (const e of road) for (const n of [e.a, e.b]) ends.set(n, (ends.get(n) ?? 0) + 1);
+      const loose = [...ends].filter(([, c]) => c === 1).map(([n]) => n);
+      expect(loose.length, name).toBe(2);
+      for (const street of joins) expect(world.edges.some((e) => e.name === street && loose.some((n) => n === e.a || n === e.b)), `${name} meets ${street}`).toBe(true);
+      // It never turns more than 150° within 80 m: no switchback knotted into a curl.
+      const line = road.flatMap((e) => e.points);
+      for (let i = 0; i < line.length; i++) {
+        let turn = 0;
+        for (let j = i + 2, run = 0; j < line.length && run < 80; j++) {
+          run += Math.hypot(line[j].x - line[j - 1].x, line[j].z - line[j - 1].z);
+          const h0 = Math.atan2(line[j - 1].z - line[j - 2].z, line[j - 1].x - line[j - 2].x),
+            h1 = Math.atan2(line[j].z - line[j - 1].z, line[j].x - line[j - 1].x);
+          if (Math.hypot(line[j].x - line[j - 1].x, line[j].z - line[j - 1].z) < 0.5 || Math.hypot(line[j - 1].x - line[j - 2].x, line[j - 1].z - line[j - 2].z) < 0.5) continue;
+          turn += ((h1 - h0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+          expect(Math.abs(turn), `${name} at ${Math.round(line[i].x)}, ${Math.round(line[i].z)}`).toBeLessThan((150 * Math.PI) / 180);
+        }
+      }
+      // Except within 50 m of its ends, where it meets its street on that street’s own grading.
+      const tips = road.flatMap((e) => [[e.a, e.points[0]] as const, [e.b, e.points[e.points.length - 1]] as const]).filter(([n]) => loose.includes(n)).map(([, p]) => p);
+      for (const e of road) {
+        const pts = e.points;
+        for (let i = 1; i < pts.length; i++) {
+          if (tips.some((q) => Math.hypot(pts[i].x - q.x, pts[i].z - q.z) < 50)) continue;
+          const y = (p: Point, k: number) => (e.deck ? e.deck[k] : t.heightAt(p.x, p.z));
+          const run = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+          if (run > 3) expect(Math.abs(y(pts[i], i) - y(pts[i - 1], i - 1)) / run, `${name} grade at ${Math.round(pts[i].x)}, ${Math.round(pts[i].z)}`).toBeLessThan(0.14);
+          if (!e.deck) expect(t.heightAt(pts[i].x, pts[i].z), `${name} dry at ${Math.round(pts[i].x)}, ${Math.round(pts[i].z)}`).toBeGreaterThan(0.5);
+        }
+      }
+    }
+  });
+
+  it("walls Shore Drive off from the sea, with nothing left between them, and levels the lighthouse's pad", () => {
+    const t = world.terrain;
+    expect(world.seawalls.length).toBe(1);
+    const wall = world.seawalls[0];
+    const drive = world.edges.filter((e) => e.name === 'Shore Drive').flatMap((e) => e.points);
+    expect(wall.length).toBeGreaterThan(50);
+    for (const p of wall) {
+      // Beside the road, a little above it.
+      const near = Math.min(...drive.map((q) => Math.hypot(q.x - p.x, q.z - p.z)));
+      expect(near).toBeLessThan(5);
+      expect(p.top - t.heightAt(p.x, p.z)).toBeGreaterThan(0.5);
+    }
+    // No building between the drive and the water.
+    const seaward = (x: number, z: number) => {
+      let best = 0,
+        d = Infinity;
+      drive.forEach((q, i) => {
+        const dd = Math.hypot(q.x - x, q.z - z);
+        if (dd < d) (d = dd), (best = i);
+      });
+      if (best === 0 || best === drive.length - 1 || d > 200) return false;
+      const a = drive[best - 1],
+        b = drive[best];
+      return (x - a.x) * (b.z - a.z) - (z - a.z) * (b.x - a.x) > 0;
+    };
+    for (const b of world.buildings) if (Math.abs(b.ring[0].x + 600) < 700) expect(seaward(b.ring[0].x, b.ring[0].z), `${Math.round(b.ring[0].x)}, ${Math.round(b.ring[0].z)}`).toBe(false);
+    // The pad: level, on the bluff, with Lighthouse Road reaching it.
+    const pad = world.lighthouse!;
+    expect(pad.name).toBe('Duxbury Point Light');
+    expect(pad.y).toBeGreaterThan(20);
+    for (let a = 0; a < 12; a++)
+      for (const r of [0, 10, 20]) expect(t.heightAt(pad.x + Math.cos(a) * r, pad.z + Math.sin(a) * r)).toBeCloseTo(pad.y, 0);
+    const road = world.edges.filter((e) => e.name === 'Lighthouse Road').flatMap((e) => e.points);
+    expect(Math.min(...road.map((p) => Math.hypot(p.x - pad.x, p.z - pad.z)))).toBeLessThan(pad.radius);
   });
 
   it('wraps the cut highways round into other roads', () => {

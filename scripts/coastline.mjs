@@ -30,11 +30,24 @@ export const mapEdges = {
         [-12000, -5500],
         [-10600, -6500],
         [-9000, -7300],
-        [-7000, -7600],
-        [-5500, -7500],
+        // Well north of the Meadow Club, about 800 m beyond Bolinas–Fairfax Road, so the land
+        // falls to the sea on its own slopes, down into Cascade Canyon and San Anselmo Creek's
+        // valley, not cut away under the road (see `northOfTheClub`).
+        [-7800, -7900],
+        [-6800, -8250],
+        [-5600, -8400],
+        [-4500, -8300],
+        [-3900, -7800],
         [-3600, -7000],
         [-2200, -6500],
+        // Kentfield's shore bends gently out and back, not in a ruler line: the first, third and
+        // fifth of these stand about 110 m out from the straight line, none in from it, so no
+        // house or street drowns.
+        [-1700, -6470],
+        [-1150, -6200],
+        [-650, -6150],
         [-300, -5950],
+        [250, -5850],
         [1000, -5450],
         [2000, -5000],
         [2700, -4650],
@@ -82,9 +95,10 @@ export const watershedRia = {
     [-7830, -6630, 1],
     [-7390, -6780, 1],
     [-7240, -7070, 0.7],
-    [-7100, -7650, 0.3],
-    [-5500, -7500, 0.3],
-    [-4600, -7350, 0.5],
+    [-7000, -8150, 0.3],
+    [-5600, -8350, 0.3],
+    [-4500, -8250, 0.3],
+    [-4300, -7700, 0.5],
     [-4460, -7220, 1],
     [-4320, -6780, 1],
     [-4170, -6340, 1],
@@ -100,7 +114,42 @@ export const watershedRia = {
   keepRoads: ['Fairfax-Bolinas Road', 'Sky Oaks Road'],
   /** Roads the shores mustn't cut into: they hold their height, on cliff tops where the water is near. */
   holdRoads: ['Fairfax-Bolinas Road', 'Sky Oaks Road', 'Ridgecrest Boulevard'],
+  /**
+   * Stretches of a held road that cross on a bridge whatever the ground under them: Bolinas–
+   * Fairfax Road over the gorge where Alpine Dam stood. Its mapped line runs down off the dam's
+   * crest into the gorge below it, about 100 m up, and climbs back out, ground the fjord and its
+   * shores now take; the bridge runs straight from rim to rim at the road's height, about 600 m,
+   * its hairpins on the way down gone.
+   */
+  holdSpans: [{ road: 'Fairfax-Bolinas Road', from: [-7836, -3949], to: [-7908, -3348] }],
   keepLeisure: ['golf_course'],
+  /**
+   * North of the Meadow Club, between Bolinas–Fairfax Road and the coast: wooded hills falling
+   * to the sea. The made-up coast doesn't cut them away under the two roads there (`hold`), and
+   * the edge of Fairfax that stood on them (Cascade Drive, Pine Drive, Toyon Drive, Bolinas Road
+   * on from Sky Oaks Road and the streets east to Wood Lane) is cleared (`clear`, a ring, held
+   * roads excepted): it would be a piece of a town with nothing to reach it.
+   */
+  northOfTheClub: {
+    hold: { roads: ['Fairfax-Bolinas Road', 'Sky Oaks Road'], box: { x0: -7600, x1: -3500, z0: -9500, z1: -6800 }, shoulder: 8, drop: 0.4 },
+    clear: [
+      [-7600, -9500],
+      [-7600, -7650],
+      [-6600, -7650],
+      [-6600, -7720],
+      [-6250, -7700],
+      [-6000, -7660],
+      [-5700, -7620],
+      [-5400, -7570],
+      [-5050, -7520],
+      [-4985, -7420],
+      [-4800, -7300],
+      [-4600, -7250],
+      [-3600, -6990],
+      [-3400, -6990],
+      [-3400, -9500],
+    ],
+  },
   island: { name: 'Bald Hill', x: -2840, z: -6780, above: 170, sink: 165, reach: 2500 },
 };
 
@@ -1078,4 +1127,122 @@ export function shoreIsland(grid, coast, island, { shelf = 120 } = {}) {
     const k = K(j);
     if (island[k]) coast.inland[k] = Math.min(1e4, fromWater[j] + cell / 2);
   }
+}
+
+/**
+ * A held road's line over the new water: its points (`points`, {x, z}), with more between so
+ * none are over `step` m apart, each marked `wet` (over water, by `isWet(x, z)`) and `keep`
+ * (it stays). A stretch over water with land at both ends, up to `maxSpan` m, stays: the road
+ * crosses it on a bridge. A longer one, or one running on to the road's end, goes. `own` is
+ * the index of the road's own point it is, or -1 for one added between.
+ */
+export function spanWater(points, isWet, { step = 5, maxSpan = 300 } = {}) {
+  const out = [];
+  points.forEach((b, i) => {
+    if (i) {
+      const a = points[i - 1];
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step);
+      for (let k = 1; k < n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, own: -1 });
+    }
+    out.push({ x: b.x, z: b.z, own: i });
+  });
+  for (const p of out) (p.wet = Boolean(isWet(p.x, p.z))), (p.keep = !p.wet);
+  for (let i = 0; i < out.length; ) {
+    if (!out[i].wet) {
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end + 1 < out.length && out[end + 1].wet) end++;
+    const from = out[Math.max(0, i - 1)],
+      to = out[Math.min(out.length - 1, end + 1)];
+    const bounded = i > 0 && end < out.length - 1;
+    if (bounded && Math.hypot(to.x - from.x, to.z - from.z) <= maxSpan) for (let k = i; k <= end; k++) out[k].keep = true;
+    i = end + 1;
+  }
+  return out;
+}
+
+/**
+ * Where the made-up coast lowered the ground under or beside a road it mustn't cut (`lines`,
+ * each a list of {x, z}), raises it back: the road keeps the height of the ground as it was
+ * (`natural`) out to `shoulder` m either side, and beyond that the ground falls away no faster
+ * than `drop` m for each meter, a hillside down to the coast's own slopes. Never above the
+ * ground as it was, and only within `box` ({x0, x1, z0, z1}) when given. Returns how many grid
+ * points it raised.
+ */
+export function holdFloor(grid, natural, lines, { shoulder = 8, drop = 0.4, box = null } = {}) {
+  const { heights, cols, rows, minX, minZ, cell } = grid;
+  const c0 = box ? Math.max(0, Math.floor((box.x0 - minX) / cell)) : 0,
+    c1 = box ? Math.min(cols - 1, Math.ceil((box.x1 - minX) / cell)) : cols - 1;
+  const r0 = box ? Math.max(0, Math.floor((box.z0 - minZ) / cell)) : 0,
+    r1 = box ? Math.min(rows - 1, Math.ceil((box.z1 - minZ) / cell)) : rows - 1;
+  const w = c1 - c0 + 1,
+    h = r1 - r0 + 1;
+  const floor = new Float32Array(w * h).fill(-Infinity);
+  const sample = (x, z) => {
+    const fx = Math.max(0, Math.min(cols - 1.001, (x - minX) / cell)),
+      fz = Math.max(0, Math.min(rows - 1.001, (z - minZ) / cell));
+    const c = Math.floor(fx),
+      r = Math.floor(fz),
+      tx = fx - c,
+      tz = fz - r,
+      k = r * cols + c;
+    return (natural[k] * (1 - tx) + natural[k + 1] * tx) * (1 - tz) + (natural[k + cols] * (1 - tx) + natural[k + cols + 1] * tx) * tz;
+  };
+  // The road's own height, out past its shoulders by a couple of grid points.
+  const reach = shoulder + 2 * cell;
+  for (const line of lines)
+    for (let i = 0; i < line.length; i++) {
+      const a = line[Math.max(0, i - 1)],
+        b = line[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2));
+      for (let s = i ? 1 : 0; s <= n; s++) {
+        const x = a.x + ((b.x - a.x) * s) / n,
+          z = a.z + ((b.z - a.z) * s) / n;
+        const y = sample(x, z);
+        for (let r = Math.floor((z - reach - minZ) / cell); r <= Math.ceil((z + reach - minZ) / cell); r++)
+          for (let c = Math.floor((x - reach - minX) / cell); c <= Math.ceil((x + reach - minX) / cell); c++) {
+            if (c < c0 || c > c1 || r < r0 || r > r1) continue;
+            const d = Math.hypot(minX + c * cell - x, minZ + r * cell - z);
+            if (d > reach) continue;
+            const j = (r - r0) * w + (c - c0);
+            floor[j] = Math.max(floor[j], y - Math.max(0, d - shoulder) * drop);
+          }
+      }
+    }
+  // Then falling away at `drop` (two passes of a chamfer).
+  const D = cell * drop,
+    D2 = cell * Math.SQRT2 * drop;
+  const take = (j, o, fall) => {
+    if (floor[o] - fall > floor[j]) floor[j] = floor[o] - fall;
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const j = y * w + x;
+      if (x > 0) take(j, j - 1, D);
+      if (y > 0) {
+        take(j, j - w, D);
+        if (x > 0) take(j, j - w - 1, D2);
+        if (x < w - 1) take(j, j - w + 1, D2);
+      }
+    }
+  for (let y = h - 1; y >= 0; y--)
+    for (let x = w - 1; x >= 0; x--) {
+      const j = y * w + x;
+      if (x < w - 1) take(j, j + 1, D);
+      if (y < h - 1) {
+        take(j, j + w, D);
+        if (x < w - 1) take(j, j + w + 1, D2);
+        if (x > 0) take(j, j + w - 1, D2);
+      }
+    }
+  let raised = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = (r0 + y) * cols + (c0 + x);
+      const want = Math.min(natural[k], floor[y * w + x]);
+      if (heights[k] < want) (heights[k] = want), raised++;
+    }
+  return raised;
 }
