@@ -408,6 +408,7 @@
 - [Presents on the mouse button](specs/48-seasons.md#the-delivery-challenge): flying either sleigh, the left mouse button (Fire) throws presents as well as Space, in a round or just for fun.
 - [The sleigh flies slow](specs/48-seasons.md#the-sleigh): it sank and dived back to 15 m/s (34 mph) whenever it flew slower. The reindeer's magic now lifts on its own, topping up the wing, so it flies level at 15 mph and slower, a centered yoke holds about level while slow, and it lifts off within 40 m; the magic is gone by 23 m/s, so it cruises as before, and a parked or taxiing sleigh stays on its runners. With the throttle closed the reindeer rein in, so S and the yoke back slow it from 35 m/s to under 15 within 8 s.
 - [The team bends as it turns](specs/48-seasons.md#the-sleigh): the reindeer are hitched in a chain of four links, a pair to each with its stretch of the traces and their bulbs, bending at each hitch by how the sleigh turns and how hard the turn pulls them round, so it shows at speed too (the leaders swing about 29° in a 30° bank at 30 m/s): they swing into a turn, rise as it climbs and twist into a roll, lagging and settling back. Others' sleighs and Santa's departing one bend too.
+- [Rides at Duxbury Point Light](specs/05-flight.md#the-helicopter): a gyrocopter and an Apache on the bluff by the lighthouse (the Apache on the grass between Lighthouse Road and the cliff), and a second RS Tron by the keeper's cottage, all clear of the tower and cottage.
 
 ## In progress
 

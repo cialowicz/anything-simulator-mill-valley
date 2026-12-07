@@ -15,6 +15,7 @@ import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
 import { mesozoicRules, storySpots } from '../world/mesozoic';
 import { parkPaint } from '../world/models/liveries';
+import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
 
 /** Bushes and trunks, so nothing is parked in them. */
 export interface Clutter {
@@ -279,6 +280,22 @@ export const townAircraft: { place: string; near: { x: number; z: number }; with
   { place: 'Corte Madera Town Park', near: projected(37.92698, -122.52454), within: 200, aircraft: [['corte-madera-gyro', 'gyro']] },
 ];
 
+/**
+ * The aircraft on the bluff by Duxbury Point Light (specs/05-flight.md#aircraft-around-town),
+ * within `within` m of its pad's middle: the map has the pad, so they aren't in the table above.
+ * Each stands as near as there's room to its `aim`, m from the pad's middle toward the sea and
+ * across it (along (−seaward.z, seaward.x), the side Lighthouse Road leaves by), facing the
+ * tower; or, with none, to where you arrive.
+ */
+export const lighthouseAircraft: { within: number; aircraft: [string, ModelId, { seaward: number; across: number } | null][] } = {
+  within: 250,
+  aircraft: [
+    ['duxbury-gyro', 'gyro', null],
+    // Out on the grass halfway between Lighthouse Road and the cliff's edge, clear of the pad.
+    ['duxbury-apache', 'apache', { seaward: 14, across: 40 }],
+  ],
+};
+
 /** A jet pack rack: the room it takes, m, and Swift stands this far from the airfield's toward where you arrive. */
 export const jetpackRackRules = { room: 1.5, swift: 3 };
 
@@ -331,7 +348,9 @@ const laneRules = { length: 120, rise: 1.5, step: 5 };
  * ground level within 0.4 m and above the water, off the roads and runways, clear of
  * buildings, trees, park equipment, the `keepOut` circles (landing targets) and every `taken`
  * vehicle's reach by 2 m. The nearest such spot, facing `near`; with `lane`, facing along a
- * level, open lane that long (for a gyrocopter's takeoff run). Null if there's none.
+ * level, open lane that long (for a gyrocopter's takeoff run). `open`, if given, must also pass
+ * for the spot (by its reach and 2 m) and the lane, for what the world doesn't see as solid.
+ * Null if there's none.
  */
 export function aircraftSpot(
   world: MillValley,
@@ -343,9 +362,10 @@ export function aircraftSpot(
   pieces: { x: number; z: number }[],
   plants?: Clutter,
   lane = false,
+  open?: (x: number, z: number, margin: number) => boolean,
 ): Place | null {
   const R = typeof model === 'number' ? model : reach(model);
-  const clear = (x: number, z: number, y: number, r: number) => !world.solid(x, z, r, y + 0.2, y + 3) && !plants?.clutter(x, z, r);
+  const clear = (x: number, z: number, y: number, r: number) => !world.solid(x, z, r, y + 0.2, y + 3) && !plants?.clutter(x, z, r) && (!open || open(x, z, r));
   /** A heading along which the lane from (x, z) is level and open, or null. */
   const laneFrom = (x: number, z: number, y: number) => {
     for (let k = 0; k < 24; k++) {
@@ -388,7 +408,7 @@ export function aircraftSpot(
           pz = z + Math.sin((s * Math.PI) / 8) * R;
         if (Math.abs(world.ground(px, pz, 1e4).y - y) > 0.2 || world.roadAt(px, pz)) ok = false;
       }
-      if (!ok || !clear(x, z, y, R + 0.5)) continue;
+      if (!ok || !clear(x, z, y, R + 0.5) || (open && !open(x, z, R + 2))) continue;
       if (lane) {
         const yaw = laneFrom(x, z, y);
         if (yaw !== null) return { x, z, yaw };
@@ -586,6 +606,24 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // More places to jump to, with what's parked at them (specs/13-navigation.md#places).
   const destinations = addDestinations(world, vehicles, arrivals, pieces, plants, { carSpot });
   keepOut.push(...destinations.map((d) => ({ x: d.place.x, z: d.place.z, radius: 4 })));
+  // Duxbury Point Light's RS Tron (specs/51-rs-tron.md#where-it-is), gyrocopter and Apache,
+  // after its place and car, clear of the tower and the keeper's cottage, which the layout
+  // doesn't see as solid.
+  if (world.lighthouse) {
+    const pad = world.lighthouse;
+    const light = lighthouseLayout(pad, (x, z) => t.heightAt(x, z));
+    const open = (x: number, z: number, margin: number) => lighthouseClear(light, x, z, margin);
+    const tron = carSpot(world, { x: pad.x, z: pad.z, yaw: 0 }, vehicles, arrivals, plants, 'rstron', (x, z) => open(x, z, 3.5));
+    if (tron) vehicles.push({ id: 'duxbury-rstron', model: 'rstron', ...tron });
+    const arrival = destinations.find((d) => d.name === pad.name)?.place ?? pad;
+    const { seaward: s } = light;
+    for (const [id, model, aim] of lighthouseAircraft.aircraft) {
+      const near = aim ? { x: pad.x + s.x * aim.seaward - s.z * aim.across, z: pad.z + s.z * aim.seaward + s.x * aim.across } : arrival;
+      const spot = aircraftSpot(world, model, near, lighthouseAircraft.within, vehicles, keepOut, pieces, plants, model === 'gyro', open);
+      // Facing the tower (forward is (−sin yaw, −cos yaw)), or as the search left it.
+      if (spot) vehicles.push({ id, model, ...spot, yaw: aim ? Math.atan2(spot.x - light.tower.x, spot.z - light.tower.z) : spot.yaw });
+    }
+  }
   // The jet pack racks (specs/43-flight-challenges.md#the-jet-pack): Richardson Bay's on the
   // apron, then one near each place, clear of the street furniture too.
   const racks: JetpackRack[] = [];

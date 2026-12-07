@@ -6,7 +6,8 @@
 
 - One waits at the Old Railroad Grade trailhead, beside the trail pickup, the dirt fire road up Mt. Tam right in front of it.
 - It's in the Your car list under **Off Road and Trail** ([spec 25](25-your-car.md#pick-from-the-list-pause-menu)), so it can be your car, in any paint.
-- It isn't in traffic or parked around town: there's only one.
+- A second waits at Duxbury Point Light, off the lighthouse's pad, clear of the tower and the keeper's cottage, within 60 m of the pad's middle.
+- It isn't in traffic or parked anywhere else: there are only those two.
 
 ## How it drives
 
@@ -55,4 +56,4 @@ All its own builder ([rstron.ts](../src/world/models/rstron.ts)), within the str
 | Scoop | The body's highest point is the scoop: near the middle, behind the driver's eye, at the spec's height. |
 | Cockpit | In front of the driver's eye: a steering wheel within arm's reach, and at least three screens on the dash. |
 | Shared checks | Every car's model, physics, seat and sound checks pass, as do spec 50's silhouette and triangle budgets with its traced outline (side 0.95, ends 0.90, worst corner 3.4%; body 1,508 triangles). |
-| In town | It's parked within 60 m of the trailhead on level ground, and it can be picked as your car. |
+| In town | It's parked within 60 m of the trailhead on level ground, and another within 60 m of Duxbury Point Light's pad, at least 3.5 m clear of the tower and the cottage; it can be picked as your car. |
