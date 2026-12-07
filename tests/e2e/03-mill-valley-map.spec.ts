@@ -172,6 +172,97 @@ test('a car runs smoothly along main roads, through the junctions that used to j
   }
 });
 
+test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bridge, and Shore Drive's seawall stops a car", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  // The bridge over the gorge, straight from rim to rim, and 60 m of road past it, as one path from
+  // north to south. The car starts at the deck's north end, along it, at 6 m/s (the road turns
+  // sharply onto it there, on the rim, as it did onto the dam), and an autopilot steers it along,
+  // holding the throttle under 12 m/s: the deck's railings don't stop a car.
+  const bridge = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const fb = world.edges.filter((e) => e.name === 'Fairfax-Bolinas Road');
+    const deck = fb.find((e) => e.deck && e.points.some((p) => Math.hypot(p.x + 7872, p.z + 3649) < 80))!;
+    // North end first (the end nearer the Meadow Club).
+    const pts = deck.points[0].z < deck.points[deck.points.length - 1].z ? deck.points : [...deck.points].reverse();
+    // Up to 60 m of the road beyond the bridge's `end`.
+    const next = (end: { x: number; z: number }) => {
+      const e = fb.find((o) => o !== deck && [o.points[0], o.points[o.points.length - 1]].some((p) => Math.hypot(p.x - end.x, p.z - end.z) < 0.5))!;
+      const ps = Math.hypot(e.points[0].x - end.x, e.points[0].z - end.z) < 0.5 ? e.points : [...e.points].reverse();
+      const out = [];
+      let run = 0;
+      for (let i = 1; i < ps.length && run < 60; i++) (run += Math.hypot(ps[i].x - ps[i - 1].x, ps[i].z - ps[i - 1].z)), out.push(ps[i]);
+      return out;
+    };
+    const path = [...pts, ...next(pts[pts.length - 1])];
+    const car = game.current!.physics;
+    car.place(game.world, path[0].x, path[0].z, Math.atan2(-(path[3].x - path[0].x), -(path[3].z - path[0].z)));
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(6);
+    // Distance along the path at each point, and where the deck begins.
+    const along = [0];
+    for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+    const onDeck = path.indexOf(pts[0]);
+    const low = { y: Infinity, gone: 0, deckY: Math.min(...deck.deck!) };
+    const step = car.step.bind(car);
+    car.step = (dt, w) => {
+      const pos = car.body.position;
+      let near = 0;
+      for (let i = 1; i < path.length; i++) if (Math.hypot(path[i].x - pos.x, path[i].z - pos.z) < Math.hypot(path[near].x - pos.x, path[near].z - pos.z)) near = i;
+      const aim = path[Math.min(path.length - 1, near + 4)];
+      const to = { x: aim.x - pos.x, z: aim.z - pos.z };
+      const r = car.body.right;
+      car.controls.steer = Math.max(-1, Math.min(1, (3 * (r.x * to.x + r.z * to.z)) / (Math.hypot(to.x, to.z) || 1)));
+      car.controls.throttle = car.body.velocity.length() < 12 ? 1 : 0;
+      step(dt, w);
+      if (near > onDeck) (low.y = Math.min(low.y, pos.y)), (low.gone = along[near] - along[onDeck]);
+    };
+    (window as unknown as { low: typeof low }).low = low;
+    return { length: path.length };
+  });
+  expect(bridge.length).toBeGreaterThan(20);
+  // 25 s: well out along the deck, and not off the end of the path.
+  await driveFor(page, ['w'], 25000);
+  const crossed = await page.evaluate(() => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.current?.physics;
+    if (car) delete (car as { step?: unknown }).step;
+    return (window as unknown as { low: { y: number; gone: number; deckY: number } }).low;
+  });
+  // It drove 150 m and more out along the deck, and stayed up on it, 180 m and more over the water.
+  expect(crossed.gone).toBeGreaterThan(150);
+  expect(crossed.y).toBeGreaterThan(crossed.deckY - 1);
+  expect(crossed.y).toBeGreaterThan(180);
+
+  // Shore Drive: halfway along, turned square to the sea, at 5 m/s with W held.
+  const wall = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const w = world.seawalls[0];
+    const i = Math.floor(w.length / 2);
+    const a = w[i - 1],
+      b = w[i + 1],
+      m = w[i];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    // The wall's left, as Shore Drive runs, is the sea.
+    const sea = { x: (b.z - a.z) / l, z: -(b.x - a.x) / l };
+    const car = game.current!.physics;
+    car.place(game.world, m.x - sea.x * 6, m.z - sea.z * 6, Math.atan2(-sea.x, -sea.z));
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(5);
+    return { m, sea };
+  });
+  await driveFor(page, ['w'], 3000);
+  const beyond = await page.evaluate(({ m, sea }) => {
+    const p = (window as unknown as { simulator: Sim }).simulator.game.current!.physics.body.position;
+    return (p.x - m.x) * sea.x + (p.z - m.z) * sea.z;
+  }, wall);
+  // The car's middle stays on the road's side of the wall.
+  expect(beyond).toBeLessThan(-1);
+});
+
 test('the map is an island: swim off each coast and the panel names the water', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

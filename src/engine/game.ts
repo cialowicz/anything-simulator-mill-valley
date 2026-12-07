@@ -4,6 +4,7 @@ import { stormRules } from '../gameplay/storm';
 import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
 import { fenceObstacles } from '../world/mesozoic';
+import { seawallObstacles } from '../world/seawall';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
@@ -201,6 +202,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   ]);
   // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
   for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, (x, z) => world.terrain.heightAt(x, z))) fixedSolid.add(o);
+  // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
+  for (const wall of world.seawalls) for (const o of seawallObstacles(wall)) fixedSolid.add(o);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).

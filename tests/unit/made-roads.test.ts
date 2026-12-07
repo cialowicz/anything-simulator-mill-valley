@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error: a plain JavaScript build script
+import { bridgeRuns, hugShore, profileRoad, routeRoad, untangle } from '../../scripts/made-roads.mjs';
+
+type Point = { x: number; z: number };
+type Ground = (x: number, z: number) => number;
+
+/** A 5 m grid 3 km by 2 km, from (0, 0). */
+function gridOf(g: Ground) {
+  const cell = 5,
+    cols = 3000 / cell + 1,
+    rows = 2000 / cell + 1;
+  const heights = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) heights[r * cols + c] = g(c * cell, r * cell);
+  return { heights, cols, rows, minX: 0, minZ: 0, cell };
+}
+const length = (pts: Point[]) => pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
+const from = { x: 200, z: 1000 },
+  to = { x: 2800, z: 1000 };
+
+describe('routing a made-up road', () => {
+  it('runs nearly straight over flat ground, from one end to the other', () => {
+    const route = routeRoad(gridOf(() => 20), from, to) as Point[];
+    expect(route[0]).toEqual(from);
+    expect(route[route.length - 1]).toEqual(to);
+    expect(length(route)).toBeLessThan(2600 * 1.03);
+  });
+
+  it('goes round a steep hill rather than over it', () => {
+    // A cone 250 m high, 400 m across its foot, square in the way.
+    const hill: Ground = (x, z) => 20 + Math.max(0, 250 - Math.hypot(x - 1500, z - 1000) * 1.25);
+    const route = routeRoad(gridOf(hill), from, to) as Point[];
+    for (const p of route) expect(hill(p.x, p.z), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeLessThan(60);
+    expect(length(route)).toBeLessThan(2600 * 1.4);
+  });
+
+  it('crosses a channel at its narrows, on a short bridge, rather than anywhere', () => {
+    // Water 300 m wide across the whole grid from x = 1300 to 1600, but only 60 m (1420–1480)
+    // at z = 1500, 500 m off the straight line.
+    const wet = (x: number, z: number) => x > 1300 && x < 1600 && !(Math.abs(z - 1500) < 60 && (x < 1420 || x > 1480));
+    const route = routeRoad(
+      gridOf((x, z) => (wet(x, z) ? -10 : 20)),
+      from,
+      to,
+    ) as Point[];
+    let over = 0;
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1],
+        b = route[i];
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      if (wet(mid.x, mid.z)) over += Math.hypot(b.x - a.x, b.z - a.z);
+    }
+    expect(over).toBeGreaterThan(40);
+    expect(over).toBeLessThan(100);
+  });
+
+  it('keeps to the line it was sketched along: through each point it is given', () => {
+    const via = [{ x: 1500, z: 400 }];
+    const route = routeRoad(gridOf(() => 20), from, to, { via }) as Point[];
+    expect(Math.min(...route.map((p) => Math.hypot(p.x - 1500, p.z - 400)))).toBeLessThan(15);
+  });
+
+  it('never doubles back on itself: a switchback is cut short before it can knot', () => {
+    // 10 m steps east, a hairpin back west 20 m north, then east again 20 m further north.
+    const path: Point[] = [];
+    for (let x = 0; x <= 100; x += 10) path.push({ x, z: 0 });
+    for (let x = 100; x >= 40; x -= 10) path.push({ x, z: -20 });
+    for (let x = 40; x <= 300; x += 10) path.push({ x, z: -40 });
+    const out = untangle(path, { gap: 40, ratio: 0.5 }) as Point[];
+    expect(out[0]).toEqual(path[0]);
+    expect(out[out.length - 1]).toEqual(path[path.length - 1]);
+    const along = [0];
+    for (let i = 1; i < out.length; i++) along.push(along[i - 1] + Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z));
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) {
+        const gap = Math.hypot(out[j].x - out[i].x, out[j].z - out[i].z);
+        if (gap < 40) expect(gap, `${i}–${j}`).toBeGreaterThanOrEqual((along[j] - along[i]) * 0.5);
+      }
+    // A gentle bend stays as it was.
+    const bend = Array.from({ length: 30 }, (_, i) => ({ x: Math.sin(i / 10) * 100, z: Math.cos(i / 10) * 100 }));
+    expect(untangle(bend, { gap: 40, ratio: 0.5 })).toEqual(bend);
+  });
+
+  it('turns no corner sharper than a street does: points close together, gently bending', () => {
+    const hill: Ground = (x, z) => 20 + Math.max(0, 250 - Math.hypot(x - 1500, z - 1000) * 1.25);
+    const route = routeRoad(gridOf(hill), from, to) as Point[];
+    for (let i = 1; i < route.length; i++) expect(Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z)).toBeLessThanOrEqual(12);
+    for (let i = 2; i < route.length; i++) {
+      const a = Math.atan2(route[i - 1].z - route[i - 2].z, route[i - 1].x - route[i - 2].x),
+        b = Math.atan2(route[i].z - route[i - 1].z, route[i].x - route[i - 1].x);
+      const turn = Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      expect(turn, `${i}`).toBeLessThan(0.35);
+    }
+  });
+});
+
+describe("a made-up road's heights", () => {
+  const pts = Array.from({ length: 101 }, (_, i) => ({ x: i * 10, z: 0 }));
+
+  it('follows the ground where it can, never steeper than its grade, from its ends', () => {
+    // Along x, from 0 to 1000 m: flat at 20 m, a 30% ramp from 300 to 400 m, then flat at 50.
+    const ground = (x: number) => (x < 300 ? 20 : x < 400 ? 20 + (x - 300) * 0.3 : 50);
+    const y = profileRoad(pts, (x: number) => ground(x), { grade: 0.15, start: 20, end: 50 }) as number[];
+    expect(y[0]).toBe(20);
+    expect(y[100]).toBe(50);
+    for (let i = 1; i < y.length; i++) expect(Math.abs(y[i] - y[i - 1]) / 10, `${i}`).toBeLessThanOrEqual(0.15 + 1e-6);
+    // Well away from the ramp it's on the ground.
+    expect(y[5]).toBeCloseTo(20, 0);
+    expect(y[95]).toBeCloseTo(50, 0);
+  });
+
+  it('fills rather than cut deep where the ground falls faster than its grade', () => {
+    // Flat at 100 m, then a 40% drop from 400 to 500 m, then flat at 60 m: at 10% the road takes
+    // 400 m to come down. It stays on the ground above the drop, cuts at most a few meters, and
+    // runs out on fill (a bridge, where deep) below it.
+    const g = (x: number) => (x < 400 ? 100 : x < 500 ? 100 - (x - 400) * 0.4 : 60);
+    const y = profileRoad(pts, (x: number) => g(x), { grade: 0.1, start: 100, end: 60, smooth: 0 }) as number[];
+    expect(Math.max(...pts.map((p, i) => g(p.x) - y[i]))).toBeLessThan(7);
+    expect(Math.max(...pts.map((p, i) => y[i] - g(p.x)))).toBeGreaterThan(10);
+    expect(y[30]).toBeCloseTo(100, 0);
+  });
+
+  it("cuts no more than a few meters into a ridge where it can fill instead: other roads cross over it", () => {
+    // A ridge 20 m high and 60 m across at 500 m: with fill cheaper than a deep cut, the road
+    // climbs onto it rather than cutting through at the ground's mean.
+    const g = (x: number) => 50 + Math.max(0, 20 - Math.abs(x - 500) * (20 / 30));
+    const y = profileRoad(pts, (x: number) => g(x), { grade: 0.1, start: 50, end: 50, smooth: 0 }) as number[];
+    // 5 m, give or take the rounding off of its levels' steps.
+    expect(Math.max(...pts.map((p, i) => g(p.x) - y[i]))).toBeLessThan(7);
+  });
+
+  it('spans water on a straight line between its banks', () => {
+    // Water from 400 to 500 m.
+    const y = profileRoad(pts, (x: number) => (x > 400 && x < 500 ? -10 : 50), { grade: 0.1, start: 50, end: 50, wet: (x: number) => x > 400 && x < 500 }) as number[];
+    for (let i = 41; i < 50; i++) expect(y[i]).toBeCloseTo(50, 3);
+  });
+});
+
+describe('keeping a made-up road to the shore', () => {
+  it('puts each point its distance in from the shore, across a line along the coast', () => {
+    // The sea is north of z = 100 + x / 10 (z less than that); the line runs east along z = 0.
+    const ground = (x: number, z: number) => (z < 100 + x / 10 ? -5 : 3);
+    const pts = hugShore([[0, 0], [400, 0]], ground, { inland: 20, every: 100 }) as Point[];
+    expect(pts.map((p) => p.x)).toEqual([0, 100, 200, 300, 400]);
+    for (const p of pts) expect(p.z - (100 + p.x / 10)).toBeGreaterThanOrEqual(20);
+    for (const p of pts) expect(p.z - (100 + p.x / 10)).toBeLessThan(22.5);
+  });
+});
+
+describe("a made-up road's bridges", () => {
+  const pts = Array.from({ length: 21 }, (_, i) => ({ x: i * 10, z: 0 }));
+  const y = pts.map(() => 50);
+  it('bridges water and deep fill, and grades the rest', () => {
+    // A ravine 30 m deep from 60 to 100 m.
+    const ground = pts.map((p) => (p.x >= 60 && p.x <= 100 ? 20 : 49));
+    const runs = bridgeRuns(pts, y, ground, pts.map(() => false), { over: 9 }) as { from: number; to: number; bridge: boolean }[];
+    expect(runs.map((r) => [r.from, r.to, r.bridge])).toEqual([
+      [0, 5, false],
+      [5, 11, true],
+      [11, 20, false],
+    ]);
+  });
+  it('makes one bridge of two with a short stretch of ground between', () => {
+    const ground = pts.map((p) => (p.x === 80 ? 49 : p.x >= 60 && p.x <= 100 ? 20 : 49));
+    const runs = bridgeRuns(pts, y, ground, pts.map(() => false), { over: 9 }) as { bridge: boolean }[];
+    expect(runs.map((r) => r.bridge)).toEqual([false, true, false]);
+  });
+});

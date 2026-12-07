@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain JavaScript build script
-import { carveFjords, riaWater, shapeCoast, shoreIsland } from '../../scripts/coastline.mjs';
+import { carveFjords, riaWater, shapeCoast, holdFloor, shoreIsland, spanWater } from '../../scripts/coastline.mjs';
 
 type Ground = (x: number, z: number) => number;
 
@@ -549,5 +549,94 @@ describe('an island standing in deep water', () => {
     expect(coast.inland[k(4000, 1500)]).toBeGreaterThan(90);
     expect(coast.inland[k(4000, 1500)]).toBeLessThan(110);
     expect(coast.inland[k(4095, 1500)]).toBeLessThan(15);
+  });
+});
+
+describe('a held road over the new water', () => {
+  // Water between x = 1000 and 1090, and from x = 2000 on.
+  const wet = (x: number) => (x > 1000 && x < 1090) || x > 2000;
+  type Span = { x: number; z: number; wet: boolean; keep: boolean };
+  const across = (to: number) =>
+    spanWater(
+      [
+        { x: 0, z: 0 },
+        { x: 900, z: 0 },
+        { x: to, z: 0 },
+      ],
+      (x: number) => wet(x),
+      { step: 5, maxSpan: 300 },
+    ) as Span[];
+
+  it('keeps its own points, with more between so no two are over 5 m apart', () => {
+    const pts = across(1500);
+    for (const x of [0, 900, 1500]) expect(pts.some((p) => p.x === x)).toBe(true);
+    for (let i = 1; i < pts.length; i++) expect(pts[i].x - pts[i - 1].x).toBeLessThanOrEqual(5 + 1e-9);
+  });
+
+  it('crosses a stretch of water with land at both ends, keeping it, marked wet', () => {
+    const pts = across(1500);
+    const over = pts.filter((p) => p.wet);
+    expect(over.length).toBeGreaterThan(10);
+    for (const p of over) expect(p.x > 1000 && p.x < 1090 && p.keep).toBe(true);
+    for (const p of pts.filter((p) => !p.wet)) expect(p.keep).toBe(true);
+  });
+
+  it('is cut where it runs on into the water, or over more than the longest span', () => {
+    // Into the sea from x = 2000 to its end at 2200: those points go; the crossing still stands.
+    const pts = across(2200);
+    for (const p of pts) if (p.x > 2000) expect(p.keep, `${p.x}`).toBe(false);
+    expect(pts.find((p) => p.x > 1000 && p.x < 1090)!.keep).toBe(true);
+    // A 400 m stretch, wider than the longest span, goes too.
+    const wide = spanWater(
+      [
+        { x: 0, z: 0 },
+        { x: 3000, z: 0 },
+      ],
+      (x: number) => x > 1000 && x < 1400,
+      { step: 5, maxSpan: 300 },
+    ) as Span[];
+    for (const p of wide) expect(p.keep, `${p.x}`).toBe(!(p.x > 1000 && p.x < 1400));
+  });
+});
+
+
+describe("the made-up coast's slopes below a held road", () => {
+  // Flat ground 200 m up, a road along z = 0 from x = 0 to 400; the coast lowered everything
+  // north of z = -100 (z less than that) to the sea.
+  const cell = 5,
+    cols = 121,
+    rows = 121,
+    minX = -100,
+    minZ = -400;
+  const natural = new Float32Array(cols * rows).fill(200);
+  const lowered = () => {
+    const h = natural.slice();
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (minZ + r * cell < -100) h[r * cols + c] = -5;
+    return h;
+  };
+  const at = (h: Float32Array, x: number, z: number) => h[Math.round((z - minZ) / cell) * cols + Math.round((x - minX) / cell)];
+
+  it('keeps the road at its height out to its shoulders, then falls away at the hold slope, never above the ground as it was', () => {
+    const heights = lowered();
+    holdFloor({ heights, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 0.4 });
+    expect(at(heights, 200, -150)).toBeCloseTo(200, 0);
+    expect(at(heights, 200, -155)).toBeCloseTo(200, 0);
+    // 50 m out: 42 m past the shoulder, 0.4 m down for each.
+    expect(at(heights, 200, -200)).toBeCloseTo(200 - 42 * 0.4, 0);
+    // Still falling 240 m out, and south of the cut nothing moved.
+    expect(at(heights, 200, -390)).toBeCloseTo(200 - 232 * 0.4, 0);
+    expect(at(heights, 200, 100)).toBe(200);
+    for (let k = 0; k < heights.length; k++) expect(heights[k]).toBeLessThanOrEqual(natural[k]);
+    // A steeper fall reaches the sea, and leaves it as it was.
+    const steep = lowered();
+    holdFloor({ heights: steep, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 2 });
+    expect(at(steep, 200, -300)).toBe(-5);
+  });
+
+  it('only within its box', () => {
+    const heights = lowered();
+    holdFloor({ heights, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 0.4, box: { x0: 300, x1: 500, z0: -400, z1: 200 } });
+    expect(at(heights, 100, -150)).toBe(-5);
+    expect(at(heights, 350, -150)).toBeCloseTo(200, 0);
   });
 });

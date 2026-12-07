@@ -13,7 +13,8 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
-import { carveFjords, fjordLakes, riaRules, riaWater, shapeCoast, shoreIsland, watershedRia } from './coastline.mjs';
+import { bridgeRuns, hugShore, lighthousePad, madeRoads, madeRules, profileRoad, routeRoad } from './made-roads.mjs';
+import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
@@ -155,8 +156,15 @@ const riaShaped = new Uint8Array(cols * rows);
       }
     }
   }
-  const sea = Uint8Array.from(coast.inland, (u) => (u < 0 ? 1 : 0));
   const grid = { heights, cols, rows, minX, minZ, cell: CELL };
+  // North of the Meadow Club the made-up coast doesn't cut the hills away under the roads.
+  {
+    const { roads, box, shoulder, drop } = watershedRia.northOfTheClub.hold;
+    const lines = ways.filter((w) => w.tags?.highway && roads.includes(w.tags.name)).map((w) => toPoints(w.geometry));
+    const raised = holdFloor(grid, natural, lines, { box, shoulder, drop });
+    console.log(`North of the Meadow Club: ${((raised * CELL * CELL) / 1e6).toFixed(2)} km² of hillside kept under ${roads.join(' and ')}`);
+  }
+  const sea = Uint8Array.from(coast.inland, (u) => (u < 0 ? 1 : 0));
   const before = heights.slice();
   const ria = riaWater(grid, natural, { guide: watershedRia.guide, sea, keepClear, keepRings, island: watershedRia.island });
   // The island stands where the made-up coast had cut it: its ground is its own again.
@@ -175,7 +183,18 @@ const ashore = (p) => {
   const k = Math.round((p.z - minZ) / CELL) * cols + Math.round((p.x - minX) / CELL);
   return coast.inland[k] >= 15 && !(coast.lowered[k] && original[k] < 0.5);
 };
-const inside = (p) => inGrid(p) && ashore(p);
+// North of Bolinas–Fairfax Road by the Meadow Club: hills only (see coastline.mjs).
+const northRing = watershedRia.northOfTheClub.clear.map(([x, z]) => ({ x, z }));
+const clearedNorth = (p) => {
+  let inRing = false;
+  for (let i = 0, j = northRing.length - 1; i < northRing.length; j = i++) {
+    const a = northRing[i],
+      b = northRing[j];
+    if (a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) / (b.z - a.z)) * (b.x - a.x)) inRing = !inRing;
+  }
+  return inRing;
+};
+const inside = (p) => inGrid(p) && ashore(p) && !clearedNorth(p);
 
 // Motorway tunnels (the Waldo Tunnel) become open cuts through the hill, so US 101 runs on.
 const cutTunnel = (t) => t.tunnel && t.tunnel !== 'no' && (t.highway === 'motorway' || t.highway === 'trunk');
@@ -402,6 +421,64 @@ for (const w of roadWays)
     w.geometry = [...w.geometry].reverse();
   }
 
+// The roads the drowned valleys' shores hold (see coastline.mjs) keep every point on dry ground,
+// even right by the water, and cross the new water where a dam stood on bridges: their lines get
+// points every 5 m, and each stretch over water (or named in `holdSpans`) with land at both ends,
+// up to 700 m, is a bridge of its own between two new nodes on the banks.
+const held = new Map();
+for (const w of roadWays) {
+  if (!watershedRia.holdRoads.includes(w.tags.name)) continue;
+  let own = toPoints(w.geometry);
+  // Over water, or along a stretch named to cross on a bridge (over Alpine Dam's gorge), which
+  // runs straight from one end to the other: the mapped line between goes. (Only on the way that
+  // has both its ends: a road may be several ways.)
+  const has = ([x, z]) => own.some((p) => Math.hypot(p.x - x, p.z - z) < 2);
+  const spans = [];
+  for (const h of watershedRia.holdSpans.filter((h) => h.road === w.tags.name && has(h.from) && has(h.to))) {
+    const at = ([x, z]) => own.reduce((best, p, i) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(own[best].x - x, own[best].z - z) ? i : best), 0);
+    const [a, b] = [at(h.from), at(h.to)].sort((m, n) => m - n);
+    w.nodes = [...w.nodes.slice(0, a + 1), ...w.nodes.slice(b)];
+    w.geometry = [...w.geometry.slice(0, a + 1), ...w.geometry.slice(b)];
+    own = toPoints(w.geometry);
+    spans.push([own[a], own[a + 1]]);
+  }
+  const onSpan = (x, z) =>
+    spans.some((line) => {
+      if (Math.hypot(x - line[0].x, z - line[0].z) < 1 || Math.hypot(x - line[line.length - 1].x, z - line[line.length - 1].z) < 1) return false;
+      return line.slice(1).some((b, i) => {
+        const a = line[i];
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 0.5;
+      });
+    });
+  const pts = spanWater(own, (x, z) => heightAt(x, z) < 0.5 || onSpan(x, z), { step: 5, maxSpan: 700 });
+  const nodes = [],
+    geometry = [];
+  let last = 0;
+  for (const p of pts) {
+    if (p.own >= 0) {
+      last = p.own;
+      nodes.push(w.nodes[p.own]);
+      geometry.push(w.geometry[p.own]);
+      continue;
+    }
+    const a = own[last],
+      b = own[last + 1];
+    const t = Math.hypot(p.x - a.x, p.z - a.z) / Math.hypot(b.x - a.x, b.z - a.z);
+    const ga = w.geometry[last],
+      gb = w.geometry[last + 1];
+    nodes.push(`held:${w.id}:${nodes.length}`);
+    geometry.push({ lat: ga.lat + (gb.lat - ga.lat) * t, lon: ga.lon + (gb.lon - ga.lon) * t });
+  }
+  // A bank: a point on land beside one over water that stays.
+  const bank = pts.map((p, i) => !p.wet && p.keep && [pts[i - 1], pts[i + 1]].some((q) => q?.wet && q.keep));
+  w.nodes = nodes;
+  w.geometry = geometry;
+  held.set(w, { pts, bank });
+}
+
 // Split ways into graph edges at shared nodes.
 const uses = new Map();
 for (const w of roadWays) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
@@ -427,9 +504,10 @@ for (const w of roadWays) {
   const width = roadWidth(kind, w.tags, lanes);
   const limit = limitOf(w.tags);
   let start = 0;
-  const on = points.map(inside);
+  const line = held.get(w);
+  const on = line ? line.pts.map((p) => p.keep && inGrid(p)) : points.map(inside);
   for (let i = 1; i < points.length; i++) {
-    if (i < points.length - 1 && uses.get(w.nodes[i]) < 2) continue;
+    if (i < points.length - 1 && uses.get(w.nodes[i]) < 2 && !line?.bank[i]) continue;
     // The stretches of this piece on the island. A road that reaches the coast stops there,
     // at a node of its own.
     for (let j = start; j <= i; ) {
@@ -451,7 +529,7 @@ for (const w of roadWays) {
           oneway,
           lanes,
           limit,
-          bridge: isBridge(w.tags),
+          bridge: isBridge(w.tags) || Boolean(line?.pts.slice(j, end + 1).some((p) => p.wet)),
           name: w.tags.name ?? w.tags.ref ?? '',
           surface: w.tags.surface ?? '',
         });
@@ -885,6 +963,170 @@ for (const f of carved) {
   addPath(path, 4, 7, f.road, best);
   f.join = { node: best, distance: Math.round(bestD), street: f.street ?? edges.find((e) => e.a === best || e.b === best)?.name };
 }
+// Made-up roads the drowned coast needs (made-roads.mjs): routed over the ground as it now is,
+// graded to an even profile, on bridges over water and deep hollows. First the lighthouse's pad.
+/** Cells a made road or pad moved, for clearing trees. */
+const madeCells = new Uint8Array(cols * rows);
+/** Buildings and roads the made roads took the place of. */
+const madeCleared = new Set();
+const seawalls = [];
+let lighthouse = null;
+{
+  const { x, z, radius, blend } = lighthousePad;
+  const c0 = Math.floor((x - radius - blend - minX) / CELL),
+    c1 = Math.ceil((x + radius + blend - minX) / CELL);
+  const r0 = Math.floor((z - radius - blend - minZ) / CELL),
+    r1 = Math.ceil((z + radius + blend - minZ) / CELL);
+  let sum = 0,
+    count = 0;
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++) if (Math.hypot(minX + c * CELL - x, minZ + r * CELL - z) <= radius) (sum += heights[r * cols + c]), count++;
+  const y = sum / count;
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++) {
+      const d = Math.hypot(minX + c * CELL - x, minZ + r * CELL - z);
+      if (d > radius + blend) continue;
+      const k = r * cols + c;
+      const t = d <= radius ? 1 : 1 - (d - radius) / blend;
+      heights[k] = heights[k] + (y - heights[k]) * t * t * (3 - 2 * t);
+      cover[k] = (cover[k] & 0xf0) | COVER.grass;
+      madeCells[k] = 1;
+    }
+  lighthouse = { name: lighthousePad.name, x, z, y, radius };
+}
+for (const road of madeRoads) {
+  const endOf = (end) => {
+    if (end.pad) {
+      // The pad's edge nearest the road's other end.
+      return { node: -1, x: lighthouse.x, z: lighthouse.z };
+    }
+    let best = -1,
+      near = Infinity;
+    for (const e of edges)
+      if (e.name === end.street)
+        for (const n of [e.a, e.b]) {
+          const d = Math.hypot(nodes[n].x - end.near[0], nodes[n].z - end.near[1]);
+          if (d < near) (near = d), (best = n);
+        }
+    if (best < 0 || near > 150) throw new Error(`${road.name}: no end of ${end.street} within 150 m of ${end.near}`);
+    return { node: best, x: nodes[best].x, z: nodes[best].z };
+  };
+  const from = endOf(road.from);
+  let to = endOf(road.to);
+  if (road.to.pad) {
+    const d = Math.hypot(from.x - to.x, from.z - to.z);
+    to = { node: -1, x: to.x + ((from.x - to.x) * (lighthouse.radius - 4)) / d, z: to.z + ((from.z - to.z) * (lighthouse.radius - 4)) / d };
+  }
+  const via = [...(road.hug ? hugShore(road.hug.along, (x, z) => heightAt(x, z), road.hug) : []), ...(road.via ?? []).map(([x, z]) => ({ x, z }))];
+  const pts = routeRoad(terrainGrid, from, to, { via });
+  const wet = pts.map((p) => heightAt(p.x, p.z) < 0.5);
+  const ground = pts.map((p) => heightAt(p.x, p.z));
+  const y = profileRoad(pts, (x, z) => heightAt(x, z), {
+    grade: madeRules.grade,
+    start: heightAt(from.x, from.z),
+    end: road.to.pad ? lighthouse.y : heightAt(to.x, to.z),
+    wet: (x, z) => heightAt(x, z) < 0.5,
+  });
+  const runs = bridgeRuns(pts, y, ground, wet, { over: madeRules.bridgeOver });
+  // Grade the runs on the ground to the profile, between its points along the nearest stretch.
+  const yAt = (p) => {
+    let best = 0,
+      near = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = (p.x - a.x - dx * t) ** 2 + (p.z - a.z - dz * t) ** 2;
+      if (d < near) (near = d), (best = y[i - 1] + (y[i] - y[i - 1]) * t);
+    }
+    return best;
+  };
+  // It crosses the trails and drives it meets, so their graded beds give way under it, all but
+  // the first 15 m from each end, where it meets its streets as they are.
+  for (const p of resample(pts, 2)) {
+    if (Math.hypot(p.x - from.x, p.z - from.z) < 15 || Math.hypot(p.x - to.x, p.z - to.z) < 15) continue;
+    const reach = road.width / 2 + 1;
+    for (let r = Math.floor((p.z - reach - minZ) / CELL); r <= Math.ceil((p.z + reach - minZ) / CELL); r++)
+      for (let c = Math.floor((p.x - reach - minX) / CELL); c <= Math.ceil((p.x + reach - minX) / CELL); c++) {
+        if (Math.hypot(minX + c * CELL - p.x, minZ + r * CELL - p.z) > reach) continue;
+        const k = r * cols + c;
+        graded.core[k] = 0;
+        graded.shoulder[k] = 0;
+        graded.owner[k] = -1;
+      }
+  }
+  for (const run of runs) if (!run.bridge) gradeMade(pts.slice(run.from, run.to + 1), road.width / 2 + 1, madeRules.blend, yAt);
+  // The graph: a node between each run, the ends joined to their streets.
+  const nodeAt = (i) => {
+    if (i === 0 && from.node >= 0) return from.node;
+    if (i === pts.length - 1 && to.node >= 0) return to.node;
+    nodes.push(pts[i]);
+    return nodes.length - 1;
+  };
+  let a = nodeAt(0);
+  for (const run of runs) {
+    const b = nodeAt(run.to);
+    edges.push({ a, b, kind: road.kind, width: road.width, points: pts.slice(run.from, run.to + 1), oneway: false, bridge: run.bridge, name: road.name, surface: 'asphalt', made: true });
+    a = b;
+  }
+  // Nothing stays in its way, nor between it and the sea it walls off.
+  const sideOf = (q) => {
+    let best = 0,
+      near = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const d = (pts[i].x - q.x) ** 2 + (pts[i].z - q.z) ** 2;
+      if (d < near) (near = d), (best = i);
+    }
+    const i = Math.max(1, best),
+      p = pts[i - 1],
+      n = pts[i];
+    const dx = n.x - p.x,
+      dz = n.z - p.z;
+    // Positive on the left, as the road runs.
+    return { distance: Math.sqrt(near), left: ((q.x - p.x) * dz - (q.z - p.z) * dx) / Math.hypot(dx, dz), end: best === 0 || best === pts.length - 1 };
+  };
+  const inWay = (q) => {
+    const s = sideOf(q);
+    return s.distance < road.width / 2 + 3 || (road.seawall && !s.end && s.left > 0 && s.distance < 200);
+  };
+  let homes = 0;
+  for (const w of ways)
+    if (w.tags?.building && !madeCleared.has(w.id)) {
+      const ring = toPoints(w.geometry);
+      if (Math.hypot(ring[0].x - pts[0].x, ring[0].z - pts[0].z) > 6000) continue;
+      if (ring.some(inWay)) madeCleared.add(w.id), homes++;
+    }
+  const own = new Set([from.node, to.node].filter((n) => n >= 0));
+  // Behind a seawall, the streets and drives that led to the houses go too; elsewhere a made
+  // road just crosses the trails and fire roads it meets.
+  const under = new Set(road.seawall ? edges.filter((e) => !e.made && e.kind >= 4 && e.kind !== 9 && !own.has(e.a) && !own.has(e.b) && resample(e.points, 5).some(inWay)) : []);
+  if (under.size) removeEdges(under);
+  // The seawall: along its seaward edge, past the junctions at its ends.
+  if (road.seawall) {
+    const wall = [];
+    let run = 0;
+    const total = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
+    for (let i = 0; i < pts.length; i++) {
+      if (i) run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      if (run < 30 || run > total - 30) continue;
+      const p = pts[Math.max(0, i - 1)],
+        n = pts[Math.min(pts.length - 1, i + 1)];
+      const l = Math.hypot(n.x - p.x, n.z - p.z);
+      const off = road.width / 2 + 0.4;
+      wall.push({ x: pts[i].x + ((n.z - p.z) / l) * off, z: pts[i].z - ((n.x - p.x) / l) * off, y: Math.max(y[i], heightAt(pts[i].x, pts[i].z)) + 0.14 + madeRules.seawall });
+    }
+    seawalls.push(wall);
+  }
+  for (const p of resample(pts, 4)) madeCells[Math.round((p.z - minZ) / CELL) * cols + Math.round((p.x - minX) / CELL)] = 1;
+  const length = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
+  const bridged = runs.filter((r) => r.bridge);
+  console.log(
+    `Made road ${road.name}: ${(length / 1000).toFixed(2)} km, ${bridged.length} bridges, ${homes} buildings and ${under.size} roads in its way` +
+      (bridged.length ? ` (${bridged.map((r) => `${Math.round(pts[r.from].x)},${Math.round(pts[r.from].z)}`).join('; ')})` : ''),
+  );
+}
 for (let k = 0; k < heights.length; k++) {
   if (graded.road[k]) cover[k] |= ROAD_BIT;
   // Fill raised out of the bay becomes mown grass.
@@ -1105,7 +1347,7 @@ let measuredCount = 0;
 const buildings = [];
 for (const w of ways) {
   const t = w.tags;
-  if (!t?.building || w.geometry.length < 4 || cleared.has(w.id)) continue;
+  if (!t?.building || w.geometry.length < 4 || cleared.has(w.id) || madeCleared.has(w.id)) continue;
   let ring = toPoints(w.geometry).slice(0, -1);
   // A removed bridge's towers are mapped as buildings: they go with it.
   if (!ring.every(inside) || ring.some((p) => byRemovedDeck(p.x, p.z))) continue;
@@ -1884,6 +2126,7 @@ const placedTrees = [];
     z < minZ + (rows - 1) * CELL - 2 &&
     segmentDistance(x, z, r0, r1) >= 220 &&
     !carvedCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
+    !madeCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
     !onRoad(x, z, 2.5) &&
     !inBuilding(x, z, 2);
   const offsets = [[0, 0]];
@@ -2035,6 +2278,9 @@ const json = {
     taxiways: f.taxiways.map(flat),
     ...(f.military && { military: true, grounds: flat(f.grounds) }),
   })),
+  // Low walls along made roads' seaward sides: points, and their tops in centimeters.
+  seawalls: seawalls.map((w) => ({ p: flat(w), t: w.map((p) => Math.round(p.y * 100)) })),
+  lighthouse: { n: lighthouse.name, x: q(lighthouse.x), z: q(lighthouse.z), y: Math.round(lighthouse.y * 100), r: q(lighthouse.radius) },
 };
 const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
 for (let k = 0; k < cols * rows; k++) {
