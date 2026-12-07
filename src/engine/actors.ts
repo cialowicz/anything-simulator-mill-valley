@@ -241,6 +241,10 @@ export class VehicleRig {
   readonly sails?: { main: Entity; jib: Entity };
   /** Santa's reindeer out ahead of the sleigh, each galloping (`TeamGait`). */
   readonly team?: ReindeerActor[];
+  /** The links of the team's chain, from the sleigh's out to the leaders', each bending at its hitch (`TeamGait`). */
+  readonly teamLinks: Entity[] = [];
+  /** The bulbs on the team's traces, glowing at night with the rest. */
+  private readonly teamLights: Entity[] = [];
 
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
@@ -340,11 +344,38 @@ export class VehicleRig {
     }
     if (model.team) {
       const team = model.team;
-      (this as { team?: ReindeerActor[] }).team = team.deer.map((at) => {
-        const d = new ReindeerActor(app, team.hips);
-        d.root.setLocalPosition(...at);
-        this.root.addChild(d.root);
-        return d;
+      const deer = team.deer.map(() => new ReindeerActor(app, team.hips));
+      (this as { team?: ReindeerActor[] }).team = deer;
+      // The chain: each link hitched to the one behind, its pair, traces and bulbs placed from its hitch.
+      let behind = this.root,
+        from: V = [0, 0, 0];
+      team.links.forEach((l, k) => {
+        const link = new Entity('Team link');
+        link.setLocalPosition(l.hitch[0] - from[0], l.hitch[1] - from[1], l.hitch[2] - from[2]);
+        behind.addChild(link);
+        const at = (e: Entity) => {
+          e.setLocalPosition(-l.hitch[0], -l.hitch[1], -l.hitch[2]);
+          link.addChild(e);
+          return e;
+        };
+        at(meshEntity(app.graphicsDevice, 'Traces', cached(app, `${key}:traces${k}`, () => l.traces)));
+        for (const [name, mesh, material] of [
+          ['Trace lamps', l.lamps, glowMaterial()],
+          ['Trace halos', l.halos, haloMaterial()],
+        ] as const) {
+          if (!mesh.vertexCount) continue;
+          const e = at(meshEntity(app.graphicsDevice, name, cached(app, `${key}:${name}${k}`, () => mesh), { castShadows: false, receiveShadows: false, material }));
+          e.enabled = false;
+          this.teamLights.push(e);
+        }
+        for (const i of l.deer) {
+          const d = team.deer[i];
+          deer[i].root.setLocalPosition(d[0] - l.hitch[0], d[1] - l.hitch[1], d[2] - l.hitch[2]);
+          link.addChild(deer[i].root);
+        }
+        this.teamLinks.push(link);
+        behind = link;
+        from = l.hitch;
       });
     }
     if (model.turret) {
@@ -390,6 +421,7 @@ export class VehicleRig {
     const on = night.on && !this.charred;
     if (this.lamps) this.lamps.enabled = on;
     if (this.halos) this.halos.enabled = on;
+    for (const e of this.teamLights) e.enabled = on;
     if (this.pool) this.pool.enabled = on && pool;
   }
 
@@ -671,7 +703,7 @@ export class PlayerVehicleActor {
     }
     if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
     // Santa's team gallops out ahead, in the air or along the ground.
-    if (this.rig.team) this.gait.update(dt, this.rig.team, b.velocity.length(), p instanceof Plane && p.airborne);
+    if (this.rig.team) this.gait.update(dt, this.rig, b.velocity.length(), p instanceof Plane && p.airborne);
     // A helicopter's rotors, or a gyrocopter's free rotor, as fast as they turn.
     if (p instanceof Helicopter || p instanceof Gyro) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;

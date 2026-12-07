@@ -585,6 +585,66 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   await advanceTime(page, 1000);
   await page.keyboard.up('Space');
   expect(await presents()).toBeGreaterThan(15);
+  // So does the primary fire button.
+  const bySpace = await presents();
+  await page.mouse.down();
+  await advanceTime(page, 1000);
+  await page.mouse.up();
+  expect(await presents()).toBeGreaterThan(bySpace + 15);
+  // The team bends as the sleigh turns: on the rudder a moment, the links swing off straight.
+  type Rigged = { vehicles: Map<string, { rig: { teamLinks: { getLocalEulerAngles(): { x: number; y: number; z: number } }[] } }> };
+  const bend = () =>
+    page.evaluate(() =>
+      Math.max(
+        ...(window as unknown as { simulator: Rigged }).simulator.vehicles.get('airfield-sleigh')!.rig.teamLinks.map((l) => {
+          const e = l.getLocalEulerAngles();
+          return Math.max(Math.abs(e.x), Math.abs(e.y), Math.abs(e.z));
+        }),
+      ),
+    );
+  expect(await bend()).toBeLessThan(5);
+  await page.keyboard.down('d');
+  await advanceTime(page, 1000);
+  const turning = await bend();
+  await page.keyboard.up('d');
+  expect(turning).toBeGreaterThan(0.5);
+  // Slow flight: level at 15 mph, the yoke centered and the reindeer at an easy trot, it holds its height.
+  type Slow = {
+    game: {
+      trim: number;
+      centerYoke(): void;
+      plane: {
+        engine: number;
+        controls: { throttle: number };
+        body: { yaw: number; position: { y: number }; velocity: unknown; angular: unknown; orientation: { constructor: { fromYawPitchRoll(yaw: number): unknown } } & object };
+      };
+    };
+  };
+  const slow = () =>
+    page.evaluate(() => {
+      const p = (window as unknown as { simulator: Slow }).simulator.game.plane;
+      const v = p.body.velocity as { x: number; y: number; z: number };
+      return { y: p.body.position.y, speed: Math.hypot(v.x, v.y, v.z) };
+    });
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Slow }).simulator;
+    const b = game.plane.body;
+    const yaw = b.yaw;
+    const V = (b.velocity as object).constructor as new (x: number, y: number, z: number) => unknown;
+    b.orientation = b.orientation.constructor.fromYawPitchRoll(yaw) as typeof b.orientation;
+    b.position.y += 80;
+    b.velocity = new V(-Math.sin(yaw) * 6.7, 0, -Math.cos(yaw) * 6.7);
+    b.angular = new V(0, 0, 0);
+    game.plane.controls.throttle = game.plane.engine = 0.03;
+    game.trim = 0;
+    game.centerYoke();
+  });
+  await advanceTime(page, 1000);
+  const before = await slow();
+  await advanceTime(page, 6000);
+  const after = await slow();
+  expect(Math.abs(after.y - before.y)).toBeLessThan(8);
+  expect(after.speed).toBeLessThan(11);
   // Summer comes while you fly it: the sleigh stays yours, and the A-37B is back on its spot.
   await choose(page, 'Season', 'summer');
   expect(await ids()).toContain('jet');

@@ -1,8 +1,8 @@
 // A reindeer drawn to gallop (specs/48-seasons.md#the-sleigh): its body bounding and rocking
 // about its middle, and four legs swinging from the hips in `gallopPose`'s order. Santa's team
 // out ahead of the sleigh, and the reindeer that follow you home.
-import { Entity, type AppBase } from 'playcanvas';
-import { gallopPose, gallopPace, strideRate, type GallopPose } from '../gameplay/reindeer-gait';
+import { Entity, Quat, Vec3 as Vec, type AppBase } from 'playcanvas';
+import { TeamBend, gallopPose, gallopPace, strideRate, type GallopPose } from '../gameplay/reindeer-gait';
 import { reindeerBody, reindeerHips, reindeerLeg } from '../world/models/sleigh';
 import type { Vec3 } from '../world/lowpoly';
 import { cached } from './actors';
@@ -42,14 +42,39 @@ export class ReindeerActor {
   }
 }
 
-/** A team galloping together, each a little out of step with the rest so they don't move as one. */
+/**
+ * A team galloping together, each a little out of step with the rest so they don't move as one,
+ * its chain of links bending as the vehicle turns (`TeamBend`).
+ */
 export class TeamGait {
   private phase = 0;
+  private bend?: TeamBend;
+  /** The vehicle's rotation last frame, to tell how fast it's turning. */
+  private last?: Quat;
 
-  /** Steps the stride for `speed` (m/s), in the air or not, and poses each of `team`. */
-  update(dt: number, team: readonly ReindeerActor[], speed: number, airborne: boolean) {
+  /** Steps the stride for `speed` (m/s), in the air or not, poses each of the rig's team and bends its links. */
+  update(dt: number, rig: { readonly team?: readonly ReindeerActor[]; readonly teamLinks: readonly Entity[]; readonly root: Entity }, speed: number, airborne: boolean) {
     this.phase = (this.phase + dt * strideRate(speed, airborne)) % 1;
     const pace = gallopPace(speed, airborne);
-    team.forEach((d, i) => d.pose(gallopPose(this.phase + Math.floor(i / 2) * 0.09 + (i % 2) * 0.035, pace)));
+    rig.team?.forEach((d, i) => d.pose(gallopPose(this.phase + Math.floor(i / 2) * 0.09 + (i % 2) * 0.035, pace)));
+    if (!rig.teamLinks.length || dt <= 0) return;
+    // How fast it's turning, in its own frame: the turn from last frame's rotation to this one's.
+    const now = rig.root.getRotation().clone();
+    const rates = { x: 0, y: 0, z: 0 };
+    if (this.last) {
+      const turn = new Quat().copy(this.last).invert().mul(now);
+      if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
+      const axis = new Vec();
+      const angle = (turn.getAxisAngle(axis) * Math.PI) / 180;
+      // A jump (a teleport, a respawn) isn't a turn.
+      if (angle / dt < 6) Object.assign(rates, { x: (axis.x * angle) / dt, y: (axis.y * angle) / dt, z: (axis.z * angle) / dt });
+    }
+    this.last = now;
+    this.bend ??= new TeamBend(rig.teamLinks.length);
+    this.bend.update(dt, rates);
+    rig.teamLinks.forEach((link, k) => {
+      const j = this.bend!.joints[k];
+      link.setLocalEulerAngles(j.pitch * degrees, j.yaw * degrees, j.roll * degrees);
+    });
   }
 }

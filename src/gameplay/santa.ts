@@ -478,6 +478,9 @@ export class SantaQuest {
   }
 }
 
+/** Flying a sleigh, Space or the primary fire button (the left mouse button) throws presents (specs/48-seasons.md#the-delivery-challenge). */
+export const throwingPresents = (keys: { has(code: string): boolean }) => keys.has('Space') || keys.has('Mouse0');
+
 /** A present falling from the sleigh, or lying where it landed. */
 export interface Present {
   x: number;

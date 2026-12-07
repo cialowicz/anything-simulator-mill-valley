@@ -87,6 +87,27 @@ export const pitchRules = {
 };
 
 /**
+ * Santa's sleigh flies on the reindeer's magic (specs/48-seasons.md#the-sleigh): a lift of its own
+ * along the sleigh's up, as a share of the weight, that tops the wing's lift at a centered yoke up
+ * to the weight. So it flies level as slow as a walking pace, a centered yoke holds about level
+ * while slow, and it's gone by 1.5 times the wing's stall speed (about 23 m/s), so it cruises as
+ * the wing alone flies it.
+ */
+export const magicRules = {
+  /** In the air it comes in by this airspeed, m/s: slowed right down, the sleigh settles gently. */
+  air: 3,
+  /**
+   * On its runners it lifts only as the reindeer gallop for the take-off: none below `taxi` m/s or
+   * half throttle, all of it by `lift` m/s at full throttle. So taxiing, it sits on its runners.
+   */
+  taxi: 4,
+  lift: 7,
+  gallop: 0.5,
+  /** The slowest it's flown, m/s: the controls bite fully from 1.2 times this, as other aircraft's from their stall speed. */
+  slowest: 5,
+};
+
+/**
  * The most load each airframe is built to carry, g (specs/05-flight.md#model): in the air the
  * elevator never trims the wing to more lift than that, so a full pull at speed reaches the
  * limit and no more. Slower, the wing stalls first.
@@ -192,6 +213,8 @@ export class Plane extends Vehicle {
   protected liftShare = 1;
   /** Speed where the wing at maximum lift carries the weight. */
   readonly stallSpeed: number;
+  /** The speed the controls' authority in the air is reckoned from: the stall speed, or the sleigh's slowest flying. */
+  private readonly controlSpeed: number;
   private readonly rollRate: number;
   private readonly handling: Handling;
   /** The sideways acceleration a turn on the wheels may use: a share of the tip-over limit, m/s². */
@@ -268,6 +291,7 @@ export class Plane extends Vehicle {
     this.top = spec.height;
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
+    this.controlSpeed = spec.gyro?.magic ? magicRules.slowest : this.stallSpeed;
     this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
     this.handling = { ...defaultHandling, ...spec.handling };
     this.wheelbase = Math.abs(spec.gear[1][2] - spec.gear[0][2]);
@@ -456,6 +480,17 @@ export class Plane extends Vehicle {
     return clamp(angle, -most, most);
   }
 
+  /**
+   * The share of the weight the reindeer's magic lifts at `speed` m/s through the air (see
+   * `magicRules`): none but in Santa's sleigh, and on its runners only as the reindeer run.
+   */
+  magicShare(speed: number, onGround = this.onGround, engine = this.engine) {
+    if (!this.spec.gyro?.magic) return 0;
+    const r = magicRules;
+    const ramp = onGround ? clamp((engine - r.gallop) / (1 - r.gallop), 0, 1) * clamp((speed - r.taxi) / (r.lift - r.taxi), 0, 1) : clamp(speed / r.air, 0, 1);
+    return ramp * Math.max(0, 1 - pitchRules.neutralLift * (speed / this.stallSpeed) ** 2);
+  }
+
   protected applyForces(dt: number, world: PhysicsWorld) {
     if (this.crashed) return this.wreckForces(world);
     const { spec, body, controls } = this;
@@ -493,13 +528,16 @@ export class Plane extends Vehicle {
           .addScaled(body.right, -q * spec.wingArea * 0.6 * beta),
       );
     }
+    const magic = this.magicShare(speed);
+    if (magic > 0) body.applyForce(body.up.scale(magic * spec.mass * gravity));
     this.angleOfAttack = alpha;
     // A gyrocopter's rotor never stalls.
     this.stalled = !spec.gyro && speed > 3 && !this.onGround && alpha > this.stallAngle;
     const cl = speed > 1 ? this.liftCoefficient(alpha) * this.liftShare : 0;
     // Control and stability moments, written as the rotation rates they settle toward. Their
     // authority grows with dynamic pressure, so the controls are soft slow and crisp at cruise.
-    const reference = 0.5 * air * (this.stallSpeed * 1.2) ** 2;
+    // On the wheels it's the stall speed's, so the sleigh steers on its runners as before.
+    const reference = 0.5 * air * ((this.onGround ? this.stallSpeed : this.controlSpeed) * 1.2) ** 2;
     const authority = clamp(q / reference, 0, 1.3);
     const rates = body.orientation.unrotate(body.angular);
     const h = this.handling;
@@ -516,7 +554,7 @@ export class Plane extends Vehicle {
     if (this.onGround || this.clearance < 3) target = Math.min(target, maxGroundAttitude - (speed > 3 ? Math.asin(clamp(v.y / speed, -1, 1)) : 0));
     // The airframe's g limit: never trimmed to more lift than it's built to carry.
     if (!this.onGround && q > 0 && this.liftShare > 0) {
-      const most = (loadLimit(spec) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
+      const most = ((loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
       target = Math.min(target, (most - spec.liftZero) / spec.liftSlope);
     }
     let pitchAccel =
@@ -740,7 +778,8 @@ export function mouseAim(plane: Plane, aim: V3) {
   const upright = Math.max(b.up.y, 1 / autopilotRules.maxLoad);
   const load = clamp((Math.cos(climb) + ((want - climb) * 0.6 * speed) / gravity) / upright, -1, autopilotRules.maxLoad);
   const q = 0.5 * air * speed * speed;
-  const lift = (load * spec.mass * gravity) / (q * spec.wingArea);
+  // What the sleigh's magic doesn't carry, the wing has to.
+  const lift = ((load - plane.magicShare(speed)) * spec.mass * gravity) / (q * spec.wingArea);
   const alpha = Math.min((lift - spec.liftZero) / spec.liftSlope, ((spec.maxLift - spec.liftZero) / spec.liftSlope) * autopilotRules.stallMargin);
   // Roll: bank toward the aim's side of the flight path, level as it comes onto the heading.
   const track = Math.atan2(-path.x, -path.z);

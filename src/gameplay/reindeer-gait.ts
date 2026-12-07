@@ -52,3 +52,58 @@ export function strideRate(speed: number, airborne: boolean) {
 
 /** How hard it gallops (0–1): fully in the air, by speed on the ground. */
 export const gallopPace = (speed: number, airborne: boolean) => (airborne ? 1 : Math.min(1, speed / gallopRules.full));
+
+/**
+ * The team bending as the sleigh turns (specs/48-seasons.md#the-sleigh): hitched in a chain of
+ * links, a pair to each, it bends a little at every joint, so the leaders curve into a turn, rise
+ * as it climbs and twist into a roll. Each joint's bend is the sleigh's turn rate about that axis
+ * times its gain (s), to its most (radians); the joints swing toward it, each further out slower.
+ */
+export const bendRules = {
+  pitch: 0.12,
+  yaw: 0.12,
+  roll: 0.06,
+  most: { pitch: 0.05, yaw: 0.06, roll: 0.08 },
+  /** How long the joint by the sleigh takes to swing most of the way (s); each one out takes `further` times that more. */
+  lag: 0.25,
+  further: 0.5,
+};
+
+export interface Bend {
+  /** About the link's x (nose up), y (to the left) and z (rolling left), radians. */
+  pitch: number;
+  yaw: number;
+  roll: number;
+}
+
+const clampTo = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+
+/** Each joint's bend for the sleigh turning at `rates` (rad/s about its own x, y and z). */
+export function teamBend(rates: { x: number; y: number; z: number }): Bend {
+  const r = bendRules;
+  // Adding 0 turns a −0 into 0.
+  return {
+    pitch: clampTo(rates.x * r.pitch, r.most.pitch) + 0,
+    yaw: clampTo(rates.y * r.yaw, r.most.yaw) + 0,
+    roll: clampTo(rates.z * r.roll, r.most.roll) + 0,
+  };
+}
+
+/** The joints of a team's chain, from the sleigh's out to the leaders', swinging toward `teamBend`. */
+export class TeamBend {
+  readonly joints: Bend[];
+
+  constructor(count: number) {
+    this.joints = Array.from({ length: count }, () => ({ pitch: 0, yaw: 0, roll: 0 }));
+  }
+
+  update(dt: number, rates: { x: number; y: number; z: number }) {
+    const want = teamBend(rates);
+    this.joints.forEach((j, k) => {
+      const f = 1 - Math.exp(-dt / (bendRules.lag * (1 + k * bendRules.further)));
+      j.pitch += (want.pitch - j.pitch) * f;
+      j.yaw += (want.yaw - j.yaw) * f;
+      j.roll += (want.roll - j.roll) * f;
+    });
+  }
+}

@@ -27,6 +27,8 @@ export function assemble(m: VehicleModel) {
       put('deer', m.team.body, d);
       for (const h of m.team.hips) put('deer', m.team.leg, add(d, h));
     }
+  // The team's links: their stretches of the traces, and bulbs, in the vehicle's frame at rest.
+  for (const l of m.team?.links ?? []) put('trace', l.traces);
   for (const pass of [
     m.lamps,
     m.halos,
@@ -37,6 +39,7 @@ export function assemble(m: VehicleModel) {
     m.navLights?.position,
     m.navLights?.beacon,
     m.navLights?.strobe,
+    ...(m.team?.links ?? []).flatMap((l) => [l.lamps, l.halos]),
   ])
     put('effect', pass);
   return parts;

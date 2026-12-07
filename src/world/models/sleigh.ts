@@ -6,7 +6,7 @@ import { MeshData } from '../lowpoly';
 import { bulbGlow, holidayRules } from '../holiday-lights';
 import type { PlaneSpec } from '../../gameplay/vehicles';
 import type { Vec3 } from '../lowpoly';
-import type { VehicleModel } from './types';
+import type { TeamLink, VehicleModel } from './types';
 import { wheelMesh } from './vehicles';
 
 const gold = 0xd9a830;
@@ -191,13 +191,24 @@ export function sleighModel(spec: PlaneSpec, harnessed = true): VehicleModel {
     body.box(dx, 2.15, back - 0.32, 0.25, 0.22, 0.25, c);
   // The traces: two long lines out to the team, and the four pairs of reindeer (drawn on their own, to gallop).
   const teamBack = front - 1.0;
-  if (harnessed) for (const s of [-1, 1]) body.box(s * 0.35, 1.0, (teamBack + front) / 2 - 3.5, 0.03, 0.03, 8.2, dark);
   const deer: Vec3[] = [];
   for (let pair = 0; harnessed && pair < 4; pair++) {
     const z = teamBack - 0.4 - pair * 2.0;
     for (const s of [-1, 1]) deer.push([s * 0.45, 0, z]);
   }
-  const { lamps, halos } = sleighLights(body, front, back, teamBack, deer);
+  // Hitched in a chain to bend as the sleigh turns: a link for each pair, the first from the
+  // traces' start, the rest from the gap ahead of the pair behind (each reindeer reaches 0.6 m
+  // behind its hooves' middle and 1.05 m ahead). Each link carries its stretch of the traces.
+  const traces = { start: front + 0.1, end: front - 8.1 };
+  const links: TeamLink[] = [];
+  for (let k = 0; k * 2 < deer.length; k++)
+    links.push({ hitch: [0, 1.0, k ? deer[2 * k][2] + 0.775 : traces.start], deer: [2 * k, 2 * k + 1], traces: new MeshData(), lamps: new MeshData(), halos: new MeshData() });
+  links.forEach((link, k) => {
+    const from = link.hitch[2],
+      to = links[k + 1]?.hitch[2] ?? traces.end;
+    for (const s of [-1, 1]) link.traces.box(s * 0.35, 1.0, (from + to) / 2, 0.03, 0.03, from - to, dark);
+  });
+  const { lamps, halos } = sleighLights(body, front, back, teamBack, deer, links);
   const wheel = wheelMesh(spec.wheelRadius, 0.05, gold);
   return {
     body,
@@ -206,7 +217,7 @@ export function sleighModel(spec: PlaneSpec, harnessed = true): VehicleModel {
     lamps,
     halos,
     seat: [0, 1.25, back - 0.75],
-    team: harnessed ? { body: reindeerBody(), leg: reindeerLeg(), deer, hips: reindeerHips } : undefined,
+    team: harnessed ? { body: reindeerBody(), leg: reindeerLeg(), deer, hips: reindeerHips, links } : undefined,
   };
 }
 
@@ -214,8 +225,9 @@ export function sleighModel(spec: PlaneSpec, harnessed = true): VehicleModel {
  * Holiday bulbs, the houses' colors in turn: down both sides along the gold rim, across the
  * back and the front scroll, and hanging from the traces between the reindeer. By day each is a
  * colored bulb on `body`; at night the vehicle's `lamps` light them and its `halos` glow round them.
+ * Those on the traces are their team link's, on its `traces`, `lamps` and `halos`.
  */
-function sleighLights(body: MeshData, front: number, back: number, teamBack: number, deer: Vec3[]) {
+function sleighLights(body: MeshData, front: number, back: number, teamBack: number, deer: Vec3[], links: TeamLink[]) {
   // The rim's height along the sides, as the tub's stations have it.
   const rim: [number, number][] = [
     [front + 0.68, 1.25],
@@ -232,7 +244,7 @@ function sleighLights(body: MeshData, front: number, back: number, teamBack: num
   };
   const lamps = new MeshData(),
     halos = new MeshData();
-  const bulbs: { at: Vec3; ax: number; az: number }[] = [];
+  const bulbs: { at: Vec3; ax: number; az: number; link?: TeamLink }[] = [];
   // Along each side of the rim, facing out.
   for (const s of [-1, 1])
     for (let z = front + 0.65; z <= back - 0.3; z += 0.24) bulbs.push({ at: [s * 0.865, rimAt(z) - 0.1, z], ax: 0, az: 1 });
@@ -243,8 +255,11 @@ function sleighLights(body: MeshData, front: number, back: number, teamBack: num
   const clear = (z: number) => deer.every((d) => z > d[2] + 0.65 || z < d[2] - 1.1);
   for (const s of [-1, 1])
     for (let z = front - 0.15; z >= teamBack - 7.5; z -= 0.3)
-      if (deer.length && clear(z)) bulbs.push({ at: [s * 0.35, 0.95, z], ax: 0, az: 1 });
-  bulbs.forEach(({ at, ax, az }, i) => {
+      if (deer.length && clear(z)) bulbs.push({ at: [s * 0.35, 0.95, z], ax: 0, az: 1, link: links.filter((l) => l.hitch[2] >= z).pop() ?? links[0] });
+  bulbs.forEach(({ at, ax, az, link }, i) => {
+    const day = link?.traces ?? body,
+      lit = link?.lamps ?? lamps,
+      glow = link?.halos ?? halos;
     const color = holidayRules.colors[i % holidayRules.colors.length];
     const [x, y, z] = at;
     const ring: Vec3[] = [
@@ -256,11 +271,11 @@ function sleighLights(body: MeshData, front: number, back: number, teamBack: num
     for (let j = 0; j < 4; j++) {
       const a = ring[j],
         b = ring[(j + 1) % 4];
-      body.polygon([[x, y, z], b, a], color);
-      body.polygon([[x, y - 0.08, z], a, b], color);
+      day.polygon([[x, y, z], b, a], color);
+      day.polygon([[x, y - 0.08, z], a, b], color);
     }
-    lamps.box(at[0], at[1] - 0.04, at[2], 0.08, 0.08, 0.08, color);
-    bulbGlow(halos, at[0], at[1], at[2], 0.3, color, ax, az);
+    lit.box(at[0], at[1] - 0.04, at[2], 0.08, 0.08, 0.08, color);
+    bulbGlow(glow, at[0], at[1], at[2], 0.3, color, ax, az);
   });
   return { lamps, halos };
 }

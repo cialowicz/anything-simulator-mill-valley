@@ -20,7 +20,7 @@ import type { browserStorage } from './settings-panel';
 import { type CarSpec } from '../gameplay/vehicles';
 import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
-import { DeliveryRound, nextRound, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules } from '../gameplay/santa';
+import { DeliveryRound, nextRound, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules, throwingPresents } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
 import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/airfield-sleigh';
 import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
@@ -293,7 +293,7 @@ export function installWinter(setting: WinterSetting) {
           farewellDone = false;
           audio.cue('santaLaugh', 0.6);
           audio.cue('bellsShake', 0.5);
-          game.message(`Santa: ${def.name}! Every house with lights wants a present. Take the sleigh up and hold Space to fling them out over the rooftops: ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`, 8);
+          game.message(`Santa: ${def.name}! Every house with lights wants a present. Take the sleigh up and hold Space or the mouse button to fling them out over the rooftops: ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`, 8);
         },
       };
     }
@@ -496,7 +496,7 @@ export function installWinter(setting: WinterSetting) {
     const ground = (x: number, z: number, y: number) => world.ground(x, z, y).y;
     if (round && !game.paused) {
       const riding = sleigh && game.mode === sleigh.id ? sleigh.physics.body : null;
-      round.drop(dt, !!riding && game.plane?.airborne === true && keys.has('Space'), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
+      round.drop(dt, !!riding && game.plane?.airborne === true && throwingPresents(keys), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
       round.step(dt, ground, wind);
       // Santa laughs at every 25 houses reached.
       const reached = round.count;
@@ -513,11 +513,11 @@ export function installWinter(setting: WinterSetting) {
         farewell = new SantaFarewell();
       }
     }
-    // Flying a sleigh outside a round, Space flings presents just for fun.
+    // Flying a sleigh outside a round, Space or the mouse button flings presents just for fun.
     if (winter && !game.paused) {
       const body = game.current?.model === 'sleigh' && game.mode === game.current.id ? game.current.physics.body : null;
       const own = round && sleigh && game.mode === sleigh.id;
-      freeSack.drop(dt, !!body && !own && game.plane?.airborne === true && keys.has('Space'), body ? body.position : { x: 0, y: 0, z: 0 }, body ? body.velocity : { x: 0, y: 0, z: 0 });
+      freeSack.drop(dt, !!body && !own && game.plane?.airborne === true && throwingPresents(keys), body ? body.position : { x: 0, y: 0, z: 0 }, body ? body.velocity : { x: 0, y: 0, z: 0 });
       if (freeSack.presents.length) freeSack.step(dt, ground, wind);
     } else if (!winter) freeSack.presents.length = 0;
     // Presents whooshing off the back and thumping down, a few at a time.

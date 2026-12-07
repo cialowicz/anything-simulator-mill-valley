@@ -77,9 +77,21 @@ export interface VehicleModel {
    * Animals pulling it, each drawn on its own so it can gallop: Santa's reindeer. `body` is one
    * animal without its legs, standing at `deer` (each its hooves' middle, facing −z); `leg` is one
    * leg hanging from its hip at the origin, swung about x at each of `hips` (in the animal's
-   * frame: left hind, right hind, left fore, right fore).
+   * frame: left hind, right hind, left fore, right fore). They're hitched in a chain of `links`
+   * that bends as the vehicle turns, each hitched at `hitch` to the one behind (the first to the
+   * vehicle), carrying its `deer` (indices) and its stretch of the traces with their bulbs, lit at
+   * night (`lamps`, `halos`). Their meshes and `hitch` are in the vehicle's frame, at rest.
    */
-  team?: { body: MeshData; leg: MeshData; deer: Vec3[]; hips: Vec3[] };
+  team?: { body: MeshData; leg: MeshData; deer: Vec3[]; hips: Vec3[]; links: TeamLink[] };
+}
+
+/** One link of a team's chain (see `VehicleModel.team`). */
+export interface TeamLink {
+  hitch: Vec3;
+  deer: number[];
+  traces: MeshData;
+  lamps: MeshData;
+  halos: MeshData;
 }
 
 export type PersonPart =
