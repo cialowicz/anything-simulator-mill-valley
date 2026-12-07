@@ -4,6 +4,7 @@ import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { deerParkSeaplane, mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { anchorages, marinaDock, marinas } from './marinas';
+import { baldHillCars, baldHillSummit } from './bald-hill';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
 import { streetlightSpots } from '../world/street';
@@ -418,6 +419,13 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   ];
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
   if (world.stable) vehicles.push({ id: 'stable-car', model: 'offroad', ...world.stable.parking });
+  // Two off-roaders on Bald Hill, among its wild dinosaurs (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs):
+  // on the west shore across from Deer Park Landing and by the houses at the north-east end, facing up the hill.
+  if (world.ground(baldHillSummit.x, baldHillSummit.z, 1e4).y > world.waterLevel + 100)
+    baldHillCars.forEach((near, i) => {
+      const spot = carSpot(world, { ...near, yaw: 0 }, vehicles, [], plants, 'offroad');
+      if (spot) vehicles.push({ id: `bald-hill-${i ? 'north' : 'west'}`, model: 'offroad', x: spot.x, z: spot.z, yaw: Math.atan2(spot.x - baldHillSummit.x, spot.z - baldHillSummit.z) });
+    });
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
   // A Cessna on each of the other airfields' aprons.

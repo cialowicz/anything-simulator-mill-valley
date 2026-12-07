@@ -60,7 +60,8 @@ export interface ListeningSetting {
   clock: GameClock;
   ocean: OceanField;
   rig: CameraRig;
-  dinoActors: DinoRenderer | null;
+  /** Each herd's renderer: the park's and Bald Hill's. */
+  dinoActors: DinoRenderer[];
   santa: SantaQuest;
   winter: ReturnType<typeof installWinter>;
   festiveNow: { crowd: boolean };
@@ -118,8 +119,8 @@ export function installListening(setting: ListeningSetting) {
     z: p.z,
     ...(p.speed && p.yaw !== undefined ? { v: { x: -Math.sin(p.yaw) * p.speed, y: 0, z: -Math.cos(p.yaw) * p.speed } } : {}),
   });
-  if (dinoActors)
-    dinoActors.onCall = (what, d, choice) => {
+  for (const actors of dinoActors)
+    actors.onCall = (what, d, choice) => {
       if (what !== 'step') dinoVoiced.set(d.id, game.time);
       audio.dino(what, onGround(d), choice);
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
@@ -178,10 +179,11 @@ export function installListening(setting: ListeningSetting) {
     // Dinosaur sounds: the renderer's as it sees each one's state change, and the simulation's
     // own calls (a roar at the fence, a pack's snarls, a bellow when hit again) unless that
     // dinosaur's voice just played for a change of state. Footfalls are the renderer's.
-    for (const c of town.dinos?.calls.splice(0) ?? []) {
-      if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
-      audio.dino(c.what, onGround(town.dinos!.dinos.find((d) => d.id === c.id) ?? c), c.choice);
-    }
+    for (const herd of [town.dinos, town.baldHill])
+      for (const c of herd?.calls.splice(0) ?? []) {
+        if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
+        audio.dino(c.what, onGround(herd!.dinos.find((d) => d.id === c.id) ?? c), c.choice);
+      }
     // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the
     // distance at night: each from its key and the shared clock, so every player hears the same
     // animal at the same moment (docs/object-model-design.md). After a pause or a jump in the

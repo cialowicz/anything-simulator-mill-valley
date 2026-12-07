@@ -120,6 +120,8 @@ export const predatorRules = {
 /** What a predator's step needs of the herd. */
 export interface Herd {
   readonly world: PhysicsWorld;
+  /** What its dinosaurs hold people by (./dinosaurs.ts HerdPlan). */
+  readonly name: string;
   readonly dinos: Dino[];
   rand(): number;
   /** Seconds before a pteranodon may come for each player again. */
@@ -218,7 +220,7 @@ export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
           return herd.enter(d, 'roar', 2);
         }
         d.holding = p.id;
-        p.grab('dino', d.id);
+        p.grab(herd.name, d.id);
         return herd.enter(d, 'hold', r.hold + 1);
       }
       if (dist(d, d.foe) < 3 || !herd.move(d, dt, d.foe, 11)) {
@@ -430,7 +432,7 @@ export function pteroStep(herd: Herd, d: Dino, dt: number, town: Town) {
           return herd.enter(d, 'fly', 10);
         }
         d.holding = p.id;
-        p.grab('dino', d.id);
+        p.grab(herd.name, d.id);
         const f = forward(d.yaw);
         d.target = { x: d.x + f.x * 50, z: d.z + f.z * 50 };
         return herd.enter(d, 'carry', r.carry);
@@ -551,7 +553,7 @@ export function mosaStep(herd: Herd, d: Dino, dt: number, town: Town) {
         return;
       }
       d.holding = swimmer.id;
-      swimmer.grab('dino', d.id);
+      swimmer.grab(herd.name, d.id);
       herd.call(d, 'roar');
       return herd.enter(d, 'hold', 3);
     }

@@ -133,8 +133,27 @@ export const dinoRules = {
   clear: 40,
 };
 
+/**
+ * Who a herd is and where it lives: Mesozoic Mountain's (`parkHerd`), or Bald Hill's wild one
+ * (./bald-hill.ts). Each herd is its own, so either can change without the other.
+ */
+export interface HerdPlan {
+  /** What its dinosaurs are hit and held by (a target's `ref.on`), and its kind's name on the wire. */
+  name: string;
+  /** Its first dinosaur's id: herds' ids never overlap. */
+  firstId: number;
+  /** Each species, how many, and which paddock (the park's order). */
+  population: [species: DinoSpecies, paddock: number, count: number][];
+  /** Those with no paddock, and where each keeps to. */
+  roamers: [species: DinoSpecies, home: Point, count: number][];
+  /** They move only while someone is within `dinoRules.awake` of this circle. */
+  wake: Point & { radius: number };
+  /** How far a free one wanders from its home, m (`dinoRules.roam` if not given). */
+  roam?: number;
+}
+
 /** Each species, how many, and which paddock (the park's order). */
-const population: [species: DinoSpecies, paddock: number, count: number][] = [
+const population: HerdPlan['population'] = [
   ['brachio', 0, 3],
   ['parasaur', 0, 2],
   ['parasaur', 5, 3],
@@ -145,7 +164,7 @@ const population: [species: DinoSpecies, paddock: number, count: number][] = [
 ];
 
 /** Those with no paddock, and where each keeps to: pteranodons round the heights, compys in two bands. */
-const roamers: [species: DinoSpecies, home: Point, count: number][] = [
+const roamers: HerdPlan['roamers'] = [
   ['ptero', { x: 10281, z: 5007 }, 1],
   ['ptero', { x: 9850, z: 4600 }, 1],
   ['ptero', { x: 10720, z: 5250 }, 1],
@@ -154,6 +173,13 @@ const roamers: [species: DinoSpecies, home: Point, count: number][] = [
   ['compy', { x: 9420, z: 5120 }, 5],
   ['mosa', { x: 9300, z: 4100 }, 1],
 ];
+
+/** Mesozoic Mountain's herd, on Angel Island. */
+export const parkHerd: HerdPlan = { name: 'dino', firstId: 0, population, roamers, wake: island };
+
+/** Every herd's name: a target or a grip by any of them is a dinosaur's. */
+const herdNames = new Set(['dino', 'baldhill']);
+export const isDinoRef = (on: string | undefined) => !!on && herdNames.has(on);
 
 const plantEaters: DinoSpecies[] = ['brachio', 'parasaur', 'trike', 'stego'];
 const predators: DinoSpecies[] = ['rex', 'raptor', 'ptero'];
@@ -183,12 +209,18 @@ export class Dinosaurs implements Herd {
   readonly packs = new Map<number, Pack>();
   private readonly rings: Point[][];
   private random: () => number = () => 0;
+  /** Who they are and where they live. */
+  readonly plan: HerdPlan;
+  /** What they're hit and held by, and their kind's name on the wire. */
+  readonly name: string;
 
   constructor(
-    private readonly park: MesozoicPark,
+    private readonly park: Pick<MesozoicPark, 'paddocks' | 'fences'>,
     readonly world: PhysicsWorld,
-    private readonly options: { seed: number },
+    private readonly options: { seed: number; plan?: HerdPlan },
   ) {
+    this.plan = options.plan ?? parkHerd;
+    this.name = this.plan.name;
     this.rings = park.fences.map((runs) => runs.map((r) => r.a));
     this.reset();
   }
@@ -206,7 +238,7 @@ export class Dinosaurs implements Herd {
       s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
       return s / 4294967296;
     };
-    let id = 0;
+    let id = this.plan.firstId;
     const add = (species: DinoSpecies, paddock: number, at: Point, extra: Partial<Dino> = {}) =>
       this.dinos.push({
         id: id++,
@@ -233,15 +265,22 @@ export class Dinosaurs implements Herd {
         struck: false,
         ...extra,
       });
-    for (const [species, paddock, count] of population)
+    for (const [species, paddock, count] of this.plan.population)
       for (let k = 0; k < (this.park.paddocks[paddock] ? count : 0); k++)
         add(species, paddock, this.spot(paddock, dinoRules.species[species].radius + 2), {
           young: species === 'brachio' && k === count - 1,
           pack: species === 'raptor' ? Math.floor(k / 3) : 0,
         });
-    for (const [species, home, count] of roamers)
+    for (const [species, home, count] of this.plan.roamers)
       for (let k = 0; k < count; k++) {
-        const at = species === 'compy' ? { x: home.x + (k - count / 2) * 2, z: home.z + ((k * 7) % 5) - 2 } : home;
+        // Compys in a band; others of a kind round their home, a few bodies apart.
+        const apart = (dinoRules.species[species].radius + 2) * 2.5;
+        const at =
+          species === 'compy'
+            ? { x: home.x + (k - count / 2) * 2, z: home.z + ((k * 7) % 5) - 2 }
+            : k
+              ? { x: home.x + Math.cos(k * 2.4) * apart, z: home.z + Math.sin(k * 2.4) * apart }
+              : home;
         add(species, -1, at, { home, ...(species === 'ptero' ? { state: 'fly' as const, y: world.ground(home.x, home.z, 1e4).y + 40 } : {}) });
       }
   }
@@ -276,7 +315,7 @@ export class Dinosaurs implements Herd {
 
   /** The T. rex and raptors out of their paddocks. */
   strays() {
-    return this.dinos.filter((d) => (d.species === 'rex' || d.species === 'raptor') && !pointInRing(this.rings[d.paddock], d.x, d.z));
+    return this.dinos.filter((d) => (d.species === 'rex' || d.species === 'raptor') && d.paddock >= 0 && !pointInRing(this.rings[d.paddock], d.x, d.z));
   }
 
   /**
@@ -424,7 +463,8 @@ export class Dinosaurs implements Herd {
 
   /** Off toward its own paddock, minding nobody on the way. */
   retire(d: Dino) {
-    const p = this.park.paddocks[d.paddock];
+    // One with no paddock (Bald Hill's), toward its home.
+    const p = this.park.paddocks[d.paddock] ?? d.home ?? { x: d.x, z: d.z };
     d.lured = { x: p.x, z: p.z };
     this.enter(d, 'walk', 600);
   }
@@ -452,7 +492,7 @@ export class Dinosaurs implements Herd {
     const home = d.home ?? this.park.paddocks[Math.max(0, d.paddock)];
     for (let tries = 0; tries < 20; tries++) {
       const a = this.rand() * Math.PI * 2,
-        r = this.rand() * dinoRules.roam;
+        r = this.rand() * (this.plan.roam ?? dinoRules.roam);
       const x = home.x + Math.cos(a) * r,
         z = home.z + Math.sin(a) * r;
       if (this.dry(x, z)) return { x, z };
@@ -548,7 +588,8 @@ export class Dinosaurs implements Herd {
   }
 
   step(dt: number, town: Town) {
-    if (!town.players.some((p) => Math.hypot(p.x - island.x, p.z - island.z) < island.radius + dinoRules.awake)) return;
+    const wake = this.plan.wake;
+    if (!town.players.some((p) => Math.hypot(p.x - wake.x, p.z - wake.z) < wake.radius + dinoRules.awake)) return;
     const threats = this.threats();
     this.settle(dt, town);
     for (const p of town.players) this.mercy.set(p.id, p.helpless ? predatorRules.mercy : Math.max(0, (this.mercy.get(p.id) ?? 0) - dt));
@@ -587,7 +628,7 @@ export class Dinosaurs implements Herd {
   private settle(dt: number, town: Town) {
     const [from, to] = predatorRules.ptero.first;
     for (const p of town.players) {
-      if (Math.hypot(p.x - island.x, p.z - island.z) > island.radius) continue;
+      if (Math.hypot(p.x - this.plan.wake.x, p.z - this.plan.wake.z) > this.plan.wake.radius) continue;
       const left = this.quiet.get(p.id);
       this.quiet.set(p.id, left === undefined ? from + this.rand() * (to - from) : left - dt);
     }
@@ -884,7 +925,7 @@ export class Dinosaurs implements Herd {
           y0: d.y + (lying ? 0 : y0),
           y1: d.y + (lying ? height * 0.35 : y1),
           radius: r,
-          ref: { on: 'dino', id: d.id },
+          ref: { on: this.name, id: d.id },
           hit: (damage: number, push: { x: number; z: number }, _point: V3, _melee: boolean, weapon?: HitWeapon) => this.hit(d, weapon === 'web' ? 60 : damage, push, weapon),
         });
     }

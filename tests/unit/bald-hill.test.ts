@@ -1,0 +1,224 @@
+// Bald Hill's wild dinosaurs (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs): a herd of
+// its own on the island in Phoenix Inlet, apart from the park's, and two off-roaders.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseMap, type MapJson } from '../../src/world/map';
+import { Forest } from '../../src/world/trees';
+import { Dinosaurs, isDinoRef, type Dino } from '../../src/gameplay/dinosaurs';
+import { baldHill, baldHillCars, baldHillDinos, baldHillHerd } from '../../src/gameplay/bald-hill';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { specs } from '../../src/gameplay/vehicles';
+import type { Town, TownPlayer } from '../../src/gameplay/town';
+import { dinoKind, townKinds } from '../../src/net/town-kinds';
+import { townSystems } from '../../src/gameplay/town-setup';
+import { otherPlayer } from './helpers';
+import { readTerrain } from './map-files';
+
+const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
+const bin = readTerrain();
+const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const dry = (x: number, z: number) => world.ground(x, z, 1e4).y > world.waterLevel + 0.3;
+
+/** Bald Hill island: the dry ground joined to its summit, on a 20 m grid. */
+const island = (() => {
+  const step = 20,
+    size = 140;
+  const ox = baldHill.x - (size / 2) * step,
+    oz = baldHill.z - (size / 2) * step;
+  const seen = new Uint8Array(size * size);
+  const start = [Math.round((-2840 - ox) / step), Math.round((-6780 - oz) / step)];
+  const queue = [start];
+  seen[start[1] * size + start[0]] = 1;
+  while (queue.length) {
+    const [i, j] = queue.pop()!;
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const a = i + di,
+        b = j + dj;
+      if (a < 0 || b < 0 || a >= size || b >= size || seen[b * size + a]) continue;
+      if (!dry(ox + a * step, oz + b * step)) continue;
+      seen[b * size + a] = 1;
+      queue.push([a, b]);
+    }
+  }
+  return (x: number, z: number) => {
+    const i = Math.round((x - ox) / step),
+      j = Math.round((z - oz) / step);
+    return i >= 0 && j >= 0 && i < size && j < size && seen[j * size + i] === 1;
+  };
+})();
+
+const count = (dinos: Dino[], species: string) => dinos.filter((d) => d.species === species).length;
+function townWith(players: TownPlayer[]): Town {
+  return { time: 0, world, players, vehicles: [] };
+}
+function run(herd: Dinosaurs, players: TownPlayer[], seconds: number, each?: () => void) {
+  const town = townWith(players);
+  for (let s = 0; s < seconds; s += 1 / 30) {
+    town.time += 1 / 30;
+    herd.step(1 / 30, town);
+    each?.();
+  }
+}
+/** Someone standing (or walking) on foot at (x, z), on the ground there. */
+function someone(id: string, x: number, z: number, speed = 0) {
+  const { player, log } = otherPlayer(id, x, z);
+  const y = world.ground(x, z, 1e4).y;
+  Object.assign(player, { y, speed, foot: { x, y, z } });
+  return { player, log };
+}
+
+describe("Bald Hill's wild dinosaurs", () => {
+  it('stands on the real map, its summit dry and high', () => {
+    expect(dry(-2840, -6780)).toBe(true);
+    expect(world.ground(-2840, -6780, 1e4).y).toBeGreaterThan(150);
+    expect(island(-2840, -6780)).toBe(true);
+    // Not joined to the mainland: Deer Park Landing, across the inlet, isn't on it.
+    expect(island(-4680, -7330)).toBe(false);
+  });
+
+  it('are two brachiosaurs, three parasaurolophuses, two triceratops, two stegosaurs, a pack of three raptors and a T. rex, all on the island', () => {
+    const herd = baldHillDinos(world)!;
+    expect(herd).toBeTruthy();
+    const { dinos } = herd;
+    expect([count(dinos, 'brachio'), count(dinos, 'parasaur'), count(dinos, 'trike'), count(dinos, 'stego'), count(dinos, 'raptor'), count(dinos, 'rex')]).toEqual([2, 3, 2, 2, 3, 1]);
+    expect(dinos).toHaveLength(13);
+    expect(new Set(dinos.filter((d) => d.species === 'raptor').map((d) => d.pack)).size).toBe(1);
+    for (const d of dinos) {
+      expect(island(d.x, d.z), `${d.species} ${d.id} at ${d.x}, ${d.z}`).toBe(true);
+      expect(d.paddock).toBe(-1);
+      expect(d.home).toBeTruthy();
+    }
+    // Each kind's home its own, well apart from the others'.
+    const homes = baldHillHerd.roamers.map(([, home]) => home);
+    for (let i = 0; i < homes.length; i++) for (let j = i + 1; j < homes.length; j++) expect(dist(homes[i], homes[j])).toBeGreaterThan(120);
+    // The T. rex keeps to the summit.
+    expect(dist(dinos.find((d) => d.species === 'rex')!.home!, { x: -2840, z: -6780 })).toBeLessThan(80);
+  });
+
+  it('keeps ids and a name apart from the park’s', () => {
+    const herd = baldHillDinos(world)!;
+    const park = new Dinosaurs(world.mesozoic!, world, { seed: 45 });
+    const parkIds = new Set(park.dinos.map((d) => d.id));
+    for (const d of herd.dinos) expect(parkIds.has(d.id)).toBe(false);
+    expect(herd.name).toBe('baldhill');
+    expect(park.name).toBe('dino');
+    const brachio = herd.dinos.find((d) => d.species === 'brachio')!;
+    const [target] = herd.targets(brachio.x, brachio.z, 5);
+    expect(target.ref).toEqual({ on: 'baldhill', id: brachio.id });
+    expect(isDinoRef('baldhill') && isDinoRef('dino')).toBe(true);
+    expect(isDinoRef('monster')).toBe(false);
+  });
+
+  it('leaves the park’s herd as it was: none of it on Bald Hill', () => {
+    const park = new Dinosaurs(world.mesozoic!, world, { seed: 45 });
+    expect(park.dinos).toHaveLength(34);
+    expect(park.dinos.every((d) => d.id < 1000)).toBe(true);
+    expect(park.dinos.some((d) => dist(d, baldHill) < baldHill.radius + 2000)).toBe(false);
+  });
+
+  it('keeps still with nobody within 600 m of the island', () => {
+    const herd = baldHillDinos(world)!;
+    const before = herd.dinos.map((d) => [d.x, d.z]);
+    const { player } = someone('far', baldHill.x + baldHill.radius + 700, baldHill.z);
+    run(herd, [player], 20);
+    herd.dinos.forEach((d, i) => expect([d.x, d.z]).toEqual(before[i]));
+  });
+
+  it('wander with someone on the island, but never off it or far from home', () => {
+    const herd = baldHillDinos(world)!;
+    // Standing still by the houses at the north end, out of everyone's notice.
+    const { player } = someone('sam', baldHillCars[1].x, baldHillCars[1].z);
+    const start = herd.dinos.map((d) => ({ x: d.x, z: d.z }));
+    let worst = 0;
+    run(herd, [player], 300, () => {
+      for (const d of herd.dinos) {
+        expect(dry(d.x, d.z), `${d.species} ${d.id} at ${d.x}, ${d.z}`).toBe(true);
+        worst = Math.max(worst, dist(d, d.home!));
+      }
+    });
+    expect(worst).toBeLessThan(150);
+    // They did move about.
+    expect(herd.dinos.filter((d, i) => dist(d, start[i]) > 5).length).toBeGreaterThan(6);
+  });
+
+  it('has the T. rex come after someone walking near the summit, and grab them by its own name', () => {
+    const herd = baldHillDinos(world)!;
+    const rex = herd.dinos.find((d) => d.species === 'rex')!;
+    for (const d of herd.dinos) if (d !== rex) Object.assign(d, { state: 'asleep', timer: 1e9 });
+    const { player, log } = someone('pat', rex.x + 25, rex.z, 1.4);
+    let hunted = false;
+    run(herd, [player], 20, () => {
+      // Walking on the spot, so it keeps noticing them.
+      Object.assign(player, { y: world.ground(player.x, player.z, 1e4).y });
+      if (rex.state === 'hunt' && rex.prey === 'pat') hunted = true;
+    });
+    expect(hunted).toBe(true);
+    expect(log.some((l) => l === `grab baldhill ${rex.id}`)).toBe(true);
+  });
+
+  it('lets someone feed a brachiosaurus, and puts any of them to sleep', () => {
+    const herd = baldHillDinos(world)!;
+    const brachio = herd.dinos.find((d) => d.species === 'brachio')!;
+    const by = { x: brachio.x + 8, z: brachio.z };
+    expect(herd.feedable(by.x, by.z)?.id).toBe(brachio.id);
+    expect(herd.feed(brachio.id, by)).toBe(true);
+    expect(brachio.state).toBe('eat');
+    const trike = herd.dinos.find((d) => d.species === 'trike')!;
+    herd.hit(trike, 10_000, { x: 1, z: 0 }, 'rifle');
+    expect(trike.state).toBe('asleep');
+  });
+
+  it('has two off-roaders on the island: on dry, level ground off any road, one on the west shore and one by the north-east end’s houses', () => {
+    const layout = millValleyLayout(world, new Forest(world));
+    const cars = layout.vehicles.filter((v) => v.id.startsWith('bald-hill-'));
+    expect(cars).toHaveLength(2);
+    for (const v of cars) {
+      expect(specs[v.model].kind).toBe('car');
+      expect(v.model).toBe('offroad');
+      expect(island(v.x, v.z), v.id).toBe(true);
+      expect(world.roadAt(v.x, v.z), v.id).toBeFalsy();
+      const y = world.ground(v.x, v.z, 1e4).y;
+      for (const [dx, dz] of [
+        [-2, -2],
+        [2, -2],
+        [2, 2],
+        [-2, 2],
+      ])
+        expect(Math.abs(world.ground(v.x + dx, v.z + dz, 1e4).y - y), v.id).toBeLessThan(0.35);
+    }
+    const [west, north] = baldHillCars;
+    expect(cars.some((v) => dist(v, west) < 40)).toBe(true);
+    expect(cars.some((v) => dist(v, north) < 40)).toBe(true);
+    // The west shore's faces the water toward Deer Park Landing, its houses' are by the houses.
+    expect(west.x).toBeLessThan(baldHill.x - 400);
+    expect(world.buildings.some((b) => b.ring.some((p) => dist(p, north) < 120))).toBe(true);
+    // Bald Hill is no fast-travel place.
+    expect(layout.places.some((p) => dist(p.place, baldHill) < baldHill.radius && island(p.place.x, p.place.z))).toBe(false);
+  });
+});
+
+describe("Bald Hill's herd, shared", () => {
+  it('is a kind of its own, baldhill, apart from the park’s dinos, that packs, mirrors and grips its own', () => {
+    const systems = townSystems(world, { cars: 0, people: 0, benches: [], night: () => false });
+    expect(systems.baldHill).toBeTruthy();
+    const kinds = townKinds(systems);
+    expect(kinds.dinos!.on).toEqual(['dino']);
+    expect(kinds.baldhill!.name).toBe('baldhill');
+    expect(kinds.baldhill!.on).toEqual(['baldhill']);
+    const packed = kinds.baldhill!.pack(() => true) as { i: number }[];
+    expect(packed.map((n) => n.i).sort()).toEqual(systems.baldHill!.dinos.map((d) => d.id).sort());
+    const rex = systems.baldHill!.dinos.find((d) => d.species === 'rex')!;
+    expect(kinds.baldhill!.grip?.(rex.id)).toBeTruthy();
+    // A device's copy takes on the server's.
+    const device = baldHillDinos(world)!;
+    device.dinos.length = 0;
+    dinoKind(device).mirror(packed as never, { dt: 0, time: 0, clock: 0, boom: () => {} });
+    expect(device.dinos.map((d) => d.id).sort()).toEqual(packed.map((n) => n.i).sort());
+  });
+});

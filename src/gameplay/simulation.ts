@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { island } from '../world/mesozoic';
-import type { Dinosaurs } from './dinosaurs';
+import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
@@ -616,6 +616,12 @@ export class Simulation {
   private gripLost = 0;
   /** Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), and its shelters. */
   dinos?: Dinosaurs;
+  /** Bald Hill's wild dinosaurs, a herd of their own (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs). */
+  baldHill?: Dinosaurs;
+  /** Every herd there is: the park's and Bald Hill's. */
+  private herds(): Dinosaurs[] {
+    return [this.dinos, this.baldHill].filter((h): h is Dinosaurs => !!h);
+  }
   sheltersAt?: { huts: { x: number; z: number; yaw: number }[]; watchtowers: { x: number; z: number; yaw: number }[] };
   /** Hiding in ranger hut or up watchtower number `i`, and the last hut you hid in. */
   shelter: { kind: 'hut' | 'tower'; i: number } | null = null;
@@ -1484,7 +1490,7 @@ export class Simulation {
     if (horse) return { kind: 'mount', horse };
     const target = this.nearby();
     if (target) return { kind: 'target', id: target };
-    return this.dinos?.feedable(w.x, w.z) ? { kind: 'feed' } : null;
+    return this.herds().some((h) => h.feedable(w.x, w.z)) ? { kind: 'feed' } : null;
   }
 
   talkTarget() {
@@ -3928,7 +3934,7 @@ export class Simulation {
       ...(this.wildlife?.targets?.(x, z, range) ?? []),
       ...(this.horses?.targets(x, z, range) ?? []),
       ...(this.monsters?.targets(x, z, range) ?? []),
-      ...(this.dinos?.targets(x, z, range) ?? []),
+      ...this.herds().flatMap((h) => h.targets(x, z, range)),
       ...(this.sealife?.targets?.(x, z, range) ?? []),
       ...(this.police?.targets(x, z, range) ?? []),
       ...this.rivalTargets(x, z, range),
@@ -4408,7 +4414,7 @@ export class Simulation {
         const hit = this.raycast(from, d, w.range);
         // Monster weaknesses treat machine-gun bullets like the pistol's, as the car's guns.
         const gunship = c.id === 'park-apache';
-        if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, gunship && hit.target.ref?.on === 'dino' ? 'gunship' : 'pistol');
+        if (hit?.target) hit.target.hit(w.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, gunship && isDinoRef(hit.target.ref?.on) ? 'gunship' : 'pistol');
         this.shots.push({ weapon: t.weapon, from, to: hit ? hit.point : from.addScaled(d, w.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
         // The chain gun's rounds burst where they land.
         if (hit && 'burst' in w) this.blast(hit.point, w.burst, { gunship });
@@ -4795,7 +4801,7 @@ export class Simulation {
     o: { source?: VehicleEntry; spare?: boolean; remote?: boolean; rocket?: boolean; shell?: boolean; dust?: boolean; gunship?: boolean; weapon?: HitWeapon; police?: boolean } = {},
   ) {
     let targets = this.targetsNear(point.x, point.z, power.radius + 8, false, o.police);
-    if (o.gunship) targets = targets.map((t) => (t.ref?.on === 'dino' ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
+    if (o.gunship) targets = targets.map((t) => (isDinoRef(t.ref?.on) ? { ...t, hit: (damage, push, at, melee) => t.hit(damage, push, at, melee, 'gunship') } : t));
     blastTargets(targets, point, power, o.remote ? (t) => Boolean(t.ref) : undefined, o.weapon ?? (o.rocket ? 'rpg' : 'shotgun'));
     // Other players' police it caught: their devices take the blast, and it's attacking the police.
     if (!o.remote && !o.police && this.escorts?.blast(point, power)) this.offense('police');
@@ -5175,19 +5181,21 @@ export class Simulation {
 
   /** A companion's tranquilizer dart into dinosaur `id`, here and on the server (specs/45-mesozoic-mountain.md#the-people). */
   dart(id: number, damage: number, push: { x: number; z: number }) {
-    const d = this.dinos?.dinos.find((q) => q.id === id);
-    if (!d) return;
-    this.dinos!.hit(d, damage, push, 'pistol');
-    this.shared?.hit({ on: 'dino', id }, damage, push, new V3(d.x, d.y + 1, d.z), false, 'pistol');
+    const herd = this.herds().find((h) => h.dinos.some((q) => q.id === id));
+    const d = herd?.dinos.find((q) => q.id === id);
+    if (!herd || !d) return;
+    herd.hit(d, damage, push, 'pistol');
+    this.shared?.hit({ on: herd.name, id }, damage, push, new V3(d.x, d.y + 1, d.z), false, 'pistol');
   }
 
   /** E by a brachiosaurus: feed it, here or on the server. */
   private feedDinosaur() {
     const w = this.walker;
-    const d = this.dinos?.feedable(w.x, w.z);
-    if (!d) return;
-    if (this.shared) this.shared.use?.({ on: 'dino', id: d.id });
-    else if (!this.dinos!.feed(d.id, w)) return;
+    const herd = this.herds().find((h) => h.feedable(w.x, w.z));
+    const d = herd?.feedable(w.x, w.z);
+    if (!herd || !d) return;
+    if (this.shared) this.shared.use?.({ on: herd.name, id: d.id });
+    else if (!herd.feed(d.id, w)) return;
     this.message('You hold out a leafy branch…', 2.5);
     this.onFed?.();
   }
@@ -5406,7 +5414,7 @@ export class Simulation {
       this.npcs?.step(dt, town);
       this.wildlife?.step(dt, town);
       this.monsters?.step(dt, town);
-      this.dinos?.step(dt, town);
+      for (const h of this.herds()) h.step(dt, town);
     }
     for (const shot of this.shots.slice(shotsBefore)) this.horses?.alarm(shot.from.x, shot.from.z);
     // In the shared town, the server's herd and sea life are mirrored instead.
@@ -5853,7 +5861,7 @@ export class Simulation {
       const boxes = [
         ...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []),
         ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? []),
-        ...(this.dinos?.obstacles(b.position.x, b.position.z, 12) ?? []),
+        ...this.herds().flatMap((h) => h.obstacles(b.position.x, b.position.z, 12)),
         ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
@@ -6039,7 +6047,7 @@ export class Simulation {
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
     if (this.horses) out.push(...this.horses.bodies(x, z));
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
-    if (this.dinos) for (const o of this.dinos.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
+    for (const h of this.herds()) for (const o of h.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     return out;
   }

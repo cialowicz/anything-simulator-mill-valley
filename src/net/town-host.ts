@@ -409,6 +409,7 @@ export class TownHost {
           s.traffic.alarm(e.x, e.z, e.r);
           // A horn or a shot scares off the island's small hunters.
           s.dinos?.scare(e.x, e.z);
+          s.baldHill?.scare(e.x, e.z);
           s.horses?.alarm(e.x, e.z);
         }
         return;
