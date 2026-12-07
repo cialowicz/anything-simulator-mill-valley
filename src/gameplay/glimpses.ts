@@ -1,17 +1,17 @@
 // The T. rex glimpsed in the island storm's lightning (specs/45-mesozoic-mountain.md#glimpses):
-// rare, far off to one side and there for one flash, so it never seems to keep pace with you.
+// rare, out in the mist to one side and there for one flash, so it never seems to keep pace with you.
 import type { Point } from '../world/map';
 
 export const glimpseRules = {
   /** Glimpses in a storm, and seconds at least between them. */
   most: 3,
   gap: 45,
-  /** How far off, m, and how far to one side of the view, radians. */
-  near: 100,
-  far: 170,
+  /** How far off, m, out in the storm's mist but not lost in it, and how far to one side of the view, radians. */
+  near: 60,
+  far: 100,
   side: [0.3, 0.6] as [number, number],
   /** Not drawn within this of you; not stood within these of a road, or of the real T. rex, m. */
-  hide: 80,
+  hide: 40,
   road: 15,
   rex: 200,
 };

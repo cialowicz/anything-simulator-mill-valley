@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Storm, stormRules } from '../../src/gameplay/storm';
+import { boltBeside, Storm, stormRules, type Strike } from '../../src/gameplay/storm';
 import { Weather } from '../../src/gameplay/weather';
 
 const run = (storm: Storm, on: boolean, seconds: number, each?: (r: ReturnType<Storm['update']>) => void) => {
@@ -62,40 +62,95 @@ describe('the storm', () => {
   });
 });
 
-describe('the weather turning on the tour', () => {
-  const gather = (storm: Storm, level: number, seconds: number) => {
+describe('the weather turning on the tour (specs/45-mesozoic-mountain.md#how-fierce)', () => {
+  /** Holds the storm at `level` for `seconds`: its strikes, thunder and brightest flash. */
+  const hold = (storm: Storm, level: number, seconds: number) => {
     const thunder: number[] = [];
-    let strikes = 0;
+    const strikes: Strike[] = [];
+    let brightest = 0;
     for (let t = 0; t < seconds; t += 1 / 30) {
       const r = storm.update(1 / 30, level);
       thunder.push(...r.thunder);
-      if (r.strike) strikes++;
+      if (r.strike) strikes.push(r.strike);
+      brightest = Math.max(brightest, storm.flash);
     }
-    return { thunder, strikes };
+    return { thunder, strikes, brightest };
   };
 
-  it('gathers without lightning or grounding, thunder rumbling far off', () => {
+  it('flickers faint and far as the tour sets off, then nearer, brighter and more often at each stop, never grounding', () => {
     const storm = new Storm();
-    const first = gather(storm, stormRules.gather[0], 60);
-    expect(storm.strength).toBeCloseTo(stormRules.gather[0], 5);
-    const second = gather(storm, stormRules.gather[1], 60);
-    expect(storm.strength).toBeCloseTo(stormRules.gather[1], 5);
+    hold(storm, stormRules.gather[0], 10);
+    const setOff = hold(storm, stormRules.gather[0], 300);
+    hold(storm, stormRules.gather[1], 10);
+    const first = hold(storm, stormRules.gather[1], 300);
+    hold(storm, stormRules.gather[2], 10);
+    const second = hold(storm, stormRules.gather[2], 300);
+    expect(storm.strength).toBeCloseTo(stormRules.gather[2], 5);
     expect(storm.strength).toBeLessThan(stormRules.grounds);
-    expect(first.strikes + second.strikes).toBe(0);
-    expect(second.thunder.length).toBeGreaterThanOrEqual(2);
-    for (const d of second.thunder) expect(d).toBeGreaterThanOrEqual(1200);
-    gather(storm, 0, stormRules.rollOut);
+    // Each step brings more lightning, nearer and brighter.
+    expect(setOff.strikes.length).toBeGreaterThanOrEqual(6);
+    expect(first.strikes.length).toBeGreaterThan(setOff.strikes.length * 1.4);
+    expect(second.strikes.length).toBeGreaterThan(first.strikes.length * 1.2);
+    const nearest = (h: typeof setOff) => Math.min(...h.strikes.map((s) => s.distance));
+    expect(nearest(setOff)).toBeGreaterThanOrEqual(3000);
+    expect(nearest(first)).toBeLessThan(nearest(setOff));
+    expect(nearest(second)).toBeLessThan(nearest(first));
+    expect(nearest(second)).toBeGreaterThanOrEqual(1200);
+    expect(setOff.brightest).toBeLessThanOrEqual(0.25);
+    expect(first.brightest).toBeGreaterThan(setOff.brightest);
+    expect(second.brightest).toBeGreaterThan(first.brightest);
+    expect(second.brightest).toBeLessThan(1);
+    // None of it is the full lightning that shows a glimpse; every strike is heard.
+    for (const h of [setOff, first, second]) {
+      for (const s of h.strikes) expect(s.glow).toBeLessThan(1);
+      expect(h.thunder.length).toBeGreaterThanOrEqual(h.strikes.length - 2);
+    }
+    hold(storm, 0, stormRules.rollOut);
     expect(storm.strength).toBe(0);
+  });
+
+  it('strikes most often at its height', () => {
+    const count = (level: number) => {
+      const storm = new Storm();
+      hold(storm, level, stormRules.rollIn);
+      return hold(storm, level, 300).strikes;
+    };
+    const broken = count(0.85),
+      height = count(1);
+    expect(height.length).toBeGreaterThan(broken.length * 1.3);
+    for (const s of [...broken, ...height]) expect(s.glow).toBe(1);
+    expect(Math.max(...height.map((s) => s.distance))).toBeLessThanOrEqual(1200 + 1e-6);
+  });
+
+  it('breaks with a bolt beside the third stop: a full flash now, and its crack at once', () => {
+    const storm = new Storm();
+    hold(storm, stormRules.gather[2], 30);
+    const stop = { x: 400, z: 100 };
+    const at = boltBeside(stop, { x: 0, z: 0 });
+    expect(Math.hypot(at.x - stop.x, at.z - stop.z)).toBeCloseTo(stormRules.bolt, 5);
+    // On the far side from the middle.
+    expect(Math.hypot(at.x, at.z)).toBeGreaterThan(Math.hypot(stop.x, stop.z));
+    const eye = { now: 100, x: stop.x, z: stop.z };
+    const strike = storm.bolt(at, eye);
+    expect(strike.distance).toBeCloseTo(stormRules.bolt, 5);
+    expect(strike.glow).toBe(1);
+    const heard: number[] = [];
+    for (let i = 1; i <= 6; i++) {
+      heard.push(...storm.update(1 / 30, 0.85, stormRules.rollOut, { ...eye, now: eye.now + i / 30 }).thunder);
+      if (i === 1) expect(storm.flash).toBe(1);
+    }
+    // Thunder within a fifth of a second.
+    expect(heard).toContain(strike.distance);
   });
 
   it('darkens before it rains much', () => {
     const weather = new Weather(31);
     weather.setting = 'clear';
-    weather.storm = stormRules.gather[0];
+    weather.storm = stormRules.gather[1];
     weather.update(1);
     expect(weather.haze).toBeGreaterThan(0.2);
     expect(weather.rain).toBe(0);
-    weather.storm = stormRules.gather[1];
+    weather.storm = stormRules.gather[2];
     weather.update(1);
     expect(weather.rain).toBeGreaterThan(0);
     expect(weather.rain).toBeLessThan(0.3);
@@ -172,6 +227,6 @@ describe('one storm for everyone (docs/object-model-design.md)', () => {
     expect(far.thunder.length).toBeGreaterThan(10);
     // The same strikes, heard at different distances and moments.
     expect(far.thunder.map((t) => t.distance)).not.toEqual(near.thunder.map((t) => t.distance));
-    for (const t of far.thunder.slice(0, 5)) expect(t.distance).toBeGreaterThanOrEqual(stormRules.distance[0]);
+    for (const t of far.thunder.slice(0, 5)) expect(t.distance).toBeGreaterThanOrEqual(stormRules.near);
   });
 });

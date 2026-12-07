@@ -173,7 +173,7 @@ The island story is a night tour. Whatever the [Time of day](12-day-and-night.md
 
 - **Nightfall:** starting the story, the sky wheels round to 10:30 pm over about 10 seconds. If it's already deep night (9 pm to 4:30 am), the hour you have is kept. It holds there; the clock in the location panel shows it.
 - **A bright moon:** moonlight and ambient light are lifted a little, so dinosaurs can be made out, and the gathering storm doesn't darken the night further.
-- **Storm mist:** the morning [marine layer](12-day-and-night.md#marine-layer) stays away, but a mist comes in with the storm, on every graphics setting, Ultra included: a little as the weather turns on the tour, thick (0.8 of a marine layer) once the storm breaks. Far hills fade into it, and a lightning flash lights it from within, so a [glimpse](#glimpses) of a T. rex shows dark against it. It thins with the storm at dawn.
+- **Storm mist:** the morning [marine layer](12-day-and-night.md#marine-layer) stays away, but a mist comes in with the storm, over the whole map. How far you see in it is the story's own, the same on every graphics setting and whatever the weather's haze. It closes in as the storm [grows](#how-fierce): about 2 km as the tour starts, 700 m after the second stop, 260 m once the storm breaks and **150 m at its height** (the generator), so headlights and lightning matter. Far hills fade into it, and a lightning flash lights it from within, so a [glimpse](#glimpses) of a T. rex shows dark against it. It thins with the storm at dawn.
 - **Dawn:** when the story is finished, the storm clears slowly (70 seconds) and the sun comes up over about a minute, into a clear morning. On **Cycle** the day carries on from there. A **Night** setting just stays night. Other pinned times are restored.
 - **Quitting** the story brings the usual time back within a few seconds.
 - **Together:** everyone in the game sees the same night, including someone who joins partway through. When the danger is over the server sets the shared clock to morning, so everyone sees the same sunrise.
@@ -194,23 +194,50 @@ While the power is out, a red lamp blinks over the fuel can, and then over the g
 
 The story's first step is a tour in your own vehicle: **Triceratops Flats**, then **Brachiosaur Valley**, then **Stegosaur Ridge**. As you come within 400 m of a stop, its herd wanders over to the road side, so there's something to see. On the way out of the landing you pass Parasaur Hollow, then two empty exhibits.
 
-**The weather turns** as you go: after the first stop the sky darkens, the wind picks up and thunder rumbles far off; after the second it's heavy and dim, with spots of rain. It doesn't ground anything yet. The [storm](#the-storm) breaks at the third stop.
+**The weather turns** as you go, a little more at each stop ([how fierce](#how-fierce)). As the tour sets off, faint lightning flickers now and then far out over the bay, its thunder a low rumble long after. After the first stop the sky darkens, the wind picks up and the flashes come more often; after the second it's heavy and dim, with spots of rain, and the lightning is nearer, brighter and more frequent, its thunder louder. It doesn't ground anything yet. The [storm](#the-storm) breaks at the third stop: lightning strikes right by Stegosaur Ridge, and the power fails with it.
 
 ## The storm
 
 - The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a [glimpse](#glimpses) of a T. rex.
+- **It breaks with a strike:** as the storm breaks, a bolt hits beside the third tour stop (about 40 m off the road, on the far side from the park's middle): a full flash and a crack of thunder at once, and the lamps stutter and go dark.
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
 - It clears within 20 seconds if you quit the story, and over 70 seconds at [dawn](#night-and-dawn); then the Weather setting applies again. Superheroes' own powers still work.
-- **One storm for everyone.** Its strikes come at moments and places set by the shared clock: one in each 9 seconds, within its first 5 (so 4–14 s apart), up to 1.8 km from the island's middle. Every player sees each flash at the same moment and hears its thunder after their own distance from the strike, at the speed of sound. The far-off rumbles as it gathers come at the same moments for everyone too. A glimpse is placed off to one side of where you look, so it's yours, but it's chosen by the strike: players side by side looking the same way see the same shape.
+- **One storm for everyone.** Its strikes come at moments and places set by the shared clock, as often and as far off as [how fierce](#how-fierce) it is. Every player sees each flash at the same moment and hears its thunder after their own distance from the strike, at the speed of sound. The strike that breaks it comes as everyone sees the storm break. A glimpse is placed off to one side of where you look, so it's yours, but it's chosen by the strike: players side by side looking the same way see the same shape.
+
+### How fierce
+
+The story sets how fierce the storm is, and it works up to that over a few seconds (a full storm in 30). Lightning comes in four kinds by how fierce it is; each kind's flashes are one in each so many seconds, within the first few of them, chosen by the shared clock:
+
+| Fierceness | Lightning | Flash |
+| --- | --- | --- |
+| Under 0.12 | None | |
+| 0.12 and up | One in each 32 s (within 10), 3–4.5 km off | Faint (0.15) |
+| 0.3 and up | One in each 18 s (within 7), 2–3.5 km off | Dim (0.3) |
+| 0.4 and up | One in each 12 s (within 5), 1.2–2.5 km off | Under half (0.45) |
+| 0.6 and up | One in each 9 s (within 5), 80 m–1.8 km off | Full |
+| 0.95 and up | One in each 6 s (within 4), 80 m–1.2 km off | Full |
+
+| Step | Fierceness |
+| --- | --- |
+| The tour, setting off | 0.15 |
+| After the first stop | 0.3 |
+| After the second | 0.45 |
+| The crossing | 0.85 |
+| The generator | 1 |
+| The round-up | 0.85 |
+| The radio | 0.75 |
+| Camp Reynolds | 0.65 |
+
+Only full flashes show a [glimpse](#glimpses). A far flash lights up the sky and mist, but hardly the land around you (that by the cube of its brightness). Thunder from far strikes is a low rumble; a near one cracks first.
 
 ### Glimpses
 
 A T. rex silhouette, there for one flash and gone. It's a rare scare, never a thing you can catch out:
 
 - At most **3 in a storm**, at least 45 seconds apart.
-- **Far off** (100–170 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
-- It lasts **one flash** and doesn't come back to the same spot. Drive within 80 m and it isn't drawn.
+- **Out in the mist** (60–100 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
+- It lasts **one flash** and doesn't come back to the same spot. Drive within 40 m and it isn't drawn.
 - None while the real T. rex is within 200 m, or is [chasing you](#the-chase).
 
 ### The chase
@@ -302,8 +329,8 @@ Built in order, each with its checks; playtested together at the end.
 | Plant eaters (`dinosaurs.test.ts`) | Thirteen in all, each in its own paddock, standing on the ground. After ten minutes of game time with a player at the fence, every one is still inside its paddock, and they have moved. With nobody near the island they rest. |
 | Temper (`dinosaurs.test.ts`) | A triceratops warns, then charges a player within 18 m, who is hurt and thrown; a car it hits is damaged. A stegosaurus swings at a player behind it, not in front. A brachiosaurus lowers its head to be fed. A predator nearby makes the parasaurolophus honk. |
 | The people (`park-banter.test.ts`, `park-company.test.ts`) | Lines play one at a time, urgent ones cutting in, only from those there; each moment of the tour and story says its own once. Companions follow and ride; the officer shoots only predators after you within reach, not into pens. |
-| Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the storm's mist comes and goes with the storm, the same on every graphics setting and thinning high up; the server sets the shared clock to morning when the story ends on Cycle. |
-| The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm gathers after the first and second without lightning or grounding, with thunder far off, and breaks at the third. |
+| Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the storm's mist closes in step by step with how fierce the storm is (150 m at its height), the same on every graphics setting from the tour's start and thinning high up; the server sets the shared clock to morning when the story ends on Cycle. |
+| The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm grows as the tour sets off and after the first and second stops, its lightning faint and far at first, then nearer, brighter and more often, never grounding anything; it breaks at the third with a strike beside it, and is fiercest at the generator. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
@@ -311,14 +338,14 @@ Built in order, each with its checks; playtested together at the end.
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
 | Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors spread into a half ring, stare and creep up on someone still, run down someone running with flankers cutting ahead, call to each other, strike one at a time from out of view, warn first, and never strike someone down or just up (`raptor-pack.test.ts`). A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
-| Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, far off to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
+| Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, out in the mist to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
 | The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out; then walks off to its paddock. |
-| The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
+| The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; each kind of lightning comes as often, as far off and as bright as its table says; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
 | Directions (`blackout.test.ts`, `navigation.test.ts`) | Before the story the objective points at the ranger post; each step's objective is named for its place. Arrows lie along a route every 15 m, starting 7.5 m in, each pointing along its stretch, and the shown ones run from just behind you to 160 m ahead. On the real map, every step is reachable by car from the one before. |
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; left waiting far behind, they don't come along in a car taken elsewhere (nor count as aboard); it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, the mist closing in to 150 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |

@@ -24,10 +24,24 @@ export const nightRules = {
   /** Seconds the fair morning lasts after the sun is up, easing back to the weather. */
   fairFor: 120,
   /**
-   * The storm's mist in full storm, whatever the graphics setting: fog start and end, m; above the
-   * ground it thins out between these heights, m; and at night its moonlit gray, this much over the dark.
+   * The storm's mist, whatever the graphics setting (specs/45-mesozoic-mountain.md#night-and-dawn):
+   * where the fog ends (m) as the storm grows fiercer, `ends` [fierceness, m], from the clear
+   * view at none, closing in evenly between; it starts this share of the way to its end. Above
+   * the ground it thins out between these heights, m; and at night it's a moonlit gray, this
+   * much over the dark.
    */
-  mist: { start: 20, end: 450, above: [250, 450] as [number, number], color: [0.2, 0.22, 0.26] as [number, number, number], tint: 0.65 },
+  mist: {
+    ends: [
+      [0.15, 2000],
+      [0.45, 700],
+      [0.85, 260],
+      [1, 150],
+    ] as [number, number][],
+    start: 0.06,
+    above: [250, 450] as [number, number],
+    color: [0.2, 0.22, 0.26] as [number, number, number],
+    tint: 0.65,
+  },
 };
 
 /**
@@ -35,10 +49,24 @@ export const nightRules = {
  * and goes with the storm, and thins out high above the ground (`altitude`, m).
  */
 export function stormMist(strength: number, altitude: number, clear: { start: number; end: number }) {
-  const { start, end, above } = nightRules.mist;
+  const { ends, start, above } = nightRules.mist;
   const t = Math.max(0, Math.min(1, (altitude - above[0]) / (above[1] - above[0])));
   const k = Math.max(0, Math.min(1, strength)) * (1 - t * t * (3 - 2 * t));
-  return { start: Math.min(clear.start, clear.start + (start - clear.start) * k), end: Math.min(clear.end, clear.end + (end - clear.end) * k) };
+  if (k <= 0) return { ...clear };
+  // Under the first step it comes in from the clear view; past it, it closes in by even ratios, the
+  // same distance whatever the graphics setting's own haze.
+  const [first, far] = ends[0];
+  let end: number;
+  if (k <= first) end = clear.end + (far - clear.end) * (k / first);
+  else {
+    const i = ends.findIndex(([s]) => s >= k);
+    const [s0, e0] = ends[i - 1],
+      [s1, e1] = ends[i];
+    end = e0 * Math.pow(e1 / e0, (k - s0) / (s1 - s0));
+  }
+  // Its near edge comes in with it.
+  const near = Math.min(clear.start, end * start);
+  return { start: clear.start + (near - clear.start) * Math.min(1, k / first), end };
 }
 
 /** The story's stages that are night. */
