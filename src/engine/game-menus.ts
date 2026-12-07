@@ -33,7 +33,7 @@ import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
 import { fillTravelMenus } from './travel-menu';
-import { LatestBuild } from './startup';
+import { BuildProgress, LatestBuild } from './startup';
 import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
@@ -121,16 +121,41 @@ export function installMenus(setting: MenusSetting) {
     status.classList.toggle('building', held);
     status.textContent = held ? 'Building the town…' : 'Ready to play';
   };
+  let busy: HTMLElement | null = null;
+  /**
+   * The bar along the foot of the button that started a trip, `fraction` full, so it's clear the
+   * town is being built there (specs/13-navigation.md#jumping); null takes it off.
+   */
+  const showProgress = (on: HTMLElement | null, fraction = 0) => {
+    if (busy && busy !== on) {
+      busy.classList.remove('travelling');
+      busy.removeAttribute('aria-busy');
+      busy.style.removeProperty('--progress');
+    }
+    busy = on;
+    if (!on) return;
+    on.classList.add('travelling');
+    on.setAttribute('aria-busy', 'true');
+    on.style.setProperty('--progress', String(Math.round(fraction * 1000) / 1000));
+  };
   /**
    * On foot to a place, then the town built around it a few chunks at a time with Play held, so
    * what building throws away is collected as it goes (specs/35-graphics.md#memory): true once
    * it's built, false where fast travel isn't allowed or another place was picked meanwhile.
    */
-  const goTo = async (place: Place) => {
+  const goTo = async (place: Place, from: HTMLElement = play) => {
     if (!game.travel(place)) return false;
     const at = new Vec3(place.x, 0, place.z);
     holdPlay(true);
-    if (!(await building.run(() => scenery.primeStep(at)))) return false;
+    const progress = new BuildProgress();
+    showProgress(from);
+    const built = await building.run(() => {
+      const work = scenery.primeStep(at);
+      showProgress(from, progress.step(work, scenery.left));
+      return work;
+    });
+    if (!built) return false;
+    showProgress(null);
     holdPlay(false);
     if (game.npcs) traffic.spawnAll(game.active, 25, 700);
     wildlife.spawnAll(game.active);
@@ -168,10 +193,10 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
   // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
+  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row, button) => {
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;
-    void goTo(to).then((arrived) => {
+    void goTo(to, button).then((arrived) => {
       if (!arrived) return;
       if (row.vehicle) game.bringHome(row.vehicle);
       play.click();
@@ -181,9 +206,9 @@ export function installMenus(setting: MenusSetting) {
   fillTravelMenus(
     layout.places,
     (layout.marinas ?? []).map((m) => m.name),
-    (i) => {
+    (i, button) => {
       if (!mayLeave()) return;
-      void goTo(layout.places[i].place).then((arrived) => arrived && play.click());
+      void goTo(layout.places[i].place, button).then((arrived) => arrived && play.click());
     },
   );
   // Where you start, picked in the start menu (and remembered): you go there at once, so the

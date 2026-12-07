@@ -489,12 +489,28 @@ test('fast travel builds the town where you go in steps, with Resume held until 
     const status = document.getElementById('startup-status')!;
     const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${getComputedStyle(status).display === 'none' ? '' : status.textContent}`.trim());
     new MutationObserver(note).observe(play, { attributes: true, attributeFilter: ['disabled'] });
+    // The place's button: busy, with its bar's fill, each time either changes.
+    const fills: string[] = [];
+    (window as unknown as { fills: string[] }).fills = fills;
+    const place = [...document.querySelectorAll('#places button')].find((b) => b.textContent === 'Bolinas') as HTMLElement;
+    new MutationObserver(() => fills.push(`${place.getAttribute('aria-busy') ?? 'idle'} ${place.style.getPropertyValue('--progress')}`.trim())).observe(place, {
+      attributes: true,
+      attributeFilter: ['aria-busy', 'style'],
+    });
   });
   await page.getByRole('tab', { name: 'Travel' }).click();
   await page.getByRole('button', { name: 'Bolinas', exact: true }).click();
   await captureMouse(page, 'Resume');
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   expect(seen).toEqual(['held Building the town…', 'free']);
+  // Its button was busy, its bar filling and never going back, and is itself again after.
+  const fills = await page.evaluate(() => (window as unknown as { fills: string[] }).fills);
+  expect(fills[0]).toMatch(/^true/);
+  expect(fills.at(-1)).toBe('idle');
+  const filled = fills.filter((f) => /^true \d/.test(f)).map((f) => Number(f.split(' ')[1]));
+  expect(filled.length).toBeGreaterThan(2);
+  expect(filled).toEqual([...filled].sort((a, b) => a - b));
+  expect(filled.at(-1)).toBe(1);
   // Built before the game went on: a second of frames builds no more roads or buildings.
   const details = () =>
     page.evaluate(() => {
