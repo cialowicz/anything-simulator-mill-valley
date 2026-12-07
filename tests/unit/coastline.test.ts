@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain JavaScript build script
-import { carveFjords, riaWater, shapeCoast, holdFloor, shoreIsland, spanWater } from '../../scripts/coastline.mjs';
+import { carveFjords, riaWater, shapeCoast, holdFloor, shoreIsland, spanWater, valleyChannel } from '../../scripts/coastline.mjs';
 
 type Ground = (x: number, z: number) => number;
 
@@ -638,5 +638,115 @@ describe("the made-up coast's slopes below a held road", () => {
     holdFloor({ heights, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 0.4, box: { x0: 300, x1: 500, z0: -400, z1: 200 } });
     expect(at(heights, 100, -150)).toBe(-5);
     expect(at(heights, 350, -150)).toBeCloseTo(200, 0);
+  });
+});
+
+// specs/03-mill-valley-map.md#the-fjords: channels down the creeks' valleys, not straight cuts.
+describe('a channel down a valley', () => {
+  const cell = 5,
+    cols = 3000 / cell + 1,
+    rows = 2000 / cell + 1;
+  /** A valley winding east, its floor falling from 200 m to 100 m, sides rising 35%; flat-floored (80 m) east of x = 1500. */
+  const middle = (x: number) => 1000 + 400 * Math.sin((2 * Math.PI * x) / 1500);
+  const floor = (x: number) => 200 - x / 30;
+  const flat = (x: number) => (x > 1500 ? 40 : 0);
+  const heights = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x = c * cell,
+        z = r * cell;
+      heights[r * cols + c] = floor(x) + 0.35 * Math.max(0, Math.abs(z - middle(x)) - flat(x));
+    }
+  const grid = { heights, cols, rows, minX: 0, minZ: 0, cell };
+  const rules = { rise: 10, minHalf: 30, maxHalf: 250 };
+  const from = { x: 100, z: middle(100) },
+    to = { x: 2900, z: middle(2900) };
+  const { water, path } = valleyChannel(grid, from, to, rules);
+  const wet = (x: number, z: number) => water[Math.round(z / cell) * cols + Math.round(x / cell)] === 1;
+
+  it('follows the valley floor round its bends, not the straight line', () => {
+    for (const p of path) expect(Math.abs(p.z - middle(p.x)) - flat(p.x), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeLessThan(25);
+    const length = path.slice(1).reduce((s: number, p: { x: number; z: number }, i: number) => s + Math.hypot(p.x - path[i].x, p.z - path[i].z), 0);
+    expect(length).toBeGreaterThan(1.3 * Math.hypot(to.x - from.x, to.z - from.z));
+    // The ridge inside a bend, which the straight line crosses, stays dry.
+    expect(wet(1125, 1000)).toBe(false);
+  });
+
+  it('is water all along it, at least its least half-width either side', () => {
+    for (const p of path)
+      for (let a = 0; a < 8; a++) expect(wet(p.x + Math.cos((a * Math.PI) / 4) * (rules.minHalf - 6), p.z + Math.sin((a * Math.PI) / 4) * (rules.minHalf - 6))).toBe(true);
+  });
+
+  it('runs its shores along the ground a set height above its bed: narrow in the gorge, wide where the floor is flat', () => {
+    // The narrow west: the sides pass the rise 29 m out, inside the least half-width.
+    expect(wet(375, middle(375) + 25)).toBe(true);
+    expect(wet(375, middle(375) + 45)).toBe(false);
+    // The flat-floored east: water out across the floor and 28 m up the sides, no further.
+    for (const s of [1, -1]) {
+      expect(wet(2625, middle(2625) + s * 60)).toBe(true);
+      expect(wet(2625, middle(2625) + s * 95)).toBe(false);
+    }
+    // Nowhere beyond the least half-width is water higher than its bed and the rise.
+    for (let r = 0; r < rows; r += 3)
+      for (let c = 0; c < cols; c += 3) {
+        const x = c * cell,
+          z = r * cell;
+        if (!wet(x, z) || path.some((p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z) <= rules.minHalf + 5)) continue;
+        expect(heights[r * cols + c], `${x}, ${z}`).toBeLessThanOrEqual(floor(x) + rules.rise + 4);
+      }
+  });
+
+  it('never floods past a wall (a road that holds) beside it', () => {
+    // A straight valley east with a floor 300 m wide, and a wall along it slanting from 40 m to
+    // 100 m north of its middle, drawn as a road's line is: a grid point every half cell, so it
+    // steps diagonally.
+    const h = new Float32Array(cols * rows);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) h[r * cols + c] = 200 - (c * cell) / 30 + 0.35 * Math.max(0, Math.abs(r * cell - 1000) - 150);
+    const wall = new Uint8Array(cols * rows);
+    const wallZ = (x: number) => 1040 + x / 50;
+    for (let x = 0; x <= 3000; x += cell / 2) wall[Math.round(wallZ(x) / cell) * cols + Math.round(x / cell)] = 1;
+    const flatGrid = { heights: h, cols, rows, minX: 0, minZ: 0, cell };
+    const ends = [{ x: 100, z: 1000 }, { x: 2900, z: 1000 }] as const;
+    const open = valleyChannel(flatGrid, ends[0], ends[1], rules).water;
+    const walled = valleyChannel(flatGrid, ends[0], ends[1], { ...rules, wall }).water;
+    const at = (mask: Uint8Array, x: number, z: number) => mask[Math.round(z / cell) * cols + Math.round(x / cell)];
+    // Without it the water reaches past where it stands.
+    expect(at(open, 1500, wallZ(1500) + 30)).toBe(1);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) if (r * cell > wallZ(c * cell) + cell) expect(walled[r * cols + c], `${c * cell}, ${r * cell}`).toBe(0);
+    // The other side floods as before.
+    expect(at(walled, 1500, 1000 - 80)).toBe(1);
+  });
+
+  it('joins its two ends', () => {
+    const seen = new Uint8Array(cols * rows);
+    const start = Math.round(from.z / cell) * cols + Math.round(from.x / cell);
+    const queue = [start];
+    seen[start] = 1;
+    for (let i = 0; i < queue.length; i++) {
+      const k = queue[i];
+      for (const n of [k + 1, k - 1, k + cols, k - cols])
+        if (n >= 0 && n < seen.length && water[n] && !seen[n]) {
+          seen[n] = 1;
+          queue.push(n);
+        }
+    }
+    expect(seen[Math.round(to.z / cell) * cols + Math.round(to.x / cell)]).toBe(1);
+  });
+
+  it('crosses a ridge at its lowest pass, even off the straight line', () => {
+    // Two basins 50 m up either side of a ridge 150 m high, with a pass 90 m high 500 m south of the line between them.
+    const h = new Float32Array(cols * rows);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const x = c * cell,
+          z = r * cell;
+        const ridge = Math.max(0, 1 - Math.abs(x - 1500) / 600);
+        const pass = Math.max(0, 1 - Math.abs(z - 1500) / 300);
+        h[r * cols + c] = 50 + ridge * (100 - 60 * pass);
+      }
+    const { path: over } = valleyChannel({ heights: h, cols, rows, minX: 0, minZ: 0, cell }, { x: 500, z: 1000 }, { x: 2500, z: 1000 }, rules);
+    const top = over.reduce((m: { x: number; z: number }, p: { x: number; z: number }) => (Math.abs(p.x - 1500) < Math.abs(m.x - 1500) ? p : m));
+    expect(Math.abs(top.z - 1500)).toBeLessThan(100);
   });
 });

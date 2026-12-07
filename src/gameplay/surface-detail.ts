@@ -477,3 +477,141 @@ vec3 surfaceDetail(vec3 albedo) {
 }
 `;
 }
+
+/**
+ * [Rock faces](specs/35-graphics.md#rock-faces): ground steeper than 50° is bare rock, at every
+ * level, judged in the terrain's shader from each triangle's own slope. Angles in degrees,
+ * lengths in meters, the color as painted (sRGB).
+ */
+export const rockRules = {
+  /** Rock fades in from `from`° to `to`°, the edge moved by up to `jitter`° by a noise `jitterCell` m across. */
+  from: 50,
+  to: 57,
+  /** ...where the smooth normal from its corners leans from `whole`° to `wholeTo`° or more. */
+  whole: 47,
+  wholeTo: 53,
+  jitter: 3,
+  jitterCell: 8,
+  color: 0x8c8a85,
+  /** The share of the ground's own color the rock keeps. */
+  keep: 0.2,
+  /** Layers this thick, wobbling up and down by up to `lift` of a layer over `wobble` m. */
+  strata: 1.7,
+  wobble: 9,
+  lift: 0.8,
+  /** A darker seam along the foot of each layer, this share of it, this much darker. */
+  line: 0.14,
+  lineDark: 0.22,
+  /** Each layer a little lighter or darker. */
+  layerAmp: 0.07,
+  /** Stains running down the face, and blotches across it. */
+  streak: 2.5,
+  streakAmp: 0.12,
+  blotch: 6,
+  blotchAmp: 0.1,
+  /** A grain close by, on High and Ultra. */
+  grain: 0.3,
+  grainAmp: 0.08,
+};
+
+/**
+ * How much of a triangle whose normal's height is `ny` (its cosine of slope) is rock, at (x, z),
+ * where the smooth normal from its corners has height `smoothNy`: a lone steep triangle on a
+ * gentle hillside, whose corners average with the ground round it, stays as it's painted.
+ */
+export function rockShare(ny: number, x: number, z: number, smoothNy = ny) {
+  const k = rockRules;
+  const deg = (v: number) => (Math.acos(Math.min(1, Math.max(0, v))) * 180) / Math.PI;
+  const j = (detailNoise(x / k.jitterCell, z / k.jitterCell, 20) - 0.5) * 2 * k.jitter;
+  return smoothstep(k.from + j, k.to + j, deg(ny)) * smoothstep(k.whole, k.wholeTo, deg(smoothNy));
+}
+
+/** Rock's color, as painted, over ground painted `painted`. */
+export function rockColor(painted: Rgb): Rgb {
+  const g = [(rockRules.color >> 16) & 255, (rockRules.color >> 8) & 255, rockRules.color & 255].map((v) => v / 255);
+  return [0, 1, 2].map((i) => g[i] + (painted[i] - g[i]) * rockRules.keep) as Rgb;
+}
+
+/** Which layer of rock (x, y, z) is in, and how far up it (0–1). */
+function rockLayer([x, y, z]: [number, number, number]) {
+  const k = rockRules;
+  const v = y / k.strata + k.lift * (detailNoise(x / k.wobble, z / k.wobble, 21) - 0.5) * 2;
+  return { layer: Math.floor(v), up: fract(v) };
+}
+
+/** Whether (x, y, z) is on the darker seam at the foot of a layer. */
+export const rockSeam = (p: [number, number, number]) => rockLayer(p).up < rockRules.line;
+
+/**
+ * Rock's texture at `p` on a face with (smooth) normal `n`, as one multiplier: its layers (and,
+ * with `seams`, their seams), stains, blotches and, with `grain` (High and Ultra), its grain.
+ */
+export function rockDetail(p: [number, number, number], n: [number, number, number], footprint: number, grain: boolean, seams = true) {
+  const k = rockRules;
+  const [x, y, z] = p;
+  const { layer, up } = rockLayer(p);
+  const fade = detailFade(k.strata, footprint);
+  let m = 1 + (detailHash(layer, 23) - 0.5) * 2 * k.layerAmp * fade;
+  if (seams) m -= k.lineDark * ((up < k.line ? 1 : 0) - k.line) * fade;
+  m += (detailNoise(x / k.streak, z / k.streak, 22) - 0.5) * 2 * k.streakAmp * detailFade(k.streak, footprint);
+  // The blotches and grain on the faces' own planes: east-west faces across x, the others across z.
+  const wx = Math.abs(n[0]),
+    wz = Math.abs(n[2]),
+    sum = Math.max(1e-6, wx + wz);
+  const planar = (cell: number, seed: number) => ((detailNoise(z / cell, y / cell, seed) * wx + detailNoise(x / cell, y / cell, seed + 1) * wz) / sum - 0.5) * 2 * detailFade(cell, footprint);
+  m += k.blotchAmp * planar(k.blotch, 24);
+  if (grain) m += k.grainAmp * planar(k.grain, 26);
+  return m;
+}
+
+/**
+ * GLSL defining `vec3 rockFace(vec3 albedo)` for the terrain's albedo step, after
+ * `detailNoiseGLSL`: the albedo turned to rock as steep as its triangle is, at every level
+ * (only the grain waits for `uDetail.x`). Needs `vPositionW` and `vNormalW`.
+ */
+export function rockGLSL() {
+  const k = rockRules;
+  const lin = [(k.color >> 16) & 255, (k.color >> 8) & 255, k.color & 255].map((v) => f(Math.pow(v / 255, 2.2))).join(', ');
+  return `
+float rkHash(vec2 p) {
+  p = mod(p, ${f(detailRules.wrap)});
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float rkPlanar(vec3 p, vec2 w, float cell, float seed, float fp) {
+  float a = sdNoise(p.zy / cell, seed), b = sdNoise(p.xy / cell, seed + 1.0);
+  return ((a * w.x + b * w.y) / max(1e-6, w.x + w.y) - 0.5) * 2.0 * sdFade(cell, fp);
+}
+vec3 rockFace(vec3 albedo) {
+#ifdef FORWARD_PASS
+  // The triangle's own slope, not the smooth one from its corners.
+  vec3 fn = cross(dFdx(vPositionW), dFdy(vPositionW));
+  float fl = length(fn);
+  if (fl < 1e-8) return albedo;
+  vec3 p = vPositionW;
+  float deg = degrees(acos(clamp(abs(fn.y) / fl, 0.0, 1.0)));
+  float j = (sdNoise(p.xz / ${f(k.jitterCell)}, 20.0) - 0.5) * ${f(2 * k.jitter)};
+  vec3 n = normalize(vNormalW);
+  // ...and only where the ground is steep as a whole, so no lone steep triangle shows.
+  float whole = degrees(acos(clamp(abs(n.y), 0.0, 1.0)));
+  float share = smoothstep(${f(k.from)} + j, ${f(k.to)} + j, deg) * smoothstep(${f(k.whole)}, ${f(k.wholeTo)}, whole);
+  if (share <= 0.0) return albedo;
+  vec3 fw = fwidth(p);
+  float fp = max(fw.x, max(fw.y, fw.z));
+  float v = p.y / ${f(k.strata)} + ${f(k.lift)} * (sdNoise(p.xz / ${f(k.wobble)}, 21.0) - 0.5) * 2.0;
+  float fade = sdFade(${f(k.strata)}, fp);
+  float m = 1.0 + (rkHash(vec2(floor(v), 23.0)) - 0.5) * ${f(2 * k.layerAmp)} * fade;
+  m -= ${f(k.lineDark)} * (step(fract(v), ${f(k.line)}) - ${f(k.line)}) * fade;
+  m += ${f(k.streakAmp)} * sdSigned(p.xz, ${f(k.streak)}, 22.0, fp);
+  vec2 w = abs(n.xz);
+  m += ${f(k.blotchAmp)} * rkPlanar(p, w, ${f(k.blotch)}, 24.0, fp);
+  if (uDetail.x > 0.5) m += ${f(k.grainAmp)} * rkPlanar(p, w, ${f(k.grain)}, 26.0, fp);
+  vec3 rock = mix(vec3(${lin}), albedo, ${f(k.keep)}) * m;
+  return mix(albedo, rock, share);
+#else
+  return albedo;
+#endif
+}
+`;
+}

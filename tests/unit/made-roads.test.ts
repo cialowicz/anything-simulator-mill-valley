@@ -96,6 +96,25 @@ describe('routing a made-up road', () => {
     }
   });
 
+  it('leaves its street along a start of its own, then finds its way', () => {
+    // Flat ground: left alone, the road would set off straight for its end, due east.
+    const flatGround: Ground = () => 50;
+    const end = { x: from.x + 1200, z: from.z };
+    // Told to set off north first, curving round to the east over 200 m.
+    const start: Point[] = [
+      { x: from.x, z: from.z - 60 },
+      { x: from.x + 40, z: from.z - 140 },
+      { x: from.x + 120, z: from.z - 200 },
+    ];
+    const route = routeRoad(gridOf(flatGround), from, end, { start }) as Point[];
+    expect(route[0]).toEqual(from);
+    expect(route[route.length - 1]).toEqual(end);
+    // It leaves heading north, within 20°, and passes within 15 m of the start's last point.
+    const heading = Math.atan2(route[2].x - route[0].x, -(route[2].z - route[0].z));
+    expect(Math.abs(heading)).toBeLessThan((20 * Math.PI) / 180);
+    expect(Math.min(...route.map((p) => Math.hypot(p.x - start[2].x, p.z - start[2].z)))).toBeLessThan(15);
+  });
+
   it('never doubles back on itself: a switchback is cut short before it can knot', () => {
     // 10 m steps east, a hairpin back west 20 m north, then east again 20 m further north.
     const path: Point[] = [];

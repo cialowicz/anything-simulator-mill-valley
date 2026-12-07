@@ -212,12 +212,15 @@ function even(pts, step) {
  * 0.5 m) costs `water` meters, so it bridges only where the water is narrow. Then smoothed, so it
  * bends no tighter than about 30 m round, as points at most 10 m apart, from exactly `from` to
  * exactly `to`. Given a `line` of its own instead (points from `from` to `to`, drawn to bend no
- * tighter than 20 m round), it follows that, only eased at its corners.
+ * tighter than 20 m round), it follows that, only eased at its corners. Given a `start` (points
+ * from `from`), it sets off along that, so it can leave its street as the street runs, and finds
+ * its way on from its last point.
  */
-export function routeRoad(grid, from, to, { via = [], line = null, step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
+export function routeRoad(grid, from, to, { via = [], line = null, start = [], step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
   const bounds = { x0: grid.minX, z0: grid.minZ, x1: grid.minX + (grid.cols - 1) * grid.cell, z1: grid.minZ + (grid.rows - 1) * grid.cell };
-  const stops = [from, ...via, to];
-  let path = [];
+  // A start of its own (leaving its street as the street runs, say), then the lattice's way on.
+  const stops = [start.length ? start[start.length - 1] : from, ...via, to];
+  let path = start.length ? [from, ...start.slice(0, -1)] : [];
   if (line) path = [from, ...line, to];
   else
     for (let i = 1; i < stops.length; i++) {
@@ -330,7 +333,9 @@ export function profileRoad(pts, heightAt, { grade = 0.1, start, end, wet = () =
  * from a node of one street to a node of another (`{ street, near }`: the end of `street` nearest
  * `near`) or to a pad of `madePads` (`{ pad }`, by its name). `hug`: points it keeps to, `inland`
  * m in from the shore across a line along the coast (`along`), every `every` m. `via`: points it
- * keeps to as well. `line`: a line of its own to follow instead of the lattice's route.
+ * keeps to as well. `line`: a line of its own to follow instead of the lattice's route. `start`:
+ * points to set off along, from its first end (leaving its street the way the street runs), the
+ * lattice's route going on from the last, where it has a node of its own.
  * `seawall`: a low wall along its seaward side ('left' of the way it runs). Where a road would
  * stand on more than `bridgeOver` m of fill, it's a bridge instead.
  */
@@ -339,10 +344,29 @@ export const madeRoads = [
     name: 'Duxbury Point Road',
     kind: 3,
     width: 7,
-    // On from where Shoreline Highway now stops at the sea, along the bluff above the shore, to
-    // the end of Mesa Road above Duxbury Point.
-    from: { street: 'Shoreline Highway', near: [-13780, -3894] },
+    // On from Shoreline Highway, along the bluff above the shore, to the end of Mesa Road above
+    // Duxbury Point. It leaves the highway 160 m short of where the highway stops at the sea,
+    // curving round from the highway's line into its own (no tighter than 85 m round), so
+    // driving north the one runs on into the other; the corner it cuts is dirt (`madeDirt`, and
+    // the track below).
+    from: { street: 'Shoreline Highway', near: [-13808.4, -3735.5] },
     to: { street: 'Mesa Road', near: [-16281, -2551] },
+    start: [
+      [-13810, -3746],
+      [-13813, -3757],
+      [-13816, -3767],
+      [-13821, -3776],
+      [-13827, -3784],
+      [-13833, -3792],
+      [-13840, -3799],
+      [-13848, -3805],
+      [-13857, -3811],
+      [-13866, -3815],
+      [-13876, -3818],
+      [-13886, -3819],
+      [-13897, -3820],
+      [-13908, -3819],
+    ],
     hug: { along: [[-14300, -3840], [-15300, -3300], [-16100, -2900]], inland: 150, every: 500 },
   },
   {
@@ -356,10 +380,32 @@ export const madeRoads = [
     name: 'Phoenix Ridge Road',
     kind: 3,
     width: 7,
-    // From the end of Sky Oaks Road on the peninsula, east over the ridge and round the head of
-    // Phoenix Inlet's western arm, down to Phoenix Road in Ross.
-    from: { street: 'Sky Oaks Road', near: [-4335, -4844] },
+    // From Sky Oaks Road's junction on the shelf above Bon Tempe, setting off east-south-east the
+    // way Sky Oaks Road heads there (so the one runs on into the other, with no switchback down
+    // its spur to Lake Lagunitas and back), east over the ridge and round the head of Phoenix
+    // Inlet's western arm, down to Phoenix Road in Ross.
+    from: { street: 'Sky Oaks Road', near: [-4219, -5053] },
     to: { street: 'Phoenix Road', near: [-1911, -4359] },
+    // The shelf drops 100 m into a ravine just beyond, so it sets off across that on a curve to
+    // the far ridge at the shelf's height (no tighter than 160 m round), the lattice going on from
+    // there: started in the ravine's bottom, it would run down it to the shore instead.
+    start: [
+      [-4192, -5034],
+      [-4169, -5012],
+      [-4150, -4989],
+      [-4133, -4964],
+      [-4118, -4940],
+      [-4103, -4915],
+      [-4088, -4891],
+      [-4072, -4869],
+      [-4053, -4849],
+      [-4032, -4831],
+      [-4006, -4817],
+      [-3975, -4806],
+    ],
+    // South of Lakeview Fire Road over the ridge, not along it: a made road can't regrade a real
+    // one's ground, so running on it would leave it stepping between the two grades.
+    via: [[-3235, -4445]],
   },
   {
     name: 'Phoenix Landing Road',
@@ -392,7 +438,34 @@ export const madeRoads = [
     hug: { along: [[-940, -6150], [-300, -5900]], inland: 22, every: 70 },
     seawall: 'left',
   },
+  {
+    // The corner Duxbury Point Road now cuts: a track along its old line, from the highway's old
+    // end, where a track runs on north-east, to the road.
+    name: '',
+    kind: 6,
+    width: 4,
+    from: { street: 'Shoreline Highway', near: [-13779.6, -3894.1] },
+    to: { street: 'Duxbury Point Road', near: [-13908, -3819] },
+    line: [
+      [-13803.8, -3876.4],
+      [-13827.7, -3858.3],
+      [-13852.4, -3841.3],
+      [-13878.9, -3827.3],
+    ],
+  },
 ];
+
+/**
+ * Streets that end at a made road's start partway along: each splits at its point nearest `at`,
+ * so the road has a node to leave from.
+ */
+export const madeSplits = [{ street: 'Shoreline Highway', at: [-13808.4, -3735.5] }];
+
+/**
+ * Stretches of street, between its nodes nearest `from` and `to`, that a made road now bypasses:
+ * they become unnamed dirt track. Shoreline Highway's last 160 m, up to where it stopped.
+ */
+export const madeDirt = [{ street: 'Shoreline Highway', from: [-13779.6, -3894.1], to: [-13808.4, -3735.5] }];
 
 /** The lighthouse's level pad on the bluff above Duxbury Point: center, radius and blend, m. */
 export const lighthousePad = { name: 'Duxbury Point Light', x: -16625, z: -2440, radius: 24, blend: 15 };

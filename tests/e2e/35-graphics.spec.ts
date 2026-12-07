@@ -83,13 +83,14 @@ test('High works surface detail into the ground, roads and houses, with no shade
   // The ground, the roads and the houses near you are drawn by materials that carry it.
   const carriers = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
-    const has = (pattern: RegExp) =>
+    const has = (pattern: RegExp, chunk = 'surfaceDetail(dAlbedo)') =>
       (app.root.find((e) => pattern.test(e.name)) as import('playcanvas').Entity[]).some((e) =>
-        e.render?.meshInstances.some((mi) => ((mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').get('diffusePS') ?? '').includes('surfaceDetail(dAlbedo)')),
+        e.render?.meshInstances.some((mi) => ((mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').get('diffusePS') ?? '').includes(chunk)),
       );
-    return { ground: has(/^Terrain /), roads: has(/^Detail /), buildings: has(/^Detailed buildings$/) };
+    // Steep ground shows rock (specs/35-graphics.md#rock-faces); roads don't.
+    return { ground: has(/^Terrain /), roads: has(/^Detail /), buildings: has(/^Detailed buildings$/), rock: has(/^Terrain /, 'rockFace('), roadRock: has(/^Detail /, 'rockFace(') };
   });
-  expect(carriers).toEqual({ ground: true, roads: true, buildings: true });
+  expect(carriers).toEqual({ ground: true, roads: true, buildings: true, rock: true, roadRock: false });
   // Down a street among houses: the same frame has more fine contrast with the detail than without.
   await page.evaluate(() => {
     type Sim = { app: import('playcanvas').AppBase; world: import('../../src/world/map').MillValley };

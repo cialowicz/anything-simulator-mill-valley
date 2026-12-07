@@ -13,8 +13,8 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
-import { bridgeRuns, hugShore, lighthousePad, madePads, madeRoads, madeRules, profileRoad, routeRoad } from './made-roads.mjs';
-import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, watershedRia } from './coastline.mjs';
+import { bridgeRuns, hugShore, lighthousePad, madeDirt, madePads, madeRoads, madeRules, madeSplits, profileRoad, routeRoad } from './made-roads.mjs';
+import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
@@ -114,6 +114,56 @@ const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
 const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
 const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
 
+// Bridges named over the new water (`watershedRia.holdSpans`): the road's mapped line between
+// the two points goes, and the bridge runs across instead, straight or, given a `bend`, on a
+// curve leaving and meeting the road the way it runs at each end, a point every 5 m. Done before
+// the fjords, so their shores don't hold the ground under it, and the held roads' bridges
+// (below) find it.
+const spanLines = [];
+for (const h of watershedRia.holdSpans) {
+  const near = (pts, [x, z]) => pts.reduce((best, p, i) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(pts[best].x - x, pts[best].z - z) ? i : best), 0);
+  const w = ways.find((w) => {
+    if (!w.tags?.highway || w.tags.name !== h.road) return false;
+    const pts = toPoints(w.geometry);
+    return [h.from, h.to].every(([x, z]) => pts.some((p) => Math.hypot(p.x - x, p.z - z) < 2));
+  });
+  if (!w) throw new Error(`${h.road} has no way with both ends of its bridge`);
+  const own = toPoints(w.geometry);
+  const [a, b] = [near(own, h.from), near(own, h.to)].sort((m, n) => m - n);
+  const A = own[a],
+    B = own[b];
+  let line = [A, B];
+  if (h.bend) {
+    // Which way the road runs at each end, over the 30 m beyond it.
+    const heading = (from, step) => {
+      let i = from;
+      while (i + step >= 0 && i + step < own.length && Math.hypot(own[i].x - own[from].x, own[i].z - own[from].z) < 30) i += step;
+      const l = Math.hypot(own[from].x - own[i].x, own[from].z - own[i].z);
+      return { x: (own[from].x - own[i].x) / l, z: (own[from].z - own[i].z) / l };
+    };
+    const ta = heading(a, -1),
+      tb = heading(b, 1);
+    const pull = Math.hypot(B.x - A.x, B.z - A.z) * h.bend;
+    const P1 = { x: A.x + ta.x * pull, z: A.z + ta.z * pull },
+      P2 = { x: B.x + tb.x * pull, z: B.z + tb.z * pull };
+    const at = (t) => {
+      const u = 1 - t;
+      return { x: u * u * u * A.x + 3 * u * u * t * P1.x + 3 * u * t * t * P2.x + t * t * t * B.x, z: u * u * u * A.z + 3 * u * u * t * P1.z + 3 * u * t * t * P2.z + t * t * t * B.z };
+    };
+    let length = 0;
+    for (let k = 1; k <= 200; k++) length += Math.hypot(at(k / 200).x - at((k - 1) / 200).x, at(k / 200).z - at((k - 1) / 200).z);
+    const n = Math.ceil(length / 5);
+    line = Array.from({ length: n + 1 }, (_, k) => at(k / n));
+    line[0] = A;
+    line[n] = B;
+  }
+  const inner = line.slice(1, -1);
+  w.nodes = [...w.nodes.slice(0, a + 1), ...inner.map((_, k) => `span:${w.id}:${k}`), ...w.nodes.slice(b)];
+  w.geometry = [...w.geometry.slice(0, a + 1), ...inner.map((p) => unproject(p.x, p.z)), ...w.geometry.slice(b)];
+  spanLines.push(line);
+  console.log(`Bridge on ${h.road}: ${Math.round(line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - line[i].x, p.z - line[i].z), 0))} m, in place of ${b - a - 1} points of its mapped line`);
+}
+
 // Where the fjords, the drowned valleys and the island reshaped the ground (1), so the LiDAR
 // scan, in the ground's real heights, is measured there against the ground as it was.
 const riaShaped = new Uint8Array(cols * rows);
@@ -126,16 +176,29 @@ const riaShaped = new Uint8Array(cols * rows);
     return toPoints(found.sort((a, b) => b.geometry.length - a.geometry.length)[0].geometry);
   };
   const rings = new Map([...fjordLakes.chain, ...fjordLakes.open, ...Object.keys(fjordLakes.outlets)].map((name) => [name, lakeRing(name)]));
-  // Each lake joins the next by the shortest channel between their shores.
-  const channels = [];
-  for (let i = 1; i < fjordLakes.chain.length; i++) {
-    const a = rings.get(fjordLakes.chain[i - 1]),
-      b = rings.get(fjordLakes.chain[i]);
-    let best = null;
-    for (const p of a) for (const q of b) if (!best || Math.hypot(p.x - q.x, p.z - q.z) < best.d) best = { d: Math.hypot(p.x - q.x, p.z - q.z), p, q };
-    channels.push([best.p, best.q]);
+  const inRing = (ring, x, z) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i],
+        b = ring[j];
+      if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+    }
+    return inside;
+  };
+  // The lakes' water, but for the parts left dry.
+  const lakeWater = new Uint8Array(cols * rows);
+  for (const [name, ring] of rings) {
+    const dry = (fjordLakes.dry[name] ?? []).length ? [fjordLakes.dry[name].map(([x, z]) => ({ x, z }))] : [];
+    const xs = ring.map((p) => p.x),
+      zs = ring.map((p) => p.z);
+    for (let r = Math.max(0, Math.floor((Math.min(...zs) - minZ) / CELL)); r <= Math.min(rows - 1, Math.ceil((Math.max(...zs) - minZ) / CELL)); r++)
+      for (let c = Math.max(0, Math.floor((Math.min(...xs) - minX) / CELL)); c <= Math.min(cols - 1, Math.ceil((Math.max(...xs) - minX) / CELL)); c++) {
+        const x = minX + c * CELL,
+          z = minZ + r * CELL;
+        if (inRing(ring, x, z) && !dry.some((d) => inRing(d, x, z))) lakeWater[r * cols + c] = 1;
+      }
   }
-  for (const line of Object.values(fjordLakes.outlets)) channels.push(line.map(([x, z]) => ({ x, z })));
+  const channels = Object.values(fjordLakes.outlets).map((line) => line.map(([x, z]) => ({ x, z })));
   // The drowned valleys, from the ground as it was, kept clear of the roads and the golf course.
   const keepClear = ways.filter((w) => w.tags?.highway && watershedRia.keepRoads.includes(w.tags.name)).map((w) => toPoints(w.geometry));
   const keepRings = ways.filter((w) => watershedRia.keepLeisure.includes(w.tags?.leisure)).map((w) => toPoints(w.geometry));
@@ -145,7 +208,10 @@ const riaShaped = new Uint8Array(cols * rows);
   const hold = new Uint8Array(cols * rows);
   for (const w of ways.filter((w) => w.tags?.highway && watershedRia.holdRoads.includes(w.tags.name))) {
     const line = toPoints(w.geometry);
+    // Not under a named bridge: the ground there falls away as the shores do.
+    const spanned = w.nodes.map((n) => typeof n === 'string' && n.startsWith('span:'));
     for (let i = 1; i < line.length; i++) {
+      if (spanned[i - 1] || spanned[i]) continue;
       const a = line[i - 1],
         b = line[i];
       const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL / 2));
@@ -171,7 +237,28 @@ const riaShaped = new Uint8Array(cols * rows);
   let isle = 0;
   for (let k = 0; k < ria.island.length; k++)
     if (ria.island[k]) (coast.inland[k] = 1e4), (coast.lowered[k] = 0), (coast.face[k] = 0), (sea[k] = 0), isle++;
-  const carved = carveFjords(grid, coast, { lakes: [...rings.values()], channels, water: ria.water, sea, cliff: ria.cliff, slope: riaRules.slope, beach: riaRules.beach, keep: hold });
+  // The channels flood up to no held road, nor within 10 m of one, but where they cross it.
+  const holdWall = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (!hold[r * cols + c]) continue;
+      for (let dr = -2; dr <= 2; dr++)
+        for (let dc = -2; dc <= 2; dc++) if (r + dr >= 0 && c + dc >= 0 && r + dr < rows && c + dc < cols && dr * dr + dc * dc <= 4) holdWall[(r + dr) * cols + c + dc] = 1;
+    }
+  // Each lake joins the next down the valley between them, from the nearest points of their shores.
+  const naturalGrid = { heights: natural, cols, rows, minX, minZ, cell: CELL };
+  for (let i = 1; i < fjordLakes.chain.length; i++) {
+    const a = rings.get(fjordLakes.chain[i - 1]),
+      b = rings.get(fjordLakes.chain[i]);
+    let best = null;
+    for (const p of a) for (const q of b) if (!best || Math.hypot(p.x - q.x, p.z - q.z) < best.d) best = { d: Math.hypot(p.x - q.x, p.z - q.z), p, q };
+    const { water, path } = valleyChannel(naturalGrid, best.p, best.q, { ...fjordLakes.links[fjordLakes.chain[i]], wall: holdWall });
+    for (let k = 0; k < water.length; k++) if (water[k]) lakeWater[k] = 1;
+    const length = path.slice(1).reduce((sum, p, j) => sum + Math.hypot(p.x - path[j].x, p.z - path[j].z), 0);
+    console.log(`Channel ${fjordLakes.chain[i - 1]} to ${fjordLakes.chain[i]}: ${Math.round(length)} m down its valley (${Math.round(best.d)} m straight)`);
+  }
+  const newWater = Uint8Array.from(ria.water, (v, k) => (v || lakeWater[k] ? 1 : 0));
+  const carved = carveFjords(grid, coast, { channels, water: newWater, sea, cliff: ria.cliff, slope: riaRules.slope, beach: riaRules.beach, keep: hold });
   shoreIsland(grid, coast, ria.island);
   for (let k = 0; k < heights.length; k++) if (heights[k] !== before[k] || ria.island[k]) riaShaped[k] = 1;
   console.log(`Fjords: ${[...rings.keys()].join(', ')} drowned, ${((carved * CELL * CELL) / 1e6).toFixed(2)} km² below the sea; ${watershedRia.island.name} an island of ${((isle * CELL * CELL) / 1e6).toFixed(2)} km²`);
@@ -428,22 +515,10 @@ for (const w of roadWays)
 const held = new Map();
 for (const w of roadWays) {
   if (!watershedRia.holdRoads.includes(w.tags.name)) continue;
-  let own = toPoints(w.geometry);
-  // Over water, or along a stretch named to cross on a bridge (over Alpine Dam's gorge), which
-  // runs straight from one end to the other: the mapped line between goes. (Only on the way that
-  // has both its ends: a road may be several ways.)
-  const has = ([x, z]) => own.some((p) => Math.hypot(p.x - x, p.z - z) < 2);
-  const spans = [];
-  for (const h of watershedRia.holdSpans.filter((h) => h.road === w.tags.name && has(h.from) && has(h.to))) {
-    const at = ([x, z]) => own.reduce((best, p, i) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(own[best].x - x, own[best].z - z) ? i : best), 0);
-    const [a, b] = [at(h.from), at(h.to)].sort((m, n) => m - n);
-    w.nodes = [...w.nodes.slice(0, a + 1), ...w.nodes.slice(b)];
-    w.geometry = [...w.geometry.slice(0, a + 1), ...w.geometry.slice(b)];
-    own = toPoints(w.geometry);
-    spans.push([own[a], own[a + 1]]);
-  }
+  const own = toPoints(w.geometry);
+  // Over water, or along a named bridge (over Alpine Dam's gorge: see `spanLines`, above).
   const onSpan = (x, z) =>
-    spans.some((line) => {
+    spanLines.some((line) => {
       if (Math.hypot(x - line[0].x, z - line[0].z) < 1 || Math.hypot(x - line[line.length - 1].x, z - line[line.length - 1].z) < 1) return false;
       return line.slice(1).some((b, i) => {
         const a = line[i];
@@ -453,7 +528,7 @@ for (const w of roadWays) {
         return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 0.5;
       });
     });
-  const pts = spanWater(own, (x, z) => heightAt(x, z) < 0.5 || onSpan(x, z), { step: 5, maxSpan: 700 });
+  const pts = spanWater(own, (x, z) => heightAt(x, z) < 0.5 || onSpan(x, z), { step: 5, maxSpan: 750 });
   const nodes = [],
     geometry = [];
   let last = 0;
@@ -482,6 +557,13 @@ for (const w of roadWays) {
 // Split ways into graph edges at shared nodes.
 const uses = new Map();
 for (const w of roadWays) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
+// Where a made road leaves a street partway along, the street splits, so there's a node to leave from.
+for (const { street, at } of madeSplits) {
+  const found = roadWays.flatMap((w) => (w.tags.name === street ? toPoints(w.geometry).map((p, i) => ({ id: w.nodes[i], d: Math.hypot(p.x - at[0], p.z - at[1]) })) : []));
+  const best = found.reduce((a, b) => (b.d < a.d ? b : a), { d: Infinity });
+  if (best.d > 2) throw new Error(`No point of ${street} at ${at}`);
+  uses.set(best.id, Math.max(2, uses.get(best.id) ?? 0));
+}
 const nodeIndex = new Map();
 const nodes = [];
 const edges = [];
@@ -588,8 +670,10 @@ if (removedDecks.length) {
       }
     return false;
   };
+  // Not a road that holds (`watershedRia.holdRoads`): it keeps to its dry ground by the water on
+  // purpose, as Sky Oaks Road does down its spur to the car park above Lake Lagunitas.
   for (const e of edges)
-    if (e.kind <= 6 || e.kind === 9)
+    if ((e.kind <= 6 || e.kind === 9) && !watershedRia.holdRoads.includes(e.name))
       for (const [n, p] of [
         [e.a, e.points[0]],
         [e.b, e.points[e.points.length - 1]],
@@ -1026,7 +1110,8 @@ for (const road of madeRoads) {
     to = { node: -1, x: to.x + ((cx - to.x) * (pad.radius - 4)) / d, z: to.z + ((cz - to.z) * (pad.radius - 4)) / d };
   }
   const via = [...(road.hug ? hugShore(road.hug.along, (x, z) => heightAt(x, z), road.hug) : []), ...(road.via ?? []).map(([x, z]) => ({ x, z }))];
-  const pts = routeRoad(terrainGrid, from, to, { via, line: road.line?.map(([x, z]) => ({ x, z })) ?? null });
+  const start = (road.start ?? []).map(([x, z]) => ({ x, z }));
+  const pts = routeRoad(terrainGrid, from, to, { via, line: road.line?.map(([x, z]) => ({ x, z })) ?? null, start });
   const wet = pts.map((p) => heightAt(p.x, p.z) < 0.5);
   const ground = pts.map((p) => heightAt(p.x, p.z));
   const y = profileRoad(pts, (x, z) => heightAt(x, z), {
@@ -1036,6 +1121,13 @@ for (const road of madeRoads) {
     wet: (x, z) => heightAt(x, z) < 0.5,
   });
   const runs = bridgeRuns(pts, y, ground, wet, { over: madeRules.bridgeOver });
+  // Where its start of its own ends, a node, so another road can meet it there.
+  if (start.length) {
+    const last = start[start.length - 1];
+    const m = pts.reduce((best, p, i) => (Math.hypot(p.x - last.x, p.z - last.z) < Math.hypot(pts[best].x - last.x, pts[best].z - last.z) ? i : best), 0);
+    const k = runs.findIndex((r) => r.from < m && r.to > m);
+    if (k >= 0) runs.splice(k, 1, { ...runs[k], to: m }, { ...runs[k], from: m });
+  }
   // Grade the runs on the ground to the profile, between its points along the nearest stretch.
   const yAt = (p) => {
     let best = 0,
@@ -1076,7 +1168,7 @@ for (const road of madeRoads) {
   let a = nodeAt(0);
   for (const run of runs) {
     const b = nodeAt(run.to);
-    edges.push({ a, b, kind: road.kind, width: road.width, points: pts.slice(run.from, run.to + 1), oneway: false, bridge: run.bridge, name: road.name, surface: 'asphalt', made: true });
+    edges.push({ a, b, kind: road.kind, width: road.width, points: pts.slice(run.from, run.to + 1), oneway: false, bridge: run.bridge, name: road.name, surface: road.kind === 6 ? 'dirt' : 'asphalt', made: true });
     a = b;
   }
   // Nothing stays in its way, nor between it and the sea it walls off.
@@ -1134,6 +1226,16 @@ for (const road of madeRoads) {
     `Made road ${road.name}: ${(length / 1000).toFixed(2)} km, ${bridged.length} bridges, ${homes} buildings and ${under.size} roads in its way` +
       (bridged.length ? ` (${bridged.map((r) => `${Math.round(pts[r.from].x)},${Math.round(pts[r.from].z)}`).join('; ')})` : ''),
   );
+}
+// The stretches of street a made road now bypasses become unnamed dirt track.
+for (const { street, from, to } of madeDirt) {
+  const nodeNear = ([x, z]) => edges.filter((e) => e.name === street).flatMap((e) => [e.a, e.b]).find((n) => Math.hypot(nodes[n].x - x, nodes[n].z - z) < 5);
+  const a = nodeNear(from),
+    b = nodeNear(to);
+  const stretch = edges.filter((e) => e.name === street && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
+  if (a === undefined || b === undefined || stretch.length !== 1) throw new Error(`No stretch of ${street} from ${from} to ${to}`);
+  Object.assign(stretch[0], { kind: 6, width: widths[6], name: '', surface: 'dirt', lanes: undefined, limit: undefined });
+  console.log(`${street}: ${Math.round(stretch[0].points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - stretch[0].points[i].x, p.z - stretch[0].points[i].z), 0))} m now dirt track`);
 }
 for (let k = 0; k < heights.length; k++) {
   if (graded.road[k]) cover[k] |= ROAD_BIT;

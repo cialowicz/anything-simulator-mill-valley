@@ -1,7 +1,7 @@
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { roadSnowRules } from '../gameplay/snow-roads';
-import { type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, snowLookGLSL, surfaceDetailGLSL } from '../gameplay/surface-detail';
+import { type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, rockGLSL, snowLookGLSL, surfaceDetailGLSL } from '../gameplay/surface-detail';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -227,7 +227,7 @@ vec3 snowOn(vec3 albedo) {
   }
   // A plow run's storm lays at least uSnow.z cm everywhere (specs/48-seasons.md#the-snowplow).
   float depth = max(share * uSnow.x, uSnow.z)${kind === 'vehicle' ? ' * uSnow.w' : ''};
-  // Upward faces only: ground, roofs under 45°, the tops of crowns, hoods.
+  // Upward faces only: ground, roofs under 45 degrees, the tops of crowns, hoods.
   float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
   // Under about 10 cm it lies in patches with the ground showing through, their edges ragged
   // the thinner it is; thin snow is grainy, deep snow smooth (snowTexture, High and Ultra).
@@ -279,9 +279,10 @@ vec3 snowOn(vec3 albedo) {
 #endif
 }
 ${detail ? surfaceDetailGLSL(detail) : ''}
+${kind === 'terrain' ? rockGLSL() : ''}
 void getAlbedo() {
 ${albedo}
-  dAlbedo = snowOn(${detail ? 'surfaceDetail(dAlbedo)' : 'dAlbedo'});
+  dAlbedo = snowOn(${(kind === 'terrain' ? (a: string) => `rockFace(${a})` : (a: string) => a)(detail ? 'surfaceDetail(dAlbedo)' : 'dAlbedo')});
 }
 `;
 }

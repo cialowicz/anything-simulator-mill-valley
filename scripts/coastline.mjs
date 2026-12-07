@@ -65,12 +65,29 @@ export const mapEdges = {
  * The Mt. Tamalpais watershed's reservoirs, open to the sea now the land north of them is gone:
  * drowned into fjords (see `carveFjords`), joined in a chain down Lagunitas Creek to Kent Lake,
  * which lies in Kent Sound, and Phoenix Lake at the head of Phoenix Inlet (see `watershedRia`).
- * `outlets` are channels of their own, [x, z] polylines, for lakes the sea doesn't reach.
+ * Each lake joins the next down its creek's valley (see `valleyChannel`). `outlets` are channels
+ * of their own, [x, z] polylines, for lakes the sea doesn't reach.
  */
 export const fjordLakes = {
   chain: ['Kent Lake', 'Alpine Lake', 'Bon Tempe Lake', 'Lake Lagunitas'],
   open: ['Phoenix Lake'],
   outlets: {},
+  /**
+   * Rules of their own (`valleyRules`) for the channel into a lake of the chain. Bon Tempe and
+   * Lake Lagunitas sit on one plateau with Alpine Lake's head, 220–240 m up, where the ground
+   * between is all within the rise of the channels' beds: spread to the rise, their water would
+   * drown the plateau, Sky Oaks Road's shelf with it. They keep narrow instead.
+   */
+  links: { 'Bon Tempe Lake': { maxHalf: 45 }, 'Lake Lagunitas': { maxHalf: 45 } },
+  /** Parts of a lake left dry, as [x, z] rings: Lake Lagunitas's long south arm. */
+  dry: {
+    'Lake Lagunitas': [
+      [-4340, -4400],
+      [-4140, -4400],
+      [-4140, -4140],
+      [-4340, -4140],
+    ],
+  },
 };
 
 /**
@@ -117,11 +134,13 @@ export const watershedRia = {
   /**
    * Stretches of a held road that cross on a bridge whatever the ground under them: Bolinas–
    * Fairfax Road over the gorge where Alpine Dam stood. Its mapped line runs down off the dam's
-   * crest into the gorge below it, about 100 m up, and climbs back out, ground the fjord and its
-   * shores now take; the bridge runs straight from rim to rim at the road's height, about 600 m,
-   * its hairpins on the way down gone.
+   * crest to the gorge's foot and climbs back out, ground the fjord and its shores now take, so
+   * the line between `from` and `to` (points of the road) goes, and the bridge sweeps across
+   * instead, about 690 m: given a `bend`, on a curve that leaves and meets the road the way it
+   * runs at each end, its pull at each end that share of the distance between them; straight
+   * without one.
    */
-  holdSpans: [{ road: 'Fairfax-Bolinas Road', from: [-7836, -3949], to: [-7908, -3348] }],
+  holdSpans: [{ road: 'Fairfax-Bolinas Road', from: [-7539.7, -3942.4], to: [-8148.2, -3634.6], bend: 0.4 }],
   keepLeisure: ['golf_course'],
   /**
    * North of the Meadow Club, between Bolinas–Fairfax Road and the coast: wooded hills falling
@@ -1245,4 +1264,163 @@ export function holdFloor(grid, natural, lines, { shoulder = 8, drop = 0.4, box 
       if (heights[k] < want) (heights[k] = want), raised++;
     }
   return raised;
+}
+
+/** How a channel follows its valley (see `valleyChannel`), in meters. */
+export const valleyRules = {
+  /** The water reaches up the valley's sides to this far above its bed... */
+  rise: 10,
+  /** ...and is at least this far either side of the valley's line, at most this far. */
+  minHalf: 30,
+  maxHalf: 250,
+  /** Ground this far above the lower end costs twice as much to cross, per meter, squared. */
+  climb: 30,
+  /** How far round its two ends the line may wander. */
+  margin: 600,
+};
+
+/**
+ * A channel between `from` and `to` (points {x, z}) down the valley that joins them, as the sea
+ * would fill it: its line is the cheapest way over `grid` (the ground as it was), where a meter
+ * costs 1 + (height above the lower end ÷ `climb`)², so it keeps to the valley floor and crosses
+ * a ridge at its lowest pass; and the water spreads out from that line up the ground to `rise`
+ * above the bed beside it (the line's height, averaged over 50 m along it), at least `minHalf`
+ * and at most `maxHalf` either side. So its shores follow the lie of the land: narrow in a
+ * gorge, wide where the floor is flat. Given a `wall` (a mask over the grid: the roads that hold),
+ * the water spreads past none of it but where the line itself crosses. Returns `water`, a mask
+ * over the grid (1 for the channel), and `path`, the line ({x, z}, a point every grid cell or so).
+ */
+export function valleyChannel(grid, from, to, rules = {}) {
+  const { rise, minHalf, maxHalf, climb, margin, wall } = { ...valleyRules, ...rules };
+  const { heights, cols, rows, minX, minZ, cell } = grid;
+  const colOf = (x) => Math.max(0, Math.min(cols - 1, Math.round((x - minX) / cell))),
+    rowOf = (z) => Math.max(0, Math.min(rows - 1, Math.round((z - minZ) / cell)));
+  const ca = colOf(from.x),
+    ra = rowOf(from.z),
+    cb = colOf(to.x),
+    rb = rowOf(to.z);
+  const m = Math.ceil(margin / cell);
+  const c0 = Math.max(0, Math.min(ca, cb) - m),
+    c1 = Math.min(cols - 1, Math.max(ca, cb) + m),
+    r0 = Math.max(0, Math.min(ra, rb) - m),
+    r1 = Math.min(rows - 1, Math.max(ra, rb) + m);
+  const w = c1 - c0 + 1,
+    h = r1 - r0 + 1;
+  const local = (c, r) => (r - r0) * w + (c - c0);
+  const height = (i) => heights[(r0 + Math.floor(i / w)) * cols + c0 + (i % w)];
+  const low = Math.min(heights[ra * cols + ca], heights[rb * cols + cb]);
+  // The line: Dijkstra over the box, eight ways from each point.
+  const cost = new Float64Array(w * h).fill(Infinity),
+    prev = new Int32Array(w * h).fill(-1);
+  const heap = [];
+  const push = (d, i) => {
+    heap.push([d, i]);
+    for (let j = heap.length - 1; j > 0; ) {
+      const p = (j - 1) >> 1;
+      if (heap[p][0] <= heap[j][0]) break;
+      [heap[p], heap[j]] = [heap[j], heap[p]];
+      j = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0],
+      last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let j = 0; ; ) {
+        const l = 2 * j + 1,
+          r = l + 1;
+        let s = j;
+        if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+        if (r < heap.length && heap[r][0] < heap[s][0]) s = r;
+        if (s === j) break;
+        [heap[s], heap[j]] = [heap[j], heap[s]];
+        j = s;
+      }
+    }
+    return top;
+  };
+  const start = local(ca, ra),
+    goal = local(cb, rb);
+  cost[start] = 0;
+  push(0, start);
+  const steps = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ];
+  while (heap.length) {
+    const [d, i] = pop();
+    if (d > cost[i]) continue;
+    if (i === goal) break;
+    const x = i % w,
+      y = Math.floor(i / w);
+    for (const [dx, dy] of steps) {
+      const X = x + dx,
+        Y = y + dy;
+      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      const j = Y * w + X;
+      const above = Math.max(0, height(j) - low) / climb;
+      const next = d + Math.hypot(dx, dy) * cell * (1 + above * above);
+      if (next < cost[j]) (cost[j] = next), (prev[j] = i), push(next, j);
+    }
+  }
+  const line = [];
+  for (let i = goal; i >= 0; i = prev[i]) line.push(i);
+  line.reverse();
+  // Its bed: the ground along it, averaged over 50 m.
+  const span = Math.max(1, Math.round(25 / cell));
+  const bedOf = line.map((_, n) => {
+    let sum = 0,
+      count = 0;
+    for (let o = -span; o <= span; o++) if (line[n + o] !== undefined) (sum += height(line[n + o])), count++;
+    return sum / count;
+  });
+  // The water: out from the line, each point taking its nearest point of the line's bed.
+  const water = new Uint8Array(cols * rows);
+  // Nearest first, so each point takes the bed of the point of the line nearest it.
+  const source = new Int32Array(w * h).fill(-1),
+    done = new Uint8Array(w * h);
+  const onLine = new Uint8Array(w * h);
+  for (const i of line) onLine[i] = 1;
+  const blocked = (X, Y) => Boolean(wall?.[(r0 + Y) * cols + c0 + X]) && !onLine[Y * w + X];
+  heap.length = 0;
+  line.forEach((i, n) => {
+    if (source[i] < 0) (source[i] = n), push(0, i);
+  });
+  while (heap.length) {
+    const [, i] = pop();
+    if (done[i]) continue;
+    done[i] = 1;
+    const x = i % w,
+      y = Math.floor(i / w);
+    water[(r0 + y) * cols + c0 + x] = 1;
+    const s = line[source[i]],
+      sx = s % w,
+      sy = Math.floor(s / w);
+    for (const [dx, dy] of steps) {
+      const X = x + dx,
+        Y = y + dy;
+      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      const j = Y * w + X;
+      if (done[j]) continue;
+      // Not over a wall, nor between two of its points diagonally.
+      if (blocked(X, Y) || (dx && dy && blocked(X, y) && blocked(x, Y))) continue;
+      const out = Math.hypot(X - sx, Y - sy) * cell;
+      if (out > maxHalf || (out > minHalf && height(j) > bedOf[source[i]] + rise)) continue;
+      if (source[j] >= 0) {
+        const t = line[source[j]];
+        if (Math.hypot(X - (t % w), Y - Math.floor(t / w)) * cell <= out) continue;
+      }
+      source[j] = source[i];
+      push(out, j);
+    }
+  }
+  const path = line.map((i) => ({ x: minX + (c0 + (i % w)) * cell, z: minZ + (r0 + Math.floor(i / w)) * cell }));
+  return { water, path };
 }
