@@ -38,6 +38,12 @@ const projected = (lat: number, lon: number): Point => ({
 });
 
 const communityCenter = projected(37.8987822, -122.527883);
+/** North of Mill Valley (specs/13-navigation.md#places): where each is, and what you face arriving. */
+const larkspur = projected(37.93459, -122.53519);
+const redwoodHigh = projected(37.9381, -122.5242);
+const corteMaderaPark = projected(37.92698, -122.52454);
+const collegeOfMarin = projected(37.9515, -122.5488);
+const meadowClub = projected(37.9712, -122.613);
 const fortBaker = projected(37.837055, -122.479662);
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -172,6 +178,15 @@ export function addDestinations(
 
   const fort = vehicles.find((v) => v.id === 'fort-apache');
   add('Fort Baker', 'fort-baker', fort ?? fortBaker, 120, fort ?? fortBaker);
+
+  // North of town: downtown Larkspur by the street, the schools and the park facing their
+  // aircraft, and the Meadow Club out on its peninsula.
+  add('Larkspur', 'larkspur', larkspur, 120, larkspur, { street: true });
+  const redwood = world.pois.find((p) => p.name === 'Redwood High School') ?? redwoodHigh;
+  add('Redwood High School', 'redwood', redwood, 150, vehicles.find((v) => v.id === 'redwood-heli') ?? redwood, { street: true });
+  add('Corte Madera Town Park', 'corte-madera', corteMaderaPark, 150, vehicles.find((v) => v.id === 'corte-madera-gyro') ?? corteMaderaPark);
+  add('College of Marin', 'college-of-marin', collegeOfMarin, 150, collegeOfMarin, { street: true });
+  add('Meadow Club', 'meadow-club', meadowClub, 150, meadowClub);
 
   // Mayor's Lookout: beside its glider, looking down the launch. The glider is the ride.
   const launch = world.mayorsLaunch;

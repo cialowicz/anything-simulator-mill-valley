@@ -69,7 +69,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 ## The airfield's apron
 
-Richardson Bay Airfield's apron has room around where you arrive. Only the A-37B, whose door you're beside, and Pilot Frank are within 15 m.
+Richardson Bay Airfield's apron has room around where you arrive. Only the A-37B, whose door you're beside, and Pilot Frank are within 15 m. You land 3 m ahead of the jet's middle, beside its cockpit step and clear of its wing (which stands at waist height), not under it.
 
 - **In front of you, on the runway side:** the jet pack's rack with Swift, and further along the gyrocopter with Kestrel.
 - **Behind you, at the back of the apron:** your waiting SUV, and further along the MD 500.
@@ -209,7 +209,7 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Courses are flyable | For each glider challenge, every ring and balloon stands in open air clear of the terrain (at least 15 m above the ground), and the target lies on level, open ground (no more than 1.5 m of rise across it, with no trees or buildings), within a glide of the last ring. A scripted pilot, riding the thermals when it's too low, flies every ring and lands without a crash (the Thermal Climb: reaches the height with a medal). |
 | Saving | Best scores load back. Unknown challenges, fractional or out-of-range scores, and medals that don't match the score are dropped. |
 | Talking to Wren | She lists the three challenges, and picking one puts you in the glider at its start with the challenge running. |
-| Room on the apron (`fleet-aircraft.test.ts`) | Apart from the A-37B, no vehicle, rack or flight instructor is within 15 m of the airfield's arrival. The helicopter, gyrocopter and rack are at least 12 m apart. The SUV is within 30 m of the arrival. |
+| Room on the apron (`fleet-aircraft.test.ts`) | Apart from the A-37B, no vehicle, rack or flight instructor is within 15 m of the airfield's arrival. The helicopter, gyrocopter and rack are at least 12 m apart. The SUV is within 30 m of the arrival. You land more than 1.5 m ahead of the A-37B's wing, on its cockpit step's side, within 2.5 m of the step. |
 | The windsock (`fleet-aircraft.test.ts`) | It stands beside the runway on the apron's side, more than a Hercules's half wingspan and 2 m from the runway's and every taxiway's centerline, and that far to the side of every apron airplane's way straight ahead. |
 | Gyro on the apron (`gyrocopter.test.ts`) | The gyrocopter is parked on Richardson Bay Airfield's apron, off the runway, its rotor disc clear of every other parked vehicle. Kestrel stands within 15 m of it and within 60 m of the airfield's arrival. |
 | Gyro numbers | Top speed in level flight 38–45 m/s; flies level as slowly as 12–16 m/s at full power; climbs 3–6 m/s at full power near 22 m/s; glides between 4:1 and 7:1 power off at its best; rolls at 1.2 rad/s. |

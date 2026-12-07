@@ -1,5 +1,5 @@
 // Where everything starts: the player, the parked vehicles and the airfield.
-import { Kind, pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
+import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
@@ -269,6 +269,11 @@ export const townAircraft: { place: string; near: { x: number; z: number }; with
     ],
   },
   { place: 'Old Mill Elementary', near: projected(37.906137, -122.552533), within: 60, aircraft: [['oldmill-heli', 'md500']] },
+  // Hawk Hill's ride is a helicopter on the summit, not a car.
+  { place: 'Hawk Hill', near: projected(37.88359183428171, -122.53014940189036), within: 80, aircraft: [['hawk-hill-heli', 'md500']] },
+  { place: 'Redwood High School', near: projected(37.9381, -122.5242), within: 250, aircraft: [['redwood-heli', 'md500']] },
+  // Out on the park's fields, with room to run across them for takeoff.
+  { place: 'Corte Madera Town Park', near: projected(37.92698, -122.52454), within: 200, aircraft: [['corte-madera-gyro', 'gyro']] },
 ];
 
 /** A jet pack rack: the room it takes, m, and Swift stands this far from the airfield's toward where you arrive. */
@@ -463,22 +468,6 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = carSpot(world, town, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id, model: townCars[i % townCars.length], ...spot });
   }
-  // A car on Hawk Hill, or failing that by the street nearest the summit.
-  {
-    const near = world.edges.reduce(
-      (best, e) => {
-        if (e.kind > Kind.Service) return best;
-        for (const q of e.points) {
-          const d = Math.hypot(q.x - hawkHill.x, q.z - hawkHill.z);
-          if (d < best.d) best = { d, x: q.x, z: q.z };
-        }
-        return best;
-      },
-      { d: Infinity, x: hawkHill.x, z: hawkHill.z },
-    );
-    const spot = carSpot(world, hawkHill, vehicles, arrivals, plants) ?? carSpot(world, { x: near.x, z: near.z, yaw: 0 }, vehicles, arrivals, plants);
-    if (spot) vehicles.push({ id: 'hawk-hill-car', model: 'offroad', ...spot });
-  }
   // Two police cruisers outside the Mill Valley Police Department.
   const station = policeStation(world);
   if (station)
@@ -611,9 +600,10 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     bounds: { minX: t.minX + 20, maxX: t.maxX - 20, minZ: t.minZ + 20, maxZ: t.maxZ - 20 },
     places: [
       { name: 'Downtown Mill Valley', place: p.start },
-      // Land beside the race pickup's door and the A-37's cockpit step.
+      // Land beside the race pickup's door, and by the A-37's cockpit step: 3 m ahead of the
+      // jet's middle, clear of its wing, which stands at waist height.
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
-      { name: 'Richardson Bay Airfield', place: offset(p.aircraft[1], -2.6) },
+      { name: 'Richardson Bay Airfield', place: forward(offset(p.aircraft[1], -2.6), 3) },
       { name: 'Tam Valley Elementary', place: p.school },
       { name: 'Hawk Hill', place: hawkHill },
       // Gardner Lookout, on Mt. Tam's East Peak.
@@ -647,6 +637,11 @@ function hilltop(lat: number, lon: number): Place {
 const mapOrigin = { lat: 37.90649, lon: -122.54801 };
 
 /** A point beside a place, to the right of its heading. */
+/** `distance` m ahead of `place`, the way it faces. */
+function forward(place: Place, distance: number): Place {
+  return { x: place.x - Math.sin(place.yaw) * distance, z: place.z - Math.cos(place.yaw) * distance, yaw: place.yaw };
+}
+
 function offset(place: Place, distance: number): Place {
   return {
     x: place.x + Math.cos(place.yaw) * distance,

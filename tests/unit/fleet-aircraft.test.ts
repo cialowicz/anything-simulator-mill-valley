@@ -62,6 +62,10 @@ const places: { name: string; at: { x: number; z: number }; within: number; ids:
     ],
   },
   { name: 'Old Mill Elementary', at: project(37.906137, -122.552533), within: 60, ids: [['oldmill-heli', 'md500']] },
+  // On top of Hawk Hill, instead of a car.
+  { name: 'Hawk Hill', at: project(37.88359, -122.53015), within: 80, ids: [['hawk-hill-heli', 'md500']] },
+  { name: 'Redwood High School', at: project(37.9381, -122.5242), within: 250, ids: [['redwood-heli', 'md500']] },
+  { name: 'Corte Madera Town Park', at: project(37.92698, -122.52454), within: 200, ids: [['corte-madera-gyro', 'gyro']] },
 ];
 
 describe('aircraft around town', () => {
@@ -94,7 +98,7 @@ describe('aircraft around town', () => {
         for (const w of layout.vehicles) if (w !== v) expect(Math.hypot(w.x - v.x, w.z - v.z), w.id).toBeGreaterThan(reach(w.model) + R + 2);
       });
 
-  it.each(['community-gyro', 'fort-gyro'])('gives %s a level, clear lane 120 m long for its takeoff run', (id) => {
+  it.each(['community-gyro', 'fort-gyro', 'corte-madera-gyro'])('gives %s a level, clear lane 120 m long for its takeoff run', (id) => {
     const v = layout.vehicles.find((w) => w.id === id)!;
     const y = world.ground(v.x, v.z, 1e4).y;
     const fx = -Math.sin(v.yaw),
@@ -190,6 +194,24 @@ describe("room on Richardson Bay Airfield's apron", () => {
     expect(layout.vehicles.filter((v) => from(v) < 15).map((v) => v.id)).toEqual(['jet']);
     for (const q of [layout.jetpackRacks![0], map.swift, map.kestrel]) expect(from(q)).toBeGreaterThanOrEqual(15);
     expect(from(vehicle('suv'))).toBeLessThan(30);
+  });
+
+  it("lands you clear of the A-37B's wing, ahead of it, still in reach of its cockpit step", () => {
+    const jet = vehicle('jet');
+    const spec = specs.jet as PlaneSpec;
+    // Where you land in the jet's own frame: ahead along its nose, and out to its right.
+    const dx = arrival.x - jet.x,
+      dz = arrival.z - jet.z;
+    const ahead = -dx * Math.sin(jet.yaw) - dz * Math.cos(jet.yaw),
+      right = dx * Math.cos(jet.yaw) - dz * Math.sin(jet.yaw);
+    // The wing's leading edge is 0.75 m ahead of the middle at its root; you stand well ahead
+    // of it, not under it at waist height.
+    expect(ahead).toBeGreaterThan(0.75 + 1.5);
+    expect(ahead).toBeLessThan(spec.length / 2);
+    // Beside the fuselage on the cockpit step's side, close enough to get in (3 m).
+    expect(right).toBeLessThan(-1.2);
+    const step = { ahead: -spec.eye[2], right: -(0.9 + 0.65) };
+    expect(Math.hypot(ahead - step.ahead, right - step.right)).toBeLessThan(2.5);
   });
 
   it('spreads the helicopter, gyrocopter and rack at least 12 m apart', () => {
