@@ -14,7 +14,7 @@ How autumn looks is tuned by eye: **slightly fun, but not cartoonish**. Evergree
 | --- | --- | --- |
 | 1 | The Season setting's third choice and its leaf icon, the October day, autumn weather with showers, the dry ground, autumn trees and bushes, falling leaves, leaf piles, the audit of season checks, autumn's sounds | The same viewpoints in summer, autumn and winter; summer and winter screenshots unchanged; iPad memory and frame time |
 | 2 | Downhill mountain biking on the ski runs: bikes at the racks, jumps and berms, tricks, medals | Every run ridden to a medal by a scripted rider; a trick of each kind landed |
-| 3 | Halloween: jack-o'-lanterns, decorations, trick-or-treaters, your trick-or-treat round, costumes, a haunted house | Both towns at dusk; a trick-or-treat round played through |
+| 3 | Halloween: the Sycamore and Kay Park neighborhoods decorated and crowded, trick-or-treaters in costumes, costumes for you, your trick-or-treat round, a haunted house | Both neighborhoods at dusk; a full crowd's frame time on the iPad; a trick-or-treat round played through |
 | 4 | The Bolinas pumpkin patch and corn maze | The patch and maze from the air and on foot; the challenges played to a medal |
 
 Each phase ends with its unit tests, unchanged summer and winter screenshots, iPad memory and frame time within budget, and its part of `52-autumn.spec.ts`. New activities go on the [Activities tab](46-activities-tab.md#keeping-it-current) in the same change.
@@ -163,11 +163,61 @@ Controls, trick inputs and the features' exact places are settled at this phase'
 
 ## Halloween *(phase 3)*
 
-- **Jack-o'-lanterns** on porches and steps, lit at dusk, drawn through the holiday-lights pipeline (each candle glows). Smashable.
-- **Decorations** downtown in Mill Valley and Tiburon: cobwebs, gravestones in yards, orange and purple string lights, a few inflatable ghosts.
-- **Trick-or-treaters:** at dusk, children in costumes walk from door to door with their parents.
-- **Your trick-or-treat round:** a costume and a bag. You go door to door through a neighborhood, and at each door you knock or ring (`knock`, `doorbell`) and call out (`trickOrTreat`). You score the candy you collect against the clock, with medals.
-- **Costumes** in the character creator (ghost sheet, witch hat, skeleton, pumpkin head), wearable in any season.
+The season is one representative late-October day, so **every autumn evening is Halloween night**: from sunset (18:17) to about 22:00 the trick-or-treat neighborhoods fill up, and they thin out by 22:30.
+
+### The trick-or-treat neighborhoods
+
+Two Mill Valley neighborhoods, the user's picks (2026-12-06), all on the map:
+
+| Neighborhood | Streets | Around |
+| --- | --- | --- |
+| **Sycamore** | Sycamore Avenue from La Goma Street to East Blithedale Avenue, and the streets around it: Walnut Avenue, Fern Avenue, Locust Avenue | (1150, 800) |
+| **Kay Park** | The streets around Kay Park: Linda Way, Jean Street, Ross Drive, Robin Road, Starling Road | Kay Park, (1532, 3180) |
+
+Each neighborhood's area is the houses within 40 m of its streets, measured from the map when this phase starts.
+
+- **Decorated heavily.** About 80% of the houses there are decorated, against about 15% elsewhere in Mill Valley and Tiburon. Each decorated house gets two or three of these, picked by hashing where it stands:
+  - jack-o'-lanterns on the porch and steps, lit at dusk (each candle glows, through the holiday-lights pipeline)
+  - orange string lights along the eaves, some with purple (each bulb glows, like winter's)
+  - an inflatable in the yard: a ghost, a pumpkin or a black cat, swaying in the wind
+  - a skeleton sitting on the porch or climbing out of the lawn
+  - foam gravestones in the yard
+  - cobwebs on the porch and in the bushes
+- **Crowded.** From sunset to about 22:00, trick-or-treaters walk the sidewalks and front paths (below). The rest of town keeps its usual pedestrians.
+- **Elsewhere:** a few decorated houses on every street in Mill Valley and Tiburon, and decorations downtown (string lights and jack-o'-lanterns on the shops).
+- **Smashable,** like everything: jack-o'-lanterns break, inflatables deflate and skeletons fall apart, and they're all back the next evening.
+
+### Trick-or-treaters
+
+Children in simple costumes go door to door in small groups, with a parent following.
+
+- **Who:** groups of 2–4 children (the game's existing 1.2–1.4 m children), each with a costume and a candy bag, and one adult a few steps behind. About one group in six is older kids on their own. The parents wear their everyday clothes, and one in five wears a witch hat or cat ears.
+- **What they do:** they walk the sidewalk, turn up a front path to a decorated door, wait there a few seconds while one knocks or rings (the `knock` and `doorbell` sounds within 25 m), then walk on to the next lit house. They skip dark houses. Now and then a child runs ahead, or the group stops to point at an inflatable.
+- **They're townspeople** in every other way: they react, flee and get knocked over as the [ragdoll rules](34-ragdolls.md) say. Children aren't exempt.
+- **How many:** up to 36 children and 12 parents at once in the neighborhood nearest you (High and Ultra), 24 and 8 on Medium, 12 and 4 on Low. They come on top of the town's 80 pedestrians, and only in the one neighborhood you're within 400 m of, so the town never has more than one crowd. Away from both neighborhoods there are a few groups on any street with decorated houses.
+- **In the shared town,** the server spawns them like the other townspeople, and their costume comes from the same seed as their look, so nothing more is sent.
+
+### Costumes
+
+Simple and cheap: each costume is a **layer over a person's usual look**, as winter's coats and beanies are (`src/world/models/people.ts`), built from the shapes the people and hero suits already have: recolored clothes, hat shells, the hero suits' cape, and boxes. Nothing is fancy, and no costume needs its own animation.
+
+| Costume | How it's made | Modeling effort |
+| --- | --- | --- |
+| **Ghost** | A white sheet: a bell-shaped shell from the head to the shins, hiding the arms, with two dark eye holes painted on | The one genuinely new shape (a lofted shell) |
+| **Pumpkin** | An orange, round tunic over the torso, ribbed in two shades, with a green stem cap | Low: a rounder torso shell and a hat shell |
+| **Skeleton** | A black outfit with white bones painted across the ribs, arms and legs by vertex color, and a white face | Low: recolor plus painted bands |
+| **Witch** | A long black or purple top and a tall pointy hat with a brim | Low: one new hat style (a cone) |
+| **Black cat** | All black with two ear triangles and a tail | Low: two ears and a thin box |
+| **Vampire** | Dark clothes, a pale face and the hero suits' cape, black with a red lining | Low: the cape exists |
+| **Superhero** | A bright outfit, a mask band and the cape in a bright color | Low |
+
+- **Candy bags:** each child carries one in a hand, held as the winter crowds hold their cups. There are three kinds: an orange plastic pumpkin bucket (a short cylinder with a handle), a pillowcase, or a paper bag. A bag is about 30 triangles.
+- **Budget:** a costumed child is at most about 600 triangles more than a plain one, and the costumes add about 0.2 MB of mesh memory at the High crowd. Their frame time counts in the [frame-time check](#acceptance-checks): with a full crowd in view, the reference iPad stays within 1 ms of the same street on a summer evening. If it doesn't, the crowd's caps come down before the costumes get simpler.
+- **For you:** the same costumes go in the character creator, wearable in any season, along with a candy bag to carry.
+
+### More of Halloween
+
+- **Your trick-or-treat round:** with a costume and a bag, you go door to door through one of the two neighborhoods. At each lit door you knock or ring (`knock`, `doorbell`) and call out (`trickOrTreat`). Candy comes out, more at the most-decorated houses. You score the candy you collect against the clock, with medals. A row on the Activities tab says "Autumn" out of season.
 - **A haunted house** at **Mountain Home Inn** (about −2524, −395) on Panoramic Highway, dark in Tam's woods but reachable by car. You walk through it, with the organ playing, creaking doors, a cackling witch and a ghostly scream. Winter's snowshoe rack stands there too, but the two never share a season.
 - **Spooky nights:** autumn nights get a thicker ground fog in the canyons, crows by day, and owls by night.
 
@@ -204,7 +254,9 @@ Decided 2026-12-06:
 5. **Sound budget:** roughly 0.5–0.8 MB shipped, loaded only in autumn. The user picked the recordings (19 sounds from 21 files, in the table above).
 6. **The pumpkin patch** is at Bolinas.
 7. **The haunted house** is at Mountain Home Inn (the user offered it or West Point Inn; only Mountain Home Inn is named on the map).
-8. **Two changes to every season:** the bicycles play the recorded pedaling and freewheel, and the `slime` set gains the slime-impact recording.
+8. **Halloween's neighborhoods** are Sycamore Avenue (La Goma to East Blithedale, with Walnut, Fern and Locust) and the streets around Kay Park (Linda Way, Jean Street, Ross Drive, Robin Road, Starling Road), the most decorated and crowded from sunset to about 22:00.
+9. **Trick-or-treaters** are children in simple costumes (ghosts, pumpkins and the like) carrying candy bags, built carefully within the modeling and frame budget.
+10. **Two changes to every season:** the bicycles play the recorded pedaling and freewheel, and the `slime` set gains the slime-impact recording.
 
 ## Open questions
 
@@ -222,4 +274,5 @@ Decided 2026-12-06:
 | The ground (`terrain-mesh.test.ts`) | In autumn, golden hill and lawn colors are drier (less green) than summer's, and forest, marsh, sand and water colors are unchanged. |
 | Sounds (`samples.test.ts`) | Autumn's sets load only in autumn. Lengths, loops and loudness pass the existing checks. Shipped MP3s stay under 5 MB and masters under 22 MB. |
 | Frame time and memory | Autumn costs at most 0.5 ms per frame more than summer on the reference iPad at the same place, and memory grows by no more than its sounds. |
+| Trick-or-treaters (`halloween.test.ts`) | On an autumn evening between sunset and 22:00 the neighborhood nearest you holds its graphics level's crowd and no more; at 23:00 it's empty, and in summer and winter there are none. Every child carries a bag and wears a costume. A costume's look is the same from the same seed. About 80% of the neighborhoods' houses are decorated, and about 15% elsewhere. |
 | In the browser (`52-autumn.spec.ts`) | Clicking Autumn beside Play turns the season to autumn and saves it; the leaf icon shows. The sun sets at 18:17. A leaf pile bursts when walked through. In a lobby, joiners see the host's autumn. |
