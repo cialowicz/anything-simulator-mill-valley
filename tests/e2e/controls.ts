@@ -118,7 +118,8 @@ export async function openYou(page: Page, tap = false) {
 /** Jumps to a place from the pause menu's Travel tab (specs/41-menus.md#the-pause-menu). */
 export async function jumpTo(page: Page, place: string) {
   await page.getByRole('tab', { name: 'Travel' }).click();
-  await page.getByRole('button', { name: place }).click();
+  // Exactly: 'Seaplane base' is also part of 'Phoenix Landing Seaplane Base'.
+  await page.getByRole('button', { name: place, exact: true }).click();
 }
 
 type Staging = {

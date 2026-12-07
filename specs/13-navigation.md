@@ -34,7 +34,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 | --- | --- |
 | Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, Horse Hill Stables ([horses](44-horses.md)), and every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School |
 | Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Redwood High School, College of Marin, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Meadow Club, Duxbury Point Light, Mesozoic Mountain Landing |
-| Airports | Richardson Bay Airfield, Seaplane base |
+| Airports | Richardson Bay Airfield, Seaplane base, Phoenix Landing Seaplane Base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |
 | Police & Military | Mill Valley Police Station, Bolinas Mesa Air Base, Fort Baker |
 
@@ -46,6 +46,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 - **Mill Valley Police Station** puts you by the station's door, clear of the officers' posts.
 - **Mesozoic Mountain Landing**, listed under Around Marin, is at Ayala Cove on Angel Island, the island's only place ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Fort Baker** puts you by its parked aircraft.
+- **Phoenix Landing** is two places, side by side ([watercraft](40-watercraft.md#phoenix-landing)): **Phoenix Landing Marina**, under Marinas, puts you on the marina's dock, and **Phoenix Landing Seaplane Base**, under Airports, on the seaplane dock beside the Beaver and Super Cub.
 - **North of town:** **Larkspur** puts you downtown by Magnolia Avenue (37.93459° N, 122.53519° W). **Redwood High School** (by its street) and **Corte Madera Town Park** (37.92698° N, 122.52454° W) face the MD 500 and the gyrocopter waiting there ([aircraft around town](05-flight.md#the-helicopter)). **College of Marin** puts you on its Kentfield campus by the street (37.9515° N, 122.5488° W), and the **Meadow Club** by its clubhouse on the peninsula (37.9712° N, 122.6130° W). **Duxbury Point Light** puts you on the lighthouse's pad, facing the tower, with a car by the keeper's cottage ([the map](03-mill-valley-map.md#duxbury-point-light)).
 - Each place has a car parked within 40 m; a marina has a boat instead, the lookouts a hang glider, and Hawk Hill an MD 500 within 60 m, on the nearest level ground below the rounded summit.
 

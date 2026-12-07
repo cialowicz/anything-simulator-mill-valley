@@ -13,7 +13,7 @@ import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
-import { bridgeRuns, hugShore, lighthousePad, madeRoads, madeRules, profileRoad, routeRoad } from './made-roads.mjs';
+import { bridgeRuns, hugShore, lighthousePad, madePads, madeRoads, madeRules, profileRoad, routeRoad } from './made-roads.mjs';
 import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
@@ -964,15 +964,17 @@ for (const f of carved) {
   f.join = { node: best, distance: Math.round(bestD), street: f.street ?? edges.find((e) => e.a === best || e.b === best)?.name };
 }
 // Made-up roads the drowned coast needs (made-roads.mjs): routed over the ground as it now is,
-// graded to an even profile, on bridges over water and deep hollows. First the lighthouse's pad.
+// graded to an even profile, on bridges over water and deep hollows. First the pads they end on:
+// the lighthouse's and Phoenix Landing's car park.
 /** Cells a made road or pad moved, for clearing trees. */
 const madeCells = new Uint8Array(cols * rows);
 /** Buildings and roads the made roads took the place of. */
 const madeCleared = new Set();
 const seawalls = [];
-let lighthouse = null;
-{
-  const { x, z, radius, blend } = lighthousePad;
+/** Each pad as leveled, by name. */
+const pads = new Map();
+for (const madePad of madePads) {
+  const { x, z, radius, blend } = madePad;
   const c0 = Math.floor((x - radius - blend - minX) / CELL),
     c1 = Math.ceil((x + radius + blend - minX) / CELL);
   const r0 = Math.floor((z - radius - blend - minZ) / CELL),
@@ -981,7 +983,7 @@ let lighthouse = null;
     count = 0;
   for (let r = r0; r <= r1; r++)
     for (let c = c0; c <= c1; c++) if (Math.hypot(minX + c * CELL - x, minZ + r * CELL - z) <= radius) (sum += heights[r * cols + c]), count++;
-  const y = sum / count;
+  const y = madePad.y ?? sum / count;
   for (let r = r0; r <= r1; r++)
     for (let c = c0; c <= c1; c++) {
       const d = Math.hypot(minX + c * CELL - x, minZ + r * CELL - z);
@@ -992,13 +994,15 @@ let lighthouse = null;
       cover[k] = (cover[k] & 0xf0) | COVER.grass;
       madeCells[k] = 1;
     }
-  lighthouse = { name: lighthousePad.name, x, z, y, radius };
+  pads.set(madePad.name, { name: madePad.name, x, z, y, radius });
 }
+const lighthouse = pads.get(lighthousePad.name);
 for (const road of madeRoads) {
   const endOf = (end) => {
     if (end.pad) {
-      // The pad's edge nearest the road's other end.
-      return { node: -1, x: lighthouse.x, z: lighthouse.z };
+      const pad = pads.get(end.pad);
+      if (!pad) throw new Error(`${road.name}: no pad ${end.pad}`);
+      return { node: -1, x: pad.x, z: pad.z };
     }
     let best = -1,
       near = Infinity;
@@ -1013,18 +1017,22 @@ for (const road of madeRoads) {
   };
   const from = endOf(road.from);
   let to = endOf(road.to);
-  if (road.to.pad) {
-    const d = Math.hypot(from.x - to.x, from.z - to.z);
-    to = { node: -1, x: to.x + ((from.x - to.x) * (lighthouse.radius - 4)) / d, z: to.z + ((from.z - to.z) * (lighthouse.radius - 4)) / d };
+  // A road ends on its pad 4 m in from the edge, toward where it comes from: its other end, or
+  // the last point of its own line.
+  const pad = road.to.pad ? pads.get(road.to.pad) : null;
+  if (pad) {
+    const [cx, cz] = road.line ? road.line[road.line.length - 1] : [from.x, from.z];
+    const d = Math.hypot(cx - to.x, cz - to.z);
+    to = { node: -1, x: to.x + ((cx - to.x) * (pad.radius - 4)) / d, z: to.z + ((cz - to.z) * (pad.radius - 4)) / d };
   }
   const via = [...(road.hug ? hugShore(road.hug.along, (x, z) => heightAt(x, z), road.hug) : []), ...(road.via ?? []).map(([x, z]) => ({ x, z }))];
-  const pts = routeRoad(terrainGrid, from, to, { via });
+  const pts = routeRoad(terrainGrid, from, to, { via, line: road.line?.map(([x, z]) => ({ x, z })) ?? null });
   const wet = pts.map((p) => heightAt(p.x, p.z) < 0.5);
   const ground = pts.map((p) => heightAt(p.x, p.z));
   const y = profileRoad(pts, (x, z) => heightAt(x, z), {
     grade: madeRules.grade,
     start: heightAt(from.x, from.z),
-    end: road.to.pad ? lighthouse.y : heightAt(to.x, to.z),
+    end: pad ? pad.y : heightAt(to.x, to.z),
     wet: (x, z) => heightAt(x, z) < 0.5,
   });
   const runs = bridgeRuns(pts, y, ground, wet, { over: madeRules.bridgeOver });

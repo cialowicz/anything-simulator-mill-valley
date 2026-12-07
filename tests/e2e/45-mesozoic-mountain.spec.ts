@@ -541,22 +541,22 @@ test('Bald Hill: wild dinosaurs on the island, the T. rex among them, an off-roa
   await captureMouse(page, 'Resume');
   expect(await count(page, 'Dinosaur')).toBe(0);
 
-  // Ashore on the west side, by its off-roader, and in.
+  // Ashore across the water from Phoenix Landing, by its off-roader, and in.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
-    const door = game.entryPoint('bald-hill-west', -1);
+    const door = game.entryPoint('bald-hill-landing', -1);
     game.travel({ x: door.x, z: door.z, yaw: 0 });
   });
   await advanceTime(page, 300);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
-    const door = game.entryPoint('bald-hill-west', -1);
+    const door = game.entryPoint('bald-hill-landing', -1);
     Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
   });
   await advanceTime(page, 200);
   await page.keyboard.press('e');
   await advanceTime(page, 300);
-  expect(await read(page)).toMatchObject({ mode: 'bald-hill-west', model: 'offroad' });
+  expect(await read(page)).toMatchObject({ mode: 'bald-hill-landing', model: 'offroad' });
 
   // Up near the summit, 60 m from the T. rex: the herd is drawn, and it's awake.
   const rex = await page.evaluate(() => {

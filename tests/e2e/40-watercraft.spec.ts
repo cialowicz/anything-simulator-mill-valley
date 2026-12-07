@@ -199,29 +199,48 @@ test('sailboats lie at anchor out in the bay: swim out to one and climb aboard',
   await page.screenshot({ path: test.info().outputPath('anchored-sailboat.png') });
 });
 
-test('Deer Park Landing on Phoenix Inlet: arrive on its dock, boats alongside and the second seaplane base nearby', async ({ page, browserName }) => {
+test('Phoenix Landing: its marina under Marinas and its seaplane base under Airports, each on its own dock, side by side', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
+  const arrive = async (name: string) => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+    await captureMouse(page, 'Resume');
+    await advanceTime(page, 300);
+    return page.evaluate(() => {
+      const game = (window as unknown as { simulator: Sim }).simulator.game;
+      const me = game.active;
+      const near = (id: string) => {
+        const v = game.vehicles.find((e) => e.id === id);
+        return v ? Math.hypot(v.spot.x - me.x, v.spot.z - me.z) : Infinity;
+      };
+      const boats = game.vehicles.filter((e) => e.id.startsWith('marina-') && Math.hypot(e.spot.x - me.x, e.spot.z - me.z) < 40).map((e) => e.model);
+      return { mode: game.mode, x: me.x, z: me.z, boats, beaver: near('phoenix-beaver'), cub: near('phoenix-cub') };
+    });
+  };
+  // Listed in their own groups.
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Travel' }).click();
-  await page.getByRole('button', { name: 'Deer Park Landing' }).click();
+  await expect(page.getByRole('group', { name: 'Marinas' }).getByRole('button', { name: 'Phoenix Landing Marina', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Airports' }).getByRole('button', { name: 'Phoenix Landing Seaplane Base', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await captureMouse(page, 'Resume');
-  await advanceTime(page, 300);
-  const seen = await page.evaluate(() => {
-    const game = (window as unknown as { simulator: Sim }).simulator.game;
-    const me = game.active;
-    const near = (id: string) => {
-      const v = game.vehicles.find((e) => e.id === id);
-      return v ? Math.hypot(v.spot.x - me.x, v.spot.z - me.z) : Infinity;
-    };
-    const boats = game.vehicles.filter((e) => e.id.startsWith('marina-') && Math.hypot(e.spot.x - me.x, e.spot.z - me.z) < 40).map((e) => e.model);
-    return { mode: game.mode, x: me.x, z: me.z, boats, beaver: near('deer-park-beaver'), cub: near('deer-park-cub') };
-  });
-  expect(seen.mode).toBe('foot');
-  // Under the Meadow Club's peninsula, below where Bolinas–Fairfax Road meets Sky Oaks Road.
-  expect(Math.hypot(seen.x + 5001, seen.z + 7384)).toBeLessThan(800);
-  expect(seen.boats.length).toBeGreaterThanOrEqual(2);
-  expect(seen.beaver).toBeLessThan(400);
-  expect(seen.cub).toBeLessThan(400);
+  await advanceTime(page, 100);
+
+  const marina = await arrive('Phoenix Landing Marina');
+  expect(marina.mode).toBe('foot');
+  // Below the west end of Lagunitas Road in Ross, by the car park on the beach.
+  expect(Math.hypot(marina.x + 1902, marina.z + 6402)).toBeLessThan(80);
+  expect(marina.boats.length).toBeGreaterThanOrEqual(2);
+  expect(marina.beaver).toBeLessThan(150);
+
+  const base = await arrive('Phoenix Landing Seaplane Base');
+  expect(base.mode).toBe('foot');
+  expect(Math.min(base.beaver, base.cub)).toBeLessThan(25);
+  // Its own dock, apart from the marina's but in sight of it.
+  const apart = Math.hypot(base.x - marina.x, base.z - marina.z);
+  expect(apart).toBeGreaterThan(20);
+  expect(apart).toBeLessThan(150);
 });

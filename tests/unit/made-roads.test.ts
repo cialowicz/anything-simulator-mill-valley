@@ -60,6 +60,42 @@ describe('routing a made-up road', () => {
     expect(Math.min(...route.map((p) => Math.hypot(p.x - 1500, p.z - 400)))).toBeLessThan(15);
   });
 
+  it('follows a line of its own where told to, even round a hairpin on ground too steep for the lattice', () => {
+    // A bank rising 60% northward, everywhere: the lattice would never wind down it.
+    const bank: Ground = (_x, z) => 400 - z * 0.6;
+    // East 200 m, a half circle 40 m round, back west 150 m, 20 m apart.
+    const line: Point[] = [];
+    for (let x = 220; x <= 400; x += 20) line.push({ x, z: 1000 });
+    for (let a = 1; a < 6; a++) line.push({ x: 400 + Math.sin((a / 6) * Math.PI) * 40, z: 1040 - Math.cos((a / 6) * Math.PI) * 40 });
+    for (let x = 400; x >= 270; x -= 20) line.push({ x, z: 1080 });
+    const end = { x: 250, z: 1080 };
+    const route = routeRoad(gridOf(bank), from, end, { line }) as Point[];
+    expect(route[0]).toEqual(from);
+    expect(route[route.length - 1]).toEqual(end);
+    // Within 15 m of the line all the way, and reaching round the hairpin's far side.
+    const all = [from, ...line, end];
+    const toLine = (p: Point) =>
+      Math.min(
+        ...all.slice(1).map((b, i) => {
+          const a = all[i],
+            dx = b.x - a.x,
+            dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+          return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+        }),
+      );
+    for (const p of route) expect(toLine(p), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeLessThan(15);
+    expect(Math.max(...route.map((p) => p.x))).toBeGreaterThan(425);
+    // No tighter than 20 m round: under 0.5 rad of turn per 10 m.
+    for (let i = 2; i < route.length; i++) {
+      const a = Math.atan2(route[i - 1].z - route[i - 2].z, route[i - 1].x - route[i - 2].x),
+        b = Math.atan2(route[i].z - route[i - 1].z, route[i].x - route[i - 1].x);
+      const turn = Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      const run = Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z);
+      expect(turn / run, `${i}`).toBeLessThan(0.05);
+    }
+  });
+
   it('never doubles back on itself: a switchback is cut short before it can knot', () => {
     // 10 m steps east, a hairpin back west 20 m north, then east again 20 m further north.
     const path: Point[] = [];

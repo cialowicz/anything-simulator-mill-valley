@@ -16,10 +16,10 @@ import { specs, type PlaneSpec } from './vehicles';
 export const seaplaneAnchor: Point = { x: 3041, z: 3068 };
 
 /**
- * The second base, at Deer Park Landing on Phoenix Inlet, under the Meadow Club's peninsula
- * (specs/05-flight.md#seaplanes): where the inlet's head opens out south-east, past the marina.
+ * The second base, at Phoenix Landing on Phoenix Inlet (specs/05-flight.md#seaplanes): off the
+ * car park's beach, east of the marina's dock.
  */
-export const deerParkSeaplane: Point = { x: -4660, z: -7150 };
+export const phoenixSeaplane: Point = { x: -1870, z: -6420 };
 
 /** The nearer of the seaplane bases to (x, z), for a floatplane heading home. */
 export function nearestBase<T extends Point>(bases: readonly T[], x: number, z: number): T | undefined {
