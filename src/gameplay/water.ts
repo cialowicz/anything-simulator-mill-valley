@@ -445,10 +445,29 @@ function inRing(ring: { x: number; z: number }[], x: number, z: number) {
   return inside;
 }
 
+// The Mt. Tamalpais watershed's lakes drowned into fjords, with Lagunitas Creek's gorge below
+// Alpine Dam (specs/03-mill-valley-map.md#the-fjords).
+const lagunitasFjord = [
+  { x: -9000, z: -4300 },
+  { x: -8100, z: -3000 },
+  { x: -6500, z: -2900 },
+  { x: -5300, z: -3600 },
+  { x: -3700, z: -4000 },
+  { x: -3700, z: -4800 },
+  { x: -4400, z: -5900 },
+  { x: -5700, z: -6250 },
+  { x: -7000, z: -6250 },
+  { x: -7600, z: -5600 },
+  { x: -7900, z: -4700 },
+  { x: -8600, z: -4700 },
+];
+
 /** The name of the water at (x, z), for the location panel. */
 export function waterName(x: number, z: number) {
-  // The Mt. Tamalpais watershed's lakes, drowned into fjords open to the sea (specs/03-mill-valley-map.md).
-  if (x > -10800 && x < -1800 && z > -7000 && z < -3300) return 'Lagunitas Fjord';
+  if (inRing(lagunitasFjord, x, z)) return 'Lagunitas Fjord';
+  // The drowned valleys either side of the Meadow Club (specs/03-mill-valley-map.md#the-drowned-valleys).
+  if (x > -13500 && x < -6800 && z > -8000 && z < -3500) return 'Kent Sound';
+  if (x > -5200 && x < -1800 && z > -7400 && z < -4900) return 'Phoenix Inlet';
   // West of the Marin Headlands, and off their south shore out to Point Bonita.
   if (x < -2000 || (x < 2500 && z > 7000)) return 'Pacific Ocean';
   if (inRing(richardsonBay, x, z)) return 'Richardson Bay';

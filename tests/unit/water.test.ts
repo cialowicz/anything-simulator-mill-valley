@@ -520,10 +520,15 @@ describe('naming the water', () => {
     expect(name(37.94, -122.52)).toBe('San Francisco Bay'); // off the made-up north coast
   });
 
-  it('names the drowned watershed lakes Lagunitas Fjord, and the lagoon and sea beyond them the Pacific', () => {
+  it('names the drowned watershed lakes Lagunitas Fjord, the drowned valleys either side Kent Sound and Phoenix Inlet, and the sea beyond the Pacific', () => {
     expect(name(37.9445, -122.6295)).toBe('Lagunitas Fjord'); // Alpine Lake
     expect(name(37.953, -122.604)).toBe('Lagunitas Fjord'); // Bon Tempe Lake
-    expect(name(37.9555, -122.5745)).toBe('Lagunitas Fjord'); // Phoenix Lake
+    expect(name(37.9467, -122.5964)).toBe('Lagunitas Fjord'); // Lake Lagunitas
+    expect(name(37.9451, -122.6451)).toBe('Lagunitas Fjord'); // Lagunitas Creek's gorge below Alpine Dam
+    expect(name(37.9502, -122.6513)).toBe('Kent Sound'); // where Kent Lake was
+    expect(name(37.968, -122.665)).toBe('Kent Sound'); // where Carson Creek ran
+    expect(name(37.9555, -122.5745)).toBe('Phoenix Inlet'); // Phoenix Lake
+    expect(name(37.9655, -122.5915)).toBe('Phoenix Inlet'); // where Deer Park was
     expect(name(37.92, -122.69)).toBe('Pacific Ocean'); // Bolinas Lagoon
     expect(name(37.99, -122.62)).toBe('Pacific Ocean'); // where Fairfax was
   });

@@ -178,6 +178,8 @@ test('the map is an island: swim off each coast and the panel names the water', 
     [11418, 4953, /^San Francisco Bay · /], // off Angel Island
     [5300, -4500, /^San Francisco Bay · /], // where San Quentin was, past the made-up north coast
     [-7083, -4566, /^Lagunitas Fjord · /], // what was Alpine Lake
+    [-9040, -4890, /^Kent Sound · /], // where Kent Lake was
+    [-3820, -6566, /^Phoenix Inlet · /], // where Deer Park was, by Bald Hill
   ] as const) {
     const depth = await page.evaluate(
       ([x, z]) => {

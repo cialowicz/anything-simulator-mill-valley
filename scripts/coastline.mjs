@@ -51,11 +51,88 @@ export const mapEdges = {
 /**
  * The Mt. Tamalpais watershed's reservoirs, open to the sea now the land north of them is gone:
  * drowned into fjords (see `carveFjords`), joined in a chain down Lagunitas Creek to Kent Lake,
- * which the coast cuts across, and Phoenix Lake by a channel north past Ross.
+ * which lies in Kent Sound, and Phoenix Lake at the head of Phoenix Inlet (see `watershedRia`).
+ * `outlets` are channels of their own, [x, z] polylines, for lakes the sea doesn't reach.
  */
 export const fjordLakes = {
   chain: ['Kent Lake', 'Alpine Lake', 'Bon Tempe Lake', 'Lake Lagunitas'],
-  outlets: { 'Phoenix Lake': [[-2506, -5260], [-2300, -6100], [-2200, -6900]] },
+  open: ['Phoenix Lake'],
+  outlets: {},
+};
+
+/**
+ * The drowned valleys between Bolinas Ridge and Ross (see `riaWater`): the guide, [x, z,
+ * strength], west to east with the land on its south, both ends out in the made-up coast's sea.
+ * Kent Lake, Pine Mountain and Carson Creek's country go under in the west (Kent Sound), Deer
+ * Park and the hills between Fairfax and Ross in the east (Phoenix Inlet), leaving the Meadow
+ * Club on a peninsula between them. Bald Hill stays, an island.
+ */
+export const watershedRia = {
+  guide: [
+    [-13300, -5300, 0],
+    [-12500, -5110, 0.6],
+    [-11630, -5310, 1],
+    [-10750, -5020, 1],
+    [-10170, -4880, 1],
+    [-9430, -4580, 1],
+    [-8700, -4440, 1],
+    [-8260, -4730, 1],
+    [-8410, -5460, 1],
+    [-8120, -6340, 1],
+    [-7830, -6630, 1],
+    [-7390, -6780, 1],
+    [-7240, -7070, 0.7],
+    [-7100, -7650, 0.3],
+    [-5500, -7500, 0.3],
+    [-4600, -7350, 0.5],
+    [-4460, -7220, 1],
+    [-4320, -6780, 1],
+    [-4170, -6340, 1],
+    [-3730, -5900, 1],
+    [-3290, -5750, 1],
+    [-2860, -5810, 0.8],
+    [-2560, -5750, 0.4],
+    [-2270, -6050, 0.2],
+    [-2200, -6500, 0],
+    [-2150, -6950, 0],
+  ],
+  /** Kept dry: no water within `riaRules.keepClear` of these roads, nor on the golf course. */
+  keepRoads: ['Fairfax-Bolinas Road', 'Sky Oaks Road'],
+  /** Roads the shores mustn't cut into: they hold their height, on cliff tops where the water is near. */
+  holdRoads: ['Fairfax-Bolinas Road', 'Sky Oaks Road', 'Ridgecrest Boulevard'],
+  keepLeisure: ['golf_course'],
+  island: { name: 'Bald Hill', x: -2840, z: -6780, above: 170, sink: 165, reach: 2500 },
+};
+
+/** How the sea comes into the valleys (see `riaWater`), in meters. */
+export const riaRules = {
+  /** The ground is smoothed over this half-width before it's judged. */
+  smooth: 30,
+  /** A point's height is judged against the mean around it, out to this half-width (twice over). */
+  scale: 300,
+  /** At the guide, ground up to this far below the mean around it floods (times the strength). */
+  atGuide: 8,
+  /** Inland of the guide, that falls by this per meter (divided by the strength). */
+  inland: 0.035,
+  /** Seaward of the guide, it rises by this per meter. */
+  seaward: 0.2,
+  /** The water's edge is smoothed over this half-width. */
+  edge: 20,
+  /** Smaller islands drown, m². */
+  minIsland: 40000,
+  /** No water within this of a kept road. */
+  keepClear: 200,
+  /** How far round the guide the ground can change. */
+  margin: 2500,
+  /**
+   * The shore: a rock cliff `cliff.at` high, plus `cliff.perRelief` for each meter the ground
+   * stands above the mean around it (so taller on headlands, low at the heads of coves), within
+   * `cliff.low`…`cliff.high`; then the ground rises at `slope` to meet the old ground.
+   */
+  cliff: { at: 12, perRelief: 0.6, low: 3, high: 45 },
+  slope: 1,
+  /** Where the cliff is under `below` m, a beach comes first, `perMeter` m wide for each meter lower. */
+  beach: { below: 10, perMeter: 4 },
 };
 
 // Layered noise: wavelengths (m) and their shares of the wiggle.
@@ -438,24 +515,64 @@ export const fjordRules = {
 };
 
 /**
- * Drowns lakes into fjords (in place): every point inside `lakes` (rings of {x, z}) or within
- * the half-width of a `channels` polyline becomes water below the sea, deeper toward the middle,
- * and the ground around it falls to the water in steep walls. Updates the coast's `inland`
- * (negative under the water), `lowered` and `face` (rock walls) to match.
+ * Drowns lakes into fjords (in place): every point inside `lakes` (rings of {x, z}), within the
+ * half-width of a `channels` polyline, or set in `water` (a mask over the whole grid) becomes
+ * water below the sea, deeper toward the middle, and the ground around it falls to the water in
+ * steep walls. Points set in `sea` (a mask over the whole grid) are water already: they count as
+ * water for how deep the new water gets beside them, but they and their own shores are left as
+ * they are. Given a `cliff` height (meters, or one per grid point), the shore of the water in
+ * `water` is a sea coast instead: a rock cliff that high rising like the fjords' walls, then the
+ * ground rising at `slope` until it meets the old ground, however far away; the lakes and
+ * channels get that shore too. Points set in `keep` (a mask over the grid: kept roads) hold their
+ * height, with `shoulder` m either side, and the ground falls away from them at `slope`, so a
+ * road above the water stands on a cliff top instead of being cut away. Below `beach.below` m of cliff, a beach comes
+ * first, `beach.perMeter` m wide for each meter lower, rising 1 in 20. The slope keeps its cover
+ * and trees, so it isn't marked lowered. Updates the coast's `inland` (negative under the water), `lowered` and `face` (rock
+ * walls) to match.
  */
-export function carveFjords(grid, coast, { lakes = [], channels = [] }) {
+export function carveFjords(grid, coast, { lakes = [], channels = [], water: mask = null, sea = null, cliff = null, slope = 1, beach = null, keep = null, shoulder = 8 }) {
   const { heights, cols, rows, minX, minZ, cell } = grid;
   const r = fjordRules;
-  const reach = 400;
+  // Walls meet the old ground within 400 m. A sea coast's slope may run much further: as far as
+  // it takes to climb to the highest ground there is.
+  let reach = 400;
+  if (cliff !== null) {
+    let top = 0;
+    for (let k = 0; k < heights.length; k++) if (heights[k] > top) top = heights[k];
+    reach = Math.max(reach, Math.ceil(top / slope) + 100);
+  }
   const points = [...lakes.flat(), ...channels.flat()];
-  if (!points.length) return 0;
-  const c0 = Math.max(0, Math.floor((Math.min(...points.map((p) => p.x)) - reach - minX) / cell)),
-    c1 = Math.min(cols - 1, Math.ceil((Math.max(...points.map((p) => p.x)) + reach - minX) / cell));
-  const r0 = Math.max(0, Math.floor((Math.min(...points.map((p) => p.z)) - reach - minZ) / cell)),
-    r1 = Math.min(rows - 1, Math.ceil((Math.max(...points.map((p) => p.z)) + reach - minZ) / cell));
+  // Where the new water in the mask is.
+  let mx0 = Infinity,
+    mx1 = -Infinity,
+    mz0 = Infinity,
+    mz1 = -Infinity;
+  if (mask)
+    for (let k = 0; k < cols * rows; k++)
+      if (mask[k] && !sea?.[k]) {
+        const x = minX + (k % cols) * cell,
+          z = minZ + Math.floor(k / cols) * cell;
+        (mx0 = Math.min(mx0, x)), (mx1 = Math.max(mx1, x)), (mz0 = Math.min(mz0, z)), (mz1 = Math.max(mz1, z));
+      }
+  if (!points.length && mx0 === Infinity) return 0;
+  const xs = [...points.map((p) => p.x), ...(mx0 < Infinity ? [mx0, mx1] : [])],
+    zs = [...points.map((p) => p.z), ...(mx0 < Infinity ? [mz0, mz1] : [])];
+  const c0 = Math.max(0, Math.floor((Math.min(...xs) - reach - minX) / cell)),
+    c1 = Math.min(cols - 1, Math.ceil((Math.max(...xs) + reach - minX) / cell));
+  const r0 = Math.max(0, Math.floor((Math.min(...zs) - reach - minZ) / cell)),
+    r1 = Math.min(rows - 1, Math.ceil((Math.max(...zs) + reach - minZ) / cell));
   const w = c1 - c0 + 1,
     h = r1 - r0 + 1;
   const water = new Uint8Array(w * h);
+  // 2 where the sea already was.
+  if (mask)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const k = (r0 + y) * cols + (c0 + x);
+        if (mask[k]) water[y * w + x] = sea?.[k] ? 2 : cliff === null ? 1 : 3;
+      }
+  // 1: water with walls; 3: water with a sea coast.
+  const lakeWater = cliff === null ? 1 : 3;
   const inRing = (ring, x, z) => {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -471,7 +588,7 @@ export function carveFjords(grid, coast, { lakes = [], channels = [] }) {
     for (let rr = Math.floor((Math.min(...zs) - minZ) / cell); rr <= Math.ceil((Math.max(...zs) - minZ) / cell); rr++)
       for (let cc = Math.floor((Math.min(...xs) - minX) / cell); cc <= Math.ceil((Math.max(...xs) - minX) / cell); cc++) {
         if (rr < r0 || rr > r1 || cc < c0 || cc > c1) continue;
-        if (inRing(ring, minX + cc * cell, minZ + rr * cell)) water[(rr - r0) * w + (cc - c0)] = 1;
+        if (inRing(ring, minX + cc * cell, minZ + rr * cell) && water[(rr - r0) * w + (cc - c0)] !== 2) water[(rr - r0) * w + (cc - c0)] = lakeWater;
       }
   }
   for (const line of channels)
@@ -490,14 +607,14 @@ export function carveFjords(grid, coast, { lakes = [], channels = [] }) {
             const C = cc + dc,
               R = rr + dr;
             if (R < r0 || R > r1 || C < c0 || C > c1) continue;
-            if (Math.hypot(minX + C * cell - x, minZ + R * cell - z) <= r.halfWidth) water[(R - r0) * w + (C - c0)] = 1;
+            if (Math.hypot(minX + C * cell - x, minZ + R * cell - z) <= r.halfWidth && water[(R - r0) * w + (C - c0)] !== 2) water[(R - r0) * w + (C - c0)] = lakeWater;
           }
       }
     }
-  // Distance from each point to the other side of the water's edge: two chamfer passes.
-  const toEdge = (inside) => {
+  // Distance from each point to the nearest `from` point: two chamfer passes.
+  const toEdge = (from) => {
     const d = new Float32Array(w * h).fill(Infinity);
-    for (let k = 0; k < w * h; k++) if (Boolean(water[k]) !== inside) d[k] = 0;
+    for (let k = 0; k < w * h; k++) if (from(water[k])) d[k] = 0;
     const D = cell,
       D2 = cell * Math.SQRT2;
     for (let y = 0; y < h; y++)
@@ -526,14 +643,57 @@ export function carveFjords(grid, coast, { lakes = [], channels = [] }) {
       }
     return d;
   };
-  const deep = toEdge(true),
-    out = toEdge(false);
+  // How far into the water from dry ground (the old sea counts as water), and how far out of
+  // the new water (the old sea's own shores don't count).
+  const deep = toEdge((v) => !v),
+    out = toEdge((v) => v === 1),
+    outCoast = cliff === null ? null : toEdge((v) => v === 3);
+  const cliffAt = (k) => (typeof cliff === 'number' ? cliff : cliff[k]);
+  // How far each point is from a kept point on dry ground, and how high that point stood.
+  let keepD = null,
+    keepH = null;
+  if (keep) {
+    keepD = new Float32Array(w * h).fill(Infinity);
+    keepH = new Float32Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const k = (r0 + y) * cols + (c0 + x),
+          j = y * w + x;
+        if (keep[k] && !water[j]) (keepD[j] = 0), (keepH[j] = heights[k]);
+      }
+    const D = cell,
+      D2 = cell * Math.SQRT2;
+    const take = (j, o, step) => {
+      if (keepD[o] + step < keepD[j]) (keepD[j] = keepD[o] + step), (keepH[j] = keepH[o]);
+    };
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const j = y * w + x;
+        if (x > 0) take(j, j - 1, D);
+        if (y > 0) {
+          take(j, j - w, D);
+          if (x > 0) take(j, j - w - 1, D2);
+          if (x < w - 1) take(j, j - w + 1, D2);
+        }
+      }
+    for (let y = h - 1; y >= 0; y--)
+      for (let x = w - 1; x >= 0; x--) {
+        const j = y * w + x;
+        if (x < w - 1) take(j, j + 1, D);
+        if (y < h - 1) {
+          take(j, j + w, D);
+          if (x < w - 1) take(j, j + w + 1, D2);
+          if (x > 0) take(j, j + w - 1, D2);
+        }
+      }
+  }
   let carved = 0;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const k = (r0 + y) * cols + (c0 + x),
         j = y * w + x;
       const old = heights[k];
+      if (water[j] === 2) continue;
       if (water[j]) {
         const floor = -Math.min(r.deepest, r.shallow + deep[j] * r.deepen);
         if (old > floor) (heights[k] = floor), carved++;
@@ -541,12 +701,297 @@ export function carveFjords(grid, coast, { lakes = [], channels = [] }) {
         coast.lowered[k] = 1;
         continue;
       }
-      const top = r.lip + out[j] * r.wall;
+      let top = r.lip + out[j] * r.wall,
+        onSlope = false;
+      // A sea coast: a beach where the cliff would be low, the cliff, then the slope.
+      const shore = (o, sl) => {
+        if (o === Infinity) return;
+        const c = cliffAt(k);
+        const sand = beach ? Math.max(0, (beach.below - c) * beach.perMeter) : 0;
+        const u = Math.max(0, o - sand);
+        const t = r.lip + Math.min(o, sand) * 0.05 + Math.min(u * r.wall, c) + Math.max(0, u - c / r.wall) * sl;
+        if (t < top) (top = t), (onSlope = o > sand && u * r.wall > c);
+      };
+      if (outCoast) shore(outCoast[j], slope);
+      // Never below a kept road's shoulders, falling away at the slope.
+      if (keepD && keepD[j] < Infinity) {
+        const held = keepH[j] - Math.max(0, keepD[j] - shoulder) * slope;
+        if (held > top) (top = held), (onSlope = true);
+      }
       if (old <= top) continue;
       heights[k] = top;
+      coast.inland[k] = Math.min(coast.inland[k], Math.min(out[j], outCoast?.[j] ?? Infinity) + cell / 2);
+      if (onSlope) continue;
       coast.lowered[k] = 1;
-      coast.inland[k] = Math.min(coast.inland[k], out[j] + cell / 2);
       if (old - top > 2) coast.face[k] = 1;
     }
   return carved;
+}
+
+/**
+ * Where the sea comes in between the hills (a ria): along `guide` ([x, z, strength], land on its
+ * south, both ends in `sea`), each point is judged by how far it lies below or above the mean
+ * ground around it in `natural` (the ground before any shaping). It's sea if that is below a
+ * threshold, `riaRules.atGuide` × strength at the guide, falling inland (nowhere at strength 0)
+ * and rising seaward, and the water can reach it from `sea` (a mask over the grid) through other
+ * such points. So valleys flood inland of the guide and ridges run out past it. Nothing floods
+ * within `keepClear` lines' reach (polylines of {x, z}) or inside `keepRings`. The ground above
+ * `island.above` round `island` (connected to its point, within its reach) stays, sunk by
+ * `island.sink` into `grid.heights`, even where it was under `sea`. Returns `water` (the sea
+ * there was, less the island, and the new water, a mask over the grid), `island` (the
+ * island's points) and `cliff` (how high a sea cliff each point would make, for `carveFjords`).
+ */
+export function riaWater(grid, natural, { guide, sea, keepClear = [], keepRings = [], island = null, rules = riaRules }) {
+  const { heights, cols, rows, minX, minZ, cell } = grid;
+  const water = Uint8Array.from(sea);
+  const isle = new Uint8Array(cols * rows);
+  const cliff = new Float32Array(cols * rows).fill(rules.cliff.at);
+  // The ground the guide can change.
+  const gx = guide.map((p) => p[0]),
+    gz = guide.map((p) => p[1]);
+  const c0 = Math.max(0, Math.floor((Math.min(...gx) - rules.margin - minX) / cell)),
+    c1 = Math.min(cols - 1, Math.ceil((Math.max(...gx) + rules.margin - minX) / cell));
+  const r0 = Math.max(0, Math.floor((Math.min(...gz) - rules.margin - minZ) / cell)),
+    r1 = Math.min(rows - 1, Math.ceil((Math.max(...gz) + rules.margin - minZ) / cell));
+  if (c1 < c0 || r1 < r0) return { water, island: isle, cliff };
+  const w = c1 - c0 + 1,
+    h = r1 - r0 + 1,
+    n = w * h;
+  const K = (x, y) => (r0 + y) * cols + (c0 + x);
+  const ground = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ground[y * w + x] = natural[K(x, y)];
+  const rs = Math.max(1, Math.round(rules.smooth / cell)),
+    rt = Math.max(1, Math.round(rules.scale / cell));
+  const smooth = boxMean(boxMean(ground, w, h, rs), w, h, rs);
+  const around = boxMean(boxMean(smooth, w, h, rt), w, h, rt);
+
+  // Signed distance to the guide (+ seaward) and the strength of its nearest point. The sea side
+  // is closed round by straight lines north from the guide's ends.
+  const far = minZ - 1e5;
+  const ring = [...guide.map(([x, z]) => ({ x, z })), { x: guide[guide.length - 1][0], z: far }, { x: guide[0][0], z: far }];
+  const inSea = (x, z) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i],
+        b = ring[j];
+      if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+    }
+    return inside;
+  };
+  // 0: may flood, 1: may not, 2: may not, the island.
+  const blocked = new Uint8Array(n);
+  const want = new Uint8Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const px = minX + (c0 + x) * cell,
+        pz = minZ + (r0 + y) * cell;
+      let best = Infinity,
+        strength = 0;
+      for (let i = 1; i < guide.length; i++) {
+        const [ax, az, fa] = guide[i - 1],
+          [bx, bz, fb] = guide[i];
+        const dx = bx - ax,
+          dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+        const d = Math.hypot(px - ax - dx * t, pz - az - dz * t);
+        if (d < best) (best = d), (strength = fa + (fb - fa) * t);
+      }
+      const d = inSea(px, pz) ? best : -best;
+      const j = y * w + x;
+      if (d < 0 && strength <= 0) {
+        blocked[j] = 1;
+        continue;
+      }
+      const threshold = d >= 0 ? rules.atGuide * strength + d * rules.seaward : rules.atGuide * strength + (d * rules.inland) / Math.max(strength, 0.05);
+      if (smooth[j] - around[j] < threshold) want[j] = 1;
+    }
+  // Kept dry.
+  const stamp = (line, radius) => {
+    const m = Math.ceil(radius / cell);
+    for (let i = 0; i < line.length; i++) {
+      const a = line[Math.max(0, i - 1)],
+        b = line[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / cell));
+      for (let s = 0; s <= steps; s++) {
+        const cx = Math.round((a.x + ((b.x - a.x) * s) / steps - minX) / cell) - c0,
+          cz = Math.round((a.z + ((b.z - a.z) * s) / steps - minZ) / cell) - r0;
+        if (cx < -m || cz < -m || cx >= w + m || cz >= h + m) continue;
+        for (let dy = -m; dy <= m; dy++)
+          for (let dx = -m; dx <= m; dx++) {
+            const X = cx + dx,
+              Y = cz + dy;
+            if (X >= 0 && Y >= 0 && X < w && Y < h && dx * dx + dy * dy <= m * m) blocked[Y * w + X] ||= 1;
+          }
+      }
+    }
+  };
+  for (const line of keepClear) stamp(line, rules.keepClear);
+  for (const r of keepRings) {
+    stamp([...r, r[0]], 20);
+    const xs = r.map((p) => p.x),
+      zs = r.map((p) => p.z);
+    for (let y = Math.max(0, Math.floor((Math.min(...zs) - minZ) / cell) - r0); y <= Math.min(h - 1, Math.ceil((Math.max(...zs) - minZ) / cell) - r0); y++)
+      for (let x = Math.max(0, Math.floor((Math.min(...xs) - minX) / cell) - c0); x <= Math.min(w - 1, Math.ceil((Math.max(...xs) - minX) / cell) - c0); x++) {
+        const px = minX + (c0 + x) * cell,
+          pz = minZ + (r0 + y) * cell;
+        let inside = false;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+          const a = r[i],
+            b = r[j];
+          if (a.z > pz !== b.z > pz && px < a.x + ((pz - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+        }
+        if (inside) blocked[y * w + x] ||= 1;
+      }
+  }
+  const queue = new Int32Array(n);
+  // The island: the ground above its height joined to its point.
+  if (island) {
+    const ix = Math.round((island.x - minX) / cell) - c0,
+      iz = Math.round((island.z - minZ) / cell) - r0;
+    if (ix >= 0 && iz >= 0 && ix < w && iz < h && ground[iz * w + ix] > island.above) {
+      let head = 0,
+        tail = 0;
+      queue[tail++] = iz * w + ix;
+      blocked[iz * w + ix] = 2;
+      while (head < tail) {
+        const j = queue[head++];
+        const x = j % w,
+          y = (j - x) / w;
+        for (const [X, Y] of [
+          [x - 1, y],
+          [x + 1, y],
+          [x, y - 1],
+          [x, y + 1],
+        ]) {
+          if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+          const o = Y * w + X;
+          if (blocked[o] === 2 || ground[o] <= island.above || Math.hypot((X - ix) * cell, (Y - iz) * cell) > island.reach) continue;
+          blocked[o] = 2;
+          queue[tail++] = o;
+        }
+      }
+    }
+  }
+  // The sea there was, and the water it reaches through ground that may flood.
+  const wet = new Uint8Array(n);
+  const spread = (may) => {
+    let head = 0,
+      tail = 0;
+    wet.fill(0);
+    for (let j = 0; j < n; j++) if (sea[K(j % w, (j - (j % w)) / w)] && blocked[j] !== 2) (wet[j] = 1), (queue[tail++] = j);
+    while (head < tail) {
+      const j = queue[head++];
+      const x = j % w;
+      for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j >= w ? j - w : -1, j + w < n ? j + w : -1])
+        if (o >= 0 && !wet[o] && may(o)) (wet[o] = 1), (queue[tail++] = o);
+    }
+  };
+  spread((j) => want[j] && !blocked[j]);
+  // Smooth the edge: each point takes what most of the ground round it is.
+  const re = Math.max(1, Math.round(rules.edge / cell));
+  const share = boxMean(Float32Array.from(wet), w, h, re);
+  for (let j = 0; j < n; j++) want[j] = !blocked[j] && share[j] > 0.5 ? 1 : 0;
+  spread((j) => want[j]);
+  // Small islands drown (not the kept ground, nor land running off the edge of this patch).
+  const seen = new Uint8Array(n);
+  const small = rules.minIsland / (cell * cell);
+  for (let j0 = 0; j0 < n; j0++) {
+    if (seen[j0] || wet[j0]) continue;
+    let head = 0,
+      tail = 0,
+      keep = false;
+    queue[tail++] = j0;
+    seen[j0] = 1;
+    while (head < tail) {
+      const j = queue[head++];
+      const x = j % w,
+        y = (j - x) / w;
+      if (blocked[j] || x === 0 || y === 0 || x === w - 1 || y === h - 1) keep = true;
+      for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1])
+        if (o >= 0 && !seen[o] && !wet[o]) (seen[o] = 1), (queue[tail++] = o);
+    }
+    if (!keep && tail < small) for (let i = 0; i < tail; i++) wet[queue[i]] = 1;
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const j = y * w + x,
+        k = K(x, y);
+      if (wet[j]) water[k] = 1;
+      cliff[k] = Math.min(rules.cliff.high, Math.max(rules.cliff.low, rules.cliff.at + (smooth[j] - around[j]) * rules.cliff.perRelief));
+      if (blocked[j] === 2) {
+        // The island stands even where the sea was.
+        water[k] = 0;
+        isle[k] = 1;
+        heights[k] = natural[k] - island.sink;
+      }
+    }
+  return { water, island: isle, cliff };
+}
+
+/**
+ * Settles an island (`island`, a mask over the grid) into the water round it (in place): the
+ * floor within `shelf` m of it rises to a shelf, 1.5 m deep at its shore and 0.25 m deeper for
+ * each meter out, so it doesn't stand on a wall; and each of its points gets how far it is from
+ * the water as the coast's `inland`.
+ */
+export function shoreIsland(grid, coast, island, { shelf = 120 } = {}) {
+  const { heights, cols, rows, cell } = grid;
+  let c0 = Infinity,
+    c1 = -Infinity,
+    r0 = Infinity,
+    r1 = -Infinity;
+  for (let k = 0; k < cols * rows; k++)
+    if (island[k]) {
+      const c = k % cols,
+        r = (k - c) / cols;
+      (c0 = Math.min(c0, c)), (c1 = Math.max(c1, c)), (r0 = Math.min(r0, r)), (r1 = Math.max(r1, r));
+    }
+  if (c0 === Infinity) return;
+  const m = Math.ceil(shelf / cell) + 2;
+  (c0 = Math.max(0, c0 - m)), (c1 = Math.min(cols - 1, c1 + m)), (r0 = Math.max(0, r0 - m)), (r1 = Math.min(rows - 1, r1 + m));
+  const w = c1 - c0 + 1,
+    h = r1 - r0 + 1;
+  const K = (j) => (r0 + Math.floor(j / w)) * cols + c0 + (j % w);
+  const chamfer = (from) => {
+    const d = new Float32Array(w * h).fill(Infinity);
+    for (let j = 0; j < w * h; j++) if (from(K(j))) d[j] = 0;
+    const D = cell,
+      D2 = cell * Math.SQRT2;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const j = y * w + x;
+        let v = d[j];
+        if (x > 0) v = Math.min(v, d[j - 1] + D);
+        if (y > 0) {
+          v = Math.min(v, d[j - w] + D);
+          if (x > 0) v = Math.min(v, d[j - w - 1] + D2);
+          if (x < w - 1) v = Math.min(v, d[j - w + 1] + D2);
+        }
+        d[j] = v;
+      }
+    for (let y = h - 1; y >= 0; y--)
+      for (let x = w - 1; x >= 0; x--) {
+        const j = y * w + x;
+        let v = d[j];
+        if (x < w - 1) v = Math.min(v, d[j + 1] + D);
+        if (y < h - 1) {
+          v = Math.min(v, d[j + w] + D);
+          if (x < w - 1) v = Math.min(v, d[j + w + 1] + D2);
+          if (x > 0) v = Math.min(v, d[j + w - 1] + D2);
+        }
+        d[j] = v;
+      }
+    return d;
+  };
+  const fromIsland = chamfer((k) => island[k]);
+  for (let j = 0; j < w * h; j++) {
+    const k = K(j);
+    if (island[k] || heights[k] >= 0 || fromIsland[j] >= shelf) continue;
+    heights[k] = Math.max(heights[k], -(fjordRules.shallow + fromIsland[j] * fjordRules.deepen));
+  }
+  const fromWater = chamfer((k) => !island[k] && heights[k] < 0);
+  for (let j = 0; j < w * h; j++) {
+    const k = K(j);
+    if (island[k]) coast.inland[k] = Math.min(1e4, fromWater[j] + cell / 2);
+  }
 }

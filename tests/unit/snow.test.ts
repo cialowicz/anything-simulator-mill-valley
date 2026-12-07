@@ -30,12 +30,13 @@ describe('the snow share on the real map', () => {
     const lytton = snowShare(t, 0, 0);
     expect(lytton).toBeGreaterThanOrEqual(0.1);
     expect(lytton).toBeLessThanOrEqual(0.2);
-    // Every bit of dry land within 10 m of Richardson Bay's water, along the Mill Valley shore.
+    // Every bit of low dry land within 10 m of the water, round the whole map. (The made-up north
+    // coast's cliff tops and steep shores stand higher and may hold a trace.)
     let checked = 0;
     for (let r = 0; r < t.rows; r += 7)
       for (let c = 0; c < t.cols - 2; c += 3) {
         const i = r * t.cols + c;
-        if (t.height(i) < 0 && t.height(i + 2) >= 0) {
+        if (t.height(i) < 0 && t.height(i + 2) >= 0 && t.height(i + 2) < snowShape.shoreBelow) {
           expect(gridShare(t, c + 2, r)).toBe(0);
           checked++;
         }
