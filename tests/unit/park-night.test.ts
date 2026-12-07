@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { mistColor, nightRules, ParkNight, stormMist } from '../../src/gameplay/park-night';
 import { stormRules } from '../../src/gameplay/storm';
+import { glimpseRules } from '../../src/gameplay/glimpses';
 import { skyAt, GameClock } from '../../src/gameplay/sky';
 
 const dt = 0.1;
@@ -131,20 +132,29 @@ describe('the story’s night', () => {
 describe('the storm’s mist', () => {
   const ultra = { start: 700, end: 16_000 };
   const low = { start: 700, end: 900 };
-  it('comes in a little as the weather turns, thick once the storm breaks, and goes with it', () => {
+  it('closes in step by step with how fierce the storm is, 150 m at its height, and goes with it', () => {
     expect(stormMist(0, 0, ultra)).toEqual(ultra);
-    expect(stormMist(stormRules.gather[0], 0, ultra).end).toBeLessThan(ultra.end);
-    expect(stormMist(stormRules.gather[1], 0, ultra).end).toBeGreaterThan(5000);
-    expect(stormMist(1, 0, ultra)).toEqual({ start: nightRules.mist.start, end: nightRules.mist.end });
+    const ends = [...stormRules.gather, 0.65, 0.75, 0.85, 1].map((s) => stormMist(s, 0, ultra).end);
+    for (let i = 1; i < ends.length; i++) expect(ends[i]).toBeLessThan(ends[i - 1]);
+    expect(ends[0]).toBeLessThan(ultra.end);
+    expect(ends[0]).toBeGreaterThan(1500);
+    expect(stormMist(stormRules.gather[2], 0, ultra).end).toBeCloseTo(700, -1);
+    expect(stormMist(0.85, 0, ultra).end).toBeCloseTo(260, -1);
+    expect(stormMist(1, 0, ultra).end).toBe(150);
+    expect(stormMist(1, 0, ultra).start).toBeLessThan(20);
+    // A little storm is a little mist.
+    expect(stormMist(0.05, 0, ultra).end).toBeGreaterThan(stormMist(0.1, 0, ultra).end);
   });
 
-  it('is the same thick mist on every graphics setting, and never thins a closer fog', () => {
-    expect(stormMist(1, 0, low)).toEqual(stormMist(1, 0, ultra));
-    expect(stormMist(1, 0, { start: 20, end: 250 })).toEqual({ start: 20, end: 250 });
-    // A T. rex glimpse (100–170 m) shows in it, not lost.
-    const fog = stormMist(1, 0, ultra);
-    expect(fog.start).toBeLessThan(100);
-    expect(fog.end).toBeGreaterThan(170 * 2);
+  it('is the same mist on every graphics setting', () => {
+    // From the moment the tour sets off, the same distance on every setting.
+    for (const s of [...stormRules.gather, 0.6, 0.85, 1]) expect(stormMist(s, 0, low)).toEqual(stormMist(s, 0, ultra));
+    expect(stormMist(stormRules.gather[0], 0, low).end).toBeGreaterThan(low.end);
+    // A T. rex glimpse shows in it, not lost, from the storm breaking to its height.
+    for (const s of [0.85, 1]) {
+      const fog = stormMist(s, 0, ultra);
+      expect(fog.end).toBeGreaterThan(glimpseRules.far * 1.4);
+    }
   });
 
   it('shows as a moonlit gray at night, not more darkness', () => {
@@ -157,7 +167,8 @@ describe('the storm’s mist', () => {
   });
 
   it('thins out high above the ground', () => {
-    expect(stormMist(1, 300, ultra).end).toBeGreaterThan(nightRules.mist.end);
+    expect(stormMist(1, 300, ultra).end).toBeGreaterThan(stormMist(1, 0, ultra).end * 1.5);
+    expect(stormMist(1, 400, ultra).end).toBeGreaterThan(1500);
     expect(stormMist(1, 600, ultra)).toEqual(ultra);
   });
 });

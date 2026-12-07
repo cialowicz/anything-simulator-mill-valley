@@ -6,7 +6,7 @@ import { castRole, vanceTo } from '../gameplay/park-cast';
 import type { CastMember, NetCast } from '../net/outbox';
 import { type AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
-import { Storm, stormRules } from '../gameplay/storm';
+import { boltBeside, Storm, stormRules } from '../gameplay/storm';
 import { nightRules, ParkNight } from '../gameplay/park-night';
 import type { GameClock } from '../gameplay/sky';
 import type { Weather } from '../gameplay/weather';
@@ -614,6 +614,8 @@ export class ParkScene {
       }
     }
     const stage = this.get('bo:stage') as string;
+    // Seen breaking (not joined partway): it breaks with a bolt by the last tour stop.
+    const broke = this.stage === 'tour' && stage === 'crossing';
     if (stage !== this.stage) {
       this.stage = stage;
       if (news[stage]) this.sim.message(news[stage], 6);
@@ -631,7 +633,13 @@ export class ParkScene {
     this.storming = storming;
     const clearing = this.get('bo:stage') === 'done' ? stormRules.dawnOut : stormRules.rollOut;
     // One storm over the island for everyone: its strikes from the shared clock, its thunder after your distance from each.
-    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, storming || this.story.story.gathering(), clearing, { now, x: eye.x - island.x, z: eye.z - island.z });
+    const listener = { now, x: eye.x - island.x, z: eye.z - island.z };
+    if (broke) {
+      const { tour } = this.story.story.spots;
+      const at = boltBeside(tour[tour.length - 1], island);
+      this.storm.bolt({ x: at.x - island.x, z: at.z - island.z }, listener);
+    }
+    const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, this.story.story.fierceness(), clearing, listener);
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
 
@@ -650,7 +658,8 @@ export class ParkScene {
 
     this.wander(dt);
 
-    this.glimpse(strike?.seed ?? null, eye, facing);
+    // Only full lightning shows a glimpse.
+    this.glimpse(strike && strike.glow >= 1 ? strike.seed : null, eye, facing);
   }
 
   /**

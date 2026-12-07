@@ -293,16 +293,23 @@ describe('the tour', () => {
     expect(state.get('bo:stage')).toBe('tour');
   });
 
-  it('has the weather gathering after each stop', () => {
+  it('makes the storm fiercer at each step, fiercest at the generator (specs/45-mesozoic-mountain.md#how-fierce)', () => {
     const { story, spots } = make();
+    expect(story.story.fierceness()).toBe(0);
     story.act('start', spots.ranger);
-    expect(story.story.gathering()).toBe(0);
+    expect(story.story.fierceness()).toBe(stormRules.gather[0]);
     story.step(0.1, [at(spots.tour[0])]);
-    expect(story.story.gathering()).toBe(stormRules.gather[0]);
+    expect(story.story.fierceness()).toBe(stormRules.gather[1]);
     story.step(0.1, [at(spots.tour[1])]);
-    expect(story.story.gathering()).toBe(stormRules.gather[1]);
+    expect(story.story.fierceness()).toBe(stormRules.gather[2]);
     story.step(0.1, [at(spots.tour[2])]);
-    expect(story.story.gathering()).toBe(0);
+    expect(story.story.stage).toBe('crossing');
+    expect(story.story.fierceness()).toBe(stormRules.stages.crossing);
+    story.step(0.1, [at(spots.generator)]);
+    expect(story.story.stage).toBe('generator');
+    expect(story.story.fierceness()).toBe(1);
+    for (const stage of ['roundup', 'radio', 'camp'] as const) expect(stormRules.stages[stage]).toBeLessThan(1);
+    expect(stormRules.stages.camp).toBeGreaterThan(stormRules.grounds);
   });
 });
 

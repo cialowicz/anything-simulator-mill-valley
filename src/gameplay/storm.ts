@@ -4,21 +4,35 @@
 import { hash01 } from '../net/objects';
 
 export const stormRules = {
-  /** How strong it is gathering, after the tour's first stop and its second, and how often (s) and how far off (m) thunder rumbles then. */
-  gather: [0.28, 0.45],
+  /**
+   * How fierce the story makes it (specs/45-mesozoic-mountain.md#how-fierce): on the tour as it
+   * sets off, after its first stop and after its second; then at each later step.
+   */
+  gather: [0.15, 0.3, 0.45],
+  stages: { crossing: 0.85, generator: 1, roundup: 0.85, radio: 0.75, camp: 0.65 },
   /** No rain from it below this strength. */
   dry: 0.32,
-  /** Far-off rumbles: one in each `every` s, `within` its first seconds (so 11–23 s apart), from this far off (m). */
-  rumbles: { every: 17, within: 6, from: [1300, 1800] as [number, number] },
   /** Seconds to roll in, and to clear; and, slower, at the story's dawn. */
   rollIn: 30,
   rollOut: 20,
   dawnOut: 70,
-  /** Strikes once it's raging: one in each `every` s, `within` its first seconds (so 4–14 s apart). */
-  strikes: { every: 9, within: 5 },
-  /** How far from the storm's middle a strike may be, m: thunder follows at the speed of sound. */
-  distance: [80, 1800] as [number, number],
+  /**
+   * Its lightning by how fierce it is, the fiercest kind it has reached: one strike in each
+   * `every` s, `within` its first seconds, `distance` m from the storm's middle, flashing this
+   * bright (`glow`, 1 full). Thunder follows at the speed of sound.
+   */
+  lightning: [
+    { from: 0.12, every: 32, within: 10, distance: [3000, 4500], glow: 0.15 },
+    { from: 0.3, every: 18, within: 7, distance: [2000, 3500], glow: 0.3 },
+    { from: 0.4, every: 12, within: 5, distance: [1200, 2500], glow: 0.45 },
+    { from: 0.6, every: 9, within: 5, distance: [80, 1800], glow: 1 },
+    { from: 0.95, every: 6, within: 4, distance: [80, 1200], glow: 1 },
+  ] as { from: number; every: number; within: number; distance: [number, number]; glow: number }[],
+  /** The nearest any strike is heard from, m. */
+  near: 80,
   sound: 343,
+  /** The bolt the storm breaks with lands this far beside the third tour stop, m. */
+  bolt: 40,
   /** The wind at its height, m/s, gusting by half as much again. */
   wind: 21,
   /** Above this strength it grounds what flies, buffets it (m/s²), and lets planes only taxi (m/s). */
@@ -39,6 +53,16 @@ export interface Strike {
   x: number;
   z: number;
   seed: number;
+  /** How bright its flash, 1 full: only a full one may show a glimpse. */
+  glow: number;
+}
+
+/** Where the bolt the storm breaks with lands: beside `stop`, on the far side from `middle`. */
+export function boltBeside(stop: { x: number; z: number }, middle: { x: number; z: number }) {
+  const dx = stop.x - middle.x,
+    dz = stop.z - middle.z,
+    d = Math.hypot(dx, dz) || 1;
+  return { x: stop.x + (dx / d) * stormRules.bolt, z: stop.z + (dz / d) * stormRules.bolt };
 }
 
 /** Where the listener is, from the storm's middle (m), and the shared clock (s): so everyone has the same storm. */
@@ -71,6 +95,8 @@ export class Storm {
   private time = 0;
   private last: number | null = null;
   private struck = -Infinity;
+  /** How bright the last strike's flash, 1 full: a far one lights the sky more than the land. */
+  glow = 1;
   /** Thunder on its way: when it's heard, and from how far. */
   private rolling: { at: number; distance: number }[] = [];
 
@@ -89,31 +115,44 @@ export class Storm {
     const target = Number(on);
     this.strength = target > this.strength ? Math.min(target, this.strength + dt / stormRules.rollIn) : Math.max(target, this.strength - dt / out);
     const thunder: number[] = [];
-    // Gathering: far-off thunder, before any lightning.
-    if (target > 0 && target <= stormRules.grounds && this.strength > 0.15) {
-      const { every, within, from: far } = stormRules.rumbles;
-      for (const r of slots('storm:rumble', from, now, every, within)) thunder.push(far[0] + hash01('storm:rumble:far', r.k) * (far[1] - far[0]));
-    }
     let strike: Strike | null = null;
-    // Lightning once it's mostly here.
-    if (this.strength > 0.5)
-      for (const s of slots('storm:strike', from, now, stormRules.strikes.every, stormRules.strikes.within)) {
-        const [lo, hi] = stormRules.distance;
-        const bearing = hash01('storm:where', 2 * s.k) * Math.PI * 2,
-          reach = lo + hash01('storm:where', 2 * s.k + 1) * (hi - lo);
-        const x = Math.sin(bearing) * reach,
-          z = Math.cos(bearing) * reach;
-        const distance = Math.max(lo, Math.hypot(x - me.x, z - me.z));
-        strike = { bearing: Math.atan2(x - me.x, z - me.z), distance, x, z, seed: hash01('storm:seed', s.k) };
-        this.struck = s.at;
-        this.rolling.push({ at: s.at + distance / stormRules.sound, distance });
-        this.rolling.sort((a, b) => a.at - b.at);
+    // Its lightning, as fierce as it has grown: faint and far as it gathers, all around once it rages.
+    let kind = -1;
+    stormRules.lightning.forEach((k, i) => {
+      if (this.strength >= k.from) kind = i;
+    });
+    if (kind >= 0) {
+      const { every, within, distance: [lo, hi], glow } = stormRules.lightning[kind];
+      for (const s of slots(`storm:strike:${kind}`, from, now, every, within)) {
+        const key = `storm:where:${kind}`;
+        const bearing = hash01(key, 2 * s.k) * Math.PI * 2,
+          reach = lo + hash01(key, 2 * s.k + 1) * (hi - lo);
+        strike = this.strikeAt({ x: Math.sin(bearing) * reach, z: Math.cos(bearing) * reach }, me, s.at, hash01(`storm:seed:${kind}`, s.k), glow);
       }
+    }
     while (this.rolling.length && this.rolling[0].at <= now) thunder.push(this.rolling.shift()!.distance);
     // A flash: a bright stab, a flicker and a second, fainter one, from the moment it struck.
     const t = now - this.struck;
-    this.flash = t < 0 || t >= 0.55 ? 0 : t < 0.09 ? 1 : t < 0.18 ? 0.15 : t < 0.3 ? 0.8 : Math.max(0, (0.55 - t) * 2);
+    this.flash = this.glow * (t < 0 || t >= 0.55 ? 0 : t < 0.09 ? 1 : t < 0.18 ? 0.15 : t < 0.3 ? 0.8 : Math.max(0, (0.55 - t) * 2));
     return { strike, thunder };
+  }
+
+  /**
+   * The bolt the storm breaks with (specs/45-mesozoic-mountain.md#the-storm): a full strike at
+   * `at` (from the storm's middle) now, for the listener `clock` places; its flash and thunder
+   * come with the next steps.
+   */
+  bolt(at: { x: number; z: number }, clock: StormClock): Strike {
+    return this.strikeAt(at, clock, clock.now, hash01('storm:bolt', Math.floor(clock.now)), 1, 1);
+  }
+
+  private strikeAt(at: { x: number; z: number }, me: { x: number; z: number }, when: number, seed: number, glow: number, nearest = stormRules.near): Strike {
+    const distance = Math.max(nearest, Math.hypot(at.x - me.x, at.z - me.z));
+    this.struck = when;
+    this.glow = glow;
+    this.rolling.push({ at: when + distance / stormRules.sound, distance });
+    this.rolling.sort((a, b) => a.at - b.at);
+    return { bearing: Math.atan2(at.x - me.x, at.z - me.z), distance, x: at.x, z: at.z, seed, glow };
   }
 
   /** How hard the wind gusts now, a share of the storm's wind. */

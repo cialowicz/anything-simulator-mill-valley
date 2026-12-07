@@ -216,12 +216,15 @@ export class Blackout {
     this.rested = 0;
   }
 
-  /** How far the weather has turned on the tour, 0 to under the storm's grounding (specs/45-mesozoic-mountain.md#the-tour). */
-  gathering() {
-    if (this.stage !== 'tour') return 0;
-    const mask = this.number('bo:tour');
-    const seen = this.spots.tour.filter((_, i) => mask & (1 << i)).length;
-    return seen ? stormRules.gather[Math.min(seen, stormRules.gather.length) - 1] : 0;
+  /** How fierce the storm is at this step (specs/45-mesozoic-mountain.md#how-fierce): 0 calm, 1 at its height. */
+  fierceness() {
+    const stage = this.stage;
+    if (stage === 'tour') {
+      const mask = this.number('bo:tour');
+      const seen = this.spots.tour.filter((_, i) => mask & (1 << i)).length;
+      return stormRules.gather[Math.min(seen, stormRules.gather.length - 1)];
+    }
+    return stage === 'off' || stage === 'done' ? 0 : stormRules.stages[stage];
   }
 
   /** What to do now, and where: the place's name labels it in the directions (specs/45-mesozoic-mountain.md#directions). */

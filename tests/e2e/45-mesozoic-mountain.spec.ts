@@ -245,6 +245,12 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await stand(page, 11185, 4994.5, Math.PI);
   await hush(page);
   await expect(page.locator('#objective')).toContainText('fuel can');
+  // At the generator the storm is at its height, and the mist closes in to 150 m, even on Low graphics.
+  // (Hurried through the tour here, it broke weak, so it takes a while to build.)
+  await advanceTime(page, 25_000);
+  await hush(page);
+  const fogEnd = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.app.scene.fog.end);
+  expect(await fogEnd()).toBeCloseTo(150, -1);
   const fuel = await page.evaluate(() => {
     const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
     return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
