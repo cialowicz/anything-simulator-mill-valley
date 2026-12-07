@@ -1,8 +1,8 @@
 // Santa (specs/48-seasons.md#santa): his sleigh has crash-landed below Mt. Tam's West Peak and
-// its eight reindeer have bolted across the mountain. Juniper the elf, at Pantoll, asks for your
-// help: dig Santa out, round up the reindeer, bring new runners from Hal at public works, fit
-// them, and then fly the sleigh over the towns after sunset, dropping presents on the houses lit
-// for the holidays. Progress is saved; bad data is dropped.
+// its eight reindeer have bolted in three groups close by. Juniper the elf, at Pantoll, asks for
+// your help: dig Santa out, lead the groups home, meet Hal, who drives new runners up in his plow,
+// fit them, and then fly the sleigh over Mill Valley flinging presents onto the houses lit for the
+// holidays, before Santa flies off. It's night throughout. Progress is saved; bad data is dropped.
 import type { Point } from '../world/map';
 import { saveKeys } from './saves';
 import { follow, type Follower } from './park-company';
@@ -23,59 +23,33 @@ export interface SantaProgress {
   bests: Partial<Record<RoundId, number>>;
 }
 
-export type RoundId = 'millValley' | 'bay' | 'storm';
+export type RoundId = 'millValley';
 
-/** A delivery round: where its target houses are (lit ones within `radius` of each place, those above `above` m only), its time, and any wind (m/s) it flies in. */
+/** A delivery round: where its target houses are (every lit one within `radius` of each place), its time (s), and how many houses make the goal. */
 export interface RoundDef {
   id: RoundId;
   name: string;
-  areas: { at: Point; radius: number; above?: number }[];
+  areas: { at: Point; radius: number }[];
   time: number;
-  wind?: number;
+  goal: number;
 }
 
-/** The three rounds (specs/48-seasons.md#the-delivery-challenge), each unlocked by a bronze (50) in the one before. */
-export const deliveryRounds: RoundDef[] = [
-  { id: 'millValley', name: 'Mill Valley', areas: [{ at: { x: 0, z: 0 }, radius: 1400 }], time: 300 },
-  {
-    id: 'bay',
-    name: 'Strawberry and Belvedere',
-    areas: [
-      { at: { x: 3780, z: 1040 }, radius: 900 },
-      { at: { x: 7300, z: 3550 }, radius: 800 },
-    ],
-    time: 420,
-  },
-  { id: 'storm', name: 'The hills in a storm', areas: [{ at: { x: 0, z: 0 }, radius: 2200, above: 80 }], time: 360, wind: 14 },
-];
+/** The round (specs/48-seasons.md#the-delivery-challenge): Mill Valley, every lit house within 1 km of Lytton Square. */
+export const deliveryRounds: RoundDef[] = [{ id: 'millValley', name: 'Mill Valley', areas: [{ at: { x: 0, z: 0 }, radius: 1000 }], time: 240, goal: 180 }];
 
-/** Whether round `id` is open: the first always, each other once the one before has a bronze. */
-export function roundUnlocked(p: SantaProgress, id: RoundId) {
-  const i = deliveryRounds.findIndex((r) => r.id === id);
-  return i === 0 || (p.bests[deliveryRounds[i - 1].id] ?? 0) >= 50;
+/** Whether round `id` is open: there's only the one, always open. */
+export function roundUnlocked(_p: SantaProgress, id: RoundId) {
+  return deliveryRounds.some((r) => r.id === id);
 }
 
-/** The round Santa offers: the first open one without gold, or the first again once all have it. */
-export function nextRound(p: SantaProgress): RoundDef {
-  return deliveryRounds.find((r) => roundUnlocked(p, r.id) && (p.bests[r.id] ?? 0) < 90) ?? deliveryRounds[0];
+/** The round Santa offers. */
+export function nextRound(_p: SantaProgress): RoundDef {
+  return deliveryRounds[0];
 }
 
-/**
- * A round's target houses: lit houses in its areas (shared out evenly between them), at least
- * 120 m apart, a different set for each `turn`.
- */
-export function roundTargets(def: RoundDef, houses: readonly { x: number; z: number; base: number }[], turn: number): Point[] {
-  const picked: Point[] = [];
-  let seed = 77 + turn * 131 + def.id.length * 977;
-  const pools = def.areas.map((a) => houses.filter((h) => Math.hypot(h.x - a.at.x, h.z - a.at.z) <= a.radius && h.base >= (a.above ?? -Infinity)));
-  for (let k = 0; k < 2000 && picked.length < santaRules.targets; k++) {
-    const pool = pools[picked.length % pools.length];
-    if (!pool.length) continue;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const h = pool[seed % pool.length];
-    if (picked.every((p) => Math.hypot(p.x - h.x, p.z - h.z) > 120)) picked.push({ x: h.x, z: h.z });
-  }
-  return picked;
+/** A round's target houses: every lit house in its areas. */
+export function roundTargets(def: RoundDef, houses: readonly { x: number; z: number }[]): Point[] {
+  return houses.filter((h) => def.areas.some((a) => Math.hypot(h.x - a.at.x, h.z - a.at.z) <= a.radius)).map((h) => ({ x: h.x, z: h.z }));
 }
 
 export const santaRules = {
@@ -85,20 +59,28 @@ export const santaRules = {
   crash: { x: -4180, z: -1620 } as Point,
   hal: { x: 214, z: 82 } as Point,
   reindeer: 8,
-  /** The reindeer bolted this far from the sleigh (m); led back, one counts home within `home` m of it. */
-  scatter: [300, 1100] as [number, number],
+  /** The reindeer wait in groups this big, the groups' middles this far from the sleigh (m), each reindeer within `huddle` m of its group's middle; led back, one counts home within `home` m of the sleigh. */
+  groups: [3, 3, 2],
+  scatter: [70, 130] as [number, number],
+  huddle: 8,
   home: 15,
+  /** Hal parks on the road nearest the crash, looking this far (m) for one. */
+  roadReach: 400,
   /** E reaches this far (m). */
   reach: 3,
-  /** A round: target houses, presents, seconds, and how near a present must land to a target's middle (m). */
-  targets: 10,
-  presents: 120,
-  time: 300,
+  /** A round: how near a present must land to a house's middle (m), and presents in the sack. */
   hit: 9,
-  /** Presents leave the sleigh this many a second while Space is held. */
-  rate: 6,
-  /** Points: houses reached, presents on target, time left. */
-  parts: { houses: 60, aim: 25, time: 15 },
+  presents: 6000,
+  /** Presents leave the sleigh this many a second while Space is held, thrown this hard (m/s) across its track, along it, and up. */
+  rate: 25,
+  spray: { side: 12, along: 3, up: 4 },
+  /** Landed presents lie this long (s); at most this many are kept, the oldest going first. */
+  linger: 15,
+  shown: 1500,
+  /** Santa laughs at every this many houses reached. */
+  laughEvery: 25,
+  /** After the drop-off he's away from Pantoll until you've been this far (m) from it. */
+  away: 600,
 };
 
 export function freshSanta(): SantaProgress {
@@ -129,19 +111,70 @@ export interface SantaStorage {
   setItem(key: string, value: string): void;
 }
 
-/** Where the reindeer bolted to: spread round the mountain from the sleigh, on open dry ground. */
-export function reindeerSpots(dry: (x: number, z: number) => boolean, crash: Point = santaRules.crash): Point[] {
+/**
+ * Where the reindeer bolted to: three groups close by the sleigh, roughly a third of the way round
+ * from each other, each reindeer on open dry ground near its group's middle. `group` gives each
+ * reindeer's group.
+ */
+export function reindeerSpots(dry: (x: number, z: number) => boolean, crash: Point = santaRules.crash): { spots: Point[]; group: number[] } {
   const r = santaRules;
-  const out: Point[] = [];
+  const spots: Point[] = [];
+  const group: number[] = [];
   let seed = 1225;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let k = 0; k < 400 && out.length < r.reindeer; k++) {
-    const a = (out.length / r.reindeer) * Math.PI * 2 + random() * 0.6;
-    const d = r.scatter[0] + random() * (r.scatter[1] - r.scatter[0]);
-    const p = { x: crash.x + Math.cos(a) * d, z: crash.z + Math.sin(a) * d };
-    if (dry(p.x, p.z)) out.push(p);
-  }
-  return out;
+  r.groups.forEach((size, g) => {
+    for (let tries = 0; tries < 60; tries++) {
+      const a = (g / r.groups.length) * Math.PI * 2 + 0.4 + (random() - 0.5) * 0.5 + Math.floor(tries / 6) * 0.35 * (tries % 2 ? 1 : -1);
+      const d = r.scatter[0] + random() * (r.scatter[1] - r.scatter[0]);
+      const mid = { x: crash.x + Math.cos(a) * d, z: crash.z + Math.sin(a) * d };
+      const members: Point[] = [];
+      for (let k = 0; k < 80 && members.length < size; k++) {
+        const b = random() * Math.PI * 2,
+          e = 2 + random() * (r.huddle - 3);
+        const p = { x: mid.x + Math.cos(b) * e, z: mid.z + Math.sin(b) * e };
+        // Not on top of one another.
+        if (dry(p.x, p.z) && members.every((m) => Math.hypot(m.x - p.x, m.z - p.z) > 2)) members.push(p);
+      }
+      if (members.length < size) continue;
+      // Each within `huddle` of the group's own middle.
+      const cx = members.reduce((s, p) => s + p.x, 0) / size,
+        cz = members.reduce((s, p) => s + p.z, 0) / size;
+      if (members.some((p) => Math.hypot(p.x - cx, p.z - cz) > r.huddle)) continue;
+      for (const p of members) {
+        spots.push(p);
+        group.push(g);
+      }
+      return;
+    }
+  });
+  return { spots, group };
+}
+
+/** Where Hal parks the plow: on the road nearest `from` within `reach` m, along it, and where he stands beside it. */
+function roadside(from: Point, road: (x: number, z: number) => boolean, dry: (x: number, z: number) => boolean, reach: number): { plow: Point & { yaw: number }; hal: Point } | null {
+  for (let d = 0; d <= reach; d += 2)
+    for (let k = 0, n = Math.max(1, Math.round(d)); k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const x = from.x + Math.cos(a) * d,
+        z = from.z + Math.sin(a) * d;
+      if (!road(x, z)) continue;
+      // Along the road: the heading with road ahead and behind, nudged into its middle.
+      let best = { yaw: 0, run: -1 };
+      for (let i = 0; i < 32; i++) {
+        const yaw = (i / 32) * Math.PI;
+        const fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw);
+        let run = 0;
+        for (const s of [-1, 1]) for (let t = 1; t <= 8 && road(x + fx * s * t, z + fz * s * t); t++) run++;
+        if (run > best.run) best = { yaw, run };
+      }
+      if (best.run < 10) continue;
+      // Hal stands off the road beside it.
+      const hal = nearestDry({ x, z }, dry, 30);
+      if (!dry(hal.x, hal.z)) continue;
+      return { plow: { x, z, yaw: best.yaw }, hal };
+    }
+  return null;
 }
 
 /** Something to do with E nearby: what the prompt says, and what it does. */
@@ -164,8 +197,17 @@ function nearestDry(p: Point, dry: (x: number, z: number) => boolean, reach = 60
 export class SantaQuest {
   progress: SantaProgress;
   readonly spots: Point[];
-  /** Where Juniper waits, Santa and his sleigh lie, and Hal stands: on open dry ground by their places. */
-  readonly places: { juniper: Point; crash: Point; hal: Point; pantoll: Point };
+  /** Each reindeer's group: E by one of a group brings the whole group. */
+  readonly groupOf: number[];
+  /**
+   * Where Juniper waits, Santa and his sleigh lie, and Hal stands (downtown, and up on the road
+   * below the crash with the runners): on open dry ground by their places.
+   */
+  readonly places: { juniper: Point; crash: Point; hal: Point; halUp: Point; pantoll: Point };
+  /** Where Hal parks the plow on the road below the crash, along it; null with no road near. */
+  readonly plowUp: (Point & { yaw: number }) | null;
+  /** Santa's off on his trip after a drop-off: back at Pantoll once you've been `away` m from it (not saved). */
+  away = false;
 
   constructor(
     dry: (x: number, z: number) => boolean,
@@ -174,17 +216,53 @@ export class SantaQuest {
     open: (x: number, z: number) => boolean = () => true,
     /** Where Hal looks for ground to stand on: beside the plow, wherever it's parked (`besidePlow`). */
     halNear: Point = santaRules.hal,
+    /** The roads, for where Hal parks below the crash; without them he waits downtown. */
+    road?: (x: number, z: number) => boolean,
   ) {
     const r = santaRules;
+    const crash = nearestDry(r.crash, (x, z) => dry(x, z) && open(x, z), 400);
+    const hal = nearestDry(halNear, dry);
+    const up = road ? roadside(crash, road, dry, r.roadReach) : null;
     this.places = {
       juniper: nearestDry(r.juniper, dry),
-      crash: nearestDry(r.crash, (x, z) => dry(x, z) && open(x, z), 400),
-      hal: nearestDry(halNear, dry),
+      crash,
+      hal,
+      halUp: up?.hal ?? hal,
       // After the first round the sleigh stays at Pantoll, on open ground near Juniper.
       pantoll: nearestDry(r.juniper, (x, z) => dry(x, z) && open(x, z), 380),
     };
+    this.plowUp = up?.plow ?? null;
     this.progress = this.load();
-    this.spots = reindeerSpots(dry, this.places.crash);
+    const deer = reindeerSpots(dry, this.places.crash);
+    this.spots = deer.spots;
+    this.groupOf = deer.group;
+  }
+
+  /** Where Hal is: up on the road below the crash with the runners until they're on, else downtown by the plow. */
+  halAt(): Point {
+    return this.halAway ? this.places.halUp : this.places.hal;
+  }
+
+  /** Whether Hal and his plow are up on the mountain. */
+  get halAway() {
+    const step = this.progress.step;
+    return step === 'runners' || step === 'fix';
+  }
+
+  /**
+   * Whether the night holds in `season` (specs/48-seasons.md#the-rescue): from Juniper's talk until
+   * Santa's dropped off after his first round, and through any round or drop-off (`busy`).
+   */
+  nightHeld(season: Season, busy: boolean) {
+    if (season !== 'winter') return false;
+    const step = this.progress.step;
+    return busy || (step !== 'meet' && (step !== 'ready' || this.progress.rounds === 0));
+  }
+
+  /** Back from his trip once you're `away` m from Pantoll. */
+  comeBack(at: Point) {
+    const p = this.places.pantoll;
+    if (this.away && Math.hypot(at.x - p.x, at.z - p.z) >= santaRules.away) this.away = false;
   }
 
   /** Your own progress, as saved. */
@@ -293,7 +371,7 @@ export class SantaQuest {
       p.found = [...p.found, i].sort((a, b) => a - b);
       if (p.found.length >= r.reindeer) {
         this.to('runners');
-        said = "Santa: That's all eight! But the runners broke in the crash. Hal at public works, by the Westamerica Bank, has a spare pair.";
+        said = "Santa: That's all eight! But the runners broke in the crash. I've radioed Hal at public works: he's driving a spare pair up in his plow. Meet him on the road just below!";
       } else {
         this.save();
         said = `Reindeer home: ${p.found.length} of ${r.reindeer}.`;
@@ -335,17 +413,20 @@ export class SantaQuest {
         return {
           label: 'Lead the reindeer home',
           run: () => {
-            this.herd.set(deer.i, { x: deer.x, z: deer.z, yaw: 0, speed: 0 });
-            return `It follows you. Lead it back to Santa's sleigh (${p.found.length + this.herd.size} of ${r.reindeer} found).`;
+            // The whole group falls in behind you.
+            const group = this.missing().filter((d) => this.groupOf[d.i] === this.groupOf[deer.i]);
+            for (const d of group) this.herd.set(d.i, { x: d.x, z: d.z, yaw: 0, speed: 0 });
+            const count = `${p.found.length + this.herd.size} of ${r.reindeer} found`;
+            return group.length > 1 ? `All ${group.length} follow you. Lead them back to Santa's sleigh (${count}).` : `It follows you. Lead it back to Santa's sleigh (${count}).`;
           },
         };
     }
-    if (p.step === 'runners' && near(this.places.hal))
+    if (p.step === 'runners' && near(this.places.halUp))
       return {
         label: 'Ask Hal for the runners',
         run: () => {
           this.to('fix');
-          return "Hal: Santa's runners? Sure, take these. Tell him the plow's on me if he ever needs one.";
+          return "Hal: Santa's runners, hot off the truck! Take these up to him. Tell him the plow's on me if he ever needs one.";
         },
       };
     if (p.step === 'fix' && near(this.places.crash))
@@ -353,7 +434,7 @@ export class SantaQuest {
         label: 'Fit the new runners',
         run: () => {
           this.to('ready');
-          return 'Santa: Good as new! After sunset, climb aboard and we will deliver the presents. Space drops them.';
+          return "Santa: Good as new! Now talk to me by the sleigh, and we'll take presents to all of Mill Valley.";
         },
       };
     return null;
@@ -375,9 +456,9 @@ export class SantaQuest {
         return next ? { text: `Round up the reindeer: ${p.found.length} of ${r.reindeer}`, target: { x: next.x, z: next.z, label: 'Reindeer' } } : null;
       }
       case 'runners':
-        return { text: 'Get new runners from Hal at public works', target: { ...this.places.hal, label: 'Hal' } };
+        return { text: 'Meet Hal and his plow on the road below the crash', target: { ...this.places.halUp, label: 'Hal' } };
       case 'fix':
-        return { text: "Fit the runners to Santa's sleigh", target: { ...this.places.crash, label: 'Sleigh' } };
+        return { text: "Take the runners up to Santa's sleigh", target: { ...this.places.crash, label: 'Sleigh' } };
       default:
         return null;
     }
@@ -407,51 +488,110 @@ export interface Present {
   vz: number;
   color: number;
   landed: boolean;
-  /** The target it landed on, or -1. */
-  on: number;
+  /** The round's time it landed at (s). */
+  at: number;
+  /** How it tumbles as it falls (rad/s), and its turn now. */
+  spin: number;
+  turn: number;
 }
 
-const presentColors = [0xc8362e, 0x2f8f4e, 0x2d6fb8, 0xe0a82a, 0x8a3fb0, 0xf2f0ea];
+export const presentColors = [0xc8362e, 0x2f8f4e, 0x2d6fb8, 0xe0a82a, 0x8a3fb0, 0xf2f0ea];
+
+/** Houses in cells this big (m), to find the ones a present lands by. */
+const CELL = 20;
 
 /**
- * A delivery round (specs/48-seasons.md#the-delivery-challenge): target houses to reach, presents
- * to drop on them (they fall with the sleigh's speed and drift with the wind), and a time limit.
+ * A delivery round (specs/48-seasons.md#the-delivery-challenge): presents flung from the sleigh in
+ * a spray while Space is held (they fall with their throw and the sleigh's speed and drift with
+ * the wind), each lit house reached by one landing within `hit` m of its middle, scored against
+ * the goal, over a time limit. `DeliveryRound.free()` is the same sack in free flight, for fun.
  */
 export class DeliveryRound {
-  readonly presents: Present[] = [];
-  left = santaRules.presents;
+  presents: Present[] = [];
+  left: number;
   time = 0;
   done = false;
   private carry = 0;
-  /** Which targets have a present. */
+  /** Presents thrown so far. */
+  thrown = 0;
+  private seed = 2512;
+  /** Which targets have a present, how many, and those reached since last read (drain it). */
   readonly reached: boolean[];
+  count = 0;
+  readonly fresh: number[] = [];
+  /** Targets by cell. */
+  private readonly cells = new Map<number, number[]>();
 
   constructor(
     readonly targets: Point[],
     /** Seconds the round lasts. */
-    readonly limit = santaRules.time,
+    readonly limit = deliveryRounds[0].time,
+    /** Houses that make the goal: the score's 100. */
+    readonly goal = deliveryRounds[0].goal,
+    /** How hard each present is thrown (m/s): across the track, along it, and up. */
+    private readonly spray = santaRules.spray,
+    sack = santaRules.presents,
   ) {
+    this.left = sack;
     this.reached = targets.map(() => false);
+    targets.forEach((t, i) => {
+      const k = cellKey(Math.floor(t.x / CELL), Math.floor(t.z / CELL));
+      const list = this.cells.get(k);
+      if (list) list.push(i);
+      else this.cells.set(k, [i]);
+    });
   }
 
-  /** Drops presents from (x, y, z) moving at (vx, vy, vz) while `holding` Space, about 6 a second. */
+  /** The sack in free flight: no houses, no time limit, never empty. */
+  static free() {
+    return new DeliveryRound([], Infinity, Infinity, santaRules.spray, Infinity);
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  /** Flings presents from (x, y, z) moving at (vx, vy, vz) while `holding` Space, `rate` a second. */
   drop(dt: number, holding: boolean, at: { x: number; y: number; z: number }, v: { x: number; y: number; z: number }) {
     if (!holding || this.left <= 0 || this.done) {
       this.carry = 0;
       return;
     }
+    // Across the track, and along it.
+    const h = Math.hypot(v.x, v.z);
+    const ax = h > 0.5 ? v.x / h : 1,
+      az = h > 0.5 ? v.z / h : 0;
+    const sx = -az,
+      sz = ax;
+    const sp = this.spray;
     this.carry += dt * santaRules.rate;
     while (this.carry >= 1 && this.left > 0) {
       this.carry -= 1;
       this.left--;
-      const n = santaRules.presents - this.left;
-      this.presents.push({ x: at.x, y: at.y - 0.5, z: at.z, vx: v.x, vy: Math.min(0, v.y), vz: v.z, color: presentColors[n % presentColors.length], landed: false, on: -1 });
+      const side = (this.random() * 2 - 1) * sp.side,
+        along = (this.random() * 2 - 1) * sp.along,
+        up = this.random() * sp.up;
+      this.presents.push({
+        x: at.x,
+        y: at.y - 0.5,
+        z: at.z,
+        vx: v.x + sx * side + ax * along,
+        vy: Math.min(0, v.y) + up,
+        vz: v.z + sz * side + az * along,
+        color: presentColors[this.thrown++ % presentColors.length],
+        landed: false,
+        at: 0,
+        spin: (this.random() * 2 - 1) * 6,
+        turn: this.random() * Math.PI * 2,
+      });
     }
   }
 
-  /** Moves the falling presents: gravity, a little drag, and the wind; they land on the ground or float. */
+  /** Moves the falling presents: gravity, a little drag, and the wind; they land on the ground or float. Lets the oldest landed ones go. */
   step(dt: number, ground: (x: number, z: number, fromY: number) => number, wind: { x: number; z: number }) {
     if (!this.done) this.time += dt;
+    const r = santaRules;
     for (const p of this.presents) {
       if (p.landed) continue;
       p.vy -= 9.81 * dt;
@@ -462,26 +602,113 @@ export class DeliveryRound {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
+      p.turn += p.spin * dt;
       const g = ground(p.x, p.z, p.y + 1);
       if (p.y <= g) {
         p.y = g;
         p.landed = true;
-        const hit = this.targets.findIndex((t) => Math.hypot(t.x - p.x, t.z - p.z) <= santaRules.hit);
-        p.on = hit;
-        if (hit >= 0) this.reached[hit] = true;
+        p.at = this.time;
+        this.land(p);
       }
     }
-    if (!this.done && (this.time >= this.limit || this.reached.every(Boolean) || (this.left <= 0 && this.presents.every((p) => p.landed)))) this.done = true;
+    // Landed ones lie a while; past the most shown, the oldest go first.
+    if (this.presents.some((p) => p.landed && this.time - p.at > r.linger)) this.presents = this.presents.filter((p) => !p.landed || this.time - p.at <= r.linger);
+    if (this.presents.length > r.shown) this.presents.splice(0, this.presents.length - r.shown);
+    if (!this.done && (this.time >= this.limit || this.count >= this.goal || (this.left <= 0 && this.presents.every((p) => p.landed)))) this.done = true;
   }
 
-  /** The score to 100: houses reached, presents on target, and time left. */
+  /** Every house within `hit` m of where `p` landed is reached. */
+  private land(p: Present) {
+    const hit = santaRules.hit;
+    const ci = Math.floor(p.x / CELL),
+      cj = Math.floor(p.z / CELL);
+    for (let i = ci - 1; i <= ci + 1; i++)
+      for (let j = cj - 1; j <= cj + 1; j++)
+        for (const k of this.cells.get(cellKey(i, j)) ?? []) {
+          if (this.reached[k]) continue;
+          const t = this.targets[k];
+          if (Math.hypot(t.x - p.x, t.z - p.z) > hit) continue;
+          this.reached[k] = true;
+          this.count++;
+          this.fresh.push(k);
+        }
+  }
+
+  /** The score to 100: houses reached against the goal. */
   score() {
-    const r = santaRules;
-    const dropped = this.presents.filter((p) => p.landed).length;
-    const onTarget = this.presents.filter((p) => p.on >= 0).length;
-    const houses = this.reached.filter(Boolean).length / this.targets.length;
-    const aim = dropped ? onTarget / dropped : 0;
-    const time = this.reached.every(Boolean) ? Math.max(0, 1 - this.time / this.limit) : 0;
-    return Math.round(r.parts.houses * houses + r.parts.aim * aim + r.parts.time * time);
+    const reached = this.reached.filter(Boolean).length;
+    return Math.round(100 * Math.min(1, reached / this.goal));
+  }
+}
+
+const cellKey = (i: number, j: number) => i * 100003 + j;
+
+/** Where the departing sleigh is, and how it moves. */
+export interface DepartingSleigh {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  airborne: boolean;
+}
+
+export const farewellRules = {
+  /** Landed and slower than this (m/s) for `settle` s, you're set down. */
+  still: 1,
+  settle: 1,
+  /** It runs along the ground this long (s) gathering speed, then climbs away at `climb` m/s and `rise` m/s up; gone after `gone` s. */
+  run: 3,
+  climb: 25,
+  rise: 6,
+  gone: 25,
+};
+
+/**
+ * Santa's drop-off after a round (specs/48-seasons.md#the-delivery-challenge): land, and you're
+ * set down beside the sleigh; then it runs ahead and climbs away with Santa aboard, and is gone.
+ */
+export class SantaFarewell {
+  phase: 'land' | 'leaving' | 'gone' = 'land';
+  sleigh: DepartingSleigh | null = null;
+  private t = 0;
+  private stillFor = 0;
+  private base = 0;
+
+  /** While landing: true once it's time to set you down (landed and nearly still a moment, or you're not aboard). */
+  dropOff(dt: number, s: { aboard: boolean; airborne: boolean; speed: number }) {
+    if (this.phase !== 'land') return false;
+    if (!s.aboard) return true;
+    this.stillFor = !s.airborne && Math.abs(s.speed) < farewellRules.still ? this.stillFor + dt : 0;
+    return this.stillFor >= farewellRules.settle;
+  }
+
+  /** Off it goes, from where it stands. */
+  leave(from: { x: number; y: number; z: number; yaw: number }) {
+    this.phase = 'leaving';
+    this.t = 0;
+    this.base = from.y;
+    this.sleigh = { ...from, speed: 0, airborne: false };
+  }
+
+  /** Moves the departing sleigh `dt` s on: along the ground, then up and away, keeping clear of the ground under it. */
+  fly(dt: number, ground: (x: number, z: number) => number) {
+    const s = this.sleigh;
+    if (this.phase !== 'leaving' || !s) return;
+    const r = farewellRules;
+    this.t += dt;
+    const up = this.t > r.run;
+    s.speed = up ? Math.min(r.climb, s.speed + 6 * dt) : (r.climb * 0.6 * this.t) / r.run;
+    s.x -= Math.sin(s.yaw) * s.speed * dt;
+    s.z -= Math.cos(s.yaw) * s.speed * dt;
+    const floor = ground(s.x, s.z);
+    this.base = up ? this.base + r.rise * dt : floor;
+    // Clear of the ground under it once up, easing into that clearance.
+    s.y = Math.max(this.base, floor + (up ? Math.min(3, (this.t - r.run) * r.rise) : 0));
+    s.airborne = up;
+    if (this.t >= r.gone) {
+      this.phase = 'gone';
+      this.sleigh = null;
+    }
   }
 }

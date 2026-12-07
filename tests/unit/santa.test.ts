@@ -1,7 +1,7 @@
 // Santa (specs/48-seasons.md#santa).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DeliveryRound, SantaQuest, deliveryRounds, freshSanta, nextRound, roundTargets, roundUnlocked, sanitizeSanta, santaRules } from '../../src/gameplay/santa';
+import { DeliveryRound, SantaFarewell, SantaQuest, deliveryRounds, freshSanta, nextRound, roundTargets, roundUnlocked, sanitizeSanta, santaRules } from '../../src/gameplay/santa';
 import { hasHolidayLights, holidayRules } from '../../src/world/holiday-lights';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
@@ -26,9 +26,10 @@ class Memory {
 }
 
 describe("Santa's rescue", () => {
-  it('runs from Juniper to Santa, the eight reindeer, Hal’s runners and the sleigh, in winter only', () => {
+  const road = (x: number, z: number) => !!world.roadAt(x, z);
+  it('runs from Juniper to Santa, three groups of reindeer, Hal driving the runners up and the sleigh, in winter only', () => {
     const storage = new Memory();
-    const q = new SantaQuest(dry, storage);
+    const q = new SantaQuest(dry, storage, undefined, undefined, road);
     const r = q.places;
     expect(q.action(r.juniper, 'summer')).toBeNull();
     expect(q.action({ x: 0, z: 0 }, 'winter')).toBeNull();
@@ -38,40 +39,90 @@ describe("Santa's rescue", () => {
     q.action(r.crash, 'winter')!.run();
     expect(q.progress.step).toBe('reindeer');
     expect(q.spots).toHaveLength(8);
-    for (const deer of [...q.missing()]) {
-      expect(q.objective('winter')?.target).toMatchObject({ x: deer.x, z: deer.z });
+    // Three trips: E by any of a group brings the whole group.
+    let trips = 0;
+    while (q.missing().length) {
+      const deer = q.missing().at(-1)!;
+      const group = q.missing().filter((d) => q.groupOf[d.i] === q.groupOf[deer.i]);
+      expect(q.objective('winter')?.target).toMatchObject({ label: 'Reindeer' });
       expect(q.action(deer, 'winter')?.label).toBe('Lead the reindeer home');
       q.action(deer, 'winter')!.run();
-      // It follows you, and counts once it's home by the sleigh.
-      expect(q.herd.size).toBe(1);
+      trips++;
+      expect(q.herd.size).toBe(group.length);
       expect(q.objective('winter')?.target).toMatchObject({ x: r.crash.x, z: r.crash.z });
       q.step(0.1, { x: deer.x + 5, z: deer.z, yaw: 0 });
-      const f = [...q.herd.values()][0];
-      expect(f.speed).toBeGreaterThan(0);
+      for (const f of q.herd.values()) expect(f.speed).toBeGreaterThan(0);
       for (let t = 0; t < 1; t += 0.1) q.step(0.1, { x: deer.x + 5, z: deer.z, yaw: 0 });
-      expect(Math.hypot(f.x - deer.x - 5, f.z - deer.z)).toBeLessThan(12);
+      for (const f of q.herd.values()) expect(Math.hypot(f.x - deer.x - 5, f.z - deer.z)).toBeLessThan(14);
       for (let t = 0; t < 3; t += 0.1) q.step(0.1, { x: r.crash.x, z: r.crash.z, yaw: 0 });
       expect(q.herd.size).toBe(0);
     }
+    expect(trips).toBe(3);
+    // Hal drives the runners up: he's on the road below the crash, not downtown.
     expect(q.progress.step).toBe('runners');
-    q.action(r.hal, 'winter')!.run();
+    const up = q.halAt();
+    expect(Math.hypot(up.x - r.crash.x, up.z - r.crash.z)).toBeLessThan(300);
+    expect(q.action(r.hal, 'winter')).toBeNull();
+    expect(q.objective('winter')?.target).toMatchObject({ x: up.x, z: up.z, label: 'Hal' });
+    q.action(up, 'winter')!.run();
     expect(q.progress.step).toBe('fix');
+    expect(q.halAt()).toEqual(up);
     q.action(r.crash, 'winter')!.run();
     expect(q.progress.step).toBe('ready');
+    // The runners on, he's back by the plow downtown.
+    expect(q.halAt()).toEqual(r.hal);
     // Saved, and loaded again.
     expect(new SantaQuest(dry, storage).progress).toEqual(q.progress);
   });
 
-  it('scatters the reindeer on open dry ground across the mountain, each findable on foot', () => {
+  it('puts the reindeer in three groups close by the sleigh, on open dry ground', () => {
     const q = new SantaQuest(dry);
+    const c = q.places.crash;
+    expect(q.spots).toHaveLength(8);
+    const sizes = [0, 1, 2].map((g) => q.groupOf.filter((k) => k === g).length);
+    expect(sizes.sort()).toEqual([2, 3, 3]);
+    const middles = [0, 1, 2].map((g) => {
+      const members = q.spots.filter((_, i) => q.groupOf[i] === g);
+      return { x: members.reduce((a, p) => a + p.x, 0) / members.length, z: members.reduce((a, p) => a + p.z, 0) / members.length, members };
+    });
+    for (const m of middles) for (const p of m.members) expect(Math.hypot(p.x - m.x, p.z - m.z)).toBeLessThanOrEqual(8);
+    for (const a of middles) for (const b of middles) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(60);
     for (const p of q.spots) {
       expect(dry(p.x, p.z)).toBe(true);
-      const d = Math.hypot(p.x - q.places.crash.x, p.z - q.places.crash.z);
-      expect(d).toBeGreaterThanOrEqual(santaRules.scatter[0]);
-      expect(d).toBeLessThanOrEqual(santaRules.scatter[1]);
+      expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeLessThanOrEqual(150);
     }
     for (const p of Object.values(q.places)) expect(dry(p.x, p.z)).toBe(true);
     expect(Math.hypot(q.places.juniper.x - santaRules.juniper.x, q.places.juniper.z - santaRules.juniper.z)).toBeLessThan(60);
+  });
+
+  it('has Hal park the plow on the road nearest the crash, standing beside it off the road', () => {
+    const q = new SantaQuest(dry, undefined, undefined, undefined, road);
+    const { halUp, crash } = q.places;
+    const plow = q.plowUp!;
+    expect(plow).not.toBeNull();
+    expect(road(plow.x, plow.z)).toBe(true);
+    expect(Math.hypot(plow.x - crash.x, plow.z - crash.z)).toBeLessThan(300);
+    expect(Math.hypot(halUp.x - plow.x, halUp.z - plow.z)).toBeLessThan(12);
+    expect(dry(halUp.x, halUp.z)).toBe(true);
+    // Parked along the road: a few meters ahead and behind are road too.
+    for (const s of [-5, 5]) expect(road(plow.x - Math.sin(plow.yaw) * s, plow.z - Math.cos(plow.yaw) * s)).toBe(true);
+    // Without roads to go by, he waits downtown.
+    expect(new SantaQuest(dry).places.halUp).toEqual(new SantaQuest(dry).places.hal);
+  });
+
+  it('holds the night from Juniper’s talk to the drop-off, and for a round flown again', () => {
+    const q = new SantaQuest(dry);
+    expect(q.nightHeld('winter', false)).toBe(false);
+    q.action(q.places.juniper, 'winter')!.run();
+    for (const step of ['santa', 'reindeer', 'runners', 'fix', 'ready'] as const) {
+      q.progress.step = step;
+      expect(q.nightHeld('winter', false), step).toBe(true);
+      expect(q.nightHeld('summer', false), step).toBe(false);
+    }
+    // Flown and dropped off: the night's over, until another round.
+    q.finishRound(60);
+    expect(q.nightHeld('winter', false)).toBe(false);
+    expect(q.nightHeld('winter', true)).toBe(true);
   });
 
   it('drops bad saved data', () => {
@@ -94,16 +145,17 @@ describe("Santa's rescue in co-op", () => {
     expect(q.missing().map((d) => d.i)).not.toContain(3);
     // Leading one home here goes to the party, not into your own save.
     const deer = q.missing()[0];
+    const group = q.missing().filter((d) => q.groupOf[d.i] === q.groupOf[deer.i]).map((d) => d.i);
     q.action(deer, 'winter')!.run();
     for (let t = 0; t < 3; t += 0.1) q.step(0.1, { x: q.places.crash.x, z: q.places.crash.z, yaw: 0 });
-    expect(sent.at(-1)).toEqual({ step: 'reindeer', found: [deer.i, 3].sort((a, b) => a - b) });
+    expect(sent.at(-1)).toEqual({ step: 'reindeer', found: [...group, 3].sort((a, b) => a - b) });
     expect(new SantaQuest(dry, storage).progress).toMatchObject({ step: 'santa', found: [] });
     // A friend brings two more home: merged in, and one you're leading that's home already stops following.
     const other = q.missing()[0];
     q.action(other, 'winter')!.run();
     expect(q.herd.has(other.i)).toBe(true);
     q.partyUpdate({ step: 'reindeer', found: [3, other.i, 7] });
-    expect(q.progress.found).toEqual([...new Set([3, deer.i, other.i, 7])].sort((a, b) => a - b));
+    expect(q.progress.found).toEqual([...new Set([3, ...group, other.i, 7])].sort((a, b) => a - b));
     expect(q.herd.has(other.i)).toBe(false);
     // An older step from the server doesn't take you back.
     q.partyUpdate({ step: 'santa', found: [] });
@@ -118,8 +170,8 @@ describe("Santa's rescue in co-op", () => {
     const storage = new Memory();
     const q = new SantaQuest(dry, storage);
     q.joinParty({ step: 'ready', found: [0, 1, 2, 3, 4, 5, 6, 7] }, { send: () => {} });
-    q.finishRound(80, 'bay');
-    expect(new SantaQuest(dry, storage).progress).toMatchObject({ step: 'meet', rounds: 1, bests: { bay: 80 } });
+    q.finishRound(80, 'millValley');
+    expect(new SantaQuest(dry, storage).progress).toMatchObject({ step: 'meet', rounds: 1, bests: { millValley: 80 } });
     q.leaveParty();
     expect(q.progress).toMatchObject({ step: 'meet', rounds: 1, best: 80 });
   });
@@ -127,16 +179,17 @@ describe("Santa's rescue in co-op", () => {
 
 describe('the delivery round', () => {
   const flat = () => 0;
-  it('drops about six presents a second while Space is held', () => {
+  const still = { x: 0, y: 0, z: 0 };
+  it('flings about 25 presents a second while Space is held', () => {
     const round = new DeliveryRound([{ x: 0, z: 0 }]);
     for (let t = 0; t < 2; t += 0.01) round.drop(0.01, true, { x: 0, y: 60, z: 0 }, { x: 25, y: 0, z: 0 });
-    expect(round.presents.length).toBeGreaterThanOrEqual(11);
-    expect(round.presents.length).toBeLessThanOrEqual(13);
+    expect(round.presents.length).toBeGreaterThanOrEqual(45);
+    expect(round.presents.length).toBeLessThanOrEqual(55);
   });
 
-  it('lands a present dropped at 25 m/s from 60 m within 10 m of where its fall line says', () => {
-    const round = new DeliveryRound([{ x: 1000, z: 1000 }]);
-    round.drop(0.2, true, { x: 0, y: 60, z: 0 }, { x: 25, y: 0, z: 0 });
+  it('lands a present dropped at 25 m/s from 60 m with no spray within 10 m of where its fall line says', () => {
+    const round = new DeliveryRound([{ x: 1000, z: 1000 }], 240, 180, { side: 0, along: 0, up: 0 });
+    round.drop(0.05, true, { x: 0, y: 60, z: 0 }, { x: 25, y: 0, z: 0 });
     for (let t = 0; t < 6; t += 0.01) round.step(0.01, flat, { x: 0, z: 0 });
     const p = round.presents[0];
     expect(p.landed).toBe(true);
@@ -145,21 +198,110 @@ describe('the delivery round', () => {
     expect(Math.abs(p.x - predicted)).toBeLessThan(10);
   });
 
-  it('counts a house reached when a present lands on it, and scores to 100', () => {
+  it('sprays them across a wide band under the sleigh’s track', () => {
+    const round = new DeliveryRound([]);
+    for (let t = 0; t < 2; t += 0.01) round.drop(0.01, true, { x: t * 30, y: 60, z: 0 }, { x: 30, y: 0, z: 0 });
+    for (let t = 0; t < 8; t += 0.02) round.step(0.02, flat, { x: 0, z: 0 });
+    const zs = round.presents.filter((p) => p.landed).map((p) => p.z);
+    expect(zs.length).toBe(round.presents.length);
+    const width = Math.max(...zs) - Math.min(...zs);
+    expect(width).toBeGreaterThan(50);
+    expect(width).toBeLessThan(100);
+  });
+
+  it('throws them in free flight just the same, for nothing', () => {
+    const free = DeliveryRound.free();
+    for (let t = 0; t < 2; t += 0.01) free.drop(0.01, true, { x: 0, y: 60, z: 0 }, { x: 25, y: 0, z: 0 });
+    expect(free.presents.length).toBeGreaterThanOrEqual(45);
+    for (let t = 0; t < 8; t += 0.02) free.step(0.02, flat, { x: 0, z: 0 });
+    expect(free.presents.every((p) => p.landed)).toBe(true);
+    expect(free.count).toBe(0);
+    expect(free.done).toBe(false);
+  });
+
+  it('counts a house reached when a present lands within 9 m of its middle, two side by side with one present', () => {
     const targets = [
       { x: 0, z: 0 },
+      { x: 12, z: 0 },
       { x: 200, z: 0 },
     ];
-    const round = new DeliveryRound(targets);
-    for (const t of targets) {
-      round.drop(0.2, true, { x: t.x, y: 20, z: t.z }, { x: 0, y: 0, z: 0 });
-      round.drop(0.01, false, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
-    }
+    const round = new DeliveryRound(targets, 240, 3, { side: 0, along: 0, up: 0 });
+    round.drop(0.05, true, { x: 6, y: 20, z: 0 }, still);
+    round.drop(0.01, false, still, still);
     for (let t = 0; t < 4; t += 0.01) round.step(0.01, flat, { x: 0, z: 0 });
-    expect(round.reached).toEqual([true, true]);
+    expect(round.reached).toEqual([true, true, false]);
+    expect(round.count).toBe(2);
+    expect(round.fresh.splice(0).sort()).toEqual([0, 1]);
+    expect(round.done).toBe(false);
+    round.drop(0.05, true, { x: 200, y: 20, z: 8 }, still);
+    for (let t = 0; t < 4; t += 0.01) round.step(0.01, flat, { x: 0, z: 0 });
+    // The goal reached: done, at 100.
     expect(round.done).toBe(true);
-    expect(round.score()).toBeGreaterThan(90);
-    expect(round.score()).toBeLessThanOrEqual(100);
+    expect(round.score()).toBe(100);
+  });
+
+  it('scores houses reached against the goal, and ends after its time', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ x: i * 30, z: 0 }));
+    const round = new DeliveryRound(many, 240, 180);
+    many.slice(0, 90).forEach((_, i) => (round.reached[i] = true));
+    expect(round.score()).toBe(50);
+    many.slice(0, 180).forEach((_, i) => (round.reached[i] = true));
+    expect(round.score()).toBe(100);
+    const timed = new DeliveryRound(many, 240, 180);
+    for (let t = 0; t < 239; t += 1) timed.step(1, flat, { x: 0, z: 0 });
+    expect(timed.done).toBe(false);
+    timed.step(1.5, flat, { x: 0, z: 0 });
+    expect(timed.done).toBe(true);
+  });
+
+  it('lets landed presents go after a while, keeping no more than the most shown', () => {
+    const free = DeliveryRound.free();
+    for (let t = 0; t < 3; t += 0.01) free.drop(0.01, true, { x: 0, y: 30, z: 0 }, { x: 25, y: 0, z: 0 });
+    for (let t = 0; t < 5; t += 0.05) free.step(0.05, flat, { x: 0, z: 0 });
+    expect(free.presents.length).toBeGreaterThan(60);
+    for (let t = 0; t < santaRules.linger + 1; t += 0.5) free.step(0.5, flat, { x: 0, z: 0 });
+    expect(free.presents.length).toBe(0);
+    for (let t = 0; t < 120; t += 0.05) free.drop(0.05, true, { x: 0, y: 2000, z: 0 }, { x: 25, y: 0, z: 0 });
+    free.step(0.01, flat, { x: 0, z: 0 });
+    expect(free.presents.length).toBeLessThanOrEqual(santaRules.shown);
+  });
+});
+
+describe("Santa's drop-off (specs/48-seasons.md#the-delivery-challenge)", () => {
+  const ground = () => 100;
+  it('asks you to land, sets you down once landed and still, then flies off and is gone', () => {
+    const f = new SantaFarewell();
+    expect(f.phase).toBe('land');
+    expect(f.dropOff(0.5, { aboard: true, airborne: true, speed: 20 })).toBe(false);
+    expect(f.dropOff(0.5, { aboard: true, airborne: false, speed: 5 })).toBe(false);
+    let set = false;
+    for (let t = 0; t < 1.5 && !set; t += 0.1) set = f.dropOff(0.1, { aboard: true, airborne: false, speed: 0.4 });
+    expect(set).toBe(true);
+    f.leave({ x: 0, y: 100, z: 0, yaw: 0 });
+    expect(f.phase).toBe('leaving');
+    for (let t = 0; t < 20; t += 0.05) f.fly(0.05, ground);
+    const at = f.sleigh!;
+    expect(Math.hypot(at.x, at.z)).toBeGreaterThan(300);
+    expect(at.y - 100).toBeGreaterThan(80);
+    expect(at.airborne).toBe(true);
+    for (let t = 0; t < 5.1; t += 0.05) f.fly(0.05, ground);
+    expect(f.phase).toBe('gone');
+    expect(f.sleigh).toBeNull();
+  });
+
+  it('leaves at once if you’re not aboard', () => {
+    const f = new SantaFarewell();
+    expect(f.dropOff(0.1, { aboard: false, airborne: false, speed: 0 })).toBe(true);
+  });
+
+  it('keeps Santa away from Pantoll until you’ve been 600 m from it', () => {
+    const q = new SantaQuest(dry);
+    const p = q.places.pantoll;
+    q.away = true;
+    q.comeBack({ x: p.x + 100, z: p.z });
+    expect(q.away).toBe(true);
+    q.comeBack({ x: p.x + 650, z: p.z });
+    expect(q.away).toBe(false);
   });
 });
 
@@ -210,42 +352,29 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
 describe('the delivery rounds (specs/48-seasons.md#the-delivery-challenge)', () => {
   const houses = world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
 
-  it('unlock one after another, each on a bronze in the one before', () => {
+  it('is one round now: Mill Valley, always open, Santa’s offer every time', () => {
     const p = freshSanta();
-    expect(deliveryRounds.map((r) => r.id)).toEqual(['millValley', 'bay', 'storm']);
-    expect(deliveryRounds.map((r) => roundUnlocked(p, r.id))).toEqual([true, false, false]);
+    expect(deliveryRounds.map((r) => r.id)).toEqual(['millValley']);
+    expect(roundUnlocked(p, 'millValley')).toBe(true);
     expect(nextRound(p).id).toBe('millValley');
-    p.bests.millValley = 55;
-    expect(roundUnlocked(p, 'bay')).toBe(true);
-    // Not gold yet on Mill Valley: that's still the one Santa offers first.
+    p.bests.millValley = 95;
     expect(nextRound(p).id).toBe('millValley');
-    p.bests.millValley = 92;
-    expect(nextRound(p).id).toBe('bay');
-    p.bests.bay = 95;
-    expect(nextRound(p).id).toBe('storm');
-    p.bests.storm = 91;
-    expect(nextRound(p).id).toBe('millValley');
+    const def = deliveryRounds[0];
+    expect(def.time).toBe(240);
+    expect(def.goal).toBe(180);
   });
 
-  it('pick lit houses in each round’s own towns, spread apart, a different set each time', () => {
-    for (const def of deliveryRounds) {
-      const targets = roundTargets(def, houses, 0);
-      expect(targets.length, def.id).toBe(santaRules.targets);
-      for (const t of targets) expect(def.areas.some((a) => Math.hypot(t.x - a.at.x, t.z - a.at.z) <= a.radius), def.id).toBe(true);
-      for (const a of targets) for (const b of targets) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(100);
-      expect(roundTargets(def, houses, 1)).not.toEqual(targets);
-    }
-    // Strawberry and Belvedere both get houses.
-    const bay = roundTargets(deliveryRounds[1], houses, 0);
-    for (const a of deliveryRounds[1].areas) expect(bay.some((t) => Math.hypot(t.x - a.at.x, t.z - a.at.z) <= a.radius)).toBe(true);
+  it('targets every lit house within 1 km of Lytton Square', () => {
+    const def = deliveryRounds[0];
+    const targets = roundTargets(def, houses);
+    const within = houses.filter((h) => Math.hypot(h.x, h.z) <= 1000);
+    expect(targets.length).toBe(within.length);
+    expect(targets.length).toBeGreaterThan(def.goal * 2);
+    for (const t of targets) expect(Math.hypot(t.x, t.z)).toBeLessThanOrEqual(1000);
   });
 
-  it('gives each round its own time, and the storm round its wind', () => {
-    const storm = deliveryRounds.find((r) => r.id === 'storm')!;
-    expect(storm.wind).toBeGreaterThan(8);
-    const round = new DeliveryRound([{ x: 0, z: 0 }], 420);
-    for (let t = 0; t < 400; t += 1) round.step(1, () => 0, { x: 0, z: 0 });
-    expect(round.done).toBe(false);
+  it('keeps an old save’s Mill Valley best and drops the other rounds’', () => {
+    expect(sanitizeSanta({ step: 'ready', best: 80, rounds: 3, bests: { millValley: 61, bay: 80, storm: 55 } }).bests).toEqual({ millValley: 61 });
   });
 
   it('keeps each round’s best, and moves the sleigh to Pantoll after the first', () => {

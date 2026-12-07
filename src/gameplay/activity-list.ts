@@ -104,7 +104,7 @@ interface Sources {
   /** Mesozoic Mountain's story and extras, where the map has the park. */
   park?: ParkProgress;
   /** Santa's rescue (specs/48-seasons.md#santa), in winter. */
-  santa?: Pick<SantaQuest, 'progress' | 'places' | 'home'>;
+  santa?: Pick<SantaQuest, 'progress' | 'places' | 'home' | 'away'>;
   /** Birch's ski runs (specs/48-seasons.md#skiing): where he stands, and your bests. */
   ski?: { birch: Point; bests: Record<string, number> };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
@@ -436,7 +436,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   // Santa's rescue, from Juniper at Pantoll.
   if (santa) {
     const j = santa.places.juniper;
-    const stepText: Record<string, string> = { meet: 'Not started', santa: 'Find Santa', reindeer: `Reindeer: ${santa.progress.found.length} of 8`, runners: 'Get the runners from Hal', fix: 'Fit the runners', ready: 'Sleigh ready' };
+    const stepText: Record<string, string> = { meet: 'Not started', santa: 'Find Santa', reindeer: `Reindeer: ${santa.progress.found.length} of 8`, runners: 'Meet Hal on the road below the crash', fix: 'Fit the runners', ready: 'Sleigh ready' };
     gearRows.push({
       id: 'santa',
       name: "Santa's rescue · Juniper",
@@ -445,20 +445,21 @@ export function activityList({ world, layout, activities, story, objective, plan
       go: () => facing({ x: j.x + 2, z: j.z }, j),
       ...winterRow,
     });
-    // The delivery rounds, from Santa by his sleigh after dark, each opened by a bronze in the one before.
-    for (const [k, d] of deliveryRounds.entries())
+    // The delivery round, from Santa by his sleigh once the rescue's done.
+    for (const d of deliveryRounds)
       gearRows.push({
         id: `santa-${d.id}`,
         name: `Presents: ${d.name} · Santa`,
         status: () => {
           if (santa.progress.step !== 'ready') return "After Santa's rescue";
-          if (!roundUnlocked(santa.progress, d.id)) return `Bronze in ${deliveryRounds[k - 1].name} first`;
           const best = santa.progress.bests[d.id];
-          return best === undefined ? 'Not flown · after dark' : `Best ${best}${best >= 90 ? ' · gold' : best >= 70 ? ' · silver' : best >= 50 ? ' · bronze' : ''}`;
+          return best === undefined ? 'Not flown' : `Best ${best}${best >= 90 ? ' · gold' : best >= 70 ? ' · silver' : best >= 50 ? ' · bronze' : ''}`;
         },
-        // Locked, Santa has nothing to offer yet: no button until it opens.
+        // Before the rescue, Santa has nothing to offer yet: no button until it opens.
         button: () => (santa.progress.step === 'ready' && roundUnlocked(santa.progress, d.id) ? 'Go' : null),
         go: () => {
+          // Away on his trip, he's back to meet you.
+          santa.away = false;
           const h = santa.home();
           return facing({ x: h.x + 3, z: h.z + 4 }, h);
         },

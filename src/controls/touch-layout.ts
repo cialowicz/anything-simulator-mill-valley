@@ -158,6 +158,8 @@ export interface TouchSituation {
   gear?: boolean;
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
+  /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
+  sleigh?: 'flying' | 'ground';
   /** Flying an armed aircraft: a gun, and F fires its rockets (the Apache) or missiles (the F-16). */
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
@@ -231,7 +233,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       ...gun,
       { id: 'actions', label: '⋯' },
     ];
-  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : s.jetpack ? 'Thrust' : jumpLabel(s.hero);
+  const jump = s.mode !== 'foot' ? (s.helicopter ? 'Hover' : s.sleigh === 'flying' ? 'Presents' : s.boat === 'sail' ? 'Motor' : 'Brake') : s.freeFall ? 'Chute' : s.swimming ? 'Up' : s.jetpack ? 'Thrust' : jumpLabel(s.hero);
   const list: TouchButton[] = [
     // A powerboat has no brake: it slows on the throttle.
     ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: 'hold' } as TouchButton]),

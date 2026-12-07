@@ -298,6 +298,12 @@ describe('the buttons', () => {
     expect(label(b, 'jump')).toBe('Hover');
   });
 
+  it('flying a sleigh: Space throws Presents; on the ground it brakes (specs/48-seasons.md#the-delivery-challenge)', () => {
+    const b = touchButtons({ ...onFoot, mode: 'plane', sleigh: 'flying' });
+    expect(b.find((x) => x.id === 'jump')).toMatchObject({ label: 'Presents', key: 'Space', press: 'hold' });
+    expect(label(touchButtons({ ...onFoot, mode: 'plane', sleigh: 'ground' }), 'jump')).toBe('Brake');
+  });
+
   it('in an armed aircraft: Fire holds the click, and a second button holds F for rockets or missiles', () => {
     for (const [armed, second] of [
       ['rockets', 'Rockets'],
