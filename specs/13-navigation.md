@@ -21,6 +21,11 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 - Once you've played, the list is replaced by the pause menu's fast-travel buttons.
 - **Jump to from a vehicle.** Fast travel works from a vehicle or a friend's passenger seat too: you're popped out and land on foot at the place. The vehicle stays where you left it, parked (an aircraft in flight flies on empty, as after a [bail-out](05-flight.md)), and goes home once it's out of sight, like any vehicle left away from home. Fast travel still isn't allowed in a match, in jail or with the police after you.
 
+## Jumping
+
+- **You go at once; the town takes a moment.** The town around the place is built a few chunks at a time ([building in steps](35-graphics.md#memory)), from a moment at Low to several seconds at Ultra. Until it's done the menu stays up with **Play** or **Resume** disabled, and the line at the top says **Building the town…**.
+- **The button you pressed shows it.** A bar along its foot fills as the town is built: the place on **Travel**, the **Go** button on the [Activities tab](46-activities-tab.md#going-there), or **Play** when the place was picked in **Start at**. The pointer over it is the busy one, and it reads as busy to a screen reader. The bar fills by the building done against the building left, which can grow as it goes, so it never moves back. Once it's full, the bar goes and the game goes on. Picking another place moves the bar to that one's button.
+
 ## Places
 
 The fast-travel buttons, **Start at** and **Directions** list the places in five groups, each under its name, in this order:
@@ -106,4 +111,5 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Heading up (`minimap-turn.test.ts`) | Heading north, east, south or west, the map turns so that way is up, and the **N** sits at the top, left, bottom or right of the rim, inside the edge. A friend straight ahead is ahead on the turned map, whichever way you face. |
 | Jump to from a vehicle (`simulation.test.ts`) | Driving, fast travel puts you on foot at the place and leaves the car parked where it was, brakes on. From a plane in flight, the plane flies on empty. In a match, jail or a chase you stay put. |
 | Big map title (`touch-layout.test.ts`) | With a keyboard the title reads "MAP · Tab to close"; on a touch screen "MAP · ☰ Map to close". |
+| Build progress (`startup.test.ts`) | Progress is the work done against the work done and left, full once none is left, and never goes back when more work turns up. |
 | In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. Open it and pause: the big map is gone. Facing east, the minimap's **N** is on its left. In the Maluch, **Jump to** another place: you arrive there on foot, and the Maluch stays behind. |

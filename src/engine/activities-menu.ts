@@ -7,7 +7,7 @@ import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
  * clicked. The rows' statuses, buttons and whether they're listed are read again whenever the
  * menu opens, and by the returned refresh (when the season changes). Winter's rows get a ❄.
  */
-export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (row: ActivityRow) => void) {
+export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (row: ActivityRow, button: HTMLButtonElement) => void) {
   const panel = document.getElementById('panel-activities')!;
   const updates: (() => void)[] = [];
   const add = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = '', className = '') => {
@@ -39,7 +39,7 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
       const status = add(item, 'span', '', 'status');
       const button = add(item, 'button');
       button.type = 'button';
-      button.addEventListener('click', () => go(row));
+      button.addEventListener('click', () => go(row, button));
       updates.push(() => {
         item.hidden = row.shown?.() === false;
         status.textContent = row.status();

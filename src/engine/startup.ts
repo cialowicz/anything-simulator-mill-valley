@@ -153,3 +153,19 @@ export class LatestBuild {
     return mine === this.latest;
   }
 }
+
+/**
+ * How far a build in steps has come, 0 to 1, from the work each step did and the work it saw left
+ * (an estimate: building one thing can turn up more). It never goes back, and is full once
+ * nothing is left (specs/13-navigation.md#jumping).
+ */
+export class BuildProgress {
+  private done = 0;
+  private shown = 0;
+
+  step(work: number, left: number) {
+    this.done += work;
+    this.shown = Math.max(this.shown, left > 0 ? this.done / (this.done + left) : 1);
+    return this.shown;
+  }
+}

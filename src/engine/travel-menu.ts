@@ -7,7 +7,7 @@ import { groupPlaces } from '../gameplay/travel';
  * `#directions` with an option group for each. An option's value is the place's index in
  * `places`. `jump` is called with that index when its button is clicked.
  */
-export function fillTravelMenus(places: readonly { name: string }[], marinas: readonly string[], jump: (index: number) => void) {
+export function fillTravelMenus(places: readonly { name: string }[], marinas: readonly string[], jump: (index: number, button: HTMLButtonElement) => void) {
   const nav = document.getElementById('places')!;
   const startAt = document.getElementById('start-at') as HTMLSelectElement;
   // After the choices already there, so they stay at the top.
@@ -24,7 +24,7 @@ export function fillTravelMenus(places: readonly { name: string }[], marinas: re
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
-      button.addEventListener('click', () => jump(index));
+      button.addEventListener('click', () => jump(index, button));
       section.appendChild(button);
     }
     nav.appendChild(section);

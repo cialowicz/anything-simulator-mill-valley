@@ -360,6 +360,9 @@ export class WorldRenderer {
     return map;
   }
 
+  /** The building the last `update` saw wanting doing past its budget, about (some only turns up once what it stands on is built). */
+  left = 0;
+
   /** Builds or swaps chunk content around the camera. Call every frame. */
   update(camera: Vec3, budget = 2) {
     const felled = this.forest.changed.length > 0;
@@ -377,7 +380,10 @@ export class WorldRenderer {
     // 40 m terrain, so only the chunks within it (and any still to settle) are looked at.
     const reach = Math.max(q.fineTerrain, q.detail + detailMargin, q.close + 150, q.trees + 600) + half;
     const ranked = this.order.around(camera, reach, this.settled);
-    let work = 0;
+    let work = 0,
+      left = 0;
+    /** Whether a job that wants doing fits this call's budget; one that doesn't is counted as left. */
+    const job = () => (work < budget ? (work++, true) : (left++, false));
     // The far view's ground changed: fit every chunk to it once.
     if (this.far.groundVersion !== this.groundSeen) {
       this.groundSeen = this.far.groundVersion;
@@ -387,13 +393,12 @@ export class WorldRenderer {
       const d = Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half);
       // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
       c.wanted = terrainLevel(d, c.lod, q, FAR_LOD);
-      if (c.lod !== c.wanted && (work < budget || !c.terrain)) {
-        this.setTerrain(c, c.wanted);
-        work++;
-      }
-      if (d < q.detail && !c.detail && work < budget) {
-        this.buildDetail(c);
-        work++;
+      // A chunk without terrain gets it whatever the budget, so the ground reaches the view's edge.
+      if (c.lod !== c.wanted && (!c.terrain ? (work++, true) : job())) this.setTerrain(c, c.wanted);
+      if (d < q.detail && !c.detail) {
+        if (job()) this.buildDetail(c);
+        // Its parked cars and buildings come after it.
+        else left += (c.parked.length ? 1 : 0) + (d < q.close && c.buildings.length ? 1 : 0);
       } else if (d > q.detail + detailMargin && c.detail) {
         c.detail.destroy();
         c.detail = null;
@@ -403,14 +408,10 @@ export class WorldRenderer {
       }
       // Parked cars: in full close by, as simple shapes farther out, within the detail radius.
       const fullCars = fullParked(d, c.parkedEntity ? c.parkedFull : null, q.close);
-      if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && work < budget) {
-        this.buildParked(c, fullCars);
-        work++;
-      }
+      if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && job()) this.buildParked(c, fullCars);
       // Buildings close by in full detail; simple ones take over again a little farther out.
-      if (d < q.close && c.detail && !c.homes && c.buildings.length && work < budget) {
-        this.buildHomes(c);
-        work++;
+      if (d < q.close && c.detail && !c.homes && c.buildings.length) {
+        if (job()) this.buildHomes(c);
       } else if (d > q.close + 150 && c.homes) {
         c.homes.destroy();
         c.homes = null;
@@ -418,13 +419,15 @@ export class WorldRenderer {
       }
       // Full trees close by, single-crown stand-ins farther out.
       const far = c.trees ? (c.farTrees ? d > NEAR_TREES - 60 : d > NEAR_TREES) : d > NEAR_TREES;
-      if (d < q.trees && (!c.trees || c.farTrees !== far) && work < budget) {
-        this.dropTrees(c);
-        this.buildTrees(c, far);
-        work++;
+      if (d < q.trees && (!c.trees || c.farTrees !== far)) {
+        if (job()) {
+          this.dropTrees(c);
+          this.buildTrees(c, far);
+        }
       } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
       this.fitGround(c);
     }
+    this.left = left;
     return work;
   }
 

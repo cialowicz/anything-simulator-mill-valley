@@ -232,6 +232,30 @@ dl.controls dd {
 #menu.paused #startup-status:not(.building) {
   display: none;
 }
+/* The button that started a trip, while the town is built there (specs/13-navigation.md#jumping):
+   a bar fills along its foot over a faint track the width of the button. */
+button.travelling {
+  position: relative;
+  overflow: hidden;
+  cursor: progress;
+}
+button.travelling::before,
+button.travelling::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+}
+button.travelling::before {
+  width: 100%;
+  background: #1f2a1a2e;
+}
+button.travelling::after {
+  width: calc(var(--progress, 0) * 100%);
+  background: #4f8f2a;
+  transition: width 0.2s ease-out;
+}
 /* Try again, under the line that says why. */
 #startup-status + button {
   margin-bottom: 1rem;

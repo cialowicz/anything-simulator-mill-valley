@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inSteps, LatestBuild, LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
+import { BuildProgress, inSteps, LatestBuild, LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
 
 describe('PlayCanvas startup status', () => {
   it('shows readiness after the scene starts', async () => {
@@ -168,6 +168,24 @@ describe('the latest build', () => {
     expect(await later).toBe(true);
     // The first stepped once before the second began, and never after.
     expect(log).toEqual(['first', 'second', 'second', 'second']);
+  });
+});
+
+// specs/13-navigation.md#jumping: the button you pressed fills as the town is built.
+describe('build progress', () => {
+  it('fills by the work done against the work said to be left, and is full once nothing is', () => {
+    const progress = new BuildProgress();
+    expect(progress.step(0, 12)).toBe(0);
+    expect(progress.step(4, 12)).toBe(0.25);
+    expect(progress.step(4, 4)).toBeCloseTo(2 / 3);
+    expect(progress.step(4, 0)).toBe(1);
+  });
+
+  it('never goes back when more work turns up', () => {
+    const progress = new BuildProgress();
+    expect(progress.step(4, 4)).toBe(0.5);
+    expect(progress.step(4, 40)).toBe(0.5);
+    expect(progress.step(30, 10)).toBeCloseTo(38 / 48);
   });
 });
 
