@@ -848,12 +848,37 @@ body.sky-by-host #menu .by-host {
   color: #c5e78a;
   font-variant-numeric: tabular-nums;
 }
+/* The big map pauses the game, with the menu out of sight (specs/13-navigation.md#the-big-map). */
 #bigmap {
   position: fixed;
   inset: 0;
+  z-index: 40;
   width: 100vw;
   height: 100dvh;
-  pointer-events: none;
+  cursor: grab;
+  touch-action: none;
+}
+#bigmap.dragging {
+  cursor: grabbing;
+}
+#bigmap-tools {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+  max-width: calc(100vw - 24px);
+}
+#bigmap-tools[hidden] {
+  display: none;
+}
+#bigmap-tools button {
+  justify-content: center;
+  min-width: 2.6rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 1rem;
 }
 
 .menu-buttons {
@@ -1232,7 +1257,8 @@ body.nightvision #nightvision {
     grid-template-columns: 1fr;
   }
 }
-body.talking #menu {
+body.talking #menu,
+body.map-open #menu {
   display: none !important;
 }
 

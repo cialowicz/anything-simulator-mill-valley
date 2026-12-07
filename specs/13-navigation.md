@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Pick a place and the game finds the way. A route along real streets or trails appears on the minimap, and a sign at the top of the screen calls out the next turn. **Tab** opens a big map of the whole valley.
+Pick a place and the game finds the way. A route along real streets or trails appears on the minimap, and a sign at the top of the screen calls out the next turn. **Tab** pauses and opens a big map of the whole valley, to pan and zoom around.
 
 ## Choosing where to go
 
@@ -67,7 +67,23 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
   - A bend of 30° or more counts as a turn. Gentler bends count as continuing along the road.
   - The sign shows **↑ Continue on …** when there's nothing to do but follow the road.
   - The last leg shows **Arrive at the trailhead**.
-- **Tab** toggles a big map overlay of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), and your position and heading. It stays open until you press **Tab** again, or pause: pausing closes it, so it never covers the menu. Its title at the top center, clear of the corner panels, says how to close it: "MAP · Tab to close", or on a touch screen "MAP · ☰ Map to close".
+- **Tab** opens [the big map](#the-big-map).
+
+## The big map
+
+- **Tab**, or **Map** in the touch screen's ☰ menu, opens a big map of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), the objective's star, the garages, other players, and your position and heading. It stays north up.
+- **Opening it pauses the game,** as the journal does: the simulation stops, held controls are let go, and the mouse is freed to use on the map. It covers the whole screen, the pause menu included, so the menu never shows through. In a lobby only you pause, as with Esc: the town, the other players and the shared clock go on, and your character stands where you left it.
+- **Tab** or **Esc** closes it and goes back into the game, as does its **Close** button. If the browser refuses the mouse, the game stays paused behind the menu, as after the journal.
+- **It opens on the whole map,** fitted to the screen with a margin, each time.
+- **Pan and zoom.**
+  - Drag with the mouse, or one finger, to move the map.
+  - The mouse wheel, a trackpad pinch or a two-finger pinch zooms, keeping the spot under the pointer (or between the fingers) where it is. A double click zooms in two times there.
+  - **+** and **−** zoom about the middle, and the arrow keys or **WASD** move the map a fifth of the screen.
+  - The buttons along the bottom do the same on any screen: **−**, **+**, **Me** (centers on you, zoomed all the way in), **Whole map** and **Close**.
+  - It never zooms out past the whole map, nor in past 2 screen points for every 4 m (one minimap picture pixel), where the pictures would only blur. The map can't be dragged away: on a side where it's wider than the screen its edge stops at the screen's edge, and where it's narrower it stays centered.
+  - Dots, arrows, stars and names stay the same size on the screen at any zoom, so zooming in makes room for names that were left off.
+- **Sharper up close.** Zoomed in so that the whole map's picture would be stretched to 2 screen points a pixel or more, and with no more than 9 tiles in view, the map draws the [minimap's tiles](#map-pictures) over that picture. Tiles not made yet show the picture until their turn, 2 a frame as on the minimap.
+- Its title at the top center, clear of the buttons, says how to use it: "MAP · Drag to move · Scroll to zoom · Tab to close", or on a touch screen "MAP · Drag to move · Pinch to zoom".
 
 ## Map pictures
 
@@ -111,6 +127,7 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Minimap picture (e2e, `13-navigation.spec.ts`) | Downtown, the minimap shows the land's colors, not just the water's blue, and no more than 16 tiles are kept. The big map draws the whole map. |
 | Heading up (`minimap-turn.test.ts`) | Heading north, east, south or west, the map turns so that way is up, and the **N** sits at the top, left, bottom or right of the rim, inside the edge. A friend straight ahead is ahead on the turned map, whichever way you face. |
 | Jump to from a vehicle (`simulation.test.ts`) | Driving, fast travel puts you on foot at the place and leaves the car parked where it was, brakes on. From a plane in flight, the plane flies on empty. In a match, jail or a chase you stay put. |
-| Big map title (`touch-layout.test.ts`) | With a keyboard the title reads "MAP · Tab to close"; on a touch screen "MAP · ☰ Map to close". |
+| Big map title (`touch-layout.test.ts`) | With a keyboard the title reads "MAP · Drag to move · Scroll to zoom · Tab to close"; on a touch screen "MAP · Drag to move · Pinch to zoom". |
+| Pan and zoom (`map-view.test.ts`) | Opened, the whole map fits the screen within the margin, centered. Zooming about a point leaves the map spot under it where it was. Zoom stays between the whole map and 2 points per 4 m. Dragging moves the map with the pointer, and can't pull its edge in past the screen's; a side narrower than the screen stays centered. Centering on a spot near the edge stops at the edge. Screen to map and back gives the same point. Tiles are used only zoomed in and with no more than 9 in view. |
 | Build progress (`startup.test.ts`) | Progress is the work done against the work done and left, full once none is left, and never goes back when more work turns up. |
-| In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map, and pressing it again closes it. Open it and pause: the big map is gone. Facing east, the minimap's **N** is on its left. In the Maluch, **Jump to** another place: you arrive there on foot, and the Maluch stays behind. |
+| In the browser (e2e) | Choose a place in **Directions**, then play: the sign shows a turn instruction with a distance. **Tab** opens the big map and pauses the game (the simulation clock stands still), and pressing it again closes it and plays on. Esc closes it too. The wheel zooms in, and dragging moves the map; **Whole map** puts it back. On a touch screen ☰ **Map** opens it, paused, and its **Close** button plays on. Facing east, the minimap's **N** is on its left. In the Maluch, **Jump to** another place: you arrive there on foot, and the Maluch stays behind. |

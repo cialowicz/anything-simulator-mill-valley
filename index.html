@@ -329,6 +329,13 @@
       <div id="nightvision" aria-hidden="true"></div>
       <canvas id="overlay" aria-hidden="true"></canvas>
       <canvas id="bigmap" role="img" aria-label="Map of Mill Valley" hidden></canvas>
+      <div id="bigmap-tools" role="toolbar" aria-label="Map" hidden>
+        <button type="button" class="secondary" id="bigmap-out" aria-label="Zoom out">−</button>
+        <button type="button" class="secondary" id="bigmap-in" aria-label="Zoom in">+</button>
+        <button type="button" class="secondary" id="bigmap-me">Me</button>
+        <button type="button" class="secondary" id="bigmap-whole">Whole map</button>
+        <button type="button" id="bigmap-close">Close</button>
+      </div>
       <aside id="hud" hidden aria-label="Driving instruments">
         <div id="speedlines" aria-hidden="true"></div>
         <div class="instrument mode">
