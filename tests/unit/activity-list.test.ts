@@ -448,32 +448,35 @@ describe('winter rows (specs/48-seasons.md)', () => {
     expect(row('photos').shown).toBeUndefined();
   });
 
-  it('list each delivery round, opened by a bronze in the one before', () => {
+  it('list the delivery round, opened by the rescue', () => {
     const activities = new Activities(map, { storage: new Memory() });
     const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
     const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
     const rows = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa }).flatMap((s) => s.rows);
     const row = (id: string) => rows.find((r) => r.id === id)!;
     // Summer: none of Santa's rows is listed.
-    for (const id of ['santa', 'santa-millValley', 'santa-bay']) {
+    for (const id of ['santa', 'santa-millValley']) {
       expect(row(id).shown?.()).toBe(false);
       expect(row(id).winter).toBe(true);
     }
+    // The other rounds are gone.
+    expect(rows.find((r) => r.id === 'santa-bay')).toBeUndefined();
     activities.season = 'winter';
     expect(row('santa').shown?.()).toBe(true);
     expect(row('santa').button()).toBe('Go');
-    // Locked rounds have no button: Go led to a Santa with nothing to offer.
+    // Locked, the round has no button: Go led to a Santa with nothing to offer.
     expect(row('santa-millValley').status()).toBe("After Santa's rescue");
     expect(row('santa-millValley').button()).toBeNull();
+    santa.progress.step = 'runners';
+    expect(row('santa').status()).toBe('Meet Hal on the road below the crash');
     santa.progress.step = 'ready';
-    expect(row('santa-millValley').status()).toBe('Not flown · after dark');
+    expect(row('santa-millValley').status()).toBe('Not flown');
     expect(row('santa-millValley').button()).toBe('Go');
-    expect(row('santa-bay').status()).toBe('Bronze in Mill Valley first');
-    expect(row('santa-bay').button()).toBeNull();
     santa.progress.bests.millValley = 74;
     expect(row('santa-millValley').status()).toBe('Best 74 · silver');
-    expect(row('santa-bay').status()).toBe('Not flown · after dark');
-    expect(row('santa-bay').button()).toBe('Go');
-    expect(row('santa-storm').go({ x: 0, z: 0 })).not.toBeNull();
+    // Off on his trip, Go brings him back to meet you.
+    santa.away = true;
+    expect(row('santa-millValley').go({ x: 0, z: 0 })).not.toBeNull();
+    expect(santa.away).toBe(false);
   });
 });

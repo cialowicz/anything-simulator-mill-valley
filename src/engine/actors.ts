@@ -69,7 +69,7 @@ export function cached(app: AppBase, key: string, build: () => Parameters<typeof
 }
 
 const models = new Map<string, VehicleModel>();
-function vehicleModelFor(key: string, build: () => VehicleModel) {
+export function vehicleModelFor(key: string, build: () => VehicleModel) {
   let model = models.get(key);
   if (!model) models.set(key, (model = build()));
   return model;

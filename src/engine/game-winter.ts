@@ -20,7 +20,7 @@ import type { browserStorage } from './settings-panel';
 import { type CarSpec } from '../gameplay/vehicles';
 import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
-import { DeliveryRound, deliveryRounds, nextRound, type RoundDef, roundTargets, roundUnlocked, SantaQuest, santaRules } from '../gameplay/santa';
+import { DeliveryRound, nextRound, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
 import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/airfield-sleigh';
 import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
@@ -36,11 +36,9 @@ import type { Running } from '../gameplay/mission-end';
 import { V3 } from '../physics/math';
 import { WinterGearRenderer } from './winter-gear-actors';
 import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
-import { dayOf } from '../gameplay/seasons';
 import { hasHolidayLights } from '../world/holiday-lights';
 import { hash01 } from '../net/objects';
 import { marinas } from '../gameplay/marinas';
-import { skyAt } from '../gameplay/sky';
 import { type CarSnow, packSnow, snowShare, snowUnder, stepCarSnow } from '../gameplay/snow';
 import { seasonDays } from '../net/town-clock';
 import { windDrift } from '../gameplay/graphics';
@@ -90,9 +88,11 @@ export function installWinter(setting: WinterSetting) {
   let sleighUp = false,
     santaStep = '',
     treesLit = false,
-    presentsOut = 0,
-    housesReached = 0;
-  const landedHeard = new WeakSet<object>();
+    housesReached = 0,
+    /** When a present last whooshed off and thumped down, so a spray of them doesn't drown everything. */
+    lastWhoosh = 0,
+    lastThump = 0,
+    thrownHeard = 0;
   /** Where the carolers stand singing by Mill Valley's tree, if they're there (specs/48-seasons.md#people-around-them). */
   const festiveCarolers = () => {
     for (const p of traffic.people) if (p.bench?.phase === 'sit' && traffic.benches[p.bench.index]?.carol) return { x: p.x, z: p.z };
@@ -185,9 +185,27 @@ export function installWinter(setting: WinterSetting) {
   // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.
   // Hal stands by the plow, on the ground beside wherever it parks.
   const plowAt = plowSpot(world);
-  const santa = new SantaQuest(santaDry, storage, (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12), plowAt ? besidePlow(plowAt) : undefined);
+  // With the runners, Hal drives up and parks on the road nearest the crash.
+  const santa = new SantaQuest(
+    santaDry,
+    storage,
+    (x, z) => !forest.clutter(x, z, 20) && !forest.clutter(x - 4, z - 30, 12),
+    plowAt ? besidePlow(plowAt) : undefined,
+    (x, z) => !!world.roadAt(x, z),
+  );
   const santaActors = new SantaRenderer(app, world, santa);
   let round: DeliveryRound | null = null;
+  /** Which way a parked vehicle faces, as a yaw (its nose along (−sin, −cos)). */
+  const sleighYaw = (e: { physics: { body: { position: V3 }; toWorld(v: V3): V3 } }) => {
+    const b = e.physics.body.position;
+    const ahead = e.physics.toWorld(new V3(0, 0, -1));
+    return Math.atan2(-(ahead.x - b.x), -(ahead.z - b.z));
+  };
+  /** Presents flung just for fun, flying a sleigh outside a round. */
+  const freeSack = DeliveryRound.free();
+  /** Santa's drop-off after a round, and whether the last one has just ended (the night then gives way to dawn). */
+  let farewell: SantaFarewell | null = null;
+  let farewellDone = false;
   /** Target houses for a round: lit ones round the towns, a different set each round. */
   const litHouses = () => world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
   /** The round being flown. */
@@ -246,8 +264,9 @@ export function installWinter(setting: WinterSetting) {
         },
       };
     // Hal's snowplow routes (specs/48-seasons.md#the-snowplow).
+    // Only downtown: while he's up the mountain with the runners, he has none to offer.
     const hal = santa.places.hal;
-    if (clock.season === 'winter' && !plowTry && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
+    if (clock.season === 'winter' && !plowTry && !santa.halAway && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
       return {
         label: 'Talk to Hal',
         run: () => {
@@ -262,18 +281,19 @@ export function installWinter(setting: WinterSetting) {
           game.message(`Hal: ${route.name}! It's really coming down. Take the plow and clear those streets: follow the orange arrows. Par is ${Math.round(route.par / 60)} minutes.`, 7);
         },
       };
-    // Ready, after sunset: Santa sends you up with the presents, on the next round he has.
+    // Ready: Santa sends you up with the presents (the night falls if it hasn't).
     const c = santa.home();
-    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach && !skyAt(clock.hour, dayOf(clock.season)).daylight) {
+    if (clock.season === 'winter' && santa.progress.step === 'ready' && !round && !farewell && !santa.away && Math.hypot(w.x - c.x - 3, w.z - c.z - 2) <= santaRules.reach) {
       const def = nextRound(santa.progress);
       return {
         label: `Deliver presents with Santa: ${def.name}`,
         run: () => {
           roundDef = def;
-          round = new DeliveryRound(roundTargets(def, litHouses(), santa.progress.rounds), def.time);
+          round = new DeliveryRound(roundTargets(def, litHouses()), def.time, def.goal);
+          farewellDone = false;
           audio.cue('santaLaugh', 0.6);
           audio.cue('bellsShake', 0.5);
-          game.message(`Santa: ${def.name}! ${round.targets.length} houses are waiting, marked with stars${def.wind ? ', and a storm is blowing, so drop early' : ''}. Take the sleigh up, and hold Space over them to drop presents!`, 8);
+          game.message(`Santa: ${def.name}! Every house with lights wants a present. Take the sleigh up and hold Space to fling them out over the rooftops: ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`, 8);
         },
       };
     }
@@ -424,8 +444,10 @@ export function installWinter(setting: WinterSetting) {
     // The sleigh waits by the crash once its runners are on; a delivery round drops presents from it.
     const sleigh = game.vehicles.find((e) => e.id === 'sleigh');
     const sleighHome = santa.home();
-    if (winter && santa.progress.step === 'ready' && !sleigh) game.parkExtra({ id: 'sleigh', model: 'sleigh', x: sleighHome.x - 4, z: sleighHome.z + 6, yaw: 0.6 });
-    else if (sleigh && game.mode !== sleigh.id && (!winter || (!round && Math.hypot(sleigh.physics.body.position.x - sleighHome.x, sleigh.physics.body.position.z - sleighHome.z) > 60 && game.active && Math.hypot(game.active.x - sleigh.physics.body.position.x, game.active.z - sleigh.physics.body.position.z) > 150)))
+    // Santa's away on his trip after a drop-off until you've been well away from Pantoll.
+    if (!farewell) santa.comeBack(game.active);
+    if (winter && santa.progress.step === 'ready' && !sleigh && !santa.away && !farewell) game.parkExtra({ id: 'sleigh', model: 'sleigh', x: sleighHome.x - 4, z: sleighHome.z + 6, yaw: 0.6 });
+    else if (sleigh && game.mode !== sleigh.id && (!winter || (!round && !farewell && Math.hypot(sleigh.physics.body.position.x - sleighHome.x, sleigh.physics.body.position.z - sleighHome.z) > 60 && game.active && Math.hypot(game.active.x - sleigh.physics.body.position.x, game.active.z - sleigh.physics.body.position.z) > 150)))
       // Out of season, or left out after a round once you've walked away: it flies home.
       game.dropVehicle(sleigh);
     // Reindeer you've found follow you back to the sleigh, snorting and mewing now and then.
@@ -469,39 +491,80 @@ export function installWinter(setting: WinterSetting) {
         audio.cue('bellsShake', 0.45, at);
       }
     treesLit = lit;
-    if (!round) presentsOut = housesReached = 0;
+    if (!round) housesReached = 0;
+    const wind = windDrift(weather.wind, weather.direction);
+    const ground = (x: number, z: number, y: number) => world.ground(x, z, y).y;
     if (round && !game.paused) {
       const riding = sleigh && game.mode === sleigh.id ? sleigh.physics.body : null;
       round.drop(dt, !!riding && game.plane?.airborne === true && keys.has('Space'), riding ? riding.position : { x: 0, y: 0, z: 0 }, riding ? riding.velocity : { x: 0, y: 0, z: 0 });
-      // The storm round blows hard, gusting.
-      const gale = roundDef?.wind ? roundDef.wind * (0.8 + 0.3 * Math.sin(game.time * 0.7)) : 0;
-      round.step(dt, (x, z, y) => world.ground(x, z, y).y, windDrift(Math.max(weather.wind, gale), weather.direction));
-      // Presents whooshing off the back, thumping down, and Santa's laugh for each house reached.
-      if (round.presents.length > presentsOut && round.presents.length % 2 === 0) audio.cue('presentDrop', 0.3);
-      presentsOut = round.presents.length;
-      for (const p of round.presents)
-        if (p.landed && !landedHeard.has(p)) {
-          landedHeard.add(p);
-          audio.cue('presentLand', 0.5, { x: p.x, y: p.y, z: p.z });
-        }
-      const reached = round.reached.filter(Boolean).length;
-      if (reached > housesReached) audio.cue('santaLaugh', 0.55);
+      round.step(dt, ground, wind);
+      // Santa laughs at every 25 houses reached.
+      const reached = round.count;
+      if (Math.floor(reached / santaRules.laughEvery) > Math.floor(housesReached / santaRules.laughEvery)) audio.cue('santaLaugh', 0.55);
       housesReached = reached;
+      for (const k of round.fresh.splice(0)) santaActors.pop(round.targets[k]);
       if (round.done) {
         const score = round.score();
-        const first = santa.progress.rounds === 0;
-        const was = nextRound(santa.progress);
         santa.finishRound(score, roundDef?.id ?? 'millValley');
-        const opened = deliveryRounds.find((d) => d.id !== was.id && roundUnlocked(santa.progress, d.id) && santa.progress.bests[d.id] === undefined);
-        game.message(
-          `Presents delivered: ${round.reached.filter(Boolean).length} of ${round.targets.length} houses · ${score} points${score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : ''}${opened ? ` · Next: ${opened.name}` : ''}${first ? ' · The sleigh waits at Pantoll now' : ''}`,
-          9,
-        );
+        const medal = score >= 90 ? ' · gold!' : score >= 70 ? ' · silver' : score >= 50 ? ' · bronze' : '';
+        game.message(`Presents delivered to ${round.count} houses · ${score} points${medal} · Santa: Ho ho ho! Wonderful! Now set us down anywhere, and I'll be on my way.`, 9);
         round = null;
         roundDef = null;
+        farewell = new SantaFarewell();
       }
     }
-    santaActors.update(dt, clock.season, camera.getPosition(), game.vehicles.some((e) => e.id === 'sleigh'), round);
+    // Flying a sleigh outside a round, Space flings presents just for fun.
+    if (winter && !game.paused) {
+      const body = game.current?.model === 'sleigh' && game.mode === game.current.id ? game.current.physics.body : null;
+      const own = round && sleigh && game.mode === sleigh.id;
+      freeSack.drop(dt, !!body && !own && game.plane?.airborne === true && keys.has('Space'), body ? body.position : { x: 0, y: 0, z: 0 }, body ? body.velocity : { x: 0, y: 0, z: 0 });
+      if (freeSack.presents.length) freeSack.step(dt, ground, wind);
+    } else if (!winter) freeSack.presents.length = 0;
+    // Presents whooshing off the back and thumping down, a few at a time.
+    if (!game.paused) {
+      const thrown = (round?.thrown ?? 0) + freeSack.thrown;
+      if (thrown > thrownHeard && game.time - lastWhoosh > 0.25) {
+        lastWhoosh = game.time;
+        audio.cue('presentDrop', 0.3);
+      }
+      thrownHeard = thrown;
+      for (const sack of round ? [round, freeSack] : [freeSack])
+        for (const p of sack.presents)
+          if (p.landed && p.at === sack.time && game.time - lastThump > 0.12) {
+            lastThump = game.time;
+            audio.cue('presentLand', 0.5, { x: p.x, y: p.y, z: p.z });
+          }
+    }
+    // Santa's drop-off: land, you're set down, and off he goes.
+    if (farewell && !game.paused) {
+      if (farewell.phase === 'land') {
+        const aboard = !!sleigh && game.mode === sleigh.id;
+        if (farewell.dropOff(dt, { aboard, airborne: game.plane?.airborne === true, speed: sleigh?.physics.speed ?? 0 })) {
+          // Out you get: once you're down, the sleigh is his.
+          if (aboard) game.interact();
+          if (!sleigh || game.mode !== sleigh.id) {
+            const b = sleigh?.physics.body;
+            const home = santa.home();
+            const from = b ? { x: b.position.x, y: b.position.y, z: b.position.z, yaw: sleighYaw(sleigh!) } : { x: home.x - 4, y: world.terrain.heightAt(home.x - 4, home.z + 6), z: home.z + 6, yaw: 0.6 };
+            from.y = world.ground(from.x, from.z, from.y + 2).y;
+            if (sleigh) game.dropVehicle(sleigh);
+            farewell.leave(from);
+            santa.away = true;
+            const at = { x: from.x, y: from.y + 1.5, z: from.z };
+            audio.cue('santaLaugh', 0.7, at);
+            audio.cue('bellsShake', 0.6, at);
+            game.message('Santa: Ho ho ho! Merry Christmas, Mill Valley!', 6);
+          }
+        }
+      } else {
+        farewell.fly(dt, (x, z) => world.terrain.heightAt(x, z));
+        if (farewell.phase === 'gone') {
+          farewell = null;
+          farewellDone = true;
+        }
+      }
+    }
+    santaActors.update(dt, clock.season, camera.getPosition(), game.vehicles.some((e) => e.id === 'sleigh'), round, { free: freeSack, departing: farewell?.sleigh ?? null, out: !!round || !!farewell || santa.away });
     // The plow run's storm comes in with the run and eases out after it; then the streets it cleared refill from then.
     if (!winter) weather.plowStorm = 0;
     else if (!game.paused) weather.plowStorm = Math.max(0, Math.min(1, weather.plowStorm + (plowTry ? dt / plowStormRules.in : -dt / plowStormRules.out)));
@@ -579,6 +642,24 @@ export function installWinter(setting: WinterSetting) {
     plowBests,
     /** Birch's runs, once winter has come. */
     skiRuns: () => skiRuns,
+    /** Santa's mission holds the night (specs/48-seasons.md#the-rescue): from Juniper's talk to his drop-off, and through any round. */
+    santaNight: () => santa.nightHeld(clock.season, !!round || !!farewell),
+    /** Santa has just flown off: the night gives way to dawn. */
+    santaDawn: () => farewellDone,
+    /** A round's tally, or the drop-off's ask to land. */
+    santaObjective: (): { text: string; target: null } | null => {
+      if (round) {
+        const left = Math.max(0, Math.ceil(round.limit - round.time));
+        return { text: `Presents: ${round.count} houses · goal ${round.goal} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`, target: null };
+      }
+      if (farewell?.phase === 'land') return { text: 'Land the sleigh to drop Santa off', target: null };
+      return null;
+    },
+    /** The round of presents being flown, and the drop-off after it. */
+    round: () => round,
+    farewell: () => farewell,
+    /** Presents in the air or on the ground now, in a round and flung for fun. */
+    presents: () => (round?.presents.length ?? 0) + freeSack.presents.length,
     /** A plow run, ski run or round of presents going on, to end once asked (gameplay/mission-end.ts). */
     running: (): Running | null => {
       if (plowTry) return { name: `the plow run (${plowTry.route.name})`, end: () => (plowTry = null) };

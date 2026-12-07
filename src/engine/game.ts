@@ -516,6 +516,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The main story's held night, and whether it was dark last frame.
   const storyNight = new ParkNight();
   let storyDark = false;
+  const santaNight = new ParkNight();
+  let santaDarkWas = false;
   // Co-op: Pilot Frank rides with one player at a time on Glow Watch (specs/49-the-tide-things.md#glow-watch).
   story.frankLink = {
     taken: () => {
@@ -756,6 +758,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const goal = () =>
     wanted.objective() ??
     // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
+    winter.santaObjective() ??
     (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
@@ -912,7 +915,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (storyDark && over && !shared) clock.morning(nightRules.dawnHour);
       storyDark = dark;
       const hour = storyNight.hold(game.paused ? 0 : dt, clock.base, dark, over);
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : null;
+      // Santa's mission is at night from start to finish (specs/48-seasons.md#the-rescue); dawn once he's flown off.
+      const santaDark = winter.santaNight();
+      const santaOver = !santaDark && winter.santaDawn();
+      if (santaDarkWas && santaOver && !shared) clock.morning(nightRules.dawnHour);
+      santaDarkWas = santaDark;
+      const santaHour = santaNight.hold(game.paused ? 0 : dt, clock.base, santaDark, santaOver);
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : null;
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);
@@ -1190,5 +1199,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, plowed: winter.plowed, skiRuns: winter.skiRuns, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
+  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
 }

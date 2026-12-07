@@ -131,9 +131,10 @@ test('in winter you take skates at Bayfront Park and skate out on the frozen bay
 });
 
 type Winter = {
-  santa: { progress: { step: string } };
+  santa: { progress: { step: string }; spots: { x: number; z: number }[]; groupOf: number[]; herd: Map<number, unknown> };
+  world: { ground(x: number, z: number, y: number): { y: number } };
   plowed: { cells: Map<number, unknown> };
-  clock: { setting: string; time: number };
+  clock: { setting: string; time: number; hour: number };
   app: { root: { findByName(n: string): { enabled: boolean } | null } };
   game: {
     walker: { x: number; z: number; yaw: number };
@@ -143,14 +144,21 @@ type Winter = {
   };
 };
 
-test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk, and the plow clears the road", async ({ page, browserName }) => {
+test("in winter the Depot's fir lights up at dusk, Juniper starts Santa's rescue and the night falls and holds, a group of reindeer follows you, and the plow clears the road", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await choose(page, 'Season', 'winter');
+  // The Depot's fir: standing, its lights off by day and on at dusk.
+  const lights = () => page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.app.root.findByName("Mill Valley's tree lights")?.enabled ?? null);
+  await choose(page, 'Time of day', 'noon');
+  expect(await lights()).toBe(false);
+  await choose(page, 'Time of day', 'sunset');
+  expect(await lights()).toBe(true);
+  await choose(page, 'Time of day', 'noon');
   // Juniper, from the Activities tab.
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Activities' }).click();
-  // The delivery rounds wait for the rescue: their rows say so, with no Go.
+  // The delivery round waits for the rescue: its row says so, with no Go.
   const presents = page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'Presents: Mill Valley' });
   await expect(presents).toContainText("After Santa's rescue");
   await expect(presents.getByRole('button')).toBeHidden();
@@ -161,13 +169,25 @@ test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk
   await advanceTime(page, 200);
   expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.santa.progress.step)).toBe('santa');
   await expect(page.locator('#objective')).toContainText('Santa');
-
-  // The Depot's fir: standing, its lights off by day and on at dusk.
-  const lights = () => page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.app.root.findByName("Mill Valley's tree lights")?.enabled ?? null);
-  await choose(page, 'Time of day', 'noon');
-  expect(await lights()).toBe(false);
-  await choose(page, 'Time of day', 'sunset');
-  expect(await lights()).toBe(true);
+  // The night falls over 10 s and holds, though the Time of day says noon.
+  await advanceTime(page, 12_000);
+  const hour = () => page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.clock.hour);
+  expect(await hour()).toBeGreaterThan(21);
+  await advanceTime(page, 5000);
+  expect(await hour()).toBeGreaterThan(21);
+  // Santa dug out, a group of reindeer close by: E by one, and the whole group follows.
+  const group = await page.evaluate(() => {
+    const { world, game, santa } = (window as unknown as { simulator: Winter }).simulator;
+    santa.progress.step = 'reindeer';
+    const d = santa.spots[0];
+    Object.assign(game.walker, { x: d.x + 1, z: d.z, y: world.ground(d.x + 1, d.z, 1e4).y, vy: 0 });
+    return santa.groupOf.filter((g) => g === santa.groupOf[0]).length;
+  });
+  expect(group).toBeGreaterThan(1);
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.santa.herd.size)).toBe(group);
 
   // The plow: in at its door, then a few seconds down the road clears cells.
   await page.evaluate(() => {
@@ -182,6 +202,77 @@ test("in winter Juniper starts Santa's rescue, the Depot's fir lights up at dusk
   await advanceTime(page, 8000);
   await page.keyboard.up('w');
   expect(await page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.plowed.cells.size)).toBeGreaterThan(8);
+});
+
+test("Santa's round: he sends you up over Mill Valley at night, and after it you land, he drops you off and flies away, and the sun comes up", async ({ page, browserName }) => {
+  test.setTimeout(420_000);
+  type Round = {
+    santa: { progress: { step: string; rounds: number }; away: boolean; home(): { x: number; z: number } };
+    santaRound(): { time: number; limit: number; targets: unknown[] } | null;
+    santaFarewell(): { phase: string; sleigh: { x: number; y: number; z: number } | null } | null;
+    clock: { hour: number };
+    world: { ground(x: number, z: number, y: number): { y: number } };
+    game: {
+      walker: object;
+      mode: string;
+      vehicles: { id: string }[];
+      entryPoint(id: string, side: number): { x: number; y: number; z: number };
+      extraAction: (() => { label: string; run(): void } | null) | null;
+    };
+  };
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'winter');
+  await choose(page, 'Time of day', 'noon');
+  await page.keyboard.press('Escape');
+  await captureMouse(page, 'Resume');
+  // The sleigh's fixed: Santa offers the round by his sleigh.
+  const label = await page.evaluate(() => {
+    const { santa, game, world } = (window as unknown as { simulator: Round }).simulator;
+    santa.progress.step = 'ready';
+    const c = santa.home();
+    Object.assign(game.walker, { x: c.x + 3.5, z: c.z + 2, y: world.ground(c.x + 3.5, c.z + 2, 1e4).y, vy: 0 });
+    return game.extraAction?.()?.label ?? null;
+  });
+  expect(label).toBe('Deliver presents with Santa: Mill Valley');
+  await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.game.extraAction!()!.run());
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText('goal 180');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santaRound()!.targets.length)).toBeGreaterThan(360);
+  // Aboard; the round runs out with the sleigh standing still on the snow.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Round }).simulator;
+    const door = game.entryPoint('sleigh', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.game.mode)).toBe('sleigh');
+  await page.evaluate(() => {
+    const r = (window as unknown as { simulator: Round }).simulator.santaRound()!;
+    r.time = r.limit - 0.2;
+  });
+  await advanceTime(page, 500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santa.progress.rounds)).toBe(1);
+  // Landed and still: you're set down, and off he goes with the sleigh.
+  await advanceTime(page, 2000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.game.mode)).toBe('foot');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.game.vehicles.some((e) => e.id === 'sleigh'))).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santaFarewell()?.phase)).toBe('leaving');
+  await advanceTime(page, 15_000);
+  const flying = await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santaFarewell()?.sleigh ?? null);
+  expect(flying).not.toBeNull();
+  // The night fell though it's noon, and holds while he flies off.
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.clock.hour)).toBeGreaterThan(21);
+  // Gone, and the night gives way to dawn. You're far from Pantoll, so he's back there already, his sleigh parked.
+  await advanceTime(page, 10_500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santaFarewell())).toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santa.away)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.game.vehicles.some((e) => e.id === 'sleigh'))).toBe(true);
+  await advanceTime(page, 11_000);
+  const hour = await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.clock.hour);
+  expect(hour).toBeGreaterThan(4.5);
+  expect(hour).toBeLessThan(12.5);
 });
 
 test('a plow run is in a snowstorm: the streets lie deep in powder, the blade clears them, and the directions follow the route', async ({ page, browserName }) => {
@@ -456,7 +547,7 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   expect(grown.bushes + grown.trees).toBeGreaterThan(thinned.trees * 2);
 });
 
-test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free to fly, and summer brings the A-37B back", async ({ page, browserName }) => {
+test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free to fly and fling presents from, and summer brings the A-37B back", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   type Airfield = { game: { vehicles: { id: string }[]; plane: { airborne: boolean } | null } };
   const ids = () => page.evaluate(() => (window as unknown as { simulator: Airfield }).simulator.game.vehicles.map((e) => e.id));
@@ -467,6 +558,12 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
+  // The jump lands clear of the A-37B's spot, where the sleigh is: walk up to its door.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: { game: { walker: object; entryPoint(id: string, side: number): { x: number; y: number; z: number } }; world: { ground(x: number, z: number, y: number): { y: number } } } }).simulator;
+    const door = game.entryPoint('airfield-sleigh', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, vy: 0 });
+  });
   await advanceTime(page, 240);
   await expect(page.locator('#prompt')).toContainText("Santa's sleigh");
   await page.keyboard.press('e');
@@ -481,6 +578,13 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   await page.keyboard.up('w');
   const up = await state(page);
   expect(up.y - start.y).toBeGreaterThan(5);
+  // Space flings presents out of the sack, just for fun.
+  const presents = () => page.evaluate(() => (window as unknown as { simulator: { santaPresents(): number } }).simulator.santaPresents());
+  expect(await presents()).toBe(0);
+  await page.keyboard.down('Space');
+  await advanceTime(page, 1000);
+  await page.keyboard.up('Space');
+  expect(await presents()).toBeGreaterThan(15);
   // Summer comes while you fly it: the sleigh stays yours, and the A-37B is back on its spot.
   await choose(page, 'Season', 'summer');
   expect(await ids()).toContain('jet');
