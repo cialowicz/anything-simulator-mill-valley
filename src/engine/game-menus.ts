@@ -33,7 +33,7 @@ import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
 import { fillTravelMenus } from './travel-menu';
-import { BuildProgress, LatestBuild } from './startup';
+import { BuildProgress, LatestBuild, LoadingBar } from './startup';
 import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
@@ -109,17 +109,24 @@ export function installMenus(setting: MenusSetting) {
   yourCar.addEventListener('keydown', (e) => e.stopPropagation());
   const play = document.getElementById('play') as HTMLButtonElement;
   const status = document.getElementById('startup-status')!;
+  const bar = document.getElementById('loading')!;
+  // The loading card, back in the middle of the screen for the wait (specs/41-menus.md#loading).
+  const waiting = new LoadingBar(bar, bar.querySelector('span')!.style, status, document.getElementById('loading-card')!);
   const building = new LatestBuild();
   /**
-   * Holds Play (or Resume) while the town is built where you're going, saying so even paused. The
+   * Holds Play (or Resume) while the town is built where you're going, with the loading card in
+   * the middle of the screen saying so, even paused (specs/13-navigation.md#jumping). The
    * picture behind the menu stands still meanwhile: drawing a frame between each batch made a
    * trip on Ultra take twice as long as building it.
    */
   const holdPlay = (held: boolean) => {
     play.disabled = held;
     app.autoRender = !held;
-    status.classList.toggle('building', held);
-    status.textContent = held ? 'Building the town…' : 'Ready to play';
+    if (held) waiting.again('Building the town…');
+    else {
+      waiting.done();
+      status.textContent = 'Ready to play';
+    }
   };
   let busy: HTMLElement | null = null;
   /**
@@ -151,7 +158,9 @@ export function installMenus(setting: MenusSetting) {
     showProgress(from);
     const built = await building.run(() => {
       const work = scenery.primeStep(at);
-      showProgress(from, progress.step(work, scenery.left));
+      const fraction = progress.step(work, scenery.left);
+      showProgress(from, fraction);
+      waiting.progress(fraction);
       return work;
     });
     if (!built) return false;

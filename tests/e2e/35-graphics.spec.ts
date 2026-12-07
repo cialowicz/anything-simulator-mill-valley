@@ -487,7 +487,11 @@ test('fast travel builds the town where you go in steps, with Resume held until 
     (window as unknown as { seen: string[] }).seen = seen;
     const play = document.getElementById('play') as HTMLButtonElement;
     const status = document.getElementById('startup-status')!;
-    const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${getComputedStyle(status).display === 'none' ? '' : status.textContent}`.trim());
+    // The loading card, back in the middle of the screen with its bar, while it builds.
+    const card = document.getElementById('loading-card')!,
+      bar = document.getElementById('loading')!;
+    const middle = () => (card.classList.contains('centered') && getComputedStyle(bar).display !== 'none' ? ' · in the middle' : '');
+    const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${getComputedStyle(status).display === 'none' ? '' : status.textContent}${middle()}`.trim());
     new MutationObserver(note).observe(play, { attributes: true, attributeFilter: ['disabled'] });
     // The place's button: busy, with its bar's fill, each time either changes.
     const fills: string[] = [];
@@ -502,7 +506,7 @@ test('fast travel builds the town where you go in steps, with Resume held until 
   await page.getByRole('button', { name: 'Bolinas', exact: true }).click();
   await captureMouse(page, 'Resume');
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen).toEqual(['held Building the town…', 'free']);
+  expect(seen).toEqual(['held Building the town… · in the middle', 'free']);
   // Its button was busy, its bar filling and never going back, and is itself again after.
   const fills = await page.evaluate(() => (window as unknown as { fills: string[] }).fills);
   expect(fills[0]).toMatch(/^true/);

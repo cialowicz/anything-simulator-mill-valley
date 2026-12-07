@@ -23,8 +23,8 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 
 ## Jumping
 
-- **You go at once; the town takes a moment.** The town around the place is built a few chunks at a time ([building in steps](35-graphics.md#memory)), from a moment at Low to several seconds at Ultra. Until it's done the menu stays up with **Play** or **Resume** disabled, and the line at the top says **Building the town…**.
-- **The button you pressed shows it.** A bar along its foot fills as the town is built: the place on **Travel**, the **Go** button on the [Activities tab](46-activities-tab.md#going-there), or **Play** when the place was picked in **Start at**. The pointer over it is the busy one, and it reads as busy to a screen reader. The bar fills by the building done against the building left, which can grow as it goes, so it never moves back. Once it's full, the bar goes and the game goes on. Picking another place moves the bar to that one's button.
+- **You go at once; the town takes a moment.** The town around the place is built a few chunks at a time ([building in steps](35-graphics.md#memory)), from a moment at Low to several seconds at Ultra. Until it's done the menu stays up with **Play** or **Resume** disabled, and [the loading card](41-menus.md#loading) is back in the middle of the screen, saying **Building the town…** with its bar filling as the town is built.
+- **So does the button you pressed.** A bar along its foot fills with the card's: the place on **Travel**, the **Go** button on the [Activities tab](46-activities-tab.md#going-there), or **Play** when the place was picked in **Start at**. The pointer over it is the busy one, and it reads as busy to a screen reader. Both fill by the building done against the building left, which can grow as it goes, so they never move back. Once they're full, the card and the button's bar go and the game goes on. Picking another place moves the bar to that one's button.
 
 ## Places
 
