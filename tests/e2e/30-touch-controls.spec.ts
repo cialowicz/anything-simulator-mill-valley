@@ -195,10 +195,13 @@ test.describe('the touch controls', () => {
     const options = page.getByRole('menu', { name: 'Options' });
     await expect(options.getByRole('menuitem', { name: 'Chat' })).toHaveCount(0);
     await options.getByRole('menuitem', { name: 'Map' }).tap();
+    // The map pauses: the touch controls and the menu are out of sight, and Close plays on.
     await expect(page.locator('#bigmap')).toBeVisible();
-    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
-    await options.getByRole('menuitem', { name: 'Map' }).tap();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
+    await expect(page.locator('#menu')).toBeHidden();
+    await page.locator('#bigmap-close').tap();
     await expect(page.locator('#bigmap')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
 
     // Pause from the options menu.
     await page.getByRole('button', { name: 'Menu', exact: true }).tap();

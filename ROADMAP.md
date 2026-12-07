@@ -400,6 +400,7 @@
 - [More places north of town](specs/13-navigation.md#destinations): fast travel to Larkspur, Redwood High School, Corte Madera Town Park, College of Marin and the Meadow Club. An MD 500 waits on Hawk Hill instead of the off-roader, another by Redwood High, and a gyrocopter at Corte Madera Town Park with room to take off across the fields.
 - [No sheer walls on the new coast](specs/03-mill-valley-map.md#the-drowned-valleys): Bald Hill's south end ran on along a ridge into the mainland, so the island stood 5 m high against a shore cut 60 m up, a sheer slot between; it now has a moat of water 60 m wide. A shore's cliff no longer jumps between beach and cliff from one point to the next, and the ground between two held roads at different heights keeps to the higher's slope instead of stepping 50–70 m where one gives way to the other.
 - [Clear of the A-37B](specs/43-flight-challenges.md): at Richardson Bay Airfield you landed under the jet's wing, at waist height; you now land 3 m ahead of it, still beside the cockpit step.
+- [A big map to pan and zoom](specs/13-navigation.md#the-big-map): Tab (or ☰ Map) now pauses the game while the big map is open, over the menu. Drag to move it, scroll or pinch to zoom about the pointer, down to 2 points per 4 m, where it draws the minimap's sharp tiles; buttons zoom, center on you, show the whole map again and close it, as Tab and Esc do.
 
 ## In progress
 

@@ -27,7 +27,6 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const menu = document.getElementById('menu')!;
   const hud = document.getElementById('hud')!;
   const pauseButton = document.getElementById('pause')!;
-  const bigmap = document.getElementById('bigmap')!;
   // The menu's tabs, and its look as a pause menu once you've played (specs/41-menus.md).
   const relabelTabs = bindMenuTabs(menu);
   const touchTip = document.getElementById('touch-tip')!;
@@ -69,8 +68,6 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     menu.classList.toggle('paused', paused);
     menuMode.textContent = paused ? 'Paused' : 'Free roam';
     relabelTabs(started);
-    // Nothing covers the menu: the big map closes (and the binoculars go down, in game.pause).
-    if (!playing) bigmap.hidden = true;
     pauseButton.hidden = !(touch && playing);
     // The touch controls show, and the HUD makes room for them (style.css).
     document.body.classList.toggle('touch-play', touch && playing);

@@ -697,7 +697,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: projected.x, y: projected.y, z: 1 };
   });
 
-  extraKeys.Tab = () => hud.toggleMap();
+  // The big map pauses the game while it's open (specs/13-navigation.md#the-big-map).
+  hud.mapClosed = backToGame;
+  extraKeys.Tab = () => {
+    if (!game.paused) pauseFor(() => hud.openMap());
+  };
   extraKeys.KeyP = () => {
     if (game.paused) return;
     const eye = camera.getPosition(),

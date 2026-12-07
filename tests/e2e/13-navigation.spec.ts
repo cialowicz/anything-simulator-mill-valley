@@ -20,20 +20,46 @@ test('choose a place for directions, follow the turn sign, and open the big map'
   const route = await page.evaluate(() => (window as unknown as { simulator: { nav: { route: { length: number } | null } } }).simulator.nav.route?.length ?? 0);
   expect(route).toBeGreaterThan(3000);
 
-  await expect(page.locator('#bigmap')).toBeHidden();
+  // Tab opens the big map and pauses the game, the menu out of sight; Tab again plays on.
+  const bigmap = page.locator('#bigmap');
+  const simTime = () => page.evaluate(() => (window as unknown as Sim).simulator.game.time);
+  await expect(bigmap).toBeHidden();
   await page.keyboard.press('Tab');
-  await expect(page.locator('#bigmap')).toBeVisible();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#bigmap')).toBeHidden();
-  // Pausing with the big map open closes it, so it never covers the menu.
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#bigmap')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#bigmap')).toBeHidden();
-  await captureMouse(page, 'Resume');
+  await expect(bigmap).toBeVisible();
   await advanceTime(page, 100);
-  await expect(page.locator('#bigmap')).toBeHidden();
+  const opened = await simTime();
+  await advanceTime(page, 300);
+  expect(await simTime()).toBe(opened);
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(bigmap).toHaveAttribute('data-zoom', '1.00');
+  // The wheel zooms in about the pointer; dragging moves the map; Whole map puts it back.
+  await page.mouse.move(300, 200);
+  await page.mouse.wheel(0, -400);
+  await advanceTime(page, 100);
+  expect(Number(await bigmap.getAttribute('data-zoom'))).toBeGreaterThan(1.5);
+  const center = await bigmap.getAttribute('data-center');
+  await page.mouse.down();
+  await page.mouse.move(420, 260, { steps: 4 });
+  await page.mouse.up();
+  await advanceTime(page, 100);
+  expect(await bigmap.getAttribute('data-center')).not.toBe(center);
+  await page.getByRole('button', { name: 'Whole map' }).click();
+  await advanceTime(page, 100);
+  await expect(bigmap).toHaveAttribute('data-zoom', '1.00');
+  await page.keyboard.press('Tab');
+  await expect(bigmap).toBeHidden();
+  await expect(page.locator('#hud')).toBeVisible();
+  await advanceTime(page, 300);
+  expect(await simTime()).toBeGreaterThan(opened);
+  // Esc closes it too, back into the game rather than to the menu.
+  await page.keyboard.press('Tab');
+  await expect(bigmap).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bigmap).toBeHidden();
+  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#menu')).toBeHidden();
+  await advanceTime(page, 100);
+  await expect(bigmap).toBeHidden();
 
   // The minimap turns with you: facing north the N is at the top; facing east, on the left.
   const north = async (yaw: number) => {

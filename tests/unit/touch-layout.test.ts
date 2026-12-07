@@ -536,10 +536,10 @@ describe('speedboat challenges', () => {
 });
 
 describe("the big map's title", () => {
-  // It said "Tab to close" on a touch screen, where there's no Tab key.
-  it('names the key with a keyboard, and the menu button on a touch screen', () => {
-    expect(mapTitle(false)).toBe('MAP · Tab to close');
-    expect(mapTitle(true)).toBe('MAP · ☰ Map to close');
+  // It said "Tab to close" on a touch screen, where there's no Tab key; there, Close is a button on the map.
+  it('says how to move and zoom, and names the key with a keyboard', () => {
+    expect(mapTitle(false)).toBe('MAP · Drag to move · Scroll to zoom · Tab to close');
+    expect(mapTitle(true)).toBe('MAP · Drag to move · Pinch to zoom');
   });
 });
 

@@ -370,9 +370,9 @@ const promptWords: [RegExp, string][] = [
   [/\bpress E\b/, 'tap Use'],
 ];
 
-/** The big map's title: how to close it, by keyboard or from the touch screen's ☰ menu. */
+/** The big map's title: how to use it, and with a keyboard how to close it (on a touch screen, its Close button). */
 export function mapTitle(touch: boolean) {
-  return touch ? 'MAP · ☰ Map to close' : 'MAP · Tab to close';
+  return touch ? 'MAP · Drag to move · Pinch to zoom' : 'MAP · Drag to move · Scroll to zoom · Tab to close';
 }
 
 /** The HUD's prompt with buttons named in place of keys. */

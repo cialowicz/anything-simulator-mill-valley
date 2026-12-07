@@ -29,6 +29,8 @@ import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
 import { labelsThatFit } from '../gameplay/travel';
+import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
+import { quietFocus } from './quiet-focus';
 import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
@@ -125,6 +127,128 @@ export function createHud(
   const nav = new Navigator(world);
   const sign = document.getElementById('direction')!;
   const bigmap = document.getElementById('bigmap') as HTMLCanvasElement;
+  const bigmapTools = document.getElementById('bigmap-tools')!;
+  // The big map pauses the game, and pans and zooms (specs/13-navigation.md#the-big-map).
+  let bigView: MapView = wholeView(map);
+  /** Where you were and whether flying, as last drawn, to redraw the map as it moves. */
+  let bigPose: { p: { x: number; z: number; yaw: number }; flying: boolean } | null = null;
+  const bigScreen = () => ({ w: bigmap.clientWidth || window.innerWidth, h: bigmap.clientHeight || window.innerHeight });
+  let redrawing = false;
+  const redrawBig = () => {
+    if (redrawing) return;
+    redrawing = true;
+    requestAnimationFrame(() => {
+      redrawing = false;
+      if (!bigmap.hidden && bigPose) drawBigMap(bigPose.p, bigPose.flying);
+    });
+  };
+  const moveBig = (next: MapView) => {
+    bigView = next;
+    redrawBig();
+  };
+  const zoomBig = (factor: number, at?: { x: number; y: number }) => {
+    const screen = bigScreen();
+    moveBig(zoomAt(bigView, factor, at ?? { x: screen.w / 2, y: screen.h / 2 }, screen, map));
+  };
+  const showBig = (open: boolean) => {
+    bigmap.hidden = bigmapTools.hidden = !open;
+    document.body.classList.toggle('map-open', open);
+    if (open) bigView = wholeView(map);
+  };
+  const closeBig = () => {
+    if (bigmap.hidden) return;
+    showBig(false);
+    self.mapClosed();
+  };
+  {
+    const at = (e: MouseEvent) => {
+      const r = bigmap.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    // One pointer drags; two pinch, zooming about the point between them as it moves.
+    const pointers = new Map<number, { x: number; y: number }>();
+    const pinchOf = () => {
+      if (pointers.size < 2) return null;
+      const [a, b] = [...pointers.values()];
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    };
+    let pinch: ReturnType<typeof pinchOf> = null;
+    bigmap.addEventListener('pointerdown', (e) => {
+      bigmap.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId, at(e));
+      pinch = pinchOf();
+      bigmap.classList.add('dragging');
+    });
+    bigmap.addEventListener('pointermove', (e) => {
+      const before = pointers.get(e.pointerId);
+      if (!before) return;
+      const now = at(e);
+      pointers.set(e.pointerId, now);
+      const screen = bigScreen();
+      if (pointers.size === 1) return moveBig(panBy(bigView, now.x - before.x, now.y - before.y, screen, map));
+      const next = pinchOf();
+      if (pinch && next) moveBig(panBy(zoomAt(bigView, next.d / pinch.d, pinch.mid, screen, map), next.mid.x - pinch.mid.x, next.mid.y - pinch.mid.y, screen, map));
+      pinch = next;
+    });
+    const lift = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      pinch = pinchOf();
+      if (!pointers.size) bigmap.classList.remove('dragging');
+    };
+    bigmap.addEventListener('pointerup', lift);
+    bigmap.addEventListener('pointercancel', lift);
+    // The wheel zooms about the pointer; a trackpad pinch comes as the wheel with Ctrl, in finer steps.
+    bigmap.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+        zoomBig(Math.exp(-e.deltaY * lines * (e.ctrlKey ? 0.01 : 0.002)), at(e));
+      },
+      { passive: false },
+    );
+    bigmap.addEventListener('dblclick', (e) => zoomBig(2, at(e)));
+    // Safari on a Mac sends a trackpad pinch as gestures, not the wheel. On an iPad the fingers'
+    // own pointers already pinch, so the gestures are only kept from zooming the page.
+    let gestured = 1;
+    const gesture = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      if (e.type === 'gesturestart') gestured = 1;
+      else if (pointers.size < 2 && g.scale > 0) zoomBig(g.scale / gestured, at(g as unknown as MouseEvent));
+      gestured = g.scale || 1;
+    };
+    for (const type of ['gesturestart', 'gesturechange']) bigmap.addEventListener(type, gesture);
+    document.getElementById('bigmap-in')!.addEventListener('click', () => zoomBig(2));
+    document.getElementById('bigmap-out')!.addEventListener('click', () => zoomBig(0.5));
+    document.getElementById('bigmap-whole')!.addEventListener('click', () => moveBig(wholeView(map)));
+    document.getElementById('bigmap-me')!.addEventListener('click', () => {
+      const screen = bigScreen(),
+        me = game.active;
+      moveBig(centerOn({ x: px(me.x), z: pz(me.z) }, maxZoom(screen, map), screen, map));
+    });
+    document.getElementById('bigmap-close')!.addEventListener('click', closeBig);
+    // Its keys, while the game (and so its own keys) is paused under it.
+    const nudge: Record<string, [number, number]> = { ArrowLeft: [1, 0], KeyA: [1, 0], ArrowRight: [-1, 0], KeyD: [-1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] };
+    document.addEventListener('keydown', (e) => {
+      if (bigmap.hidden) return;
+      if (e.code === 'Tab' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        // Tab held to open it would close it again on its first repeat.
+        if (!e.repeat) closeBig();
+        return;
+      }
+      const step = nudge[e.code];
+      if (step) {
+        e.preventDefault();
+        const screen = bigScreen();
+        return moveBig(panBy(bigView, (step[0] * screen.w) / 5, (step[1] * screen.h) / 5, screen, map));
+      }
+      if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomBig(1.5);
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomBig(1 / 1.5);
+    });
+  }
   /** 'auto' follows the current goal; 'ride' the nearest vehicle; a number picks a place. */
   let choice: 'auto' | 'ride' | 'off' | number = 'auto';
   let arrivedAt = -Infinity;
@@ -171,6 +295,8 @@ export function createHud(
     touch: () => false,
     /** A finished or abandoned time trial that R races again. */
     retry: () => false,
+    /** The big map closed: back into the game. */
+    mapClosed: () => {},
   };
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
@@ -585,6 +711,7 @@ export function createHud(
     const threat = document.getElementById('threat')!;
     threat.hidden = !threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 60);
     drawMinimap(p, plane !== undefined, c !== undefined, threats);
+    bigPose = { p: { x: p.x, z: p.z, yaw: p.yaw }, flying: plane !== undefined };
     if (!bigmap.hidden) drawBigMap(p, plane !== undefined);
   }
 
@@ -770,14 +897,21 @@ export function createHud(
     }
     const g = bigmap.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(15, 26, 22, 0.88)';
     g.fillRect(0, 0, w, h);
-    const margin = 28;
-    const scale = Math.min((w - margin * 2) / map.width, (h - margin * 2) / map.height);
+    // Panned and zoomed: the view kept within its limits, as the screen may have changed size.
+    const screen = { w, h };
+    bigView = clampView(bigView, screen, map);
+    const scale = scaleOf(bigView, screen, map);
+    bigmap.dataset.zoom = bigView.zoom.toFixed(2);
+    bigmap.dataset.center = `${Math.round(bigView.cx)},${Math.round(bigView.cz)}`;
     g.save();
-    g.translate((w - map.width * scale) / 2, (h - map.height * scale) / 2);
+    g.translate(w / 2 - bigView.cx * scale, h / 2 - bigView.cz * scale);
     g.scale(scale, scale);
-    pictures.drawWhole(g);
+    // Up close, the minimap's sharper tiles; otherwise the whole map's picture.
+    if (useTiles(bigView, screen, map)) pictures.drawView(g, viewRect(bigView, screen, map), scale * dpr);
+    else pictures.drawWhole(g);
     drawRoute(g, scale, flying, p);
     drawGarages(g, scale, 9);
     const goal = self.objective()?.target;
@@ -1069,8 +1203,8 @@ export function createHud(
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (overlayDrawn) octx.clearRect(0, 0, w, h);
     overlayDrawn = false;
-    // Paused, the big map closes so it never covers the menu (the binoculars go down with the pause).
-    if (game.paused && !bigmap.hidden) bigmap.hidden = true;
+    // The big map is a pause: should the game go on some other way, it closes.
+    if (!game.paused && !bigmap.hidden) showBig(false);
     // A red flash around the edges when hurt, and a dim screen while knocked out.
     const since = game.time - game.lastHurt;
     if (since < 0.7 || game.knockedOut > 0) {
@@ -1300,10 +1434,16 @@ export function createHud(
     set retry(fn: () => boolean) {
       self.retry = fn;
     },
-    toggleMap() {
-      if (game.paused) return;
-      bigmap.hidden = !bigmap.hidden;
+    /** Set to go back into the game when the big map closes. */
+    set mapClosed(fn: () => void) {
+      self.mapClosed = fn;
+    },
+    /** Opens the big map, on the whole map; call with the game paused (specs/13-navigation.md#the-big-map). */
+    openMap() {
+      showBig(true);
       text();
+      // Enter or Space closes it, as the journal's Close does.
+      quietFocus(document.getElementById('bigmap-close'));
     },
     /** 'auto', 'ride', 'off' or a place index; `arrive` runs when a chosen place is reached. */
     setDirections(value: string, arrive: () => void) {
