@@ -33,6 +33,7 @@ import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
 import { fillTravelMenus } from './travel-menu';
+import { LatestBuild } from './startup';
 import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
@@ -106,10 +107,31 @@ export function installMenus(setting: MenusSetting) {
     }
   });
   yourCar.addEventListener('keydown', (e) => e.stopPropagation());
-  /** On foot to a place, with the town filled in around it; false where fast travel isn't allowed. */
-  const goTo = (place: Place) => {
+  const play = document.getElementById('play') as HTMLButtonElement;
+  const status = document.getElementById('startup-status')!;
+  const building = new LatestBuild();
+  /**
+   * Holds Play (or Resume) while the town is built where you're going, saying so even paused. The
+   * picture behind the menu stands still meanwhile: drawing a frame between each batch made a
+   * trip on Ultra take twice as long as building it.
+   */
+  const holdPlay = (held: boolean) => {
+    play.disabled = held;
+    app.autoRender = !held;
+    status.classList.toggle('building', held);
+    status.textContent = held ? 'Building the town…' : 'Ready to play';
+  };
+  /**
+   * On foot to a place, then the town built around it a few chunks at a time with Play held, so
+   * what building throws away is collected as it goes (specs/35-graphics.md#memory): true once
+   * it's built, false where fast travel isn't allowed or another place was picked meanwhile.
+   */
+  const goTo = async (place: Place) => {
     if (!game.travel(place)) return false;
-    scenery.prime(new Vec3(place.x, 0, place.z));
+    const at = new Vec3(place.x, 0, place.z);
+    holdPlay(true);
+    if (!(await building.run(() => scenery.primeStep(at)))) return false;
+    holdPlay(false);
     if (game.npcs) traffic.spawnAll(game.active, 25, 700);
     wildlife.spawnAll(game.active);
     monsters.spawnAll(game.active);
@@ -149,8 +171,11 @@ export function installMenus(setting: MenusSetting) {
   const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row) => {
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;
-    if (goTo(to) && row.vehicle) game.bringHome(row.vehicle);
-    document.getElementById('play')!.click();
+    void goTo(to).then((arrived) => {
+      if (!arrived) return;
+      if (row.vehicle) game.bringHome(row.vehicle);
+      play.click();
+    });
   });
   // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
   fillTravelMenus(
@@ -158,8 +183,7 @@ export function installMenus(setting: MenusSetting) {
     (layout.marinas ?? []).map((m) => m.name),
     (i) => {
       if (!mayLeave()) return;
-      goTo(layout.places[i].place);
-      document.getElementById('play')!.click();
+      void goTo(layout.places[i].place).then((arrived) => arrived && play.click());
     },
   );
   // Where you start, picked in the start menu (and remembered): you go there at once, so the
@@ -167,11 +191,12 @@ export function installMenus(setting: MenusSetting) {
   const startAt = document.getElementById('start-at') as HTMLSelectElement;
   const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
   startAt.value = String(startIndex);
-  if (startIndex > 0) goTo(layout.places[startIndex].place);
+  // Loading built the town around it already (game.ts), so this only moves you there.
+  if (startIndex > 0) void goTo(layout.places[startIndex].place);
   startAt.addEventListener('input', () => {
     const { name, place } = layout.places[Number(startAt.value)];
     saveStartPlace(storage, name);
-    goTo(place);
+    void goTo(place);
   });
   startAt.addEventListener('keydown', (e) => e.stopPropagation());
 

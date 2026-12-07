@@ -473,6 +473,55 @@ test('loading builds the town around the start in steps, all of it before Play c
   expect(errors).toEqual([]);
 });
 
+test('fast travel builds the town where you go in steps, with Resume held until it is built', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 200);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  // What Resume and the line under the loading bar show while it builds, as it happens.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const play = document.getElementById('play') as HTMLButtonElement;
+    const status = document.getElementById('startup-status')!;
+    const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${getComputedStyle(status).display === 'none' ? '' : status.textContent}`.trim());
+    new MutationObserver(note).observe(play, { attributes: true, attributeFilter: ['disabled'] });
+  });
+  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('button', { name: 'Bolinas', exact: true }).click();
+  await captureMouse(page, 'Resume');
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen).toEqual(['held Building the town…', 'free']);
+  // Built before the game went on: a second of frames builds no more roads or buildings.
+  const details = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      return app.root
+        .findByName('Mill Valley')!
+        .children.filter((e) => /^Detail /.test(e.name))
+        .map((e) => e.name)
+        .sort();
+    });
+  const arrived = await details();
+  await advanceTime(page, 1000);
+  expect(await details()).toEqual(arrived);
+  expect(arrived.length).toBeGreaterThan(5);
+  // Built around two points 50 m apart in turn, as a trip's (where you land) and each frame's (the
+  // camera) can be, the town still settles: a chunk on a line was rebuilt back and forth forever.
+  const batches = await page.evaluate(() => {
+    const { scenery, game } = (window as unknown as { simulator: { scenery: { primeStep(at: { x: number; y: number; z: number }): number }; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const here = { x: game.walker.x, y: 0, z: game.walker.z };
+    const near = { x: here.x + 50, y: 0, z: here.z };
+    for (let i = 0; i < 400; i++) if (scenery.primeStep(here) + scenery.primeStep(near) === 0) return i;
+    return -1;
+  });
+  expect(batches).toBeGreaterThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
 // specs/35-graphics.md#memory: an iPhone 15 Pro gives a page 2 GiB, graphics included. Chrome's
 // engine holds garbage differently from Safari's, but what the game keeps alive is the same.
 test('after loading at Medium, the game keeps under 400 MB of JavaScript', async ({ page, browserName }) => {

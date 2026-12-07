@@ -6,6 +6,7 @@
 //   npm run memory -- --runs 5                       more loads
 //   MEMORY_URL=http://127.0.0.1:4173/ npm run memory  against a build already served (or the live site)
 //   npm run memory -- --quality low                  another graphics level
+//   npm run memory -- --travel Bolinas               then fast travel there, and measure the trip
 //
 // An iPhone closes a tab that goes over its memory even for a moment, so what counts is the
 // peak, not what the page settles to. macOS keeps each process's peak physical footprint (the
@@ -16,7 +17,7 @@
 // macOS only. Run `npx playwright install webkit`
 // first if Playwright's browsers aren't installed.
 import { devices, webkit } from '@playwright/test';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,8 @@ const runsArg = process.argv.indexOf('--runs');
 const runs = runsArg > 0 ? Number(process.argv[runsArg + 1]) : 3;
 const qualityArg = process.argv.indexOf('--quality');
 const quality = qualityArg > 0 ? process.argv[qualityArg + 1] : 'medium';
+const travelArg = process.argv.indexOf('--travel');
+const travel = travelArg > 0 ? process.argv[travelArg + 1] : null;
 
 if (process.platform !== 'darwin') {
   console.error('npm run memory reads the peak with macOS `footprint`; run it on a Mac.');
@@ -82,6 +85,55 @@ function footprint(pid, file) {
   return { peak: p.auxiliary.phys_footprint_peak / 1048576, now: p.footprint / 1048576 };
 }
 
+/** A process's current physical footprint in MB, without stopping the caller (for sampling while the page is busy). */
+function footprintNow(pid, file) {
+  return new Promise((done) =>
+    execFile('footprint', ['-j', file, pid], () => {
+      try {
+        done(JSON.parse(readFileSync(file, 'utf8')).processes[0].footprint / 1048576);
+      } catch {
+        done(0);
+      }
+    }),
+  );
+}
+
+/** The engine's own count of the page's graphics memory, in MB. */
+const graphicsMemory = (page) =>
+  page.evaluate(() => {
+    const v = window.simulator.app.graphicsDevice._vram;
+    return (v.vb + v.ib + v.tex) / 1048576;
+  });
+
+/**
+ * Fast travel to `place` from the pause menu, sampling the page's footprint until the town there
+ * is built and a few seconds have passed: the highest sample (the lifetime peak can't be reset, and
+ * loading's is higher), what it settles to, and the graphics memory before and after.
+ */
+async function trip(page, pid, place, scratch) {
+  const file = join(scratch, `trip-${pid}.json`);
+  const before = await graphicsMemory(page);
+  let sampling = true,
+    high = 0;
+  const sampler = (async () => {
+    while (sampling) high = Math.max(high, await footprintNow(pid, file));
+  })();
+  const started = Date.now();
+  await page.evaluate((name) => {
+    const button = [...document.querySelectorAll('#places button')].find((b) => b.textContent === name);
+    if (!button) throw new Error(`no fast travel to ${name}`);
+    button.click();
+  }, place);
+  // Built once Play is enabled again (at once, before fast travel built in steps).
+  await page.waitForFunction(() => !document.querySelector('#play')?.disabled, null, { timeout: 180_000 });
+  const took = (Date.now() - started) / 1000;
+  await page.waitForTimeout(8000);
+  sampling = false;
+  await sampler;
+  const after = await graphicsMemory(page);
+  return { high, settled: await footprintNow(pid, file), before, after, took };
+}
+
 /** One fresh load to Ready to play, and a few seconds of the menu: the page's peak and settled size, and the graphics memory, in MB. */
 async function measure(url, scratch) {
   const before = new Set(pagePids());
@@ -95,17 +147,15 @@ async function measure(url, scratch) {
     await page.goto(address.href);
     await page.waitForFunction(() => document.querySelector('#startup-status')?.textContent === 'Ready to play', null, { timeout: 180_000 });
     await page.waitForTimeout(8000);
-    const graphics = await page.evaluate(() => {
-      const v = window.simulator.app.graphicsDevice._vram;
-      return (v.vb + v.ib + v.tex) / 1048576;
-    });
+    const graphics = await graphicsMemory(page);
     // The page's process is the one that grew; another session's WebKit would show up as a second.
     const grown = pagePids()
       .filter((pid) => !before.has(pid))
       .map((pid) => ({ pid, ...footprint(pid, join(scratch, `footprint-${pid}.json`)) }))
       .filter((p) => p.peak > 300);
     if (grown.length !== 1) throw new Error(`expected one page process over 300 MB, found ${grown.length}: is another WebKit running?`);
-    return { ...grown[0], graphics };
+    const trip_ = travel ? await trip(page, grown[0].pid, travel, scratch) : null;
+    return { ...grown[0], graphics, trip: trip_ };
   } finally {
     await browser.close();
   }
@@ -125,18 +175,27 @@ try {
     url = started.url;
   }
   const peaks = [],
-    kept = [];
+    kept = [],
+    trips = [];
   for (let i = 0; i < runs; i++) {
-    const { peak, now, graphics } = await measure(url, scratch);
+    const { peak, now, graphics, trip: t } = await measure(url, scratch);
     peaks.push(peak);
     kept.push(now + graphics);
     console.log(`load ${i + 1} (${quality}): peak ${Math.round(peak)} MB, settled ${Math.round(now)} MB + ${Math.round(graphics)} MB of graphics`);
+    if (t) {
+      trips.push(t.high + Math.max(t.before, t.after));
+      console.log(
+        `  fast travel to ${travel}: built in ${t.took.toFixed(1)} s, highest sample ${Math.round(t.high)} MB, settled ${Math.round(t.settled)} MB, graphics ${Math.round(t.before)} → ${Math.round(t.after)} MB`,
+      );
+    }
   }
   const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
   const peak = median(peaks),
     held = median(kept);
-  failed = peak > peakBudget || held > keptBudget;
+  const tripHigh = trips.length ? median(trips) : 0;
+  failed = peak > peakBudget || held > keptBudget || tripHigh > peakBudget;
   console.log(`median peak ${Math.round(peak)} MB (budget ${peakBudget}): ${peak > peakBudget ? 'OVER' : 'ok'}`);
+  if (trips.length) console.log(`median fast travel, highest sample with graphics ${Math.round(tripHigh)} MB (budget ${peakBudget}): ${tripHigh > peakBudget ? 'OVER' : 'ok'}`);
   console.log(`median settled with graphics ${Math.round(held)} MB (budget ${keptBudget}): ${held > keptBudget ? 'OVER' : 'ok'}`);
 } finally {
   server?.kill();

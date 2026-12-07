@@ -4,6 +4,7 @@
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
+import { fullParked, terrainLevel } from './chunk-levels';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
@@ -385,7 +386,7 @@ export class WorldRenderer {
     for (const c of ranked) {
       const d = Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half);
       // Full 5 m detail close by, 10 m to the edge of the detail radius, 40 m beyond.
-      c.wanted = d < q.fineTerrain ? 1 : d < q.detail ? 2 : FAR_LOD;
+      c.wanted = terrainLevel(d, c.lod, q, FAR_LOD);
       if (c.lod !== c.wanted && (work < budget || !c.terrain)) {
         this.setTerrain(c, c.wanted);
         work++;
@@ -401,7 +402,7 @@ export class WorldRenderer {
         c.parkedEntity = null;
       }
       // Parked cars: in full close by, as simple shapes farther out, within the detail radius.
-      const fullCars = d < q.close;
+      const fullCars = fullParked(d, c.parkedEntity ? c.parkedFull : null, q.close);
       if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && work < budget) {
         this.buildParked(c, fullCars);
         work++;
@@ -485,9 +486,9 @@ export class WorldRenderer {
     this.far.update(camera, budget, steps);
   }
 
-  /** Builds everything near a point synchronously (fast travel, where the game waits on it). */
-  prime(camera: Vec3) {
-    while (this.update(camera, 50) > 0);
+  /** One batch of building near a point, a few chunks: how much it did, 0 once nothing's left. */
+  primeStep(camera: Vec3) {
+    return this.update(camera, 4);
   }
 
   /**
@@ -495,7 +496,7 @@ export class WorldRenderer {
    * garbage is collected as it goes instead of piling up (specs/35-graphics.md#memory).
    */
   primeInSteps(camera: Vec3) {
-    return inSteps(() => this.update(camera, 4));
+    return inSteps(() => this.primeStep(camera));
   }
 
   private setTerrain(c: Chunk, lod: number) {
