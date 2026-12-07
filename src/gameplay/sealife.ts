@@ -50,6 +50,12 @@ export const seaRules = {
   out: 15,
   drift: 1,
   under: 0.25,
+  /**
+   * Under the bay's ice in winter, nothing's middle comes higher than this far below the water,
+   * m: the renderer lifts each 0.2 m, and a shark's fin stands 0.43 m over its middle, so none
+   * pokes up through the ice.
+   */
+  underIce: 0.7,
   /** Kelp grows only where the floor is at least this deep, m: its tallest frond and half a meter more, so none sticks out of the water or the ice. */
   kelpDepth: kelpTallest + 0.5,
 };
@@ -84,8 +90,15 @@ export class SeaLife {
     };
   }
 
+  /** The bay's floor at (x, z): asked from under the surface, so the ice in winter or a dock's deck isn't taken for it. */
   private floor(x: number, z: number) {
-    return this.world.ground(x, z, this.world.waterLevel).y;
+    return this.world.ground(x, z, this.world.waterLevel - 0.5).y;
+  }
+
+  /** The highest a creature's middle goes at (x, z): the surface, or under ice (which the world stands things on) far enough below it to stay hidden. */
+  private ceiling(x: number, z: number) {
+    const top = this.world.waterLevel;
+    return this.world.ground(x, z, top).surface === 'ice' ? top - seaRules.underIce : top;
   }
 
   /** A random spot in deep enough water from `min` to `radius` m from (x, z), or null. */
@@ -102,7 +115,7 @@ export class SeaLife {
 
   private make(kind: SeaKind, x: number, z: number, school: School | null): Creature {
     const floor = this.floor(x, z);
-    const top = this.world.waterLevel;
+    const top = this.ceiling(x, z);
     const y = kind === 'crab' ? floor : kind === 'ray' ? floor + 0.6 : kind === 'seal' ? top - 1.5 : floor + (top - floor) * (0.3 + this.rand() * 0.4);
     const c: Creature = {
       id: this.nextId++,
@@ -130,7 +143,7 @@ export class SeaLife {
       const p = this.spot(center.x, center.z, seaRules.range, seaRules.near);
       if (!p) break;
       const floor = this.floor(p.x, p.z);
-      const school: School = { x: p.x, y: floor + (this.world.waterLevel - floor) * 0.5, z: p.z, target: p, members: [] };
+      const school: School = { x: p.x, y: floor + (this.ceiling(p.x, p.z) - floor) * 0.5, z: p.z, target: p, members: [] };
       const n = 10 + Math.floor(this.rand() * 11);
       for (let i = 0; i < n; i++) school.members.push(this.make('fish', p.x, p.z, school));
       for (const f of school.members) f.y = school.y + f.offset.y;
@@ -182,13 +195,13 @@ export class SeaLife {
       if (Math.hypot(s.target.x - s.x, s.target.z - s.z) < 2) s.target = this.spot(s.x, s.z, 40) ?? s.target;
       this.glide(s, s.target, pace.fish, dt);
       const floor = this.floor(s.x, s.z);
-      s.y = floor + (this.world.waterLevel - floor) * 0.5;
+      s.y = floor + (this.ceiling(s.x, s.z) - floor) * 0.5;
     }
     for (const c of this.creatures) {
       if (c.down > 0) {
-        // Out cold: a swimmer drifts up belly-up to just under the surface; a crab lies on its back.
+        // Out cold: a swimmer drifts up belly-up to just under the surface (or the ice); a crab lies on its back.
         c.down -= dt;
-        if (c.kind !== 'crab') c.y = Math.min(this.world.waterLevel - seaRules.under, c.y + seaRules.drift * dt);
+        if (c.kind !== 'crab') c.y = Math.min(this.ceiling(c.x, c.z) - seaRules.under, c.y + seaRules.drift * dt);
         continue;
       }
       if (c.kind === 'fish') {
@@ -225,16 +238,16 @@ export class SeaLife {
     if (!c.target || c.timer <= 0 || Math.hypot(c.target.x - c.x, c.target.z - c.z) < 1) {
       const p = this.spot(c.x, c.z, c.kind === 'crab' ? 6 : 40) ?? { x: c.x, z: c.z };
       const floor = this.floor(p.x, p.z);
-      const top = this.world.waterLevel;
+      const top = this.ceiling(p.x, p.z);
       const y = c.kind === 'crab' ? floor : c.kind === 'ray' ? floor + 0.6 : floor + (top - floor) * (0.25 + this.rand() * 0.5);
       c.target = { x: p.x, z: p.z, y };
       c.timer = 6 + this.rand() * 10;
     }
     let goal = c.target;
     if (c.kind === 'seal') {
-      // Up for a breath every so often.
+      // Up for a breath every so often (under the ice, only as far as it).
       c.breath -= dt;
-      if (c.breath < 0) goal = { x: c.x, z: c.z, y: this.world.waterLevel - 0.35 };
+      if (c.breath < 0) goal = { x: c.x, z: c.z, y: this.ceiling(c.x, c.z) - 0.35 };
       if (c.breath < -4) c.breath = 15 + this.rand() * 15;
     }
     this.moveTo(c, goal, pace[c.kind], dt);
@@ -254,7 +267,7 @@ export class SeaLife {
     } else s.target = this.spot(s.x, s.z, 30) ?? s.target;
   }
 
-  /** Swims toward a point, staying in water at least 2 m deep, below the surface and above the floor. */
+  /** Swims toward a point, staying in water at least 2 m deep, below the surface (or the ice) and above the floor. */
   private moveTo(c: Creature, to: { x: number; y: number; z: number }, speed: number, dt: number) {
     const dx = to.x - c.x,
       dz = to.z - c.z,
@@ -272,7 +285,7 @@ export class SeaLife {
       c.z = nz;
     }
     const floor = this.floor(c.x, c.z);
-    c.y = Math.max(floor, Math.min(this.world.waterLevel, c.y + (dy / d) * step));
+    c.y = Math.max(floor, Math.min(this.ceiling(c.x, c.z), c.y + (dy / d) * step));
     c.speed = step / dt;
     if (Math.hypot(dx, dz) > 0.01) c.yaw = Math.atan2(-dx, -dz);
   }
