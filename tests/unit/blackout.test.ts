@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Blackout, blackoutRules, blackoutState, type BlackoutSpots } from '../../src/gameplay/blackout';
+import { Blackout, blackoutRules, blackoutState, type BlackoutSpots, type StoryWorldView } from '../../src/gameplay/blackout';
 import { SharedState } from '../../src/net/shared-state';
 
 const spots: BlackoutSpots = {
@@ -22,7 +22,7 @@ const make = () => {
 };
 const at = (x: number, extra: Partial<{ sheltered: boolean }> = {}) => ({ x, z: 0, sheltered: false, ...extra });
 const nobody = { strays: () => 0 };
-const step = (story: Blackout, players: ReturnType<typeof at>[], seconds = 1, world = nobody) => {
+const step = (story: Blackout, players: ReturnType<typeof at>[], seconds = 1, world: StoryWorldView = nobody) => {
   for (let t = 0; t < seconds; t += 1 / 10) story.step(1 / 10, players, world);
 };
 
@@ -67,8 +67,59 @@ describe('the Blackout story', () => {
     expect(story.act('prime', at(420))).toBe(false);
     for (let i = 0; i < blackoutRules.breakers; i++) expect(story.act('breaker', at(420))).toBe(true);
     expect(state.get('park:power')).toBe(true);
-    expect(state.get('bo:stage')).toBe('roundup');
+    // Now get out of there, back to the landing.
+    expect(state.get('bo:stage')).toBe('escape');
     expect(state.get('park:storm')).toBe(true);
+  });
+
+  /** A story with the power just back. */
+  function escaping() {
+    const s = crossing();
+    step(s.story, [at(420)]);
+    s.story.act('fuel', at(400));
+    s.story.act('fill', at(420));
+    for (let i = 0; i < blackoutRules.primes; i++) s.story.act('prime', at(420));
+    for (let i = 0; i < blackoutRules.breakers; i++) s.story.act('breaker', at(420));
+    return s;
+  }
+
+  it('escapes to the landing, the round-up starting once the danger has turned back', () => {
+    const { state, story } = escaping();
+    expect(story.objective()).toEqual({ text: 'Drive back to the landing at Ayala Cove', target: spots.ranger, label: 'Ayala Cove landing' });
+    // Not yet there.
+    step(story, [at(blackoutRules.home + 5)], 30);
+    expect(state.get('bo:stage')).toBe('escape');
+    // There, but with the T. rex still close by: not until it's gone, or after a while.
+    let calm = false;
+    const world = { strays: () => 3, calm: () => calm };
+    step(story, [at(blackoutRules.home - 5)], 3, world);
+    expect(state.get('bo:stage')).toBe('escape');
+    calm = true;
+    step(story, [at(blackoutRules.home - 5)], 0.2, world);
+    expect(state.get('bo:stage')).toBe('roundup');
+    const late = escaping();
+    step(late.story, [at(0)], blackoutRules.turnBack - 1, { strays: () => 3, calm: () => false });
+    expect(late.state.get('bo:stage')).toBe('escape');
+    step(late.story, [at(0)], 1.5, { strays: () => 3, calm: () => false });
+    expect(late.state.get('bo:stage')).toBe('roundup');
+  });
+
+  it('says to keep driving while the T. rex is after you, and to keep going in the lull', () => {
+    const { state, story } = escaping();
+    for (const [chase, words] of [
+      [1, /T\. rex.*behind you/i],
+      [2, /keep going.*landing/i],
+      [3, /T\. rex.*behind you/i],
+    ] as const) {
+      state.set('bo:chase', chase);
+      expect(story.objective().text).toMatch(words);
+      expect(story.objective().target).toEqual(spots.ranger);
+      expect(story.objective().text.length).toBeLessThanOrEqual(44);
+    }
+    // Not on the crossing: there's no chase there any more.
+    state.set('bo:stage', 'crossing');
+    state.set('bo:chase', 1);
+    expect(story.objective().text).toBe('The power is out! Get to Fort McDowell');
   });
 
   it('rounds up the strays, restores the radio and rides the storm out at Camp Reynolds', () => {
@@ -78,6 +129,7 @@ describe('the Blackout story', () => {
     story.act('fill', at(420));
     for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', at(420));
     for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', at(420));
+    expect(state.get('bo:stage')).toBe('escape');
     let out = 3;
     step(story, [at(0)], 1, { strays: () => out });
     expect(state.get('bo:stage')).toBe('roundup');
@@ -154,6 +206,7 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
     expect(texts.slice(0, 3)).toEqual([1, 2, 3].map((n) => `Opening night: drive to tour stop ${n} of 3`));
     for (const t of texts) expect(t.length).toBeLessThanOrEqual(44);
     for (const [stage, label] of [
+      ['escape', 'Ayala Cove landing'],
       ['radio', 'Radio mast'],
       ['camp', 'Camp Reynolds'],
       ['done', 'Point Blunt'],

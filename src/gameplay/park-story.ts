@@ -5,7 +5,7 @@
 import type { SharedState } from '../net/shared-state';
 import { closestOnSegment, type Point } from '../world/map';
 import { storySpots, type MesozoicPark } from '../world/mesozoic';
-import { actions, Blackout, blackoutRules, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
+import { actions, Blackout, blackoutRules, chasing, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
 import type { Dino, Dinosaurs } from './dinosaurs';
 import { predatorRules } from './predators';
 
@@ -24,6 +24,14 @@ export const parkStoryRules = {
   raptors: { scouts: 2, x: -70, z: 40, pack: { x: 40, z: -69 }, every: 6, near: 150 },
   /** The marker for the round-up stands this far outside the fence. */
   outside: 3,
+  /**
+   * The story's sightings (specs/45-mesozoic-mountain.md#sightings): seconds into the crossing
+   * for each of the T. rex's, none once someone is within `fort` m of the generator; and seconds
+   * after the fuel can is taken for the raptors'.
+   */
+  sightings: { at: [12, 40], fort: 200, raptors: 2.5 },
+  /** The escape is over once no T. rex is within this of anyone, m. */
+  calm: 100,
 };
 
 
@@ -69,8 +77,15 @@ export class ParkStory {
   private readonly sent = new Set<Dino>();
   private wave = 0;
   private prowling = 0;
-  /** Each driver's line on the crossing, and how long they've driven, for the chase. */
-  private readonly drives = new Map<string, { trail: Point[]; time: number }>();
+  /** Each driver's line on the escape, and how far they've driven, for the chase. */
+  private readonly drives = new Map<string, { trail: Point[]; driven: number }>();
+  /** How far each had driven when the lull began. */
+  private readonly lulled = new Map<string, number>();
+  /** Seconds into the crossing, and since the fuel can was taken. */
+  private crossed = 0;
+  private fueled = 0;
+  /** Where everyone was at the last step. */
+  private players: StoryPlayer[] = [];
   /** Which tour stops' herds have come over. */
   private readonly gathered = new Set<number>();
 
@@ -104,6 +119,7 @@ export class ParkStory {
       const target = this.flareTarget(at);
       if (target) this.dinos.lure(target.paddock, target.at);
     },
+    calm: () => !this.dinos.dinos.some((d) => d.species === 'rex' && this.players.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < parkStoryRules.calm)),
   };
 
   offer(at: Point) {
@@ -221,59 +237,108 @@ export class ParkStory {
     });
   }
 
-  /** On the crossing, the T. rex comes after a car once it has driven a while. */
-  private chase(dt: number, players: StoryPlayer[]) {
+  /**
+   * The story's sightings: the T. rex twice on the crossing, the raptors once the fuel can's
+   * taken. The story only counts them; each device shows them (specs/45-mesozoic-mountain.md#sightings).
+   */
+  private sightings(dt: number, players: StoryPlayer[]) {
+    const r = parkStoryRules.sightings;
+    const stage = this.story.stage;
+    const shown = this.state.get('bo:sight') as number;
+    this.crossed = stage === 'crossing' ? this.crossed + dt : 0;
+    this.fueled = stage === 'generator' && this.state.get('bo:fuel') ? this.fueled + dt : 0;
+    if (stage === 'crossing') {
+      const fort = this.story.spots.generator;
+      const near = players.some((p) => Math.hypot(p.x - fort.x, p.z - fort.z) < r.fort);
+      const due = r.at.filter((t) => this.crossed >= t).length;
+      if (!near && due > shown) this.state.set('bo:sight', due);
+    } else if (this.fueled >= r.raptors && shown < 3) this.state.set('bo:sight', 3);
+  }
+
+  /**
+   * The escape (specs/45-mesozoic-mountain.md#the-chase): the T. rex comes after a car driven
+   * away from the fort, stops at the fallen tree and hangs back, bursts out again further on,
+   * and turns back at the landing.
+   */
+  private escape(players: StoryPlayer[]) {
     const r = predatorRules.chase;
-    const crossing = this.story.stage === 'crossing';
     const state = this.state.get('bo:chase') as number;
-    const fort = this.story.spots.generator;
-    const toFort = (p: Point) => Math.hypot(p.x - fort.x, p.z - fort.z);
-    if (state === 1) {
-      const prey = this.dinos.chasing();
-      const near = players.find((p) => (p.id ?? 'me') === prey);
-      if (!crossing || !prey || (near && toFort(near) < r.fort)) {
-        this.dinos.stopChase();
-        this.state.set('bo:chase', 2);
-      }
-      return;
-    }
-    if (!crossing) {
+    if (this.story.stage !== 'escape') {
       this.drives.clear();
-      if (this.dinos.chasing()) this.dinos.stopChase();
+      this.lulled.clear();
+      if (this.dinos.chasing()) this.dinos.turnBack();
+      if (state > 0 && state < 4) this.state.set('bo:chase', 4);
       return;
     }
-    if (state !== 0) return;
+    const fort = this.story.spots.generator;
+    // Each driver's line, kept long enough to start a burst from, and how far they've driven.
     for (const p of players) {
       const id = p.id ?? 'me';
-      if (p.driving === undefined) {
-        this.drives.delete(id);
-        continue;
-      }
+      if (p.driving === undefined) continue;
       let drive = this.drives.get(id);
-      if (!drive) this.drives.set(id, (drive = { trail: [], time: 0 }));
+      if (!drive) this.drives.set(id, (drive = { trail: [], driven: 0 }));
       const last = drive.trail[drive.trail.length - 1];
-      if (!last || Math.hypot(last.x - p.x, last.z - p.z) >= r.crumb) drive.trail.push({ x: p.x, z: p.z });
+      const step = last ? Math.hypot(last.x - p.x, last.z - p.z) : Infinity;
+      if (step < r.crumb) continue;
+      // (A jump, not driving: the line starts afresh.)
+      if (step > r.crumb * 20) drive.trail.length = 0;
+      else drive.driven += step;
+      drive.trail.push({ x: p.x, z: p.z });
       if (drive.trail.length > (r.behind * 2) / r.crumb) drive.trail.shift();
-      drive.time += p.driving >= r.speed ? dt : 0;
-      if (drive.time < r.delay || p.driving < r.speed || toFort(p) < r.from || drive.trail.length * r.crumb < r.behind) continue;
-      if (this.dinos.chase(id, drive.trail)) this.state.set('bo:chase', 1);
+    }
+    // At the lit landing, it turns back.
+    const { ranger } = this.story.spots;
+    if (players.some((p) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home)) {
+      if (state !== 4) {
+        this.dinos.turnBack();
+        this.state.set('bo:chase', 4);
+      }
       return;
+    }
+    const burst = (side: number) => {
+      for (const p of players) {
+        const id = p.id ?? 'me';
+        const drive = this.drives.get(id);
+        if (p.driving === undefined || p.driving < r.speed || !drive || drive.trail.length * r.crumb < r.behind) continue;
+        if (Math.hypot(p.x - fort.x, p.z - fort.z) < r.from) continue;
+        if (state === 2 && drive.driven - (this.lulled.get(id) ?? 0) < r.again) continue;
+        return this.dinos.chase(id, drive.trail, side);
+      }
+      return false;
+    };
+    const lull = () => {
+      this.lulled.clear();
+      for (const [id, drive] of this.drives) this.lulled.set(id, drive.driven);
+      this.state.set('bo:chase', 2);
+    };
+    if (state === 0 && burst(0)) this.state.set('bo:chase', 1);
+    else if (state === 2 && burst(r.side)) this.state.set('bo:chase', 3);
+    else if (chasing(state)) {
+      const prey = this.dinos.chasing();
+      // Out of the car, or put to sleep: the next burst waits for more driving.
+      if (!prey) return lull();
+      if (state !== 1) return;
+      const p = players.find((q) => (q.id ?? 'me') === prey);
+      const tree = storySpots.tree;
+      if (p && Math.hypot(p.x - tree.x, p.z - tree.z) < r.tree && this.dinos.hangBack()) lull();
     }
   }
 
   /** Moves the story on, and does to the park what its stage calls for. */
   step(dt: number, players: StoryPlayer[]) {
+    this.players = players;
     this.story.step(dt, players, this.view);
     this.dinos.fenced = this.state.get('park:power') as boolean;
     const stage = this.story.stage;
-    this.chase(dt, players);
+    this.sightings(dt, players);
+    this.escape(players);
     this.herdOver(players);
     this.raptors(dt, players);
     if (stage === this.stage) return;
     const was = this.stage;
     this.stage = stage;
     if (stage === 'crossing') {
-      // The fences drop and everything gets out; the T. rex comes out to the road the crossing takes.
+      // The fences drop and everything gets out; the T. rex well away to the north, by the road back from the fort.
       this.dinos.escape(players, storySpots.generator);
       this.dinos.breakOut(
         this.dinos.dinos.filter((d) => d.species === 'rex'),

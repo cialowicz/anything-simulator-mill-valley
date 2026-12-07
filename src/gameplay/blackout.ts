@@ -1,12 +1,13 @@
 // Mesozoic Mountain's story, Blackout (specs/45-mesozoic-mountain.md#the-story-blackout): the
 // tour, the storm that takes the power, the crossing to the generator at Fort McDowell, the
-// round-up of strays, the radio on the summit and the night at Camp Reynolds. Everything it
+// escape back to the landing, the round-up of strays, the radio on the summit and the night at
+// Camp Reynolds. Everything it
 // knows is in shared values, so alone it's this device's and on the home network the
 // server's, for everyone.
 import type { SharedState, StateRule } from '../net/shared-state';
 import { stormRules } from './storm';
 
-export type Stage = 'off' | 'tour' | 'crossing' | 'generator' | 'roundup' | 'radio' | 'camp' | 'done';
+export type Stage = 'off' | 'tour' | 'crossing' | 'generator' | 'escape' | 'roundup' | 'radio' | 'camp' | 'done';
 export type Action = 'start' | 'fuel' | 'fill' | 'prime' | 'breaker' | 'radio' | 'flare';
 export const actions: Action[] = ['start', 'fuel', 'fill', 'prime', 'breaker', 'radio', 'flare'];
 
@@ -18,6 +19,12 @@ export const blackoutRules = {
   breakers: 3,
   /** Seconds sheltering at Camp Reynolds while the storm blows itself out. */
   rest: 15,
+  /**
+   * The escape ends within this of the ranger post at the landing (m), once whatever chased
+   * you has turned back, or this long after someone got there anyway (s).
+   */
+  home: 70,
+  turnBack: 20,
 };
 
 type Point = { x: number; z: number };
@@ -50,8 +57,10 @@ export function blackoutState(): Record<string, StateRule> {
     'bo:breakers': { initial: 0 },
     'bo:strays': { initial: 0 },
     'bo:rest': { initial: 0 },
-    /** The T. rex's chase on the crossing: 0 not yet, 1 on, 2 over. */
+    /** The T. rex's chase on the escape: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over. */
     'bo:chase': { initial: 0 },
+    /** How many of the story's sightings have been shown: the T. rex twice on the crossing, then the raptors. */
+    'bo:sight': { initial: 0 },
     /** The fences are live. */
     'park:power': { initial: true },
     'park:storm': { initial: false },
@@ -92,11 +101,17 @@ export interface StoryWorldView {
   /** Whether a flare thrown from `at` would lure one home, and throwing it. */
   flare?(at: Point): boolean;
   lure?(at: Point): void;
+  /** Whether nothing that chased you is still close: the escape can end. */
+  calm?(): boolean;
 }
 
+/** Whether `chase` (the shared 'bo:chase') has the T. rex right behind someone. */
+export const chasing = (chase: unknown) => chase === 1 || chase === 3;
+
 export class Blackout {
-  /** Seconds sheltered at the camp. */
+  /** Seconds sheltered at the camp, and since someone reached the landing on the escape. */
   private rested = 0;
+  private landed = -1;
 
   constructor(
     readonly spots: BlackoutSpots,
@@ -151,7 +166,7 @@ export class Blackout {
         s.set('bo:breakers', n);
         if (n >= blackoutRules.breakers) {
           s.set('park:power', true);
-          s.set('bo:stage', 'roundup');
+          s.set('bo:stage', 'escape');
         }
         return true;
       }
@@ -185,6 +200,17 @@ export class Blackout {
       case 'crossing':
         if (players.some((p) => within(p, this.spots.generator, blackoutRules.visit))) s.set('bo:stage', 'generator');
         return;
+      case 'escape': {
+        // Back at the landing: over once the danger has turned back, or after a while anyway.
+        if (this.landed < 0 && players.some((p) => within(p, this.spots.ranger, blackoutRules.home))) this.landed = 0;
+        if (this.landed < 0) return;
+        this.landed += dt;
+        if ((world.calm?.() ?? true) || this.landed >= blackoutRules.turnBack) {
+          this.landed = -1;
+          s.set('bo:stage', 'roundup');
+        }
+        return;
+      }
       case 'roundup': {
         const out = world.strays();
         s.set('bo:strays', out);
@@ -214,6 +240,7 @@ export class Blackout {
     for (const [name, rule] of Object.entries(start)) this.state.set(name, rule.initial);
     if (apache) this.state.set('park:apache', true);
     this.rested = 0;
+    this.landed = -1;
   }
 
   /** How fierce the storm is at this step (specs/45-mesozoic-mountain.md#how-fierce): 0 calm, 1 at its height. */
@@ -242,13 +269,18 @@ export class Blackout {
         return { text: `Opening night: drive to tour stop ${next + 1} of ${spots.tour.length}`, target: spots.tour[next] ?? null, label };
       }
       case 'crossing':
-        return { text: s.get('bo:chase') === 1 ? 'The T. rex is behind you! Keep driving!' : 'The power is out! Get to Fort McDowell', target: spots.generator, label: 'Fort McDowell' };
+        return { text: 'The power is out! Get to Fort McDowell', target: spots.generator, label: 'Fort McDowell' };
       case 'generator': {
         if (!s.get('bo:fuel')) return { text: 'Get the fuel can by the hut · press E', target: spots.fuel, label: 'Fuel can' };
         const label = 'Generator';
         if (!s.get('bo:fill')) return { text: 'Fill the generator · press E', target: spots.generator, label };
         if (this.number('bo:prime') < blackoutRules.primes) return { text: `Prime the generator · press E (${this.number('bo:prime')} / ${blackoutRules.primes})`, target: spots.generator, label };
         return { text: `Throw the breakers · press E (${this.number('bo:breakers')} / ${blackoutRules.breakers})`, target: spots.generator, label };
+      }
+      case 'escape': {
+        const chase = s.get('bo:chase');
+        const text = chasing(chase) ? 'The T. rex is behind you! Keep driving!' : chase === 2 ? 'Keep going! Get to the landing' : 'Drive back to the landing at Ayala Cove';
+        return { text, target: spots.ranger, label: 'Ayala Cove landing' };
       }
       case 'roundup':
         return { text: `Strays out: ${this.number('bo:strays')} · flare at their own pens`, target: null };

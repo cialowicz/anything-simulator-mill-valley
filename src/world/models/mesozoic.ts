@@ -241,9 +241,10 @@ function fuelCan() {
 
 /** The fallen tree's torn root plate and its crown, each drawn and solid alike. */
 const treeEnds = {
-  /** The plate's thickness, and its ragged outline in slabs: [bottom, top, half width], m. */
+  /** The plate's thickness, and its ragged outline in slabs: [bottom, top, half width], m. The lowest is the clod of earth torn up with it, reaching down the slope it lies on. */
   thick: 0.36,
   plate: [
+    [-1.4, 0, 0.7],
     [0, 0.35, 0.55],
     [0.35, 1.25, 0.88],
     [1.25, 1.65, 0.5],

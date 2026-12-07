@@ -10,8 +10,9 @@ const context = (over: Partial<ParkContext> = {}): ParkContext => ({
   stage: 'off',
   tourSeen: 0,
   chase: 0,
+  sight: 0,
   riding: false,
-  near: { post: false, gate: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false },
+  near: { post: false, gate: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false, deer: false },
   pair: 'stranded',
   fuel: false,
   fill: false,
@@ -135,10 +136,33 @@ describe('the narrator', () => {
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 1 }), 30))).toMatch(/dark|weather|coming/i);
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 2 }), 30))).toMatch(/Pressure|back/i);
     expect(text(listen(n, context({ ...all, stage: 'crossing', tourSeen: 3 }), 30))).toMatch(/power|fences/i);
-    const chased = listen(n, context({ ...all, stage: 'crossing', chase: 1, riding: true }), 3);
+    // Seen in the lightning, twice on the crossing.
+    expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 1, riding: true }), 12))).toMatch(/what was that/i);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 2, riding: true }), 12))).toMatch(/again/i);
+    // At the fort: the deer, then shapes in the trees.
+    expect(text(listen(n, context({ ...all, stage: 'generator', sight: 2, near: near({ deer: true }) }), 40))).toMatch(/deer/i);
+    expect(text(listen(n, context({ ...all, stage: 'generator', sight: 3, fuel: true }), 15))).toMatch(/raptors/i);
+    // Away from the fort, the T. rex comes after you.
+    listen(n, context({ ...all, stage: 'escape', sight: 3, riding: true }), 20);
+    const chased = listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 1, riding: true }), 3);
     expect(text(chased)).toMatch(/Footsteps|T\. rex/i);
-    expect(text(listen(n, context({ ...all, stage: 'crossing', chase: 1, riding: true, rammed: true }), 6))).toMatch(/bumper|bit/i);
-    expect(text(listen(n, context({ ...all, stage: 'crossing', chase: 2, riding: true }), 20))).toMatch(/falling back|again/i);
+    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 1, riding: true, rammed: true }), 6))).toMatch(/bumper|bit/i);
+    // It stops at the tree; you've lost it, or have you?
+    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 2, riding: true }), 20))).toMatch(/tree|lost/i);
+    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 3, riding: true }), 8))).toMatch(/back|landing/i);
+    // It turns back at the landing.
+    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 4, riding: true }), 20))).toMatch(/lights/i);
+  });
+
+  it('says each sighting once, and nothing of a sighting it joined after', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const, stage: 'crossing' };
+    n.step(dt, context({ ...all, sight: 1 }));
+    expect(text(listen(n, context({ ...all, sight: 1 }), 20))).not.toMatch(/what was that/i);
+    const m = new Narrator();
+    m.step(dt, context(all));
+    expect(text(listen(m, context({ ...all, sight: 1 }), 12))).toMatch(/what was that/i);
+    expect(text(listen(m, context({ ...all, sight: 1 }), 30))).not.toMatch(/what was that/i);
   });
 
   it('says what to do at each step of the generator, and the round-up', () => {

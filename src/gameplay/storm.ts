@@ -9,7 +9,7 @@ export const stormRules = {
    * sets off, after its first stop and after its second; then at each later step.
    */
   gather: [0.15, 0.3, 0.45],
-  stages: { crossing: 0.85, generator: 1, roundup: 0.85, radio: 0.75, camp: 0.65 },
+  stages: { crossing: 0.85, generator: 1, escape: 1, roundup: 0.85, radio: 0.75, camp: 0.65 },
   /** No rain from it below this strength. */
   dry: 0.32,
   /** Seconds to roll in, and to clear; and, slower, at the story's dawn. */

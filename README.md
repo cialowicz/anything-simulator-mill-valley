@@ -54,14 +54,16 @@ At dusk the festive trees in Mill Valley and Tiburon light up, crowds gather wit
 
 Angel Island is a dinosaur park. Fast-travel to the landing at Ayala Cove, take a tour car through the gate, and see brachiosaurs, triceratops, stegosaurs, raptors and a T. rex behind tall electric fences. Feed a brachiosaurus over the fence, photograph each kind for your field guide, and hunt for amber.
 
-Then start **Blackout**, the island story. A storm rolls in, the power fails, the fences drop, and every dinosaur gets out. Cross the island to restart the generator, send the strays home, fix the radio and last the night. It plays alone or in co-op.
+Then start **Blackout**, the island story. A storm rolls in, the power fails, the fences drop, and every dinosaur gets out. Cross the island through the rain and lightning to restart the generator at Fort McDowell, then outrun the T. rex back to the landing. Send the strays home, fix the radio and last the night. It plays alone or in co-op.
+
+![A tour car racing down a wooded road at night in the rain, headlights on, the T. rex running out of the mist close behind it](docs/screenshots/blackout-chase.jpg)
 
 | | |
 | --- | --- |
 | ![Low behind the paddock fence: the T. rex, jaws open, has just flung a man high into the air](docs/screenshots/t-rex.jpg) | ![Looking up at a brachiosaurus from near its feet in Brachiosaur Valley](docs/screenshots/brachiosaurus.jpg) |
 | **The T. rex** hunts whatever moves, and picks people up. Freeze, or creep, and it may lose you. | **Brachiosaurs** wander their valley. Walk up to the fence and one may come over to eat. |
 
-![A tour car's headlights shining through the rain under the Mesozoic Mountain gate at night](docs/screenshots/park-gate-at-night.jpg)
+![Low behind a tour car in the rain at night, its headlights on the Mesozoic Mountain gate, a bolt of lightning striking beyond the lit windows at the cove](docs/screenshots/park-gate-at-night.jpg)
 
 Weapons only put dinosaurs to sleep, and the island's one way to stop a big one for good is the Apache you earn at the end. The cartoon blood can be turned off in Settings.
 

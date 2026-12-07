@@ -1358,7 +1358,7 @@ const shots = {
     await play(page);
     await setSky(page, 22, 'stormy');
     await travel(page, 'Mesozoic Mountain Landing');
-    // A tour car rolling through the park gate on a stormy night, its headlights on.
+    // A tour car pulled up short of the park gate on a stormy night, its headlights on it.
     await board(page, 'park-tour-0');
     await sim(page, () => {
       const { game, world } = window.simulator;
@@ -1367,18 +1367,96 @@ const shots = {
         fz = -Math.cos(g.yaw);
       // Whichever way along the road leads up from the cove.
       const up = world.ground(g.x + fx * 30, g.z + fz * 30, 1e4).y > world.ground(g.x - fx * 30, g.z - fz * 30, 1e4).y ? 1 : -1;
-      game.entry('park-tour-0').physics.place(world, g.x - fx * up * 9, g.z - fz * up * 9, g.yaw + (up > 0 ? 0 : Math.PI));
-      const y = world.ground(g.x + fx * up * 15, g.z + fz * up * 15, 1e4).y;
-      window.shotAt = { eye: [g.x + fx * up * 15 + fz * 4, y + 1.3, g.z + fz * up * 15 - fx * 4], at: [g.x, world.ground(g.x, g.z, 1e4).y + 3, g.z] };
+      game.entry('park-tour-0').physics.place(world, g.x - fx * up * 13, g.z - fz * up * 13, g.yaw + (up > 0 ? 0 : Math.PI));
     });
     await wait(page, 8000);
     await hideHud(page);
-    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
-    await page.keyboard.down('w');
-    await wait(page, 900);
-    await page.keyboard.up('w');
-    await wait(page, 600);
+    // Low, behind it and off to one side, past the car to the gate.
+    await orbitCam(page, 'park-tour-0', { yaw: 0.5, rise: 0.12, range: 9, ahead: 10, lift: 2.2 });
+    await wait(page, 2500);
     await snap(page, 'park-gate-at-night');
+  },
+  async chase(page) {
+    await play(page);
+    await setSky(page, 23, 'stormy');
+    await travel(page, 'Mesozoic Mountain Landing');
+    await board(page, 'park-tour-0');
+    // Driven down the Perimeter Road toward the landing from past the fallen tree, at 14 m/s,
+    // along the road's own line: the T. rex comes out after you.
+    await sim(page, () => {
+      const { app, game, world } = window.simulator;
+      const tree = { x: 10554.6, z: 4063.9 },
+        landing = { x: 9983, z: 4308 };
+      let road = null,
+        near = Infinity;
+      for (const e of world.edges)
+        for (const q of e.points) {
+          const d = Math.hypot(q.x - tree.x, q.z - tree.z);
+          if (d < near) [near, road] = [d, e];
+        }
+      // Its points in order toward the landing.
+      let pts = road.points.map((q) => ({ x: q.x, z: q.z }));
+      const end = (q) => Math.hypot(q.x - landing.x, q.z - landing.z);
+      if (end(pts[0]) < end(pts[pts.length - 1])) pts.reverse();
+      // Where along it the tree is, and on from 40 m past it.
+      const at = [0];
+      for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+      let k = 0;
+      pts.forEach((q, i) => {
+        if (Math.hypot(q.x - tree.x, q.z - tree.z) < Math.hypot(pts[k].x - tree.x, pts[k].z - tree.z)) k = i;
+      });
+      const rex = game.dinos.dinos.find((d) => d.species === 'rex');
+      Object.assign(rex, { state: 'graze', timer: 1, stamina: 900, calm: 30 });
+      const point = (s) => {
+        let i = 1;
+        while (i < pts.length - 1 && at[i] < s) i++;
+        const t = Math.min(1, Math.max(0, (s - at[i - 1]) / (at[i] - at[i - 1] || 1)));
+        const a = pts[i - 1],
+          b = pts[i];
+        return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+      };
+      window.shotDrive = { s: at[k] + 40, last: performance.now() };
+      app.on('update', (dt) => {
+        const d = window.shotDrive;
+        d.s += 14 * Math.min(dt, 0.05);
+        const p = point(d.s);
+        game.placeVehicle(p.x, p.z, p.yaw);
+        const body = game.current.physics.body;
+        body.velocity = body.forward.scale(14);
+        body.wake();
+      });
+    });
+    // Blackout's escape, once away from the landing (where the T. rex turns back): the power
+    // back on, the storm at its height.
+    await wait(page, 500);
+    await sim(page, () => {
+      const { park } = window.simulator;
+      for (const [k, v] of [['park:storm', true], ['park:power', true], ['bo:breakers', 3], ['bo:sight', 3], ['bo:chase', 0], ['bo:stage', 'escape']]) park.state.set(k, v);
+      park.storm.strength = 1;
+    });
+    // Until it's close behind.
+    for (let i = 0; i < 80; i++) {
+      const gap = await sim(page, () => {
+        const { game } = window.simulator;
+        const rex = game.dinos.dinos.find((d) => d.chase);
+        const b = game.current.physics.body.position;
+        return rex ? Math.hypot(rex.x - b.x, rex.z - b.z) : null;
+      });
+      if (gap !== null && gap < 22) break;
+      await wait(page, 250);
+    }
+    await hideHud(page);
+    // Low, ahead of the car and off to its side, looking back past it at the T. rex in a flash.
+    await orbitCam(page, 'park-tour-0', { yaw: Math.PI - 0.28, rise: 0.1, range: 13, ahead: -12, lift: 3.5 });
+    await sim(page, () => {
+      const { app, park } = window.simulator;
+      app.on('update', () => {
+        park.storm.struck = park.storm.time - 0.02;
+        park.storm.glow = 0.55;
+      });
+    });
+    await wait(page, 1200);
+    await snap(page, 'blackout-chase');
   },
   async nest(page) {
     await play(page);

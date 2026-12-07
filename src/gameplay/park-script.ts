@@ -136,15 +136,53 @@ export const scenes = {
   crossing2: { lines: [hiker('Is... is the thunder walking?')] },
   crossing3: { lines: [officer('Keep your speed up. Don’t stop for anything.')] },
   crossing4: { lines: [scientist('I would love to be wrong about all this. I almost never am. It’s very annoying.')] },
+  // Seen in the lightning on the crossing (specs/45-mesozoic-mountain.md#sightings).
+  sight1: {
+    urgent: true,
+    lines: [hiker('WHAT WAS THAT?!'), scientist('In the flash. Out in the trees. Tell me you saw that.'), officer('Eyes on the road. Keep driving.')],
+  },
+  sight2: {
+    urgent: true,
+    lines: [hiker('There! It’s there again!'), scientist('It’s moving with us. Keeping to the trees.'), hiker('Why is it following us?'), scientist('It isn’t following. It’s hunting.')],
+  },
+  // At the fort, before the raptors come (specs/45-mesozoic-mountain.md#at-the-generator).
+  deer: {
+    lines: [officer('Hold up. Deer. What’s left of them.'), scientist('Slashed, not bitten. Several animals, working together.'), hiker('How long ago?'), scientist('...Not long.')],
+  },
+  shapes: {
+    urgent: true,
+    keep: true,
+    lines: [hiker('By the trees! In the flash!'), scientist('Raptors. Three of them, just standing there. Watching us.'), officer('They know we’re here. Get that generator going, fast.')],
+  },
+  // The escape (specs/45-mesozoic-mountain.md#the-chase).
+  escape: {
+    keep: true,
+    lines: [
+      scientist('Power’s on, fences are live. Now get us out of here: back to a car, and down to the landing.'),
+      officer('Move! Before those raptors wake up.'),
+    ],
+  },
   chaseStart: {
     urgent: true,
     lines: [scientist('Footsteps. Big ones. Behind us.'), officer('T. REX! FLOOR IT!'), hiker('GO GO GO GO GO!'), scientist('Go! Don’t look, just drive!')],
   },
   chaseMid: { urgent: true, lines: [scientist('It’s matching our speed! Don’t brake!'), hiker('WHY is it so fast?!'), officer('Hold it steady, I’ve got a shot!')] },
-  ram: { urgent: true, again: 9, lines: [hiker('It bit the bumper!'), scientist('Don’t let it catch up again!')] },
+  ram: { urgent: true, again: 9, lines: [hiker('It bit the bumper!'), scientist('Don’t stop! Keep moving!')] },
+  lost: {
+    urgent: true,
+    lines: [
+      scientist('The tree! It stopped at the tree!'),
+      hiker('Did we lose it? Tell me we lost it.'),
+      scientist('Listen... It’s still out there. Keep going.'),
+    ],
+  },
+  burst: {
+    urgent: true,
+    lines: [officer('IT’S BACK! RIGHT BEHIND US!'), hiker('NO NO NO NO NO!'), scientist('The landing! Make for the lights!')],
+  },
   chaseEnd: {
     lines: [
-      scientist('It’s falling back... it’s falling back!'),
+      scientist('It’s stopping... It won’t come into the lights!'),
       hiker('I am never hiking again.'),
       founder('(crackle) Did you see her? Magnificent, isn’t she!'),
     ],

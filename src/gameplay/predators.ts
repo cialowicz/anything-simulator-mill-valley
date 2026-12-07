@@ -81,28 +81,34 @@ export const predatorRules = {
     hidden: 30,
     flee: 6,
   },
-  /** The T. rex after your car on the crossing (specs/45-mesozoic-mountain.md#the-chase). */
+  /** The T. rex after your car on the escape from Fort McDowell (specs/45-mesozoic-mountain.md#the-chase). */
   chase: {
-    /** Seconds of driving before it comes, how fast, and how far from Fort McDowell it won't, m. */
-    delay: 8,
+    /** It comes for a car driven at least this fast (m/s), at least this far from the generator (m). */
     speed: 5,
-    from: 350,
-    /** Within this of the fort it's over, m. */
-    fort: 150,
+    from: 150,
     /** It appears this far back on your line, and tries to stay about this far behind, m. */
     behind: 35,
     gap: 18,
     /** m/s */
     min: 7,
-    max: 17,
-    /** Rams within this (m), for this much of the car, then drops back for so long, stood a moment. */
+    max: 20,
+    /** Rams within this (m), only a car going slower than this (m/s), for this much of it; then drops back for so long, stood a moment. */
     reach: 7,
+    stopped: 2,
     ram: 6,
     recover: 4,
     pause: 1.5,
-    /** It gives up this far behind (m), or after this long, and then lets you be (s). */
-    lose: 90,
-    time: 75,
+    /** Left this far behind on your line it makes up the ground unseen, to this far, m. */
+    unseen: 110,
+    catchUp: 100,
+    /** In the lull it hangs this far back on your line, m. */
+    lull: 130,
+    /** It stops for the lull at the fallen tree, as a car comes within this of it, and bursts out again after this much more driving, m. */
+    tree: 8,
+    again: 500,
+    /** Bursting out again, it comes from this far to one side of your line, m. */
+    side: 12,
+    /** Once it's over it lets you be for this long, s. */
     after: 25,
     /** Your line is kept every so far, m. */
     crumb: 2,
@@ -247,6 +253,8 @@ export interface Chase {
   time: number;
   /** Seconds it's still dropping back after a ram. */
   rest: number;
+  /** Hanging far back, out of sight, in the lull between bursts. */
+  lull: boolean;
 }
 
 /**
@@ -263,7 +271,22 @@ export function endChase(herd: Herd, d: Dino, onFoot = false) {
   herd.retire(d);
 }
 
-/** After your car, along the line you drove: on your tail at speed, ramming you if you dawdle. */
+/** How far the chasing `d` is behind `p`, along the line still to run. */
+function trailGap(d: Dino, p: Point) {
+  let gap = 0;
+  let from: Point = d;
+  for (const q of d.chase!.trail) {
+    gap += dist(from, q);
+    from = q;
+  }
+  return gap + dist(from, p);
+}
+
+/**
+ * After your car, along the line you drove: on your tail at speed, closing right up if you
+ * dawdle and ramming you if you stop. Left far behind, it makes up the ground out of sight; in
+ * the lull it hangs back, out in the mist, and leaves you be.
+ */
 export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const r = predatorRules.chase;
   const c = d.chase!;
@@ -271,18 +294,31 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const p = town.players.find((p) => p.id === c.prey && !p.hidden);
   // Out of the car, it hunts you as usual.
   if (p && !p.vehicle) return endChase(herd, d, true);
-  if (!p || c.time > r.time) return endChase(herd, d);
+  if (!p) return endChase(herd, d);
   if (dist(c.trail[c.trail.length - 1] ?? d, p) >= r.crumb) c.trail.push({ x: p.x, z: p.z });
-  let gap = 0;
-  let from: Point = d;
-  for (const q of c.trail) {
-    gap += dist(from, q);
-    from = q;
+  let gap = trailGap(d, p);
+  if (!c.lull && gap > r.unseen) {
+    // Out of sight: along your line to `catchUp` behind.
+    let skip = gap - r.catchUp;
+    while (skip > 0 && c.trail.length) {
+      const to = c.trail[0];
+      const k = dist(d, to);
+      if (k <= skip) {
+        d.x = to.x;
+        d.z = to.z;
+        skip -= k;
+        c.trail.shift();
+      } else {
+        d.x += ((to.x - d.x) / k) * skip;
+        d.z += ((to.z - d.z) / k) * skip;
+        skip = 0;
+      }
+    }
+    gap = trailGap(d, p);
   }
-  gap += dist(from, p);
-  if (gap > r.lose) return endChase(herd, d);
   c.rest -= dt;
-  let speed = Math.max(r.min, Math.min(r.max, Math.abs(p.speed) + (gap - r.gap) * 0.5));
+  const keep = c.lull ? r.lull : r.gap;
+  let speed = Math.max(c.lull ? 0 : r.min, Math.min(r.max, Math.abs(p.speed) + (gap - keep) * 0.5));
   if (c.rest > r.recover - r.pause) speed = 0;
   let left = speed * dt;
   let ran = 0;
@@ -307,7 +343,7 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   d.y = herd.world.ground(d.x, d.z, d.y + 3).y;
   d.speed = ran / Math.max(dt, 1e-6);
   d.distance += ran;
-  if (c.rest <= 0 && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) {
+  if (!c.lull && c.rest <= 0 && Math.abs(p.speed) < r.stopped && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) {
     const dx = p.x - d.x,
       dz = p.z - d.z;
     const l = Math.hypot(dx, dz) || 1;
