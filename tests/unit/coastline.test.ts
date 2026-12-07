@@ -313,6 +313,30 @@ describe('a coast of drowned valleys', () => {
     for (let i = 0; i < island.length; i++) if (island[i]) expect(grid.heights[i]).toBeGreaterThan(9);
   });
 
+  it('rings the island with water: nothing dry but the island within 60 m of it, even along the ridge it stood on', () => {
+    // The knob stands at the end of a headland, so the ridge just under its height joins it inland.
+    const knob2 = (x: number, z: number) => 90 * Math.exp(-(((x - 6400) / 220) ** 2 + ((z - 1250) / 220) ** 2));
+    const grid = gridOf((x, z) => (z < 300 ? -20 : 20 + (z - 300) * 0.1 + ridges(x) + bowl(x, z) + knob2(x, z)));
+    const sea2 = Uint8Array.from(grid.heights, (h) => (h < 0 ? 1 : 0));
+    const { island, water } = riaWater(grid, grid.heights.slice(), { guide: guide(1), sea: sea2, island: { x: 6400, z: 1250, above: 210, sink: 200, reach: 600 } });
+    let kept = 0;
+    const near: string[] = [];
+    for (let i = 0; i < island.length; i++) {
+      if (!island[i]) continue;
+      kept++;
+      const c = i % grid.cols,
+        r = (i - c) / grid.cols;
+      for (let dr = -12; dr <= 12; dr++)
+        for (let dc = -12; dc <= 12; dc++) {
+          if (Math.hypot(dr, dc) * cell > 60) continue;
+          const o = (r + dr) * grid.cols + c + dc;
+          if (!island[o] && !water[o]) near.push(`${(c + dc) * cell}, ${(r + dr) * cell}`);
+        }
+    }
+    expect(kept).toBeGreaterThan(200);
+    expect(near.slice(0, 5)).toEqual([]);
+  });
+
   it('only adds water the open sea reaches, in clean shapes', () => {
     // Every new water point joins the sea through water.
     const seen = new Uint8Array(water.length);
@@ -404,7 +428,7 @@ describe('fjords carved from a mask of new water, beside the old sea', () => {
     for (let x = 4055; x < 5200; x += cell) expect(h2(x + cell, 1000) - h2(x, 1000), `${x}`).toBeLessThanOrEqual(cell * 1.4 + 1e-3);
   });
 
-  it('holds a kept road at its height, the ground falling away from its shoulders', () => {
+  it('holds a kept road at its height, the ground falling away green from its shoulders', () => {
     const grid2 = gridOf(g);
     const was2 = grid2.heights.slice();
     const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
@@ -414,13 +438,49 @@ describe('fjords carved from a mask of new water, beside the old sea', () => {
     carveFjords(grid2, coast2, { water, sea, cliff: 20, slope: 1, keep });
     const k2 = (x: number, z: number) => Math.round(z / cell) * grid2.cols + Math.round(x / cell);
     // Without it the slope would come down to about 107 m there; with it the road and its 8 m
-    // shoulders stand as they were, and the ground falls 1 in 1 beyond.
+    // shoulders stand as they were, and the ground falls 1 in 1 beyond, green.
     for (const x of [4145, 4150, 4155]) expect(grid2.heights[k2(x, 1000)], `${x}`).toBe(was2[k2(x, 1000)]);
     expect(grid2.heights[k2(4120, 1000)]).toBeCloseTo(was2[k2(4150, 1000)] - (30 - 8), 0);
+    expect(coast2.face[k2(4120, 1000)]).toBe(0);
     expect(grid2.heights[k2(4080, 1000)]).toBeLessThan(was2[k2(4080, 1000)]);
     // The water stays water; away from the road the slope is as before.
     expect(grid2.heights[k2(4000, 1000)]).toBeLessThan(-10);
     expect(grid2.heights[k2(3850, 1000)]).toBeLessThan(was2[k2(3850, 1000)] - 20);
+  });
+
+  it('under two kept roads at different heights, holds the ground under the higher of their faces: no step where one road gives way to the other', () => {
+    const grid2 = gridOf(g);
+    const k2 = (x: number, z: number) => Math.round(z / cell) * grid2.cols + Math.round(x / cell);
+    // A ridge 100 m high on the plateau, peaking at x = 4275; one road on the plateau at x = 4150,
+    // one up the ridge at x = 4300, 80 m higher; a gentle shore that would cut far into both.
+    for (let i = 0; i < grid2.heights.length; i++) {
+      const x = (i % grid2.cols) * cell;
+      if (grid2.heights[i] >= 150) grid2.heights[i] += Math.max(0, 100 - Math.abs(x - 4275) * 0.8);
+    }
+    const keep = new Uint8Array(n);
+    for (let z = 500; z <= 1400; z += cell) for (const x of [4150, 4300]) keep[k2(x, z)] = 1;
+    const was2 = grid2.heights.slice();
+    const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
+    carveFjords(grid2, coast2, { water, sea, cliff: 20, slope: 0.2, keep });
+    for (const x of [4150, 4300]) expect(grid2.heights[k2(x, 1000)], `${x}`).toBe(was2[k2(x, 1000)]);
+    for (let x = 4060; x < 4400; x += cell) {
+      const a = grid2.heights[k2(x, 1000)],
+        b = grid2.heights[k2(x + cell, 1000)];
+      expect(Math.abs(b - a), `${x}`).toBeLessThanOrEqual(cell + 1e-3);
+    }
+  });
+
+  it('gives each stretch of shore one cliff height, not one per point: no jagged steps along it', () => {
+    const grid2 = gridOf(g);
+    const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
+    // Cliff heights jumping from 3 m to 45 m from one point to the next, as a rough TPI might.
+    const noisy = new Float32Array(n);
+    for (let i = 0; i < n; i++) noisy[i] = (i * 7919) % 13 < 6 ? 3 : 45;
+    carveFjords(grid2, coast2, { water, sea, cliff: noisy, slope: 1, beach: { below: 10, perMeter: 4 } });
+    const h2 = (x: number, z: number) => grid2.heights[Math.round(z / cell) * grid2.cols + Math.round(x / cell)];
+    // Along the water strip's east shore, 10, 20 and 40 m out, the ground changes smoothly.
+    for (const out of [10, 20, 40])
+      for (let z = 600; z < 1300; z += cell) expect(Math.abs(h2(4050 + out, z + cell) - h2(4050 + out, z)), `${out} m out at ${z}`).toBeLessThan(2.5);
   });
 
   it("gives lakes' and channels' water the same shore", () => {

@@ -519,6 +519,44 @@ describe('the real Mill Valley map', () => {
     }
   });
 
+  it('has no sheer steps on dry ground in the north: nothing steeper than the shores\' faces', () => {
+    // The shore's rock faces rise 7 m from one 5 m grid point to the next, the old made-up
+    // coast's 11 m; the island against the shore, or the ground under two roads at different
+    // heights, made steps of 50–70 m.
+    const t = world.terrain;
+    const steps: string[] = [];
+    const c0 = Math.round((-14000 - t.minX) / t.cell),
+      c1 = Math.round((-1500 - t.minX) / t.cell),
+      r0 = Math.round((-9400 - t.minZ) / t.cell),
+      r1 = Math.round((-2500 - t.minZ) / t.cell);
+    for (let r = r0; r < r1; r++)
+      for (let c = c0; c < c1; c++) {
+        const i = r * t.cols + c;
+        const h = t.height(i);
+        if (h < 1) continue;
+        // Except where Sky Oaks Road, held at 222 m, crosses the drowned channel between Bon
+        // Tempe and Lagunitas: its banks stand over the water until a bridge spans it.
+        if (Math.hypot(t.minX + c * t.cell + 4570, t.minZ + r * t.cell + 5490) < 120) continue;
+        for (const o of [i + 1, i + t.cols]) {
+          const g = t.height(o);
+          if (g >= 1 && Math.abs(g - h) > 20) steps.push(`${Math.round(t.minX + c * t.cell)}, ${Math.round(t.minZ + r * t.cell)}: ${h.toFixed(0)} to ${g.toFixed(0)}`);
+        }
+      }
+    expect(steps.slice(0, 10)).toEqual([]);
+  });
+
+  it('rings Bald Hill with water: no dry ground within 60 m of the island that isn\'t the island', () => {
+    // Its south end ran on along a ridge just under 170 m; without the moat the island stood
+    // 5 m high against the mainland's cut shore, 60 m up, a sheer slot between them.
+    const t = world.terrain;
+    const at = (x: number, z: number) => t.heightAt(x, z);
+    for (let z = -5960; z <= -5780; z += 5) {
+      const row: number[] = [];
+      for (let x = -2820; x <= -2620; x += 5) row.push(at(x, z));
+      for (let i = 1; i < row.length; i++) if (row[i] >= 1 && row[i - 1] >= 1) expect(Math.abs(row[i] - row[i - 1]), `${-2820 + i * 5}, ${z}`).toBeLessThan(20);
+    }
+  });
+
   it('keeps the roads over the new shores as gentle as they were: they hold their height', () => {
     const t = world.terrain;
     // Every 20 m stretch on dry ground, steeper than `limit`.
@@ -936,16 +974,17 @@ describe('the real Mill Valley map', () => {
     expect(forest.trunks(tree.x, tree.z, 0).length).toBeGreaterThan(0);
   }, 120_000);
 
-  it('parks a car within 40 m of every fast-travel place, at a marina a boat, and at the lookouts a hang glider', () => {
+  it('parks a car within 40 m of every fast-travel place, at a marina a boat, at the lookouts a hang glider, and on Hawk Hill a helicopter', () => {
     const layout = millValleyLayout(world);
     const marinas = new Set((layout.marinas ?? []).map((m) => m.name));
     for (const { name, place } of layout.places) {
       const cars = layout.vehicles.filter((v) => {
         const spec = specs[v.model];
         if (name === 'Mt. Tam Peak' || name === "Mayor's Lookout") return v.model === 'glider';
+        if (name === 'Hawk Hill') return v.model === 'md500' && Math.hypot(v.x - place.x, v.z - place.z) < 60;
         return marinas.has(name) ? spec.kind === 'boat' : spec.kind === 'car' && !spec.bike;
       });
-      const near = cars.filter((c) => Math.hypot(c.x - place.x, c.z - place.z) < 40);
+      const near = cars.filter((c) => name === 'Hawk Hill' || Math.hypot(c.x - place.x, c.z - place.z) < 40);
       expect(near.length, name).toBeGreaterThan(0);
     }
     // The RS Wagon waits downtown, a short walk from the start.

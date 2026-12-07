@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
-import { specs } from '../../src/gameplay/vehicles';
 import { loadStartPlace, saveStartPlace } from '../../src/gameplay/start-place';
 import { readTerrain } from './map-files';
 
@@ -47,7 +46,7 @@ describe('Hawk Hill', () => {
     z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
   });
 
-  it('is a fast-travel place on the dry summit north of Joyce Way, facing downtown, with a car near', () => {
+  it('is a fast-travel place on the dry summit north of Joyce Way, facing downtown, with an MD 500 near', () => {
     const hill = layout.places.find((p) => p.name === 'Hawk Hill')!.place;
     expect(hill).toBeTruthy();
     const top = project(37.88359183428171, -122.53014940189036);
@@ -59,7 +58,8 @@ describe('Hawk Hill', () => {
     const fx = -Math.sin(hill.yaw),
       fz = -Math.cos(hill.yaw);
     expect((fx * -hill.x + fz * -hill.z) / Math.hypot(hill.x, hill.z)).toBeGreaterThan(0.9);
-    const cars = layout.vehicles.filter((v) => specs[v.model].kind === 'car' && !(specs[v.model] as { bike?: string }).bike);
-    expect(cars.some((c) => Math.hypot(c.x - hill.x, c.z - hill.z) < 40)).toBe(true);
+    // The summit is rounded: the nearest level ground for its rotor is a short walk down.
+    expect(layout.vehicles.some((v) => v.model === 'md500' && Math.hypot(v.x - hill.x, v.z - hill.z) < 60)).toBe(true);
+    expect(layout.vehicles.some((v) => v.id === 'hawk-hill-car')).toBe(false);
   });
 });

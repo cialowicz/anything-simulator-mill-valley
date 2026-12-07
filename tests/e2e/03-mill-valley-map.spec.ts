@@ -18,6 +18,11 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     ['Tiburon', /^Tiburon · /],
     ['Mill Valley Police Station', /· \d/],
     ['Mesozoic Mountain Landing', /^(Mesozoic Mountain|Perimeter Road) · /i],
+    ['Larkspur', /· \d/],
+    ['Redwood High School', /· \d/],
+    ['Corte Madera Town Park', /· \d/],
+    ['College of Marin', /· \d/],
+    ['Meadow Club', /· \d/],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');

@@ -355,7 +355,7 @@ describe('at the airfields', () => {
     // those around town (specs/05-flight.md#aircraft-around-town).
     const civilian = mv.airfields.filter((f) => !f.military);
     const around = townAircraft.flatMap((t) => t.aircraft).filter(([, model]) => model === 'md500').length;
-    expect(around).toBe(4);
+    expect(around).toBe(6);
     expect(helis).toHaveLength(civilian.length + 1 + around);
     civilian.forEach((field) => {
       const h = helis.find((v) => pointInRing(field.apron, v.x, v.z));

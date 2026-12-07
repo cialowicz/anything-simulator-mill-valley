@@ -43,6 +43,11 @@ const added = [
   'Mill Valley Police Station',
   'Mesozoic Mountain Landing',
   'Fort Baker',
+  'Larkspur',
+  'Redwood High School',
+  'Corte Madera Town Park',
+  'College of Marin',
+  'Meadow Club',
 ];
 
 describe('fast-travel destinations', () => {
@@ -65,6 +70,24 @@ describe('fast-travel destinations', () => {
     expect(dist(place('Mill Valley Police Station'), policeStation(world)!.door)).toBeLessThan(40);
     expect(dist(place('Fort Baker'), at(37.837055, -122.479662))).toBeLessThan(300);
     expect(layout.vehicles.some((v) => v.model === 'apache' && dist(v, place('Fort Baker')) < 120)).toBe(true);
+  });
+
+  it('has Larkspur, Redwood High, Corte Madera Town Park, College of Marin and the Meadow Club, each where it is', () => {
+    const at = (lat: number, lon: number) => ({
+      x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+      z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
+    });
+    // Downtown Larkspur, by the street on Magnolia Avenue.
+    const larkspur = place('Larkspur');
+    expect(dist(larkspur, at(37.93459, -122.53519))).toBeLessThan(150);
+    expect(world.edges.some((e) => e.name === 'Magnolia Avenue' && e.points.some((p) => dist(p, larkspur) < 60))).toBe(true);
+    expect(dist(place('Redwood High School'), poi('Redwood High School'))).toBeLessThan(250);
+    expect(dist(place('Corte Madera Town Park'), at(37.92698, -122.52454))).toBeLessThan(200);
+    expect(dist(place('College of Marin'), at(37.9515, -122.5488))).toBeLessThan(250);
+    expect(dist(place('Meadow Club'), at(37.9712, -122.613))).toBeLessThan(250);
+    // Redwood High's MD 500 and the park's gyrocopter are a short walk away.
+    expect(layout.vehicles.some((v) => v.model === 'md500' && dist(v, place('Redwood High School')) < 250)).toBe(true);
+    expect(layout.vehicles.some((v) => v.model === 'gyro' && dist(v, place('Corte Madera Town Park')) < 250)).toBe(true);
   });
 
   it('arrives on clear, dry ground, clear of the parked vehicles', () => {
@@ -106,7 +129,20 @@ describe('fast-travel destinations', () => {
   it('gives every place a group of its own: none is left over around Marin', () => {
     const groups = groupPlaces(layout.places, (layout.marinas ?? []).map((m) => m.name));
     const around = groups.find((g) => g.group === 'Around Marin')!;
-    expect(around.places.map((p) => p.name)).toEqual(['Sausalito', 'Tiburon', 'Bolinas', 'Stinson Beach', 'Muir Beach', 'Mt. Tam Peak', 'Mesozoic Mountain Landing']);
+    expect(around.places.map((p) => p.name)).toEqual([
+      'Sausalito',
+      'Tiburon',
+      'Larkspur',
+      'Corte Madera Town Park',
+      'Redwood High School',
+      'College of Marin',
+      'Bolinas',
+      'Stinson Beach',
+      'Muir Beach',
+      'Mt. Tam Peak',
+      'Meadow Club',
+      'Mesozoic Mountain Landing',
+    ]);
     expect(new Set(layout.places.map((p) => p.name)).size).toBe(layout.places.length);
   });
 
