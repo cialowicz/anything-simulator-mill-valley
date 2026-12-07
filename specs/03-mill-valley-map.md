@@ -112,6 +112,15 @@ The drowned coast leaves some places a road should reach, and some roads ending 
 - **Kentfield's shore** bends gently out and back, by about 110 m every half-kilometer or so, rather than running as straight as the line: the made-up line bends there, seaward only, so no house or street drowns.
 - **The lighthouse's pad.** Duxbury Point Light's pad is level, 24 m round, on the bluff above the point at (-16625, -2440), at the mean height of the ground there, and blends into the ground over the next 15 m. It's grass, with no trees. The map records it for the lighthouse.
 
+### Duxbury Point Light
+
+A made-up lighthouse on the made-up bluff at the map's north-west tip (`src/world/lighthouse.ts`), on its pad above the point.
+
+- **The tower** stands on the pad's seaward side, 8 m in from the middle, toward the lowest ground round it (the sea). It's a white round tower 16 m high, 3.2 m across at its foot and 2.4 m at its top, on a low gray plinth. At the top a black iron gallery runs round a glass lantern room under a red conical roof with a vent ball. It's solid: you walk round it, and a car stops against it.
+- **The keeper's cottage** stands on the pad's landward side, 10 m from the middle and turned 50° off the line from the tower, off Lighthouse Road: white clapboard, 9 m by 6 m, one story with a red gabled roof and a chimney, facing the tower. It's solid too.
+- **The light.** From dusk to dawn, while the street lights are on, the lantern glows warm white and two beams sweep round, one turn every 10 s, 300 m out over the sea. By day the lantern is clear glass.
+- **Below it** a small wooden dock runs out from the beach south-west of the point, with a bowrider and a jet ski moored at it ([watercraft](40-watercraft.md#where-they-are)). A car waits by the cottage, and **Duxbury Point Light** is a fast-travel place ([navigation](13-navigation.md#places)), arriving on the pad facing the tower.
+
 ### The Golden Gate and the Waldo cut
 
 - **No Golden Gate Bridge.** It would run off the map's south edge and end in mid-air, so the build leaves it out. Any bridge that leaves the map goes the same way, with every deck piece joined to it: the Golden Gate Bridge, its sidewalks and approach viaduct, and the Richmond–San Rafael Bridge. Its towers go with it: no building (towers are mapped as buildings) and no tree (the LiDAR scan sees a tower as a tall tree) stands within 40 m of a removed deck.

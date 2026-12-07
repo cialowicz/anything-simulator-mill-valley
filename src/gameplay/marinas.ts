@@ -35,6 +35,11 @@ export const marinas: Marina[] = [
   { name: 'Bolinas Lagoon', anchor: at(37.9093, -122.6865), boats: ['runabout', 'jetski'] },
   // Mesozoic Mountain's, on Angel Island (specs/45-mesozoic-mountain.md#the-landing).
   { name: 'Ayala Cove Marina', anchor: at(37.86804, -122.43461), boats: ['speedboat', 'runabout', 'jetski'], place: false },
+  // Made up, on the made-up coast (specs/40-watercraft.md#where-they-are): at the head of Phoenix
+  // Inlet under the Meadow Club's peninsula, with the second seaplane base, and below Duxbury
+  // Point Light, which is that dock's fast-travel place.
+  { name: 'Deer Park Landing', anchor: { x: -4680, z: -7330 }, boats: ['sloop', 'speedboat', 'runabout', 'jetski'] },
+  { name: 'Duxbury Point', anchor: { x: -16880, z: -2290 }, boats: ['runabout', 'jetski'], place: false },
 ];
 
 export const marinaRules = {

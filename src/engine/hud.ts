@@ -35,6 +35,7 @@ import { gunOf } from '../gameplay/vehicles';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
 import { windDial, windNote } from '../gameplay/sailing-wind';
+import { nearestBase } from '../gameplay/seaplane-base';
 
 
 const compass = (dx: number, dz: number) =>
@@ -434,7 +435,7 @@ export function createHud(
       if (entry.complete) objective = 'Landing complete';
       if (plane.crashed) objective = plane.crashReason + ' · Press Delete';
       const p = game.active;
-      const base = game.layout.seaplaneBase;
+      const base = nearestBase(game.layout.seaplaneBases ?? (game.layout.seaplaneBase ? [game.layout.seaplaneBase] : []), p.x, p.z);
       if (floats && base) target = { x: base.x, z: base.z, label: 'Seaplane base' };
       else if (heli || plane.spec.feet) target = null;
       else {

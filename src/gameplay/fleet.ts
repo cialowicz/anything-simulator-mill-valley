@@ -2,7 +2,7 @@
 import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
-import { mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
+import { deerParkSeaplane, mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
 import { anchorages, marinaDock, marinas } from './marinas';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
@@ -47,6 +47,8 @@ export interface Layout {
   places: { name: string; place: Place }[];
   /** The seaplane base's dock, where floatplanes head home to. */
   seaplaneBase?: { x: number; z: number };
+  /** Every seaplane base's dock, the main one first: a floatplane heads to the nearer. */
+  seaplaneBases?: { x: number; z: number }[];
   /** The marinas with docks, for boats to head to ([watercraft](../../specs/40-watercraft.md)). */
   marinas?: { name: string; x: number; z: number }[];
   /** The jet pack racks around town, Richardson Bay Airfield's (Swift's) first ([flight challenges](../../specs/43-flight-challenges.md#the-jet-pack)). */
@@ -444,13 +446,16 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       }
     return null;
   });
+  // The second base, at Deer Park Landing on Phoenix Inlet: no road reaches the water there.
+  const deerPark = seaplaneBase(world, deerParkSeaplane);
   // The marinas: a dock at each, its boats moored along it (specs/40-watercraft.md#where-they-are).
   const harbors = marinas.flatMap((m) => {
     const dock = marinaDock(world, m);
     return dock ? [dock] : [];
   });
-  world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock)];
+  world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock), ...(deerPark ? [deerPark.dock, ...deerPark.fingers] : [])];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
+  if (deerPark) vehicles.push({ id: 'deer-park-beaver', model: 'beaver', ...deerPark.spots.beaver }, { id: 'deer-park-cub', model: 'cub', ...deerPark.spots.cub });
   harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
   // Sailboats at anchor out in the bay, clear of the docks.
   anchorages(world, world.docks, world.airfield.centerline).forEach((a, i) => vehicles.push({ id: `anchored-${i}`, model: 'sloop', ...a }));
@@ -616,6 +621,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
+    seaplaneBases: [...(sea ? [sea.dock.b] : []), ...(deerPark ? [deerPark.dock.b] : [])],
     ...(racks.length ? { jetpackRacks: racks } : {}),
     marinas: harbors.map((h) => ({ name: h.name, x: h.dock.b.x, z: h.dock.b.z })),
   };

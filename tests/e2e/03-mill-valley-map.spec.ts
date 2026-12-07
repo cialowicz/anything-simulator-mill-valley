@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, jumpTo, startPlaying, state } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -299,4 +299,40 @@ test('the map is an island: swim off each coast and the panel names the water', 
     return top;
   });
   expect(shallowest).toBeLessThanOrEqual(-10);
+});
+
+test('Duxbury Point Light: arrive on its pad facing the tower, walk up to it, and its lamp is lit at night', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Duxbury Point Light');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 400);
+  type Sim = { world: import('../../src/world/map').MillValley; app: import('playcanvas').AppBase; clock: { follow: (h: number, t: string) => void } };
+  // 10 pm: the lamp is lit.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(22, 'cycle'));
+  await advanceTime(page, 300);
+  const at = await page.evaluate(() => {
+    const { world, app } = (window as unknown as { simulator: Sim }).simulator;
+    const light = world.lighthouse!;
+    const lamp = app.root.findByName('Lighthouse light');
+    return { light, lit: Boolean(lamp?.enabled) };
+  });
+  const s = await state(page);
+  expect(s.mode).toBe('foot');
+  expect(Math.hypot(s.x - at.light.x, s.z - at.light.z)).toBeLessThan(at.light.radius);
+  expect(at.lit).toBe(true);
+  // Straight ahead is the tower: walking at it, you stop at its wall, never inside it.
+  const before = await state(page);
+  await driveFor(page, ['w'], 6000);
+  const after = await state(page);
+  const moved = Math.hypot(after.x - before.x, after.z - before.z);
+  expect(moved).toBeGreaterThan(2);
+  const tower = await page.evaluate(() => {
+    const sim = (window as unknown as { simulator: { world: import('../../src/world/map').MillValley } }).simulator;
+    return sim.world.solid(sim.world.lighthouse!.x, sim.world.lighthouse!.z, 30, sim.world.lighthouse!.y, sim.world.lighthouse!.y + 2) !== null;
+  });
+  expect(tower).toBe(true);
+  expect(after.y).toBeGreaterThan(at.light.y - 1);
 });

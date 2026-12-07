@@ -117,6 +117,18 @@ describe('the marinas on the map', () => {
     for (const { dock } of found) if (dock) expect(world.docks.some((d) => d.a.x === dock.dock.a.x && d.b.z === dock.dock.b.z)).toBe(true);
   });
 
+  it('builds Deer Park Landing on Phoenix Inlet and a dock below Duxbury Point Light, whose place is the lighthouse', () => {
+    const deer = found.find((f) => f.marina.name === 'Deer Park Landing')!.dock!;
+    expect(deer).toBeTruthy();
+    expect(deer.spots.map((s) => s.model).sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat']);
+    // Under the peninsula, where Bolinas–Fairfax Road meets Sky Oaks Road, about 150 m up.
+    expect(Math.hypot(deer.dock.b.x + 5001, deer.dock.b.z + 7384)).toBeLessThan(800);
+    const dux = found.find((f) => f.marina.name === 'Duxbury Point')!.dock!;
+    expect(dux).toBeTruthy();
+    expect(Math.hypot(dux.dock.b.x - world.lighthouse!.x, dux.dock.b.z - world.lighthouse!.z)).toBeLessThan(500);
+    expect(layout.places.map((p) => p.name)).not.toContain('Duxbury Point');
+  });
+
   it('lists each marina with a dock as a fast-travel place, but Ayala Cove', () => {
     const names = layout.places.map((p) => p.name);
     for (const { marina, dock } of found) if (dock && marina.place !== false) expect(names).toContain(marina.name);
