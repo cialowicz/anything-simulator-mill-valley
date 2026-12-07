@@ -67,7 +67,9 @@ describe('the loading bar', () => {
   const parts = () => {
     const bar = { hidden: false, attrs: {} as Record<string, string>, setAttribute(k: string, v: string) { this.attrs[k] = v; }, style: { width: '' } };
     const status = { textContent: '' };
-    return { bar, status, loading: new LoadingBar(bar, bar.style, status) };
+    // The card holding the bar and the line, in the middle of the screen while it's waited on.
+    const card = { centered: true, classList: { toggle: (name: string, on?: boolean) => (card.centered = name === 'centered' ? on! : card.centered) } };
+    return { bar, status, card, loading: new LoadingBar(bar, bar.style, status, card) };
   };
 
   it('fills to three quarters as the map downloads, saying how much', () => {
@@ -111,6 +113,34 @@ describe('the loading bar', () => {
     expect(status.textContent).toBe('Waking up the townspeople…');
     loading.done();
     expect(bar.hidden).toBe(true);
+  });
+
+  it('leaves the middle of the screen once ready, and stays there if loading failed', () => {
+    const ready = parts();
+    expect(ready.card.centered).toBe(true);
+    ready.loading.done();
+    expect(ready.card.centered).toBe(false);
+    const failed = parts();
+    failed.loading.fail();
+    expect(failed.card.centered).toBe(true);
+  });
+
+  // specs/41-menus.md#loading: every wait shows the same card, fast travel's too.
+  it('comes back for another wait, empty, and fills by its progress until done', () => {
+    const { bar, status, card, loading } = parts();
+    loading.done();
+    loading.again('Building the town…');
+    expect(card.centered).toBe(true);
+    expect(bar.hidden).toBe(false);
+    expect(status.textContent).toBe('Building the town…');
+    expect(bar.style.width).toBe('0%');
+    loading.progress(0.4);
+    expect(bar.attrs['aria-valuenow']).toBe('40');
+    loading.progress(0.3);
+    expect(bar.attrs['aria-valuenow']).toBe('40');
+    loading.done();
+    expect(bar.hidden).toBe(true);
+    expect(card.centered).toBe(false);
   });
 });
 

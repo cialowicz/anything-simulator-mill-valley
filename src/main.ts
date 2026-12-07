@@ -17,7 +17,7 @@ reportCrashes(window, document, reload);
 bindFullScreenMenu();
 // Before anything loads a save: old keys moved into place (specs/41-menus.md#your-save).
 bindSaveMenu(reload);
-const loading = new LoadingBar(bar, bar.querySelector('span')!.style, status);
+const loading = new LoadingBar(bar, bar.querySelector('span')!.style, status, document.getElementById('loading-card')!);
 void showStartupStatus(status, async () => {
   await startGame(canvas, (text) => (status.textContent = text), loading);
   loading.done();

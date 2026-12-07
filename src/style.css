@@ -229,8 +229,36 @@ dl.controls dd {
   margin-top: 0.55rem;
 }
 /* Paused, the game has long since loaded: no "Ready to play" over the pause menu. */
-#menu.paused #startup-status:not(.building) {
+#menu.paused #loading-card:not(.centered) {
   display: none;
+}
+/* The loading card while it's waited on (loading, fast travel): in the middle of the screen, over
+   the menu, the bar full width above the line (specs/41-menus.md#loading). */
+#loading-card.centered {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  width: min(380px, calc(100vw - 48px));
+  padding: 1.1rem 1.4rem 0.9rem;
+  border-radius: 14px;
+  background: #13211eeb;
+  box-shadow: 0 10px 40px #0006;
+  text-align: center;
+}
+#loading-card.centered #loading {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+}
+#loading-card.centered #startup-status {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+  color: #f3ead2;
+}
+#loading-card.centered #startup-status + button {
+  margin: 0.8rem 0 0.2rem;
 }
 /* The button that started a trip, while the town is built there (specs/13-navigation.md#jumping):
    a bar fills along its foot over a faint track the width of the button. */

@@ -6,7 +6,7 @@ test.use({ deviceScaleFactor: 0.5 });
 test('the loading bar fills as the map downloads and the town is built, then gives way to Play', async ({ page }) => {
   // Everything the bar and the status line say, as they say it.
   await page.addInitScript(() => {
-    const seen: { value: number[]; text: string[]; placed?: { aboveTitle: boolean; onScreen: boolean } } = { value: [], text: [] };
+    const seen: { value: number[]; text: string[]; placed?: { centered: boolean; onScreen: boolean } } = { value: [], text: [] };
     (window as unknown as { loadingSeen: typeof seen }).loadingSeen = seen;
     const watch = () => {
       const bar = document.getElementById('loading'),
@@ -16,10 +16,11 @@ test('the loading bar fills as the map downloads and the town is built, then giv
         return;
       }
       new MutationObserver(() => {
-        // Where the bar is while it fills: at the top, over the title, without scrolling.
+        // Where the bar is while it fills: in the middle of the screen, without scrolling.
         if (!seen.placed) {
           const box = bar.getBoundingClientRect();
-          seen.placed = { aboveTitle: box.bottom <= document.querySelector('#menu h1')!.getBoundingClientRect().top, onScreen: box.top >= 0 && box.bottom <= innerHeight };
+          const mid = (box.left + box.right) / 2;
+          seen.placed = { centered: Math.abs(mid - innerWidth / 2) < 4 && box.top < innerHeight / 2 && box.bottom > innerHeight / 2 - 60, onScreen: box.top >= 0 && box.bottom <= innerHeight };
         }
         seen.value.push(Number(bar.getAttribute('aria-valuenow')));
         seen.text.push(status.textContent ?? '');
@@ -32,8 +33,11 @@ test('the loading bar fills as the map downloads and the town is built, then giv
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByRole('status')).toHaveText('Ready to play');
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
-  const seen = await page.evaluate(() => (window as unknown as { loadingSeen: { value: number[]; text: string[]; placed?: { aboveTitle: boolean; onScreen: boolean } } }).loadingSeen);
-  expect(seen.placed).toEqual({ aboveTitle: true, onScreen: true });
+  const seen = await page.evaluate(() => (window as unknown as { loadingSeen: { value: number[]; text: string[]; placed?: { centered: boolean; onScreen: boolean } } }).loadingSeen);
+  expect(seen.placed).toEqual({ centered: true, onScreen: true });
+  // Then it's out of the middle, the line saying so at the top of the menu, above the title.
+  const line = await page.getByRole('status').boundingBox();
+  expect(line!.y + line!.height).toBeLessThanOrEqual((await page.locator('#menu h1').boundingBox())!.y);
   // It only ever moves forward, passes through the download's share and ends full.
   for (let i = 1; i < seen.value.length; i++) expect(seen.value[i]).toBeGreaterThanOrEqual(seen.value[i - 1]);
   expect(seen.value.some((v) => v > 10 && v < 75)).toBe(true);

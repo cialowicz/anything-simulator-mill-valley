@@ -74,8 +74,10 @@ const stageText: Record<Exclude<keyof typeof loadingShares, 'download'>, string>
 };
 
 /**
- * The bar at the top of the menu while the game loads: three quarters for the map's download (by
- * bytes, when the server says how many), then a step for each stage of building the town.
+ * The bar in the middle of the screen while the game loads: three quarters for the map's download
+ * (by bytes, when the server says how many), then a step for each stage of building the town. Its
+ * card (bar and line) leaves the middle once the game is ready, and comes back for every wait
+ * after, such as fast travel's (specs/41-menus.md#loading).
  */
 export class LoadingBar {
   private shown = 0;
@@ -85,6 +87,7 @@ export class LoadingBar {
     private readonly bar: { hidden: boolean | string; setAttribute(name: string, value: string): void },
     private readonly fill: { width: string },
     private readonly status: Pick<HTMLElement, 'textContent'>,
+    private readonly card?: { classList: { toggle(name: string, on?: boolean): boolean } },
   ) {}
 
   private set(fraction: number) {
@@ -112,6 +115,22 @@ export class LoadingBar {
   done() {
     this.set(1);
     this.bar.hidden = true;
+    this.card?.classList.toggle('centered', false);
+  }
+
+  /** Back in the middle of the screen, empty, for another wait: `text` says what for. */
+  again(text: string) {
+    this.shown = 0;
+    this.failed = false;
+    this.bar.hidden = false;
+    this.card?.classList.toggle('centered', true);
+    this.status.textContent = text;
+    this.set(0);
+  }
+
+  /** The wait is `fraction` done (it never goes back). */
+  progress(fraction: number) {
+    if (!this.failed) this.set(fraction);
   }
 
   /** Loading gave up: the bar goes, and anything still arriving says nothing more. */

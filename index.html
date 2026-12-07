@@ -72,9 +72,11 @@
       </form>
       <section id="menu" aria-label="Game menu">
         <div class="menu-content">
-          <!-- Loading, at the top so it shows without scrolling (specs/41-menus.md#loading). -->
-          <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
-          <p id="startup-status" role="status">Starting PlayCanvas…</p>
+          <!-- Loading: in the middle of the screen while it's waited on, then just the line, at the top (specs/41-menus.md#loading). -->
+          <div id="loading-card" class="centered">
+            <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+            <p id="startup-status" role="status">Starting PlayCanvas…</p>
+          </div>
           <div class="eyebrow">
             <span class="disc"></span> <span id="menu-mode">Free roam</span>
           </div>
