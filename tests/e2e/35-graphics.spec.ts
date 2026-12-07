@@ -491,7 +491,8 @@ test('fast travel builds the town where you go in steps, with Resume held until 
     const card = document.getElementById('loading-card')!,
       bar = document.getElementById('loading')!;
     const middle = () => (card.classList.contains('centered') && getComputedStyle(bar).display !== 'none' ? ' · in the middle' : '');
-    const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${getComputedStyle(status).display === 'none' ? '' : status.textContent}${middle()}`.trim());
+    // The line as shown: hidden along with its card, paused, once it's out of the middle.
+    const note = () => seen.push(`${play.disabled ? 'held' : 'free'} ${status.getClientRects().length ? status.textContent : ''}${middle()}`.trim());
     new MutationObserver(note).observe(play, { attributes: true, attributeFilter: ['disabled'] });
     // The place's button: busy, with its bar's fill, each time either changes.
     const fills: string[] = [];
