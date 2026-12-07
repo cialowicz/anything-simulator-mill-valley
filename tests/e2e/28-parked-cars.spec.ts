@@ -19,11 +19,13 @@ test('parked cars line the streets near the start; walk up to one, get in and dr
   });
   expect(drawn.spots).toBeGreaterThan(1000);
   expect(drawn.meshes).toBeGreaterThan(0);
-  // The nearest parked car to the start: walk over to it.
+  // The nearest street-parked car to the start: walk over to it.
   const target = await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const s = game.layout.start;
-    const c = game.parked.slice().sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
+    const c = game.parked
+      .filter((p) => p.where === 'curb')
+      .sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
     game.travel({ x: c.x + Math.cos(c.yaw) * 4, z: c.z - Math.sin(c.yaw) * 4, yaw: c.yaw });
     return c.id;
   });
@@ -66,7 +68,7 @@ test('a parked car 100 m off, shot with the rifle, becomes a real vehicle and ta
       const at = { x: c.x - fx * 100, z: c.z - fz * 100 };
       const y = world.ground(at.x, at.z, 1e4).y;
       const cy = world.ground(c.x, c.z, -1e4).y;
-      const eye = { x: at.x, y: y + 1.5, z: at.z };
+      const eye = { x: at.x, y: y + 1.55, z: at.z };
       const to = { x: c.x - eye.x, y: cy + 0.7 - eye.y, z: c.z - eye.z };
       const d = Math.hypot(to.x, to.y, to.z);
       const dir = { x: to.x / d, y: to.y / d, z: to.z / d };
@@ -79,6 +81,8 @@ test('a parked car 100 m off, shot with the rifle, becomes a real vehicle and ta
   await page.evaluate((s) => (window as unknown as { simulator: Sim }).simulator.game.travel({ x: s.x, z: s.z, yaw: s.yaw }), stand!);
   await advanceTime(page, 800);
   await page.keyboard.press('4');
+  // First person aims straight from the eyes (no over-the-shoulder offset), matching the ray above.
+  await page.keyboard.press('v');
   await advanceTime(page, 300);
   await expect(page.locator('#ammo')).toContainText('Rifle');
   await page.evaluate((s) => {
