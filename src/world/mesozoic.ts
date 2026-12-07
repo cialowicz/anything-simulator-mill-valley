@@ -33,8 +33,17 @@ export const storySpots = {
   radio: { x: 10302, z: 4998 },
   /** The Apache's level spot above Point Blunt. */
   apache: { x: 11116, z: 5604 },
-  /** The fallen tree across Perimeter Road, turned to lie across it. */
-  tree: { x: 10517, z: 3993, yaw: -0.6 },
+  /**
+   * The fallen tree across Perimeter Road on the way from Fort McDowell back to the landing
+   * (specs/45-mesozoic-mountain.md#the-storm): its root plate down the slope on the seaward
+   * side, its crown short of the bank, leaving a gap a car squeezes through.
+   */
+  tree: { x: 10554.6, z: 4063.9, yaw: 2.3189 },
+  /** The raptors' kill beside the walk from the generator to the fuel can (specs/45-mesozoic-mountain.md#at-the-generator). */
+  deer: [
+    { kind: 'doe', x: 11221.3, z: 4966.1, yaw: 0.7 },
+    { kind: 'buck', x: 11186.1, z: 4986.1, yaw: 2.4 },
+  ] as const,
 };
 
 /** Which way the ranger post's map faces, and how far in front of it to stand, m. */

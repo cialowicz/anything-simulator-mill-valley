@@ -374,23 +374,47 @@ export class Dinosaurs implements Herd {
 
   /**
    * The T. rex comes after `prey`'s car along `trail`, the line they drove, from a way back on
-   * it. False if it's asleep.
+   * it, or from `side` m off to the side there (whichever side is higher), running onto it.
+   * False if it's asleep.
    */
-  chase(prey: string, trail: Point[]) {
+  chase(prey: string, trail: Point[], side = 0) {
     const d = this.dinos.find((q) => q.species === 'rex' && q.state !== 'asleep');
     if (!d || !trail.length) return false;
     let i = trail.length - 1,
       back = 0;
-    while (i > 0 && back < predatorRules.chase.behind) back += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i--].z);
-    const at = trail[i],
-      next = trail[Math.min(trail.length - 1, i + 1)];
+    for (; i > 0 && back < predatorRules.chase.behind; i--) back += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z);
+    let at = trail[i];
+    const next = trail[Math.min(trail.length - 1, i + 1)];
+    if (side) {
+      const l = Math.hypot(next.x - at.x, next.z - at.z) || 1;
+      const [a, b] = [1, -1].map((s) => ({ x: at.x - ((next.z - at.z) / l) * side * s, z: at.z + ((next.x - at.x) / l) * side * s }));
+      at = this.world.ground(a.x, a.z, 1e4).y >= this.world.ground(b.x, b.z, 1e4).y ? a : b;
+    }
     if (d.holding) d.holding = null;
     Object.assign(d, { x: at.x, z: at.z, y: this.world.ground(at.x, at.z, 1e4).y, yaw: yawTo(next.x - at.x, next.z - at.z), lured: null, calm: 0 });
     this.enter(d, 'hunt', 1e6);
     d.prey = prey;
-    d.chase = { prey, trail: trail.slice(i + 1).map((q) => ({ x: q.x, z: q.z })), time: 0, rest: 0 };
+    d.chase = { prey, trail: trail.slice(i + 1).map((q) => ({ x: q.x, z: q.z })), time: 0, rest: 0, lull: false };
     this.call(d, 'roar');
     return true;
+  }
+
+  /** The chasing T. rex stops short with a roar and hangs far back: the lull. False if none is chasing. */
+  hangBack() {
+    const d = this.dinos.find((q) => q.chase);
+    if (!d) return false;
+    if (!d.chase!.lull) this.call(d, 'roar');
+    d.chase!.lull = true;
+    return true;
+  }
+
+  /** At the lit landing the chasing T. rex roars and turns back for its paddock. */
+  turnBack() {
+    for (const d of this.dinos)
+      if (d.chase) {
+        this.call(d, 'roar');
+        endChase(this, d);
+      }
   }
 
   /** Whose car the T. rex is after, if any. */

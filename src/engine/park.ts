@@ -1,7 +1,7 @@
 // Mesozoic Mountain on screen (specs/45-mesozoic-mountain.md): the island story and its
 // storm. Alone it runs the story here; on the home network it shows the server's. It draws
-// what changes (the fuel can, the fallen tree, the post's zone lamps, a silhouette in a
-// flash of lightning) and tells the game what to say and where to point.
+// what changes (the fuel can, the fallen tree, the dead deer, the post's zone lamps,
+// silhouettes in a flash of lightning) and tells the game what to say and where to point.
 import { castRole, vanceTo } from '../gameplay/park-cast';
 import type { CastMember, NetCast } from '../net/outbox';
 import { type AppBase, Entity } from 'playcanvas';
@@ -10,8 +10,8 @@ import { boltBeside, Storm, stormRules } from '../gameplay/storm';
 import { nightRules, ParkNight } from '../gameplay/park-night';
 import type { GameClock } from '../gameplay/sky';
 import type { Weather } from '../gameplay/weather';
-import { Glimpses, glimpseRules } from '../gameplay/glimpses';
-import { actions, blackoutState } from '../gameplay/blackout';
+import { Glimpses, clearView, glimpseRules } from '../gameplay/glimpses';
+import { actions, blackoutState, chasing } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
@@ -25,6 +25,7 @@ import type { SettingsStorage } from '../settings';
 import { MeshData } from '../world/lowpoly';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
 import { DinoActor } from './dinos';
+import { DeadDeer } from './park-deer';
 import { ParkLights } from './park-lights';
 import { lampZones, parkLamps } from '../world/park-tour';
 import { signFoot } from '../world/solids';
@@ -47,6 +48,7 @@ const news: Record<string, string> = {
   tour: 'The tour is on: Triceratops Flats first. Take a car!',
   crossing: '⚡ The power is out and every dinosaur is loose! Get to Fort McDowell.',
   generator: 'You made it. Get the generator going!',
+  escape: '💡 The power is back! Now drive back to the landing at Ayala Cove.',
   roundup: 'The fences are live again! Flare the strays home: E at their own pen’s fence.',
   radio: 'They’re all back. Now restore the radio on the summit.',
   camp: 'The radio is back. Ride out the night in the hut at Camp Reynolds.',
@@ -92,6 +94,13 @@ export class ParkScene {
   private readonly lamps: { green: Entity; red: Entity }[] = [];
   private silhouette: DinoActor | null = null;
   private readonly glimpses = new Glimpses();
+  /** The raptors standing in a flash at the generator, and when they were shown. */
+  private shapes: DinoActor[] | null = null;
+  private shapesAt = -Infinity;
+  /** The story's sightings and chase as last seen, so each is shown as it comes (null: not seen yet). */
+  private sighted: number | null = null;
+  private chased: number | null = null;
+  private readonly deer: DeadDeer;
   /** The story's night, and its stage when last lit. */
   private readonly night = new ParkNight();
   private lit: string | null = null;
@@ -153,9 +162,11 @@ export class ParkScene {
     const fuel = this.story.story.spots.fuel;
     this.fuel = make('Fuel can', propModel('fuelCan'), fuel.x, ground(fuel.x, fuel.z), fuel.z);
     const t = storySpots.tree;
-    const base = Math.min(ground(t.x - 5, t.z), ground(t.x + 5, t.z), ground(t.x, t.z));
+    // On the road under its middle: its root plate reaches down the slope beside it.
+    const base = ground(t.x, t.z);
     this.tree = make('Fallen tree', propModel('fallenTree'), t.x, base, t.z, t.yaw);
     this.treeSolids = placeColliders(propColliders('fallenTree'), t.x, t.z, t.yaw, base);
+    this.deer = new DeadDeer(app, ground);
     // A lamp for each paddock along the top of the ranger post's map.
     const r = storySpots.ranger;
     const { yaw } = storyPost;
@@ -559,6 +570,7 @@ export class ParkScene {
       stage,
       tourSeen: story.spots.tour.filter((_, i) => mask & (1 << i)).length,
       chase,
+      sight: this.get('bo:sight') as number,
       riding: sim.mode !== 'foot',
       near: {
         post: near(this.founder, 9),
@@ -570,6 +582,7 @@ export class ParkScene {
         rex: awake('rex', 60),
         raptors: awake('raptor', 30),
         pair: pairNear,
+        deer: storySpots.deer.some((d) => near(d, 15)),
       },
       pair,
       fuel: this.get('bo:fuel') as boolean,
@@ -639,12 +652,32 @@ export class ParkScene {
       const at = boltBeside(tour[tour.length - 1], island);
       this.storm.bolt({ x: at.x - island.x, z: at.z - island.z }, listener);
     }
+    // The story's sightings, and the T. rex bursting out, each in a bolt's flash as everyone
+    // sees it come (not one that came before you joined). The second T. rex never comes if you
+    // reach the fort first: then the raptors follow the first.
+    const sight = this.get('bo:sight') as number;
+    if (this.sighted !== null && sight > this.sighted && onIsland(eye.x, eye.z)) {
+      if (sight >= 3) {
+        this.glimpses.forget();
+        this.raptorShapes(listener);
+      } else this.glimpses.want(sight, this.time);
+    }
+    this.sighted = sight;
+    if (onIsland(eye.x, eye.z)) this.rexSighting(eye, facing, listener);
+    const chase = this.get('bo:chase') as number;
+    const rex = this.dinos.dinos.find((d) => d.species === 'rex');
+    if (this.chased !== null && chase !== this.chased && chasing(chase) && rex) {
+      const at = boltBeside(rex, island);
+      this.storm.bolt({ x: at.x - island.x, z: at.z - island.z }, listener);
+    }
+    this.chased = chase;
     const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, this.story.story.fierceness(), clearing, listener);
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
 
     this.fuel.enabled = this.on && !this.get('bo:fuel');
     this.tree.enabled = storming;
+    this.deer.update(storming && stage !== 'tour' && stage !== 'done' && stage !== 'off', this.sim.gore);
     const power = this.get('park:power') as boolean;
     const breakers = this.get('bo:breakers') as number;
     this.lamps.forEach((lamp, i) => {
@@ -660,6 +693,60 @@ export class ParkScene {
 
     // Only full lightning shows a glimpse.
     this.glimpse(strike && strike.glow >= 1 ? strike.seed : null, eye, facing);
+    // The raptors stand there for the one flash.
+    if (this.shapes) {
+      if (this.storm.flash <= 0 && this.time - this.shapesAt > 0.3) this.shapesAt = -Infinity;
+      const shown = this.storm.flash > 0.2 && this.time - this.shapesAt < 2;
+      for (const a of this.shapes) a.root.enabled = shown;
+    }
+  }
+
+  /**
+   * A T. rex sighting (specs/45-mesozoic-mountain.md#sightings), once it's found somewhere in
+   * plain sight (or, the wait over, somewhere unseen): there in the flash of a bolt beyond it,
+   * nearer than a glimpse and in view, roaring.
+   */
+  private rexSighting(eye: { x: number; z: number }, facing: { x: number; z: number }, listener: { now: number; x: number; z: number }) {
+    const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+    const solid = (x: number, z: number, y0: number, y1: number) => this.world.solid(x, z, glimpseRules.view.wide, y0, y1) !== null;
+    const may = (x: number, z: number) => this.lurkable(x, z, true);
+    const found = this.glimpses.seek(this.time, eye, facing, (x, z) => may(x, z) && clearView(eye, { x, z }, ground, solid), may);
+    if (!found?.spot) return;
+    const { spot } = found;
+    if (found.seen) this.showRex(spot, eye);
+    const l = Math.hypot(spot.x - eye.x, spot.z - eye.z) || 1;
+    this.storm.bolt({ x: spot.x + ((spot.x - eye.x) / l) * 35 - island.x, z: spot.z + ((spot.z - eye.z) / l) * 35 - island.z }, listener);
+    this.dinos.calls.push({ species: 'rex', what: 'roar', x: spot.x, z: spot.z, id: -1 });
+  }
+
+  /** The raptors standing in the trees by the generator in a flash, the same spot for everyone. */
+  private raptorShapes(listener: { now: number; x: number; z: number }) {
+    const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+    const strike = (x: number, z: number) => this.storm.bolt({ x: x - island.x, z: z - island.z }, listener);
+    // Out where the scouts will come from, looking at you.
+    const { generator } = this.story.story.spots;
+    const r = parkStoryRules.raptors;
+    const l = Math.hypot(r.x, r.z);
+    const u = { x: r.x / l, z: r.z / l };
+    const at = { x: generator.x + u.x * 50, z: generator.z + u.z * 50 };
+    this.shapes ??= [0, 1, 2].map(() => new DinoActor(this.app, 'raptor', false));
+    this.shapes.forEach((a, i) => {
+      const across = (i - 1) * 3.4,
+        back = i === 1 ? 1.5 : 0;
+      const x = at.x - u.z * across + u.x * back,
+        z = at.z + u.x * across + u.z * back;
+      a.update({ id: -1 - i, x, y: ground(x, z), z, yaw: Math.atan2(u.x, u.z), speed: 0, state: 'stalk', distance: 0, since: 0 }, this.time);
+    });
+    this.shapesAt = this.time;
+    strike(at.x + u.x * 40, at.z + u.z * 40);
+    this.dinos.calls.push({ species: 'raptor', what: 'screech', x: at.x, z: at.z, id: -1 });
+  }
+
+  /** The T. rex silhouette standing at `spot`, side on to `eye`. */
+  private showRex(spot: { x: number; z: number }, eye: { x: number; z: number }) {
+    this.silhouette ??= new DinoActor(this.app, 'rex', false);
+    const y = this.world.ground(spot.x, spot.z, 1e4).y;
+    this.silhouette.update({ ...spot, y, yaw: Math.atan2(spot.x - eye.x, spot.z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', id: 0, distance: 0, since: 0 }, this.time);
   }
 
   /**
@@ -710,21 +797,18 @@ export class ParkScene {
     if (struck !== null && onIsland(eye.x, eye.z)) {
       // Off to one side of where you look, chosen by the strike: players looking the same way see the same shape.
       const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z));
-      if (spot) {
-        this.silhouette ??= new DinoActor(this.app, 'rex', false);
-        const y = this.world.ground(spot.x, spot.z, 1e4).y;
-        this.silhouette.update({ ...spot, y, yaw: Math.atan2(spot.x - eye.x, spot.z - eye.z) + Math.PI / 2, speed: 0, state: 'roar', id: 0, distance: 0, since: 0 }, this.time);
-      }
+      if (spot) this.showRex(spot, eye);
     }
     if (this.silhouette) this.silhouette.root.enabled = this.glimpses.visible(eye, this.storm.flash);
   }
 
-  /** Dry island ground, off the roads and paths, with the real T. rex nowhere near. */
-  private lurkable(x: number, z: number) {
+  /** Dry island ground, off the roads and paths, with the real T. rex nowhere near (unless it's the story's own sighting). */
+  private lurkable(x: number, z: number, sighting = false) {
     const r = glimpseRules;
-    if (this.dinos.chasing() || this.get('bo:chase') === 1) return false;
+    const chase = this.get('bo:chase') as number;
+    if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2)) return false;
     if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
-    if (this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
+    if (!sighting && this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
     return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < r.road + e.width / 2));
   }
 }

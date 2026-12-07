@@ -114,6 +114,11 @@ While you work on the generator they come in rounds, and they don't give up:
 - **The pack:** once it's primed, as you start on the breakers, **the rest** come out from the other side: four more, with the scouts if they're still awake.
 - **They come back:** a raptor that's been scattered or has lost sight of you doesn't wander off. Every 6 seconds, any that aren't hunting set off slowly toward the nearest player near the generator. Only putting them to sleep (30 seconds) stops them for a while, and the pack's arrival wakes the scouts.
 
+Before they come, two things warn you:
+
+- **Dead deer:** a doe and a buck lie on their sides beside the walk from the generator to the fuel can, there from the power cut until the story ends. With Settings → Blood and gore on, they lie in pools of blood with red wounds; with it off, there's no blood at all. Walking or driving within 15 m of them, your companions say what did it.
+- **Shapes in the trees:** 2.5 seconds after someone takes the fuel can, a bolt strikes behind the treeline the scouts will come from, and three raptors stand there in its flash, about 50 m from the generator, looking at you, gone when the flash is. Everyone sees them, at the same moment.
+
 ### Pteranodons
 
 An attack always gives warning, and they're rare:
@@ -200,6 +205,7 @@ The story's first step is a tour in your own vehicle: **Triceratops Flats**, the
 
 - The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a [glimpse](#glimpses) of a T. rex.
 - **It breaks with a strike:** as the storm breaks, a bolt hits beside the third tour stop (about 40 m off the road, on the far side from the park's middle): a full flash and a crack of thunder at once, and the lamps stutter and go dark.
+- **A tree comes down** across Perimeter Road on the way back from Fort McDowell to the landing, about 1.3 km out from the fort: its torn-up root plate down the slope on the seaward side, its trunk slanting across the road, and its crown stopping short of the bank on the other side. That leaves a gap of about 3.3 m between the crown and the bank, room for a tour car or a Humvee with a meter or so to spare (about one and a half of them wide), so you slow down and squeeze through. There's no way round the root end. It's there while the storm blows.
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
 - It clears within 20 seconds if you quit the story, and over 70 seconds at [dawn](#night-and-dawn); then the Weather setting applies again. Superheroes' own powers still work.
@@ -225,11 +231,12 @@ The story sets how fierce the storm is, and it works up to that over a few secon
 | After the second | 0.45 |
 | The crossing | 0.85 |
 | The generator | 1 |
+| The escape | 1 |
 | The round-up | 0.85 |
 | The radio | 0.75 |
 | Camp Reynolds | 0.65 |
 
-Only full flashes show a [glimpse](#glimpses). A far flash lights up the sky and mist, but hardly the land around you (that by the cube of its brightness). Thunder from far strikes is a low rumble; a near one cracks first.
+Only full flashes show a [glimpse](#glimpses). The story's own [sightings](#sightings) bring their own bolt. A far flash lights up the sky and mist, but hardly the land around you (that by the cube of its brightness). Thunder from far strikes is a low rumble; a near one cracks first.
 
 ### Glimpses
 
@@ -238,16 +245,29 @@ A T. rex silhouette, there for one flash and gone. It's a rare scare, never a th
 - At most **3 in a storm**, at least 45 seconds apart.
 - **Out in the mist** (60–100 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
 - It lasts **one flash** and doesn't come back to the same spot. Drive within 40 m and it isn't drawn.
-- None while the real T. rex is within 200 m, or is [chasing you](#the-chase).
+- None while the real T. rex is within 200 m, or is [chasing you](#the-chase), or in the lull between its bursts.
+
+### Sightings
+
+Besides the storm's chance glimpses, the story shows you the T. rex on purpose, twice on the crossing, before it ever comes for you:
+
+- **When:** 12 seconds into the crossing, and again 40 seconds in, unless someone has already got within 200 m of Fort McDowell (then that one never comes).
+- **What:** a bolt strikes beyond it and, in its flash, a T. rex stands 42–80 m off, a tenth to six tenths of a radian to one side of where you're looking (on dry ground, off every road and path, never within 40 m of you, and in plain sight: no hill, building, pole or tree within 2 m of the line from your eyes to its head), roaring. It's gone when the flash is. Everyone sees a flash, each their own T. rex in their own view.
+- **Waiting for a view:** with nowhere in sight just then (deep in the woods), it waits, looking again four times a second as you move on, until somewhere is; after 10 seconds without, the bolt strikes and it roars from somewhere unseen. Along the crossing there's somewhere in sight within 120 m of every point of the road.
+- **Said:** your companions react to each one, and the HUD keeps pointing at Fort McDowell.
+- The third sighting is the [raptors at the generator](#at-the-generator), shown whether or not the second came.
 
 ### The chase
 
-On the crossing, the T. rex comes after your car.
+With the power back on, you [escape](#the-story-blackout) from Fort McDowell to the landing at Ayala Cove, about 3.2 km by road, and the T. rex comes after your car in two bursts. It's meant to be close and frightening, never unfair: it stays right behind you whatever you do, and only hurts you if you stop.
 
-- **When:** once you've been driving for 8 seconds or more after the power cuts, still at least 350 m from Fort McDowell. Once per story.
-- **How:** it bursts out about 35 m **behind** you, roaring, and follows the line you drove, so it never cuts a corner or turns up in front of you. The screen shakes with its footfalls, the HUD says to keep driving, and your companions shout.
-- **Pace:** up to 17 m/s (61 km/h). It tries to stay about 18 m behind: drive steadily and it hangs on your tail, floor it and it falls back, dawdle or stop and it **rams** you (6% damage and a shove), then drops back a moment.
-- **It ends** when you're 90 m ahead of it, after 75 seconds, near Fort McDowell, if it's put to sleep, or if you get out of the car (then it hunts you as usual). Unless you got out, it then turns away and walks back toward its paddock, so it isn't waiting for you at the generator.
+- **First burst:** once a car is being driven at least 5 m/s, 150 m or more from the generator, it bursts out about 35 m **behind** that car in the flash of a bolt, roaring, and follows the line it drove, so it never cuts a corner or turns up in front. The screen shakes with its footfalls, the HUD says to keep driving, and your companions shout.
+- **The tree:** it keeps on your tail until your car comes within 8 m of the [fallen tree](#the-storm). There it stops short and roars: it can't follow you through the gap.
+- **The lull:** it isn't gone. It hangs back about 130 m along your line, out in the mist, where you can still hear and feel its footfalls but hardly see it. It doesn't ram. Your companions wonder if you've lost it.
+- **Second burst:** after you've driven 500 m more, a bolt strikes and it bursts out of the trees about 35 m behind you, from the high side of the road, for the run down to the landing.
+- **Pace:** up to 20 m/s (72 km/h). It tries to stay about 18 m behind, matching your speed. Drive slowly and it closes right up behind you; floor it and it falls back a little, but once it's 110 m back, out of sight, it makes up the ground unseen to 100 m, so it's never lost. It **rams** you (6% damage and a shove, then drops back a moment) only if your car is all but stopped (under 2 m/s) and it's within 7 m.
+- **It ends at the landing:** when your car is within 70 m of the ranger post, it stops at the edge of the lights, roars, and turns back toward its paddock. Then the escape is over once it's 100 m from everyone, or 20 seconds later.
+- **Out of the car,** it hunts you as usual, and the chase waits: the next burst comes after you've driven 500 m again. Put to sleep, it bursts out again when it wakes. Anyone else is left alone; it's after one car.
 
 ## The story: Blackout
 
@@ -258,16 +278,17 @@ Start it at the **ranger post** by the landing (the map board with the park's la
 The way to each step is shown as for any [objective](13-navigation.md#on-screen), and more plainly, since the island's roads have no names for the sign to call out:
 
 - **Before the story,** anywhere on the island, the objective is **Start the island story at the ranger post**, pointing at the map board, instead of whatever the town's story wants on the mainland.
-- **Each step is named:** the next tour stop (Triceratops Flats, Brachiosaur Valley, Stegosaur Ridge), Fort McDowell on the crossing, the fuel can and the generator, the radio mast, Camp Reynolds and Point Blunt. The objective's distance and the sign's last leg (**Arrive at Triceratops Flats**) use the name. On the tour the objective says what to do, **Opening night: drive to tour stop 2 of 3**, with the stop's name and distance under it, and at each of the first two stops Mr. Pemberton names the next.
+- **Each step is named:** the next tour stop (Triceratops Flats, Brachiosaur Valley, Stegosaur Ridge), Fort McDowell on the crossing, the fuel can and the generator, the Ayala Cove landing on the escape, the radio mast, Camp Reynolds and Point Blunt. The objective's distance and the sign's last leg (**Arrive at Triceratops Flats**) use the name. On the tour the objective says what to do, **Opening night: drive to tour stop 2 of 3**, with the stop's name and distance under it, and at each of the first two stops Mr. Pemberton names the next.
 - **Arrows on the road.** Driving to one, orange arrows hover over the road along the next 160 m of the route the minimap draws, every 15 m, pointing the way to go, as on the [snowplow runs](48-seasons.md#the-snowplow). They follow the route when it's worked out again, and go when you arrive, get out, fly, take a boat, or pick another place under Directions.
 
 | Step | What you do |
 | --- | --- |
 | Opening night | [Tour the park](#the-tour): visit the ranger huts by Triceratops Flats, Brachiosaur Valley and Stegosaur Ridge, at [night](#night-and-dawn), as the weather turns |
-| The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex onto your road |
-| The crossing | Get to the generator at Fort McDowell, with [the T. rex on your tail](#the-chase) |
-| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. Raptors come in [rounds](#at-the-generator): two scouts once it's filled, the pack at the breakers. Each breaker lights a lamp on the post |
-| The round-up | The fences are live again, the plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. [Flare them home](#the-round-up) |
+| The storm | It breaks as you reach the third: the power fails, the fences drop, a tree comes down across Perimeter Road, and [every dinosaur gets out](#dinosaurs), the T. rex well away to the north |
+| The crossing | Get to the generator at Fort McDowell. No chase yet: your companions talk the tension up, and the T. rex shows itself twice in lightning flashes ([sightings](#sightings)) |
+| The generator | Take the fuel can by the hut, fill it, prime it twice and throw three breakers (**E** each, on foot). The HUD says each step and its key, and to get out of your vehicle first. On the way to the can lie [dead deer](#at-the-generator), and once you have it, raptors stand in a flash. Then they come in [rounds](#at-the-generator): two scouts once it's filled, the pack at the breakers. Each breaker lights a lamp on the post |
+| The escape | The power's back and the fences are live. Get back to a car and drive to the landing at Ayala Cove, with [the T. rex after you](#the-chase), squeezing past the fallen tree on the way |
+| The round-up | The plant eaters walk home, and the strays (T. rex and raptors) prowl just outside their own paddocks. [Flare them home](#the-round-up) |
 | The radio | Restore the radio mast on the summit |
 | Camp Reynolds | Shelter in the camp's hut for 15 seconds while the storm blows itself out |
 | Dawn | The storm clears and your Apache waits above Point Blunt, kept for good |
@@ -339,15 +360,18 @@ Built in order, each with its checks; playtested together at the end.
 | On the network (`dinosaurs.test.ts`) | The server's dinosaurs reach a player near the island, mirror onto their device where the server has them, and a hit there counts on the server. |
 | Predators (`predators.test.ts`) | The T. rex notices a moving player but not a still or hidden one, picks one up and bites, rams a car, can't pick up anyone too heavy, and roars at its fence. Raptors spread into a half ring, stare and creep up on someone still, run down someone running with flankers cutting ahead, call to each other, strike one at a time from out of view, warn first, and never strike someone down or just up (`raptor-pack.test.ts`). A pteranodon carries someone off and drops them, not from shelter. Compys nip someone still and run from someone running. The mosasaur takes a swimmer and stays in deep water. |
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
-| Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, out in the mist to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. |
-| The chase (`chase.test.ts`) | It starts only on the crossing, after a few seconds' driving far from the fort, behind you; follows your line, keeps up, rams a stopped car, gives up when left behind, after its time, near the fort or when you get out; then walks off to its paddock. |
+| Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, out in the mist to the side, clear of roads and the real T. rex; each lasts one flash and is never drawn close. A sighting always stands, nearer and in view, clear of roads, and only in plain sight (no hill, wall or tree on the line to its head); with nowhere in sight it looks again four times a second, and after 10 s roars unseen. |
+| Sightings (`park-story.test.ts`, `park-banter.test.ts`) | Two on the crossing at their times, none once someone is near the fort, the raptors' once the fuel can is taken; each said once. |
+| The chase (`chase.test.ts`, `park-story.test.ts`) | Never on the crossing. On the escape it starts only once a car drives away from the fort, behind it; follows its line and keeps up, closing in on a slow car but ramming only a stopped one; catches up unseen when left far behind; stops at the tree and hangs back in the lull without ramming; bursts out again 500 m on; turns back at the landing, and the round-up follows once it's away. Getting out ends a burst and it hunts as usual. |
+| The fallen tree (`mesozoic.test.ts`) | On the real map it lies on the escape's road; a car can get past it only through a gap 3–3.6 m wide between its crown and the bank, and not round its root end. |
+| Dead deer (`mesozoic.test.ts`) | Each lies on dry ground near the walk from the generator to the fuel can, off the road and clear of the hut, generator and tower. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; each kind of lightning comes as often, as far off and as bright as its table says; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
 | Directions (`blackout.test.ts`, `navigation.test.ts`) | Before the story the objective points at the ranger post; each step's objective is named for its place. Arrows lie along a route every 15 m, starting 7.5 m in, each pointing along its stretch, and the shown ones run from just behind you to 160 m ahead. On the real map, every step is reachable by car from the one before. |
-| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
+| Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, escape, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; left waiting far behind, they don't come along in a car taken elsewhere (nor count as aboard); it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, the mist closing in to 150 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the generator's instructions, a flare thrown out of a car's window at the marked fence and the morning after. |
-| In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, the T. rex sighted in a flash on the crossing, the mist closing in to 150 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the dead deer in blood with gore on and without it off, three raptors in a flash once the fuel can is taken (the second T. rex sighting skipped by getting there first), the generator's instructions, back to the landing for the round-up, a flare thrown out of a car's window at the marked fence and the morning after. |
+| In the browser, the chase (e2e) | Driving away from the generator after the last breaker brings the T. rex, with the objective and captions saying so, its footfalls heard and felt; reaching the landing ends it and starts the round-up. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
 

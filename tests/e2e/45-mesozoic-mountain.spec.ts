@@ -158,7 +158,7 @@ const press = async (page: Page, times = 1) => {
 };
 
 test('Blackout, from the ranger post to the Apache', async ({ page, browserName }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache') !== undefined)).toBe(false);
@@ -240,6 +240,10 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   // The storm rolls in over everything.
   await advanceTime(page, 4000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
+  // A little way into the crossing, the T. rex stands in a flash, and everyone reacts (specs/45-mesozoic-mountain.md#sightings).
+  await advanceTime(page, 6000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette)).not.toBeNull();
+  await expect(page.locator('#speech')).toContainText(/WHAT WAS THAT|In the flash|Eyes on the road/);
   await hush(page);
 
   await stand(page, 11185, 4994.5, Math.PI);
@@ -256,14 +260,33 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
     return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
   });
   await expect(page.locator('#objective')).toContainText('press E');
+  // The raptors' kill lies by the way to the can: in blood with gore on, without it off (specs/45-mesozoic-mountain.md#at-the-generator).
+  type Deer = { park: { deer: { deer: { actor: { root: { enabled: boolean } }; pool: { enabled: boolean }; wounds: { enabled: boolean } }[] } } };
+  const deer = () =>
+    page.evaluate(() => {
+      const { park } = (window as unknown as { simulator: Deer }).simulator;
+      return park.deer.deer.map((d) => ({ shown: d.actor.root.enabled, pool: d.pool.enabled, wounds: d.wounds.enabled }));
+    });
+  expect(await deer()).toEqual([1, 2].map(() => ({ shown: true, pool: true, wounds: true })));
+  await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.gore = false));
+  await advanceTime(page, 100);
+  expect(await deer()).toEqual([1, 2].map(() => ({ shown: true, pool: false, wounds: false })));
+  await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.gore = true));
   await stand(page, fuel.x + 1, fuel.z);
   await expect(page.locator('#prompt')).toHaveText('E · Take the fuel can');
   await press(page);
+  // Then raptors stand in the trees in a flash, three of them.
+  await advanceTime(page, 3000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { shapes: unknown[] | null } } }).simulator.park.shapes?.length)).toBe(3);
+  await expect(page.locator('#speech')).toContainText(/By the trees|Raptors\. Three|They know we/);
   await stand(page, 11185, 4994.5, Math.PI);
   await expect(page.locator('#prompt')).toHaveText('E · Fill the generator');
   // Fill, prime twice, three breakers.
   await press(page, 6);
   expect(await lamps(page)).toEqual(['road', 'exhibit', 'fence']);
+  // Now back to the landing (the chase on the way is its own test).
+  await expect(page.locator('#objective')).toContainText('Drive back to the landing at Ayala Cove');
+  await stand(page, 9983, 4300, Math.PI);
   // Round-up: the objective names the nearest stray's own pen and points at its fence.
   await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
   // Drive a tour car alongside the marked fence: E throws a flare out of the window.
@@ -425,8 +448,8 @@ test('a pteranodon circles you before it dives, and a shot scares it off', async
   expect(['flee', 'asleep']).toContain((await hunter(page))?.state);
 });
 
-test('the T. rex comes after your car on the crossing', async ({ page, browserName }) => {
-  test.setTimeout(240_000);
+test('the T. rex comes after your car on the escape, and turns back at the landing', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 300);
   await stand(page, 9983, 4308.2, Math.PI);
@@ -435,32 +458,44 @@ test('the T. rex comes after your car on the crossing', async ({ page, browserNa
   for (const s of stops) await stand(page, s.x + 4, s.z);
   await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
   await hush(page);
-  // Into a tour car on Perimeter Road, far from the fort, driving on along it.
+  await stand(page, 11185, 4994.5, Math.PI);
+  const fuel = await page.evaluate(() => {
+    const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
+    return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
+  });
+  await stand(page, fuel.x + 1, fuel.z);
+  await press(page);
+  await stand(page, 11185, 4994.5, Math.PI);
+  await press(page, 6);
+  await expect(page.locator('#objective')).toContainText('Drive back to the landing');
+  await hush(page);
+  // Into the fort garrison's ranger truck, the T. rex awake, and away along the north shore.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
-    game.travel({ x: 9966, z: 4322, yaw: 0 });
-    const door = game.entryPoint('park-tour-0', -1);
+    const door = game.entryPoint('park-ranger-1', -1);
     Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
     game.interact();
     const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
     Object.assign(rex, { state: 'graze', timer: 1, stamina: 900, calm: 30 });
   });
-  const along = (step: number) =>
+  await advanceTime(page, 500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).not.toBe('foot');
+  // East along the north shore, 4 m a step, at the pace of the steps, so it keeps up close behind.
+  let step = 0;
+  const along = () =>
     page.evaluate((step) => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
-      // East along the north shore, 4 m a step.
       const x = 10050 + step * 4,
         z = 4120;
       game.placeVehicle(x, z, -Math.PI / 2);
       const body = game.current!.physics.body;
-      body.velocity = body.forward.scale(10);
+      body.velocity = body.forward.scale(13);
       body.wake();
       return game.dinos!.chasing();
-    }, step);
+    }, step++);
   let chasing: string | null = null;
-  let step = 0;
-  for (; step < 45 && !chasing; step++) {
-    chasing = await along(step);
+  while (step < 45 && !chasing) {
+    chasing = await along();
     await advanceTime(page, 300);
   }
   expect(chasing).toBe('me');
@@ -471,9 +506,8 @@ test('the T. rex comes after your car on the crossing', async ({ page, browserNa
   type Heard = Sim & { audio: { state: { recent: string[] } }; cameraRig: { shake: { trauma: number } } };
   let stomped = false,
     shaken = 0;
-  for (const end = step + 25; step < end && !(stomped && shaken > 0.1); step++) {
-    // Driving on at the same pace, so it keeps up close behind.
-    await along(step);
+  for (const end = step + 25; step < end && !(stomped && shaken > 0.1); ) {
+    await along();
     await advanceTime(page, 300);
     const now = await page.evaluate(() => {
       const { audio, cameraRig } = (window as unknown as { simulator: Heard }).simulator;
@@ -484,5 +518,15 @@ test('the T. rex comes after your car on the crossing', async ({ page, browserNa
   }
   expect(stomped).toBe(true);
   expect(shaken).toBeGreaterThan(0.1);
+  // Down at the lit landing it turns back, and the round-up starts.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.placeVehicle(9990, 4345, 0);
+  });
+  await advanceTime(page, 1000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.dinos!.chasing())).toBeNull();
+  // The round-up starts once it's gone off out of sight, or after a while anyway.
+  const stage = () => page.evaluate(() => (window as unknown as { simulator: { park: { story: { story: { stage: string } } } } }).simulator.park.story.story.stage);
+  for (let s = 0; s < 22 && (await stage()) === 'escape'; s++) await advanceTime(page, 1000);
+  await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
 });
-

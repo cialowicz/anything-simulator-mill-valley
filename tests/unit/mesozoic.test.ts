@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { closestOnSegment, Kind, parseMap, pointInRing, type MapJson, type Point } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
-import { fenceObstacles, fenceSegments, island, mesozoicRules, onIsland, type Paddock } from '../../src/world/mesozoic';
+import { fenceObstacles, fenceSegments, island, mesozoicRules, onIsland, storySpots, type Paddock } from '../../src/world/mesozoic';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { townSystems } from '../../src/gameplay/town-setup';
 import { townSafeAreas, storyMap } from '../../src/gameplay/story-map';
@@ -14,7 +14,8 @@ import { ObstacleGrid, mesozoicProps } from '../../src/world/solids';
 import { specs } from '../../src/gameplay/vehicles';
 import { parkPaint } from '../../src/world/models/liveries';
 import { parkSign, signGlyphs, blockText, helipadMesh } from '../../src/world/models/mesozoic';
-import { obstacleContact } from '../../src/physics/world';
+import { obstacleContact, placeColliders, type Obstacle } from '../../src/physics/world';
+import { propColliders } from '../../src/world/models/props';
 import { hold, testGame } from './helpers';
 import { readTerrain } from './map-files';
 import { parkStorySpots } from '../../src/gameplay/park-story';
@@ -121,6 +122,127 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
       expect(route, name).not.toBeNull();
       expect(dist(route!.points.at(-1)!, p), name).toBeLessThan(near);
       from = p;
+    }
+  });
+});
+
+/**
+ * The widest thing that can get along a strip of ground past `obstacles`: the strip runs `along`
+ * m each way from `at` in direction `u`, and from `from` to `to` m across it (along `n`). Ground
+ * rising or falling more than `steep` m a meter blocks, as do the strip's sides.
+ */
+function passage(at: Point, u: Point, n: Point, obstacles: Obstacle[], { along = 16, from = -10, to = 14, step = 0.25, steep = 0.55 } = {}) {
+  const A = Math.round((2 * along) / step) + 1,
+    S = Math.round((to - from) / step) + 1;
+  const pos = (i: number, j: number) => ({ x: at.x + u.x * (-along + i * step) + n.x * (from + j * step), z: at.z + u.z * (-along + i * step) + n.z * (from + j * step) });
+  const g = new Float64Array(A * S);
+  for (let i = 0; i < A; i++)
+    for (let j = 0; j < S; j++) {
+      const p = pos(i, j);
+      g[i * S + j] = world.ground(p.x, p.z, 1e4).y;
+    }
+  const blocked: [number, number][] = [];
+  for (let i = 0; i < A; i++)
+    for (let j = 0; j < S; j++) {
+      const p = pos(i, j);
+      const k = i * S + j;
+      const solid = obstacles.some((o) => obstacleContact(o, p.x, p.z, 0.01));
+      const rise = (i > 0 && Math.abs(g[k] - g[k - S]) / step > steep) || (j > 0 && Math.abs(g[k] - g[k - 1]) / step > steep);
+      if (solid || rise) blocked.push([i, j]);
+    }
+  // Each cell's clearance, then the most clearance any way through keeps the whole way.
+  const clear = new Float64Array(A * S);
+  for (let i = 0; i < A; i++)
+    for (let j = 0; j < S; j++) {
+      let d = Math.min(j, S - 1 - j) * step;
+      for (const [bi, bj] of blocked) d = Math.min(d, Math.hypot(bi - i, bj - j) * step);
+      clear[i * S + j] = d;
+    }
+  const best = new Float64Array(A * S).fill(-1);
+  const queue: number[] = [];
+  for (let j = 0; j < S; j++) {
+    best[j] = clear[j];
+    queue.push(j);
+  }
+  while (queue.length) {
+    const k = queue.pop()!;
+    const i = Math.floor(k / S),
+      j = k % S;
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const a = i + di,
+        b = j + dj;
+      if (a < 0 || a >= A || b < 0 || b >= S) continue;
+      const v = Math.min(best[k], clear[a * S + b]);
+      if (v > best[a * S + b] + 1e-9) {
+        best[a * S + b] = v;
+        queue.push(a * S + b);
+      }
+    }
+  }
+  let widest = 0;
+  for (let j = 0; j < S; j++) widest = Math.max(widest, best[(A - 1) * S + j]);
+  return 2 * widest;
+}
+
+describe('the escape (specs/45-mesozoic-mountain.md#the-chase)', () => {
+  const s = parkStorySpots(park);
+  const route = findRoute(world, s.generator, s.ranger, 'drive')!;
+  const tree = storySpots.tree;
+
+  it('drives from the generator back to the landing, past the fallen tree', () => {
+    expect(route).not.toBeNull();
+    expect(dist(route.points.at(-1)!, s.ranger)).toBeLessThan(30);
+    const near = Math.min(...route.points.slice(1).map((b, i) => closestOnSegment(tree.x, tree.z, route.points[i], b).distance));
+    expect(near).toBeLessThan(4);
+  });
+
+  it('leaves a gap about one and a half cars wide past the tree, and no way round its root end', { timeout: 120_000 }, () => {
+    // The road's way at the tree, and across it toward the tree's crown.
+    const i = route.points.findIndex((p, k) => k > 0 && closestOnSegment(tree.x, tree.z, route.points[k - 1], p).distance < 4);
+    const a = route.points[i - 1],
+      b = route.points[i];
+    const l = dist(a, b);
+    const u = { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
+    const crown = { x: Math.cos(tree.yaw), z: -Math.sin(tree.yaw) };
+    // n points away from the crown: the crown's side is the negative one.
+    const side = Math.sign(-(crown.x * -u.z + crown.z * u.x)) || 1;
+    const n = { x: -u.z * side, z: u.x * side };
+    const c = closestOnSegment(tree.x, tree.z, a, b);
+    const at = { x: c.x, z: c.z };
+    const base = world.ground(at.x, at.z, 1e4).y;
+    const solids = placeColliders(propColliders('fallenTree'), tree.x, tree.z, tree.yaw, base);
+    const wide = passage(at, u, n, solids);
+    // A Humvee is the widest car about; a tour car fits easily.
+    expect(specs.humvee.width * 1.3).toBeLessThan(wide);
+    expect(wide).toBeGreaterThan(3);
+    expect(wide).toBeLessThan(3.6);
+    // Walled off on the crown's side, nothing gets by.
+    const wall = Array.from({ length: 41 }, (_, k) => ({ x: at.x + u.x * (-16 + k * 0.8) - n.x * 6, z: at.z + u.z * (-16 + k * 0.8) - n.z * 6, radius: 5, height: base + 10 }));
+    expect(passage(at, u, n, [...solids, ...wall])).toBeLessThan(1);
+    // Without it, the road is wide open.
+    expect(passage(at, u, n, [])).toBeGreaterThan(8);
+  });
+
+  it('lays the dead deer by the walk from the generator to the fuel can, clear of everything', () => {
+    const solids = ObstacleGrid.ofProps(mesozoicProps(park, ground));
+    expect(storySpots.deer.length).toBe(2);
+    for (const d of storySpots.deer) {
+      const name = `${d.kind} at ${d.x}, ${d.z}`;
+      expect(world.ground(d.x, d.z, 1e4).y, name).toBeGreaterThan(world.waterLevel + 1);
+      expect(fromPaved(d), name).toBeGreaterThan(1);
+      expect(closestOnSegment(d.x, d.z, s.generator, s.fuel).distance, name).toBeLessThan(12);
+      expect(dist(d, s.generator), name).toBeGreaterThan(5);
+      expect(dist(d, s.fuel), name).toBeGreaterThan(5);
+      expect(solids.near(d.x, d.z, 4).filter((o) => obstacleContact(o, d.x, d.z, 1.2)), name).toEqual([]);
+      // Off the helipad, and clear of the garrison's helicopter and trucks.
+      for (const pad of park.helipads) expect(dist(d, pad), name).toBeGreaterThan(12);
+      for (const v of onTheIsland) expect(dist(d, v), `${name} by ${v.id}`).toBeGreaterThan(7);
+      expect(level(d, 1.2, 0.5), name).toBe(true);
     }
   });
 });

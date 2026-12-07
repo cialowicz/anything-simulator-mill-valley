@@ -1,6 +1,7 @@
 // When Mesozoic Mountain's people say what (specs/45-mesozoic-mountain.md#the-people): the
 // captions, one line at a time, and the narrator that watches the tour and story for each
 // moment. Each device runs its own, from the shared story and what's around its player.
+import { chasing } from './blackout';
 import { scenes, type Line, type Scene, type SceneId, type Speaker } from './park-script';
 
 export const banterRules = {
@@ -78,8 +79,10 @@ export interface ParkContext {
   stage: string;
   /** Tour stops visited. */
   tourSeen: number;
-  /** The chase: 0 not yet, 1 on, 2 over. */
+  /** The chase: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over. */
   chase: number;
+  /** The story's sightings shown so far: the T. rex twice on the crossing, then the raptors. */
+  sight: number;
   riding: boolean;
   /** What's close by. */
   near: {
@@ -95,6 +98,8 @@ export interface ParkContext {
     raptors: boolean;
     /** The stranded pair, waiting. */
     pair: boolean;
+    /** The raptors' kill by the generator. */
+    deer: boolean;
   };
   pair: 'stranded' | 'following' | 'safe';
   fuel: boolean;
@@ -121,7 +126,8 @@ const tourChat: SceneId[] = ['chat1', 'chat2', 'chat3', 'chat4', 'chat5', 'chat6
 const crossingChat: SceneId[] = ['crossing1', 'crossing2', 'crossing3', 'crossing4'];
 const idleChat: SceneId[] = ['idle1', 'idle2', 'idle3', 'idle4', 'idle5', 'idle6'];
 /** The stages after the power cut, when the scientist and the rest have more to say. */
-const afterCut = ['crossing', 'generator', 'roundup', 'radio', 'camp'];
+const afterCut = ['crossing', 'generator', 'escape', 'roundup', 'radio', 'camp'];
+const sightScenes: SceneId[] = ['sight1', 'sight2', 'shapes'];
 
 export class Narrator {
   readonly banter = new Banter();
@@ -143,6 +149,7 @@ export class Narrator {
         say('welcome');
       } else if (ctx.stage === 'crossing') say('blackout');
       else if (ctx.stage === 'generator') say('generator');
+      else if (ctx.stage === 'escape') say('escape');
       else if (ctx.stage === 'roundup') say('roundup');
       else if (ctx.stage === 'radio') say('radio');
       else if (ctx.stage === 'camp') say('camp');
@@ -160,15 +167,19 @@ export class Narrator {
     }
 
     if (ctx.stage === 'tour') this.tour(ctx, was, say);
-    if (ctx.chase === 1) {
-      if (was?.chase !== 1) {
+    // Each sighting as it's seen (not one already seen on joining).
+    if (was && ctx.sight > was.sight) say(sightScenes[ctx.sight - 1]);
+    const on = chasing(ctx.chase);
+    if (on) {
+      if (was && ctx.chase !== was.chase) {
         this.chased = 0;
-        say('chaseStart');
+        say(ctx.chase === 1 ? 'chaseStart' : 'burst');
       }
       this.chased += dt;
-      if (this.chased > banterRules.chaseMid) say('chaseMid');
+      if (ctx.chase === 1 && this.chased > banterRules.chaseMid) say('chaseMid');
       if (ctx.rammed) say('ram');
-    } else if (was?.chase === 1 && ctx.chase === 2) say('chaseEnd');
+    } else if (was && chasing(was.chase) && ctx.chase === 2) say('lost');
+    else if (was && chasing(was.chase) && ctx.chase === 4) say('chaseEnd');
 
     if (ctx.stage === 'generator' && was) {
       if (ctx.fuel && !was.fuel) say('fuel');
@@ -178,9 +189,10 @@ export class Narrator {
       if (ctx.breakers === 2 && was.breakers < 2) say('breaker2');
     }
     if (ctx.stage === 'roundup' && was && ctx.strays < was.strays) say('flare');
+    if (ctx.near.deer && afterCut.includes(ctx.stage)) say('deer');
 
     // Danger.
-    if (ctx.chase !== 1) {
+    if (!on) {
       if (ctx.near.rex && !ctx.riding) say('rexStill');
       if (ctx.near.raptors && !ctx.riding) say('raptors');
       if (ctx.hurt) say('hurt');
@@ -188,7 +200,7 @@ export class Narrator {
     if (ctx.near.brachio && !ctx.riding) say('brachio');
 
     // Something to say on a long quiet stretch.
-    if (afterCut.includes(ctx.stage) && ctx.chase !== 1 && this.banter.quiet > banterRules.idle)
+    if (afterCut.includes(ctx.stage) && !on && this.banter.quiet > banterRules.idle)
       (ctx.stage === 'crossing' ? crossingChat : idleChat).some((id) => say(id));
     return this.banter.update(dt);
   }

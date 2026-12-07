@@ -1,14 +1,15 @@
-// The T. rex chasing your car on the crossing (specs/45-mesozoic-mountain.md#the-chase).
+// The T. rex chasing your car from Fort McDowell to the landing (specs/45-mesozoic-mountain.md#the-chase).
 import { describe, expect, it } from 'vitest';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { predatorRules } from '../../src/gameplay/predators';
 import { ParkStory, parkStorySpots } from '../../src/gameplay/park-story';
-import { blackoutState } from '../../src/gameplay/blackout';
+import { blackoutRules, blackoutState } from '../../src/gameplay/blackout';
 import { SharedState } from '../../src/net/shared-state';
 import type { Town, TownPlayer, TownVehicle } from '../../src/gameplay/town';
 import { flatWorld } from '../../src/physics/world';
 import { V3 } from '../../src/physics/math';
 import { closestOnSegment, type Point } from '../../src/world/map';
+import { storySpots } from '../../src/world/mesozoic';
 import { testPark, testPaddocks } from './park-fixture';
 import { otherPlayer } from './helpers';
 
@@ -28,7 +29,20 @@ const leg = 400;
 const corner = { x: base.x + leg, z: base.z };
 const onRoute = (d: number): Point => (d <= leg ? { x: base.x + d, z: base.z } : { x: corner.x, z: base.z + d - leg });
 
-function chase(speed: (t: number) => number, seconds: number, each?: (gap: number, t: number) => void) {
+/** Along the trail from the T. rex to the car: how far behind it is. */
+const trailGap = (rex: { x: number; z: number; chase?: { trail: Point[] } | null }, p: Point) => {
+  let gap = 0;
+  let from: Point = rex;
+  for (const q of rex.chase?.trail ?? []) {
+    gap += Math.hypot(q.x - from.x, q.z - from.z);
+    from = q;
+  }
+  return gap + Math.hypot(p.x - from.x, p.z - from.z);
+};
+
+type Run = { dinos: Dinosaurs; rex: Dinosaurs['dinos'][number]; p: TownPlayer };
+
+function chase(speed: (t: number) => number, seconds: number, each?: (gap: number, t: number, run: Run) => void) {
   const dinos = new Dinosaurs(testPark, plain, { seed: 45 });
   for (const d of dinos.dinos) if (d.species !== 'rex') Object.assign(d, { state: 'asleep', timer: 1e9 });
   const rex = dinos.dinos.find((d) => d.species === 'rex')!;
@@ -47,10 +61,11 @@ function chase(speed: (t: number) => number, seconds: number, each?: (gap: numbe
     town.time = t;
     dinos.step(1 / 30, town);
     path.push({ x: rex.x, z: rex.z });
-    each?.(Math.hypot(rex.x - p.x, rex.z - p.z), t);
+    each?.(Math.hypot(rex.x - p.x, rex.z - p.z), t, { dinos, rex, p });
   }
   return { dinos, rex, log, path, ended: t, p };
 }
+const rams = (log: string[]) => log.filter((l) => l.startsWith('damage')).length;
 
 describe('the chase', () => {
   it('starts behind you on your own line, and follows it round the corner', () => {
@@ -77,35 +92,114 @@ describe('the chase', () => {
     let last: Point | null = null,
       top = 0;
     for (const q of fast.path) {
-      if (last) top = Math.max(top, Math.hypot(q.x - last.x, q.z - last.z) * 30);
+      // (Not counting the jump when it makes up ground unseen.)
+      if (last && Math.hypot(q.x - last.x, q.z - last.z) * 30 < r.max * 2) top = Math.max(top, Math.hypot(q.x - last.x, q.z - last.z) * 30);
       last = q;
     }
     expect(top).toBeLessThanOrEqual(r.max + 0.5);
+    expect(r.max).toBeGreaterThanOrEqual(20);
     expect(rex.y).toBeCloseTo(2);
+  });
+
+  it('closes right up on a slow car without ramming it', () => {
+    const gaps: number[] = [];
+    const { log } = chase(
+      () => 3,
+      25,
+      (gap, t) => {
+        if (t > 10) gaps.push(gap);
+      },
+    );
+    expect(Math.min(...gaps)).toBeLessThan(r.reach + 1);
+    expect(rams(log)).toBe(0);
   });
 
   it('rams a car that stops, and drops back before it rams again', () => {
     const { log } = chase(() => 0, 20);
-    const seen = log.filter((l) => l.startsWith('damage')).length;
-    expect(seen).toBeGreaterThan(0);
+    expect(rams(log)).toBeGreaterThan(0);
     expect(log).toContain(`damage ${r.ram}`);
-    expect(seen).toBeLessThanOrEqual(1 + Math.ceil(20 / r.recover));
+    expect(rams(log)).toBeLessThanOrEqual(1 + Math.ceil(20 / r.recover));
     expect(log.some((l) => l.startsWith('grab'))).toBe(false);
   });
 
-  it('gives up when left behind, after its time, and when you get out', () => {
-    expect(chase(() => 30, 60).ended).toBeLessThan(20);
-    const long = chase(() => 13, 200);
-    expect(long.ended).toBeLessThanOrEqual(r.time + 1);
-    expect(long.ended).toBeGreaterThan(r.time - 5);
-    // It walks off toward its paddock, ignoring you.
+  it('never gives up: left far behind, it makes up the ground unseen', () => {
+    let worst = 0;
+    const fast = chase(
+      () => 30,
+      60,
+      (_, t, run) => {
+        if (t > 1) worst = Math.max(worst, trailGap(run.rex, run.p));
+      },
+    );
+    expect(fast.ended).toBeGreaterThan(59);
+    expect(fast.dinos.chasing()).toBe('sam');
+    expect(trailGap(fast.rex, fast.p)).toBeLessThanOrEqual(r.unseen + 1);
+    expect(trailGap(fast.rex, fast.p)).toBeGreaterThan(r.catchUp - 25);
+    expect(worst).toBeLessThanOrEqual(r.unseen + 2);
+    // Steady, it hangs on for minutes.
+    expect(chase(() => 13, 200).ended).toBeGreaterThan(199);
+  });
+
+  it('hangs far back in the lull, without ramming even a stopped car', () => {
+    const late: number[] = [];
+    let lulled = false;
+    const run = chase(
+      (t) => (t < 40 ? 13 : 0),
+      60,
+      (_, t, c) => {
+        if (!lulled && t > 5) lulled = c.dinos.hangBack();
+        if (t > 30) late.push(trailGap(c.rex, c.p));
+      },
+    );
+    expect(lulled).toBe(true);
+    expect(run.dinos.chasing()).toBe('sam');
+    expect(Math.min(...late)).toBeGreaterThan(r.lull - 20);
+    expect(Math.max(...late)).toBeLessThan(r.lull + 20);
+    expect(rams(run.log)).toBe(0);
+  });
+
+  it('roars and stops short as it falls back for the lull', () => {
+    const c = chase(() => 13, 6);
+    c.dinos.calls.length = 0;
+    expect(c.dinos.hangBack()).toBe(true);
+    const was = { x: c.rex.x, z: c.rex.z };
+    expect(c.dinos.calls.some((k) => k.what === 'roar')).toBe(true);
+    const town: Town = { time: 6, world: plain, players: [c.p], vehicles: [] };
+    for (let i = 0; i < 30; i++) {
+      Object.assign(c.p, { x: c.p.x + 13 / 30 });
+      c.dinos.step(1 / 30, town);
+    }
+    expect(Math.hypot(c.rex.x - was.x, c.rex.z - was.z)).toBeLessThan(1);
+    expect(c.dinos.hangBack()).toBe(true);
+    expect(new Dinosaurs(testPark, plain, { seed: 45 }).hangBack()).toBe(false);
+  });
+
+  it('turns back at the landing, roaring, and walks off to its paddock', () => {
+    const c = chase(() => 13, 6);
+    c.dinos.calls.length = 0;
+    c.dinos.turnBack();
+    expect(c.dinos.chasing()).toBeNull();
+    expect(c.dinos.calls.some((k) => k.what === 'roar')).toBe(true);
     const pen = testPaddocks[3];
-    const off = () => Math.hypot(long.rex.x - pen.x, long.rex.z - pen.z);
+    const off = () => Math.hypot(c.rex.x - pen.x, c.rex.z - pen.z);
     const before = off();
-    expect(long.rex.lured).toBeTruthy();
-    for (let i = 0; i < 300; i++) long.dinos.step(1 / 30, { time: 100 + i / 30, world: plain, players: [long.p], vehicles: [] });
+    expect(c.rex.lured).toBeTruthy();
+    for (let i = 0; i < 300; i++) c.dinos.step(1 / 30, { time: 100 + i / 30, world: plain, players: [c.p], vehicles: [] });
     expect(off()).toBeLessThan(before - 20);
-    // Out of the car: the chase is off.
+  });
+
+  it('bursts out to one side of your line, from the higher ground, when told to', () => {
+    const hill = flatWorld({ height: (_x: number, z: number) => (z < base.z ? 2 + (base.z - z) * 0.3 : 2) });
+    const dinos = new Dinosaurs(testPark, hill, { seed: 45 });
+    const rex = dinos.dinos.find((d) => d.species === 'rex')!;
+    const trail = Array.from({ length: 31 }, (_, i) => onRoute(i * 2));
+    expect(dinos.chase('sam', trail, r.side)).toBe(true);
+    // North of the road (−z) is uphill; it comes out from there, a way back.
+    expect(rex.z).toBeCloseTo(base.z - r.side, 0);
+    expect(rex.x).toBeLessThan(base.x + 60 - r.behind + 3);
+  });
+
+  it('ends when you get out, and it hunts you as usual', () => {
     const out = chase(() => 10, 5);
     out.p.vehicle = null;
     out.p.foot = { x: out.p.x, y: 2, z: out.p.z };
@@ -125,55 +219,143 @@ describe('the chase', () => {
 });
 
 describe('the chase in the story', () => {
-  function story() {
+  const { generator, ranger } = parkStorySpots(testPark);
+  const tree = storySpots.tree;
+  /** The escape's way: from the fort to the tree, past it, then on to the landing. */
+  const way = [generator, { x: tree.x + 60, z: tree.z + 40 }, tree, { x: tree.x - 300, z: tree.z }, { x: tree.x - 300, z: tree.z + 400 }, { x: ranger.x, z: ranger.z + 400 }, ranger];
+  const lengths = way.slice(1).map((q, i) => Math.hypot(q.x - way[i].x, q.z - way[i].z));
+  const along = (d: number): Point => {
+    for (let i = 0; i < lengths.length; i++) {
+      if (d <= lengths[i]) return { x: way[i].x + ((way[i + 1].x - way[i].x) * d) / lengths[i], z: way[i].z + ((way[i + 1].z - way[i].z) * d) / lengths[i] };
+      d -= lengths[i];
+    }
+    return ranger;
+  };
+  const treeAt = lengths[0] + lengths[1];
+
+  function story(stage: 'crossing' | 'escape' = 'escape') {
     const dinos = new Dinosaurs(testPark, plain, { seed: 45 });
     const state = new SharedState(blackoutState());
     const park = new ParkStory(testPark, dinos, state);
-    const spots = parkStorySpots(testPark);
-    state.set('bo:stage', 'crossing');
-    state.set('park:power', false);
-    /** Drives from (x, z) east at `speed` for `seconds`; a speed of 0 is on foot. */
-    const drive = (x: number, z: number, speed: number, seconds: number) => {
-      for (let t = 0; t < seconds; t += 1 / 10) {
-        x += speed / 10;
-        park.step(1 / 10, [{ id: 'me', x, z, sheltered: false, ...(speed ? { driving: speed } : {}) }]);
+    state.set('bo:stage', stage);
+    state.set('park:power', stage === 'escape');
+    state.set('park:storm', true);
+    const rex = dinos.dinos.find((d) => d.species === 'rex')!;
+    // Only the T. rex about, chasing the car as it would.
+    for (const q of dinos.dinos) if (q !== rex) Object.assign(q, { state: 'asleep', timer: 1e9 });
+    const { p: me, vehicle } = car();
+    me.id = 'me';
+    const town: Town = { time: 0, world: plain, players: [me], vehicles: [] };
+    let d = 0;
+    /** Drives on along the way at `speed` for `seconds`; a speed of 0 is on foot. */
+    const drive = (speed: number, seconds: number, until?: () => boolean) => {
+      for (let t = 0; t < seconds && !until?.(); t += 1 / 10) {
+        d += speed / 10;
+        const p = along(d);
+        Object.assign(me, { x: p.x, z: p.z, speed, vehicle: speed ? vehicle : null, foot: speed ? null : { x: p.x, y: 2, z: p.z } });
+        town.time += 1 / 10;
+        dinos.step(1 / 10, town);
+        park.step(1 / 10, [{ id: 'me', x: p.x, z: p.z, sheltered: false, ...(speed ? { driving: speed } : {}) }]);
       }
-      return { x, z };
+      return along(d);
     };
-    return { dinos, state, park, spots, drive };
+    const travelled = () => d;
+    return { dinos, state, park, rex, drive, travelled };
   }
-  const far = (spots: ReturnType<typeof parkStorySpots>) => ({ x: spots.generator.x - 900, z: spots.generator.z });
 
-  it('starts once you’ve driven a while, far from the fort', () => {
-    const s = story();
-    const at = far(s.spots);
-    s.drive(at.x, at.z, 12, predatorRules.chase.delay - 1);
+  it('never comes on the crossing', () => {
+    const s = story('crossing');
+    s.drive(12, 60);
     expect(s.dinos.chasing()).toBeNull();
-    s.drive(at.x + 84, at.z, 12, 3);
+    expect(s.state.get('bo:chase')).toBe(0);
+    expect(s.park.story.objective().text).not.toMatch(/T\. rex/);
+  });
+
+  it('comes once a car drives away from the fort, from behind it, in a flash', () => {
+    const s = story();
+    const at = s.drive(12, (r.from - 20) / 12);
+    expect(Math.hypot(at.x - generator.x, at.z - generator.z)).toBeLessThan(r.from);
+    expect(s.dinos.chasing()).toBeNull();
+    s.drive(12, 5, () => s.dinos.chasing() !== null);
     expect(s.dinos.chasing()).toBe('me');
     expect(s.state.get('bo:chase')).toBe(1);
     expect(s.park.story.objective().text).toMatch(/T\. rex/);
+    // Behind the car, on the line it drove.
+    const now = along(s.travelled());
+    const ahead = along(s.travelled() + 1);
+    const behind = (s.rex.x - now.x) * (ahead.x - now.x) + (s.rex.z - now.z) * (ahead.z - now.z);
+    expect(behind).toBeLessThan(0);
+    expect(Math.hypot(s.rex.x - now.x, s.rex.z - now.z)).toBeGreaterThan(r.behind - 5);
+    expect(Math.hypot(s.rex.x - now.x, s.rex.z - now.z)).toBeLessThan(r.behind + 5);
   });
 
-  it('doesn’t start on foot, or close to the fort', () => {
+  it('doesn’t come for someone on foot', () => {
     const s = story();
-    const at = far(s.spots);
-    s.drive(at.x, at.z, 0, 30);
-    expect(s.dinos.chasing()).toBeNull();
-    s.drive(s.spots.generator.x - 300, at.z, 6, 15);
+    s.drive(0, 5);
+    s.drive(3, 80);
     expect(s.dinos.chasing()).toBeNull();
   });
 
-  it('ends near the fort, and doesn’t come again', () => {
+  it('stops at the tree and hangs back, then bursts out again 500 m on', () => {
     const s = story();
-    const at = far(s.spots);
-    const there = s.drive(at.x, at.z, 12, 12);
-    expect(s.dinos.chasing()).toBe('me');
-    s.drive(s.spots.generator.x - 140, there.z, 1, 1);
-    expect(s.dinos.chasing()).toBeNull();
-    expect(s.dinos.dinos.find((d) => d.species === 'rex')!.lured).toBeTruthy();
+    s.drive(12, 400, () => s.travelled() > treeAt - r.tree - 2);
+    expect(s.state.get('bo:chase')).toBe(1);
+    s.drive(5, 10, () => s.state.get('bo:chase') !== 1);
     expect(s.state.get('bo:chase')).toBe(2);
-    s.drive(at.x, at.z, 12, 20);
+    expect(Math.hypot(along(s.travelled()).x - tree.x, along(s.travelled()).z - tree.z)).toBeLessThanOrEqual(r.tree + 1);
+    expect(s.rex.chase?.lull).toBe(true);
+    expect(s.park.story.objective().text).toMatch(/landing/i);
+    const lulled = s.travelled();
+    s.drive(12, (r.again - 30) / 12);
+    expect(s.state.get('bo:chase')).toBe(2);
+    s.drive(12, 6, () => s.state.get('bo:chase') !== 2);
+    expect(s.state.get('bo:chase')).toBe(3);
+    expect(s.travelled() - lulled).toBeGreaterThanOrEqual(r.again);
+    expect(s.rex.chase?.lull).toBe(false);
+    const now = along(s.travelled());
+    expect(Math.hypot(s.rex.x - now.x, s.rex.z - now.z)).toBeLessThan(r.behind + r.side + 5);
+  });
+
+  it('waits while you’re out of the car, and bursts out when you’ve driven on', () => {
+    const s = story();
+    s.drive(12, 30, () => s.dinos.chasing() !== null);
+    expect(s.state.get('bo:chase')).toBe(1);
+    // Out of the car: it hunts as usual.
+    const p = along(s.travelled());
+    const { player } = otherPlayer('me', p.x, p.z);
+    s.dinos.step(1 / 30, { time: 1, world: plain, players: [player], vehicles: [] });
     expect(s.dinos.chasing()).toBeNull();
+    s.drive(0, 2);
+    expect(s.state.get('bo:chase')).toBe(2);
+    s.drive(12, (r.again - 30) / 12);
+    expect(s.state.get('bo:chase')).toBe(2);
+    s.drive(12, 6, () => s.state.get('bo:chase') !== 2);
+    expect(s.state.get('bo:chase')).toBe(3);
+  });
+
+  it('turns back at the landing, and the round-up follows once it’s away', () => {
+    const s = story();
+    s.drive(14, 600, () => Math.hypot(along(s.travelled()).x - ranger.x, along(s.travelled()).z - ranger.z) < blackoutRules.home - 1);
+    expect(s.state.get('bo:chase')).toBe(4);
+    expect(s.dinos.chasing()).toBeNull();
+    expect(s.rex.lured).toBeTruthy();
+    // Still close by: the escape isn't over yet.
+    Object.assign(s.rex, { x: ranger.x + 40, z: ranger.z });
+    s.drive(0, 2);
+    expect(s.state.get('bo:stage')).toBe('escape');
+    // Off out of sight, it is.
+    Object.assign(s.rex, { x: ranger.x + 400, z: ranger.z });
+    s.drive(0, 0.5);
+    expect(s.state.get('bo:stage')).toBe('roundup');
+  });
+
+  it('ends the escape anyway a while after you reach the landing', () => {
+    const s = story();
+    s.drive(14, 600, () => s.state.get('bo:chase') === 4);
+    Object.assign(s.rex, { x: ranger.x + 20, z: ranger.z, state: 'asleep', timer: 1e6 });
+    s.drive(0, blackoutRules.turnBack - 2);
+    expect(s.state.get('bo:stage')).toBe('escape');
+    s.drive(0, 3);
+    expect(s.state.get('bo:stage')).toBe('roundup');
   });
 });

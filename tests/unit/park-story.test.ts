@@ -19,6 +19,12 @@ function make() {
   return { dinos, state, story: new ParkStory(park, dinos, state), spots: parkStorySpots(park) };
 }
 const at = (p: { x: number; z: number }, sheltered = false) => ({ x: p.x, z: p.z, sheltered });
+/** From the generator's last breaker, back to the landing: the round-up follows. */
+const home = (story: ParkStory, spots: ReturnType<typeof parkStorySpots>) => {
+  expect(story.story.stage).toBe('escape');
+  for (let s = 0; s < 1 && story.story.stage === 'escape'; s += 0.1) story.step(0.1, [at(spots.ranger)]);
+  expect(story.story.stage).toBe('roundup');
+};
 
 describe('Blackout on the island', () => {
   const penned = (dinos: Dinosaurs) => dinos.dinos.filter((d) => d.paddock >= 0);
@@ -52,7 +58,7 @@ describe('Blackout on the island', () => {
     story.act('fill', spots.generator);
     for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
     for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
-    expect(state.get('bo:stage')).toBe('roundup');
+    home(story, spots);
     watch(dinos, story, 120);
     const eaters = penned(dinos).filter((d) => d.species !== 'rex' && d.species !== 'raptor');
     expect(eaters.filter((d) => !inPen(d)).map((d) => d.species)).toEqual([]);
@@ -142,6 +148,7 @@ describe('Blackout on the island', () => {
     story.act('fill', spots.generator);
     for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
     for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    home(story, spots);
     expect(state.get('bo:stage')).toBe('roundup');
     story.step(0.1, [at(spots.generator)]);
     expect(dinos.fenced).toBe(true);
@@ -193,6 +200,7 @@ describe('the round-up', () => {
     story.act('fill', spots.generator);
     for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
     for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    home(story, spots);
     story.step(0.1, [at(spots.generator)]);
     return made;
   };
@@ -255,7 +263,7 @@ describe('the round-up', () => {
     story.act('fill', spots.generator);
     for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', spots.generator);
     for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
-    story.step(0.1, [at(spots.generator)]);
+    home(story, spots);
     const strays = dinos.strays();
     expect(strays.length).toBeGreaterThan(0);
     for (const d of strays) {
@@ -308,8 +316,60 @@ describe('the tour', () => {
     story.step(0.1, [at(spots.generator)]);
     expect(story.story.stage).toBe('generator');
     expect(story.story.fierceness()).toBe(1);
+    // And as fierce as it gets for the escape.
+    expect(stormRules.stages.escape).toBe(1);
     for (const stage of ['roundup', 'radio', 'camp'] as const) expect(stormRules.stages[stage]).toBeLessThan(1);
     expect(stormRules.stages.camp).toBeGreaterThan(stormRules.grounds);
   });
 });
 
+
+describe('sightings (specs/45-mesozoic-mountain.md#sightings)', () => {
+  const r = parkStoryRules.sightings;
+  const crossing = () => {
+    const made = make();
+    made.story.act('start', made.spots.ranger);
+    for (const stop of made.spots.tour) made.story.step(0.1, [at(stop)]);
+    expect(made.state.get('bo:stage')).toBe('crossing');
+    return made;
+  };
+  const wait = (story: ParkStory, where: { x: number; z: number }, seconds: number) => {
+    for (let s = 0; s < seconds; s += 0.1) story.step(0.1, [at(where)]);
+  };
+
+  it('shows the T. rex twice on the crossing, at their times', () => {
+    const { state, story, spots } = crossing();
+    const far = spots.tour[2];
+    wait(story, far, r.at[0] - 0.5);
+    expect(state.get('bo:sight')).toBe(0);
+    wait(story, far, 1);
+    expect(state.get('bo:sight')).toBe(1);
+    wait(story, far, r.at[1] - r.at[0] - 1.5);
+    expect(state.get('bo:sight')).toBe(1);
+    wait(story, far, 1.5);
+    expect(state.get('bo:sight')).toBe(2);
+    wait(story, far, 60);
+    expect(state.get('bo:sight')).toBe(2);
+  });
+
+  it('shows none to someone already near the fort', () => {
+    const { state, story, spots } = crossing();
+    const close = { x: spots.generator.x - r.fort + 20, z: spots.generator.z };
+    wait(story, close, r.at[1] + 5);
+    expect(state.get('bo:sight')).toBe(0);
+    expect(state.get('bo:stage')).toBe('crossing');
+  });
+
+  it('shows the raptors in the trees once the fuel can is taken', () => {
+    const { state, story, spots } = crossing();
+    story.step(0.1, [at(spots.generator)]);
+    expect(state.get('bo:stage')).toBe('generator');
+    wait(story, spots.fuel, 10);
+    expect(state.get('bo:sight')).toBe(0);
+    story.act('fuel', spots.fuel);
+    wait(story, spots.fuel, r.raptors - 0.3);
+    expect(state.get('bo:sight')).toBe(0);
+    wait(story, spots.fuel, 0.6);
+    expect(state.get('bo:sight')).toBe(3);
+  });
+});
