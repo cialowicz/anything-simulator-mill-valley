@@ -2,7 +2,7 @@
 
 **Status** — Draft, with the user's [decisions](#decisions) of 2026-12-06. Nothing is built yet.
 
-The game gets a third season: **autumn**, a late-October Marin. The hills are dry and straw-colored, the deciduous trees and bushes turn red, orange and yellow, the evenings come early, and rain showers blow through. Autumn brings downhill mountain biking on Mt. Tam's ski runs, Halloween in town and a pumpkin patch at Bolinas.
+The game gets a third season: **autumn**, a late-October Marin. The hills are dry and straw-colored, the deciduous trees and bushes turn red, orange and yellow, the afternoons glow warm and crisp, the evenings come early with valley ground fog, and rain showers and Diablo wind gusts blow through. Autumn brings downhill mountain biking on Mt. Tam (the ski runs plus a Repack fire-road descent), Halloween in town with a harvest display in Depot Plaza and a haunted house at Mountain Home Inn, and a pumpkin patch, farm tractor and corn maze at Bolinas.
 
 Autumn follows [the seasons spec](48-seasons.md): a season is a record of data that the game's systems read (`src/gameplay/seasons.ts`), plus whatever is new about it. **Summer and winter stay exactly as they are.**
 
@@ -12,21 +12,22 @@ How autumn looks is tuned by eye: **slightly fun, but not cartoonish**. Evergree
 
 | Phase | What | Check-in shows |
 | --- | --- | --- |
-| 1 | The Season setting's third choice and its leaf icon, the October day, autumn weather with showers, the dry ground, autumn trees and bushes, falling leaves, leaf piles, the audit of season checks, autumn's sounds | The same viewpoints in summer, autumn and winter; summer and winter screenshots unchanged; iPad memory and frame time |
-| 2 | Downhill mountain biking on the ski runs: bikes at the racks, jumps and berms, tricks, medals | Every run ridden to a medal by a scripted rider; a trick of each kind landed |
-| 3 | Halloween: the Sycamore and Kay Park neighborhoods decorated and crowded, trick-or-treaters in costumes, costumes for you, your trick-or-treat round, a haunted house | Both neighborhoods at dusk; a full crowd's frame time on the iPad; a trick-or-treat round played through |
-| 4 | The Bolinas pumpkin patch and corn maze | The patch and maze from the air and on foot; the challenges played to a medal |
+| 1 | The Season setting's third choice and its leaf icon, the October day and warm light, canyon night fog, autumn weather with showers and Diablo gusts, the dry ground and minimap, autumn trees and bushes, falling leaves, coastal monarchs, leaf piles and vehicle/rotor leaf wakes, the audit of season checks, autumn's sounds | The same viewpoints in summer, autumn and winter; summer and winter screenshots unchanged; iPad memory and frame time |
+| 2 | Downhill mountain biking on the ski runs and Old Railroad Grade (Repack): bikes at the racks, gravity downhill speed, bunny hops, jumps and berms, airborne tricks, dirt/leaf spray, touch controls, medals | Every run ridden to a medal by a scripted rider; a trick of each kind landed; touch layout verified |
+| 3 | Halloween: Depot Plaza harvest display, Sycamore and Kay Park neighborhoods decorated and crowded, trick-or-treaters in costumes, costumes and candy bags for you (and hero suits), your trick-or-treat round (with dusk shift and candy bonuses), walk-through haunted house at Mountain Home Inn | Both neighborhoods and Depot Plaza at dusk; a full crowd's frame time on the iPad; a trick-or-treat round and haunted house played through |
+| 4 | The Bolinas pumpkin patch, farm tractor with hay-wagon, pumpkin haul and physics toys, and corn maze | The patch, tractor and maze from the air and on foot; the challenges played to a medal |
 
-Each phase ends with its unit tests, unchanged summer and winter screenshots, iPad memory and frame time within budget, and its part of `52-autumn.spec.ts`. New activities go on the [Activities tab](46-activities-tab.md#keeping-it-current) in the same change.
+Each phase ends with its unit tests, unchanged summer and winter screenshots, iPad memory and frame time within budget, and its part of `52-autumn.spec.ts`. New activities go on the [Activities tab](46-activities-tab.md#keeping-it-current) and new save keys go in `src/gameplay/saves.ts` in the same change.
 
 ## The season
 
 - **The Season toggle** beside Play ([menus](41-menus.md#next-to-play)) gets a third choice, in the year's order: **☀ Summer | Autumn | ❄ Winter**. Autumn's icon is a plain leaf, drawn as a small inline vector shape in the button's text color, so it brightens and dims like ☀ and ❄. It is not the 🍂 emoji, which always draws in full color. With three choices the toggle is wider. The menu still shows every choice in full, so the column beside Play widens, or drops under Play on narrow screens.
 - **The setting:** `Season` becomes `'summer' | 'autumn' | 'winter'`. It's saved with the settings, and in multiplayer it's the host's, carried in the town clock (`SkyState`, `LocalSky` and the `sky` message, `src/net/town-clock.ts`).
-- **Switching** works as it does for winter: at once, with no reload, behind the brief fade. A season a device doesn't know (from a newer host) reads as summer.
-- **Autumn's record** in `seasonRules` gives its day, weather kinds and odds, ground and foliage colors, light schedules, which activities and decorations are in play, and which sounds load.
+- **Switching** works as it does for winter: at once, with no reload, behind the brief fade. A season a device doesn't know (from a newer host) reads as summer: `LobbyClient` (`src/net/client.ts`) sanitizes incoming `sky.season` to `'summer'` when not in `seasons`, alongside the server's validation in `src/net/protocol.ts`.
+- **Autumn's record** in `seasonRules` gives its day, light tint, canyon fog, weather kinds and odds, ground and foliage colors, light schedules, which activities and decorations are in play, and which sounds load.
+- **Activities tab (`src/gameplay/activity-list.ts`, `src/engine/activities-menu.ts`):** Following [specs/46-activities-tab.md](46-activities-tab.md#the-tab), seasonal rows are **shown only in their season** and hidden out of season. `ActivityRow.winter?: true` generalizes to `season?: Season`: winter rows keep the `❄` prefix and autumn rows get the inline leaf vector icon.
 
-### The October day
+### The October day, light and fog
 
 A day around October 25 at 37.9° N, still on daylight saving time:
 
@@ -37,10 +38,12 @@ A day around October 25 at 37.9° N, still on daylight saving time:
 | Sun at noon | 60° | 40° | 29° |
 | Pinned **Sunset** time setting | 19:45 | 18:02 | 16:40 |
 
-The light schedules (`src/gameplay/night-lights.ts`) already follow the season:
-- Windows and porch lights come on relative to sunset. In autumn they start around 17:15.
-- People go to bed by the clock, the same in every season. Lit windows peak around 9 pm and thin out by midnight.
-- Early risers' lights stay on until after sunrise.
+- **Crisp Indian-summer light (`src/gameplay/sky.ts`):** Autumn adds a subtle warm late-afternoon shift to `sunColor` and `ambient` (driven by `seasonRules`, zero in summer and winter so they stay identical), giving October's low 40° sun a golden amber cast over the dry hills.
+- **Canyon night fog (`src/gameplay/sky.ts`, `fogDistance`):** Starting shortly after sunset through early morning, autumn pools a thicker ground fog in the low canyons and valleys (strongest below ~120 m elevation, fading clear up on Mt. Tam's ridges above ~250 m), distinct from the morning marine layer.
+- **The light schedules (`src/gameplay/night-lights.ts`)** already follow the season:
+  - Windows and porch lights come on relative to sunset. In autumn they start around 17:15.
+  - People go to bed by the clock, the same in every season. Lit windows peak around 9 pm and thin out by midnight.
+  - Early risers' lights stay on until after sunrise.
 
 ### Autumn weather
 
@@ -55,10 +58,10 @@ Autumn uses summer's four kinds plus a new one, **showers**: light rain without 
 | Stormy | 0.05 | 16 | 1 | 1 |
 
 - Rain falls a quarter of the time, against 0.15 in summer, but a full storm is rare.
-- Showers wet the roads as rain always does (grip follows wetness), but less than a storm.
-- **The schedule** is the same kind of seeded schedule as the others (changing every 2–5 game hours, blending over 20 minutes), with autumn's own seed. So summer's and winter's schedules draw exactly as before.
-- **The Weather setting** follows the season, as winter's does: **Changing, Clear, Showers, Stormy** in autumn. These are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged.
-- **The wind** blows leaves off the turned trees (below), and on Windy and Stormy days plays the recorded wind bed.
+- Showers (`rain = 0.35`) bring light rain streaks, water ripples (clearing the `> 0.3` threshold in `src/engine/game.ts`), windshield rain/wipers and wet roads (grip follows wetness, less slick than a storm).
+- **The schedule** is the same kind of seeded schedule as the others (changing every 2–5 game hours, blending over 20 minutes), with autumn's own seed and `repeats = true` (like winter's in `src/gameplay/weather.ts`), so each kind's long-run share equals its listed odds rather than shifting under no-repeat transitions. Summer's and winter's schedules draw exactly as before.
+- **The Weather setting** follows the season, as winter's does: **Changing, Clear, Showers, Stormy** in autumn (`weatherLabels` in `src/net/town-clock.ts`, used by the menu and lobby chat announcements). These are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged. Because `Windy` isn't a separate pinned choice, leaf flurries also trigger noticeably in `Breezy`, `Showers` and `Stormy`.
+- **Diablo wind gusts:** On `Windy` and `Stormy` autumn days, periodic gusts sweep across the hills and town (reusing the gust envelope math from `sailingWind` / `storm.ts`). Each gust shakes a fresh flurry of leaves from nearby turned trees, sways Halloween inflatables harder, swells `windAutumn`, and gently buffets hang gliders and light aircraft along Mt. Tam's ridges. Winter's synthesized wind `howl` (`src/engine/game.ts`) stays 0 in autumn so it never doubles up with the recorded `windAutumn`.
 - **Summer's and winter's odds are unchanged** (summer: clear 0.35, breezy 0.30, windy 0.20, stormy 0.15; winter: sunny 0.45, snowy 0.35, stormy 0.20).
 
 ## How it looks
@@ -68,13 +71,14 @@ Autumn uses summer's four kinds plus a new one, **showers**: light rain without 
 The ground's colors are worked out from its land cover (`groundColor` in `src/world/terrain-mesh.ts`). Autumn gives the covers it changes their own colors:
 
 - **Wild hills:** the golden grass on sunny slopes turns paler and more straw-colored, and spreads a little further into the shady canyons, which keep a duller green.
-- **Lawns and parks** fade to a tired yellow-green, with patches of tan.
+- **Lawns, parks and yards** (`Cover.grass`, `Cover.park`, `Cover.developed` and `settledness()` around buildings) fade to a tired yellow-green, with patches of tan.
 - **Scrub** turns a dustier olive.
 - **Forest floor, marsh, sand, rock and water** stay as they are.
 
 The far ground matches the near ground, so the far hills look dry too.
 
-The colors live in the season record. Switching seasons rewrites the loaded terrain chunks' vertex colors (their shapes don't change), behind the fade.
+- **Switching without a hitch:** The colors live in the season record. Switching seasons updates the loaded terrain chunks' vertex color buffers in place (or applies a season-palette remap in the terrain and far-ground shaders), without rebuilding chunk positions/indices, behind the brief fade so the iPad stays smooth.
+- **Minimap and big map (`src/engine/map-tiles.ts`):** Map tiles read `groundColor` for the current season; switching seasons clears the tile cache and overview canvas so the minimap and big map match the dry hills.
 
 ### Autumn trees and bushes
 
@@ -85,49 +89,53 @@ The trees are the five kinds in `src/world/trees.ts`. Which ones turn:
 | Redwood, bay, eucalyptus | Stay green: they're evergreens |
 | Oak | About a third turn russet, gold or tan (Marin's black and valley oaks); the rest stay green (coast live oaks) |
 | Bush | About 40% turn: half a poison-oak red, half a rusty tan |
-| Trees in town (any oak, bay or bush standing on developed ground or in a yard) | About 60% of oaks and bushes turn, redder and more orange, standing in for planted maples and sweetgums |
+| Trees in town (oaks and bushes standing on developed ground or in a yard) | About 60% of oaks and bushes turn, redder and more orange, standing in for planted maples and sweetgums |
 | Trees within 30 m of a creek | Oaks and bushes that turn take a clear yellow, standing in for bigleaf maples |
 
 - **Which ones turn, and their color,** comes from a hash of where each one stands, so the same tree is the same color on every device and every visit.
 - **Each turned crown has some variety:** a mix of two neighboring hues, with a little green left in some.
-- **Drawn by the tree shader.** The crowns' vertex colors are tinted on the GPU by kind and by the hash, as the snow is. There is no new geometry, no textures and no new memory. The far stand-ins (single crowns and pyramids) take the same tint.
+- **How the GPU draws it:** Because all five `TreeKind`s currently share one `treeMaterial` with only a 4×4 instance matrix (`src/engine/world-render.ts`, `src/engine/meshes.ts`) and the GPU has no map-cover or creek data, autumn adds an explicit, lightweight tint path:
+  - Only **oak and bush crowns** take the autumn tint; evergreens keep their untouched material and oak trunks/branches stay brown (flagged by vertex color / crown marker in `src/world/models/nature.ts`, with no new meshes).
+  - Each oak and bush instance carries a compact **per-instance autumn tint/zone attribute** (e.g., 1 packed float or `vec4` RGB+mix computed once on the CPU when building the chunk's instance buffer from the position hash, `Cover.developed`/`settledness()`, and distance to `world.streams`), multiplied by a `uAutumn` uniform (`0` in summer and winter, `1` in autumn). That adds negligible memory (a few bytes per oak/bush instance, zero textures) and switches seasons in one uniform flip.
+  - **Far stand-ins match:** Both chunk `treeFarModel` instances and `FarView`’s `treePyramidModel` instances (`src/engine/far-view.ts`) carry the same per-instance autumn tint attribute and shader chunk, so hills stay seamless as you fly or drive toward them.
 
-### Falling leaves
+### Falling leaves and coastal monarchs
 
-- Leaves drift down from turned trees near you: a few at a time in calm weather, more in wind, and a flurry in a gust. They use the rain and snow particle system, with their own shape, flutter and colors taken from the tree they fall from.
-- They're cosmetic, local to each device, and off on Low graphics.
+- **Falling leaves:** Leaves drift down from turned trees near you: a few at a time in calm weather, more in wind, and a flurry during a Diablo gust. They use the rain and snow particle shader (`src/engine/snowfall.ts` pattern), with their own leaf shape, flutter and colors taken from nearby turned trees. Cosmetic, local to each device, and off on Low graphics.
+- **Coastal monarchs:** In October, Marin's coastal eucalyptus groves host overwintering monarch butterflies. Near Bolinas and Stinson Beach eucalyptus clusters, a small local swirl of orange-and-black monarchs drifts through the trees, reusing the falling-leaf particle shader with a slower bobbing flutter. Cosmetic, local only, and off on Low graphics.
 
-### Leaf piles
+### Leaf piles and wakes
 
-- Raked piles stand in yards and in Mill Valley's and Tiburon's parks.
+- Raked piles stand in yards and in Mill Valley's and Tiburon's parks (plus around Depot Plaza).
 - Walking, running, riding or driving through one bursts it in a spray of leaves, with a crunch (`leafPile`). It reforms after 5 game minutes. Like everything hittable, it reacts to shots and explosions too.
-- In the shared town, a burst pile is replicated.
+- **Vehicle and rotor wakes:** Cars driving fast (> 18 m/s) past a leaf pile within ~4 m, or low-flying helicopters and aircraft (< 25 m AGL), kick up a swirling wake of leaves and burst piles under their slipstream or rotor downwash.
+- **In the shared town,** burst leaf piles are replicated as a `TownEvent` / `ObjectEvent` in `src/net/town-net.ts`.
 
 ### Graphics levels
 
-Autumn's tint and dry ground are drawn at every level. Falling leaves are off on Low. Autumn never costs more than 0.5 ms per frame on the reference iPad over summer at the same place.
+Autumn's tint and dry ground are drawn at every level. Falling leaves and coastal monarchs are off on Low. Autumn never costs more than 0.5 ms per frame on the reference iPad over summer at the same place.
 
 ## Sound
 
-Autumn's recordings **load only in autumn** and are let go when it ends, using the loading that winter built (`SoundSystem.setSeason`). Summer and winter decode exactly what they do now. The Halloween sounds load only the first time a Halloween scene is near (dusk in town, or the haunted house), as the carols do, since together they're the largest part.
+Autumn's recordings **load only in autumn** and are let go when it ends, generalizing `SoundSystem.setSeason` (`src/audio/sound.ts`) so it manages seasonal banks for both winter and autumn cleanly. Summer and winter decode exactly what they do now (aside from the two all-season upgrades below). The Halloween sounds load only the first time a Halloween scene is near (dusk in town, or the haunted house), as the carols do, since together they're the largest part, and are released when autumn ends.
 
 The user picked the recordings by ear (2026-12-06). They're cut into masters by `scripts/build-sounds.mjs`, credited in `public/ASSET_CREDITS.md`, and the Pixabay and CC BY ones are listed among LICENSE's exceptions. Full source files aren't kept in the repo.
 
 | Sound | Kind | Phase | Source | Cut |
 | --- | --- | --- | --- | --- |
-| `stepLeaves` | One-shot set | 1 | Pixabay "leaves" (14478) and Freesound 867127 (Diim_1, CC0) | The strongest separate crunches, about 0.4 s × 6. Played for footsteps on grass and dirt under turned trees, and in parks and yards |
+| `stepLeaves` | One-shot set | 1 | Pixabay "leaves" (14478) and Freesound 867127 (Diim_1, CC0) | The strongest separate crunches, about 0.4 s × 6. Played for footsteps on grass and dirt in autumn when on `Cover.park`/`Cover.developed` (parks and yards) or within a nearby turned tree's crown radius (`forest.within`) |
 | `stepLeavesRun` | One-shot set | 1 | Pixabay "walking through leaves" (44621) | Running strides, × 4 |
 | `leafPile` | One-shot | 1 | Freesound 106130 (j1987, CC0) | The whole 1.2 s hit |
-| `windAutumn` | Ambience loop | 1 | Pixabay "wind blowing sfx 01" (423673) | A seamless 12 s loop, mixed in by wind speed (Windy and Stormy) |
+| `windAutumn` | Ambience loop | 1 | Pixabay "wind blowing sfx 01" (423673) | A seamless 12 s loop, mixed in by wind speed and Diablo gusts (Windy and Stormy) |
 | `crow` | One-shot set | 1 | Pixabay "crow sound effect HD" (336784) | Separate caws × 4; crows call from the trees by day |
 | `owl` | One-shot | 1 | Pixabay "owl hooting" (223549) | One hoot phrase; at night in the woods |
 | `mtbRoll` | Loop, every season | 2 | Freesound 636542 (L.Finck, CC0) and Pixabay "bicycle forward movement" (31186) | 4–6 s of knobby tires rolling, sped up with speed |
 | `mtbFreewheel` | Loop, every season | 2 | Pixabay "bicycle wheel spinning" (49716) | From its steady middle, sped up with the wheel |
-| `mtbSkid` | One-shot set | 2 | Freesound 524276 (Garuda1982, CC0) | Skids on dirt × 3 |
+| `mtbSkid` | One-shot set, every season | 2 | Freesound 524276 (Garuda1982, CC0) | Skids on dirt × 3, loaded with the bicycle sounds so dirt skids match year-round |
 | `knock` | One-shot | 3 | Pixabay "intense door knocking" (637240) | Trimmed under 2 s |
 | `doorbell` | One-shot | 3 | Pixabay "doorbell" (223669) | The two-tone chime |
 | `doorCreak` | One-shot | 3 | Pixabay "creaking door 03" (487855) | The haunted house's doors |
-| Door opening, closing | — | 3 | Pixabay "opening door" (450444); closing uses the game's `doorClose` | |
+| `houseDoorOpen` | One-shot | 3 | Pixabay "opening door" (450444); closing uses the game's `doorClose` | Named separately from `doorOpen` (car doors) |
 | `trickOrTreat` | One-shot | 3 | A small group of children calling it out, generated by the user with ElevenLabs (`A_small_group_of_six_#2`) | The whole 1.2 s. Called by trick-or-treaters at a door and by you. Made on ElevenLabs' free plan: credited to ElevenLabs (elevenlabs.io), non-commercial use only, and listed among LICENSE's exceptions like the CC BY-NC carols |
 | `kidsPlaying` | Ambience loop | 3 | Freesound 417551 "Kids_playing_school" (rui_aires, CC0) | A seamless 12 s loop of distant chatter and shouts, faded in by how many trick-or-treaters are near you |
 | `kidsLaugh` | One-shot set | 3 | Pixabay "children giggling, kids laughing HD" (378111) | Separate giggles × 4, under 2 s each. A group laughs now and then, and when a door opens |
@@ -137,35 +145,48 @@ The user picked the recordings by ear (2026-12-06). They're cut into masters by 
 | `organShort` | One-shot | 3 | Freesound 145421 "Haunted Organ 1" (Soughtaftersounds, **CC BY 3.0**) | Credit required |
 | `smash` | One-shot | 4 | Pixabay "slime impact" (352473) | A pumpkin smashing. It also joins the existing `slime` set as a variant in every season (the user's choice) |
 
-**Lengths and limits:** one-shots are capped at 2 s in `samples.test.ts`. The doorbell, witch laugh, trick-or-treat call, owl and ghost scream run 3–5 s, so they go under a longer cap, as the dinosaurs' 3.5 s and the propellers' 5 s do.
+**Lengths and limits:** one-shots are capped at 2 s in `samples.test.ts`. `doorbell`, `witchLaugh`, `owl` and `ghostScream` run 3–5 s, so they go under a longer cap, as the dinosaurs' 3.5 s and the propellers' 5 s do (`trickOrTreat` is 1.2 s and stays under the 2 s cap).
 
 **Budget:**
 - About 95 s of sound in all: roughly 0.75 MB of shipped MP3s and 4.2 MB of masters. Today they're 3.64 MB of a 4 MB cap and 17.0 MB of an 18 MB cap, so the caps rise to **5 MB** and **22 MB**.
-- Decoded on the iPad, a second of sound takes about 190 KB. Autumn's own sounds (about 30 s) cost about 6 MB while it's autumn. Halloween's (about 50 s) cost about 10 MB more once loaded. The bicycles' recordings (about 10 s) load in every season, about 2 MB.
+- Decoded on the iPad, a second of sound takes about 190 KB. Autumn's own sounds (about 30 s) cost about 6 MB while it's autumn. Halloween's (about 50 s) cost about 10 MB more once loaded. The bicycles' recordings (`mtbRoll`, `mtbFreewheel`, `mtbSkid`, about 11 s) load in every season, about 2 MB.
 
 ## Downhill mountain biking *(phase 2)*
 
-- **The runs:** Birch's three ski runs on Mt. Tam (the West Run, the Cascade Run and Mayor's Drop), with their glades cut as in winter so the woods are thinned beside them. Mayor's Drop is only about 100 m, so it may become a short jump line rather than a timed run.
-- **Bikes:** mountain bikes stand at the ski racks at the launches, taken with E as skis are. They're the game's existing mountain bike, with its physics on dirt.
-- **On each run:** built features along the line, made of the terrain and props:
-  - tabletops and step-downs (jumps)
-  - berms on the switchbacks
-  - a few drops and rollers
-- **Tricks in the air,** scored by airtime and rotation:
-  - a 360
-  - a tabletop (the bike laid flat)
-  - a tail whip
-  - a backflip on the biggest jumps
-  
-  Landing crooked wipes you out, a tumble as on skis.
-- **Medals** come from a run's time with trick points taken off it, like the ski challenges. Each run gets a row on the Activities tab, which says "Autumn" out of season.
-- **Sounds:** `mtbRoll`, `mtbFreewheel` and `mtbSkid`. The recorded pedaling and freewheel replace the bicycles' synthesized sound in **every season**, so they load with the game rather than with autumn (the user's choice; a deliberate change to summer).
+Mill Valley and Mt. Tam are the birthplace of mountain biking, so autumn turns Tam's slopes into downhill trails.
 
-Controls, trick inputs and the features' exact places are settled at this phase's start.
+- **The runs:**
+  - Birch's three ski runs on Mt. Tam (**Cascade Run**, **West Run**, and **Mayor's Drop**), traced with the same `traceRuns` lines as winter (without requiring live `world.snow > 0`), with their glades cut on both clients and the LAN server (`src/net/town-host.ts`) so the woods are thinned beside them. Mayor's Drop is only about 100 m, so it becomes a short jump line rather than a long timed descent.
+  - **Repack (Old Railroad Grade):** a fourth timed downhill run down the fire road to the Old Railroad Grade trailhead, honoring Marin's real Repack race.
+- **Starter & racks:** Mountain bikes stand at racks at each launch (and at the Repack top), taken with **E** as skis are. **Birch** stands at Gardner Lookout in an autumn trail-steward look (light jacket) to start the timed runs (or you can start straight from a run's launch gate).
+- **Riding & downhill feel:** They're the game's existing mountain bike with its knobby-tire physics on dirt, extended for downhill:
+  - **Gravity speed:** pedaling still caps at 11 m/s on flat ground (`17-bikes.md`), but steep descents let gravity carry you faster (up to ~22 m/s), with drag and braking tuned so berms and jumps feel fast and controllable.
+  - **Bunny hop:** tapping **Space** while rolling hops the bike cleanly off tabletops, rollers and lips (braking moves to **S** while rolling forward, or tap vs. hold, settled at phase start).
+  - **Dirt and leaf spray:** hard turns, skids and landings throw dirt and shredded-leaf spray off the rear tire through `SurfaceEffects` (as wheels and skis throw snow in winter).
+- **On each run:** built features along the line, with smooth drivable ramp surfaces integrated into `world.ground()` and removed cleanly outside autumn:
+  - tabletops and step-downs (jumps)
+  - banked berms on the switchbacks
+  - a few drops and rollers
+- **Airborne tricks:** While airborne (`!grounded`), the bike physics temporarily suspends the grounded upright-snap (`src/physics/car.ts`) so you can perform tricks scored by airtime and rotation:
+  - a **360**
+  - a **tabletop** (the bike laid flat)
+  - a **tail whip**
+  - a **backflip** on the biggest jumps
+
+  Landing crooked beyond the tolerance wipes you out into a ragdoll tumble (as on skis). Trick poses replicate in `RidePose` (`src/net/presence.ts`) so friends in multiplayer see your flips and whips.
+- **Touch controls (`src/controls/touch-layout.ts`):** Riding a mountain bike adds a **Hop / Trick** control on touch (and directional trick flicks while airborne) so iPad players can land every trick and gold medal.
+- **Medals, Activities tab & saves:** Medals come from a run's time with trick points taken off it, like the ski challenges. Bests save under a new `mtb` key (`kind: 'progress'`) in `src/gameplay/saves.ts`, and appear under Around town on the Activities tab (with the leaf icon, shown in autumn only).
+- **Sounds:** `mtbRoll`, `mtbFreewheel` and `mtbSkid`. The recorded pedaling, freewheel and dirt skids replace the bicycles' synthesized sound in **every season**, so they load with the game rather than with autumn (the user's choice; a deliberate change to summer).
+
+Exact trick keybindings, touch layout and feature coordinates are settled at this phase's start.
 
 ## Halloween *(phase 3)*
 
 The season is one representative late-October day, so **every autumn evening is Halloween night**: from sunset (18:17) to about 22:00 the trick-or-treat neighborhoods fill up, and they thin out by 22:30.
+
+### Depot Plaza harvest display
+
+- Mill Valley's **Depot Plaza** (around `(13, 64)`, where winter's Christmas tree stands) gets an autumn centerpiece visible day and night: stacked hay bales, a giant prize pumpkin, raked leaf piles, and warm orange string lights and lit jack-o'-lanterns from dusk until midnight.
 
 ### The trick-or-treat neighborhoods
 
@@ -178,23 +199,24 @@ Two Mill Valley neighborhoods, the user's picks (2026-12-06), all on the map:
 
 Each neighborhood's area is the houses within 40 m of its streets, measured from the map when this phase starts.
 
+- **House fronts:** Since OSM footprints have no door tags, each house's front door is derived deterministically from the midpoint of the ground-level wall facing its nearest street; houses whose front is blocked by a cliff, wall or unwalkable slope are skipped for trick-or-treating.
 - **Decorated heavily.** About 80% of the houses there are decorated, against about 15% elsewhere in Mill Valley and Tiburon. Each decorated house gets two or three of these, picked by hashing where it stands:
-  - jack-o'-lanterns on the porch and steps, lit at dusk (each candle glows, through the holiday-lights pipeline)
-  - orange string lights along the eaves, some with purple (each bulb glows, like winter's)
-  - an inflatable in the yard: a ghost, a pumpkin or a black cat, swaying in the wind
-  - a skeleton sitting on the porch or climbing out of the lawn
-  - foam gravestones in the yard
-  - cobwebs on the porch and in the bushes
+  - **orange (and purple) string lights** along the eaves, drawn through a `'halloween'` group in `SwitchedLights` (`src/engine/night-lights.ts`, switched on from dusk to 23:00 in autumn only, zero cost in summer/winter)
+  - **jack-o'-lanterns** on the porch and steps, lit at dusk as dynamic actors with candle glows (kept separate from static `SwitchedLights` chunk meshes so smashing one cleanly breaks and extinguishes it)
+  - **an inflatable** in the yard: a ghost, a pumpkin or a black cat, swaying in the wind (and leaning harder in Diablo gusts)
+  - **a skeleton** sitting on the porch or climbing out of the lawn
+  - **foam gravestones** in the yard
+  - **cobwebs** on the porch and in the bushes
 - **Crowded.** From sunset to about 22:00, trick-or-treaters walk the sidewalks and front paths (below). The rest of town keeps its usual pedestrians.
 - **Elsewhere:** a few decorated houses on every street in Mill Valley and Tiburon, and decorations downtown (string lights and jack-o'-lanterns on the shops).
-- **Smashable,** like everything: jack-o'-lanterns break, inflatables deflate and skeletons fall apart, and they're all back the next evening.
+- **Smashable,** like everything: jack-o'-lanterns break, inflatables deflate and skeletons fall apart, and they're all back the next evening. Smashed props replicate in the shared town (`src/net/town-net.ts`).
 
 ### Trick-or-treaters
 
 Children in simple costumes go door to door in small groups, with a parent following.
 
-- **Who:** groups of 2–4 children (the game's existing 1.2–1.4 m children), each with a costume and a candy bag, and one adult a few steps behind. About one group in six is older kids on their own. The parents wear their everyday clothes, and one in five wears a witch hat or cat ears.
-- **What they do:** they walk the sidewalk, turn up a front path to a decorated door, wait there a few seconds while one knocks or rings (the `knock` and `doorbell` sounds within 25 m), then walk on to the next lit house. They skip dark houses. Now and then a child runs ahead, or the group stops to point at an inflatable.
+- **Who:** groups of 2–4 children (the game's existing 1.2–1.4 m children), each with a costume and a candy bag, and one adult a few steps behind. About one group in six is older kids on their own. The parents wear their everyday clothes (with light autumn jackets), and one in five wears a witch hat or cat ears.
+- **What they do:** they walk the sidewalk, turn up a front path to a decorated door, wait there a few seconds while one knocks or rings (the `knock`, `doorbell` and `houseDoorOpen` sounds within 25 m), then walk on to the next lit house. They skip dark houses. Now and then a child runs ahead, or the group stops to point at an inflatable.
 - **They're townspeople** in every other way: they react, flee and get knocked over as the [ragdoll rules](34-ragdolls.md) say. Children aren't exempt.
 - **How many:** up to 36 children and 12 parents at once in the neighborhood nearest you (High and Ultra), 24 and 8 on Medium, 12 and 4 on Low. They come on top of the town's 80 pedestrians, and only in the one neighborhood you're within 400 m of, so the town never has more than one crowd. Away from both neighborhoods there are a few groups on any street with decorated houses.
 - **In the shared town,** the server spawns them like the other townspeople, and their costume comes from the same seed as their look, so nothing more is sent.
@@ -214,22 +236,30 @@ Simple and cheap: each costume is a **layer over a person's usual look**, as win
 | **Superhero** | A bright outfit, a mask band and the cape in a bright color | Low |
 
 - **Candy bags:** each child carries one in a hand, held as the winter crowds hold their cups. There are three kinds: an orange plastic pumpkin bucket (a short cylinder with a handle), a pillowcase, or a paper bag. A bag is about 30 triangles.
-- **Budget:** a costumed child is at most about 600 triangles more than a plain one, and the costumes add about 0.2 MB of mesh memory at the High crowd. Their frame time counts in the [frame-time check](#acceptance-checks): with a full crowd in view, the reference iPad stays within 1 ms of the same street on a summer evening. If it doesn't, the crowd's caps come down before the costumes get simpler.
-- **For you:** the same costumes go in the character creator, wearable in any season, along with a candy bag to carry.
+- **Model cache & budget (`src/engine/person-models.ts`):** `townsfolkKey` gains an `'autumn-'` prefix (for light jackets) and pools costumed trick-or-treaters across a bounded set of costume+look keys so the iPad doesn't cache 36+ unique skinned meshes. A costumed child is at most about 600 triangles more than a plain one, and the costumes add about 0.2 MB of mesh memory at the High crowd. Their frame time counts in the [frame-time check](#acceptance-checks): with a full crowd in view, the reference iPad stays within 1 ms of the same street on a summer evening. If it doesn't, the crowd's caps come down before the costumes get simpler.
+- **For you (saves & multiplayer):** the same costumes and candy bags go in the character creator (`src/gameplay/character.ts`, `sanitizeHero`), wearable in any season and replicated in multiplayer (`parseLook` in `src/net/presence.ts`). Playing in any **superhero suit** (`look.suit`) also counts as wearing a costume for trick-or-treating, with cheeky reactions at doors.
 
 ### More of Halloween
 
-- **Your trick-or-treat round:** with a costume and a bag, you go door to door through one of the two neighborhoods. At each lit door you knock or ring (`knock`, `doorbell`) and call out (`trickOrTreat`). Candy comes out, more at the most-decorated houses. You score the candy you collect against the clock, with medals. A row on the Activities tab says "Autumn" out of season.
-- **A haunted house** at **Mountain Home Inn** (about −2524, −395) on Panoramic Highway, dark in Tam's woods but reachable by car. You walk through it, with the organ playing, creaking doors, a cackling witch and a ghostly scream. Winter's snowshoe rack stands there too, but the two never share a season.
-- **Spooky nights:** autumn nights get a thicker ground fog in the canyons, crows by day, and owls by night.
+- **Your trick-or-treat round:**
+  - With a costume (or superhero suit) and a bag, you go door to door through Sycamore or Kay Park. If you click **Go** from the Activities tab (or start the round) during daylight, the sky smoothly shifts to dusk (~18:45) and holds Halloween evening for the round (like Santa's night override), easing back afterward so clicking Go at 2 pm never drops you onto an empty street.
+  - At each lit door, **E** (and the touch **Use** button) knocks or rings (`knock`, `doorbell`, `houseDoorOpen`) and calls out (`trickOrTreat`). Candy comes out, more at the most-decorated houses, with rare **"Full-size candy bar!"** jackpot houses for extra points.
+  - **Sugar rush:** eating a piece of candy (or hitting a jackpot) gives a brief sprint-speed boost with a fun HUD note.
+  - You score the candy you collect against the clock, with medals saved in `src/gameplay/saves.ts` (`halloween`) and a row on the Activities tab (leaf icon, autumn only). In multiplayer, lobby players see each other knock/ring and can race each other's candy tally.
+- **A haunted house at Mountain Home Inn** (about −2524, −395) on Panoramic Highway, dark in Tam's woods but reachable by car:
+  - Because OSM buildings are solid exterior boxes (`world.solid`), in autumn Mountain Home Inn's footprint swaps to a custom **open walk-through structure** (creaky front porch, dim haunted corridor/rooms, and spooky yard, like Horse Hill Stable's custom geometry). Winter's snowshoe rack stands there too, but the two never share a season.
+  - Visiting from the Activities tab's **Haunted house · Mountain Home Inn** row (leaf icon, autumn only) shifts/holds night if it's daytime. As you walk through, `organ` / `organShort` plays, doors creak (`doorCreak`), a witch cackles (`witchLaugh`), a ghost screams (`ghostScream`), and the finale rewards you with an interactive payoff: a **candy jackpot bowl** on the back porch and a **pop-out giant skeleton** you can knock over into a ragdoll (triggers replicate so friends in a lobby can set off scares for each other).
 
 ## The Bolinas pumpkin patch *(phase 4)*
 
-- **A pumpkin patch** on farmland at Bolinas: rows of pumpkins of every size, hay bales, a farm stand and a scarecrow. Pumpkins can be hit and smashed (`smash`), and they knock over like everything else.
-- **The haul:** carry or drive the biggest pumpkins you can find back to the farm stand against the clock, scored by their weight.
-- **A corn maze** beside it, with a timed run to its middle and out.
-
-The exact place is picked from the map at this phase's start.
+- **The patch:** on flat, open farmland at Bolinas (exact spot picked from the map clear of Bolinas Mesa Air Base and Bolinas Lagoon at this phase's start): rows of pumpkins of every size, hay bales, a farm stand and a scarecrow.
+- **Signature autumn vehicle — the farm tractor:** A slow, torquey **farm tractor towing a flatbed hay-wagon** (car-kind vehicle, ~12 m/s top speed, high hill-climbing torque, hay bales on the deck) parks by the Bolinas farm stand in autumn only (replicated like winter's snowmobiles/plow). It has dedicated cargo slots on the hay-wagon for hauling giant pumpkins.
+- **Carrying, loading & physics toys:**
+  - **On foot:** **E** (and touch **Use**) picks up a pumpkin—bigger pumpkins slow your walk more—and **E** sets it down.
+  - **Vehicle loading:** Carrying a pumpkin up to the farm tractor's hay-wagon, a pickup bed, a car trunk, or the C-130's open cargo ramp and pressing **E** snaps it into a cargo slot (capacity by vehicle: e.g., 1 in a trunk, 3 in a pickup bed, 6 on the hay-wagon, 12 in the C-130), so pumpkins ride smoothly without loose-rigid-body jitter.
+  - **Sandbox physics:** Pumpkins can be hit, rammed, batted, shot and smashed (`smash`), hurled by Mr. Hangreen, or dropped out of the C-130's open ramp over Mill Valley. Smashed and moved pumpkins replicate via `TownEvent` / `ObjectEvent` (`src/net/town-net.ts`).
+- **The haul:** Carry or drive the biggest pumpkins you can find back to the farm stand against the clock, scored by total weight for medals. Saved in `src/gameplay/saves.ts` (`pumpkinHaul`) with a row on the Activities tab (leaf icon, autumn only).
+- **The corn maze:** Beside the patch, walled by tall 2.8 m solid corn stalks, with a timed run to its middle and back out for medals (`cornMaze` in `src/gameplay/saves.ts`, Activities tab row with leaf icon in autumn only). Timed runs start on foot, keep the camera low inside the rows, and disqualify/end if you mount a vehicle, fly, or jump/jetpack over the stalks.
 
 ## The audit: existing things in autumn
 
@@ -237,29 +267,31 @@ The exact place is picked from the map at this phase's start.
 
 | Thing | In autumn |
 | --- | --- |
-| Snow, ice, skis, skates, snowshoes, the plow, Santa, the sleigh, festive towns, holiday lights | None, as in summer |
-| Townspeople's clothes | Summer clothes, with a light jacket on about half of them |
+| Snow, ice, skis, skates, snowshoes, the plow, Santa, the sleigh, festive towns, winter holiday lights | None, as in summer |
+| Townspeople's clothes | Summer clothes, with a light jacket on about half of them (`townsfolkKey` uses `'autumn-'`) |
 | Brush fires | As in summer. Fire season is an idea for later, not part of this spec |
-| Glades down the ski runs | Cut, for the bikes (phase 2) |
+| Glades down the ski runs | Cut on clients and LAN server (`src/net/town-host.ts`), for the bikes (phase 2) |
 | The A-37B at the airfield | As in summer |
-| Winter's sounds | Not loaded |
+| Winter's sounds & synthesized wind `howl` | Not loaded / off |
 | Gear racks out of season | Autumn counts as "out of season" for winter gear |
+| Activities tab seasonal rows | Only autumn's seasonal rows show (with the leaf icon); winter's rows stay hidden |
 
 ## Decisions
 
 Decided 2026-12-06:
 
 1. **Tree colors** are slightly fun: evergreens stay green, and the deciduous trees and bushes turn a little more often and more richly than in real life, without going cartoonish.
-2. **The day** is a late-October day, not the equinox.
-3. **Weather odds:** summer and winter are unchanged. Autumn is clear 0.30, breezy 0.25, windy 0.20, showers 0.20, stormy 0.05.
-4. **The icon** is a plain leaf drawn to match ☀ and ❄, not an emoji.
+2. **The day** is a late-October day, not the equinox, with warm crisp October afternoon light and canyon night fog.
+3. **Weather odds:** summer and winter are unchanged. Autumn is clear 0.30, breezy 0.25, windy 0.20, showers 0.20, stormy 0.05 (`repeats = true`), with Diablo wind gusts on Windy and Stormy days.
+4. **The icon** is a plain leaf drawn to match ☀ and ❄, not an emoji, used both on the Season toggle and on autumn's Activities tab rows.
 5. **Sound budget:** roughly 0.5–0.8 MB shipped, loaded only in autumn. The user picked the recordings (19 sounds from 21 files, in the table above).
-6. **The pumpkin patch** is at Bolinas.
-7. **The haunted house** is at Mountain Home Inn (the user offered it or West Point Inn; only Mountain Home Inn is named on the map).
-8. **Halloween's neighborhoods** are Sycamore Avenue (La Goma to East Blithedale, with Walnut, Fern and Locust) and the streets around Kay Park (Linda Way, Jean Street, Ross Drive, Robin Road, Starling Road), the most decorated and crowded from sunset to about 22:00.
-9. **Trick-or-treaters** are children in simple costumes (ghosts, pumpkins and the like) carrying candy bags, built carefully within the modeling and frame budget.
+6. **The pumpkin patch** is at Bolinas, with a farm tractor and hay-wagon as autumn's signature vehicle.
+7. **The haunted house** is a walk-through structure at Mountain Home Inn (the user offered it or West Point Inn; only Mountain Home Inn is named on the map).
+8. **Halloween's neighborhoods** are Sycamore Avenue (La Goma to East Blithedale, with Walnut, Fern and Locust) and the streets around Kay Park (Linda Way, Jean Street, Ross Drive, Robin Road, Starling Road), the most decorated and crowded from sunset to about 22:00, plus a harvest display in Depot Plaza.
+9. **Trick-or-treaters** are children in simple costumes (ghosts, pumpkins and the like) carrying candy bags, built carefully within the modeling and frame budget; player superhero suits also count as costumes.
 10. **`trickOrTreat`** is the user's ElevenLabs clip, made on the free plan: attribution required and non-commercial use only, as with the carols under CC BY-NC.
-11. **Two changes to every season:** the bicycles play the recorded pedaling and freewheel, and the `slime` set gains the slime-impact recording.
+11. **Two changes to every season:** the bicycles play the recorded pedaling, freewheel and dirt skids (`mtbRoll`, `mtbFreewheel`, `mtbSkid`), and the `slime` set gains the slime-impact recording.
+12. **Mt. Tam MTB heritage:** Phase 2 includes a Repack / Old Railroad Grade fire-road downhill alongside the three ski-run descents, with gravity downhill speed, bunny hops, dirt/leaf spray and touch trick controls.
 
 ## Open questions
 
@@ -269,13 +301,16 @@ None at the moment.
 
 | Check | Pass condition |
 | --- | --- |
-| Summer and winter unchanged (`seasons.test.ts`, screenshots) | With Season on Summer or Winter, every existing unit test passes unchanged, and the screenshot script's shots match today's pixel for pixel. The only intended changes are the bicycles' recorded sound and the `slime` set's new variant. Their sun, light schedules, weather odds and schedules equal today's values. |
-| Autumn's day (`seasons.test.ts`) | Sunrise 7:28, sunset 18:17, sun 40° at noon; pinned Sunset holds 18:02; windows start coming on around 17:15. |
-| Autumn's weather (`weather.test.ts`) | Over many seeded days, each kind's share of the time is within 0.02 of its odds. Showers rain at 0.35. Summer's and winter's schedules draw the same kinds at the same hours as before. |
-| Season in the town clock (`town-clock.test.ts`) | `'autumn'` round-trips through the `sky` message. An unknown season reads as summer. |
-| Foliage (`autumn.test.ts`) | Redwoods, bays and eucalyptus never turn. The share of oaks and bushes that turn is within 5% of the table's, in the wild and in town. A tree's color is the same on every call. |
-| The ground (`terrain-mesh.test.ts`) | In autumn, golden hill and lawn colors are drier (less green) than summer's, and forest, marsh, sand and water colors are unchanged. |
-| Sounds (`samples.test.ts`) | Autumn's sets load only in autumn. Lengths, loops and loudness pass the existing checks. Shipped MP3s stay under 5 MB and masters under 22 MB. |
-| Frame time and memory | Autumn costs at most 0.5 ms per frame more than summer on the reference iPad at the same place, and memory grows by no more than its sounds. |
-| Trick-or-treaters (`halloween.test.ts`) | On an autumn evening between sunset and 22:00 the neighborhood nearest you holds its graphics level's crowd and no more; at 23:00 it's empty, and in summer and winter there are none. Every child carries a bag and wears a costume. A costume's look is the same from the same seed. About 80% of the neighborhoods' houses are decorated, and about 15% elsewhere. |
-| In the browser (`52-autumn.spec.ts`) | Clicking Autumn beside Play turns the season to autumn and saves it; the leaf icon shows. The sun sets at 18:17. A leaf pile bursts when walked through. In a lobby, joiners see the host's autumn. |
+| Summer and winter unchanged (`seasons.test.ts`, screenshots) | With Season on Summer or Winter, every existing unit test passes unchanged, and the screenshot script's shots match today's pixel for pixel. The only intended changes are the bicycles' recorded sound (`mtbRoll`, `mtbFreewheel`, `mtbSkid`) and the `slime` set's new variant. Their sun, light schedules, weather odds and schedules equal today's values. |
+| Autumn's day, light & fog (`seasons.test.ts`, `sky.test.ts`) | Sunrise 7:28, sunset 18:17, sun 40° at noon; pinned Sunset holds 18:02; windows start coming on around 17:15; late-afternoon sun is warmer than summer's; night canyon fog thickens below ~120 m and clears on the ridges. |
+| Autumn's weather (`weather.test.ts`) | Over many seeded days (`repeats = true`), each kind's share of the time is within 0.02 of its odds. Showers rain at 0.35. Diablo gusts fire on Windy/Stormy days. `weatherLabels('autumn')` names Showers. Summer's and winter's schedules draw the same kinds at the same hours as before. |
+| Season in the town clock (`town-clock.test.ts`, `client.test.ts`) | `'autumn'` round-trips through the `sky` message. An unknown season from a newer host reads as `'summer'` on the client. |
+| Foliage (`autumn.test.ts`) | Redwoods, bays and eucalyptus never turn, and oak trunks stay brown. The share of oaks and bushes that turn is within 5% of the table's, in the wild, in town (`developed`/yards) and within 30 m of creeks. A tree's color is the same on every call and matches across near, chunk-far and `FarView` stand-ins. |
+| The ground (`terrain-mesh.test.ts`) | In autumn, golden hill, lawn, park and `developed`/yard colors are drier (less green) than summer's, and forest, marsh, sand and water colors are unchanged. Minimap tiles update when the season switches. |
+| Sounds (`samples.test.ts`) | Autumn's sets load only in autumn and release on leaving autumn; Halloween sets lazy-load and release on leaving autumn. Lengths, loops and loudness pass the existing checks (only `doorbell`, `witchLaugh`, `owl` and `ghostScream` under the extended cap). Shipped MP3s stay under 5 MB and masters under 22 MB. |
+| Frame time and memory | Autumn costs at most 0.5 ms per frame more than summer on the reference iPad at the same place, and memory grows by no more than its sounds and tiny per-instance oak/bush tint data. |
+| Activities tab & saves (`activity-list.test.ts`, `saves.test.ts`) | Autumn rows show only in autumn with the leaf icon (winter rows hidden in autumn). All new bests/medals back up, restore and clear with Start over. Costumes and candy bags round-trip through `sanitizeHero` and `parseLook`. |
+| Downhill MTB (`mtb.test.ts`, phase 2) | All four runs (Cascade, West Run, Mayor's Drop, Repack) trace cleanly with glades cut on client and server. Bunny hops, gravity downhill speeds, all four airborne tricks, crooked-landing wipeouts and touch controls pass unit tests. |
+| Trick-or-treaters & Halloween (`halloween.test.ts`, phase 3) | On an autumn evening between sunset and 22:00 the neighborhood nearest you holds its graphics level's crowd and no more; at 23:00 it's empty, and in summer and winter there are none. Every child carries a bag and wears a costume, pooled within the model cache budget. About 80% of the neighborhoods' houses are decorated, and about 15% elsewhere. Clicking Go during daylight shifts to dusk/night for the round/haunted house. Mountain Home Inn is walkable inside. |
+| Bolinas patch & maze (`bolinas.test.ts`, phase 4) | Pumpkins pick up on foot, load into vehicle/tractor/C-130 cargo slots, and smash. Farm tractor parks in autumn only. Corn maze timed run enforces on-foot play and scores medals. |
+| In the browser (`52-autumn.spec.ts`) | Clicking Autumn beside Play turns the season to autumn and saves it; the leaf icon shows. The sun sets at 18:17. A leaf pile bursts when walked or sped past. In a lobby, joiners see the host's autumn. Phase 2–4 activities play through to medals. |
