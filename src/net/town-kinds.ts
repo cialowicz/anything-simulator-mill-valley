@@ -26,6 +26,8 @@ export interface TownSystems {
   police: PoliceForce;
   /** Mesozoic Mountain's, on a map with the park. */
   dinos?: Dinosaurs | null;
+  /** Bald Hill's wild dinosaurs, a herd of their own, on a map with the island. */
+  baldHill?: Dinosaurs | null;
   /** The bay's fish, sharks, rays, seals and crabs. */
   sealife?: SeaLife;
   /** Horse Hill's herd, on a map with the stable. */
@@ -288,6 +290,7 @@ export function townKinds(systems: TownSystems) {
     monsters: monsters(systems.monsters),
     officers: officers(systems.police),
     ...(systems.dinos ? { dinos: dinoKind(systems.dinos) } : {}),
+    ...(systems.baldHill ? { baldhill: dinoKind(systems.baldHill) } : {}),
     ...(systems.sealife ? { sea: seaKind(systems.sealife) } : {}),
     ...(systems.horses ? { horses: horseKind(systems.horses) } : {}),
   };
@@ -372,11 +375,15 @@ interface DinoNet extends EntityNet {
   sm?: number;
 }
 
-/** Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs). */
+/**
+ * A herd of dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs): Mesozoic Mountain's, `dinos`,
+ * or another under its own name (Bald Hill's, `baldhill`), hit and held by that name.
+ */
 export function dinoKind(system: Dinosaurs): SharedKind {
+  const on = system.name ?? 'dino';
   return {
-    name: 'dinos',
-    on: ['dino'],
+    name: on === 'dino' ? 'dinos' : on,
+    on: [on],
     range: townNetRules.ranges.wild,
     pack: (near) =>
       system.dinos
@@ -388,7 +395,7 @@ export function dinoKind(system: Dinosaurs): SharedKind {
     use: (id, by) => void system.feed(id, by),
     // On the server: its calls (a roar at the fence, a pack's snarls, a bellow when hit again),
     // for the snapshot's events. Footfalls every device works out for itself.
-    drain: () => system.calls.splice(0).flatMap((c) => (c.what === 'step' ? [] : [{ k: 'dino', i: c.id, e: c.what, x: c.x, z: c.z }])),
+    drain: () => system.calls.splice(0).flatMap((c) => (c.what === 'step' ? [] : [{ k: on, i: c.id, e: c.what, x: c.x, z: c.z }])),
     // On a device: a call, from the dinosaur as drawn here.
     heard(e) {
       const d = system.dinos.find((q) => q.id === e.i);

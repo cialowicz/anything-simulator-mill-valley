@@ -160,7 +160,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
     for (const id of moving) game.wrecked.add(id);
   };
   // In the lobby, the server runs the town: this device mirrors it (src/net/shared-town.ts).
-  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, sealife, horses }, () => lobby.client, game);
+  const sharedTown = new SharedTown({ traffic, wildlife, monsters, police, dinos: town.dinos, baldHill: town.baldHill, sealife, horses }, () => lobby.client, game);
   const syncSharedTown = () => {
     const client = lobby.client;
     if (client) {
@@ -200,7 +200,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
   });
   hud.players = () => remotes.markers();
   // Where something in the shared town holds a player (specs/31-multiplayer.md#held-players), yours or another's.
-  game.grips = (on, id) => (game.shared ? sharedTown.grip(on, id) : on === 'dino' ? (town.dinos?.grip(id) ?? null) : null);
+  game.grips = (on, id) => (game.shared ? sharedTown.grip(on, id) : on === 'dino' ? (town.dinos?.grip(id) ?? null) : on === 'baldhill' ? (town.baldHill?.grip(id) ?? null) : null);
   remotes.grips = game.grips;
   remotes.onBitten = (p, look) => {
     if (game.gore) gore.bite({ x: p.x, y: p.y, z: p.z, yaw: p.yaw }, p.bt === 2 ? look : null);
@@ -394,7 +394,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
     // A horn sends the island's raptors and compys running.
     if (!bell) {
       if (game.shared) lobby.client?.townEvent({ k: 'alarm', x: game.active.x, z: game.active.z, r: 30 });
-      else town.dinos?.scare(game.active.x, game.active.z);
+      else for (const herd of [town.dinos, town.baldHill]) herd?.scare(game.active.x, game.active.z);
     }
   };
   // Weapons: shots and swings become tracers, puffs and sounds; the hero holds the weapon.

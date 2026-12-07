@@ -228,6 +228,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.monsters = monsters;
   // Mesozoic Mountain's dinosaurs and shelters (specs/45-mesozoic-mountain.md).
   game.dinos = town.dinos ?? undefined;
+  // And Bald Hill's wild ones (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs).
+  game.baldHill = town.baldHill ?? undefined;
   game.sheltersAt = world.mesozoic ?? undefined;
   game.gore = settings.gore;
   game.sensitivity = settings.mouse;
@@ -399,7 +401,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
-  const dinoActors = town.dinos ? new DinoRenderer(app, town.dinos) : null;
+  // Each herd drawn by its own renderer: the park's and Bald Hill's.
+  const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd)] : []));
   const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
   const gore = new Gore(app, world);
   const horseActors = horses ? new HorseRenderer(app, horses) : null;
@@ -1193,7 +1196,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     });
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
-    dinoActors?.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
+    for (const actors of dinoActors) actors.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
     lighthouseLight?.update(sharedClock());
     for (const b of game.bites.splice(0)) gore.bite(b, b.halved ? hero.look : null);
     gore.update(game.paused ? 0 : dt);

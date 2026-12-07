@@ -306,6 +306,17 @@ A stray only goes home to its **own** pen, following a flare.
 - **Taught:** when the round-up starts, Dr. Vance explains flares, the own-pen rule, and to stay in the car near the T. rex.
 - **X** twice ends the story and puts the park back, as does the pause menu's **End the island story** button or fast travel off it, each asked first ([Ending early](24-activities.md#ending-early)). An Apache already earned stays.
 
+## Bald Hill's wild dinosaurs
+
+Out on Bald Hill, the island in Phoenix Inlet ([the map](03-mill-valley-map.md)), a second herd lives free, with no fence, paddock, story or park: a surprise for whoever lands there. It's a herd of its own (`src/gameplay/bald-hill.ts`), apart from the park's, so either can be changed without the other.
+
+- **Who:** two brachiosaurs, three parasaurolophuses, two triceratops, two stegosaurs, a pack of three raptors and a T. rex. Each kind keeps to its own part of the island, wandering within 90 m of its home on dry ground; the T. rex keeps to the summit, and the raptors to the wooded slope west of it.
+- **Found, not listed:** no fast travel, no row on the Activities tab and nothing on the map's lists. You get there by boat (Deer Park Landing is across the inlet), by air, or swimming.
+- **Loose, as the park's are in the storm:** the plant eaters graze, honk, charge and swing; the T. rex and the raptors hunt whoever they notice, as [the predators](#predators) do. A brachiosaurus can be fed. Weapons put one to sleep, and the park's Apache puts one down for good.
+- **They move only while someone is within 600 m of the island**, are solid, call and step as the park's do, and aren't in the [field guide](#extras), which is the park's.
+- **Two off-roaders** wait on the island, facing up the hill: one on the west shore, across the inlet from Deer Park Landing, and one on the flat by the houses at its north-east end.
+- **Playing together:** on the home network they're the server's, shared as a kind of their own (`baldhill`), with ids apart from the park's dinosaurs.
+
 ## Extras
 
 Each player's own, saved in the browser, and listed in the journal (**J**) under Mesozoic Mountain.
@@ -341,6 +352,8 @@ Built in order, each with its checks; playtested together at the end.
 | Check | Pass condition |
 | --- | --- |
 | The island (`mesozoic.test.ts`) | On the real map: no town traffic or parked car on any island road, monsters' safe area covers it, and the shore of Tiburon is outside it. |
+| Bald Hill's herd (`bald-hill.test.ts`) | On the real map: the herd is two brachiosaurs, three parasaurolophuses, two triceratops, two stegosaurs, three raptors in one pack and a T. rex, every one starting on dry ground on the island, each kind's home apart from the others', with ids apart from the park's and its own name on what it can be hit by. None moves with nobody within 600 m. With someone standing on the island, in 5 minutes none leaves dry ground or goes more than 150 m from its home, and the T. rex comes after someone walking near the summit. A brachiosaurus can be fed and any of them put to sleep; the park's herd is the same as before, and has no T. rex or raptors on Bald Hill. Two off-roaders stand on the island on dry, level ground off any road, one on the west shore and one by the houses at the north-east end. |
+| Bald Hill shared (`bald-hill.test.ts`) | Bald Hill's herd is its own kind, `baldhill`, apart from the park's `dinos`: it packs and mirrors its own dinosaurs, and a hit or a grip by its name reaches them. |
 | Getting there | The landing is the island's only fast-travel place, on dry, level ground within 150 m of Ayala Cove's dock. The marina has a speedboat, bowrider and jet ski and is not a place. No Apache, and no Angel Island Barracks. |
 | Exhibits and lamps (`park-tour.test.ts`) | Eight signs beside the road, Parasaur Hollow seen from it; road lamps along Perimeter Road, never on a road or in a pen; fence lamps on posts; all well formed and in budget. |
 | Gate and garrisons | The gate stands across the road up from the cove, its opening wider than a Humvee. Each helipad is on level ground with an MD 500 on it, and each garrison has a ranger truck, a rescue truck and a watchtower. |
@@ -373,6 +386,7 @@ Built in order, each with its checks; playtested together at the end.
 | In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, the T. rex sighted in a flash on the crossing, the mist closing in to 150 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the dead deer in blood with gore on and without it off, three raptors in a flash once the fuel can is taken (the second T. rex sighting skipped by getting there first), the generator's instructions, back to the landing for the round-up, a flare thrown out of a car's window at the marked fence and the morning after. |
 | In the browser, the chase (e2e) | Driving away from the generator after the last breaker brings the T. rex, with the objective and captions saying so, its footfalls heard and felt; reaching the landing ends it and starts the round-up. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
+| In the browser, Bald Hill (e2e) | Standing on Bald Hill, its dinosaurs are drawn, the T. rex among them, with an off-roader on the island you can get into, and Bald Hill is no fast-travel place. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
 
 ## Footfalls

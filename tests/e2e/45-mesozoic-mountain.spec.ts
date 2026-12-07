@@ -530,3 +530,51 @@ test('the T. rex comes after your car on the escape, and turns back at the landi
   for (let s = 0; s < 22 && (await stage()) === 'escape'; s++) await advanceTime(page, 1000);
   await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
 });
+
+test('Bald Hill: wild dinosaurs on the island, the T. rex among them, an off-roader to take, and no fast travel there', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 300);
+  // A surprise: not in the fast-travel menu.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Bald Hill/ })).toHaveCount(0);
+  await captureMouse(page, 'Resume');
+  expect(await count(page, 'Dinosaur')).toBe(0);
+
+  // Ashore on the west side, by its off-roader, and in.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('bald-hill-west', -1);
+    game.travel({ x: door.x, z: door.z, yaw: 0 });
+  });
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('bald-hill-west', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await read(page)).toMatchObject({ mode: 'bald-hill-west', model: 'offroad' });
+
+  // Up near the summit, 60 m from the T. rex: the herd is drawn, and it's awake.
+  const rex = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const herd = game.baldHill!;
+    const rex = herd.dinos.find((d) => d.species === 'rex')!;
+    Object.assign(rex, { state: 'graze', timer: 1e9, speed: 0 });
+    game.placeVehicle(rex.x + 60, rex.z, Math.PI / 2);
+    return { id: rex.id, x: rex.x, z: rex.z };
+  });
+  await advanceTime(page, 1500);
+  expect(await count(page, 'Dinosaur')).toBeGreaterThan(0);
+  const near = await page.evaluate((id) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const herd = game.baldHill!;
+    const rex = herd.dinos.find((d) => d.id === id)!;
+    return { gap: Math.hypot(rex.x - game.active.x, rex.z - game.active.z), park: game.dinos!.dinos.some((d) => d.id === id) };
+  }, rex.id);
+  expect(near.gap).toBeLessThan(120);
+  expect(near.park).toBe(false);
+});
