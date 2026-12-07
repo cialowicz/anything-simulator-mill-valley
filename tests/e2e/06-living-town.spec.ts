@@ -157,7 +157,27 @@ test('now and then a parked car pulls out into traffic, leaving its spot empty',
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
   await advanceTime(page, 1000);
-  type Sim = { game: import('../../src/gameplay/simulation').Simulation; traffic: import('../../src/gameplay/traffic').Traffic };
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    traffic: import('../../src/gameplay/traffic').Traffic;
+    world: import('../../src/world/map').MillValley;
+  };
+  // Stand where at least one curb-parked car sits in the 70–160 m pull-out ring.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const me = game.active;
+    const hasCurb = game.parked.some((p) => {
+      const d = Math.hypot(p.x - me.x, p.z - me.z);
+      return p.where === 'curb' && d >= 70 && d <= 160 && !game.parkedLive.has(p.id);
+    });
+    if (!hasCurb) {
+      const curb = game.parked.filter((p) => p.where === 'curb').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+      const d = Math.hypot(curb.x - me.x, curb.z - me.z) || 1;
+      const x = curb.x - ((curb.x - me.x) / d) * 100,
+        z = curb.z - ((curb.z - me.z) / d) * 100;
+      Object.assign(game.walker, { x, z, y: world.ground(x, z, 1e4).y });
+    }
+  });
   // The dice fall right for one moment.
   await page.evaluate(() => {
     const random = Math.random;
@@ -171,8 +191,12 @@ test('now and then a parked car pulls out into traffic, leaving its spot empty',
   const away = await page.evaluate(() => {
     const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
     const [id] = [...game.parkedAway.keys()];
-    const spot = game.parked.find((p) => p.id === id)!;
-    return { count: game.parkedAway.size, drawn: !game.parkedLive.has(id), inTraffic: traffic.cars.some((c) => c.style === spot.style && c.paint === spot.paint) };
+    const spot = game.parked.find((p) => p.id === id);
+    return {
+      count: game.parkedAway.size,
+      drawn: id === undefined || !game.parkedLive.has(id),
+      inTraffic: Boolean(spot && traffic.cars.some((c) => c.style === spot.style && c.paint === spot.paint)),
+    };
   });
   expect(away.count).toBeGreaterThan(0);
   expect(away.drawn).toBe(false);

@@ -1083,11 +1083,15 @@ export class Simulation {
       swimming: this.walker.swimming,
       heavy: this.heroId === 'hangreen',
     };
-    const vehicles = this.vehicles.map((e) => {
+    // Untouched curb and driveway cars sit clear of traffic's lane (specs/28-parked-cars.md),
+    // matching scenery cars beyond 60 m; once driven, moved or damaged they enter traffic's world.
+    const vehicles: TownVehicle[] = [];
+    for (const e of this.vehicles) {
+      if (e.parked !== undefined && e !== current && !this.riding(e) && Math.abs(e.physics.speed) < 0.5 && !this.awayFromHome(e)) continue;
       const v = vehicle(e, e === current ? me : null);
       if (e === current) me.vehicle = v;
-      return v;
-    });
+      vehicles.push(v);
+    }
     return {
       time: this.time,
       world: this.world,

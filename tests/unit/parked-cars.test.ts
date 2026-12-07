@@ -82,6 +82,9 @@ describe('parked cars on the real map', () => {
       const spec = specs[c.style];
       expect(spec.kind === 'car' && !spec.bike).toBe(true);
       expect(forest.clutter(c.x, c.z, 1.5)).toBe(false);
+      const fx = -Math.sin(c.yaw) * (spec.length / 2 - 0.4),
+        fz = -Math.cos(c.yaw) * (spec.length / 2 - 0.4);
+      for (const s of [-1, 1]) expect(forest.clutter(c.x + fx * s, c.z + fz * s, 0.9)).toBe(false);
       expect(world.solid(c.x, c.z, 1, world.ground(c.x, c.z, 1e4).y + 0.3, world.ground(c.x, c.z, 1e4).y + 1.5)).toBeNull();
       for (const k of keepClear) expect(Math.hypot(k.x - c.x, k.z - c.z)).toBeGreaterThan(k.r - 0.01);
       const gx = Math.floor(c.x / 20),
@@ -152,6 +155,23 @@ describe('parked cars near you', () => {
     Object.assign(game.walker, { x: 40, z: 130 });
     hold(game, [], 1);
     expect(game.entry('parked-0')).toBeUndefined();
+  });
+
+  it('keeps an untouched curb car out of traffic until it is entered or moved', () => {
+    const game = testGame({}, []);
+    game.parked = [{ id: 0, style: 'sedan', paint: 0x2266aa, x: 40, z: -20, yaw: 0, where: 'curb' }];
+    game.resume();
+    Object.assign(game.walker, { x: 40, z: 10 });
+    hold(game, [], 1);
+    expect(game.entry('parked-0')).toBeDefined();
+    expect(game.town().vehicles).toHaveLength(0);
+    Object.assign(game.walker, game.entryPoint('parked-0', -1));
+    game.interact();
+    expect(game.town().vehicles).toHaveLength(1);
+    hold(game, ['KeyW'], 2);
+    hold(game, ['Space'], 3);
+    game.interact();
+    expect(game.town().vehicles).toHaveLength(1);
   });
 });
 

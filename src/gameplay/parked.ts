@@ -65,13 +65,13 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
     if (world.buildingNear(x, z, 1.2) || options.plants?.clutter(x, z, 1.5)) return false;
     const y = groundAt(x, z);
     if (y < world.waterLevel + 0.5) return false;
-    // Level enough at both ends, and clear of buildings there too.
+    // Level enough at both ends, and clear of buildings, bushes and trunks there too.
     const fx = -Math.sin(yaw) * (spec.length / 2 - 0.4),
       fz = -Math.cos(yaw) * (spec.length / 2 - 0.4);
     for (const s of [-1, 1]) {
       const px = x + fx * s,
         pz = z + fz * s;
-      if (Math.abs(groundAt(px, pz) - y) > 0.6 || world.buildingNear(px, pz, 0.8)) return false;
+      if (Math.abs(groundAt(px, pz) - y) > 0.6 || world.buildingNear(px, pz, 0.8) || options.plants?.clutter(px, pz, 0.9)) return false;
     }
     return true;
   };
@@ -134,12 +134,16 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
       return false;
     });
 
-  // At the curb, half on the shoulder.
-  world.edges.forEach((e, n) => {
-    if (e.kind !== Kind.Residential || e.deck || e.length < 30) return;
-    let d = 8 + hash(n, 1, 71) * parkedRules.gap;
-    let side = hash(n, 2, 71) < 0.5 ? 1 : -1;
-    for (; d < e.length - 8; d += parkedRules.gap * (0.5 + hash(n, Math.floor(d), 72)), side = -side) {
+  // At the curb, half on the shoulder. Seeded from the street's own coordinates rather than its
+  // array index, so map edits elsewhere don't reshuffle parked cars across town.
+  for (const e of world.edges) {
+    if (e.kind !== Kind.Residential || e.deck || e.length < 30) continue;
+    const p0 = e.points[0],
+      p1 = e.points[e.points.length - 1];
+    const seed = Math.round((p0.x + p1.x) * 2) * 131 + Math.round((p0.z + p1.z) * 2);
+    let d = 8 + hash(seed, 1, 71) * parkedRules.gap;
+    let side = hash(seed, 2, 71) < 0.5 ? 1 : -1;
+    for (; d < e.length - 8; d += parkedRules.gap * (0.5 + hash(seed, Math.floor(d), 72)), side = -side) {
       const p = world.along(e, d);
       const off = e.width / 2 + parkedRules.shoulder;
       const x = p.x - p.dz * off * side,
@@ -157,11 +161,11 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
       const fx = ((ahead.x - behind.x) / chord) * side,
         fz = ((ahead.z - behind.z) / chord) * side;
       const yaw = Math.atan2(-fx, -fz);
-      const style = styleAt(x, z, n);
+      const style = styleAt(x, z, seed);
       if (!clear(x, z, yaw, style) || !besideOnly(x, z, e)) continue;
-      add({ style, paint: paintFor(x, z, n, style), x, z, yaw, where: 'curb' });
+      add({ style, paint: paintFor(x, z, seed, style), x, z, yaw, where: 'curb' });
     }
-  });
+  }
 
   // In driveways: between a house and the residential street it faces.
   const streets = world.edges.filter((e) => e.kind === Kind.Residential && !e.deck);
@@ -173,11 +177,11 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
       if (!list.includes(e)) list.push(e);
       streetGrid.set(k, list);
     }
-  world.buildings.forEach((b, i) => {
-    if (b.type !== 'house') return;
+  for (const b of world.buildings) {
+    if (b.type !== 'house') continue;
     const cx = b.ring.reduce((t, p) => t + p.x, 0) / b.ring.length,
       cz = b.ring.reduce((t, p) => t + p.z, 0) / b.ring.length;
-    if (hash(Math.floor(cx), Math.floor(cz), 73) * parkedRules.driveways >= 1) return;
+    if (hash(Math.floor(cx), Math.floor(cz), 73) * parkedRules.driveways >= 1) continue;
     let best: { x: number; z: number; d: number; width: number } | null = null;
     for (let a = -1; a <= 1; a++)
       for (let c = -1; c <= 1; c++)
@@ -186,7 +190,7 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
             const hit = closestOnSegment(cx, cz, e.points[k - 1], e.points[k]);
             if (!best || hit.distance < best.d) best = { x: hit.x, z: hit.z, d: hit.distance, width: e.width };
           }
-    if (!best || best.d > 45) return;
+    if (!best || best.d > 45) continue;
     const ux = (cx - best.x) / best.d,
       uz = (cz - best.z) / best.d;
     // Walk from the street toward the house until we reach its front wall.
@@ -196,16 +200,16 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
         front = t;
         break;
       }
-    const style = styleAt(cx, cz, 74 + i);
+    const style = styleAt(cx, cz, 74);
     const spec = specs[style];
-    if (spec.kind !== 'car') return;
+    if (spec.kind !== 'car') continue;
     const t = best.width / 2 + parkedRules.clearance + spec.length / 2;
-    if (t + spec.length / 2 + parkedRules.clearance > front) return;
+    if (t + spec.length / 2 + parkedRules.clearance > front) continue;
     const x = best.x + ux * t,
       z = best.z + uz * t;
     const yaw = Math.atan2(-ux, -uz);
-    if (world.roadAt(x, z) || !clear(x, z, yaw, style)) return;
-    add({ style, paint: paintFor(x, z, 74 + i, style), x, z, yaw, where: 'driveway' });
-  });
+    if (world.roadAt(x, z) || !clear(x, z, yaw, style)) continue;
+    add({ style, paint: paintFor(x, z, 74, style), x, z, yaw, where: 'driveway' });
+  }
   return out;
 }
