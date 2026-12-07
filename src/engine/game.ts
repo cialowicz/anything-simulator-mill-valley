@@ -35,6 +35,7 @@ import { rushRules } from '../gameplay/rush';
 import { WindshieldView } from './windshield-view';
 import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
+import { loadStartPlace } from '../gameplay/start-place';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
@@ -403,7 +404,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // tire shops and car dealers, each with a wrench sign (all street furniture, above).
   game.spots = shops;
   game.garages = garageList;
-  await scenery.primeInSteps(new Vec3(layout.start.x, 0, layout.start.z));
+  // Around where you start: the saved Start at place, which the menus then take you to
+  // (specs/13-navigation.md#where-you-start), so it isn't built around downtown first.
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
+  const startPoint = startIndex > 0 ? layout.places[startIndex].place : layout.start;
+  await scenery.primeInSteps(new Vec3(startPoint.x, 0, startPoint.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();
   const syncVehicles = () => {

@@ -137,3 +137,19 @@ export function breathe() {
 export async function inSteps(step: () => number, pause: () => Promise<void> = breathe) {
   while (step() > 0) await pause();
 }
+
+/**
+ * Building done in steps for the latest request only: one started while another is still going
+ * stops the other at its next step (fast travel picked again before the town around the first
+ * place was built, specs/35-graphics.md#memory).
+ */
+export class LatestBuild {
+  private latest = 0;
+
+  /** Runs `step` as `inSteps` does: true once it's done, false if a later build took over. */
+  async run(step: () => number, pause: () => Promise<void> = breathe) {
+    const mine = ++this.latest;
+    await inSteps(() => (mine === this.latest ? step() : 0), pause);
+    return mine === this.latest;
+  }
+}

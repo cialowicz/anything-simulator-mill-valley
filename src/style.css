@@ -229,7 +229,7 @@ dl.controls dd {
   margin-top: 0.55rem;
 }
 /* Paused, the game has long since loaded: no "Ready to play" over the pause menu. */
-#menu.paused #startup-status {
+#menu.paused #startup-status:not(.building) {
   display: none;
 }
 /* Try again, under the line that says why. */

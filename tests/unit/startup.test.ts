@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inSteps, LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
+import { inSteps, LatestBuild, LoadingBar, loadingShares, showStartupStatus, startupFailure, worthReporting } from '../../src/engine/startup';
 
 describe('PlayCanvas startup status', () => {
   it('shows readiness after the scene starts', async () => {
@@ -136,3 +136,38 @@ describe('Loading in steps (specs/35-graphics.md#memory)', () => {
     expect(breath).not.toHaveBeenCalled();
   });
 });
+
+// specs/35-graphics.md#memory: fast travel builds the town in steps too, and picking another
+// place before it's done builds around that one instead.
+describe('the latest build', () => {
+  it('runs in steps to the end and says it finished', async () => {
+    const build = new LatestBuild();
+    let left = 3;
+    const breath = vi.fn(async () => {});
+    expect(await build.run(() => (left-- > 0 ? 1 : 0), breath)).toBe(true);
+    expect(breath).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops at its next step once a later one starts, which then runs to the end', async () => {
+    const build = new LatestBuild();
+    const log: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    let first = 5;
+    const earlier = build.run(
+      () => (log.push('first'), first-- > 0 ? 1 : 0),
+      () => held,
+    );
+    let second = 2;
+    const later = build.run(
+      () => (log.push('second'), second-- > 0 ? 1 : 0),
+      async () => {},
+    );
+    release();
+    expect(await earlier).toBe(false);
+    expect(await later).toBe(true);
+    // The first stepped once before the second began, and never after.
+    expect(log).toEqual(['first', 'second', 'second', 'second']);
+  });
+});
+
