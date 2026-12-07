@@ -28,7 +28,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 | Group | Places |
 | --- | --- |
 | Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, Horse Hill Stables ([horses](44-horses.md)), and every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School |
-| Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Redwood High School, College of Marin, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Meadow Club, Mesozoic Mountain Landing |
+| Around Marin | Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)) |
 | Airports | Richardson Bay Airfield, Seaplane base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |
 | Police & Military | Mill Valley Police Station, Bolinas Mesa Air Base, Fort Baker |
@@ -41,8 +41,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 - **Mill Valley Police Station** puts you by the station's door, clear of the officers' posts.
 - **Mesozoic Mountain Landing**, listed under Around Marin, is at Ayala Cove on Angel Island, the island's only place ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Fort Baker** puts you by its parked aircraft.
-- **North of town:** **Larkspur** puts you downtown by Magnolia Avenue (37.93459° N, 122.53519° W). **Redwood High School** (by its street) and **Corte Madera Town Park** (37.92698° N, 122.52454° W) face the MD 500 and the gyrocopter waiting there ([aircraft around town](05-flight.md#the-helicopter)). **College of Marin** puts you on its Kentfield campus by the street (37.9515° N, 122.5488° W), and the **Meadow Club** by its clubhouse on the peninsula (37.9712° N, 122.6130° W).
-- Each place has a car parked within 40 m; a marina has a boat instead, the lookouts a hang glider, and Hawk Hill an MD 500 within 60 m, on the nearest level ground below the rounded summit.
+- Each place has a car parked within 40 m; a marina has a boat instead, and the lookouts a hang glider.
 
 ## The route
 
@@ -97,8 +96,8 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Off route | The route is recomputed after the player strays more than 30 m from it, and not before. |
 | Arrival | Within 20 m of the chosen place, the instruction is **You've arrived**. |
 | Groups (`travel.test.ts`) | The five groups come in order, each listing its places in the table's order; an empty group is left out, and an unknown place goes around Marin. A big map label is written only where it clears those already written. |
-| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing, Fort Baker, Larkspur, Redwood High School, Corte Madera Town Park, College of Marin and the Meadow Club, each where it is, on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Redwood High has an MD 500 and the park a gyrocopter within 250 m. Every place has a group and a name of its own. Every place has a group and a name of its own. |
-| Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with its MD 500 parked within 60 m and no car. |
+| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing and Fort Baker, each on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Every place has a group and a name of its own. |
+| Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with a car parked within 40 m. |
 | Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
 | Groups in the menu (e2e, `41-menus.spec.ts`) | **Start at** and **Directions** have an option group for each of the five groups, Directions' three other choices come first, and paused, the Travel tab has the five headings with their buttons. |
 | Start at (e2e) | Pick **Hawk Hill** in **Start at**, then press Play: you're on foot within 30 m of the summit, and the browser has remembered Hawk Hill. |
