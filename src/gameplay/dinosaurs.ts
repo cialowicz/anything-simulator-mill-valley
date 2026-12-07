@@ -129,8 +129,6 @@ export const dinoRules = {
   } satisfies Record<DinoSpecies, SpeciesRules>,
   /** How far a free compy or a stray predator roams from where it belongs, m. */
   roam: 45,
-  /** A T. rex's footfalls, a step apart, m. */
-  rexStep: 2.2,
   /** Breaking out, none appears this close to a player, m. */
   clear: 40,
 };
@@ -502,8 +500,6 @@ export class Dinosaurs implements Herd {
     d.z = z;
     d.y = this.world.ground(x, z, d.y + 3).y;
     d.speed = v;
-    // A T. rex's footfalls are felt.
-    if (d.species === 'rex' && Math.floor((d.distance + v * dt) / dinoRules.rexStep) > Math.floor(d.distance / dinoRules.rexStep)) this.call(d, 'step');
     d.distance += v * dt;
     return true;
   }

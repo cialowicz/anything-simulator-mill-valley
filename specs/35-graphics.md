@@ -118,7 +118,7 @@ The iPads and iPhones set the budget. An iPad mini 6 has 4 GB, and Safari closes
 
 ## Camera shake
 
-- **What shakes the view.** A blast nearby: a vehicle blowing up or a tank shell reaches 90 m, a rocket's burst or Mr. Hangreen's pound 40 m, harder the nearer it is. Firing the tank's cannon. Landing on foot after a fall faster than 8 m/s (full at 20 m/s). The vehicle you're in hitting something at over 5 m/s (full at 30 m/s). Other players' blasts shake it too.
+- **What shakes the view.** A blast nearby: a vehicle blowing up or a tank shell reaches 90 m, a rocket's burst or Mr. Hangreen's pound 40 m, harder the nearer it is. Firing the tank's cannon. Landing on foot after a fall faster than 8 m/s (full at 20 m/s). The vehicle you're in hitting something at over 5 m/s (full at 30 m/s). Other players' blasts shake it too. A T. rex's [footfalls](45-mesozoic-mountain.md#footfalls) within 50 m.
 - **How it looks.** Each jolt adds to a "trauma" from 0 to 1, which drains away in under a second at full. The view turns by trauma squared, up to 3° of pitch and yaw and 1.8° of roll, in an irregular 17 Hz jitter, so small jolts barely show and big ones really rattle. Only the view moves: your aim stays where the crosshair points.
 - **Reduced motion.** With the browser's or the system's reduced-motion setting on, the view never shakes. Paused, it holds still.
 

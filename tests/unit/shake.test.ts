@@ -54,6 +54,28 @@ describe('camera shake', () => {
     expect(stacked.trauma).toBeLessThanOrEqual(1);
   });
 
+  it('jolts at a T. rex\'s footfall, harder the nearer, and runs together into a heavy shake as it runs close by (specs/45-mesozoic-mountain.md#footfalls)', () => {
+    const jolt = (distance: number) => {
+      const s = new Shake();
+      s.footfall(distance);
+      return peak(s, 0.3);
+    };
+    expect(jolt(10)).toBeGreaterThan(0.35);
+    expect(jolt(10)).toBeLessThan(1);
+    expect(jolt(30)).toBeLessThan(jolt(10));
+    expect(jolt(30)).toBeGreaterThan(0.02);
+    expect(jolt(55)).toBe(0);
+    // Running at you, four steps a second from 12 m.
+    const run = new Shake();
+    let most = 0;
+    for (let i = 0; i < 16; i++) {
+      run.footfall(12);
+      most = Math.max(most, peak(run, 0.25));
+    }
+    expect(most).toBeGreaterThan(1.2);
+    expect(most).toBeLessThanOrEqual(shakeRules.maxDegrees);
+  });
+
   it('is off when the player asks for less motion', () => {
     const s = new Shake();
     s.reduced = true;

@@ -156,6 +156,7 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | Brutes | Deep monster roars by trazzz123 and ecfike | 3 |
 | Slimes | Slime attacks and squishes by qubodup and ezduzziteh; small slimes play them 40% higher | 4 |
 | T. rex and mosasaur | Roars from febixaj5's edited dinosaur roars, played 8% deeper; a low growl by dragon-studio as the T. rex prowls | 3 + 1 |
+| T. rex footfalls | Two stomps from dragon-studio's colossal footsteps, driven hard; mostly echo far off, the thud close up ([footfalls](45-mesozoic-mountain.md#footfalls)) | 2 |
 | Raptors | A snarl and a screech (freesound_community, gsmsea) | 1 + 1 |
 | Pteranodons | High shrieks (freesound_community); compys chirp with them, 70% higher and quiet | 2 |
 | Big plant eaters | A long low call (freesound_community), and higher and quieter as a brachiosaurus takes food | 1 |

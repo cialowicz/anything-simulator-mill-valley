@@ -458,13 +458,31 @@ test('the T. rex comes after your car on the crossing', async ({ page, browserNa
       return game.dinos!.chasing();
     }, step);
   let chasing: string | null = null;
-  for (let i = 0; i < 45 && !chasing; i++) {
-    chasing = await along(i);
+  let step = 0;
+  for (; step < 45 && !chasing; step++) {
+    chasing = await along(step);
     await advanceTime(page, 300);
   }
   expect(chasing).toBe('me');
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('T. rex is behind you');
   await expect(page.locator('#speech')).toContainText(/Footsteps|FLOOR IT|T\. rex/i);
+  // Its footfalls stomp and shake the view as it runs after you (specs/45-mesozoic-mountain.md#footfalls).
+  type Heard = Sim & { audio: { state: { recent: string[] } }; cameraRig: { shake: { trauma: number } } };
+  let stomped = false,
+    shaken = 0;
+  for (const end = step + 25; step < end && !(stomped && shaken > 0.1); step++) {
+    // Driving on at the same pace, so it keeps up close behind.
+    await along(step);
+    await advanceTime(page, 300);
+    const now = await page.evaluate(() => {
+      const { audio, cameraRig } = (window as unknown as { simulator: Heard }).simulator;
+      return { recent: audio.state.recent, trauma: cameraRig.shake.trauma };
+    });
+    stomped ||= now.recent.includes('dinoStep');
+    shaken = Math.max(shaken, now.trauma);
+  }
+  expect(stomped).toBe(true);
+  expect(shaken).toBeGreaterThan(0.1);
 });
 

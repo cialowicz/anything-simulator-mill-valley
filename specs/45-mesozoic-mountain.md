@@ -81,7 +81,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 
 | Dinosaur | How many | What it does | How you stay safe |
 | --- | --- | --- | --- |
-| T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its footsteps shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
+| T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its [footfalls](#footfalls) boom and shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |
 | Raptors (human-sized) | 2 packs of 3 | Spot anyone in the open within 45 m, still or not, and [hunt as a pack](#raptors). | Huts and towers, a car, a horn or a gunshot |
 | Pteranodons | 3 | Patrol the summit and ridges. [Now and then one comes for someone on foot](#pteranodons). | Hear the shriek; shoot it, or get in a car or a shelter |
 | Compys (small) | 2 bands of 5 | Creep up on someone standing still and nip | Walk or run at them and they scatter |
@@ -332,6 +332,7 @@ Built in order, each with its checks; playtested together at the end.
 | Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the storm's mist closes in step by step with how fierce the storm is (150 m at its height), the same on every graphics setting from the tour's start and thinning high up; the server sets the shared clock to morning when the story ends on Cycle. |
 | The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm grows as the tour sets off and after the first and second stops, its lightning faint and far at first, then nearer, brighter and more often, never grounding anything; it breaks at the third with a strike beside it, and is fiercest at the generator. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
+| Footfalls (`dino-motion.test.ts`, `dino-sound.test.ts`, `dino-sync.test.ts`, `shake.test.ts`) | A step sounds each time a T. rex's foot plants as drawn, sparse walking slowly and quick running, the same moments on every device; the thud is most of it up close and the echo far off, both fading with distance; a near step jolts the view more than a far one, and running steps close by build to a heavy shake. |
 | Calls (`dino-sound.test.ts`) | Each state has its call; the T. rex growls as it prowls; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
 | Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
@@ -349,6 +350,23 @@ Built in order, each with its checks; playtested together at the end.
 | In the browser, the chase (e2e) | Driving after the power cuts brings the T. rex, with the objective and captions saying so. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
+
+## Footfalls
+
+A T. rex is heard before it's seen. Each time one of its feet comes down, as drawn, there's a stomp:
+
+- **In time with its legs:** a step as each foot plants, two to a stride. Walking, its stride is about 4 m (a step every 2 m), so prowling slowly the steps come a second or more apart. Running (over 6.4 m/s) its stride doubles to 8 m, and at full chase (17 m/s) they come about four a second.
+- **The stomp** is a recorded one (dragon-studio's colossal footsteps, from Pixabay), cut into two variants, driven hard and leveled loud so it carries on small speakers, each played a little higher or lower. A running step lands a little harder than a walking one.
+- **Near or far:** far off it's mostly echo, low and booming, with no telling where it is; as it comes closer the echo gives way to the thud itself, sharper and louder, until close up it's nearly all thud. The echo is the hills' long one, whatever the surroundings. Heard out to 350 m, its echo to 600 m.
+
+| Distance | Thud | Echo |
+| --- | --- | --- |
+| Under 25 m | Nearly all of it | A little |
+| 25–120 m | Fading | Taking over, and deeper |
+| Past 120 m | Faint | Most of it, muffled |
+
+- **Felt:** within 50 m each step jolts the view, harder the nearer it is: about half a degree from 10 m away. Running close behind you, the jolts run together into a heavy shake (never over 3°, and none with reduced motion).
+- **The same for everyone:** each device hears the steps from the T. rex's walked distance and speed as its owner keeps them, so every player hears and feels them as its feet come down.
 
 ## Sounds of what they do
 

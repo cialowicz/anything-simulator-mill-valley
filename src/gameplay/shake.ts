@@ -21,6 +21,10 @@ export const shakeRules = {
   crashSoft: 5,
   crashFull: 30,
   crash: 0.75,
+  /** A T. rex's footfall: trauma right under it, how far it's felt (m), and the most its steps build to. */
+  stomp: 0.6,
+  stompReach: 50,
+  stompMost: 0.75,
   /** How fast the view jitters, Hz. */
   rate: 17,
 };
@@ -33,13 +37,17 @@ export class Shake {
   reduced = false;
   private time = 0;
 
-  private add(amount: number) {
-    if (amount > 0) this.trauma = Math.min(1, this.trauma + amount);
+  private add(amount: number, most = 1) {
+    if (amount > 0) this.trauma = Math.max(this.trauma, Math.min(most, this.trauma + amount));
   }
 
-  /** A T. rex's footfall `distance` m away (specs/45-mesozoic-mountain.md#predators). */
+  /**
+   * A T. rex's footfall `distance` m away (specs/45-mesozoic-mountain.md#footfalls): a jolt within
+   * its reach, harder the nearer; steps in quick succession build up, but only to `stompMost`.
+   */
   footfall(distance: number) {
-    this.add(0.18 * clamp01(1 - distance / 60));
+    const r = shakeRules;
+    this.add(r.stomp * clamp01(1 - distance / r.stompReach) ** 1.2, r.stompMost);
   }
 
   /** A blast `distance` m away; `big` for a vehicle blowing up or a shell. */
