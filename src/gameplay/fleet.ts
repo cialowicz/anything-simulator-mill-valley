@@ -248,9 +248,18 @@ const projected = (lat: number, lon: number) => ({
 
 /**
  * Aircraft around town (specs/05-flight.md#aircraft-around-town): where each stands ready,
- * the place's coordinates, and how far from them it may be.
+ * the place's coordinates, and how far from them it may be. With `stand`, the aircraft stands
+ * as near that spot as there's room, still facing the place; with `longestLane`, a gyrocopter
+ * faces along the longest takeoff lane open from there.
  */
-export const townAircraft: { place: string; near: { x: number; z: number }; within: number; aircraft: [string, ModelId][] }[] = [
+export const townAircraft: {
+  place: string;
+  near: { x: number; z: number };
+  within: number;
+  aircraft: [string, ModelId][];
+  stand?: { x: number; z: number };
+  longestLane?: boolean;
+}[] = [
   { place: 'Boyle Park', near: projected(37.905204, -122.53819), within: 150, aircraft: [['boyle-heli', 'md500']] },
   {
     place: 'the community center',
@@ -275,9 +284,17 @@ export const townAircraft: { place: string; near: { x: number; z: number }; with
   { place: 'Old Mill Elementary', near: projected(37.906137, -122.552533), within: 60, aircraft: [['oldmill-heli', 'md500']] },
   // Hawk Hill's ride is a helicopter on the summit, not a car.
   { place: 'Hawk Hill', near: projected(37.88359183428171, -122.53014940189036), within: 80, aircraft: [['hawk-hill-heli', 'md500']] },
-  { place: 'Redwood High School', near: projected(37.9381, -122.5242), within: 250, aircraft: [['redwood-heli', 'md500']] },
-  // Out on the park's fields, with room to run across them for takeoff.
-  { place: 'Corte Madera Town Park', near: projected(37.92698, -122.52454), within: 200, aircraft: [['corte-madera-gyro', 'gyro']] },
+  // On the open ground south of the school's grove, not in it.
+  { place: 'Redwood High School', near: projected(37.9381, -122.5242), within: 250, aircraft: [['redwood-heli', 'md500']], stand: projected(37.93731, -122.5242) },
+  // At the north end of the park's east field, facing down its length for a long takeoff run.
+  {
+    place: 'Corte Madera Town Park',
+    near: projected(37.92698, -122.52454),
+    within: 200,
+    aircraft: [['corte-madera-gyro', 'gyro']],
+    stand: projected(37.92783, -122.52295),
+    longestLane: true,
+  },
 ];
 
 /**
@@ -340,15 +357,19 @@ function apronSpot(field: Airfield, { t, depth }: { t: number; depth: number }):
   return { ...frame.world(t, edge + depth), yaw: Math.atan2(-frame.u.x, -frame.u.z) };
 }
 
-/** A gyrocopter's takeoff lane: this long, and level within `rise` of its start. */
-const laneRules = { length: 120, rise: 1.5, step: 5 };
+/**
+ * A gyrocopter's takeoff lane: at least this long, and level within `rise` of its start. The
+ * longest lane a gyrocopter can be given is measured out to `longest`.
+ */
+const laneRules = { length: 120, longest: 300, rise: 1.5, step: 5 };
 
 /**
  * Open, level ground for an aircraft near `near`, within `within` m: its whole reach over
  * ground level within 0.4 m and above the water, off the roads and runways, clear of
  * buildings, trees, park equipment, the `keepOut` circles (landing targets) and every `taken`
  * vehicle's reach by 2 m. The nearest such spot, facing `near`; with `lane`, facing along a
- * level, open lane that long (for a gyrocopter's takeoff run). `open`, if given, must also pass
+ * level, open lane that long (for a gyrocopter's takeoff run): with `'longest'`, the longest
+ * such lane from there. `open`, if given, must also pass
  * for the spot (by its reach and 2 m) and the lane, for what the world doesn't see as solid.
  * Null if there's none.
  */
@@ -361,35 +382,36 @@ export function aircraftSpot(
   keepOut: { x: number; z: number; radius: number }[],
   pieces: { x: number; z: number }[],
   plants?: Clutter,
-  lane = false,
+  lane: boolean | 'longest' = false,
   open?: (x: number, z: number, margin: number) => boolean,
 ): Place | null {
   const R = typeof model === 'number' ? model : reach(model);
   const clear = (x: number, z: number, y: number, r: number) => !world.solid(x, z, r, y + 0.2, y + 3) && !plants?.clutter(x, z, r) && (!open || open(x, z, r));
-  /** A heading along which the lane from (x, z) is level and open, or null. */
+  /** How far the lane from (x, z, ground y) runs level, dry and open along `yaw`, up to `max` m. */
+  const laneLength = (x: number, z: number, y: number, yaw: number, max: number) => {
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    for (let d = laneRules.step; d <= max; d += laneRules.step)
+      for (const side of [-R, 0, R]) {
+        const px = x + fx * d + fz * side,
+          pz = z + fz * d - fx * side;
+        const g = world.ground(px, pz, 1e4).y;
+        if (Math.abs(g - y) > laneRules.rise || g < world.waterLevel + 0.3) return d - laneRules.step;
+        if (!clear(px, pz, g, 1.5) || world.onRunway(px, pz) || taken.some((t) => Math.hypot(t.x - px, t.z - pz) < reach(t.model) + 1)) return d - laneRules.step;
+      }
+    return max;
+  };
+  /** A heading along which the lane from (x, z) is level and open: the first round from north, or the longest. Null if none. */
   const laneFrom = (x: number, z: number, y: number) => {
+    let best: { yaw: number; length: number } | null = null;
     for (let k = 0; k < 24; k++) {
       const yaw = (k / 24) * Math.PI * 2;
-      const fx = -Math.sin(yaw),
-        fz = -Math.cos(yaw);
-      const points: { x: number; z: number; g: number }[] = [];
-      // Level and dry first (cheap), then open.
-      let ok = true;
-      for (let d = laneRules.step; d <= laneRules.length && ok; d += laneRules.step)
-        for (const side of [-R, 0, R]) {
-          const px = x + fx * d + fz * side,
-            pz = z + fz * d - fx * side;
-          const g = world.ground(px, pz, 1e4).y;
-          if (Math.abs(g - y) > laneRules.rise || g < world.waterLevel + 0.3) {
-            ok = false;
-            break;
-          }
-          points.push({ x: px, z: pz, g });
-        }
-      if (!ok) continue;
-      if (points.every((q) => clear(q.x, q.z, q.g, 1.5) && !world.onRunway(q.x, q.z) && !taken.some((t) => Math.hypot(t.x - q.x, t.z - q.z) < reach(t.model) + 1))) return yaw;
+      const length = laneLength(x, z, y, yaw, lane === 'longest' ? laneRules.longest : laneRules.length);
+      if (length < laneRules.length) continue;
+      if (lane !== 'longest') return yaw;
+      if (!best || length > best.length) best = { yaw, length };
     }
-    return null;
+    return best?.yaw ?? null;
   };
   for (let r = 0; r <= within; r += 2) {
     const count = Math.max(1, Math.ceil((2 * Math.PI * r) / 2));
@@ -581,8 +603,13 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   ];
   for (const town of townAircraft)
     for (const [id, model] of town.aircraft) {
-      const spot = aircraftSpot(world, model, town.near, town.within, vehicles, keepOut, pieces, plants, model === 'gyro');
-      if (spot) vehicles.push({ id, model, ...spot });
+      const gyro = model === 'gyro';
+      const lane = gyro && town.longestLane ? 'longest' : gyro;
+      const from = town.stand ?? town.near;
+      const within = town.stand ? town.within - Math.hypot(town.stand.x - town.near.x, town.stand.z - town.near.z) : town.within;
+      const spot = aircraftSpot(world, model, from, within, vehicles, keepOut, pieces, plants, lane);
+      // From a stand, still facing the place, unless along its takeoff lane.
+      if (spot) vehicles.push({ id, model, ...spot, yaw: town.stand && !gyro ? Math.atan2(spot.x - town.near.x, spot.z - town.near.z) : spot.yaw });
     }
   // Mesozoic Mountain's vehicles (specs/45-mesozoic-mountain.md#vehicles): tour cars and a
   // ranger truck at the landing; at each garrison a park helicopter and both trucks.

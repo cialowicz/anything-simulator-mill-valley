@@ -157,6 +157,34 @@ describe('aircraft around town', () => {
       }
   });
 
+  it("stands Redwood High's MD 500 on the open ground south of the school's grove, clear of its trees", () => {
+    const v = layout.vehicles.find((w) => w.id === 'redwood-heli')!;
+    const stand = project(37.93731, -122.5242);
+    expect(Math.hypot(v.x - stand.x, v.z - stand.z)).toBeLessThan(10);
+    for (const trunk of forest.trunks(v.x, v.z, 15)) expect(Math.hypot(trunk.x - v.x, trunk.z - v.z)).toBeGreaterThanOrEqual(15);
+  });
+
+  it("stands Corte Madera Town Park's gyrocopter at the north end of the east field, along a lane 175 m long", () => {
+    const v = layout.vehicles.find((w) => w.id === 'corte-madera-gyro')!;
+    const stand = project(37.92783, -122.52295);
+    expect(Math.hypot(v.x - stand.x, v.z - stand.z)).toBeLessThan(10);
+    // Down the field: forward (−sin yaw, −cos yaw) points south (+z) more than across.
+    expect(-Math.cos(v.yaw)).toBeGreaterThan(0.9);
+    const y = world.ground(v.x, v.z, 1e4).y;
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const half = (specs.gyro as PlaneSpec).gyro!.radius;
+    for (let d = 0; d <= 175; d += 5)
+      for (const side of [-half, 0, half]) {
+        const x = v.x + fx * d + fz * side,
+          z = v.z + fz * d - fx * side;
+        const g = world.ground(x, z, 1e4).y;
+        expect(Math.abs(g - y), `${d} m, ${side}`).toBeLessThan(1.5);
+        expect(world.solid(x, z, 1, g + 0.2, g + 3), `${d} m, ${side}`).toBeNull();
+        expect(forest.clutter(x, z, 1.5), `${d} m, ${side}`).toBe(false);
+      }
+  });
+
   it('rests each helicopter and gyrocopter level without crashing', () => {
     for (const place of places)
       for (const [id, model] of place.ids) {
