@@ -1234,10 +1234,12 @@ const shots = {
     });
     await launch(page, 'airfield-sleigh', 170, 24);
     await hideHud(page);
-    // Above and beside the team, looking down past them at the town.
+    // Above and beside the team, looking down past them at the town, presents spraying out below.
     await orbitCam(page, 'airfield-sleigh', { yaw: 0.65, rise: 0.22, range: 17, ahead: 30, lift: -12 });
+    await page.keyboard.down('Space');
     await wait(page, 3500);
     await snap(page, 'santas-sleigh');
+    await page.keyboard.up('Space');
   },
   async trex(page) {
     await play(page);
