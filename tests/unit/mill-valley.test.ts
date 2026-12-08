@@ -9,6 +9,7 @@ import { TrafficControl } from '../../src/gameplay/traffic-control';
 import { Traffic } from '../../src/gameplay/traffic';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { lighthouseClear, lighthouseLayout } from '../../src/world/lighthouse';
 import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
@@ -1154,7 +1155,14 @@ describe('the real Mill Valley map', () => {
     const tron = layout.vehicles.find((v) => v.id === 'rstron')!;
     expect(tron.model).toBe('rstron');
     expect(Math.hypot(tron.x - world.places.trailhead.x, tron.z - world.places.trailhead.z)).toBeLessThan(60);
-    for (const id of ['suv', 'compact', 'rs6', 'rstron']) {
+    // And another at Duxbury Point Light, clear of its tower and cottage.
+    const lightTron = layout.vehicles.find((v) => v.id === 'duxbury-rstron')!;
+    expect(lightTron.model).toBe('rstron');
+    expect(Math.hypot(lightTron.x - world.lighthouse!.x, lightTron.z - world.lighthouse!.z)).toBeLessThan(60);
+    const light = lighthouseLayout(world.lighthouse!, (x, z) => world.terrain.heightAt(x, z));
+    expect(lighthouseClear(light, lightTron.x, lightTron.z, 3.5)).toBe(true);
+    expect(layout.vehicles.filter((v) => v.model === 'rstron').map((v) => v.id)).toEqual(['rstron', 'duxbury-rstron']);
+    for (const id of ['suv', 'compact', 'rs6', 'rstron', 'duxbury-rstron']) {
       const c = layout.vehicles.find((v) => v.id === id)!;
       const y = world.ground(c.x, c.z, 1e4).y;
       expect(y).toBeGreaterThan(world.waterLevel + 0.3);

@@ -17,6 +17,7 @@ import { Helicopter } from '../../src/physics/helicopter';
 import { Gyro } from '../../src/physics/gyro';
 import { Plane } from '../../src/physics/plane';
 import { readTerrain } from './map-files';
+import { lighthouseClear, lighthouseLayout } from '../../src/world/lighthouse';
 
 // Aircraft around town (specs/05-flight.md#aircraft-around-town), laid out as the game does:
 // with the forest and the parks' equipment in the way.
@@ -66,7 +67,18 @@ const places: { name: string; at: { x: number; z: number }; within: number; ids:
   { name: 'Hawk Hill', at: project(37.88359, -122.53015), within: 80, ids: [['hawk-hill-heli', 'md500']] },
   { name: 'Redwood High School', at: project(37.9381, -122.5242), within: 250, ids: [['redwood-heli', 'md500']] },
   { name: 'Corte Madera Town Park', at: project(37.92698, -122.52454), within: 200, ids: [['corte-madera-gyro', 'gyro']] },
+  {
+    name: 'Duxbury Point Light',
+    at: world.lighthouse!,
+    within: 250,
+    ids: [
+      ['duxbury-gyro', 'gyro'],
+      ['duxbury-apache', 'apache'],
+    ],
+  },
 ];
+// The lighthouse's tower and keeper's cottage, which the layout's world doesn't see as solid.
+const light = lighthouseLayout(world.lighthouse!, (x, z) => world.terrain.heightAt(x, z));
 
 describe('aircraft around town', () => {
   for (const place of places)
@@ -98,7 +110,36 @@ describe('aircraft around town', () => {
         for (const w of layout.vehicles) if (w !== v) expect(Math.hypot(w.x - v.x, w.z - v.z), w.id).toBeGreaterThan(reach(w.model) + R + 2);
       });
 
-  it.each(['community-gyro', 'fort-gyro', 'corte-madera-gyro'])('gives %s a level, clear lane 120 m long for its takeoff run', (id) => {
+  it.each(['duxbury-gyro', 'duxbury-apache'])("stands %s clear of Duxbury Point Light's tower and cottage", (id) => {
+    const v = layout.vehicles.find((w) => w.id === id)!;
+    const R = reach(v.model);
+    for (let k = 0; k < 16; k++) expect(lighthouseClear(light, v.x + Math.cos((k * Math.PI) / 8) * R, v.z + Math.sin((k * Math.PI) / 8) * R, 2), `${k}`).toBe(true);
+    expect(lighthouseClear(light, v.x, v.z, R + 2)).toBe(true);
+  });
+
+  it('stands the Apache on the grass halfway between Lighthouse Road and the cliff, facing the tower', () => {
+    const v = layout.vehicles.find((w) => w.id === 'duxbury-apache')!;
+    const pad = world.lighthouse!;
+    const s = light.seaward;
+    // Within 8 m of its aim: 14 m toward the sea from the pad's middle and 40 m across.
+    const aim = { x: pad.x + s.x * 14 - s.z * 40, z: pad.z + s.z * 14 + s.x * 40 };
+    expect(Math.hypot(v.x - aim.x, v.z - aim.z)).toBeLessThan(8);
+    // Halfway: as far toward the sea to the cliff's edge (where the ground is 3 m below it) as
+    // landward to Lighthouse Road, within a third, and both well past its reach.
+    const y = world.ground(v.x, v.z, 1e4).y;
+    let cliff = 0,
+      road = 0;
+    while (world.ground(v.x + s.x * cliff, v.z + s.z * cliff, 1e4).y > y - 3) cliff += 0.5;
+    while (!world.roadAt(v.x - s.x * road, v.z - s.z * road)) road += 0.5;
+    expect(Math.min(cliff, road)).toBeGreaterThan(reach('apache') + 5);
+    expect(cliff / road).toBeGreaterThan(0.75);
+    expect(cliff / road).toBeLessThan(1.33);
+    // Facing the tower: forward is (−sin yaw, −cos yaw).
+    const to = { x: light.tower.x - v.x, z: light.tower.z - v.z };
+    expect((-Math.sin(v.yaw) * to.x - Math.cos(v.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.95);
+  });
+
+  it.each(['community-gyro', 'fort-gyro', 'corte-madera-gyro', 'duxbury-gyro'])('gives %s a level, clear lane 120 m long for its takeoff run', (id) => {
     const v = layout.vehicles.find((w) => w.id === id)!;
     const y = world.ground(v.x, v.z, 1e4).y;
     const fx = -Math.sin(v.yaw),
@@ -112,6 +153,7 @@ describe('aircraft around town', () => {
         expect(Math.abs(g - y), `${d} m, ${side}`).toBeLessThan(1.5);
         expect(world.solid(x, z, 1, g + 0.2, g + 3), `${d} m, ${side}`).toBeNull();
         expect(forest.clutter(x, z, 1.5), `${d} m, ${side}`).toBe(false);
+        expect(lighthouseClear(light, x, z, 1.5), `${d} m, ${side}`).toBe(true);
       }
   });
 
