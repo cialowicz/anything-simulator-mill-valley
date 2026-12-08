@@ -770,20 +770,8 @@ export class Traffic implements Npcs {
     candidates = this.ring(edges, center, min, max),
     clear: (x: number, z: number) => boolean = () => true,
   ) {
-    // Any meter of road as likely as any other, not any piece of it.
-    const upTo: number[] = [];
-    let total = 0;
-    for (const e of candidates) upTo.push((total += e.length));
     for (let tries = 0; tries < 40 && candidates.length; tries++) {
-      const r = this.rand() * total;
-      let lo = 0,
-        hi = upTo.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (upTo[mid] < r) lo = mid + 1;
-        else hi = mid;
-      }
-      const edge = candidates[lo];
+      const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
       if (cars && this.parkedIn(edge, forward)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);

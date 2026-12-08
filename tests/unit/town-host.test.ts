@@ -179,7 +179,10 @@ describe('the shared town on the server', () => {
   it('steers its cars round a vehicle a player left in the road, rather than through it', () => {
     // An NPC car driving along a street near Sam, and a sedan left standing 25 m ahead in its lane.
     const t0 = h.systems.traffic;
-    const car = t0.cars.find((c) => dist(c, poses.sam) < 400 && c.speed > 4 && !c.turn && c.edge.length - c.s > 60)!;
+    // The nearest such car: the town round Sam is only as busy as its roads, so not always one within 400 m.
+    const car = t0.cars
+      .filter((c) => dist(c, poses.sam) < 800 && c.speed > 4 && !c.turn && c.edge.length - c.s > 60)
+      .sort((a, b) => dist(a, poses.sam) - dist(b, poses.sam))[0];
     expect(car).toBeTruthy();
     const spot = t0.pointAt(car.edge, car.forward, car.s + 25, car.lane);
     const { x, z } = spot;
