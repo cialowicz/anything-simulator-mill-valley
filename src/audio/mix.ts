@@ -192,6 +192,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'bus':
     case 'schoolBus':
     case 'plow':
+    case 'tractor':
       return engines.diesel;
     case 'tank':
       return engines.turbine;

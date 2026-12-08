@@ -32,6 +32,7 @@ describe('toughness', () => {
       maluch: 60,
       snowmobile: 60,
       plow: 300,
+      tractor: 220,
       sleigh: 400,
       compact: 80,
       coupe: 90,

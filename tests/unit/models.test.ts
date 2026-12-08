@@ -115,7 +115,7 @@ describe('car models', () => {
     }
     expect(tread.size).toBeGreaterThanOrEqual(16);
     // Town cars (not the special vehicles with builders of their own) get alloy rims and round arches.
-    const shaped = !['humvee', 'webcar', 'rstron', 'fireEngine', 'bus', 'schoolBus', 'snowmobile', 'plow'].includes(spec.style);
+    const shaped = !['humvee', 'webcar', 'rstron', 'fireEngine', 'bus', 'schoolBus', 'snowmobile', 'plow', 'tractor'].includes(spec.style);
     if (shaped) expect(model.wheel.triangleCount).toBeLessThan(300);
     // Alloy rims: spokes in the rim color stand proud of a darker dish, on both faces.
     const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;

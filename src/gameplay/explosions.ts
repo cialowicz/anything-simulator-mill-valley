@@ -49,6 +49,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   dirtBike: 50,
   snowmobile: 60,
   plow: 300,
+  tractor: 220,
   sleigh: 400,
   sportBike: 50,
   cruiser: 60,
