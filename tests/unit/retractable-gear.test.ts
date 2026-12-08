@@ -31,7 +31,7 @@ function flying(spec: PlaneSpec, speed: number, altitude = 400) {
 }
 
 describe('which aircraft retract', () => {
-  it('the A-37B in 5 s and the C-130 in 8 s; the rest are fixed', () => {
+  it('the Iskra in 5 s and the C-130 in 8 s; the rest are fixed', () => {
     expect(specs.jet.retract).toBe(5);
     expect(specs.spooky.retract).toBe(8);
     expect(specs.f16.retract).toBe(4);
@@ -54,7 +54,7 @@ describe('the gear in flight', () => {
   });
 
   it.each([
-    ['A-37B', specs.jet, 100],
+    ['Iskra', specs.jet, 100],
     ['C-130', specs.spooky, 90],
   ] as const)('the %s raises and lowers it in its time, and turns it around mid-way', (_, spec, speed) => {
     const { plane, world } = flying(spec, speed);
@@ -129,7 +129,7 @@ describe('touching down', () => {
 });
 
 describe('in the game', () => {
-  /** The test town's A-37B, flying north at `height` with the player aboard. */
+  /** The test town's Iskra, flying north at `height` with the player aboard. */
   function inTheJet() {
     const game = testGame();
     game.flight = 'aim';
@@ -195,7 +195,7 @@ describe('in the game', () => {
 
 describe('the models', () => {
   it.each([
-    ['A-37B', specs.jet],
+    ['Iskra', specs.jet],
     ['C-130', specs.spooky],
   ] as const)('the %s folds each leg up into the airplane', (_, spec) => {
     const model = planeModel(spec);

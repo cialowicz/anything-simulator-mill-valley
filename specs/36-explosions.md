@@ -35,7 +35,7 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | Piper Super Cub | 50 |
 | Cessna 172, MD 500 helicopter | 70 |
 | de Havilland Beaver | 90 |
-| Cessna A-37B | 120 |
+| TS-11 Iskra | 120 |
 | C-130 Hercules | 300 |
 
 - Damage is counted in points. Condition lost is `points ÷ toughness × 100%`, after armor and the ram plate take their share ([garage](21-garage.md)).

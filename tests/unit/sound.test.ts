@@ -123,7 +123,7 @@ describe('voices', () => {
   it('raises the propeller and jet pitch with the throttle', () => {
     const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 0.2, speed: 30 };
     expect(mixFor({ ...plane, throttle: 1 }).prop.freq).toBeGreaterThan(mixFor(plane).prop.freq);
-    const jet: SoundState = { ...plane, plane: 'a37' };
+    const jet: SoundState = { ...plane, plane: 'iskra' };
     expect(mixFor({ ...jet, throttle: 1 }).jet.freq).toBeGreaterThan(mixFor(jet).jet.freq);
     expect(mixFor(jet).prop.gain).toBe(0);
   });
@@ -258,7 +258,7 @@ describe('airplanes', () => {
     const cases = [
       ['cessna', 'piston'],
       ['cargo', 'turboprop'],
-      ['a37', 'jet'],
+      ['iskra', 'jet'],
     ] as const;
     for (const [style, loop] of cases) {
       const low = mixFor({ ...plane, plane: style });

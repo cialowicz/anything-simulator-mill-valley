@@ -60,7 +60,9 @@ export const closerFit: Record<string, Fit> = {
   // Dark grey: its shaded underside reads as black on the sheet.
   spooky: { outline: [0.71, 0.84, 0.6], glass: [0.33, 0.48, null], black: null },
   f16: { outline: [0.72, 0.88, 0.75], glass: [0.84, 0.82, null], black: [0.42, null, null] },
-  jet: { outline: [0.69, 0.91, 0.8], glass: [0.61, 0.71, 0.28], black: [0.32, null, null] },
+  // The TS-11's sheet draws its canopy clear, the seats showing through, so its glass reads as
+  // paint and isn't scored; side on, its only black is the tires and the intake's sliver.
+  jet: { outline: [0.89, 0.96, 0.89], glass: null, black: [0.45, null, 0.32] },
   bmx: bike(0.71, 0.56, 0.35),
   roadBike: bike(0.68, 0.51, 0.37),
   // Head-on the sheet's suspension fork and brace read as paint, where the model's are black and silver.

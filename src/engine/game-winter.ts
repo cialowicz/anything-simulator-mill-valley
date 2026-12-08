@@ -330,7 +330,7 @@ export function installWinter(setting: WinterSetting) {
     const g = skiTry.run.gates[skiTry.next] ?? skiTry.run.points[skiTry.run.points.length - 1];
     return { text: `${skiTry.run.name}: gate ${Math.min(skiTry.next + 1, skiTry.run.gates.length)} of ${skiTry.run.gates.length}`, target: { x: g.x, z: g.z, label: skiTry.next < skiTry.run.gates.length ? 'Gate' : 'Finish' } };
   };
-  /** The airfield's sleigh, on the A-37B's spot: worked out the first time. */
+  /** The airfield's sleigh, on the Iskra's spot: worked out the first time. */
   let airfieldSpot: ReturnType<typeof airfieldSleighSpot> | undefined;
   const swapAirfield = (winter: boolean) => {
     if ((airfieldSpot ??= airfieldSleighSpot(game.layout)) === null) return;
@@ -395,7 +395,7 @@ export function installWinter(setting: WinterSetting) {
       sledsOut = false;
       for (const e of game.vehicles.filter((e) => (e.model === 'snowmobile' || e.model === 'plow') && e.id !== game.mode)) game.dropVehicle(e);
     }
-    // The A-37B at the airfield gives way to a reindeer sleigh in winter (specs/48-seasons.md#the-sleigh-at-the-airfield).
+    // The Iskra at the airfield gives way to a reindeer sleigh in winter (specs/48-seasons.md#the-sleigh-at-the-airfield).
     swapAirfield(winter);
     // The plow's blade clears the road cells under it (specs/48-seasons.md#the-snowplow).
     const plow = game.current?.model === 'plow' && game.mode === game.current.id ? game.current : null;

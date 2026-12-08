@@ -505,7 +505,7 @@ The scares are figures that appear on their trigger and fade. They and the skele
 | Townspeople's clothes | Summer clothes, with a light jacket on about half of them (`townsfolkKey` uses `'autumn-'`) |
 | Brush fires | As in summer. Fire season is an idea for later, not part of this spec |
 | Glades down the ski runs | Cut on clients and LAN server (`src/net/town-host.ts`), for the bikes (phase 2) |
-| The A-37B at the airfield | As in summer |
+| The TS-11 Iskra at the airfield | As in summer |
 | Winter's sounds & synthesized wind `howl` | Not loaded / off |
 | Gear racks out of season | Autumn counts as "out of season" for winter gear |
 | Activities tab seasonal rows | Only autumn's seasonal rows show (with the leaf icon); winter's rows stay hidden |

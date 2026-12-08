@@ -23,7 +23,8 @@ describe('the chase camera behind an airplane', () => {
 
   it('keeps the light airplanes where they were and pulls well back from the C-130', () => {
     expect(planeChase(specs.plane, [0, 0, -1]).range).toBe(14.5);
-    expect(planeChase(specs.jet, [0, 0, -1]).range).toBe(17);
+    // The TS-11 Iskra, 2.2 m longer and 0.8 m taller than the A-37B it replaced (17 m).
+    expect(planeChase(specs.jet, [0, 0, -1]).range).toBe(19);
     expect(planeChase(specs.spooky, [0, 0, -1]).range).toBeGreaterThan(specs.spooky.length);
   });
 });

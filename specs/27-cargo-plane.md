@@ -14,7 +14,7 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron: Spooky, the A
 | Handling | Rolls at up to 0.7 rad/s, and turns slowly. The rudder and mouse aim work as on the other airplanes ([spec 05](05-flight.md)). |
 | Landing | Lands on either runway like the others, and brakes to a stop within 800 m of touching down. |
 | Sound | A deep, steady turboprop drone. |
-| Chase camera | 40 m back and 14 m up (`chase` in its spec), outside the airframe and high enough to look over the tail fin at the whole airplane. The Cessna's camera stays 14.5 m back and the A-37's 17 m. |
+| Chase camera | 40 m back and 14 m up (`chase` in its spec), outside the airframe and high enough to look over the tail fin at the whole airplane. The Cessna's camera stays 14.5 m back and the TS-11 Iskra's 19 m (the A-37B's was 17 m). |
 | Seats | 12: the pilot and copilot in the cockpit, and 10 along the walls of the hold ([riding together](31-multiplayer.md#riding-together)). |
 | Where | On the Richardson Bay Airfield apron, beside the Cessna, nose toward the runway. Like every vehicle, it goes home once you leave it out of sight. |
 | Which one | The AC-130 Spooky, in dark gray, the same gunship as at the air base: the ramp, the hold and the parachute work in it as below, and **K** takes you to its gun as there. There's no plain cargo C-130 any more: it was the same airplane without the gun. |

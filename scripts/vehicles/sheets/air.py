@@ -43,10 +43,10 @@ def backdrop(im):
     return basis(xx / W, yy / H) @ coef
 
 
-def standing(im, bg):
+def standing(im, bg, dark=0.6):
     ratio = im.astype(float) / np.maximum(bg, 1)
     m, spread = ratio.mean(-1), ratio.max(-1) - ratio.min(-1)
-    obj = (spread > 0.03) | (m > 1.03) | (m < 0.6)
+    obj = (spread > 0.03) | (m > 1.03) | (m < dark)
     # Specks: keep what has most of its neighbours.
     n = sum(np.roll(np.roll(obj, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
     return obj & (n >= 4)
@@ -147,9 +147,11 @@ def classify(crop, obj):
     return lab
 
 
-def extract(path):
+def extract(path, silver=False):
     im = np.asarray(Image.open(path).convert('RGB'))
-    obj = standing(im, backdrop(im))
+    # Silver paint (--silver) is the backdrop's own grey, shaded: anything a fifth darker than
+    # the backdrop counts, since these sheets' floor shadows are faint.
+    obj = standing(im, backdrop(im), 0.82 if silver else 0.6)
     # The sheet's three rows: cut at the emptiest row between the top row and the side view,
     # and between it and the three-quarter views (a row may come within a few pixels of the next).
     H = obj.shape[0]
@@ -160,21 +162,30 @@ def extract(path):
     top, mid = bands[0], bands[1]
     W = im.shape[1]
     cols = obj[top[0]:top[1]].sum(0) > 1
-    # Front on the left, rear on the right: split at the widest empty run near the middle.
-    empty = runs(~cols[int(W * 0.3):int(W * 0.7)], 0, 3)
-    a, b = max(empty, key=lambda r: r[1] - r[0])
-    split = int(W * 0.3) + (a + b) // 2
-    regions = {'front': (top, (0, split)), 'rear': (top, (split, W)), 'side': (mid, (0, W))}
+    # Some sheets (the TS-11's) put all three straight views in the top row, front, side and
+    # rear from left to right, with the two three-quarter views below.
+    across = runs(cols, 12, 40)
+    if len(across) == 3:
+        (f0, f1), (s0, s1), (r0, r1) = across
+        regions = {'front': (top, (f0, f1)), 'side': (top, (s0, s1)), 'rear': (top, (r0, r1))}
+    else:
+        # Front on the left, rear on the right: split at the widest empty run near the middle.
+        empty = runs(~cols[int(W * 0.3):int(W * 0.7)], 0, 3)
+        a, b = max(empty, key=lambda r: r[1] - r[0])
+        split = int(W * 0.3) + (a + b) // 2
+        regions = {'front': (top, (0, split)), 'rear': (top, (split, W)), 'side': (mid, (0, W))}
     out = {}
     for view, ((y0, y1), (x0, x1)) in regions.items():
         o = drop_specks(obj[y0:y1, x0:x1])
         rows = np.where(o.any(1))[0]
         # The floor's contact shadow runs out sideways from the tires or floats: at the bottom,
         # keep only the columns the aircraft stands in a little higher up.
+        # The silver TS-11's sheet draws its floor line in perspective, a tenth up the wheels.
         g, H = rows[-1] + 1, rows[-1] + 1 - rows[0]
-        stand = o[int(g - 0.08 * H)]
+        floor = 0.1 if silver else 0.05
+        stand = o[int(g - (floor + 0.03) * H)]
         stand = stand | np.roll(stand, 2) | np.roll(stand, -2)
-        o[int(g - 0.05 * H):g, ~stand] = False
+        o[int(g - floor * H):g, ~stand] = False
         o = drop_specks(o)
         rows, cs = np.where(o.any(1))[0], np.where(o.any(0))[0]
         o = o[rows[0]:rows[-1] + 1, cs[0]:cs[-1] + 1]
@@ -351,8 +362,10 @@ def rle(row):
 
 if __name__ == '__main__':
     cmd, *args = sys.argv[1:]
+    silver = '--silver' in args
+    args = [a for a in args if a != '--silver']
     if cmd == 'extract':
-        ref = extract(args[0])
+        ref = extract(args[0], silver)
         np.savez_compressed(args[1], **ref)
         labels_png(ref, args[1].replace('.npz', '-labels.png'))
     elif cmd == 'score':
@@ -360,8 +373,8 @@ if __name__ == '__main__':
         model = json.loads(open(args[1]).readline())
         print(json.dumps(scores(ref, model, args[2] if len(args) > 2 else None)))
     elif cmd == 'fixture':
-        ref = extract(args[0])
-        out = {'kind': 'air'}
+        ref = extract(args[0], silver)
+        out = {'kind': 'air', **({'options': ['--silver']} if silver else {})}
         for view in ['front', 'side', 'rear']:
             R, aspect = resample(ref[view])
             R = np.where(R == 5, 1, R)

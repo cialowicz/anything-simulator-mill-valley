@@ -11,7 +11,7 @@ You can drive the green Maluch to the trailhead, leave it there, race the pickup
 | Starting sidewalk | The cheerful apple-green Fiat 126p Maluch, within reach when you start. |
 | Around the city block and its access road | Nine individually parked vehicles from the passenger pack. These are the compact, coupe, hatchback, minivan, off-roader, sedan, sports car, SUV, and wagon. |
 | Trailhead | The pack's tenth vehicle, the pickup. This is the truck that starts and advances the muddy time trial. |
-| Airstrip | A Cessna 172 and a Cessna A-37B in separate parking spots with room to walk up, taxi onto the runway, take off, and land in either one. |
+| Airstrip | A Cessna 172 and a TS-11 Iskra in separate parking spots with room to walk up, taxi onto the runway, take off, and land in either one. |
 
 The four supplied GLBs identify their creators and CC BY 4.0 licenses. Use the tuned Fiat from the supplied export, paint the body apple green, and keep its trim and lights. Extract each passenger vehicle with its own wheels and materials. Bundle the playable models locally and credit each creator, source, license, and modification in the distributed asset credits.
 
@@ -24,7 +24,7 @@ The four supplied GLBs identify their creators and CC BY 4.0 licenses. Use the t
 
 | Player action or starting condition | Observable result |
 | --- | --- |
-| Walk within 3 m of a door or cockpit entry point on a grounded vehicle moving at 0.5 m/s or less. | A prompt names the vehicle, for example **E · Enter Cessna A-37B**. Distance is measured to the entry point so large wings never force the player to walk through the fuselage. Every spawn has a reachable entry point. |
+| Walk within 3 m of a door or cockpit entry point on a grounded vehicle moving at 0.5 m/s or less. | A prompt names the vehicle, for example **E · Enter TS-11 Iskra**. Distance is measured to the entry point so large wings never force the player to walk through the fuselage. Every spawn has a reachable entry point. |
 | Stand within reach of two vehicles and press E. | The vehicle named by the prompt receives control. The closest eligible entry point wins. Exact ties resolve in stable spawn order. Holding E performs one interaction until released. |
 | Enter a ground vehicle or either aircraft. | The HUD names the vehicle and shows driving or flight controls. WASD and Space drive and brake every ground vehicle. Both aircraft use the existing arcade throttle, taxi, pitch, bank, and landing rules. Mouse look and V work from the driver's or pilot's seat and in the chase view. The selected view survives each switch. |
 | Stop, press E to get out, then walk over to another vehicle and press E again. | You appear on clear ground beside the first vehicle, then take control of the second. The first stays parked at its released position and heading, with zero speed and throttle. Its body occupies space there. It stays there while you can see it, then goes home to its own spot ([spec 25](25-your-car.md)). |

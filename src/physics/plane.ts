@@ -124,7 +124,7 @@ export const loadLimits: Record<PlaneSpec['style'], number> = {
   cessna: 3.8,
   cub: 3.8,
   beaver: 3.8,
-  a37: 6,
+  iskra: 6,
   f16: 9,
   cargo: 3,
   glider: 4,
@@ -300,7 +300,7 @@ export class Plane extends Vehicle {
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
     this.controlSpeed = spec.gyro?.magic ? magicRules.slowest : this.stallSpeed;
-    this.rollRate = spec.rollRate ?? (spec.style === 'a37' ? 2.0 : 1.2);
+    this.rollRate = spec.rollRate ?? (spec.style === 'iskra' ? 2.0 : 1.2);
     this.handling = { ...defaultHandling, ...spec.handling };
     this.wheelbase = Math.abs(spec.gear[1][2] - spec.gear[0][2]);
     this.groundTurnLimit = groundSteerRules.tipShare * tipAcceleration(spec);
@@ -503,7 +503,7 @@ export class Plane extends Vehicle {
     if (this.crashed) return this.wreckForces(world);
     const { spec, body, controls } = this;
     if (spec.floats) this.floatForces(world, dt);
-    this.engine = approach(this.engine, controls.throttle, (spec.style === 'a37' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
+    this.engine = approach(this.engine, controls.throttle, (spec.style === 'iskra' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
     // The airflow: the aircraft's velocity through the moving air.
     const v = body.velocity.sub(this.air);
     const speed = v.length();
@@ -745,7 +745,7 @@ export const autopilotRules = {
   /** Degrees of bank per degree the aim is to the side of the flight path. */
   bankPerDegree: 2,
   /** The steepest bank it rolls to, by style; 45° unless listed. */
-  maxBank: { cargo: 40 * degrees, a37: 60 * degrees } as Partial<Record<PlaneSpec['style'], number>>,
+  maxBank: { cargo: 40 * degrees, iskra: 60 * degrees } as Partial<Record<PlaneSpec['style'], number>>,
   /** The most lift it pulls, as a load factor. */
   maxLoad: 2,
   /** It never trims the wing past this share of the stall angle. */

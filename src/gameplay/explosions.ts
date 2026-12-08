@@ -87,7 +87,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   cessna: 70,
   md500: 70,
   beaver: 90,
-  a37: 120,
+  iskra: 120,
   cargo: 300,
   // Watercraft ([watercraft](../../specs/40-watercraft.md)).
   jetski: 60,
