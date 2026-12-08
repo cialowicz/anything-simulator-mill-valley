@@ -242,7 +242,8 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
   // A little way into the crossing, the T. rex stands in a flash, and everyone reacts (specs/45-mesozoic-mountain.md#sightings).
   await advanceTime(page, 6000);
-  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette)).not.toBeNull();
+  // Only whether it's there: handing the whole actor back crashes Firefox's tab.
+  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette !== null)).toBe(true);
   await expect(page.locator('#speech')).toContainText(/WHAT WAS THAT|In the flash|Eyes on the road/);
   await hush(page);
 

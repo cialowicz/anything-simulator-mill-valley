@@ -39,16 +39,17 @@ jobs:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-24.04
-    # The multiplayer file runs as one serial group (one shared LAN server) of about 16 minutes,
-    # so it gets a job of its own; the rest split into five shards by test, not by file, so the
-    # long flight and town files don't load one shard (about 12–19 minutes each on 1 December).
-    timeout-minutes: 40
+    # The multiplayer file runs as one serial group (one shared LAN server) of about 18–34 minutes,
+    # so it gets a job of its own, with room for its retry; the rest split into six shards by test,
+    # not by file, so the long flight and town files don't load one shard. Five shards had grown to
+    # 17–37 minutes each by 7 December, and the slowest ran out of time with nothing failing.
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
-        # Shard n of 5 (an artifact's name can't hold a slash), or the multiplayer file.
-        shard: [1, 2, 3, 4, 5, multiplayer]
+        # Shard n of 6 (an artifact's name can't hold a slash), or the multiplayer file.
+        shard: [1, 2, 3, 4, 5, 6, multiplayer]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,7 +89,7 @@ jobs:
       - if: matrix.shard == 'multiplayer'
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
       - if: matrix.shard != 'multiplayer'
-        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/5
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/6
         env:
           E2E_WITHOUT_MULTIPLAYER: '1'
       - if: failure()

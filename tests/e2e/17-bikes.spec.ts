@@ -59,16 +59,30 @@ test('get off a dirt bike lying upside down, and R sets it back up beside a car 
 
   const flip = () =>
     page.evaluate(() => {
-      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
       const body = game.entry('dirtBike')!.physics.body;
       // Lift it by hand onto the nearest level patch, turn it over, and drop it, using the
       // body's own vector and rotation classes. (Not from wherever it stands: it is set down at
-      // the edge of a bank, where a few centimeters decide whether it lands on its back.)
+      // the edge of a bank, where a few centimeters decide whether it lands on its back.) Off any
+      // bridge: West Blithedale's deck is level and near, but its railing would tip the bike over.
       const V3 = body.position.constructor as new (x: number, y: number, z: number) => typeof body.position;
       const Quat = body.orientation.constructor as unknown as { fromYawPitchRoll(y: number, p: number, r: number): typeof body.orientation };
       const at = body.position;
+      const onDeck = (x: number, z: number) =>
+        world.edges.some((e) => {
+          if (!e.deck) return false;
+          const reach = e.width / 2 + (e.shoulder ?? 0) + (e.sidewalk ?? 0) + 2.5;
+          return e.points.some((b, i) => {
+            if (i === 0) return false;
+            const a = e.points[i - 1],
+              dx = b.x - a.x,
+              dz = b.z - a.z;
+            const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+            return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < reach;
+          });
+        });
       const level = (x: number, z: number) =>
-        Math.min(...[[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([dx, dz]) => game.world.ground(x + dx, z + dz, at.y + 20).normal.y));
+        onDeck(x, z) ? -1 : Math.min(...[[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([dx, dz]) => game.world.ground(x + dx, z + dz, at.y + 20).normal.y));
       let best = { x: at.x, z: at.z, n: -1 };
       for (let r = 0; r <= 12 && best.n < 0.995; r += 1)
         for (let k = 0; k < 16; k++) {

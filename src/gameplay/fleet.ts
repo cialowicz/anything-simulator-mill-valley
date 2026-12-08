@@ -84,7 +84,8 @@ function bikeSpots(
       const x = near.x + Math.cos(a) * r,
         z = near.z + Math.sin(a) * r;
       const y = world.ground(x, z, 1e4).y;
-      if (y < world.waterLevel + 0.3 || world.roadAt(x, z) || world.solid(x, z, 1.1, y + 0.2, y + 1.6)) continue;
+      // Off bridges too (specs/03-mill-valley-map.md#bridge-decks): roadAt leaves their decks out.
+      if (y < world.waterLevel + 0.3 || world.roadAt(x, z) || world.onDeck(x, z, 1.5) || world.solid(x, z, 1.1, y + 0.2, y + 1.6)) continue;
       if (Math.abs(world.terrain.heightAt(x + 1, z) - world.terrain.heightAt(x - 1, z)) > 0.4) continue;
       if ([...taken, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue;
       // Leave room where the player arrives, so the vehicle waiting there is the nearest.
@@ -96,7 +97,7 @@ function bikeSpots(
 }
 
 /**
- * A clear spot for a car near a place: level, dry, off the road and runway, out of buildings,
+ * A clear spot for a car near a place: level, dry, off the road, bridges and runway, out of buildings,
  * 6–35 m from where the player arrives and at least 4.5 m from other vehicles.
  */
 function carSpot(
@@ -125,7 +126,8 @@ function carSpot(
       const x = near.x + Math.cos(a) * r,
         z = near.z + Math.sin(a) * r;
       const y = world.ground(x, z, 1e4).y;
-      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
+      // Off bridges too, its whole length (specs/03-mill-valley-map.md#bridge-decks): roadAt leaves their decks out.
+      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onDeck(x, z, Math.max(own, 2.5) + 0.5) || world.onRunway(x, z)) continue;
       if (world.solid(x, z, room, y + 0.2, y + 1.8)) continue;
       let level = true;
       for (const dx of [-corner, corner]) for (const dz of [-corner, corner]) if (Math.abs(world.ground(x + dx, z + dz, 1e4).y - y) > (big ? 0.5 : 0.3)) level = false;
@@ -420,7 +422,7 @@ export function aircraftSpot(
       const x = near.x + Math.cos(a) * r,
         z = near.z + Math.sin(a) * r;
       const y = world.ground(x, z, 1e4).y;
-      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onRunway(x, z)) continue;
+      if (y < world.waterLevel + 0.5 || world.roadAt(x, z) || world.onDeck(x, z, R + 1) || world.onRunway(x, z)) continue;
       if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < reach(t.model) + R + 2.5)) continue;
       if (keepOut.some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + R + 1)) continue;
       if (pieces.some((q) => Math.hypot(q.x - x, q.z - z) < R + 1.5)) continue;
@@ -592,9 +594,33 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     break;
   }
   // The RS Tron waits at the Old Railroad Grade trailhead, beside the trail pickup (specs/51-rs-tron.md).
+  // Facing as near the trailhead as it can with a clear run of 12 m ahead: no tree, building or
+  // railing to ride into. (Straight at it, the fire road's little bridge is mostly in the way.)
   {
-    const spot = carSpot(world, p.trailhead, vehicles, arrivals, plants, 'rstron');
-    if (spot) vehicles.push({ id: 'rstron', model: 'rstron', ...spot });
+    const t = p.trailhead;
+    const clear = (x: number, z: number, heading: number) => {
+      for (let s = 1; s <= 12; s += 0.5) {
+        const px = x + Math.sin(heading) * s,
+          pz = z + Math.cos(heading) * s,
+          y = world.ground(px, pz, 1e4).y;
+        if (world.solid(px, pz, 0.7, y + 0.3, y + 1.4) || plants?.clutter(px, pz, 0.7)) return false;
+      }
+      return true;
+    };
+    let heading = 0;
+    const clearRun = (x: number, z: number) => {
+      const toward = Math.atan2(t.x - x, t.z - z);
+      // Straight at the trailhead first, then turning away from it a sixteenth of a turn at a time.
+      for (let k = 0; k <= 8; k++)
+        for (const side of k && k < 8 ? [1, -1] : [1]) {
+          heading = toward + (side * k * Math.PI) / 8;
+          if (clear(x, z, heading)) return true;
+        }
+      return false;
+    };
+    const spot = carSpot(world, t, vehicles, arrivals, plants, 'rstron', clearRun);
+    // A vehicle's yaw points back from its nose.
+    if (spot) vehicles.push({ id: 'rstron', model: 'rstron', ...spot, yaw: heading + Math.PI });
   }
   // Aircraft around town and the jet pack racks, clear of the challenges' landing targets and where you arrive.
   const keepOut = [

@@ -4,7 +4,7 @@
 
 ## Where it is
 
-- One waits at the Old Railroad Grade trailhead, beside the trail pickup, the dirt fire road up Mt. Tam right in front of it.
+- One waits at the Old Railroad Grade trailhead, beside the trail pickup, the dirt fire road up Mt. Tam right in front of it. It faces as near the trailhead as it can with a clear run of at least 12 m ahead, no tree, building or bridge railing in the way (straight at the trailhead, the fire road's little bridge is mostly in the way), and never stands on a bridge deck ([spec 03](03-mill-valley-map.md#bridge-decks)).
 - It's in the Your car list under **Off Road and Trail** ([spec 25](25-your-car.md#pick-from-the-list-pause-menu)), so it can be your car, in any paint.
 - A second waits at Duxbury Point Light, off the lighthouse's pad, clear of the tower and the keeper's cottage, within 60 m of the pad's middle.
 - It isn't in traffic or parked anywhere else: there are only those two.

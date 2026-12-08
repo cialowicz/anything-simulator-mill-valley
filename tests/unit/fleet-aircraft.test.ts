@@ -329,3 +329,44 @@ describe("Richardson Bay Airfield's windsock", () => {
     }
   });
 });
+
+// specs/03-mill-valley-map.md#bridge-decks: a sidewalk isn't road and reads as level ground, but a
+// vehicle parked there sits inside the railings (the RS Tron faced West Blithedale's).
+describe('vehicles parked around the map', () => {
+  const decks = world.edges.filter((e) => e.deck && e.points.length >= 2);
+  const fromDeck = (x: number, z: number) =>
+    Math.min(
+      ...decks.flatMap((e) =>
+        e.points.slice(1).map((b, i) => closestOnSegment(x, z, e.points[i], b).distance - (e.width / 2 + (e.shoulder ?? 0) + (e.sidewalk ?? 0))),
+      ),
+    );
+
+  it('keep their whole length off every bridge deck and the ground beneath it', () => {
+    // The trail pickup stands where the time trial starts, on the fire road (over its little bridge), facing up it.
+    const parked = layout.vehicles.filter((v) => v.id !== 'pickup' && specs[v.model].kind !== 'boat');
+    const on = parked.filter((v) => fromDeck(v.x, v.z) < reach(v.model)).map((v) => `${v.id} ${fromDeck(v.x, v.z).toFixed(1)} m`);
+    expect(on).toEqual([]);
+  });
+
+  it('give the trailhead RS Tron a clear run of 12 m towards the trailhead, the way it faces (specs/51-rs-tron.md)', () => {
+    const v = layout.vehicles.find((s) => s.id === 'rstron')!;
+    // Parked facing the trailhead: forward is back along its yaw.
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const blocked: string[] = [];
+    for (let s = 1; s <= 12; s += 0.5) {
+      const x = v.x + fx * s,
+        z = v.z + fz * s,
+        y = world.ground(x, z, 1e4).y;
+      if (world.solid(x, z, 0.6, y + 0.3, y + 1.4) || forest.trunks(x, z, 0.6).length) blocked.push(`${s} m`);
+    }
+    expect(blocked).toEqual([]);
+  });
+
+  it('leave the RS Tron and the trailhead bikes on the ground by the Old Railroad Grade', () => {
+    for (const id of ['rstron', 'mountainBike', 'dirtBike']) {
+      const v = layout.vehicles.find((s) => s.id === id)!;
+      expect(fromDeck(v.x, v.z), id).toBeGreaterThan(reach(v.model));
+    }
+  });
+});
