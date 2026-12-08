@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, captureMouse, jumpTo, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -27,6 +27,27 @@ test('cars, people and airplanes are out and about downtown', async ({ page, bro
   expect(counts.moving).toBeGreaterThan(5);
   expect(counts.people).toBeGreaterThanOrEqual(1);
   expect(counts.planesAloft).toBeGreaterThanOrEqual(1);
+});
+
+test('as busy as its roads: the whole town downtown, and only a few cars and people out by Duxbury Point Light', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await advanceTime(page, 2000);
+  const counts = () =>
+    page.evaluate(() => {
+      const { traffic } = (window as unknown as { simulator: { traffic: import('../../src/gameplay/traffic').Traffic } }).simulator;
+      return { cars: traffic.cars.length, people: traffic.people.length, most: traffic.options.cars };
+    });
+  const downtown = await counts();
+  expect(downtown.cars).toBeGreaterThanOrEqual(downtown.most - 1);
+  expect(downtown.people).toBeGreaterThanOrEqual(78);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Duxbury Point Light');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 2000);
+  const light = await counts();
+  expect(light.cars).toBeLessThanOrEqual(8);
+  expect(light.people).toBeLessThanOrEqual(16);
 });
 
 test('out on the open Pacific, far from every road, the town keeps up without slowing the game', async ({ page, browserName }) => {
