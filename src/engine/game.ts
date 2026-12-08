@@ -940,7 +940,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (santaDarkWas && santaOver && !shared) clock.morning(nightRules.dawnHour);
       santaDarkWas = santaDark;
       const santaHour = santaNight.hold(game.paused ? 0 : dt, clock.base, santaDark, santaOver);
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : null;
+      const halloweenHour = autumn.duskOverride();
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : halloweenHour;
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);
