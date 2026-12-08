@@ -35,6 +35,41 @@ const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + b
 const forest = new Forest(world);
 world.obstacles = (x, z, r) => forest.trunks(x, z, r);
 
+
+/** Degrees between two directions [dx, dz]. */
+function angleBetween(a: [number, number], b: [number, number]) {
+  const c = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+  return (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI;
+}
+/** The points of edges joined end to end, in order from one loose end. */
+function orderedLine(edges: { a: number; b: number; points: { x: number; z: number }[] }[]) {
+  const uses = new Map<number, number>();
+  for (const e of edges) for (const n of [e.a, e.b]) uses.set(n, (uses.get(n) ?? 0) + 1);
+  let node = [...uses].find(([, c]) => c === 1)![0];
+  const left = new Set(edges);
+  const out: { x: number; z: number }[] = [];
+  while (left.size) {
+    const e = [...left].find((e) => e.a === node || e.b === node)!;
+    left.delete(e);
+    const pts = e.a === node ? e.points : [...e.points].reverse();
+    out.push(...(out.length ? pts.slice(1) : pts));
+    node = e.a === node ? e.b : e.a;
+  }
+  return out;
+}
+/** The tightest bend along a line, as the radius (m) of a circle through points 20 m apart. */
+function tightest(line: { x: number; z: number }[]) {
+  const even: { x: number; z: number }[] = [line[0]];
+  for (const p of line) if (Math.hypot(p.x - even[even.length - 1].x, p.z - even[even.length - 1].z) >= 20) even.push(p);
+  let least = Infinity;
+  for (let i = 1; i + 1 < even.length; i++) {
+    const [a, b, c] = [even[i - 1], even[i], even[i + 1]];
+    const cross = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+    if (cross > 1e-6) least = Math.min(least, (Math.hypot(b.x - a.x, b.z - a.z) * Math.hypot(c.x - b.x, c.z - b.z) * Math.hypot(c.x - a.x, c.z - a.z)) / (2 * cross));
+  }
+  return least;
+}
+
 describe('the real Mill Valley map', () => {
   it('has the downtown streets, the railroad grade and the airfield', () => {
     const names = new Set(world.edges.map((e) => e.name));
@@ -701,7 +736,7 @@ describe('the real Mill Valley map', () => {
         if (p.x > -8400 && p.x < -7000 && p.z > -5700 && p.z < -3200) expect(degree.get(n), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeGreaterThan(1);
     // Where Alpine Dam stood, a bridge at the road's own height, high over the water, on its own
     // ground at both ends.
-    for (const [name, x, z] of [['Fairfax-Bolinas Road', -7872, -3649]] as const) {
+    for (const [name, x, z] of [['Fairfax-Bolinas Road', -7836, -3760]] as const) {
       // The whole bridge: its deck pieces joined end to end, and the ends not shared.
       const decks = world.edges.filter((e) => e.name === name && e.deck);
       const first = decks.find((e) => e.points.some((p) => Math.hypot(p.x - x, p.z - z) < 80));
@@ -717,13 +752,85 @@ describe('the real Mill Valley map', () => {
       expect(ends.length, name).toBe(2);
       const bridge = { deck: [...group].flatMap((e) => e.deck!), points: [...group].flatMap((e) => e.points) };
       for (const p of ends) expect(t.heightAt(p.x, p.z), `${name} bank`).toBeGreaterThan(180);
-      // Straight from rim to rim: not along the road's mapped line down off the dam into the
-      // gorge and back, whose hairpins high in the air would throw a car off the side.
+      // A gentle curve from rim to rim, not the road's mapped line down off the dam into the
+      // gorge and back (whose hairpins high in the air would throw a car off the side), nor a
+      // straight span the road turns square onto at each end: no tighter than 300 m round, and
+      // at each end running on the way the road runs beyond it, within 15°.
       const deckLength = [...group].reduce((sum, e) => sum + e.length, 0);
-      expect(deckLength, name).toBeLessThan(Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z) * 1.05);
+      expect(deckLength, name).toBeLessThan(Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z) * 1.1);
+      const line = orderedLine([...group]);
+      expect(tightest(line), name).toBeGreaterThan(300);
+      for (const end of [line[0], line[line.length - 1]]) {
+        const inner = line[0] === end ? line[Math.min(line.length - 1, 4)] : line[Math.max(0, line.length - 5)];
+        const beyond = fb.filter((e) => !group.has(e)).flatMap((e) => e.points).filter((p) => Math.hypot(p.x - end.x, p.z - end.z) > 15 && Math.hypot(p.x - end.x, p.z - end.z) < 40);
+        expect(beyond.length, `${name} beyond ${Math.round(end.x)}`).toBeGreaterThan(0);
+        const out = beyond.reduce((a, b) => (Math.hypot(b.x - end.x, b.z - end.z) < Math.hypot(a.x - end.x, a.z - end.z) ? b : a));
+        expect(angleBetween([end.x - inner.x, end.z - inner.z], [out.x - end.x, out.z - end.z]), `${name} at ${Math.round(end.x)}`).toBeLessThan(15);
+      }
+      // The road's old line down into the gorge, to its hairpin at the foot of the dam, is gone.
+      expect(fb.flatMap((e) => e.points).filter((p) => p.x > -7960 && p.x < -7880 && p.z > -3470 && p.z < -3330)).toEqual([]);
       expect(Math.min(...bridge!.deck!), name).toBeGreaterThan(180);
       expect(bridge!.points.some((p) => t.heightAt(p.x, p.z) < 0), `${name} over water`).toBe(true);
     }
+  });
+
+  it('joins the fjords by channels down their creeks\' valleys, not straight cuts, and fills Lake Lagunitas\'s south arm', () => {
+    const t = world.terrain;
+    // The ridge the old straight cut from Kent Sound to Alpine Dam ran through (280 m up) stands
+    // again: the channel winds round by Lagunitas Creek.
+    expect(t.heightAt(-8300, -4130)).toBeGreaterThan(60);
+    // Below Alpine Dam the creek's gorge is water, under the bridge.
+    expect(t.heightAt(-7860, -3760)).toBeLessThan(-1);
+    // Lake Lagunitas's south arm is land; its basin is still water.
+    expect(t.heightAt(-4230, -4260)).toBeGreaterThan(20);
+    expect(t.heightAt(-4050, -4480)).toBeLessThan(-3);
+  });
+
+  it('runs Phoenix Ridge Road on from Sky Oaks Road the way it heads, and Duxbury Point Road round into Shoreline Highway: no switchback, no square turn', () => {
+    const t = world.terrain;
+    /** The direction a road's edges leave `node` by, over their first 25 m. */
+    const leaving = (name: string, node: number) =>
+      world.edges
+        .filter((e) => e.name === name && (e.a === node || e.b === node))
+        .map((e) => {
+          const pts = e.a === node ? e.points : [...e.points].reverse();
+          const far = pts.find((p) => Math.hypot(p.x - pts[0].x, p.z - pts[0].z) >= 25) ?? pts[pts.length - 1];
+          return [far.x - pts[0].x, far.z - pts[0].z] as [number, number];
+        });
+    const shared = (a: string, b: string) => {
+      const ends = new Set(world.edges.filter((e) => e.name === a).flatMap((e) => [e.a, e.b]));
+      return [...new Set(world.edges.filter((e) => e.name === b).flatMap((e) => [e.a, e.b]))].filter((n) => ends.has(n));
+    };
+    for (const [road, street] of [
+      ['Phoenix Ridge Road', 'Sky Oaks Road'],
+      ['Duxbury Point Road', 'Shoreline Highway'],
+    ] as const) {
+      const nodes = shared(road, street);
+      expect(nodes.length, road).toBe(1);
+      const out = leaving(road, nodes[0])[0];
+      // Arriving along the street, the road carries on within 35° of the way it was heading.
+      const ways = leaving(street, nodes[0]);
+      const best = Math.min(...ways.map((w) => angleBetween([-w[0], -w[1]], out)));
+      expect(best, road).toBeLessThan(35);
+    }
+    // Phoenix Ridge Road leaves Sky Oaks Road at its junction on the shelf, not at the far end of its spur.
+    const [oaks] = shared('Phoenix Ridge Road', 'Sky Oaks Road');
+    const n = world.nodes[oaks];
+    expect(Math.hypot(n.x + 4219, n.z + 5053)).toBeLessThan(40);
+    // It heads on south-east over the ravine below the shelf, never back north down it.
+    for (const e of world.edges.filter((e) => e.name === 'Phoenix Ridge Road')) for (const p of e.points) expect(p.z, `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeGreaterThan(-5070);
+    // Sky Oaks Road runs on down its spur, dry, to the car park above Lake Lagunitas.
+    const spur = world.edges.filter((e) => e.name === 'Sky Oaks Road').flatMap((e) => e.points);
+    const end = spur.reduce((a, p) => (Math.hypot(p.x + 4335, p.z + 4844) < Math.hypot(a.x + 4335, a.z + 4844) ? p : a));
+    expect(Math.hypot(end.x + 4335, end.z + 4844)).toBeLessThan(15);
+    for (const p of spur.filter((p) => p.z > -5030)) expect(t.heightAt(p.x, p.z), `${Math.round(p.x)}, ${Math.round(p.z)}`).toBeGreaterThan(200);
+    // ...on its shelf, not a fin: the ground 40 m either side of it is still over 120 m up.
+    for (const p of spur.filter((p) => p.z > -5000 && p.z < -4870))
+      for (const side of [-40, 40]) expect(t.heightAt(p.x + side, p.z), `${Math.round(p.x + side)}, ${Math.round(p.z)}`).toBeGreaterThan(120);
+    // At the Duxbury junction the old corner is dirt: Shoreline Highway's piece up to it and the
+    // track on from it.
+    const corner = world.edges.filter((e) => e.kind === Kind.Track && e.points.some((p) => Math.hypot(p.x + 13780, p.z + 3894) < 3));
+    expect(corner.length).toBeGreaterThanOrEqual(2);
   });
 
   it('makes up the roads the drowned coast needs: joined at both ends, gently graded, dry or bridged', () => {

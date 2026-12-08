@@ -35,6 +35,12 @@ import {
   snowPatchNoise,
   snowTexture,
   paintDetail,
+  rockColor,
+  rockDetail,
+  rockGLSL,
+  rockRules,
+  rockSeam,
+  rockShare,
   roadDetail,
   shingleAt,
   shingleDetail,
@@ -234,6 +240,8 @@ describe('surface detail', () => {
         expect(glsl.match(/float sdNoise\(/g)).toHaveLength(1);
         // No noise worked out per pixel from sines.
         expect(glsl).not.toContain('fract(sin(');
+        // ASCII only, comments included.
+        expect(glsl).toMatch(/^[\x00-\x7f]*$/);
         expect(glsl.match(/uniform vec4 uDetail;/g)).toHaveLength(1);
         // The ground and roads in the world; shapes in their own frame (below).
         expect(glsl).toContain(kind === 'shape' || kind === 'vehicle' ? 'snowPatchNoise(vSnowP.xz, depth, sfp)' : 'snowPatchNoise(vPositionW.xz, depth, sfp)');
@@ -308,3 +316,108 @@ describe('surface detail', () => {
     expect(snowPatchNoise(3.3, 7.1, 2, 1)).toBeCloseTo(plain(3.3, 7.1), 12);
   });
 });
+
+// specs/35-graphics.md#rock-faces
+describe('rock faces', () => {
+  const ny = (deg: number) => Math.cos((deg * Math.PI) / 180);
+  const spots = [[0, 0], [13.7, -402.2], [-8800.4, -3600.9], [55.5, 7.25], [1234.5, 4321.1]];
+
+  it('turns ground steeper than 50° to rock, none at the fjords\' 45° sides and all of it from 60°', () => {
+    for (const [x, z] of spots) {
+      expect(rockShare(ny(45), x, z)).toBe(0);
+      expect(rockShare(ny(47), x, z)).toBe(0);
+      expect(rockShare(ny(60), x, z)).toBe(1);
+      expect(rockShare(ny(85), x, z)).toBe(1);
+      let last = 0;
+      for (let d = 45; d <= 62; d += 0.5) {
+        const s = rockShare(ny(d), x, z);
+        expect(s).toBeGreaterThanOrEqual(last - 1e-9);
+        last = s;
+      }
+    }
+    // Its edge wobbles from place to place.
+    const mid = spots.map(([x, z]) => rockShare(ny(53.5), x, z));
+    expect(Math.max(...mid) - Math.min(...mid)).toBeGreaterThan(0.1);
+  });
+
+  it('takes no lone steep triangle on a gentle hillside, only ground that is steep as a whole', () => {
+    for (const [x, z] of spots) {
+      // A sheer wall: its corners' smooth normals lean as steeply as it does.
+      expect(rockShare(ny(80), x, z, ny(70))).toBe(1);
+      // A triangle steeper than 60° whose corners, shared with gentler ground round it, average under 40°.
+      expect(rockShare(ny(65), x, z, ny(38))).toBe(0);
+      // Nor on the fjords' 45° sides, where across the grid every other triangle comes out steeper.
+      expect(rockShare(ny(65), x, z, ny(45))).toBe(0);
+      // Near the top of a cliff the corners lean about 50°: rock, though fading in.
+      expect(rockShare(ny(80), x, z, ny(50))).toBeGreaterThan(0.3);
+      // More rock the steeper the ground is as a whole.
+      let last = 0;
+      for (let d = 36; d <= 54; d += 0.5) {
+        const s = rockShare(ny(80), x, z, ny(d));
+        expect(s).toBeGreaterThanOrEqual(last - 1e-9);
+        last = s;
+      }
+      expect(last).toBe(1);
+    }
+  });
+
+  it('is gray whatever the ground, keeping a touch of its color', () => {
+    const forest = rockColor(rgb(0x3d5a2e)),
+      golden = rockColor(rgb(0xc2a160));
+    for (const c of [forest, golden]) {
+      const hi = Math.max(...c),
+        lo = Math.min(...c);
+      expect((hi - lo) / hi).toBeLessThan(0.2);
+    }
+    expect(forest[1] / forest[0]).toBeGreaterThan(golden[1] / golden[0]);
+  });
+
+  it('keeps its texture within its strength and its color over a face', () => {
+    const r = rockRules;
+    const strength = r.lineDark + r.layerAmp + r.streakAmp + r.blotchAmp + r.grainAmp;
+    // Walls facing north, east and south-west, 600 m across and 300 m high.
+    for (const n of [[0, 0.3, -0.954], [0.954, 0.3, 0], [-0.67, 0.3, 0.67]] as [number, number, number][]) {
+      const s = stats((u, v) => rockDetail([u * -n[2] / Math.hypot(n[0], n[2]), v / 2 + 150, u * n[0] / Math.hypot(n[0], n[2])], n, near, true));
+      expect(s.lo).toBeGreaterThanOrEqual(1 - strength - 1e-9);
+      expect(s.hi).toBeLessThanOrEqual(1 + strength + 1e-9);
+      expect(Math.abs(s.mean - 1)).toBeLessThan(0.015);
+      expect(s.hi - s.lo).toBeGreaterThan(0.1);
+    }
+  });
+
+  it('lays a darker seam every 1.7 m up, on a wall facing any way', () => {
+    for (const n of [[0, 0.2, -0.98], [0.98, 0.2, 0], [0.69, 0.2, 0.69]] as [number, number, number][])
+      for (const [x, z] of [[3.3, 7.1], [-120.2, 45.6]]) {
+        let seams = 0,
+          was = rockSeam([x, 100, z]);
+        for (let y = 100; y < 117; y += 0.02) {
+          const now = rockSeam([x, y, z]);
+          if (now && !was) seams++;
+          was = now;
+          // Darker there than the layer's own level.
+          if (now) expect(rockDetail([x, y, z], n, near, false, true)).toBeLessThan(rockDetail([x, y, z], n, near, false, false));
+        }
+        expect(seams).toBeGreaterThanOrEqual(9);
+        expect(seams).toBeLessThanOrEqual(11);
+      }
+  });
+
+  it('fades out fully for a pixel 10 m across', () => {
+    for (const [x, z] of spots) expect(rockDetail([x, 80.3, z], [0, 0.3, -0.954], 10, true)).toBeCloseTo(1, 12);
+  });
+
+  it('is only in the terrain\'s shader, at every level, sloped by the triangle itself', () => {
+    const terrain = snowAlbedoPS('terrain', undefined, undefined, 'ground');
+    expect(terrain).toContain('rockFace(');
+    expect(terrain).toContain('dFdx(vPositionW)');
+    expect(terrain).toMatch(/^[\x00-\x7f]*$/);
+    // The rock doesn't wait for surface detail: only its grain does.
+    const body = rockGLSL();
+    expect(body).toContain(rockRules.strata.toFixed(6));
+    expect(body).toContain(rockRules.lineDark.toFixed(6));
+    expect(body.match(/uDetail\.x/g)).toHaveLength(1);
+    for (const kind of ['shape', 'vehicle', 'road'] as const) expect(snowAlbedoPS(kind, undefined, undefined, kind === 'road' ? 'road' : undefined)).not.toContain('rockFace(');
+    expect(snowAlbedoPS('shape', undefined, undefined, 'siding')).not.toContain('rockFace(');
+  });
+});
+
