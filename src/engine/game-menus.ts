@@ -210,6 +210,7 @@ export function installMenus(setting: MenusSetting) {
     void goTo(to, button).then((arrived) => {
       if (!arrived) return;
       if (row.vehicle) game.bringHome(row.vehicle);
+      row.onArrive?.();
       play.click();
     });
   });

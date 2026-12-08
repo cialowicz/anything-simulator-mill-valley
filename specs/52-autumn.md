@@ -1,6 +1,6 @@
 # Autumn
 
-**Status** — Draft, with the user's [decisions](#decisions) of 2026-12-06. Nothing is built yet.
+**Status** — Implemented (Phases 1–4 complete, with unit tests and `tests/e2e/52-autumn.spec.ts`). Seasonal audio currently uses synthesized Web Audio cues/loops in `SoundSystem` until the 19 user-picked local recordings are cut via `scripts/build-sounds.mjs` and credited in `public/ASSET_CREDITS.md` / `LICENSE`.
 
 The game gets a third season: **autumn**, a late-October Marin. The hills are dry and straw-colored, the deciduous trees and bushes turn red, orange and yellow, the afternoons glow warm and crisp, the evenings come early with valley ground fog, and rain showers and Diablo wind gusts blow through. Autumn brings downhill mountain biking on Mt. Tam (the ski runs plus a Repack fire-road descent), Halloween in town with a harvest display in Depot Plaza and a haunted house at Mountain Home Inn, and a pumpkin patch, farm tractor and corn maze at Bolinas.
 

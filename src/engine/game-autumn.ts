@@ -136,16 +136,12 @@ export function installAutumn(setting: AutumnSetting) {
   /** Shifts to dusk (~18:45) if clicked during daylight so trick-or-treating & haunted house are lively. */
   const holdHalloweenDusk = () => {
     if (clock.hour < 18.2 || clock.hour > 22.5) {
-      clock.override = halloweenRules.duskHour;
       halloweenDuskHold = true;
     }
   };
 
   const releaseHalloweenDusk = () => {
-    if (halloweenDuskHold) {
-      clock.override = null;
-      halloweenDuskHold = false;
-    }
+    halloweenDuskHold = false;
   };
 
   const startTrickOrTreat = (hood: NeighborhoodId) => {
@@ -825,6 +821,7 @@ export function installAutumn(setting: AutumnSetting) {
       mtbTry = null;
     },
     halloweenBest: () => halloweenBest,
+    duskOverride: () => (clock.season === 'autumn' && halloweenDuskHold ? halloweenRules.duskHour : null),
     startTrickOrTreat,
     visitHaunted,
     halloweenObjective,

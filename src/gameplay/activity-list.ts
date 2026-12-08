@@ -76,6 +76,8 @@ export interface ActivityRow {
   button(): string | null;
   /** Where the button takes you from `from`. */
   go(from: Point): Place | null;
+  /** Optional side-effect to run only after fast travel arrives (never inside `go`, which runs before leave confirmation). */
+  onArrive?(): void;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
   /** Seasonal row: shown only in its season, with a snowflake (winter) or inline leaf icon (autumn). */
@@ -537,10 +539,8 @@ export function activityList({ world, layout, activities, story, objective, plan
           return b > 0 ? `Best ${b} candy` : 'Knock on lit doors at dusk';
         },
         button: go,
-        go: () => {
-          halloween.startRound?.(id);
-          return { x: hood.center.x, z: hood.center.z, yaw: 0 };
-        },
+        go: () => ({ x: hood.center.x, z: hood.center.z, yaw: 0 }),
+        onArrive: () => halloween.startRound?.(id),
         ...autumnRow,
       });
     }
@@ -550,10 +550,8 @@ export function activityList({ world, layout, activities, story, objective, plan
       name: 'Haunted house · Mountain Home Inn',
       status: () => 'Walk through after dark',
       button: go,
-      go: () => {
-        halloween.visitHaunted?.();
-        return { x: mhi.x, z: mhi.z + 12, yaw: 0 };
-      },
+      go: () => ({ x: mhi.x, z: mhi.z + 12, yaw: 0 }),
+      onArrive: () => halloween.visitHaunted?.(),
       ...autumnRow,
     });
   }
@@ -569,10 +567,8 @@ export function activityList({ world, layout, activities, story, objective, plan
         return b > 0 ? `Best ${b} kg` : 'Haul giant pumpkins to the stand';
       },
       button: go,
-      go: () => {
-        bolinas.startHaul?.();
-        return { x: stand.x + 5, z: stand.z, yaw: Math.PI / 2 };
-      },
+      go: () => ({ x: stand.x + 5, z: stand.z, yaw: Math.PI / 2 }),
+      onArrive: () => bolinas.startHaul?.(),
       ...autumnRow,
     });
     const m = bolinasRules.maze;
@@ -586,10 +582,8 @@ export function activityList({ world, layout, activities, story, objective, plan
         return b !== null ? `Best ${b.toFixed(1)} s` : 'Find the middle and back on foot';
       },
       button: go,
-      go: () => {
-        bolinas.startMaze?.();
-        return { x: exitX, z: exitZ, yaw: Math.PI / 2 };
-      },
+      go: () => ({ x: exitX, z: exitZ, yaw: Math.PI / 2 }),
+      onArrive: () => bolinas.startMaze?.(),
       ...autumnRow,
     });
   }
