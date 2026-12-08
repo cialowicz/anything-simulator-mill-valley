@@ -85,8 +85,8 @@ const walker = (page: Page) =>
 const firstPerson = (page: Page) =>
   page.evaluate(() => (window as unknown as { simulator: { game: { firstPerson: boolean } } }).simulator.game.firstPerson);
 
-async function playWithTouch(page: Page, press: 'tap' | 'click' = 'tap') {
-  await page.goto('/?quality=low&input=touch');
+async function playWithTouch(page: Page, press: 'tap' | 'click' = 'tap', query = '') {
+  await page.goto('/?quality=low&input=touch' + query);
   await waitForPlay(page);
   await page.getByRole('button', { name: 'Play' })[press]();
   await expect(page.locator('#hud')).toBeVisible();
@@ -235,10 +235,18 @@ test.describe('the touch controls', () => {
   });
 
   test('people name the buttons, not keys or the mouse', async ({ page }) => {
-    await playWithTouch(page);
-    type Sim = { game: import('../../src/gameplay/simulation').Simulation; activities: import('../../src/gameplay/activities').Activities };
+    // No traffic: a car stopping beside you would take E (its door beats a person).
+    await playWithTouch(page, 'tap', '&traffic=off');
+    type Sim = {
+      game: import('../../src/gameplay/simulation').Simulation;
+      activities: import('../../src/gameplay/activities').Activities;
+      story: import('../../src/gameplay/story').Story;
+    };
     await page.evaluate(() => {
-      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const { game, activities, story } = (window as unknown as { simulator: Sim }).simulator;
+      // City Hall already found: its "Discovered" line would hold the prompt for 3.5 game seconds,
+      // which software-drawn CI runs too slowly to see out in the wait below.
+      story.progress.found.push(...story.map.discoveries.map((d) => d.id));
       const r = activities.map.ruiz;
       game.travel({ x: r.x + 1.5, z: r.z, yaw: Math.PI / 2 });
     });
