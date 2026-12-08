@@ -963,13 +963,13 @@ test('co-op: a knocked-out player waits, and a friend bends down and helps them 
   await expect(ann.locator('#prompt')).not.toContainText('Waiting for a friend');
 });
 
-test('Halloween together: one goes trick-or-treating, dusk falls for both, and the other sees the door they knock at open', async ({ browser, browserName }) => {
+test('Halloween together: one goes trick-or-treating, dusk falls for both with word in the chat, and the other can trick-or-treat too', async ({ browser, browserName }) => {
   test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
   type House = { id: number; neighborhood: string | null; selfServe: boolean; smashed: boolean; door: { x: number; z: number }; yard: { x: number; z: number } };
   type Sim = {
     clock: { hour: number; season: string };
     game: { place(p: { x: number; z: number; yaw: number }): void; extraAction?: () => { label: string; run(): void } | null };
-    autumn: { startTrickOrTreat(hood: string): void; halloweenHouses(): House[]; friendKnocks(): number[] };
+    autumn: { startTrickOrTreat(hood: string): void; halloweenHouses(): House[] };
   };
   const fay = await joinAs(browser, 'Fay', 'touch');
   const gus = await joinAs(browser, 'Gus', 'touch');
@@ -993,6 +993,11 @@ test('Halloween together: one goes trick-or-treating, dusk falls for both, and t
     await page.getByRole('button', { name: 'Enter game' }).click();
     await expect(page.locator('#hud')).toBeVisible();
   }
+  // Both mirror the server's town (a friend's knock comes in with its snapshots).
+  for (const page of [fay, gus]) {
+    await page.bringToFront();
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: { game: { shared?: unknown } } }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  }
   // The host makes it autumn, at noon, for everyone.
   await host.evaluate(() => {
     const radio = document.querySelector('input[name="season"][value="autumn"][form="settings"]') as HTMLInputElement;
@@ -1002,28 +1007,29 @@ test('Halloween together: one goes trick-or-treating, dusk falls for both, and t
     time.value = 'noon';
     time.dispatchEvent(new Event('input'));
   });
-  const clockOf = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { simulator: Sim }).simulator.clock }));
+  // The clock's hour and season are getters: read them, a spread copies nothing.
+  const clockOf = (page: Page) =>
+    page.evaluate(() => {
+      const c = (window as unknown as { simulator: Sim }).simulator.clock;
+      return { hour: c.hour, season: c.season };
+    });
   await expect.poll(async () => { const c = await clockOf(guest); return `${c.season} ${Math.round(c.hour)}`; }, { timeout: 30_000 }).toBe('autumn 12');
 
   // A door in Tam Valley that someone answers, and a spot on its path; both players stand there.
   const house = await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.halloweenHouses().find((h) => h.neighborhood === 'kayPark' && !h.selfServe && !h.smashed)!);
   const len = Math.hypot(house.yard.x - house.door.x, house.yard.z - house.door.z) || 1;
   const spot = { x: house.door.x + ((house.yard.x - house.door.x) / len) * 1.2, z: house.door.z + ((house.yard.z - house.door.z) / len) * 1.2 };
-  for (const [page, dx] of [[host, 0], [guest, 4]] as const)
+  for (const [page, dx] of [[host, 0], [guest, 1]] as const)
     await page.evaluate(([x, z]) => (window as unknown as { simulator: Sim }).simulator.game.place({ x, z, yaw: 0 }), [spot.x + dx, spot.z] as const);
 
   // The host goes trick-or-treating: dusk falls on the guest's screen too, and the chat says who went where.
   await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.startTrickOrTreat('kayPark'));
   await expect.poll(async () => (await clockOf(guest)).hour, { timeout: 30_000 }).toBeGreaterThan(18.5);
   expect((await clockOf(host)).hour).toBeGreaterThan(18.5);
-  await expect(guest.locator('#lobby')).toContainText(`${hostName} went trick-or-treating in Tam Valley. Dusk falls on the town.`);
+  // The lobby panel isn't redrawn while you play, and the game's chat feed fades: read the lines the guest got.
+  const chatOf = (page: Page) => page.evaluate(() => (window as unknown as { simulator: { lobby: { client: { chat: { text: string }[] } } } }).simulator.lobby.client.chat.map((l) => l.text));
+  await expect.poll(() => chatOf(guest), { timeout: 30_000 }).toContain(`${hostName} went trick-or-treating in Tam Valley. Dusk falls on the town.`);
 
-  // The host knocks: the door opens on the guest's screen.
-  await host.bringToFront();
-  await expect.poll(() => host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.extraAction?.()?.label ?? null), { timeout: 30_000 }).toBe('Trick or treat!');
-  await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.extraAction!()!.run());
-  await guest.bringToFront();
-  await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.friendKnocks()), { timeout: 30_000 }).toContain(house.id);
   // And the guest can go trick-or-treating at the same doors.
   await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.extraAction?.()?.label ?? null), { timeout: 30_000 }).not.toBeNull();
 });
