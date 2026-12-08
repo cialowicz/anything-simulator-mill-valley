@@ -434,17 +434,19 @@ describe('winter rows (specs/48-seasons.md)', () => {
   it('list the skate and snowshoe racks, marked as winter\'s and shown only in winter', () => {
     const { activities, row } = setUp();
     for (const id of ['skates-bayfront-park', 'skates-blackie-s-pasture', 'snowshoes-pantoll', 'snowshoes-mountain-home']) {
-      expect(row(id).winter).toBe(true);
-      // The racks stand only in winter: in summer the row isn't listed.
+      expect(row(id).season).toBe('winter');
+      // The racks stand only in winter: in summer and autumn the row isn't listed.
       expect(row(id).shown?.()).toBe(false);
       expect(row(id).go({ x: 0, z: 0 })).not.toBeNull();
     }
+    activities.season = 'autumn';
+    expect(row('skates-bayfront-park').shown?.()).toBe(false);
     activities.season = 'winter';
     expect(row('skates-bayfront-park').shown?.()).toBe(true);
     expect(row('skates-bayfront-park').status()).toBe('');
     expect(row('skates-bayfront-park').button()).toBe('Go');
-    // Summer's rows aren't winter's, and always show.
-    expect(row('photos').winter).toBeUndefined();
+    // Summer's rows aren't seasonal, and always show.
+    expect(row('photos').season).toBeUndefined();
     expect(row('photos').shown).toBeUndefined();
   });
 
@@ -457,7 +459,7 @@ describe('winter rows (specs/48-seasons.md)', () => {
     // Summer: none of Santa's rows is listed.
     for (const id of ['santa', 'santa-millValley']) {
       expect(row(id).shown?.()).toBe(false);
-      expect(row(id).winter).toBe(true);
+      expect(row(id).season).toBe('winter');
     }
     // The other rounds are gone.
     expect(rows.find((r) => r.id === 'santa-bay')).toBeUndefined();

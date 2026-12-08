@@ -21,8 +21,8 @@ function crossing(day: ReturnType<typeof dayOf>, from: number, to: number, risin
 const memory = (data: Record<string, string> = {}) => ({ getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) });
 
 describe('the seasons', () => {
-  it('are summer and winter, and summer is the default', () => {
-    expect(seasons).toEqual(['summer', 'winter']);
+  it('are summer, autumn and winter, and summer is the default', () => {
+    expect(seasons).toEqual(['summer', 'autumn', 'winter']);
     expect(defaultSettings.season).toBe('summer');
   });
 
@@ -105,18 +105,52 @@ describe('lights through a winter night', () => {
   });
 });
 
+describe('the autumn day (specs/52-autumn.md)', () => {
+  const autumn = dayOf('autumn');
+
+  it('rises at 7:28 and sets at 6:17, give or take 5 minutes', () => {
+    expect(Math.abs(crossing(autumn, 6, 9, true) - (7 + 28 / 60))).toBeLessThan(5 / 60);
+    expect(Math.abs(crossing(autumn, 17, 19, false) - (18 + 17 / 60))).toBeLessThan(5 / 60);
+  });
+
+  it('stands 39–41° at noon, between summer and winter', () => {
+    const noon = skyAt(12.5, autumn);
+    expect(deg(noon.sunElevation)).toBeGreaterThan(39);
+    expect(deg(noon.sunElevation)).toBeLessThan(41);
+  });
+
+  it('pins Sunset at 18:02 and moves a pinned sunset clock when switching to autumn', () => {
+    expect(pinnedHour('sunset', 'autumn')).toBeCloseTo(18 + 2 / 60, 6);
+    const clock = new GameClock();
+    clock.setting = 'sunset';
+    clock.season = 'autumn';
+    expect(clock.hour).toBeCloseTo(18 + 2 / 60, 6);
+  });
+
+  it('starts turning windows on around 17:15 while bedtimes stay the same', () => {
+    expect(windowShares(17.1, 'autumn').evening).toBe(0);
+    expect(windowShares(17.5, 'autumn').evening).toBeGreaterThan(0);
+    expect(windowShares(18.5, 'autumn').evening).toBeGreaterThan(0.5);
+    for (const h of [22, 23, 0, 1, 3]) expect(windowShares(h, 'autumn').evening).toBeCloseTo(windowShares(h, 'summer').evening, 6);
+  });
+});
+
 describe('the season setting', () => {
-  it('loads Summer or Winter, and anything else as Summer', () => {
+  it('loads Summer, Autumn or Winter, and anything else as Summer', () => {
     const saved = (season: unknown) => loadSettings(memory({ 'anything-simulator:settings': JSON.stringify({ season }) }), '').season;
     expect(saved('winter')).toBe('winter');
+    expect(saved('autumn')).toBe('autumn');
     expect(saved('summer')).toBe('summer');
-    expect(saved('autumn')).toBe('summer');
+    expect(saved('spring')).toBe('summer');
     expect(saved(3)).toBe('summer');
   });
 
   it("travels with the town clock: the host's season reaches everyone", () => {
     const clock = new TownClock(0);
     expect(clock.state(0).season).toBe('summer');
+    clock.set({ time: 'sunset', weather: 'changing', season: 'autumn' }, 5);
+    expect(clock.state(8)).toMatchObject({ season: 'autumn', time: 'sunset' });
+    expect(clock.state(8).hour).toBeCloseTo(18 + 2 / 60, 6);
     clock.set({ time: 'sunset', weather: 'changing', season: 'winter' }, 10);
     expect(clock.state(20)).toMatchObject({ season: 'winter', time: 'sunset' });
     expect(clock.state(20).hour).toBeCloseTo(16 + 40 / 60, 6);
@@ -131,6 +165,12 @@ describe('the season setting', () => {
       time: 'cycle',
       weather: 'changing',
       season: 'winter',
+    });
+    expect(parseClientMessage(JSON.stringify({ t: 'sky', time: 'cycle', weather: 'changing', season: 'autumn' }))).toEqual({
+      t: 'sky',
+      time: 'cycle',
+      weather: 'changing',
+      season: 'autumn',
     });
     expect(parseClientMessage(JSON.stringify({ t: 'sky', time: 'cycle', weather: 'changing' }))).toEqual({ t: 'sky', time: 'cycle', weather: 'changing' });
     expect(parseClientMessage(JSON.stringify({ t: 'sky', time: 'cycle', weather: 'changing', season: 'spring' }))).toBeNull();

@@ -40,5 +40,8 @@ describe('the town clock', () => {
     }
     clock.set({ time: 'sunset', weather: 'clear' }, 400);
     expect(skyNow(clock.state(400), 900).hour).toBeCloseTo(19.75);
+    clock.set({ time: 'sunset', weather: 'clear', season: 'autumn' }, 500);
+    expect(skyNow(clock.state(500), 900)).toMatchObject({ season: 'autumn', time: 'sunset' });
+    expect(skyNow(clock.state(500), 900).hour).toBeCloseTo(18 + 2 / 60, 6);
   });
 });

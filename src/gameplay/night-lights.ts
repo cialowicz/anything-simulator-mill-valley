@@ -12,6 +12,7 @@ function table(points: [number, number][], hour: number) {
   for (let i = 1; i < points.length; i++) {
     const [h1, v1] = points[i];
     if (hour <= h1) {
+      if (h1 - hour < 1e-12) return v1;
       const [h0, v0] = points[i - 1];
       return v0 + ((v1 - v0) * (hour - h0)) / (h1 - h0);
     }
@@ -79,7 +80,11 @@ function seasonTables(season: Season) {
     porch: shift(shift(porch, 0, 2, dusk), porch.length - 2, porch.length, dawn),
   };
 }
-const tables: Record<Season, ReturnType<typeof seasonTables>> = { summer: seasonTables('summer'), winter: seasonTables('winter') };
+const tables: Record<Season, ReturnType<typeof seasonTables>> = {
+  summer: seasonTables('summer'),
+  autumn: seasonTables('autumn'),
+  winter: seasonTables('winter'),
+};
 
 /** Windows lit at `hour` in a season (summer's unless given): levels below `evening`, or above 1 − `morning`. */
 export function windowShares(hour: number, season: Season = 'summer') {
@@ -105,6 +110,21 @@ export function holidayShare(hour: number, season: Season = 'summer') {
   if (h < sunset) return (h - (sunset - 0.5)) / 0.5;
   if (h < 23) return 1;
   if (h < 25) return 1 - (h - 23) / 2;
+  return 0;
+}
+
+/**
+ * The share of Halloween string lights on (specs/52-autumn.md#the-trick-or-treat-neighborhoods):
+ * none outside autumn; in autumn they come on over the half hour before sunset and go off at 23:00.
+ */
+export function halloweenShare(hour: number, season: Season = 'summer') {
+  if (season !== 'autumn') return 0;
+  const { sunset } = seasonDays.autumn;
+  const h = hour < 12 ? hour + 24 : hour;
+  if (h < sunset - 0.5) return 0;
+  if (h < sunset) return (h - (sunset - 0.5)) / 0.5;
+  if (h < 23) return 1;
+  if (h < 23.5) return 1 - (h - 23) / 0.5;
   return 0;
 }
 

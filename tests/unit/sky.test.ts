@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GameClock, clockText, fogAt, fogDistance, litWindow, skyAt } from '../../src/gameplay/sky';
+import { GameClock, canyonFogAt, clockText, fogAt, fogDistance, litWindow, skyAt } from '../../src/gameplay/sky';
+import { dayOf } from '../../src/gameplay/seasons';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -120,6 +121,31 @@ describe('marine layer', () => {
     expect(fogDistance(1, 10, clear).end).toBeCloseTo(250, -1);
     expect(fogDistance(1, 500, clear)).toEqual(clear);
     expect(fogDistance(0, 10, clear)).toEqual(clear);
+  });
+});
+
+describe('autumn light and canyon fog (specs/52-autumn.md)', () => {
+  it('gives autumn late afternoons a warmer sun and ambient light than summer', () => {
+    const summer = skyAt(16, dayOf('summer'));
+    const autumn = skyAt(16, dayOf('autumn'));
+    expect(autumn.sunColor[0] - autumn.sunColor[2]).toBeGreaterThan(summer.sunColor[0] - summer.sunColor[2] + 0.05);
+    expect(autumn.ambient[0] - autumn.ambient[2]).toBeGreaterThan(summer.ambient[0] - summer.ambient[2] + 0.02);
+    // Summer and winter stay completely untouched.
+    expect(skyAt(16, dayOf('summer'))).toEqual(skyAt(16));
+  });
+
+  it('pools canyon fog after sunset through early morning below ~120 m and clears on the ridges above ~250 m', () => {
+    expect(canyonFogAt(14, 'autumn')).toBe(0);
+    expect(canyonFogAt(21, 'autumn')).toBeGreaterThan(0.8);
+    expect(canyonFogAt(4, 'autumn')).toBeGreaterThan(0.8);
+    expect(canyonFogAt(10, 'autumn')).toBe(0);
+    expect(canyonFogAt(21, 'summer')).toBe(0);
+    expect(canyonFogAt(21, 'winter')).toBe(0);
+    const clear = { start: 700, end: 2400 };
+    const valley = fogDistance(0, 10, clear, { fog: canyonFogAt(21, 'autumn'), elevation: 40 });
+    const ridge = fogDistance(0, 10, clear, { fog: canyonFogAt(21, 'autumn'), elevation: 280 });
+    expect(valley.end).toBeLessThan(300);
+    expect(ridge).toEqual(clear);
   });
 });
 

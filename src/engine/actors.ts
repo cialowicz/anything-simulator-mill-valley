@@ -1628,12 +1628,16 @@ export class NpcRenderer {
       officer: Array.from({ length: 6 }, () => officerLook(random)),
     };
     const coats = [0x3e5f8a, 0x2b2b2e, 0x7a2e2a, 0x4f6638, 0x8a6a3a, 0x23324d];
+    const autumnJackets = [0x8b4a2b, 0x5c6b3c, 0x9c6b32, 0x4b443c, 0x7a3a2e, 0x445a64];
+    const autumn = (l: PersonLook, i: number): PersonLook =>
+      l.uniform || i % 2 === 0 ? l : { ...l, top: 'jacket', jacket: autumnJackets[i % autumnJackets.length] };
     const winter = (l: PersonLook, i: number): PersonLook =>
       l.uniform
         ? l
         : { ...l, top: 'jacket', jacket: coats[i % coats.length], bottom: 'pants', hairStyle: i % 2 && l.hairStyle !== 'cap' ? 'beanie' : l.hairStyle, cap: i % 2 ? coats[(i + 3) % coats.length] : l.cap };
     this.seasonLooks = {
       summer: this.looks,
+      autumn: { adult: this.looks.adult.map(autumn), child: this.looks.child.map(autumn), officer: this.looks.officer },
       winter: { adult: this.looks.adult.map(winter), child: this.looks.child.map(winter), officer: this.looks.officer },
     };
     if (air)
