@@ -420,6 +420,7 @@
 - [Cloud cover by the weather](specs/35-graphics.md#cloud-cover): the sky is few, scattered, broken or overcast with the weather, up to 290 more clouds coming in one by one and the sky dome turning to a gray cloud deck; the strongest storms darken the sky and light; clouds hide the stars and moon; and rain or snow shortens the view on every graphics level, Ultra too (to 2.5 km in the heaviest rain).
 - [The TS-11 Iskra](specs/05-flight.md#the-ts-11-iskra): the airfield's jet is now a silver Polish TS-11 Iskra in place of the A-37B, at the real one's size and fitted to its sheet (pod-and-boom fuselage, long tandem canopy, root intakes, checkerboards), seating two one behind the other and flying exactly as the A-37B did.
 - [Nothing parks on a bridge](specs/03-mill-valley-map.md#bridge-decks): parked cars, bikes and aircraft keep off bridge decks (the RS Tron sat on West Blithedale's bridge, facing its new railing, and couldn't ride away), and CI runs the browser tests in six shards with 50 minutes each, so the slowest no longer times out with nothing failing.
+- [CI survives a slow Ubuntu mirror](specs/00-project-scaffold.md): the e2e jobs install their system packages from a per-image cache of `.deb` files (seven jobs spent 15–42 minutes in apt on 8 December and timed out mid-test), the tests have their own 50 minutes apart from setup, and Firefox skips its GPU blocklist on Linux, so its WebGL check no longer fails now and then on a cold runner.
 
 ## In progress
 

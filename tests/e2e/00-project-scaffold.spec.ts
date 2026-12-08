@@ -14,8 +14,12 @@ test('Linux CI draws WebGL with llvmpipe', async ({ page }) => {
   test.skip(!process.env.CI || process.platform !== 'linux', 'Only GPU-less Linux CI uses llvmpipe');
   await page.setContent('<canvas></canvas>');
   const renderer = await page.evaluate(() => {
-    const gl = document.querySelector('canvas')!.getContext('webgl2');
-    if (!gl) return 'no WebGL 2';
+    const canvas = document.querySelector('canvas')!;
+    // The browser says why it gave no context, if it does.
+    let why = '';
+    canvas.addEventListener('webglcontextcreationerror', (event) => (why = (event as WebGLContextEvent).statusMessage));
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return 'no WebGL 2' + (why ? ': ' + why : '');
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   });
