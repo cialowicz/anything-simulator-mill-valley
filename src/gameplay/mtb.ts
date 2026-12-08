@@ -67,8 +67,10 @@ export interface MtbRun {
   points: Point[];
   gates: Gate[];
   features: MtbFeature[];
-  /** Where the waiting mountain bike rack stands near the launch. */
+  /** Where the waiting mountain bike rack stands near the launch (clear of any hang glider). */
   rack: { x: number; z: number; yaw: number };
+  /** Where the rider & mountain bike start the run (clear of both the hang glider and the bike rack). */
+  start: { x: number; z: number; yaw: number };
   length: number;
   par: number;
   /** Mayor's Drop is a short jump line (~100 m) emphasizing airtime and tricks. */
@@ -251,9 +253,12 @@ export function traceMtbRuns(world: MillValley, clutter: (x: number, z: number, 
     const p0 = points[0],
       p1 = points[1];
     const yaw = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
-    // Rack sits 4 m to the right of the launch start.
+    // Offset bike rack & trailhead start 7.5 m right of the hang glider launch so the bike
+    // clears the glider's 10 m wingspan (±5 m) and launch plank cleanly.
     const rx = Math.cos(yaw),
       rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     runs.push({
       id: def.id,
       name: def.name,
@@ -262,7 +267,8 @@ export function traceMtbRuns(world: MillValley, clutter: (x: number, z: number, 
       points,
       gates,
       features,
-      rack: { x: p0.x + rx * 4, z: p0.z + rz * 4, yaw },
+      rack: { x: p0.x + rx * 7.5, z: p0.z + rz * 7.5, yaw },
+      start: { x: p0.x + rx * 7.5 + fx * 2.5, z: p0.z + rz * 7.5 + fz * 2.5, yaw },
       length,
       par: Math.round(length / mtbRules.parSpeed + mtbRules.parStart),
       jumpLine,
@@ -300,6 +306,7 @@ export function traceMtbRuns(world: MillValley, clutter: (x: number, z: number, 
       gates,
       features,
       rack: { x: p0.x + rx * 4.5, z: p0.z + rz * 4.5, yaw },
+      start: { x: p0.x, z: p0.z, yaw },
       length,
       par: Math.round(length / 13.5 + mtbRules.parStart),
     });

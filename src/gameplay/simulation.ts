@@ -1553,12 +1553,8 @@ export class Simulation {
       if (target.startsWith('officer:')) return this.askOfficer(Number(target.slice(8)));
       if (target.startsWith('ride:')) return this.board(target.slice(5));
       const e = this.byId.get(target)!;
-      this.stowFor(e.spec);
-      this.binoculars = 0;
-      this.leaveFoot();
-      this.mode = target;
-      e.physics.driven = true;
-      e.physics.body.wake();
+      this.enterVehicle(e.id);
+      return;
     } else {
       const e = this.current!;
       const p = e.physics;
@@ -1614,8 +1610,22 @@ export class Simulation {
       }
       return;
     }
+  }
+
+  /** Puts the player directly into parked vehicle `id`, without going through `interact()` or `extraAction()`. */
+  enterVehicle(id: string): boolean {
+    const e = this.byId.get(id);
+    if (!e || this.wanted?.jailed) return false;
+    if (this.jetpack?.worn) this.setPackDown();
+    this.stowFor(e.spec);
+    this.binoculars = 0;
+    this.leaveFoot();
+    this.mode = id;
+    e.physics.driven = true;
+    e.physics.body.wake();
     this.notice = '';
     this.center();
+    return true;
   }
 
   // ---------------------------------------------------------------------------------------
