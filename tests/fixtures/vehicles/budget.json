@@ -139,6 +139,11 @@
     "total": 1748,
     "passes": 11
   },
+  "tractor": {
+    "body": 600,
+    "total": 2000,
+    "passes": 9
+  },
   "bus": {
     "body": 396,
     "total": 1696,

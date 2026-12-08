@@ -31,6 +31,20 @@ import { AutumnLeavesFx } from './leaves-fx';
 import { LeafPilesRenderer } from './leaf-piles-actors';
 import { MtbRenderer } from './mtb-actors';
 import { HalloweenRenderer } from './halloween-actors';
+import {
+  buildBolinasFarm,
+  carrySpeedFactor,
+  CornMazeTry,
+  loadCornMazeBest,
+  loadPumpkinHaulBest,
+  PumpkinHaulTry,
+  saveCornMazeBest,
+  savePumpkinHaulBest,
+  tractorSpot,
+  vehicleCargoSlots,
+  type BolinasFarm,
+} from '../gameplay/bolinas-patch';
+import { BolinasRenderer } from './bolinas-actors';
 import { V3 } from '../physics/math';
 
 export interface AutumnSetting {
@@ -80,6 +94,37 @@ export function installAutumn(setting: AutumnSetting) {
   const haunted = new HauntedHouse();
   const halloweenRenderer = new HalloweenRenderer(app, world);
 
+  // Phase 4: Bolinas pumpkin patch, farm tractor + hay-wagon, pumpkin haul & corn maze.
+  let farm: BolinasFarm | null = null;
+  let tractorOut = false;
+  let haulTry: PumpkinHaulTry | null = null;
+  let mazeTry: CornMazeTry | null = null;
+  let haulBest = loadPumpkinHaulBest(storage);
+  let mazeBest = loadCornMazeBest(storage);
+  let lastPumpBlast = 0;
+  const bolinasRenderer = new BolinasRenderer(app, world);
+
+  const ensureFarm = () => {
+    if (!farm) farm = buildBolinasFarm((x, z) => world.terrain.heightAt(x, z));
+    return farm;
+  };
+
+  const startPumpkinHaul = () => {
+    const f = ensureFarm();
+    f.resetPumpkins((x, z) => world.terrain.heightAt(x, z));
+    haulTry = new PumpkinHaulTry(f);
+    mazeTry = null;
+    game.message('Pumpkin haul started! Pick up pumpkins (E) or load them on the tractor & bring them to the stand!', 6);
+  };
+
+  const startCornMaze = () => {
+    const f = ensureFarm();
+    if (game.mode !== 'foot') game.interact();
+    mazeTry = new CornMazeTry(f.maze);
+    haulTry = null;
+    game.message('Corn maze! Reach the golden banner in the middle and exit on foot. No vehicles or jumping over stalks!', 6);
+  };
+
   const ensureHalloween = () => {
     if (!halloweenTown) {
       halloweenTown = buildHalloweenTown(world);
@@ -118,10 +163,16 @@ export function installAutumn(setting: AutumnSetting) {
     game.message('Haunted House at Mountain Home Inn — walk through the front porch!', 5);
   };
 
-  // Bypass solid OSM footprint for Mountain Home Inn in autumn so its walk-through haunted house is enterable.
+  // Bypass solid OSM footprint for Mountain Home Inn in autumn & enforce solid Bolinas corn-maze walls.
   const baseSolid = world.solid.bind(world);
   world.solid = (x, z, r, bottom, top) => {
-    if (clock.season === 'autumn' && haunted.inside(x, z)) return null;
+    if (clock.season === 'autumn') {
+      if (haunted.inside(x, z)) return null;
+      if (farm) {
+        const hit = farm.maze.solidContact(x, z, r, bottom, top, (px, pz) => world.terrain.heightAt(px, pz));
+        if (hit) return hit;
+      }
+    }
     return baseSolid(x, z, r, bottom, top);
   };
 
@@ -171,6 +222,85 @@ export function installAutumn(setting: AutumnSetting) {
           if (Math.hypot(w.x - r.rack.x, w.z - r.rack.z) <= 4.5) {
             return { label: `Ride ${r.name}`, run: () => startMtbRun(r) };
           }
+        }
+      }
+      // Bolinas pumpkin patch: carry/set down/load/unload pumpkins, Mr. Hangreen hurl, haul & maze starts.
+      if (farm) {
+        if (farm.carried) {
+          // Check nearby loadable vehicle (tractor, pickup, car trunk, or C-130 with open ramp).
+          let loadTarget: { id: string; model: typeof game.vehicles[number]['model']; name: string; ramp: number } | null = null;
+          for (const v of game.vehicles) {
+            const slots = vehicleCargoSlots(v.model);
+            if (!slots.length) continue;
+            if (v.model === 'spooky' && (v.ramp ?? 0) <= 0.5) continue;
+            const p = v.physics.body.position;
+            const reach = v.model === 'spooky' ? 12 : Math.max(4.5, v.spec.length * 0.6);
+            if (Math.hypot(w.x - p.x, w.z - p.z) <= reach && farm.loadedCount(v.id) < slots.length) {
+              loadTarget = { id: v.id, model: v.model, name: v.spec.name, ramp: v.ramp ?? 0 };
+              break;
+            }
+          }
+          if (loadTarget) {
+            const t = loadTarget;
+            return {
+              label: `Load pumpkin into ${t.name}`,
+              run: () => {
+                if (farm!.loadIntoVehicle(t.id, t.model, t.ramp)) {
+                  game.message(`Loaded pumpkin onto ${t.name} (${farm!.loadedCount(t.id)}/${vehicleCargoSlots(t.model).length})`, 2.5);
+                }
+              },
+            };
+          }
+          return {
+            label: game.hero === 'hangreen' ? 'Hurl pumpkin!' : 'Set down pumpkin',
+            run: () => {
+              const aheadX = w.x - Math.sin(w.yaw) * 1.1;
+              const aheadZ = w.z - Math.cos(w.yaw) * 1.1;
+              if (game.hero === 'hangreen') {
+                const hurled = farm!.hurl(aheadX, w.y + 1.5, aheadZ, -Math.sin(w.yaw) * 28, 10, -Math.cos(w.yaw) * 28);
+                if (hurled) game.message(`Mr. Hangreen hurled a ${hurled.weight} kg pumpkin!`, 2.5);
+              } else {
+                const gy = world.terrain.heightAt(aheadX, aheadZ);
+                farm!.setDown(aheadX, gy, aheadZ);
+              }
+            },
+          };
+        }
+        // Unload from a nearby loaded vehicle.
+        for (const v of game.vehicles) {
+          if (farm.loadedCount(v.id) <= 0) continue;
+          const p = v.physics.body.position;
+          const reach = v.model === 'spooky' ? 12 : Math.max(4.5, v.spec.length * 0.6);
+          if (Math.hypot(w.x - p.x, w.z - p.z) <= reach) {
+            return {
+              label: `Unload pumpkin from ${v.spec.name}`,
+              run: () => {
+                const u = farm!.unloadFromVehicle(v.id);
+                if (u) game.message(`Carrying ${u.weight} kg pumpkin`, 2);
+              },
+            };
+          }
+        }
+        // Pick up nearest pumpkin on foot.
+        const nearP = farm.nearestPickable(w.x, w.z, 2.8);
+        if (nearP) {
+          return {
+            label: `Pick up ${nearP.weight} kg pumpkin`,
+            run: () => {
+              if (farm!.pickUp(nearP.id)) {
+                game.message(`Picked up ${nearP.weight} kg pumpkin! Press E by the tractor or stand.`, 2.8);
+              }
+            },
+          };
+        }
+        // Start pumpkin haul at the Bolinas farm stand.
+        if (!haulTry && Math.hypot(w.x - farm.stand.x, w.z - farm.stand.z) <= 4.5) {
+          return { label: 'Start Bolinas pumpkin haul', run: () => startPumpkinHaul() };
+        }
+        // Start corn maze at its east entrance.
+        const ex = farm.maze.x0 + farm.maze.cols * farm.maze.cellSize + 1.5;
+        if (!mazeTry && Math.hypot(w.x - ex, w.z - farm.maze.entrance.z) <= 4.0) {
+          return { label: 'Start Bolinas corn maze', run: () => startCornMaze() };
         }
       }
       // Halloween door knocking, haunted house candy bowl & pop-out giant skeleton.
@@ -451,12 +581,127 @@ export function installAutumn(setting: AutumnSetting) {
       }
       const windSway = Math.min(1, weather.wind / 16 + weather.diabloGust * 0.7);
       halloweenRenderer.update(dt, game.time, true, duskLit, windSway, focus, hTown.houses, trickOrTreatCrowd?.actors ?? [], haunted);
+
+      // Phase 4: Bolinas pumpkin patch, farm tractor, pumpkins & corn maze.
+      const f = ensureFarm();
+      if (!tractorOut) {
+        tractorOut = true;
+        game.parkExtra(tractorSpot(f));
+      }
+      if (!game.paused) {
+        // Sync carried pumpkin to player hands & slow walk speed for heavier pumpkins.
+        if (f.carried) {
+          if (game.mode !== 'foot') {
+            const p = game.active;
+            f.setDown(p.x, world.terrain.heightAt(p.x, p.z), p.z);
+          } else {
+            const w = game.walker;
+            const factor = carrySpeedFactor(f.carried.weight);
+            if (factor < 0.99 && w.speed > 0.3) {
+              const pull = (1 - factor) * w.speed * dt;
+              w.x += Math.sin(w.yaw) * pull;
+              w.z += Math.cos(w.yaw) * pull;
+            }
+            f.carried.x = w.x - Math.sin(w.yaw) * (0.62 + f.carried.radius * 0.55);
+            f.carried.y = w.y + 1.08 + f.carried.radius * 0.35;
+            f.carried.z = w.z - Math.cos(w.yaw) * (0.62 + f.carried.radius * 0.55);
+          }
+        }
+        // Sync pumpkins loaded on tractor/pickup/car/C-130 slots.
+        f.syncLoaded(
+          game.vehicles.map((v) => ({
+            id: v.id,
+            model: v.model,
+            toWorld: (pt: V3) => v.physics.toWorld(pt),
+          })),
+        );
+        // Vehicle ramming & explosions smash or launch pumpkins.
+        for (const v of game.vehicles) {
+          const spd = Math.abs(v.physics.speed);
+          if (spd < 4) continue;
+          const pos = v.physics.body.position;
+          const halfW = v.spec.kind === 'car' ? v.spec.width * 0.6 : 2.2;
+          const hits = f.strikeAt(pos.x, pos.z, Math.max(1.4, halfW), spd, 12.5, game.time);
+          for (const id of hits) {
+            audio.halloweenCue('smash', { x: pos.x, y: pos.y, z: pos.z });
+            setting.client()?.townEvent({ k: 'use', on: 'pumpkin', id });
+          }
+        }
+        if (game.blasts.length !== lastPumpBlast) {
+          for (let i = lastPumpBlast; i < game.blasts.length; i++) {
+            const b = game.blasts[i];
+            const hits = f.strikeAt(b.at.x, b.at.z, b.big ? 14 : 7, 25, 1, game.time);
+            for (const id of hits) {
+              audio.halloweenCue('smash', { x: b.at.x, y: b.at.y, z: b.at.z });
+              setting.client()?.townEvent({ k: 'use', on: 'pumpkin', id });
+            }
+          }
+          lastPumpBlast = game.blasts.length;
+        }
+        const fallSmashed = f.stepPumpkins(dt, (x, z) => world.terrain.heightAt(x, z), game.time);
+        for (const id of fallSmashed) {
+          const p = f.pumpkins[id];
+          if (p) audio.halloweenCue('smash', { x: p.x, y: p.y, z: p.z });
+          setting.client()?.townEvent({ k: 'use', on: 'pumpkin', id });
+        }
+        // Step active Pumpkin Haul challenge.
+        if (haulTry) {
+          const weighed = haulTry.step(dt, f);
+          for (const wp of weighed) {
+            game.message(`Weighed ${wp.weight} kg pumpkin! Total: ${haulTry.weight} kg`, 2.5);
+          }
+          if (haulTry.done) {
+            if (haulTry.weight > haulBest) {
+              haulBest = haulTry.weight;
+              savePumpkinHaulBest(storage, haulBest);
+            }
+            const m = haulTry.medal();
+            game.message(`Pumpkin haul complete! ${haulTry.weight} kg (${haulTry.count} pumpkins)${m ? ` · ${m} medal!` : ''}`, 6);
+            haulTry = null;
+          }
+        }
+        // Step active Corn Maze timed run.
+        if (mazeTry) {
+          const w = game.walker;
+          const gy = world.terrain.heightAt(w.x, w.z);
+          const ev = mazeTry.step(dt, {
+            x: w.x,
+            y: w.y,
+            z: w.z,
+            onFoot: game.mode === 'foot',
+            flying: Boolean(w.flight || w.jet || w.glide),
+            groundY: gy,
+          });
+          if (ev === 'center') {
+            game.message(`Found the middle in ${mazeTry.time.toFixed(1)} s! Now head back out the entrance!`, 4);
+          } else if (ev === 'finish') {
+            if (mazeBest === null || mazeTry.time < mazeBest) {
+              mazeBest = mazeTry.time;
+              saveCornMazeBest(storage, mazeBest);
+            }
+            const m = mazeTry.medal();
+            game.message(`Corn maze finished in ${mazeTry.time.toFixed(1)} s!${m ? ` · ${m} medal!` : ''}`, 6);
+            mazeTry = null;
+          } else if (ev === 'disqualified') {
+            game.message(mazeTry.reason, 4);
+            mazeTry = null;
+          }
+        }
+      }
+      bolinasRenderer.update('autumn', f);
     } else {
       if (halloweenRound) {
         halloweenRound = null;
         releaseHalloweenDusk();
       }
+      if (tractorOut) {
+        tractorOut = false;
+        for (const e of game.vehicles.filter((e) => e.model === 'tractor' && e.id !== game.mode)) game.dropVehicle(e);
+      }
+      haulTry = null;
+      mazeTry = null;
       halloweenRenderer.update(dt, game.time, false, false, 0, { x: eye.x, z: eye.z }, [], [], haunted);
+      bolinasRenderer.update(clock.season, null);
     }
 
     // Track MTB tricks, shredded-leaf rear-tire spray on skids/hard turns, and active timed run.
@@ -527,6 +772,47 @@ export function installAutumn(setting: AutumnSetting) {
     };
   };
 
+  const bolinasObjective = () => {
+    if (haulTry && !haulTry.done) {
+      return {
+        text: `Pumpkin haul · ${haulTry.weight} kg (${haulTry.count}) · ${Math.ceil(haulTry.remaining)} s`,
+        target: { x: haulTry.stand.x, z: haulTry.stand.z, label: 'Farm stand' },
+      };
+    }
+    if (mazeTry && !mazeTry.done && !mazeTry.disqualified) {
+      const dest = mazeTry.reachedCenter
+        ? { x: mazeTry.maze.x0 + mazeTry.maze.cols * mazeTry.maze.cellSize + 1, z: mazeTry.maze.entrance.z, label: 'Exit' }
+        : { x: mazeTry.maze.center.x, z: mazeTry.maze.center.z, label: 'Center' };
+      return {
+        text: `Corn maze · ${mazeTry.time.toFixed(1)} s · ${mazeTry.reachedCenter ? 'Head back out!' : 'Find the middle!'}`,
+        target: dest,
+      };
+    }
+    return null;
+  };
+
+  const canDropC130Pumpkin = () => {
+    if (clock.season !== 'autumn' || !farm) return false;
+    const cur = game.current;
+    if (!cur || cur.model !== 'spooky' || (cur.ramp ?? 0) <= 0.5) return false;
+    return farm.loadedCount(cur.id) > 0;
+  };
+
+  const dropC130Pumpkin = () => {
+    if (!canDropC130Pumpkin() || !farm) return false;
+    const cur = game.current!;
+    const b = cur.physics.body;
+    const dropped = farm.dropFromRamp(cur.id, b.position, b.velocity, (v) => cur.physics.toWorld(v));
+    if (!dropped) return false;
+    game.message(`Dropped ${dropped.weight} kg pumpkin out the C-130 ramp! (${farm.loadedCount(cur.id)} left)`, 2.5);
+    return true;
+  };
+
+  const inCornMaze = () => {
+    if (clock.season !== 'autumn' || !farm || game.mode !== 'foot') return false;
+    return Boolean(mazeTry) && farm.maze.inside(game.walker.x, game.walker.z, 0.5);
+  };
+
   return {
     frameAutumn,
     hitPiles,
@@ -542,5 +828,31 @@ export function installAutumn(setting: AutumnSetting) {
     startTrickOrTreat,
     visitHaunted,
     halloweenObjective,
+    bolinasFarm: () => farm,
+    haulBest: () => haulBest,
+    mazeBest: () => mazeBest,
+    startPumpkinHaul,
+    startCornMaze,
+    bolinasObjective,
+    carryingPumpkin: () => Boolean(farm?.carried),
+    canDropC130Pumpkin,
+    dropC130Pumpkin,
+    inCornMaze,
+    bolinasRunning: () => (haulTry ? { kind: 'haul' as const, name: 'Pumpkin haul' } : mazeTry ? { kind: 'maze' as const, name: 'Corn maze' } : null),
+    endBolinas: () => {
+      haulTry = null;
+      mazeTry = null;
+    },
+    /** Active autumn activity that X or fast travel can cancel cleanly. */
+    running: () => {
+      if (mtbTry) return { name: mtbTry.run.name, end: () => { mtbTry = null; } };
+      if (halloweenRound) {
+        const name = `Trick-or-treating · ${halloweenRules.neighborhoods[halloweenRound.neighborhood].name}`;
+        return { name, end: () => { halloweenRound = null; releaseHalloweenDusk(); } };
+      }
+      if (haulTry) return { name: 'Pumpkin haul', end: () => { haulTry = null; } };
+      if (mazeTry) return { name: 'Corn maze', end: () => { mazeTry = null; } };
+      return null;
+    },
   };
 }

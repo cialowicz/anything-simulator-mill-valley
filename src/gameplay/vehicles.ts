@@ -32,6 +32,7 @@ export type CarStyle =
   | 'schoolBus'
   | 'snowmobile'
   | 'plow'
+  | 'tractor'
   | BikeStyle;
 
 /** Two-wheelers: bicycles, then motorcycles. */
@@ -1351,6 +1352,37 @@ export const specs = withoutPrototype({
       lightBar: true,
     }),
     eye: [-0.55, 2.55, -3.6],
+  },
+  // Bolinas farm tractor towing a flatbed hay-wagon (specs/52-autumn.md): slow (~12 m/s),
+  // high hill-climbing torque, with hay bales and pumpkin cargo slots on the deck. Autumn only.
+  tractor: {
+    ...car('tractor', {
+      name: 'Farm tractor',
+      paint: 0xc83226,
+      length: 8.6,
+      width: 2.3,
+      height: 2.65,
+      wheelbase: 4.8,
+      track: 1.9,
+      wheelRadius: 0.5,
+      frontOverhang: 1.45,
+      clearance: 0.36,
+      mass: 5200,
+      power: 195000,
+      drive: 'all',
+      cgHeight: 1.0,
+      cgBehind: 0.4,
+      springHz: 1.4,
+      travel: 0.24,
+      damping: 0.6,
+      grip: 1.15,
+      cornering: 0.62,
+      topSpeed: 12,
+      steer: 0.62,
+      seat: 1.75,
+      seats: 4,
+    }),
+    eye: [-0.36, 2.25, -1.75],
   },
   // A city bus and a school bus that run in traffic (specs/06-living-town.md#buses).
   bus: {

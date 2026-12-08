@@ -187,7 +187,7 @@ describe('dents', () => {
 });
 
 describe('broken glass', () => {
-  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && !['humvee', 'tank', 'webcar', 'fireEngine', 'bus', 'schoolBus', 'snowmobile', 'plow'].includes(s.style));
+  const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && !['humvee', 'tank', 'webcar', 'fireEngine', 'bus', 'schoolBus', 'snowmobile', 'plow', 'tractor'].includes(s.style));
   const centerOf = (positions: number[], p: Pane) => {
     let x = 0,
       y = 0,

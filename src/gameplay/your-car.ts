@@ -32,7 +32,7 @@ export interface CarChoice {
 }
 
 /** Whether a vehicle can be fitted with snow tires or chains: cars, trucks and SUVs, not bikes or military vehicles. */
-export const takesTires = (spec: VehicleSpec) => spec.kind === 'car' && !spec.bike && !spec.tracks && spec.style !== 'humvee' && spec.style !== 'tank' && spec.style !== 'snowmobile' && spec.style !== 'plow';
+export const takesTires = (spec: VehicleSpec) => spec.kind === 'car' && !spec.bike && !spec.tracks && spec.style !== 'humvee' && spec.style !== 'tank' && spec.style !== 'snowmobile' && spec.style !== 'plow' && spec.style !== 'tractor';
 
 export interface CarStorage {
   getItem(key: string): string | null;
@@ -53,7 +53,7 @@ const sections: readonly { label: string; models: readonly ModelId[] }[] = [
   { label: 'Performance', models: ['sport', 'rs6'] },
   { label: 'Off Road and Trail', models: ['pickup', 'offroad', 'rstron'] },
   { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
-  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'bus', 'schoolBus', 'fireEngine'] },
+  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine'] },
   { label: 'Military', models: ['humvee', 'tank'] },
   { label: 'Superhero', models: ['webcar', 'nightcar'] },
 ];

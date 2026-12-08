@@ -730,7 +730,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
    */
   const running = (): Running | null => {
     const name = activities.runningName();
-    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, park?.running(), winter.running()]);
+    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, park?.running(), winter.running(), autumn.running()]);
   };
   /** Ends it, saying so. */
   const endRunning = (r: Running) => {
@@ -776,11 +776,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wanted.objective() ??
     // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
     winter.santaObjective() ??
-    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   hud.objective = goal;
-  hud.dropReady = () => activities.canDrop(game);
+  hud.dropReady = () => activities.canDrop(game) || autumn.canDropC130Pumpkin();
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
@@ -822,13 +822,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
     retry: () => activities.canRetry(game),
-    drop: () => activities.canDrop(game),
+    drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
   });
   hud.touch = () => document.body.classList.contains('touch-play');
   // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
   extraKeys.KeyF = () => {
     // A crate out of the C-130's open ramp on a cargo drop (specs/42-jobs.md#cargo-drops).
     if (activities.drop(game)) return;
+    if (autumn.dropC130Pumpkin()) return;
     if (game.callCar()) audio.honk();
   };
   extraKeys.KeyM = () => {
@@ -1021,7 +1022,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.feet = game.mode === 'foot' ? (game.gear?.kind ?? null) : null;
     walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
     const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;
-    walker.lifting = game.held !== null || game.carrying !== null;
+    walker.lifting = game.held !== null || game.carrying !== null || autumn.carryingPumpkin();
     walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
     weapons.pose();
@@ -1051,6 +1052,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lastVy = game.walker.vy;
     if (creator.open) rig.showcase(dt, game);
     else rig.update(dt, game, !played);
+    // Keep camera low inside the tall corn-stalk rows during a Bolinas corn maze run.
+    if (!creator.open && autumn.inCornMaze()) {
+      const p = camera.getPosition();
+      const capY = world.terrain.heightAt(game.walker.x, game.walker.z) + 1.95;
+      if (p.y > capY) camera.setPosition(p.x, capY, p.z);
+    }
     // Rain on the windshield from the seat of a closed car or a cockpit; a car's wipers sweep it.
     const seat = game.current;
     windshield.update(game.paused ? 0 : dt, {
@@ -1226,5 +1233,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
+  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
 }

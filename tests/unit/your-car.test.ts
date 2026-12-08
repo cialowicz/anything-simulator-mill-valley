@@ -256,7 +256,7 @@ describe('your car', () => {
       ['Performance', ['sport', 'rs6']],
       ['Off Road and Trail', ['pickup', 'offroad', 'rstron']],
       ['Two Wheels', ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike']],
-      ['Specialty', ['police', 'snowmobile', 'plow', 'bus', 'schoolBus', 'fireEngine']],
+      ['Specialty', ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine']],
       ['Military', ['humvee', 'tank']],
       ['Superhero', ['webcar', 'nightcar']],
     ]);

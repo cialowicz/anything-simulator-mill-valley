@@ -71,6 +71,12 @@ export const anchors: Partial<Record<ModelId | 'reindeer', Vec3[]>> = {
     ...pair(1.27, 2.55, -1.96),
     [0.95, 3.04, -1.35],
   ],
+  // The tractor's exhaust stack tip, roll-bar corners, and hay-wagon rear corners.
+  tractor: [
+    [0.42, 2.63, -3.38],
+    ...pair(0.84, 2.63, -0.91),
+    ...pair(1.15, 1.56, 4.27),
+  ],
 };
 // Independent lower and upper windshield landmarks (z,y). Use only pane
 // vertices near the centerline, so a roof or a pillar cannot stand in for glass. The cars

@@ -120,7 +120,7 @@ describe('the RS Tron drives', () => {
     expect(tron.travel).toBeCloseTo(0.4, 6);
     for (const c of cars) if (c !== tron) expect(tron.travel, c.name).toBeGreaterThan(c.travel);
     // The Humvee, the buses, the fire engine and the snowplow ride on bigger ones still.
-    const town = cars.filter((c) => c !== tron && !c.turret && !c.tracks && !['bus', 'schoolBus', 'fireEngine', 'plow'].includes(c.style));
+    const town = cars.filter((c) => c !== tron && !c.turret && !c.tracks && !['bus', 'schoolBus', 'fireEngine', 'plow', 'tractor'].includes(c.style));
     for (const c of town) expect(tron.wheelRadius, c.name).toBeGreaterThan(c.wheelRadius);
   });
 

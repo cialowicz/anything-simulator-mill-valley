@@ -886,3 +886,85 @@ export function plowTruckModel(spec: CarSpec, paint: Color): VehicleModel {
   const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
   return { body, wheel, wheels, lamps, brakes, halos, beacons: { red, blue }, beam: headlightPool(frontOf(body), W * 0.75) };
 }
+
+/**
+ * Bolinas farm tractor towing a flatbed hay-wagon (specs/52-autumn.md#the-bolinas-pumpkin-patch):
+ * an open-cab vintage tractor up front with a tall exhaust stack, steering wheel and roll bar,
+ * hitched to a plank hay-wagon deck with golden hay bales and room for giant pumpkins.
+ */
+export function tractorModel(spec: CarSpec, paint = spec.paint): VehicleModel {
+  const fa = -spec.wheelbase / 2 - spec.cgBehind,
+    ra = spec.wheelbase / 2 - spec.cgBehind;
+  const nose = fa - spec.frontOverhang,
+    back = nose + spec.length;
+  const W = spec.width / 2;
+  const r = spec.wheelRadius;
+  const dark = 0x26282a;
+  const trim = shade(paint, -0.2);
+  const yellow = 0xdfb238;
+  const hay = 0xd6b052;
+  const hayDark = 0xb48c38;
+  const wood = 0x8b623b;
+  const woodDark = 0x674627;
+
+  const shell = new MeshData();
+  // Tractor engine hood and nose (narrow enough to clear steered front tires at full lock).
+  const hoodFront = nose + 0.12;
+  const hoodBack = -1.75;
+  block(shell, -0.46, 0.72, hoodFront, 0.46, 1.56, hoodBack, paint);
+  // Full-width front counterweight / brush-guard frame (matches collider nose corners, ahead of front wheels).
+  block(shell, -1.08, 0.5, nose, 1.08, 0.96, nose + 0.56, dark);
+  // Front tractor mudguards over the front wheels (gives ~0.14 m bump travel, covers side width).
+  for (const s of [-1, 1]) block(shell, s < 0 ? -1.12 : 0.72, 1.14, fa - 0.56, s < 0 ? -0.72 : 1.12, 1.24, fa + 0.56, trim);
+  // Chassis spine under the tractor (down to spec.clearance + 0.02).
+  block(shell, -0.38, 0.38, hoodFront + 0.1, 0.38, 0.715, -0.75, dark);
+  // Rear fenders, side running boards & open cab floorboard around the driver seat (behind front axle).
+  block(shell, -1.04, 0.73, -2.02, 1.04, 0.92, -0.82, trim);
+  for (const s of [-1, 1]) block(shell, s < 0 ? -1.1 : 0.58, 0.925, -1.96, s < 0 ? -0.58 : 1.1, 1.48, -0.82, paint);
+  // Hitch A-frame tongue and safety rails linking tractor to hay-wagon.
+  block(shell, -0.68, 0.54, -0.84, 0.68, 0.68, 0.17, dark);
+  for (const s of [-1, 1]) block(shell, s * 1.0 - 0.05, 0.76, -0.815, s * 1.0 + 0.05, 0.9, 0.145, dark);
+  // Wooden flatbed hay-wagon deck (clears rear wheel diameter 1.00 m + bump room).
+  const deckFront = 0.15;
+  const deckBack = back - 0.02;
+  const deckBot = 1.12;
+  const deckTop = 1.26;
+  block(shell, -W, deckBot, deckFront, W, deckTop, deckBack, wood);
+  block(shell, -0.58, 0.48, deckFront + 0.25, 0.58, deckBot - 0.005, deckBack - 0.35, dark);
+
+  const body = new MeshData().append(shell);
+  // Radiator grille at nose.
+  block(body, -0.4, 0.98, hoodFront - 0.035, 0.4, 1.48, hoodFront - 0.005, dark);
+  // Vertical exhaust stack on the right of the hood.
+  body.cylinder([0.42, 1.565, hoodFront + 0.75], [0.42, 2.52, hoodFront + 0.75], 0.055, 0.055, 8, dark);
+  body.cylinder([0.42, 2.52, hoodFront + 0.75], [0.48, 2.63, hoodFront + 0.75], 0.055, 0.065, 8, dark);
+  // Steering column, wheel and driver seat.
+  body.cylinder([0, 1.25, hoodBack + 0.02], [0, 1.66, hoodBack + 0.35], 0.04, 0.04, 6, dark);
+  body.cylinder([0, 1.66, hoodBack + 0.35], [0, 1.72, hoodBack + 0.38], 0.24, 0.24, 10, dark);
+  block(body, -0.28, 1.15, -1.32, 0.28, 1.32, -0.94, dark);
+  block(body, -0.26, 1.325, -1.04, 0.26, 1.72, -0.92, dark);
+  // Roll-over bar behind the driver seat.
+  for (const s of [-1, 1]) block(body, s * 0.78 - 0.05, 1.485, -0.96, s * 0.78 + 0.05, 2.52, -0.86, dark);
+  block(body, -0.84, 2.525, -0.97, 0.84, 2.63, -0.85, dark);
+  // Flatbed low side slats and headboard (offset slightly from deckTop to avoid z-fighting).
+  block(body, -W, deckTop + 0.005, deckFront, W, deckTop + 0.44, deckFront + 0.08, woodDark);
+  for (const s of [-1, 1]) {
+    const x0 = s < 0 ? -W : W - 0.07;
+    const x1 = s < 0 ? -W + 0.07 : W;
+    block(body, x0, deckTop + 0.005, deckFront + 0.085, x1, deckTop + 0.3, deckBack, woodDark);
+  }
+  // Golden hay bales stacked at the front & back corners of the wagon, leaving the center clear for pumpkins.
+  block(body, -0.96, deckTop + 0.006, deckFront + 0.14, 0.96, deckTop + 0.52, deckFront + 0.68, hay);
+  block(body, -0.98, deckTop + 0.22, deckFront + 0.12, 0.98, deckTop + 0.28, deckFront + 0.7, hayDark);
+  block(body, -0.96, deckTop + 0.006, deckBack - 0.66, -0.22, deckTop + 0.46, deckBack - 0.14, hay);
+  block(body, 0.22, deckTop + 0.006, deckBack - 0.66, 0.96, deckTop + 0.46, deckBack - 0.14, hay);
+
+  const { lamps, halos, brakes } = lights(hoodFront - 0.02, deckBack + 0.03, 0.58, 1.24, 1.18);
+  const wheel = wheelMesh(r, spec.wheelWidth, yellow);
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, r, z];
+    return { position, radius: r, steer, bump: wheelRoom(shell, position, r, spec.wheelWidth, steer ? spec.steer : 0) };
+  };
+  const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
+  return { body, wheel, wheels, lamps, brakes, halos, beam: headlightPool(frontOf(body), 0.72) };
+}

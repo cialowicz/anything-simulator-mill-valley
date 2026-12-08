@@ -17,6 +17,7 @@ import { strikeRules } from './strike-force';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
 import { halloweenRules, type NeighborhoodId } from './halloween';
+import { bolinasRules } from './bolinas-patch';
 import type { Season } from '../net/town-clock';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
@@ -113,6 +114,8 @@ interface Sources {
   mtb?: { birch: Point; bests: Record<string, number> };
   /** Halloween trick-or-treating & haunted house (specs/52-autumn.md#halloween). */
   halloween?: { best: () => number; startRound?: (hood: NeighborhoodId) => void; visitHaunted?: () => void };
+  /** Bolinas pumpkin patch haul & corn maze (specs/52-autumn.md#the-bolinas-pumpkin-patch). */
+  bolinas?: { haulBest: () => number; mazeBest: () => number | null; startHaul?: () => void; startMaze?: () => void };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
@@ -136,7 +139,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, plow }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -550,6 +553,42 @@ export function activityList({ world, layout, activities, story, objective, plan
       go: () => {
         halloween.visitHaunted?.();
         return { x: mhi.x, z: mhi.z + 12, yaw: 0 };
+      },
+      ...autumnRow,
+    });
+  }
+
+  // Bolinas pumpkin patch & corn maze (specs/52-autumn.md#the-bolinas-pumpkin-patch): autumn only.
+  if (bolinas) {
+    const stand = bolinasRules.stand;
+    gearRows.push({
+      id: 'pumpkin-haul',
+      name: 'Pumpkin haul · Bolinas',
+      status: () => {
+        const b = bolinas.haulBest();
+        return b > 0 ? `Best ${b} kg` : 'Haul giant pumpkins to the stand';
+      },
+      button: go,
+      go: () => {
+        bolinas.startHaul?.();
+        return { x: stand.x + 5, z: stand.z, yaw: Math.PI / 2 };
+      },
+      ...autumnRow,
+    });
+    const m = bolinasRules.maze;
+    const exitX = m.x0 + m.cols * m.cellSize + 3;
+    const exitZ = m.z0 + (Math.floor(m.rows / 2) + 0.5) * m.cellSize;
+    gearRows.push({
+      id: 'corn-maze',
+      name: 'Corn maze · Bolinas',
+      status: () => {
+        const b = bolinas.mazeBest();
+        return b !== null ? `Best ${b.toFixed(1)} s` : 'Find the middle and back on foot';
+      },
+      button: go,
+      go: () => {
+        bolinas.startMaze?.();
+        return { x: exitX, z: exitZ, yaw: Math.PI / 2 };
       },
       ...autumnRow,
     });

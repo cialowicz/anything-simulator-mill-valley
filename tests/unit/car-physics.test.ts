@@ -828,7 +828,7 @@ describe('trucks', () => {
   const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && s.style !== 'snowmobile');
   const trucks = [specs.offroad, specs.pickup, specs.suv] as CarSpec[];
   // Among the town's cars: the military's Humvee and tank, the buses and the snowplow are built bigger still.
-  const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus' && c.style !== 'plow');
+  const town = cars.filter((c) => !c.turret && c.style !== 'bus' && c.style !== 'schoolBus' && c.style !== 'plow' && c.style !== 'tractor');
   it('the off-roader, trail pickup and SUV ride on the biggest wheels', () => {
     // Their real tires (specs/50-vehicle-silhouettes.md#closer-fit); only the Webcar's buggy wheels
     // are as big as the Explorer's. The RS Tron's racing tires are bigger still (tests/unit/rs-tron.test.ts).
