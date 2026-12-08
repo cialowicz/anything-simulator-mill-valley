@@ -167,9 +167,15 @@ export class Car extends Vehicle {
     }
     // The snowplow runs on snow tires (specs/48-seasons.md#the-snowplow).
     if (spec.style === 'plow') this.tires = 'snow';
-    // Bikes brake only as hard as they can without lifting the rear wheel.
+    // Bikes brake only as hard as they can without lifting the rear wheel; mountain bikes get
+    // confident trail disc brakes so steep downhill runs remain controllable.
     const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
-    this.brakeForce = spec.bike ? Math.min(spec.mass * gravity * 1.3, stoppie) : spec.mass * gravity * 1.3;
+    this.brakeForce =
+      spec.style === 'mountainBike'
+        ? spec.mass * gravity * 1.15
+        : spec.bike
+          ? Math.min(spec.mass * gravity * 1.3, stoppie)
+          : spec.mass * gravity * 1.3;
     this.wheelieLimit = (0.8 * spec.mass * gravity * (spec.wheelbase / 2 - spec.cgBehind)) / spec.cgHeight;
     this.frontShare = spec.grip;
   }
@@ -240,7 +246,7 @@ export class Car extends Vehicle {
     // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
     // of that. `quick` makes every vehicle's steering 10% more responsive than it first was.
     const speed = Math.abs(this.speed);
-    const quick = 1.1;
+    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1;
     const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / quick;
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     const before = Math.abs(this.steerInput);
@@ -315,6 +321,18 @@ export class Car extends Vehicle {
       this.pathRate = 0;
     }
     body.applyForce(v.scale(-this.drag * v.length()));
+    // Mountain bike downhill trail stability: gentle trail-hugging downforce when rolling on
+    // the ground (not hopping) so small terrain creases don't kick the tires airborne, plus
+    // light yaw damping when riding straight so steep descents track predictably.
+    if (spec.style === 'mountainBike' && this.wheels.some((w) => w.contact)) {
+      if (this.hopCooldown <= 0 && speed > 3) {
+        body.applyForce(new V3(0, -spec.mass * gravity * 0.28, 0));
+      }
+      if (Math.abs(controls.steer) < 0.1 && speed > 4) {
+        const yawRate = body.angular.dot(body.up);
+        body.applyLocalTorque(new V3(0, -body.inertia.y * yawRate * 3.5, 0));
+      }
+    }
     // Water: deep water floods the engine and drags the car.
     const depth = world.waterLevel - Math.min(...this.wheels.map((w) => w.groundY));
     const wet = clamp((depth - 0.2) / 0.6, 0, 1);
@@ -360,7 +378,26 @@ export class Car extends Vehicle {
     if (!spec.bike) return;
     let ground = new V3();
     for (const w of this.wheels) if (w.contact) ground = ground.add(w.normal);
-    if (ground.length() < 1e-6) return;
+    if (ground.length() < 1e-6) {
+      // Mountain bikes stay level and predictable over jumps instead of catapulting skyward
+      // or twirling wildly off ramp lips (tricks animate cleanly via MtbTrickController).
+      if (spec.style === 'mountainBike') {
+        if (body.velocity.y > 6.5) body.velocity = new V3(body.velocity.x, 6.5, body.velocity.z);
+        // Damp involuntary airborne tumble and gently keep the bike upright.
+        body.angular = new V3(
+          clamp(body.angular.x * 0.88, -1.8, 1.8),
+          clamp(body.angular.y * 0.94, -2.5, 2.5),
+          clamp(body.angular.z * 0.88, -1.8, 1.8),
+        );
+        const f = body.forward;
+        const roll = Math.asin(clamp(body.right.dot(new V3(0, 1, 0)), -1, 1));
+        body.orientation = Quat.axisAngle(f, roll * 0.14).multiply(body.orientation).normalize();
+      }
+      return;
+    }
+    if (spec.style === 'mountainBike' && body.velocity.y > 6.5) {
+      body.velocity = new V3(body.velocity.x, 6.5, body.velocity.z);
+    }
     const riding = clamp((Math.abs(this.speed) - 1) / 3, 0, 1);
     const upright = ground.normalize().scale(1 - riding).add(new V3(0, riding, 0)).normalize();
     // Positive rotation about forward lowers the right side, undoing roll (right side up).
@@ -387,7 +424,10 @@ export class Car extends Vehicle {
 
   /** Knobby (or slick) tires change grip off the pavement, and all-wheel drive helps there. */
   private offroad(wheel: Wheel) {
-    return looseUnder(wheel) ? (this.spec.offroadGrip ?? 1) * (this.spec.bike ? 1 : this.feel.loose) : 1;
+    if (!looseUnder(wheel)) return 1;
+    const base = this.spec.offroadGrip ?? 1;
+    const trail = this.spec.style === 'mountainBike' ? 1.35 : 1;
+    return base * trail * (this.spec.bike ? 1 : this.feel.loose);
   }
 
   /**

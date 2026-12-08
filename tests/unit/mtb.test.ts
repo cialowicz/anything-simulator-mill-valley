@@ -106,6 +106,15 @@ describe('mountain bike downhill physics, bunny hops, tricks and touch controls'
     expect(bike.bunnyHop()).toBe(true);
     expect(bike.body.velocity.y).toBeGreaterThan(mtbRules.bunnyHopSpeed * 0.7);
 
+    // Caps upward launch speed and damps airborne tumble so jumps never catapult the bike skyward.
+    bike.body.position = new V3(0, 4, 0);
+    bike.body.velocity = new V3(0, 18, -14);
+    bike.body.angular = new V3(12, 0, 10);
+    bike.step(1 / 60, flat);
+    expect(bike.body.velocity.y).toBeLessThanOrEqual(6.5);
+    expect(Math.abs(bike.body.angular.x)).toBeLessThanOrEqual(1.8);
+    expect(Math.abs(bike.body.angular.z)).toBeLessThanOrEqual(1.8);
+
     // Steep downhill (~18° slope): gravity carries the bike well past the 11 m/s flat pedaling cap.
     const slope = {
       ...flat,

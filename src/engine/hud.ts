@@ -631,7 +631,7 @@ export function createHud(
         prompt = 'E · Drive the ' + (game.entry(c.cargo)?.spec.name ?? 'cargo') + ' out';
       else if (plane && c.ramp !== undefined && c.ramp > 0) prompt = c.ramp >= 1 ? 'Ramp open · B raises it' : c.rampDown ? 'Lowering the ramp…' : 'Raising the ramp…';
       else if (game.car?.flooded) prompt = 'Delete · Tow the car back';
-      else if (game.car && c.condition <= 0) prompt = 'Engine wrecked · Delete to tow';
+      else if (game.car && c.condition <= 0) prompt = c.spec.kind === 'car' && c.spec.bike === 'bicycle' ? 'Bike wrecked · Delete to reset' : 'Engine wrecked · Delete to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
     }
     if (self.dropReady()) prompt = 'F · Drop the crate';
@@ -660,6 +660,8 @@ export function createHud(
             : game.armory.current
               ? 'W trot · Shift+W gallop · S slow · A/D steer · Mouse aim · Click fire · R reload · 0 put away · E get off · Esc pause'
               : `W trot · Shift+W gallop · S slow and back · A/D or mouse steer · Space jump · E get off · ${game.rider ? '2 pistol · ' : ''}V view · Tab map · Esc pause`
+        : c && c.spec.kind === 'car' && c.spec.style === 'mountainBike'
+          ? `W pedal · S brake · A/D steer · Space hop / trick (with WASD in air) · ${game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H bell') : 'H bell'} · Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H horn') : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
           : jet

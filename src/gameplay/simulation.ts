@@ -4870,6 +4870,9 @@ export class Simulation {
 
   private damage(e: VehicleEntry, hit: { speed: number; point: V3; normal: V3 }) {
     const p = e.physics;
+    // Mountain bike suspension absorbs normal downhill trail bumps & jump landings without
+    // wrecking the bike (tree/wall/car impacts still damage normally).
+    if (e.spec.kind === 'car' && e.spec.style === 'mountainBike' && hit.normal.y > 0.55 && hit.speed < 11) return;
     // A hit still settling (a hull squashing into the ground over several steps) is charged
     // once: only what a harder impact adds.
     const prior = e.struck && e.struck.until > this.time ? e.struck.speed : 0;
