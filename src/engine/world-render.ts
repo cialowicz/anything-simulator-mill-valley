@@ -37,8 +37,10 @@ import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
+import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
+import type { Season } from '../net/town-clock';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
 import { CloseTreeSet, closeTreeRules } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
@@ -215,6 +217,8 @@ export class WorldRenderer {
   private parkedChunk = new Map<number, Chunk>();
   private parkedModels = new Map<string, MeshData>();
   private instanceFormat: VertexFormat;
+  private autumnFormat: VertexFormat;
+  private season: Season = 'summer';
   private junctions: Map<number, Edge[]>;
 
   constructor(
@@ -230,6 +234,8 @@ export class WorldRenderer {
     this.lights = new SwitchedLights(app);
     this.far = new FarView(app, world, forest, this.lights);
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
+    this.autumnFormat = autumnInstanceFormat(app.graphicsDevice);
+    setAutumn(app.graphicsDevice, false);
     this.junctions = this.nodeEdges();
     this.bucket();
     this.sky = this.buildSky();
@@ -252,6 +258,21 @@ export class WorldRenderer {
     for (const part of this.props.split(500)) this.root.addChild(meshEntity(app.graphicsDevice, 'Airfield and race props', part));
     // The chunks keep no copy of their geometry, so a graphics reset rebuilds them.
     app.graphicsDevice.on('devicerestored', () => this.rebuildChunks());
+  }
+
+  /**
+   * Switches the rendered season (specs/52-autumn.md): flips autumn foliage via one uniform and
+   * updates loaded terrain chunks in place whenever moving to or from autumn's dry ground palette.
+   */
+  setSeason(season: Season) {
+    if (season === this.season) return;
+    const beforeAutumn = this.season === 'autumn';
+    const nextAutumn = season === 'autumn';
+    this.season = season;
+    setAutumn(this.app.graphicsDevice, nextAutumn);
+    if (beforeAutumn !== nextAutumn) {
+      for (const c of this.chunks) if (c.terrain && c.lod > 0) this.setTerrain(c, c.lod);
+    }
   }
 
   /**
@@ -505,7 +526,7 @@ export class WorldRenderer {
   }
 
   private setTerrain(c: Chunk, lod: number) {
-    const g = terrainChunk(this.world.terrain, c.ci, c.cj, lod);
+    const g = terrainChunk(this.world.terrain, c.ci, c.cj, lod, this.season);
     const entity = meshEntity(this.app.graphicsDevice, `Terrain ${c.ci},${c.cj}`, terrainMesh(this.app, g), {
       castShadows: false,
       letGo: true,
@@ -791,9 +812,9 @@ export class WorldRenderer {
     return mesh;
   }
 
-  /** Each tree's instance matrix, grouped by the model drawn (kind and variant), and the height they span. */
+  /** Each tree's instance matrix (plus autumn tint for oaks/bushes), grouped by kind and variant. */
   private treeInstances(trees: Iterable<{ x: number; y: number; z: number; yaw: number; spread: number; scale: number; height: number; kind: TreeKind; variant: number }>) {
-    const groups = new Map<string, number[]>();
+    const groups = new Map<string, { matrices: number[]; tints: number[] }>();
     let top = 0,
       bottom = Infinity;
     const m = new Mat4(),
@@ -801,14 +822,18 @@ export class WorldRenderer {
     const tip = new Quat();
     for (const t of trees) {
       const key = t.kind + '|' + (t.variant % 2);
-      let list = groups.get(key);
-      if (!list) groups.set(key, (list = []));
+      let group = groups.get(key);
+      if (!group) groups.set(key, (group = { matrices: [], tints: [] }));
       q.setFromEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
       // Felled by Mr. Hangreen: lying on the ground the way it fell, from its base.
       const fell = this.forest.fallOf(t);
       if (fell) q.mul2(tip.setFromAxisAngle(new Vec3(-fell.dz, 0, fell.dx), -86), q.clone());
       m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.spread, t.scale, t.spread));
-      list.push(...m.data);
+      group.matrices.push(...m.data);
+      if (t.kind === 'oak' || t.kind === 'bush') {
+        const [r, g, b, a] = packAutumnTint(autumnTreeTint(this.world, t.kind, t.x, t.z));
+        group.tints.push(r, g, b, a);
+      }
       top = Math.max(top, t.y + t.height);
       bottom = Math.min(bottom, t.y);
     }
@@ -816,17 +841,36 @@ export class WorldRenderer {
   }
 
   /** An entity drawing `groups` of instanced trees in `form`, culled whole by `aabb`; its buffers go to `buffers`. */
-  private treeEntity(name: string, groups: Map<string, number[]>, form: 'usual' | 'far' | 'close', aabb: BoundingBox, buffers: VertexBuffer[]) {
+  private treeEntity(name: string, groups: Map<string, { matrices: number[]; tints: number[] }>, form: 'usual' | 'far' | 'close', aabb: BoundingBox, buffers: VertexBuffer[]) {
     const entity = new Entity(name);
     const instances: MeshInstance[] = [];
-    for (const [key, data] of groups) {
+    for (const [key, { matrices, tints }] of groups) {
       const [kind, variant] = key.split('|');
-      const vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, data.length / 16, {
-        usage: BUFFER_STATIC,
-        data: new Float32Array(data),
-      });
+      const count = matrices.length / 16;
+      const deciduous = kind === 'oak' || kind === 'bush';
+      let vb: VertexBuffer;
+      if (deciduous) {
+        // 64 bytes matrix (16 floats) + 4 bytes normalized RGBA autumn tint = 68 bytes per instance.
+        const buf = new ArrayBuffer(count * 68);
+        const f32 = new Float32Array(buf);
+        const u8 = new Uint8Array(buf);
+        for (let i = 0; i < count; i++) {
+          for (let k = 0; k < 16; k++) f32[i * 17 + k] = matrices[i * 16 + k];
+          const o = i * 68 + 64;
+          u8[o] = tints[i * 4];
+          u8[o + 1] = tints[i * 4 + 1];
+          u8[o + 2] = tints[i * 4 + 2];
+          u8[o + 3] = tints[i * 4 + 3];
+        }
+        vb = new VertexBuffer(this.app.graphicsDevice, this.autumnFormat, count, { usage: BUFFER_STATIC, data: buf });
+      } else {
+        vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, count, {
+          usage: BUFFER_STATIC,
+          data: new Float32Array(matrices),
+        });
+      }
       letGoOfCopy(vb);
-      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), form), treeMaterial(form === 'close' ? 'close' : 'usual'));
+      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), form), treeMaterial(form === 'close' ? 'close' : 'usual', deciduous));
       instance.setInstancing(vb, true);
       instances.push(instance);
       buffers.push(vb);

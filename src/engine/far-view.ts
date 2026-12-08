@@ -27,7 +27,8 @@ import { FAR, farBlocks, nearestFirst, paintRoadTile, roadTileGrid, type FarBloc
 import { treePyramidModel, type TreeKind } from '../world/models/nature';
 import type { MillValley, Point } from '../world/map';
 import type { FarTree, Forest } from '../world/trees';
-import { dropFarWindowMaterial, farMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, snowAlbedoPS, terrainMaterial, toMesh } from './meshes';
+import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
+import { autumnInstanceFormat, dropFarWindowMaterial, farMaterial, farTreeMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, snowAlbedoPS, terrainMaterial, toMesh } from './meshes';
 import type { SwitchedLights } from './night-lights';
 
 /**
@@ -75,8 +76,10 @@ export class FarView {
   private buildingMaterial: StandardMaterial | null = null;
   private windowMaterial: StandardMaterial | null = null;
   private treeMaterial: StandardMaterial | null = null;
+  private autumnTreeMaterial: StandardMaterial | null = null;
   private pyramids = new Map<TreeKind, { mesh: Mesh; height: number; radius: number }>();
   private instanceFormat: VertexFormat;
+  private autumnFormat: VertexFormat;
 
   constructor(
     private readonly app: AppBase,
@@ -89,6 +92,7 @@ export class FarView {
     this.buildingBlocks = farBlocks(world.terrain, FAR.buildingBlock).map((block) => ({ block, entity: null, empty: false }));
     this.treeBlocks = farBlocks(world.terrain, FAR.treeBlock).map((block) => ({ block, entity: null, buffers: [] }));
     this.instanceFormat = VertexFormat.getDefaultInstancingFormat(app.graphicsDevice);
+    this.autumnFormat = autumnInstanceFormat(app.graphicsDevice);
   }
 
   /** How much is built: road pictures, building blocks and tree blocks, each done of all. */
@@ -110,6 +114,7 @@ export class FarView {
       this.buildingMaterial?.setParameter('uFarNear', near.buildings);
       this.windowMaterial?.setParameter('uFarNear', near.buildings);
       this.treeMaterial?.setParameter('uFarNear', near.trees);
+      this.autumnTreeMaterial?.setParameter('uFarNear', near.trees);
       return;
     }
     if (on === this.enabled) return;
@@ -118,7 +123,8 @@ export class FarView {
     if (!on) return;
     this.buildingMaterial = farMaterial(lowPolyMaterial(), near.buildings, 'pixel');
     this.windowMaterial = farWindowMaterial(near.buildings);
-    this.treeMaterial = farMaterial(lowPolyMaterial(), near.trees, 'instance');
+    this.treeMaterial = farTreeMaterial(near.trees, false);
+    this.autumnTreeMaterial = farTreeMaterial(near.trees, true);
     this.textures = Array(this.grid.across * this.grid.down).fill(null);
     this.ground = Array(this.grid.across * this.grid.down).fill(null);
     this.groundVersion++;
@@ -139,7 +145,7 @@ export class FarView {
     this.groundVersion++;
     if (!this.enabled) {
       if (this.windowMaterial) dropFarWindowMaterial(this.windowMaterial);
-      this.buildingMaterial = this.windowMaterial = this.treeMaterial = null;
+      this.buildingMaterial = this.windowMaterial = this.treeMaterial = this.autumnTreeMaterial = null;
       this.textures = [];
       this.ground = [];
     }
@@ -205,7 +211,7 @@ export class FarView {
       camera,
     )[0];
     if (trees) {
-      const groups = new Map<TreeKind, number[]>();
+      const groups = new Map<TreeKind, { matrices: number[]; tints: number[] }>();
       return { job: this.sketchTrees(trees.b.block, groups), done: () => this.finishTrees(trees.b, groups) };
     }
     return null;
@@ -285,7 +291,7 @@ export class FarView {
     return p;
   }
 
-  private *sketchTrees(block: FarBlock, groups: Map<TreeKind, number[]>): Job {
+  private *sketchTrees(block: FarBlock, groups: Map<TreeKind, { matrices: number[]; tints: number[] }>): Job {
     const m = new Mat4(),
       q = new Quat(),
       at = new Vec3(),
@@ -296,9 +302,13 @@ export class FarView {
       at.set(t.x, t.y - 0.2, t.z);
       scale.set(t.radius / p.radius, t.height / p.height, t.radius / p.radius);
       m.setTRS(at, q, scale);
-      let list = groups.get(t.kind);
-      if (!list) groups.set(t.kind, (list = []));
-      for (let k = 0; k < 16; k++) list.push(m.data[k]);
+      let group = groups.get(t.kind);
+      if (!group) groups.set(t.kind, (group = { matrices: [], tints: [] }));
+      for (let k = 0; k < 16; k++) group.matrices.push(m.data[k]);
+      if (t.kind === 'oak') {
+        const [r, g, b, a] = packAutumnTint(autumnTreeTint(this.world, t.kind, t.x, t.z));
+        group.tints.push(r, g, b, a);
+      }
     };
     const strip = block.size / STEP.treeStrips;
     for (let s = 0; s < STEP.treeStrips; s++) {
@@ -308,17 +318,35 @@ export class FarView {
     }
   }
 
-  private finishTrees(b: TreeBlock, groups: Map<TreeKind, number[]>) {
+  private finishTrees(b: TreeBlock, groups: Map<TreeKind, { matrices: number[]; tints: number[] }>) {
     const { bi, bj, x0, z0, size } = b.block;
     const entity = new Entity(`Far trees ${bi},${bj}`);
     const instances: MeshInstance[] = [];
-    for (const [kind, data] of groups) {
-      const vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, data.length / 16, {
-        usage: BUFFER_STATIC,
-        data: new Float32Array(data),
-      });
+    for (const [kind, { matrices, tints }] of groups) {
+      const count = matrices.length / 16;
+      const oak = kind === 'oak';
+      let vb: VertexBuffer;
+      if (oak) {
+        const buf = new ArrayBuffer(count * 68);
+        const f32 = new Float32Array(buf);
+        const u8 = new Uint8Array(buf);
+        for (let i = 0; i < count; i++) {
+          for (let k = 0; k < 16; k++) f32[i * 17 + k] = matrices[i * 16 + k];
+          const o = i * 68 + 64;
+          u8[o] = tints[i * 4];
+          u8[o + 1] = tints[i * 4 + 1];
+          u8[o + 2] = tints[i * 4 + 2];
+          u8[o + 3] = tints[i * 4 + 3];
+        }
+        vb = new VertexBuffer(this.app.graphicsDevice, this.autumnFormat, count, { usage: BUFFER_STATIC, data: buf });
+      } else {
+        vb = new VertexBuffer(this.app.graphicsDevice, this.instanceFormat, count, {
+          usage: BUFFER_STATIC,
+          data: new Float32Array(matrices),
+        });
+      }
       letGoOfCopy(vb);
-      const instance = new MeshInstance(this.pyramid(kind).mesh, this.treeMaterial!);
+      const instance = new MeshInstance(this.pyramid(kind).mesh, oak ? this.autumnTreeMaterial! : this.treeMaterial!);
       instance.setInstancing(vb, true);
       instances.push(instance);
       b.buffers.push(vb);

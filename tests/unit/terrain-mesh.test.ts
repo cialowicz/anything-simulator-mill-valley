@@ -1,0 +1,56 @@
+// Dry autumn ground and minimap season switching (specs/52-autumn.md#the-dry-ground).
+import { describe, expect, it } from 'vitest';
+import { Cover, Terrain } from '../../src/world/map';
+import { groundColor, terrainChunk } from '../../src/world/terrain-mesh';
+
+const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
+/** Green excess over red: lower means drier / straw-colored. */
+const greenness = (c: number) => {
+  const [r, g] = rgb(c);
+  return g - r;
+};
+
+function flatTerrain(cover: number, height = 40) {
+  const cols = 12,
+    rows = 12;
+  const heights = new Float32Array(cols * rows).fill(height);
+  const covers = new Uint8Array(cols * rows).fill(cover);
+  return new Terrain(0, 0, cols, rows, 5, heights, covers);
+}
+
+describe('autumn dry ground (specs/52-autumn.md)', () => {
+  it('keeps summer and winter ground colors identical to the default', () => {
+    for (const cover of [Cover.wild, Cover.grass, Cover.park, Cover.developed, Cover.scrub, Cover.wood, Cover.wetland, Cover.sand, Cover.rock, Cover.water]) {
+      const t = flatTerrain(cover);
+      expect(groundColor(t, 5, 5, 'summer')).toBe(groundColor(t, 5, 5));
+      expect(groundColor(t, 5, 5, 'winter')).toBe(groundColor(t, 5, 5));
+    }
+  });
+
+  it('dries wild hills, lawns, parks, developed yards and scrub in autumn', () => {
+    for (const cover of [Cover.wild, Cover.grass, Cover.park, Cover.developed, Cover.scrub]) {
+      const t = flatTerrain(cover);
+      const summer = groundColor(t, 5, 5, 'summer');
+      const autumn = groundColor(t, 5, 5, 'autumn');
+      expect(autumn, `cover ${cover}`).not.toBe(summer);
+      expect(greenness(autumn), `cover ${cover} should be less green in autumn`).toBeLessThan(greenness(summer));
+    }
+  });
+
+  it('leaves forest floor, marsh, sand, rock and water unchanged in autumn', () => {
+    for (const cover of [Cover.wood, Cover.wetland, Cover.sand, Cover.rock, Cover.water]) {
+      const t = flatTerrain(cover);
+      expect(groundColor(t, 5, 5, 'autumn'), `cover ${cover}`).toBe(groundColor(t, 5, 5, 'summer'));
+    }
+  });
+
+  it('builds autumn chunk vertex colors matching groundColor without changing geometry', () => {
+    const t = flatTerrain(Cover.grass);
+    const s = terrainChunk(t, 0, 0, 1, 'summer');
+    const a = terrainChunk(t, 0, 0, 1, 'autumn');
+    expect(a.positions).toEqual(s.positions);
+    expect(a.normals).toEqual(s.normals);
+    expect(a.indices).toEqual(s.indices);
+    expect(a.colors).not.toEqual(s.colors);
+  });
+});

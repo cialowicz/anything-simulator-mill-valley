@@ -3,6 +3,7 @@
 // A single 4 m picture of the whole map is too big for an iPad's canvas limit.
 import { Kind, type MillValley, type Terrain } from '../world/map';
 import { groundColor } from '../world/terrain-mesh';
+import type { Season } from '../net/town-clock';
 
 /** The minimap's detail; markers and routes are drawn in these pixels. */
 export const MAP_METERS_PER_PIXEL = 4;
@@ -78,6 +79,9 @@ export class TileCache<T> {
     this.kept.set(key, value);
     return value;
   }
+  clear() {
+    this.kept.clear();
+  }
 }
 
 /** Wide enough for half the widest line (the runway's 7 px) and a tile's border, and a little more. */
@@ -123,8 +127,8 @@ const styles: [Kind[], string, number, number[]][] = [
 ];
 
 /** A grid point's color on the map: water blue, or the ground's own color, a little darker. */
-function mapColor(t: Terrain, c: number, r: number) {
-  const color = t.height(r * t.cols + c) < 0 ? 0x3f7a99 : groundColor(t, c, r);
+function mapColor(t: Terrain, c: number, r: number, season: Season) {
+  const color = t.height(r * t.cols + c) < 0 ? 0x3f7a99 : groundColor(t, c, r, season);
   return [((color >> 16) & 255) * 0.85, ((color >> 8) & 255) * 0.85, (color & 255) * 0.85] as const;
 }
 
@@ -141,7 +145,7 @@ const canvas = (width: number, height: number) => {
  */
 export class MapPictures {
   readonly size: Size;
-  readonly overview: HTMLCanvasElement;
+  overview: HTMLCanvasElement;
   readonly px: (x: number) => number;
   readonly pz: (z: number) => number;
   private readonly tiles = new TileCache<HTMLCanvasElement>(KEPT_TILES);
@@ -149,13 +153,25 @@ export class MapPictures {
   /** Terrain colors for one tile, before they're scaled onto it. */
   private scratch: HTMLCanvasElement | null = null;
   private madeThisFrame = 0;
+  private season: Season = 'summer';
 
-  constructor(private readonly world: MillValley) {
+  constructor(private readonly world: MillValley, season: Season = 'summer') {
+    this.season = season;
     const t = world.terrain;
     this.size = mapSize(t);
     this.px = (x: number) => (x - t.minX) / MAP_METERS_PER_PIXEL;
     this.pz = (z: number) => (z - t.minZ) / MAP_METERS_PER_PIXEL;
     this.roads = roadTiles(world.edges, this.px, this.pz, this.size);
+    this.overview = this.drawOverview();
+  }
+
+  /** Switches season colors on the minimap and big map, clearing cached tiles when ground colors change. */
+  setSeason(season: Season) {
+    const beforeAutumn = this.season === 'autumn';
+    const nextAutumn = season === 'autumn';
+    this.season = season;
+    if (beforeAutumn === nextAutumn) return;
+    this.tiles.clear();
     this.overview = this.drawOverview();
   }
 
@@ -215,7 +231,7 @@ export class MapPictures {
       const r = Math.min(t.rows - 1, Math.round((y + 0.5) * step));
       for (let x = 0; x < width; x++) {
         const c = Math.min(t.cols - 1, Math.round((x + 0.5) * step));
-        const [red, green, blue] = mapColor(t, c, r);
+        const [red, green, blue] = mapColor(t, c, r, this.season);
         const o = (y * width + x) * 4;
         image.data[o] = red;
         image.data[o + 1] = green;
@@ -255,7 +271,7 @@ export class MapPictures {
       const image = sg.createImageData(w, h);
       for (let r = r0; r <= r1; r++)
         for (let c = c0; c <= c1; c++) {
-          const [red, green, blue] = mapColor(t, c, r);
+          const [red, green, blue] = mapColor(t, c, r, this.season);
           const o = ((r - r0) * w + (c - c0)) * 4;
           image.data[o] = red;
           image.data[o + 1] = green;
