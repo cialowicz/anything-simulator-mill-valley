@@ -444,6 +444,76 @@ describe('NPC cars', () => {
     expect(car.siren).toBe(false);
   });
 
+  describe('as busy as its roads', () => {
+    /** A 9 × 9 street grid 100 m apart round the origin, and a lone street 1.6 km long 5 km east. */
+    function town(): RoadNetwork {
+      const { nodes, edges } = grid(9, 100);
+      const a = nodes.length;
+      nodes.push({ x: 5000, z: 0 }, { x: 5000, z: -1600 });
+      edges.push(buildEdge(edges.length, a, a + 1, [nodes[a], nodes[a + 1]], Kind.Residential, 7));
+      return { nodes, edges };
+    }
+    const lone = { x: 5000, z: -800 };
+    function busy() {
+      const game = testGame({}, []);
+      game.resume();
+      // Full at 10 km to drive and 5 to walk: 3 cars and 6 people a km.
+      const t = new Traffic(town(), game.world, { cars: 30, people: 30, seed: 7, fullAt: { cars: 10, people: 5 } });
+      game.npcs = t;
+      return { game, t };
+    }
+
+    it('has its full numbers where there are roads to spare, and only as many as a lone road calls for', () => {
+      const { game, t } = busy();
+      t.spawnAll(game.active, 25, 700);
+      expect(t.cars.length).toBe(30);
+      expect(t.people.length).toBe(30);
+      // 1.6 km of road within 800 m: 5 cars; 680 m within 340 m: 4 people.
+      game.place({ ...lone, yaw: 0 });
+      t.spawnAll(lone, 25, 700);
+      expect(t.cars.length).toBeGreaterThanOrEqual(4);
+      expect(t.cars.length).toBeLessThanOrEqual(5);
+      expect(t.people.length).toBeGreaterThanOrEqual(3);
+      expect(t.people.length).toBeLessThanOrEqual(5);
+    });
+
+    it('lets those left behind go while there are more than the roads call for, and fills up again back in town', () => {
+      const { game, t } = busy();
+      t.spawnAll(game.active, 25, 700);
+      // Gone without a fast trip's filling in: the town catches up as you go.
+      game.place({ ...lone, yaw: 0 });
+      hold(game, [], 3);
+      const near = (list: { x: number; z: number }[], r: number) => list.filter((a) => Math.hypot(a.x - lone.x, a.z - lone.z) <= r).length;
+      expect(t.cars.length).toBeLessThanOrEqual(5);
+      expect(t.people.length).toBeLessThanOrEqual(5);
+      expect(near(t.cars, t.despawn.cars)).toBe(t.cars.length);
+      // And back in town, it fills up again, a car and a person a step.
+      game.place({ x: 0, z: 0, yaw: 0 });
+      hold(game, [], 3);
+      expect(t.cars.length).toBe(30);
+      expect(t.people.length).toBe(30);
+    });
+
+    it('starts people on any meter of path as likely as any other, not any piece', () => {
+      // One footway 300 m long, and thirty 10 m long between them as long again.
+      const nodes: Point[] = [];
+      const edges: Edge[] = [];
+      const add = (a: Point, b: Point) => {
+        nodes.push(a, b);
+        edges.push(buildEdge(edges.length, nodes.length - 2, nodes.length - 1, [a, b], Kind.Footway, 2));
+      };
+      add({ x: -150, z: -100 }, { x: 150, z: -100 });
+      for (let i = 0; i < 30; i++) add({ x: -150 + i * 10, z: 100 }, { x: -145 + i * 10, z: 108.66 });
+      const game = testGame({}, []);
+      game.resume();
+      const t = new Traffic({ nodes, edges }, game.world, { cars: 0, people: 200, seed: 3 });
+      t.spawnAll(game.active, 0, 300);
+      const onLong = t.people.filter((p) => p.edge === edges[0]).length / t.people.length;
+      expect(onLong).toBeGreaterThan(0.35);
+      expect(onLong).toBeLessThan(0.65);
+    });
+  });
+
   it('trims to a smaller car count, farthest first, and clears and refills', () => {
     const { game, t } = traffic(grid(9, 400), 40, 20);
     t.spawnAll(game.active, 0, 800);

@@ -2,10 +2,10 @@
 // its own on the island in Phoenix Inlet, apart from the park's, and two off-roaders.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
+import { Kind, parseMap, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { Dinosaurs, isDinoRef, type Dino } from '../../src/gameplay/dinosaurs';
-import { baldHill, baldHillCars, baldHillDinos, baldHillHerd } from '../../src/gameplay/bald-hill';
+import { baldHill, baldHillCars, baldHillDinos, baldHillHerd, baldHillSummit, onBaldHill } from '../../src/gameplay/bald-hill';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { phoenixLanding } from '../../src/gameplay/marinas';
 import { specs } from '../../src/gameplay/vehicles';
@@ -201,6 +201,32 @@ describe("Bald Hill's wild dinosaurs", () => {
     expect(world.buildings.some((b) => b.ring.some((p) => dist(p, north) < 120))).toBe(true);
     // Bald Hill is no fast-travel place.
     expect(layout.places.some((p) => dist(p.place, baldHill) < baldHill.radius && island(p.place.x, p.place.z))).toBe(false);
+  });
+});
+
+describe('Bald Hill, nobody about', () => {
+  it('is the island and only the island: its trails, not the mainland across the water', () => {
+    expect(onBaldHill(baldHillSummit.x, baldHillSummit.z)).toBe(true);
+    for (const d of baldHillHerd.wild!.haunts) expect(onBaldHill(d.x, d.z)).toBe(true);
+    expect(onBaldHill(phoenixLanding.x, phoenixLanding.z)).toBe(false);
+    for (const e of world.edges.filter((e) => e.kind <= Kind.Service)) expect(e.points.some((p) => onBaldHill(p.x, p.z)), e.name).toBe(false);
+  });
+
+  it('has no town traffic or townspeople, even with someone standing on it', () => {
+    const town = townSystems(world, { cars: 50, people: 80, benches: [], night: () => false });
+    // With its trails off limits the island has no roads to call for anyone at all; so that's
+    // not all that keeps them off, the whole town is brought in round it.
+    Object.assign(town.traffic.options, { fullAt: undefined });
+    town.traffic.spawnAll({ x: baldHillSummit.x, z: baldHillSummit.z, yaw: 0, speed: 0 } as never, 25, 1500);
+    expect(town.traffic.people.length + town.traffic.cars.length).toBeGreaterThan(0);
+    expect([...town.traffic.cars, ...town.traffic.people].filter((c) => onBaldHill(c.x, c.z))).toEqual([]);
+    // Nor do any walk or drive onto it.
+    const here = townWith([someone('me', baldHillSummit.x, baldHillSummit.z).player]);
+    for (let i = 0; i < 600; i++) {
+      here.time += 0.1;
+      town.traffic.step(0.1, here);
+    }
+    expect([...town.traffic.cars, ...town.traffic.people].filter((c) => onBaldHill(c.x, c.z))).toEqual([]);
   });
 });
 
