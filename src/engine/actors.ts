@@ -667,7 +667,11 @@ export class PlayerVehicleActor {
       // so the bike doesn't rock as its nose lines back up with the road after a turn.
       const target = leanAngle(p.speed, p instanceof Car ? p.pathRate : b.angular.y);
       this.lean += (target - this.lean) * (1 - Math.exp(-dt * 6));
-      this.rig.root.setRotation(new Quat().mul2(q, new Quat().setFromEulerAngles(0, 0, (this.lean * 180) / Math.PI)));
+      const tr = p instanceof Car && p.tricks ? p.tricks.pose() : undefined;
+      const deg = 180 / Math.PI;
+      this.rig.root.setRotation(
+        new Quat().mul2(q, new Quat().setFromEulerAngles((tr?.[1] ?? 0) * deg, (tr?.[2] ?? 0) * deg, (this.lean + (tr?.[0] ?? 0)) * deg)),
+      );
       // Two drawn wheels from the physics' front and rear pairs, in the leaned frame.
       [0, 2].forEach((first, i) => {
         const holder = this.rig.wheels[i];

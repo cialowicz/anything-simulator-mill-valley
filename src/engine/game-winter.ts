@@ -602,10 +602,11 @@ export function installWinter(setting: WinterSetting) {
       // Packed snow down each run, to its foot through the town's dusting.
       packSnow(world.terrain, skiRuns.map((r) => r.points), skiRunRules.piste.width / 2, skiRunRules.piste.share);
     }
-    // The woods thinned down the runs in winter, so you can see ahead; they grow back in summer.
+    // The woods thinned down the runs in winter; in autumn game-autumn.ts owns the glades.
     if (winter !== gladesCut && skiRuns) {
       gladesCut = winter;
-      forest.setGlades(winter ? skiRuns.map((r) => r.points) : null);
+      if (winter) forest.setGlades(skiRuns.map((r) => r.points));
+      else if (clock.season === 'summer') forest.setGlades(null);
     }
     skiActors.update(dt, clock.season, skiRuns, birchAt, camera.getPosition());
     if (skiTry && !game.paused) {

@@ -187,6 +187,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
     ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
     ...(physics instanceof Boat && physics.spec.sail ? { sl: [Math.round(physics.boom * 100) / 100, physics.luffing ? 1 : 0] as [number, 0 | 1] } : {}),
+    ...(physics instanceof Car && physics.tricks?.pose() ? { tr: physics.tricks.pose()!.map((v) => Math.round(v * 100) / 100) as [number, number, number] } : {}),
     // Its damage, for others to see it smoke, burn and crumple.
     ...(e.condition < 100 ? { cd: Math.max(0, Math.round(e.condition)) } : {}),
     ...(e.burning !== undefined ? { fi: 1 as const } : {}),

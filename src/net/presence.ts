@@ -157,6 +157,8 @@ export interface RidePose {
   ga?: [number, number];
   /** A sailboat's boom, radians out to the right, and 1 while its sails luff (specs/40-watercraft.md). */
   sl?: [number, 0 | 1];
+  /** Mountain bike airborne trick pose offsets: roll, pitch, whip/spin in radians (specs/52-autumn.md). */
+  tr?: [number, number, number];
   /** Damage (specs/14-car-damage.md): its condition 0–100 when under 100, on fire, burnt out, and how many dents it has. */
   cd?: number;
   fi?: 1;
@@ -358,6 +360,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
       ...gunAim(o.ga),
       ...(o.sl !== undefined ? { sl: [o.sl[0], o.sl[1]] as [number, 0 | 1] } : {}),
+      ...(Array.isArray(o.tr) && o.tr.length === 3 && within(o.tr[0], -7, 7) && within(o.tr[1], -7, 7) && within(o.tr[2], -7, 7)
+        ? { tr: [o.tr[0], o.tr[1], o.tr[2]] as [number, number, number] }
+        : {}),
       ...(within(o.cd, 0, 100) ? { cd: o.cd as number } : {}),
       ...(o.fi === 1 ? { fi: 1 as const } : {}),
       ...(o.bt === 1 ? { bt: 1 as const } : {}),

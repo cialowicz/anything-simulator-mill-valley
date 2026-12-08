@@ -108,6 +108,8 @@ interface Sources {
   santa?: Pick<SantaQuest, 'progress' | 'places' | 'home' | 'away'>;
   /** Birch's ski runs (specs/48-seasons.md#skiing): where he stands, and your bests. */
   ski?: { birch: Point; bests: Record<string, number> };
+  /** Birch's autumn downhill mountain bike runs (specs/52-autumn.md#downhill-mountain-biking). */
+  mtb?: { birch: Point; bests: Record<string, number> };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
@@ -131,7 +133,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, plow }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, plow }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -484,7 +486,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     });
   }
 
-  // Birch's ski runs, from Gardner Lookout.
+  // Birch's ski runs, from Gardner Lookout (winter only).
   if (ski) {
     const b = ski.birch;
     gearRows.push({
@@ -497,6 +499,23 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => facing({ x: b.x + 2, z: b.z }, b),
       ...winterRow,
+    });
+  }
+
+  // Birch's downhill mountain bike runs, from Gardner Lookout (autumn only).
+  const autumnRow = { season: 'autumn' as const, shown: () => activities.season === 'autumn' };
+  if (mtb) {
+    const b = mtb.birch;
+    gearRows.push({
+      id: 'mtb',
+      name: 'Downhill mountain biking · Birch',
+      status: () => {
+        const golds = Object.values(mtb.bests).filter((s) => s >= 90).length;
+        return Object.keys(mtb.bests).length ? `${golds} of 4 gold` : 'Not ridden';
+      },
+      button: go,
+      go: () => facing({ x: b.x + 2, z: b.z }, b),
+      ...autumnRow,
     });
   }
 

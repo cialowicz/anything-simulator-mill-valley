@@ -776,7 +776,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wanted.objective() ??
     // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
     winter.santaObjective() ??
-    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   hud.objective = goal;
@@ -842,7 +842,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let spilled = 1;
   // Winter (specs/48-seasons.md): installed once the sound, the lobby and the controls are up.
   const winter = installWinter({ app, world, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys, client: () => lobby.client });
-  const autumn = installAutumn({ app, world, game, forest, traffic, settings, weather, clock, audio, camera, ticks, client: () => lobby.client });
+  const autumn = installAutumn({ app, world, game, forest, traffic, storage, settings, weather, clock, audio, camera, ticks, client: () => lobby.client });
   const { santa } = winter;
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
@@ -852,7 +852,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, horses, rememberCar, running, endRunning, client: () => lobby.client });
+  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.

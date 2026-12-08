@@ -6,6 +6,7 @@ import { V3 } from '../physics/math';
 import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
 import { traceRuns } from '../gameplay/skiing';
+import { traceMtbRuns } from '../gameplay/mtb';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { crowdOpen } from '../gameplay/festive';
@@ -90,9 +91,10 @@ export class TownHost {
   /** The town clock's season, for when night falls. */
   season: Season = 'summer';
   private readonly forest: Forest;
-  /** The ski runs, traced the first time winter comes, and whether their glades are cut (as each device does: specs/48-seasons.md#skiing). */
+  /** The ski and autumn MTB runs, traced once per season, and which glades are cut. */
   private skiRuns: { x: number; z: number }[][] | null = null;
-  private gladesCut = false;
+  private mtbRuns: { x: number; z: number }[][] | null = null;
+  private gladesMode: 'none' | 'winter' | 'autumn' = 'none';
   /** Server time of the last step. */
   private now = 0;
   /**
@@ -286,12 +288,21 @@ export class TownHost {
     const town = this.town(now);
     if (!town.players.length) return;
     this.time += dt;
-    // The woods thinned down the ski runs in winter, so people and cars meet the trees each device draws.
-    const winter = this.season === 'winter';
-    if (winter !== this.gladesCut) {
-      this.gladesCut = winter;
-      if (winter) this.skiRuns ??= traceRuns(this.world, (x, z, r) => this.forest.clutter(x, z, r)).map((r) => r.points);
-      this.forest.setGlades(winter ? this.skiRuns : null);
+    // The woods thinned down the runs in winter (ski) and autumn (downhill MTB), so client and server agree.
+    const gladeMode = this.season === 'winter' ? 'winter' : this.season === 'autumn' ? 'autumn' : 'none';
+    if (gladeMode !== this.gladesMode) {
+      this.gladesMode = gladeMode;
+      if (gladeMode === 'winter') {
+        this.skiRuns ??= traceRuns(this.world, (x, z, r) => this.forest.clutter(x, z, r)).map((r) => r.points);
+        this.forest.setGlades(this.skiRuns);
+      } else if (gladeMode === 'autumn') {
+        this.mtbRuns ??= traceMtbRuns(this.world, (x, z, r) => this.forest.clutter(x, z, r))
+          .filter((r) => r.cutGlade)
+          .map((r) => r.points);
+        this.forest.setGlades(this.mtbRuns);
+      } else {
+        this.forest.setGlades(null);
+      }
       // Nothing is drawn here.
       this.forest.changed.length = 0;
     }
