@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -15,6 +15,7 @@ type Win = { simulator: Sim; target?: number; hit?: boolean };
 test('drive into a townsperson: they go down as a rag doll, then get back up', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);

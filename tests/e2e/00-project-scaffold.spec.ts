@@ -5,7 +5,7 @@ import { extname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, keepDrawing, skipDrawing, startPlaying, until } from './controls';
+import { advanceTime, drawNow, keepDrawing, skipDrawing, startPlaying, until } from './controls';
 
 const zip = promisify(gzip);
 
@@ -128,7 +128,7 @@ type Counted = { simulator: { app: import('playcanvas').AppBase; game: import('.
 const drawn = (page: Page) => page.evaluate(() => (window as unknown as Counted).drawn);
 const gameTime = (page: Page) => page.evaluate(() => (window as unknown as Counted).simulator.game.time);
 
-test('skipDrawing steps the game without drawing it, and keepDrawing draws again', async ({ page, browserName }) => {
+test('skipDrawing steps the game without drawing it, drawNow draws once, and keepDrawing draws again', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await page.evaluate(() => {
     const w = window as unknown as Counted;
@@ -142,6 +142,10 @@ test('skipDrawing steps the game without drawing it, and keepDrawing draws again
   await advanceTime(page, 1000);
   expect(await drawn(page)).toBe(frames);
   expect(await gameTime(page)).toBeCloseTo(time + 1, 1);
+  const before = await gameTime(page);
+  await drawNow(page);
+  expect(await drawn(page)).toBe(frames + 1);
+  expect(await gameTime(page)).toBe(before);
   await keepDrawing(page);
   await advanceTime(page, 480);
   expect(await drawn(page)).toBeGreaterThan(frames + 3);

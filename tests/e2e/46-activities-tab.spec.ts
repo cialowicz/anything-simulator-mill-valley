@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying, state } from './controls';
+import { advanceTime, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -37,6 +37,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
     await expect(panel).toBeHidden();
   });
+  await skipDrawing(page);
   await advanceTime(page, 300);
 
   await openActivities();

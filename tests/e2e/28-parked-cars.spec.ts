@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying } from './controls';
+import { advanceTime, driveFor, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -11,6 +11,7 @@ type Sim = {
 test('parked cars line the streets near the start; walk up to one, get in and drive it', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 500);
   // Drawn as scenery around town.
   const drawn = await page.evaluate(() => {
@@ -54,6 +55,7 @@ test('parked cars line the streets near the start; walk up to one, get in and dr
 test('a parked car 100 m off, shot with the rifle, becomes a real vehicle and takes the damage', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 500);
   // A curb car near the start with a clear line from 100 m behind it.
   const stand = await page.evaluate(() => {

@@ -14,6 +14,7 @@ const playingAs = (page: Page) => page.evaluate(() => (window as unknown as { si
 test('play as Wolfclaw: pick him in the menu, keep him after a reload, slash someone, and go back to Human', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
   // Human is the default, on the You tab; Superhero shows the heroes.
@@ -145,6 +146,7 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Steelsuit/ }).click();
   });
+  await skipDrawing(page);
   expect(await playingAs(page)).toBe('steelsuit');
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Blasters');
@@ -196,6 +198,7 @@ test('play as Eyeblast: hold the eye beam on someone ahead, and they fall over',
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Eyeblast/ }).click();
   });
+  await skipDrawing(page);
   expect(await playingAs(page)).toBe('eyeblast');
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Eye beam');
@@ -227,6 +230,7 @@ test('play as Brooding Benevolent Billionaire: throw a wingblade at someone ahea
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).click();
   });
+  await skipDrawing(page);
   expect(await playingAs(page)).toBe('billionaire');
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Wingblades');
@@ -261,6 +265,7 @@ test('play as Mr. Hangreen: a ground pound knocks over someone beside him, and a
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Mr. Hangreen/ }).click();
   });
+  await skipDrawing(page);
   expect(await playingAs(page)).toBe('hangreen');
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Smash');

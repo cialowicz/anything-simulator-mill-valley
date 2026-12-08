@@ -48,6 +48,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
 test('fast-travel to Bolinas, at the mouth of the lagoon', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas', exact: true }).click();
@@ -269,6 +270,7 @@ test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bri
 test("the gorge bridge's railings: a car driven at one and someone walking into one both stay up on the deck", async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -343,6 +345,7 @@ test("the gorge bridge's railings: a car driven at one and someone walking into 
 test('the map is an island: swim off each coast and the panel names the water', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
   for (const [x, z, label] of [
@@ -381,6 +384,7 @@ test('the map is an island: swim off each coast and the panel names the water', 
 test('Duxbury Point Light: arrive on its pad facing the tower, walk up to it, and its lamp is lit at night', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Duxbury Point Light');

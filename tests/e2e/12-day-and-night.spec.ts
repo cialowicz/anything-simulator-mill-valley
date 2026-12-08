@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying, openSettings } from './controls';
+import { advanceTime, startPlaying, openSettings, skipDrawing } from './controls';
 // @ts-expect-error The build scripts are plain JavaScript modules.
 import { decodePng } from '../../scripts/png.mjs';
 
@@ -53,6 +53,7 @@ test('sunset holds the sun low at 7:45 pm with the lights coming on', async ({ p
 test('the town at night: streetlight pools, windows going out through the night, stars and the moon', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   type Group = { glow: { entity: { enabled: boolean }; mesh: { primitive: { count: number }[] } } };
   const at = async (hour: number) => {
     await page.evaluate((h) => {

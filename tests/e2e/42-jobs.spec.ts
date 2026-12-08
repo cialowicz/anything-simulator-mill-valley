@@ -34,6 +34,7 @@ async function parkAt(page: Page, at: { x: number; z: number }) {
 test('drive a taxi fare for Lou: pick them up at the curb and drop them off for stars', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Lou at the gas station gives the job.
   const lou = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.lou);
@@ -133,6 +134,7 @@ test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it o
 test("Sergeant Ogden's getaway: the robbers' black car speeds off on the roads, and pulls over once wrecked", async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   const ortiz = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.ortiz);
   await page.evaluate((o) => {
@@ -166,6 +168,7 @@ test("Sergeant Ogden's getaway: the robbers' black car speeds off on the roads, 
 test("Chief Ruiz's fire: the fire engine's lights and siren, and its water cannon cools the flames", async ({ page, browserName }) => {
   test.setTimeout(200_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   const ruiz = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.ruiz);
   await page.evaluate((r) => {

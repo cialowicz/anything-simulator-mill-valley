@@ -32,6 +32,7 @@ async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' | 'sw
 test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quits, and the Thermal Climb rises in a thermal', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Gardner Lookout is a fast-travel place on the East Peak, the glider waiting on its launch.
   const lookout = await page.evaluate(() => {

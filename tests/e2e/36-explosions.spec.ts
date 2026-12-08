@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, standBeforeCar, startPlaying } from './controls';
+import { advanceTime, standBeforeCar, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -13,6 +13,7 @@ type Sim = {
 test('shoot an NPC car until it burns and blows up in a fireball', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await page.keyboard.press('2');
   await advanceTime(page, 160);
   // Stand 10 m down the road from one of the nearest cars, facing it; it's one shot from stalling.
@@ -45,6 +46,7 @@ test('shoot an NPC car until it burns and blows up in a fireball', async ({ page
 test('your car catches fire, throws you out when it explodes, and Delete tows it back', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -84,6 +86,7 @@ test('your car catches fire, throws you out when it explodes, and Delete tows it
 test('a blast nearby shakes the view, a far one barely does, and it settles', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
   type Shaky = Sim & { cameraRig: { shake: { trauma: number } } };
   const blastAt = (meters: number) =>

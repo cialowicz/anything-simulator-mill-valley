@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying, skipDrawing } from './controls';
+import { advanceTime, driveFor, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -122,6 +122,7 @@ test('drive the Maluch into the Hercules (Spooky), fly it, drive out, then jump 
 test('parachute onto a downtown roof: you land on top of the building, not inside it', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   // The biggest flat roof near you, under a full canopy 8 m above its middle, gliding slowly.
   const roof = await page.evaluate(() => {
@@ -149,12 +150,14 @@ test('parachute onto a downtown roof: you land on top of the building, not insid
   expect(landed.tumble).toBe(false);
   expect(landed.y).toBeCloseTo(roof.top, 1);
   expect(landed.y).toBeGreaterThan(landed.ground + 3);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('rooftop.png') });
 });
 
 test('coming down fast sideways without a canopy tumbles and hurts you, as jumping out of a car does', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Just above the street at Lytton Square, skimming along at 15 m/s with no parachute.
   await page.evaluate(() => {

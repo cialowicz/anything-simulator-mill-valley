@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, pickGraphics, startPlaying } from './controls';
+import { advanceTime, pickGraphics, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -65,6 +65,7 @@ test("Old Mill Park's real redwoods and a playground full of equipment", async (
 test('a car driven corner-first into a tree stops at its drawn trunk', async ({ page, browserName }, info) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&hour=11');
+  await skipDrawing(page);
   // The nearest big single-trunk tree to the start with a clear, level run-up from the south.
   const setup = await page.evaluate(() => {
     const sim = (window as unknown as { simulator: Sim & { forest: import('../../src/world/trees').Forest } }).simulator;
@@ -131,6 +132,7 @@ test('a car driven corner-first into a tree stops at its drawn trunk', async ({ 
   expect(deepest).toBeLessThan(0.15);
   const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active.speed);
   expect(Math.abs(after)).toBeLessThan(7);
+  await drawNow(page);
   await info.attach(`car-against-${setup!.kind}`, { body: await page.screenshot(), contentType: 'image/png' });
 });
 

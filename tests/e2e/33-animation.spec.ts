@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -74,6 +74,7 @@ test('the hero holds the shotgun in both hands and fires from its muzzle', async
 test('the hero strides with the walk clips, and swims flat in the bay', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   // Knees, ahead of the hips (+) or behind (-), through a second of walking.
   const knees = async () =>
     page.evaluate(() => {

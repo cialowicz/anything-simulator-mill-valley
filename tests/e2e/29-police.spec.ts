@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -12,6 +12,7 @@ type Sim = {
 test('the station has officers on duty and cruisers; switch on a cruiser’s lights and siren', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Walk to the station door, between its two officers.
   const station = await page.evaluate(() => {
@@ -70,6 +71,7 @@ test('the station has officers on duty and cruisers; switch on a cruiser’s lig
 test('ask an officer along: he follows you with his pistol, rides in your cruiser, gets out with you, and goes back', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Beside the first officer at the station.
   await page.evaluate(() => {

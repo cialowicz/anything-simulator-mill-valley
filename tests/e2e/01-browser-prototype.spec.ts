@@ -78,6 +78,7 @@ test('holding the right button glances around on foot and driving, and lets go b
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
 
   for (const where of ['foot', 'car'] as const) {

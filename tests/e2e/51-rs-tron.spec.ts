@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying } from './controls';
+import { advanceTime, driveFor, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -8,6 +8,7 @@ type Sim = { game: import('../../src/gameplay/simulation').Simulation };
 test('the RS Tron waits at the trailhead: walk up, get in and take off up the fire road', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Parked within 60 m of the Old Railroad Grade trailhead.
   const parked = await page.evaluate(() => {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -29,6 +29,7 @@ async function board(page: import('@playwright/test').Page, marina: string, mode
 test('take a bowrider out from the marina: W speeds it over the water, and E at speed is a swim', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await board(page, 'Schoonmaker Point Marina', 'runabout');
   await expect(page.locator('#mode')).toHaveText('Bowrider');
@@ -57,6 +58,7 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(wake.sources).toBeGreaterThan(3);
   expect(wake.behind).toBe(true);
   expect(wake.top).toBeGreaterThan(0.05);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('bowrider.png') });
   // Over the side while it's moving: into the water, swimming.
   await page.keyboard.down('w');
@@ -71,6 +73,7 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
 test('stopped out on the water, E stands you on the bowrider’s deck, and E again takes the helm', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await board(page, 'Schoonmaker Point Marina', 'runabout');
   // Out from the dock, then let it coast down (about 8 s from full speed).
@@ -92,6 +95,7 @@ test('stopped out on the water, E stands you on the bowrider’s deck, and E aga
   expect(aboard.swimming).toBe(false);
   expect(aboard.above).toBeGreaterThan(0);
   expect(aboard.deck).toMatch(/^marina-/);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('on-deck.png') });
   await page.keyboard.press('e');
   await advanceTime(page, 300);
@@ -101,6 +105,7 @@ test('stopped out on the water, E stands you on the bowrider’s deck, and E aga
 test('the speedboat at Richardson Bay Marina: W takes it past 15 m/s in 6 s, onto the plane and bow up', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await board(page, 'Richardson Bay Marina', 'speedboat');
   await expect(page.locator('#mode')).toHaveText('Speedboat');
@@ -119,12 +124,14 @@ test('the speedboat at Richardson Bay Marina: W takes it past 15 m/s in 6 s, ont
   expect(boat.afloat).toBe(true);
   expect(boat.planing).toBeGreaterThan(0.5);
   await expect(page.locator('#details')).toContainText('On the plane');
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('speedboat.png') });
 });
 
 test('the sailboat shows its sail power and the wind, and hauls its sail in on W', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await board(page, 'Clipper Yacht Harbor', 'sloop');
   await expect(page.locator('#mode')).toHaveText('Sailboat');
@@ -133,6 +140,7 @@ test('the sailboat shows its sail power and the wind, and hauls its sail in on W
   await driveFor(page, ['w'], 1000);
   await advanceTime(page, 200);
   await expect(page.locator('#details')).toContainText(/Sail [3-6]\d%/);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('sailboat.png') });
 });
 
@@ -141,6 +149,7 @@ test('the wind dial points the way the wind blows over the bow, longer in a stor
   type Weather = { setting: string; sailing: number; squall: number; felt(): { x: number; z: number } };
   type WithWeather = { simulator: Sim & { weather: Weather } };
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await board(page, 'Clipper Yacht Harbor', 'sloop');
   await expect(page.locator('#wind-dial')).toBeVisible();
@@ -175,12 +184,14 @@ test('the wind dial points the way the wind blows over the bow, longer in a stor
   expect(clear.wind).toBeGreaterThan(5 * 0.7 - 0.1);
   const stormy = await inWeather('stormy');
   expect(stormy.length).toBeGreaterThan(clear.length);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('wind-dial.png') });
 });
 
 test('sailboats lie at anchor out in the bay: swim out to one and climb aboard', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   const anchored = await page.evaluate(() => {
     const game = (window as unknown as { simulator: Sim }).simulator.game;
@@ -196,12 +207,14 @@ test('sailboats lie at anchor out in the bay: swim out to one and climb aboard',
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('Sailboat');
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('anchored-sailboat.png') });
 });
 
 test('Phoenix Landing: its marina under Marinas and its seaplane base under Airports, each on its own dock, side by side', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   const arrive = async (name: string) => {
     await page.keyboard.press('Escape');

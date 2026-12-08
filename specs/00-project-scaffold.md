@@ -52,12 +52,13 @@ Dependabot proposes updates monthly: npm minor and patch bumps as one grouped pu
 **Helpers in `tests/e2e/controls.ts`.** Beside `startPlaying` and `advanceTime`:
 
 - **`skipDrawing(page)`**: from then on `advanceTime` steps the game without drawing it (PlayCanvas's `autoRender` off for the step), and `keepDrawing(page)` turns drawing back on. On CI's software renderer, drawing is almost all of a step's cost: 8 s of play took 33–35 s drawn and 1.4 s undrawn, with the game exactly as far on. Everything the game does runs in its update step; drawing only lays out the picture (and gives the photo album a frame to copy). Tests that look at what's drawn, its pixels, flicker, draw calls or photos, keep drawing. Each `advanceTime` turns drawing off again as it starts, since a trip's town building turns it back on when it's done. `E2E_DRAW=1` in the environment draws anyway, to tell whether a failure has to do with not drawing.
+- **`drawNow(page)`** draws the game as it is, once, without stepping it: before a screenshot in a test that skips drawing (one saved for a person to look at), or to compile the shaders of what's in view before checking for shader errors.
 - **`until(page, check, seconds)`**: steps the game until `check`, run in the page, is true, or fails once `seconds` of game time have passed. It counts game time, not time on the clock, so a slow or busy machine waits just as long in the game.
 - **`place(page, { x, z, yaw })`**: puts you on foot at a spot, as fast travel does, and fails if the game won't (in a match, in jail, or chased).
 
 | Check | Pass condition |
 | --- | --- |
-| Undrawn steps (e2e, `00-project-scaffold.spec.ts`) | Half a second drawn draws frames; after `skipDrawing`, a second of play draws none and the game is a second on; after `keepDrawing` frames are drawn again. |
+| Undrawn steps (e2e, `00-project-scaffold.spec.ts`) | Half a second drawn draws frames; after `skipDrawing`, a second of play draws none and the game is a second on, and `drawNow` draws one frame without moving the game on; after `keepDrawing` frames are drawn again. |
 | Until (e2e, `00-project-scaffold.spec.ts`) | Waiting until two seconds of play have passed returns after about two seconds of game time; waiting for something that never happens fails after the seconds given, in game time. |
 
 ## Playing on the web

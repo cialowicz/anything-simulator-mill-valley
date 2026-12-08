@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -14,6 +14,7 @@ type Sim = {
 test('downtown has stop signs, and a driver waits at a red light', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   const stops = await page.evaluate(() => {
     const { control, world } = (window as unknown as { simulator: Sim }).simulator;
     return control.approaches.filter((a) => a.kind === 'stop' && Math.hypot(world.nodes[a.node].x, world.nodes[a.node].z) < 400).length;
