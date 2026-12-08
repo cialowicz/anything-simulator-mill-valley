@@ -16,9 +16,21 @@ import { autumnTreeTint } from '../world/autumn-foliage';
 import { windDrift } from '../gameplay/graphics';
 import { LeafPiles, type LeafMover } from '../gameplay/leaf-piles';
 import { loadMtbBests, MtbFeatureField, type MtbRun, MtbTry, saveMtbBests, traceMtbRuns } from '../gameplay/mtb';
+import {
+  buildHalloweenTown,
+  HauntedHouse,
+  halloweenRules,
+  loadHalloweenBest,
+  saveHalloweenBest,
+  TrickOrTreatCrowd,
+  TrickOrTreatRound,
+  type NeighborhoodId,
+} from '../gameplay/halloween';
+import { halloweenShare } from '../gameplay/night-lights';
 import { AutumnLeavesFx } from './leaves-fx';
 import { LeafPilesRenderer } from './leaf-piles-actors';
 import { MtbRenderer } from './mtb-actors';
+import { HalloweenRenderer } from './halloween-actors';
 import { V3 } from '../physics/math';
 
 export interface AutumnSetting {
@@ -58,6 +70,60 @@ export function installAutumn(setting: AutumnSetting) {
   const mtbBests = loadMtbBests(storage);
   const mtbRenderer = new MtbRenderer(app, world);
   const birchAt = world.lookout ? { x: world.lookout.wren.x + 3, z: world.lookout.wren.z + 2 } : null;
+
+  // Phase 3: Halloween in autumn (Depot Plaza, Sycamore & Kay Park, trick-or-treaters, haunted house).
+  let halloweenTown: ReturnType<typeof buildHalloweenTown> | null = null;
+  let trickOrTreatCrowd: TrickOrTreatCrowd | null = null;
+  let halloweenRound: TrickOrTreatRound | null = null;
+  let halloweenBest = loadHalloweenBest(storage);
+  let halloweenDuskHold = false;
+  const haunted = new HauntedHouse();
+  const halloweenRenderer = new HalloweenRenderer(app, world);
+
+  const ensureHalloween = () => {
+    if (!halloweenTown) {
+      halloweenTown = buildHalloweenTown(world);
+      trickOrTreatCrowd = new TrickOrTreatCrowd(halloweenTown.byNeighborhood);
+    }
+    return halloweenTown;
+  };
+
+  /** Shifts to dusk (~18:45) if clicked during daylight so trick-or-treating & haunted house are lively. */
+  const holdHalloweenDusk = () => {
+    if (clock.hour < 18.2 || clock.hour > 22.5) {
+      clock.override = halloweenRules.duskHour;
+      halloweenDuskHold = true;
+    }
+  };
+
+  const releaseHalloweenDusk = () => {
+    if (halloweenDuskHold) {
+      clock.override = null;
+      halloweenDuskHold = false;
+    }
+  };
+
+  const startTrickOrTreat = (hood: NeighborhoodId) => {
+    ensureHalloween();
+    holdHalloweenDusk();
+    halloweenRound = new TrickOrTreatRound(hood);
+    audio.loadHalloween();
+    game.message(`Trick-or-treating in ${halloweenRules.neighborhoods[hood].name}! Press E at lit doors to collect candy.`, 5);
+  };
+
+  const visitHaunted = () => {
+    ensureHalloween();
+    holdHalloweenDusk();
+    audio.loadHalloween();
+    game.message('Haunted House at Mountain Home Inn — walk through the front porch!', 5);
+  };
+
+  // Bypass solid OSM footprint for Mountain Home Inn in autumn so its walk-through haunted house is enterable.
+  const baseSolid = world.solid.bind(world);
+  world.solid = (x, z, r, bottom, top) => {
+    if (clock.season === 'autumn' && haunted.inside(x, z)) return null;
+    return baseSolid(x, z, r, bottom, top);
+  };
 
   // Integrate built trail features (tabletops, step-downs, berms, drops, rollers) into world.ground() in autumn only.
   const baseGround = world.ground.bind(world);
@@ -104,6 +170,62 @@ export function installAutumn(setting: AutumnSetting) {
         for (const r of mtbRuns) {
           if (Math.hypot(w.x - r.rack.x, w.z - r.rack.z) <= 4.5) {
             return { label: `Ride ${r.name}`, run: () => startMtbRun(r) };
+          }
+        }
+      }
+      // Halloween door knocking, haunted house candy bowl & pop-out giant skeleton.
+      if (halloweenTown) {
+        if (Math.hypot(w.x - haunted.candyBowl.x, w.z - haunted.candyBowl.z) <= 2.8 && !haunted.bowlClaimed) {
+          return {
+            label: 'Grab candy jackpot bowl',
+            run: () => {
+              if (haunted.claimBowl()) {
+                audio.halloweenCue('trickOrTreat');
+                halloweenBest = Math.max(halloweenBest, 35);
+                saveHalloweenBest(storage, halloweenBest);
+                game.message('Haunted house jackpot! +35 candy!', 4);
+              }
+            },
+          };
+        }
+        if (haunted.skeleton.popped && !haunted.skeleton.knocked && Math.hypot(w.x - haunted.skeleton.x, w.z - haunted.skeleton.z) <= 3.5) {
+          return {
+            label: 'Knock over giant skeleton',
+            run: () => {
+              if (haunted.knockSkeleton()) {
+                audio.halloweenCue('smash');
+                setting.client()?.townEvent({ k: 'use', on: 'haunted', id: 99 });
+                game.message('Timber! Giant skeleton knocked over!', 3);
+              }
+            },
+          };
+        }
+        if (halloweenShare(clock.hour, clock.season) > 0.1) {
+          for (const h of halloweenTown.houses) {
+            if (h.smashed || Math.hypot(w.x - h.door.x, w.z - h.door.z) > 3.2) continue;
+            if (halloweenRound?.visited.has(h.id)) continue;
+            return {
+              label: 'Trick or treat!',
+              run: () => {
+                audio.loadHalloween();
+                audio.halloweenCue(h.id % 2 === 0 ? 'doorbell' : 'knock', { x: h.door.x, y: h.door.y + 1.2, z: h.door.z });
+                audio.halloweenCue('houseDoorOpen', { x: h.door.x, y: h.door.y + 1.2, z: h.door.z });
+                audio.halloweenCue('trickOrTreat');
+                if (!halloweenRound && h.neighborhood) halloweenRound = new TrickOrTreatRound(h.neighborhood);
+                if (halloweenRound) {
+                  const res = halloweenRound.visit(h, Boolean(game.hero));
+                  if (res) {
+                    game.message(res.note, 3);
+                    if (halloweenRound.candy > halloweenBest) {
+                      halloweenBest = halloweenRound.candy;
+                      saveHalloweenBest(storage, halloweenBest);
+                    }
+                  }
+                } else {
+                  game.message('Trick or treat! +5 candy!', 2.5);
+                }
+              },
+            };
           }
         }
       }
@@ -235,9 +357,30 @@ export function installAutumn(setting: AutumnSetting) {
         });
       }
       piles.step(game.time, movers);
-      // Shots and blasts burst leaf piles too (inspected before weapons.fireworks() clears them).
-      for (const s of game.shots) piles.hit(s.to.x, s.to.z, 1.5, game.time, true);
-      for (const b of game.blasts) piles.hit(b.at.x, b.at.z, b.big ? 16 : 8, game.time, true);
+      // Shots and blasts burst leaf piles and smash Halloween props (inspected before weapons.fireworks() clears them).
+      for (const s of game.shots) {
+        piles.hit(s.to.x, s.to.z, 1.5, game.time, true);
+        if (halloweenTown) {
+          for (const h of halloweenTown.houses) {
+            if (!h.smashed && (Math.hypot(s.to.x - h.door.x, s.to.z - h.door.z) < 2.2 || Math.hypot(s.to.x - h.yard.x, s.to.z - h.yard.z) < 2.2)) {
+              h.smashed = true;
+              audio.halloweenCue('smash', { x: s.to.x, y: s.to.y, z: s.to.z });
+              setting.client()?.townEvent({ k: 'use', on: 'halloween', id: h.id });
+            }
+          }
+        }
+      }
+      for (const b of game.blasts) {
+        piles.hit(b.at.x, b.at.z, b.big ? 16 : 8, game.time, true);
+        if (halloweenTown) {
+          for (const h of halloweenTown.houses) {
+            if (!h.smashed && Math.hypot(b.at.x - h.door.x, b.at.z - h.door.z) < (b.big ? 18 : 10)) {
+              h.smashed = true;
+              setting.client()?.townEvent({ k: 'use', on: 'halloween', id: h.id });
+            }
+          }
+        }
+      }
       for (const b of piles.takeBursts()) {
         pilesRenderer.spawnBurst(b);
         audio.leafPile({ x: b.x, y: b.y + 0.5, z: b.z });
@@ -258,6 +401,63 @@ export function installAutumn(setting: AutumnSetting) {
       else if (clock.season === 'summer') forest.setGlades(null);
     }
     mtbRenderer.update(autumn, mtbRuns, birchAt, mtbTry);
+
+    // Phase 3: Halloween crowds, trick-or-treat round, dusk hold, and Mountain Home Inn haunted house.
+    if (autumn) {
+      const hTown = ensureHalloween();
+      const duskLit = halloweenShare(clock.hour, clock.season) > 0.05;
+      const focus = { x: eye.x, z: eye.z };
+      if (!game.paused && trickOrTreatCrowd) {
+        trickOrTreatCrowd.step(dt, clock.season, clock.hour, focus, settings.quality, world);
+        if (trickOrTreatCrowd.actors.length > 0) audio.loadHalloween();
+        for (const a of trickOrTreatCrowd.actors) {
+          if (a.justKnocked && Math.hypot(a.x - eye.x, a.z - eye.z) <= 25) {
+            audio.halloweenCue(a.id % 2 === 0 ? 'doorbell' : 'knock', { x: a.x, y: a.y + 1, z: a.z });
+            if (a.id % 3 === 0) audio.halloweenCue('kidsLaugh', { x: a.x, y: a.y + 1, z: a.z });
+          }
+        }
+      }
+      if (!game.paused && game.mode === 'foot') {
+        const w = game.walker;
+        // Haunted house scare triggers.
+        if (Math.hypot(w.x - haunted.center.x, w.z - haunted.center.z) < 40) {
+          audio.loadHalloween();
+          const fired = haunted.step(game.time, w.x, w.z);
+          for (const trig of fired) {
+            audio.halloweenCue(trig.cue, { x: trig.x, y: w.y + 1.5, z: trig.z });
+            setting.client()?.townEvent({ k: 'use', on: 'haunted', id: trig.id });
+          }
+        } else if (halloweenDuskHold && !halloweenRound && Math.hypot(w.x - haunted.center.x, w.z - haunted.center.z) > 120) {
+          releaseHalloweenDusk();
+        }
+        // Sugar rush sprint speed boost during trick-or-treat rounds.
+        if (halloweenRound && halloweenRound.speedBoost > 1 && w.speed > 4) {
+          const extra = (halloweenRound.speedBoost - 1) * w.speed * dt;
+          w.x -= Math.sin(w.yaw) * extra;
+          w.z -= Math.cos(w.yaw) * extra;
+        }
+      }
+      if (halloweenRound && !game.paused) {
+        if (halloweenRound.step(dt)) {
+          const medal = halloweenRound.medal ? ` · ${halloweenRound.medal} medal!` : '';
+          if (halloweenRound.candy > halloweenBest) {
+            halloweenBest = halloweenRound.candy;
+            saveHalloweenBest(storage, halloweenBest);
+          }
+          game.message(`Trick-or-treating finished! ${halloweenRound.candy} candy (${halloweenRound.visited.size} houses)${medal}`, 6);
+          halloweenRound = null;
+          releaseHalloweenDusk();
+        }
+      }
+      const windSway = Math.min(1, weather.wind / 16 + weather.diabloGust * 0.7);
+      halloweenRenderer.update(dt, game.time, true, duskLit, windSway, focus, hTown.houses, trickOrTreatCrowd?.actors ?? [], haunted);
+    } else {
+      if (halloweenRound) {
+        halloweenRound = null;
+        releaseHalloweenDusk();
+      }
+      halloweenRenderer.update(dt, game.time, false, false, 0, { x: eye.x, z: eye.z }, [], [], haunted);
+    }
 
     // Track MTB tricks, shredded-leaf rear-tire spray on skids/hard turns, and active timed run.
     const bike = game.car && game.car.spec.style === 'mountainBike' ? game.car : null;
@@ -317,6 +517,16 @@ export function installAutumn(setting: AutumnSetting) {
     };
   };
 
+  const halloweenObjective = () => {
+    if (!halloweenRound || halloweenRound.finished) return null;
+    const hood = halloweenRules.neighborhoods[halloweenRound.neighborhood];
+    const rush = halloweenRound.sugarRushLeft > 0 ? ' · SUGAR RUSH!' : '';
+    return {
+      text: `Trick-or-treating (${hood.name}) · ${halloweenRound.candy} candy · ${Math.ceil(halloweenRound.remaining)} s${rush}`,
+      target: { x: hood.center.x, z: hood.center.z, label: hood.name },
+    };
+  };
+
   return {
     frameAutumn,
     hitPiles,
@@ -328,5 +538,9 @@ export function installAutumn(setting: AutumnSetting) {
     endMtb: () => {
       mtbTry = null;
     },
+    halloweenBest: () => halloweenBest,
+    startTrickOrTreat,
+    visitHaunted,
+    halloweenObjective,
   };
 }

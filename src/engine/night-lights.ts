@@ -2,13 +2,13 @@
 // chunk's are sorted by bedtime, so the lit ones are drawn as one run of a glowing mesh and the
 // rest as one run of a plain copy. Switching costs nothing but two draw ranges.
 import { type AppBase, Entity, type Material, type Mesh, MeshInstance } from 'playcanvas';
-import { holidayShare, litRanges, porchShare, windowShares } from '../gameplay/night-lights';
+import { halloweenShare, holidayShare, litRanges, porchShare, windowShares } from '../gameplay/night-lights';
 import type { Season } from '../gameplay/seasons';
 import type { LitWindows } from '../world/lit-windows';
 import type { MeshData } from '../world/lowpoly';
 import { letGoOfCopy, toMesh } from './meshes';
 
-type Kind = 'window' | 'porch' | 'holiday';
+type Kind = 'window' | 'porch' | 'holiday' | 'halloween';
 
 interface Group {
   kind: Kind;
@@ -19,7 +19,12 @@ interface Group {
 }
 
 const sharesFor = (kind: Kind, hour: number, season: Season) =>
-  kind === 'window' ? windowShares(hour, season) : { evening: kind === 'holiday' ? holidayShare(hour, season) : porchShare(hour, season), morning: 0 };
+  kind === 'window'
+    ? windowShares(hour, season)
+    : {
+        evening: kind === 'holiday' ? holidayShare(hour, season) : kind === 'halloween' ? halloweenShare(hour, season) : porchShare(hour, season),
+        morning: 0,
+      };
 
 export class SwitchedLights {
   private readonly groups = new Set<Group>();
@@ -70,7 +75,7 @@ export class SwitchedLights {
   update(hour: number, season: Season = 'summer') {
     const w = windowShares(hour, season),
       p = porchShare(hour, season);
-    const stamp = `${w.evening.toFixed(3)}|${w.morning.toFixed(3)}|${p.toFixed(3)}|${holidayShare(hour, season).toFixed(3)}`;
+    const stamp = `${w.evening.toFixed(3)}|${w.morning.toFixed(3)}|${p.toFixed(3)}|${holidayShare(hour, season).toFixed(3)}|${halloweenShare(hour, season).toFixed(3)}`;
     this.hour = hour;
     this.season = season;
     if (stamp === this.stamp) return;

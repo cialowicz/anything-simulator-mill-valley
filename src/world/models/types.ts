@@ -200,6 +200,10 @@ export interface PersonLook {
   /** Night vision goggles; `nvgDown` while they're over the eyes (set as you play, not saved). */
   nvg?: 'none' | 'goggles';
   nvgDown?: boolean;
+  /** Halloween costume layered over clothes (specs/52-autumn.md#costumes). */
+  costume?: 'none' | 'ghost' | 'pumpkin' | 'skeleton' | 'witch' | 'cat' | 'vampire' | 'superhero';
+  /** Trick-or-treat candy bag carried in hand (specs/52-autumn.md#costumes). */
+  candyBag?: 'none' | 'bucket' | 'pillowcase' | 'paper';
   /** Older: gray or white hair and a slight stoop. */
   senior?: boolean;
   /** A uniform's extras: a police officer's gold badge and belt. */

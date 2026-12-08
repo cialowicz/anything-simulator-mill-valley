@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { armyKinds, bags, beards, bootKinds, bottoms, camos, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 import { quietFocus } from './quiet-focus';
 
 export type CreatorSection = 'all' | 'hair' | 'clothes';
@@ -75,6 +75,8 @@ const rows: Row[] = [
   { group: 'clothes', label: 'Belt', key: 'belt', options: armyKinds, names: { army: 'Army belt' } },
   { group: 'clothes', label: 'Helmet', key: 'helmet', options: armyKinds, names: { army: 'Army helmet' } },
   { group: 'clothes', label: 'Night vision', key: 'nvg', options: nvgKinds },
+  { group: 'clothes', label: 'Costume', key: 'costume', options: costumes, names: { none: 'None', ghost: 'Ghost', pumpkin: 'Pumpkin', skeleton: 'Skeleton', witch: 'Witch', cat: 'Black cat', vampire: 'Vampire', superhero: 'Superhero' } },
+  { group: 'clothes', label: 'Candy bag', key: 'candyBag', options: candyBags, names: { none: 'None', bucket: 'Pumpkin bucket', pillowcase: 'Pillowcase', paper: 'Paper bag' } },
 ];
 
 export class Creator {

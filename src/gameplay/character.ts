@@ -3,6 +3,8 @@
 import { heroLook, type PersonLook } from '../world/models';
 import { isHero } from './heroes';
 import { saveKeys } from './saves';
+import { candyBags, costumes } from './halloween';
+export { candyBags, costumes };
 
 export const hairStyles = ['short', 'long', 'buzz', 'curly', 'ponytail', 'mohawk', 'bald', 'cap', 'beanie', 'sunhat'] as const satisfies readonly PersonLook['hairStyle'][];
 export const tops = ['tee', 'long', 'tank', 'hoodie', 'jacket'] as const satisfies readonly NonNullable<PersonLook['top']>[];
@@ -30,12 +32,12 @@ export const palettes = {
 
 export interface Hero {
   name: string;
-  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg'>>;
+  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg' | 'costume' | 'candyBag'>>;
 }
 
 export const defaultHero: Hero = Object.freeze({
   name: 'Hero',
-  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a, camo: 'none', boots: 'none', belt: 'none', helmet: 'none', nvg: 'none' }),
+  look: Object.freeze({ ...heroLook, beard: 'none', glasses: 'none', cap: 0x5d8f37, top: 'tee', bottom: 'pants', bag: 'none', jacket: 0x3e5f8a, camo: 'none', boots: 'none', belt: 'none', helmet: 'none', nvg: 'none', costume: 'none', candyBag: 'none' }),
 }) as Hero;
 
 const key = saveKeys.hero.key;
@@ -88,6 +90,8 @@ export function sanitizeHero(raw: unknown): Hero {
       belt: choice(l.belt, armyKinds, d.belt),
       helmet: choice(l.helmet, armyKinds, d.helmet),
       nvg: choice(l.nvg, nvgKinds, d.nvg),
+      costume: choice(l.costume, costumes, d.costume),
+      candyBag: choice(l.candyBag, candyBags, d.candyBag),
       // Playing as a superhero (specs/37-superheroes.md); anything else is Human.
       ...(isHero(l.suit) ? { suit: l.suit } : {}),
     },
@@ -136,6 +140,8 @@ export function randomHero(random: () => number, name: string): Hero {
       belt: random() < 0.85 ? 'none' : 'army',
       helmet: random() < 0.9 ? 'none' : 'army',
       nvg: random() < 0.92 ? 'none' : 'goggles',
+      costume: 'none',
+      candyBag: 'none',
     },
   };
 }
