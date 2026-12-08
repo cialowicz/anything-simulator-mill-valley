@@ -419,8 +419,9 @@ export class RemoteVehicle {
     const at = new Vec3();
     this.rig.root.getWorldTransform().transformPoint(new Vec3(ex, ey, ez), at);
     const going = new V3(-Math.sin(p.yaw) * p.speed, 0, -Math.cos(p.yaw) * p.speed);
-    this.smoke.update(dt, p.bt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', new V3(at.x, at.y, at.z), going);
-    this.flames.update(dt, p.fi ? 'fire' : null, new V3(at.x, at.y, at.z), going);
+    const isBicycle = spec.kind === 'car' && spec.bike === 'bicycle';
+    this.smoke.update(dt, isBicycle ? null : p.bt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', new V3(at.x, at.y, at.z), going);
+    this.flames.update(dt, !isBicycle && p.fi ? 'fire' : null, new V3(at.x, at.y, at.z), going);
     this.rig.char(Boolean(p.bt));
   }
 

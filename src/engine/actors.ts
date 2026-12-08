@@ -736,12 +736,14 @@ export class PlayerVehicleActor {
     this.updateDents();
     this.updateParts();
     // Steam, then smoke, from the engine; flames once it's on fire, and soot from a burnt shell.
+    // Bicycles have no engine or radiator, so they don't emit steam or engine smoke when damaged.
     const e = this.entry;
+    const isBicycle = e.spec.kind === 'car' && e.spec.bike === 'bicycle';
     const s = stage(e.condition);
     const [ex, ey, ez] = engineAt(e.spec);
     const at = base.add(b.orientation.rotate(new V3(ex, ey, ez)));
-    this.smoke.update(dt, e.burnt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', at, b.velocity);
-    this.flames.update(dt, e.burning !== undefined ? 'fire' : null, at, b.velocity);
+    this.smoke.update(dt, isBicycle ? null : e.burnt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', at, b.velocity);
+    this.flames.update(dt, !isBicycle && e.burning !== undefined ? 'fire' : null, at, b.velocity);
     this.rig.char(Boolean(e.burnt));
   }
 

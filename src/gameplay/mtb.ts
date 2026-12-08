@@ -207,9 +207,9 @@ function buildFeatures(points: Point[], jumpLine = false): MtbFeature[] {
         z: cur.z,
         dx: fx,
         dz: fz,
-        length: 12,
-        width: 7.5,
-        height: 1.35,
+        length: 15,
+        width: 8.0,
+        height: 0.65,
         bank: cross >= 0 ? 1 : -1,
       });
       lastFeatureDist = dist;
@@ -219,13 +219,13 @@ function buildFeatures(points: Point[], jumpLine = false): MtbFeature[] {
     const cycle: MtbFeatureKind[] = jumpLine ? ['tabletop', 'stepDown', 'tabletop', 'drop'] : ['tabletop', 'roller', 'stepDown', 'drop'];
     const kind = cycle[pattern++ % cycle.length];
     if (kind === 'tabletop') {
-      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 11, width: 5.5, height: jumpLine ? 1.55 : 1.25 });
+      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 13, width: 7.5, height: jumpLine ? 0.8 : 0.65 });
     } else if (kind === 'stepDown') {
-      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 7.5, width: 5.2, height: jumpLine ? 1.45 : 1.15 });
+      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 11, width: 7.2, height: jumpLine ? 0.75 : 0.6 });
     } else if (kind === 'drop') {
-      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 6.5, width: 5.0, height: 1.05 });
+      features.push({ kind, x: cur.x, z: cur.z, dx: fx, dz: fz, length: 10, width: 7.0, height: 0.5 });
     } else {
-      features.push({ kind: 'roller', x: cur.x, z: cur.z, dx: fx, dz: fz, length: 9.0, width: 5.2, height: 0.75 });
+      features.push({ kind: 'roller', x: cur.x, z: cur.z, dx: fx, dz: fz, length: 11, width: 7.2, height: 0.42 });
     }
     lastFeatureDist = dist;
   }
@@ -355,42 +355,43 @@ export class MtbFeatureField {
       const halfL = f.length * 0.5,
         halfW = f.width * 0.5;
       if (Math.abs(s) > halfL || Math.abs(u) > halfW) continue;
-      const edgeFade = Math.min(1, (halfW - Math.abs(u)) / 0.8);
+      const ef = Math.max(0, Math.min(1, (halfW - Math.abs(u)) / 2.2));
+      const edgeFade = ef * ef * (3 - 2 * ef);
       const t = (s + halfL) / f.length; // 0 at entry, 1 at exit
       let profile = 0;
       let slopeS = 0;
       let slopeU = 0;
       if (f.kind === 'tabletop') {
-        if (t < 0.3) {
-          const q = t / 0.3;
+        if (t < 0.35) {
+          const q = t / 0.35;
           profile = q * q * (3 - 2 * q);
-          slopeS = (6 * q * (1 - q)) / (0.3 * f.length);
-        } else if (t <= 0.7) {
+          slopeS = (6 * q * (1 - q)) / (0.35 * f.length);
+        } else if (t <= 0.65) {
           profile = 1;
+        } else {
+          const q = (1 - t) / 0.35;
+          profile = q * q * (3 - 2 * q);
+          slopeS = (-6 * q * (1 - q)) / (0.35 * f.length);
+        }
+      } else if (f.kind === 'stepDown') {
+        if (t < 0.65) {
+          const q = t / 0.65;
+          profile = q * q * (3 - 2 * q);
+          slopeS = (6 * q * (1 - q)) / (0.65 * f.length);
+        } else {
+          const q = (1 - t) / 0.35;
+          profile = q * q * (3 - 2 * q);
+          slopeS = (-6 * q * (1 - q)) / (0.35 * f.length);
+        }
+      } else if (f.kind === 'drop') {
+        if (t < 0.7) {
+          const q = t / 0.7;
+          profile = q * q * (3 - 2 * q);
+          slopeS = (6 * q * (1 - q)) / (0.7 * f.length);
         } else {
           const q = (1 - t) / 0.3;
           profile = q * q * (3 - 2 * q);
           slopeS = (-6 * q * (1 - q)) / (0.3 * f.length);
-        }
-      } else if (f.kind === 'stepDown') {
-        if (t < 0.72) {
-          const q = t / 0.72;
-          profile = q * q;
-          slopeS = (2 * q) / (0.72 * f.length);
-        } else {
-          const q = (1 - t) / 0.28;
-          profile = q;
-          slopeS = -1 / (0.28 * f.length);
-        }
-      } else if (f.kind === 'drop') {
-        if (t < 0.8) {
-          const q = t / 0.8;
-          profile = q;
-          slopeS = 1 / (0.8 * f.length);
-        } else {
-          const q = (1 - t) / 0.2;
-          profile = q * q;
-          slopeS = (-2 * q) / (0.2 * f.length);
         }
       } else if (f.kind === 'roller') {
         profile = Math.sin(Math.PI * t);
