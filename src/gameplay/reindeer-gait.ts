@@ -57,16 +57,20 @@ export const gallopPace = (speed: number, airborne: boolean) => (airborne ? 1 : 
  * The team bending as the sleigh turns (specs/48-seasons.md#the-sleigh): hitched in a chain of
  * links, a pair to each, it bends a little at every joint, so the leaders curve into a turn, rise
  * as it climbs and twist into a roll. Each joint's bend is the sleigh's turn rate about that axis
- * times its gain (s), to its most (radians); the joints swing toward it, each further out slower.
+ * times its gain (s), plus, for the turn and the climb, how hard it pulls the team round (the turn
+ * rate times the speed, m/s²) times `pull`, so a gentle turn at speed bends it as a sharp one on the
+ * ground does; to its most (radians). The joints swing toward it, each further out slower.
  */
 export const bendRules = {
-  pitch: 0.12,
-  yaw: 0.12,
-  roll: 0.06,
-  most: { pitch: 0.05, yaw: 0.06, roll: 0.08 },
+  pitch: 0.25,
+  yaw: 0.3,
+  roll: 0.15,
+  /** Radians a joint bends per m/s² of the turn's or the climb's pull. */
+  pull: 0.012,
+  most: { pitch: 0.12, yaw: 0.15, roll: 0.2 },
   /** How long the joint by the sleigh takes to swing most of the way (s); each one out takes `further` times that more. */
   lag: 0.25,
-  further: 0.5,
+  further: 0.8,
 };
 
 export interface Bend {
@@ -78,13 +82,14 @@ export interface Bend {
 
 const clampTo = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 
-/** Each joint's bend for the sleigh turning at `rates` (rad/s about its own x, y and z). */
-export function teamBend(rates: { x: number; y: number; z: number }): Bend {
+/** Each joint's bend for the sleigh turning at `rates` (rad/s about its own x, y and z) at `speed` m/s. */
+export function teamBend(rates: { x: number; y: number; z: number }, speed = 0): Bend {
   const r = bendRules;
+  const v = Math.abs(speed);
   // Adding 0 turns a −0 into 0.
   return {
-    pitch: clampTo(rates.x * r.pitch, r.most.pitch) + 0,
-    yaw: clampTo(rates.y * r.yaw, r.most.yaw) + 0,
+    pitch: clampTo(rates.x * (r.pitch + r.pull * v), r.most.pitch) + 0,
+    yaw: clampTo(rates.y * (r.yaw + r.pull * v), r.most.yaw) + 0,
     roll: clampTo(rates.z * r.roll, r.most.roll) + 0,
   };
 }
@@ -97,8 +102,8 @@ export class TeamBend {
     this.joints = Array.from({ length: count }, () => ({ pitch: 0, yaw: 0, roll: 0 }));
   }
 
-  update(dt: number, rates: { x: number; y: number; z: number }) {
-    const want = teamBend(rates);
+  update(dt: number, rates: { x: number; y: number; z: number }, speed = 0) {
+    const want = teamBend(rates, speed);
     this.joints.forEach((j, k) => {
       const f = 1 - Math.exp(-dt / (bendRules.lag * (1 + k * bendRules.further)));
       j.pitch += (want.pitch - j.pitch) * f;

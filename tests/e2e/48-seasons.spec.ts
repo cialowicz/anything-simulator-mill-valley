@@ -635,7 +635,7 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
     b.position.y += 80;
     b.velocity = new V(-Math.sin(yaw) * 6.7, 0, -Math.cos(yaw) * 6.7);
     b.angular = new V(0, 0, 0);
-    game.plane.controls.throttle = game.plane.engine = 0.03;
+    game.plane.controls.throttle = game.plane.engine = 0.12;
     game.trim = 0;
     game.centerYoke();
   });
@@ -645,6 +645,31 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   const after = await slow();
   expect(Math.abs(after.y - before.y)).toBeLessThan(8);
   expect(after.speed).toBeLessThan(11);
+  // Back at 30 m/s, S closes the throttle and the yoke comes back: the reindeer rein in.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Slow }).simulator;
+    const b = game.plane.body;
+    const V = (b.velocity as object).constructor as new (x: number, y: number, z: number) => unknown;
+    b.orientation = b.orientation.constructor.fromYawPitchRoll(b.yaw) as typeof b.orientation;
+    b.velocity = new V(-Math.sin(b.yaw) * 30, 0, -Math.cos(b.yaw) * 30);
+    b.angular = new V(0, 0, 0);
+    game.plane.controls.throttle = game.plane.engine = 1;
+    game.trim = 0;
+    game.centerYoke();
+  });
+  await look(page, 0, 175);
+  await page.keyboard.down('s');
+  await advanceTime(page, 2500);
+  await page.keyboard.up('s');
+  // It trades the first of its speed for height as the nose comes up, then stays slow.
+  let slowest = Infinity;
+  for (let i = 0; i < 11; i++) {
+    await advanceTime(page, 500);
+    slowest = Math.min(slowest, (await slow()).speed);
+  }
+  expect(slowest).toBeLessThan(10);
+  expect((await slow()).speed).toBeLessThan(20);
+  await page.evaluate(() => (window as unknown as { simulator: Slow }).simulator.game.centerYoke());
   // Summer comes while you fly it: the sleigh stays yours, and the A-37B is back on its spot.
   await choose(page, 'Season', 'summer');
   expect(await ids()).toContain('jet');

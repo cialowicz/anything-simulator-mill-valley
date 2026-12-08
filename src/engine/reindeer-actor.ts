@@ -71,7 +71,7 @@ export class TeamGait {
     }
     this.last = now;
     this.bend ??= new TeamBend(rig.teamLinks.length);
-    this.bend.update(dt, rates);
+    this.bend.update(dt, rates, speed);
     rig.teamLinks.forEach((link, k) => {
       const j = this.bend!.joints[k];
       link.setLocalEulerAngles(j.pitch * degrees, j.yaw * degrees, j.roll * degrees);
