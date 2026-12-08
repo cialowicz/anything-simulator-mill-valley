@@ -16,6 +16,7 @@ import { specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
 import { laneCenter, lanesFor } from '../world/lanes';
+import { curbAt, insideDeck, sidewalkOffset } from '../world/bridges';
 import { Ragdoll, type DollMover } from './ragdoll';
 import { webRules } from './web';
 import { gaitRate } from './animal-motion';
@@ -988,6 +989,9 @@ export class Traffic implements Npcs {
   /** Sidewalk offset for an edge: beside the carriageway on streets, near the middle of paths. */
   private sidewalk(edge: Edge) {
     const side = this.rand() < 0.5 ? -1 : 1;
+    // A bridge's own sidewalk, on its deck inside the railing (specs/03-mill-valley-map.md#bridge-decks).
+    const onDeck = edge.deck && sidewalkOffset(edge);
+    if (onDeck) return side * onDeck;
     if (edge.kind <= Kind.Residential) return side * (edge.width / 2 + 1.5);
     if (edge.kind === Kind.Service) return side * (edge.width / 2 + 1);
     return (this.rand() - 0.5) * 0.6;
@@ -1173,7 +1177,7 @@ export class Traffic implements Npcs {
     p.x = q.x + p.push.x + (p.ease?.x ?? 0);
     p.z = q.z + p.push.z + (p.ease?.z ?? 0);
     p.yaw = Math.atan2(-q.dx, -q.dz);
-    p.y = this.heightOn(p.edge, p.forward, p.s, p.x, p.z) + p.lift;
+    p.y = this.heightOn(p.edge, p.forward, p.s, p.x, p.z) + (p.edge.deck ? curbAt(p.edge, p.side) : 0) + p.lift;
     if (p.dog) this.walkDog(p, p.dog, dt);
   }
 
@@ -1212,6 +1216,8 @@ export class Traffic implements Npcs {
       x = p.x + (lx / l) * leash;
       z = p.z + (lz / l) * leash;
     }
+    // On a bridge it keeps inside the railing.
+    if (p.edge.deck) ({ x, z } = insideDeck(p.edge, x, z, 0.3));
     const moved = Math.hypot(x - dog.x, z - dog.z);
     dog.speed = dt > 0 ? moved / dt : 0;
     // Its gait, from where its owner's id sets it.

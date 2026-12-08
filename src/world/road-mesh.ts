@@ -5,6 +5,7 @@ import { Kind, roadLift, type Edge, type MillValley, type Point } from './map';
 import { facing } from './building-mesh';
 import { drapePolygon } from './drape';
 import { laneLines } from './lanes';
+import { bridgeRules, deckHalf, deckHeight } from './bridges';
 import type { Terrain } from './map';
 
 /** Height above the terrain for each kind (shared with the physics ground). */
@@ -226,14 +227,6 @@ export function edgePieces(edge: Pick<Edge, 'points' | 'lengths'>, size: number,
   return pieces;
 }
 
-export function deckHeight(edge: Edge, along: number) {
-  let i = 1;
-  while (i < edge.lengths.length - 1 && edge.lengths[i] < along) i++;
-  const span = edge.lengths[i] - edge.lengths[i - 1] || 1;
-  const t = Math.max(0, Math.min(1, (along - edge.lengths[i - 1]) / span));
-  return edge.deck![i - 1] + (edge.deck![i] - edge.deck![i - 1]) * t;
-}
-
 /**
  * Adds one road edge: ribbon, center lines and (for bridges) deck, rails and piers. With a
  * `range`, only the stretch from `range.from` to `range.to` meters along it (one chunk's piece,
@@ -332,8 +325,9 @@ function addRunwayMarks(
 }
 
 /**
- * A bridge's railings and underside along `points` (`runs` meters along it), and its piers from
- * `from` up to `to` meters along, so a bridge drawn in pieces gets each pier once.
+ * A bridge's shoulders, sidewalks, railings and underside along `points` (`runs` meters along
+ * it), and its piers from `from` up to `to` meters along, so a bridge drawn in pieces gets each
+ * once. The railings are the map's own (`MillValley.railsOf`), the ones that stop you.
  */
 function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[], runs: number[], from: number, to: number) {
   // Wooden railings on trail and dirt bridges, concrete on roads.
@@ -341,30 +335,52 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
   const rail = rustic ? 0x8a6440 : 0xb9b4a8,
     under = rustic ? 0x6b4c31 : 0x6f6d68,
     pier = 0x9c978c;
+  const thick = rustic ? bridgeRules.rail.trail.thick : bridgeRules.rail.road.thick;
   const s = sides(points);
-  const w = edge.width / 2;
+  const lanes = edge.width / 2,
+    shoulder = edge.shoulder ?? 0,
+    sidewalk = edge.sidewalk ?? 0;
+  const w = deckHalf(edge) + thick;
+  const deck = (_x: number, _z: number, i: number) => deckHeight(edge, runs[i]);
+  // Shoulders outside a white edge line, then the sidewalks up on their curbs, reaching under the railings.
+  if (shoulder) {
+    for (const side of [-1, 1]) {
+      ribbon(mesh, points, shoulder, deck, roadColor(edge), side * (lanes + shoulder / 2));
+      ribbon(mesh, points, 0.15, (x, z, i) => deck(x, z, i) + 0.02, 0xe8e6df, side * (lanes - 0.15), undefined, paintLayers);
+    }
+  }
+  if (sidewalk) {
+    const curb = (x: number, z: number, i: number) => deck(x, z, i) + bridgeRules.curb;
+    for (const side of [-1, 1]) ribbon(mesh, points, sidewalk + thick, curb, 0xb4afa4, side * (lanes + shoulder + (sidewalk + thick) / 2));
+    const inner = lanes + shoulder;
+    for (let i = 1; i < points.length; i++) {
+      const y0 = deck(0, 0, i - 1),
+        y1 = deck(0, 0, i);
+      for (const side of [-1, 1]) {
+        const a = { x: points[i - 1].x + s[i - 1].x * inner * side, z: points[i - 1].z + s[i - 1].z * inner * side };
+        const b = { x: points[i].x + s[i].x * inner * side, z: points[i].z + s[i].z * inner * side };
+        facing(
+          mesh,
+          [
+            [a.x, y0, a.z],
+            [b.x, y1, b.z],
+            [b.x, y1 + bridgeRules.curb, b.z],
+            [a.x, y0 + bridgeRules.curb, a.z],
+          ],
+          0x9d988e,
+          [-s[i].x * side, 0, -s[i].z * side],
+        );
+      }
+    }
+  }
+  // How far the deck stands above what's under it at (x, z), at height y.
+  const high = (x: number, z: number, y: number) => y - Math.max(world.terrain.heightAt(x, z), -50) > 1;
   for (let i = 1; i < points.length; i++) {
     const y0 = deckHeight(edge, runs[i - 1]),
       y1 = deckHeight(edge, runs[i]);
-    // How far the deck stands above what's under it here.
     const mid = { x: (points[i - 1].x + points[i].x) / 2, z: (points[i - 1].z + points[i].z) / 2 };
-    const high = (y0 + y1) / 2 - Math.max(world.terrain.heightAt(mid.x, mid.z), -50) > 1;
-    const bottom = high ? 0.6 : 0.12,
-      top = rustic ? 0.75 : 0.55;
-    for (const side of [-1, 1]) {
-      const a = { x: points[i - 1].x + s[i - 1].x * w * side, z: points[i - 1].z + s[i - 1].z * w * side };
-      const b = { x: points[i].x + s[i].x * w * side, z: points[i].z + s[i].z * w * side };
-      // Low railings along both edges, faces outward.
-      const quad: Vec3[] = [
-        [a.x, y0 - bottom, a.z],
-        [b.x, y1 - bottom, b.z],
-        [b.x, y1 + top, b.z],
-        [a.x, y0 + top, a.z],
-      ];
-      facing(mesh, quad, [under, under, rail, rail], [s[i].x * side, 0, s[i].z * side]);
-    }
-    if (!high) continue;
-    // Underside, facing down.
+    if (!high(mid.x, mid.z, (y0 + y1) / 2)) continue;
+    // Underside, facing down, out to the railings' outer faces.
     const l0 = { x: points[i - 1].x - s[i - 1].x * w, z: points[i - 1].z - s[i - 1].z * w };
     const r0 = { x: points[i - 1].x + s[i - 1].x * w, z: points[i - 1].z + s[i - 1].z * w };
     const l1 = { x: points[i].x - s[i].x * w, z: points[i].z - s[i].z * w };
@@ -372,14 +388,93 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
     facing(
       mesh,
       [
-        [l0.x, y0 - bottom, l0.z],
-        [l1.x, y1 - bottom, l1.z],
-        [r1.x, y1 - bottom, r1.z],
-        [r0.x, y0 - bottom, r0.z],
+        [l0.x, y0 - 0.6, l0.z],
+        [l1.x, y1 - 0.6, l1.z],
+        [r1.x, y1 - 0.6, r1.z],
+        [r0.x, y0 - 0.6, r0.z],
       ],
       under,
       [0, -1, 0],
     );
+  }
+  // The railings beside this piece: inner face, outer face (down over the deck's edge), top,
+  // and an end wherever one stops.
+  const ends = new Map<string, number>();
+  const key = (x: number, z: number) => `${Math.round(x * 100)},${Math.round(z * 100)}`;
+  for (const r of world.railsOf(edge)) for (const k of [key(r.ax, r.az), key(r.bx, r.bz)]) ends.set(k, (ends.get(k) ?? 0) + 1);
+  for (const whole of world.railsOf(edge)) {
+    // Only the part beside this piece of road (a cross wall, all at one point along, goes with the piece it starts).
+    const lo = Math.min(whole.alongA, whole.alongB),
+      hi = Math.max(whole.alongA, whole.alongB);
+    if (hi - lo < 1e-9 ? lo < from || lo >= to : hi <= from || lo >= to) continue;
+    const span = whole.alongB - whole.alongA;
+    const t0 = span ? Math.max(0, Math.min(1, ((span > 0 ? from : to) - whole.alongA) / span)) : 0,
+      t1 = span ? Math.max(0, Math.min(1, ((span > 0 ? to : from) - whole.alongA) / span)) : 1;
+    const at = (t: number) => ({ x: whole.ax + (whole.bx - whole.ax) * t, z: whole.az + (whole.bz - whole.az) * t, y: whole.ya + (whole.yb - whole.ya) * t });
+    const p0 = at(t0),
+      p1 = at(t1);
+    const r = { ...whole, ax: p0.x, az: p0.z, ya: p0.y, bx: p1.x, bz: p1.z, yb: p1.y };
+    const ox = r.nx * r.half,
+      oz = r.nz * r.half;
+    const bottom = high((r.ax + r.bx) / 2, (r.az + r.bz) / 2, (r.ya + r.yb) / 2) ? 0.6 : 0.12;
+    const ia = [r.ax - ox, r.az - oz],
+      ib = [r.bx - ox, r.bz - oz],
+      oa = [r.ax + ox, r.az + oz],
+      ob = [r.bx + ox, r.bz + oz];
+    const ta = r.ya + r.top,
+      tb = r.yb + r.top;
+    facing(
+      mesh,
+      [
+        [ia[0], r.ya, ia[1]],
+        [ib[0], r.yb, ib[1]],
+        [ib[0], tb, ib[1]],
+        [ia[0], ta, ia[1]],
+      ],
+      rail,
+      [-r.nx, 0, -r.nz],
+    );
+    facing(
+      mesh,
+      [
+        [oa[0], r.ya - bottom, oa[1]],
+        [ob[0], r.yb - bottom, ob[1]],
+        [ob[0], tb, ob[1]],
+        [oa[0], ta, oa[1]],
+      ],
+      [under, under, rail, rail],
+      [r.nx, 0, r.nz],
+    );
+    facing(
+      mesh,
+      [
+        [ia[0], ta, ia[1]],
+        [ib[0], tb, ib[1]],
+        [ob[0], tb, ob[1]],
+        [oa[0], ta, oa[1]],
+      ],
+      mix(rail, 0xffffff, 0.08),
+      [0, 1, 0],
+    );
+    for (const [x, z, y, ix, iz, outx, outz, dir, cut] of [
+      [r.ax, r.az, r.ya, ia[0], ia[1], oa[0], oa[1], -1, t0 > 0],
+      [r.bx, r.bz, r.yb, ib[0], ib[1], ob[0], ob[1], 1, t1 < 1],
+    ] as const) {
+      // An end only where the railing stops, not where the next piece of road carries it on.
+      if (cut || (ends.get(key(x, z)) ?? 0) > 1) continue;
+      const len = Math.hypot(r.bx - r.ax, r.bz - r.az) || 1;
+      facing(
+        mesh,
+        [
+          [ix, y - bottom, iz],
+          [outx, y - bottom, outz],
+          [outx, y + r.top, outz],
+          [ix, y + r.top, iz],
+        ],
+        rail,
+        [((r.bx - r.ax) / len) * dir, 0, ((r.bz - r.az) / len) * dir],
+      );
+    }
   }
   // Piers every 30 m down to the ground or the bay floor, from 15 m in to 10 m short of the end.
   for (let along = 15; along <= edge.length - 10; along += 30) {

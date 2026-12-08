@@ -5,6 +5,7 @@ import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } fro
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, type MesozoicPark } from './mesozoic';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
+import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Snow, type Surface } from '../physics/world';
 
 export interface Airfield {
@@ -183,6 +184,9 @@ export interface Edge {
   unpaved: boolean;
   /** Deck heights per point for bridges. */
   deck?: number[];
+  /** On a bridge: a paved shoulder each side of the lanes, and a sidewalk each side outside that (specs/03-mill-valley-map.md#bridge-decks). */
+  shoulder?: number;
+  sidewalk?: number;
 }
 
 export interface Building {
@@ -602,6 +606,10 @@ export class MillValley implements PhysicsWorld {
   obstacles: (x: number, z: number, radius: number) => Obstacle[] = () => [];
   private roads = new Grid<Segment>(40);
   private decks = new Grid<Segment>(40);
+  private rails = new Grid<Rail>(40);
+  private railsByEdge = new Map<Edge, Rail[]>();
+  /** Nodes where a deck ends with no other deck going on. */
+  private openDeckEnds = new Set<number>();
   private blocks = new Grid<Building>(40);
   private raceGrid = new Grid<number>(40);
   readonly raceLengths: number[] = [];
@@ -628,11 +636,22 @@ export class MillValley implements PhysicsWorld {
         limit: e.s === undefined ? undefined : e.s / 10,
       }),
     );
+    fitDecks(this.edges, (x, z) => terrain.heightAt(x, z));
+    const decksAt = new Map<number, number>();
+    for (const e of this.edges) if (e.deck) for (const n of [e.a, e.b]) decksAt.set(n, (decksAt.get(n) ?? 0) + 1);
+    for (const [n, count] of decksAt) if (count === 1) this.openDeckEnds.add(n);
+    for (const rail of bridgeRails(this.edges)) {
+      const r = rail.half + 0.5;
+      this.rails.add(rail, Math.min(rail.ax, rail.bx) - r, Math.min(rail.az, rail.bz) - r, Math.max(rail.ax, rail.bx) + r, Math.max(rail.az, rail.bz) + r);
+      let list = this.railsByEdge.get(rail.edge);
+      if (!list) this.railsByEdge.set(rail.edge, (list = []));
+      list.push(rail);
+    }
     for (const edge of this.edges) {
       for (let i = 1; i < edge.points.length; i++) {
         const a = edge.points[i - 1],
           b = edge.points[i],
-          r = edge.width / 2 + 1;
+          r = (edge.deck ? deckHalf(edge) : edge.width / 2) + 1;
         const grid = edge.deck ? this.decks : this.roads;
         grid.add({ edge, i }, Math.min(a.x, b.x) - r, Math.min(a.z, b.z) - r, Math.max(a.x, b.x) + r, Math.max(a.z, b.z) + r);
       }
@@ -785,12 +804,16 @@ export class MillValley implements PhysicsWorld {
       const a = edge.points[i - 1],
         b = edge.points[i];
       const hit = closestOnSegment(x, z, a, b);
-      if (hit.distance > edge.width / 2 + 0.3) continue;
+      // Off a bridge's open end (nothing else on the deck carries on there), only the road's
+      // own width reaches: no sidewalk or curb runs on past it.
+      const offEnd = this.pastOpenEnd(edge, x, z);
+      if (hit.distance > (offEnd ? edge.width / 2 : deckHalf(edge)) + 0.3) continue;
       nearest ??= new Map();
       const best = nearest.get(edge);
       if (best && best.distance <= hit.distance) continue;
       const rise = edge.deck![i] - edge.deck![i - 1];
-      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + rise * hit.t, a, b, rise });
+      // Up on the curb on a sidewalk.
+      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + rise * hit.t + (offEnd ? 0 : curbAt(edge, hit.distance)), a, b, rise });
     }
     let deck: { h: number; a: Point; b: Point; rise: number } | undefined;
     if (nearest) for (const d of nearest.values()) if (d.h <= fromY + 0.5 && d.h > y && (deck === undefined || d.h > deck.h)) deck = d;
@@ -862,6 +885,11 @@ export class MillValley implements PhysicsWorld {
       const depth = inside ? nearest + radius : radius - nearest;
       if (!best || depth > best.depth) best = { nx, nz, depth };
     }
+    // Bridge railings.
+    for (const rail of this.rails.near(x - radius, z - radius, x + radius, z + radius)) {
+      const contact = railContact(rail, x, z, radius, y0, y1);
+      if (contact && (!best || contact.depth > best.depth)) best = contact;
+    }
     for (const o of this.obstacles(x, z, radius)) {
       if (!obstacleSpans(o, y0, y1)) continue;
       const contact = obstacleContact(o, x, z, radius);
@@ -889,6 +917,18 @@ export class MillValley implements PhysicsWorld {
       if (y <= fromY + 0.5 && (best === null || y > best)) best = y;
     }
     return best;
+  }
+
+  /** Whether (x, z) lies beyond one of a deck's open ends (past the line square across its end). */
+  private pastOpenEnd(edge: Edge, x: number, z: number) {
+    const n = edge.points.length;
+    const beyond = (end: Point, next: Point) => (x - end.x) * (next.x - end.x) + (z - end.z) * (next.z - end.z) < 0;
+    return (this.openDeckEnds.has(edge.a) && beyond(edge.points[0], edge.points[1])) || (this.openDeckEnds.has(edge.b) && beyond(edge.points[n - 1], edge.points[n - 2]));
+  }
+
+  /** A bridge deck's railings along `edge` (none off bridges). */
+  railsOf(edge: Edge): readonly Rail[] {
+    return this.railsByEdge.get(edge) ?? [];
   }
 
   /** True when (x, z) is inside a building footprint or within `margin` of one. */
