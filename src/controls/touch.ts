@@ -58,6 +58,8 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     gunship: spec?.kind === 'plane' && spec.gun?.weapon === 'howitzer',
     gunner: game.gunner,
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
+    mountainBike: spec?.kind === 'car' && spec.style === 'mountainBike',
+    airborne: spec?.kind === 'car' && game.car ? !game.car.wheels.some((w) => w.contact) : false,
     ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
     ...(spec?.kind === 'car' && (game.car?.body.up.y ?? 1) < 0.6 ? { capsized: true } : {}),
     retry: retry && game.mode !== 'passenger',

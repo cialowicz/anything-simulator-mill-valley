@@ -5581,7 +5581,44 @@ export class Simulation {
       // By the stick the sideways push is eased less the faster the car goes (specs/30-touch-controls.md#how-far-you-push).
       const byStick = this.stick !== null && this.stickScheme === 'new';
       const side = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) || axis(keys, 'KeyD', 'KeyA') : this.sideways(keys);
-      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: side, handbrake: keys.has('Space'), byStick };
+      const isMtb = p.spec.style === 'mountainBike';
+      const grounded = p.wheels.some((w) => w.contact);
+      let handbrake = keys.has('Space');
+      if (isMtb) {
+        if (keys.has('Space') && grounded && forward > 1.5) {
+          p.bunnyHop();
+          handbrake = false;
+        } else if (!grounded) {
+          handbrake = false;
+        }
+        if (p.tricks) {
+          const trick =
+            keys.has('Space') && !grounded
+              ? Math.abs(side) > 0.35
+                ? ('360' as const)
+                : gas < -0.35
+                  ? ('backflip' as const)
+                  : gas > 0.35
+                    ? ('tabletop' as const)
+                    : ('whip' as const)
+              : null;
+          p.tricks.step(dt, !grounded, { trick, dir: side < 0 ? -1 : 1 });
+          if (p.tricks.wipedOut) {
+            const b = p.body;
+            const v = b.velocity;
+            p.driven = false;
+            p.controls = { throttle: 0, brake: 0.3, steer: 0, handbrake: false };
+            const floor = this.world.ground(b.position.x, b.position.z, b.position.y + 1).y;
+            this.placeWalker({ x: b.position.x, z: b.position.z, y: Math.max(floor, b.position.y), yaw: b.yaw });
+            this.mode = 'foot';
+            this.center();
+            this.tumble(v.add(new V3(0, 2.2, 0)), 'flop');
+            this.message('Wiped out on the landing!', 2.5);
+            return;
+          }
+        }
+      }
+      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: side, handbrake, byStick };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;

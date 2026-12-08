@@ -4,6 +4,7 @@ import { RigidBody, gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
 import { bellyDrag, type PhysicsWorld } from './world';
 import { trackRules } from '../gameplay/turrets';
+import { MtbTrickController, mtbRules } from '../gameplay/mtb';
 
 export interface CarControls {
   /** 0–1 accelerator; negative values drive in reverse. */
@@ -111,6 +112,10 @@ export class Car extends Vehicle {
   private lastTrack: number | null = null;
   /** Share of the front tires' grip the steering asks for (0 straight, about 1 at the limit). */
   private cornering = 0;
+  /** Cooldown remaining before the next mountain-bike bunny hop (s). */
+  private hopCooldown = 0;
+  /** Airborne trick controller for mountain bikes (specs/52-autumn.md#downhill-mountain-biking). */
+  readonly tricks: MtbTrickController | null;
 
   constructor(readonly spec: CarSpec) {
     const inertiaBox = RigidBody.box(spec.mass, spec.width, spec.height * 0.6, spec.length);
@@ -151,7 +156,10 @@ export class Car extends Vehicle {
     for (const c of bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks)) this.circles.push({ ...c, z: nose + c.z });
     this.bottom = spec.clearance;
     this.top = spec.height;
-    this.drag = spec.power / spec.topSpeed ** 3;
+    // Steady-state aerodynamic drag: for mountain bikes, lower drag lets gravity carry descents
+    // up to ~22 m/s while pedaling still caps at `spec.topSpeed` (11 m/s) on flat ground.
+    this.drag = spec.style === 'mountainBike' ? 0.55 : spec.power / spec.topSpeed ** 3;
+    this.tricks = spec.style === 'mountainBike' ? new MtbTrickController() : null;
     // A snowmobile's skis and track grip like snow tires and float on powder (specs/48-seasons.md#snowmobiles).
     if (spec.style === 'snowmobile') {
       this.tires = 'snow';
@@ -215,7 +223,18 @@ export class Car extends Vehicle {
     };
   }
 
+  /** Hops a rolling mountain bike off the ground (specs/52-autumn.md#downhill-mountain-biking). */
+  bunnyHop(): boolean {
+    if (this.spec.style !== 'mountainBike' || this.hopCooldown > 0) return false;
+    if (!this.wheels.some((w) => w.contact) || this.speed < mtbRules.bunnyHopMinSpeed) return false;
+    this.hopCooldown = mtbRules.bunnyHopCooldown;
+    this.body.wake();
+    this.body.velocity = this.body.velocity.add(new V3(0, mtbRules.bunnyHopSpeed, 0));
+    return true;
+  }
+
   protected applyForces(dt: number, world: PhysicsWorld) {
+    if (this.hopCooldown > 0) this.hopCooldown = Math.max(0, this.hopCooldown - dt);
     const { spec, controls, body } = this;
     // The keys turn the wheel in over about 0.12 s when slow, easing to 0.36 s at 30 m/s (a bike
     // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
@@ -378,6 +397,12 @@ export class Car extends Vehicle {
    */
   private available(speed: number) {
     const { spec } = this;
+    // Mountain bike pedaling still caps at ~11 m/s on flat ground, while downhill gravity coasts faster.
+    if (spec.style === 'mountainBike' && speed > spec.topSpeed - 0.5) {
+      const fade = clamp((spec.topSpeed + 0.3 - speed) / 0.8, 0, 1);
+      if (fade <= 0) return 0;
+      return ((spec.power * this.power) / Math.max(speed, 4)) * fade;
+    }
     const force = (spec.power * this.power) / Math.max(speed, 4);
     if (spec.launch === undefined) return force;
     const straight = 1 - Math.abs(this.steerInput);

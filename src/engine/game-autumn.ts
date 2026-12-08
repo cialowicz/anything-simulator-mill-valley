@@ -11,11 +11,14 @@ import type { LobbyClient } from '../net/client';
 import type { Settings } from '../settings';
 import type { MillValley } from '../world/map';
 import type { Forest } from '../world/trees';
+import type { browserStorage } from './settings-panel';
 import { autumnTreeTint } from '../world/autumn-foliage';
 import { windDrift } from '../gameplay/graphics';
 import { LeafPiles, type LeafMover } from '../gameplay/leaf-piles';
+import { loadMtbBests, MtbFeatureField, type MtbRun, MtbTry, saveMtbBests, traceMtbRuns } from '../gameplay/mtb';
 import { AutumnLeavesFx } from './leaves-fx';
 import { LeafPilesRenderer } from './leaf-piles-actors';
+import { MtbRenderer } from './mtb-actors';
 import { V3 } from '../physics/math';
 
 export interface AutumnSetting {
@@ -24,6 +27,7 @@ export interface AutumnSetting {
   game: Simulation;
   forest: Forest;
   traffic: Traffic;
+  storage: ReturnType<typeof browserStorage>;
   settings: Settings;
   weather: Weather;
   clock: GameClock;
@@ -41,10 +45,73 @@ const defaultLeafColors: [[number, number, number], [number, number, number], [n
 ];
 
 export function installAutumn(setting: AutumnSetting) {
-  const { app, world, game, forest, traffic, settings, weather, clock, audio, camera, ticks } = setting;
+  const { app, world, game, forest, traffic, storage, settings, weather, clock, audio, camera, ticks } = setting;
   const leavesFx = new AutumnLeavesFx(app);
   const piles = new LeafPiles(world);
   const pilesRenderer = new LeafPilesRenderer(app);
+
+  // Downhill mountain biking (specs/52-autumn.md#downhill-mountain-biking).
+  let mtbRuns: MtbRun[] | null = null;
+  let mtbFeatures: MtbFeatureField | null = null;
+  let mtbGladesCut = false;
+  let mtbTry: MtbTry | null = null;
+  const mtbBests = loadMtbBests(storage);
+  const mtbRenderer = new MtbRenderer(app, world);
+  const birchAt = world.lookout ? { x: world.lookout.wren.x + 3, z: world.lookout.wren.z + 2 } : null;
+
+  // Integrate built trail features (tabletops, step-downs, berms, drops, rollers) into world.ground() in autumn only.
+  const baseGround = world.ground.bind(world);
+  world.ground = (x, z, fromY) => {
+    const g = baseGround(x, z, fromY);
+    if (clock.season !== 'autumn' || !mtbFeatures) return g;
+    const delta = mtbFeatures.deltaAt(x, z);
+    if (!delta) return g;
+    const nx = g.normal.x + delta.nx;
+    const nz = g.normal.z + delta.nz;
+    const ny = g.normal.y;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    return { ...g, y: g.y + delta.dy, normal: new V3(nx / len, ny / len, nz / len), surface: 'dirt' };
+  };
+
+  /** Mounts a mountain bike at `run`'s launch and starts a timed downhill run. */
+  const startMtbRun = (picked?: MtbRun) => {
+    if (!mtbRuns?.length) return;
+    const run = picked ?? mtbRuns.find((r) => (mtbBests[r.id] ?? 0) < 90) ?? mtbRuns[0];
+    const p0 = run.points[0],
+      p1 = run.points[1];
+    const yaw = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
+    const bike = game.vehicles.find((e) => e.model === 'mountainBike');
+    if (bike) {
+      game.travel({ x: p0.x, z: p0.z, yaw });
+      bike.physics.place(world, p0.x, p0.z, yaw);
+      game.interact();
+    } else {
+      game.travel({ x: p0.x, z: p0.z, yaw });
+    }
+    mtbTry = new MtbTry(run);
+    game.message(`Birch: ${run.name}! ${run.gates.length} gates, par ${run.par} s. Space to bunny hop & trick in the air!`, 6);
+  };
+
+  // Chain onto game.extraAction so E works for both winter (Birch/Hal/Santa) and autumn (Birch/MTB racks).
+  const prevExtra = game.extraAction;
+  game.extraAction = () => {
+    if (clock.season === 'autumn' && game.mode === 'foot') {
+      const w = game.walker;
+      if (birchAt && mtbRuns && !mtbTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3.2) {
+        return { label: 'Birch · Downhill MTB', run: () => startMtbRun() };
+      }
+      if (mtbRuns && !mtbTry) {
+        for (const r of mtbRuns) {
+          if (Math.hypot(w.x - r.rack.x, w.z - r.rack.z) <= 4.5) {
+            return { label: `Ride ${r.name}`, run: () => startMtbRun(r) };
+          }
+        }
+      }
+    }
+    return prevExtra?.() ?? null;
+  };
+
+  let lastSprayTime = 0;
 
   // Cache nearby turned-tree & coastal-eucalyptus survey every 0.4 s so frame cost stays negligible.
   let lastSurvey = -1;
@@ -179,6 +246,60 @@ export function installAutumn(setting: AutumnSetting) {
     }
     pilesRenderer.update(dt, game.time, { x: eye.x, z: eye.z }, piles, autumn);
     buffetAircraft(dt);
+
+    // Phase 2: Mt. Tam downhill mountain biking runs, glades, tricks, leaf spray & medals.
+    if (autumn && !mtbRuns) {
+      mtbRuns = traceMtbRuns(world, (x, z, r) => forest.clutter(x, z, r));
+      mtbFeatures = new MtbFeatureField(mtbRuns);
+    }
+    if (autumn !== mtbGladesCut && mtbRuns) {
+      mtbGladesCut = autumn;
+      if (autumn) forest.setGlades(mtbRuns.filter((r) => r.cutGlade).map((r) => r.points));
+      else if (clock.season === 'summer') forest.setGlades(null);
+    }
+    mtbRenderer.update(autumn, mtbRuns, birchAt, mtbTry);
+
+    // Track MTB tricks, shredded-leaf rear-tire spray on skids/hard turns, and active timed run.
+    const bike = game.car && game.car.spec.style === 'mountainBike' ? game.car : null;
+    if (autumn && bike && !game.paused) {
+      const doneTrick = bike.tricks?.completed;
+      if (doneTrick) {
+        game.message(`${doneTrick.label}! +${doneTrick.points} pts`, 2.2);
+        mtbTry?.addTrick(doneTrick.points);
+      }
+      const skidding = bike.wheels.some((w) => w.contact && w.skidding);
+      if ((skidding || Math.abs(bike.pathRate) > 1.2) && Math.abs(bike.speed) > 6 && game.time - lastSprayTime > 0.35) {
+        lastSprayTime = game.time;
+        const p = bike.body.position;
+        pilesRenderer.spawnBurst({
+          id: 0,
+          x: p.x,
+          y: p.y - 0.5,
+          z: p.z,
+          color: 0xb85c24,
+          vx: -bike.body.velocity.x * 0.25,
+          vy: 2.2,
+          vz: -bike.body.velocity.z * 0.25,
+          local: true,
+        });
+      }
+    }
+    if (mtbTry && !game.paused) {
+      if (!autumn) {
+        mtbTry = null;
+      } else {
+        const at = game.active;
+        if (mtbTry.step(dt, at.x, at.z)) {
+          const score = mtbTry.score;
+          const id = mtbTry.run.id;
+          mtbBests[id] = Math.max(mtbBests[id] ?? 0, score);
+          saveMtbBests(storage, mtbBests);
+          const m = mtbTry.medal ? ` · ${mtbTry.medal} medal!` : '';
+          game.message(`${mtbTry.run.name} finished! ${score} pts (${mtbTry.elapsed.toFixed(1)} s, ${mtbTry.tricksLanded} tricks)${m}`, 6);
+          mtbTry = null;
+        }
+      }
+    }
   };
 
   /** Bursts leaf piles near a shot or blast impact. */
@@ -187,5 +308,25 @@ export function installAutumn(setting: AutumnSetting) {
     piles.hit(x, z, radius, game.time, true);
   };
 
-  return { frameAutumn, hitPiles, piles };
+  const mtbObjective = () => {
+    if (!mtbTry || mtbTry.finished) return null;
+    const g = mtbTry.run.gates[mtbTry.nextGate] ?? mtbTry.run.points[mtbTry.run.points.length - 1];
+    return {
+      text: `${mtbTry.run.name} · ${mtbTry.elapsed.toFixed(1)} s · ${mtbTry.hitGates}/${mtbTry.run.gates.length} gates · ${mtbTry.trickPoints} trick pts`,
+      target: { x: g.x, z: g.z, label: mtbTry.nextGate < mtbTry.run.gates.length ? `Gate ${mtbTry.nextGate + 1}` : 'Finish' },
+    };
+  };
+
+  return {
+    frameAutumn,
+    hitPiles,
+    piles,
+    birchAt,
+    mtbBests,
+    mtbObjective,
+    mtbRunning: () => (mtbTry ? { kind: 'mtb' as const, name: mtbTry.run.name } : null),
+    endMtb: () => {
+      mtbTry = null;
+    },
+  };
 }
