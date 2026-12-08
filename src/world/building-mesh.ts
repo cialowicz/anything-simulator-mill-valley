@@ -371,6 +371,35 @@ export interface BuildingDetail {
 }
 
 /**
+ * The wall a building's front door is drawn on: the longest wall facing `front` (the nearest
+ * street), from `ring[index]` to the next corner, with its outward normal; -1 if none is long
+ * enough. Halloween's house fronts use it too, so the porch props stand at the drawn door.
+ */
+export function frontDoorWall(ring: Point[], front?: Point): { index: number; out: Vec3 } {
+  // The front door goes on the longest wall facing the street (the wall from ring[i] to ring[i + 1]).
+  const orientation = Math.sign(signedArea(ring)) || 1;
+  let index = -1,
+    out: Vec3 = [0, 0, 0],
+    best = -Infinity;
+  ring.forEach((a, i) => {
+    const c = ring[(i + 1) % ring.length];
+    const dx = c.x - a.x,
+      dz = c.z - a.z;
+    const length = Math.hypot(dx, dz) || 1e-6;
+    if (length < 2.4) return;
+    const o: Vec3 = [(orientation * dz) / length, 0, (-orientation * dx) / length];
+    let score = length * 0.01;
+    if (front) {
+      const tx = front.x - (a.x + c.x) / 2,
+        tz = front.z - (a.z + c.z) / 2;
+      score += (tx * o[0] + tz * o[2]) / (Math.hypot(tx, tz) || 1);
+    }
+    if (score > best) (best = score), (index = i), (out = o);
+  });
+  return { index, out };
+}
+
+/**
  * Adds a building in full detail: pitched roofs with eaves on right-angled houses, framed
  * windows, a front door toward `front` (the nearest street), trim, chimneys, and parapets,
  * storefronts and awnings on shops.
@@ -420,23 +449,7 @@ export function addDetailedBuilding(
     const length = Math.hypot(dx, dz) || 1e-6;
     return { a, c, length, ux: dx / length, uz: dz / length, out: [(orientation * dz) / length, 0, (-orientation * dx) / length] as Vec3 };
   });
-  // The front door goes on the longest wall facing the street.
-  let door = -1;
-  {
-    let best = -Infinity;
-    walls.forEach((w, i) => {
-      if (w.length < 2.4) return;
-      let score = w.length * 0.01;
-      if (options.front) {
-        const mx = (w.a.x + w.c.x) / 2,
-          mz = (w.a.z + w.c.z) / 2;
-        const tx = options.front.x - mx,
-          tz = options.front.z - mz;
-        score += (tx * w.out[0] + tz * w.out[2]) / (Math.hypot(tx, tz) || 1);
-      }
-      if (score > best) (best = score), (door = i);
-    });
-  }
+  const door = frontDoorWall(ring, options.front).index;
   if (door >= 0) info.door = { wall: door, out: walls[door].out };
 
   /** A quad flat on wall `w`, from `t0` to `t1` meters along it and `y0` to `y1` high, `off` out. */

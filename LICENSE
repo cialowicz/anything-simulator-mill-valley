@@ -34,11 +34,16 @@ which keep their own licenses, listed in full in public/ASSET_CREDITS.md:
 - public/audio/: the recordings, trimmed from CC0 and public-domain sources,
   except the speedboat's V8 idle, Mesozoic Mountain's dinosaur calls and
   footfalls, the guns in hand, the footsteps, the horse, the dirt bike's
-  engine and many of winter's sounds (footsteps in snow, ice, skating, the
-  plow, bells and reindeer) and the radio's static, which are under the Pixabay
-  Content License, winter's tires on snow, one carol and the radio's weather
-  broadcast, which are under Creative Commons Attribution-NonCommercial 4.0
-  (CC BY-NC 4.0), and the piston airplanes' taxi, start-up and shutdown and the
-  Beaver's radial, which are under Creative Commons Attribution 4.0 and 3.0 (CC BY).
+  engine, many of winter's sounds (footsteps in snow, ice, skating, the plow,
+  bells and reindeer), the radio's static, and many of autumn's and
+  Halloween's sounds (leaves, wind, crows, the owl, the bicycles' rolling and
+  freewheel, doors, the doorbell, giggles, the witch, the ghost, the organ and
+  the pumpkin smash), which are under the Pixabay Content License; winter's
+  tires on snow, one carol and the radio's weather broadcast, which are under
+  Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0); the piston
+  airplanes' taxi, start-up and shutdown, the Beaver's radial and Halloween's
+  haunted organ chord, which are under Creative Commons Attribution 4.0 and
+  3.0 (CC BY); and the trick-or-treaters' "trick or treat!", generated with
+  ElevenLabs on its free plan, for non-commercial use only.
 - src/gameplay/clips.json: motion clips retargeted from Quaternius's CC0
   Universal Animation Library packs.

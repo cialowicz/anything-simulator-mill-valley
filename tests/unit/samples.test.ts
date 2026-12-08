@@ -1,7 +1,26 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Picker, ambience, chosen, fireLoop, loops, pitchFor, sampleCredits, samples, stepsOn, winterAmbience, winterLoops, winterSamples, winterSongs } from '../../src/audio/samples';
+import {
+  Picker,
+  ambience,
+  autumnAmbience,
+  autumnSamples,
+  chosen,
+  fireLoop,
+  halloweenAmbience,
+  halloweenSamples,
+  halloweenSongs,
+  loops,
+  pitchFor,
+  sampleCredits,
+  samples,
+  stepsOn,
+  winterAmbience,
+  winterLoops,
+  winterSamples,
+  winterSongs,
+} from '../../src/audio/samples';
 import { hash01 } from '../../src/net/objects';
 import { calibrationFile, encoded } from '../../src/audio/encoded';
 // @ts-expect-error: a plain script, without types
@@ -12,13 +31,18 @@ const dir = join(__dirname, '../../public/audio');
 /** Their lossless masters, which scripts/encode-sounds.mjs encodes. */
 const masters = join(__dirname, '../../sound-masters');
 const master = (file: string) => join(masters, file.replace(/\.mp3$/, '.wav'));
-/** Every set of variants: summer's, and winter's (loaded only in winter, specs/48-seasons.md#sound). */
-const sets = [...Object.values(samples), ...Object.values(winterSamples)];
+/**
+ * Every set of variants: summer's, winter's (loaded only in winter, specs/48-seasons.md#sound), and
+ * autumn's and Halloween's (loaded only in autumn, specs/52-autumn.md#sound).
+ */
+const sets = [...Object.values(samples), ...Object.values(winterSamples), ...Object.values(autumnSamples), ...Object.values(halloweenSamples)];
 const files = sets.flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
 const loopFiles = [...Object.values(loops), ...Object.values(winterLoops)].map((l) => ({ file: l.file, rate: l.rate }));
-const ambienceFiles = [...Object.values(ambience), fireLoop, ...Object.values(winterAmbience)].map((l) => ({ file: l.file, rate: l.rate }));
-/** Songs, played through once rather than looped: the carolers' (specs/48-seasons.md#sound). */
-const songFiles = Object.values(winterSongs).flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
+const ambienceFiles = [...Object.values(ambience), fireLoop, ...Object.values(winterAmbience), ...Object.values(autumnAmbience), ...Object.values(halloweenAmbience)].map((l) => ({ file: l.file, rate: l.rate }));
+/** Songs, played through once rather than looped: the carolers' (specs/48-seasons.md#sound) and the haunted house's organ (specs/52-autumn.md#sound). */
+const songFiles = [...Object.values(winterSongs), ...Object.values(halloweenSongs)].flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
+/** One-shots that run 3–5 s, under a longer cap (specs/52-autumn.md#sound). */
+const long = ['doorbell-', 'witch-laugh-', 'owl-', 'ghost-scream-'];
 
 /** The samples of a mono 16-bit WAV, -1…1. */
 function wavSamples(buffer: Buffer) {
@@ -55,8 +79,10 @@ describe('recorded sounds', () => {
       expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
       expect(info.seconds, file).toBeGreaterThan(0.05);
       // A dinosaur's call, or a call on the radio, runs longer than a gunshot or a crash.
-      // An airplane's engine starting up or shutting down runs longer still.
-      expect(info.seconds, file).toBeLessThan(file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') ? 5 : 2);
+      // An airplane's engine starting up or shutting down runs longer still, as do a doorbell's
+      // chime, a witch's laugh, an owl's hoots and a ghost's wail.
+      const cap = file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') || long.some((l) => file.startsWith(l)) ? 5 : 2;
+      expect(info.seconds, file).toBeLessThan(cap);
     }
     const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));
     expect(kept.sort()).toEqual([...files, ...loopFiles, ...ambienceFiles, ...songFiles].map((f) => f.file.replace(/\.mp3$/, '.wav')).sort());
@@ -106,13 +132,14 @@ describe('recorded sounds', () => {
     }
   });
 
-  it('keeps each song as a mono 16-bit WAV of 15–45 s, easing in and out', () => {
+  // The organ's opening ends with its second phrase, under 15 s.
+  it('keeps each song as a mono 16-bit WAV of 10–45 s, easing in and out', () => {
     expect(songFiles.length).toBeGreaterThan(0);
     for (const { file, rate } of songFiles) {
       const buffer = readFileSync(master(file));
       const info = wavInfo(buffer);
       expect(info, file).toMatchObject({ tag: 1, channels: 1, bits: 16, rate });
-      expect(info.seconds, file).toBeGreaterThan(15);
+      expect(info.seconds, file).toBeGreaterThan(10);
       expect(info.seconds, file).toBeLessThan(45);
       const x = wavSamples(buffer);
       expect(Math.abs(x[0]), file).toBeLessThan(0.01);
@@ -160,12 +187,13 @@ describe('recorded sounds', () => {
     }
   });
 
-  // Raised from 3 MB and 10 MB for winter's sounds, and the masters to 18 MB for the carols (specs/48-seasons.md#sound).
-  it('ships under 4 MB altogether, from masters under 18 MB', () => {
+  // Raised from 3 MB and 10 MB for winter's sounds, the masters to 18 MB for the carols
+  // (specs/48-seasons.md#sound), and to 5 MB and 22 MB for autumn's (specs/52-autumn.md#sound).
+  it('ships under 5 MB altogether, from masters under 22 MB', () => {
     const shipped = readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
-    expect(shipped).toBeLessThan(4 * 1024 * 1024);
+    expect(shipped).toBeLessThan(5 * 1024 * 1024);
     const kept = readdirSync(masters).reduce((sum, f) => sum + statSync(join(masters, f)).size, 0);
-    expect(kept).toBeLessThan(18 * 1024 * 1024);
+    expect(kept).toBeLessThan(22 * 1024 * 1024);
   });
 
   it("keeps winter's sounds apart from summer's, so they can load and unload on their own", () => {
@@ -175,6 +203,26 @@ describe('recorded sounds', () => {
     const winterFiles = [...Object.values(winterSamples).flatMap((s) => s.files), ...Object.values(winterLoops).map((l) => l.file), ...Object.values(winterAmbience).map((l) => l.file), ...songFiles.map((f) => f.file)];
     expect(winterFiles.length).toBeGreaterThan(0);
     for (const file of winterFiles) expect(summerFiles.has(file), file).toBe(false);
+  });
+
+  it("keeps autumn's and Halloween's sounds apart from the rest, and from each other", () => {
+    const names = (...banks: object[]) => banks.flatMap((b) => Object.keys(b));
+    const others = names(samples, loops, ambience, winterSamples, winterLoops, winterAmbience, winterSongs);
+    const autumn = names(autumnSamples, autumnAmbience);
+    const halloween = names(halloweenSamples, halloweenAmbience, halloweenSongs);
+    expect(autumn.length).toBeGreaterThan(0);
+    expect(halloween.length).toBeGreaterThan(0);
+    for (const name of [...autumn, ...halloween]) expect(others, name).not.toContain(name);
+    for (const name of autumn) expect(halloween, name).not.toContain(name);
+    const filesOf = (sets_: { files: string[] }[], singles: { file: string }[]) => [...sets_.flatMap((x) => x.files), ...singles.map((x) => x.file)];
+    const elsewhere = new Set(filesOf([...Object.values(samples), ...Object.values(winterSamples), ...Object.values(winterSongs)], [...Object.values(loops), ...Object.values(ambience), fireLoop, ...Object.values(winterLoops), ...Object.values(winterAmbience)]));
+    const autumnFiles = filesOf(Object.values(autumnSamples), Object.values(autumnAmbience));
+    const halloweenFiles = filesOf([...Object.values(halloweenSamples), ...Object.values(halloweenSongs)], Object.values(halloweenAmbience));
+    for (const file of [...autumnFiles, ...halloweenFiles]) expect(elsewhere.has(file), file).toBe(false);
+    // The bicycles' recordings load in every season, with the rest.
+    expect(samples.mtbSkid.files.length).toBe(3);
+    expect(loops.mtbRoll.file).toBe('loop-mtb-roll.mp3');
+    expect(loops.mtbFreewheel.file).toBe('loop-mtb-freewheel.mp3');
   });
 
   it('credits every source pack', () => {

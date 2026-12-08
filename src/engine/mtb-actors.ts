@@ -1,46 +1,15 @@
 // Renders Mt. Tam's autumn downhill mountain bike runs (specs/52-autumn.md#downhill-mountain-biking):
-// built trail features (tabletops, step-downs, berms, drops, rollers), start/gate banners,
-// bike racks at each launch and Repack top, and Birch in his autumn trail-steward jacket.
+// each run's tread and built features (tabletops, step-downs, drops, rollers) as one mesh drawn
+// from the heights the bike rides, start/gate banners, bike racks at each launch and Repack top,
+// and Birch in his autumn trail-steward jacket.
 import { type AppBase, Entity, type Mesh, MeshInstance } from 'playcanvas';
-import { MeshData, shade } from '../world/lowpoly';
+import { MeshData } from '../world/lowpoly';
 import type { MillValley } from '../world/map';
-import type { MtbFeature, MtbRun, MtbTry } from '../gameplay/mtb';
+import type { MtbRun, MtbTry } from '../gameplay/mtb';
+import { trailRibbonMesh } from '../world/mtb-trail';
 import { lowPolyMaterial, toMesh } from './meshes';
 import { PersonActor } from './actors';
 import { personModelFor } from './person-models';
-
-function featureMesh(f: MtbFeature): MeshData {
-  const m = new MeshData();
-  const dirt = 0x8b6844;
-  const lip = 0x735232;
-  const wood = 0x7b5636;
-  const halfW = f.width * 0.5;
-  if (f.kind === 'berm') {
-    const bank = f.bank ?? 1;
-    // Banked dirt wall on the outside of the turn.
-    m.box(bank * halfW * 0.45, f.height * 0.45, 0, f.width * 0.55, f.height * 0.9, f.length * 0.85, dirt);
-    return m;
-  }
-  if (f.kind === 'tabletop') {
-    m.box(0, f.height * 0.5, 0, f.width, f.height, f.length * 0.45, dirt);
-    m.box(0, f.height * 0.3, -f.length * 0.34, f.width * 0.96, f.height * 0.6, f.length * 0.28, lip);
-    m.box(0, f.height * 0.3, f.length * 0.34, f.width * 0.96, f.height * 0.6, f.length * 0.28, lip);
-    return m;
-  }
-  if (f.kind === 'drop') {
-    // Timber drop lip with dark dirt run-in.
-    m.box(0, f.height * 0.45, -f.length * 0.1, f.width, f.height * 0.9, f.length * 0.7, dirt);
-    m.box(0, f.height * 0.92, f.length * 0.22, f.width * 0.95, 0.14, 0.9, wood);
-    return m;
-  }
-  if (f.kind === 'stepDown') {
-    m.box(0, f.height * 0.42, 0, f.width, f.height * 0.84, f.length * 0.72, lip);
-    return m;
-  }
-  // Roller.
-  m.lump(0, f.height * 0.35, 0, f.width * 0.52, f.height * 0.55, f.length * 0.45, { bottom: shade(dirt, -0.2), top: dirt });
-  return m;
-}
 
 function gateBannerMesh(): MeshData {
   const m = new MeshData();
@@ -75,7 +44,8 @@ export class MtbRenderer {
   private readonly root = new Entity('Autumn MTB');
   private built = false;
   private gateMesh: Mesh | null = null;
-  private activeGate: Entity | null = null;
+  /** The next gates ahead while riding a timed run (specs/52-autumn.md#r3--the-downhill-feel). */
+  private readonly nextGates: Entity[] = [];
   private birch: PersonActor | null = null;
 
   constructor(
@@ -86,8 +56,14 @@ export class MtbRenderer {
     this.root.enabled = false;
   }
 
+  /** The ground's height at (x, z): in autumn, the trail's, as the bike rides it. */
+  private groundY(x: number, z: number) {
+    return this.world.ground(x, z, 1e4).y;
+  }
+
   private build(runs: readonly MtbRun[], birchAt: { x: number; z: number } | null) {
     this.built = true;
+    const groundY = (x: number, z: number) => this.groundY(x, z);
     const rack = toMesh(this.app.graphicsDevice, rackMesh());
     rack.incRefCount();
     this.gateMesh = toMesh(this.app.graphicsDevice, gateBannerMesh());
@@ -96,7 +72,7 @@ export class MtbRenderer {
     for (const run of runs) {
       // Bike rack at each launch and Repack top.
       const r = run.rack;
-      const ry = this.world.terrain.heightAt(r.x, r.z);
+      const ry = groundY(r.x, r.z);
       const re = new Entity(`MtbRack-${run.id}`);
       re.addComponent('render', { meshInstances: [new MeshInstance(rack, lowPolyMaterial())], castShadows: true, receiveShadows: true });
       re.setPosition(r.x, ry, r.z);
@@ -109,32 +85,33 @@ export class MtbRenderer {
       const syaw = Math.atan2(-(s1.x - s0.x), -(s1.z - s0.z));
       const se = new Entity(`MtbStart-${run.id}`);
       se.addComponent('render', { meshInstances: [new MeshInstance(this.gateMesh, lowPolyMaterial())], castShadows: false, receiveShadows: true });
-      se.setPosition(s0.x, this.world.terrain.heightAt(s0.x, s0.z), s0.z);
+      se.setPosition(s0.x, groundY(s0.x, s0.z), s0.z);
       se.setEulerAngles(0, (syaw * 180) / Math.PI, 0);
       this.root.addChild(se);
 
-      // Built trail features.
-      for (let i = 0; i < run.features.length; i++) {
-        const f = run.features[i];
-        const fy = this.world.terrain.heightAt(f.x, f.z);
-        const yaw = Math.atan2(-f.dx, -f.dz);
-        const fe = new Entity(`MtbFeature-${run.id}-${i}`);
-        fe.addComponent('render', {
-          meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, featureMesh(f)), lowPolyMaterial())],
-          castShadows: false,
-          receiveShadows: true,
-        });
-        fe.setPosition(f.x, fy, f.z);
-        fe.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
-        this.root.addChild(fe);
-      }
+      // The tread and its built features, one mesh per run, laid out around its start (so its
+      // coordinates stay small).
+      const trail = new MeshData();
+      const home = (p: [number, number, number]): [number, number, number] => [p[0] - s0.x, p[1], p[2] - s0.z];
+      trail.append(trailRibbonMesh(run.points, groundY, run.features), home);
+      const te = new Entity(`MtbTrail-${run.id}`);
+      te.addComponent('render', {
+        meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, trail), lowPolyMaterial())],
+        castShadows: false,
+        receiveShadows: true,
+      });
+      te.setPosition(s0.x, 0, s0.z);
+      this.root.addChild(te);
     }
 
-    // Active next-gate marker while riding a timed run.
-    this.activeGate = new Entity('MtbActiveGate');
-    this.activeGate.addComponent('render', { meshInstances: [new MeshInstance(this.gateMesh, lowPolyMaterial())], castShadows: false, receiveShadows: true });
-    this.activeGate.enabled = false;
-    this.root.addChild(this.activeGate);
+    // The next three gates while riding a timed run, so the line ahead reads.
+    for (let k = 0; k < 3; k++) {
+      const gate = new Entity(`MtbNextGate-${k}`);
+      gate.addComponent('render', { meshInstances: [new MeshInstance(this.gateMesh, lowPolyMaterial())], castShadows: false, receiveShadows: true });
+      gate.enabled = false;
+      this.root.addChild(gate);
+      this.nextGates.push(gate);
+    }
 
     // Birch in an autumn trail-steward light jacket at Gardner Lookout.
     if (birchAt) {
@@ -154,7 +131,7 @@ export class MtbRenderer {
       };
       this.birch = new PersonActor(this.app, 'birch-autumn', personModelFor('birch-autumn', look));
       this.birch.root.reparent(this.root);
-      this.birch.stand(birchAt.x, this.world.terrain.heightAt(birchAt.x, birchAt.z), birchAt.z, 0.4);
+      this.birch.stand(birchAt.x, groundY(birchAt.x, birchAt.z), birchAt.z, 0.4);
     }
   }
 
@@ -163,16 +140,13 @@ export class MtbRenderer {
     if (!active || !runs) return;
     if (!this.built) this.build(runs, birchAt);
 
-    if (this.activeGate) {
-      if (currentTry && !currentTry.finished && currentTry.nextGate < currentTry.run.gates.length) {
-        const g = currentTry.run.gates[currentTry.nextGate];
-        const gy = this.world.terrain.heightAt(g.x, g.z);
-        this.activeGate.setPosition(g.x, gy, g.z);
-        this.activeGate.setEulerAngles(0, (Math.atan2(-g.dx, -g.dz) * 180) / Math.PI, 0);
-        this.activeGate.enabled = true;
-      } else {
-        this.activeGate.enabled = false;
-      }
-    }
+    const riding = currentTry && !currentTry.finished ? currentTry : null;
+    this.nextGates.forEach((gate, k) => {
+      const g = riding?.run.gates[riding.nextGate + k];
+      gate.enabled = Boolean(g);
+      if (!g) return;
+      gate.setPosition(g.x, this.groundY(g.x, g.z), g.z);
+      gate.setEulerAngles(0, (Math.atan2(-g.dx, -g.dz) * 180) / Math.PI, 0);
+    });
   }
 }

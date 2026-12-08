@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Lobby, cleanName, lobbyRules } from '../../src/net/lobby';
+import { halloweenDusk } from '../../src/net/town-clock';
 import type { NetPose } from '../../src/net/presence';
 import { freshParty, type PartyProgress } from '../../src/net/party';
 
@@ -333,6 +334,60 @@ describe('one time of day', () => {
     const leo = seat(lobby, 'c', 'Leo', 300);
     lobby.setSky(leo, { time: 'cycle', weather: 'changing', hour: 7, hours: 2 }, 300);
     expect(lobby.sky(300).hour).toBeCloseTo(7);
+  });
+});
+
+describe('Halloween dusk in a shared town (specs/52-autumn.md#playing-together)', () => {
+  const autumnLobby = () => {
+    const lobby = new Lobby();
+    const dad = seat(lobby, 'a', 'Dad', 100);
+    const sam = seat(lobby, 'b', 'Sam', 100);
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', season: 'autumn', hour: 14, hours: 0 }, 100);
+    return { lobby, dad, sam };
+  };
+
+  it('brings dusk on for everyone when anyone goes trick-or-treating in daylight, and says so', () => {
+    const { lobby, sam } = autumnLobby();
+    expect(lobby.dusk(sam, 'trick', 'Tam Valley', 110)).toBe(true);
+    expect(lobby.sky(110)).toMatchObject({ time: 'cycle', season: 'autumn' });
+    expect(lobby.sky(110).hour).toBeCloseTo(halloweenDusk.hour);
+    expect(lobby.chat.at(-1)?.text).toBe('Sam went trick-or-treating in Tam Valley. Dusk falls on the town.');
+    // Already dusk: the clock runs on, and the next one out is still news.
+    expect(lobby.dusk(sam, 'trick', 'Sycamore', 170)).toBe(false);
+    expect(lobby.sky(170).hour).toBeCloseTo(halloweenDusk.hour + 1);
+    expect(lobby.chat.at(-1)?.text).toBe('Sam went trick-or-treating in Sycamore.');
+  });
+
+  it('brings dusk for the haunted house too, quietly if it is already evening', () => {
+    const { lobby, dad } = autumnLobby();
+    expect(lobby.dusk(dad, 'haunted', undefined, 110)).toBe(true);
+    expect(lobby.chat.at(-1)?.text).toBe('Dad went to the haunted house. Dusk falls on the town.');
+    const lines = lobby.total;
+    expect(lobby.dusk(dad, 'haunted', undefined, 120)).toBe(false);
+    expect(lobby.total).toBe(lines);
+  });
+
+  it('lets the day go by from dusk if the time was pinned, and after closing time too', () => {
+    const { lobby, dad, sam } = autumnLobby();
+    lobby.setSky(dad, { time: 'night', weather: 'changing' }, 110);
+    expect(lobby.dusk(sam, 'trick', 'Depot Plaza', 120)).toBe(true);
+    expect(lobby.sky(120)).toMatchObject({ time: 'cycle' });
+    expect(lobby.sky(120).hour).toBeCloseTo(halloweenDusk.hour);
+  });
+
+  it('leaves the clock alone out of autumn and during a match', () => {
+    const { lobby, dad, sam } = autumnLobby();
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', season: 'summer' }, 110);
+    expect(lobby.dusk(sam, 'trick', 'Tam Valley', 110)).toBe(false);
+    expect(lobby.sky(110).hour).toBeCloseTo(14 + 10 / 60);
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', season: 'autumn' }, 110);
+    lobby.setMode(dad, 'deathmatch');
+    lobby.setReady(dad, true);
+    lobby.setReady(sam, true);
+    expect(lobby.start(dad, 110).ok).toBe(true);
+    expect(lobby.dusk(sam, 'trick', 'Tam Valley', 110)).toBe(false);
+    // Someone not seated can't move it either.
+    expect(lobby.dusk('nobody', 'trick', 'Tam Valley', 110)).toBe(false);
   });
 });
 

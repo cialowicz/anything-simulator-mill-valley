@@ -500,6 +500,8 @@ export interface Mix {
   freewheel: { rate: number; gain: number };
   /** A pedaled bicycle's chain whirring over the sprockets. */
   chain: number;
+  /** How hard a bicycle's tires slide off pavement, 0–1: its recorded skids (specs/52-autumn.md#sound). */
+  bikeSkid: number;
   traffic: EngineVoice & { at: Vec };
   /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
   aircraft: { freq: number; rate: number; gain: number; at: Vec };
@@ -612,6 +614,8 @@ export const wail = (t: number) => wailLow + (wailHigh - wailLow) * (0.5 - 0.5 *
 export const pawls = 24;
 /** A bicycle wheel's circumference, m. */
 export const wheelCircumference = 2.1;
+/** The recorded freewheel's pawls tick this many times a second as recorded (specs/52-autumn.md#sound). */
+export const freewheelLoopTicks = 58;
 
 const paved = (s: Surface) => s === 'pavement';
 
@@ -669,9 +673,10 @@ export function mixFor(s: SoundState): Mix {
     rustle: 0,
     prop: { freq: 30, gain: 0 },
     jet: { freq: 2000, gain: 0 },
-    loops: { piston: { rate: 1, gain: 0 }, taxi: { rate: 1, gain: 0 }, radial: { rate: 1, gain: 0 }, cabin: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 }, dirtBike: { rate: 1, gain: 0 } },
+    loops: { piston: { rate: 1, gain: 0 }, taxi: { rate: 1, gain: 0 }, radial: { rate: 1, gain: 0 }, cabin: { rate: 1, gain: 0 }, turboprop: { rate: 1, gain: 0 }, jet: { rate: 1, gain: 0 }, heli: { rate: 1, gain: 0 }, rotor: { rate: 1, gain: 0 }, vulcan: { rate: 1, gain: 0 }, diesel: { rate: 1, gain: 0 }, turbine: { rate: 1, gain: 0 }, v8idle: { rate: 1, gain: 0 }, dirtBike: { rate: 1, gain: 0 }, mtbRoll: { rate: 1, gain: 0 }, mtbFreewheel: { rate: 1, gain: 0 } },
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
+    bikeSkid: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
     siren: 0,
@@ -772,6 +777,12 @@ export function mixFor(s: SoundState): Mix {
       const pace = Math.min(1, s.speed / 10);
       if (s.throttle > 0.05) mix.chain = v * 0.06 * pace;
       else if (s.speed > 0.5) mix.freewheel = { rate: (s.speed / wheelCircumference) * pawls, gain: v * (0.05 + 0.07 * pace) };
+      // The recordings (specs/52-autumn.md#sound), standing in once loaded: knobby tires rolling,
+      // sped up with speed and softer on pavement; the freewheel ticking at the wheel's pawl rate;
+      // and skids off pavement.
+      if (s.speed > 0.3) mix.loops.mtbRoll = { rate: 0.7 + 0.6 * pace, gain: v * (paved(s.surface) ? 0.6 : 1) * (0.08 + 0.22 * pace) * Math.min(1, s.speed / 2) };
+      if (mix.freewheel.gain > 0) mix.loops.mtbFreewheel = { rate: mix.freewheel.rate / freewheelLoopTicks, gain: v * (0.06 + 0.08 * pace) };
+      if (!paved(s.surface) && !s.boat && v > 0) mix.bikeSkid = slide;
     }
   } else if (s.mode === 'plane' && s.plane === 'glider') {
     // No engine: wind in the wires, rising with airspeed, and the variometer beeping in lift,

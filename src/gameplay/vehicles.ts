@@ -89,6 +89,11 @@ export interface CarSpec {
   bike?: 'bicycle' | 'motorcycle';
   /** Grip multiplier on dirt, gravel, grass and mud, for knobby tires (1 by default). */
   offroadGrip?: number;
+  /**
+   * Cornering rating on dirt, leaves and grass, in g, when it's more than the usual one: a
+   * mountain bike's knobby tires hold a trail's turns harder (specs/52-autumn.md#r3--the-downhill-feel).
+   */
+  trailCornering?: number;
   /** Seats, the driver's included: how many players can ride in it together. */
   seats: number;
   /** Open-topped, the driver seated in plain view at its model's `seat` (the Webcar). */
@@ -1085,10 +1090,12 @@ export const specs = withoutPrototype({
     power: 1200,
     cgHeight: 1.02,
     springHz: 2.2,
-    travel: 0.1,
+    // Enough to soak up the 5 m terrain's facets on a trail (specs/52-autumn.md#r3--the-downhill-feel).
+    travel: 0.16,
     damping: 0.5,
     grip: 1,
     cornering: 0.7,
+    trailCornering: 0.95,
     topSpeed: 11,
     offroadGrip: 1.45,
     seats: 1,

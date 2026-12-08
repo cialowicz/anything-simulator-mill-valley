@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readTerrain } from './map-files';
 import { Cover, parseMap, Terrain, type MapJson, type MillValley } from '../../src/world/map';
-import { autumnFoliageRules, autumnTreeTint, packAutumnTint } from '../../src/world/autumn-foliage';
+import { autumnFoliageRules, autumnTreeTint, leafAltitudeFade, leafFall, packAutumnTint } from '../../src/world/autumn-foliage';
 import { LeafPiles, leafPileRules } from '../../src/gameplay/leaf-piles';
 import { treeParts } from '../../src/world/models/nature';
 
@@ -118,5 +118,17 @@ describe('leaf piles and wakes (specs/52-autumn.md)', () => {
     const p3 = piles.piles[3];
     expect(piles.hit(p3.x + 1, p3.z, 2, 30)).toBeGreaterThanOrEqual(1);
     expect(piles.intact(p3, 30)).toBe(false);
+  });
+});
+
+describe('falling leaves near the ground', () => {
+  it('keeps leaves within about 50 ft of the ground and hides them from high above', () => {
+    expect(leafFall.leafBand).toBeLessThanOrEqual(15.3);
+    expect(leafAltitudeFade(1.7)).toBe(1);
+    expect(leafAltitudeFade(15)).toBe(1);
+    expect(leafAltitudeFade(30)).toBeGreaterThan(0);
+    expect(leafAltitudeFade(30)).toBeLessThan(1);
+    expect(leafAltitudeFade(60)).toBe(0);
+    expect(leafAltitudeFade(300)).toBe(0);
   });
 });

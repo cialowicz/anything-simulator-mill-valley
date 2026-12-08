@@ -7,6 +7,7 @@ import { parseMap, type MapJson, type MillValley } from '../world/map';
 import { Forest } from '../world/trees';
 import { traceRuns } from '../gameplay/skiing';
 import { traceMtbRuns } from '../gameplay/mtb';
+import { HauntedHouse, installHauntedHouse } from '../gameplay/haunted-house';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { crowdOpen } from '../gameplay/festive';
@@ -37,6 +38,7 @@ import { deeState } from '../gameplay/the-dive';
 import type { MotherView } from '../gameplay/tide-mother';
 import type { NestView } from '../gameplay/nest-fight';
 import { ParkStory } from '../gameplay/park-story';
+import { HalloweenStreets } from '../gameplay/halloween-streets';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
 /** Where Red's and Blue's flags fly in each arena, for the lobby's capture the flag. */
@@ -124,6 +126,8 @@ export class TownHost {
     const parks = layOutParks(world);
     const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
     world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
+    // In autumn Mountain Home Inn is the haunted house, its walls and floors as on every device (specs/52-autumn.md#r5--the-haunted-house).
+    installHauntedHouse(world, new HauntedHouse(world), () => this.season === 'autumn');
     this.systems = {
       ...townSystems(world, {
         cars: townHostRules.cars,
@@ -308,6 +312,10 @@ export class TownHost {
     }
     town.time = this.time;
     const s = this.systems;
+    // Halloween night in the streets (specs/52-autumn.md#r4--halloween-night): the server runs the
+    // closures, blockades and crowd, at Medium's size, from its own clock; it waits for autumn,
+    // then stays (asleep outside the evening). Devices add the same door spots in the same order.
+    if (this.season === 'autumn') HalloweenStreets.install(s.traffic, this.world, () => ({ hour: this.hour, season: this.season, quality: 'medium' }));
     // Sounds and events only a device plays or reads: nobody here would empty them, and they'd
     // pile up for as long as the server runs. (Cries, calls and attacks go out as events: the
     // kinds drain them after the step.)

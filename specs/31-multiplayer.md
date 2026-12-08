@@ -198,6 +198,7 @@ Everyone in the lobby shares one town clock, kept by the server, so the sun, the
 - Other players' own Time of day and Weather settings stay saved in their browser but don't apply while they're in the lobby. The settings show "Set by the host" beside them. Leaving the lobby puts their own settings back, carrying on from the shared hour.
 - **Staying in step.** The server sends the clock on joining, on every change, and every 10 seconds, stamped with its time. Each device runs the clock on between updates against the server's time, so pausing, a slow frame or a sleeping iPad never leaves it behind.
 - Only the host can change the clock. Anyone else's change is refused with "Only the host can do that."
+- **Two moves anyone can bring on.** The island story's dawn moves a cycling clock to morning for everyone ([spec 45](45-mesozoic-mountain.md)). In autumn, anyone going trick-or-treating or to the haunted house outside Halloween's evening moves it to dusk for everyone, from a pinned time too, and the chat says who went where ([spec 52](52-autumn.md#r7--halloween-together)).
 
 | Check | Pass condition |
 | --- | --- |

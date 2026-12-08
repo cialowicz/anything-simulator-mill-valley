@@ -5,7 +5,36 @@
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
 import { mixFor, winterMix, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
-import { Picker, ambience, fireLoop, loops, chosen, pitchFor, samples, stepsOn, winterAmbience, winterLoops, winterSamples, winterSongs, type AmbienceName, type AnySampleName, type LoopName, type SampleName, type WinterAmbienceName, type WinterLoopName, type WinterSampleName } from './samples';
+import {
+  Picker,
+  ambience,
+  autumnAmbience,
+  autumnSamples,
+  fireLoop,
+  halloweenAmbience,
+  halloweenSamples,
+  halloweenSongs,
+  loops,
+  chosen,
+  pitchFor,
+  samples,
+  stepsOn,
+  winterAmbience,
+  winterLoops,
+  winterSamples,
+  winterSongs,
+  type AmbienceName,
+  type AnySampleName,
+  type AutumnAmbienceName,
+  type AutumnSampleName,
+  type HalloweenAmbienceName,
+  type HalloweenSampleName,
+  type LoopName,
+  type SampleName,
+  type WinterAmbienceName,
+  type WinterLoopName,
+  type WinterSampleName,
+} from './samples';
 import type { Season } from '../gameplay/seasons';
 import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
 import { crashLayers, dinoVoice, monsterCall, stompMix, type Voice } from './events';
@@ -19,6 +48,20 @@ import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
 const smooth = 0.06;
+
+/** How loud each of Halloween's recordings plays, before distance (specs/52-autumn.md#sound). */
+const halloweenLevels: Record<HalloweenSampleName, number> = {
+  knock: 0.5,
+  doorbell: 0.4,
+  doorCreak: 0.45,
+  houseDoorOpen: 0.4,
+  trickOrTreat: 0.45,
+  kidsLaugh: 0.35,
+  witchLaugh: 0.5,
+  ghostScream: 0.5,
+  organShort: 0.45,
+  smash: 0.5,
+};
 /** How many recordings play at once, at most: one more cuts off the oldest. */
 export const voiceLimit = 32;
 /** How far another vehicle's crash carries, m. */
@@ -216,9 +259,26 @@ export class SoundSystem {
   private season: Season = 'summer';
   private winterLoading: Promise<void> | null = null;
   private winterVoices: Partial<Record<WinterLoopName | WinterAmbienceName, { sources: AudioBufferSourceNode[]; gain: GainNode }>> = {};
+  /**
+   * Autumn's recordings and Halloween's (specs/52-autumn.md#sound): whether each bank is wanted,
+   * their loading, their ambience loops once loaded, the haunted house's organ and the one playing,
+   * and how many trick-or-treaters are near. `autumnRound` counts autumns, so a load that finishes
+   * after autumn has ended (or ended and come back) is dropped.
+   */
   private autumnActive = false;
   private halloweenActive = false;
+  private autumnLoading: Promise<void> | null = null;
+  private halloweenLoading: Promise<void> | null = null;
+  private autumnRound = 0;
+  private autumnVoices: Partial<Record<AutumnAmbienceName | HalloweenAmbienceName, { sources: AudioBufferSourceNode[]; gain: GainNode }>> = {};
+  private organSong: AudioBuffer | null = null;
+  private organPlaying: { src: AudioBufferSourceNode; nodes: AudioNode[] } | null = null;
+  private kidsNear = 0;
+  /** The synthesized wind, standing in until autumn's recorded wind loads. */
   private autumnWindVoice: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
+  /** A bicycle's recorded skid: whether its tires are sliding now, and when the last skid started. */
+  private bikeSkidding = false;
+  private lastBikeSkid = -Infinity;
   private carolNext = { at: -1, note: 0 };
   /**
    * The carolers' songs, loaded the first time they're heard; the one being sung (placed where
@@ -370,7 +430,9 @@ export class SoundSystem {
     void this.loadFire(ctx);
     void this.loadRain(ctx);
     if (this.season === 'winter') this.winterLoading = this.loadWinter(ctx);
-    if (this.season === 'autumn') this.loadAutumn(ctx);
+    if (this.season === 'autumn') this.autumnLoading = this.loadAutumn(ctx);
+    // Halloween asked for before the sound started.
+    if (this.season === 'autumn' && this.halloweenActive) this.halloweenLoading = this.loadHalloweenBank(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -628,20 +690,29 @@ export class SoundSystem {
     return Object.keys(winterSamples).some((n) => this.recordings.has(n as WinterSampleName)) || Object.keys(this.winterVoices).length > 0;
   }
 
-  /** Whether autumn's seasonal bank is loaded (specs/52-autumn.md#sound). */
+  /** Whether autumn's seasonal bank is wanted, loading or loaded (specs/52-autumn.md#sound). */
   get autumnLoaded() {
     return this.autumnActive;
   }
 
-  /** Whether Halloween's lazy-loaded bank is active (only while autumn lasts). */
+  /** Whether Halloween's lazy-loaded bank is wanted, loading or loaded (only while autumn lasts). */
   get halloweenLoaded() {
     return this.halloweenActive;
   }
 
-  /** Lazy-loads Halloween's sound bank the first time a Halloween scene is near in autumn. */
+  /**
+   * Loads Halloween's recordings the first time a Halloween scene is near in autumn (later calls
+   * do nothing); they're let go when autumn ends.
+   */
   loadHalloween() {
     if (this.season !== 'autumn' || this.halloweenActive) return;
     this.halloweenActive = true;
+    this.halloweenLoading = this.ctx ? this.loadHalloweenBank(this.ctx) : null;
+  }
+
+  /** Settles once Halloween's recordings, if asked for, are in (for tests). */
+  get halloweenReady(): Promise<void> {
+    return this.halloweenLoading ?? Promise.resolve();
   }
 
   /**
@@ -667,31 +738,129 @@ export class SoundSystem {
       }
       this.winterVoices = {};
     }
-    // Release autumn + Halloween banks whenever leaving autumn.
-    if (season !== 'autumn') {
-      this.autumnActive = false;
-      this.halloweenActive = false;
-      if (this.autumnWindVoice) {
-        this.autumnWindVoice.src.stop();
-        this.autumnWindVoice.src.disconnect();
-        this.autumnWindVoice.gain.disconnect();
-        this.autumnWindVoice = null;
-      }
-    }
+    // Release autumn's and Halloween's banks whenever leaving autumn.
+    if (season !== 'autumn') this.releaseAutumn();
     if (season === 'winter') {
       this.winterLoading = this.ctx ? this.loadWinter(this.ctx) : null;
       return this.winterLoading ?? Promise.resolve();
     }
     if (season === 'autumn') {
-      if (this.ctx) this.loadAutumn(this.ctx);
-      else this.autumnActive = true;
+      this.autumnActive = true;
+      this.autumnLoading = this.ctx ? this.loadAutumn(this.ctx) : null;
+      return this.autumnLoading ?? Promise.resolve();
     }
     return Promise.resolve();
   }
 
-  /** Sets up autumn's seasonal ambience voice (`windAutumn`), released when autumn ends. */
-  private loadAutumn(ctx: AudioContext) {
+  /** Lets go of autumn's and Halloween's recordings and stops their voices. */
+  private releaseAutumn() {
+    this.autumnRound++;
+    this.autumnActive = false;
+    this.halloweenActive = false;
+    this.autumnLoading = null;
+    this.halloweenLoading = null;
+    for (const name of [...Object.keys(autumnSamples), ...Object.keys(halloweenSamples)] as (AutumnSampleName | HalloweenSampleName)[]) this.recordings.delete(name);
+    for (const voice of Object.values(this.autumnVoices)) {
+      for (const src of voice.sources) {
+        src.stop();
+        src.disconnect();
+      }
+      voice.gain.disconnect();
+    }
+    this.autumnVoices = {};
+    this.stopOrgan();
+    this.organSong = null;
+    this.kidsNear = 0;
+    if (this.autumnWindVoice) {
+      this.autumnWindVoice.src.stop();
+      this.autumnWindVoice.src.disconnect();
+      this.autumnWindVoice.gain.disconnect();
+      this.autumnWindVoice = null;
+    }
+  }
+
+  /**
+   * A looping recording started silent, for a seasonal bank. Ambience (`wide`) plays twice, from
+   * points apart and panned apart, as the summer ambience does.
+   */
+  private seasonalLoop(ctx: AudioContext, buffer: AudioBuffer, wide: boolean) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(wide ? (this.ambienceTone ?? this.out) : this.master);
+    const sources = (wide ? [[0, -0.6], [0.47, 0.6]] : [[0, 0]]).map(([offset, side]) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = side;
+      src.connect(pan).connect(gain);
+      src.start(0, offset * buffer.duration);
+      return src;
+    });
+    return { sources, gain };
+  }
+
+  /** Decodes some seasonal sets into `recordings`, keeping them only while `still()`; a set that fails stays synthesized. */
+  private async loadSets<N extends AnySampleName>(ctx: AudioContext, bank: Record<N, { rate: number; files: string[] }>, still: () => boolean) {
+    await Promise.all(
+      (Object.keys(bank) as N[]).map(async (name) => {
+        try {
+          const buffers = await Promise.all(bank[name].files.map((file) => this.decode(ctx, file, bank[name].rate)));
+          if (still()) this.recordings.set(name, buffers);
+        } catch (e) {
+          console.warn(`Recorded ${name} sound unavailable; using a synthesized one.`, e);
+        }
+      }),
+    );
+  }
+
+  /** Decodes some of autumn's or Halloween's ambience and starts it, silent until wanted. */
+  private async loadAutumnLoops<N extends AutumnAmbienceName | HalloweenAmbienceName>(ctx: AudioContext, bank: Record<N, { rate: number; file: string }>, still: () => boolean) {
+    await Promise.all(
+      (Object.keys(bank) as N[]).map(async (name) => {
+        try {
+          const buffer = await this.decode(ctx, bank[name].file, bank[name].rate);
+          if (!still() || this.autumnVoices[name]) return;
+          this.autumnVoices[name] = this.seasonalLoop(ctx, buffer, true);
+        } catch (e) {
+          console.warn(`Autumn ${name} sound unavailable.`, e);
+        }
+      }),
+    );
+  }
+
+  /** Decodes Halloween's sets, its kids playing and the organ; released when autumn ends. */
+  private async loadHalloweenBank(ctx: AudioContext) {
+    const round = this.autumnRound;
+    const still = () => this.season === 'autumn' && this.autumnRound === round;
+    await Promise.all([
+      this.loadSets(ctx, halloweenSamples, still),
+      this.loadAutumnLoops(ctx, halloweenAmbience, still),
+      (async () => {
+        try {
+          const [organ] = await Promise.all(halloweenSongs.organ.files.map((f) => this.decode(ctx, f, halloweenSongs.organ.rate)));
+          if (still()) this.organSong = organ;
+        } catch (e) {
+          console.warn('The organ is unavailable; its short chord plays instead.', e);
+        }
+      })(),
+    ]);
+  }
+
+  /**
+   * Decodes autumn's sets and its wind, released when autumn ends; until the wind loads, a band of
+   * noise stands in for it.
+   */
+  private async loadAutumn(ctx: AudioContext) {
     this.autumnActive = true;
+    this.autumnWind(ctx);
+    const round = this.autumnRound;
+    const still = () => this.season === 'autumn' && this.autumnRound === round;
+    await Promise.all([this.loadSets(ctx, autumnSamples, still), this.loadAutumnLoops(ctx, autumnAmbience, still)]);
+  }
+
+  /** The synthesized stand-in for autumn's wind. */
+  private autumnWind(ctx: AudioContext) {
     if (this.autumnWindVoice || !this.noise || !this.out) return;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -707,22 +876,76 @@ export class SoundSystem {
     this.autumnWindVoice = { src, gain, filter };
   }
 
-  /** Swells autumn wind and Diablo gusts (0 outside autumn). */
+  /** Swells autumn wind and Diablo gusts (0 outside autumn): the recording once loaded, noise until then. */
   setAutumnWind(level: number, gust = 0) {
-    const v = this.autumnWindVoice;
-    if (!v || !this.ctx) return;
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const target = this.season === 'autumn' ? Math.max(0, Math.min(1, level + gust * 0.6)) : 0;
-    v.gain.gain.setTargetAtTime(target * 0.14, t, 0.35);
+    const recorded = this.autumnVoices.windAutumn;
+    if (recorded) {
+      recorded.gain.gain.setTargetAtTime(target * 0.3, t, 0.5);
+      // Gusts blow it a little faster and higher.
+      for (const src of recorded.sources) src.playbackRate.setTargetAtTime(1 + 0.12 * gust, t, 0.8);
+    }
+    const v = this.autumnWindVoice;
+    if (!v) return;
+    v.gain.gain.setTargetAtTime(recorded ? 0 : target * 0.14, t, 0.35);
     v.filter.frequency.setTargetAtTime(380 + target * 520 + gust * 280, t, 0.3);
   }
 
-  /** Dry-leaf crunch burst for footsteps in leaves or bursting a leaf pile. */
+  /** The kids playing, faded in by how many trick-or-treaters are near you (0 out of autumn). */
+  setKidsNear(count: number) {
+    this.kidsNear = this.season === 'autumn' ? Math.max(0, count) : 0;
+    const voice = this.autumnVoices.kidsPlaying;
+    if (!voice || !this.ctx) return;
+    // A few kids are heard; a crowd of them no louder than this.
+    voice.gain.gain.setTargetAtTime(0.32 * Math.min(1, this.kidsNear / 8) ** 0.7, this.ctx.currentTime, 0.8);
+  }
+
+  /**
+   * The haunted house's organ, from the start, where it plays: the opening of Bach's Toccata and
+   * Fugue once Halloween's recordings are in (false until then, the short chord playing instead).
+   */
+  organ(at: Heard | null = null) {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    const buffer = this.organSong;
+    if (!buffer) {
+      this.halloweenCue('organShort', at);
+      return false;
+    }
+    this.stopOrgan();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.45;
+    const out = this.at(at);
+    src.connect(gain).connect(out);
+    src.start();
+    const playing = { src, nodes: [src, gain, out] };
+    this.organPlaying = playing;
+    src.onended = () => {
+      if (this.organPlaying !== playing) return;
+      this.release(...playing.nodes);
+      this.organPlaying = null;
+    };
+    return true;
+  }
+
+  private stopOrgan() {
+    const playing = this.organPlaying;
+    if (!playing) return;
+    this.organPlaying = null;
+    playing.src.stop();
+    this.release(...playing.nodes);
+  }
+
+  /** A leaf pile bursting. */
   leafPile(at: Heard | null = null) {
     if (!this.ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 55) : 1;
     if (level <= 0) return;
-    this.leafCrunch(0.28 * level, 0.32, at);
+    if (!this.play('leafPile', 0.5 * level, at)) this.leafCrunch(0.28 * level, 0.32, at);
   }
 
   /** Daytime crow caw from nearby trees in autumn. */
@@ -731,6 +954,7 @@ export class SoundSystem {
     if (!ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 110) : 1;
     if (level <= 0) return;
+    if (this.play('crow', 0.45 * level, at)) return;
     const out = this.at(at);
     const now = ctx.currentTime;
     for (let k = 0; k < 2; k++) {
@@ -760,6 +984,7 @@ export class SoundSystem {
     if (!ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 130) : 1;
     if (level <= 0) return;
+    if (this.play('owl', 0.4 * level, at)) return;
     const out = this.at(at);
     const now = ctx.currentTime;
     const notes: [number, number, number][] = [
@@ -784,12 +1009,16 @@ export class SoundSystem {
     });
   }
 
-  /** Halloween / autumn one-shot sound cues (synthesized cleanly until recordings are built). */
-  halloweenCue(kind: 'knock' | 'doorbell' | 'doorCreak' | 'houseDoorOpen' | 'trickOrTreat' | 'kidsLaugh' | 'witchLaugh' | 'ghostScream' | 'organShort' | 'smash', at: Heard | null = null) {
+  /**
+   * A Halloween one-shot, `delay` s from now: its recording once Halloween's are in, synthesized
+   * (at once) until then.
+   */
+  halloweenCue(kind: HalloweenSampleName, at: Heard | null = null, delay = 0) {
     const ctx = this.ctx;
     if (!ctx) return;
     const level = at ? attenuate(this.distanceTo(at), 75) : 1;
     if (level <= 0) return;
+    if (this.play(kind, halloweenLevels[kind] * level, at, 1, delay)) return;
     const out = this.at(at);
     const now = ctx.currentTime;
     if (kind === 'knock') {
@@ -875,34 +1104,13 @@ export class SoundSystem {
       try {
         const buffer = await this.decode(ctx, file, rate);
         if (!still() || this.winterVoices[name]) return;
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        gain.connect(wide ? (this.ambienceTone ?? this.out) : this.master);
-        // Ambience plays twice, from points apart and panned apart, as the summer ambience does.
-        const sources = (wide ? [[0, -0.6], [0.47, 0.6]] : [[0, 0]]).map(([offset, side]) => {
-          const src = ctx.createBufferSource();
-          src.buffer = buffer;
-          src.loop = true;
-          const pan = ctx.createStereoPanner();
-          pan.pan.value = side;
-          src.connect(pan).connect(gain);
-          src.start(0, offset * buffer.duration);
-          return src;
-        });
-        this.winterVoices[name] = { sources, gain };
+        this.winterVoices[name] = this.seasonalLoop(ctx, buffer, wide);
       } catch (e) {
         console.warn(`Winter ${name} sound unavailable.`, e);
       }
     };
     await Promise.all([
-      ...(Object.keys(winterSamples) as WinterSampleName[]).map(async (name) => {
-        try {
-          const buffers = await Promise.all(winterSamples[name].files.map((file) => this.decode(ctx, file, winterSamples[name].rate)));
-          if (still()) this.recordings.set(name, buffers);
-        } catch (e) {
-          console.warn(`Recorded ${name} sound unavailable; using a synthesized one.`, e);
-        }
-      }),
+      this.loadSets(ctx, winterSamples, still),
       ...(Object.keys(winterLoops) as WinterLoopName[]).map((name) => loopOf(name, winterLoops[name].file, winterLoops[name].rate, false)),
       ...(Object.keys(winterAmbience) as WinterAmbienceName[]).map((name) => loopOf(name, winterAmbience[name].file, winterAmbience[name].rate, true)),
     ]);
@@ -1258,6 +1466,18 @@ export class SoundSystem {
     }
   }
 
+  /**
+   * A bicycle's recorded skid as its tires start to slide off pavement (`amount`, 0–1), and again
+   * if a long slide outlasts it; none till it lets go.
+   */
+  private bikeSkid(amount: number, t: number) {
+    // Started past 0.35, held till under 0.2.
+    const sliding = amount > (this.bikeSkidding ? 0.2 : 0.35);
+    const since = t - this.lastBikeSkid;
+    if (sliding && since >= (this.bikeSkidding ? 1.3 : 0.3) && this.play('mtbSkid', 0.3 + 0.4 * Math.min(1, amount))) this.lastBikeSkid = t;
+    this.bikeSkidding = sliding;
+  }
+
   /** Moves every voice toward the targets for this moment. */
   update(state: SoundState) {
     const ctx = this.ctx;
@@ -1289,7 +1509,10 @@ export class SoundSystem {
     set(this.varioTone.osc.frequency, m.vario.freq);
     set(this.varioTone.gate.frequency, m.vario.rate);
     set(this.varioTone.gain.gain, m.vario.gain);
-    set(this.crunch.gain, m.crunch);
+    // A bicycle's recordings, once loaded, stand in for its noise, clicks and crunch (specs/52-autumn.md#sound).
+    const rolling = !!this.engineLoops.mtbRoll && m.loops.mtbRoll.gain > 0;
+    set(this.crunch.gain, rolling ? 0 : m.crunch);
+    this.bikeSkid(m.bikeSkid, t);
     set(this.wind.gain, m.wind);
     set(this.rustle.gain, m.rustle);
     set(this.wash.filter.frequency, m.wash.freq);
@@ -1333,7 +1556,7 @@ export class SoundSystem {
     set(this.jet.gain.gain, jetGain * 0.5);
     set(this.jet.roar.gain, jetGain * 1.4);
     set(this.freewheel.src.playbackRate, Math.max(0.05, m.freewheel.rate / 60));
-    set(this.freewheel.gain.gain, m.freewheel.gain);
+    set(this.freewheel.gain.gain, this.engineLoops.mtbFreewheel && m.loops.mtbFreewheel.gain > 0 ? 0 : m.freewheel.gain);
     set(this.chain.gain, m.chain);
     this.traffic.engine.set(m.traffic, t);
     this.place(this.traffic.panner, this.traffic.air, m.traffic.at, t);
@@ -2000,7 +2223,7 @@ export class SoundSystem {
       if (snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
     }
     if (leaves && (surface === 'grass' || surface === 'dirt')) {
-      this.leafCrunch((running ? 0.18 : 0.11) * level, running ? 0.14 : 0.1, at);
+      if (!this.play(running ? 'stepLeavesRun' : 'stepLeaves', (running ? 0.3 : 0.22) * level, at)) this.leafCrunch((running ? 0.18 : 0.11) * level, running ? 0.14 : 0.1, at);
       return;
     }
     if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);

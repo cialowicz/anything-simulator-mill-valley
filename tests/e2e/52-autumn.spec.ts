@@ -128,10 +128,117 @@ test('in autumn leaf piles burst when walked past, Activities shows leaf rows on
   expect(bolinas.pumpkins).toBeGreaterThanOrEqual(36);
   expect(bolinas.mazeWalls).toBeGreaterThan(20);
 
+  // The farm lot's cars are real ones: E beside the end car gets you in.
+  type Lot = { game: { mode: string; vehicles: { id: string; physics: { body: { position: { x: number; z: number } } } }[]; place(p: { x: number; z: number; yaw: number }): void } };
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Lot }).simulator;
+    const car = game.vehicles.find((v) => v.id === 'farm-lot-0')!;
+    game.place({ x: car.physics.body.position.x - 2.2, z: car.physics.body.position.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Lot }).simulator.game.mode)).toBe('farm-lot-0');
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+
   // Switching back to summer removes the autumn farm tractor.
   await choose(page, 'Season', 'summer');
   const tractorInSummer = await page.evaluate(() =>
     (window as unknown as { simulator: { game: { vehicles: { model: string }[] } } }).simulator.game.vehicles.some((v) => v.model === 'tractor'),
   );
   expect(tractorInSummer).toBe(false);
+});
+
+test('the haunted house at Mountain Home Inn: every room stood in, every scare once, the skeleton knocked down', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'autumn');
+  await choose(page, 'Time of day', 'noon');
+
+  type Sim = {
+    game: { walker: { x: number; y: number; z: number }; travel: (p: { x: number; z: number; yaw: number }) => void };
+    autumn: {
+      haunted: {
+        scares: { id: number; x: number; z: number; firedAt: number | null }[];
+        skeleton: { x: number; z: number; popped: boolean; knocked: boolean };
+        floorAt: (x: number, z: number) => number;
+      };
+    };
+  };
+  // Stands the walker at (x, z) facing `yaw`, lets the world run, and says where it is and what has fired.
+  const standAt = async (x: number, z: number, yaw = 0) => {
+    await page.evaluate(
+      ([x, z, yaw]) => (window as unknown as { simulator: Sim }).simulator.game.travel({ x, z, yaw }),
+      [x, z, yaw],
+    );
+    await advanceTime(page, 600);
+    return page.evaluate(() => {
+      const { game, autumn } = (window as unknown as { simulator: Sim }).simulator;
+      const w = game.walker;
+      return { x: w.x, y: w.y, z: w.z, floor: autumn.haunted.floorAt(w.x, w.z), fired: autumn.haunted.scares.filter((s) => s.firedAt !== null).map((s) => s.id) };
+    });
+  };
+
+  // Room by room: the inn's old box no longer pushes you out, you stand on each floor, and its scare fires.
+  const scares = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.haunted.scares.map((s) => ({ id: s.id, x: s.x, z: s.z })));
+  expect(scares.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6]);
+  for (const s of scares) {
+    const at = await standAt(s.x, s.z);
+    expect(Math.hypot(at.x - s.x, at.z - s.z)).toBeLessThan(0.6);
+    expect(Math.abs(at.y - at.floor)).toBeLessThan(0.6);
+    expect(at.fired).toContain(s.id);
+  }
+
+  // The giant skeleton is out of its coffin: E knocks it down.
+  const sk = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.haunted.skeleton);
+  expect(sk.popped).toBe(true);
+  await standAt(sk.x, sk.z + 1.8, 0);
+  await page.keyboard.press('e');
+  await advanceTime(page, 1500);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.autumn.haunted.skeleton.knocked)).toBe(true);
+});
+
+test("R6 · Bolinas farm: visitors and the hayride by day, and Go on Pumpkin chunkin' mans the cannon, whose shot flies, lands and scores", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await choose(page, 'Season', 'autumn');
+  await choose(page, 'Time of day', 'noon');
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Activities' });
+  await expect(panel.getByRole('listitem').filter({ hasText: "Pumpkin chunkin' · Bolinas" })).toBeVisible();
+  await panel.getByRole('button', { name: "Go: Pumpkin chunkin' · Bolinas" }).click();
+  await expect(page.locator('#menu')).toBeHidden({ timeout: 30_000 });
+  await advanceTime(page, 2000);
+
+  type Life = {
+    visitors: { state: string }[];
+    hayride: { running: boolean; s: number };
+    cannon: { round: boolean; pressure: number; results: { distance: number; score: number }[] } | null;
+  };
+  const life = () =>
+    page.evaluate(() => {
+      const l = (window as unknown as { simulator: { autumn: { farmLife: () => Life } } }).simulator.autumn.farmLife();
+      return { visitors: l.visitors.length, riders: l.visitors.filter((v) => v.state === 'ride').length, hayride: l.hayride.running, s: l.hayride.s, cannon: l.cannon ? { round: l.cannon.round, pressure: l.cannon.pressure, results: l.cannon.results } : null };
+    });
+  const before = await life();
+  // Low graphics: eight visitors, two of them riding the hayride round its loop.
+  expect(before.visitors).toBe(8);
+  expect(before.riders).toBeGreaterThan(0);
+  expect(before.hayride).toBe(true);
+  expect(before.cannon?.round).toBe(true);
+  await expect(page.locator('#hud')).toContainText("Chunkin'");
+
+  // Hold fire to build pressure, let go, and the pumpkin flies and lands for a score.
+  await page.mouse.down();
+  await advanceTime(page, 1600);
+  expect((await life()).cannon?.pressure).toBeGreaterThan(0.4);
+  await page.mouse.up();
+  await advanceTime(page, 9000);
+  const after = await life();
+  expect(after.cannon?.results.length).toBe(1);
+  expect(after.cannon!.results[0].distance).toBeGreaterThan(60);
+  expect(after.s).not.toBe(before.s);
 });

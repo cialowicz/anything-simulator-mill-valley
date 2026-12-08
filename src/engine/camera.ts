@@ -3,6 +3,7 @@ import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import { specs, type VehicleSpec } from '../gameplay/vehicles';
+import { mtbChase } from '../gameplay/mtb';
 import { gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
@@ -28,6 +29,8 @@ export const gunnerFov = 30;
 
 export class CameraRig {
   private chaseYaw = 0;
+  /** A mountain bike's slope, smoothed (rad, negative downhill), for its chase camera. */
+  private trailPitch = 0;
   private smoothed: Vec3 | null = null;
   private lastMode = '';
 
@@ -232,6 +235,7 @@ export class CameraRig {
       eye: p.toWorld(new V3(...c.spec.eye)),
       // Flying by the yoke, the view looks along the nose (and around, with the right button).
       aim: c.spec.kind === 'plane' && !sim.yoking ? sim.viewAim : null,
+      velocity: b.velocity,
     });
   }
 
@@ -277,7 +281,7 @@ export class CameraRig {
    * seat's eye point, both in the world. `aim` is where a pilot's mouse aims; without one (in
    * a car, or riding along as a passenger) you look around the cabin with the mouse.
    */
-  private vehicleView(dt: number, sim: Simulation, spec: VehicleSpec, at: { base: V3; orientation: BodyQuat; eye: V3; aim: V3 | null }) {
+  private vehicleView(dt: number, sim: Simulation, spec: VehicleSpec, at: { base: V3; orientation: BodyQuat; eye: V3; aim: V3 | null; velocity?: V3 }) {
     const cam = this.camera;
     const pitch = sim.lookPitch;
     const { base, orientation, eye } = at;
@@ -340,6 +344,10 @@ export class CameraRig {
       this.pivot = sight;
       return;
     }
+    if (spec.kind === 'car' && spec.style === 'mountainBike' && at.velocity) {
+      this.trailView(dt, sim, spec, base, forward, at.velocity, yaw);
+      return;
+    }
     // A boat: from its own distance, looking at its deck rather than up its mast.
     const boat = spec.kind === 'boat' ? spec : null;
     const range = boat?.chase?.range ?? spec.length + 3.4;
@@ -359,6 +367,45 @@ export class CameraRig {
       : point;
     cam.setPosition(this.smoothed);
     cam.lookAt(focus);
+    this.pivot = focus;
+  }
+
+  /**
+   * The chase camera on a mountain bike (specs/52-autumn.md#r3--the-downhill-feel): raised by the
+   * slope it's riding down, so the trail below stays in view, 6–7 m back as it speeds up, and
+   * looking 8 m down the line it's travelling.
+   */
+  private trailView(dt: number, sim: Simulation, spec: VehicleSpec, base: V3, forward: V3, velocity: V3, yaw: number) {
+    const cam = this.camera;
+    const speed = velocity.length();
+    // Down the travel once it's moving, else the way the bike points.
+    const travel = speed > 2 ? velocity.scale(1 / speed) : forward;
+    const flat = Math.hypot(travel.x, travel.z) || 1;
+    this.trailPitch = lerp(this.trailPitch, Math.atan2(travel.y, flat), 1 - Math.exp(-dt * 3));
+    const view = mtbChase(speed, this.trailPitch);
+    const focus = new Vec3(base.x, base.y + spec.height * 0.75 + 0.3, base.z);
+    const e = view.rise - sim.lookPitch * 0.65;
+    const desired = new Vec3(
+      focus.x + Math.sin(yaw) * view.range * Math.cos(e),
+      focus.y + view.range * Math.sin(e),
+      focus.z + Math.cos(yaw) * view.range * Math.cos(e),
+    );
+    const point = this.clear(focus, desired);
+    const across = perFrame(0.6, dt),
+      vertical = perFrame(0.35, dt);
+    this.smoothed = this.smoothed
+      ? new Vec3(lerp(this.smoothed.x, point.x, across), lerp(this.smoothed.y, point.y, vertical), lerp(this.smoothed.z, point.z, across))
+      : point;
+    cam.setPosition(this.smoothed);
+    // Down the line, along the (smoothed) slope: away from the camera, as the player looks round.
+    const level = Math.cos(this.trailPitch);
+    cam.lookAt(
+      new Vec3(
+        focus.x - Math.sin(yaw) * view.ahead * level,
+        focus.y + Math.sin(this.trailPitch) * view.ahead,
+        focus.z - Math.cos(yaw) * view.ahead * level,
+      ),
+    );
     this.pivot = focus;
   }
 }

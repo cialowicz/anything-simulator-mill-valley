@@ -78,7 +78,10 @@ export const samples = {
   lion: { rate: other, files: variants('lion', 3) },
   zombie: { rate: other, files: variants('zombie', 5) },
   brute: { rate: other, files: variants('brute', 3) },
-  slime: { rate: other, files: variants('slime', 4) },
+  /** A slime's squelch; the fifth, a slime impact, is also autumn's pumpkin smash (specs/52-autumn.md#sound). */
+  slime: { rate: other, files: variants('slime', 5) },
+  /** A bicycle's tires skidding on dirt, in every season (specs/52-autumn.md#sound). */
+  mtbSkid: { rate: other, files: variants('mtb-skid', 3) },
   // Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs).
   dinoRoar: { rate: other, files: variants('dino-roar', 3) },
   dinoGrowl: { rate: other, files: variants('dino-growl', 1) },
@@ -117,6 +120,12 @@ export const loops = {
   dirtBike: { rate: other, file: 'loop-dirt-bike.mp3' },
   /** The tank's gas turbine idling. */
   turbine: { rate: other, file: 'loop-turbine.mp3' },
+  /**
+   * A bicycle's knobby tires rolling, sped up with speed, and its wheel freewheeling, its pawls
+   * ticking `freewheelLoopTicks` times a second as recorded (specs/52-autumn.md#sound).
+   */
+  mtbRoll: { rate: other, file: 'loop-mtb-roll.mp3' },
+  mtbFreewheel: { rate: other, file: 'loop-mtb-freewheel.mp3' },
 } satisfies Record<string, { rate: number; file: string }>;
 
 export type LoopName = keyof typeof loops;
@@ -205,6 +214,57 @@ export type WinterAmbienceName = keyof typeof winterAmbience;
  */
 export const winterSongs = {
   carols: { rate: other, files: variants('song-carol', 2) },
+} satisfies Record<string, { rate: number; files: string[] }>;
+
+// Autumn's recorded sounds (specs/52-autumn.md#sound), loaded only in autumn and released when it
+// ends; Halloween's, loaded the first time a Halloween scene is near, and released with autumn's.
+
+/** Autumn's one-shots: footsteps in leaves (walking and running), a leaf pile bursting, crows and an owl. */
+export const autumnSamples = {
+  stepLeaves: { rate: other, files: variants('step-leaves', 6) },
+  stepLeavesRun: { rate: other, files: variants('step-leaves-run', 4) },
+  leafPile: { rate: other, files: variants('leaf-pile', 1) },
+  crow: { rate: other, files: variants('crow', 4) },
+  owl: { rate: other, files: variants('owl', 1) },
+} satisfies Record<string, { rate: number; files: string[] }>;
+
+export type AutumnSampleName = keyof typeof autumnSamples;
+
+/** Autumn's ambience: its wind, swelling with the wind and the Diablo's gusts. */
+export const autumnAmbience = {
+  windAutumn: { rate: other, file: 'loop-amb-wind-autumn.mp3' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type AutumnAmbienceName = keyof typeof autumnAmbience;
+
+/** Halloween's one-shots, named as `SoundSystem.halloweenCue` plays them. */
+export const halloweenSamples = {
+  knock: { rate: other, files: variants('knock', 1) },
+  doorbell: { rate: other, files: variants('doorbell', 1) },
+  doorCreak: { rate: other, files: variants('door-creak', 1) },
+  /** A house's door opening (a car's is `doorOpen`). */
+  houseDoorOpen: { rate: other, files: variants('house-door-open', 1) },
+  trickOrTreat: { rate: other, files: variants('trick-or-treat', 1) },
+  kidsLaugh: { rate: other, files: variants('kids-laugh', 4) },
+  witchLaugh: { rate: other, files: variants('witch-laugh', 1) },
+  ghostScream: { rate: other, files: variants('ghost-scream', 1) },
+  organShort: { rate: other, files: variants('organ-short', 1) },
+  /** A pumpkin smashing. */
+  smash: { rate: other, files: variants('smash', 1) },
+} satisfies Record<string, { rate: number; files: string[] }>;
+
+export type HalloweenSampleName = keyof typeof halloweenSamples;
+
+/** Kids playing, around the trick-or-treaters near you. */
+export const halloweenAmbience = {
+  kidsPlaying: { rate: other, file: 'loop-amb-kids-playing.mp3' },
+} satisfies Record<string, { rate: number; file: string }>;
+
+export type HalloweenAmbienceName = keyof typeof halloweenAmbience;
+
+/** The haunted house's organ: the opening of Bach's Toccata and Fugue in D minor, played through once as you go in. */
+export const halloweenSongs = {
+  organ: { rate: other, files: variants('song-organ', 1) },
 } satisfies Record<string, { rate: number; files: string[] }>;
 
 /** The source packs, as credited in ASSET_CREDITS.md. */
@@ -299,11 +359,26 @@ export const sampleCredits = [
   'mollyroselee',
   'vadim_makes_sound',
   'orationstudios',
+  // Autumn's, Halloween's and the bicycles' (with dragon-studio's and freesound_community's, above).
+  'Diim_1',
+  'j1987',
+  'u_a4gfvwagf1',
+  'lazychillzone',
+  'L.Finck',
+  'Garuda1982',
+  'universfield',
+  'u_rbsjsi42wd',
+  'ElevenLabs',
+  'rui_aires',
+  'virtual_vibes',
+  'jusatti890',
+  'gregorquendel',
+  'Soughtaftersounds',
 ];
 
-/** Every recorded set, summer's and winter's: winter's load only in winter (sound.ts `setSeason`). */
-export type AnySampleName = SampleName | WinterSampleName;
-const allSamples: Record<AnySampleName, { rate: number; files: string[] }> = { ...samples, ...winterSamples };
+/** Every recorded set: winter's load only in winter, autumn's and Halloween's only in autumn (sound.ts `setSeason`). */
+export type AnySampleName = SampleName | WinterSampleName | AutumnSampleName | HalloweenSampleName;
+const allSamples: Record<AnySampleName, { rate: number; files: string[] }> = { ...samples, ...winterSamples, ...autumnSamples, ...halloweenSamples };
 
 /** Which footsteps a surface takes; none in water. */
 export function stepsOn(surface: Surface): SampleName | null {

@@ -3,6 +3,7 @@
 // leaf/butterfly shape, flutter, and palette sampled from nearby turned trees. Cosmetic, local
 // only, and disabled on Low graphics.
 import { type AppBase, BLEND_NORMAL, Entity, Mesh, MeshInstance, PRIMITIVE_POINTS, SEMANTIC_POSITION, ShaderMaterial } from 'playcanvas';
+import { leafFall } from '../world/autumn-foliage';
 
 const leafVertex = `
 attribute vec3 aPosition;
@@ -19,6 +20,8 @@ uniform vec3 uColorA;
 uniform vec3 uColorB;
 uniform vec3 uColorC;
 uniform float uMonarch;
+uniform vec3 uGround;
+uniform float uBand;
 varying float vFade;
 varying float vSpin;
 varying vec3 vColor;
@@ -27,19 +30,22 @@ void main(void) {
   float seed = fract(p.x * 7.13 + p.z * 3.71 + p.y * 1.93);
   float shown = step(seed, uAmount);
   float t = uTime * (0.7 + 0.5 * seed);
-  float span = uMonarch > 0.5 ? 14.0 : 22.0;
+  // Heights within a band above the ground (uGround: height under the eye and its x/z slope), so
+  // leaves never swirl around a glider hundreds of feet up.
+  float span = uBand;
   float fall = uMonarch > 0.5
-    ? mod(p.y + sin(t * 1.6 + seed * 31.0) * 1.4, span) - 2.0
-    : mod(p.y - t * uFall, span) - 6.0;
+    ? 1.0 + mod(p.y + sin(t * 1.6 + seed * 31.0) * 1.4, span - 1.0)
+    : mod(p.y - t * uFall, span) - 0.3;
   vec2 swirl = uMonarch > 0.5
     ? vec2(cos(t * 0.9 + seed * 28.0), sin(t * 0.8 + seed * 19.0)) * uSway
     : uSway * vec2(sin(t * 1.7 + seed * 40.0), cos(t * 1.2 + seed * 25.0));
   vec2 drift = uWind * uTime * (uMonarch > 0.5 ? 0.25 : 0.75) + swirl;
   vec3 w = vec3(
     view_position.x + mod(p.x + drift.x - view_position.x + 18.0, 36.0) - 18.0,
-    view_position.y + fall,
+    0.0,
     view_position.z + mod(p.z + drift.y - view_position.z + 18.0, 36.0) - 18.0
   );
+  w.y = uGround.x + uGround.y * (w.x - view_position.x) + uGround.z * (w.z - view_position.z) + fall;
   float d = distance(w, view_position);
   vFade = (1.0 - smoothstep(10.0, 18.0, distance(w.xz, view_position.xz))) * shown;
   vSpin = t * (2.5 + 2.0 * seed) + seed * 6.2831;
@@ -131,6 +137,8 @@ export class AutumnLeavesFx {
     pixels: number;
     light: number;
     colors: [[number, number, number], [number, number, number], [number, number, number]];
+    /** Ground height under the eye and its slope along x and z. */
+    ground: [number, number, number];
   }) {
     const light = 0.25 + 0.75 * s.light;
     const showLeaves = s.enabled && s.leafAmount > 0.01;
@@ -148,6 +156,8 @@ export class AutumnLeavesFx {
       m.setParameter('uColorB', s.colors[1]);
       m.setParameter('uColorC', s.colors[2]);
       m.setParameter('uMonarch', 0);
+      m.setParameter('uGround', s.ground);
+      m.setParameter('uBand', leafFall.leafBand);
       m.setParameter('uLight', light);
     }
     const showMonarchs = s.enabled && s.monarchAmount > 0.01;
@@ -165,6 +175,8 @@ export class AutumnLeavesFx {
       m.setParameter('uColorB', [0.98, 0.52, 0.08]);
       m.setParameter('uColorC', [0.9, 0.38, 0.05]);
       m.setParameter('uMonarch', 1);
+      m.setParameter('uGround', s.ground);
+      m.setParameter('uBand', leafFall.monarchBand);
       m.setParameter('uLight', light);
     }
   }

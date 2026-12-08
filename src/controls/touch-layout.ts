@@ -259,7 +259,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
             : jumpLabel(s.hero);
   const list: TouchButton[] = [
     // A powerboat has no brake: it slows on the throttle.
-    ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: 'hold' } as TouchButton]),
+    // A mountain bike's Hop / Trick is a tap: held, every hop would become a trick.
+    ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: s.mode !== 'foot' && s.mountainBike ? 'tap' : 'hold' } as TouchButton]),
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
   ];
   if (s.mode === 'foot' && s.jetpack) {

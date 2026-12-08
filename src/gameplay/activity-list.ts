@@ -17,7 +17,9 @@ import { strikeRules } from './strike-force';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
 import { halloweenRules, type NeighborhoodId } from './halloween';
+import { hauntedPlan } from './haunted-house';
 import { bolinasRules } from './bolinas-patch';
+import { cannonPoint, chunkinRules } from './chunkin';
 import type { Season } from '../net/town-clock';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
@@ -117,7 +119,7 @@ interface Sources {
   /** Halloween trick-or-treating & haunted house (specs/52-autumn.md#halloween). */
   halloween?: { best: () => number; startRound?: (hood: NeighborhoodId) => void; visitHaunted?: () => void };
   /** Bolinas pumpkin patch haul & corn maze (specs/52-autumn.md#the-bolinas-pumpkin-patch). */
-  bolinas?: { haulBest: () => number; mazeBest: () => number | null; startHaul?: () => void; startMaze?: () => void };
+  bolinas?: { haulBest: () => number; mazeBest: () => number | null; startHaul?: () => void; startMaze?: () => void; chunkinBest?: () => number; startChunkin?: () => void };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
@@ -527,7 +529,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     });
   }
 
-  // Halloween in autumn: trick-or-treating in Sycamore & Kay Park, and the haunted house at Mountain Home Inn.
+  // Halloween in autumn: trick-or-treating in Sycamore & Tam Valley, and the haunted house at Mountain Home Inn.
   if (halloween) {
     for (const id of ['sycamore', 'kayPark'] as NeighborhoodId[]) {
       const hood = halloweenRules.neighborhoods[id];
@@ -544,19 +546,20 @@ export function activityList({ world, layout, activities, story, objective, plan
         ...autumnRow,
       });
     }
-    const mhi = halloweenRules.mountainHomeInn;
     gearRows.push({
       id: 'haunted-house',
       name: 'Haunted house · Mountain Home Inn',
-      status: () => 'Walk through after dark',
+      status: () => 'Six rooms, one way through',
       button: go,
-      go: () => ({ x: mhi.x, z: mhi.z + 12, yaw: 0 }),
+      // In front of the front door on Panoramic Highway (specs/52-autumn.md#r5--the-haunted-house).
+      go: () => ({ ...hauntedPlan.arrival }),
       onArrive: () => halloween.visitHaunted?.(),
       ...autumnRow,
     });
   }
 
-  // Bolinas pumpkin patch & corn maze (specs/52-autumn.md#the-bolinas-pumpkin-patch): autumn only.
+  // Bolinas pumpkin patch, corn maze & pumpkin chunkin' (specs/52-autumn.md#the-bolinas-pumpkin-patch,
+  // #r6--the-bolinas-farm): autumn only.
   if (bolinas) {
     const stand = bolinasRules.stand;
     gearRows.push({
@@ -579,11 +582,24 @@ export function activityList({ world, layout, activities, story, objective, plan
       name: 'Corn maze · Bolinas',
       status: () => {
         const b = bolinas.mazeBest();
-        return b !== null ? `Best ${b.toFixed(1)} s` : 'Find the middle and back on foot';
+        return b !== null ? `Best ${b.toFixed(1)} s` : 'Punch all five stations and back out, on foot';
       },
       button: go,
       go: () => ({ x: exitX, z: exitZ, yaw: Math.PI / 2 }),
       onArrive: () => bolinas.startMaze?.(),
+      ...autumnRow,
+    });
+    const gun = cannonPoint(chunkinRules.operator.x, chunkinRules.operator.z);
+    gearRows.push({
+      id: 'pumpkin-chunkin',
+      name: "Pumpkin chunkin' · Bolinas",
+      status: () => {
+        const b = bolinas.chunkinBest?.() ?? 0;
+        return b > 0 ? `Best ${b} pts` : 'Fire six pumpkins from an air cannon';
+      },
+      button: go,
+      go: () => ({ x: gun.x, z: gun.z, yaw: chunkinRules.cannon.yaw }),
+      onArrive: () => bolinas.startChunkin?.(),
       ...autumnRow,
     });
   }

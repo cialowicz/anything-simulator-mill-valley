@@ -132,3 +132,16 @@ export function packAutumnTint(tint: AutumnTint): [number, number, number, numbe
     Math.round(Math.max(0, Math.min(1, tint.mix)) * 255),
   ];
 }
+
+/**
+ * Falling leaves stay near the ground (specs/52-autumn.md#falling-leaves-and-coastal-monarchs):
+ * they drift in a band from the ground up to `leafBand` m (about 50 ft), laid along the slope under
+ * the eye, and fade out entirely once the eye is well above that band (a hang glider, a plane).
+ */
+export const leafFall = { leafBand: 15, monarchBand: 14, fadeFrom: 22, fadeTo: 40 };
+
+/** How much of the falling leaves to show with the eye `agl` m above the ground (1 low, 0 high). */
+export function leafAltitudeFade(agl: number): number {
+  const t = (agl - leafFall.fadeFrom) / (leafFall.fadeTo - leafFall.fadeFrom);
+  return t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
+}

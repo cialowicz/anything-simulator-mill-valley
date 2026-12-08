@@ -161,6 +161,26 @@
       "pad": 0,
       "gain": 1.272
     },
+    "crow-1.mp3": {
+      "length": 12818,
+      "pad": 0,
+      "gain": 1.042
+    },
+    "crow-2.mp3": {
+      "length": 12818,
+      "pad": 0,
+      "gain": 0.96
+    },
+    "crow-3.mp3": {
+      "length": 12818,
+      "pad": 0,
+      "gain": 1.056
+    },
+    "crow-4.mp3": {
+      "length": 12818,
+      "pad": 0,
+      "gain": 0.945
+    },
     "crowd-cheer-1.mp3": {
       "length": 42653,
       "pad": 0
@@ -255,8 +275,16 @@
       "pad": 0,
       "gain": 0.882
     },
+    "door-creak-1.mp3": {
+      "length": 27625,
+      "pad": 0
+    },
     "door-open-1.mp3": {
       "length": 13039,
+      "pad": 0
+    },
+    "doorbell-1.mp3": {
+      "length": 63206,
       "pad": 0
     },
     "engine-off-1.mp3": {
@@ -292,6 +320,10 @@
       "length": 16133,
       "pad": 0,
       "gain": 0.94
+    },
+    "ghost-scream-1.mp3": {
+      "length": 104533,
+      "pad": 0
     },
     "glass-1.mp3": {
       "length": 20774,
@@ -340,6 +372,10 @@
       "length": 3308,
       "pad": 0,
       "gain": 1.842
+    },
+    "house-door-open-1.mp3": {
+      "length": 30940,
+      "pad": 0
     },
     "howl-1.mp3": {
       "length": 41327,
@@ -414,6 +450,27 @@
       "pad": 0,
       "gain": 0.803
     },
+    "kids-laugh-1.mp3": {
+      "length": 20553,
+      "pad": 0,
+      "gain": 1.226
+    },
+    "kids-laugh-2.mp3": {
+      "length": 20774,
+      "pad": 0
+    },
+    "kids-laugh-3.mp3": {
+      "length": 30498,
+      "pad": 0
+    },
+    "kids-laugh-4.mp3": {
+      "length": 13039,
+      "pad": 0
+    },
+    "knock-1.mp3": {
+      "length": 37570,
+      "pad": 0
+    },
     "land-1.mp3": {
       "length": 13039,
       "pad": 0
@@ -427,6 +484,10 @@
       "length": 41548,
       "pad": 0,
       "gain": 1.034
+    },
+    "leaf-pile-1.mp3": {
+      "length": 21437,
+      "pad": 0
     },
     "lion-1.mp3": {
       "length": 30870,
@@ -464,6 +525,10 @@
       "length": 220500,
       "pad": 2048
     },
+    "loop-amb-kids-playing.mp3": {
+      "length": 264600,
+      "pad": 2048
+    },
     "loop-amb-surf.mp3": {
       "length": 264600,
       "pad": 2048
@@ -474,6 +539,10 @@
     },
     "loop-amb-underwater.mp3": {
       "length": 176400,
+      "pad": 2048
+    },
+    "loop-amb-wind-autumn.mp3": {
+      "length": 264600,
       "pad": 2048
     },
     "loop-bells-run.mp3": {
@@ -506,6 +575,14 @@
     },
     "loop-jet.mp3": {
       "length": 66150,
+      "pad": 2048
+    },
+    "loop-mtb-freewheel.mp3": {
+      "length": 66150,
+      "pad": 2048
+    },
+    "loop-mtb-roll.mp3": {
+      "length": 110250,
       "pad": 2048
     },
     "loop-piston-taxi.mp3": {
@@ -555,6 +632,28 @@
     "loop-vulcan.mp3": {
       "length": 51200,
       "pad": 2048
+    },
+    "mtb-skid-1.mp3": {
+      "length": 26299,
+      "pad": 0,
+      "gain": 0.83
+    },
+    "mtb-skid-2.mp3": {
+      "length": 23647,
+      "pad": 0,
+      "gain": 1.27
+    },
+    "mtb-skid-3.mp3": {
+      "length": 37128,
+      "pad": 0
+    },
+    "organ-short-1.mp3": {
+      "length": 39117,
+      "pad": 0
+    },
+    "owl-1.mp3": {
+      "length": 70057,
+      "pad": 0
     },
     "pistol-1.mp3": {
       "length": 27840,
@@ -804,23 +903,31 @@
     },
     "slime-1.mp3": {
       "length": 9282,
-      "pad": 0,
-      "gain": 0.94
+      "pad": 0
     },
     "slime-2.mp3": {
       "length": 7735,
       "pad": 0,
-      "gain": 1.561
+      "gain": 1.661
     },
     "slime-3.mp3": {
       "length": 7293,
       "pad": 0,
-      "gain": 0.929
+      "gain": 0.988
     },
     "slime-4.mp3": {
       "length": 8398,
       "pad": 0,
-      "gain": 1.064
+      "gain": 1.132
+    },
+    "slime-5.mp3": {
+      "length": 21658,
+      "pad": 0,
+      "gain": 0.447
+    },
+    "smash-1.mp3": {
+      "length": 21658,
+      "pad": 0
     },
     "snort-1.mp3": {
       "length": 12597,
@@ -871,6 +978,10 @@
       "length": 814827,
       "pad": 0,
       "gain": 0.979
+    },
+    "song-organ-1.mp3": {
+      "length": 323765,
+      "pad": 0
     },
     "splash-1.mp3": {
       "length": 31603,
@@ -959,6 +1070,54 @@
       "length": 6615,
       "pad": 0,
       "gain": 1.145
+    },
+    "step-leaves-1.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.57
+    },
+    "step-leaves-2.mp3": {
+      "length": 8820,
+      "pad": 0
+    },
+    "step-leaves-3.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.971
+    },
+    "step-leaves-4.mp3": {
+      "length": 7277,
+      "pad": 0
+    },
+    "step-leaves-5.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.255
+    },
+    "step-leaves-6.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.889
+    },
+    "step-leaves-run-1.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.036
+    },
+    "step-leaves-run-2.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.965
+    },
+    "step-leaves-run-3.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 1.067
+    },
+    "step-leaves-run-4.mp3": {
+      "length": 8820,
+      "pad": 0,
+      "gain": 0.955
     },
     "step-packed-1.mp3": {
       "length": 7293,
@@ -1110,6 +1269,10 @@
       "pad": 0,
       "gain": 0.976
     },
+    "trick-or-treat-1.mp3": {
+      "length": 22542,
+      "pad": 0
+    },
     "vulcan-tail-1.mp3": {
       "length": 33813,
       "pad": 0
@@ -1120,6 +1283,10 @@
     },
     "whinny-2.mp3": {
       "length": 25857,
+      "pad": 0
+    },
+    "witch-laugh-1.mp3": {
+      "length": 51714,
       "pad": 0
     },
     "yelp-1.mp3": {

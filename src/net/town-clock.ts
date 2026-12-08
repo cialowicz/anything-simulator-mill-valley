@@ -32,6 +32,18 @@ export function pinnedHour(setting: Exclude<TimeSetting, 'cycle'>, season: Seaso
   return setting === 'sunset' ? seasonDays[season].sunset - 0.25 : pinnedHours[setting];
 }
 
+/**
+ * Halloween's evening (specs/52-autumn.md#trick-or-treating): starting trick-or-treating or the
+ * haunted house outside `from`–`to` shifts the clock to `hour`; alone it holds there, in a shared
+ * town it moves everyone's clock there and runs on.
+ */
+export const halloweenDusk = { from: 18.2, to: 22.5, hour: 18.75 };
+
+/** Is the hour outside Halloween's evening, so trick-or-treating needs dusk brought on? */
+export function needsHalloweenDusk(hour: number) {
+  return hour < halloweenDusk.from || hour > halloweenDusk.to;
+}
+
 export const clockRules = {
   /** The hour a new day starts at. */
   startHour: 14,
