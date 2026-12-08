@@ -574,8 +574,11 @@ export interface TrafficOptions {
   fullAt?: { cars: number; people: number };
 }
 
-/** The real town's: downtown's road round the start, 31.5 km to drive and 14.3 to walk. */
-export const townFullAt = { cars: 31.5, people: 14.3 };
+/**
+ * The real town's: a typical downtown street's road, 22 km to drive and 7 to walk, so nearly all
+ * of downtown has the full town and not only its busiest spot (the start, with 31.5 and 14.3).
+ */
+export const townFullAt = { cars: 22, people: 7 };
 
 export interface Bench {
   x: number;

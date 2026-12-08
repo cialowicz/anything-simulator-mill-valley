@@ -840,6 +840,12 @@ describe('the real Mill Valley map', () => {
     town.traffic.spawnAll(start, 25, 800);
     expect(town.traffic.cars.length).toBeGreaterThanOrEqual(69);
     expect(town.traffic.people.length).toBeGreaterThanOrEqual(78);
+    // Not only at the start: on nine streets in ten within 1 km of it, nearly the full town.
+    const downtown = world.edges.flatMap((e) => e.points).filter((p) => Math.hypot(p.x - start.x, p.z - start.z) < 1000);
+    const room = downtown.map((p) => town.traffic.room(p));
+    const tenth = (of: number[]) => of.sort((a, b) => a - b)[Math.floor(of.length / 10)];
+    expect(tenth(room.map((r) => r.cars))).toBeGreaterThanOrEqual(60);
+    expect(tenth(room.map((r) => r.people))).toBeGreaterThanOrEqual(64);
     const light = world.lighthouse!;
     town.traffic.spawnAll(light, 25, 800);
     expect(town.traffic.cars.length).toBeGreaterThan(0);

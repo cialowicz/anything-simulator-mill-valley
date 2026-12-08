@@ -413,7 +413,7 @@
 - [Aircraft moved to open ground](specs/05-flight.md#the-helicopter): Redwood High's MD 500 out of the school's grove onto the open ground south of it, and Corte Madera Town Park's gyrocopter to the north end of the east field, facing along the longest lane open from there (180 m, was 155 m).
 - [Terrain polish in the north](specs/03-mill-valley-map.md#the-fjords): the fjords' channels wind down Lagunitas Creek's valley with shores along the lie of the land instead of straight cuts, and Lake Lagunitas's long south arm is dry; Bolinas–Fairfax Road sweeps over Alpine Dam's gorge on a curved bridge that meets the road the way it runs at each end; Duxbury Point Road curves into Shoreline Highway, its old square corner left as dirt track; Phoenix Ridge Road runs on from Sky Oaks Road's junction with no switchback; and [steep faces](specs/35-graphics.md#rock-faces) show gray, layered rock.
 - [Nobody on Bald Hill](specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs): no town traffic or townspeople go onto the dinosaurs' island in Phoenix Inlet, even with you standing on it.
-- [As busy as its roads](specs/06-living-town.md#traffic): the town's cars and people follow the road nearby at downtown's density instead of always 70 and 80, so out by Duxbury Point Light there are a few cars and people, not the whole town crowded onto 2 km of road.
+- [As busy as its roads](specs/06-living-town.md#traffic): the town's cars and people follow the road nearby at downtown's density instead of always 70 and 80, so out by Duxbury Point Light there are a few cars and people, not the whole town crowded onto 2 km of road; nearly all of downtown still has the full town.
 
 ## In progress
 
