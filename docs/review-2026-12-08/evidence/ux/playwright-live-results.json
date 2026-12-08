@@ -1,0 +1,257 @@
+{
+  "desktop": {
+    "pointerLockWorked": false,
+    "dialogueEscapeAdvance": {
+      "beforeStep": "meet",
+      "openBefore": true,
+      "speaker": "Mayor Rosa Alvarez",
+      "line0": "Oh, Hero! Thank goodness. I'm Rosa Alvarez, the mayor of Mill Valley.",
+      "openAfter": false,
+      "afterStep": "scout",
+      "notice": "New mission: check the three monster sightings"
+    },
+    "diveSkipRallied": {
+      "podCount": 3,
+      "objBefore": "Talk to Dee on the dock at Schoonmaker Point",
+      "poppedLog": [
+        {
+          "pod": 0,
+          "stepAfter": "dive",
+          "podsSaved": [
+            0
+          ],
+          "notice": "Pod popped · 1 / 3"
+        },
+        {
+          "pod": 1,
+          "stepAfter": "dive",
+          "podsSaved": [
+            0,
+            1
+          ],
+          "notice": "Pod popped · 2 / 3"
+        },
+        {
+          "pod": 2,
+          "stepAfter": "mother",
+          "podsSaved": [],
+          "notice": "All three pods popped! Far out past the Golden Gate, something huge is stirring…"
+        }
+      ],
+      "finalStep": "mother"
+    },
+    "winterSantaHijack": {
+      "eAction": {
+        "kind": "extra",
+        "label": "Talk to Juniper"
+      },
+      "santaStep": "santa",
+      "storyObj": "Collect slime samples · 0 / 3",
+      "hudObj": "Talk to Mayor Rosa at Lytton Square",
+      "clockOverride": null,
+      "santaStepAfterX": "santa"
+    },
+    "aircraftAndScoutAltitude": {
+      "planeId": "plane",
+      "hudObjInPlane": "Talk to Mayor Rosa at Lytton Square",
+      "altitudeAboveGround": 500,
+      "sightingsAfterHighFlyover": [
+        0
+      ],
+      "notice": "Found: Claw marks. Deep scratches across the road, heading for the hills. · 1 / 3"
+    },
+    "superheroGearDialog": {
+      "obj": "Talk to Dee at the garage",
+      "lines": [
+        "Hey, Hero! Dee Okafor. I fix cars, and these days I put guns on them.",
+        "Drive any car onto the garage pad by my sign and stop. I fix it up for free and you pick what goes on it.",
+        "Machine guns are fast. Rockets go boom. A ram plate is great for running over zombies.",
+        "Good choice. Aim at brutes. They hate that."
+      ],
+      "stepAfter": "defend",
+      "notice": "Your powers will do. Coach Sam is calling from Tam Valley Elementary!"
+    },
+    "seaPickleKeysBar": {
+      "pickleId": "marina-0-seaPickle",
+      "entered": true,
+      "keysText": "WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · Click punch · B binoculars · Tab map · Esc pause",
+      "ammoText": "",
+      "weaponHidden": true
+    },
+    "keyRReloadHijack": {
+      "courseName": "Lookout Glide",
+      "courseCraft": "glider",
+      "startedKind": "challenge",
+      "modeBefore": "foot",
+      "modeAfter": "glider",
+      "runningAfter": "challenge",
+      "reloading": 0,
+      "posBefore": {
+        "x": -2606,
+        "z": -2506
+      }
+    },
+    "parkBlackoutAndRoundup": {
+      "stageAfterStart": "tour",
+      "storageKeysWithBlackout": [],
+      "roundupCarTest": {
+        "targetLabel": "Rex Paddock",
+        "offerInCar": "Throw a flare out of the window",
+        "promptInCar": "E · Enter Maluch 126p",
+        "promptWhileBurning": "E · Enter Maluch 126p",
+        "modeBeforeE": "mine",
+        "modeAfterE": "mine",
+        "trappedInCar": true
+      }
+    },
+    "errors": []
+  },
+  "touch": {
+    "iphonePortrait": {
+      "seaPickleTouch": {
+        "buttons": [
+          {
+            "class": "tb tb-use",
+            "text": "Use"
+          },
+          {
+            "class": "tb tb-actions",
+            "text": "⋯"
+          }
+        ],
+        "actionsItems": [
+          "View",
+          "Reset",
+          "End activity"
+        ],
+        "hasFireButton": false
+      },
+      "jetpackStickHover": {
+        "worn": true,
+        "buttons": [
+          "Use",
+          "⋯"
+        ],
+        "midAir": {
+          "stick": {
+            "x": 0,
+            "y": 1,
+            "side": 0
+          },
+          "fuel": 1,
+          "thrust": 0
+        },
+        "afterHold": {
+          "fuel": 0.9983655194365554,
+          "thrust": 1.21202352253417,
+          "jetActive": true,
+          "vy": -0.4775233394874574
+        }
+      },
+      "binocularsZoomTouch": {
+        "zooms": [
+          6,
+          7.5,
+          9.38,
+          11.72,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12
+        ]
+      },
+      "touchKeyLeaksLive": {
+        "planeObj": "Drag down to take off · W throttle",
+        "parkSpeech": "Mr. PembertonWelcome! Welcome! Step up to the map board and press E for the grand tour."
+      },
+      "layoutAudit": [
+        {
+          "label": "foot+pistol+swimming+prompt",
+          "viewport": "390x844",
+          "count": 18,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "car+armed+speech+prompt",
+          "viewport": "390x844",
+          "count": 14,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "plane+apache",
+          "viewport": "390x844",
+          "count": 15,
+          "overlaps": [],
+          "offscreen": []
+        }
+      ]
+    },
+    "iphoneLandscape": {
+      "seaPickleTouch": {
+        "buttons": [],
+        "actionsItems": [],
+        "hasFireButton": false
+      },
+      "layoutAudit": [
+        {
+          "label": "foot+pistol+swimming+prompt",
+          "viewport": "844x390",
+          "count": 9,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "car+armed+speech+prompt",
+          "viewport": "844x390",
+          "count": 13,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "plane+apache",
+          "viewport": "844x390",
+          "count": 14,
+          "overlaps": [],
+          "offscreen": []
+        }
+      ]
+    },
+    "ipadLandscape": {
+      "seaPickleTouch": {
+        "buttons": [],
+        "actionsItems": [],
+        "hasFireButton": false
+      },
+      "layoutAudit": [
+        {
+          "label": "foot+pistol+swimming+prompt",
+          "viewport": "1024x768",
+          "count": 9,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "car+armed+speech+prompt",
+          "viewport": "1024x768",
+          "count": 10,
+          "overlaps": [],
+          "offscreen": []
+        },
+        {
+          "label": "plane+apache",
+          "viewport": "1024x768",
+          "count": 14,
+          "overlaps": [],
+          "offscreen": []
+        }
+      ]
+    }
+  }
+}

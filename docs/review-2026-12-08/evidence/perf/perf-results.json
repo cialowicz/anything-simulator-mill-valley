@@ -1,0 +1,841 @@
+{
+  "meta": {
+    "time": "2026-12-08T15:55:49.736Z",
+    "viewport": "1440x900@2x"
+  },
+  "scenarios": {
+    "street-static-high": {
+      "n": 201,
+      "fpsMed": 59.5,
+      "dtP50": 16.8,
+      "dtP95": 20.6,
+      "dtP99": 23.4,
+      "dtMax": 39.4,
+      "gpuP50": 9.83,
+      "gpuP95": 12.7,
+      "drawsMed": 3556,
+      "shadowsMed": 992,
+      "cullMed": 3.2,
+      "renderMed": 9.4,
+      "shadowMsMed": 0.7,
+      "updateMsMed": 6.8,
+      "vramMB": 1162.6,
+      "heapMB": 1031.8,
+      "meshInstances": 21925,
+      "drawCallBreak": {
+        "forward": 2556,
+        "depth": 0,
+        "shadow": 986,
+        "skinned": 124,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "night-rain-high": {
+      "n": 123,
+      "fpsMed": 44.2,
+      "dtP50": 22.6,
+      "dtP95": 24.5,
+      "dtP99": 27,
+      "dtMax": 32.8,
+      "gpuP50": 11.66,
+      "gpuP95": 13.89,
+      "drawsMed": 4592,
+      "shadowsMed": 1454,
+      "cullMed": 3.9,
+      "renderMed": 11.8,
+      "shadowMsMed": 1,
+      "updateMsMed": 10.4,
+      "vramMB": 1166.6,
+      "heapMB": 682.4,
+      "meshInstances": 24673,
+      "drawCallBreak": {
+        "forward": 3149,
+        "depth": 0,
+        "shadow": 1463,
+        "skinned": 152,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "street-drive-high": {
+      "n": 186,
+      "fpsMed": 41.7,
+      "dtP50": 24,
+      "dtP95": 27.1,
+      "dtP99": 28.5,
+      "dtMax": 53.6,
+      "gpuP50": 11.33,
+      "gpuP95": 14.31,
+      "drawsMed": 3628,
+      "shadowsMed": 1080,
+      "cullMed": 4.1,
+      "renderMed": 11.6,
+      "shadowMsMed": 0.9,
+      "updateMsMed": 11.6,
+      "vramMB": 1166.7,
+      "heapMB": 836.4,
+      "meshInstances": 22073,
+      "drawCallBreak": {
+        "forward": 2532,
+        "depth": 0,
+        "shadow": 1088,
+        "skinned": 126,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "flight-high": {
+      "n": 562,
+      "fpsMed": 126.6,
+      "dtP50": 7.9,
+      "dtP95": 9.5,
+      "dtP99": 10.2,
+      "dtMax": 12.9,
+      "gpuP50": 5.73,
+      "gpuP95": 7.03,
+      "drawsMed": 1038,
+      "shadowsMed": 441,
+      "cullMed": 2.1,
+      "renderMed": 4.5,
+      "shadowMsMed": 0.4,
+      "updateMsMed": 2.9,
+      "vramMB": 684.7,
+      "heapMB": 1382.3,
+      "meshInstances": 17497,
+      "drawCallBreak": {
+        "forward": 593,
+        "depth": 0,
+        "shadow": 444,
+        "skinned": 4,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "mesozoic-high": {
+      "n": 388,
+      "fpsMed": 131.6,
+      "dtP50": 7.6,
+      "dtP95": 9.2,
+      "dtP99": 10.3,
+      "dtMax": 12,
+      "gpuP50": 5.91,
+      "gpuP95": 6.51,
+      "drawsMed": 1424,
+      "shadowsMed": 313,
+      "cullMed": 1.8,
+      "renderMed": 4.6,
+      "shadowMsMed": 0.2,
+      "updateMsMed": 2.7,
+      "vramMB": 677.6,
+      "heapMB": 1730.6,
+      "meshInstances": 17231,
+      "drawCallBreak": {
+        "forward": 1108,
+        "depth": 0,
+        "shadow": 313,
+        "skinned": 10,
+        "instanced": 0,
+        "misc": 4
+      }
+    }
+  },
+  "ablations": {
+    "no-ssao": {
+      "n": 147,
+      "fpsMed": 60.2,
+      "dtP50": 16.6,
+      "dtP95": 19.8,
+      "dtP99": 21.4,
+      "dtMax": 24.7,
+      "gpuP50": 9.69,
+      "gpuP95": 13.26,
+      "drawsMed": 3535,
+      "shadowsMed": 983,
+      "cullMed": 3.2,
+      "renderMed": 9.4,
+      "shadowMsMed": 0.6,
+      "updateMsMed": 6.7,
+      "vramMB": 1162.6,
+      "heapMB": 1108.8,
+      "meshInstances": 21897,
+      "drawCallBreak": {
+        "forward": 2545,
+        "depth": 0,
+        "shadow": 987,
+        "skinned": 126,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "no-post": {
+      "n": 145,
+      "fpsMed": 59.5,
+      "dtP50": 16.8,
+      "dtP95": 20.3,
+      "dtP99": 21.2,
+      "dtMax": 22.1,
+      "gpuP50": 9.69,
+      "gpuP95": 12.63,
+      "drawsMed": 3542,
+      "shadowsMed": 1004,
+      "cullMed": 3.4,
+      "renderMed": 9.5,
+      "shadowMsMed": 0.7,
+      "updateMsMed": 6.8,
+      "vramMB": 1139,
+      "heapMB": 1192.8,
+      "meshInstances": 21883,
+      "drawCallBreak": {
+        "forward": 2553,
+        "depth": 0,
+        "shadow": 1008,
+        "skinned": 127,
+        "instanced": 0,
+        "misc": 0
+      }
+    },
+    "no-sun-shadows": {
+      "n": 166,
+      "fpsMed": 68,
+      "dtP50": 14.7,
+      "dtP95": 17,
+      "dtP99": 18.2,
+      "dtMax": 27,
+      "gpuP50": 10.04,
+      "gpuP95": 12.56,
+      "drawsMed": 2559,
+      "shadowsMed": 0,
+      "cullMed": 2.3,
+      "renderMed": 7.8,
+      "shadowMsMed": 0,
+      "updateMsMed": 6.5,
+      "vramMB": 1146.6,
+      "heapMB": 1260.3,
+      "meshInstances": 21889,
+      "drawCallBreak": {
+        "forward": 2558,
+        "depth": 0,
+        "shadow": 0,
+        "skinned": 28,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "2-cascades-120m": {
+      "n": 139,
+      "fpsMed": 57.8,
+      "dtP50": 17.3,
+      "dtP95": 22.1,
+      "dtP99": 23.1,
+      "dtMax": 25.2,
+      "gpuP50": 10.27,
+      "gpuP95": 12.87,
+      "drawsMed": 3161,
+      "shadowsMed": 602,
+      "cullMed": 3.3,
+      "renderMed": 9.6,
+      "shadowMsMed": 0.4,
+      "updateMsMed": 7.1,
+      "vramMB": 1162.4,
+      "heapMB": 1329.6,
+      "meshInstances": 21879,
+      "drawCallBreak": {
+        "forward": 2555,
+        "depth": 0,
+        "shadow": 606,
+        "skinned": 82,
+        "instanced": 0,
+        "misc": 4
+      }
+    },
+    "ultra-samples4-prepass": {
+      "n": 101,
+      "fpsMed": 40.3,
+      "dtP50": 24.8,
+      "dtP95": 27.3,
+      "dtP99": 29.6,
+      "dtMax": 30.4,
+      "gpuP50": 10.87,
+      "gpuP95": 15.93,
+      "drawsMed": 6143,
+      "shadowsMed": 1024,
+      "cullMed": 3.6,
+      "renderMed": 13.9,
+      "shadowMsMed": 0.7,
+      "updateMsMed": 10.1,
+      "vramMB": 1162.6,
+      "heapMB": 1434,
+      "meshInstances": 21897,
+      "drawCallBreak": {
+        "forward": 5111,
+        "depth": 0,
+        "shadow": 1022,
+        "skinned": 159,
+        "instanced": 0,
+        "misc": 4
+      }
+    }
+  },
+  "cpuProfiles": {
+    "street-drive-high": {
+      "totalMs": 5243.6,
+      "topSelf": [
+        {
+          "fn": "(program) @ :-1",
+          "ms": 723.6,
+          "pct": 13.8
+        },
+        {
+          "fn": "drive @ index-B0zgzQAr.js:107726",
+          "ms": 638.5,
+          "pct": 12.2
+        },
+        {
+          "fn": "cullMeshInstances @ index-B0zgzQAr.js:65330",
+          "ms": 309.1,
+          "pct": 5.9
+        },
+        {
+          "fn": "get aabb @ index-B0zgzQAr.js:57849",
+          "ms": 224.2,
+          "pct": 4.3
+        },
+        {
+          "fn": "_cullShadowCastersInternal @ index-B0zgzQAr.js:64721",
+          "ms": 152,
+          "pct": 2.9
+        },
+        {
+          "fn": "setFromTransformedAabb @ index-B0zgzQAr.js:40930",
+          "ms": 135.8,
+          "pct": 2.6
+        },
+        {
+          "fn": "roadRaise @ index-B0zgzQAr.js:3263",
+          "ms": 122,
+          "pct": 2.3
+        },
+        {
+          "fn": "mulAffine2 @ index-B0zgzQAr.js:39914",
+          "ms": 116.2,
+          "pct": 2.2
+        },
+        {
+          "fn": "setBuffers @ index-B0zgzQAr.js:54513",
+          "ms": 114.3,
+          "pct": 2.2
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:107134",
+          "ms": 93.3,
+          "pct": 1.8
+        },
+        {
+          "fn": "renderForwardInternal @ index-B0zgzQAr.js:66991",
+          "ms": 90.2,
+          "pct": 1.7
+        },
+        {
+          "fn": "syncHierarchy @ index-B0zgzQAr.js:57484",
+          "ms": 85.6,
+          "pct": 1.6
+        },
+        {
+          "fn": "bindVertexArray @ :-1",
+          "ms": 85.1,
+          "pct": 1.6
+        },
+        {
+          "fn": "draw @ index-B0zgzQAr.js:54544",
+          "ms": 78.6,
+          "pct": 1.5
+        },
+        {
+          "fn": "_sync @ index-B0zgzQAr.js:57447",
+          "ms": 77.4,
+          "pct": 1.5
+        },
+        {
+          "fn": "uniformMatrix4fv @ :-1",
+          "ms": 68.5,
+          "pct": 1.3
+        },
+        {
+          "fn": "bindBuffer @ :-1",
+          "ms": 60.5,
+          "pct": 1.2
+        },
+        {
+          "fn": "roadAt @ index-B0zgzQAr.js:3153",
+          "ms": 58.4,
+          "pct": 1.1
+        },
+        {
+          "fn": "submitCasters @ index-B0zgzQAr.js:64884",
+          "ms": 54.4,
+          "pct": 1
+        },
+        {
+          "fn": "WebglGraphicsDevice.commitFunction.<computed> @ index-B0zgzQAr.js:53783",
+          "ms": 53.1,
+          "pct": 1
+        },
+        {
+          "fn": "_dirtifyWorldInternal @ index-B0zgzQAr.js:57344",
+          "ms": 52.5,
+          "pct": 1
+        },
+        {
+          "fn": "getShaderInstance @ index-B0zgzQAr.js:57898",
+          "ms": 52.5,
+          "pct": 1
+        },
+        {
+          "fn": "(anon) @ index-B0zgzQAr.js:107262",
+          "ms": 51.6,
+          "pct": 1
+        },
+        {
+          "fn": "setStencilState @ index-B0zgzQAr.js:54978",
+          "ms": 49,
+          "pct": 0.9
+        },
+        {
+          "fn": "bindTextureOnUnit @ index-B0zgzQAr.js:54421",
+          "ms": 48.8,
+          "pct": 0.9
+        }
+      ],
+      "topTotal": [
+        {
+          "fn": "(root) @ :-1",
+          "ms": 5243.6,
+          "pct": 100
+        },
+        {
+          "fn": "tick @ index-B0zgzQAr.js:84641",
+          "ms": 4399.4,
+          "pct": 83.9
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:85019",
+          "ms": 2214.3,
+          "pct": 42.2
+        },
+        {
+          "fn": "update @ index-B0zgzQAr.js:85002",
+          "ms": 2178.9,
+          "pct": 41.6
+        },
+        {
+          "fn": "fire @ index-B0zgzQAr.js:38512",
+          "ms": 2178.4,
+          "pct": 41.5
+        },
+        {
+          "fn": "frame @ index-B0zgzQAr.js:180965",
+          "ms": 2168.6,
+          "pct": 41.4
+        },
+        {
+          "fn": "renderComposition @ index-B0zgzQAr.js:85032",
+          "ms": 1966.9,
+          "pct": 37.5
+        },
+        {
+          "fn": "game.step @ index-B0zgzQAr.js:170253",
+          "ms": 1510.9,
+          "pct": 28.8
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:127447",
+          "ms": 1507.1,
+          "pct": 28.7
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:107134",
+          "ms": 1161.6,
+          "pct": 22.2
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:70650",
+          "ms": 1018.9,
+          "pct": 19.4
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:45844",
+          "ms": 1011.7,
+          "pct": 19.3
+        },
+        {
+          "fn": "execute @ index-B0zgzQAr.js:66779",
+          "ms": 866.3,
+          "pct": 16.5
+        },
+        {
+          "fn": "renderLayerRenderStep @ index-B0zgzQAr.js:66803",
+          "ms": 863.7,
+          "pct": 16.5
+        },
+        {
+          "fn": "renderForwardLayer @ index-B0zgzQAr.js:67066",
+          "ms": 861.2,
+          "pct": 16.4
+        },
+        {
+          "fn": "drive @ index-B0zgzQAr.js:107726",
+          "ms": 813,
+          "pct": 15.5
+        },
+        {
+          "fn": "renderForward @ index-B0zgzQAr.js:67059",
+          "ms": 810.6,
+          "pct": 15.5
+        },
+        {
+          "fn": "cullComposition @ index-B0zgzQAr.js:65502",
+          "ms": 786.5,
+          "pct": 15
+        },
+        {
+          "fn": "renderForwardInternal @ index-B0zgzQAr.js:66991",
+          "ms": 734.4,
+          "pct": 14
+        },
+        {
+          "fn": "(program) @ :-1",
+          "ms": 723.6,
+          "pct": 13.8
+        },
+        {
+          "fn": "syncHierarchy @ index-B0zgzQAr.js:57484",
+          "ms": 691.4,
+          "pct": 13.2
+        },
+        {
+          "fn": "draw @ index-B0zgzQAr.js:54544",
+          "ms": 618,
+          "pct": 11.8
+        },
+        {
+          "fn": "executeMeshInstanceCull @ index-B0zgzQAr.js:65487",
+          "ms": 544.8,
+          "pct": 10.4
+        },
+        {
+          "fn": "cullMeshInstances @ index-B0zgzQAr.js:65330",
+          "ms": 539.9,
+          "pct": 10.3
+        },
+        {
+          "fn": "get aabb @ index-B0zgzQAr.js:57849",
+          "ms": 334.8,
+          "pct": 6.4
+        }
+      ]
+    },
+    "flight-high": {
+      "totalMs": 5790,
+      "topSelf": [
+        {
+          "fn": "(program) @ :-1",
+          "ms": 1414.2,
+          "pct": 24.4
+        },
+        {
+          "fn": "cullMeshInstances @ index-B0zgzQAr.js:65330",
+          "ms": 659.4,
+          "pct": 11.4
+        },
+        {
+          "fn": "get aabb @ index-B0zgzQAr.js:57849",
+          "ms": 264.4,
+          "pct": 4.6
+        },
+        {
+          "fn": "syncHierarchy @ index-B0zgzQAr.js:57484",
+          "ms": 173.6,
+          "pct": 3
+        },
+        {
+          "fn": "mulAffine2 @ index-B0zgzQAr.js:39914",
+          "ms": 134.4,
+          "pct": 2.3
+        },
+        {
+          "fn": "_cullShadowCastersInternal @ index-B0zgzQAr.js:64721",
+          "ms": 106.6,
+          "pct": 1.8
+        },
+        {
+          "fn": "update @ index-B0zgzQAr.js:144676",
+          "ms": 100.2,
+          "pct": 1.7
+        },
+        {
+          "fn": "(anon) @ index-B0zgzQAr.js:107262",
+          "ms": 89.6,
+          "pct": 1.5
+        },
+        {
+          "fn": "bindVertexArray @ :-1",
+          "ms": 89.1,
+          "pct": 1.5
+        },
+        {
+          "fn": "_sync @ index-B0zgzQAr.js:57447",
+          "ms": 88.5,
+          "pct": 1.5
+        },
+        {
+          "fn": "beginFrame @ index-B0zgzQAr.js:66212",
+          "ms": 86.6,
+          "pct": 1.5
+        },
+        {
+          "fn": "setFromTransformedAabb @ index-B0zgzQAr.js:40930",
+          "ms": 82,
+          "pct": 1.4
+        },
+        {
+          "fn": "(garbage collector) @ :-1",
+          "ms": 79,
+          "pct": 1.4
+        },
+        {
+          "fn": "_dirtifyWorldInternal @ index-B0zgzQAr.js:57344",
+          "ms": 71.3,
+          "pct": 1.2
+        },
+        {
+          "fn": "draw @ index-B0zgzQAr.js:54544",
+          "ms": 70.7,
+          "pct": 1.2
+        },
+        {
+          "fn": "setBuffers @ index-B0zgzQAr.js:54513",
+          "ms": 70.7,
+          "pct": 1.2
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:127447",
+          "ms": 65.4,
+          "pct": 1.1
+        },
+        {
+          "fn": "getShaderInstance @ index-B0zgzQAr.js:57898",
+          "ms": 53.7,
+          "pct": 0.9
+        },
+        {
+          "fn": "uniformMatrix4fv @ :-1",
+          "ms": 50.5,
+          "pct": 0.9
+        },
+        {
+          "fn": "frame @ index-B0zgzQAr.js:180965",
+          "ms": 41.9,
+          "pct": 0.7
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:107134",
+          "ms": 41.8,
+          "pct": 0.7
+        },
+        {
+          "fn": "renderForwardInternal @ index-B0zgzQAr.js:66991",
+          "ms": 41.3,
+          "pct": 0.7
+        },
+        {
+          "fn": "bindBuffer @ :-1",
+          "ms": 40.6,
+          "pct": 0.7
+        },
+        {
+          "fn": "setPosition @ index-B0zgzQAr.js:57354",
+          "ms": 39.2,
+          "pct": 0.7
+        },
+        {
+          "fn": "update @ index-B0zgzQAr.js:97715",
+          "ms": 36.7,
+          "pct": 0.6
+        }
+      ],
+      "topTotal": [
+        {
+          "fn": "(root) @ :-1",
+          "ms": 5790,
+          "pct": 100
+        },
+        {
+          "fn": "tick @ index-B0zgzQAr.js:84641",
+          "ms": 4221.4,
+          "pct": 72.9
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:85019",
+          "ms": 2541.1,
+          "pct": 43.9
+        },
+        {
+          "fn": "renderComposition @ index-B0zgzQAr.js:85032",
+          "ms": 2134.2,
+          "pct": 36.9
+        },
+        {
+          "fn": "update @ index-B0zgzQAr.js:85002",
+          "ms": 1653.7,
+          "pct": 28.6
+        },
+        {
+          "fn": "fire @ index-B0zgzQAr.js:38512",
+          "ms": 1652.6,
+          "pct": 28.5
+        },
+        {
+          "fn": "frame @ index-B0zgzQAr.js:180965",
+          "ms": 1594.3,
+          "pct": 27.5
+        },
+        {
+          "fn": "(program) @ :-1",
+          "ms": 1414.2,
+          "pct": 24.4
+        },
+        {
+          "fn": "cullComposition @ index-B0zgzQAr.js:65502",
+          "ms": 1118.8,
+          "pct": 19.3
+        },
+        {
+          "fn": "executeMeshInstanceCull @ index-B0zgzQAr.js:65487",
+          "ms": 911.4,
+          "pct": 15.7
+        },
+        {
+          "fn": "cullMeshInstances @ index-B0zgzQAr.js:65330",
+          "ms": 906.6,
+          "pct": 15.7
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:70650",
+          "ms": 847.6,
+          "pct": 14.6
+        },
+        {
+          "fn": "render @ index-B0zgzQAr.js:45844",
+          "ms": 834.9,
+          "pct": 14.4
+        },
+        {
+          "fn": "syncHierarchy @ index-B0zgzQAr.js:57484",
+          "ms": 832.5,
+          "pct": 14.4
+        },
+        {
+          "fn": "game.step @ index-B0zgzQAr.js:170253",
+          "ms": 629.9,
+          "pct": 10.9
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:127447",
+          "ms": 624.8,
+          "pct": 10.8
+        },
+        {
+          "fn": "renderLayerRenderStep @ index-B0zgzQAr.js:66803",
+          "ms": 575.1,
+          "pct": 9.9
+        },
+        {
+          "fn": "execute @ index-B0zgzQAr.js:66779",
+          "ms": 575.1,
+          "pct": 9.9
+        },
+        {
+          "fn": "renderForwardLayer @ index-B0zgzQAr.js:67066",
+          "ms": 571.5,
+          "pct": 9.9
+        },
+        {
+          "fn": "renderForward @ index-B0zgzQAr.js:67059",
+          "ms": 535.9,
+          "pct": 9.3
+        },
+        {
+          "fn": "draw @ index-B0zgzQAr.js:54544",
+          "ms": 490.1,
+          "pct": 8.5
+        },
+        {
+          "fn": "renderForwardInternal @ index-B0zgzQAr.js:66991",
+          "ms": 450.5,
+          "pct": 7.8
+        },
+        {
+          "fn": "get aabb @ index-B0zgzQAr.js:57849",
+          "ms": 327.6,
+          "pct": 5.7
+        },
+        {
+          "fn": "step @ index-B0zgzQAr.js:107134",
+          "ms": 234.6,
+          "pct": 4.1
+        },
+        {
+          "fn": "execute @ index-B0zgzQAr.js:64378",
+          "ms": 214.8,
+          "pct": 3.7
+        }
+      ]
+    }
+  },
+  "entityDrawBreakdown": {
+    "totalVisibleWorldMI": 21928,
+    "visibleByTopEntity": [
+      [
+        "Untitled",
+        21928
+      ]
+    ],
+    "shadowCastByTopEntity": [
+      [
+        "Untitled",
+        7542
+      ]
+    ],
+    "layers": [
+      {
+        "name": "World",
+        "total": 10964
+      },
+      {
+        "name": "Depth",
+        "total": 0
+      },
+      {
+        "name": "Skybox",
+        "total": 1
+      },
+      {
+        "name": "World",
+        "total": 10964
+      },
+      {
+        "name": "Immediate",
+        "total": 0
+      },
+      {
+        "name": "Immediate",
+        "total": 0
+      },
+      {
+        "name": "UI",
+        "total": 0
+      }
+    ]
+  }
+}
