@@ -741,6 +741,16 @@ export class MillValley implements PhysicsWorld {
     return best;
   }
 
+  /**
+   * Whether (x, z) is within `margin` of a bridge deck, sidewalks and shoulders included: on it or
+   * on the ground beneath it. `roadAt` leaves bridges out, so this is how to keep things off them.
+   */
+  onDeck(x: number, z: number, margin = 0): boolean {
+    for (const { edge, i } of this.decks.near(x - margin, z - margin, x + margin, z + margin))
+      if (closestOnSegment(x, z, edge.points[i - 1], edge.points[i]).distance < deckHalf(edge) + margin) return true;
+    return false;
+  }
+
   /** The closest point on a street (not a trail or path) within `radius` of (x, z), if any. */
   streetNear(x: number, z: number, radius: number): Point | undefined {
     let best: Point | undefined,
