@@ -76,6 +76,7 @@ const rows: Row[] = [
   { group: 'clothes', label: 'Helmet', key: 'helmet', options: armyKinds, names: { army: 'Army helmet' } },
   { group: 'clothes', label: 'Night vision', key: 'nvg', options: nvgKinds },
   { group: 'clothes', label: 'Costume', key: 'costume', options: costumes, names: { none: 'None', ghost: 'Ghost', pumpkin: 'Pumpkin', skeleton: 'Skeleton', witch: 'Witch', cat: 'Black cat', vampire: 'Vampire', superhero: 'Superhero' } },
+  { group: 'clothes', label: 'Costume colors', key: 'colorway', options: [0, 1, 2], names: { 0: 'First', 1: 'Second', 2: 'Third' } },
   { group: 'clothes', label: 'Candy bag', key: 'candyBag', options: candyBags, names: { none: 'None', bucket: 'Pumpkin bucket', pillowcase: 'Pillowcase', paper: 'Paper bag' } },
 ];
 

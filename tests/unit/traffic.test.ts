@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork } from '../../src/gameplay/traffic';
+import { Traffic, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork, type TrafficEvening } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
@@ -1930,5 +1930,47 @@ describe('traffic on a snowy road', () => {
     expect(dry.plan).toBe(3);
     expect(dry.brake).toBe(reactionRules.brake);
     expect(dry.hard).toBe(reactionRules.hard);
+  });
+});
+
+describe('an evening that closes streets (specs/52-autumn.md#r4--halloween-night)', () => {
+  it('keeps cars off closed streets, doubles walkers where it asks, and adds spots after the benches', () => {
+    // The middle row of a grid closed, as Halloween closes a neighborhood's streets.
+    const network = grid(5, 120);
+    const closed = new Set(network.edges.filter((e) => e.points[0].z === 0 && e.points[e.points.length - 1].z === 0));
+    expect(closed.size).toBe(4);
+    const { game, t } = traffic(network, 30, 20);
+    let busy = 1;
+    const evening: TrafficEvening = {
+      closed: (e) => closed.has(e),
+      step: () => {},
+      walk: () => false,
+      destination: () => undefined,
+      people: () => busy,
+      dress: () => {},
+    };
+    t.evening = evening;
+    const before = t.benches.length;
+    expect(t.addSpots([{ x: 0, z: 10, yaw: 0, stand: true, kind: 'door' }])).toBe(before);
+    expect(t.benches.length).toBe(before + 1);
+    // Cars already on them are sent elsewhere once nobody's near; none turns onto them.
+    game.walker.x = 0;
+    game.walker.z = 330;
+    t.spawnAll(game.active, 0, 900);
+    let on = 0;
+    for (let s = 0; s < 60; s += dt) {
+      game.step(dt, new Set());
+      if (s > 2) for (const car of t.cars) if (closed.has(car.edge)) on++;
+    }
+    expect(on).toBe(0);
+    expect(t.cars.length).toBeGreaterThan(10);
+    // Twice the walkers wanted where the evening asks.
+    game.walker.x = 0;
+    game.walker.z = 0;
+    for (let s = 0; s < 30; s += dt) game.step(dt, new Set());
+    const plain = t.people.length;
+    busy = 2;
+    for (let s = 0; s < 60; s += dt) game.step(dt, new Set());
+    expect(t.people.length).toBeGreaterThan(plain * 1.5);
   });
 });

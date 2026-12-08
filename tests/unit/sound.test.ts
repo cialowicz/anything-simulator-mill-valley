@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -391,6 +391,37 @@ describe('bikes', () => {
     const motorcycle = mixFor({ ...bicycle, bike: 'motorcycle', engine: engines.single, rpm: 4000 });
     expect(motorcycle.freewheel.gain + motorcycle.chain).toBe(0);
     expect(mixFor(car).freewheel.gain + mixFor(car).chain).toBe(0);
+  });
+
+  // The bicycles' recordings, in every season (specs/52-autumn.md#sound).
+  it('rolls a bicycle on its recorded tires, quicker and louder with speed, softer on pavement', () => {
+    const dirt = { ...bicycle, surface: 'dirt' as const };
+    const slow = mixFor({ ...dirt, speed: 3 }),
+      fast = mixFor({ ...dirt, speed: 12 });
+    expect(slow.loops.mtbRoll.gain).toBeGreaterThan(0);
+    expect(fast.loops.mtbRoll.gain).toBeGreaterThan(slow.loops.mtbRoll.gain);
+    expect(fast.loops.mtbRoll.rate).toBeGreaterThan(slow.loops.mtbRoll.rate);
+    expect(mixFor({ ...bicycle, surface: 'pavement', speed: 12 }).loops.mtbRoll.gain).toBeLessThan(fast.loops.mtbRoll.gain);
+    expect(mixFor({ ...dirt, speed: 0 }).loops.mtbRoll.gain).toBe(0);
+    // Motorcycles and cars keep their own sounds.
+    expect(mixFor({ ...dirt, bike: 'motorcycle', engine: engines.single, rpm: 4000 }).loops.mtbRoll.gain).toBe(0);
+    expect(mixFor({ ...car, surface: 'dirt' }).loops.mtbRoll.gain).toBe(0);
+  });
+
+  it("ticks the recorded freewheel at the wheel's pawl rate while coasting, not while pedaling", () => {
+    const coasting = mixFor(bicycle);
+    expect(coasting.loops.mtbFreewheel.gain).toBeGreaterThan(0);
+    expect(coasting.loops.mtbFreewheel.rate).toBeCloseTo(coasting.freewheel.rate / freewheelLoopTicks, 6);
+    expect(mixFor({ ...bicycle, throttle: 1 }).loops.mtbFreewheel.gain).toBe(0);
+    expect(mixFor({ ...bicycle, speed: 0.2 }).loops.mtbFreewheel.gain).toBe(0);
+  });
+
+  it('skids a bicycle on its recordings off pavement, by how hard its tires slide', () => {
+    expect(mixFor({ ...bicycle, surface: 'dirt', skid: 0.8 }).bikeSkid).toBeCloseTo(0.8, 6);
+    expect(mixFor({ ...bicycle, surface: 'dirt', skid: 0 }).bikeSkid).toBe(0);
+    expect(mixFor({ ...bicycle, surface: 'pavement', skid: 0.8 }).bikeSkid).toBe(0);
+    expect(mixFor({ ...bicycle, surface: 'dirt', skid: 0.8, bike: 'motorcycle', engine: engines.single, rpm: 4000 }).bikeSkid).toBe(0);
+    expect(mixFor({ ...bicycle, surface: 'dirt', skid: 0.8, paused: true }).bikeSkid).toBe(0);
   });
 
   it('blows more wind past a rider than past a car', () => {

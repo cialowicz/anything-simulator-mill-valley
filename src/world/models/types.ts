@@ -202,6 +202,10 @@ export interface PersonLook {
   nvgDown?: boolean;
   /** Halloween costume layered over clothes (specs/52-autumn.md#costumes). */
   costume?: 'none' | 'ghost' | 'pumpkin' | 'skeleton' | 'witch' | 'cat' | 'vampire' | 'superhero';
+  /** Which of the costume's three colorways, 0-2 (specs/52-autumn.md#r4--halloween-night); 0 when unset. */
+  colorway?: number;
+  /** Only the costume's hat: a witch's hat or a cat's ears over everyday clothes (a parent out with the kids). */
+  hatOnly?: boolean;
   /** Trick-or-treat candy bag carried in hand (specs/52-autumn.md#costumes). */
   candyBag?: 'none' | 'bucket' | 'pillowcase' | 'paper';
   /** Older: gray or white hair and a slight stoop. */

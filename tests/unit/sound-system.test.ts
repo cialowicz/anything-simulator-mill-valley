@@ -2,7 +2,8 @@ import { radioVoices } from '../../src/audio/radio';
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
 import { propStartPitch } from '../../src/audio/mix';
-import { samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
+import { autumnAmbience, autumnSamples, halloweenAmbience, halloweenSamples, halloweenSongs, samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
+import { silentState, engines, type SoundState } from '../../src/audio/mix';
 
 /** An audio parameter that remembers what was scheduled on it. */
 class Param {
@@ -143,6 +144,35 @@ describe('a hidden tab', () => {
     expect(() => new SoundSystem().hidden(true)).not.toThrow();
   });
 });
+
+/** Stand-ins for every voice `update` sets, so it can run on the fake context. */
+function stubVoices(sound: SoundSystem, ctx: FakeContext) {
+  const gain = () => ctx.createGain();
+  const osc = () => ({ osc: ctx.createOscillator(), gain: gain() });
+  const engine = { set: () => undefined, stop: () => undefined };
+  Object.assign(sound as unknown as Record<string, unknown>, {
+    engine,
+    traffic: { engine, panner: ctx.createPanner(), air: ctx.createBiquadFilter() },
+    squeal: gain(),
+    crunch: gain(),
+    wind: gain(),
+    rustle: gain(),
+    wash: { filter: ctx.createBiquadFilter(), gain: gain() },
+    slap: gain(),
+    luff: gain(),
+    turretMotor: osc(),
+    vulcan: { ...osc(), roar: gain() },
+    seekerTone: osc(),
+    varioTone: { ...osc(), gate: ctx.createOscillator() },
+    prop: osc(),
+    jet: { ...osc(), roar: gain() },
+    freewheel: { src: ctx.createBufferSource(), gain: gain() },
+    chain: gain(),
+    aircraft: { ...osc(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() },
+    siren: { tone: ctx.createOscillator(), gain: gain() },
+    sirens: [0, 1].map(() => ({ tone: Object.assign(ctx.createOscillator(), { detune: new Param() }), gain: gain(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() })),
+  });
+}
 
 /** A sound system with every recording "loaded", noting which it plays and when. */
 function withRecordings() {
@@ -414,6 +444,200 @@ describe('starting and shutting down a piston airplane (specs/10-sound.md#your-v
   });
 });
 
+describe("autumn's and Halloween's recordings (specs/52-autumn.md#sound)", () => {
+  /** A system whose decoding notes each file it fetches, and hands back a stand-in buffer named for it. */
+  const decoding = () => {
+    const { sound, ctx } = system();
+    const fetched: string[] = [];
+    Object.assign(sound as unknown as Record<string, unknown>, {
+      decode: async (_ctx: unknown, file: string) => (fetched.push(file), { name: file, duration: 3 }),
+      out: ctx.createGain(),
+    });
+    return { sound, ctx, fetched };
+  };
+  const autumnFiles = [...Object.values(autumnSamples).flatMap((s) => s.files), ...Object.values(autumnAmbience).map((a) => a.file)];
+  const halloweenFiles = [...Object.values(halloweenSamples).flatMap((s) => s.files), ...Object.values(halloweenAmbience).map((a) => a.file), ...Object.values(halloweenSongs).flatMap((s) => s.files)];
+  const recordingsOf = (sound: SoundSystem) => (sound as unknown as { recordings: Map<string, unknown> }).recordings;
+
+  it("load autumn's only in autumn, Halloween's the first time it's near, and let both go when autumn ends", async () => {
+    const { sound, fetched } = decoding();
+    await sound.setSeason('summer');
+    // Halloween waits for autumn.
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    expect(fetched).toEqual([]);
+    expect(sound.halloweenLoaded).toBe(false);
+    await sound.setSeason('autumn');
+    expect([...fetched].sort()).toEqual([...autumnFiles].sort());
+    expect(sound.autumnLoaded).toBe(true);
+    expect(sound.winterLoaded).toBe(false);
+    expect(sound.halloweenLoaded).toBe(false);
+    fetched.length = 0;
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    expect([...fetched].sort()).toEqual([...halloweenFiles].sort());
+    expect(sound.halloweenLoaded).toBe(true);
+    // Only once.
+    fetched.length = 0;
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    expect(fetched).toEqual([]);
+    await sound.setSeason('summer');
+    expect(sound.autumnLoaded).toBe(false);
+    expect(sound.halloweenLoaded).toBe(false);
+    for (const name of [...Object.keys(autumnSamples), ...Object.keys(halloweenSamples)]) expect(recordingsOf(sound).has(name), name).toBe(false);
+    // Back in autumn, they load again.
+    fetched.length = 0;
+    await sound.setSeason('autumn');
+    expect([...fetched].sort()).toEqual([...autumnFiles].sort());
+  });
+
+  it('stops the wind and kids playing, and the organ, when autumn ends', async () => {
+    const { sound, ctx } = decoding();
+    await sound.setSeason('autumn');
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    expect(sound.organ({ x: 0, y: 0, z: 5 })).toBe(true);
+    const loops = ctx.made.filter((n) => n.kind === 'buffer' && /loop-amb-(wind-autumn|kids-playing)|song-organ/.test((n as unknown as { buffer: { name?: string } | null }).buffer?.name ?? ''));
+    // Each ambience twice (panned apart), and the organ.
+    expect(loops).toHaveLength(5);
+    expect(loops.every((n) => n.stopped.length === 0)).toBe(true);
+    await sound.setSeason('summer');
+    expect(loops.every((n) => n.stopped.length > 0)).toBe(true);
+  });
+
+  it('step in leaves, burst leaf piles, and hear crows and an owl with their recordings', () => {
+    const { sound, played } = withRecordings();
+    for (const [name, set] of Object.entries(autumnSamples)) recordingsOf(sound).set(name, set.files.map(() => ({ name })));
+    sound.step(false, 'grass', null, null, false, true);
+    sound.step(true, 'dirt', null, null, false, true);
+    // Leaves only lie on grass and dirt.
+    sound.step(false, 'pavement', null, null, false, true);
+    sound.leafPile({ x: 0, y: 0, z: 3 });
+    sound.crow({ x: 0, y: 10, z: 20 });
+    sound.owl({ x: 20, y: 10, z: 0 });
+    expect(played.map((p) => p.name)).toEqual(['stepLeaves', 'stepLeavesRun', 'stepHard', 'leafPile', 'crow', 'owl']);
+  });
+
+  it("plays each Halloween cue's recording, varied across its set", () => {
+    const { sound, played } = withRecordings();
+    for (const [name, set] of Object.entries(halloweenSamples)) recordingsOf(sound).set(name, set.files.map(() => ({ name })));
+    for (const kind of Object.keys(halloweenSamples) as (keyof typeof halloweenSamples)[]) sound.halloweenCue(kind, { x: 0, y: 1, z: 4 });
+    expect(played.map((p) => p.name)).toEqual(Object.keys(halloweenSamples));
+    // The kids' giggles: a different one each time.
+    recordingsOf(sound).set('kidsLaugh', halloweenSamples.kidsLaugh.files.map((f) => ({ name: f })));
+    played.length = 0;
+    for (let i = 0; i < 6; i++) sound.halloweenCue('kidsLaugh');
+    for (let i = 1; i < played.length; i++) expect(played[i].name).not.toBe(played[i - 1].name);
+  });
+
+  it('falls back to synthesized cues until the recordings load', () => {
+    const { sound, ctx } = system();
+    Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });
+    for (const kind of Object.keys(halloweenSamples) as (keyof typeof halloweenSamples)[]) expect(() => sound.halloweenCue(kind)).not.toThrow();
+    sound.leafPile();
+    sound.crow();
+    sound.owl();
+    expect(ctx.made.length).toBeGreaterThan(0);
+    // No organ to play yet: the short chord stands in.
+    expect(sound.organ()).toBe(false);
+  });
+
+  it('fades the kids playing in by how many trick-or-treaters are near, and out of autumn', async () => {
+    const { sound, ctx } = decoding();
+    await sound.setSeason('autumn');
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    const kids = () => (sound as unknown as { autumnVoices: Record<string, { gain: { gain: Param } }> }).autumnVoices.kidsPlaying.gain.gain;
+    const target = () => kids().calls.filter((c) => c[0] === 'target').at(-1)?.[1] ?? 0;
+    sound.setKidsNear(0);
+    expect(target()).toBe(0);
+    sound.setKidsNear(2);
+    const few = target();
+    sound.setKidsNear(8);
+    expect(few).toBeGreaterThan(0);
+    expect(target()).toBeGreaterThan(few);
+    ctx.currentTime += 1;
+    sound.setKidsNear(30);
+    expect(target()).toBeLessThanOrEqual(0.5);
+  });
+
+  it("swells the recorded wind with the wind and the Diablo's gusts, the noise standing down", async () => {
+    const { sound } = decoding();
+    // The synthesized wind needs noise to play.
+    Object.assign(sound as unknown as Record<string, unknown>, { noise: { length: 1 } });
+    await sound.setSeason('autumn');
+    const voices = sound as unknown as { autumnVoices: Record<string, { gain: { gain: Param } }>; autumnWindVoice: { gain: { gain: Param } } | null };
+    const last = (p: Param) => p.calls.filter((c) => c[0] === 'target').at(-1)?.[1] ?? 0;
+    sound.setAutumnWind(0.3, 0);
+    const calm = last(voices.autumnVoices.windAutumn.gain.gain);
+    sound.setAutumnWind(0.3, 1);
+    expect(calm).toBeGreaterThan(0);
+    expect(last(voices.autumnVoices.windAutumn.gain.gain)).toBeGreaterThan(calm);
+    if (voices.autumnWindVoice) expect(last(voices.autumnWindVoice.gain.gain)).toBe(0);
+  });
+
+  it('plays the organ once as you go into the haunted house, from the start each time', async () => {
+    const { sound, ctx } = decoding();
+    await sound.setSeason('autumn');
+    sound.loadHalloween();
+    await sound.halloweenReady;
+    const organs = () => ctx.made.filter((n) => n.kind === 'buffer' && (n as unknown as { buffer: { name?: string } | null }).buffer?.name?.startsWith('song-organ'));
+    expect(sound.organ({ x: 0, y: 2, z: 6 })).toBe(true);
+    expect(organs()).toHaveLength(1);
+    // Again (out and back in): the first stops, the second starts over.
+    expect(sound.organ({ x: 0, y: 2, z: 6 })).toBe(true);
+    expect(organs()).toHaveLength(2);
+    expect(organs()[0].stopped.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the bicycles' recordings (specs/52-autumn.md#sound)", () => {
+  const riding: SoundState = { ...silentState, mode: 'car', bike: 'bicycle', engine: engines.none, speed: 8, throttle: 0, surface: 'dirt' };
+
+  it('skid on dirt with a recording when the tires start to slide, not again until it lets go or the skid runs out', () => {
+    const { sound, played, ctx } = withRecordings();
+    Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });
+    stubVoices(sound, ctx);
+    sound.update({ ...riding, skid: 0 });
+    sound.update({ ...riding, skid: 0.8 });
+    sound.update({ ...riding, skid: 0.8 });
+    expect(played.filter((p) => p.name === 'mtbSkid')).toHaveLength(1);
+    // Let go, then slide again a moment later.
+    ctx.currentTime += 0.5;
+    sound.update({ ...riding, skid: 0 });
+    ctx.currentTime += 0.5;
+    sound.update({ ...riding, skid: 0.8 });
+    expect(played.filter((p) => p.name === 'mtbSkid')).toHaveLength(2);
+    // On pavement, the tires squeal instead.
+    ctx.currentTime += 3;
+    sound.update({ ...riding, skid: 0 });
+    sound.update({ ...riding, surface: 'pavement', skid: 0.8 });
+    expect(played.filter((p) => p.name === 'mtbSkid')).toHaveLength(2);
+  });
+
+  it('roll and freewheel on the recordings once loaded, the noise and the synthesized clicks standing down', () => {
+    const { sound, ctx } = system();
+    Object.assign(sound as unknown as Record<string, unknown>, { out: ctx.createGain() });
+    stubVoices(sound, ctx);
+    const last = (p: Param) => p.calls.filter((c) => c[0] === 'target').at(-1)?.[1] ?? 0;
+    const v = sound as unknown as { crunch: { gain: Param }; freewheel: { gain: { gain: Param } } };
+    // Before: synthesized.
+    sound.update(riding);
+    expect(last(v.crunch.gain)).toBeGreaterThan(0);
+    expect(last(v.freewheel.gain.gain)).toBeGreaterThan(0);
+    const loop = () => ({ sources: [{ src: { playbackRate: new Param() }, detune: 1 }], gain: { gain: new Param() } });
+    const roll = loop(),
+      freewheel = loop();
+    Object.assign((sound as unknown as { engineLoops: Record<string, unknown> }).engineLoops, { mtbRoll: roll, mtbFreewheel: freewheel });
+    sound.update(riding);
+    expect(last(roll.gain.gain)).toBeGreaterThan(0);
+    expect(last(freewheel.gain.gain)).toBeGreaterThan(0);
+    expect(last(v.crunch.gain)).toBe(0);
+    expect(last(v.freewheel.gain.gain)).toBe(0);
+  });
+});
+
 describe("winter's recordings (specs/48-seasons.md#sound)", () => {
   /** A system whose decoding notes each file it fetches, and hands back a stand-in buffer. */
   const decoding = () => {
@@ -440,19 +664,6 @@ describe("winter's recordings (specs/48-seasons.md#sound)", () => {
     for (const name of Object.keys(winterSamples)) expect(recordings.has(name)).toBe(false);
   });
 
-  it('loads autumn bank only in autumn, lazy-loads Halloween, and releases both when autumn ends', async () => {
-    const { sound, fetched } = decoding();
-    await sound.setSeason('autumn');
-    expect(fetched).toEqual([]);
-    expect(sound.autumnLoaded).toBe(true);
-    expect(sound.winterLoaded).toBe(false);
-    expect(sound.halloweenLoaded).toBe(false);
-    sound.loadHalloween();
-    expect(sound.halloweenLoaded).toBe(true);
-    await sound.setSeason('summer');
-    expect(sound.autumnLoaded).toBe(false);
-    expect(sound.halloweenLoaded).toBe(false);
-  });
 
   it('step in powder, packed snow, on ice and in snowshoes with their own recordings', () => {
     const { sound, played } = withRecordings();

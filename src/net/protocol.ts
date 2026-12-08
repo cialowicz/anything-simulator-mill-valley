@@ -28,6 +28,8 @@ export type ClientMessage =
   | { t: 'went'; to: string }
   /** The host's Time of day and Weather; on first joining an empty lobby, also my clock. */
   | ({ t: 'sky' } & LocalSky)
+  /** In autumn, I went trick-or-treating (in `where`) or to the haunted house: dusk, for everyone (specs/52-autumn.md#playing-together). */
+  | { t: 'dusk'; why: 'trick' | 'haunted'; where?: string }
   /** What I did to the shared town, in one batch with each pose. */
   | { t: 'town'; list: TownEvent[] }
   /** I've taken in the last town snapshot: send the next. */
@@ -156,6 +158,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (!Array.isArray(raw) || raw.length > outboxRules.batch) return null;
       const list = raw.map(parseTownEvent).filter((e): e is TownEvent => e !== null);
       return list.length ? { t: 'town', list } : null;
+    }
+    case 'dusk': {
+      if (o.why !== 'trick' && o.why !== 'haunted') return null;
+      if (o.where === undefined) return { t: 'dusk', why: o.why };
+      return text(o.where, 24) ? { t: 'dusk', why: o.why, where: o.where as string } : null;
     }
     case 'went':
       return text(o.to, 16) ? { t: 'went', to: o.to as string } : null;

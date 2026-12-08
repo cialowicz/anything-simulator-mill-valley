@@ -4,9 +4,10 @@
 // at Mountain Home Inn.
 import { closestOnSegment, type Building, type MillValley, type Point } from '../world/map';
 import { hash } from '../world/trees';
-import { seasonDays, type Season } from '../net/town-clock';
+import { halloweenDusk, seasonDays, type Season } from '../net/town-clock';
 import type { QualityLevel } from '../settings';
 import { saveKeys } from './saves';
+import { frontDoorWall } from '../world/building-mesh';
 
 export const costumes = ['none', 'ghost', 'pumpkin', 'skeleton', 'witch', 'cat', 'vampire', 'superhero'] as const;
 export type CostumeKind = (typeof costumes)[number];
@@ -40,23 +41,24 @@ export const halloweenRules = {
       streets: ['Sycamore Avenue', 'Walnut Avenue', 'Fern Avenue', 'Locust Avenue'],
     },
     kayPark: {
-      name: 'Kay Park',
+      name: 'Tam Valley',
       center: { x: 1532, z: 3180 },
       maxDist: 480,
       streets: ['Linda Way', 'Jean Street', 'Ross Drive', 'Robin Road', 'Starling Road'],
     },
   } as Record<NeighborhoodId, { name: string; center: Point; maxDist: number; streets: string[] }>,
-  /** Crowd caps by graphics level (children + parents) in the one active neighborhood within 400 m. */
+  /**
+   * The crowd by graphics level, in the one neighborhood you're in (specs/52-autumn.md#r4--halloween-night):
+   * trick-or-treaters in all, and how many of them are parents.
+   */
   crowdCaps: {
-    low: { children: 12, parents: 4 },
-    medium: { children: 24, parents: 8 },
-    high: { children: 36, parents: 12 },
-    ultra: { children: 36, parents: 12 },
-  } as Record<QualityLevel, { children: number; parents: number }>,
-  /** Neighborhood crowd activation distance (m). */
-  crowdRange: 400,
+    low: { total: 36, parents: 9 },
+    medium: { total: 70, parents: 18 },
+    high: { total: 120, parents: 30 },
+    ultra: { total: 120, parents: 30 },
+  } as Record<QualityLevel, { total: number; parents: number }>,
   /** Halloween evening hours: sunset (18:17) to 22:00 full, thinning to 22:30, empty by 23:00. */
-  duskHour: 18.75,
+  duskHour: halloweenDusk.hour,
   crowdFullEnd: 22.0,
   crowdEmptyAt: 22.5,
   /** Trick-or-treat round duration (s) and sugar rush boost duration (s) & multiplier. */
@@ -80,41 +82,10 @@ export interface DecoratedHouse {
   inflatable?: InflatableKind;
   /** Whether this house gives out rare "Full-size candy bars!". */
   jackpot: boolean;
+  /** One decorated house in five leaves a self-serve bowl on the porch with a "Please take one" sign instead of answering. */
+  selfServe: boolean;
   /** Whether smashable props (pumpkins/inflatable/skeleton) have been smashed this evening. */
   smashed: boolean;
-}
-
-export interface TrickOrTreater {
-  id: number;
-  groupId: number;
-  parent: boolean;
-  costume: CostumeKind;
-  bag: CandyBagKind;
-  /** Bounded pool key index (0..11) so iPad caches only a small set of skinned meshes. */
-  poolKey: string;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  speed: number;
-  /** Current house index in the neighborhood being visited. */
-  targetHouse: number;
-  phase: 'walk' | 'door';
-  wait: number;
-  /** True if knocking/ringing just fired this frame (for audio cue within 25 m). */
-  justKnocked: boolean;
-  /** Parent accessory (witch hat or cat ears on 1 in 5 parents). */
-  parentHat: 'none' | 'witch' | 'cat';
-}
-
-export interface HauntedTrigger {
-  id: number;
-  x: number;
-  z: number;
-  radius: number;
-  cue: 'organShort' | 'doorCreak' | 'witchLaugh' | 'ghostScream';
-  cooldown: number;
-  lastFired: number;
 }
 
 /** Share of Halloween crowd active at `hour` in `season` (0 outside autumn or after 22:30). */
@@ -135,44 +106,24 @@ export function isMountainHomeInn(b: Building): boolean {
   return Math.hypot(cx - halloweenRules.mountainHomeInn.x, cz - halloweenRules.mountainHomeInn.z) < 20;
 }
 
-/** Computes a deterministic front door on the ground-level wall facing `streetPoint`. */
+/**
+ * The house's front door: the middle of the wall its building draws the door on (the longest
+ * wall facing the nearest street, `frontDoorWall`), so trick-or-treaters and the porch props
+ * go where the door is.
+ */
 function deriveHouseFront(
   world: MillValley,
   b: Building,
-  streetPoint: Point,
 ): { door: { x: number; y: number; z: number; yaw: number }; yard: { x: number; y: number; z: number } } | null {
   const ring = b.ring;
   if (ring.length < 3) return null;
-  let bestMid: Point | null = null;
-  let bestNormal: Point | null = null;
-  let bestDist = Infinity;
-
-  // Determine ring winding so outward normal points away from building center.
-  const cx = (b.minX + b.maxX) * 0.5,
-    cz = (b.minZ + b.maxZ) * 0.5;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i],
-      c = ring[(i + 1) % ring.length];
-    const ex = c.x - a.x,
-      ez = c.z - a.z;
-    const len = Math.hypot(ex, ez);
-    if (len < 2.2) continue;
-    const mx = (a.x + c.x) * 0.5,
-      mz = (a.z + c.z) * 0.5;
-    let nx = ez / len,
-      nz = -ex / len;
-    if (nx * (mx - cx) + nz * (mz - cz) < 0) {
-      nx = -nx;
-      nz = -nz;
-    }
-    const d = Math.hypot(streetPoint.x - mx, streetPoint.z - mz);
-    if (d < bestDist) {
-      bestDist = d;
-      bestMid = { x: mx, z: mz };
-      bestNormal = { x: nx, z: nz };
-    }
-  }
-  if (!bestMid || !bestNormal) return null;
+  // The same street point the detailed building is drawn toward (src/engine/world-render.ts).
+  const wall = frontDoorWall(ring, world.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60));
+  if (wall.index < 0) return null;
+  const a = ring[wall.index],
+    c = ring[(wall.index + 1) % ring.length];
+  const bestMid = { x: (a.x + c.x) * 0.5, z: (a.z + c.z) * 0.5 };
+  const bestNormal = { x: wall.out[0], z: wall.out[2] };
 
   const dx = bestMid.x + bestNormal.x * 1.1;
   const dz = bestMid.z + bestNormal.z * 1.1;
@@ -190,7 +141,7 @@ function deriveHouseFront(
   };
 }
 
-/** Classifies houses in Sycamore, Kay Park, and around town and assigns deterministic Halloween decorations. */
+/** Classifies houses in Sycamore, Tam Valley (around Kay Park), and around town and assigns deterministic Halloween decorations. */
 export function buildHalloweenTown(world: MillValley): {
   houses: DecoratedHouse[];
   byNeighborhood: Record<NeighborhoodId, DecoratedHouse[]>;
@@ -235,7 +186,6 @@ export function buildHalloweenTown(world: MillValley): {
       cz = (b.minZ + b.maxZ) * 0.5;
 
     let hood: NeighborhoodId | null = null;
-    let nearestStreetPt: Point | null = null;
     let bestD = Infinity;
 
     for (const id of ['sycamore', 'kayPark'] as NeighborhoodId[]) {
@@ -245,10 +195,7 @@ export function buildHalloweenTown(world: MillValley): {
         const hit = closestOnSegment(cx, cz, seg.a, seg.b);
         if (hit.distance < bestD) {
           bestD = hit.distance;
-          if (hit.distance <= halloweenRules.streetReach) {
-            hood = id;
-            nearestStreetPt = { x: hit.x, z: hit.z };
-          }
+          if (hit.distance <= halloweenRules.streetReach) hood = id;
         }
       }
     }
@@ -268,11 +215,8 @@ export function buildHalloweenTown(world: MillValley): {
     if (hood) neighborhoodCounts[hood].decorated++;
     else townCounts.decorated++;
 
-    // Derive front door toward nearest street (for non-neighborhood houses, point toward town center or road).
-    if (!nearestStreetPt) {
-      nearestStreetPt = { x: cx + (hash(i, 1, 52) - 0.5) * 20, z: cz + (hash(i, 2, 52) - 0.5) * 20 };
-    }
-    const front = deriveHouseFront(world, b, nearestStreetPt);
+    // The front door, where the building draws it.
+    const front = deriveHouseFront(world, b);
     if (!front) continue;
 
     // Pick 2 or 3 deterministic decorations.
@@ -287,6 +231,7 @@ export function buildHalloweenTown(world: MillValley): {
       ? inflatables[Math.floor(hash(i, 5, 53) * inflatables.length)]
       : undefined;
     const jackpot = hash(i, 6, 53) < 0.14;
+    const selfServe = hash(i, 7, 53) < 0.2;
 
     const house: DecoratedHouse = {
       id: nextId++,
@@ -297,6 +242,7 @@ export function buildHalloweenTown(world: MillValley): {
       decorations,
       inflatable,
       jackpot,
+      selfServe,
       smashed: false,
     };
     houses.push(house);
@@ -306,161 +252,51 @@ export function buildHalloweenTown(world: MillValley): {
   return { houses, byNeighborhood, neighborhoodCounts, townCounts };
 }
 
-/** Manages trick-or-treater crowds in the nearest Halloween neighborhood within 400 m. */
-export class TrickOrTreatCrowd {
-  readonly actors: TrickOrTreater[] = [];
-  activeNeighborhood: NeighborhoodId | null = null;
-  private spawnedCap = { children: 0, parents: 0 };
+/** A parent's Halloween hat: one in five wears a witch hat or cat ears. */
+export const costumeHats = ['none', 'witch', 'cat'] as const;
+export type CostumeHat = (typeof costumeHats)[number];
 
-  constructor(private readonly byNeighborhood: Record<NeighborhoodId, DecoratedHouse[]>) {}
+/** What a townsperson in costume wears (specs/52-autumn.md#r4--halloween-night). Every costume comes in three colorways. */
+export interface LookCostume {
+  costume: CostumeKind;
+  /** 0–2. */
+  colorway: number;
+  bag: CandyBagKind;
+  hat: CostumeHat;
+}
 
-  /** Updates the crowd for the current season, hour, camera/player position and graphics level. */
-  step(dt: number, season: Season, hour: number, focus: Point, quality: QualityLevel, world: MillValley) {
-    const share = halloweenCrowdShare(hour, season);
-    if (share <= 0) {
-      this.actors.length = 0;
-      this.activeNeighborhood = null;
-      return;
-    }
+/**
+ * Townspeople's look numbers at or above this carry a costume: the costume, its colorway, the
+ * candy bag and a parent's hat are in the number itself (over the plain look), so the shared
+ * town sends nothing more than the look it always sent. Plain looks are below 1e6.
+ */
+export const costumedLookBase = 1 << 21;
 
-    // Find the ONE neighborhood within 400 m of the player/camera.
-    let nearest: NeighborhoodId | null = null;
-    let bestD = halloweenRules.crowdRange;
-    for (const id of ['sycamore', 'kayPark'] as NeighborhoodId[]) {
-      const c = halloweenRules.neighborhoods[id].center;
-      const d = Math.hypot(focus.x - c.x, focus.z - c.z);
-      if (d <= bestD) {
-        bestD = d;
-        nearest = id;
-      }
-    }
+/** A look number for `plain`'s look in costume `c`. */
+export function costumedLook(plain: number, c: LookCostume): number {
+  const costume = Math.max(0, costumes.indexOf(c.costume));
+  const bag = Math.max(0, candyBags.indexOf(c.bag));
+  const hat = Math.max(0, costumeHats.indexOf(c.hat));
+  const colorway = Math.max(0, Math.min(2, Math.floor(c.colorway)));
+  const code = costume + 8 * (colorway + 3 * (bag + 4 * hat));
+  return costumedLookBase + code * 1000 + (Math.abs(Math.floor(plain)) % 1000);
+}
 
-    if (!nearest) {
-      this.actors.length = 0;
-      this.activeNeighborhood = null;
-      return;
-    }
+/** The costume a look number carries, or null for everyday clothes. */
+export function lookCostume(look: number): LookCostume | null {
+  if (!(look >= costumedLookBase)) return null;
+  const code = Math.floor((look - costumedLookBase) / 1000);
+  return {
+    costume: costumes[code % 8],
+    colorway: Math.floor(code / 8) % 3,
+    bag: candyBags[Math.floor(code / 24) % 4],
+    hat: costumeHats[Math.floor(code / 96) % 3],
+  };
+}
 
-    const cap = halloweenRules.crowdCaps[quality];
-    const wantChildren = Math.round(cap.children * share);
-    const wantParents = Math.round(cap.parents * share);
-
-    if (nearest !== this.activeNeighborhood || wantChildren !== this.spawnedCap.children || wantParents !== this.spawnedCap.parents) {
-      this.respawn(nearest, wantChildren, wantParents, world);
-    }
-
-    const list = this.byNeighborhood[nearest];
-    if (!list.length) return;
-
-    // Step each group along front paths from lit door to lit door.
-    for (const a of this.actors) {
-      a.justKnocked = false;
-      const target = list[a.targetHouse % list.length];
-      const goal = a.parent ? target.yard : target.door;
-      const dx = goal.x - a.x,
-        dz = goal.z - a.z;
-      const dist = Math.hypot(dx, dz);
-      if (a.phase === 'walk') {
-        if (dist <= (a.parent ? 2.4 : 1.1)) {
-          a.phase = 'door';
-          a.wait = 3.0 + hash(a.id, a.targetHouse, 61) * 2.5;
-          a.speed = 0;
-          if (!a.parent) a.justKnocked = true;
-        } else {
-          const stepSpeed = a.parent ? 1.55 : 1.75 + (a.id % 3) * 0.15;
-          a.speed = stepSpeed;
-          const move = Math.min(dist, stepSpeed * dt);
-          a.x += (dx / dist) * move;
-          a.z += (dz / dist) * move;
-          a.y = world.terrain.heightAt(a.x, a.z);
-          a.yaw = Math.atan2(-dx, -dz);
-        }
-      } else {
-        a.wait -= dt;
-        if (a.wait <= 0) {
-          a.phase = 'walk';
-          a.targetHouse = (a.targetHouse + 1) % list.length;
-        }
-      }
-    }
-  }
-
-  private respawn(hood: NeighborhoodId, wantChildren: number, wantParents: number, world: MillValley) {
-    this.activeNeighborhood = hood;
-    this.spawnedCap = { children: wantChildren, parents: wantParents };
-    this.actors.length = 0;
-    const list = this.byNeighborhood[hood];
-    if (!list.length || wantChildren <= 0) return;
-
-    let id = 1;
-    let groupId = 1;
-    let madeChildren = 0;
-    let madeParents = 0;
-
-    while (madeChildren < wantChildren) {
-      const groupSize = Math.min(wantChildren - madeChildren, 2 + (groupId % 3));
-      const houseIdx = (groupId * 3) % list.length;
-      const startHouse = list[houseIdx];
-      const olderKids = groupId % 6 === 0;
-
-      for (let k = 0; k < groupSize; k++) {
-        const costume = activeCostumes[(id + k) % activeCostumes.length];
-        const bag = activeCandyBags[(id + groupId) % activeCandyBags.length];
-        const ox = (k - 1) * 0.85;
-        const oz = ((k % 2) - 0.5) * 0.7;
-        const x = startHouse.yard.x + ox;
-        const z = startHouse.yard.z + oz;
-        this.actors.push({
-          id,
-          groupId,
-          parent: false,
-          costume,
-          bag,
-          // Pooled into 7 costume × 3 bag bounded keys to keep iPad mesh cache tiny.
-          poolKey: `tot-kid-${costume}-${bag}`,
-          x,
-          y: world.terrain.heightAt(x, z),
-          z,
-          yaw: startHouse.door.yaw,
-          speed: 0,
-          targetHouse: (houseIdx + 1) % list.length,
-          phase: 'walk',
-          wait: 0,
-          justKnocked: false,
-          parentHat: 'none',
-        });
-        id++;
-        madeChildren++;
-      }
-
-      if (!olderKids && madeParents < wantParents) {
-        const parentHat = madeParents % 5 === 0 ? (madeParents % 10 === 0 ? 'witch' : 'cat') : 'none';
-        const px = startHouse.yard.x + 1.8;
-        const pz = startHouse.yard.z + 1.8;
-        this.actors.push({
-          id,
-          groupId,
-          parent: true,
-          costume: 'none',
-          bag: 'none',
-          poolKey: `tot-parent-${madeParents % 4}-${parentHat}`,
-          x: px,
-          y: world.terrain.heightAt(px, pz),
-          z: pz,
-          yaw: startHouse.door.yaw,
-          speed: 0,
-          targetHouse: (houseIdx + 1) % list.length,
-          phase: 'walk',
-          wait: 0,
-          justKnocked: false,
-          parentHat,
-        });
-        id++;
-        madeParents++;
-      }
-      groupId++;
-    }
-  }
+/** The everyday look under a costume (the look itself when there's none). */
+export function plainLook(look: number): number {
+  return look >= costumedLookBase ? (look - costumedLookBase) % 1000 : look;
 }
 
 /** Player trick-or-treat round (specs/52-autumn.md#more-of-halloween). */
@@ -516,65 +352,6 @@ export class TrickOrTreatRound {
   get medal(): 'gold' | 'silver' | 'bronze' | null {
     const m = halloweenRules.medals;
     return this.candy >= m.gold ? 'gold' : this.candy >= m.silver ? 'silver' : this.candy >= m.bronze ? 'bronze' : null;
-  }
-}
-
-/** Walk-through haunted house state at Mountain Home Inn (specs/52-autumn.md#more-of-halloween). */
-export class HauntedHouse {
-  readonly center = { x: halloweenRules.mountainHomeInn.x, z: halloweenRules.mountainHomeInn.z };
-  readonly triggers: HauntedTrigger[];
-  /** Back porch candy jackpot bowl location. */
-  readonly candyBowl: Point;
-  /** Giant pop-out skeleton location & knocked-over state. */
-  readonly skeleton: { x: number; z: number; popped: boolean; knocked: boolean };
-  bowlClaimed = false;
-
-  constructor() {
-    const { x, z } = this.center;
-    this.triggers = [
-      { id: 1, x: x + 1, z: z + 7, radius: 3.5, cue: 'doorCreak', cooldown: 8, lastFired: -100 },
-      { id: 2, x: x - 1, z: z + 2, radius: 3.5, cue: 'organShort', cooldown: 10, lastFired: -100 },
-      { id: 3, x: x + 2, z: z - 2, radius: 3.5, cue: 'witchLaugh', cooldown: 9, lastFired: -100 },
-      { id: 4, x: x - 2, z: z - 5, radius: 4.0, cue: 'ghostScream', cooldown: 9, lastFired: -100 },
-    ];
-    this.candyBowl = { x: x + 3, z: z - 8 };
-    this.skeleton = { x: x - 2, z: z - 7, popped: false, knocked: false };
-  }
-
-  /** True if `(x, z)` is inside the open walk-through interior of Mountain Home Inn. */
-  inside(x: number, z: number): boolean {
-    const h = halloweenRules.mountainHomeInn;
-    return Math.abs(x - h.x) <= h.halfW && Math.abs(z - h.z) <= h.halfD;
-  }
-
-  /** Checks proximity triggers as a player walks through; returns newly fired cues. */
-  step(now: number, x: number, z: number): HauntedTrigger[] {
-    const fired: HauntedTrigger[] = [];
-    for (const t of this.triggers) {
-      if (now - t.lastFired < t.cooldown) continue;
-      if (Math.hypot(x - t.x, z - t.z) <= t.radius) {
-        t.lastFired = now;
-        fired.push(t);
-      }
-    }
-    if (!this.skeleton.popped && Math.hypot(x - this.skeleton.x, z - this.skeleton.z) <= 5.5) {
-      this.skeleton.popped = true;
-    }
-    return fired;
-  }
-
-  /** Knocks over the pop-out giant skeleton into a ragdoll. */
-  knockSkeleton(): boolean {
-    if (!this.skeleton.popped || this.skeleton.knocked) return false;
-    this.skeleton.knocked = true;
-    return true;
-  }
-
-  /** Claims the back-porch candy jackpot bowl. */
-  claimBowl(): boolean {
-    if (this.bowlClaimed) return false;
-    this.bowlClaimed = true;
-    return true;
   }
 }
 

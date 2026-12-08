@@ -28,6 +28,7 @@ import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
 import type { Leader, PoliceForce } from './police';
 import { wantedRules, type Offense, type Wanted } from './wanted';
+import { mtbTrickFits } from './mtb';
 import { strikeRules } from './strike-force';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
@@ -732,6 +733,9 @@ export class Simulation {
   readonly parkedAway = new Map<number, Vacancy>();
   private parkedTimer = 0;
   private parkedGrid: { of: ParkedSpot[]; cells: Map<number, ParkedSpot[]> } | null = null;
+  /** Parked cars put away (not drawn, not solid) while their street is closed for Halloween night. */
+  private readonly parkedHidden = new Set<number>();
+  private parkedHiddenOf: ReadonlySet<number> | null = null;
   /** Garages, and what happens when you stop at one. */
   garages: Garage[] = [];
   onGarage?: (garage: Garage, e: VehicleEntry) => void;
@@ -5462,6 +5466,37 @@ export class Simulation {
     }
   }
 
+  /**
+   * Puts away the parked cars `ids` names, not drawn and not solid, and brings back any put away
+   * before that it doesn't (specs/52-autumn.md#r4--halloween-night). One in use (driven, moved or
+   * damaged) stays where it is.
+   */
+  hideParked(ids: ReadonlySet<number>) {
+    // (Checked again while one is in use, to put it away once it's left.)
+    if (ids === this.parkedHiddenOf && this.parkedHidden.size >= ids.size) return;
+    this.parkedHiddenOf = ids;
+    for (const id of [...this.parkedHidden]) {
+      if (ids.has(id)) continue;
+      this.parkedHidden.delete(id);
+      if (!this.parkedAway.has(id)) this.parkedLive.delete(id);
+      this.parkedChanged.add(id);
+    }
+    for (const id of ids) {
+      if (this.parkedHidden.has(id)) continue;
+      // Pulled out into traffic: its empty spot stays empty.
+      if (this.parkedAway.has(id)) {
+        this.parkedHidden.add(id);
+        continue;
+      }
+      const e = this.byId.get('parked-' + id);
+      if (e && (e.id === this.mode || this.riding(e) || this.awayFromHome(e) || this.recorded.has(e.id))) continue;
+      if (e) this.removeVehicle(e);
+      this.parkedHidden.add(id);
+      this.parkedLive.add(id);
+      this.parkedChanged.add(id);
+    }
+  }
+
   /** Parked cars still drawn as scenery (not real vehicles) within `range` of (x, z). */
   private parkedScenery(x: number, z: number, range: number): ParkedSpot[] {
     if (!this.parked.length) return [];
@@ -5598,23 +5633,20 @@ export class Simulation {
       const grounded = p.wheels.some((w) => w.contact);
       let handbrake = keys.has('Space');
       if (isMtb) {
-        if (keys.has('Space') && grounded && forward > 1.5) {
+        // A fresh press of Space hops, or in the air starts a trick: holding it does neither again,
+        // and a trick starts only if the air left can finish it (specs/52-autumn.md).
+        if (this.spacePressed && grounded && forward > 1.5) {
           p.bunnyHop();
           handbrake = false;
-        } else if (!grounded) {
+        } else if (!grounded || (keys.has('Space') && forward > 1.5)) {
           handbrake = false;
         }
         if (p.tricks) {
+          const kind =
+            Math.abs(side) > 0.35 ? ('360' as const) : gas < -0.35 ? ('backflip' as const) : gas > 0.35 ? ('tabletop' as const) : ('whip' as const);
+          const pos = p.body.position;
           const trick =
-            keys.has('Space') && !grounded
-              ? Math.abs(side) > 0.35
-                ? ('360' as const)
-                : gas < -0.35
-                  ? ('backflip' as const)
-                  : gas > 0.35
-                    ? ('tabletop' as const)
-                    : ('whip' as const)
-              : null;
+            this.spacePressed && !grounded && mtbTrickFits(kind, p.body.velocity.y, pos.y - this.world.ground(pos.x, pos.z, pos.y + 1).y) ? kind : null;
           p.tricks.step(dt, !grounded, { trick, dir: side < 0 ? -1 : 1 });
           if (p.tricks.wipedOut) {
             const b = p.body;

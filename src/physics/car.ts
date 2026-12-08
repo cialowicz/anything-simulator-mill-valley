@@ -114,6 +114,9 @@ export class Car extends Vehicle {
   private cornering = 0;
   /** Cooldown remaining before the next mountain-bike bunny hop (s). */
   private hopCooldown = 0;
+  /** The last step's length (s) and world, for the balance after it. */
+  private stepDt = 1 / 120;
+  private stepWorld: PhysicsWorld | null = null;
   /** Airborne trick controller for mountain bikes (specs/52-autumn.md#downhill-mountain-biking). */
   readonly tricks: MtbTrickController | null;
 
@@ -167,12 +170,17 @@ export class Car extends Vehicle {
     }
     // The snowplow runs on snow tires (specs/48-seasons.md#the-snowplow).
     if (spec.style === 'plow') this.tires = 'snow';
-    // Bikes brake only as hard as they can without lifting the rear wheel; mountain bikes get
-    // confident trail disc brakes so steep downhill runs remain controllable.
+    // Bikes brake only as hard as they can without lifting the rear wheel. A mountain bike's
+    // trail disc brakes go as far as they can on a 30° slope with the trail-hugging push holding
+    // it down: the brakes pull at the wheels' centers, (cgHeight − wheelRadius) under the center
+    // of gravity, with a 10% margin (specs/52-autumn.md#r3--the-downhill-feel).
     const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
+    const trailStoppie =
+      (0.9 * spec.mass * gravity * (Math.cos(mtbRules.stoppieSlope) + mtbRules.downforce) * (spec.wheelbase / 2 + spec.cgBehind)) /
+      (spec.cgHeight - spec.wheelRadius);
     this.brakeForce =
       spec.style === 'mountainBike'
-        ? spec.mass * gravity * 1.15
+        ? Math.min(spec.mass * gravity * 1.15, trailStoppie)
         : spec.bike
           ? Math.min(spec.mass * gravity * 1.3, stoppie)
           : spec.mass * gravity * 1.3;
@@ -241,6 +249,8 @@ export class Car extends Vehicle {
 
   protected applyForces(dt: number, world: PhysicsWorld) {
     if (this.hopCooldown > 0) this.hopCooldown = Math.max(0, this.hopCooldown - dt);
+    this.stepDt = dt;
+    this.stepWorld = world;
     const { spec, controls, body } = this;
     // The keys turn the wheel in over about 0.12 s when slow, easing to 0.36 s at 30 m/s (a bike
     // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
@@ -274,7 +284,7 @@ export class Car extends Vehicle {
       const sliding = !spec.bike && front.some((w) => w.contact && looseUnder(w));
       // On the throttle, front drive runs a little wide and rear drive tucks in a little.
       const power = this.pull() * this.feel.onPower;
-      const rated = ratingAt(spec, speed);
+      const rated = this.rating(speed);
       const steady = peak * Math.min(0.85, rated / grip) * (1 + power);
       slip = sliding ? peak * 1.8 : steady;
       // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
@@ -321,16 +331,31 @@ export class Car extends Vehicle {
       this.pathRate = 0;
     }
     body.applyForce(v.scale(-this.drag * v.length()));
-    // Mountain bike downhill trail stability: gentle trail-hugging downforce when rolling on
-    // the ground (not hopping) so small terrain creases don't kick the tires airborne, plus
-    // light yaw damping when riding straight so steep descents track predictably.
+    // Mountain bike downhill trail stability (specs/52-autumn.md#r3--the-downhill-feel): a
+    // trail-hugging push into the ground, along its normal, when rolling or braking on it (not
+    // hopping), so small creases don't kick the tires airborne and the brakes can bite without
+    // the push speeding it downhill; a drag past 18 m/s, so gravity tops out about 22 m/s; and
+    // light yaw damping riding straight, fading out as the steering comes in.
     if (spec.style === 'mountainBike' && this.wheels.some((w) => w.contact)) {
-      if (this.hopCooldown <= 0 && speed > 3) {
-        body.applyForce(new V3(0, -spec.mass * gravity * 0.28, 0));
+      if (this.hopCooldown <= 0 && (speed > 3 || controls.brake > 0)) {
+        let n = new V3();
+        for (const w of this.wheels) if (w.contact) n = n.add(w.normal);
+        body.applyForce(n.normalize().scale(-spec.mass * gravity * mtbRules.downforce));
       }
-      if (Math.abs(controls.steer) < 0.1 && speed > 4) {
+      const over = clamp((v.length() - mtbRules.dragFrom) / (mtbRules.dragFull - mtbRules.dragFrom), 0, 1);
+      if (over > 0) body.applyForce(v.normalize().scale(-spec.mass * gravity * mtbRules.dragMost * over));
+      const straight = 1 - Math.abs(controls.steer) / 0.1;
+      if (straight > 0 && speed > 4) {
         const yawRate = body.angular.dot(body.up);
-        body.applyLocalTorque(new V3(0, -body.inertia.y * yawRate * 3.5, 0));
+        body.applyLocalTorque(new V3(0, -body.inertia.y * yawRate * 3.5 * straight, 0));
+      }
+      // The rider keeps it tracking: over the 5 m terrain's facets on a steep slope the tires
+      // barely load, and a nose knocked off line would swing on, so the heading is drawn onto the
+      // way it's going (its slip, rad) and its turning onto the path's.
+      if (this.speed > 4) {
+        const slip = Math.atan2(v.dot(body.right), Math.max(1, v.dot(body.forward)));
+        const yawRate = body.angular.dot(body.up);
+        body.applyLocalTorque(new V3(0, -body.inertia.y * (mtbRules.track.slip * slip + mtbRules.track.rate * (yawRate - this.pathRate)), 0));
       }
     }
     // Water: deep water floods the engine and drags the car.
@@ -379,24 +404,67 @@ export class Car extends Vehicle {
     let ground = new V3();
     for (const w of this.wheels) if (w.contact) ground = ground.add(w.normal);
     if (ground.length() < 1e-6) {
-      // Mountain bikes stay level and predictable over jumps instead of catapulting skyward
-      // or twirling wildly off ramp lips (tricks animate cleanly via MtbTrickController).
+      // Mountain bikes stay predictable over jumps instead of catapulting skyward or twirling
+      // off ramp lips (tricks are drawn by MtbTrickController): the rotation dies away by
+      // exp(-4·dt), the nose eases toward the flight path (up and down, and side to side) at up
+      // to 3 rad/s, and in the last
+      // second before it comes down, toward the slope it'll land on (within 4°), as a rider sets
+      // up a landing; and the bike rolls back upright (specs/52-autumn.md#r3--the-downhill-feel).
       if (spec.style === 'mountainBike') {
+        const dt = this.stepDt;
         if (body.velocity.y > 6.5) body.velocity = new V3(body.velocity.x, 6.5, body.velocity.z);
-        // Damp involuntary airborne tumble and gently keep the bike upright.
-        body.angular = new V3(
-          clamp(body.angular.x * 0.88, -1.8, 1.8),
-          clamp(body.angular.y * 0.94, -2.5, 2.5),
-          clamp(body.angular.z * 0.88, -1.8, 1.8),
-        );
+        let w = body.angular.scale(Math.exp(-mtbRules.airSpin * dt));
+        const v = body.velocity,
+          flat = Math.hypot(v.x, v.z);
+        if (flat > 2) {
+          const path = Math.atan2(v.y, flat),
+            have = Math.asin(clamp(body.forward.y, -1, 1));
+          let want = path,
+            near = 0;
+          const world = this.stepWorld;
+          if (world) {
+            const p = body.position,
+              dx = v.x / flat,
+              dz = v.z / flat;
+            const below = world.ground(p.x, p.z, p.y).y,
+              ahead = world.ground(p.x + dx * 2, p.z + dz * 2, p.y).y;
+            const slope = Math.atan2(ahead - below, 2);
+            const height = p.y - spec.cgHeight - below;
+            // Closing on the ground (falling faster than it falls away): all the way by 0.5 s from landing.
+            const closing = flat * Math.tan(slope) - v.y;
+            near = closing > 0.1 ? clamp((1 - Math.max(0, height) / closing) / 0.4, 0, 1) : 0;
+            const margin = (4 * Math.PI) / 180;
+            want = path + (clamp(path, slope - margin, slope + margin) - path) * near;
+          }
+          // Positive about the right-hand axis lifts the nose.
+          const right = body.right;
+          const pitchRate = w.dot(right);
+          // The flight path itself bends down at g·cos(path) / speed: follow that, and close the gap.
+          const bend = ((-gravity * Math.cos(path)) / Math.max(v.length(), 1)) * (1 - near);
+          const toward = clamp(bend + (want - have) * 6, -mtbRules.noseRate, mtbRules.noseRate);
+          w = w.addScaled(right, (toward - pitchRate) * (1 - Math.exp(-8 * dt)));
+          // And turns with it: the heading eases onto the way it's flying, so it lands rolling straight.
+          const fwd = body.forward;
+          const turn = Math.atan2(fwd.x * v.z - fwd.z * v.x, fwd.x * v.x + fwd.z * v.z);
+          // Positive about up turns the nose left (toward -x when facing -z), so a path to the right is a negative turn.
+          const yawRate = w.y;
+          const swing = clamp(-turn * 6, -mtbRules.noseRate, mtbRules.noseRate);
+          w = new V3(w.x, yawRate + (swing - yawRate) * (1 - Math.exp(-8 * dt)), w.z);
+        }
+        body.angular = new V3(clamp(w.x, -1.8, 1.8), clamp(w.y, -2.5, 2.5), clamp(w.z, -1.8, 1.8));
         const f = body.forward;
         const roll = Math.asin(clamp(body.right.dot(new V3(0, 1, 0)), -1, 1));
-        body.orientation = Quat.axisAngle(f, roll * 0.14).multiply(body.orientation).normalize();
+        body.orientation = Quat.axisAngle(f, roll * (1 - Math.exp(-18 * dt))).multiply(body.orientation).normalize();
       }
       return;
     }
-    if (spec.style === 'mountainBike' && body.velocity.y > 6.5) {
-      body.velocity = new V3(body.velocity.x, 6.5, body.velocity.z);
+    if (spec.style === 'mountainBike') {
+      if (body.velocity.y > 6.5) body.velocity = new V3(body.velocity.x, 6.5, body.velocity.z);
+      // Over a lip at speed the suspension bottoms out on the front wheel first: pitching up no
+      // faster than a rider rolls over it, it leaves the lip nose-up, not flipping.
+      const pitch = body.angular.dot(body.right);
+      const most = mtbRules.lipPitch;
+      if (Math.abs(pitch) > most) body.angular = body.angular.addScaled(body.right, clamp(pitch, -most, most) - pitch);
     }
     const riding = clamp((Math.abs(this.speed) - 1) / 3, 0, 1);
     const upright = ground.normalize().scale(1 - riding).add(new V3(0, riding, 0)).normalize();
@@ -420,6 +488,26 @@ export class Car extends Vehicle {
     const want = -this.steerInput * most * this.power;
     const rate = body.angular.dot(body.up);
     body.applyLocalTorque(new V3(0, body.inertia.y * (want - rate) * trackRules.gain, 0));
+  }
+
+  /**
+   * How hard the steering lets it corner, in g: its rating at this speed, or on a trail (its
+   * front tire on loose ground) a mountain bike's trail rating, plus the tan of the ground's bank
+   * where it leans into the turn (specs/52-autumn.md#r3--the-downhill-feel).
+   */
+  private rating(speed: number) {
+    const { spec } = this;
+    const rated = ratingAt(spec, speed);
+    if (spec.trailCornering === undefined) return rated;
+    const front = this.wheels.filter((w) => w.front && w.contact);
+    if (!front.length || !front.every(looseUnder)) return rated;
+    let n = new V3();
+    for (const w of this.wheels) if (w.contact) n = n.add(w.normal);
+    n = n.normalize();
+    // Steering right (positive), the ground leaning right leans into the turn.
+    const into = Math.sign(this.steerInput) * n.dot(this.body.right);
+    const bank = Math.min(Math.max(0, into) / Math.max(0.5, Math.sqrt(1 - into * into)), Math.tan((35 * Math.PI) / 180));
+    return Math.max(rated, spec.trailCornering) + bank;
   }
 
   /** Knobby (or slick) tires change grip off the pavement, and all-wheel drive helps there. */

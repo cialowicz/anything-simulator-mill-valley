@@ -133,6 +133,35 @@ export interface NpcCar {
   /** Pulling in to park at an empty spot ahead on this street, and the street it last looked for one on (specs/06-living-town.md#parking-and-pulling-out). */
   parkAt: Vacancy | null;
   lookedFor: Edge | null;
+  /** A police blockade's cruiser, parked across the lane with its lights flashing: the blockade's number (specs/52-autumn.md#r4--halloween-night). */
+  blockade?: number;
+}
+
+/**
+ * Halloween night in the streets (specs/52-autumn.md#r4--halloween-night), once installed by
+ * `src/gameplay/halloween-streets.ts`: the trick-or-treat neighborhoods' streets closed to cars,
+ * the blockades and their officers, and the crowd of trick-or-treaters walking in groups.
+ */
+export interface TrafficEvening {
+  /** Whether cars keep off this edge now. */
+  closed(edge: Edge): boolean;
+  /** Runs the crowd, the blockades and their officers for this step, before anyone walks. */
+  step(dt: number, town: Town): void;
+  /** Moves a crowd member who follows their group: true if it did, and the usual walk is skipped. */
+  walk(p: Person, dt: number): boolean;
+  /** Where a crowd member heads for next, or undefined for the usual places. */
+  destination(p: Person): Point | null | undefined;
+  /** How many times the usual pedestrians the roads round a point call for now. */
+  people(at: Point): number;
+  /** Someone just placed in town, new or come round again: dressed for where they are. */
+  dress(p: Person): void;
+}
+
+/** A trick-or-treater's part in their group, or an officer standing at a blockade. */
+export interface CrowdTag {
+  role: 'leader' | 'kid' | 'parent' | 'post';
+  /** Their group's number, or the blockade's. */
+  group: number;
 }
 
 /** An empty parking spot by a street: its id, and where along the street (going `forward`) it is. */
@@ -317,6 +346,8 @@ export interface Person {
   alarm: number;
   /** A cyclist knocked off: where the bike lies on its side. */
   fallen: { x: number; y: number; z: number; yaw: number } | null;
+  /** Halloween night: one of a group of trick-or-treaters, or an officer at a blockade (where the town is run; not on the wire). */
+  crowd?: CrowdTag;
 }
 
 /** Cars and people: noticing, reacting, and getting knocked over. See specs/34-ragdolls.md. */
@@ -367,6 +398,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 const carKinds = new Set([Kind.Motorway, Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential, Kind.Link]);
 const walkKinds = new Set([Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential, Kind.Service, Kind.Track, Kind.Path, Kind.Footway]);
+/** Trick-or-treaters keep to the streets, with their sidewalks and front doors (specs/52-autumn.md#r4--halloween-night). */
+const streetKinds = new Set([Kind.Primary, Kind.Secondary, Kind.Tertiary, Kind.Residential]);
 const limits: Partial<Record<Kind, number>> = {
   [Kind.Motorway]: 29,
   [Kind.Primary]: 18,
@@ -587,6 +620,14 @@ export interface Bench {
   /** A spot to stand at round a festive tree rather than a seat, and a carolers' spot. */
   stand?: boolean;
   carol?: boolean;
+  /**
+   * Halloween night (specs/52-autumn.md#r4--halloween-night): a spot in front of a decorated
+   * house's door, which only trick-or-treaters visit, or a blockade officer's post. Such spots say
+   * when they're open, and how long a visit lasts (s).
+   */
+  kind?: 'door' | 'post';
+  open?: () => boolean;
+  stay?: [number, number];
 }
 
 /** Standing round a festive tree: drawn in from this far (m), most stopping, and staying this long (s). */
@@ -637,6 +678,8 @@ export class Traffic implements Npcs {
    * loose horses (specs/06-living-town.md#traffic). Each source lists them now.
    */
   creatures: (() => Iterable<{ x: number; z: number; radius: number }>)[] = [];
+  /** Halloween night's closed streets and crowd, once autumn has come (specs/52-autumn.md#r4--halloween-night). */
+  evening: TrafficEvening | null = null;
   /**
    * The players' vehicles this step, for right of way and lane changes: where each is, which way
    * it's going (its heading, or its motion when that's faster than 0.5 m/s), how fast and how long.
@@ -683,11 +726,8 @@ export class Traffic implements Npcs {
     readonly options: TrafficOptions,
   ) {
     this.rand = random(options.seed);
-    this.benches = [...(options.benches ?? []), ...(options.festive?.spots ?? [])];
-    this.benches.forEach((b, i) => {
-      const key = `${Math.floor(b.x / 50)},${Math.floor(b.z / 50)}`;
-      this.benchGrid.set(key, [...(this.benchGrid.get(key) ?? []), i]);
-    });
+    this.benches = [];
+    this.addSpots([...(options.benches ?? []), ...(options.festive?.spots ?? [])]);
     network.nodes.forEach(() => this.adjacency.push([]));
     for (const edge of network.edges) {
       this.adjacency[edge.a].push({ edge, forward: true });
@@ -727,6 +767,20 @@ export class Traffic implements Npcs {
             }
           }
     this.buildBusStops();
+  }
+
+  /**
+   * More spots to sit or stand at, after those there are: their first index. Every device and
+   * the server add the same ones in the same order, so a visit's spot number means one spot.
+   */
+  addSpots(spots: Bench[]) {
+    const first = this.benches.length;
+    for (const b of spots) {
+      const i = this.benches.push(b) - 1;
+      const key = `${Math.floor(b.x / 50)},${Math.floor(b.z / 50)}`;
+      this.benchGrid.set(key, [...(this.benchGrid.get(key) ?? []), i]);
+    }
+    return first;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -777,6 +831,8 @@ export class Traffic implements Npcs {
       const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
       if (cars && this.parkedIn(edge, forward)) continue;
+      // Never on a street closed for Halloween night (specs/52-autumn.md#r4--halloween-night).
+      if (cars && this.evening?.closed(edge)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
       const p = this.pointAt(edge, forward, s, 0);
       const d = Math.hypot(p.x - center.x, p.z - center.z);
@@ -924,6 +980,7 @@ export class Traffic implements Npcs {
     person.baseSide = person.side = this.sidewalk(edge);
     this.placePerson(person);
     person.dest = this.destination(person);
+    this.evening?.dress(person);
     this.people.push(person);
     return person;
   }
@@ -1101,7 +1158,8 @@ export class Traffic implements Npcs {
     car.pitch = Math.max(-0.44, Math.min(0.44, Math.atan2(front - back, axle * 2)));
   }
 
-  private placePerson(p: Person, dt = 0) {
+  /** Puts someone where their path, side, push and easing say they are. */
+  placePerson(p: Person, dt = 0) {
     const q = this.pointAt(p.edge, p.forward, p.s, p.side);
     const e = p.ease;
     if (e) {
@@ -1270,6 +1328,18 @@ export class Traffic implements Npcs {
     const node = car.forward ? car.edge.b : car.edge.a;
     let options = this.exits(node, car.edge, carKinds, true);
     if (!options.length) return null;
+    // Never onto a street closed for Halloween night: another way, or back the way it came if
+    // there's no other (specs/52-autumn.md#r4--halloween-night).
+    const evening = this.evening;
+    if (evening) {
+      const unclosed = this.adjacency[node].filter(
+        (o) => carKinds.has(o.edge.kind) && (!o.edge.oneway || o.forward) && o.edge.length > 1 && this.allowed(o.edge) && !evening.closed(o.edge),
+      );
+      const onward = unclosed.filter((o) => o.edge !== car.edge);
+      if (onward.length || unclosed.length) options = onward.length ? onward : unclosed;
+      // Only closed streets ahead of a one-way street: it goes back to traffic elsewhere.
+      else if (!evening.closed(car.edge)) return null;
+    }
     // Not into a street with your empty vehicles standing in every lane its way, when there's another way.
     const open = options.filter((o) => !this.parkedIn(o.edge, o.forward));
     if (open.length) options = open;
@@ -1391,6 +1461,8 @@ export class Traffic implements Npcs {
     const crowd = this.crowdOut();
     for (const index of this.benchesNear(p.x, p.z)) {
       const b = this.benches[index];
+      // Doors and blockade posts are only for trick-or-treaters and officers (halloween-streets.ts).
+      if (b.kind) continue;
       if (b.stand && !crowd) continue;
       if (Math.hypot(b.x - p.x, b.z - p.z) > (b.stand ? crowdVisit.reach : 12)) continue;
       if (b.stand) {
@@ -1422,7 +1494,7 @@ export class Traffic implements Npcs {
       [p.x, p.z, p.yaw] = [seat.x, seat.z, b.yaw];
       visit.time -= dt;
       // The crowd drifts home once it's over.
-      if (visit.time <= 0 || (b.stand && !this.crowdOut())) visit.phase = 'back';
+      if (visit.time <= 0 || (b.stand && !(b.open ? b.open() : this.crowdOut()))) visit.phase = 'back';
     } else {
       // Stand in front of the seat to sit down; return to where we left the path.
       // (Standing round a tree, the spot itself.)
@@ -1437,7 +1509,8 @@ export class Traffic implements Npcs {
       if (distance < (visit.phase === 'go' ? 0.1 : 0.3)) {
         if (visit.phase === 'go') {
           visit.phase = 'sit';
-          visit.time = b.stand ? crowdVisit.stay[0] + this.rand() * (crowdVisit.stay[1] - crowdVisit.stay[0]) : 15 + this.rand() * 25;
+          const stay = b.stay ?? crowdVisit.stay;
+          visit.time = b.stand ? stay[0] + this.rand() * (stay[1] - stay[0]) : 15 + this.rand() * 25;
           [p.x, p.z, p.yaw, p.speed] = [seat.x, seat.z, b.yaw, 0];
         } else {
           p.bench = null;
@@ -1796,7 +1869,9 @@ export class Traffic implements Npcs {
   /** How many cars and people the town keeps for its players (see `townShare`). */
   private wanted(town: Town) {
     const share = townShare(town.players.length);
-    const most = { cars: Math.round(this.options.cars * share), people: Math.round(this.options.people * share) };
+    // Halloween night doubles the pedestrians in the neighborhood you're in (specs/52-autumn.md#r4--halloween-night).
+    const busier = this.evening ? Math.max(1, ...town.players.map((p) => this.evening!.people(p))) : 1;
+    const most = { cars: Math.round(this.options.cars * share), people: Math.round(this.options.people * share * busier) };
     if (!this.options.fullAt) return most;
     // Each player's roads count (specs/06-living-town.md#traffic).
     const room = town.players.map((p) => this.room(p));
@@ -1814,11 +1889,12 @@ export class Traffic implements Npcs {
    */
   room(at: Point) {
     const full = this.options.fullAt;
-    if (!full) return { cars: this.options.cars, people: this.options.people };
+    const busier = this.evening?.people(at) ?? 1;
+    if (!full) return { cars: this.options.cars, people: Math.round(this.options.people * busier) };
     const km = this.kmRound(at);
     return {
       cars: Math.round(this.options.cars * Math.min(1, km.cars / full.cars)),
-      people: Math.round(this.options.people * Math.min(1, km.people / full.people)),
+      people: Math.round(this.options.people * busier * Math.min(1, km.people / full.people)),
     };
   }
 
@@ -1851,6 +1927,14 @@ export class Traffic implements Npcs {
     this.burn(dt);
     const players = town.players;
     if (!players.length) return;
+    // Halloween night's crowd, blockades and their officers (specs/52-autumn.md#r4--halloween-night)
+    // come and go by their own rules; the town's numbers count everyone else.
+    const evening = this.evening;
+    evening?.step(dt, town);
+    let blockades = 0,
+      crowd = 0;
+    for (const c of this.cars) if (c.blockade !== undefined) blockades++;
+    for (const p of this.people) if (p.crowd) crowd++;
     const wanted = this.wanted(town);
     // Respawn anything that fell too far behind every player, around whichever player has the
     // fewest near them. Each player's ring of roads is found once per step and shared. A search
@@ -1884,23 +1968,32 @@ export class Traffic implements Npcs {
     // than drive on: twice the despawn range off, no one is near enough to see them.
     const waiting = new Set<NpcCar | Person>();
     const wait = (q: NpcCar | Person) => farFromAll(town, q.x, q.z, 2 * this.despawn.cars) && waiting.add(q);
-    for (const car of [...this.cars])
-      if (car.stranded || farFromAll(town, car.x, car.z, this.despawn.cars)) {
+    for (const car of [...this.cars]) {
+      if (car.blockade !== undefined) continue;
+      // Planned a turn into a street just closed for Halloween night: thinks again.
+      if (evening && car.next && !car.turn && evening.closed(car.next.edge) && !evening.closed(car.edge)) car.next = null;
+      // Still on a closed street with nobody near enough to see it: gone, to come round elsewhere.
+      const closedOn = evening !== null && evening.closed(car.edge) && farFromAll(town, car.x, car.z, 80);
+      if (car.stranded || closedOn || farFromAll(town, car.x, car.z, this.despawn.cars)) {
         // More than the players' roads call for: it goes rather than coming round again.
-        if (this.options.fullAt && this.cars.length > wanted.cars) {
+        if (this.options.fullAt && this.cars.length - blockades > wanted.cars) {
           this.cars.splice(this.cars.indexOf(car), 1);
           this.boxes = this.boxes.filter((b) => b.car !== car);
           continue;
         }
         const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
-        else if (!car.stranded) wait(car);
+        else if (closedOn) {
+          this.cars.splice(this.cars.indexOf(car), 1);
+          this.boxes = this.boxes.filter((b) => b.car !== car);
+        } else if (!car.stranded) wait(car);
       }
+    }
     // Drivers whose cars were taken add to the crowd; let the extras go once out of range.
-    for (let i = this.people.length - 1; i >= 0 && this.people.length > wanted.people; i--)
-      if (farFromAll(town, this.people[i].x, this.people[i].z, this.despawn.people)) this.people.splice(i, 1);
+    for (let i = this.people.length - 1; i >= 0 && this.people.length - crowd > wanted.people; i--)
+      if (!this.people[i].crowd && farFromAll(town, this.people[i].x, this.people[i].z, this.despawn.people)) this.people.splice(i, 1);
     for (const p of this.people)
-      if (farFromAll(town, p.x, p.z, this.despawn.people)) {
+      if (!p.crowd && farFromAll(town, p.x, p.z, this.despawn.people)) {
         const spot = personSpot();
         if (!spot) wait(p);
         else {
@@ -1909,14 +2002,15 @@ export class Traffic implements Npcs {
           p.baseSide = p.side = this.sidewalk(spot.edge);
           this.placePerson(p);
           p.dest = this.destination(p);
+          evening?.dress(p);
         }
       }
     // Fill up to the town's numbers (cars the players have taken, or players joining), one per step.
-    if (this.cars.length < wanted.cars) {
+    if (this.cars.length - blockades < wanted.cars) {
       const spot = carSpot();
       if (spot) this.addCar(spot.edge, spot.forward, spot.s);
     }
-    if (this.people.length < wanted.people) {
+    if (this.people.length - crowd < wanted.people) {
       const spot = personSpot();
       if (spot) this.addPerson(spot.edge, spot.forward, spot.s);
     }
@@ -1952,7 +2046,8 @@ export class Traffic implements Npcs {
     for (const v of town.vehicles) if (v.siren) this.sirens.push({ x: v.position.x, z: v.position.z, fx: v.forward.x, fz: v.forward.z });
     for (const c of this.cars) if (c.siren && !c.disabled) this.sirens.push({ x: c.x, z: c.z, fx: -Math.sin(c.yaw), fz: -Math.cos(c.yaw) });
     this.rebuildHash();
-    for (const car of this.cars) if (!waiting.has(car)) this.drive(car, dt, blockers, town);
+    // (A blockade's cruiser stays parked across the lane.)
+    for (const car of this.cars) if (!waiting.has(car) && car.blockade === undefined) this.drive(car, dt, blockers, town);
     this.rebuildBoxes();
     const movers = town.vehicles
       .filter((v) => !v.sleeping && Math.abs(v.speed) > 3)
@@ -2187,6 +2282,11 @@ export class Traffic implements Npcs {
   /** Somewhere within walking distance of `from` for a townsperson to head for, other than `not`; null with nowhere to go. */
   private destination(from: Point, not?: Point | null): Point | null {
     const R = pedestrianRules;
+    // A group of trick-or-treaters heads for the next lit door (specs/52-autumn.md#r4--halloween-night).
+    if ((from as Partial<Person>).crowd) {
+      const door = this.evening?.destination(from as Person);
+      if (door !== undefined) return door;
+    }
     // When the crowds are out, half head for a festive tree within reach.
     if (this.crowdOut() && this.rand() < crowdVisit.toTree) {
       const tree = (this.options.festive?.places ?? []).find((d) => d !== not && Math.hypot(d.x - from.x, d.z - from.z) <= R.range);
@@ -2981,8 +3081,10 @@ export class Traffic implements Npcs {
       p.yaw = Math.atan2(-(p.threat.x - p.x), -(p.threat.z - p.z));
       return;
     }
+    // Trick-or-treaters following their group, or one leading it up a front path (halloween-streets.ts).
+    if (p.crowd && this.evening?.walk(p, dt)) return;
     if (p.bench) return this.visitBench(p, dt);
-    if (this.benches.length && !p.dog && !p.cycle && !p.officer && p.panic <= 0) {
+    if (this.benches.length && !p.dog && !p.cycle && !p.officer && !p.crowd && p.panic <= 0) {
       p.rest -= dt;
       if (p.rest <= 0) {
         p.rest = 2;
@@ -3114,7 +3216,7 @@ export class Traffic implements Npcs {
       const node = p.forward ? p.edge.b : p.edge.a;
       // Where they are, to step onto the next path from (not from its start line).
       const here = this.pointAt(p.edge, p.forward, p.s, p.side);
-      const options = this.exits(node, p.edge, walkKinds, false);
+      const options = this.exits(node, p.edge, p.crowd ? streetKinds : walkKinds, false);
       if (options.length) {
         // The way toward where they're headed, mostly; otherwise any way.
         const R = pedestrianRules;

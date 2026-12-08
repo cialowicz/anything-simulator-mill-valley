@@ -371,6 +371,11 @@ export function attachLobby(server: Server, options: Options = {}) {
         result = lobby.setSky(id, m, now());
         if (result.ok) shareSky();
         break;
+      case 'dusk':
+        // Halloween's evening for everyone (specs/52-autumn.md#playing-together); nothing to refuse.
+        if (lobby.dusk(id, m.why, m.where, now())) shareSky();
+        result = { ok: true };
+        break;
       case 'restart':
         result = lobby.restartStory(id);
         if (result.ok) {

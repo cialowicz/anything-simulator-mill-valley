@@ -109,6 +109,11 @@ export class LobbyClient {
     this.send({ t: 'sky', time: sky.time, weather: sky.weather, season: sky.season });
   }
 
+  /** In autumn, I went trick-or-treating (in `where`) or to the haunted house: the server brings dusk on for everyone. */
+  sendDusk(why: 'trick' | 'haunted', where?: string) {
+    this.send(where ? { t: 'dusk', why, where } : { t: 'dusk', why });
+  }
+
   /** Is this player the host? */
   get host() {
     return this.id !== null && this.view?.host === this.id;

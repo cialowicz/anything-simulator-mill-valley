@@ -42,6 +42,9 @@
 //   winter/                        winter's sounds (specs/48-seasons.md#sound): footsteps in snow,
 //                                  on ice and in snowshoes, skis, skates, ice cracking, the plow,
 //                                  sleigh bells, Santa, presents, a crowd, and rolling on snow
+//   autumn/                        autumn's and Halloween's (specs/52-autumn.md#sound) from Freesound
+//                                  (fs<id>_…, the HQ preview), and the user's ElevenLabs clip
+//                                  (elevenlabs-trick-or-treat.wav); its Pixabay ones are in pixabay/
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -328,6 +331,63 @@ const sounds = [
   // festival crowd's calm murmur (kyles), looped.
   { out: 'crowd-cheer-1', src: 'winter/fs752709_crowd_small_applause_cheer.mp3', at: 0, length: 1.95, rate: other },
   { out: 'loop-amb-crowd-murmur', src: 'winter/fs405308_outdoor_festival_crowd.mp3', at: 1, length: 10, rate: other, loop: true },
+  // Autumn (specs/52-autumn.md#sound), picked by ear by the user; loaded only in autumn. Footsteps
+  // in leaves: the strongest separate crunches of freesound_community's leaves (Pixabay) and
+  // Diim_1's shuffling autumn leaves (CC0), and running strides through leaves (Pixabay).
+  ...[
+    [0.4, 0.4],
+    [0.98, 0.4],
+    [1.75, 0.4],
+    [2.42, 0.33],
+    [3.03, 0.4],
+  ].map(([t, length], i) => ({ out: `step-leaves-${i + 1}`, src: 'pixabay/freesound_community-leaves-14478.mp3', at: t - 0.03, length, rate: other })),
+  { out: 'step-leaves-6', src: 'autumn/fs867127_shuffling_autumn_leaves.mp3', at: 0, length: 0.4, rate: other },
+  ...[0.67, 1.4, 2.17, 2.92].map((t, i) => ({ out: `step-leaves-run-${i + 1}`, src: 'pixabay/freesound_community-walking-through-leaves-44621.mp3', at: t - 0.03, length: 0.4, rate: other })),
+  // Bursting a leaf pile (j1987, CC0), the whole hit.
+  { out: 'leaf-pile-1', src: 'autumn/fs106130_leafpilehit.mp3', at: 0.1, length: 1.1, rate: other },
+  // dragon-studio's wind blowing (Pixabay), looped, for autumn's wind and Diablo gusts.
+  { out: 'loop-amb-wind-autumn', src: 'pixabay/dragon-studio-wind-blowing-sfx-01-423673.mp3', at: 2.5, length: 12, rate: other, loop: true },
+  // Crows' caws from the trees by day (Pixabay), and an owl's hoots in the woods at night (lazychillzone, Pixabay).
+  ...[0.7, 1.35, 2.0, 2.75].map((t, i) => ({ out: `crow-${i + 1}`, src: 'pixabay/u_a4gfvwagf1-crow-sound-effect-hd-336784.mp3', at: t - 0.03, length: 0.6, rate: other })),
+  { out: 'owl-1', src: 'pixabay/lazychillzone-owl-hooting-223549.mp3', at: 0.1, length: 3.4, rate: other },
+  // A mountain bike, in every season: L.Finck's bike rolling (CC0) layered with
+  // freesound_community's bicycle moving forward (Pixabay), looped; a wheel spinning freely, its
+  // pawls ticking about 58 times a second (Pixabay), looped; and Garuda1982's braking on a dirt
+  // road (CC0), three skids.
+  { out: 'loop-mtb-roll', src: 'autumn/fs636542_bike_02.mp3', at: 5, length: 5, rate: other, loop: true, layer: { src: 'pixabay/freesound_community-bicycle-forward-movement-31186.mp3', at: 10 } },
+  { out: 'loop-mtb-freewheel', src: 'pixabay/freesound_community-bicycle-wheel-spinning-49716.mp3', at: 8, length: 3, rate: other, loop: true },
+  ...[
+    [3.8, 1.2],
+    [5.0, 1.1],
+    [11.75, 1.75],
+  ].map(([at, length], i) => ({ out: `mtb-skid-${i + 1}`, src: 'autumn/fs524276_bicycle_braking_on_dirt.mp3', at, length, rate: other })),
+  // Halloween (Pixabay unless noted), loaded the first time a Halloween scene is near: a knock
+  // (universfield), a two-tone doorbell, the haunted house's creaking door (universfield), a house
+  // door opening (dragon-studio), children calling "trick or treat!" (made by the user with
+  // ElevenLabs), kids giggling (virtual_vibes), a witch's laugh (universfield), a ghostly wail and
+  // its echoes (jusatti890), and the Haunted Organ's last chord (Soughtaftersounds, CC BY 3.0).
+  { out: 'knock-1', src: 'pixabay/universfield-intense-door-knocking-637240.mp3', at: 0, length: 1.9, rate: other },
+  { out: 'doorbell-1', src: 'pixabay/u_rbsjsi42wd-doorbell-223669.mp3', at: 0, length: 3, rate: other },
+  { out: 'door-creak-1', src: 'pixabay/universfield-creaking-door-03-487855.mp3', at: 0, length: 1.5, rate: other },
+  { out: 'house-door-open-1', src: 'pixabay/dragon-studio-opening-door-450444.mp3', at: 0, length: 1.6, rate: other },
+  { out: 'trick-or-treat-1', src: 'autumn/elevenlabs-trick-or-treat.wav', at: 0, length: 1.2, rate: other },
+  ...[
+    [0.98, 0.95],
+    [1.98, 0.95],
+    [3.02, 1.4],
+    [4.88, 0.6],
+  ].map(([at, length], i) => ({ out: `kids-laugh-${i + 1}`, src: 'pixabay/virtual_vibes-children-giggling-kids-laughing-hd-378111.mp3', at, length, rate: other })),
+  { out: 'witch-laugh-1', src: 'pixabay/universfield-evil-witch-laugh-140135.mp3', at: 0, length: 2.5, rate: other },
+  { out: 'ghost-scream-1', src: 'pixabay/jusatti890-scream-horror-sfx-490916.mp3', at: 2.2, length: 4.8, rate: other },
+  { out: 'organ-short-1', src: 'autumn/fs145421_haunted_organ_1.mp3', at: 6.4, length: 1.95, rate: other },
+  // A pumpkin smashing: universfield's slime impact (Pixabay), which also joins the slime set.
+  { out: 'smash-1', src: 'pixabay/universfield-slime-impact-352473.mp3', at: 0, length: 1.25, rate: other },
+  { out: 'slime-5', src: 'pixabay/universfield-slime-impact-352473.mp3', at: 0, length: 1.25, rate: other },
+  // Kids playing at a school (rui_aires, CC0), looped, around the trick-or-treaters; and the
+  // opening of Bach's Toccata and Fugue in D minor (gregorquendel, Pixabay) in the haunted
+  // house, from its first note, easing out after its second phrase.
+  { out: 'loop-amb-kids-playing', src: 'autumn/fs417551_kids_playing_school.mp3', at: 40, length: 12, rate: other, loop: true },
+  { out: 'song-organ-1', src: 'pixabay/gregorquendel-bach-toccata-and-fugue-in-d-minor-bwv-565-250589.mp3', at: 0.9, length: 15, rate: other, fade: 1.2, fadeIn: 0.005 },
   // A call on the radio (specs/10-sound.md#the-radio): a stretch of chatter (pushkin, CC0) or a
   // weather radio (cs2975871, CC BY-NC 4.0), squeezed through a walkie-talkie's band over FM
   // static (Pixabay), which also makes the squelch as the key goes down and up.
@@ -344,7 +404,7 @@ const sounds = [
  * Cuts a sound from just before its onset, fades it in and out, and levels its peak to -1 dBFS.
  * With `drive`, it's saturated (tanh) that hard first: louder for its peak, and fuller.
  */
-export function cut(x, rate, at, length, fade, drive) {
+export function cut(x, rate, at, length, fade, drive, easeIn) {
   const from = Math.min(x.length - 1, Math.round(at * rate));
   const window = x.subarray(from, Math.min(x.length, from + rate));
   const peak = window.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -352,8 +412,8 @@ export function cut(x, rate, at, length, fade, drive) {
   const onset = from + window.findIndex((v) => Math.abs(v) > 0.08 * peak);
   const start = Math.max(0, onset - Math.round(0.002 * rate));
   const out = x.slice(start, Math.min(x.length, start + Math.round(length * rate)));
-  // A song eases in and out over `fade` s; a one-shot fades over its last 40%.
-  const fadeIn = Math.round((fade ?? 0.001) * rate);
+  // A song eases in and out over `fade` s (in over `easeIn`, if given); a one-shot fades over its last 40%.
+  const fadeIn = Math.round((easeIn ?? fade ?? 0.001) * rate);
   const fadeOut = Math.round(fade ? fade * rate : out.length * 0.4);
   for (let i = 0; i < out.length; i++) {
     if (i < fadeIn) out[i] *= i / fadeIn;
@@ -487,7 +547,19 @@ try {
       const static_ = join(work, `${s.out}-hiss.wav`);
       execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.radio.src), static_]);
       sound = radioCall(samples, readWav(readFileSync(static_)).samples, rate, s.at, s.length, s.radio.at);
-    } else sound = s.loop ? loop(samples, rate, s.at, s.length) : cut(samples, rate, s.at, s.length, s.fade, s.drive);
+    } else if (s.loop) {
+      sound = loop(samples, rate, s.at, s.length);
+      // A second recording looped alongside, as loud by RMS, the pair leveled again.
+      if (s.layer) {
+        const other_ = join(work, `${s.out}-layer.wav`);
+        execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.layer.src), other_]);
+        const layer = loop(readWav(readFileSync(other_)).samples, rate, s.layer.at, s.length);
+        const k = rms(sound) / rms(layer);
+        for (let i = 0; i < sound.length; i++) sound[i] += layer[i] * k;
+        const level = 10 ** (-1 / 20) / sound.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        for (let i = 0; i < sound.length; i++) sound[i] *= level;
+      }
+    } else sound = cut(samples, rate, s.at, s.length, s.fade, s.drive, s.fadeIn);
     // A one-shot or song ends where it falls silent, not after (a loop must keep its length).
     if (!s.loop) sound = trimTail(sound, s.rate);
     const wav = writeWav(sound, s.rate);

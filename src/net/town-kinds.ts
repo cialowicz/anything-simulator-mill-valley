@@ -17,6 +17,7 @@ import type { Dino, DinoCall, Dinosaurs, DinoState } from '../gameplay/dinosaurs
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { AnimalKind } from '../world/models';
 import { mirrorById, type SharedKind } from './kinds';
+import { autumnRelayKinds } from './autumn-relay';
 import { benchPhases, townNetRules, type AnimalNet, type CarNet, type EntityNet, type MonsterNet, type OfficerNet, type DogNet, type PersonNet } from './town-net';
 
 export interface TownSystems {
@@ -293,6 +294,8 @@ export function townKinds(systems: TownSystems) {
     ...(systems.baldHill ? { baldhill: dinoKind(systems.baldHill) } : {}),
     ...(systems.sealife ? { sea: seaKind(systems.sealife) } : {}),
     ...(systems.horses ? { horses: horseKind(systems.horses) } : {}),
+    // Autumn's leaf piles, pumpkins, Halloween props and scares, passed on as events.
+    ...autumnRelayKinds(),
   };
 }
 

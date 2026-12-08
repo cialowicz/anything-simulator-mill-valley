@@ -14,6 +14,7 @@ import { poseFootprint } from '../../src/gameplay/town';
 import { Forest } from '../../src/world/trees';
 import { traceRuns } from '../../src/gameplay/skiing';
 import { freshParty } from '../../src/net/party';
+import { autumnRelayKinds, onAutumnUse } from '../../src/net/autumn-relay';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -69,6 +70,27 @@ describe('the shared town on the server', () => {
     const sent = s.people.find((q) => q.i === person.id)!;
     expect(sent.rd).toHaveLength(48);
     expect(sent.dc![0]).toBeCloseTo(person.doll!.center.x, 1);
+  });
+
+  it('passes autumn’s moments on: a burst leaf pile, a smashed pumpkin, a scare (specs/52-autumn.md)', () => {
+    h.pose('sam', poses.sam, now);
+    h.event('sam', { k: 'use', on: 'leafpile', id: 7 });
+    h.event('sam', { k: 'use', on: 'pumpkin', id: 3 });
+    // A knock on a trick-or-treat door, for everyone near to see it open.
+    h.event('sam', { k: 'use', on: 'doorstep', id: 12 });
+    h.step(1 / 30, now + 1 / 30);
+    const ev = h.snapshot('sam')!.ev ?? [];
+    expect(ev.some((e) => e.k === 'leafpile' && e.i === 7 && e.e === 'use')).toBe(true);
+    expect(ev.some((e) => e.k === 'pumpkin' && e.i === 3)).toBe(true);
+    // A device does the same to its own copy.
+    const got: string[] = [];
+    onAutumnUse((on, id) => got.push(`${on}:${id}`));
+    const kinds = autumnRelayKinds();
+    for (const e of ev) Object.values(kinds).find((k) => k.on.includes(e.k))?.heard?.(e, now);
+    onAutumnUse(null);
+    expect(got).toContain('leafpile:7');
+    expect(got).toContain('pumpkin:3');
+    expect(got).toContain('doorstep:12');
   });
 
   it('flattens an NPC car a player’s tank drives over nearby, and sends it flat', () => {

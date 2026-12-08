@@ -1,6 +1,7 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
-//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes" or "headgear")
+//   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
+//                  "costumes" ("costumes1", "costumes2" for the other colorways), "halloween" or "depot")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -55,6 +56,7 @@ import {
 } from './world/models';
 import { horseKinds } from './world/models/animals';
 import { dinoModel, dinoSpecies } from './world/models/dinosaurs';
+import { depotHarvestModel, halloweenPropMeshes } from './world/models/halloween-props';
 
 // &shade=smooth|soft[&angle=<deg>]: try smoothing groups on every model. Faces meeting at less
 // than `angle` (default 40°) share an averaged normal; "soft" goes only halfway there from flat.
@@ -293,6 +295,46 @@ async function start() {
     ],
     0.9,
   );
+
+  // Halloween (specs/52-autumn.md#r4--halloween-night): every costume in each colorway with a candy bag, and the props.
+  const kid: PersonLook = { ...heroLook, height: 1.3, build: 0.45, hairStyle: 'short', beard: 'none', glasses: 'none' };
+  const costumeKinds = ['ghost', 'pumpkin', 'skeleton', 'witch', 'cat', 'vampire', 'superhero'] as const;
+  const bagKinds = ['bucket', 'pillowcase', 'paper'] as const;
+  for (const colorway of [0, 1, 2]) people(`costumes${colorway || ''}`, costumeKinds.map((costume, i) => ({ ...kid, costume, colorway: colorway, candyBag: bagKinds[(i + colorway) % 3] })), 0.75);
+  {
+    const groups: [string, string[]][] = [
+      ['jacks', ['jack-0', 'jack-1', 'jack-2', 'jack-3']],
+      ['inflatables', ['inflatable-ghost', 'inflatable-pumpkin', 'inflatable-cat']],
+      ['yard', ['skeleton-sitting', 'skeleton-climbing', 'grave-rounded-1', 'grave-cross-0', 'grave-obelisk-1', 'grave-rounded-0', 'web-bush']],
+      ['porch', ['web-cornerLeft', 'lights-porch', 'web-cornerRight']],
+    ];
+    for (const [name, keys] of groups) {
+      const group = new Entity(name);
+      const boxes: MeshData[] = [];
+      let x = 0;
+      for (const k of keys) {
+        const parts = halloweenPropMeshes(k);
+        const mesh = new MeshData().append(parts.body);
+        if (parts.glow) mesh.append(parts.glow);
+        const b = mesh.bounds();
+        const w = b.max[0] - b.min[0];
+        const e = meshEntity(device, k, mesh);
+        // Corner webs hang at the porch roof's corners, as the porch lights do.
+        e.setLocalPosition(k === 'web-cornerLeft' ? x - 1 : k === 'web-cornerRight' ? x - w - 1.6 : x - b.min[0], k.startsWith('web-corner') ? 2.66 : 0, k.startsWith('web-corner') ? -1.2 : 0);
+        group.addChild(e);
+        const box = new MeshData();
+        box.positions.push(x, 0, b.min[2], x + w, b.max[1], b.max[2]);
+        boxes.push(box);
+        stats[k] = mesh.triangleCount;
+        x += w + (name === 'jacks' ? 0.15 : 0.4);
+      }
+      add(name, group, boxes);
+    }
+    const depot = depotHarvestModel();
+    const d = new MeshData().append(depot.body).append(depot.glow);
+    stats.depot = d.triangleCount + depot.halos.triangleCount;
+    add('depot', meshEntity(device, 'depot', d), d);
+  }
 
   // Animals, dinosaurs and monsters: jointed models standing at rest, side by side.
   type Jointed = { name: string; mesh: MeshData; pivot: V3; parent: string | null };

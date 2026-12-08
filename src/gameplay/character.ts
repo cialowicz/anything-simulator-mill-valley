@@ -92,6 +92,8 @@ export function sanitizeHero(raw: unknown): Hero {
       nvg: choice(l.nvg, nvgKinds, d.nvg),
       costume: choice(l.costume, costumes, d.costume),
       candyBag: choice(l.candyBag, candyBags, d.candyBag),
+      // Which of the costume's three colorways (specs/52-autumn.md#r4--halloween-night), kept only past the first.
+      ...(l.colorway === 1 || l.colorway === 2 ? { colorway: l.colorway } : {}),
       // Playing as a superhero (specs/37-superheroes.md); anything else is Human.
       ...(isHero(l.suit) ? { suit: l.suit } : {}),
     },

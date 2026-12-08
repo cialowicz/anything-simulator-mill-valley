@@ -40,7 +40,9 @@ import { armorRules } from '../gameplay/armor';
 import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
 import { ReindeerActor, TeamGait } from './reindeer-actor';
-import { personModelFor, townsfolkKey } from './person-models';
+import { personModelFor, townsfolkCostume, townsfolkKey } from './person-models';
+import { plainLook } from '../gameplay/halloween';
+import { halloweenStreetRules } from '../gameplay/halloween-streets';
 
 const meshes = new Map<string, Mesh>();
 
@@ -1568,6 +1570,8 @@ export class WalkerActor {
 // NPCs
 
 const lookCount = 24;
+/** Townspeople farther than this (m) are posed every other frame. */
+const farAnimation = 60;
 
 /** A dog's collar in its walker's body frame (feet at the origin, facing -z). */
 function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: { x: number; y: number; z: number; yaw: number; look: number }) {
@@ -1585,6 +1589,11 @@ export class NpcRenderer {
     { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; look: TrafficLook }
   >();
   private people = new Map<number, PersonActor>();
+  /** Each townsperson's look name as drawn, so a costume put on or taken off redraws them. */
+  private readonly keys = new Map<number, { look: number; key: string }>();
+  /** Beyond `farAnimation`, people are posed every other frame: the time each has waited (specs/52-autumn.md#r4--halloween-night). */
+  private readonly lag = new Map<number, number>();
+  private frame = 0;
 
   /** Where the players on foot stand (you and the others), for townspeople to notice the nearest. */
   players: () => { x: number; y: number; z: number }[] = () => [];
@@ -1614,6 +1623,7 @@ export class NpcRenderer {
     this.looks = this.seasonLooks[season];
     for (const actor of this.people.values()) actor.root.destroy();
     this.people.clear();
+    this.keys.clear();
     for (const c of this.cycles.values()) c.rig.root.destroy();
     this.cycles.clear();
   }
@@ -1658,12 +1668,28 @@ export class NpcRenderer {
     // Their summer look: the same voice whatever they wear.
     const summer = this.seasonLooks.summer;
     const looks = p.child ? summer.child : summer.adult;
-    return looks[p.look % looks.length];
+    return looks[plainLook(p.look) % looks.length];
+  }
+
+  /** A townsperson's look and its name: their everyday one, or in costume on Halloween night. */
+  private townsLook(p: { look: number; child: boolean; officer: boolean }): { key: string; look: PersonLook } {
+    const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
+    const dressed = p.officer ? null : townsfolkCostume(this.season, p.child, p.look, looks.length);
+    if (!dressed) {
+      const index = plainLook(p.look) % looks.length;
+      return { key: townsfolkKey(this.season, p.officer ? 'officer' : p.child ? 'kid' : 'adult', index), look: looks[index] };
+    }
+    const c = dressed.costume;
+    const base = looks[dressed.index];
+    // (A parent's hat goes on their own clothes; the colorway is for the costume builders.)
+    const look: PersonLook & { colorway?: number; hatOnly?: boolean } =
+      c.hat !== 'none' ? { ...base, costume: c.hat, hatOnly: true } : { ...base, costume: c.costume, candyBag: p.child ? c.bag : 'none', colorway: c.colorway };
+    return { key: dressed.key, look };
   }
 
   private person(look: number, child: boolean) {
     const looks = child ? this.looks.child : this.looks.adult;
-    const index = look % looks.length;
+    const index = plainLook(look) % looks.length;
     const key = townsfolkKey(this.season, child ? 'kid' : 'adult', index);
     return new PersonActor(this.app, key, personModelFor(key, looks[index]));
   }
@@ -1738,7 +1764,8 @@ export class NpcRenderer {
       actor.rig.nightLights(true);
       // Brake lamps as it slows for a light or a car ahead, and while it waits.
       actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);
-      flashBeacons(actor.rig, car.siren, this.flash);
+      // A Halloween blockade's cruiser flashes its light bar, silent (specs/52-autumn.md#r4--halloween-night).
+      flashBeacons(actor.rig, car.siren || car.id >= halloweenStreetRules.blockadeIds, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);
       // Driven over by a tank: flattened.
       actor.rig.root.setLocalScale(1, car.crushed ? crushRules.flat : 1, 1);
@@ -1791,18 +1818,32 @@ export class NpcRenderer {
         this.people.delete(id);
         this.cycles.get(id)?.rig.root.destroy();
         this.cycles.delete(id);
+        this.keys.delete(id);
+        this.lag.delete(id);
       }
     const players = this.players();
+    const frameDt = dt;
+    this.frame++;
     for (const p of this.traffic.people) {
-      const far = Math.hypot(p.x - camera.x, p.z - camera.z) > Math.min(range, 400);
+      const distance = Math.hypot(p.x - camera.x, p.z - camera.z);
+      const far = distance > Math.min(range, 400);
       let actor = this.people.get(p.id);
+      const drawn = this.keys.get(p.id);
+      if (actor && drawn && drawn.look !== p.look) {
+        // Put a costume on or took it off: drawn again in the new look.
+        drawn.look = p.look;
+        if (this.townsLook(p).key !== drawn.key) {
+          actor.root.destroy();
+          this.people.delete(p.id);
+          actor = undefined;
+        }
+      }
       if (!actor) {
         if (far) continue;
-        const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
-        const index = p.look % looks.length;
-        const key = townsfolkKey(this.season, p.officer ? 'officer' : p.child ? 'kid' : 'adult', index);
-        actor = new PersonActor(this.app, key, personModelFor(key, looks[index]), Math.floor(hash01(`person:${p.id}`, 1) * 97));
+        const { key, look } = this.townsLook(p);
+        actor = new PersonActor(this.app, key, personModelFor(key, look), Math.floor(hash01(`person:${p.id}`, 1) * 97));
         this.people.set(p.id, actor);
+        this.keys.set(p.id, { look: p.look, key });
       }
       actor.visible = !far;
       const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
@@ -1822,15 +1863,26 @@ export class NpcRenderer {
         this.ridden({ rig: cycle.rig, rider: actor, lean: cycle.lean, yaw: cycle.yaw }, p.yaw, p.speed, dt, p.cycle, cycle);
         continue;
       }
+      // Far off (a big Halloween crowd), posed every other frame, a frame's time the later.
+      let pdt = frameDt;
+      if (distance > farAnimation) {
+        const waited = this.lag.get(p.id) ?? 0;
+        if ((this.frame + p.id) % 2) {
+          this.lag.set(p.id, waited + frameDt);
+          continue;
+        }
+        pdt += waited;
+        this.lag.set(p.id, 0);
+      }
       const looks = p.officer ? this.looks.officer : p.child ? this.looks.child : this.looks.adult;
-      const look = looks[p.look % looks.length];
+      const look = looks[plainLook(p.look) % looks.length];
       let mood = this.moods.get(p.id);
       if (!mood) this.moods.set(p.id, (mood = { greeted: false, wave: 0, rise: 1, seat: 0, yaw: p.yaw, lying: null }));
       // Whatever they held is dropped while they're down or riding.
       if (p.doll || p.down > 0) actor.carry(null);
       if (p.doll) {
         // Knocked over: the rag doll as it tumbles and lies.
-        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: look.height, ragdoll: dollPose(p.doll) }));
+        actor.apply(actor.animator.update(pdt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: look.height, ragdoll: dollPose(p.doll) }));
         actor.doll(p.doll);
         const c = p.doll.center;
         mood.lying = { quat: toQuat(p.doll.orientation()), x: c.x, y: c.y - 0.15, z: c.z };
@@ -1841,7 +1893,7 @@ export class NpcRenderer {
       if (p.down > 0) {
         // Knocked over: flat on their back, limbs loose.
         actor.apply(
-          actor.animator.update(dt, {
+          actor.animator.update(pdt, {
             forward: 0,
             side: 0,
             airborne: false,
@@ -1860,7 +1912,7 @@ export class NpcRenderer {
       }
       // Turn smoothly: a sharp change of heading (sitting down, a held-up turn) eases round.
       const turn = Math.atan2(Math.sin(p.yaw - mood.yaw), Math.cos(p.yaw - mood.yaw));
-      mood.yaw += turn * (1 - Math.exp(-dt * 8));
+      mood.yaw += turn * (1 - Math.exp(-pdt * 8));
       const yaw = mood.yaw;
       // Noticing someone: the nearest player on foot within 6 m, the same one on every device; one in four waves the first time.
       const hero = watchedBy(players, p, Infinity);
@@ -1872,7 +1924,7 @@ export class NpcRenderer {
         // (Not with a leash in hand.)
         if (p.id % 4 === 0 && p.held <= 0 && !p.dog) mood.wave = 1.5;
       }
-      mood.wave = Math.max(0, mood.wave - dt);
+      mood.wave = Math.max(0, mood.wave - pdt);
       const c = Math.cos(yaw),
         s = Math.sin(yaw);
       const local = (x: number, y: number, z: number) => new V3((x - p.x) * c - (z - p.z) * s, y - p.y, (x - p.x) * s + (z - p.z) * c);
@@ -1880,14 +1932,15 @@ export class NpcRenderer {
       // Standing round a festive tree (specs/48-seasons.md#people-around-them): carolers sing from
       // their songbooks, every third chats, and some of the rest hold a cup of cocoa.
       const spot = p.bench?.phase === 'sit' ? this.traffic.benches[p.bench.index] : undefined;
-      const crowd = spot?.stand ? (spot.carol ? 'sing' : p.id % 3 === 0 ? 'talk' : crowdCup(p.id) ? 'sip' : undefined) : undefined;
+      // (Not at a Halloween door or a blockade post: those have their own hands full.)
+      const crowd = spot?.stand && !spot.kind ? (spot.carol ? 'sing' : p.id % 3 === 0 ? 'talk' : crowdCup(p.id) ? 'sip' : undefined) : undefined;
       const gesture = p.held > 0 ? (p.child || look.senior ? 'cower' : 'handsUp') : mood.wave > 0 ? 'wave' : crowd;
       // On a bench: ease from standing in front of it down onto the seat.
-      const sitting = p.bench?.phase === 'sit' && !spot?.stand;
-      mood.seat = Math.max(0, Math.min(1, mood.seat + (sitting ? dt : -dt) / 0.6));
+      const sitting = Boolean(spot) && !spot?.stand;
+      mood.seat = Math.max(0, Math.min(1, mood.seat + (sitting ? pdt : -pdt) / 0.6));
       // Back up after a knockdown, over 0.8 s.
-      mood.rise = Math.min(1, mood.rise + dt / 0.8);
-      const pose = actor.animator.update(dt, {
+      mood.rise = Math.min(1, mood.rise + pdt / 0.8);
+      const pose = actor.animator.update(pdt, {
         forward: p.speed,
         side: 0,
         yaw,
@@ -1914,9 +1967,10 @@ export class NpcRenderer {
         continue;
       }
       actor.stand(p.x, p.y, p.z, yaw);
-      if (mood.seat > 0 && p.bench) {
+      // (A spot this device hasn't laid out yet, a moment behind the server: standing.)
+      const b = p.bench ? this.traffic.benches[p.bench.index] : undefined;
+      if (mood.seat > 0 && b) {
         // Hips on the seat, a little back from its front edge.
-        const b = this.traffic.benches[p.bench.index];
         const hips = new Vec3(p.x + Math.sin(b.yaw) * 0.05, p.y + 0.56, p.z + Math.cos(b.yaw) * 0.05);
         const k = mood.seat * mood.seat * (3 - 2 * mood.seat);
         const standing = actor.root.getPosition().clone();

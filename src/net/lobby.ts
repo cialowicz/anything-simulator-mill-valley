@@ -1,7 +1,7 @@
 // The lobby: seats, names, the host, game type, arena, teams, ready, start and chat. Pure
 // rules with the time passed in, run by the server (server/lobby-server.ts) and tested alone.
 // Only erasable TypeScript and .ts imports, so Node runs it as is.
-import { TownClock, weatherLabels, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
+import { TownClock, halloweenDusk, needsHalloweenDusk, weatherLabels, type LocalSky, type SkyState, type TimeSetting } from './town-clock.ts';
 import type { NetPose } from './presence.ts';
 import { Match, type MatchView } from './match.ts';
 import { freshParty, mergeProgress, mergeSanta, partySteps, type PartyProgress, type PartySanta } from './party.ts';
@@ -303,6 +303,26 @@ export class Lobby {
     if (s.time !== 'cycle') return false;
     this.town!.set({ time: s.time, weather: s.weather, hour }, now);
     return true;
+  }
+
+  /**
+   * Player `id` went trick-or-treating (in `where`) or to the haunted house (specs/52-autumn.md#playing-together):
+   * in an autumn town out of a match, a clock outside Halloween's evening goes to dusk for everyone and
+   * runs on from there (a pinned time lets the day go by). Trick-or-treating is announced either way,
+   * so friends can join. True if the clock moved.
+   */
+  dusk(id: string, why: 'trick' | 'haunted', where: string | undefined, now: number): boolean {
+    this.clock = now;
+    const seat = this.seat(id);
+    if (!seat || seat.leftAt !== null) return false;
+    if (this.playing && this.mode !== 'coop') return false;
+    const s = this.sky(now);
+    if (s.season !== 'autumn') return false;
+    const moved = needsHalloweenDusk(s.hour);
+    if (moved) this.town!.set({ time: 'cycle', weather: s.weather, hour: halloweenDusk.hour }, now);
+    const went = why === 'trick' ? `${seat.name} went trick-or-treating${where ? ` in ${where}` : ''}.` : `${seat.name} went to the haunted house.`;
+    if (moved || why === 'trick') this.announce(moved ? `${went} Dusk falls on the town.` : went);
+    return moved;
   }
 
   /** The host's Time of day, Weather and Season for everyone; the first player in also brings their hour. */
