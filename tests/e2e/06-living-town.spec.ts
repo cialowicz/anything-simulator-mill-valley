@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, startPlaying } from './controls';
+import { advanceTime, captureMouse, jumpTo, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -92,6 +92,7 @@ test('out on the open Pacific, far from every road, the town keeps up without sl
 test('downtown traffic keeps to one-way streets and to its lanes', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   type Sim = { traffic: import('../../src/gameplay/traffic').Traffic };
   let checked = 0;
   for (let i = 0; i < 4; i++) {
@@ -243,6 +244,7 @@ test('an airplane shot down goes down burning, blows up and is gone from the sky
   // Falling 100–300 m takes a while in game time, with the town's traffic running.
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low');
+  await skipDrawing(page);
   await advanceTime(page, 500);
   type Air = {
     game: import('../../src/gameplay/simulation').Simulation;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying, state } from './controls';
+import { advanceTime, driveFor, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -8,6 +8,7 @@ const health = async (page: Page) => Number(await page.locator('#health').getAtt
 test('bail out of the Maluch at speed, recover, then take a car from traffic', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -84,6 +85,7 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
 test('thrown down a steep hillside, you stop and are up within seconds, not at the bottom', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
   // The steepest open grass on Mt. Tam's flank near the Panoramic Highway, thrown straight down it at 9 m/s.

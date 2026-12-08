@@ -5,8 +5,19 @@ import { saveKeys } from './saves';
 
 const key = saveKeys.start.key;
 
-/** The index of the saved start place among `names`, or 0 (downtown) if there's none or it's gone. */
-export function loadStartPlace(storage: SettingsStorage | undefined, names: readonly string[]) {
+/** A place's name as `?at=` may give it: any case, hyphens or spaces between words. */
+const plain = (name: string) => name.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+
+/**
+ * The index of the start place among `names`: `?at=` in the address for this visit, else the
+ * saved one, else 0 (downtown) if there's none or it's gone.
+ */
+export function loadStartPlace(storage: SettingsStorage | undefined, names: readonly string[], search = '') {
+  const asked = new URLSearchParams(search).get('at');
+  if (asked) {
+    const i = names.findIndex((n) => plain(n) === plain(asked));
+    if (i >= 0) return i;
+  }
   try {
     const i = names.indexOf(storage?.getItem(key) ?? '');
     return i >= 0 ? i : 0;

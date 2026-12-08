@@ -1,5 +1,6 @@
 // Player settings: graphics level, traffic, mouse, flying mode and style, volume and time of day.
-// Saved in local storage; URL options override graphics and traffic for one visit.
+// Saved in local storage; URL options override graphics, traffic, time of day, weather and season
+// for one visit.
 
 export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 // The time of day, weather and season settings are the town clock's, which the lobby shares too.
@@ -143,6 +144,12 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;
   if (params.get('traffic') === 'off') settings.traffic = false;
+  const time = params.get('time'),
+    weather = params.get('weather'),
+    season = params.get('season');
+  if (timeSettings.includes(time as TimeSetting)) settings.time = time as TimeSetting;
+  if (weatherSettings.includes(weather as WeatherSetting)) settings.weather = weather as WeatherSetting;
+  if (seasons.includes(season as Season)) settings.season = season as Season;
   return settings;
 }
 

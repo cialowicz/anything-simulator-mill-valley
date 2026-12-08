@@ -124,6 +124,7 @@ The objective shows its health (`Destroy the nest · 62%`) once it's open. In co
 - **First-aid kits** sit outside the fire stations, schools, library and town hall. Each heals 50 at once if you're hurt, or goes in your pocket if you aren't (up to 3). A kit in your pocket is used by itself when your health drops below 30. A kit that's been taken comes back after 2 minutes.
 - **Golden acorns:** 20 are hidden, 12 in parks and 8 along the fire roads. Each one counts once, forever.
 - **Discoveries:** every named park, playground, viewpoint, attraction, museum, library and town hall on the map, except any within 60 m of a fast-travel arrival, so arriving shows the prompt to hop in rather than a message (Mayor's Lookout, itself a viewpoint, is still one). Come within 30 m on foot or in a car and you discover it, with a message. Every 10 discoveries unlock a reward message. Ten unlock gold paint at the garages.
+- **`?discover=off` in the address** discovers nothing for that visit: no place is found and no message comes, and neither does [Mesozoic Mountain's field guide](45-mesozoic-mountain.md) note anything. A discovery's message takes the place of the E prompt for 3.5 s, which a test staged at a person or a door doesn't want. What was found before stays found.
 - You pick things up by walking within 1.5 m or driving within 3 m.
 
 ## The journal
@@ -165,6 +166,8 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Kai (`kai.test.ts`) | Kai boards a vehicle with a free seat within 30 m of his place during The Nest only, and not a superhero's. He shoots the nearest monster within 45 m from your vehicle, or the one you left within 60 m, no faster than every 0.9 s, and never when none is in reach. He moves to the next vehicle you drive when his is wrecked, and is back at his place once the mission ends. |
 | Items | A first-aid kit heals 50 when you're hurt, is kept when you're not (up to 3), and is used by itself below 30. Acorns count once. Samples are used up when delivered. |
 | Discoveries | Coming within 30 m discovers a place once, with a message. Ten discoveries unlock gold paint. |
+| Discovering off | With discovering off, coming within 30 m of a place finds nothing and says nothing; what was found before is kept. `?discover=off` turns it off and anything else leaves it on (`url-options.test.ts`). |
+| Discovering off in the browser (e2e) | With `?discover=off`, standing at City Hall leaves it undiscovered and the prompt names Chief Ruiz at once. |
 | Dialogue | Every person has lines for every step. Every choice leads to a real line. Lines with your name use it. Dr. Patel names the bat before the slimes. Kai's and Frank's tips about acorns and exploring end only their idle talk, never a story briefing. |
 | Names (`story.test.ts`) | The names the story's people and the job givers go by are all different, and no two are one letter apart. |
 | Saving | The progress survives a save and load. Broken or unknown saves start fresh. |

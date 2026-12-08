@@ -61,6 +61,8 @@ The graphics level is the one setting the game can't guess well: a fast computer
 
 - Settings are saved in the browser's local storage and loaded at startup. If storage is blocked or holds something unreadable, the defaults are used and the game still starts.
 - The URL options `?quality=low|medium|high|ultra` and `?traffic=off` override the saved settings for that visit only and aren't saved. Tests use them.
+- So do `?time=cycle|morning|noon|sunset|night`, `?weather=changing|clear|windy|stormy` and `?season=summer|autumn|winter`, the Time of day, Weather and Season choices by their values (`windy` is winter's Snowy and autumn's Showers). An unknown value is ignored.
+- `?hour=` followed by an hour from 0 to 24 (decimals allowed, `?hour=19.5`) starts a running clock at that hour rather than 2 pm. It only sets where the clock starts: a pinned Time of day keeps its own hour, and a shared town's clock is the server's. Anything else is ignored.
 
 ## Acceptance checks
 
@@ -73,9 +75,11 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Touch screens | With nothing saved, or settings saved without a picked level, a touch screen loads Medium and a computer loads High. Once a level is picked in Settings, it loads on either, Ultra included. `?quality=` still overrides it. |
 | Detail radius | Each level lets go of roads and buildings 300 m past its radius: 1 km on Low. Low draws at most 1.25 pixels per point, Medium and High 1.5. |
 | Roads in pieces (`scenery.test.ts`) | Every road's pieces run end to end over its whole length, each inside one chunk. Drawn piece by piece, the Bolinas Mesa runway, a long highway and a long bridge each cover the same ground as drawn whole, with the same paint, and every piece's vertices lie within its chunk (widened by the road's half-width, and by the 38 m threshold markings at a runway's ends). |
-| URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. |
+| URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. So do `?time=noon&weather=stormy&season=winter`; unknown values (`?weather=foggy`) leave the saved choice. |
+| Start hour (`url-options.test.ts`) | `?hour=11` and `?hour=19.5` start the clock there; `?hour=0` and `?hour=24` are midnight; a missing, empty, negative, over-24 or non-numeric hour is none. |
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
 | Flying | Flying defaults to Yoke; saved settings without it load as Yoke, an unknown value falls back to Yoke, and Mouse aim saves and loads back. |
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
+| URL options in the browser (e2e) | `?time=noon&weather=stormy&season=winter` shows Noon, Stormy and Winter in Settings and the town has them, and a reload without them brings back what was saved. `?hour=11` shows 11:00 am on a running clock. |
 | In the browser (e2e) | On a first visit no level is chosen and Play doesn't start the game: the line asks for a pick. Picking High lets Play start, with shadows. Pausing, picking Low beside Resume and turning traffic off in Settings: the town has no NPCs and shadows are off. After a reload, Low is still chosen, traffic still off, and nothing asks for a pick. On a touch screen all four are offered with none chosen; a pick of Ultra is kept. |
 | Runway in view (e2e) | On Low, standing at the north-west end of the Bolinas Mesa runway, far from its other end, the runway's chunks around you are built with their stretch of it. |

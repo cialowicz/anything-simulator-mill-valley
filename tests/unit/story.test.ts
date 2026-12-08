@@ -1181,6 +1181,21 @@ describe('items and discoveries', () => {
     expect(story.unlockedPaints()).toHaveLength(1);
   });
 
+  it('with discovering off, finds nothing and says nothing, and keeps what was found before', () => {
+    const { game, story, messages } = setup();
+    go(game, 60 + 25, 60);
+    run(game, 0.1);
+    expect(story.progress.found).toEqual(['test-park']);
+    story.discovering = false;
+    messages.length = 0;
+    for (let i = 0; i < 3; i++) {
+      go(game, -500 - i * 100, 300);
+      run(game, 0.05);
+    }
+    expect(story.progress.found).toEqual(['test-park']);
+    expect(messages.filter((m) => /Discovered|discovered/.test(m))).toEqual([]);
+  });
+
   it('saves progress and loads it back; broken saves start fresh', () => {
     const { game, story, storage } = setup();
     go(game, 20, -20);

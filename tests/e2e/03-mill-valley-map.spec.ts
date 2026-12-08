@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, jumpTo, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, jumpTo, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
 test('start downtown and jump to each landmark from the pause menu', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await expect(page.locator('#location')).toHaveText(/Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/);
   for (const [place, label] of [
@@ -61,6 +62,7 @@ test('fast-travel to Bolinas, at the mouth of the lagoon', async ({ page, browse
 test('a car runs smoothly along main roads, through the junctions that used to jolt it', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -175,6 +177,7 @@ test('a car runs smoothly along main roads, through the junctions that used to j
 test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bridge, and Shore Drive's seawall stops a car", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);

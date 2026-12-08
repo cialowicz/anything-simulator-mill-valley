@@ -39,6 +39,7 @@ import { WindshieldView } from './windshield-view';
 import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
 import { loadStartPlace } from '../gameplay/start-place';
+import { discovering, startHour } from '../url-options';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
@@ -277,6 +278,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The season first, so a pinned Sunset holds the season's sunset (specs/48-seasons.md).
   clock.season = settings.season;
   clock.setting = settings.time;
+  // `?hour=` starts a running clock there rather than 2 pm (specs/09-settings.md#saving).
+  const firstHour = startHour(location.search);
+  if (firstHour !== null) clock.morning(firstHour);
   /** Points a directional light's -y axis away from `toward` (the light comes from there). */
   const aim = (light: Entity, toward: { x: number; y: number; z: number }) => {
     const axis = new Vec3(toward.z, 0, -toward.x);
@@ -434,7 +438,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.garages = garageList;
   // Around where you start: the saved Start at place, which the menus then take you to
   // (specs/13-navigation.md#where-you-start), so it isn't built around downtown first.
-  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
   const startPoint = startIndex > 0 ? layout.places[startIndex].place : layout.start;
   await scenery.primeInSteps(new Vec3(startPoint.x, 0, startPoint.z));
   // Player vehicles come and go as cars are taken from traffic.
@@ -468,6 +472,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
+  story.discovering = discovering(location.search);
   // The nest cracks open, and swells before it slams (specs/22-story.md#the-nest-fight).
   monsterActors.nestOpen = () => (story.boss()?.stage ?? 1) >= 2;
   monsterActors.nestSwell = () => story.nestFx.swelling(story.clockTime);
@@ -535,6 +540,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         )
       : null;
   if (park) {
+    park.discovering = story.discovering;
     game.onFed = () => park.extras.fedOne();
     game.parkOffer = () => park.offer();
     game.parkAct = () => park.act();

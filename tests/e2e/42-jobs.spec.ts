@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -81,6 +81,7 @@ test('drive a taxi fare for Lou: pick them up at the curb and drop them off for 
 test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it out under its parachute', async ({ page, browserName }) => {
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   const jo = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.jo);
   await page.evaluate((jo) => {

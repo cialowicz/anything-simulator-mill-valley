@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying } from './controls';
+import { advanceTime, driveFor, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -12,6 +12,7 @@ type Sim = {
 test('drive the Maluch into the Hercules (Spooky), fly it, drive out, then jump with the parachute', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   // Your Maluch, 14 m behind the Hercules on the apron, lined up with its lowered ramp.
   await page.evaluate(() => {

@@ -34,6 +34,18 @@ describe('the start place', () => {
     expect(loadStartPlace(blocked, names)).toBe(0);
     expect(() => saveStartPlace(blocked, 'Hawk Hill')).not.toThrow();
   });
+
+  it('takes ?at= from the address over the saved place, by name in any case and with hyphens or + for spaces, saving nothing', () => {
+    const store = memory({ 'anything-simulator:start': 'Old Railroad Grade' });
+    for (const search of ['?at=Hawk%20Hill', '?at=hawk-hill', '?at=HAWK+HILL', '?quality=low&at=hawk-hill']) expect(loadStartPlace(store, names, search)).toBe(2);
+    expect(store.getItem('anything-simulator:start')).toBe('Old Railroad Grade');
+    // A name the list doesn't have leaves the saved place, or downtown.
+    expect(loadStartPlace(store, names, '?at=atlantis')).toBe(1);
+    expect(loadStartPlace(memory(), names, '?at=atlantis')).toBe(0);
+    expect(loadStartPlace(memory(), names, '?at=')).toBe(0);
+    // Without the option, as before.
+    expect(loadStartPlace(store, names, '?quality=low')).toBe(1);
+  });
 });
 
 describe('Hawk Hill', () => {

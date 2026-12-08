@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, look, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, jumpTo, look, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -66,6 +66,8 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
     return { kind: weather.kind, falls: weather.falls };
   });
   expect(falling).toMatchObject({ kind: 'snowy', falls: 'snow' });
+  // Winter's frames above were drawn, so its shaders have compiled; the waits below needn't draw.
+  await skipDrawing(page);
   // Snow settles on vehicles once it has snowed for 30 s, and a sunny sky melts it (specs/48-seasons.md#snow-on-vehicles).
   const onVehicles = () => page.evaluate(() => (window as unknown as { simulator: { app: { graphicsDevice: { scope: { resolve(n: string): { value: Float32Array } } } } } }).simulator.app.graphicsDevice.scope.resolve('uSnow').value[3]);
   expect(await onVehicles()).toBe(0);
@@ -102,6 +104,7 @@ const skater = (page: Page) =>
 test('in winter you take skates at Bayfront Park and skate out on the frozen bay', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   // The Activities tab's row takes you to the rack.
   await page.keyboard.press('Escape');
@@ -147,6 +150,7 @@ type Winter = {
 test("in winter the Depot's fir lights up at dusk, Juniper starts Santa's rescue and the night falls and holds, a group of reindeer follows you, and the plow clears the road", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   // The Depot's fir: standing, its lights off by day and on at dusk.
   const lights = () => page.evaluate(() => (window as unknown as { simulator: Winter }).simulator.app.root.findByName("Mill Valley's tree lights")?.enabled ?? null);
@@ -221,6 +225,7 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
     };
   };
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   await choose(page, 'Time of day', 'noon');
   await page.keyboard.press('Escape');
@@ -278,6 +283,7 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
 test('a plow run is in a snowstorm: the streets lie deep in powder, the blade clears them, and the directions follow the route', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   await page.evaluate(() => {
     const { world, game, santa } = (window as unknown as { simulator: Third }).simulator;
@@ -354,6 +360,7 @@ type Skier = {
 test("on skis from Gardner Lookout you steer down the snow with poles in hand, winter's sounds load, crowds have their places, and snowshoes come from the creator", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   // Winter's recordings load once winter comes (specs/48-seasons.md#sound).
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.audio.winterLoaded), { timeout: 60_000 }).toBe(true);

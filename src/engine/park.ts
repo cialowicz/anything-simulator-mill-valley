@@ -139,6 +139,8 @@ export class ParkScene {
   private readonly asked = new Map<string, number>();
   private health = 100;
   private condition = 1;
+  /** Whether the field guide notes kinds you come near: off with `?discover=off` (specs/45-mesozoic-mountain.md#extras). */
+  discovering = true;
 
   constructor(
     private readonly app: AppBase,
@@ -318,7 +320,7 @@ export class ParkScene {
     const at = sim.active;
     if (!sim.paused && onIsland(at.x, at.z)) {
       // Several kinds at once share one notice.
-      const fresh = this.extras.see(this.dinos.dinos, at);
+      const fresh = this.discovering ? this.extras.see(this.dinos.dinos, at) : [];
       if (fresh.length) sim.message(`New in your field guide: ${fresh.map((s) => guide[s].name).join(', ')}`, 2.5);
       if (sim.mode === 'foot') {
         const i = this.extras.pickUp(sim.walker);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, place, skipDrawing, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -92,6 +92,18 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
 // The climb up the Old Railroad Grade (specs/22-story.md#the-climb): Kai gets in and rides
 // along, the Wreck's zombies turn up and its barricade stops the car until they're beaten, and
 // the Goo is slippery.
+test('with ?discover=off nothing is discovered, so standing at City Hall the prompt names Chief Ruiz at once', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&discover=off');
+  await skipDrawing(page);
+  type Sim = { activities: import('../../src/gameplay/activities').Activities; story: import('../../src/gameplay/story').Story };
+  const ruiz = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.ruiz);
+  await place(page, { x: ruiz.x + 1.5, z: ruiz.z, yaw: Math.PI / 2 });
+  await advanceTime(page, 400);
+  await expect(page.locator('#prompt')).toContainText('Chief Ruiz');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.found)).toEqual([]);
+});
+
 test('fight up the grade with Ranger Kai: the barricade holds until the zombies are beaten', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

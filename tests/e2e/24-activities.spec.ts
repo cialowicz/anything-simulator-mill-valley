@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -37,6 +37,7 @@ async function agree(page: Page, speaker: string, yes: string) {
 test('race a time trial, find Biscuit, deliver a pizza and take a photo', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
 
   // Into the Maluch, then into the Miller Avenue Sprint's start gate.

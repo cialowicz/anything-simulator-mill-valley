@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, look, startPlaying, state, openSettings, jumpTo } from './controls';
+import { advanceTime, captureMouse, driveFor, look, startPlaying, state, openSettings, jumpTo, skipDrawing } from './controls';
 import { aimSpeed } from '../../src/gameplay/simulation';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -43,6 +43,7 @@ test('taxi the Iskra onto the runway, take off with the mouse, turn, then reset'
   // wheelbase, takes up to 4.2.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await chooseFlying(page, 'Mouse aim');
@@ -112,6 +113,7 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
   // wheelbase, takes up to 4.2.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -340,6 +342,7 @@ test('nav lights: dark when parked, steady with a flashing beacon aboard, halos 
 test('seaplane: walk the dock to the Super Cub and take off from the water', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await chooseFlying(page, 'Mouse aim');
@@ -395,6 +398,7 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   // Long: spool-up, climb, cruise, hover and a slow descent, about 3 minutes on a busy machine.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -439,6 +443,7 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
 test('helicopter: pulled back at 150 mph it flares to a stop, and turned around it sheds its speed', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -506,6 +511,7 @@ test('helicopter: pulled back at 150 mph it flares to a stop, and turned around 
 test('helicopter: A and D swing the nose in forward flight, as the pedals do, and sidestep in a hover', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
