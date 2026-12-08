@@ -182,7 +182,7 @@ test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bri
   // The bridge over the gorge, straight from rim to rim, and 60 m of road past it, as one path from
   // north to south. The car starts at the deck's north end, along it, at 6 m/s (the road turns
   // sharply onto it there, on the rim, as it did onto the dam), and an autopilot steers it along,
-  // holding the throttle under 12 m/s: the deck's railings don't stop a car.
+  // holding the throttle under 12 m/s (the railings would stop it, but this is about the deck).
   const bridge = await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
     const fb = world.edges.filter((e) => e.name === 'Fairfax-Bolinas Road');
@@ -261,6 +261,80 @@ test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bri
   }, wall);
   // The car's middle stays on the road's side of the wall.
   expect(beyond).toBeLessThan(-1);
+});
+
+test("the gorge bridge's railings: a car driven at one and someone walking into one both stay up on the deck", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  // Where (x, z) is across the gorge bridge's deck: how far from its center line, and the deck's height there.
+  const across = () =>
+    page.evaluate(() => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      const deck = world.edges.find((e) => e.deck && e.name === 'Fairfax-Bolinas Road' && e.length > 600)!;
+      const a = game.active;
+      let best = { d: Infinity, y: 0 };
+      for (let i = 1; i < deck.points.length; i++) {
+        const p = deck.points[i - 1],
+          q = deck.points[i];
+        const dx = q.x - p.x,
+          dz = q.z - p.z;
+        const t = Math.max(0, Math.min(1, ((a.x - p.x) * dx + (a.z - p.z) * dz) / (dx * dx + dz * dz || 1)));
+        const d = Math.hypot(a.x - p.x - dx * t, a.z - p.z - dz * t);
+        if (d < best.d) best = { d, y: deck.deck![i - 1] + (deck.deck![i] - deck.deck![i - 1]) * t };
+      }
+      const half = deck.width / 2 + (deck.shoulder ?? 0) + (deck.sidewalk ?? 0);
+      return { ...best, half, y0: a.y };
+    });
+  // Midway across, in the lane, turned 30° toward the railing on the left of the way the deck runs, at 15 m/s.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const deck = world.edges.find((e) => e.deck && e.name === 'Fairfax-Bolinas Road' && e.length > 600)!;
+    const m = world.along(deck, deck.length / 2);
+    const yaw = Math.atan2(-m.dx, -m.dz) + (30 * Math.PI) / 180;
+    const car = game.current!.physics;
+    car.place(game.world, m.x, m.z, yaw);
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(15);
+  });
+  let lowest = Infinity,
+    widest = 0;
+  for (let k = 0; k < 8; k++) {
+    await driveFor(page, ['w'], 500);
+    const at = await across();
+    lowest = Math.min(lowest, at.y0 - at.y);
+    widest = Math.max(widest, at.d / at.half);
+  }
+  // It reached the railing (its middle well out past the lanes) and stayed on the deck, 200 m up.
+  expect(widest).toBeGreaterThan(0.6);
+  expect(widest).toBeLessThan(1);
+  expect(lowest).toBeGreaterThan(-1);
+
+  // Out of the car, then on foot on the sidewalk, facing the railing, walking straight at it for 4 s.
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect((await state(page)).mode).toBe('foot');
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const deck = world.edges.find((e) => e.deck && e.name === 'Fairfax-Bolinas Road' && e.length > 600)!;
+    const m = world.along(deck, deck.length / 3);
+    // Left of the way the deck runs is (dz, -dx); out to the sidewalk's middle, facing that way.
+    const off = deck.width / 2 + (deck.shoulder ?? 0) + (deck.sidewalk ?? 0) / 2;
+    const x = m.x + m.dz * off,
+      z = m.z - m.dx * off;
+    game.placeWalker({ x, z, yaw: Math.atan2(-m.dz, m.dx) });
+  });
+  const start = await across();
+  await driveFor(page, ['w'], 4000);
+  const walked = await across();
+  // Up against the railing (a body's width inside it), on the sidewalk's curb, not fallen into the gorge.
+  expect(walked.d).toBeGreaterThan(start.d + 0.5);
+  expect(walked.d).toBeLessThan(walked.half);
+  expect(walked.y0).toBeGreaterThan(walked.y - 0.5);
+  expect(walked.y0).toBeGreaterThan(180);
 });
 
 test('the map is an island: swim off each coast and the panel names the water', async ({ page, browserName }) => {

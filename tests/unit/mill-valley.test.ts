@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { Kind, apronLift, parseMap, pointInRing, roadLift, type MapJson, type Point } from '../../src/world/map';
 import { Forest, placeTrunk } from '../../src/world/trees';
-import { deckHeight } from '../../src/world/road-mesh';
+import { deckHeight } from '../../src/world/bridges';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { TrafficControl } from '../../src/gameplay/traffic-control';

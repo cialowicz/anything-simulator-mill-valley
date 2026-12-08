@@ -54,7 +54,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 
 ## People
 
-- About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child.
+- About 80 pedestrians walk footways, trails, fire roads, and the sidewalks beside residential and larger streets, 1.2–1.6 m/s. Mill Valley has kids too: one in six is a child. On a bridge they keep to its [sidewalk](03-mill-valley-map.md#bridge-decks), on the deck inside its railing.
 - **Going places.** Most head somewhere: a shop, café, restaurant, park, playground, school, library or the like within 500 m. At each junction they take the way that brings them closest to it, 85% of the time (otherwise any way, so they don't all march in lines). Within 30 m of it they've got there: they stop and look around for 4 s, then head for somewhere else nearby. With nowhere near, they wander, turning at junctions at random.
 - **Turning.** Round a corner onto a new path, someone is drawn easing over to its sidewalk at 2.5 m/s rather than jumping there; at a dead end they turn back on the same side of the street.
 - **Crossing the street.** One time in five, turning onto a street, they cross to its other side at the corner. First they wait at the curb until no car moving faster than 1 m/s is within 18 m, then step briskly across (1.6 m/s sideways). If the street stays busy for 12 s, they give up and stay on their side.

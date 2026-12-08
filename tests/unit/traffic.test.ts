@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
 import { Traffic, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork, type TrafficEvening } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
+import { bridgeRules, deckHalf, fitDecks, sidewalkOffset } from '../../src/world/bridges';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
 import { specs, type CarStyle } from '../../src/gameplay/vehicles';
@@ -1049,6 +1050,43 @@ describe('pedestrians', () => {
       expect(Math.abs(p.side)).toBeGreaterThanOrEqual(7 / 2 + 0.8);
     }
     expect(t.people.some((p) => p.child)).toBe(true);
+  });
+
+  it("cross a bridge on its sidewalk, on the deck at the curb's height (specs/03-mill-valley-map.md#bridge-decks)", () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -300 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Residential, 6.5, { deck: [40, 40] });
+    fitDecks([edge], () => 0);
+    const { game, t } = traffic({ nodes, edges: [edge] }, 0);
+    for (let k = 0; k < 12; k++) t.addPerson(edge, k % 2 === 0, 20 + k * 20);
+    hold(game, [], 5);
+    for (const p of t.people) {
+      expect(Math.abs(Math.abs(p.side) - sidewalkOffset(edge)!)).toBeLessThan(0.05);
+      expect(Math.abs(p.side) + 0.3).toBeLessThan(deckHalf(edge));
+      expect(p.y - p.lift).toBeCloseTo(40 + bridgeRules.curb, 2);
+    }
+  });
+
+  it('keep their dogs inside a bridge railing', () => {
+    const nodes = [
+      { x: 0, z: 0 },
+      { x: 0, z: -300 },
+    ];
+    const edge = buildEdge(0, 0, 1, nodes, Kind.Residential, 6.5, { deck: [40, 40] });
+    fitDecks([edge], () => 0);
+    const { game, t } = traffic({ nodes, edges: [edge] }, 0, 0, 5);
+    const owners = [];
+    for (let k = 0; t.people.length < 40 && k < 400; k++) {
+      const p = t.addPerson(edge, k % 2 === 0, 20 + (k % 12) * 20);
+      if (p.dog) owners.push(p);
+    }
+    expect(owners.length).toBeGreaterThan(3);
+    for (let s = 0; s < 20; s += dt) {
+      game.step(dt, new Set());
+      for (const p of owners) expect(Math.abs(p.dog!.x)).toBeLessThan(deckHalf(edge));
+    }
   });
 
   it('hop out of the way of a vehicle coming at them', () => {
