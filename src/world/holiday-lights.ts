@@ -156,3 +156,71 @@ export function addHolidayLights(into: LitWindows, b: Building, seed: number, gl
     }
   });
 }
+
+const halloweenColors = [0xff7a18, 0xff9422, 0xa840ff];
+const sycamoreCenter = { x: 1150, z: 800 };
+const kayParkCenter = { x: 1532, z: 3180 };
+const depotCenter = { x: 13, z: 64 };
+
+/** Whether a building gets orange/purple Halloween string lights along its eaves in autumn. */
+export function hasHalloweenLights(b: Building, seed: number): boolean {
+  const cx = (b.minX + b.maxX) * 0.5,
+    cz = (b.minZ + b.maxZ) * 0.5;
+  const inHood = Math.hypot(cx - sycamoreCenter.x, cz - sycamoreCenter.z) < 420 || Math.hypot(cx - kayParkCenter.x, cz - kayParkCenter.z) < 420;
+  const downtown = Math.hypot(cx - depotCenter.x, cz - depotCenter.z) < 220;
+  if (!isHouse(b) && !downtown) return false;
+  const rate = inHood ? 0.72 : downtown ? 0.45 : 0.14;
+  return hash(seed, 51, 29) < rate;
+}
+
+/** Adds orange (and purple) Halloween eave string lights to the `'halloween'` switched-lights group. */
+export function addHalloweenLights(into: LitWindows, b: Building, seed: number, glows?: LitWindows) {
+  if (!hasHalloweenLights(b, seed)) return;
+  const r = holidayRules;
+  const withPurple = hash(seed, 52, 29) < 0.4;
+  const level = hash(seed, 53, 29);
+  const ring = b.ring;
+  const orientation = Math.sign(signedArea(ring)) || 1;
+  const y = b.top - 0.14;
+  const pick = (n: number) => (withPurple ? halloweenColors[n % halloweenColors.length] : halloweenColors[n % 2]);
+  into.add(level, (m) => {
+    let n = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        c = ring[(i + 1) % ring.length];
+      const dx = c.x - a.x,
+        dz = c.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.5) continue;
+      const ox = (orientation * dz) / length,
+        oz = (-orientation * dx) / length;
+      const count = Math.max(1, Math.floor(length / r.spacing));
+      for (let k = 0; k < count; k++, n++) {
+        const t = (k + 0.5) / count;
+        const x = a.x + dx * t + ox * r.out,
+          z = a.z + dz * t + oz * r.out;
+        const sag = 0.06 * Math.sin(Math.PI * ((k % 4) + 0.5) / 4);
+        m.box(x, y - sag, z, r.bulb, r.bulb, r.bulb, pick(n));
+      }
+    }
+  });
+  glows?.add(level, (m) => {
+    let n = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        c = ring[(i + 1) % ring.length];
+      const dx = c.x - a.x,
+        dz = c.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.5) continue;
+      const ox = (orientation * dz) / length,
+        oz = (-orientation * dx) / length;
+      const count = Math.max(1, Math.floor(length / r.spacing));
+      for (let k = 0; k < count; k++, n++) {
+        const t = (k + 0.5) / count;
+        const sag = 0.06 * Math.sin(Math.PI * ((k % 4) + 0.5) / 4);
+        bulbGlow(m, a.x + dx * t + ox * r.out * 2, y - sag, a.z + dz * t + oz * r.out * 2, r.glow * 0.9, pick(n), dx / length, dz / length, false);
+      }
+    }
+  });
+}

@@ -776,7 +776,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wanted.objective() ??
     // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
     winter.santaObjective() ??
-    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   hud.objective = goal;

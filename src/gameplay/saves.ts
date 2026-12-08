@@ -17,6 +17,7 @@ export const saveKeys = {
   santa: { key: 'anything-simulator.santa.v1', kind: 'progress', what: "Santa's rescue and the presents delivered" },
   ski: { key: 'anything-simulator.ski.v1', kind: 'progress', what: "Your best runs down Birch's ski runs" },
   mtb: { key: 'anything-simulator.mtb.v1', kind: 'progress', what: "Your best runs down Mt. Tam's downhill mountain bike trails" },
+  halloween: { key: 'anything-simulator.halloween.v1', kind: 'progress', what: 'Your best Halloween trick-or-treat candy haul' },
   plow: { key: 'anything-simulator.plow.v1', kind: 'progress', what: "Your best runs at Hal's snowplow routes" },
   hero: { key: 'anything-simulator:hero', kind: 'yours', what: 'Your character' },
   car: { key: 'anything-simulator.car.v1', kind: 'yours', what: 'Your car and what it carries' },

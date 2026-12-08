@@ -31,7 +31,8 @@ import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
-import { addHolidayLights, hasHolidayLights, litsYard, type YardTree } from '../world/holiday-lights';
+import { addHalloweenLights, addHolidayLights, hasHolidayLights, litsYard, type YardTree } from '../world/holiday-lights';
+import { halloweenRules, isMountainHomeInn } from '../gameplay/halloween';
 import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
@@ -271,7 +272,24 @@ export class WorldRenderer {
     this.season = season;
     setAutumn(this.app.graphicsDevice, nextAutumn);
     if (beforeAutumn !== nextAutumn) {
-      for (const c of this.chunks) if (c.terrain && c.lod > 0) this.setTerrain(c, c.lod);
+      const mhi = halloweenRules.mountainHomeInn;
+      const size = CHUNK_CELLS * this.world.terrain.cell;
+      for (const c of this.chunks) {
+        if (c.terrain && c.lod > 0) this.setTerrain(c, c.lod);
+        // Rebuild the chunk containing Mountain Home Inn so its OSM box swaps cleanly for the open walk-through haunted house.
+        if (Math.abs(c.center.x - mhi.x) <= size && Math.abs(c.center.z - mhi.z) <= size) {
+          if (c.homes) {
+            c.homes.destroy();
+            c.homes = null;
+          }
+          if (c.detail) {
+            c.detail.destroy();
+            c.detail = null;
+            c.far = null;
+            c.furniture = null;
+          }
+        }
+      }
     }
   }
 
@@ -562,7 +580,11 @@ export class WorldRenderer {
     const simple = new MeshData();
     const lit = new LitWindows(),
       spill = new LitWindows();
-    for (const i of c.buildings) addBuilding(simple, w.buildings[i], i, lit, spill);
+    for (const i of c.buildings) {
+      const b = w.buildings[i];
+      if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
+      addBuilding(simple, b, i, lit, spill);
+    }
     // Reefs, kelp and the wreck on the bay floor, under the winter ice.
     for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, propGround(w, p.kind, p.x, p.z), p.z, p.yaw));
     // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
@@ -729,12 +751,16 @@ export class WorldRenderer {
       pools = new LitWindows(),
       spill = new LitWindows(),
       holiday = new LitWindows(),
-      holidayGlow = new LitWindows();
+      holidayGlow = new LitWindows(),
+      halloween = new LitWindows(),
+      halloweenGlow = new LitWindows();
     for (const i of c.buildings) {
       const b = w.buildings[i];
+      if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
       addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front });
       addHolidayLights(holiday, b, i, holidayGlow, hasHolidayLights(b, i) && litsYard(i) ? this.yardTree(b) : null);
+      addHalloweenLights(halloween, b, i, halloweenGlow);
     }
     const entity = new Entity(`Homes ${c.ci},${c.cj}`);
     for (const walls of ['siding', 'stucco'] as const)
@@ -743,9 +769,11 @@ export class WorldRenderer {
     this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
     this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
     this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null);
-    // Holiday lights on houses in winter: drawn only while lit.
+    // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
     this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null);
     this.lights.add(entity, 'Holiday glow', holidayGlow, 'holiday', bulbGlowMaterial(), null);
+    this.lights.add(entity, 'Halloween lights', halloween, 'halloween', glowMaterial(), null);
+    this.lights.add(entity, 'Halloween glow', halloweenGlow, 'halloween', bulbGlowMaterial(), null);
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;

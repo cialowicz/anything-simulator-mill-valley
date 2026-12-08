@@ -16,6 +16,7 @@ import { specs } from './vehicles';
 import { strikeRules } from './strike-force';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
+import { halloweenRules, type NeighborhoodId } from './halloween';
 import type { Season } from '../net/town-clock';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
@@ -110,6 +111,8 @@ interface Sources {
   ski?: { birch: Point; bests: Record<string, number> };
   /** Birch's autumn downhill mountain bike runs (specs/52-autumn.md#downhill-mountain-biking). */
   mtb?: { birch: Point; bests: Record<string, number> };
+  /** Halloween trick-or-treating & haunted house (specs/52-autumn.md#halloween). */
+  halloween?: { best: () => number; startRound?: (hood: NeighborhoodId) => void; visitHaunted?: () => void };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
@@ -133,7 +136,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, plow }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, plow }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -515,6 +518,39 @@ export function activityList({ world, layout, activities, story, objective, plan
       },
       button: go,
       go: () => facing({ x: b.x + 2, z: b.z }, b),
+      ...autumnRow,
+    });
+  }
+
+  // Halloween in autumn: trick-or-treating in Sycamore & Kay Park, and the haunted house at Mountain Home Inn.
+  if (halloween) {
+    for (const id of ['sycamore', 'kayPark'] as NeighborhoodId[]) {
+      const hood = halloweenRules.neighborhoods[id];
+      gearRows.push({
+        id: `halloween-${id}`,
+        name: `Trick-or-treating · ${hood.name}`,
+        status: () => {
+          const b = halloween.best();
+          return b > 0 ? `Best ${b} candy` : 'Knock on lit doors at dusk';
+        },
+        button: go,
+        go: () => {
+          halloween.startRound?.(id);
+          return { x: hood.center.x, z: hood.center.z, yaw: 0 };
+        },
+        ...autumnRow,
+      });
+    }
+    const mhi = halloweenRules.mountainHomeInn;
+    gearRows.push({
+      id: 'haunted-house',
+      name: 'Haunted house · Mountain Home Inn',
+      status: () => 'Walk through after dark',
+      button: go,
+      go: () => {
+        halloween.visitHaunted?.();
+        return { x: mhi.x, z: mhi.z + 12, yaw: 0 };
+      },
       ...autumnRow,
     });
   }

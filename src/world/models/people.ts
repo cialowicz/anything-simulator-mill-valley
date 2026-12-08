@@ -453,7 +453,69 @@ function bodyModel(look: PersonLook): PersonModel {
     for (let i = 0; i < 3; i++) shin.box(0, sole + shoeH + ((bootTop - shoeH) * (i + 0.5)) / 3, -legW * 0.39, legW * 0.36, 0.012 * s, 0.01, shade(shoes, 0.45));
   }
 
-  for (const m of [head, forearm, shin]) m.smooth();
+  // Halloween costumes and candy bags (specs/52-autumn.md#costumes): cheap layered shapes on top of
+  // existing joints so no custom animation is required and triangle overhead stays well under 600 tris.
+  const costume = look.costume && look.costume !== 'none' ? look.costume : null;
+  if (costume === 'ghost') {
+    // White bell-shaped sheet from head down to the shins with two dark eye holes.
+    const sheet = 0xf4f4f8;
+    chest.lump(0, 0.08 * s, 0, 0.25 * s, 0.42 * s, 0.22 * s, { bottom: shade(sheet, -0.08), top: sheet });
+    torso.lump(0, -0.1 * s, 0, 0.28 * s, 0.34 * s, 0.24 * s, { bottom: shade(sheet, -0.14), top: sheet });
+    head.lump(0, 0.12 * s, 0, 0.14 * s, 0.16 * s, 0.14 * s, { bottom: shade(sheet, -0.06), top: sheet });
+    head.box(-0.04 * s, 0.13 * s, -0.135 * s, 0.035 * s, 0.04 * s, 0.02 * s, 0x18181e);
+    head.box(0.04 * s, 0.13 * s, -0.135 * s, 0.035 * s, 0.04 * s, 0.02 * s, 0x18181e);
+  } else if (costume === 'pumpkin') {
+    // Round ribbed orange tunic over torso and green stem cap on head.
+    chest.lump(0, 0.06 * s, 0, 0.27 * s, 0.25 * s, 0.26 * s, { bottom: 0xc25410, top: 0xf27d18 });
+    chest.box(0, 0.08 * s, -0.22 * s, 0.14 * s, 0.05 * s, 0.03 * s, 0x24140a);
+    head.box(0, 0.23 * s, 0, 0.18 * s, 0.04 * s, 0.18 * s, 0x3f6e28);
+    head.box(0, 0.28 * s, 0, 0.045 * s, 0.08 * s, 0.045 * s, 0x2f541c);
+  } else if (costume === 'skeleton') {
+    // Black tunic with white ribcage bands and pale skull mask.
+    chest.box(0, 0.08 * s, 0, 0.3 * s, 0.36 * s, 0.2 * s, 0x18181c);
+    for (let r = 0; r < 3; r++) chest.box(0, (0.01 + r * 0.08) * s, -0.105 * s, 0.2 * s, 0.026 * s, 0.02 * s, 0xf2efe8);
+    chest.box(0, 0.08 * s, -0.105 * s, 0.03 * s, 0.24 * s, 0.02 * s, 0xf2efe8);
+    head.box(0, 0.11 * s, -0.1 * s, 0.13 * s, 0.14 * s, 0.04 * s, 0xf2efe8);
+  } else if (costume === 'witch') {
+    // Dark purple robe tunic and tall pointy cone hat with wide brim.
+    chest.box(0, 0.04 * s, 0, 0.31 * s, 0.42 * s, 0.21 * s, 0x3b204d);
+    head.cone([0, 0.22 * s, 0], [0, 0.56 * s, 0.02 * s], 0.13 * s, 8, 0x1b1622);
+    head.box(0, 0.22 * s, 0, 0.38 * s, 0.025 * s, 0.38 * s, 0x221b2b);
+  } else if (costume === 'cat') {
+    // Black cat tunic, two pointed ear triangles, and a thin tail.
+    chest.box(0, 0.06 * s, 0, 0.3 * s, 0.36 * s, 0.19 * s, 0x1a1a20);
+    head.cone([-0.07 * s, 0.22 * s, 0], [-0.09 * s, 0.33 * s, 0], 0.04 * s, 4, 0x1b1b22);
+    head.cone([0.07 * s, 0.22 * s, 0], [0.09 * s, 0.33 * s, 0], 0.04 * s, 4, 0x1b1b22);
+    torso.box(0, -0.04 * s, 0.22 * s, 0.04 * s, 0.04 * s, 0.34 * s, 0x1a1a20);
+  } else if (costume === 'vampire') {
+    // Dark clothes, pale face, and black cape with red lining.
+    chest.box(0, 0.08 * s, 0, 0.3 * s, 0.36 * s, 0.2 * s, 0x1d1a24);
+    chest.box(0, -0.06 * s, 0.14 * s, 0.38 * s, 0.64 * s, 0.03 * s, 0x141418);
+    chest.box(0, -0.06 * s, 0.12 * s, 0.34 * s, 0.6 * s, 0.02 * s, 0x9e1c24);
+    head.box(0, 0.11 * s, -0.1 * s, 0.13 * s, 0.13 * s, 0.035 * s, 0xeae6e2);
+  } else if (costume === 'superhero') {
+    // Bright hero tunic, mask band, and bright cape.
+    chest.box(0, 0.08 * s, 0, 0.3 * s, 0.36 * s, 0.2 * s, 0x2563c8);
+    chest.box(0, -0.06 * s, 0.14 * s, 0.38 * s, 0.62 * s, 0.03 * s, 0xd82c24);
+    head.box(0, 0.13 * s, -0.105 * s, 0.16 * s, 0.04 * s, 0.03 * s, 0xd82c24);
+  }
+
+  // Candy bag held in the right hand (~24–36 triangles).
+  const candyBag = look.candyBag && look.candyBag !== 'none' ? look.candyBag : null;
+  const rightForearm = new MeshData().append(forearm);
+  if (candyBag === 'bucket') {
+    const by = -armL * 0.45 - 0.1 * s;
+    rightForearm.box(0, by, -0.03 * s, 0.16 * s, 0.15 * s, 0.16 * s, 0xf27a18);
+    rightForearm.box(0, by + 0.09 * s, -0.03 * s, 0.16 * s, 0.02 * s, 0.02 * s, 0x222222);
+  } else if (candyBag === 'pillowcase') {
+    const by = -armL * 0.45 - 0.14 * s;
+    rightForearm.box(0, by, -0.03 * s, 0.18 * s, 0.24 * s, 0.13 * s, 0xf0eee8);
+  } else if (candyBag === 'paper') {
+    const by = -armL * 0.45 - 0.12 * s;
+    rightForearm.box(0, by, -0.03 * s, 0.16 * s, 0.2 * s, 0.11 * s, 0xb88c58);
+  }
+
+  for (const m of [head, forearm, rightForearm, shin]) m.smooth();
   const shoulder = shoulderJ - hipY - waist;
   // Left and right share their pieces (suits add to them once for both).
   const upperArm = new MeshData(),
@@ -465,7 +527,7 @@ function bodyModel(look: PersonLook): PersonModel {
     leftUpperArm: { mesh: upperArm, pivot: [-armX, shoulder, 0], parent: 'chest' },
     rightUpperArm: { mesh: upperArm, pivot: [armX, shoulder, 0], parent: 'chest' },
     leftForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'leftUpperArm' },
-    rightForearm: { mesh: forearm, pivot: [0, -upperArmL, 0], parent: 'rightUpperArm' },
+    rightForearm: { mesh: candyBag ? rightForearm : forearm, pivot: [0, -upperArmL, 0], parent: 'rightUpperArm' },
     leftThigh: { mesh: thigh, pivot: [-hx, hipY, 0], parent: null },
     rightThigh: { mesh: thigh, pivot: [hx, hipY, 0], parent: null },
     leftShin: { mesh: shin, pivot: [0, -thighL, 0], parent: 'leftThigh' },
