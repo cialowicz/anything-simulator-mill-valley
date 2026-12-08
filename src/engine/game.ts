@@ -63,7 +63,8 @@ import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
-import { CloudDrift, cloudRules, cloudShade, cloudShadows, cloudTint } from '../gameplay/cloud-shadows';
+import { CloudDrift, cloudRules, cloudShade, cloudShadows, cloudsShowing, cloudTint } from '../gameplay/cloud-shadows';
+import { cloudCover, deckShare, rainVisibility, starsSeen, stormDarkness } from '../gameplay/sky-cover';
 import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
 import { horseHerd, roadCreatures } from '../gameplay/town-setup';
@@ -250,8 +251,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const setSnow = useSnow(app);
   const roadLook = useRoadSnow(app);
   const cloudDrift = new CloudDrift(world.terrain);
-  /** The cloud shadows' darkness now, for checking it in the browser. */
-  const cloudsNow = { drift: cloudDrift, shade: 0 };
+  /** The cloud shadows' darkness and the sky's cloud cover now, for checking them in the browser. */
+  const cloudsNow = { drift: cloudDrift, shade: 0, cover: 0, showing: 0, deck: 0, dark: 0, visibility: Infinity };
   const sun = new Entity('Sun');
   sun.addComponent('light', {
     type: 'directional',
@@ -326,9 +327,23 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
       skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - falling() * 0.3)) as [number, number, number],
     };
+    // The strongest storms darken the sky and the light (specs/35-graphics.md#cloud-cover); the
+    // island story's storm, below, has its own darkening instead.
+    const storming = Math.min(1, weather.storm / stormRules.gather[2]);
+    const dark = stormDarkness(falling()) * (1 - storming);
+    if (dark > 0) {
+      const dim = (c: [number, number, number], k: number) => c.map((v) => v * (1 - k)) as [number, number, number];
+      sky = {
+        ...sky,
+        horizon: dim(sky.horizon, 0.45 * dark),
+        skyTint: dim(sky.skyTint, 0.45 * dark),
+        ambient: dim(sky.ambient, 0.3 * dark * sky.daylight),
+        sunIntensity: sky.sunIntensity * (1 - 0.5 * dark),
+      };
+    }
     // The island story's storm darkens the sky as it gathers, so the park's lamps stand out.
     // Only by day: a stormy night is dark enough.
-    const gathered = Math.min(1, weather.storm / stormRules.gather[2]) * sky.daylight;
+    const gathered = storming * sky.daylight;
     if (gathered > 0) {
       // Darker and bluer, as under heavy cloud.
       const dim = ([r, g, b]: [number, number, number], k: number): [number, number, number] => [r * (1 - k * 1.15), g * (1 - k), b * (1 - k * 0.8)];
@@ -1075,7 +1090,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     cloudDrift.step(game.paused ? 0 : dt, weather.wind, weather.direction);
     scenery.driftClouds(cloudDrift.x, cloudDrift.z);
     cloudsNow.shade = cloudShade(sky, Math.max(weather.rain, Math.min(1, weather.storm / stormRules.gather[2])));
-    shadeClouds(cloudsNow.shade, cloudShadows(scenery.clouds, cloudDrift, sky.sunDirection, eye, cloudRules.nearest));
+    // How much of the sky is cloud (specs/35-graphics.md#cloud-cover): only the clouds showing throw shadows.
+    const cover = cloudCover(weather.haze, falling());
+    const showing = cloudsShowing(scenery.clouds, cover);
+    Object.assign(cloudsNow, { cover, showing: showing.length, deck: deckShare(cover), dark: stormDarkness(falling()) });
+    shadeClouds(cloudsNow.shade, cloudShadows(showing, cloudDrift, sky.sunDirection, eye, cloudRules.nearest));
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
@@ -1089,8 +1108,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       },
       { fog: played && clock.override === null ? sky.canyonFog : 0, elevation: eye.y },
     );
-    // Storms close the fog in.
-    const clearView = { start: seen.start * (1 - weather.haze * 0.4), end: seen.end * (1 - weather.haze * 0.45) };
+    // Storms close the fog in, and falling rain or snow caps the view on every level, Ultra too.
+    const visibility = rainVisibility(falling(), reach);
+    cloudsNow.visibility = visibility;
+    const hazeEnd = Math.min(seen.end * (1 - weather.haze * 0.45), visibility);
+    const clearView = { start: Math.min(seen.start * (1 - weather.haze * 0.4), hazeEnd * 0.4), end: hazeEnd };
     // The island story's mist is its own distance, whatever the graphics setting or the weather's haze.
     const fog = park && played ? stormMist(park.storm.strength, altitude, clearView) : clearView;
     // Under water it closes in to about 25 m, blue-green.
@@ -1099,7 +1121,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.end = under ? 25 : fog.end;
     // The clouds fade into the haze toward the edge of what's drawn, not within a few kilometers,
     // though never past three times the fog's distance: a storm or the marine layer still hides them.
-    scenery.tintClouds(cloudTint(sky), under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end)));
+    // Grayer as the sky thickens and darker in the strongest storms; the deck behind them darker still.
+    const tint = cloudTint(sky).map((v) => v * (1 - 0.12 * cloudsNow.deck) * (1 - 0.45 * cloudsNow.dark)) as [number, number, number];
+    scenery.tintClouds(tint, under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end)), cover);
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...(park && played ? mistColor(park.storm.strength, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant.
@@ -1110,11 +1134,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * park.storm.glow ** 2 * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
+    // The overcast deck behind the clouds: mostly the haze they fade into far off, with a little
+    // of their own gray undersides, so the gaps read as more cloud.
+    const deckColor = [fogColor.r, fogColor.g, fogColor.b].map((f, i) => f + (tint[i] * [0.77, 0.8, 0.82][i] - f) * (0.3 + 0.2 * sky.daylight)) as [number, number, number];
+    scenery.setSkyDeck(deckColor, under ? 0 : cloudsNow.deck);
     // A band of the fog's color low on the sky fades the horizon, more in haze, rain and snow (specs/35-graphics.md#distance-haze).
     scenery.setSkyHaze(fogColor, under ? 0 : skyHazeStrength(weather.haze, falling()));
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
-    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
+    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()) * starsSeen(cover), fogColor, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
     scenery.setSeason(clock.season);
     hud.setSeason(clock.season);
