@@ -48,11 +48,12 @@ export const baldHillHerd: HerdPlan = {
 };
 
 /**
- * Where its two off-roaders wait (fleet.ts finds level ground near each): on the west shore,
- * across the inlet from Deer Park Landing, and on the flat by the houses at its north-east end.
+ * Where its two off-roaders wait (fleet.ts finds level ground near each): on a shoulder above the
+ * east shore, across the water from Phoenix Landing, and on the flat by the houses at its
+ * north-east end.
  */
-export const baldHillCars: [west: Point, north: Point] = [
-  { x: -3520, z: -6980 },
+export const baldHillCars: [landing: Point, north: Point] = [
+  { x: -2578, z: -6143 },
   { x: -2420, z: -7175 },
 ];
 

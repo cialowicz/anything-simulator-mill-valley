@@ -7,6 +7,7 @@ import { Forest } from '../../src/world/trees';
 import { Dinosaurs, isDinoRef, type Dino } from '../../src/gameplay/dinosaurs';
 import { baldHill, baldHillCars, baldHillDinos, baldHillHerd } from '../../src/gameplay/bald-hill';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { phoenixLanding } from '../../src/gameplay/marinas';
 import { specs } from '../../src/gameplay/vehicles';
 import type { Town, TownPlayer } from '../../src/gameplay/town';
 import { dinoKind, townKinds } from '../../src/net/town-kinds';
@@ -82,8 +83,8 @@ describe("Bald Hill's wild dinosaurs", () => {
     expect(dry(-2840, -6780)).toBe(true);
     expect(world.ground(-2840, -6780, 1e4).y).toBeGreaterThan(150);
     expect(island(-2840, -6780)).toBe(true);
-    // Not joined to the mainland: Deer Park Landing, across the inlet, isn't on it.
-    expect(island(-4680, -7330)).toBe(false);
+    // Not joined to the mainland: Phoenix Landing, across the water, isn't on it.
+    expect(island(phoenixLanding.x, phoenixLanding.z)).toBe(false);
   });
 
   it('are two brachiosaurs, three parasaurolophuses, two triceratops, two stegosaurs, a pack of three raptors and a T. rex, all on the island', () => {
@@ -173,7 +174,7 @@ describe("Bald Hill's wild dinosaurs", () => {
     expect(trike.state).toBe('asleep');
   });
 
-  it('has two off-roaders on the island: on dry, level ground off any road, one on the west shore and one by the north-east end’s houses', () => {
+  it('has two off-roaders on the island: on dry, level ground off any road, one across the water from Phoenix Landing and one by the north-east end’s houses', () => {
     const layout = millValleyLayout(world, new Forest(world));
     const cars = layout.vehicles.filter((v) => v.id.startsWith('bald-hill-'));
     expect(cars).toHaveLength(2);
@@ -191,11 +192,12 @@ describe("Bald Hill's wild dinosaurs", () => {
       ])
         expect(Math.abs(world.ground(v.x + dx, v.z + dz, 1e4).y - y), v.id).toBeLessThan(0.35);
     }
-    const [west, north] = baldHillCars;
-    expect(cars.some((v) => dist(v, west) < 40)).toBe(true);
-    expect(cars.some((v) => dist(v, north) < 40)).toBe(true);
-    // The west shore's faces the water toward Deer Park Landing, its houses' are by the houses.
-    expect(west.x).toBeLessThan(baldHill.x - 400);
+    const [landing, north] = baldHillCars;
+    expect(cars.some((v) => v.id === 'bald-hill-landing' && dist(v, landing) < 40)).toBe(true);
+    expect(cars.some((v) => v.id === 'bald-hill-north' && dist(v, north) < 40)).toBe(true);
+    // One on the shore across the channel from Phoenix Landing, the other by the houses.
+    expect(landing.x).toBeGreaterThan(baldHill.x + 250);
+    expect(dist(landing, phoenixLanding)).toBeLessThan(800);
     expect(world.buildings.some((b) => b.ring.some((p) => dist(p, north) < 120))).toBe(true);
     // Bald Hill is no fast-travel place.
     expect(layout.places.some((p) => dist(p.place, baldHill) < baldHill.radius && island(p.place.x, p.place.z))).toBe(false);

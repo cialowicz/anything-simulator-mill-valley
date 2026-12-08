@@ -2,8 +2,8 @@
 import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
-import { deerParkSeaplane, mooringRules, seaplaneAnchor, seaplaneBase } from './seaplane-base';
-import { anchorages, marinaDock, marinas } from './marinas';
+import { mooringRules, phoenixSeaplane, seaplaneAnchor, seaplaneBase } from './seaplane-base';
+import { anchorages, marinaDock, marinas, phoenixLanding } from './marinas';
 import { baldHillCars, baldHillSummit } from './bald-hill';
 import { layOutParks } from '../world/parks';
 import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
@@ -440,11 +440,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
   if (world.stable) vehicles.push({ id: 'stable-car', model: 'offroad', ...world.stable.parking });
   // Two off-roaders on Bald Hill, among its wild dinosaurs (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs):
-  // on the west shore across from Deer Park Landing and by the houses at the north-east end, facing up the hill.
+  // on the east shore across the water from Phoenix Landing and by the houses at the north-east end, facing up the hill.
   if (world.ground(baldHillSummit.x, baldHillSummit.z, 1e4).y > world.waterLevel + 100)
     baldHillCars.forEach((near, i) => {
       const spot = carSpot(world, { ...near, yaw: 0 }, vehicles, [], plants, 'offroad');
-      if (spot) vehicles.push({ id: `bald-hill-${i ? 'north' : 'west'}`, model: 'offroad', x: spot.x, z: spot.z, yaw: Math.atan2(spot.x - baldHillSummit.x, spot.z - baldHillSummit.z) });
+      if (spot) vehicles.push({ id: `bald-hill-${i ? 'north' : 'landing'}`, model: 'offroad', x: spot.x, z: spot.z, yaw: Math.atan2(spot.x - baldHillSummit.x, spot.z - baldHillSummit.z) });
     });
   // Bikes: downtown by the start, at the trailhead, and outside the motorcycle shop.
   const shop = world.pois.find((poi) => poi.kind === 'motorcycle') ?? p.start;
@@ -464,7 +464,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // The gyrocopter on Richardson Bay's apron, its way across to the runway clear (specs/43-flight-challenges.md#the-gyrocopter).
   if (richardson) vehicles.push({ id: 'gyro', model: 'gyro', ...apronSpot(richardson, apronPlan.gyro) });
   // The seaplane base: a dock out into the bay's channel, the Beaver and Super Cub moored at it.
-  const sea = seaplaneBase(world, seaplaneAnchor, (x, z) => {
+  const roadNear = (x: number, z: number) => {
     for (let r = 0; r <= mooringRules.roadReach; r += 8)
       for (let k = 0; k < Math.max(1, r); k++) {
         const a = (k / Math.max(1, r)) * 2 * Math.PI;
@@ -473,17 +473,18 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
         if (world.roadAt(px, pz)) return { x: px, z: pz };
       }
     return null;
-  });
-  // The second base, at Deer Park Landing on Phoenix Inlet: no road reaches the water there.
-  const deerPark = seaplaneBase(world, deerParkSeaplane);
+  };
+  const sea = seaplaneBase(world, seaplaneAnchor, roadNear);
+  // The second, at Phoenix Landing on Phoenix Inlet, beside its marina (specs/40-watercraft.md#phoenix-landing).
+  const phoenix = seaplaneBase(world, phoenixSeaplane, roadNear);
   // The marinas: a dock at each, its boats moored along it (specs/40-watercraft.md#where-they-are).
   const harbors = marinas.flatMap((m) => {
     const dock = marinaDock(world, m);
     return dock ? [dock] : [];
   });
-  world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock), ...(deerPark ? [deerPark.dock, ...deerPark.fingers] : [])];
+  world.docks = [...(sea ? [sea.dock, ...sea.fingers] : []), ...harbors.map((h) => h.dock), ...(phoenix ? [phoenix.dock, ...phoenix.fingers] : [])];
   if (sea) vehicles.push({ id: 'beaver', model: 'beaver', ...sea.spots.beaver }, { id: 'cub', model: 'cub', ...sea.spots.cub });
-  if (deerPark) vehicles.push({ id: 'deer-park-beaver', model: 'beaver', ...deerPark.spots.beaver }, { id: 'deer-park-cub', model: 'cub', ...deerPark.spots.cub });
+  if (phoenix) vehicles.push({ id: 'phoenix-beaver', model: 'beaver', ...phoenix.spots.beaver }, { id: 'phoenix-cub', model: 'cub', ...phoenix.spots.cub });
   harbors.forEach((h, i) => h.spots.forEach((spot) => vehicles.push({ id: `marina-${i}-${spot.model}`, model: spot.model, x: spot.x, z: spot.z, yaw: spot.yaw })));
   // Sailboats at anchor out in the bay, clear of the docks.
   anchorages(world, world.docks, world.airfield.centerline).forEach((a, i) => vehicles.push({ id: `anchored-${i}`, model: 'sloop', ...a }));
@@ -494,7 +495,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // And another at the top of Mayor's Lookout's launch (specs/43-flight-challenges.md#more-launches).
   const mayors = world.mayorsLaunch;
   if (mayors) vehicles.push({ id: 'mayor-glider', model: 'glider', x: mayors.x, z: mayors.z, yaw: mayors.yaw });
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...harbors.map((h) => h.arrival)];
+  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...(phoenix ? [phoenix.arrival] : []), ...harbors.map((h) => h.arrival)];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
@@ -531,6 +532,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const near = sea.road ? { ...sea.road, yaw: 0 } : sea.arrival;
     const spot = carSpot(world, sea.arrival, vehicles, arrivals, plants) ?? carSpot(world, near, vehicles, arrivals, plants);
     if (spot) vehicles.push({ id: 'seaplane-car', model: 'hatchback', ...spot });
+  }
+  // And one in Phoenix Landing's car park.
+  if (phoenix) {
+    const spot = carSpot(world, { ...phoenixLanding, yaw: 0 }, vehicles, arrivals, plants);
+    if (spot) vehicles.push({ id: 'phoenix-landing-car', model: 'offroad', ...spot });
   }
   // A car waits at the airfield and at the school too, so every start has one. The airfield's
   // waits at the back of the apron, out of the way.
@@ -662,12 +668,13 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
       ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
+      ...(phoenix ? [{ name: 'Phoenix Landing Seaplane Base', place: phoenix.arrival }] : []),
       ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
-    seaplaneBases: [...(sea ? [sea.dock.b] : []), ...(deerPark ? [deerPark.dock.b] : [])],
+    seaplaneBases: [...(sea ? [sea.dock.b] : []), ...(phoenix ? [phoenix.dock.b] : [])],
     ...(racks.length ? { jetpackRacks: racks } : {}),
     marinas: harbors.map((h) => ({ name: h.name, x: h.dock.b.x, z: h.dock.b.z })),
   };

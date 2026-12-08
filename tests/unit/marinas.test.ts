@@ -5,7 +5,10 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { dockGround } from '../../src/world/map';
-import { anchorages, marinaDock, marinaRules, marinas, mooredDepth, type MarinaDock } from '../../src/gameplay/marinas';
+import { anchorages, marinaDock, marinaRules, marinas, mooredDepth, phoenixLanding, type MarinaDock } from '../../src/gameplay/marinas';
+import { groupPlaces } from '../../src/gameplay/travel';
+// @ts-expect-error: a plain JavaScript build script
+import { landingPad } from '../../scripts/made-roads.mjs';
 import { boatIds, specs, type BoatSpec } from '../../src/gameplay/vehicles';
 import { Boat } from '../../src/physics/boat';
 import { Plane } from '../../src/physics/plane';
@@ -117,12 +120,60 @@ describe('the marinas on the map', () => {
     for (const { dock } of found) if (dock) expect(world.docks.some((d) => d.a.x === dock.dock.a.x && d.b.z === dock.dock.b.z)).toBe(true);
   });
 
-  it('builds Deer Park Landing on Phoenix Inlet and a dock below Duxbury Point Light, whose place is the lighthouse', () => {
-    const deer = found.find((f) => f.marina.name === 'Deer Park Landing')!.dock!;
-    expect(deer).toBeTruthy();
-    expect(deer.spots.map((s) => s.model).sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat']);
-    // Under the peninsula, where Bolinas–Fairfax Road meets Sky Oaks Road, about 150 m up.
-    expect(Math.hypot(deer.dock.b.x + 5001, deer.dock.b.z + 7384)).toBeLessThan(800);
+  it('builds Phoenix Landing: the marina and the second seaplane base side by side below Lagunitas Road, and none below the Meadow Club', () => {
+    // The car park the map build levels at the water is where the game looks for it.
+    expect([phoenixLanding.x, phoenixLanding.z]).toEqual([landingPad.x, landingPad.z]);
+    const marina = found.find((f) => f.marina.name === 'Phoenix Landing Marina')!.dock!;
+    expect(marina).toBeTruthy();
+    expect(marina.spots.map((s) => s.model).sort()).toEqual(['jetski', 'runabout', 'sloop', 'speedboat']);
+    const base = layout.seaplaneBases![1];
+    const sea = world.docks.find((d) => d.b.x === base.x && d.b.z === base.z)!;
+    expect(sea).toBeTruthy();
+    const fingers = world.docks.filter((d) => d !== sea && Math.hypot(d.a.x - sea.b.x, d.a.z - sea.b.z) < 0.5);
+    expect(fingers).toHaveLength(2);
+    // Both from the shore by the car park, apart but in sight of each other.
+    for (const dock of [marina.dock, sea]) expect(Math.hypot(dock.a.x - phoenixLanding.x, dock.a.z - phoenixLanding.z)).toBeLessThan(60);
+    const apart = Math.hypot(marina.dock.a.x - sea.a.x, marina.dock.a.z - sea.a.z);
+    expect(apart).toBeGreaterThan(30);
+    expect(apart).toBeLessThan(150);
+    // What's moored at each is clear of what's moored at the other, and of the other's dock.
+    const toDock = (p: { x: number; z: number }, d: { a: { x: number; z: number }; b: { x: number; z: number } }) => {
+      const dx = d.b.x - d.a.x,
+        dz = d.b.z - d.a.z;
+      const t = Math.max(0, Math.min(1, ((p.x - d.a.x) * dx + (p.z - d.a.z) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(p.x - d.a.x - dx * t, p.z - d.a.z - dz * t);
+    };
+    const reachOf = (m: keyof typeof specs) => {
+      const s = specs[m];
+      return s.kind === 'plane' ? s.wingspan / 2 : Math.max((s as BoatSpec).length, (s as BoatSpec).width) / 2;
+    };
+    const planes = ['phoenix-beaver', 'phoenix-cub'].map((id) => layout.vehicles.find((v) => v.id === id)!);
+    for (const plane of planes) {
+      expect(plane, 'moored').toBeTruthy();
+      expect(toDock(plane, marina.dock) - reachOf(plane.model), plane.id).toBeGreaterThan(10);
+      for (const boat of marina.spots) expect(Math.hypot(boat.x - plane.x, boat.z - plane.z) - reachOf(plane.model) - reachOf(boat.model), `${plane.id} by the ${boat.model}`).toBeGreaterThan(10);
+    }
+    for (const boat of marina.spots) for (const d of [sea, ...fingers]) expect(toDock(boat, d) - reachOf(boat.model), boat.model).toBeGreaterThan(10);
+    // A car waits by the car park, which Phoenix Landing Road reaches.
+    const car = layout.vehicles.find((v) => v.id === 'phoenix-landing-car')!;
+    expect(car).toBeTruthy();
+    expect(Math.hypot(car.x - phoenixLanding.x, car.z - phoenixLanding.z)).toBeLessThan(40);
+    const road = world.edges.filter((e) => e.name === 'Phoenix Landing Road').flatMap((e) => e.points);
+    expect(Math.min(...road.map((p) => Math.hypot(p.x - phoenixLanding.x, p.z - phoenixLanding.z)))).toBeLessThan(landingPad.radius);
+    // Two places: the marina under Marinas, on its dock; the seaplane base under Airports, on its own.
+    const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
+    expect(toDock(place('Phoenix Landing Marina'), marina.dock)).toBeLessThan(3);
+    expect(toDock(place('Phoenix Landing Seaplane Base'), sea)).toBeLessThan(3);
+    const groups = groupPlaces(layout.places, layout.marinas!.map((m) => m.name));
+    const inGroup = (g: string) => groups.find((x) => x.group === g)!.places.map((p) => p.name);
+    expect(inGroup('Marinas')).toContain('Phoenix Landing Marina');
+    expect(inGroup('Airports')).toContain('Phoenix Landing Seaplane Base');
+    // Nothing is left under the peninsula, where Deer Park Landing was.
+    expect(world.docks.some((d) => Math.hypot(d.a.x + 4680, d.a.z + 7330) < 800)).toBe(false);
+    expect(layout.places.map((p) => p.name)).not.toContain('Deer Park Landing');
+  });
+
+  it('builds a dock below Duxbury Point Light, whose place is the lighthouse', () => {
     const dux = found.find((f) => f.marina.name === 'Duxbury Point')!.dock!;
     expect(dux).toBeTruthy();
     expect(Math.hypot(dux.dock.b.x - world.lighthouse!.x, dux.dock.b.z - world.lighthouse!.z)).toBeLessThan(500);

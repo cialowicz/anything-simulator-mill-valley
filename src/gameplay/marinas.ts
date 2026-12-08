@@ -24,6 +24,13 @@ export function at(lat: number, lon: number): Point {
   return { x: (lon - origin.lon) * rad * 6378137 * Math.cos(origin.lat * rad), z: -(lat - origin.lat) * rad * 6378137 };
 }
 
+/**
+ * Phoenix Landing's car park on the beach below the west end of Lagunitas Road in Ross
+ * (specs/40-watercraft.md#phoenix-landing), as the map build levels it (scripts/made-roads.mjs
+ * landingPad): its marina's dock and the second seaplane base's run out from the shore beside it.
+ */
+export const phoenixLanding: Point = { x: -1902, z: -6402 };
+
 export const marinas: Marina[] = [
   // With Dee's Sea Pickle, kept back until she's built it (specs/49-the-tide-things.md#dees-boat).
   { name: 'Schoonmaker Point Marina', anchor: at(37.86326, -122.49014), boats: ['runabout', 'seaPickle', 'jetski', 'sloop'] },
@@ -35,10 +42,10 @@ export const marinas: Marina[] = [
   { name: 'Bolinas Lagoon', anchor: at(37.9093, -122.6865), boats: ['runabout', 'jetski'] },
   // Mesozoic Mountain's, on Angel Island (specs/45-mesozoic-mountain.md#the-landing).
   { name: 'Ayala Cove Marina', anchor: at(37.86804, -122.43461), boats: ['speedboat', 'runabout', 'jetski'], place: false },
-  // Made up, on the made-up coast (specs/40-watercraft.md#where-they-are): at the head of Phoenix
-  // Inlet under the Meadow Club's peninsula, with the second seaplane base, and below Duxbury
-  // Point Light, which is that dock's fast-travel place.
-  { name: 'Deer Park Landing', anchor: { x: -4680, z: -7330 }, boats: ['sloop', 'speedboat', 'runabout', 'jetski'] },
+  // Made up, on the made-up coast (specs/40-watercraft.md#where-they-are): at Phoenix Landing,
+  // west of the car park, beside the second seaplane base, and below Duxbury Point Light, which
+  // is that dock's fast-travel place.
+  { name: 'Phoenix Landing Marina', anchor: { x: -1925, z: -6428 }, boats: ['sloop', 'speedboat', 'runabout', 'jetski'] },
   { name: 'Duxbury Point', anchor: { x: -16880, z: -2290 }, boats: ['runabout', 'jetski'], place: false },
 ];
 

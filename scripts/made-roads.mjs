@@ -211,19 +211,23 @@ function even(pts, step) {
  * (`grade` is where it costs double; past `steep` far more) and a meter over water (lower than
  * 0.5 m) costs `water` meters, so it bridges only where the water is narrow. Then smoothed, so it
  * bends no tighter than about 30 m round, as points at most 10 m apart, from exactly `from` to
- * exactly `to`.
+ * exactly `to`. Given a `line` of its own instead (points from `from` to `to`, drawn to bend no
+ * tighter than 20 m round), it follows that, only eased at its corners.
  */
-export function routeRoad(grid, from, to, { via = [], step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
+export function routeRoad(grid, from, to, { via = [], line = null, step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
   const bounds = { x0: grid.minX, z0: grid.minZ, x1: grid.minX + (grid.cols - 1) * grid.cell, z1: grid.minZ + (grid.rows - 1) * grid.cell };
   const stops = [from, ...via, to];
   let path = [];
-  for (let i = 1; i < stops.length; i++) {
-    const leg = cheapest(grid, stops[i - 1], stops[i], { step, margin, grade, steep, water, bounds });
-    path = path.concat(i > 1 ? leg.slice(1) : leg);
-  }
-  // Round off the lattice's corners: smooth points 5 m apart, the ends held.
-  let pts = even(untangle(path), 5);
-  for (let pass = 0; pass < 80; pass++) {
+  if (line) path = [from, ...line, to];
+  else
+    for (let i = 1; i < stops.length; i++) {
+      const leg = cheapest(grid, stops[i - 1], stops[i], { step, margin, grade, steep, water, bounds });
+      path = path.concat(i > 1 ? leg.slice(1) : leg);
+    }
+  // Round off the corners: smooth points 5 m apart, the ends held. A line of its own was drawn
+  // to bend as it should (a hairpin the lattice would cut short), so it's only eased.
+  let pts = even(line ? path : untangle(path), 5);
+  for (let pass = 0; pass < (line ? 8 : 80); pass++) {
     const next = pts.map((p) => ({ ...p }));
     for (let i = 1; i < pts.length - 1; i++) {
       next[i].x = (pts[i - 1].x + 2 * pts[i].x + pts[i + 1].x) / 4;
@@ -324,8 +328,9 @@ export function profileRoad(pts, heightAt, { grade = 0.1, start, end, wet = () =
 /**
  * The made-up roads the drowned coast needs (see specs/03-mill-valley-map.md#made-up-roads), each
  * from a node of one street to a node of another (`{ street, near }`: the end of `street` nearest
- * `near`) or to the lighthouse's pad. `hug`: points it keeps to, `inland` m in from the shore
- * across a line along the coast (`along`), every `every` m. `via`: points it keeps to as well.
+ * `near`) or to a pad of `madePads` (`{ pad }`, by its name). `hug`: points it keeps to, `inland`
+ * m in from the shore across a line along the coast (`along`), every `every` m. `via`: points it
+ * keeps to as well. `line`: a line of its own to follow instead of the lattice's route.
  * `seawall`: a low wall along its seaward side ('left' of the way it runs). Where a road would
  * stand on more than `bridgeOver` m of fill, it's a bridge instead.
  */
@@ -345,7 +350,7 @@ export const madeRoads = [
     kind: 4,
     width: 6,
     from: { street: 'Mesa Road', near: [-16281, -2551] },
-    to: { pad: 'lighthouse' },
+    to: { pad: 'Duxbury Point Light' },
   },
   {
     name: 'Phoenix Ridge Road',
@@ -355,6 +360,26 @@ export const madeRoads = [
     // Phoenix Inlet's western arm, down to Phoenix Road in Ross.
     from: { street: 'Sky Oaks Road', near: [-4335, -4844] },
     to: { street: 'Phoenix Road', near: [-1911, -4359] },
+  },
+  {
+    name: 'Phoenix Landing Road',
+    kind: 4,
+    width: 6,
+    // From Lagunitas Road's west end in Ross to Phoenix Landing's car park on the beach below
+    // (specs/40-watercraft.md#phoenix-landing): north across the flat through the gap between the
+    // houses, then west-north-west down the face of the low cliff, about 18 m down in all. The
+    // lattice would go round by the beach, so it's drawn.
+    from: { street: 'Lagunitas Road', near: [-1819, -6155] },
+    to: { pad: 'Phoenix Landing' },
+    line: [
+      [-1802, -6180],
+      [-1792, -6220],
+      [-1788, -6265],
+      [-1790, -6305],
+      [-1803, -6340],
+      [-1830, -6365],
+      [-1862, -6382],
+    ],
   },
   {
     name: 'Shore Drive',
@@ -371,6 +396,16 @@ export const madeRoads = [
 
 /** The lighthouse's level pad on the bluff above Duxbury Point: center, radius and blend, m. */
 export const lighthousePad = { name: 'Duxbury Point Light', x: -16625, z: -2440, radius: 24, blend: 15 };
+
+/**
+ * Phoenix Landing's car park (specs/40-watercraft.md#phoenix-landing): a level pad on the beach
+ * at the north-west corner of Ross's flat, `y` m up, cut into the cliff's foot behind it.
+ * src/gameplay/marinas.ts has its place.
+ */
+export const landingPad = { name: 'Phoenix Landing', x: -1902, z: -6402, radius: 14, blend: 12, y: 3 };
+
+/** The level pads made roads may end on: at the mean height of the ground under them, or `y`. */
+export const madePads = [lighthousePad, landingPad];
 
 /** Made roads' grading: steepest grade, fill past which a road is a bridge, and its side slopes, m. */
 export const madeRules = { grade: 0.1, bridgeOver: 9, blend: 20, seawall: 0.9 };

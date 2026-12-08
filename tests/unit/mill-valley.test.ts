@@ -11,6 +11,8 @@ import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { lighthouseClear, lighthouseLayout } from '../../src/world/lighthouse';
 import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
+// @ts-expect-error: a plain JavaScript build script
+import { landingPad } from '../../scripts/made-roads.mjs';
 import { Simulation } from '../../src/gameplay/simulation';
 import { carChoices } from '../../src/gameplay/your-car';
 import { streetlightSpots } from '../../src/world/street';
@@ -733,6 +735,7 @@ describe('the real Mill Valley map', () => {
       ['Lighthouse Road', 0.25, ['Mesa Road']],
       ['Phoenix Ridge Road', 3, ['Sky Oaks Road', 'Phoenix Road']],
       ['Shore Drive', 0.7, ['Lagunitas Road', 'Sir Francis Drake Boulevard']],
+      ['Phoenix Landing Road', 0.2, ['Lagunitas Road']],
     ] as const) {
       const road = world.edges.filter((e) => e.name === name);
       expect(road.reduce((sum, e) => sum + e.length, 0), name).toBeGreaterThan(km * 1000);
@@ -804,6 +807,10 @@ describe('the real Mill Valley map', () => {
       for (const r of [0, 10, 20]) expect(t.heightAt(pad.x + Math.cos(a) * r, pad.z + Math.sin(a) * r)).toBeCloseTo(pad.y, 0);
     const road = world.edges.filter((e) => e.name === 'Lighthouse Road').flatMap((e) => e.points);
     expect(Math.min(...road.map((p) => Math.hypot(p.x - pad.x, p.z - pad.z)))).toBeLessThan(pad.radius);
+    // Phoenix Landing's car park: level at the water, with its road ending on it.
+    for (let a = 0; a < 12; a++) for (const r of [0, 6, 12]) expect(t.heightAt(landingPad.x + Math.cos(a) * r, landingPad.z + Math.sin(a) * r), `car park ${a} ${r}`).toBeCloseTo(landingPad.y, 0);
+    const lane = world.edges.filter((e) => e.name === 'Phoenix Landing Road').flatMap((e) => e.points);
+    expect(Math.min(...lane.map((p) => Math.hypot(p.x - landingPad.x, p.z - landingPad.z)))).toBeLessThan(landingPad.radius);
   });
 
   it('wraps the cut highways round into other roads', () => {

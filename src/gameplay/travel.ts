@@ -39,7 +39,7 @@ const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
     'Duxbury Point Light',
     'Mesozoic Mountain Landing',
   ],
-  Airports: ['Richardson Bay Airfield', 'Seaplane base'],
+  Airports: ['Richardson Bay Airfield', 'Seaplane base', 'Phoenix Landing Seaplane Base'],
   'Police & Military': ['Mill Valley Police Station', 'Bolinas Mesa Air Base', 'Fort Baker'],
 };
 
