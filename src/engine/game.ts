@@ -1070,10 +1070,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
     // No marine layer through the island story's night and dawn, but its storm brings a mist.
-    const seen = fogDistance(played && clock.override === null ? sky.fog : 0, altitude, {
-      start: 700 + reach * 2200,
-      end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
-    });
+    const seen = fogDistance(
+      played && clock.override === null ? sky.fog : 0,
+      altitude,
+      {
+        start: 700 + reach * 2200,
+        end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
+      },
+      { fog: played && clock.override === null ? sky.canyonFog : 0, elevation: eye.y },
+    );
     // Storms close the fog in.
     const clearView = { start: seen.start * (1 - weather.haze * 0.4), end: seen.end * (1 - weather.haze * 0.45) };
     // The island story's mist is its own distance, whatever the graphics setting or the weather's haze.

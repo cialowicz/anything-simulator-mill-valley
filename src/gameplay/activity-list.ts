@@ -16,6 +16,7 @@ import { specs } from './vehicles';
 import { strikeRules } from './strike-force';
 import { gearRacks } from './winter-gear';
 import { deliveryRounds, roundUnlocked, type SantaQuest } from './santa';
+import type { Season } from '../net/town-clock';
 
 export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
@@ -75,8 +76,8 @@ export interface ActivityRow {
   go(from: Point): Place | null;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
-  /** Winter's, marked with a snowflake (specs/46-activities-tab.md). */
-  winter?: true;
+  /** Seasonal row: shown only in its season, with a snowflake (winter) or inline leaf icon (autumn). */
+  season?: Season;
   /** Whether to list it now; listed always when absent. */
   shown?(): boolean;
 }
@@ -417,8 +418,8 @@ export function activityList({ world, layout, activities, story, objective, plan
   }
 
   // Winter's racks (specs/48-seasons.md): skating on the bay and snowshoeing on the mountain.
-  // None of winter's things is there in summer, so their rows are listed only in winter.
-  const winterRow = { winter: true, shown: () => activities.season === 'winter' } as const;
+  // None of winter's things is there outside winter, so their rows are listed only in winter.
+  const winterRow = { season: 'winter' as const, shown: () => activities.season === 'winter' };
   const gearRows: ActivityRow[] = gearRacks(world)
     .filter((r) => r.kind !== 'skis')
     .map((r) => {

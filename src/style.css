@@ -630,9 +630,18 @@ body.touch-play .wind-dial {
 #panel-activities button[hidden] {
   display: none;
 }
-/* Winter's rows (specs/46-activities-tab.md). */
+/* Seasonal rows (specs/46-activities-tab.md, specs/52-autumn.md). */
 #panel-activities .winter-mark {
   color: #bfe3ff;
+}
+#panel-activities .autumn-mark {
+  color: #f4a45a;
+}
+.leaf-icon {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  vertical-align: -0.1em;
 }
 /* Where you start and how to play are for starting; the places to jump to are for the pause menu. */
 #menu.paused #start-row,
@@ -1270,7 +1279,7 @@ body.map-open #menu {
   gap: 0.9rem 1.2rem;
 }
 .launch-options {
-  flex: 1 1 220px;
+  flex: 1 1 280px;
   display: grid;
   /* Never narrower than the toggles: without the room they'd be cut off, so the choices drop
      under Play instead. The lists (width: 100%) give way and ask for none of it. */
@@ -1304,7 +1313,7 @@ body.map-open #menu {
 .launch-note:empty {
   display: none;
 }
-/* Summer or winter: two halves of one switch. */
+/* Summer, autumn or winter: three parts of one switch. */
 .season-toggle {
   display: inline-flex;
   justify-self: start;
@@ -1313,7 +1322,7 @@ body.map-open #menu {
   background: #f3ead233;
 }
 .season-toggle label {
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem 0.65rem;
   color: #f3ead2;
   cursor: pointer;
   white-space: nowrap;

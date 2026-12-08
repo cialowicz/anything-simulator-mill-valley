@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Weather, snowRules, weatherKinds, weatherLabels, winterKinds, type WeatherSetting } from '../../src/gameplay/weather';
+import { Weather, autumnKinds, snowRules, weatherKinds, weatherLabels, winterKinds, type WeatherSetting } from '../../src/gameplay/weather';
 
 describe('weather', () => {
   it('follows the same schedule for the same seed, changing every 2–5 hours', () => {
@@ -223,8 +223,67 @@ describe("the town's snow", () => {
     expect(fresh.snowDepth(150)).toBeCloseTo(w.snowDepth(150), 6);
   });
 
-  it('is none in summer', () => {
+  it('is none in summer and autumn', () => {
     const w = new Weather(31);
     expect(w.snowDepth(30)).toBe(0);
+    w.season = 'autumn';
+    expect(w.snowDepth(30)).toBe(0);
+  });
+});
+
+describe('autumn weather (specs/52-autumn.md)', () => {
+  it('adds showers with rain 0.35 and keeps summer and winter unchanged', () => {
+    expect(Object.keys(autumnKinds)).toEqual(['clear', 'breezy', 'windy', 'showers', 'stormy']);
+    expect(autumnKinds.showers).toMatchObject({ wind: 5, rain: 0.35, haze: 0.4, falls: 'rain' });
+    for (const k of Object.values(autumnKinds)) {
+      expect(k.snow).toBe(0);
+      expect(k.hail).toBe(0);
+    }
+    expect(weatherLabels('autumn')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy' });
+  });
+
+  it('matches its listed odds within 0.02 over many seeded days (repeats = true)', () => {
+    const w = new Weather(31);
+    w.season = 'autumn';
+    const time: Record<string, number> = { clear: 0, breezy: 0, windy: 0, showers: 0, stormy: 0 };
+    const step = 0.25;
+    const total = 48_000;
+    for (let hour = 0; hour < total; hour += step) {
+      w.update(hour);
+      time[w.kind] += step;
+    }
+    expect(Math.abs(time.clear / total - 0.3)).toBeLessThan(0.02);
+    expect(Math.abs(time.breezy / total - 0.25)).toBeLessThan(0.02);
+    expect(Math.abs(time.windy / total - 0.2)).toBeLessThan(0.02);
+    expect(Math.abs(time.showers / total - 0.2)).toBeLessThan(0.02);
+    expect(Math.abs(time.stormy / total - 0.05)).toBeLessThan(0.02);
+  });
+
+  it('pins Showers when Weather is set to windy in autumn, and fires Diablo gusts on Windy and Stormy days', () => {
+    const w = new Weather(11);
+    w.season = 'autumn';
+    w.setting = 'windy';
+    w.update(5);
+    expect(w.kind).toBe('showers');
+    expect(w.rain).toBeCloseTo(0.35, 6);
+    expect(w.falls).toBe('rain');
+    expect(w.diabloGust).toBe(0);
+
+    // Stormy autumn days fire periodic Diablo gusts; summer stormy days do not.
+    w.setting = 'stormy';
+    let peakAutumn = 0;
+    for (let h = 0; h < 2; h += 0.005) {
+      w.update(h);
+      peakAutumn = Math.max(peakAutumn, w.diabloGust);
+    }
+    expect(peakAutumn).toBeGreaterThan(0.4);
+
+    w.season = 'summer';
+    let peakSummer = 0;
+    for (let h = 0; h < 2; h += 0.005) {
+      w.update(h);
+      peakSummer = Math.max(peakSummer, w.diabloGust);
+    }
+    expect(peakSummer).toBe(0);
   });
 });

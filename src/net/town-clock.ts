@@ -7,19 +7,20 @@ export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
 export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy';
 export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
 export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy'];
-/** What the Weather setting's choices are called in a season: winter's are Sunny, Snowy and Stormy (hail), with the same values. */
+/** What the Weather setting's choices are called in a season: winter's are Sunny, Snowy and Stormy (hail), autumn's has Showers, with the same values. */
 export function weatherLabels(season: Season): Record<WeatherSetting, string> {
-  return season === 'winter'
-    ? { changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy' }
-    : { changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy' };
+  if (season === 'winter') return { changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy' };
+  if (season === 'autumn') return { changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy' };
+  return { changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy' };
 }
-/** Summer is today's game; winter is specs/48-seasons.md. */
-export type Season = 'summer' | 'winter';
-export const seasons: Season[] = ['summer', 'winter'];
+/** Summer is today's game; autumn is specs/52-autumn.md; winter is specs/48-seasons.md. */
+export type Season = 'summer' | 'autumn' | 'winter';
+export const seasons: Season[] = ['summer', 'autumn', 'winter'];
 
-/** When the sun rises and sets in each season, in hours (specs/48-seasons.md#the-winter-day). */
+/** When the sun rises and sets in each season, in hours (specs/48-seasons.md, specs/52-autumn.md). */
 export const seasonDays: Record<Season, { sunrise: number; sunset: number }> = {
   summer: { sunrise: 6, sunset: 20 },
+  autumn: { sunrise: 7 + 28 / 60, sunset: 18 + 17 / 60 },
   winter: { sunrise: 7 + 20 / 60, sunset: 16 + 55 / 60 },
 };
 

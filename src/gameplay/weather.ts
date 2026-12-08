@@ -6,11 +6,12 @@
 import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
 import { stormRules } from './storm';
 import { plowStormRules } from './plow-runs';
-import { sailingWind } from './sailing-wind';
+import { gustAt, sailingWind, squallAt } from './sailing-wind';
 
 export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy';
+export type AutumnKind = 'clear' | 'breezy' | 'windy' | 'showers' | 'stormy';
 export type WinterKind = 'sunny' | 'snowy' | 'stormy';
-export type WeatherKind = SummerKind | WinterKind;
+export type WeatherKind = SummerKind | AutumnKind | WinterKind;
 export type { WeatherSetting };
 /** What falls from the sky. */
 export type Falls = 'none' | 'rain' | 'snow' | 'hail';
@@ -39,8 +40,18 @@ export const winterKinds: Record<WinterKind, KindRules> = {
   stormy: { wind: 16, rain: 0, snow: 0, hail: 1, haze: 0.8, falls: 'hail' },
 };
 
+/** Autumn's kinds: summer's four plus showers (specs/52-autumn.md#autumn-weather). */
+export const autumnKinds: Record<AutumnKind, KindRules> = {
+  clear: { wind: 2, rain: 0, snow: 0, hail: 0, haze: 0, falls: 'none' },
+  breezy: { wind: 6, rain: 0, snow: 0, hail: 0, haze: 0, falls: 'none' },
+  windy: { wind: 11, rain: 0, snow: 0, hail: 0, haze: 0.25, falls: 'none' },
+  showers: { wind: 5, rain: 0.35, snow: 0, hail: 0, haze: 0.4, falls: 'rain' },
+  stormy: { wind: 16, rain: 1, snow: 0, hail: 0, haze: 1, falls: 'rain' },
+};
+
 const summerRules = (k: SummerKind): KindRules => ({ ...weatherKinds[k], snow: 0, hail: 0, falls: weatherKinds[k].rain > 0 ? 'rain' : 'none' });
-const kindRules = (k: WeatherKind, season: Season): KindRules => (season === 'winter' ? winterKinds[k as WinterKind] : summerRules(k as SummerKind));
+const kindRules = (k: WeatherKind, season: Season): KindRules =>
+  season === 'winter' ? winterKinds[k as WinterKind] : season === 'autumn' ? autumnKinds[k as AutumnKind] : summerRules(k as SummerKind);
 
 const summerOdds: [SummerKind, number][] = [
   ['clear', 0.35],
@@ -48,13 +59,21 @@ const summerOdds: [SummerKind, number][] = [
   ['windy', 0.2],
   ['stormy', 0.15],
 ];
+const autumnOdds: [AutumnKind, number][] = [
+  ['clear', 0.3],
+  ['breezy', 0.25],
+  ['windy', 0.2],
+  ['showers', 0.2],
+  ['stormy', 0.05],
+];
 const winterOdds: [WinterKind, number][] = [
   ['sunny', 0.45],
   ['snowy', 0.35],
   ['stormy', 0.2],
 ];
-/** The Weather setting's pinned choices as winter's kinds. */
+/** The Weather setting's pinned choices as winter's and autumn's kinds. */
 const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', windy: 'snowy', stormy: 'stormy' };
+const autumnPinned: Record<Exclude<WeatherSetting, 'changing'>, AutumnKind> = { clear: 'clear', windy: 'showers', stormy: 'stormy' };
 
 export { weatherLabels };
 
@@ -163,6 +182,8 @@ export class Weather {
   /** How far in a squall is over the sailor, 0–1, and whether a gust is blowing. */
   squall = 0;
   gusting = false;
+  /** Diablo wind gust intensity, 0–1 (autumn Windy and Stormy days only; specs/52-autumn.md). */
+  diabloGust = 0;
   /** The wind a sailor feels, gusts and shifts and all, m/s along x and z, and whether a gust or squall is blowing. */
   private feltWind = { x: 2, z: 0, gusting: false, squall: 0 };
   private schedules: Record<Season, Schedule>;
@@ -172,6 +193,8 @@ export class Weather {
   constructor(seed: number) {
     this.schedules = {
       summer: new Schedule(seed, summerOdds, false),
+      // Its own seed and repeats = true, so summer's and winter's schedules draw exactly as before.
+      autumn: new Schedule((seed ^ 0xfa11) * 6271, autumnOdds, true),
       // Its own seed, so summer's schedule draws exactly as it always has.
       winter: new Schedule((seed ^ 0x5eed) * 7919, winterOdds, true),
     };
@@ -231,11 +254,21 @@ export class Weather {
     }
     // Sailing: a breeze and squalls build the waves; gusts and shifts are only felt. A game hour
     // is a real minute, so the clock in seconds is its hours times 60.
-    const felt = sailingWind({ wind: this.wind, direction: this.direction }, hours * 60, this.sailing);
+    const sec = hours * 60;
+    const felt = sailingWind({ wind: this.wind, direction: this.direction }, sec, this.sailing);
     this.wind = felt.steady;
     this.squall = felt.squall;
-    this.gusting = felt.gusting;
-    this.feltWind = { x: Math.cos(felt.direction) * felt.wind, z: Math.sin(felt.direction) * felt.wind, gusting: felt.gusting, squall: felt.squall };
+    // Diablo wind gusts on Windy and Stormy autumn days (specs/52-autumn.md#autumn-weather).
+    const diabloBase = this.season === 'autumn' && (this.kind === 'windy' || this.kind === 'stormy') ? Math.max(0, Math.min(1, (this.wind - 8) / 4)) : 0;
+    if (diabloBase > 0) {
+      const pulse = Math.max(0, gustAt(sec) - 0.15) / 0.85;
+      this.diabloGust = diabloBase * Math.min(1, pulse * 0.85 + squallAt(sec) * 0.5);
+    } else {
+      this.diabloGust = 0;
+    }
+    const feltSpeed = this.diabloGust > 0 ? Math.min(22, felt.wind * (1 + 0.35 * this.diabloGust)) : felt.wind;
+    this.gusting = felt.gusting || this.diabloGust > 0.35;
+    this.feltWind = { x: Math.cos(felt.direction) * feltSpeed, z: Math.sin(felt.direction) * feltSpeed, gusting: this.gusting, squall: felt.squall };
   }
 
   /** The wind as it blows over a sailor (or anything else), m/s along x and z: the weather's, livelier while sailing; and whether a gust or squall blows. */
@@ -247,7 +280,7 @@ export class Weather {
   private blendAt(hours: number): Blend {
     const season = this.season;
     if (this.setting !== 'changing') {
-      const kind = season === 'winter' ? winterPinned[this.setting] : this.setting;
+      const kind = season === 'winter' ? winterPinned[this.setting] : season === 'autumn' ? autumnPinned[this.setting] : this.setting;
       return { kind, ...kindRules(kind, season) };
     }
     const { i, now, before } = this.schedules[season].at(hours);

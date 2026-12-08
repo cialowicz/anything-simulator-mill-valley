@@ -5,7 +5,7 @@ import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose, type RidePose } from './presence.ts';
 import { TownOutbox, fitPose, type NetCast, type NetFx, type NetRocket } from './outbox.ts';
 import type { ClientMessage, PlowStroke, ServerMessage } from './protocol.ts';
-import { skyNow, type LocalSky, type SkyState } from './town-clock.ts';
+import { seasons, skyNow, type LocalSky, type Season, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
 import { staleBuild } from './build.ts';
 import type { StateValue } from './shared-state.ts';
@@ -307,8 +307,11 @@ export class LobbyClient {
       case 'sky': {
         this.clock.observe(m.sky.at, this.local());
         this.heard = Math.max(this.heard, m.sky.at);
-        const changed = this.sky?.time !== m.sky.time || this.sky?.weather !== m.sky.weather || this.sky?.season !== m.sky.season;
-        this.sky = m.sky;
+        // A season this device doesn't know (from a newer host) reads as summer (specs/52-autumn.md).
+        const season: Season = seasons.includes(m.sky.season) ? m.sky.season : 'summer';
+        const sky: SkyState = season === m.sky.season ? m.sky : { ...m.sky, season };
+        const changed = this.sky?.time !== sky.time || this.sky?.weather !== sky.weather || this.sky?.season !== sky.season;
+        this.sky = sky;
         // Updates come every 10 s; only a change of setting needs redrawing.
         if (!changed) return;
         break;

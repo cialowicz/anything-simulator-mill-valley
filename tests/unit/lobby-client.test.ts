@@ -39,3 +39,15 @@ describe('hits on other players in a match', () => {
     expect(sent.filter((m) => m.t === 'hit')).toHaveLength(0);
   });
 });
+
+describe('sky season sanitization (specs/52-autumn.md)', () => {
+  it('accepts autumn and falls back to summer for an unknown season from a newer host', () => {
+    const { c } = recording();
+    const recv = (sky: Record<string, unknown>) =>
+      (c as unknown as { receive(m: unknown): void }).receive({ t: 'sky', sky });
+    recv({ at: 10, time: 'cycle', weather: 'changing', season: 'autumn', hour: 15, hours: 1 });
+    expect(c.sky?.season).toBe('autumn');
+    recv({ at: 20, time: 'cycle', weather: 'changing', season: 'spring', hour: 15, hours: 2 });
+    expect(c.sky?.season).toBe('summer');
+  });
+});

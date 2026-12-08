@@ -15,5 +15,5 @@ export function personModelFor(key: string, look: PersonLook): PersonModel {
 
 /** A townsperson's look name: the same for a cyclist and a walker, and apart by season. */
 export function townsfolkKey(season: Season, kind: 'adult' | 'kid' | 'officer', index: number) {
-  return `${season === 'winter' ? 'winter-' : ''}${kind}-${index}`;
+  return `${season === 'summer' ? '' : `${season}-`}${kind}-${index}`;
 }

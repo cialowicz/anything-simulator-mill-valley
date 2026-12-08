@@ -28,12 +28,19 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
     for (const row of section.rows) {
       const item = add(list, 'li');
       const name = add(item, 'span', row.name, 'name');
-      if (row.winter) {
+      if (row.season === 'winter') {
         const flake = document.createElement('span');
         flake.className = 'winter-mark';
         flake.textContent = '❄ ';
         flake.setAttribute('aria-hidden', 'true');
         name.prepend(flake);
+      } else if (row.season === 'autumn') {
+        const mark = document.createElement('span');
+        mark.className = 'autumn-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML =
+          '<svg class="leaf-icon" viewBox="0 0 16 16" width="13" height="13" focusable="false"><path fill="currentColor" d="M13.8 2.2C9.2 2.1 5.1 4.1 3.7 8.1c-.4 1.1-.4 2.2-.1 3.1L2 12.8l1.2 1.2 1.6-1.6c.9.3 2 .3 3.1-.1 4-1.4 6-5.5 5.9-10.1zM5.6 10.4c.7-1.7 2.5-3.8 5.2-5.2-1.8 1.9-3.3 3.7-4.2 5.4-.3.1-.7 0-1-.2z"/></svg> ';
+        name.prepend(mark);
       }
       items.push({ row, item });
       const status = add(item, 'span', '', 'status');
