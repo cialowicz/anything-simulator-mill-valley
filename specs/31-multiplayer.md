@@ -124,9 +124,9 @@ Several players can ride in one vehicle. Whoever gets in first drives it, and th
 | --- | --- | --- | --- |
 | Minivan | 7 | Fiat 126p, compact, coupe | 4 |
 | RS Wagon, SUV, hatchback, sedan, wagon, police cruiser, off-roader | 5 | Trail pickup (one bench) | 3 |
-| C-130 Hercules (2 in the cockpit, 10 in the hold) | 12 | Sports car, A-37 (side by side) | 2 |
+| C-130 Hercules (2 in the cockpit, 10 in the hold) | 12 | Sports car (side by side) | 2 |
 | Cessna 172 | 4 | Scooter, sport bike, cruiser (a pillion seat) | 2 |
-| de Havilland Beaver | 6 | Piper Super Cub (one behind the other) | 2 |
+| de Havilland Beaver | 6 | Piper Super Cub, TS-11 Iskra (one behind the other) | 2 |
 | | | Bicycles, dirt bike | 1 |
 
 Every vehicle's count is `seats` in `src/gameplay/vehicles.ts`. The driver's seat is seat 0. The front passenger seat is seat 1, then the back rows from left to right.

@@ -153,7 +153,8 @@ describe('steering on the ground', () => {
     ['plane', 290],
     ['gyro', 280],
     ['sleigh', 230],
-    ['jet', 250],
+    // The Iskra's nose wheel stands 4.2 m ahead of its mains (the A-37B's 2.4 m, 250°).
+    ['jet', 215],
     ['f16', 140],
     ['spooky', 50],
     ['spooky', 50],
@@ -206,7 +207,8 @@ describe('steering on the ground', () => {
   // on firm ground. From a stop, on a little power with A or D held, a quarter turn on grass.
   it.each([
     ['plane', 0.3, 6],
-    ['jet', 0.25, 4.4],
+    // On its long wheelbase (the A-37B's took 4.4 s).
+    ['jet', 0.25, 5.4],
     ['f16', 0.15, 5.5],
   ] as const)('%s turns a quarter round from a stop on grass as briskly as before the castor', (key, throttle, seconds) => {
     const world = flatWorld({ surface: 'grass' });
@@ -434,7 +436,7 @@ describe('flying by hand', () => {
 
   it.each([
     ['Cessna', specs.plane, 55, 3.8],
-    ['A-37B', specs.jet, 150, 6],
+    ['Iskra', specs.jet, 150, 6],
     ['F-16', specs.f16, 200, 9],
     ['C-130', specs.spooky, 130, 3],
     ['Beaver', specs.beaver, 60, 3.8],
@@ -1166,7 +1168,7 @@ describe('the F-16', () => {
     expect(high - low).toBeLessThan(60);
   });
 
-  it('rolls faster than the A-37B', () => {
+  it('rolls faster than the Iskra', () => {
     const roll = (spec: PlaneSpec) => {
       const { plane, world } = cruising(spec, 150);
       hand(plane, world, 0.6, () => ({ roll: 1 }));

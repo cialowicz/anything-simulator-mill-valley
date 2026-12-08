@@ -71,7 +71,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 | Bicycles | BMX, Road bike, Mountain bike |
 | Motorcycles | Scooter, Dirt bike, Sport bike, Cruiser |
 | Military | Humvee, M1 Abrams tank (at Bolinas Mesa Air Base; Humvees at Richardson Bay Airfield, and a tank and a Humvee at the police station) |
-| Airplanes | Cessna 172, Cessna A-37B jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield), AC-130 Spooky gunship (at the air base) |
+| Airplanes | Cessna 172, TS-11 Iskra jet, C-130 Hercules, F-16 Fighting Falcon (at the air base and Richardson Bay Airfield), AC-130 Spooky gunship (at the air base) |
 | Seaplanes | Piper Super Cub, de Havilland Beaver |
 | Helicopters | MD 500, AH-64 Apache (at the air base, Richardson Bay Airfield, the community center and Fort Baker) |
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
@@ -83,7 +83,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 - **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, and steer round it once you've left it. They pull over to the right for a siren behind them, and now and then a parked car pulls out from the curb or a passing car parks. City buses run the big roads and pull in at bus stops, and a yellow school bus stops at the schools with its red lights flashing.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
-- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the A-37 2, the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, the MD 500 5, the bowrider 5, the jet ski 3 (one behind the other), the sailboat 4 and the cruiser 8. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
+- **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the Iskra 2 (one behind the other), the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, the MD 500 5, the bowrider 5, the jet ski 3 (one behind the other), the sailboat 4 and the cruiser 8. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
 - **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
@@ -106,7 +106,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 
 ## Flying
 
-The Cessna 172 and A-37B jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron. Past the A-37B, on the free end of the apron, a detachment from the air base waits: two F-16s, two Apaches and two Humvees.
+The Cessna 172 and TS-11 Iskra jet are parked at **Richardson Bay Airfield**, an island airstrip in the bay. The C-130 Hercules is on the same apron. Past the Iskra, on the free end of the apron, a detachment from the air base waits: two F-16s, two Apaches and two Humvees.
 
 Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa Air Base**: a 2.4 km runway with aircraft shelters, big hangars, a control tower, barracks, a mess hall, headquarters, a motor pool, fuel tanks, a water tower, a radar dome, an obstacle course and a firing range. Drive there along Mesa Road from Bolinas, or fast-travel, which sets you down right behind the row of Humvees and tanks.
 
@@ -496,7 +496,7 @@ Flip the **Season** toggle beside **Play** to **❄ Winter** (in the start menu 
 - **The snowplow.** **Hal** from public works, beside the orange plow truck downtown, has three routes to clear in a snowstorm: the **Morning Run** round Lytton Square, **School Hill**, and the **Panoramic** toward Pantoll. Arrows on the road show the way, and the blade clears the street behind you.
 - **Festive towns.** Mill Valley's fir in the Depot plaza and Tiburon's on the green light up at dusk, with crowds holding cocoa and carolers singing. Lytton Square's redwoods are wound with lights, and houses put up holiday lights.
 - **Santa's rescue.** **Juniper**, an elf at Pantoll, needs help: Santa's sleigh has crashed below Tam's West Peak and his eight reindeer have bolted. Dig Santa out, round up the reindeer (walk up slowly, like the horses) and lead them back, and get new runners from Hal. Then fly the sleigh after dark and drop presents (**Space**) on the starred houses in three rounds: Mill Valley, Strawberry and Belvedere, and the hills in a storm.
-- **A sleigh at the airfield.** In winter a reindeer sleigh stands where the A-37B usually parks at Richardson Bay Airfield. Climb in and fly it anywhere. It flies like the gyrocopter and never stalls.
+- **A sleigh at the airfield.** In winter a reindeer sleigh stands where the Iskra usually parks at Richardson Bay Airfield. Climb in and fly it anywhere. It flies like the gyrocopter and never stalls.
 
 The Activities tab lists everything winter has to do, marked with a snowflake.
 
@@ -552,7 +552,7 @@ The menu's **Controls** tab lists these too.
 | --- | --- |
 | On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **N** flips your night vision goggles down. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. On a bike, **2** draws the pistol. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
-| Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (A-37B, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
+| Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (Iskra, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
 | Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump, **2** pistol (the mouse then aims). **C** on foot creeps up quietly. Taming: **Space** again and again. |
@@ -581,7 +581,7 @@ Key by key:
 | **H** | | Horn (or bell) | |
 | **L** | | Lights and siren (police cruiser, fire engine) | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
-| **G** | | | Raise or lower the gear (A-37B, C-130, F-16) |
+| **G** | | | Raise or lower the gear (Iskra, C-130, F-16) |
 | **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Apache rockets, F-16 Sidewinder, drop a crate from the C-130 |
 | **K** | | | The AC-130's gunner's seat, and back |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |

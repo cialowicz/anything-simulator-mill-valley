@@ -139,7 +139,7 @@ export interface TurretSpec {
 
 export interface PlaneSpec {
   kind: 'plane';
-  style: 'cessna' | 'a37' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider' | 'gyro' | 'sleigh';
+  style: 'cessna' | 'iskra' | 'cargo' | 'cub' | 'beaver' | 'md500' | 'apache' | 'f16' | 'glider' | 'gyro' | 'sleigh';
   name: string;
   paint: Color;
   trim: Color;
@@ -1785,15 +1785,18 @@ export const specs = withoutPrototype({
       ],
     },
   }),
+  // The PZL TS-11 Iskra (specs/05-flight.md#the-ts-11-iskra): the real one's size, flying with
+  // the A-37B's numbers it replaced.
   jet: plane({
-    style: 'a37',
+    style: 'iskra',
     handling: { adverseYaw: 0.15, dihedral: 0.3, overbank: 0.8, spiral: 0.6 },
-    name: 'Cessna A-37B',
-    paint: 0x8d9a7c,
-    trim: 0x4e5a45,
-    length: 8.93,
-    wingspan: 10.93,
-    height: 2.7,
+    name: 'TS-11 Iskra',
+    paint: 0xbcc0c3,
+    // The red of its national markings.
+    trim: 0xc4232b,
+    length: 11.17,
+    wingspan: 10.06,
+    height: 3.5,
     mass: 3800,
     wingArea: 17.1,
     thrust: 25400,
@@ -1803,24 +1806,23 @@ export const specs = withoutPrototype({
     maxLift: 1.7,
     dragZero: 0.025,
     induced: 0.06,
-    wingHeight: 0.95,
+    wingHeight: 1.2,
     gear: [
-      [0, 0, -2.0],
-      [-2.1, 0, 0.36],
-      [2.1, 0, 0.36],
+      [0, 0, -3.85],
+      [-1.9, 0, 0.36],
+      [1.9, 0, 0.36],
     ],
     wheelRadius: 0.28,
     retract: 5,
-    cgHeight: 1.15,
-    exhausts: [
-      [-0.55, 1.05, 3.1],
-      [0.55, 1.05, 3.1],
-    ],
-    // Low in the long canopy (the sheet's), its top 15 cm overhead.
-    eye: [-0.35, 1.76, -1.5],
-    chase: { range: 17, rise: 0.2 },
+    cgHeight: 1.3,
+    // One jet, its nozzle under the tail boom.
+    exhausts: [[0, 1.18, 2.62]],
+    // The pilot up front in the long canopy, its top 25 cm overhead; the passenger sits behind.
+    eye: [0, 2.12, -2.45],
+    tandem: true,
+    chase: { range: 19, rise: 0.2 },
     seats: 2,
-    nav: { tip: [5.47, 1.0, -0.55], tail: [0, 1.42, 4.82], beacons: [[0, 2.74, 4.42]], strobeBehind: 0.25 },
+    nav: { tip: [5.03, 1.22, -0.05], tail: [0, 1.9, 5.92], beacons: [[0, 3.5, 5.5]], strobeBehind: 0.25 },
   }),
   // Watercraft ([watercraft](../../specs/40-watercraft.md)). The helm is on the right, as on most boats.
   runabout: boat({

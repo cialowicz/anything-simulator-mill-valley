@@ -1,5 +1,5 @@
 // The sleigh at the airfield (specs/48-seasons.md#the-sleigh-at-the-airfield): in winter the
-// A-37B at Richardson Bay Airfield is put away and a reindeer sleigh stands on its spot, free to
+// Iskra at Richardson Bay Airfield is put away and a reindeer sleigh stands on its spot, free to
 // fly. Swapping waits on you: never from under you, and never one parked on top of the other.
 import type { Layout, ParkingSpot } from './fleet';
 
@@ -13,7 +13,7 @@ export const airfieldSleigh = {
   leave: 150,
 } as const;
 
-/** Where the airfield's sleigh parks: on the A-37B's spot, facing the same way. */
+/** Where the airfield's sleigh parks: on the Iskra's spot, facing the same way. */
 export function airfieldSleighSpot(layout: Pick<Layout, 'vehicles'>): ParkingSpot | null {
   const jet = layout.vehicles.find((v) => v.id === airfieldSleigh.jet);
   return jet ? { id: airfieldSleigh.id, model: 'sleigh', x: jet.x, z: jet.z, yaw: jet.yaw } : null;
@@ -27,7 +27,7 @@ export interface SwapOut {
 }
 
 /**
- * This frame's swap: whether to put the A-37B away ('lock') or bring it back ('unlock'), and to
+ * This frame's swap: whether to put the Iskra away ('lock') or bring it back ('unlock'), and to
  * park the sleigh or send it home. `jet` and `sleigh` are null when not out; `you` is where you are.
  */
 export function airfieldSwap(winter: boolean, jet: SwapOut | null, sleigh: SwapOut | null, you: { x: number; z: number }, spot: { x: number; z: number }) {

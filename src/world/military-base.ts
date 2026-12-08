@@ -139,14 +139,14 @@ export function baseArrival(af: Airfield) {
 
 /**
  * A detachment at a civilian airfield (Richardson Bay): two F-16s and two Apaches on the apron
- * past the A-37B, and two Humvees in front of the F-16s, all facing the runway. In the apron's
+ * past the Iskra, and two Humvees in front of the F-16s, all facing the runway. In the apron's
  * frame (`baseFrame`): `t` from its middle, and `depth` in from its runway-side edge.
  */
 export function airfieldMilitarySpots(af: Airfield) {
   const frame = baseFrame(af);
   const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
   const edge = frame.local(near.x, near.z).s;
-  // Clear of the civilian flight line (35 m out), where the A-37B taxis along to the end of
+  // Clear of the civilian flight line (35 m out), where the Iskra taxis along to the end of
   // the apron: the F-16s and Humvees in a row on its runway side, each airplane with a clear
   // way straight ahead to the runway, and the Apaches behind the line, where they lift off.
   const row: { model: 'humvee' | 'apache' | 'f16'; t: number; depth: number }[] = [

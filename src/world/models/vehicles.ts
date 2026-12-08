@@ -2819,133 +2819,189 @@ function cessna(spec: PlaneSpec): VehicleModel {
   };
 }
 
-function a37(spec: PlaneSpec): VehicleModel {
+/**
+ * The PZL TS-11 Iskra (specs/05-flight.md#the-ts-11-iskra), fitted to its sheet: a rounded pod
+ * with a long two-seat canopy, the intakes in the wing roots, one nozzle under a slim tail boom,
+ * a straight mid wing, and a tall swept fin carrying the tailplane partway up. Silver, with the
+ * Polish checkerboard on the fin and the rear fuselage.
+ */
+function iskra(spec: PlaneSpec): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
-    camo = spec.trim,
-    belly = 0xb9bdb2;
+    red = spec.trim,
+    white = 0xf4f4f2,
+    belly = shade(paint, -0.08),
+    burnt = 0x6a6c6e;
   const y0 = 0.4,
-    y1 = 2.5;
-  // Fitted to its sheet (specs/50-vehicle-silhouettes.md#closer-fit): low to the ground, the
-  // long nose drooping to its tip, the canopy long and low over the side-by-side seats.
+    y1 = 3.5;
+  // The pod: its belly level under the cockpit, rising to the nozzle, where the boom steps up
+  // from its top and runs back slim to the fin.
   const stations: Station[] = [
-    [-4.1, 1.04, 1.12, 0.03],
-    [-3.75, 0.82, 1.22, 0.24],
-    [-3.0, 0.64, 1.42, 0.44],
-    [-2.2, 0.6, 1.6, 0.56],
-    [-0.7, 0.6, 1.64, 0.66],
-    [0.6, 0.62, 1.64, 0.64],
-    [1.9, 0.74, 1.6, 0.52],
-    [3.2, 0.92, 1.55, 0.38],
-    [4.4, 1.12, 1.5, 0.2],
-    [4.78, 1.2, 1.48, 0.07],
+    [-5.0, 1.18, 1.32, 0.05],
+    [-4.75, 1.0, 1.52, 0.26],
+    [-4.35, 0.86, 1.7, 0.44],
+    [-3.85, 0.78, 1.82, 0.56],
+    [-3.3, 0.75, 1.9, 0.64],
+    [-2.6, 0.72, 1.93, 0.68],
+    [-1.4, 0.72, 1.95, 0.72],
+    [-0.3, 0.72, 1.97, 0.75],
+    [0.8, 0.78, 1.98, 0.73],
+    [1.8, 0.87, 1.98, 0.64],
+    [2.42, 0.94, 1.97, 0.56],
+    [2.55, 1.46, 1.97, 0.36],
+    [3.6, 1.62, 1.98, 0.3],
+    [4.6, 1.71, 2.0, 0.24],
+    [5.68, 1.79, 2.0, 0.16],
+    [5.92, 1.84, 1.97, 0.07],
   ];
   m.tube(
     stations.map(section),
     (segment, side) => {
-      if (segment === 0) return 0x5d635a;
-      if (segment === 3 && side >= 4 && side <= 6) return 0x59614f; // cockpit tub under the canopy
+      if (segment === 10) return shade(paint, -0.12); // the pod's end, round the nozzle
+      if (segment >= 4 && segment <= 6 && side === 5) return interior; // the cockpits' floor, under the glass
       if (side === 11 || side === 0 || side === 10) return belly;
-      if (side >= 4 && side <= 6) return camo;
-      if ((side === 3 || side === 7) && segment % 2 === 1) return camo;
       return paint;
     },
     { y0, y1 },
   );
-  // Bubble canopy over the side-by-side cockpit, with a frame bow.
-  const canopy = (z: number, w: number, h: number, scale = 1): Vec3[] =>
-    Array.from({ length: 7 }, (_, k) => {
-      const a = (Math.PI * k) / 6;
-      return [-Math.cos(a) * w * scale, 1.48 + Math.sin(a) * h * scale, z];
-    });
-  m.tube(
-    [canopy(-2.35, 0.4, 0.14), canopy(-1.95, 0.56, 0.44), canopy(-1.4, 0.62, 0.54), canopy(-0.8, 0.6, 0.52), canopy(-0.25, 0.42, 0.26), canopy(0.1, 0.2, 0.08)],
-    (_, side) => (side === 6 ? interior : glass),
-    { y0: 1.48, y1: 2.02 },
-  );
-  m.tube([canopy(-1.98, 0.565, 0.47, 1.02), canopy(-1.92, 0.57, 0.48, 1.02)], 0x3c4238, { caps: false });
-  // Straight wing at the spec height, with tip tanks.
-  const half = spec.wingspan / 2;
-  const tankX = half - 0.27;
-  const wingAt = (x: number) => {
-    const t = Math.max(0, (Math.abs(x) - 0.7) / (tankX - 0.7));
-    return airfoil(x, -0.75 + 0.3 * t, 1.35 - 0.45 * t, spec.wingHeight - 0.07 + 0.12 * t, 0.26 - 0.12 * t);
+  // The long canopy over both cockpits, glazed to its rear frame, then a fairing into the spine.
+  const sill = 1.88;
+  const bubble: [number, number][] = [
+    [0.42, 0],
+    [0.5, 0.26],
+    [0.46, 0.6],
+    [0.3, 0.9],
+    [0, 1],
+  ];
+  const canopy = (z: number, ws: number, hs: number, grow = 1): Vec3[] => {
+    const left = bubble.map(([x, y]): Vec3 => [-x * ws * grow, sill + y * 0.47 * hs * grow, z]);
+    return [...left, ...left.slice(0, -1).map(([x, y]): Vec3 => [-x, y, z]).reverse()];
   };
-  m.tube([wingAt(-tankX), wingAt(-0.7), wingAt(0.7), wingAt(tankX)], (segment, side) =>
-    segment >= 0 && segment <= 2 && side >= 4 ? (segment === 1 ? paint : camo) : segment === -1 || segment === 3 ? paint : belly,
-  { y0, y1 });
-  const tipY = spec.wingHeight + 0.05;
-  for (const sign of [-1, 1]) {
-    const tank: [number, number][] = [
-      [-1.75, 0.02],
-      [-1.35, 0.17],
-      [-0.8, 0.26],
-      [1.0, 0.26],
-      [1.7, 0.15],
-      [2.05, 0.03],
-    ];
-    m.tube(
-      tank.map(([z, r]) =>
-        Array.from({ length: 8 }, (_, i): Vec3 => {
-          const a = (Math.PI * 2 * i) / 8;
-          return [sign * tankX + Math.cos(a) * r, tipY + Math.sin(a) * r, z];
-        }),
-      ),
-      (segment) => (segment === 0 ? 0x3c4238 : paint),
-      { y0, y1 },
-    );
+  m.tube(
+    [canopy(-3.55, 0.35, 0.05), canopy(-3.15, 0.8, 0.55), canopy(-2.75, 0.95, 0.88), canopy(-2.2, 1, 1), canopy(-1.2, 1, 0.98), canopy(-0.5, 0.93, 0.85), canopy(0, 0.82, 0.66)],
+    glass,
+    { y0: sill, y1: 2.4, caps: false },
+  );
+  m.tube([canopy(0, 0.82, 0.66), canopy(0.6, 0.62, 0.35), canopy(1.2, 0.42, 0.08)], paint, { y0, y1 });
+  // Frames: the windshield's, the bow between the cockpits, and the rear one.
+  const frame = (z: number, ws: number, hs: number) => m.tube([canopy(z - 0.03, ws, hs, 1.03), canopy(z + 0.03, ws, hs, 1.03)], shade(paint, -0.15), { caps: false });
+  frame(-2.85, 0.9, 0.78);
+  frame(-1.56, 1, 0.99);
+  frame(0, 0.82, 0.66);
+  // Two ejection seats one behind the other, each with a panel ahead of it.
+  for (const [i, z] of [-2.1, -1.2].entries()) {
+    m.box(0, 1.85 + 0.03 * i, z, 0.46, 0.62, 0.1, 0x2c2d2f);
+    m.box(0, 2.24 + 0.03 * i, z - 0.02, 0.26, 0.18, 0.12, 0x3a3b3d);
   }
-  // Engine nacelles in the wing roots: dark intakes at the front, nozzles at the exhausts.
-  for (const ex of spec.exhausts ?? []) {
-    const [x, y, z] = ex;
-    const ring = (zz: number, r: number) =>
+  instrumentPanel(m, spec.eye, -3.0, 1.96, 0.36);
+  m.box(0, 1.86, -1.85, 0.6, 0.22, 0.1, interior);
+  // The straight wing, its root chord running back to the nozzle's fairing, tapering to a plain tip.
+  const half = spec.wingspan / 2;
+  const wingAt = (x: number) => {
+    const t = Math.max(0, (Math.abs(x) - 1.45) / (half - 1.45));
+    return airfoil(x, -0.95 + 0.62 * t, 1.85 - 0.97 * t, spec.wingHeight - 0.03 + 0.16 * t, 0.32 - 0.2 * t);
+  };
+  m.tube([wingAt(-half), wingAt(-1.45), wingAt(-0.6), wingAt(0.6), wingAt(1.45), wingAt(half)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
+  // The intakes in the wing roots: a duct each side of the cockpit, dark mouths forward.
+  for (const sign of [-1, 1]) {
+    const cx = sign * 1.08,
+      cy = 1.16;
+    const duct = (z: number, hw: number, hh: number): Vec3[] =>
       Array.from({ length: 8 }, (_, i): Vec3 => {
         const a = (Math.PI * 2 * i) / 8 + Math.PI / 8;
-        return [x + Math.cos(a) * r, y + Math.sin(a) * r, zz];
+        return [cx + Math.sign(Math.cos(a)) * hw * Math.min(1, Math.abs(Math.cos(a)) * 1.3), cy + Math.sign(Math.sin(a)) * hh * Math.min(1, Math.abs(Math.sin(a)) * 1.3), z];
       });
-    m.tube([ring(-0.95, 0.3), ring(-0.6, 0.34), ring(z - 0.5, 0.3), ring(z - 0.02, 0.24)], paint, { y0, y1 });
-    m.cylinder([x, y, -0.93], [x, y, -0.98], 0.24, 0.24, 8, 0x1e2022);
-    m.cylinder([x, y, z - 0.08], [x, y, z], 0.21, 0.19, 8, 0x45484a);
-    m.cylinder([x, y, z - 0.01], [x, y, z + 0.005], 0.15, 0.15, 8, 0x111213);
+    m.tube([duct(-1.08, 0.3, 0.17), duct(-0.7, 0.31, 0.18), duct(0.2, 0.26, 0.12)], paint, { y0, y1 });
+    m.polygon(
+      orientToward(
+        duct(-1.085, 0.25, 0.13).map(([x, y, z]): Vec3 => [x, y, z]),
+        [cx, cy, -5],
+      ),
+      0x17181a,
+      1,
+    );
   }
-  // Tail.
-  const stab = (x: number) => {
-    const t = Math.abs(x) / 2.1;
-    return airfoil(x, 3.85 + 0.3 * t, 4.75 - 0.1 * t, 1.95, 0.1 - 0.04 * t);
-  };
-  m.tube([stab(-2.1), stab(0), stab(2.1)], (_, side) => (side >= 4 ? camo : paint), { y0, y1 });
+  // The nozzle, under the boom at the pod's end.
+  const [, ny, nz] = spec.exhausts![0];
+  m.cylinder([0, ny, nz - 0.3], [0, ny, nz], 0.31, 0.28, 10, burnt);
+  m.cylinder([0, ny, nz - 0.01], [0, ny, nz + 0.005], 0.22, 0.22, 10, 0x141516);
+  // The fin, its leading edge swept back from a fillet on the boom, and the tailplane through it.
+  const fin: [number, number, number, number][] = [
+    [1.96, 3.75, 5.92, 0.18],
+    [2.5, 4.4, 5.88, 0.15],
+    [spec.height, 5.15, 5.8, 0.07],
+  ];
   m.tube(
-    [finSection(1.45, 2.9, 4.78, 0.16), finSection(1.75, 3.45, 4.78, 0.14), finSection(spec.height, 4.15, 4.62, 0.08)],
-    (segment) => (segment === 1 ? camo : paint),
+    fin.map(([y, le, te, t]) => finSection(y, le, te, t)),
+    paint,
     { y0, y1 },
   );
+  const stab = (x: number) => {
+    const t = Math.abs(x) / 2.1;
+    return airfoil(x, 4.95 + 0.6 * t, 6.05 + 0.12 * t, 2.5, 0.09 - 0.04 * t);
+  };
+  m.tube([stab(-2.1), stab(0), stab(2.1)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
+  // The checkerboard: white top left as you look at it, on both sides of the fin and the pod.
+  const checker = (at: (u: number, v: number) => Vec3, sign: number) => {
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]) {
+      // u runs across as seen (aft on the left side, forward on the right), v up.
+      const quad = [at(u / 2, v / 2), at((u + 1) / 2, v / 2), at((u + 1) / 2, (v + 1) / 2), at(u / 2, (v + 1) / 2)];
+      m.polygon(orientToward(quad, [sign * 20, 2, 0]), (u === 0) === (v === 1) ? white : red, 1);
+    }
+  };
+  const finHalf = (y: number, z: number) => {
+    const k = (y - fin[1][0]) / (fin[2][0] - fin[1][0]);
+    const [le, te, t] = [1, 2, 3].map((i) => fin[1][i] + (fin[2][i] - fin[1][i]) * k);
+    const mid = le + (te - le) * 0.3;
+    return z < mid ? ((z - le) / (mid - le)) * (t / 2) : ((te - z) / (te - mid)) * (t / 2);
+  };
+  for (const sign of [-1, 1]) {
+    // Seen from the left, the nose is on the left: across runs aft. From the right, forward.
+    const across = (z0: number, u: number) => z0 - sign * (u - 0.5) * 0.34;
+    checker((u, v) => {
+      const y = 2.95 + v * 0.34,
+        z = across(5.4, u);
+      return [sign * (finHalf(y, z) + 0.006), y, z];
+    }, sign);
+    const a = stations[9],
+      b = stations[10];
+    checker((u, v) => {
+      const z = across(2.0, u),
+        f = 0.52 + v * 0.3;
+      const p = lerp3(sidePoint(a, f), sidePoint(b, f), (z - a[0]) / (b[0] - a[0]));
+      return [sign * (Math.abs(p[0]) + 0.008), p[1], z];
+    }, sign);
+  }
   // Landing gear: legs and doors that fold up, the mains inward into the wing roots and the
   // nose leg forward into the nose.
   const r = spec.wheelRadius;
   const [nose, left] = spec.gear;
   const gear: NonNullable<VehicleModel['gear']> = [];
   {
-    const pivot: Vec3 = [0, 1.25, nose[2]];
+    const pivot: Vec3 = [0, 1.0, nose[2]];
     const leg = new MeshData();
-    leg.cylinder([0, 0, 0], [0, r + 0.25 - pivot[1], 0], 0.05, 0.05, 6, steel);
-    for (const sign of [-1, 1]) leg.box(sign * 0.09, r + 0.15 - pivot[1], 0, 0.03, 0.34, 0.08, steel);
-    leg.box(0.0, 0.62 - pivot[1], -0.35, 0.03, 0.3, 0.5, belly);
+    leg.cylinder([0, 0, 0], [0, r + 0.2 - pivot[1], 0], 0.05, 0.05, 6, steel);
+    for (const s of [-1, 1]) leg.box(s * 0.09, r + 0.12 - pivot[1], 0, 0.03, 0.26, 0.08, steel);
+    leg.box(0.1, 0.62 - pivot[1], 0.05, 0.03, 0.24, 0.34, belly);
     gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: Math.PI / 2 });
   }
   for (const sign of [-1, 1]) {
     const x = sign * Math.abs(left[0]);
-    const pivot: Vec3 = [x, spec.wingHeight - 0.05, left[2]];
+    const pivot: Vec3 = [x, spec.wingHeight - 0.08, left[2]];
     const leg = new MeshData();
-    leg.cylinder([-sign * 0.13, -0.07, 0], [-sign * 0.13, r - pivot[1], 0], 0.05, 0.05, 6, steel);
+    leg.cylinder([-sign * 0.13, -0.05, 0], [-sign * 0.13, r - pivot[1], 0], 0.055, 0.05, 6, steel);
     leg.box(-sign * 0.1, r - pivot[1], 0, 0.1, 0.05, 0.05, steel);
-    leg.box(-sign * 0.24, 0.55 - pivot[1], 0, 0.03, 0.42, 0.62, belly);
+    leg.box(-sign * 0.25, 0.6 - pivot[1], 0, 0.03, 0.42, 0.6, belly);
     gear.push({ mesh: leg, pivot, axis: [0, 0, 1], angle: (-sign * Math.PI) / 2 });
   }
-  // Cockpit: panel ahead of both seats and a stick for the pilot.
-  instrumentPanel(m, spec.eye, -2.15, 1.64, 0.34);
-  // Pitot boom on the nose.
-  m.cylinder([0, 1.08, -4.05], [0, 1.08, -4.15], 0.02, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.16, 0xd0d3cc), wheels: gearMounts(spec), gear };
+  // Pitot probe under the nose.
+  m.cylinder([0, 1.0, -4.7], [0, 1.0, -4.95], 0.015, 0.01, 4, steel);
+  return { body: m, wheel: wheelMesh(r, 0.16, 0x4f7a45), wheels: gearMounts(spec), gear };
 }
 
 /**
@@ -3583,7 +3639,7 @@ export function planeModel(spec: PlaneSpec): VehicleModel {
           ? hercules(spec)
           : spec.style === 'cub' || spec.style === 'beaver'
             ? floatplane(spec)
-            : a37(spec);
+            : iskra(spec);
   // The hang glider has no lights to draw.
   return spec.nav ? { ...model, navLights: navLightModel(spec) } : model;
 }

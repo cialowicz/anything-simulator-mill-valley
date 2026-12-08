@@ -684,7 +684,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     bounds: { minX: t.minX + 20, maxX: t.maxX - 20, minZ: t.minZ + 20, maxZ: t.maxZ - 20 },
     places: [
       { name: 'Downtown Mill Valley', place: p.start },
-      // Land beside the race pickup's door, and by the A-37's cockpit step: 3 m ahead of the
+      // Land beside the race pickup's door, and by the Iskra's cockpit step: 3 m ahead of the
       // jet's middle, clear of its wing, which stands at waist height.
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
       { name: 'Richardson Bay Airfield', place: forward(offset(p.aircraft[1], -2.6), 3) },

@@ -44,6 +44,8 @@ Use straight wheels, resting suspension, lowered landing gear, closed doors and 
     - `--shadow` drops a heavy contact shadow.
     - `--tires`, `--blobs` and `--axles=A,B` find the side view's tires where the rims don't stand out. `--wheel-cols` fills spoke gaps over the wheels only.
 
+  - **Aircraft** are cut by `air.py fixture <sheet> <id>`, which also reads sheets with all three straight views in the top row. `--silver` is for silver paint the backdrop's own grey (the TS-11): anything a fifth darker than the backdrop counts, and the floor line, drawn a tenth up the wheels, is cut away.
+
   Per-sheet colour settings that only the Explorer, the One Ten and the Hilux need sit in `extract.py`'s `OPTIONS`.
 - **Seats and traffic.** In a narrow cab, three abreast are spaced out from the driver, a shoulder's width (0.36 m) apart. A traffic car stands on the road under its axles, not under its nose and tail ([spec 06](06-living-town.md)). A long body over a humped bridge's crest otherwise sits above the deck.
 - **What the builder gains.** The body's side can lean in above its widest line (tumblehome), the side glass's frame and roof rail can be thinner, bumpers sit at the sheet's heights, black arch flares and side strips are drawn where the car has them, the sills can stand above the underbody, the C-pillar can slant across the side glass, a sail under the A-pillar can carry door mirrors, and black panels can sit under the bumpers. Each is opt-in per shape, so cars not yet refitted keep their look.
@@ -93,7 +95,7 @@ Each ID opens its source sheet. The listed cues are required visual checks.
 | [`md500`](../docs/vehicle-references/air/md-500.png) | 716 | Egg canopy, slender boom, skids |
 | [`apache`](../docs/vehicle-references/air/apache.png) | 678 | Stepped tandem canopy, cheek fairings, stub wings |
 | [`f16`](../docs/vehicle-references/air/falcon.png) | 998 | Bubble canopy, chin intake, swept wings, single fin |
-| [`jet`](../docs/vehicle-references/air/dragonfly.png) | 1040 | Broad canopy, straight wings, paired tip tanks |
+| [`jet`](../docs/vehicle-references/air/ts-11-iskra.png) | — | TS-11 Iskra (replaced the A-37B on 2026-12-07; its own new baseline) · long tandem canopy, pod-and-boom fuselage, root intakes, single nozzle under the boom, mid-mounted tailplane, no tip tanks |
 | [`maluch`](../docs/vehicle-references/land/maluch.png) | 1666 | Short boxy cabin, rear vents |
 | [`nightcar`](../docs/vehicle-references/land/nightcar.png) | 1380 | Long tapered nose, swept fins, central exhaust |
 | [`webcar`](../docs/vehicle-references/land/webcar.png) | 1266 | Single open seat, high arches, chunky wheels, wing |

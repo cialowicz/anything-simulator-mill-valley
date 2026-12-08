@@ -547,7 +547,7 @@ test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows 
   expect(grown.bushes + grown.trees).toBeGreaterThan(thinned.trees * 2);
 });
 
-test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free to fly and fling presents from, and summer brings the A-37B back", async ({ page, browserName }) => {
+test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free to fly and fling presents from, and summer brings the Iskra back", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   type Airfield = { game: { vehicles: { id: string }[]; plane: { airborne: boolean } | null } };
   const ids = () => page.evaluate(() => (window as unknown as { simulator: Airfield }).simulator.game.vehicles.map((e) => e.id));
@@ -558,7 +558,7 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
-  // The jump lands clear of the A-37B's spot, where the sleigh is: walk up to its door.
+  // The jump lands clear of the Iskra's spot, where the sleigh is: walk up to its door.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: { game: { walker: object; entryPoint(id: string, side: number): { x: number; y: number; z: number } }; world: { ground(x: number, z: number, y: number): { y: number } } } }).simulator;
     const door = game.entryPoint('airfield-sleigh', -1);
@@ -670,7 +670,7 @@ test("winter parks a reindeer sleigh in the A-37B's place at the airfield, free 
   expect(slowest).toBeLessThan(10);
   expect((await slow()).speed).toBeLessThan(20);
   await page.evaluate(() => (window as unknown as { simulator: Slow }).simulator.game.centerYoke());
-  // Summer comes while you fly it: the sleigh stays yours, and the A-37B is back on its spot.
+  // Summer comes while you fly it: the sleigh stays yours, and the Iskra is back on its spot.
   await choose(page, 'Season', 'summer');
   expect(await ids()).toContain('jet');
   await expect(page.locator('#mode')).toHaveText("Santa's sleigh");

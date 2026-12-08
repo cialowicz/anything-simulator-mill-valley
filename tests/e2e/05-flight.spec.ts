@@ -38,8 +38,10 @@ async function steerToward(page: import('@playwright/test').Page, heading: numbe
   return off((await state(page)).yaw);
 }
 
-test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
-  test.setTimeout(240_000);
+test('taxi the Iskra onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
+  // The A-37B took 3.0–3.6 min of 4 here; the Iskra, slower round onto the runway on its long
+  // wheelbase, takes up to 4.2.
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -47,10 +49,10 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await jumpTo(page, 'Richardson Bay Airfield');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
-  await expect(page.locator('#prompt')).toContainText('Cessna A-37B');
+  await expect(page.locator('#prompt')).toContainText('TS-11 Iskra');
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   await expect(page.locator('#objective')).toContainText('take off');
   // The jet faces the runway. Aim a quarter turn right, along runway 31, and taxi onto it.
   const parked = await state(page);
@@ -105,8 +107,10 @@ test('taxi the A-37B onto the runway, take off with the mouse, turn, then reset'
   await expect(page.locator('#mode')).toHaveText('On foot');
 });
 
-test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take off, bank with the mouse and trim', async ({ page, browserName }) => {
-  test.setTimeout(240_000);
+test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take off, bank with the mouse and trim', async ({ page, browserName }) => {
+  // The A-37B took 3.0–3.6 min of 4 here; the Iskra, slower round onto the runway on its long
+  // wheelbase, takes up to 4.2.
+  test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -115,7 +119,7 @@ test('yoke: taxi the A-37B onto the runway with the rudder, pull back to take of
   await advanceTime(page, 240);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   await expect(page.locator('#keys')).toContainText('Mouse yoke');
   await expect(page.locator('#objective')).toContainText('Pull the mouse back to take off');
   expect((await sim(page)).yoking).toBe(true);
@@ -221,7 +225,7 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
   expect(stalled).toBe(false);
 });
 
-test('bail out of the A-37B in flight with E, then open the parachute with E', async ({ page, browserName }) => {
+test('bail out of the Iskra in flight with E, then open the parachute with E', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -231,7 +235,7 @@ test('bail out of the A-37B in flight with E, then open the parachute with E', a
   await advanceTime(page, 240);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   // 400 m up and flying at 60 m/s.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
@@ -261,7 +265,7 @@ test('bail out of the A-37B in flight with E, then open the parachute with E', a
   await expect(page.locator('#mode')).toHaveText('Parachute');
 });
 
-test('retractable gear: G raises and lowers the A-37B gear in flight, and it stays down on the ground', async ({ page, browserName }) => {
+test('retractable gear: G raises and lowers the Iskra gear in flight, and it stays down on the ground', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 160);
@@ -271,7 +275,7 @@ test('retractable gear: G raises and lowers the A-37B gear in flight, and it sta
   await advanceTime(page, 240);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   await expect(page.locator('#details')).toContainText('Gear down');
   await page.keyboard.press('g');
   await advanceTime(page, 100);
@@ -314,12 +318,12 @@ test('nav lights: dark when parked, steady with a flashing beacon aboard, halos 
       const { vehicles } = (window as unknown as { simulator: { vehicles: Map<string, { navLit: Lit }> } }).simulator;
       return vehicles.get(id)?.navLit ?? null;
     }, id);
-  // The A-37B, parked with nobody aboard, is dark.
+  // The Iskra, parked with nobody aboard, is dark.
   expect(await lit('jet')).toEqual({ position: false, beacon: false, strobe: false, halos: 0 });
-  await expect(page.locator('#prompt')).toContainText('Cessna A-37B');
+  await expect(page.locator('#prompt')).toContainText('TS-11 Iskra');
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   // Aboard: position lights on, the beacon flashes within a second, no strobes on the ground.
   let beacon = false;
   for (let i = 0; i < 16; i++) {
@@ -584,7 +588,7 @@ test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500
 });
 
 // specs/05-flight.md#controls: S past idle brakes on the ground; with A or D, one side.
-test('braking with S: the A-37B rolls, S idles then brakes it to a stop, letting go coasts, and S with A brakes the left wheel', async ({ page, browserName }) => {
+test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting go coasts, and S with A brakes the left wheel', async ({ page, browserName }) => {
   test.setTimeout(360_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -602,7 +606,7 @@ test('braking with S: the A-37B rolls, S idles then brakes it to a stop, letting
   await advanceTime(page, 240);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
-  await expect(page.locator('#mode')).toHaveText('Cessna A-37B');
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
   await driveFor(page, ['w'], 1500);
   await advanceTime(page, 1200);
   const rolling = await wheels();

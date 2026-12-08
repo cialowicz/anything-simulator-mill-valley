@@ -331,7 +331,7 @@ describe('military vehicles at Richardson Bay Airfield', () => {
     }
   });
 
-  it("keeps the flight line's lane clear past the A-37B to the end of the apron, where it taxis out", () => {
+  it("keeps the flight line's lane clear past the Iskra to the end of the apron, where it taxis out", () => {
     const frame = baseFrame(field);
     const jet = layout.vehicles.find((v) => v.id === 'jet')!;
     const at = frame.local(jet.x, jet.z);

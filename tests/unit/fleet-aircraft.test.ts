@@ -260,13 +260,13 @@ describe("room on Richardson Bay Airfield's apron", () => {
   const from = (q: { x: number; z: number }) => Math.hypot(q.x - arrival.x, q.z - arrival.z);
   const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
 
-  it('has only the A-37B within 15 m of where you arrive', () => {
+  it('has only the Iskra within 15 m of where you arrive', () => {
     expect(layout.vehicles.filter((v) => from(v) < 15).map((v) => v.id)).toEqual(['jet']);
     for (const q of [layout.jetpackRacks![0], map.swift, map.kestrel]) expect(from(q)).toBeGreaterThanOrEqual(15);
     expect(from(vehicle('suv'))).toBeLessThan(30);
   });
 
-  it("lands you clear of the A-37B's wing, ahead of it, still in reach of its cockpit step", () => {
+  it("lands you clear of the Iskra's wing, ahead of it, still in reach of its cockpit step", () => {
     const jet = vehicle('jet');
     const spec = specs.jet as PlaneSpec;
     // Where you land in the jet's own frame: ahead along its nose, and out to its right.

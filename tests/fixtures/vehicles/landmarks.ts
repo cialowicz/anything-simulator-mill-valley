@@ -41,7 +41,8 @@ export const anchors: Partial<Record<ModelId | 'reindeer', Vec3[]>> = {
   md500: [[0, 2.62, -0.1], [-0.3, 1.72, 5], ...pair(0.9, 0.07, -1), ...pair(0.95, 2.3, 5.05)],
   apache: [[0, 3.75, -0.3], [-0.45, 3, 7.95], ...pair(0.4, 2.7, -3), ...pair(2.35, 1.12, -0.85)],
   f16: [...pair(4.6, 1.9, 2), [0, 4.88, 6.8], [0, 3.36, -2.4]],
-  jet: [...pair(5.2, 1, -1), [0, 2.7, 4.4], [0, 2.02, -1.4]],
+  // The TS-11's wingtips' leading edges, the fin's top, the tailplane's tips and the canopy's crown.
+  jet: [...pair(5.03, 1.33, -0.33), [0, 3.5, 5.15], ...pair(2.1, 2.5, 5.55), [0, 2.35, -2.2]],
   runabout: bow,
   seaPickle: bow,
   // The windshield's crown and its ends at the gunwales.

@@ -1009,16 +1009,16 @@ const fleet = [
   },
   {
     "id": "jet",
-    "ref": "air/dragonfly.png",
-    "cues": "Broad canopy, straight wings, paired tip tanks",
+    "ref": "air/ts-11-iskra.png",
+    "cues": "TS-11 Iskra (replaced the A-37B 2026-12-07) · long tandem canopy, pod-and-boom fuselage, root intakes, single nozzle under the boom, no tip tanks",
     "cost": {
       "body": [
-        1040,
-        1054
+        1132,
+        1132
       ],
       "total": [
-        1868,
-        1882
+        1960,
+        1960
       ],
       "passes": [
         10,
@@ -1026,12 +1026,12 @@ const fleet = [
       ]
     },
     "overlaps": [
-      90.68,
-      97.99,
-      90.68
+      98.72,
+      99.15,
+      98.72
     ],
-    "error": 3.05,
-    "count": 42
+    "error": 0.86,
+    "count": 57
   },
   {
     "id": "runabout",
