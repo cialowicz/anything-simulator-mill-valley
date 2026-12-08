@@ -10,10 +10,10 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 
 | Weather | Wind | Rain | Sky |
 | --- | --- | --- | --- |
-| Clear | 2 m/s | None | As the [time of day](12-day-and-night.md) |
+| Clear | 2 m/s | None | As the [time of day](12-day-and-night.md), a few clouds ([cloud cover](35-graphics.md#cloud-cover)) |
 | Breezy | 6 m/s | None | As the time of day |
-| Windy | 11 m/s | None | A little hazier |
-| Stormy | 16 m/s | Heavy | Dark and gray, with closer fog |
+| Windy | 11 m/s | None | A little hazier, scattered clouds |
+| Stormy | 16 m/s | Heavy | Overcast, dark and gray, with closer fog on every graphics level |
 
 - The wind blows mostly from the west, swinging slowly through 60°.
 - Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).

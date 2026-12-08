@@ -356,6 +356,47 @@ test('by day the clouds drift with the wind and shade the ground, with no shader
   expect(errors).toEqual([]);
 });
 
+test('a storm closes the sky over and caps the view; clear weather keeps a few clouds and no cap', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) errors.push(m.text());
+  });
+  // Low, not Ultra: Ultra's far view is too slow to build in software rendering. The cap itself is
+  // checked against Ultra's distances in sky-cover.test.ts; here, that the game applies it.
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  type Covered = Sim & {
+    clouds: { cover: number; showing: number; deck: number; dark: number; visibility: number };
+    scenery: { clouds: unknown[] };
+    app: { scene: { fog: { end: number } } };
+    weather: { setting: string };
+  };
+  const sky = () =>
+    page.evaluate(() => {
+      const { clouds, scenery, app } = (window as unknown as { simulator: Covered }).simulator;
+      return { ...clouds, capped: Number.isFinite(clouds.visibility), all: scenery.clouds.length, fogEnd: app.scene.fog.end };
+    });
+  const pin = (w: string) => page.evaluate((w) => ((window as unknown as { simulator: Covered }).simulator.weather.setting = w), w);
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(12, 'cycle'));
+  await pin('clear');
+  await advanceTime(page, 300);
+  const clear = await sky();
+  expect(clear.cover).toBeLessThan(0.25);
+  expect(clear.showing).toBeLessThan(clear.all);
+  expect(clear.deck).toBe(0);
+  expect(clear.capped).toBe(false);
+  await pin('stormy');
+  await advanceTime(page, 300);
+  const storm = await sky();
+  expect(storm.cover).toBeGreaterThan(0.85);
+  expect(storm.showing).toBe(storm.all);
+  expect(storm.deck).toBe(1);
+  expect(storm.dark).toBe(1);
+  expect(storm.visibility).toBeLessThan(3000);
+  expect(storm.fogEnd).toBeLessThanOrEqual(storm.visibility);
+  expect(errors).toEqual([]);
+});
+
 test('a handbrake turn in the Maluch leaves skid marks on the road', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

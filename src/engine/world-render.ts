@@ -137,6 +137,26 @@ function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number, sc
 }
 
 
+/** The clouds' alpha test at a cover: those with 1 − appear below it are cut out. */
+const cloudCut = (cover: number) => Math.max(0.002, 1 - cover);
+
+/**
+ * The sky dome's emission: its tinted gradient, blended toward the overcast deck's flat color
+ * (linear, in `uSkyDeck.rgb`) by `uSkyDeck.a`.
+ */
+const skyDeckPS = `
+uniform vec3 material_emissive;
+uniform float material_emissiveIntensity;
+uniform vec4 uSkyDeck;
+void getEmission() {
+  dEmission = material_emissive * material_emissiveIntensity;
+  #ifdef STD_EMISSIVE_VERTEX
+  dEmission *= saturate(vVertexColor.{STD_EMISSIVE_VERTEX_CHANNEL});
+  #endif
+  dEmission = mix(dEmission, uSkyDeck.rgb, uSkyDeck.a);
+}
+`;
+
 /**
  * PlayCanvas's linear fog, measured at 1 ÷ `uFogReach` of the distance: the clouds' own, so they
  * fade into the haze toward the edge of what's drawn rather than within a few kilometers.
@@ -488,6 +508,15 @@ export class WorldRenderer {
     const ci = Math.min(across - 1, Math.max(0, Math.floor((x - t.minX) / size)));
     const cj = Math.min(down - 1, Math.max(0, Math.floor((z - t.minZ) / size)));
     this.chunks[cj * across + ci].props.push({ kind, x, z, yaw });
+  }
+
+  /**
+   * Blends the sky dome toward the overcast deck's color (sRGB), by `share` 0–1
+   * (specs/35-graphics.md#cloud-cover).
+   */
+  setSkyDeck([r, g, b]: [number, number, number], share: number) {
+    const lin = (v: number) => Math.pow(Math.max(0, v), 2.2);
+    this.skyMaterial.setParameter('uSkyDeck', [lin(r), lin(g), lin(b), Math.max(0, Math.min(1, share))]);
   }
 
   /** Tints the sky dome for the time of day (the stars and moon are the night sky's). */
@@ -981,6 +1010,9 @@ export class WorldRenderer {
     material.vertexColorGamma = true;
     material.emissive = new Color(1, 1, 1);
     material.cull = CULLFACE_FRONT;
+    // The overcast deck: the dome's gradient blended toward one flat color (specs/35-graphics.md#cloud-cover).
+    material.getShaderChunks('glsl').set('emissivePS', skyDeckPS);
+    material.setParameter('uSkyDeck', [0, 0, 0, 0]);
     // The backdrop: drawn after the land (in the sky layer) and leaving no depth, so nothing in
     // front of it can lose to it. On Ultra it's 38 km out, where a depth step is about 300 m, and
     // the haze band 1.5% in front lost in scattered places: grey shards that flickered as you
@@ -1166,11 +1198,24 @@ export class WorldRenderer {
   private buildClouds() {
     const clouds = new MeshData();
     this.clouds = cloudLayout(this.world.terrain);
-    for (const { x, y, z, size } of this.clouds) {
-      const white = { bottom: 0xd9e2e6, top: 0xffffff };
-      clouds.blob(x, y, z, size, size * 0.28, size * 0.6, white, 7);
-      clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
-      clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
+    for (const { x, y, z, size, appear, flat } of this.clouds) {
+      const from = clouds.colors.length;
+      if (flat) {
+        // A thick sky's broad, flat clouds, grayer underneath.
+        const gray = { bottom: 0xc4ccd2, top: 0xf2f4f5 };
+        clouds.blob(x, y, z, size, size * 0.16, size * 0.75, gray, 7);
+        clouds.blob(x + size * 0.45, y + size * 0.06, z - size * 0.2, size * 0.6, size * 0.15, size * 0.5, gray, 6);
+        clouds.blob(x - size * 0.5, y + size * 0.04, z + size * 0.2, size * 0.55, size * 0.14, size * 0.5, gray, 6);
+      } else {
+        const white = { bottom: 0xd9e2e6, top: 0xffffff };
+        clouds.blob(x, y, z, size, size * 0.28, size * 0.6, white, 7);
+        clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
+        clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
+      }
+      // Alpha carries the cover it comes in at (specs/35-graphics.md#cloud-cover): 1 − appear,
+      // cut out by the material's alpha test until the cover reaches it.
+      const alpha = Math.round(255 * (1 - Math.min(0.99, appear)));
+      for (let i = from + 3; i < clouds.colors.length; i += 4) clouds.colors[i] = alpha;
     }
     // Unlit, tinted by the sky each frame (`tintClouds`), and fogged into the haze far off. Lit
     // like the ground, their shaded undersides read as grey lumps, and as dark holes at night.
@@ -1182,6 +1227,10 @@ export class WorldRenderer {
     material.emissive = new Color(1, 1, 1);
     material.getShaderChunks('glsl').set('fogPS', cloudFogPS);
     material.setParameter('uFogReach', 1);
+    // Clouds past the cover are cut out; never quite 0, so the shader never changes.
+    material.opacityVertexColor = true;
+    material.opacityVertexColorChannel = 'a';
+    material.alphaTest = cloudCut(0);
     material.update();
     this.cloudMaterial = material;
     const entity = new Entity('Clouds');
@@ -1201,10 +1250,12 @@ export class WorldRenderer {
    * the fog's distances: high up, they'd be all fog color a few kilometers off, dark against
    * the stars at night.
    */
-  tintClouds([r, g, b]: [number, number, number], reach: number) {
+  tintClouds([r, g, b]: [number, number, number], reach: number, cover = 0) {
     const m = this.cloudMaterial;
     if (!m) return;
     m.setParameter('uFogReach', reach);
+    const cut = cloudCut(cover);
+    if (Math.abs(m.alphaTest - cut) > 0.001) m.alphaTest = cut;
     if (Math.abs(m.emissive.r - r) + Math.abs(m.emissive.g - g) + Math.abs(m.emissive.b - b) < 0.004) return;
     m.emissive = new Color(r, g, b);
     m.update();

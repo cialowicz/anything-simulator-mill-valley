@@ -19,6 +19,13 @@ export const cloudRules = {
   lowSun: 0.25,
   /** Margin past the map that clouds cover, m. */
   margin: 1500,
+  /**
+   * The clouds that come in as the cover thickens (specs/35-graphics.md#cloud-cover), each at
+   * its own cover between `appear`: more puffy ones in groups, then broad flat ones on a jittered
+   * grid over the map, closing the gaps.
+   */
+  scattered: { count: 120, perGroup: 4, spread: 900, size: [500, 1100] as [number, number], appear: [0.15, 0.5] as [number, number] },
+  deck: { count: 170, size: [1300, 1900] as [number, number], height: [1000, 1250] as [number, number], appear: [0.5, 0.95] as [number, number] },
 };
 
 export interface Cloud {
@@ -26,6 +33,10 @@ export interface Cloud {
   y: number;
   z: number;
   size: number;
+  /** The cover (0–1) from which it shows: 0 for fair weather's, always there. */
+  appear: number;
+  /** One of the broad, flat clouds of a thick sky. */
+  flat?: boolean;
 }
 
 function hash(a: number, b: number, c: number) {
@@ -37,12 +48,15 @@ function hash(a: number, b: number, c: number) {
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** Where the clouds are, before drifting: in groups over the map and past it, 1–1.5 km up. */
+/**
+ * Where the clouds are, before drifting: fair weather's 60 in groups over the map and past it,
+ * 1–1.5 km up, then those that come in as the cover thickens.
+ */
 export function cloudLayout(b: Bounds): Cloud[] {
   const r = cloudRules,
     m = r.margin;
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  return Array.from({ length: r.count }, (_, k) => {
+  const fair = Array.from({ length: r.count }, (_, k): Cloud => {
     const g = Math.floor(k / r.perGroup);
     // The group's middle, and this cloud somewhere within its spread.
     const gx = b.minX - m + hash(g, 1, 43) * (b.maxX - b.minX + 2 * m),
@@ -54,8 +68,48 @@ export function cloudLayout(b: Bounds): Cloud[] {
       z: clamp(gz + Math.sin(a) * d, b.minZ - m, b.maxZ + m),
       y: 1050 + hash(k, 3, 41) * 450,
       size: r.size[0] + hash(k, 4, 41) * (r.size[1] - r.size[0]),
+      appear: 0,
     };
   });
+  const sc = r.scattered;
+  const scattered = Array.from({ length: sc.count }, (_, k): Cloud => {
+    const g = Math.floor(k / sc.perGroup);
+    const gx = b.minX - m + hash(g, 1, 47) * (b.maxX - b.minX + 2 * m),
+      gz = b.minZ - m + hash(g, 2, 47) * (b.maxZ - b.minZ + 2 * m);
+    const a = hash(k, 5, 47) * 2 * Math.PI,
+      d = Math.sqrt(hash(k, 6, 47)) * sc.spread;
+    return {
+      x: clamp(gx + Math.cos(a) * d, b.minX - m, b.maxX + m),
+      z: clamp(gz + Math.sin(a) * d, b.minZ - m, b.maxZ + m),
+      y: 1050 + hash(k, 3, 47) * 450,
+      size: sc.size[0] + hash(k, 4, 47) * (sc.size[1] - sc.size[0]),
+      appear: sc.appear[0] + hash(k, 7, 47) * (sc.appear[1] - sc.appear[0]),
+    };
+  });
+  // The deck's grid: as near square cells as fit `count` over the map and its margin.
+  const dk = r.deck;
+  const w = b.maxX - b.minX + 2 * m,
+    h = b.maxZ - b.minZ + 2 * m;
+  const cols = Math.max(1, Math.round(Math.sqrt((dk.count * w) / h)));
+  const rows = Math.ceil(dk.count / cols);
+  const deck = Array.from({ length: dk.count }, (_, k): Cloud => {
+    const i = k % cols,
+      j = Math.floor(k / cols);
+    return {
+      x: b.minX - m + ((i + 0.2 + 0.6 * hash(k, 1, 53)) * w) / cols,
+      z: b.minZ - m + ((j + 0.2 + 0.6 * hash(k, 2, 53)) * h) / rows,
+      y: dk.height[0] + hash(k, 3, 53) * (dk.height[1] - dk.height[0]),
+      size: dk.size[0] + hash(k, 4, 53) * (dk.size[1] - dk.size[0]),
+      appear: dk.appear[0] + hash(k, 7, 53) * (dk.appear[1] - dk.appear[0]),
+      flat: true,
+    };
+  });
+  return [...fair, ...scattered, ...deck];
+}
+
+/** The clouds that show at `cover` (0–1). */
+export function cloudsShowing<T extends Pick<Cloud, 'appear'>>(clouds: readonly T[], cover: number): T[] {
+  return clouds.filter((c) => c.appear <= cover);
 }
 
 /**
@@ -97,7 +151,7 @@ export class CloudDrift {
  * The shadows of the `n` clouds nearest `eye`, four numbers each: center x and z on the ground,
  * and half-widths along x and z. `sun` points toward the sun.
  */
-export function cloudShadows(clouds: readonly Cloud[], drift: { x: number; z: number }, sun: { x: number; y: number; z: number }, eye: { x: number; z: number }, n: number) {
+export function cloudShadows(clouds: readonly Pick<Cloud, 'x' | 'y' | 'z' | 'size'>[], drift: { x: number; z: number }, sun: { x: number; y: number; z: number }, eye: { x: number; z: number }, n: number) {
   const up = Math.max(cloudRules.lowSun, sun.y);
   const shadows = clouds.map((c) => {
     const x = c.x + drift.x - (sun.x / up) * c.y,

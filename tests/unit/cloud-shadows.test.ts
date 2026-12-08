@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CloudDrift, cloudLayout, cloudShadows, cloudShade, cloudRules, cloudTint } from '../../src/gameplay/cloud-shadows';
+import { CloudDrift, cloudLayout, cloudShadows, cloudShade, cloudRules, cloudTint, cloudsShowing } from '../../src/gameplay/cloud-shadows';
 import { skyAt } from '../../src/gameplay/sky';
 
 const bounds = { minX: -10_000, maxX: 10_000, minZ: -8_000, maxZ: 8_000 };
@@ -9,7 +9,7 @@ describe('cloud shadows', () => {
     const a = cloudLayout(bounds),
       b = cloudLayout(bounds);
     expect(a).toEqual(b);
-    expect(a.length).toBe(cloudRules.count);
+    expect(a.length).toBe(cloudRules.count + cloudRules.scattered.count + cloudRules.deck.count);
     for (const c of a) {
       expect(c.y).toBeGreaterThan(1000);
       expect(c.x).toBeGreaterThanOrEqual(bounds.minX - 1500);
@@ -19,7 +19,7 @@ describe('cloud shadows', () => {
 
   // 60 lone clouds 90–230 m across over a 36 km map read as scattered grey lumps (review 2026-11-29).
   it('gathers the clouds in groups, each cloud a few hundred meters across', () => {
-    const clouds = cloudLayout(bounds);
+    const clouds = cloudLayout(bounds).slice(0, cloudRules.count);
     for (const c of clouds) {
       expect(c.size).toBeGreaterThanOrEqual(cloudRules.size[0]);
       expect(c.size).toBeLessThanOrEqual(cloudRules.size[1]);
@@ -30,6 +30,55 @@ describe('cloud shadows', () => {
       const near = clouds.filter((o) => o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 2 * cloudRules.spread).length;
       expect(near).toBeGreaterThanOrEqual(cloudRules.perGroup - 1);
     }
+  });
+
+  // Fair weather's sky is as it was: the first 60, always showing.
+  it('keeps fair weather’s clouds where they were, always showing', () => {
+    const clouds = cloudLayout(bounds);
+    const fair = clouds.slice(0, cloudRules.count);
+    for (const c of fair) expect(c.appear).toBe(0);
+    // As laid out before the cover came in (2026-12-07).
+    expect(fair[0].x).toBeCloseTo(-5980.324, 2);
+    expect(fair[59].z).toBeCloseTo(2895.884, 2);
+    expect(fair.reduce((s, c) => s + c.x + c.z * 3 + c.y * 7 + c.size * 11, 0)).toBeCloseTo(847806.405, 1);
+    expect(cloudsShowing(clouds, 0).length).toBe(cloudRules.count);
+  });
+
+  it('brings more clouds in as the cover thickens, each at its own point, until they cover the map', () => {
+    const clouds = cloudLayout(bounds);
+    const scattered = clouds.slice(cloudRules.count, cloudRules.count + cloudRules.scattered.count);
+    const deck = clouds.slice(cloudRules.count + cloudRules.scattered.count);
+    for (const c of scattered) {
+      expect(c.appear).toBeGreaterThanOrEqual(cloudRules.scattered.appear[0]);
+      expect(c.appear).toBeLessThanOrEqual(cloudRules.scattered.appear[1]);
+      expect(c.y).toBeGreaterThan(1000);
+    }
+    for (const c of deck) {
+      expect(c.appear).toBeGreaterThanOrEqual(cloudRules.deck.appear[0]);
+      expect(c.appear).toBeLessThanOrEqual(cloudRules.deck.appear[1]);
+      expect(c.size).toBeGreaterThanOrEqual(cloudRules.deck.size[0]);
+      expect(c.y).toBeGreaterThan(1000);
+    }
+    // Not all at once: many different points.
+    expect(new Set(clouds.map((c) => c.appear)).size).toBeGreaterThan(200);
+    let last = 0;
+    for (const cover of [0, 0.2, 0.33, 0.5, 0.67, 0.85, 1]) {
+      const showing = cloudsShowing(clouds, cover);
+      for (const c of showing) expect(c.appear).toBeLessThanOrEqual(cover);
+      expect(showing.length).toBeGreaterThanOrEqual(last);
+      last = showing.length;
+    }
+    expect(cloudsShowing(clouds, 0.33).length).toBeGreaterThan(cloudRules.count);
+    expect(last).toBe(clouds.length);
+    // Overcast, they cover most of the map (as seen from below, by their outlines).
+    let under = 0,
+      n = 0;
+    for (let x = bounds.minX; x <= bounds.maxX; x += 200)
+      for (let z = bounds.minZ; z <= bounds.maxZ; z += 200) {
+        n++;
+        if (clouds.some((c) => ((x - c.x) / (c.size * 1.05)) ** 2 + ((z - c.z) / (c.size * 0.6)) ** 2 < 1)) under++;
+      }
+    expect(under / n).toBeGreaterThan(0.8);
   });
 
   it('tints the clouds by the sky, never darker than it: white by day, warm at sunset, pale at night', () => {
