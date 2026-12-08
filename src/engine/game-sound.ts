@@ -18,8 +18,9 @@ import type { OceanField } from '../gameplay/water';
 import type { Weather } from '../gameplay/weather';
 import type { LobbyClient } from '../net/client';
 import type { FxOutbox } from '../net/outbox';
-import type { MillValley } from '../world/map';
-import type { Forest } from '../world/trees';
+import { Cover, type MillValley } from '../world/map';
+import { modelSize, type Forest } from '../world/trees';
+import { autumnTreeTint } from '../world/autumn-foliage';
 import type { NpcRenderer } from './actors';
 import type { CameraRig } from './camera';
 import type { DinoRenderer } from './dinos';
@@ -83,6 +84,19 @@ export function installListening(setting: ListeningSetting) {
   const sharedClock = setting.sharedClock;
   /** The shared clock when ambient calls were last heard. */
   let lastHeard = -Infinity;
+  let nextAutumnCall = 12;
+  /** Whether footsteps at (x, z) crunch on fallen autumn leaves (park, yard, or under a turned crown). */
+  const leavesUnderfoot = (x: number, z: number) => {
+    if (clock.season !== 'autumn') return false;
+    const cover = world.terrain.coverAt(x, z) & 15;
+    if (cover === Cover.park || cover === Cover.developed) return true;
+    for (const t of forest.within(x - 10, z - 10, x + 10, z + 10)) {
+      if (t.kind !== 'oak' && t.kind !== 'bush') continue;
+      const r = modelSize(t.kind, t.variant).crown * t.spread + 1.5;
+      if (Math.hypot(t.x - x, t.z - z) <= r && autumnTreeTint(world, t.kind, t.x, t.z).turns) return true;
+    }
+    return false;
+  };
   let lastGear: boolean | undefined,
     lastGearHorn = -Infinity;
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
@@ -213,7 +227,7 @@ export function installListening(setting: ListeningSetting) {
         for (const o of sounds)
           if (o.k === 'step') {
             const surface = world.ground(pose.x, pose.z, pose.y + 1).surface;
-            audio.step(o.running, surface, { ...at, y: pose.y }, world.snowAt?.(pose.x, pose.z, surface) ?? null);
+            audio.step(o.running, surface, { ...at, y: pose.y }, world.snowAt?.(pose.x, pose.z, surface) ?? null, false, leavesUnderfoot(pose.x, pose.z));
           }
           else if (o.k === 'stroke') audio.stroke(at);
           else if (o.k === 'splash') audio.splash(o.strength, at);
@@ -362,7 +376,25 @@ export function installListening(setting: ListeningSetting) {
       const carolers = festiveNow.crowd && nearTree < 90 ? winter.carolers() : null;
       if (carolers) void audio.carol({ x: carolers.x, y: world.terrain.heightAt(carolers.x, carolers.z) + 1.4, z: carolers.z });
     }
-    // The ambience: birds or crickets, the town's hum and the surf, by where you hear from
+    if (clock.season === 'autumn') {
+      const windLevel = Math.max(0, Math.min(1, (weather.wind - 5) / 11));
+      audio.setAutumnWind(windLevel, weather.diabloGust);
+      if (!game.paused && ticks.elapsed >= nextAutumnCall) {
+        nextAutumnCall = ticks.elapsed + 14 + (hash01('autumn-call', Math.floor(ticks.elapsed)) * 18);
+        const day = setting.sky().daylight > 0.5;
+        if (day) {
+          for (const t of forest.within(eye.x - 45, eye.z - 45, eye.x + 45, eye.z + 45)) {
+            if (t.kind === 'bush') continue;
+            audio.crow({ x: t.x, y: t.y + t.height * 0.8, z: t.z });
+            break;
+          }
+        } else if ((world.terrain.coverAt(eye.x, eye.z) & 15) === Cover.wood || (world.terrain.coverAt(eye.x, eye.z) & 15) === Cover.wild) {
+          audio.owl({ x: eye.x + 25, y: eye.y + 12, z: eye.z - 20 });
+        }
+      }
+    } else {
+      audio.setAutumnWind(0, 0);
+    }
     // (specs/10-sound.md#ambience).
     const around = surroundingsAt(eye, { height: (x, z) => world.terrain.heightAt(x, z), waterLevel: world.waterLevel, exposure: (x, z) => exposureAt(ocean, x, z), cars: traffic.cars });
     state.surroundings = {
@@ -476,7 +508,7 @@ export function installListening(setting: ListeningSetting) {
         const stride = w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
           stepDistance = 0;
-          audio.step(w.speed > 5, game.surface, null, game.snow, game.gear?.kind === 'snowshoes' || game.snowshoes);
+          audio.step(w.speed > 5, game.surface, null, game.snow, game.gear?.kind === 'snowshoes' || game.snowshoes, leavesUnderfoot(w.x, w.z));
         }
       }
       // Winter's cues (specs/48-seasons.md#sound): a hard carve's spray, a skate's push and stop.

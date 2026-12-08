@@ -440,6 +440,20 @@ describe("winter's recordings (specs/48-seasons.md#sound)", () => {
     for (const name of Object.keys(winterSamples)) expect(recordings.has(name)).toBe(false);
   });
 
+  it('loads autumn bank only in autumn, lazy-loads Halloween, and releases both when autumn ends', async () => {
+    const { sound, fetched } = decoding();
+    await sound.setSeason('autumn');
+    expect(fetched).toEqual([]);
+    expect(sound.autumnLoaded).toBe(true);
+    expect(sound.winterLoaded).toBe(false);
+    expect(sound.halloweenLoaded).toBe(false);
+    sound.loadHalloween();
+    expect(sound.halloweenLoaded).toBe(true);
+    await sound.setSeason('summer');
+    expect(sound.autumnLoaded).toBe(false);
+    expect(sound.halloweenLoaded).toBe(false);
+  });
+
   it('step in powder, packed snow, on ice and in snowshoes with their own recordings', () => {
     const { sound, played } = withRecordings();
     const recordings = (sound as unknown as { recordings: Map<string, unknown[]> }).recordings;

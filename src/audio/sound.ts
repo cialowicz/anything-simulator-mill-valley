@@ -216,6 +216,9 @@ export class SoundSystem {
   private season: Season = 'summer';
   private winterLoading: Promise<void> | null = null;
   private winterVoices: Partial<Record<WinterLoopName | WinterAmbienceName, { sources: AudioBufferSourceNode[]; gain: GainNode }>> = {};
+  private autumnActive = false;
+  private halloweenActive = false;
+  private autumnWindVoice: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private carolNext = { at: -1, note: 0 };
   /**
    * The carolers' songs, loaded the first time they're heard; the one being sung (placed where
@@ -367,6 +370,7 @@ export class SoundSystem {
     void this.loadFire(ctx);
     void this.loadRain(ctx);
     if (this.season === 'winter') this.winterLoading = this.loadWinter(ctx);
+    if (this.season === 'autumn') this.loadAutumn(ctx);
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
@@ -624,31 +628,244 @@ export class SoundSystem {
     return Object.keys(winterSamples).some((n) => this.recordings.has(n as WinterSampleName)) || Object.keys(this.winterVoices).length > 0;
   }
 
+  /** Whether autumn's seasonal bank is loaded (specs/52-autumn.md#sound). */
+  get autumnLoaded() {
+    return this.autumnActive;
+  }
+
+  /** Whether Halloween's lazy-loaded bank is active (only while autumn lasts). */
+  get halloweenLoaded() {
+    return this.halloweenActive;
+  }
+
+  /** Lazy-loads Halloween's sound bank the first time a Halloween scene is near in autumn. */
+  loadHalloween() {
+    if (this.season !== 'autumn' || this.halloweenActive) return;
+    this.halloweenActive = true;
+  }
+
   /**
-   * The season: winter's recordings load when winter comes, and are let go when it leaves, so
-   * summer decodes exactly what it always has (specs/48-seasons.md#sound). Resolves once loaded.
+   * The season: winter's and autumn's banks load only in their season and are released when it
+   * leaves, so summer decodes exactly what it always has (specs/48-seasons.md, specs/52-autumn.md).
    */
   setSeason(season: Season): Promise<void> {
     if (season === this.season) return this.winterLoading ?? Promise.resolve();
     this.season = season;
+    // Release winter bank whenever leaving winter.
+    if (season !== 'winter') {
+      this.winterLoading = null;
+      this.stopSinging();
+      this.songs = null;
+      this.bellsUntil = -1;
+      for (const name of Object.keys(winterSamples) as WinterSampleName[]) this.recordings.delete(name);
+      for (const voice of Object.values(this.winterVoices)) {
+        for (const src of voice.sources) {
+          src.stop();
+          src.disconnect();
+        }
+        voice.gain.disconnect();
+      }
+      this.winterVoices = {};
+    }
+    // Release autumn + Halloween banks whenever leaving autumn.
+    if (season !== 'autumn') {
+      this.autumnActive = false;
+      this.halloweenActive = false;
+      if (this.autumnWindVoice) {
+        this.autumnWindVoice.src.stop();
+        this.autumnWindVoice.src.disconnect();
+        this.autumnWindVoice.gain.disconnect();
+        this.autumnWindVoice = null;
+      }
+    }
     if (season === 'winter') {
       this.winterLoading = this.ctx ? this.loadWinter(this.ctx) : null;
       return this.winterLoading ?? Promise.resolve();
     }
-    this.winterLoading = null;
-    this.stopSinging();
-    this.songs = null;
-    this.bellsUntil = -1;
-    for (const name of Object.keys(winterSamples) as WinterSampleName[]) this.recordings.delete(name);
-    for (const voice of Object.values(this.winterVoices)) {
-      for (const src of voice.sources) {
-        src.stop();
-        src.disconnect();
-      }
-      voice.gain.disconnect();
+    if (season === 'autumn') {
+      if (this.ctx) this.loadAutumn(this.ctx);
+      else this.autumnActive = true;
     }
-    this.winterVoices = {};
     return Promise.resolve();
+  }
+
+  /** Sets up autumn's seasonal ambience voice (`windAutumn`), released when autumn ends. */
+  private loadAutumn(ctx: AudioContext) {
+    this.autumnActive = true;
+    if (this.autumnWindVoice || !this.noise || !this.out) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 520;
+    filter.Q.value = 1.4;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(this.out);
+    src.start();
+    this.autumnWindVoice = { src, gain, filter };
+  }
+
+  /** Swells autumn wind and Diablo gusts (0 outside autumn). */
+  setAutumnWind(level: number, gust = 0) {
+    const v = this.autumnWindVoice;
+    if (!v || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const target = this.season === 'autumn' ? Math.max(0, Math.min(1, level + gust * 0.6)) : 0;
+    v.gain.gain.setTargetAtTime(target * 0.14, t, 0.35);
+    v.filter.frequency.setTargetAtTime(380 + target * 520 + gust * 280, t, 0.3);
+  }
+
+  /** Dry-leaf crunch burst for footsteps in leaves or bursting a leaf pile. */
+  leafPile(at: Heard | null = null) {
+    if (!this.ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 55) : 1;
+    if (level <= 0) return;
+    this.leafCrunch(0.28 * level, 0.32, at);
+  }
+
+  /** Daytime crow caw from nearby trees in autumn. */
+  crow(at: Heard | null = null) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 110) : 1;
+    if (level <= 0) return;
+    const out = this.at(at);
+    const now = ctx.currentTime;
+    for (let k = 0; k < 2; k++) {
+      const t = now + k * 0.34;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(760, t);
+      osc.frequency.exponentialRampToValueAtTime(510, t + 0.22);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1350;
+      bp.Q.value = 2.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.08 * level, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      osc.connect(bp).connect(g).connect(out);
+      osc.start(t);
+      osc.stop(t + 0.26);
+      if (k === 1) osc.onended = () => this.release(bp, out);
+    }
+  }
+
+  /** Nighttime owl hoot in the woods in autumn. */
+  owl(at: Heard | null = null) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 130) : 1;
+    if (level <= 0) return;
+    const out = this.at(at);
+    const now = ctx.currentTime;
+    const notes: [number, number, number][] = [
+      [0, 0.26, 370],
+      [0.42, 0.16, 355],
+      [0.64, 0.45, 330],
+    ];
+    notes.forEach(([off, dur, freq], idx) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.linearRampToValueAtTime(freq * 0.94, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.07 * level, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(out);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+      if (idx === notes.length - 1) osc.onended = () => this.release(g, out);
+    });
+  }
+
+  /** Halloween / autumn one-shot sound cues (synthesized cleanly until recordings are built). */
+  halloweenCue(kind: 'knock' | 'doorbell' | 'doorCreak' | 'houseDoorOpen' | 'trickOrTreat' | 'kidsLaugh' | 'witchLaugh' | 'ghostScream' | 'organShort' | 'smash', at: Heard | null = null) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const level = at ? attenuate(this.distanceTo(at), 75) : 1;
+    if (level <= 0) return;
+    const out = this.at(at);
+    const now = ctx.currentTime;
+    if (kind === 'knock') {
+      for (let k = 0; k < 3; k++) this.burst(0.18 * level, 320, 0.05, 'bandpass', at, k * 0.14);
+      return;
+    }
+    if (kind === 'doorbell') {
+      [659.25, 523.25].forEach((freq, i) => {
+        const t = now + i * 0.26;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.12 * level, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(g).connect(out);
+        osc.start(t);
+        osc.stop(t + 0.58);
+        if (i === 1) osc.onended = () => this.release(g, out);
+      });
+      return;
+    }
+    if (kind === 'organShort') {
+      for (const freq of [146.83, 220, 293.66, 349.23]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = freq;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1100;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.04 * level, now + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+        osc.connect(lp).connect(g).connect(out);
+        osc.start(now);
+        osc.stop(now + 1.45);
+        if (freq === 349.23) osc.onended = () => this.release(lp, out);
+      }
+      return;
+    }
+    if (kind === 'smash') {
+      if (!this.play('slime', 0.35 * level, at)) this.burst(0.24 * level, 420, 0.18, 'lowpass', at);
+      return;
+    }
+    if (kind === 'doorCreak' || kind === 'ghostScream' || kind === 'witchLaugh') {
+      const osc = ctx.createOscillator();
+      osc.type = kind === 'ghostScream' ? 'sine' : 'sawtooth';
+      const f0 = kind === 'doorCreak' ? 280 : kind === 'ghostScream' ? 680 : 520;
+      const f1 = kind === 'doorCreak' ? 420 : kind === 'ghostScream' ? 320 : 280;
+      const dur = kind === 'ghostScream' ? 1.1 : 0.65;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = kind === 'doorCreak' ? 900 : 1200;
+      bp.Q.value = 3;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.08 * level, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(bp).connect(g).connect(out);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+      osc.onended = () => this.release(bp, out);
+      return;
+    }
+    // houseDoorOpen, trickOrTreat, kidsLaugh: light cheerful chime/crackle cue.
+    this.burst(0.1 * level, kind === 'houseDoorOpen' ? 500 : 1600, 0.16, 'bandpass', at);
+  }
+
+  private leafCrunch(gainLevel: number, duration: number, at: Heard | null) {
+    const grains = duration > 0.15 ? 4 : 2;
+    for (let i = 0; i < grains; i++) {
+      this.burst(gainLevel * (1 - i * 0.15), 2600 + i * 450, Math.min(0.09, duration / grains), 'bandpass', at, i * (duration / (grains * 1.4)));
+    }
   }
 
   /** Decodes winter's sets, loops and ambience; anything that fails stays synthesized or silent. */
@@ -1768,8 +1985,8 @@ export class SoundSystem {
     if (!this.play('stroke', 0.22 * level, at)) this.burst(0.05 * level, 900, 0.15, 'lowpass', at);
   }
 
-  /** A footstep that matches the ground, and any snow or ice on it, louder when running. */
-  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null, snow: Snow | null = null, snowshoes = false) {
+  /** A footstep that matches the ground, and any snow, ice or autumn leaves on it, louder when running. */
+  step(running: boolean, surface: Surface = 'pavement', at: Heard | null = null, snow: Snow | null = null, snowshoes = false, leaves = false) {
     if (!this.ctx) return;
     const steps = stepsOn(surface);
     // Someone else's: where they walk, fading by 40 m.
@@ -1781,6 +1998,10 @@ export class SoundSystem {
       const name: WinterSampleName = snowshoes && snow.condition !== 'ice' ? 'snowshoe' : snow.condition === 'ice' ? 'stepIce' : running ? 'stepSnowRun' : snow.condition === 'packed' ? 'stepPacked' : 'stepSnow';
       if (this.play(name, (running ? 0.3 : 0.2) * level, at)) return;
       if (snow.condition !== 'slush') return this.snowStep(running, snow, level, at);
+    }
+    if (leaves && (surface === 'grass' || surface === 'dirt')) {
+      this.leafCrunch((running ? 0.18 : 0.11) * level, running ? 0.14 : 0.1, at);
+      return;
     }
     if (!this.play(steps, (running ? 0.28 : 0.18) * level, at)) this.burst((running ? 0.12 : 0.07) * level, 1400, 0.06, 'bandpass', at);
   }

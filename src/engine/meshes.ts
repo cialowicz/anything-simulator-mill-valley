@@ -14,10 +14,16 @@ import {
   Mat4,
   Mesh,
   MeshInstance,
+  SEMANTIC_ATTR11,
+  SEMANTIC_ATTR12,
+  SEMANTIC_ATTR13,
+  SEMANTIC_ATTR14,
+  SEMANTIC_ATTR15,
   SEMANTIC_BLENDINDICES,
   SEMANTIC_BLENDWEIGHT,
   Skin,
   StandardMaterial,
+  TYPE_FLOAT32,
   TYPE_UINT8,
   Texture,
   PIXELFORMAT_R8,
@@ -27,6 +33,7 @@ import {
   ADDRESS_CLAMP_TO_EDGE,
   ADDRESS_REPEAT,
   type VertexBuffer,
+  VertexFormat,
 } from 'playcanvas';
 import type { MeshData } from '../world/lowpoly';
 import { relativeViewProjection } from './relative-view';
@@ -443,24 +450,94 @@ export function buildingMaterial(walls: 'siding' | 'stucco') {
 }
 
 /**
+ * Autumn crown tint (specs/52-autumn.md#autumn-trees-and-bushes): oak and bush instances carry
+ * a 4-byte normalized RGBA tint in `SEMANTIC_ATTR13` (`aAutumnTint`), applied only to green crown
+ * vertices (leaving oak bark brown) when `uAutumn > 0`. Zero cost and zero visual change in
+ * summer and winter.
+ */
+const autumnFormats = new WeakMap<GraphicsDevice, VertexFormat>();
+export function autumnInstanceFormat(device: GraphicsDevice) {
+  let fmt = autumnFormats.get(device);
+  if (!fmt) {
+    fmt = new VertexFormat(device, [
+      { semantic: SEMANTIC_ATTR11, components: 4, type: TYPE_FLOAT32 },
+      { semantic: SEMANTIC_ATTR12, components: 4, type: TYPE_FLOAT32 },
+      { semantic: SEMANTIC_ATTR14, components: 4, type: TYPE_FLOAT32 },
+      { semantic: SEMANTIC_ATTR15, components: 4, type: TYPE_FLOAT32 },
+      { semantic: SEMANTIC_ATTR13, components: 4, type: TYPE_UINT8, normalize: true },
+    ]);
+    autumnFormats.set(device, fmt);
+  }
+  return fmt;
+}
+
+/** Flips the global autumn foliage uniform (1 in autumn, 0 in summer and winter). */
+export function setAutumn(device: GraphicsDevice, on: boolean) {
+  device.scope.resolve('uAutumn').setValue(on ? 1 : 0);
+}
+
+const autumnTreeAlbedo = `
+  dAlbedo = material_diffuse.rgb;
+  #ifdef STD_DIFFUSE_VERTEX
+    dAlbedo *= saturate(vVertexColor.rgb);
+    if (uAutumn > 0.0 && vAutumnTint.a > 0.004 && vVertexColor.g > vVertexColor.r * 1.05) {
+      vec3 target = vAutumnTint.rgb * vAutumnTint.rgb;
+      float baseL = max(0.04, dot(dAlbedo, vec3(0.2126, 0.7152, 0.0722)));
+      float shadeK = clamp(baseL / 0.14, 0.35, 1.55);
+      float hueShift = clamp((vNormalW.y * 0.5 + 0.5) * 0.3 + fract(sin(dot(floor(vSnowP.xyz * 0.7), vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.25, 0.0, 0.45);
+      vec3 warm = vec3(min(1.0, target.r * 1.12), target.g * 0.86, target.b * 0.72);
+      dAlbedo = mix(dAlbedo, mix(target, warm, hueShift) * shadeK, vAutumnTint.a * uAutumn);
+    }
+  #endif
+`;
+const autumnTreeDeclPS = `uniform vec3 material_diffuse;
+uniform float uAutumn;
+varying vec4 vAutumnTint;`;
+
+/**
  * Close trees (specs/23-parks-and-trees.md#close-trees): each tree is drawn in its usual form
  * or its fuller one by where it stands, `uCloseTrees` meters from the camera (`uRelOrigin`), so
  * the two sets never both draw a tree. 0 turns the fuller ones off.
  */
-const treeForms = new Map<'usual' | 'close', StandardMaterial>();
-export function treeMaterial(form: 'usual' | 'close') {
-  let m = treeForms.get(form);
+const treeForms = new Map<string, StandardMaterial>();
+export function treeMaterial(form: 'usual' | 'close', autumn = false) {
+  const key = `${form}:${autumn ? 1 : 0}`;
+  let m = treeForms.get(key);
   if (!m) {
     m = lowPolyMaterial().clone() as StandardMaterial;
     const chunks = m.getShaderChunks('glsl');
     chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uCloseTrees;\n');
     const close = 'distance(dModelMatrix[3].xyz, uRelOrigin) < uCloseTrees';
     const cut = form === 'usual' ? `uCloseTrees > 0.0 && ${close}` : `!(${close})`;
+    if (autumn) {
+      m.setAttribute('aAutumnTint', SEMANTIC_ATTR13);
+      chunks.set('litUserDeclarationVS', snowSpaceVS + 'attribute vec4 aAutumnTint;\nvarying vec4 vAutumnTint;\n');
+      chunks.set('diffusePS', snowAlbedoPS('shape', autumnTreeAlbedo, autumnTreeDeclPS));
+    }
     // Shadows come from the usual crowns alone (the close ones cast none), which saves drawing
     // every close tree again for each shadow cascade.
-    chunks.set('litUserMainEndVS', depthLayerVS + `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`);
+    chunks.set(
+      'litUserMainEndVS',
+      depthLayerVS +
+        (autumn ? '\nvAutumnTint = aAutumnTint;\n' : '') +
+        `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`,
+    );
     m.update();
-    treeForms.set(form, m);
+    treeForms.set(key, m);
+  }
+  return m;
+}
+
+/** Far-view instanced tree material, optionally carrying the per-instance autumn tint attribute. */
+export function farTreeMaterial(near: number, autumn = false) {
+  const m = farMaterial(lowPolyMaterial(), near, 'instance');
+  if (autumn) {
+    const chunks = m.getShaderChunks('glsl');
+    m.setAttribute('aAutumnTint', SEMANTIC_ATTR13);
+    chunks.set('litUserDeclarationVS', snowSpaceVS + 'attribute vec4 aAutumnTint;\nvarying vec4 vAutumnTint;\n');
+    chunks.set('litUserMainEndVS', depthLayerVS + '\nvAutumnTint = aAutumnTint;\n' + nearCutVS);
+    chunks.set('diffusePS', snowAlbedoPS('shape', autumnTreeAlbedo, autumnTreeDeclPS));
+    m.update();
   }
   return m;
 }

@@ -1,5 +1,6 @@
 import { horseRules } from '../gameplay/horses';
 import { gearNames, type GearKind } from '../gameplay/winter-gear';
+import type { Season } from '../net/town-clock';
 
 /** On foot in winter gear, what the keys do (specs/48-seasons.md#skiing). */
 const gearKeys: Record<GearKind, string> = {
@@ -1451,6 +1452,9 @@ export function createHud(
       choice = value === 'auto' || value === 'ride' || value === 'off' ? value : Number(value);
       onArrive = arrive;
       arrivedAt = -Infinity;
+    },
+    setSeason(season: Season) {
+      pictures.setSeason(season);
     },
   };
 }

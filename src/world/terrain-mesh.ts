@@ -4,6 +4,7 @@
 import { mix, type Color } from './lowpoly';
 import { BUILDING_BIT, Cover, ROAD_BIT, type Terrain } from './map';
 import { gridShare } from '../gameplay/snow';
+import type { Season } from '../net/town-clock';
 import { hash } from './trees';
 
 export const CHUNK_CELLS = 64;
@@ -72,7 +73,7 @@ function buildingsNear(t: Terrain, c0: number, r0: number, c1: number, r1: numbe
  * How settled unclassified ground at grid point (c, r) is, 0–1, from its nearest building:
  * fully within `settledReach` points, easing to none `settledFade` points further.
  */
-function settledness(t: Terrain, c: number, r: number) {
+export function settledness(t: Terrain, c: number, r: number) {
   const reach = settledReach + settledFade;
   if (!buildingsNear(t, c - reach, r - reach, c + reach, r + reach)) return 0;
   let best = Infinity;
@@ -94,8 +95,8 @@ function settledness(t: Terrain, c: number, r: number) {
   return Math.max(0, Math.min(1, (reach - Math.sqrt(best)) / settledFade));
 }
 
-/** Color of the ground at a grid point. */
-export function groundColor(t: Terrain, c: number, r: number): Color {
+/** Color of the ground at a grid point (dry autumn palette in autumn; summer & winter identical). */
+export function groundColor(t: Terrain, c: number, r: number, season: Season = 'summer'): Color {
   const i = r * t.cols + c;
   const h = t.height(i);
   const cover = t.cover[i];
@@ -105,19 +106,24 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
   const n = t.normalAt(x, z);
   const steep = Math.sqrt(Math.max(0, 1 - n.y * n.y));
   const north = steep > 0.02 ? -n.z / steep : 0;
+  const autumn = season === 'autumn';
+  const tanPatch = autumn ? hash(c, r, 19) : 0;
+  const autumnLawn = autumn ? mix(0xa2a65e, 0xb8a46c, tanPatch * 0.45) : lawn;
+  const autumnPark = autumn ? mix(0x98a258, 0xb29f66, tanPatch * 0.4) : park;
+  const autumnDev = autumn ? mix(autumnLawn, 0xaba064, 0.4) : developed;
   let color: Color;
   switch (cover & 15) {
     case Cover.wood:
       color = forest;
       break;
     case Cover.scrub:
-      color = scrubColor;
+      color = autumn ? 0x8c875a : scrubColor;
       break;
     case Cover.grass:
-      color = lawn;
+      color = autumnLawn;
       break;
     case Cover.park:
-      color = park;
+      color = autumnPark;
       break;
     case Cover.wetland: {
       // Salt marsh: pickleweed green, reddening in rusty patches, flecked with the paler
@@ -141,17 +147,18 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
       color = 0x5d8b96;
       break;
     case Cover.developed:
-      color = developed;
+      color = autumnDev;
       break;
     default: {
       // Wild hills: golden grass on sunny slopes, green in the shady canyons.
-      const shade = Math.max(0, Math.min(1, (north * steep) / 0.25 + 0.15));
-      color = mix(golden, shadyGreen, shade);
+      // In autumn the straw-colored grass turns paler and spreads further into shady canyons.
+      const shade = Math.max(0, Math.min(1, (north * steep) / 0.25 + (autumn ? 0.05 : 0.15)));
+      color = mix(autumn ? 0xd6c380 : golden, autumn ? 0x6f7c4a : shadyGreen, shade);
       if (h > 480) color = mix(color, serpentine, Math.min(1, (h - 480) / 200));
       // Downtown and many neighborhoods have no land use on the map: near buildings it's
       // settled ground, easing back to the hills over 15 m.
       const settled = settledness(t, c, r);
-      if (settled > 0) color = mix(color, developed, settled);
+      if (settled > 0) color = mix(color, autumnDev, settled);
     }
   }
   if (cover & ROAD_BIT) color = mix(color, 0x9c9278, 0.35);
@@ -168,7 +175,7 @@ export function groundColor(t: Terrain, c: number, r: number): Color {
  * Geometry for chunk (ci, cj) sampled every `step` grid points. Lower detail chunks add a
  * skirt around their edges so no gaps show next to finer neighbors.
  */
-export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1): TerrainGeometry {
+export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1, season: Season = 'summer'): TerrainGeometry {
   const c0 = ci * CHUNK_CELLS,
     r0 = cj * CHUNK_CELLS;
   const c1 = Math.min(t.cols - 1, c0 + CHUNK_CELLS),
@@ -203,7 +210,7 @@ export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1): Terr
       ny = 2 * t.cell;
     const l = Math.hypot(nx, ny, nz);
     normals.set([nx / l, ny / l, nz / l], v * 3);
-    const color = groundColor(t, c, r);
+    const color = groundColor(t, c, r, season);
     // The alpha carries the snow share (specs/48-seasons.md#how-it-looks): the terrain is always depth layer 0.
     colors.set([(color >> 16) & 255, (color >> 8) & 255, color & 255, Math.round(gridShare(t, c, r) * 255)], v * 4);
     return v++;

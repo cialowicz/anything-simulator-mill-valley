@@ -97,6 +97,7 @@ import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
 import { skyHazeStrength } from '../gameplay/graphics';
 import { installWinter } from './game-winter';
+import { installAutumn } from './game-autumn';
 import { installListening } from './game-sound';
 import { installWeapons } from './game-weapons';
 import { installMultiplayer } from './game-multiplayer';
@@ -841,6 +842,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   let spilled = 1;
   // Winter (specs/48-seasons.md): installed once the sound, the lobby and the controls are up.
   const winter = installWinter({ app, world, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys, client: () => lobby.client });
+  const autumn = installAutumn({ app, world, game, forest, traffic, settings, weather, clock, audio, camera, ticks, client: () => lobby.client });
   const { santa } = winter;
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
@@ -1106,6 +1108,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Haze and rain hide the stars and the moon.
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()), fogColor, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
+    scenery.setSeason(clock.season);
+    hud.setSeason(clock.season);
     activities.season = clock.season;
     npcs.setSeason(clock.season);
     activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
@@ -1162,6 +1166,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     } else if (left > spilled || !run) spilled = left;
     jetpackActors.update();
     winter.frameWinter(dt);
+    autumn.frameAutumn(dt, sky.daylight, under);
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);
