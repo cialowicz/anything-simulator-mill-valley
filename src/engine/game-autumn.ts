@@ -345,9 +345,15 @@ export function installAutumn(setting: AutumnSetting) {
    * lively. Alone, the clock holds there; in a shared town the server moves everyone's clock to dusk
    * (specs/52-autumn.md#playing-together), and says who went where so friends can join.
    */
+  /**
+   * Does this device's clock follow the server's? In a lobby it does as soon as the server has sent
+   * one, whether or not town snapshots are coming in (`game.shared`), so a hold of our own would
+   * show on this screen only.
+   */
+  const serverSky = () => !!setting.client()?.skyNow();
   const holdHalloweenDusk = (why: 'trick' | 'haunted', where?: string) => {
     const client = setting.client();
-    if (game.shared && client) {
+    if (client && serverSky()) {
       client.sendDusk(why, where);
       return;
     }
@@ -761,7 +767,7 @@ export function installAutumn(setting: AutumnSetting) {
                   halloweenRound = new TrickOrTreatRound(h.neighborhood);
                   // Playing together, your first door is news: friends can join in.
                   const client = setting.client();
-                  if (game.shared && client) client.sendDusk('trick', halloweenRules.neighborhoods[h.neighborhood].name);
+                  if (client && serverSky()) client.sendDusk('trick', halloweenRules.neighborhoods[h.neighborhood].name);
                 }
                 if (halloweenRound) {
                   const res = halloweenRound.visit(h, Boolean(game.hero));
@@ -1353,7 +1359,7 @@ export function installAutumn(setting: AutumnSetting) {
     },
     halloweenBest: () => halloweenBest,
     // Alone only: in a shared town the server's clock is everyone's (specs/52-autumn.md#playing-together).
-    duskOverride: () => (clock.season === 'autumn' && halloweenDuskHold && !game.shared ? halloweenRules.duskHour : null),
+    duskOverride: () => (clock.season === 'autumn' && halloweenDuskHold && !serverSky() ? halloweenRules.duskHour : null),
     startTrickOrTreat,
     visitHaunted,
     haunted,
