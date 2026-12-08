@@ -579,6 +579,26 @@ test('Bald Hill: wild dinosaurs on the island, the T. rex among them, an off-roa
   expect(near.park).toBe(false);
 });
 
+test('Bald Hill: nobody about, no townspeople or town cars on the island even with you there', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('bald-hill-landing', -1);
+    game.travel({ x: door.x, z: door.z, yaw: 0 });
+  });
+  await advanceTime(page, 3000);
+  const town = await page.evaluate(() => {
+    const { traffic } = (window as unknown as { simulator: { traffic: import('../../src/gameplay/traffic').Traffic } }).simulator;
+    const on = (q: { x: number; z: number }) => Math.hypot(q.x + 2880, q.z + 6800) < 950;
+    const { cars, people } = traffic;
+    return { all: cars.length + people.length, onIsland: [...cars, ...people].filter(on).length };
+  });
+  expect(town.all).toBeGreaterThan(0);
+  expect(town.onIsland).toBe(0);
+});
+
 test('Bald Hill: a hungry T. rex runs down a parasaurolophus and feeds at it', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

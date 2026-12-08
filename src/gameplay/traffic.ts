@@ -565,7 +565,17 @@ export interface TrafficOptions {
   buses?: number;
   schoolBus?: boolean;
   schools?: Point[];
+  /**
+   * As busy as downtown for its roads (specs/06-living-town.md#traffic): the km of road to drive
+   * within the cars' respawn reach of a player, and to walk within the people's, that call for
+   * the full `cars` and `people`; less road, proportionally fewer. Without it, always the full
+   * numbers.
+   */
+  fullAt?: { cars: number; people: number };
 }
+
+/** The real town's: downtown's road round the start, 31.5 km to drive and 14.3 to walk. */
+export const townFullAt = { cars: 31.5, people: 14.3 };
 
 export interface Bench {
   x: number;
@@ -652,6 +662,10 @@ export class Traffic implements Npcs {
   private parkedKey = '';
   /** Car edges by 50 m grid cell. */
   private readonly edgeGrid = new Map<string, Edge[]>();
+  /** Meters of road to drive and to walk in each 25 m grid cell, for the town's numbers. */
+  private readonly roadCells = { cars: new Map<string, number>(), people: new Map<string, number>() };
+  /** The km of road to drive and to walk round a spot, by its 50 m cell. */
+  private readonly kmAt = new Map<string, { cars: number; people: number }>();
   private readonly headings = new Map<Edge, { first: { dx: number; dz: number }; last: { dx: number; dz: number } }>();
   private boxes: (KinematicBox & { onHit?: (from?: Point) => void; car: NpcCar; police?: boolean; crushed?: boolean; crush?: () => void })[] = [];
   readonly despawn = { cars: 900, people: 420 };
@@ -692,6 +706,23 @@ export class Traffic implements Npcs {
       }
       for (const c of cells) this.edgeGrid.set(c, [...(this.edgeGrid.get(c) ?? []), e]);
     }
+    if (options.fullAt)
+      for (const [edges, cells] of [
+        [this.carEdges, this.roadCells.cars],
+        [this.walkEdges, this.roadCells.people],
+      ] as const)
+        for (const e of edges)
+          for (let k = 1; k < e.points.length; k++) {
+            const a = e.points[k - 1],
+              b = e.points[k];
+            const length = Math.hypot(b.x - a.x, b.z - a.z);
+            const n = Math.max(1, Math.ceil(length / 5));
+            for (let i = 0; i < n; i++) {
+              const t = (i + 0.5) / n;
+              const key = `${Math.floor((a.x + (b.x - a.x) * t) / 25)},${Math.floor((a.z + (b.z - a.z) * t) / 25)}`;
+              cells.set(key, (cells.get(key) ?? 0) + length / n);
+            }
+          }
     this.buildBusStops();
   }
 
@@ -706,12 +737,14 @@ export class Traffic implements Npcs {
     const far = (a: Point, r: number) => Math.hypot(a.x - center.x, a.z - center.z) > r;
     for (let i = this.cars.length - 1; i >= 0; i--) if (far(this.cars[i], this.despawn.cars)) this.cars.splice(i, 1);
     for (let i = this.people.length - 1; i >= 0; i--) if (far(this.people[i], this.despawn.people) && !this.people[i].carried) this.people.splice(i, 1);
-    while (this.cars.length < this.options.cars) {
+    // Only as many as the roads there call for (specs/06-living-town.md#traffic).
+    const room = this.room(center);
+    while (this.cars.length < room.cars) {
       const spot = this.pick(this.carEdges, center, min, max, true);
       if (!spot) break;
       this.addCar(spot.edge, spot.forward, spot.s);
     }
-    while (this.people.length < this.options.people) {
+    while (this.people.length < room.people) {
       const spot = this.pick(this.walkEdges, center, Math.min(min, 300), Math.min(max, 300), false);
       if (!spot) break;
       this.addPerson(spot.edge, spot.forward, spot.s);
@@ -737,8 +770,20 @@ export class Traffic implements Npcs {
     candidates = this.ring(edges, center, min, max),
     clear: (x: number, z: number) => boolean = () => true,
   ) {
+    // Any meter of road as likely as any other, not any piece of it.
+    const upTo: number[] = [];
+    let total = 0;
+    for (const e of candidates) upTo.push((total += e.length));
     for (let tries = 0; tries < 40 && candidates.length; tries++) {
-      const edge = candidates[Math.floor(this.rand() * candidates.length)];
+      const r = this.rand() * total;
+      let lo = 0,
+        hi = upTo.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (upTo[mid] < r) lo = mid + 1;
+        else hi = mid;
+      }
+      const edge = candidates[lo];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
       if (cars && this.parkedIn(edge, forward)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
@@ -1760,7 +1805,54 @@ export class Traffic implements Npcs {
   /** How many cars and people the town keeps for its players (see `townShare`). */
   private wanted(town: Town) {
     const share = townShare(town.players.length);
-    return { cars: Math.round(this.options.cars * share), people: Math.round(this.options.people * share) };
+    const most = { cars: Math.round(this.options.cars * share), people: Math.round(this.options.people * share) };
+    if (!this.options.fullAt) return most;
+    // Each player's roads count (specs/06-living-town.md#traffic).
+    const room = town.players.map((p) => this.room(p));
+    return {
+      cars: Math.min(most.cars, room.reduce((n, r) => n + r.cars, 0)),
+      people: Math.min(most.people, room.reduce((n, r) => n + r.people, 0)),
+    };
+  }
+
+  /**
+   * How many cars and people the roads round (x, z) call for: the full numbers for `fullAt`'s
+   * km of road to drive within the cars' respawn reach and to walk within the people's, and
+   * proportionally fewer for less. The km are found once for each 50 m cell, from the road there
+   * in 25 m cells.
+   */
+  room(at: Point) {
+    const full = this.options.fullAt;
+    if (!full) return { cars: this.options.cars, people: this.options.people };
+    const km = this.kmRound(at);
+    return {
+      cars: Math.round(this.options.cars * Math.min(1, km.cars / full.cars)),
+      people: Math.round(this.options.people * Math.min(1, km.people / full.people)),
+    };
+  }
+
+  private kmRound(at: Point) {
+    const key = `${Math.floor(at.x / 50)},${Math.floor(at.z / 50)}`;
+    const known = this.kmAt.get(key);
+    if (known) return known;
+    const center = { x: (Math.floor(at.x / 50) + 0.5) * 50, z: (Math.floor(at.z / 50) + 0.5) * 50 };
+    const km = (cells: Map<string, number>, reach: number) => {
+      let meters = 0;
+      const c0 = Math.floor((center.x - reach) / 25),
+        c1 = Math.floor((center.x + reach) / 25),
+        r0 = Math.floor((center.z - reach) / 25),
+        r1 = Math.floor((center.z + reach) / 25);
+      for (let c = c0; c <= c1; c++)
+        for (let r = r0; r <= r1; r++) {
+          const m = cells.get(`${c},${r}`);
+          if (m && Math.hypot((c + 0.5) * 25 - center.x, (r + 0.5) * 25 - center.z) <= reach) meters += m;
+        }
+      return meters / 1000;
+    };
+    const found = { cars: km(this.roadCells.cars, this.respawn.cars[1]), people: km(this.roadCells.people, this.respawn.people[1]) };
+    if (this.kmAt.size > 4096) this.kmAt.clear();
+    this.kmAt.set(key, found);
+    return found;
   }
 
   step(dt: number, town: Town) {
@@ -1801,8 +1893,14 @@ export class Traffic implements Npcs {
     // than drive on: twice the despawn range off, no one is near enough to see them.
     const waiting = new Set<NpcCar | Person>();
     const wait = (q: NpcCar | Person) => farFromAll(town, q.x, q.z, 2 * this.despawn.cars) && waiting.add(q);
-    for (const car of this.cars)
+    for (const car of [...this.cars])
       if (car.stranded || farFromAll(town, car.x, car.z, this.despawn.cars)) {
+        // More than the players' roads call for: it goes rather than coming round again.
+        if (this.options.fullAt && this.cars.length > wanted.cars) {
+          this.cars.splice(this.cars.indexOf(car), 1);
+          this.boxes = this.boxes.filter((b) => b.car !== car);
+          continue;
+        }
         const spot = carSpot();
         if (spot) this.reset(car, spot.edge, spot.forward, spot.s);
         else if (!car.stranded) wait(car);

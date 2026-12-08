@@ -10,6 +10,7 @@ import { Traffic } from '../../src/gameplay/traffic';
 import { shopSpots } from '../../src/gameplay/shops';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { lighthouseClear, lighthouseLayout } from '../../src/world/lighthouse';
+import { townSystems } from '../../src/gameplay/town-setup';
 import { seaplaneAnchor } from '../../src/gameplay/seaplane-base';
 // @ts-expect-error: a plain JavaScript build script
 import { landingPad } from '../../scripts/made-roads.mjs';
@@ -831,6 +832,20 @@ describe('the real Mill Valley map', () => {
     // track on from it.
     const corner = world.edges.filter((e) => e.kind === Kind.Track && e.points.some((p) => Math.hypot(p.x + 13780, p.z + 3894) < 3));
     expect(corner.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is as busy as downtown for its roads: the full town at the start, a handful by Duxbury Point Light', () => {
+    const town = townSystems(world, { cars: 70, people: 80, benches: [], night: () => false });
+    const start = world.places.start;
+    town.traffic.spawnAll(start, 25, 800);
+    expect(town.traffic.cars.length).toBeGreaterThanOrEqual(69);
+    expect(town.traffic.people.length).toBeGreaterThanOrEqual(78);
+    const light = world.lighthouse!;
+    town.traffic.spawnAll(light, 25, 800);
+    expect(town.traffic.cars.length).toBeGreaterThan(0);
+    expect(town.traffic.cars.length).toBeLessThanOrEqual(8);
+    expect(town.traffic.people.length).toBeGreaterThan(0);
+    expect(town.traffic.people.length).toBeLessThanOrEqual(16);
   });
 
   it('makes up the roads the drowned coast needs: joined at both ends, gently graded, dry or bridged', () => {

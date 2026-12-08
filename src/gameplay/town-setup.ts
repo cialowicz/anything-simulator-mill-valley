@@ -3,7 +3,7 @@
 // the officers at the police station. See specs/31-multiplayer.md#one-town-for-everyone.
 import { festiveSpots } from './festive';
 import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type Edge, type MillValley } from '../world/map';
-import { Traffic, type Bench } from './traffic';
+import { townFullAt, Traffic, type Bench } from './traffic';
 import { AirTraffic } from './air-traffic';
 import { TrafficControl } from './traffic-control';
 import { Wildlife, type Habitat } from './animals';
@@ -14,7 +14,7 @@ import { Horses, type HorseStorage } from './horses';
 import { grazingGround } from '../world/stable';
 import { onIsland } from '../world/mesozoic';
 import { Dinosaurs } from './dinosaurs';
-import { baldHillDinos } from './bald-hill';
+import { baldHillDinos, onBaldHill } from './bald-hill';
 import { SeaLife } from './sealife';
 
 /** What the ground is at (x, z), for animals and monsters. */
@@ -77,7 +77,8 @@ export function roadCreatures(o: { wildlife?: Pick<Wildlife, 'animals'> | null; 
 
 export function townSystems(world: MillValley, options: TownOptions) {
   // NPCs keep off the airfields: the runways, the taxiways and the roads out to the aprons.
-  // Nor onto Mesozoic Mountain (specs/45-mesozoic-mountain.md#the-island).
+  // Nor onto Mesozoic Mountain (specs/45-mesozoic-mountain.md#the-island), nor Bald Hill, the
+  // dinosaurs' island in Phoenix Inlet (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs).
   const airfields = airfieldOffLimits(world);
   const traffic = new Traffic(world, world, {
     cars: options.cars,
@@ -85,9 +86,11 @@ export function townSystems(world: MillValley, options: TownOptions) {
     seed: 2026,
     benches: options.benches,
     festive: { ...festiveSpots(world), open: options.crowd ?? (() => false) },
-    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z)),
+    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z) || onBaldHill(p.x, p.z)),
     // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
     buses: options.cars >= 20 ? 3 : 1,
+    // As busy as downtown for its roads, wherever you are (specs/06-living-town.md#traffic).
+    fullAt: townFullAt,
     schoolBus: true,
     schools: world.pois.filter((p) => p.kind === 'school'),
     // Townspeople head for shops, cafés, parks and the like (specs/06-living-town.md#people).

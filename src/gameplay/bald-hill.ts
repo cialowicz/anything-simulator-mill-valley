@@ -8,6 +8,15 @@ import { Dinosaurs, type HerdPlan } from './dinosaurs';
 /** The island, round its summit: its dinosaurs wake while someone is within 600 m of this. */
 export const baldHill = { x: -2880, z: -6800, radius: 950 };
 
+/**
+ * Is (x, z) on Bald Hill: within its circle, which holds the whole island and its trails and
+ * nothing of the mainland across the water. Nobody lives or walks there (no town traffic or
+ * townspeople): it's the dinosaurs'.
+ */
+export function onBaldHill(x: number, z: number) {
+  return Math.hypot(x - baldHill.x, z - baldHill.z) < baldHill.radius;
+}
+
 /** Its summit, 185 m up, where the T. rex keeps. */
 export const baldHillSummit: Point = { x: -2840, z: -6780 };
 
