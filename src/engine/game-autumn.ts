@@ -80,6 +80,7 @@ export function installAutumn(setting: AutumnSetting) {
   let mtbRuns: MtbRun[] | null = null;
   let mtbFeatures: MtbFeatureField | null = null;
   let mtbGladesCut = false;
+  let mtbBikeOut = false;
   let mtbTry: MtbTry | null = null;
   const mtbBests = loadMtbBests(storage);
   const mtbRenderer = new MtbRenderer(app, world);
@@ -186,22 +187,23 @@ export function installAutumn(setting: AutumnSetting) {
     return { ...g, y: g.y + delta.dy, normal: new V3(nx / len, ny / len, nz / len), surface: 'dirt' };
   };
 
-  /** Mounts a mountain bike at `run`'s launch and starts a timed downhill run. */
+  /** Mounts a mountain bike at `run`'s trailhead start (clear of the hang glider) and starts a timed downhill run. */
   const startMtbRun = (picked?: MtbRun) => {
     if (!mtbRuns?.length) return;
     const run = picked ?? mtbRuns.find((r) => (mtbBests[r.id] ?? 0) < 90) ?? mtbRuns[0];
-    const p0 = run.points[0],
-      p1 = run.points[1];
-    const yaw = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
-    const bike = game.vehicles.find((e) => e.model === 'mountainBike');
-    if (bike) {
-      game.travel({ x: p0.x, z: p0.z, yaw });
-      bike.physics.place(world, p0.x, p0.z, yaw);
-      game.interact();
-    } else {
-      game.travel({ x: p0.x, z: p0.z, yaw });
-    }
+    const start = run.start;
+    // Set active try before placing/mounting so extraAction never re-triggers.
     mtbTry = new MtbTry(run);
+    let bike = game.vehicles.find((e) => e.id === 'mtb-tam') ?? game.vehicles.find((e) => e.model === 'mountainBike') ?? null;
+    if (!bike) {
+      bike = game.parkExtra({ id: 'mtb-tam', model: 'mountainBike', x: start.x, z: start.z, yaw: start.yaw });
+      mtbBikeOut = Boolean(bike);
+    }
+    game.travel(start);
+    if (bike) {
+      bike.physics.place(world, start.x, start.z, start.yaw);
+      game.enterVehicle(bike.id);
+    }
     game.message(`Birch: ${run.name}! ${run.gates.length} gates, par ${run.par} s. Space to bunny hop & trick in the air!`, 6);
   };
 
@@ -580,6 +582,11 @@ export function installAutumn(setting: AutumnSetting) {
 
       // Phase 4: Bolinas pumpkin patch, farm tractor, pumpkins & corn maze.
       const f = ensureFarm();
+      if (!mtbBikeOut && mtbRuns?.length) {
+        mtbBikeOut = true;
+        const s = mtbRuns[0].start;
+        game.parkExtra({ id: 'mtb-tam', model: 'mountainBike', x: s.x, z: s.z, yaw: s.yaw });
+      }
       if (!tractorOut) {
         tractorOut = true;
         game.parkExtra(tractorSpot(f));
@@ -689,6 +696,10 @@ export function installAutumn(setting: AutumnSetting) {
       if (halloweenRound) {
         halloweenRound = null;
         releaseHalloweenDusk();
+      }
+      if (mtbBikeOut) {
+        mtbBikeOut = false;
+        for (const e of game.vehicles.filter((e) => e.id === 'mtb-tam' && e.id !== game.mode)) game.dropVehicle(e);
       }
       if (tractorOut) {
         tractorOut = false;

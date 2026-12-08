@@ -11,6 +11,7 @@ import { V3 } from '../../src/physics/math';
 import { flatWorld } from '../../src/physics/world';
 import { touchButtons } from '../../src/controls/touch-layout';
 import { parsePose } from '../../src/net/presence';
+import { testGame } from './helpers';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -31,6 +32,33 @@ describe('Mt. Tam downhill mountain bike runs (specs/52-autumn.md)', () => {
     const hStart = world.terrain.heightAt(repack.points[0].x, repack.points[0].z);
     const hEnd = world.terrain.heightAt(repack.points[repack.points.length - 1].x, repack.points[repack.points.length - 1].z);
     expect(hStart).toBeGreaterThan(hEnd + 80);
+  });
+
+  it('places every hang-glider launch MTB rack and bike start clear of the hang glider wingspan', () => {
+    for (const r of runs) {
+      expect(Math.hypot(r.start.x - r.rack.x, r.start.z - r.rack.z), r.id).toBeGreaterThanOrEqual(2);
+      if (r.launch >= 0) {
+        const launch = world.launches[r.launch];
+        expect(Math.hypot(r.rack.x - launch.x, r.rack.z - launch.z), `${r.id} rack`).toBeGreaterThanOrEqual(7);
+        expect(Math.hypot(r.start.x - launch.x, r.start.z - launch.z), `${r.id} start`).toBeGreaterThanOrEqual(7);
+      }
+    }
+  });
+
+  it('mounts the mountain bike via enterVehicle from extraAction without recursing', () => {
+    const sim = testGame({}, [{ id: 'mtb-tam', model: 'mountainBike', x: 0, z: 0, yaw: 0 }]);
+    sim.paused = false;
+    let calls = 0;
+    sim.extraAction = () => ({
+      label: 'Ride Cascade Run',
+      run: () => {
+        calls++;
+        sim.enterVehicle('mtb-tam');
+      },
+    });
+    sim.interact();
+    expect(calls).toBe(1);
+    expect(sim.mode).toBe('mtb-tam');
   });
 
   it('builds smooth drivable ramp and berm surfaces in MtbFeatureField', () => {
