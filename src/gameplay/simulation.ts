@@ -1793,13 +1793,13 @@ export class Simulation {
     this.message('Free fall · E opens the parachute', 3);
   }
 
-  /** Opens the parachute in free fall. */
   /** How high your feet are over what you'd land on (ground, a roof or water), m: the HUD's height while skydiving. */
   heightOverLanding() {
     const w = this.walker;
     return w.y - Math.max(this.onFoot.ground(w.x, w.z, w.y + 2).y, this.surfaceAt(w.x, w.z) - 0.5);
   }
 
+  /** Opens the parachute in free fall. */
   private openChute() {
     const f = this.walker.fall;
     if (!f || f.opened) return;
