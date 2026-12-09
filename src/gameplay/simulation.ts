@@ -13,6 +13,7 @@ import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
 import { canopyLanding, canopyRules, canopyStep, newWing, type Wing } from './canopy';
+import { dropPoint, rescueArc, rescueArcRules, type RescueArc } from './rescue-arc';
 import { gearNames, skate, ski, skiRules, slip, winterGearRules, type GearKind, type GearRack, type SkiClimb, type Slide } from './winter-gear';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
@@ -27,7 +28,7 @@ import type { Fires } from './fires';
 import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
-import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, heroHQStops, heroHQSuitStation, liftRide, toSite } from '../world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQMissionRoom, heroHQRules, heroHQStops, heroHQSuitStation, liftRide, toSite } from '../world/hero-hq-site';
 import type { Leader, PoliceForce } from './police';
 import { wantedRules, type Offense, type Wanted } from './wanted';
 import { mtbTrickFits } from './mtb';
@@ -241,8 +242,12 @@ export interface Walker {
   fling?: { vx: number; vz: number } | null;
   /** Flying in Steelsuit's armor (specs/37-superheroes.md). */
   flight?: Flight | null;
-  /** Flung off Hero Headquarters' launch platform: the streamlined arc's horizontal velocity, m/s (specs/53-hero-headquarters.md#the-launch). */
-  launch?: { vx: number; vz: number } | null;
+  /**
+   * Flung off Hero Headquarters' launch platform: the streamlined arc's horizontal velocity, m/s
+   * (specs/53-hero-headquarters.md#the-launch). On a rescue, the launcher's computed `arc` instead:
+   * how far along it you are, s, and the landing spot it aims for (specs/57-rescues.md#the-rescue-launch).
+   */
+  launch?: { vx: number; vz: number; arc?: { path: RescueArc; t: number; landing: { x: number; y: number; z: number } } } | null;
   /** Flying on the jet pack you wear (specs/43-flight-challenges.md#the-jet-pack): your velocity, m/s. */
   jet?: { velocity: V3 } | null;
   /** Gliding on Brooding Benevolent Billionaire's cape: horizontal velocity, m/s, and seconds open. */
@@ -861,6 +866,11 @@ export class Simulation {
   poundCount = 0;
   /** The car Mr. Hangreen holds over his head, and one he's just thrown (shown to other players a while). */
   held: VehicleEntry | null = null;
+  /**
+   * Steelsuit carrying someone in his arms, on a rescue (specs/57-rescues.md#steelsuit--flying-and-carrying):
+   * he can't boost or use his powers. Set by the rescue.
+   */
+  carriesSomeone = false;
   thrown: { e: VehicleEntry; until: number } | null = null;
   /** A person, animal or monster Mr. Hangreen holds over his head, and things flying from his hands. */
   carrying: Carriable | null = null;
@@ -1485,6 +1495,8 @@ export class Simulation {
   eAction(): EAction | null {
     if (this.mode !== 'foot') return null;
     const w = this.walker;
+    // On a rescue's arc, Mr. Hangreen has no parachute and a flyer takes over with Space.
+    if (w.launch?.arc && (this.heroId === 'hangreen' || this.canFly)) return null;
     if (w.fall || w.launch) return { kind: 'chute' };
     if (this.helpless || this.helpUp?.helping) return null;
     if (this.horses?.riding) return { kind: 'getOff' };
@@ -1857,7 +1869,7 @@ export class Simulation {
     const w = this.walker;
     // In the launch's arc: out of it, under the canopy.
     if (w.launch) {
-      w.fall = { vx: w.launch.vx, vz: w.launch.vz, opened: false, open: 0, held: true, aim: this.meadow() };
+      w.fall = { vx: w.launch.vx, vz: w.launch.vz, opened: false, open: 0, held: true, aim: w.launch.arc?.landing ?? this.meadow() };
       w.launch = null;
     }
     const f = this.walker.fall;
@@ -2962,6 +2974,8 @@ export class Simulation {
 
   /** A hero's powers: punches and, picked with the number keys, slashes (specs/37-superheroes.md). */
   private usePowers(dt: number, keys: ReadonlySet<string>) {
+    // Someone in his arms: hands full.
+    if (this.carriesSomeone) return;
     if (this.powers.current === 'web') return this.useWeb(dt, keys.has('Mouse0'));
     if (this.powers.current === 'blaster' || this.powers.current === 'missiles') return this.useArmor(dt, keys.has('Mouse0'));
     if (this.powers.current === 'beam') return this.useBeam(dt, keys.has('Mouse0'));
@@ -3141,6 +3155,11 @@ export class Simulation {
 
   /** Something to do with E on foot that the game adds (Santa's rescue): what the prompt says, and what it does. */
   extraAction?: () => { label: string; run: () => void } | null;
+  /**
+   * Where the launcher aims while a rescue is under way: its landing spot and name; null with
+   * none, for the usual launch to the meadow (specs/57-rescues.md#the-rescue-launch).
+   */
+  launchAim?: () => { x: number; y: number; z: number; name: string } | null;
 
   /** Winter's gear racks (specs/48-seasons.md): the game sets them in winter, none in summer. */
   gearRacks: GearRack[];
@@ -3425,7 +3444,7 @@ export class Simulation {
   private flyArmor(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker,
       f = w.flight!;
-    f.boost = keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    f.boost = !this.carriesSomeone && keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
     const target = flightTarget(w.yaw, this.lookPitch, f.boost, axis(keys, 'KeyW', 'KeyS'), axis(keys, 'KeyD', 'KeyA'), axis(keys, 'Space', 'KeyC'));
     const k = 1 - Math.exp(-(f.boost ? armorRules.boostRespond : armorRules.respond) * dt);
     const v = f.velocity.add(target.sub(f.velocity).scale(k));
@@ -3617,7 +3636,14 @@ export class Simulation {
     if (this.held) {
       const e = this.held;
       this.held = null;
-      const { dir } = this.aimLine();
+      const { origin, dir } = this.aimLine();
+      // At the ground close by: set down gently there (specs/57-rescues.md#mr-hangreen--lifting-and-smashing).
+      const down = this.setDownAt(origin, dir);
+      if (down) {
+        e.physics.place(this.world, down.x, down.z, w.yaw + Math.PI / 2);
+        e.physics.body.wake();
+        return;
+      }
       const b = e.physics.body;
       b.velocity = dir.scale(hangreenRules.throw.speed).add(new V3(0, hangreenRules.throw.up, 0));
       b.angular = new V3(2.5, 0.8, 1.5);
@@ -3683,6 +3709,27 @@ export class Simulation {
     // In a shared town, the server knocks them flying too.
     if (this.shared && c.ref) this.shared.hit(c.ref, 20, { x: v.x, z: v.z }, at, false, 'throw');
     this.npcs?.alarm?.(w.x, w.z, 30);
+  }
+
+  /**
+   * Where the crosshair meets the ground within `setDown` m of him, at least `clear` m out so the
+   * car isn't set on his toes; null if it doesn't.
+   */
+  private setDownAt(origin: V3, dir: V3): { x: number; z: number } | null {
+    const w = this.walker;
+    const { setDown, clear } = hangreenRules.throw;
+    for (let t = 0.5; t <= setDown * 2; t += 0.25) {
+      const p = origin.addScaled(dir, t);
+      const out = Math.hypot(p.x - w.x, p.z - w.z);
+      if (out > setDown) return null;
+      if (p.y > this.world.ground(p.x, p.z, p.y + 1).y) continue;
+      const k = Math.max(out, clear) / Math.max(out, 1e-6);
+      const s = Math.sin(w.yaw),
+        c = Math.cos(w.yaw);
+      // Straight out in front if he's looking nearly at his feet.
+      return out < 0.3 ? { x: w.x - s * clear, z: w.z - c * clear } : { x: w.x + (p.x - w.x) * k, z: w.z + (p.z - w.z) * k };
+    }
+    return null;
   }
 
   /** Things thrown without a rag doll: through the air until they come down. */
@@ -5370,6 +5417,35 @@ export class Simulation {
   }
 
   /** Whether you're standing on the launch spot, on foot and free to go. */
+  /** Whether you're in the Mission Room: in once well inside its wall, out once clear of its doorway. */
+  private inMissionRoom = false;
+
+  /**
+   * The Mission Room's door (specs/57-rescues.md#the-mission-room): open for a hero, and for
+   * anyone inside or on their way out through it; shut for a Human outside.
+   */
+  private stepMissionDoor() {
+    const hq = this.world.hq;
+    if (!hq) return;
+    const w = this.walker;
+    const m = heroHQRules.missionRoom;
+    const level = Math.abs(w.y - hq.plaza - heroHQRules.observation) < 3;
+    const d = Math.hypot(w.x - hq.x, w.z - hq.z);
+    if (!level || d > m.out) this.inMissionRoom = false;
+    else if (d < m.inside) this.inMissionRoom = true;
+    hq.missionDoorShut = !this.heroId && !this.inMissionRoom;
+  }
+
+  /** A Human at the Mission Room's shut door, on foot (specs/57-rescues.md#the-mission-room). */
+  missionDoorNear(): boolean {
+    const hq = this.world.hq;
+    const w = this.walker;
+    if (!hq || this.heroId || this.inMissionRoom || this.mode !== 'foot' || w.airborne) return false;
+    if (Math.abs(w.y - hq.plaza - heroHQRules.observation) > 1) return false;
+    const d = heroHQMissionRoom().door;
+    return Math.hypot(w.x - hq.x - d.out.x, w.z - hq.z - d.out.z) <= 2;
+  }
+
   /** Standing on the Suit Station's pad, on foot (specs/56-suit-station.md#the-station). */
   suitStationNear(): boolean {
     const hq = this.world.hq;
@@ -5402,8 +5478,63 @@ export class Simulation {
     this.armory.select(null);
     this.binoculars = 0;
     const yaw = Math.atan2(-s.heading.x, -s.heading.z);
-    this.placeWalker({ x: hq.x + s.x, z: hq.z + s.z, y: hq.plaza + s.y + 0.8, yaw }, { airborne: true, vy: speed * Math.sin(a), launch: { vx: s.heading.x * speed * Math.cos(a), vz: s.heading.z * speed * Math.cos(a) } }, true);
+    const at = { x: hq.x + s.x, z: hq.z + s.z, y: hq.plaza + s.y + 0.8, yaw };
+    const aim = this.launchAim?.();
+    if (aim) {
+      // A rescue's: the launcher's arc to the drop point over its landing spot, or for Mr. Hangreen right down onto it.
+      const stomp = this.heroId === 'hangreen';
+      const end = stomp ? { x: aim.x, y: aim.y + rescueArcRules.stomp.above, z: aim.z } : dropPoint(at, aim);
+      const path = rescueArc(at, s.heading, end, stomp ? rescueArcRules.stomp : rescueArcRules.drop);
+      const p = path.at(0);
+      this.placeWalker(at, { airborne: true, vy: p.vy, launch: { vx: p.vx, vz: p.vz, arc: { path, t: 0, landing: { x: aim.x, y: aim.y, z: aim.z } } } }, true);
+      this.message(`Launched to ${aim.name}! ` + (this.canFly ? 'Space to take over' : stomp ? 'Brace for the stomp' : 'Parachute on · E to open it'), 4);
+      return;
+    }
+    this.placeWalker(at, { airborne: true, vy: speed * Math.sin(a), launch: { vx: s.heading.x * speed * Math.cos(a), vz: s.heading.z * speed * Math.cos(a) } }, true);
     this.message(this.canFly ? 'Launched! Space to take over' : 'Launched! Parachute on · E to open it', 4);
+  }
+
+  /** Taking over from the launch's arc: Steelsuit flies, the Billionaire glides, a worn jet pack burns. */
+  private takeOver(vx: number, vy: number, vz: number) {
+    const w = this.walker;
+    w.launch = null;
+    w.airborne = true;
+    w.vy = vy;
+    if (this.jetpack?.worn) w.jet = { velocity: new V3(vx, vy, vz) };
+    else if (this.heroId === 'steelsuit') w.flight = { velocity: new V3(vx, vy, vz), boost: false };
+    else w.glide = { vx, vz, time: 0 };
+  }
+
+  /**
+   * Along a rescue's computed arc (specs/57-rescues.md#the-rescue-launch). At its end Steelsuit
+   * hovers and the Billionaire glides if they haven't taken over, Mr. Hangreen dives into his
+   * stomp, and anyone else falls with the parachute on and shut, for E.
+   */
+  private flyArc(dt: number) {
+    const w = this.walker,
+      l = w.launch!,
+      arc = l.arc!;
+    if (this.spacePressed && this.canFly) return this.takeOver(l.vx, w.vy, l.vz);
+    arc.t = Math.min(arc.path.duration, arc.t + dt);
+    const p = arc.path.at(arc.t);
+    const { radius, tall } = this.girth;
+    const hit = this.world.solid(p.x, p.z, radius, p.y + 0.3, p.y + tall);
+    if (!hit) {
+      Object.assign(w, { x: p.x, y: p.y, z: p.z, vy: p.vy, speed: Math.hypot(p.vx, p.vz), airborne: true });
+      l.vx = p.vx;
+      l.vz = p.vz;
+    }
+    if (!hit && arc.t < arc.path.duration) return;
+    const vx = hit ? 0 : l.vx,
+      vz = hit ? 0 : l.vz;
+    if (this.canFly) return this.takeOver(vx, w.vy, vz);
+    w.launch = null;
+    w.airborne = true;
+    if (this.heroId === 'hangreen') {
+      this.diving = true;
+      return;
+    }
+    w.fall = { vx, vz, opened: false, open: 0, held: true, aim: arc.landing };
   }
 
   /**
@@ -5414,15 +5545,8 @@ export class Simulation {
   private flyLaunch(dt: number) {
     const w = this.walker,
       l = w.launch!;
-    if (this.spacePressed && this.canFly) {
-      const v = new V3(l.vx, w.vy, l.vz);
-      w.launch = null;
-      w.airborne = true;
-      if (this.jetpack?.worn) w.jet = { velocity: v };
-      else if (this.heroId === 'steelsuit') w.flight = { velocity: v, boost: false };
-      else w.glide = { vx: l.vx, vz: l.vz, time: 0 };
-      return;
-    }
+    if (l.arc) return this.flyArc(dt);
+    if (this.spacePressed && this.canFly) return this.takeOver(l.vx, w.vy, l.vz);
     const { drag, chute, openSink } = heroHQRules.launchArc;
     const speed = Math.hypot(l.vx, w.vy, l.vz);
     const k = Math.exp(-drag * speed * dt);
@@ -5809,6 +5933,7 @@ export class Simulation {
     this.gunOutOfReach = false;
     // The elevator's floor panel closes once you're away from its doors.
     if (this.liftPanel && this.liftStopNear() !== this.liftPanel.from) this.liftPanel = null;
+    this.stepMissionDoor();
     if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);

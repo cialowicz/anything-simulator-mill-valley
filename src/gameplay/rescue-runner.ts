@@ -1,0 +1,234 @@
+// Running a rescue (specs/57-rescues.md#every-rescue): getting there before the allowance runs
+// out, the scene's own clock once you arrive, Nova on the radio, the medal at the end, and the
+// scene left on show until you're well away.
+import type { Medal } from './activities';
+import type { Simulation, VehicleEntry } from './simulation';
+import { heroStats, type HeroId } from './heroes';
+import { heroHQRules } from '../world/hero-hq-site';
+import { builtRescues, type RescueSites, type Spot } from './rescue-sites';
+import { loadRescueProgress, recordRescue, rescueById, rescueMedal, rescueRules, saveRescueProgress, travelAllowance, type RescueId, type RescueInfo, type RescueProgress } from './rescues';
+import { BayScene } from './rescue-bay';
+import { QuakeScene } from './rescue-quake';
+
+/** How a person in a scene is posed, for drawing. */
+export type ScenePose = 'swim' | 'lying' | 'stand' | 'walk' | 'carried' | 'knocked';
+
+export interface ScenePerson {
+  key: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pose: ScenePose;
+  /** Waving for help. */
+  wave?: boolean;
+  /** Which outfit: a sailor in a life jacket, a driver. */
+  look: 'sailor' | 'driver' | 'student';
+  /** Walking speed, m/s, for the stride. */
+  speed?: number;
+}
+
+export interface SceneProp {
+  key: string;
+  kind: 'capsized' | 'ambulance';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/** One rescue's scene: its people and things, what E does there, and how it's going. */
+export interface RescueScene {
+  readonly total: number;
+  /** The scene's clock once you arrive, s. */
+  readonly rescueTime: number;
+  readonly center: { x: number; z: number };
+  readonly landing: Spot;
+  /** Slips that cost a medal (a freed person knocked over). */
+  slips: number;
+  saved(): number;
+  /** Everyone saved or handed on. */
+  over(): boolean;
+  /** You've arrived: its own timers start. */
+  begin(sim: Simulation): void;
+  step(dt: number, sim: Simulation, say: (text: string) => void): void;
+  /** Time's up: whoever's left is handed on to someone else. */
+  timeUp(sim: Simulation, say: (text: string) => void): void;
+  action(sim: Simulation): { label: string; run: () => void } | null;
+  objective(sim: Simulation): { text: string; target: { x: number; z: number; label: string } };
+  /** Takes its vehicles away and lets go of anyone carried. */
+  stop(sim: Simulation): void;
+  people(sim: Simulation): ScenePerson[];
+  props(): SceneProp[];
+  /** How hard the ground is shaking now, 0–1 (the earthquake's aftershocks). */
+  shaking(): number;
+  /** The scene's own cars, for tests and drawing. */
+  cars(): VehicleEntry[];
+}
+
+export interface RunningRescue {
+  id: RescueId;
+  info: RescueInfo;
+  scene: RescueScene;
+  /** Getting there, then on the scene. */
+  phase: 'travel' | 'scene';
+  /** Seconds left to get there. */
+  travelLeft: number;
+  /** Seconds left on the scene's clock, and its length. */
+  left: number;
+  limit: number;
+}
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** What a finished rescue earned, for the HUD and the board. */
+export interface RescueResult {
+  id: RescueId;
+  medal: Medal | null;
+  saved: number;
+  total: number;
+  best: boolean;
+}
+
+export class Rescues {
+  readonly progress: RescueProgress;
+  readonly built: readonly RescueId[] = builtRescues;
+  running: RunningRescue | null = null;
+  /** The last one's scene, on show until you're `clear` m from it. */
+  private leftover: RescueScene | null = null;
+  /** Rescues finished since last asked (the HUD's card). */
+  readonly results: RescueResult[] = [];
+
+  constructor(
+    private readonly storage: StorageLike | undefined,
+    private readonly sites: () => RescueSites,
+  ) {
+    this.progress = loadRescueProgress(storage);
+  }
+
+  /** The scene on show: the one running, or the last one until you're away from it. */
+  get scene(): RescueScene | null {
+    return this.running?.scene ?? this.leftover;
+  }
+
+  private makeScene(id: RescueId, sim: Simulation): RescueScene | null {
+    const s = this.sites();
+    if (id === 'capsized') return new BayScene(s.capsized);
+    if (id === 'quake') return new QuakeScene(s.quake, sim);
+    return null;
+  }
+
+  /** Starts rescue `id` for its own hero; false for anyone else, or one not built. */
+  start(id: RescueId, sim: Simulation): boolean {
+    const info = rescueById.get(id);
+    if (!info || sim.hero !== info.hero || !this.built.includes(id)) return false;
+    this.quit(sim);
+    this.clearLeftover(sim);
+    const scene = this.makeScene(id, sim);
+    if (!scene) return false;
+    const tower = heroHQRules.site;
+    const travel = travelAllowance(Math.hypot(scene.center.x - tower.x, scene.center.z - tower.z));
+    this.running = { id, info, scene, phase: 'travel', travelLeft: travel, left: scene.rescueTime, limit: scene.rescueTime };
+    return true;
+  }
+
+  /** Ends the rescue now, handing it on; nothing earned. */
+  quit(sim: Simulation, why?: string) {
+    const r = this.running;
+    if (!r) return;
+    r.scene.stop(sim);
+    this.running = null;
+    this.leftover = r.scene;
+    if (why) sim.message(why, 4);
+  }
+
+  private clearLeftover(sim: Simulation) {
+    this.leftover?.stop(sim);
+    this.leftover = null;
+  }
+
+  step(dt: number, sim: Simulation) {
+    const w = sim.walker;
+    if (this.leftover && Math.hypot(w.x - this.leftover.center.x, w.z - this.leftover.center.z) > rescueRules.clear) this.clearLeftover(sim);
+    const r = this.running;
+    if (!r) return;
+    const say = (text: string) => sim.message(`Nova: ${text}`, 5);
+    if (sim.hero !== r.info.hero) return this.quit(sim, `Nova: We need ${heroStats[r.info.hero].name} out there!`);
+    if (r.phase === 'travel') {
+      r.travelLeft -= dt;
+      if (Math.hypot(w.x - r.scene.center.x, w.z - r.scene.center.z) <= rescueRules.travel.arrive) {
+        r.phase = 'scene';
+        r.scene.begin(sim);
+        say(`You're on the scene. ${Math.round(r.limit)} seconds, go!`);
+      } else if (r.travelLeft <= 0) return this.quit(sim, 'Nova: Too late, the local crews have it. Come back and try again.');
+      return;
+    }
+    r.left = Math.max(0, r.left - dt);
+    r.scene.step(dt, sim, say);
+    if (r.left <= 0 && !r.scene.over()) r.scene.timeUp(sim, say);
+    if (r.scene.over()) this.finish(sim);
+  }
+
+  private finish(sim: Simulation) {
+    const r = this.running!;
+    const s = r.scene;
+    const medal = rescueMedal({ saved: s.saved(), total: s.total, left: r.left, limit: r.limit, slips: s.slips });
+    const best = medal ? recordRescue(this.progress, r.id, medal, r.limit - r.left) : false;
+    if (medal) saveRescueProgress(this.storage, this.progress);
+    this.results.push({ id: r.id, medal, saved: s.saved(), total: s.total, best });
+    s.stop(sim);
+    this.running = null;
+    this.leftover = s;
+    const name = medal ? medal[0].toUpperCase() + medal.slice(1) : '';
+    sim.message(medal ? `Nova: Nice work, hero. ${s.saved()} of ${s.total} safe. ${name}!` : `Nova: ${s.saved()} of ${s.total} safe. The crews got the rest. Try it again?`, 6);
+  }
+
+  /** What E does on the scene, if anything. */
+  action(sim: Simulation) {
+    const r = this.running;
+    return r?.phase === 'scene' ? r.scene.action(sim) : null;
+  }
+
+  /** The launcher's aim while getting there (specs/57-rescues.md#the-rescue-launch). */
+  launchAim() {
+    const r = this.running;
+    return r?.phase === 'travel' ? { ...r.scene.landing, name: r.info.name } : null;
+  }
+
+  /** The HUD's goal. */
+  objective(sim: Simulation): { text: string; target: { x: number; z: number; label: string; radius?: number } } | null {
+    const r = this.running;
+    if (!r) return null;
+    if (r.phase === 'travel') {
+      const clock = Math.ceil(r.travelLeft);
+      return { text: `${r.info.name} · get there · ${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`, target: { x: r.scene.center.x, z: r.scene.center.z, label: r.info.name, radius: rescueRules.travel.arrive } };
+    }
+    const o = r.scene.objective(sim);
+    return { text: `${o.text} · ${Math.ceil(r.left)} s`, target: o.target };
+  }
+
+  /** The running scene's cars (Earthquake at Tam High's). */
+  sceneCars(): VehicleEntry[] {
+    return this.scene?.cars() ?? [];
+  }
+
+  /** Where rescue `id` happens, for the map table; only those built. */
+  placeOf(id: RescueId): { x: number; z: number } {
+    const s = this.sites();
+    return id === 'capsized' ? s.capsized.center : s.quake.center;
+  }
+
+  /** Whether Nova has something for `hero`: a rescue of his built and not yet won gold (specs/57-rescues.md#nova-and-the-rescue-board). */
+  hasNews(hero: HeroId | null) {
+    if (!hero) return false;
+    return this.built.some((id) => rescueById.get(id)!.hero === hero && this.progress.best[id]?.medal !== 'gold');
+  }
+
+  /** The name of what's running, for X and fast travel to end it. */
+  runningName() {
+    return this.running?.info.name ?? null;
+  }
+}

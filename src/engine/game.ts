@@ -103,6 +103,8 @@ import { snowGround } from '../gameplay/snow';
 import { skyHazeStrength } from '../gameplay/graphics';
 import { installWinter } from './game-winter';
 import { installAutumn } from './game-autumn';
+import { installRescues } from './game-rescues';
+import { rescueJournal } from '../gameplay/rescues';
 import { installListening } from './game-sound';
 import { installWeapons } from './game-weapons';
 import { installMultiplayer } from './game-multiplayer';
@@ -780,7 +782,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
    */
   const running = (): Running | null => {
     const name = activities.runningName();
-    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, park?.running(), winter.running(), autumn.running()]);
+    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running()]);
   };
   /** Ends it, saying so. */
   const endRunning = (r: Running) => {
@@ -808,6 +810,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ...activities.journal(),
       album: activities.map.photos.filter((p) => activities.progress.photos.includes(p.id)).map((p) => ({ name: `${p.subject.name} from ${p.name}`, image: album[p.id] ?? null })),
       ...(park ? park.extras.lines() : { guide: [], jobs: [] }),
+      heroes: rescueJournal(rescues.rescues.progress),
     };
   };
   // B: a pilot's ramp, or on foot the binoculars.
@@ -826,7 +829,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wanted.objective() ??
     // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
     winter.santaObjective() ??
-    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? rescues.objective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   hud.objective = goal;
@@ -903,6 +906,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       return label ? { label, run: () => activities.helpHiker(game) } : (prevExtra?.() ?? null);
     };
   }
+  // Rescues from Vindicators Viewtower's Mission Room (specs/57-rescues.md).
+  const rescues = installRescues({ app, world, game, storage, pauseFor, backToGame, shake: (s) => rig.shake.quake(s) });
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
    * town, the server's, as late as the town is drawn; alone, the game's own.
@@ -911,7 +916,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rememberCar, running, endRunning, client: () => lobby.client });
+  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.
@@ -1272,6 +1277,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     jetpackActors.update();
     winter.frameWinter(dt);
     autumn.frameAutumn(dt, sky.daylight, under);
+    rescues.frameRescues(dt, eye);
     showCard();
     fireActors.update(dt, eye);
     busStops.update(eye);
@@ -1331,5 +1337,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog } });
+  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

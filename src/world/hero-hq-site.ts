@@ -122,6 +122,14 @@ export const heroHQRules = {
    */
   suitStation: { x: -36, z: -21, pad: 1.5, console: { z: [-23.3, -22.7] as const, width: 2, height: 1.15 } },
   /**
+   * The Mission Room (specs/57-rescues.md#the-mission-room): a round room about the axis in the
+   * lounge, `radius` m to its wall's middle, the wall `wall` thick, its ceiling `height` up under a
+   * `roof` thick lid; its door `door` m wide, toward the elevator's doorway; the map table in the
+   * middle; Nova beside the table, `nova` m from the axis. Heroes only: the door opens for them,
+   * and from inside for anyone. Inside is nearer the axis than `inside`; out, past `out`.
+   */
+  missionRoom: { radius: 8, wall: 0.3, height: 4.2, roof: 0.3, door: 2.2, table: { radius: 2.2, height: 0.95 }, nova: 3.4, inside: 7.5, out: 8.9 },
+  /**
    * The garage under the lobby's south half, level with the forecourt: its floor, the lobby slab's
    * underside over it, the door in the west wall, the drive aisle in line with it, the bays either
    * side, and the clear turnaround at the east end.
@@ -396,7 +404,8 @@ const D = r.deck,
   crownUnder = D + r.arch.clear,
   rampEnd = D - r.runway.ramp * Math.tan(rad(r.runway.slope)),
   SS = r.sideStair,
-  K = r.core;
+  K = r.core,
+  MR = r.missionRoom;
 /** A box mirrored across the runway's line: x for the side `sx` (1 north-east, −1 south-west). */
 const side = (sx: number, x: readonly [number, number]) => (sx > 0 ? x : ([-x[1], -x[0]] as const));
 /** The side stairs' two lanes (outer, then inner) and their landings' and flights' extents along z. */
@@ -459,6 +468,8 @@ export const heroHQFloors: readonly HQFloor[] = [
   { name: 'launch platform', x: r.launchPad.pad.x, z: r.launchPad.pad.z, y: r.launch, runway: true, under: r.launch - 1.6, thick: 1.6 },
   // The crown's floor: the lounge, the vestibule in the elevator's core and the terrace round it.
   { name: 'lounge', x: [-r.crown.radius, r.crown.radius], z: [-r.crown.radius, r.crown.radius], disc: r.crown.radius, holes: towerHoles, y: O, runway: true, under: crownUnder },
+  // The Mission Room's lid: its ceiling underneath, and walkable on top.
+  { name: 'mission room roof', x: [-MR.radius - MR.wall, MR.radius + MR.wall], z: [-MR.radius - MR.wall, MR.radius + MR.wall], disc: MR.radius + MR.wall / 2, y: O + MR.height + MR.roof, under: O + MR.height },
 ];
 
 /** The lounge's ceiling and the crown's roof over it and the terrace, up to the spire's collar. */
@@ -505,6 +516,47 @@ export function liftRide(from: number, to: number) {
 export function heroHQCrownDoors(): (readonly [number, number])[] {
   const step = (Math.PI * 2) / r.crown.sides;
   return r.crown.doors.map((i) => [i * step, (i + 1) * step] as const);
+}
+
+/** Angles from +x toward +z in [0, 2π), as the round walls' gaps take them: an arc split where it crosses 0. */
+function arcGaps(a0: number, a1: number): (readonly [number, number])[] {
+  const T = Math.PI * 2;
+  const lo = ((a0 % T) + T) % T,
+    hi = lo + (a1 - a0);
+  return hi <= T ? [[lo, hi]] : [[lo, T], [0, hi - T]];
+}
+
+/**
+ * The Mission Room laid out on the site (specs/57-rescues.md#the-mission-room): its door toward
+ * the elevator's doorway (`out` and `in` 1.5 m either side of it), its gaps in the wall, Nova's
+ * spot beside the table facing it, the board on the wall across from the door, and whether a site
+ * point is inside.
+ */
+export function heroHQMissionRoom() {
+  const m = r.missionRoom;
+  const [cx, , cz] = toSite([r.core.x[1], 0, (r.core.door[0] + r.core.door[1]) / 2]);
+  const angle = Math.atan2(cz, cx);
+  const ux = Math.cos(angle),
+    uz = Math.sin(angle);
+  const half = m.door / 2 / m.radius;
+  const at = (d: number, a = angle) => ({ x: Math.cos(a) * d, z: Math.sin(a) * d });
+  const door = { ...at(m.radius), angle, out: at(m.radius + 1.5), in: at(m.radius - 1.5), gaps: arcGaps(angle - half, angle + half), shut: arcGaps(angle + half, angle - half + Math.PI * 2), toCore: Math.hypot(cx - ux * m.radius, cz - uz * m.radius) };
+  // Nova a quarter turn round from the door, facing the table; the board straight across from the door.
+  const nova = { ...at(m.nova, angle + Math.PI / 2), yaw: 0 };
+  nova.yaw = Math.atan2(nova.x, nova.z);
+  // The board is flat and the wall curved: its face stands far enough in that its corners clear the wall.
+  const width = 5.6,
+    inner = m.radius - m.wall / 2;
+  const face = Math.sqrt(inner ** 2 - (width / 2 + 0.2) ** 2) - 0.05;
+  const board = { ...at(face, angle + Math.PI), angle: angle + Math.PI, face, width };
+  return { radius: m.radius, height: m.height, table: m.table, door, nova, board, inside: (x: number, z: number) => Math.hypot(x, z) < m.radius - m.wall / 2 };
+}
+
+/** Push-out from the Mission Room's shut door, or null (specs/57-rescues.md#the-mission-room). */
+export function heroHQMissionDoor(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
+  const m = r.missionRoom;
+  if (y1 <= r.observation || y0 >= r.observation + m.height) return null;
+  return ringContact(x, z, radius, [m.radius - m.wall / 2, m.radius + m.wall / 2], heroHQMissionRoom().door.shut);
 }
 
 /** Where the aircraft stand on the site: F-16s in their apron bays, Apaches on their circles, with yaws for a model whose nose is −z. */
@@ -661,6 +713,10 @@ function upTop(): HQSolid[] {
   out.push(ring('terrace parapet', [r.crown.radius - 0.45, r.crown.radius - 0.15], [O, O + para]));
   out.push(ring('crown roof', [r.crown.glass, r.crown.radius + 3], [O + r.crown.ceiling, r.roof]));
   out.push(post('spire', 0, 0, 6, [r.roof, r.height]));
+  // The Mission Room's wall, open at its door (shut for a Human: heroHQMissionDoor), and its map table.
+  const room = heroHQMissionRoom();
+  out.push(ring('mission room wall', [MR.radius - MR.wall / 2, MR.radius + MR.wall / 2], [O, O + MR.height + MR.roof], room.door.gaps));
+  out.push(post('mission table', 0, 0, MR.table.radius, [O, O + MR.table.height]));
   return out;
 }
 

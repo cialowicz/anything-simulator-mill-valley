@@ -21,8 +21,11 @@ import { hauntedPlan } from './haunted-house';
 import { bolinasRules } from './bolinas-patch';
 import { cannonPoint, chunkinRules } from './chunkin';
 import type { Season } from '../net/town-clock';
+import { heroIds, heroStats } from './heroes';
+import { rescueList, type RescueId } from './rescues';
+import type { Medal } from './activities';
 
-export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
+export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town' | 'heroes';
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
@@ -34,6 +37,7 @@ const sectionText: Record<SectionId, { title: string; about: string }> = {
   trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
+  heroes: { title: 'Hero rescues', about: 'Suit up as a hero and ride to the top of Vindicators Viewtower: Ops Chief Nova, in the Mission Room, has emergencies made for your powers. Medals for each.' },
 };
 
 /** Everyone who gives an activity: their row and its section, in the order listed. */
@@ -133,6 +137,8 @@ interface Sources {
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
+  /** The heroes' rescues (specs/57-rescues.md): each one's best medal, and those built so far. */
+  rescues?: { best(id: RescueId): Medal | null; built: readonly RescueId[]; arrive?: () => void };
 }
 
 export interface ParkProgress {
@@ -152,7 +158,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow, rescues }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -653,6 +659,30 @@ export function activityList({ world, layout, activities, story, objective, plan
         ]
       : [];
 
+  // A row for each hero's rescues (specs/57-rescues.md#the-activities-tab-and-the-journal), to the tower.
+  const tower = layout.places.find((p) => p.name === 'Vindicators Viewtower')?.place;
+  const heroRows: ActivityRow[] =
+    rescues && tower
+      ? heroIds.map((h): ActivityRow => {
+          const built = () => rescueList.filter((r) => r.hero === h && rescues.built.includes(r.id));
+          return {
+            id: `rescues-${h}`,
+            name: heroStats[h].name,
+            status: () => {
+              const list = built();
+              if (!list.length) return 'Coming soon';
+              const medals = list.map((r) => rescues.best(r.id)).filter((m): m is Medal => m !== null);
+              if (!medals.length) return `${plural(list.length, 'rescue')} · no medals yet`;
+              const counts = (['gold', 'silver', 'bronze'] as const).map((m) => [m, medals.filter((x) => x === m).length] as const).filter(([, n]) => n);
+              return `${medals.length} of ${list.length} won · ${counts.map(([m, n]) => `${n} ${m}`).join(', ')}`;
+            },
+            button: () => (built().length ? 'Go' : null),
+            go: () => tower,
+            onArrive: () => rescues.arrive?.(),
+          };
+        })
+      : [];
+
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow],
     park: parkRows,
@@ -662,6 +692,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     trials: trialRows,
     jobs: givers('jobs'),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
+    heroes: heroRows,
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);
 }

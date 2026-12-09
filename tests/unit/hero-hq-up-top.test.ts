@@ -185,7 +185,9 @@ describe('the plan up top', () => {
   it('has the decks’ and the crown’s undersides overhead', () => {
     const [x, , z] = toSite([-40, 0, -20]);
     expect(heroHQCeiling(x, z, r.deck - 20)).toBeCloseTo(r.deck - 2.5, 6);
-    expect(heroHQCeiling(0, 0, r.observation + 1)).toBeCloseTo(r.observation + r.crown.ceiling, 6);
+    // The lounge's ceiling round the Mission Room, and the room's own over the middle (specs/57-rescues.md#the-mission-room).
+    expect(heroHQCeiling(r.missionRoom.radius + 3, 0, r.observation + 1)).toBeCloseTo(r.observation + r.crown.ceiling, 6);
+    expect(heroHQCeiling(0, 0, r.observation + 1)).toBeCloseTo(r.observation + r.missionRoom.height, 6);
     expect(heroHQCeiling(0, 0, r.roof + 1)).toBe(Infinity);
   });
 
@@ -294,7 +296,8 @@ describe('the lounge, the terrace and the side stairs', () => {
     // Back up the south-west stair, across the lounge and down the north-east one.
     walk(g, [rw(-30, -16), rw(-24, -12), ...down(-1).reverse().slice(1)], check);
     expect(w.y).toBeCloseTo(O, 1);
-    walk(g, [rw(0, -6), rw(19.2, -6)], check);
+    // Round the Mission Room in the middle of the lounge.
+    walk(g, [rw(-12, -9), rw(0, -11.5), rw(12, -9), rw(19.2, -6)], check);
     walk(g, [...down(1), rw(30, -12)], check);
     expect(w.y).toBeCloseTo(D, 1);
     for (const id of ['hq-apache-0', 'hq-apache-1']) {

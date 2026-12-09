@@ -41,7 +41,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
+  await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
   // By the exact name: the second act's row says it comes after The Night Things.
   await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Night Things', { exact: true }) })).toContainText('Mission 1 of 9 · Strange Things');
   await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Tide Things', { exact: true }) })).toContainText('After The Night Things');

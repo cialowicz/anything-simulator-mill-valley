@@ -76,6 +76,11 @@ export class Shake {
     this.add((big ? r.big : r.small) * clamp01(1 - distance / reach));
   }
 
+  /** An aftershock's ground shaking (specs/57-rescues.md#earthquake-at-tam-high): held at `strength` (0–1) while it lasts. */
+  quake(strength: number) {
+    this.add(strength * 0.1, strength * 0.6);
+  }
+
   /** Landing on foot after falling at `speed` m/s. */
   landing(speed: number) {
     const r = shakeRules;

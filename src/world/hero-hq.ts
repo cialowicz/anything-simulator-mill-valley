@@ -4,7 +4,8 @@
 // apron, helipad, launch platform) are laid out in the runway's frame and turned onto the site:
 // there +z runs along the runway toward Mt. Tam (its bearing) and +x across it to the north-east.
 import { MeshData, orientToward, turn, type Vec3 } from './lowpoly';
-import { heroHQBays, heroHQCrownDoors, heroHQFooting, heroHQLegs, heroHQStops, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toRunway, toSite, type Ground, type Placements } from './hero-hq-site';
+import { heroHQBays, heroHQCrownDoors, heroHQFooting, heroHQLegs, heroHQMissionRoom, heroHQStops, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toRunway, toSite, type Ground, type Placements } from './hero-hq-site';
+import { pixelText } from './pixel-font';
 
 export { heroHQAircraft, heroHQLegs, heroHQRules, runwayDeck, toSite, type HQLeg, type Placements } from './hero-hq-site';
 
@@ -1016,7 +1017,67 @@ export function heroHQInterior(): MeshData {
       m.blob(px, o + 3.2, pz, 1.2, 1.1, 1.2, 0x5c8a3e, 6);
     }
   }
+  missionRoom(m);
   return m;
+}
+
+/**
+ * The Mission Room in the middle of the lounge (specs/57-rescues.md#the-mission-room): its
+ * stone wall round the axis, open at the door, under a wood ceiling and a stone lid; a bronze
+ * door frame with MISSIONS lit over it; the map table's pedestal and rim; the board's frame on
+ * the wall across from the door. The door's leaves, the table's map and the board's tiles move,
+ * and are drawn by the game (src/engine/rescue-actors.ts).
+ */
+function missionRoom(m: MeshData) {
+  const room = heroHQMissionRoom();
+  const R = r.missionRoom;
+  const o = r.observation,
+    inner = R.radius - R.wall / 2,
+    outer = R.radius + R.wall / 2,
+    top = o + R.height + R.roof;
+  const at = (a: number, d: number, y: number): Vec3 => [Math.cos(a) * d, y, Math.sin(a) * d];
+  // The wall, in panels from the door's far jamb round to its near one.
+  const half = R.door / 2 / R.radius;
+  const from = room.door.angle + half,
+    to = room.door.angle - half + Math.PI * 2;
+  const n = 28;
+  for (let i = 0; i < n; i++) {
+    const a0 = from + ((to - from) * i) / n,
+      a1 = from + ((to - from) * (i + 1)) / n;
+    block(m, [at(a0, inner, top), at(a1, inner, top), at(a1, outer, top), at(a0, outer, top)], [at(a0, inner, o), at(a1, inner, o), at(a1, outer, o), at(a0, outer, o)], i % 2 ? stone : stoneShade);
+  }
+  // The ceiling (wood, facing down) and the lid's top (stone, facing up), inside the wall's top.
+  const disc = (y: number, d: number) => Array.from({ length: 24 }, (_, i): Vec3 => at((i / 24) * Math.PI * 2, d, y));
+  m.polygon(orientToward(disc(o + R.height, inner - 0.02), [0, o, 0]), wood);
+  m.polygon(orientToward(disc(top, inner - 0.02), [0, top + 10, 0]), stoneShade);
+  // A ring of warm light round the ceiling.
+  for (let i = 0; i < 12; i++) beam(m, at((i / 12) * Math.PI * 2, 4.5, o + R.height - 0.15), at(((i + 1) / 12) * Math.PI * 2, 4.5, o + R.height - 0.15), 0.2, warm);
+  // The door's frame: bronze jambs at the wall's ends and a lintel over the doorway.
+  const da = room.door.angle,
+    door = 2.8;
+  for (const a of [da - half, da + half]) {
+    const t = 0.18 / R.radius;
+    const y = o + door;
+    block(m, [at(a - t, inner - 0.05, y), at(a + t, inner - 0.05, y), at(a + t, outer + 0.05, y), at(a - t, outer + 0.05, y)], [at(a - t, inner - 0.05, o), at(a + t, inner - 0.05, o), at(a + t, outer + 0.05, o), at(a - t, outer + 0.05, o)], bronze);
+  }
+  block(m, [at(da - half, inner, top), at(da + half, inner, top), at(da + half, outer, top), at(da - half, outer, top)], [at(da - half, inner, o + door), at(da + half, inner, o + door), at(da + half, outer, o + door), at(da - half, outer, o + door)], bronze);
+  // MISSIONS, lit, over the doorway on the lounge side: read from outside the room.
+  const sign = new MeshData();
+  pixelText(sign, 'MISSIONS', 0, 0, 0, 0.12, edgeLight, 0.03);
+  const [place, rotate] = turn('y', Math.atan2(-Math.cos(da), -Math.sin(da)), at(da, outer + 0.06, o + door + 0.85));
+  m.append(sign, place, rotate);
+  // The map table: a dark pedestal and a bronze rim round where the map glows.
+  m.cylinder([0, o, 0], [0, o + 0.8, 0], 1.1, 0.9, 12, 0x2d3138);
+  m.cylinder([0, o + 0.8, 0], [0, o + 0.9, 0], R.table.radius, R.table.radius, 24, bronze);
+  // The board's frame across from the door, facing in: flat, so it stands off the curved wall
+  // (its face `board.face` m in from the wall's middle) and fills the gap behind.
+  const b = room.board;
+  const frame = new MeshData();
+  // As deep as it can be with its back corners still inside the wall.
+  const depth = Math.sqrt((outer - 0.03) ** 2 - ((b.width + 0.4) / 2) ** 2) - b.face;
+  frame.box(0, 0, depth / 2 + 0.005, b.width + 0.4, 2.9, depth, 0x23262b);
+  const [bp, br] = turn('y', Math.atan2(Math.cos(b.angle), Math.sin(b.angle)), at(b.angle, b.face, o + 2.3));
+  m.append(frame, bp, br);
 }
 
 /**

@@ -18,6 +18,9 @@ import { trialCarRules } from '../../src/gameplay/trial-cars';
 import { storySpots } from '../../src/world/mesozoic';
 import { blackoutRules } from '../../src/gameplay/blackout';
 import { testGame } from './helpers';
+import { heroIds } from '../../src/gameplay/heroes';
+import type { Medal } from '../../src/gameplay/activities';
+import type { RescueId } from '../../src/gameplay/rescues';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -519,5 +522,44 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
     activities.progress.hikers = { found: 1, stars: 2 };
     expect(lost.status()).toBe('1 hiker found');
     for (const r of [salmon, lost]) expect(dist(r.go({ x: 0, z: 0 })!, map.ash)).toBeLessThan(6);
+  });
+});
+
+describe('the Hero rescues section (specs/57-rescues.md#the-activities-tab-and-the-journal)', () => {
+  const setUpRescues = () => {
+    const activities = new Activities(map, { storage: new Memory() });
+    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+    const best: Partial<Record<RescueId, Medal>> = {};
+    const arrived: string[] = [];
+    const rescues = { best: (id: RescueId) => best[id] ?? null, built: ['capsized', 'quake'] as RescueId[], arrive: () => arrived.push('room') };
+    const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, rescues });
+    return { sections, best, arrived };
+  };
+
+  it('lists a row for each hero after Around town, sending you to the tower', () => {
+    const { sections, arrived } = setUpRescues();
+    expect(sections.map((s) => s.id).slice(-2)).toEqual(['town', 'heroes']);
+    const heroes = sections.find((s) => s.id === 'heroes')!;
+    expect(heroes.title).toBe('Hero rescues');
+    expect(heroes.rows.map((r) => r.id)).toEqual(heroIds.map((h) => `rescues-${h}`));
+    const place = layout.places.find((p) => p.name === 'Vindicators Viewtower')!.place;
+    const steel = heroes.rows.find((r) => r.id === 'rescues-steelsuit')!;
+    expect(steel.name).toBe('Steelsuit');
+    expect(steel.go({ x: 0, z: 0 })).toEqual(place);
+    expect(steel.button()).not.toBeNull();
+    // Fast travel lands on the forecourt; arriving takes you up to the Mission Room's door.
+    steel.onArrive?.();
+    expect(arrived).toEqual(['room']);
+  });
+
+  it('counts medals won, and says a hero with none built yet is coming soon', () => {
+    const { sections, best } = setUpRescues();
+    const rows = sections.find((s) => s.id === 'heroes')!.rows;
+    const of = (h: string) => rows.find((r) => r.id === `rescues-${h}`)!;
+    expect(of('steelsuit').status()).toBe('1 rescue · no medals yet');
+    best.capsized = 'gold';
+    expect(of('steelsuit').status()).toBe('1 of 1 won · 1 gold');
+    expect(of('webshot').status()).toBe('Coming soon');
+    expect(of('webshot').button()).toBeNull();
   });
 });
