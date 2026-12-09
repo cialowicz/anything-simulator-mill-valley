@@ -33,6 +33,7 @@ import { Car } from '../physics/car';
 import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
 import { aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
+import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { exposureAt } from '../gameplay/water';
 import { festiveRules } from '../gameplay/festive';
@@ -136,7 +137,7 @@ export function installListening(setting: ListeningSetting) {
   for (const actors of dinoActors)
     actors.onCall = (what, d, choice) => {
       if (what !== 'step') dinoVoiced.set(d.id, game.time);
-      audio.dino(what, onGround(d), choice);
+      audio.dino(what, onGround(d), choice, d.species);
       if (what === 'step') rig.shake.footfall(Math.hypot(d.x - game.active.x, d.z - game.active.z));
     };
   /** When a ski or skate sound last played, and whether a hockey stop is under way. */
@@ -196,7 +197,7 @@ export function installListening(setting: ListeningSetting) {
     for (const herd of [town.dinos, town.baldHill])
       for (const c of herd?.calls.splice(0) ?? []) {
         if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
-        audio.dino(c.what, onGround(herd!.dinos.find((d) => d.id === c.id) ?? c), c.choice);
+        audio.dino(c.what, onGround(herd!.dinos.find((d) => d.id === c.id) ?? c), c.choice, c.species);
       }
     // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the
     // distance at night: each from its key and the shared clock, so every player hears the same
@@ -212,6 +213,14 @@ export function installListening(setting: ListeningSetting) {
       for (const s of ambientSounds(heardFrom, heardTo, dogs, eye, ambientRules.bark)) audio.voice(dogCry('bark'), onGround(s.thing.dog), choice(s));
       const growlers = monsters.monsters.flatMap((m) => (m.state !== 'defeated' ? [{ key: `monster:${m.id}`, x: m.x, z: m.z, m }] : []));
       for (const s of ambientSounds(heardFrom, heardTo, growlers, eye, ambientRules.growl)) audio.monster(s.thing.m.kind, onGround(s.thing.m), choice(s));
+      // Grazing plant eaters grunt now and then, and a T. rex out of its paddock cries from far off
+      // (specs/45-mesozoic-mountain.md#calls).
+      for (const herd of [town.dinos, town.baldHill]) {
+        if (!herd?.dinos.length) continue;
+        const strays = new Set(herd.strays());
+        const things = herd.dinos.flatMap((d) => (d.state === 'asleep' ? [] : [{ key: `dino:${herd.name}:${d.id}`, x: d.x, z: d.z, species: d.species, state: d.state, out: d.paddock < 0 || strays.has(d), d }]));
+        for (const s of dinoAmbient(heardFrom, heardTo, things, eye)) audio.dino(s.what, onGround(s.thing.d), hash01(s.thing.key, Math.round(s.at * 1000)), s.thing.species);
+      }
       // Other players, where they're drawn: their footsteps, strokes, splashes, hard landings,
       // grunts and eye beam, worked out from their poses (specs/31-multiplayer.md#hearing-each-other).
       const present = new Set<string>();

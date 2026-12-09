@@ -16,6 +16,7 @@ import {
   sampleCredits,
   samples,
   stepsOn,
+  stormSamples,
   winterAmbience,
   winterLoops,
   winterSamples,
@@ -35,7 +36,7 @@ const master = (file: string) => join(masters, file.replace(/\.mp3$/, '.wav'));
  * Every set of variants: summer's, winter's (loaded only in winter, specs/48-seasons.md#sound), and
  * autumn's and Halloween's (loaded only in autumn, specs/52-autumn.md#sound).
  */
-const sets = [...Object.values(samples), ...Object.values(winterSamples), ...Object.values(autumnSamples), ...Object.values(halloweenSamples)];
+const sets = [...Object.values(samples), ...Object.values(winterSamples), ...Object.values(autumnSamples), ...Object.values(halloweenSamples), ...Object.values(stormSamples)];
 const files = sets.flatMap((s) => s.files.map((f) => ({ file: f, rate: s.rate })));
 const loopFiles = [...Object.values(loops), ...Object.values(winterLoops)].map((l) => ({ file: l.file, rate: l.rate }));
 const ambienceFiles = [...Object.values(ambience), fireLoop, ...Object.values(winterAmbience), ...Object.values(autumnAmbience), ...Object.values(halloweenAmbience)].map((l) => ({ file: l.file, rate: l.rate }));
@@ -81,7 +82,8 @@ describe('recorded sounds', () => {
       // A dinosaur's call, or a call on the radio, runs longer than a gunshot or a crash.
       // An airplane's engine starting up or shutting down runs longer still, as do a doorbell's
       // chime, a witch's laugh, an owl's hoots and a ghost's wail.
-      const cap = file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') || long.some((l) => file.startsWith(l)) ? 5 : 2;
+      // Thunder rolls on longest of all (specs/45-mesozoic-mountain.md#thunder).
+      const cap = file.startsWith('thunder-') ? 7.5 : file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') || long.some((l) => file.startsWith(l)) ? 5 : 2;
       expect(info.seconds, file).toBeLessThan(cap);
     }
     const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));

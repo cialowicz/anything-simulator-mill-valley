@@ -7,9 +7,11 @@ export const glimpseRules = {
   /** Glimpses in a storm, and seconds at least between them. */
   most: 3,
   gap: 45,
+  /** Spots tried in each flash for somewhere it may stand, in sight. */
+  tries: 12,
   /** How far off, m, out in the storm's mist but not lost in it, and how far to one side of the view, radians. */
-  near: 60,
-  far: 100,
+  near: 45,
+  far: 75,
   side: [0.3, 0.6] as [number, number],
   /** Not drawn within this of you; not stood within these of a road, or of the real T. rex, m. */
   hide: 40,
@@ -19,7 +21,7 @@ export const glimpseRules = {
    * The story's sightings: nearer, less to one side, and so many tries to find somewhere it may
    * stand; with nowhere in sight, looked for again `every` s as you move on, for up to `wait` s.
    */
-  sight: { near: 42, far: 80, side: [0.1, 0.6] as [number, number], tries: 40, every: 0.25, wait: 10 },
+  sight: { near: 40, far: 65, side: [0.1, 0.33] as [number, number], tries: 40, every: 0.25, wait: 10 },
   /**
    * A sighting's line of sight, m: from your eyes (above the ground) to its head, looked along
    * every `step`, leaving out what's within `near` of you or of it; a trunk or wall within `wide`
@@ -106,8 +108,12 @@ export class Glimpses {
   strike(time: number, eye: Point, facing: Point, random: () => number, clear: (x: number, z: number) => boolean): Point | null {
     const r = glimpseRules;
     if (this.count >= r.most || time - this.last < r.gap) return null;
-    const spot = place(eye, facing, random, r);
-    if (!clear(spot.x, spot.z)) return null;
+    let spot: Point | null = null;
+    for (let i = 0; i < r.tries && !spot; i++) {
+      const q = place(eye, facing, random, r);
+      if (clear(q.x, q.z)) spot = q;
+    }
+    if (!spot) return null;
     this.count++;
     this.last = time;
     this.at = spot;

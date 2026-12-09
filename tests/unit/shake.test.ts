@@ -54,26 +54,45 @@ describe('camera shake', () => {
     expect(stacked.trauma).toBeLessThanOrEqual(1);
   });
 
-  it('jolts at a T. rex\'s footfall, harder the nearer, and runs together into a heavy shake as it runs close by (specs/45-mesozoic-mountain.md#footfalls)', () => {
+  it('jolts at a T. rex\'s footfall, harder the nearer, a slow heavy jolt that dies before the next step and never builds past 1° (specs/45-mesozoic-mountain.md#footfalls)', () => {
     const jolt = (distance: number) => {
       const s = new Shake();
       s.footfall(distance);
       return peak(s, 0.3);
     };
-    expect(jolt(10)).toBeGreaterThan(0.35);
-    expect(jolt(10)).toBeLessThan(1);
+    expect(jolt(10)).toBeGreaterThan(0.15);
+    expect(jolt(10)).toBeLessThan(0.4);
     expect(jolt(30)).toBeLessThan(jolt(10));
-    expect(jolt(30)).toBeGreaterThan(0.02);
+    expect(jolt(30)).toBeGreaterThan(0.01);
     expect(jolt(55)).toBe(0);
-    // Running at you, four steps a second from 12 m.
-    const run = new Shake();
-    let most = 0;
-    for (let i = 0; i < 16; i++) {
-      run.footfall(12);
-      most = Math.max(most, peak(run, 0.25));
+    // Slow, not a jitter: few swings in its first half second.
+    const s = new Shake();
+    s.footfall(5);
+    let swings = 0,
+      last = 0;
+    for (let t = 0; t < 0.5; t += 1 / 240) {
+      const p = s.update(1 / 240).pitch;
+      if (last !== 0 && Math.sign(p) !== Math.sign(last) && p !== 0) swings++;
+      if (p !== 0) last = p;
     }
-    expect(most).toBeGreaterThan(1.2);
-    expect(most).toBeLessThanOrEqual(shakeRules.maxDegrees);
+    expect(swings).toBeLessThanOrEqual(5);
+    // Gone before the next step at a full chase's 88 a minute.
+    const one = new Shake();
+    one.footfall(5);
+    const first = peak(one, 0.3);
+    peak(one, 0.3);
+    expect(peak(one, 0.1)).toBeLessThan(first * 0.05);
+    // Running at you, from 8 m, as fast as the steps ever come: never past 1°.
+    for (const every of [0.68, 0.25]) {
+      const run = new Shake();
+      let most = 0;
+      for (let i = 0; i < 16; i++) {
+        run.footfall(8);
+        most = Math.max(most, peak(run, every));
+      }
+      expect(most).toBeGreaterThan(0.15);
+      expect(most).toBeLessThanOrEqual(1 + 1e-9);
+    }
   });
 
   it('is off when the player asks for less motion', () => {

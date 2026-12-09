@@ -1,9 +1,10 @@
 // One-off sounds the world makes, as plain choices: which recordings a crash layers up, and
 // which cry a townsperson, an animal or a monster lets out. sound.ts plays them.
-import type { SampleName } from './samples';
+import type { AnySampleName, SampleName } from './samples';
 import { attenuate } from './mix';
 import type { Call, Species } from '../gameplay/animals';
 import type { DinoCall } from '../gameplay/dinosaurs';
+import type { DinoSpecies } from '../world/models/dinosaurs';
 import type { MonsterKind } from '../gameplay/monsters';
 import type { PersonLook } from '../world/models';
 
@@ -30,7 +31,7 @@ export function crashLayers(impact: number, random: () => number = Math.random):
 
 /** A cry to play where it happens: the recording, loudness, playback rate, and how far it carries (m). */
 export interface Voice {
-  sample: SampleName;
+  sample: AnySampleName;
   level: number;
   pitch: number;
   range: number;
@@ -73,30 +74,70 @@ export function animalCall(species: Species, what: Call['what'] | 'howl'): Voice
   }
 }
 
-/** A dinosaur's recorded call, or null for those made in code (the honk, stamps and footfalls). */
-export function dinoVoice(what: DinoCall['what']): Voice | null {
+/**
+ * A dinosaur's recorded call (specs/45-mesozoic-mountain.md#calls): one or more recordings played
+ * together, or null for those made in code (the honk, the swish and all but a triceratops' stamp).
+ * Each kind has its own: a T. rex's snarl is a raptor's, deeper; its cry a screech and a growl
+ * together; each plant eater's grunt and bellow pitched to its size, some borrowed from a horse's
+ * snort and the reindeer.
+ */
+export function dinoVoice(what: DinoCall['what'], species: DinoSpecies): Voice[] | null {
+  const one = (sample: Voice['sample'], level: number, pitch: number, range: number): Voice[] => [{ sample, level, pitch, range }];
   switch (what) {
     case 'roar':
-      return { sample: 'dinoRoar', level: 0.95, pitch: 0.92, range: 400 };
+      return one('dinoRoar', 0.95, 0.92, 400);
     case 'growl':
-      return { sample: 'dinoGrowl', level: 0.6, pitch: 1, range: 150 };
+      return one('dinoGrowl', 0.6, 1, 150);
+    case 'cry':
+      return [
+        { sample: 'dinoScreech', level: 0.75, pitch: 0.72, range: 700 },
+        { sample: 'dinoGrowl', level: 0.8, pitch: 0.85, range: 700 },
+      ];
     case 'bellow':
-      return { sample: 'dinoBellow', level: 0.8, pitch: 1, range: 400 };
+      switch (species) {
+        case 'brachio':
+          return one('dinoBellow', 0.9, 0.72, 500);
+        case 'trike':
+          return one('dinoBellow', 0.75, 0.85, 400);
+        case 'parasaur':
+          return one('dinoBellow', 0.7, 1.25, 350);
+        default:
+          return one('dinoBellow', 0.8, 1, 400);
+      }
     case 'grunt':
-      return { sample: 'dinoBellow', level: 0.4, pitch: 1.3, range: 150 };
+      switch (species) {
+        case 'trike':
+          return one('snort', 0.8, 0.55, 150);
+        case 'stego':
+          return one('reindeer', 0.7, 0.6, 150);
+        case 'parasaur':
+          return one('reindeer', 0.6, 0.78, 150);
+        case 'brachio':
+          return one('dinoBellow', 0.45, 0.9, 250);
+        default:
+          return one('dinoBellow', 0.4, 1.3, 150);
+      }
+    case 'stamp':
+      // A triceratops snorts as it stamps its warning.
+      return species === 'trike' ? one('snort', 0.9, 0.5, 150) : null;
     case 'snarl':
-      return { sample: 'dinoSnarl', level: 0.75, pitch: 1, range: 150 };
+      return species === 'rex' ? one('dinoSnarl', 0.9, 0.68, 250) : one('dinoSnarl', 0.75, 1, 150);
     case 'screech':
-      return { sample: 'dinoScreech', level: 0.7, pitch: 1.1, range: 200 };
+      return one('dinoScreech', 0.7, 1.1, 200);
     case 'shriek':
-      return { sample: 'dinoShriek', level: 0.85, pitch: 1, range: 300 };
+      return one('dinoShriek', 0.85, 1, 300);
     case 'chirp':
-      return { sample: 'dinoShriek', level: 0.25, pitch: 1.7, range: 80 };
+      return one('dinoShriek', 0.25, 1.7, 80);
     case 'step':
-      return { sample: 'dinoStep', level: 1, pitch: 1, range: stompRules.range };
+      return one('dinoStep', 1, 1, stompRules.range);
     default:
       return null;
   }
+}
+
+/** What plays for a borrowed call until its recording loads (the reindeer's, outside winter): a grunt from the bellow. */
+export function fallbackVoice(v: Voice): Voice {
+  return v.sample === 'reindeer' ? { ...v, sample: 'dinoBellow', pitch: 1.3, level: v.level * 0.6 } : v;
 }
 
 export const stompRules = {
@@ -155,4 +196,36 @@ export function monsterCall(kind: Exclude<MonsterKind, 'nest' | 'pod' | 'clutch'
     case 'mother':
       return { sample: 'brute', level: 1, pitch: 0.5, range: 900 };
   }
+}
+
+export const thunderRules = {
+  /** Under `near` m it's the close clap; under `mid`, a middling strike; past that, a distant roll. */
+  near: 350,
+  mid: 1600,
+  /** Full loudness out to `full` m, then this many dB softer at each doubling of the distance. */
+  full: 250,
+  perDoubling: 3.5,
+  /** The highs left in it (low-pass, Hz) at `full` m, falling off with distance, never under `floor`. */
+  bright: 9000,
+  floor: 550,
+  /** How much of it goes to the hills' long echo, from `echoFrom` m to the most at `echoTo`. */
+  echoFrom: 300,
+  echoTo: 3000,
+  echoMost: 0.5,
+};
+
+/**
+ * Thunder from a strike `distance` m off (specs/45-mesozoic-mountain.md#thunder): which recording,
+ * how loud, how muffled (low-pass, Hz) and how much echo. Close, a sharp clap at full loudness;
+ * far off, a low, soft roll mostly echo.
+ */
+export function thunderMix(distance: number): { sample: 'thunderNear' | 'thunderMid' | 'thunderFar'; level: number; cutoff: number; echo: number } {
+  const r = thunderRules;
+  const d = Math.max(1, distance);
+  const sample = d < r.near ? 'thunderNear' : d < r.mid ? 'thunderMid' : 'thunderFar';
+  const doublings = Math.max(0, Math.log2(d / r.full));
+  const level = 10 ** ((-r.perDoubling * doublings) / 20);
+  const cutoff = Math.max(r.floor, r.bright * Math.min(1, (r.full / d) ** 0.75));
+  const echo = r.echoMost * Math.max(0, Math.min(1, (d - r.echoFrom) / (r.echoTo - r.echoFrom)));
+  return { sample, level, cutoff, echo };
 }

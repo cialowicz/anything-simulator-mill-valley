@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skyHazeStrength, BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, postPass, skidRules, skiSpray, snowDebris, sprayRate, wheelDebris, windDrift } from '../../src/gameplay/graphics';
+import { skyHazeStrength, BrakeLight, Bits, Puffs, SkidMarks, TrafficLook, Wetness, bitRules, drawnPropStep, drawnSpinStep, trafficLookRules, hazeColor, headlightBeam, postFor, postPass, skidRules, skiSpray, snowDebris, sprayRate, wheelDebris, windDrift, rainInWind, rainWindRules } from '../../src/gameplay/graphics';
 import { skyAt } from '../../src/gameplay/sky';
 import { qualityLevels } from '../../src/settings';
 
@@ -369,5 +369,41 @@ describe('the haze low on the sky', () => {
     expect(skyHazeStrength(0.25, 0)).toBeGreaterThan(skyHazeStrength(0, 0));
     expect(skyHazeStrength(0.6, 0.7)).toBeGreaterThan(skyHazeStrength(0.25, 0));
     expect(skyHazeStrength(1, 1)).toBeLessThanOrEqual(0.95);
+  });
+});
+
+describe('rain in the wind (specs/20-water.md#weather)', () => {
+  const slope = (r: ReturnType<typeof rainInWind>) => Math.hypot(r.drift.x, r.drift.z) / rainWindRules.fall;
+
+  it('falls straight down in still air, at a slight angle in a breeze, and near sideways in a gale', () => {
+    expect(slope(rainInWind(1, 0, 0, 0))).toBe(0);
+    const breeze = slope(rainInWind(1, 7, 0, 0));
+    expect(breeze).toBeGreaterThan(0.08);
+    expect(breeze).toBeLessThan(0.3);
+    const gale = slope(rainInWind(1, 21, 0, 0));
+    expect(gale).toBeGreaterThan(0.8);
+    expect(slope(rainInWind(1, 21, 0, 1))).toBeGreaterThan(gale);
+    expect(slope(rainInWind(1, 21, 0, 1))).toBeLessThan(1.6);
+  });
+
+  it('drifts the way the wind blows', () => {
+    const r = rainInWind(1, 16, Math.PI / 2, 0);
+    const w = windDrift(16, Math.PI / 2);
+    expect(r.drift.x * w.x + r.drift.z * w.z).toBeGreaterThan(0);
+    expect(Math.abs(r.drift.x)).toBeLessThan(1e-9);
+  });
+
+  it('comes in waves with the gusts in heavy rain and a high wind, and steady otherwise', () => {
+    // Heaviest in a gust, thinnest in the lull between.
+    const gust = rainInWind(1, 21, 0, 1).amount,
+      lull = rainInWind(1, 21, 0, -1).amount;
+    expect(gust).toBeCloseTo(1, 5);
+    expect(lull).toBeGreaterThan(0.45);
+    expect(lull).toBeLessThan(0.65);
+    // A light wind: steady.
+    expect(rainInWind(1, 6, 0, -1).amount).toBeCloseTo(1, 5);
+    // Never more than is falling.
+    expect(rainInWind(0.4, 21, 0, -1).amount).toBeLessThan(0.4);
+    expect(rainInWind(0, 21, 0, 1).amount).toBe(0);
   });
 });

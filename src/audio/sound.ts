@@ -19,6 +19,7 @@ import {
   pitchFor,
   samples,
   stepsOn,
+  stormSamples,
   winterAmbience,
   winterLoops,
   winterSamples,
@@ -37,13 +38,14 @@ import {
 } from './samples';
 import type { Season } from '../gameplay/seasons';
 import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
-import { crashLayers, dinoVoice, monsterCall, stompMix, type Voice } from './events';
+import { crashLayers, dinoVoice, fallbackVoice, monsterCall, stompMix, thunderMix, type Voice } from './events';
 import { shotHeard } from './remote-sound';
 import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
 import type { FxWeapon } from '../net/outbox';
 import type { Snow, Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
 import type { DinoCall } from '../gameplay/dinosaurs';
+import type { DinoSpecies } from '../world/models/dinosaurs';
 import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
@@ -267,6 +269,13 @@ export class SoundSystem {
    */
   private autumnActive = false;
   private halloweenActive = false;
+  /**
+   * The island's recordings, loaded the first time they're wanted (specs/45-mesozoic-mountain.md#thunder):
+   * the storm's thunder, and the reindeer's grunts the plant eaters borrow outside winter. Loading
+   * now, and how many loads have come back short (it stops trying after a few).
+   */
+  private parkLoading: Promise<void> | null = null;
+  private parkFailed = 0;
   private autumnLoading: Promise<void> | null = null;
   private halloweenLoading: Promise<void> | null = null;
   private autumnRound = 0;
@@ -683,6 +692,30 @@ export class SoundSystem {
     const gain = sound.gain ?? 1;
     out.copyToChannel(gain === 1 ? cut : cut.map((v) => v * gain), 0);
     return out;
+  }
+
+  /**
+   * Loads the island's recordings (the storm's thunder, the plant eaters' borrowed grunts) the first
+   * time the storm or the island is near; again if a season's end let the grunts go. Cheap to call
+   * every frame.
+   */
+  loadPark() {
+    const ctx = this.ctx;
+    if (!ctx || this.parkLoading || this.parkFailed >= 3) return;
+    const has = () => (Object.keys(stormSamples) as (keyof typeof stormSamples)[]).every((n) => this.recordings.has(n)) && this.recordings.has('reindeer');
+    if (has()) return;
+    this.parkLoading = Promise.all([
+      this.loadSets(ctx, stormSamples, () => true),
+      this.recordings.has('reindeer') ? Promise.resolve() : this.loadSets(ctx, { reindeer: winterSamples.reindeer }, () => true),
+    ]).then(() => {
+      if (!has()) this.parkFailed++;
+      this.parkLoading = null;
+    });
+  }
+
+  /** Settles once the island's recordings, if asked for, are in (for tests). */
+  get parkReady(): Promise<void> {
+    return this.parkLoading ?? Promise.resolve();
   }
 
   /** Whether winter's recordings are in (for tests and the debug panel). */
@@ -1959,9 +1992,42 @@ export class SoundSystem {
     o.onended = () => this.release(o, wobble, vowel, g, panner);
   }
 
-  /** Thunder from a strike `distance` m off: a crack when near, then the long roll (specs/45-mesozoic-mountain.md#the-storm). */
-  thunder(distance: number) {
-    if (!this.ctx) return;
+  /**
+   * Thunder from a strike `distance` m off, the way `bearing` (as a strike's: sin toward +x, cos
+   * toward +z) (specs/45-mesozoic-mountain.md#thunder): a recorded clap, strike or roll by how far,
+   * duller and more echo the farther; until they load, a synthesized rumble.
+   */
+  thunder(distance: number, bearing = 0) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.loadPark();
+    const mix = thunderMix(distance);
+    const buffers = this.recordings.get(mix.sample);
+    if (buffers) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffers[Math.min(this.picker.pick(mix.sample), buffers.length - 1)];
+      src.playbackRate.value = pitchFor();
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = mix.cutoff;
+      low.Q.value = Math.SQRT1_2;
+      const dry = ctx.createGain();
+      dry.gain.value = mix.level * (1 - mix.echo);
+      // From the strike's way, high overhead and not far, so it's placed but not muffled again by the air.
+      const way = { x: this.eye.x + Math.sin(bearing) * 20, y: this.eye.y + 6, z: this.eye.z + Math.cos(bearing) * 20 };
+      const out = this.at(way);
+      src.connect(low).connect(dry).connect(out);
+      const wet = ctx.createGain();
+      wet.gain.value = mix.level * mix.echo;
+      const echo = this.reverbs.canyon;
+      if (echo) low.connect(wet).connect(echo);
+      src.start();
+      this.lastSample = mix.sample;
+      this.recent.push(mix.sample);
+      if (this.recent.length > 8) this.recent.shift();
+      src.onended = () => this.release(src, low, dry, out, wet);
+      return;
+    }
     const level = Math.max(0.15, 1 - distance / 2000);
     if (distance < 500) this.burst(0.8 * level, 2400, 0.25, 'bandpass');
     this.burst(0.7 * level, 220, 2.8);
@@ -1973,17 +2039,20 @@ export class SoundSystem {
    * A dinosaur's voice or footfall where it is (specs/45-mesozoic-mountain.md#dinosaurs): a
    * recording, or made here for the honk and footfalls, and until the recordings load.
    */
-  dino(what: DinoCall['what'], at: Heard, choice?: number) {
+  dino(what: DinoCall['what'], at: Heard, choice?: number, species: DinoSpecies = 'rex') {
     const ctx = this.ctx;
     if (!ctx) return;
     if (what === 'step') return this.stomp(at, choice);
-    const recorded = dinoVoice(what);
-    if (recorded && this.recordings.has(recorded.sample)) return void this.voice(recorded, at, choice);
+    // A triceratops' stamp is the thump made here and its snort.
+    if (what === 'stamp') this.tone(45, 0.6 * attenuate(this.distanceTo(at), 150), 0.3, at);
+    // Its recordings, all together; a borrowed one not yet in plays its stand-in.
+    const layers = (dinoVoice(what, species) ?? []).map((v) => (this.recordings.has(v.sample) ? v : fallbackVoice(v))).filter((v) => this.recordings.has(v.sample));
+    if (layers.length) return void layers.forEach((v, i) => this.voice(v, at, choice === undefined ? undefined : i ? hash01(choice, 50 + i) : choice));
+    if (what === 'stamp') return;
     // Big voices carry.
-    const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' ? 400 : 150);
+    const level = attenuate(this.distanceTo(at), what === 'honk' || what === 'bellow' || what === 'roar' || what === 'cry' ? 400 : 150);
     if (level <= 0) return;
     const t = ctx.currentTime;
-    if (what === 'stamp') return this.tone(45, 0.6 * level, 0.3, at);
     if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass', at);
     const panner = this.at(at);
     /** One voice: a waveform gliding through `pitches`, softened by a filter. */
@@ -2005,7 +2074,7 @@ export class SoundSystem {
       o.stop(t + duration + 0.05);
       o.onended = () => this.release(o, f, g);
     };
-    if (what === 'roar') {
+    if (what === 'roar' || what === 'cry') {
       // A T. rex: a deep, ragged bellow over a rush of breath.
       voice('sawtooth', [95, 70, 82, 48], 2.4, 0.4, 600);
       voice('square', [61, 47, 54, 33], 2.4, 0.18, 400);

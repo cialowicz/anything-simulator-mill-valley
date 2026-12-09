@@ -1269,6 +1269,40 @@
       "pad": 0,
       "gain": 0.976
     },
+    "thunder-far-1.mp3": {
+      "length": 140777,
+      "pad": 0
+    },
+    "thunder-far-2.mp3": {
+      "length": 138567,
+      "pad": 0,
+      "gain": 0.924
+    },
+    "thunder-far-3.mp3": {
+      "length": 139451,
+      "pad": 0,
+      "gain": 1.054
+    },
+    "thunder-mid-1.mp3": {
+      "length": 150501,
+      "pad": 0,
+      "gain": 1.149
+    },
+    "thunder-mid-2.mp3": {
+      "length": 129285,
+      "pad": 0,
+      "gain": 0.871
+    },
+    "thunder-near-1.mp3": {
+      "length": 132379,
+      "pad": 0,
+      "gain": 0.945
+    },
+    "thunder-near-2.mp3": {
+      "length": 98787,
+      "pad": 0,
+      "gain": 1.058
+    },
     "trick-or-treat-1.mp3": {
       "length": 22542,
       "pad": 0

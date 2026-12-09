@@ -39,6 +39,13 @@ export const storySpots = {
    * side, its crown short of the bank, leaving a gap a car squeezes through.
    */
   tree: { x: 10554.6, z: 4063.9, yaw: 2.3189 },
+  /**
+   * The fork on the crossing (specs/45-mesozoic-mountain.md#the-fork): where Fire Road comes up
+   * from Stegosaur Ridge to Perimeter Road (right for the fort, left for the landing), and where
+   * the T. rex stands in the left branch's road, about 35 m down it, out of sight round the
+   * house on the corner until you're at the junction.
+   */
+  fork: { x: 10848.5, z: 4310.6, rex: { x: 10817.5, z: 4326.2 } },
   /** The raptors' kill beside the walk from the generator to the fuel can (specs/45-mesozoic-mountain.md#at-the-generator). */
   deer: [
     { kind: 'doe', x: 11221.3, z: 4966.1, yaw: 0.7 },

@@ -1516,7 +1516,11 @@ export class Simulation {
 
   interact() {
     if (this.paused || this.wanted?.jailed) return;
-    if (this.mode === 'passenger') return this.getOut();
+    if (this.mode === 'passenger') {
+      // Riding along through Mesozoic Mountain: a flare out of the window, if there's one to throw.
+      if (this.parkAct?.()) return;
+      return this.getOut();
+    }
     if (this.mode === 'foot') {
       const a = this.eAction();
       if (!a) return;

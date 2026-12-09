@@ -179,7 +179,8 @@ export class Narrator {
       if (ctx.chase === 1 && this.chased > banterRules.chaseMid) say('chaseMid');
       if (ctx.rammed) say('ram');
     } else if (was && chasing(was.chase) && ctx.chase === 2) say('lost');
-    else if (was && chasing(was.chase) && ctx.chase === 4) say('chaseEnd');
+    // It stops short at the gate (5), or turns back somewhere else (4).
+    else if (was && chasing(was.chase) && (ctx.chase === 4 || ctx.chase === 5)) say('chaseEnd');
 
     if (ctx.stage === 'generator' && was) {
       if (ctx.fuel && !was.fuel) say('fuel');

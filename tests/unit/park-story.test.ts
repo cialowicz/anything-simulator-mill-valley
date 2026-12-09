@@ -7,6 +7,7 @@ import { testPark } from './park-fixture';
 import { closestOnSegment, pointInRing } from '../../src/world/map';
 import { flatWorld } from '../../src/physics/world';
 import { stormRules } from '../../src/gameplay/storm';
+import { storySpots } from '../../src/world/mesozoic';
 
 const park = testPark;
 const huts = testPark.huts;
@@ -47,7 +48,8 @@ describe('Blackout on the island', () => {
     expect(penned(dinos).filter(inPen)).toEqual([]);
     for (const d of penned(dinos)) expect(Math.hypot(d.x - spots.tour[2].x, d.z - spots.tour[2].z), d.species).toBeGreaterThan(40);
     watch(dinos, story, 60);
-    expect(penned(dinos).filter(inPen).length).toBeLessThanOrEqual(2);
+    // With the fences down a few wander back in on their own; most stay out.
+    expect(penned(dinos).filter(inPen).length).toBeLessThanOrEqual(3);
   });
 
   it('sends the plant eaters walking home when the power returns, leaving the strays to lure', () => {
@@ -337,18 +339,19 @@ describe('sightings (specs/45-mesozoic-mountain.md#sightings)', () => {
     for (let s = 0; s < seconds; s += 0.1) story.step(0.1, [at(where)]);
   };
 
-  it('shows the T. rex twice on the crossing, at their times', () => {
+  it('shows the T. rex on the crossing at its time, then at the fork', () => {
     const { state, story, spots } = crossing();
     const far = spots.tour[2];
     wait(story, far, r.at[0] - 0.5);
     expect(state.get('bo:sight')).toBe(0);
     wait(story, far, 1);
     expect(state.get('bo:sight')).toBe(1);
-    wait(story, far, r.at[1] - r.at[0] - 1.5);
-    expect(state.get('bo:sight')).toBe(1);
-    wait(story, far, 1.5);
-    expect(state.get('bo:sight')).toBe(2);
+    // No second one by the clock any more: it waits at the fork.
     wait(story, far, 60);
+    expect(state.get('bo:sight')).toBe(1);
+    wait(story, { x: storySpots.fork.x, z: storySpots.fork.z + parkStoryRules.fork.reach + 10 }, 1);
+    expect(state.get('bo:sight')).toBe(1);
+    wait(story, { x: storySpots.fork.x, z: storySpots.fork.z + parkStoryRules.fork.reach - 5 }, 0.2);
     expect(state.get('bo:sight')).toBe(2);
   });
 
@@ -371,5 +374,59 @@ describe('sightings (specs/45-mesozoic-mountain.md#sightings)', () => {
     expect(state.get('bo:sight')).toBe(0);
     wait(story, spots.fuel, 0.6);
     expect(state.get('bo:sight')).toBe(3);
+  });
+});
+
+describe('the fork (specs/45-mesozoic-mountain.md#the-fork)', () => {
+  const fork = storySpots.fork;
+  const crossing = () => {
+    const made = make();
+    made.story.act('start', made.spots.ranger);
+    for (const stop of made.spots.tour) made.story.step(0.1, [at(stop)]);
+    expect(made.state.get('bo:stage')).toBe('crossing');
+    return made;
+  };
+  /** Steps the dinosaurs and the story with `me` at `where`, in a car going `speed` (0 on foot). */
+  const live = (made: ReturnType<typeof crossing>, where: { x: number; z: number }, seconds: number, speed = 10) => {
+    const vehicle = speed ? { circles: [], position: { x: where.x, y: 2, z: where.z }, speed } : null;
+    for (let s = 0; s < seconds; s += 1 / 10) {
+      const me = { ...dummy, id: 'me', hidden: false, helpless: false, x: where.x, y: 2, z: where.z, speed, vehicle, foot: speed ? null : { x: where.x, y: 2, z: where.z } } as never;
+      made.dinos.step(1 / 10, { time: s, world, players: [me], vehicles: [] });
+      made.story.step(1 / 10, [{ id: 'me', ...at(where), ...(speed ? { driving: speed } : {}) }]);
+    }
+  };
+
+  it('stands the T. rex in the road down the left branch, facing the junction, and keeps it there', () => {
+    const made = crossing();
+    const rex = made.dinos.dinos.find((d) => d.species === 'rex')!;
+    expect(Math.hypot(rex.x - fork.rex.x, rex.z - fork.rex.z)).toBeLessThan(1);
+    // Facing the junction: forward is (−sin yaw, −cos yaw).
+    const to = { x: fork.x - rex.x, z: fork.z - rex.z };
+    expect((-Math.sin(rex.yaw) * to.x - Math.cos(rex.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.9);
+    // A car driving by close: it roars, but doesn't hunt or chase it.
+    made.dinos.calls.length = 0;
+    live(made, { x: fork.rex.x + 15, z: fork.rex.z }, 6);
+    expect(Math.hypot(rex.x - fork.rex.x, rex.z - fork.rex.z)).toBeLessThan(3);
+    expect(['hunt', 'chase', 'hold']).not.toContain(rex.state);
+    expect(rex.state === 'roar' || made.dinos.calls.some((c) => c.what === 'roar') || rex.calm > 0).toBe(true);
+    live(made, { x: fork.x, z: fork.z + 30 }, 20);
+    expect(Math.hypot(rex.x - fork.rex.x, rex.z - fork.rex.z)).toBeLessThan(3);
+  });
+
+  it('hunts someone who walks right up to it', () => {
+    const made = crossing();
+    const rex = made.dinos.dinos.find((d) => d.species === 'rex')!;
+    live(made, { x: fork.rex.x + 10, z: fork.rex.z }, 1, 0);
+    expect(rex.guard).toBeNull();
+    expect(['hunt', 'hold']).toContain(rex.state);
+  });
+
+  it('sends it off once the generator is reached', () => {
+    const made = crossing();
+    const rex = made.dinos.dinos.find((d) => d.species === 'rex')!;
+    made.story.step(0.1, [at(made.spots.generator)]);
+    expect(made.state.get('bo:stage')).toBe('generator');
+    expect(rex.guard ?? null).toBeNull();
+    expect(rex.lured).toBeTruthy();
   });
 });

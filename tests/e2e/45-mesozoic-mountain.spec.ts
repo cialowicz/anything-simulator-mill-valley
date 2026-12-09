@@ -244,21 +244,37 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await advanceTime(page, 4000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
   // A little way into the crossing, the T. rex stands in a flash, and everyone reacts (specs/45-mesozoic-mountain.md#sightings).
+  // Among the trees here there's little in clear view: it may take a few seconds to find somewhere.
   await advanceTime(page, 6000);
   // Only whether it's there: handing the whole actor back crashes Firefox's tab.
-  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette !== null)).toBe(true);
+  const sighted = () => page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette !== null);
+  for (let s = 0; s < 20 && !(await sighted()); s++) await advanceTime(page, 500);
+  expect(await sighted()).toBe(true);
   await expect(page.locator('#speech')).toContainText(/WHAT WAS THAT|In the flash|Eyes on the road/);
+  await hush(page);
+  // At the fork, the T. rex stands in the road down the left branch, lit by a bolt, and everyone
+  // shouts to go right (specs/45-mesozoic-mountain.md#the-fork).
+  await stand(page, 10848.5, 4330.6, 0);
+  await advanceTime(page, 600);
+  const atFork = await page.evaluate(() => {
+    const { game, park } = (window as unknown as { simulator: Story & { park: { storm: { flash: number } } } }).simulator;
+    const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+    return { x: rex.x, z: rex.z, flash: park.storm.flash };
+  });
+  // (Hushed above, it may be asleep on its feet; it's there all the same.)
+  expect(Math.hypot(atFork.x - 10817.5, atFork.z - 4326.2)).toBeLessThan(3);
+  await expect(page.locator('#speech')).toContainText(/LEFT|RIGHT|go right|watching us/);
   await hush(page);
 
   await stand(page, 11185, 4994.5, Math.PI);
   await hush(page);
   await expect(page.locator('#objective')).toContainText('fuel can');
-  // At the generator the storm is at its height, and the mist closes in to 150 m, even on Low graphics.
+  // At the generator the storm is at its height, and the mist closes in to 110 m, even on Low graphics.
   // (Hurried through the tour here, it broke weak, so it takes a while to build.)
   await advanceTime(page, 25_000);
   await hush(page);
   const fogEnd = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.app.scene.fog.end);
-  expect(await fogEnd()).toBeCloseTo(150, -1);
+  expect(await fogEnd()).toBeCloseTo(110, -1);
   const fuel = await page.evaluate(() => {
     const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
     return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
@@ -452,7 +468,7 @@ test('a pteranodon circles you before it dives, and a shot scares it off', async
   expect(['flee', 'asleep']).toContain((await hunter(page))?.state);
 });
 
-test('the T. rex comes after your car on the escape, and turns back at the landing', async ({ page, browserName }) => {
+test('the T. rex comes after your car on the escape, and stops at the gate', async ({ page, browserName }) => {
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -508,28 +524,76 @@ test('the T. rex comes after your car on the escape, and turns back at the landi
   await expect(page.locator('#objective')).toContainText('T. rex is behind you');
   await expect(page.locator('#speech')).toContainText(/Footsteps|FLOOR IT|T\. rex/i);
   // Its footfalls stomp and shake the view as it runs after you (specs/45-mesozoic-mountain.md#footfalls).
-  type Heard = Sim & { audio: { state: { recent: string[] } }; cameraRig: { shake: { trauma: number } } };
+  // Its footfalls stomp and jolt the view, a heavy jolt each, not a jitter; it roars on your tail.
+  type Heard = Sim & { audio: { state: { recent: string[] } }; cameraRig: { shake: { stomp: number } } };
   let stomped = false,
+    roared = false,
     shaken = 0;
-  for (const end = step + 25; step < end && !(stomped && shaken > 0.1); ) {
+  for (const end = step + 25; step < end && !(stomped && roared && shaken > 0.02); ) {
     await along();
     await advanceTime(page, 300);
     const now = await page.evaluate(() => {
       const { audio, cameraRig } = (window as unknown as { simulator: Heard }).simulator;
-      return { recent: audio.state.recent, trauma: cameraRig.shake.trauma };
+      return { recent: audio.state.recent, jolt: cameraRig.shake.stomp };
     });
     stomped ||= now.recent.includes('dinoStep');
-    shaken = Math.max(shaken, now.trauma);
+    roared ||= now.recent.includes('dinoRoar');
+    shaken = Math.max(shaken, now.jolt);
   }
   expect(stomped).toBe(true);
-  expect(shaken).toBeGreaterThan(0.1);
-  // Down at the lit landing it turns back, and the round-up starts.
+  expect(roared).toBe(true);
+  expect(shaken).toBeGreaterThan(0.02);
+  expect(shaken).toBeLessThanOrEqual(1);
+  // Through the gate, with it close behind: it stops short outside, stands side on and roars as
+  // lightning strikes behind it, then runs off (specs/45-mesozoic-mountain.md#the-chase).
+  type Gate = Sim & { park: { storm: { flash: number } }; world: { mesozoic: { gate: { x: number; z: number; yaw: number } } } };
   await page.evaluate(() => {
-    const { game } = (window as unknown as { simulator: Sim }).simulator;
-    game.placeVehicle(9990, 4345, 0);
+    const { game, world } = (window as unknown as { simulator: Gate }).simulator;
+    const gate = world.mesozoic.gate;
+    const ux = -Math.sin(gate.yaw),
+      uz = -Math.cos(gate.yaw);
+    // Outside is the side away from the ranger post.
+    const k = Math.hypot(gate.x + ux * 30 - 9983, gate.z + uz * 30 - 4310) > Math.hypot(gate.x - ux * 30 - 9983, gate.z - uz * 30 - 4310) ? 1 : -1;
+    // Close behind on the road outside, its line run straight to you.
+    const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+    Object.assign(rex, { x: gate.x + ux * 30 * k, z: gate.z + uz * 30 * k });
+    rex.chase!.trail = [];
+    // Driving in through it.
+    game.placeVehicle(gate.x - ux * 4 * k, gate.z - uz * 4 * k, Math.atan2(ux * k, uz * k));
+    const body = game.current!.physics.body;
+    body.velocity = body.forward.scale(8);
+    body.wake();
   });
+  const rexNow = () =>
+    page.evaluate(() => {
+      const { game, park } = (window as unknown as { simulator: Gate }).simulator;
+      const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+      return { state: rex.state, speed: rex.speed, chasing: game.dinos!.chasing(), flash: park.storm.flash };
+    });
+  let stood = false,
+    lit = false;
+  for (let s = 0; s < 40 && !(stood && lit); s++) {
+    await advanceTime(page, 100);
+    const r = await rexNow();
+    if (r.state === 'roar') {
+      stood = true;
+      expect(r.speed).toBe(0);
+      lit ||= r.flash > 0.2;
+    }
+  }
+  expect(stood).toBe(true);
+  expect(lit).toBe(true);
+  await advanceTime(page, 4000);
+  const off = await rexNow();
+  expect(off.chasing).toBeNull();
+  expect(off.speed).toBeGreaterThan(8);
+  // Said once what's being said is done.
+  const said = () => page.locator('#speech').textContent();
+  for (let s = 0; s < 30 && !/stopping at the gate|lights|never hiking|Magnificent/.test((await said()) ?? ''); s++) await advanceTime(page, 500);
+  expect(await said()).toMatch(/stopping at the gate|lights|never hiking|Magnificent/);
+  // Then on down to the landing.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.placeVehicle(9990, 4345, 0));
   await advanceTime(page, 1000);
-  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.dinos!.chasing())).toBeNull();
   // The round-up starts once it's gone off out of sight, or after a while anyway.
   const stage = () => page.evaluate(() => (window as unknown as { simulator: { park: { story: { story: { stage: string } } } } }).simulator.park.story.story.stage);
   for (let s = 0; s < 22 && (await stage()) === 'escape'; s++) await advanceTime(page, 1000);

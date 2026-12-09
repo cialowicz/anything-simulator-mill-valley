@@ -20,6 +20,8 @@ export const coverRules = {
   stars: [0.3, 0.9] as [number, number],
   /** How far the haze reaches through falling rain or snow, m: at the lightest and the heaviest. */
   visibility: [16_000, 2_500] as [number, number],
+  /** Past this much falling, a downpour closes in faster, to this at the heaviest, m (specs/35-graphics.md). */
+  downpour: { from: 0.75, heaviest: 700 },
   /** Below this nothing caps the view. */
   dry: 0.02,
   /** How much farther you see through it from 600 m up. */
@@ -56,13 +58,17 @@ export const starsSeen = (cover: number) => 1 - smooth(coverRules.stars[0], cove
 
 /**
  * How far the haze may reach, m, through rain or snow falling this hard (0–1): from 16 km at
- * the lightest to 2.5 km at the heaviest, evenly on a log scale, and farther from the air
- * (`reach` 0 on the ground to 1 from 600 m up). Infinity when nothing falls.
+ * the lightest toward 2.5 km at the heaviest, evenly on a log scale, until a downpour (past
+ * three quarters) closes in faster, to 700 m at the heaviest; and farther from the air (`reach`
+ * 0 on the ground to 1 from 600 m up). Infinity when nothing falls.
  */
 export function rainVisibility(falling: number, reach: number) {
   const r = coverRules;
   if (falling < r.dry) return Infinity;
   const f = Math.min(1, falling);
   const [light, heavy] = r.visibility;
-  return heavy * Math.pow(light / heavy, 1 - f) * (1 + r.airReach * Math.max(0, Math.min(1, reach)));
+  const curve = (v: number) => heavy * Math.pow(light / heavy, 1 - v);
+  const { from, heaviest } = r.downpour;
+  const ground = f <= from ? curve(f) : curve(from) * Math.pow(heaviest / curve(from), (f - from) / (1 - from));
+  return ground * (1 + r.airReach * Math.max(0, Math.min(1, reach)));
 }

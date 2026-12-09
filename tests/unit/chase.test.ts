@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { predatorRules } from '../../src/gameplay/predators';
 import { ParkStory, parkStorySpots } from '../../src/gameplay/park-story';
-import { blackoutRules, blackoutState } from '../../src/gameplay/blackout';
+import { blackoutRules, blackoutState, chasing as chasingState } from '../../src/gameplay/blackout';
+import { callRepeat } from '../../src/gameplay/dino-voice';
 import { SharedState } from '../../src/net/shared-state';
 import type { Town, TownPlayer, TownVehicle } from '../../src/gameplay/town';
 import { flatWorld } from '../../src/physics/world';
@@ -260,7 +261,7 @@ describe('the chase in the story', () => {
       return along(d);
     };
     const travelled = () => d;
-    return { dinos, state, park, rex, drive, travelled };
+    return { dinos, state, park, rex, drive, travelled, me };
   }
 
   it('never comes on the crossing', () => {
@@ -333,11 +334,37 @@ describe('the chase in the story', () => {
     expect(s.state.get('bo:chase')).toBe(3);
   });
 
-  it('turns back at the landing, and the round-up follows once it’s away', () => {
+  it('stops short at the gate, stands side on and roars, then runs off, and the round-up follows once it’s away', () => {
     const s = story();
-    s.drive(14, 600, () => Math.hypot(along(s.travelled()).x - ranger.x, along(s.travelled()).z - ranger.z) < blackoutRules.home - 1);
+    const gate = testPark.gate;
+    s.drive(14, 600, () => s.state.get('bo:chase') === 5 || s.state.get('bo:chase') === 4);
+    expect(s.state.get('bo:chase')).toBe(5);
+    // Outside the gate, on the far side from the landing.
+    const outside = () => Math.hypot(s.rex.x - gate.x, s.rex.z - gate.z);
+    const side = (p: { x: number; z: number }) => Math.hypot(p.x - ranger.x, p.z - ranger.z) - Math.hypot(gate.x - ranger.x, gate.z - ranger.z);
+    let roared = false,
+      stood = false;
+    s.dinos.calls.length = 0;
+    for (let t = 0; t < 8 && s.state.get('bo:chase') === 5; t += 0.1) {
+      s.drive(0.001, 0.1);
+      if (s.rex.state === 'roar') {
+        roared = true;
+        expect(outside()).toBeLessThan(predatorRules.stand.back + 2);
+        expect(side(s.rex)).toBeGreaterThan(0);
+        expect(s.rex.speed).toBe(0);
+        // Side on to the car: its heading well across the line to it.
+        const to = { x: s.me.x - s.rex.x, z: s.me.z - s.rex.z };
+        const along = (-Math.sin(s.rex.yaw) * to.x - Math.cos(s.rex.yaw) * to.z) / Math.hypot(to.x, to.z);
+        expect(Math.abs(along)).toBeLessThan(0.6);
+        stood = true;
+      }
+    }
+    expect(roared && stood).toBe(true);
     expect(s.state.get('bo:chase')).toBe(4);
     expect(s.dinos.chasing()).toBeNull();
+    // Off at a run, back toward its paddock.
+    s.drive(0.001, 1);
+    expect(s.rex.speed).toBeGreaterThan(9);
     expect(s.rex.lured).toBeTruthy();
     // Still close by: the escape isn't over yet.
     Object.assign(s.rex, { x: ranger.x + 40, z: ranger.z });
@@ -349,9 +376,18 @@ describe('the chase in the story', () => {
     expect(s.state.get('bo:stage')).toBe('roundup');
   });
 
+  it('roars again and again on your tail, and not in the lull', () => {
+    const s = story();
+    s.drive(14, 30, () => chasingState(s.state.get('bo:chase')));
+    expect(s.rex.state).toBe('chase');
+    expect(callRepeat(s.rex)).toBe(7);
+    s.dinos.hangBack();
+    expect(callRepeat(s.rex)).toBeNull();
+  });
+
   it('ends the escape anyway a while after you reach the landing', () => {
     const s = story();
-    s.drive(14, 600, () => s.state.get('bo:chase') === 4);
+    s.drive(14, 600, () => Math.hypot(along(s.travelled()).x - ranger.x, along(s.travelled()).z - ranger.z) < blackoutRules.home - 1);
     Object.assign(s.rex, { x: ranger.x + 20, z: ranger.z, state: 'asleep', timer: 1e6 });
     s.drive(0, blackoutRules.turnBack - 2);
     expect(s.state.get('bo:stage')).toBe('escape');

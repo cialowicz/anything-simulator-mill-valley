@@ -141,9 +141,10 @@ export const scenes = {
     urgent: true,
     lines: [hiker('WHAT WAS THAT?!'), scientist('In the flash. Out in the trees. Tell me you saw that.'), officer('Eyes on the road. Keep driving.')],
   },
+  // Standing in the road at the fork (specs/45-mesozoic-mountain.md#the-fork).
   sight2: {
     urgent: true,
-    lines: [hiker('There! It’s there again!'), scientist('It’s moving with us. Keeping to the trees.'), hiker('Why is it following us?'), scientist('It isn’t following. It’s hunting.')],
+    lines: [hiker('LEFT! In the road! It’s right there!'), officer('Go right! RIGHT! The fort’s that way anyway!'), scientist('Don’t stop. Don’t look at it. Just... gently... go right.'), hiker('It’s watching us go.')],
   },
   // At the fort, before the raptors come (specs/45-mesozoic-mountain.md#at-the-generator).
   deer: {
@@ -180,9 +181,10 @@ export const scenes = {
     urgent: true,
     lines: [officer('IT’S BACK! RIGHT BEHIND US!'), hiker('NO NO NO NO NO!'), scientist('The landing! Make for the lights!')],
   },
+  // It stops short at the gate (specs/45-mesozoic-mountain.md#the-chase).
   chaseEnd: {
     lines: [
-      scientist('It’s stopping... It won’t come into the lights!'),
+      scientist('It’s stopping at the gate... It won’t come into the lights!'),
       hiker('I am never hiking again.'),
       founder('(crackle) Did you see her? Magnificent, isn’t she!'),
     ],

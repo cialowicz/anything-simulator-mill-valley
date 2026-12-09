@@ -54,9 +54,12 @@ describe('cloud cover (specs/35-graphics.md#cloud-cover)', () => {
 
   it('shortens the view in rain and snow, even on Ultra, and less from the air', () => {
     expect(rainVisibility(0, 0)).toBe(Infinity);
-    expect(rainVisibility(1, 0)).toBeCloseTo(2500, 0);
+    // The heaviest downpour closes in to 700 m; three quarters of it still sees about 4 km.
+    expect(rainVisibility(1, 0)).toBeCloseTo(700, 0);
+    expect(rainVisibility(0.75, 0)).toBeGreaterThan(3800);
+    expect(rainVisibility(0.75, 0)).toBeLessThan(4200);
     expect(rainVisibility(1, 1)).toBeGreaterThan(rainVisibility(1, 0));
-    expect(rainVisibility(1, 1)).toBeLessThanOrEqual(2500 * 1.6 + 1);
+    expect(rainVisibility(1, 1)).toBeLessThanOrEqual(700 * 1.6 + 1);
     const showers = rainVisibility(autumnKinds.showers.rain, 0);
     expect(showers).toBeGreaterThan(2500);
     // Ultra's ground haze reaches 16 km: showers still close it in.

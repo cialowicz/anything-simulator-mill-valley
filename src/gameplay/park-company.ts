@@ -51,7 +51,7 @@ export const officerRules = {
 
 const predators = new Set(['raptor', 'rex', 'compy', 'ptero']);
 /** States in which a predator is after someone. */
-const hunting = new Set(['hunt', 'stalk', 'lunge', 'circle', 'dive', 'carry', 'hold']);
+const hunting = new Set(['hunt', 'chase', 'stalk', 'lunge', 'circle', 'dive', 'carry', 'hold']);
 
 /** Officer Brooks' rifle: the predator nearest whom she guards, that can get at them. */
 export class Guard {

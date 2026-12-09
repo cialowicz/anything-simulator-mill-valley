@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { boltBeside, Storm, stormRules, type Strike } from '../../src/gameplay/storm';
+import { boltBeside, Storm, stormRules, type Strike, type Thunder } from '../../src/gameplay/storm';
 import { Weather } from '../../src/gameplay/weather';
+import { thunderMix } from '../../src/audio/events';
 
 const run = (storm: Storm, on: boolean, seconds: number, each?: (r: ReturnType<Storm['update']>) => void) => {
   for (let t = 0; t < seconds; t += 1 / 30) {
@@ -29,7 +30,7 @@ describe('the storm', () => {
     run(storm, true, 300, (r) => {
       now += 1 / 30;
       if (r.strike) strikes.push({ at: now, distance: r.strike.distance });
-      for (const distance of r.thunder) heard.push({ at: now, distance });
+      for (const t of r.thunder) heard.push({ at: now, distance: t.distance });
       if (storm.flash > 0.5) flashed++;
     });
     expect(strikes.length).toBeGreaterThan(15);
@@ -65,7 +66,7 @@ describe('the storm', () => {
 describe('the weather turning on the tour (specs/45-mesozoic-mountain.md#how-fierce)', () => {
   /** Holds the storm at `level` for `seconds`: its strikes, thunder and brightest flash. */
   const hold = (storm: Storm, level: number, seconds: number) => {
-    const thunder: number[] = [];
+    const thunder: Thunder[] = [];
     const strikes: Strike[] = [];
     let brightest = 0;
     for (let t = 0; t < seconds; t += 1 / 30) {
@@ -92,10 +93,13 @@ describe('the weather turning on the tour (specs/45-mesozoic-mountain.md#how-fie
     expect(first.strikes.length).toBeGreaterThan(setOff.strikes.length * 1.4);
     expect(second.strikes.length).toBeGreaterThan(first.strikes.length * 1.2);
     const nearest = (h: typeof setOff) => Math.min(...h.strikes.map((s) => s.distance));
-    expect(nearest(setOff)).toBeGreaterThanOrEqual(3000);
-    expect(nearest(first)).toBeLessThan(nearest(setOff));
-    expect(nearest(second)).toBeLessThan(nearest(first));
-    expect(nearest(second)).toBeGreaterThanOrEqual(1200);
+    const farthest = (h: typeof setOff) => Math.max(...h.strikes.map((s) => s.distance));
+    // Far out at first, its thunder coming many seconds after the flash.
+    expect(nearest(setOff)).toBeGreaterThanOrEqual(5000);
+    expect(nearest(setOff) / stormRules.sound).toBeGreaterThan(14);
+    expect(farthest(first)).toBeLessThan(nearest(setOff));
+    expect(farthest(second)).toBeLessThan(nearest(first));
+    expect(nearest(second)).toBeGreaterThanOrEqual(2000);
     expect(setOff.brightest).toBeLessThanOrEqual(0.25);
     expect(first.brightest).toBeGreaterThan(setOff.brightest);
     expect(second.brightest).toBeGreaterThan(first.brightest);
@@ -119,7 +123,12 @@ describe('the weather turning on the tour (specs/45-mesozoic-mountain.md#how-fie
       height = count(1);
     expect(height.length).toBeGreaterThan(broken.length * 1.3);
     for (const s of [...broken, ...height]) expect(s.glow).toBe(1);
-    expect(Math.max(...height.map((s) => s.distance))).toBeLessThanOrEqual(1200 + 1e-6);
+    // Once it has broken, a second or few between flash and thunder; at its height, hardly any,
+    // and now and then none to speak of.
+    for (const s of broken) expect(s.distance).toBeGreaterThanOrEqual(300);
+    expect(Math.max(...broken.map((s) => s.distance))).toBeLessThanOrEqual(1200 + 1e-6);
+    expect(Math.max(...height.map((s) => s.distance))).toBeLessThanOrEqual(700 + 1e-6);
+    expect(height.filter((s) => s.distance / stormRules.sound < 0.45).length).toBeGreaterThanOrEqual(3);
   });
 
   it('breaks with a bolt beside the third stop: a full flash now, and its crack at once', () => {
@@ -134,13 +143,44 @@ describe('the weather turning on the tour (specs/45-mesozoic-mountain.md#how-fie
     const strike = storm.bolt(at, eye);
     expect(strike.distance).toBeCloseTo(stormRules.bolt, 5);
     expect(strike.glow).toBe(1);
-    const heard: number[] = [];
+    const heard: Thunder[] = [];
     for (let i = 1; i <= 6; i++) {
       heard.push(...storm.update(1 / 30, 0.85, stormRules.rollOut, { ...eye, now: eye.now + i / 30 }).thunder);
       if (i === 1) expect(storm.flash).toBe(1);
     }
     // Thunder within a fifth of a second.
-    expect(heard).toContain(strike.distance);
+    expect(heard.map((t) => t.distance)).toContain(strike.distance);
+  });
+
+  it('hears the thunder from where the strike was', () => {
+    const storm = new Storm();
+    const eye = { now: 50, x: 0, z: 0 };
+    const strike = storm.bolt({ x: 300, z: 0 }, eye);
+    const heard: Thunder[] = [];
+    for (let i = 1; i <= 40; i++) heard.push(...storm.update(1 / 30, 1, stormRules.rollOut, { ...eye, now: eye.now + i / 30 }).thunder);
+    expect(heard).toHaveLength(1);
+    expect(heard[0].distance).toBeCloseTo(300, 5);
+    // Off to +x: sin(bearing) 1.
+    expect(Math.sin(heard[0].bearing)).toBeCloseTo(1, 5);
+    expect(heard[0].bearing).toBeCloseTo(strike.bearing, 5);
+  });
+
+  it("lights a story's bolt long enough to see what stands in it", () => {
+    const storm = new Storm();
+    const eye = { now: 10, x: 0, z: 0 };
+    const lit = (long: boolean) => {
+      const s = new Storm();
+      s.bolt({ x: 100, z: 0 }, eye, long);
+      let seen = 0;
+      for (let i = 1; i <= 90; i++) {
+        s.update(1 / 60, 1, stormRules.rollOut, { ...eye, now: eye.now + i / 60 });
+        if (s.flash > 0.2) seen += 1 / 60;
+      }
+      return seen;
+    };
+    expect(lit(false)).toBeLessThan(0.5);
+    expect(lit(true)).toBeGreaterThanOrEqual(1);
+    expect(storm.flash).toBe(0);
   });
 
   it('darkens before it rains much', () => {
@@ -188,7 +228,7 @@ describe('one storm for everyone (docs/object-model-design.md)', () => {
       now += dt;
       const r = storm.update(dt, true, stormRules.rollOut, { now, x, z });
       if (r.strike) strikes.push(`${r.strike.x.toFixed(1)},${r.strike.z.toFixed(1)}`);
-      for (const d of r.thunder) thunder.push({ at: now, distance: d });
+      for (const d of r.thunder) thunder.push({ at: now, distance: d.distance });
       if (Math.abs(now - 200) < 0.02) flashes.push(storm.flash);
     }
     return { strikes, thunder, storm };
@@ -228,5 +268,30 @@ describe('one storm for everyone (docs/object-model-design.md)', () => {
     // The same strikes, heard at different distances and moments.
     expect(far.thunder.map((t) => t.distance)).not.toEqual(near.thunder.map((t) => t.distance));
     for (const t of far.thunder.slice(0, 5)) expect(t.distance).toBeGreaterThanOrEqual(stormRules.near);
+  });
+});
+
+describe('thunder as heard (specs/45-mesozoic-mountain.md#thunder)', () => {
+  it('cracks close by, booms at a middling distance and rolls far off', () => {
+    expect(thunderMix(60).sample).toBe('thunderNear');
+    expect(thunderMix(300).sample).toBe('thunderNear');
+    expect(thunderMix(800).sample).toBe('thunderMid');
+    expect(thunderMix(1500).sample).toBe('thunderMid');
+    expect(thunderMix(2500).sample).toBe('thunderFar');
+    expect(thunderMix(7000).sample).toBe('thunderFar');
+  });
+
+  it('is quieter, more muffled and more echo the farther it is, yet still heard from the farthest strike', () => {
+    const at = [40, 200, 600, 1500, 3000, 5000, 7000].map(thunderMix);
+    for (let i = 1; i < at.length; i++) {
+      expect(at[i].level).toBeLessThan(at[i - 1].level + 1e-9);
+      expect(at[i].cutoff).toBeLessThan(at[i - 1].cutoff + 1e-9);
+      expect(at[i].echo).toBeGreaterThanOrEqual(at[i - 1].echo);
+    }
+    expect(at[0].level).toBe(1);
+    expect(at[at.length - 1].level).toBeGreaterThan(0.1);
+    expect(at[at.length - 1].level).toBeLessThan(0.3);
+    expect(at[at.length - 1].cutoff).toBeLessThan(1000);
+    expect(at[0].cutoff).toBeGreaterThan(8000);
   });
 });

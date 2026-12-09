@@ -3,7 +3,7 @@ import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
 import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
-import { fenceObstacles } from '../world/mesozoic';
+import { fenceObstacles, onIsland } from '../world/mesozoic';
 import { seawallObstacles } from '../world/seawall';
 import { lighthouseLayout, lighthouseObstacles } from '../world/lighthouse';
 import { LighthouseLight } from './lighthouse-light';
@@ -60,7 +60,7 @@ import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { Wetness, hazeColor, postFor, windDrift } from '../gameplay/graphics';
+import { Wetness, hazeColor, postFor, rainInWind, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
@@ -944,7 +944,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       park.update(dt, camera.getPosition(), { x: look.x, z: look.z }, sharedClock());
       park.light(dt, clock, weather);
       weather.storm = park.storm.strength;
-      for (const d of park.thunder.splice(0)) audio.thunder(d);
+      for (const t of park.thunder.splice(0)) audio.thunder(t.distance, t.bearing);
+      // The storm's thunder and the plant eaters' grunts, loaded the first time the island or its storm is near.
+      if (park.storm.strength > 0 || onIsland(game.active.x, game.active.z)) audio.loadPark();
     }
     // The main story's night: Glow Watch, from Frank's briefing until the glows are found
     // (specs/49-the-tide-things.md#the-missions). The island's night, if it's on, comes first.
@@ -1145,7 +1147,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const deckColor = [fogColor.r, fogColor.g, fogColor.b].map((f, i) => f + (tint[i] * [0.77, 0.8, 0.82][i] - f) * (0.3 + 0.2 * sky.daylight)) as [number, number, number];
     scenery.setSkyDeck(deckColor, under ? 0 : cloudsNow.deck);
     // A band of the fog's color low on the sky fades the horizon, more in haze, rain and snow (specs/35-graphics.md#distance-haze).
-    scenery.setSkyHaze(fogColor, under ? 0 : skyHazeStrength(weather.haze, falling()));
+    // In the island storm's thick mist the low sky goes the mist's gray too, so no far ridge shows against it.
+    const misted = park && played && fog.end < 600 ? 1 : 0;
+    scenery.setSkyHaze(fogColor, under ? 0 : Math.max(misted, skyHazeStrength(weather.haze, falling())));
     camera.camera!.clearColor = fogColor;
     // Haze and rain hide the stars and the moon.
     nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()) * starsSeen(cover), fogColor, dayOf(clock.season));
@@ -1164,7 +1168,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setWetness(wetness.look());
     }
     document.body.classList.toggle('underwater', under);
-    audio.surroundings(weather.rain, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)), {
+    // Rain in the wind: leaning with it, and in a high wind sweeping through in waves with the gusts (specs/20-water.md#weather).
+    const rainy = rainInWind(weather.rain, weather.wind, weather.direction, weather.gust);
+    audio.surroundings(rainy.amount, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)), {
       hail: weather.hail,
       // Winter's wind is heard on its own (specs/48-seasons.md#sound): a breeze on a sunny day, a gale in a hailstorm.
       howl: weather.season === 'winter' ? 0.25 + 0.75 * rainWind(weather.wind) : 0,
@@ -1177,6 +1183,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       wakes: wakes.uniforms(game.time, eye),
       wind: weather.wind,
       rain: under ? 0 : weather.rain,
+      rainDrift: rainy.drift,
+      rainShown: weather.rain > 0 ? rainy.amount / weather.rain : 1,
       sunDirection: sky.sunIntensity > 0.05 ? [sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z] : [0.3, 0.8, 0.2],
       sunColor: sky.sunIntensity > 0.05 ? (sky.sunColor.map((v) => v * Math.min(1, sky.sunIntensity / 1.6)) as [number, number, number]) : [0.12, 0.14, 0.2],
       ambient: sky.ambient,

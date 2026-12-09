@@ -82,6 +82,14 @@ export const predatorRules = {
     flee: 6,
   },
   /** The T. rex after your car on the escape from Fort McDowell (specs/45-mesozoic-mountain.md#the-chase). */
+  /**
+   * At the gate (specs/45-mesozoic-mountain.md#the-chase): it runs on to `back` m outside it and
+   * stops, turns side on (`side` radians off facing the car, at `turn` rad/s), roars `roar` s
+   * after stopping and holds it `hold` s, then runs off. Only from within `from` m of that spot.
+   */
+  stand: { back: 8, side: 1.2, turn: 1.6, roar: 1, hold: 3, from: 80 },
+  /** Standing at the fork (#the-fork): it turns to watch anyone within `watch` m, roars at a car within `bluff`, hunts someone on foot within `foot`. */
+  guard: { watch: 150, bluff: 20, foot: 15, again: 6 },
   chase: {
     /** It comes for a car driven at least this fast (m/s), at least this far from the generator (m). */
     speed: 5,
@@ -239,7 +247,8 @@ export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
       if (p && d.calm <= 0) {
         d.prey = p.id;
         d.foe = { x: p.x, z: p.z };
-        herd.call(d, 'roar');
+        // Noticed: it snarls and comes for you (its snarl comes with the hunt).
+        herd.call(d, 'snarl');
         d.calm = 2;
         return herd.enter(d, 'hunt', r.chase);
       }
@@ -257,6 +266,8 @@ export interface Chase {
   rest: number;
   /** Hanging far back, out of sight, in the lull between bursts. */
   lull: boolean;
+  /** Stopping short at the gate: where it stands, what it faces, whether it's there and how long since. */
+  stand?: { at: Point; face: Point; arrived: boolean; time: number } | null;
 }
 
 /**
@@ -293,6 +304,7 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const r = predatorRules.chase;
   const c = d.chase!;
   c.time += dt;
+  if (c.stand) return standStep(herd, d, dt);
   const p = town.players.find((p) => p.id === c.prey && !p.hidden);
   // Out of the car, it hunts you as usual.
   if (p && !p.vehicle) return endChase(herd, d, true);
@@ -356,6 +368,76 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
     herd.call(d, 'roar');
     c.rest = r.recover;
   }
+}
+
+/**
+ * Stopping short at the gate (specs/45-mesozoic-mountain.md#the-chase): on to its spot outside,
+ * slowing; there, side on to the car, a roar, and off at a run.
+ */
+function standStep(herd: Herd, d: Dino, dt: number) {
+  const r = predatorRules.stand;
+  const s = d.chase!.stand!;
+  s.time += dt;
+  if (!s.arrived) {
+    const k = dist(d, s.at);
+    const step = Math.min(k, Math.min(predatorRules.chase.max, Math.max(2, k * 1.5)) * dt);
+    if (k > 1e-3) d.yaw = yawTo(s.at.x - d.x, s.at.z - d.z);
+    if (k > 1e-3) {
+      d.x += ((s.at.x - d.x) / k) * step;
+      d.z += ((s.at.z - d.z) / k) * step;
+    }
+    d.y = herd.world.ground(d.x, d.z, d.y + 3).y;
+    d.speed = step / Math.max(dt, 1e-6);
+    d.distance += step;
+    if (k - step <= 0.3) {
+      s.arrived = true;
+      s.time = 0;
+      d.speed = 0;
+    }
+    return;
+  }
+  d.speed = 0;
+  // Side on to the car, its head toward it.
+  const want = yawTo(s.face.x - d.x, s.face.z - d.z) + r.side;
+  const turn = Math.atan2(Math.sin(want - d.yaw), Math.cos(want - d.yaw));
+  d.yaw += Math.max(-r.turn * dt, Math.min(r.turn * dt, turn));
+  if (s.time >= r.roar && d.state !== 'roar') herd.enter(d, 'roar', 1e6);
+  if (s.time >= r.roar + r.hold) {
+    endChase(herd, d);
+    d.hurry = true;
+  }
+}
+
+/**
+ * Standing in the road at the fork (specs/45-mesozoic-mountain.md#the-fork): it watches whoever
+ * is near, roars at a car that comes close, and hunts only someone who walks right up to it.
+ */
+export function guardStep(herd: Herd, d: Dino, dt: number, town: Town) {
+  const r = predatorRules.guard;
+  const g = d.guard!;
+  const near = town.players.filter((p) => !p.hidden && dist(p, d) < r.watch).sort((a, b) => dist(a, d) - dist(b, d))[0];
+  if (near && !near.vehicle && dist(near, d) < r.foot) {
+    // Too close on foot, standing still or not: it comes for you.
+    d.guard = null;
+    d.prey = near.id;
+    d.foe = { x: near.x, z: near.z };
+    herd.call(d, 'snarl');
+    d.calm = 2;
+    return herd.enter(d, 'hunt', predatorRules.rex.chase);
+  }
+  // It holds its ground.
+  d.speed = 0;
+  if (dist(d, g.at) > 0.5) Object.assign(d, { x: g.at.x, z: g.at.z, y: herd.world.ground(g.at.x, g.at.z, d.y + 3).y });
+  const face = near ?? g.face;
+  const want = yawTo(face.x - d.x, face.z - d.z);
+  const turn = Math.atan2(Math.sin(want - d.yaw), Math.cos(want - d.yaw));
+  d.yaw += Math.max(-dt, Math.min(dt, turn));
+  if (near?.vehicle && dist(near, d) < r.bluff && d.calm <= 0) {
+    d.calm = r.again;
+    return herd.enter(d, 'roar', 2.5);
+  }
+  if (d.state === 'roar' && d.timer > 0) return;
+  if (d.state !== 'watch') herd.enter(d, 'watch', 1e6);
 }
 
 /** Wandering: now and then off to somewhere new. */

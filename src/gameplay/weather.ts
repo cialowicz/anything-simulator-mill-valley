@@ -183,6 +183,8 @@ export class Weather {
   squall = 0;
   gusting = false;
   /** Diablo wind gust intensity, 0–1 (autumn Windy and Stormy days only; specs/52-autumn.md). */
+  /** The shared gust clock now, −1 (a lull) to 1 (a gust): the rain sweeps through in waves with it (specs/20-water.md#weather). */
+  gust = 0;
   diabloGust = 0;
   /** The wind a sailor feels, gusts and shifts and all, m/s along x and z, and whether a gust or squall is blowing. */
   private feltWind = { x: 2, z: 0, gusting: false, squall: 0 };
@@ -255,6 +257,7 @@ export class Weather {
     // Sailing: a breeze and squalls build the waves; gusts and shifts are only felt. A game hour
     // is a real minute, so the clock in seconds is its hours times 60.
     const sec = hours * 60;
+    this.gust = gustAt(sec);
     const felt = sailingWind({ wind: this.wind, direction: this.direction }, sec, this.sailing);
     this.wind = felt.steady;
     this.squall = felt.squall;
