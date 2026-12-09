@@ -4,6 +4,7 @@
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
 import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
+import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
@@ -241,6 +242,7 @@ export class WorldRenderer {
   private autumnFormat: VertexFormat;
   private season: Season = 'summer';
   private junctions: Map<number, Edge[]>;
+  private heroHQ: HeroHQView | null = null;
 
   constructor(
     private readonly app: AppBase,
@@ -277,6 +279,11 @@ export class WorldRenderer {
     // In pieces by ground square: as one mesh its bounds spanned the map, and the sun's
     // shadow camera, fitting its depth to them, lost every shadow near the ground.
     for (const part of this.props.split(500)) this.root.addChild(meshEntity(app.graphicsDevice, 'Airfield and race props', part));
+    // Hero Headquarters (specs/53-hero-headquarters.md).
+    if (world.hq) {
+      this.heroHQ = new HeroHQView(app.graphicsDevice, world.hq, (x, z) => world.terrain.heightAt(x, z));
+      this.root.addChild(this.heroHQ.root);
+    }
     // The chunks keep no copy of their geometry, so a graphics reset rebuilds them.
     app.graphicsDevice.on('devicerestored', () => this.rebuildChunks());
   }
@@ -431,6 +438,7 @@ export class WorldRenderer {
     this.updateCloseTrees(camera, felled);
     this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
+    this.heroHQ?.update(camera);
     for (const g of this.glows) g.enabled = night.on;
     this.updateFurniture();
     this.updateParked();

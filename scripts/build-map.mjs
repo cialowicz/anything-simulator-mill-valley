@@ -14,6 +14,7 @@ import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
 import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
 import { bridgeRuns, hugShore, lighthousePad, madeDirt, madePads, madeRoads, madeRules, madeSplits, profileRoad, routeRoad } from './made-roads.mjs';
+import { heroHQLegs, heroHQRules } from '../src/world/hero-hq-site.ts';
 import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
@@ -1237,6 +1238,65 @@ for (const { street, from, to } of madeDirt) {
   Object.assign(stretch[0], { kind: 6, width: widths[6], name: '', surface: 'dirt', lanes: undefined, limit: undefined });
   console.log(`${street}: ${Math.round(stretch[0].points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - stretch[0].points[i].x, p.z - stretch[0].points[i].z), 0))} m now dirt track`);
 }
+// Hero Headquarters (specs/53-hero-headquarters.md#the-site), built into the hill at the paved
+// Meadow Club Road's end: the forecourt leveled just under its paving, level with the road; the
+// ground inside the podium cut under the garage floor; and the dirt track's stretch through the
+// site taken out, so it ends on its bench south of the tower. Nothing else moves.
+const hqSite = (() => {
+  const { site, forecourt, podium, trackEnd } = heroHQRules;
+  const F = site.plaza + forecourt.y;
+  const at = (x, z) => ({ x: site.x + x, z: site.z + z });
+  const box = { x0: forecourt.x[0], x1: podium.x[1], z0: Math.min(forecourt.z[0], podium.z[0]), z1: Math.max(forecourt.z[1], podium.z[1]) };
+  const inBox = (p, pad) => p.x >= site.x + box.x0 - pad && p.x <= site.x + box.x1 + pad && p.z >= site.z + box.z0 - pad && p.z <= site.z + box.z1 + pad;
+  // The track: from the grid's end of it, cut back to the vertex nearest its new end.
+  const track = edges.filter((e) => e.kind === 6 && e.points.some((p) => inBox(p, 3)));
+  if (track.length !== 1) throw new Error(`Hero Headquarters: expected one track through the site, found ${track.length}`);
+  const [t] = track;
+  if (inBox(nodes[t.b], 3)) {
+    t.points.reverse();
+    [t.a, t.b] = [t.b, t.a];
+  }
+  const end = at(...trackEnd);
+  const cut = t.points.reduce((best, p, i) => (Math.hypot(p.x - end.x, p.z - end.z) < Math.hypot(t.points[best].x - end.x, t.points[best].z - end.z) ? i : best), 0);
+  if (Math.hypot(t.points[cut].x - end.x, t.points[cut].z - end.z) > 6) throw new Error('Hero Headquarters: no track vertex near its new end');
+  const removed = t.points.slice(0, cut + 1);
+  nodes.push(t.points[cut]);
+  t.a = nodes.length - 1;
+  t.points = t.points.slice(cut);
+  if (t.points.some((p) => inBox(p, 3))) throw new Error('Hero Headquarters: the track still crosses the site');
+  // The old stretch's road bed is no longer road.
+  for (const p of resample(removed, 2))
+    for (let r = Math.floor((p.z - 4 - minZ) / CELL); r <= Math.ceil((p.z + 4 - minZ) / CELL); r++)
+      for (let c = Math.floor((p.x - 4 - minX) / CELL); c <= Math.ceil((p.x + 4 - minX) / CELL); c++)
+        if (Math.hypot(minX + c * CELL - p.x, minZ + r * CELL - p.z) <= t.width / 2 + 2) graded.road[r * cols + c] = 0;
+  // Nothing else may be in the way: no building, and no road but the paved one it meets.
+  for (const e of edges) {
+    if (e === t || (e.name === 'Meadow Club Road' && e.kind !== 6)) continue;
+    if (e.points.some((p) => inBox(p, 5))) throw new Error(`Hero Headquarters: ${e.name || 'a road'} (kind ${e.kind}) runs through the site`);
+  }
+  // The earthworks, on the grid's points: the podium's edges are on its lines.
+  const between = (v, [a, b]) => v >= a - 1e-6 && v <= b + 1e-6;
+  let moved = 0;
+  for (let r = Math.floor((site.z + box.z0 - minZ) / CELL); r <= Math.ceil((site.z + box.z1 - minZ) / CELL); r++)
+    for (let c = Math.floor((site.x + box.x0 - minX) / CELL); c <= Math.ceil((site.x + box.x1 - minX) / CELL); c++) {
+      const x = minX + c * CELL - site.x,
+        z = minZ + r * CELL - site.z;
+      const k = r * cols + c;
+      let y = null;
+      if (between(x, podium.x) && between(z, podium.z)) y = F - 0.5;
+      else if (between(x, forecourt.x) && between(z, forecourt.z)) y = F - 0.1;
+      if (y === null) continue;
+      moved++;
+      heights[k] = y;
+      cover[k] = (cover[k] & 0xf0) | COVER.developed;
+      graded.road[k] = 0;
+      madeCells[k] = 1;
+    }
+  // Its footings, on the ground as it stands.
+  const feet = heroHQLegs((x, z) => heightAt(site.x + x, site.z + z) - site.plaza).map((l) => at(l.foot[0], l.foot[2]));
+  console.log(`Hero Headquarters: ${moved} grid points leveled or cut, track ended at ${trackEnd}, ${removed.length} points of it removed`);
+  return { site, feet, inBox, clears: (x, z) => inBox({ x, z }, 5) || feet.some((f) => Math.hypot(x - f.x, z - f.z) < 10.5) };
+})();
 for (let k = 0; k < heights.length; k++) {
   if (graded.road[k]) cover[k] |= ROAD_BIT;
   // Fill raised out of the bay becomes mown grass.
@@ -1487,6 +1547,8 @@ for (const w of ways) {
   buildings.push({ ring, type, height, rise, measured: estimate !== null });
   fillPolygon(ring, (i) => (cover[i] |= BUILDING_BIT));
 }
+// Every building stands clear of Hero Headquarters' forecourt and podium (the clubhouse's stay).
+for (const b of buildings) if (b.ring.some((p) => hqSite.inBox(p, 5))) throw new Error(`Hero Headquarters: a building stands on the site at ${Math.round(b.ring[0].x)}, ${Math.round(b.ring[0].z)}`);
 
 // Roofs from LiDAR: shape, eaves, rise and ridge direction, wherever the scan shows the
 // building clearly. Points inside a footprint (0.5 m in from its walls) are the roof; ground
@@ -2237,6 +2299,7 @@ const placedTrees = [];
     segmentDistance(x, z, r0, r1) >= 220 &&
     !carvedCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
     !madeCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
+    !hqSite.clears(x, z) &&
     !onRoad(x, z, 2.5) &&
     !inBuilding(x, z, 2);
   const offsets = [[0, 0]];
@@ -2391,6 +2454,7 @@ const json = {
   // Low walls along made roads' seaward sides: points, and their tops in centimeters.
   seawalls: seawalls.map((w) => ({ p: flat(w), t: w.map((p) => Math.round(p.y * 100)) })),
   lighthouse: { n: lighthouse.name, x: q(lighthouse.x), z: q(lighthouse.z), y: Math.round(lighthouse.y * 100), r: q(lighthouse.radius) },
+  hq: { x: hqSite.site.x, z: hqSite.site.z, plaza: hqSite.site.plaza },
 };
 const binary = Buffer.alloc(treeOffset + placedTrees.length * 8);
 for (let k = 0; k < cols * rows; k++) {

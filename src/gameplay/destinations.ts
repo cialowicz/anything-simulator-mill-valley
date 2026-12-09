@@ -6,6 +6,7 @@ import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
 import { mesozoicRules } from '../world/mesozoic';
 import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
+import { heroHQRules } from '../world/hero-hq-site';
 
 type Point = { x: number; z: number };
 type Parked = Point & { id: string; model: ModelId; yaw: number };
@@ -44,7 +45,6 @@ const larkspur = projected(37.93459, -122.53519);
 const redwoodHigh = projected(37.9381, -122.5242);
 const corteMaderaPark = projected(37.92698, -122.52454);
 const collegeOfMarin = projected(37.9515, -122.5488);
-const meadowClub = projected(37.9712, -122.613);
 const fortBaker = projected(37.837055, -122.479662);
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -183,13 +183,25 @@ export function addDestinations(
   add('Fort Baker', 'fort-baker', fort ?? fortBaker, 120, fort ?? fortBaker);
 
   // North of town: downtown Larkspur by the street, the schools and the park facing their
-  // aircraft, and the Meadow Club out on its peninsula.
+  // aircraft, and Hero Headquarters by the Meadow Club out on its peninsula.
   add('Larkspur', 'larkspur', larkspur, 120, larkspur, { street: true });
   const redwood = world.pois.find((p) => p.name === 'Redwood High School') ?? redwoodHigh;
   add('Redwood High School', 'redwood', redwood, 150, vehicles.find((v) => v.id === 'redwood-heli') ?? redwood, { street: true });
   add('Corte Madera Town Park', 'corte-madera', corteMaderaPark, 150, vehicles.find((v) => v.id === 'corte-madera-gyro') ?? corteMaderaPark);
   add('College of Marin', 'college-of-marin', collegeOfMarin, 150, collegeOfMarin, { street: true });
-  add('Meadow Club', 'meadow-club', meadowClub, 150, meadowClub);
+  // Hero Headquarters, in place of the Meadow Club's clubhouse (specs/53-hero-headquarters.md#fast-travel):
+  // on the forecourt facing the entry steps, with a car beside you, both clear of the garage's door.
+  if (world.hq) {
+    const hq = world.hq,
+      r = heroHQRules;
+    const local = (q: Point) => ({ x: q.x - hq.x, z: q.z - hq.z });
+    const onForecourt = (q: Point, margin: number) => {
+      const p = local(q);
+      return p.x > r.forecourt.x[0] + margin && p.x < r.terrace.x[0] - margin && p.z > r.terrace.z[1] + margin && p.z < r.garage.door.z[0] - margin;
+    };
+    const foot = { x: hq.x + r.steps.x[0], z: hq.z + (r.steps.z[0] + r.steps.z[1]) / 2 };
+    add('Hero Headquarters', 'hero-hq', { x: hq.x + r.steps.x[0] - 3, z: hq.z + r.terrace.z[1] + 4 }, 8, foot, { clear: onForecourt });
+  }
   // Duxbury Point Light: on its pad, facing the tower, clear of it and the keeper's cottage
   // (specs/03-mill-valley-map.md#duxbury-point-light), which the layout doesn't see as solid.
   if (world.lighthouse) {
