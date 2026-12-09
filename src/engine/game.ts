@@ -564,6 +564,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const storyNight = new ParkNight();
   let storyDark = false;
   const santaNight = new ParkNight();
+  // A night rescue's held dark (specs/57-rescues.md#the-brooding-benevolent-billionaire--gliding-grappling-and-wingblades).
+  const rescueNight = new ParkNight();
   let santaDarkWas = false;
   // Co-op: Pilot Frank rides with one player at a time on Glow Watch (specs/49-the-tide-things.md#glow-watch).
   story.frankLink = {
@@ -1018,7 +1020,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         if (clock.base >= day.sunrise && clock.base < dusk) clock.morning(dusk);
       }
       const halloweenHour = autumn.duskOverride();
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : halloweenHour;
+      const rescueDark = rescues.rescues.night();
+      const rescueHour = rescueNight.hold(game.paused ? 0 : dt, clock.base, rescueDark, false);
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : halloweenHour;
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);

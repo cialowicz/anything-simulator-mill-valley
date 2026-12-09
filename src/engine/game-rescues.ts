@@ -38,6 +38,10 @@ export function installRescues(setting: RescueSetting) {
   const room = heroHQMissionRoom();
 
   game.launchAim = () => rescues.launchAim();
+  // A rescue's own targets, its cars' doors and the roof's rescue line (specs/57-rescues.md#the-rescues).
+  game.sceneTargets = (x, z, range) => rescues.targets(x, z, range);
+  game.vehicleHitHook = (e, weapon) => rescues.vehicleHit(e, weapon);
+  game.grappleHook = (at) => rescues.grapple(game, at);
   // Stepped with the game, after the story and the activities.
   const stepped = game.story?.step;
   if (game.story) game.story.step = (dt, sim) => {

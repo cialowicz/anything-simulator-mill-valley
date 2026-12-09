@@ -1,6 +1,6 @@
 # Rescues
 
-**Status** — Approved (2026-12-09): no finale. Building in four phases. Phase 1 built (2026-12-09).
+**Status** — Approved (2026-12-09): no finale. Building in four phases. Phases 1 and 2 built (2026-12-09): every hero has his first rescue.
 
 Rescue missions from [Vindicators Viewtower](53-hero-headquarters.md), for heroes only. Become a hero ([superheroes](37-superheroes.md)), go up to the tower's **Mission Room** and check in with **Ops Chief Nova**. She hands you an emergency that needs *your* powers. Each hero has **three rescues**, eighteen in all, and each is built around what that hero does best: Steelsuit flies sailors out of the bay, Mr. Hangreen lifts cars off people, Webshot webs a runaway truck to a stop.
 
@@ -120,12 +120,14 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
 
 ### Webshot — webbing and swinging
 
-1. **Runaway Truck** (the steepest road down into Mill Valley with a busy junction at its foot, picked from the map). A delivery truck's brakes fail at the top, as you come within 300 m. Horn blaring, it rolls down, speeding up to 25 m/s and weaving across the road.
-   - **Stopping it:** each web that hits it catches and drags, taking off a quarter of its speed. Four webs at least 1 s apart stop it.
+1. **Runaway Truck** (Summit Avenue, the steepest road down into Mill Valley, from 950 m above the junction at its foot). A delivery truck's brakes fail as you arrive; the drop point is 90 m above it. Horn blaring, it rolls down, speeding up to 25 m/s and weaving across the road.
+   - **The truck** follows the road on its own (it isn't a physics car): the slope pulls it on, held to what each bend allows, never under 5 m/s.
+   - **Stopping it:** each web that hits it catches and drags, taking off a quarter of its speed. Four webs at least 1 s apart stop it; a second web within 1 s of the last doesn't count.
    - **Keeping up:** swing, or drive the Webcar.
    - **Reaching the foot:** it swerves into the runaway lane's gravel, and the rescue isn't won.
    - **Medals:** by how far from the junction you stop it. The first third of the road earns gold, the second silver, the last bronze.
-2. **Crane Collapse** (a building site beside Lytton Square, downtown, 9.5 km). A tower crane's cable has snapped, and its load of steel beams is slipping off one at a time over a busy sidewalk.
+   - *Rescue time 150 s.*
+2. **Crane Collapse** (a building site on Magnolia Avenue, downtown Larkspur). A tower crane's cable has snapped, and its load of steel beams is slipping off one at a time over a busy sidewalk.
    - **Catching beams:** a web that hits a falling beam sticks it to the crane's mast or the nearest wall, where it hangs.
    - **The beams:** eight fall, 3–5 s apart, each from a different spot along the jib. Each takes about 2.5 s to come down.
    - **A beam you miss** crashes onto the empty sidewalk. People dive clear, but it costs a medal.
@@ -141,14 +143,14 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
 His edge in all three: fire, cold and water hurt everyone, and he heals 25 a second through it.
 
 1. **Pile-up in the Smoke** (Shoreline Highway near Tam Junction, 10 km). A brush fire beside the road has caused a pile-up. Three crumpled cars sit in the smoke, each with a driver trapped behind a jammed door.
-   - **Fire:** the patches burn with the [fire job's](42-jobs.md#fires) flames. Standing in one hurts 8 a second.
-   - **Doors:** two slashes on a car tear its jammed door off. The driver climbs out and runs to the ambulance upwind.
-   - **Spreading:** the fire spreads to a new patch every 20 s. A car with fire under it for 15 s gets too hot to reach, and the fire crew takes its driver out, as not saved.
+   - **Fire:** low-poly flames in patches 3 m across. Standing in one hurts 8 a second.
+   - **Doors:** two slashes on a car tear its jammed door off (slashes within 0.2 s count as one swing). The driver climbs out and runs to the ambulance up the road. His claws don't damage the scene's cars.
+   - **Spreading:** the fire spreads to a new patch every 20 s, toward the cars. A car with fire within 5 m of it for 15 s gets too hot to reach, and the fire crew takes its driver out, as not saved.
    - *Rescue time 120 s.*
-2. **Barn Fire** (the stable at Horse Hill). The long barn has caught fire, and four horses are shut in their stalls behind jammed half-doors.
-   - **Doors:** two slashes tear a door open, and its horse bolts out to the far paddock.
-   - **The fire:** it moves along the barn from one end, a stall every 25 s. A horse still inside when its stall burns is led out by the firefighters, as not saved.
-   - **The smoke** fills the barn, so the camera's view inside is close.
+2. **Fire at Redwood High** (Redwood High School, Larkspur). The gym has caught fire after practice, and four students are shut in behind jammed fire doors along its side.
+   - **Doors:** two slashes tear a door open, and its student runs out to the playing field.
+   - **The fire:** it moves along the gym from one end, past a door every 25 s. A student still inside when the fire reaches their door is brought out by the firefighters, as not saved.
+   - **The smoke** fills the gym, so the camera's view inside is close.
    - *Rescue time 100 s.*
 3. **Tangled at the Marina** (Schoonmaker Point Marina, Sausalito, 17 km). A torn fishing net has drifted in among the docks, and five sea lions are tangled in it, on the floats and in the water.
    - **Freeing them:** three slashes cut a sea lion free. It barks and slides into the bay.
@@ -161,9 +163,11 @@ His edge in all three: fire, cold and water hurt everyone, and he heals 25 a sec
 His beam knocks over anyone it touches, as always. In his rescues, each person it hits costs a medal.
 
 1. **Rockslide on the Grade** (the Old Railroad Grade, Mt. Tam's south side). A rockslide has cut off four hikers. Boulders block the trail on both sides of them, and two more teeter on the slope above.
-   - **Boulders:** each has 120 points, about 1.5 s of beam, then it bursts into rubble.
-   - **Teetering boulders:** they roll down onto the trail at 45 s and 75 s if left standing, blocking it again.
-   - **Leading them out:** once the way is clear, the hikers follow you down to the trailhead, 200 m below, while you're within 15 m of them.
+   - **Boulders:** each has 120 points, about 1.5 s of beam (the blaster and a smash work too), then it bursts into rubble.
+   - **Hikers in the way:** a hiker the beam touches is knocked down for 3 s. The first time costs a medal; again doesn't cost more.
+   - **Teetering boulders:** they roll down onto the trail at 45 s and 75 s if left standing, blocking it again. Bursting them first, up on the slope, keeps the trail clear.
+   - **Leading them out:** once the way is clear, the hikers follow you down to the trailhead, 200 m below, in a line, while you're within 15 m of them. A boulder still on the trail below them stops them.
+   - **Time up:** the rangers' truck comes for any left, as not saved.
    - *Rescue time 150 s.*
 2. **Lost in the Fog** (Mt. Tam's west ridge above Pantoll, at dusk in thick fog). Three hikers have lost the trail near the cliffs.
    - **Guiding:** each walks toward the beam's bright spot when it's on the ground within 20 m of them, so you guide them with it. The beam's dot is the one light they can see in the fog.
@@ -179,9 +183,9 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
 
 ### The Brooding Benevolent Billionaire — gliding, grappling and wingblades
 
-1. **Fire on the Roof** (a building downtown, at night). A fire on the top floor has trapped four people on the roof. The night holds while it lasts, as in the [second act](49-the-tide-things.md#the-missions).
+1. **Fire on the Roof** (a flat-roofed building by Lytton Square, downtown, at night). A fire on the top floor has trapped four office workers on the roof. The night holds while it lasts, as in the [second act](49-the-tide-things.md#the-missions), and eases back to the clock's own hour after.
    - **Up:** the grappling gun (**2**) pulls him onto the roof.
-   - **The rescue line:** from the roof, a grapple fired at the ground 10–40 m from the building rigs a line down to where it hooks. The people slide down it one at a time, 4 s apart, to the ambulance.
+   - **The rescue line:** from the roof, a grapple fired at the ground 10–40 m from the building's edge rigs a line from the nearest edge down to where it hooks, and he stays on the roof (the grapple doesn't pull him). The people walk to the line's top, then slide down it one at a time, 4 s apart, at 8 m/s. Firing again moves the line.
    - **The fire:** a new patch of roof burns every 25 s. Anyone still up there when it's all burning, after 125 s, comes down the fire department's ladder, as not saved.
    - *Rescue time 125 s.*
 2. **Snagged above Stinson** (the slope above Stinson Beach, where paragliders fly, 8 km). Three paragliders' wings have caught in the treetops, and they hang by their lines.
@@ -223,6 +227,7 @@ Each player's rescue is their own, as with jobs: the people, cars, boulders and 
 - **No finale.** Medals and the [rewards](#rewards) are the goal. ("The Big One", a valley-wide quake with a suit swap between emergencies, was offered and set aside.)
 - **Missions are for heroes only**, and Nova hands you your own hero's.
 - **Rescue launches never open the parachute by itself**; Mr. Hangreen lands in a stomp.
+- **Two rescues in Larkspur** (asked during phase 1): Webshot's Crane Collapse moved from Lytton Square to downtown Larkspur, and Wolfclaw's Barn Fire at Horse Hill became Fire at Redwood High, so neither Horse Hill nor downtown Mill Valley hosts two.
 
 ## Acceptance checks
 
@@ -234,7 +239,7 @@ Unit tests: `tests/unit/rescues.test.ts` (rules, medals, Nova, saving, the journ
 | Nova's choice | She gives the hero his first unwon rescue, then his lowest medal, then in turn. A hero with none built hears "All quiet". The board lists all eighteen; only your hero's can be picked. |
 | The rescue launch | For every rescue's landing spot, a hands-off launch reaches the drop point within 60 m, at 30 ± 5 m/s, in 20 s + 2 s per km (± 3 s). The arc keeps 25 m from the tower and never touches the ground before the drop point. Webshot, Wolfclaw and Eyeblast wear a parachute that doesn't open by itself, and E opens it. Steelsuit and the Billionaire take over with Space. Mr. Hangreen lands in a stomp, unhurt. Every landing spot is dry, open, under a 25% slope and 40 m from the rescue's people. A launch with no rescue still goes to the meadow. |
 | Medals | All saved with half the time left is gold, a quarter silver, otherwise bronze. Half saved is bronze, fewer none. A slip costs a medal where the rescue says so. Each is saved and reloaded. Changing hero ends the rescue. |
-| Each rescue | Its mechanics, as written above, each tested on its own. Then it's played through hands-on in the simulation, launched from the tower, winning a medal. |
+| Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |
 | Activities | A Rescues section with a row for each hero, showing rescues won and best medals; Go takes you to the Mission Room. |
 | Rewards (phase 4) | Gold in a hero's three unlocks Chrome and Neon for him at the Suit Station, and they're kept after a reload. The trophy wall shows each best medal. |
-| In the browser | Each phase: as a hero, talk to Nova, launch, win the phase's rescues, and see the medal on the board and in the Activities tab. As a Human, the door stays shut. |
+| In the browser | Phase 1: as a Human the door stays shut; as Steelsuit, talk to Nova, launch, win Capsized in the Bay, and see the medal in the Activities tab. Phase 2: as the Billionaire, Fire on the Roof brings the night down over noon, a grapple from the roof rigs the line, all four come down for gold, and the day comes back. |

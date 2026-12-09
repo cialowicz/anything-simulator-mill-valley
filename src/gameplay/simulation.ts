@@ -3160,6 +3160,15 @@ export class Simulation {
    * none, for the usual launch to the meadow (specs/57-rescues.md#the-rescue-launch).
    */
   launchAim?: () => { x: number; y: number; z: number; name: string } | null;
+  /**
+   * A running rescue's own things to hit near (x, z) (specs/57-rescues.md#the-rescues): the
+   * runaway truck, boulders, hikers. Hits on them are never offenses.
+   */
+  sceneTargets?: (x: number, z: number, range: number) => Target[];
+  /** A hit on one of the vehicles: true if a rescue's car took it its own way (a jammed door clawed open), so it does no harm. */
+  vehicleHitHook?: (e: VehicleEntry, weapon: HitWeapon | undefined, damage: number) => boolean;
+  /** The grapple hooking `at`: true if a rescue made it a line of its own (the roof's rescue line), so he isn't pulled. */
+  grappleHook?: (at: V3) => boolean;
 
   /** Winter's gear racks (specs/48-seasons.md): the game sets them in winter, none in summer. */
   gearRacks: GearRack[];
@@ -3548,6 +3557,10 @@ export class Simulation {
       let top = at.y;
       while (top < at.y + 80 && this.world.solid(probe.x, probe.z, 0.05, top, top + 0.1)) top += 0.25;
       to = new V3(at.x, top + capeRules.grapple.over, at.z).sub(flat.scale(0.45));
+    }
+    if (this.grappleHook?.(at)) {
+      this.shots.push({ weapon: 'grapple', from: this.muzzle(), to: at, hit: 'world' });
+      return;
     }
     w.grapple = { hook: at, to };
     w.swing = w.fling = w.flight = w.glide = null;
@@ -4107,8 +4120,11 @@ export class Simulation {
       }
     // Hitting the police or a person, or wrecking a town car, is an offense if a cop sees it
     // (and adds up toward a call if none does): not when it's the military's fire.
-    if (innocent) return out;
-    return out.map((t) =>
+    const scene = this.sceneTargets?.(x, z, range) ?? [];
+    if (innocent) return [...out, ...scene];
+    return [
+      ...scene,
+      ...out.map((t) =>
       t.police || t.kind === 'person'
         ? {
             ...t,
@@ -4129,12 +4145,14 @@ export class Simulation {
               },
             }
           : t,
-    );
+      ),
+    ];
   }
 
   /** A shot, swing or power landing on one of the vehicles. */
   private vehicleHit(e: VehicleEntry): Target['hit'] {
     return (damage, push, point, _melee, weapon) => {
+      if (this.vehicleHitHook?.(e, weapon, damage)) return;
       if (weapon === 'web') return;
       if (e.pursuer) this.wanted?.struck(e);
       this.shootVehicle(e, damage, point, push);
