@@ -40,9 +40,10 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     # The multiplayer file runs as one serial group (one shared LAN server) of about 18–34 minutes,
-    # so it gets a job of its own, with room for its retry; the rest split into six shards by test,
-    # not by file, so the long flight and town files don't load one shard. Five shards had grown to
-    # 17–37 minutes each by 7 December, and the slowest ran out of time with nothing failing.
+    # so it gets a job of its own, with room for its retry; the rest split into shards by test, not
+    # by file, so the long flight and town files don't load one shard. Chromium takes about 1.75
+    # times as long per test on llvmpipe (six shards each: Chromium 23–37 minutes, Firefox 17–27 on
+    # 8 December), so it gets eight shards and Firefox five.
     # The tests get their own 50 minutes (below); the job's extra time is for setup, which once
     # took 15–42 minutes on a slow Ubuntu mirror and left the tests too little.
     timeout-minutes: 70
@@ -50,8 +51,13 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
-        # Shard n of 6 (an artifact's name can't hold a slash), or the multiplayer file.
-        shard: [1, 2, 3, 4, 5, 6, multiplayer]
+        # Shard n of 8 for Chromium or 5 for Firefox (an artifact's name can't hold a slash), or the
+        # multiplayer file.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, multiplayer]
+        exclude:
+          - { browser: firefox, shard: 6 }
+          - { browser: firefox, shard: 7 }
+          - { browser: firefox, shard: 8 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,7 +133,7 @@ jobs:
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
       - if: matrix.shard != 'multiplayer'
         timeout-minutes: 50
-        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/6
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.browser == 'chromium' && 8 || 5 }}
         env:
           E2E_WITHOUT_MULTIPLAYER: '1'
       - if: failure()

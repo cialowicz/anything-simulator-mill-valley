@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, openYou, standBehind, startPlaying, waitForPlay } from './controls';
+import { advanceTime, openYou, standBehind, startPlaying, waitForPlay, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -66,6 +66,7 @@ test('play as Webshot: web someone into a cocoon, swing up off the street and la
     await page.locator('#play-as [data-mode="hero"]').click();
     await page.getByRole('button', { name: /Webshot/ }).click();
   });
+  await skipDrawing(page);
   expect(await playingAs(page)).toBe('webshot');
   await advanceTime(page, 200);
   await expect(page.locator('#ammo')).toHaveText('Web');

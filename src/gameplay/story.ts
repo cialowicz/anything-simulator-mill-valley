@@ -246,6 +246,8 @@ export class Story {
   heroName = 'friend';
   /** Playing as a superhero (no seat for Kai). */
   hero = false;
+  /** Whether coming near a place discovers it: off with `?discover=off` (specs/22-story.md#items-and-discoveries). */
+  discovering = true;
   /** Called after anything the journal shows changes. */
   onChange?: () => void;
   private nextPickup = 0;
@@ -728,7 +730,7 @@ export class Story {
     sim.lock(this.map.bay.pickle, !this.pickleReady);
     this.collect(sim);
     this.firstAid(dt, sim);
-    if (!sim.plane) this.discover(sim, a);
+    if (!sim.plane && this.discovering) this.discover(sim, a);
     // The story's monsters, for you alone here (unless the server runs them for the party).
     if (this.remote && this.monsters) {
       this.monsters.defeats.length = 0;

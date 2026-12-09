@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying, openSettings } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -146,6 +146,7 @@ test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than 
 test('a shark hit under water is knocked out: it floats up belly-up, then swims off', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   type Sea = Sim & { sealife: import('../../src/gameplay/sealife').SeaLife };
   // Out in the bay by a sailboat at anchor, where the water is deep, swimming.

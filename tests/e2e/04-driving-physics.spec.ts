@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, state, openSettings } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, state, openSettings, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
 test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenue', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -147,6 +148,7 @@ test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ pag
 test('in a storm the road gets wet: the details say so and the Maluch takes further to stop', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);

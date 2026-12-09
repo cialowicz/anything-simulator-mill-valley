@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { advanceTime, keepDrawing, skipDrawing, startPlaying, until } from './controls';
 
 const zip = promisify(gzip);
 
@@ -120,4 +121,40 @@ test('without ?stats there is no overlay', async ({ page }) => {
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('#stats')).toHaveCount(0);
+});
+
+// The browser-test helpers (specs/00-project-scaffold.md#browser-test-tools).
+type Counted = { simulator: { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation }; drawn: number };
+const drawn = (page: Page) => page.evaluate(() => (window as unknown as Counted).drawn);
+const gameTime = (page: Page) => page.evaluate(() => (window as unknown as Counted).simulator.game.time);
+
+test('skipDrawing steps the game without drawing it, and keepDrawing draws again', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.evaluate(() => {
+    const w = window as unknown as Counted;
+    w.drawn = 0;
+    w.simulator.app.on('postrender', () => w.drawn++);
+  });
+  await advanceTime(page, 480);
+  expect(await drawn(page)).toBeGreaterThan(3);
+  await skipDrawing(page);
+  const [frames, time] = [await drawn(page), await gameTime(page)];
+  await advanceTime(page, 1000);
+  expect(await drawn(page)).toBe(frames);
+  expect(await gameTime(page)).toBeCloseTo(time + 1, 1);
+  await keepDrawing(page);
+  await advanceTime(page, 480);
+  expect(await drawn(page)).toBeGreaterThan(frames + 3);
+});
+
+test('until waits in game time, and fails once the game seconds given have passed', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  const from = await gameTime(page);
+  const took = await until(page, (from) => (window as unknown as Counted).simulator.game.time >= from + 2, 10, from);
+  expect(took).toBeGreaterThanOrEqual(2);
+  expect(took).toBeLessThan(2.5);
+  const before = await gameTime(page);
+  await expect(until(page, () => false, 3)).rejects.toThrow(/after 3 s of game time/);
+  expect(await gameTime(page)).toBeCloseTo(before + 3, 0);
 });

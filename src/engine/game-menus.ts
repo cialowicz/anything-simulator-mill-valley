@@ -226,7 +226,7 @@ export function installMenus(setting: MenusSetting) {
   // Where you start, picked in the start menu (and remembered): you go there at once, so the
   // town loads around it while the menu is up.
   const startAt = document.getElementById('start-at') as HTMLSelectElement;
-  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name));
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
   startAt.value = String(startIndex);
   // Loading built the town around it already (game.ts), so this only moves you there.
   if (startIndex > 0) void goTo(layout.places[startIndex].place);

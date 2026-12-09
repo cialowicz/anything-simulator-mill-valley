@@ -63,6 +63,18 @@ describe('settings', () => {
     expect(loadSettings(store, '?quality=medium').quality).toBe('medium');
   });
 
+  it('lets the URL set the time of day, weather and season for one visit without saving, ignoring unknown values', () => {
+    const store = memory();
+    saveSettings(store, { ...defaultSettings, time: 'night', weather: 'windy', season: 'autumn' });
+    const s = loadSettings(store, '?time=noon&weather=stormy&season=winter');
+    expect([s.time, s.weather, s.season]).toEqual(['noon', 'stormy', 'winter']);
+    const saved = loadSettings(store, '');
+    expect([saved.time, saved.weather, saved.season]).toEqual(['night', 'windy', 'autumn']);
+    const odd = loadSettings(store, '?time=teatime&weather=foggy&season=spring');
+    expect([odd.time, odd.weather, odd.season]).toEqual(['night', 'windy', 'autumn']);
+    expect(loadSettings(memory(), '?weather=clear').weather).toBe('clear');
+  });
+
   it('defines three graphics levels with growing reach', () => {
     expect(graphics.low).toMatchObject({ detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900 });
     expect(graphics.medium).toMatchObject({ detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400 });

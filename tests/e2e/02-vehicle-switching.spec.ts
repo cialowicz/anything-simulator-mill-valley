@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying, state } from './controls';
+import { advanceTime, driveFor, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -7,6 +7,7 @@ test('a car stays where you park it and can be entered again', async ({ page, br
   test.setTimeout(120_000);
   // No traffic: a passing motorcycle could shove you off your walk back to the car.
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);

@@ -1,13 +1,69 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** Pages whose game steps without being drawn (`skipDrawing`). */
+const undrawn = new WeakSet<Page>();
+
+type Drawn = { simulator?: { app: { autoRender: boolean } } };
+const setDrawing = (page: Page, on: boolean) =>
+  page.evaluate((on) => {
+    const app = (window as unknown as Drawn).simulator?.app;
+    if (app) app.autoRender = on;
+  }, on);
+
+/**
+ * From here on, `advanceTime` steps the game without drawing it. On CI's software renderer,
+ * drawing is almost all of a step's cost (8 s of play: 33–35 s drawn, 1.4 s not), and the game
+ * itself runs the same: all of it is in the update step. Not for tests that look at what's drawn
+ * (pixels, flicker, draw calls, photos). See specs/00-project-scaffold.md#browser-test-tools.
+ * `E2E_DRAW=1` draws anyway, to tell whether a failure has to do with not drawing.
+ */
+export async function skipDrawing(page: Page) {
+  if (process.env.E2E_DRAW) return;
+  undrawn.add(page);
+  await setDrawing(page, false);
+}
+
+/** Draws again as the game steps, after `skipDrawing`. */
+export async function keepDrawing(page: Page) {
+  undrawn.delete(page);
+  await setDrawing(page, true);
+}
+
 // Advance several physics ticks per rendered frame on software-rendered CI browsers.
 // Keep each interval below PlayCanvas's 100 ms maximum frame delta.
 export async function advanceTime(page: Page, milliseconds: number) {
+  // Off again each time: a trip's town building turns drawing back on when it's done.
+  if (undrawn.has(page)) await setDrawing(page, false);
   while (milliseconds >= 80) {
     await page.clock.fastForward(80);
     milliseconds -= 80;
   }
   if (milliseconds) await page.clock.runFor(milliseconds);
+}
+
+/**
+ * Steps the game until `check`, run in the page with `arg`, is true, looking every `every` ms of
+ * game time; fails once `seconds` of game time have passed. Game time, not time on the clock,
+ * so a slow or busy machine waits just as long in the game. Returns the game seconds it took.
+ */
+export async function until<A = undefined>(page: Page, check: (arg: A) => boolean, seconds: number, arg?: A, every = 400) {
+  for (let waited = 0; ; waited += every) {
+    if (await page.evaluate(check as (arg: unknown) => boolean, arg)) return waited / 1000;
+    if (waited >= seconds * 1000) throw new Error(`not so after ${seconds} s of game time: ${check.toString().slice(0, 200)}`);
+    await advanceTime(page, every);
+  }
+}
+
+/**
+ * Puts you on foot at a spot, as fast travel does (the town is built around you as you play on),
+ * facing `yaw`. Fails if the game won't take you: in a match, in jail or with the police after you.
+ */
+export async function place(page: Page, to: { x: number; z: number; yaw?: number }) {
+  const went = await page.evaluate((to) => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    return game.travel({ x: to.x, z: to.z, yaw: to.yaw ?? game.walker.yaw });
+  }, to);
+  expect(went, `fast travel to ${to.x}, ${to.z}`).toBeTruthy();
 }
 
 export async function driveFor(page: Page, keys: string[], milliseconds: number) {

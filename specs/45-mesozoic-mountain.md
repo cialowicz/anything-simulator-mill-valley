@@ -329,7 +329,7 @@ Out on Bald Hill, the island in Phoenix Inlet ([the map](03-mill-valley-map.md))
 
 Each player's own, saved in the browser, and listed in the journal (**J**) under Mesozoic Mountain.
 
-- **Field guide:** each kind of dinosaur is added, with a fact about it, the first time you're within 40 m.
+- **Field guide:** each kind of dinosaur is added, with a fact about it, the first time you're within 40 m. With [`?discover=off`](22-story.md#items-and-discoveries) in the address nothing is added, and no "New in your field guide" line covers the prompt.
 - **Photo safari:** **P** with a dinosaur within 60 m and 25° of your view takes its picture for the guide (marked 📷).
 - **Amber:** eight glowing pieces hidden by the huts and on the summit; walk into one to collect it.
 - **Ranger jobs:** feed three brachiosaurs; bring Jamie the hiker and Officer Brooks from Triceratops Flats to the landing ([the people](#the-people)); collect all the amber; photograph every kind.

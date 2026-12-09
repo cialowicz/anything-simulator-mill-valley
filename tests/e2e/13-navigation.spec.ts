@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, skipDrawing, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -125,6 +125,26 @@ test('start at Hawk Hill, picked in the start menu and remembered', async ({ pag
   expect(at.y).toBeGreaterThan(110);
   // Remembered for next time.
   expect(await page.evaluate(() => localStorage.getItem('anything-simulator:start'))).toBe('Hawk Hill');
+});
+
+test('?at= in the address starts you at a place for the visit, remembering nothing', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=hawk-hill', async () => {
+    await expect(page.getByLabel('Start at').locator('option:checked')).toHaveText('Hawk Hill');
+  });
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  const at = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    return { mode: game.mode, x: game.walker.x, z: game.walker.z };
+  });
+  const top = {
+    x: (-122.53014940189036 + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
+    z: -(37.88359183428171 - 37.90649) * (Math.PI / 180) * 6378137,
+  };
+  expect(at.mode).toBe('foot');
+  expect(Math.hypot(at.x - top.x, at.z - top.z)).toBeLessThan(30);
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator:start'))).toBeNull();
 });
 
 test('the minimap shows the land around you from a few tiles, and the big map shows the whole map', async ({ page, browserName }) => {

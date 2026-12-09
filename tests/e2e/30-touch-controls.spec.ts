@@ -235,18 +235,16 @@ test.describe('the touch controls', () => {
   });
 
   test('people name the buttons, not keys or the mouse', async ({ page }) => {
-    // No traffic: a car stopping beside you would take E (its door beats a person).
-    await playWithTouch(page, 'tap', '&traffic=off');
+    // No traffic: a car stopping beside you would take E (its door beats a person). Nothing
+    // discovered: City Hall's "Discovered" line would hold the prompt for 3.5 game seconds,
+    // which software-drawn CI runs too slowly to see out in the wait below.
+    await playWithTouch(page, 'tap', '&traffic=off&discover=off');
     type Sim = {
       game: import('../../src/gameplay/simulation').Simulation;
       activities: import('../../src/gameplay/activities').Activities;
-      story: import('../../src/gameplay/story').Story;
     };
     await page.evaluate(() => {
-      const { game, activities, story } = (window as unknown as { simulator: Sim }).simulator;
-      // City Hall already found: its "Discovered" line would hold the prompt for 3.5 game seconds,
-      // which software-drawn CI runs too slowly to see out in the wait below.
-      story.progress.found.push(...story.map.discoveries.map((d) => d.id));
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
       const r = activities.map.ruiz;
       game.travel({ x: r.x + 1.5, z: r.z, yaw: Math.PI / 2 });
     });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, look, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, look, startPlaying, state, skipDrawing } from './controls';
 
 // Limit software-renderer pixel cost during the clock-driven control sequences.
 test.use({ deviceScaleFactor: 0.5 });
@@ -9,6 +9,7 @@ test('start beside the Maluch, switch views, then drive the trail pickup with pa
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await expect(page.locator('#prompt')).toContainText('Maluch');
   await page.keyboard.press('v');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, skipDrawing } from './controls';
 
 // Mesozoic Mountain (specs/45-mesozoic-mountain.md): the landing on Angel Island, its tour
 // cars, and the paddock fences.
@@ -88,6 +88,7 @@ async function atPaddock(page: Page) {
 test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without blood', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   await atPaddock(page);
   expect(await count(page, 'Dinosaur')).toBeGreaterThan(0);
@@ -160,6 +161,7 @@ const press = async (page: Page, times = 1) => {
 test('Blackout, from the ranger post to the Apache', async ({ page, browserName }) => {
   test.setTimeout(720_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('park-apache') !== undefined)).toBe(false);
 
@@ -452,6 +454,7 @@ test('a pteranodon circles you before it dives, and a shot scares it off', async
 test('the T. rex comes after your car on the escape, and turns back at the landing', async ({ page, browserName }) => {
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   await stand(page, 9983, 4308.2, Math.PI);
   await press(page);
@@ -603,6 +606,7 @@ test('Bald Hill: nobody about, no townspeople or town cars on the island even wi
 test('Bald Hill: a hungry T. rex runs down a parasaurolophus and feeds at it', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Watching from a rise 80 m off, still, out of its notice; everyone else asleep.
   const ids = await page.evaluate(() => {

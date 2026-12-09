@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 // Horses (specs/44-horses.md): the stable at Horse Hill, riding, creeping up and taming.
 test.use({ deviceScaleFactor: 0.5 });
@@ -33,6 +33,7 @@ const herd = (page: Page) =>
 test('ride at Horse Hill Stables, then creep up on Comet and tame him', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // A fast-travel place, with the stable's horses drawn.
   await page.evaluate(() => {

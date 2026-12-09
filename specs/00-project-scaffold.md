@@ -10,12 +10,13 @@ The scaffold establishes the local development and test workflow for Anything Si
 | `npm run preview` after a build | Serve the static build locally. |
 | `npm run lan` | Build, then serve the game over HTTPS to other devices on the home network, with a setup page for trusting its certificate. See [Playing on the home network](#playing-on-the-home-network). |
 | `?stats` on the game's address | Show a frame-stats overlay at the top of the screen. See [Frame stats](#frame-stats). |
+| Other options on the game's address | Set up a visit without the menus, for tests and playtesting; see [Browser-test tools](#browser-test-tools). |
 | `npm test` | Run the Vitest unit tests. The startup checks cover successful initialization and a readable failure state. Tests that build or simulate the real map get time limits several times their usual run time, so a slow CI runner or a busy development machine doesn't fail them. |
 | `npm run lint` | Run ESLint for likely bugs only, with no style rules: promises nobody waits on or that are passed where a plain callback is expected, `switch`es over a union that miss a case, `==`, self-comparisons, unreachable code and the like. The TypeScript rules read types. It skips build output and private test configs left by other sessions (`.*-dist/`, `playwright.*.config.ts`). |
 | `git commit` after `npm install` | `npm install` points Git at `.githooks/`, whose pre-commit hook copies the staged files (not the working tree, which may hold another session's unfinished work) to a temporary folder and runs the typecheck, lint and unit tests there, with the project's own installed tools (never `npx`, which could fetch another version while `node_modules` is being reinstalled). Any failure stops the commit. `git commit --no-verify` skips it. |
 | `npm run test:e2e` with Playwright Chromium and Firefox installed | Build the app, start a local preview server, and run the startup and gameplay tests against the static build. |
 | `npm run screenshots` with Playwright Chromium installed | Build the game into a temporary folder, serve it, and stage each scene in a headed Chromium on the real GPU, saving the README and player's guide screenshots as 1280×720 JPEGs in `docs/screenshots/`. `npm run screenshots -- fly dive` retakes just those shots, and an unknown name lists the shots. |
-| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, lint, run the unit tests, and build `dist/` once. Fourteen parallel jobs then run the browser tests against that build, seven per browser, each printing one line per test and allowed 50 minutes: the multiplayer file on its own (it runs as one serial group around one LAN server), and the rest in six shards split by test rather than by file, so the long flight and town files don't all land on one shard. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact, and on `main` it is also published to GitHub Pages (see [Playing on the web](#playing-on-the-web)). |
+| Push to `main` on GitHub or manually run **Build and test** | Install from the lockfile, lint, run the unit tests, and build `dist/` once. Fifteen parallel jobs then run the browser tests against that build, each printing one line per test, its tests allowed 50 minutes: the multiplayer file on its own for each browser (it runs as one serial group around one LAN server), and the rest split by test rather than by file, so the long flight and town files don't all land on one shard, into eight shards for Chromium and five for Firefox. Chromium takes about 1.75 times as long per test on CI's software renderer, so equal counts left Firefox's shards done while Chromium's set the run's length. A failing shard keeps its `test-results/` traces for 7 days. When every shard passes, `dist/` is retained as the `anything-simulator` workflow artifact, and on `main` it is also published to GitHub Pages (see [Playing on the web](#playing-on-the-web)). |
 
 The scaffold keeps engine startup, future controls and gameplay, world files, and static assets in separate folders. The initial build replaced the placeholder cube with the playable world. Walking, camera controls, terrain, racing, and flight are tracked in the gameplay spec.
 
@@ -34,6 +35,30 @@ On these software renderers, the map takes several seconds to load before Play i
 Playwright loads the browser-test files, and any game module they import, with Node's own module loader rather than Vite. Node 24 refuses a JSON module imported without `with { type: 'json' }`, and one such import anywhere below a test file stops the whole file loading, failing every shard before a test runs. So every JSON import in `src/` carries the attribute, which a unit test checks.
 
 Dependabot proposes updates monthly: npm minor and patch bumps as one grouped pull request, each major bump on its own, and GitHub Actions bumps grouped. Pull requests run the same **Build and test** jobs, without the deploy. Two updates are held back in `.github/dependabot.yml`: TypeScript 7, which typescript-eslint 8 doesn't accept yet, and Playwright past 1.60, whose newer Firefox loses its WebGL 2 context on CI's llvmpipe (no WebGL 2, crashed pages, no game after a reload), on a different shard each run.
+
+## Browser-test tools
+
+**Options on the address.** Each lasts one visit and saves nothing:
+
+| Option | What it does |
+| --- | --- |
+| `?quality=low\|medium\|high\|ultra`, `?traffic=off` | The graphics level and traffic ([settings](09-settings.md#saving)). |
+| `?time=`, `?weather=`, `?season=` | Time of day, Weather and Season, by their values, as `?time=noon&weather=clear&season=winter` ([settings](09-settings.md#saving)). |
+| `?hour=11` | A running clock starts at that hour rather than 2 pm ([settings](09-settings.md#saving)). |
+| `?at=hawk-hill` | Start at a fast-travel place, built around while the menu loads ([where you start](13-navigation.md#where-you-start)). |
+| `?discover=off` | Nothing is discovered, so no "Discovered" or field-guide line covers the E prompt ([discoveries](22-story.md#items-and-discoveries)). |
+| `?input=touch\|mouse`, `?stats`, `?drivelog` | Touch or mouse controls, the [frame stats](#frame-stats), the [drive log](30-touch-controls.md). |
+
+**Helpers in `tests/e2e/controls.ts`.** Beside `startPlaying` and `advanceTime`:
+
+- **`skipDrawing(page)`**: from then on `advanceTime` steps the game without drawing it (PlayCanvas's `autoRender` off for the step), and `keepDrawing(page)` turns drawing back on. On CI's software renderer, drawing is almost all of a step's cost: 8 s of play took 33–35 s drawn and 1.4 s undrawn, with the game exactly as far on. Everything the game does runs in its update step; drawing only lays out the picture (and gives the photo album a frame to copy). Tests that look at what's drawn, its pixels, flicker, draw calls or photos, keep drawing. Each `advanceTime` turns drawing off again as it starts, since a trip's town building turns it back on when it's done. `E2E_DRAW=1` in the environment draws anyway, to tell whether a failure has to do with not drawing.
+- **`until(page, check, seconds)`**: steps the game until `check`, run in the page, is true, or fails once `seconds` of game time have passed. It counts game time, not time on the clock, so a slow or busy machine waits just as long in the game.
+- **`place(page, { x, z, yaw })`**: puts you on foot at a spot, as fast travel does, and fails if the game won't (in a match, in jail, or chased).
+
+| Check | Pass condition |
+| --- | --- |
+| Undrawn steps (e2e, `00-project-scaffold.spec.ts`) | Half a second drawn draws frames; after `skipDrawing`, a second of play draws none and the game is a second on; after `keepDrawing` frames are drawn again. |
+| Until (e2e, `00-project-scaffold.spec.ts`) | Waiting until two seconds of play have passed returns after about two seconds of game time; waiting for something that never happens fails after the seconds given, in game time. |
 
 ## Playing on the web
 

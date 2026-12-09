@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics } from './controls';
+import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -46,6 +46,39 @@ test('a first visit picks a graphics level before playing; lowering it and turni
   await expect(note).toBeEmpty();
   await openSettings(page);
   await expect(page.getByLabel('Traffic')).not.toBeChecked();
+});
+
+type Sky = { simulator: { clock: { hour: number; season: string; setting: string }; weather: { setting: string } } };
+const sky = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const { clock, weather } = (window as unknown as Sky).simulator;
+    return { hour: clock.hour, time: clock.setting, weather: weather.setting, season: clock.season };
+  });
+
+test('the address sets the time of day, weather and season for the visit, saving nothing', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&time=noon&weather=stormy&season=winter', async () => {
+    await openSettings(page);
+    await expect(page.locator('#time-of-day')).toHaveValue('noon');
+    await expect(page.locator('#weather')).toHaveValue('stormy');
+    await expect(page.locator('input[name="season"][value="winter"]')).toBeChecked();
+  });
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  expect(await sky(page)).toEqual({ hour: 12, time: 'noon', weather: 'stormy', season: 'winter' });
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator:settings'))).toBeNull();
+});
+
+test('?hour= starts a running clock at that hour', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&hour=11');
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  const { hour, time } = await sky(page);
+  expect(time).toBe('cycle');
+  expect(hour).toBeGreaterThanOrEqual(11);
+  expect(hour).toBeLessThan(11.1);
+  await expect(page.locator('#location')).toContainText('11:00 am');
 });
 
 test.describe('on a touch screen', () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, skipDrawing } from './controls';
 
 // Flight challenges (specs/43-flight-challenges.md): Gardner Lookout, Wren, and the hang glider.
 test.use({ deviceScaleFactor: 0.5 });
@@ -99,6 +99,7 @@ test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quit
 test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the rotor spins up, the gyrocopter takes off and flies a ring', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // The gyrocopter waits on the apron, Kestrel beside it.
   await page.evaluate(() => {
@@ -156,6 +157,7 @@ test('fly from Richardson Bay Airfield: Kestrel starts the Bay Circuit, the roto
 test('fly the jet pack: Swift starts the Runway Rings, Space lifts off and burns fuel, a ring counts, and G takes it off after landing', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
