@@ -1,9 +1,10 @@
 // Hero Headquarters (specs/53-hero-headquarters.md): fast-travel there, drive into the garage
 // under the lobby, get out and climb the stair into the lobby, walk to the elevator, and drive out
-// again, through the keyboard.
+// again, through the keyboard; and ride the elevator up to the observation deck, down the side stair
+// to an F-16 and back.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, jumpTo, skipDrawing, startPlaying, until } from './controls';
-import { heroHQLiftDoor } from '../../src/world/hero-hq-site';
+import { heroHQLiftDoor, toSite } from '../../src/world/hero-hq-site';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -119,4 +120,104 @@ test('drive into the garage, climb into the lobby, walk to the elevator and driv
   const out = await onSite(page);
   expect(out.x, 'out on the forecourt').toBeLessThan(-55);
   expect(out.y).toBeCloseTo(-4.4, 0);
+});
+
+test('ride the elevator to the observation deck, go down to an F-16 and board it, and ride back down', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Hero Headquarters');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+
+  // At the lobby's elevator doors, E rides to the deck.
+  const lift = heroHQLiftDoor();
+  await page.evaluate((stand) => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const hq = world.hq!;
+    Object.assign(game.walker, { x: hq.x + stand.x, z: hq.z + stand.z, y: hq.plaza });
+  }, lift.stand);
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('E · Elevator to the Observation Deck');
+  await page.keyboard.press('e');
+  await advanceTime(page, 5000);
+  const riding = await onSite(page);
+  expect(riding.y, 'partway up the tube').toBeGreaterThan(50);
+  expect(riding.y).toBeLessThan(454);
+  await advanceTime(page, 7500);
+  const top = await onSite(page);
+  expect(top.y, 'in the vestibule, level with the lounge').toBeCloseTo(454, 1);
+  expect(Math.hypot(top.x - lift.stand.x, top.z - lift.stand.z)).toBeLessThan(0.5);
+  await expect(page.locator('#prompt')).toContainText('E · Elevator to the Grand Lobby');
+
+  // Down the south-west stair onto the apron, by an F-16's cockpit, and in.
+  const route = [
+    [-26.5, -4.75],
+    [-21, -4.75],
+    [-19.2, -8],
+    [-19.2, -12],
+    [-19.2, -20],
+    [-21.2, -20],
+    [-21.2, -12],
+    [-19.2, -12],
+    [-19.2, -20],
+    [-21.2, -20],
+    [-21.2, -12],
+    [-24, -12],
+  ].map(([x, z]) => toSite([x, 0, z]));
+  for (const [x, , z] of route) {
+    await page.evaluate(
+      ({ x, z }) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        const w = game.walker;
+        w.yaw = Math.atan2(-(world.hq!.x + x - w.x), -(world.hq!.z + z - w.z));
+      },
+      { x, z },
+    );
+    await page.keyboard.down('w');
+    await until(
+      page,
+      ({ x, z }) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        const w = game.walker;
+        const dx = world.hq!.x + x - w.x,
+          dz = world.hq!.z + z - w.z;
+        w.yaw = Math.atan2(-dx, -dz);
+        return Math.hypot(dx, dz) < 0.5;
+      },
+      20,
+      { x, z },
+      50,
+    );
+    await page.keyboard.up('w');
+  }
+  await advanceTime(page, 300);
+  const apron = await onSite(page);
+  expect(apron.y, 'on the aircraft level').toBeCloseTo(440, 1);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('hq-f16-1', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 1500);
+  expect((await onSite(page)).mode).toBe('hq-f16-1');
+
+  // Out again, back up to the vestibule, and down to the lobby.
+  await page.keyboard.press('e');
+  await advanceTime(page, 1500);
+  expect((await onSite(page)).mode).toBe('foot');
+  await page.evaluate((stand) => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const hq = world.hq!;
+    Object.assign(game.walker, { x: hq.x + stand.x, z: hq.z + stand.z, y: hq.plaza + 454 });
+  }, lift.stand);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 12500);
+  const lobby = await onSite(page);
+  expect(lobby.y).toBeCloseTo(0, 1);
+  expect(Math.hypot(lobby.x - lift.stand.x, lobby.z - lift.stand.z)).toBeLessThan(0.5);
 });

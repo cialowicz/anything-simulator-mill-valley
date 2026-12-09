@@ -243,6 +243,8 @@ export class WorldRenderer {
   private season: Season = 'summer';
   private junctions: Map<number, Edge[]>;
   private heroHQ: HeroHQView | null = null;
+  /** Who's riding Hero Headquarters' elevator, for its cabins: others in its tube, and your own ride's height above the plaza. */
+  liftRiders: () => { others: { x: number; y: number; z: number }[]; yours: number | null } = () => ({ others: [], yours: null });
 
   constructor(
     private readonly app: AppBase,
@@ -438,7 +440,11 @@ export class WorldRenderer {
     this.updateCloseTrees(camera, felled);
     this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
-    this.heroHQ?.update(camera);
+    if (this.heroHQ) {
+      this.heroHQ.update(camera);
+      const riders = this.liftRiders();
+      this.heroHQ.cabinsAt(riders.others, riders.yours);
+    }
     for (const g of this.glows) g.enabled = night.on;
     this.updateFurniture();
     this.updateParked();

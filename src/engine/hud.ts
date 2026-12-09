@@ -379,6 +379,8 @@ export function createHud(
         return 'E · Strap on the jet pack';
       case 'extra':
         return 'E · ' + a.label;
+      case 'lift':
+        return `E · Elevator to the ${a.to}`;
       case 'gear':
         return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':

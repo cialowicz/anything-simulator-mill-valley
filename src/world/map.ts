@@ -888,6 +888,11 @@ export class MillValley implements PhysicsWorld {
     return raise;
   }
 
+  /** The lowest underside over (x, z) at or above `fromY`: Hero Headquarters' slabs, decks and crown; Infinity elsewhere. */
+  ceiling(x: number, z: number, fromY: number): number {
+    return this.hq?.ceiling(x, z, fromY) ?? Infinity;
+  }
+
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     let best: Contact | null = this.iceContact(x, z, radius, y0, y1);
     const hq = this.hq?.solid(x, z, radius, y0, y1);

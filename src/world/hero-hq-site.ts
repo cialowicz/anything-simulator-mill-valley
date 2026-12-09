@@ -32,11 +32,29 @@ export const heroHQRules = {
   runway: { width: 24, start: -70, level: 70, ramp: 70, slope: 8 },
   /** The F-16 apron and the helipad, in the runway's frame: across (x) and along (z) extents. */
   apron: { x: [-62, -12] as const, z: [-75, -10] as const },
-  helipad: { x: [24, 64] as const, z: [-30, 30] as const },
+  /** The helipad's pads (across, along): far enough out that a rotor lifting off clears the crown's rim overhead. */
+  helipad: { x: [24, 72] as const, z: [-30, 30] as const, pads: [[58, -15], [58, 15]] as const },
   /** Where the elevator's tube runs up, in the runway's frame. */
   elevator: { x: -26.5, z: 0, radius: 2.5 },
-  /** The crown: its floor slab's radius, and the lounge's glass. */
-  crown: { radius: 44, glass: 37 },
+  /**
+   * The crown: its floor slab's radius and the lounge's glass, drawn as `sides` panels from +x
+   * round toward +z (site frame); the panels numbered in `doors` are the doors onto the terrace.
+   * The terrace's parapet stands just inside the slab's edge, `parapet` high.
+   */
+  crown: { radius: 44, glass: 37, sides: 32, doors: [2, 10, 18, 26] as const, parapet: 1.3, ceiling: 10 },
+  /**
+   * The elevator's stone core in the lounge, round the top of its tube (runway frame): the
+   * vestibule before its doors, with a doorway (along z) into the lounge in its +x face.
+   */
+  core: { x: [-30, -23] as const, z: [-7, 3] as const, door: [-6, -3.5] as const, height: 12 },
+  /**
+   * The side stairs, in a glass tower on each pillar's back face (runway frame, this one the
+   * north-east's; the south-west's is its mirror across the runway's line): two lanes of
+   * flights between landings at each end, four flights from the deck up to the lounge.
+   */
+  sideStair: { x: [18, 22.4] as const, z: [-21, -11] as const, landing: 2, wall: 0.2 },
+  /** The elevator's top speed (m/s) and its starts and stops (m/s²). */
+  lift: { speed: 60, accel: 15 },
   /**
    * The lobby podium, in the site frame (x east, z south), its edges on the terrain's 5 m grid:
    * the lobby inside at the plaza's height, its ceiling `height` up and the roof slab's top at
@@ -226,20 +244,37 @@ export function heroHQLiftDoor(stand = 1.5) {
 
 // ---- The plan: what you stand on, what stops you and what's overhead, in the site frame. ----
 
-/**
- * A floor: level, or rising evenly along x or z from `y` at its low end to `rise.to` at its high
- * end. One with `under` is a slab: its underside is a ceiling over whatever is below.
- */
-export interface HQFloor {
-  name: string;
+/** An outline: a box in the site's frame or, with `runway`, the runway's; with `disc` also within that radius of the axis; less any `holes` (in the same frame). */
+export interface HQOutline {
   x: readonly [number, number];
   z: readonly [number, number];
+  runway?: boolean;
+  disc?: number;
+  holes?: readonly { x: readonly [number, number]; z: readonly [number, number] }[];
+}
+
+/**
+ * A floor: level, or rising evenly along x or z (of its frame) from `y` at its low-coordinate end
+ * to `rise.to` at the other. One with `under` is a slab: its underside is a ceiling over whatever
+ * is below. Anything up to `thick` m into it stands on it (a deck's slab); a flight of steps
+ * (rising, without `thick`) is solid down to its foot.
+ */
+export interface HQFloor extends HQOutline {
+  name: string;
   y: number;
   rise?: { axis: 'x' | 'z'; to: number };
   under?: number;
+  thick?: number;
 }
 
-/** Something solid: an upright box from `y[0]` up to `y[1]`, or with `radius` an upright post. */
+/** Something overhead that isn't a floor: from its underside `under` up to `top` (the lounge's ceiling and the crown's roof). */
+export interface HQCeiling extends HQOutline {
+  name: string;
+  under: number;
+  top: number;
+}
+
+/** Something solid: an upright box from `y[0]` up to `y[1]`, or with `radius` an upright post, or with `ring` a round wall about the axis. */
 export interface HQSolid {
   name: string;
   /** The box's extents in its frame (the site's, or with `runway`, the runway's), or a post's center. */
@@ -248,6 +283,9 @@ export interface HQSolid {
   y: readonly [number, number];
   runway?: boolean;
   radius?: number;
+  /** A round wall from radius `ring[0]` out to `ring[1]` about the axis, open where `gaps` (angles from +x toward +z, radians) say. */
+  ring?: readonly [number, number];
+  gaps?: readonly (readonly [number, number])[];
   /** Only outside the podium's walls (the shaft's foot below the lobby, where the garage runs under it). */
   outsidePodium?: boolean;
 }
@@ -259,6 +297,52 @@ const P = r.podium,
   roofOver = 5;
 /** The lobby slab's underside over the garage. */
 const slabUnder = G.ceiling;
+
+// Up top, in the runway's frame.
+const D = r.deck,
+  O = r.observation,
+  deckSlab = 2.5,
+  deckUnder = D - deckSlab,
+  crownUnder = D + r.arch.clear,
+  rampEnd = D - r.runway.ramp * Math.tan(rad(r.runway.slope)),
+  SS = r.sideStair,
+  K = r.core;
+/** A box mirrored across the runway's line: x for the side `sx` (1 north-east, −1 south-west). */
+const side = (sx: number, x: readonly [number, number]) => (sx > 0 ? x : ([-x[1], -x[0]] as const));
+/** The side stairs' two lanes (outer, then inner) and their landings' and flights' extents along z. */
+const lanes = {
+  outer: [SS.x[1] - SS.wall - 2, SS.x[1] - SS.wall] as const,
+  inner: [SS.x[0] + SS.wall, SS.x[1] - SS.wall - 2] as const,
+};
+const nearLanding = [SS.z[1] - SS.landing, SS.z[1]] as const,
+  farLanding = [SS.z[0], SS.z[0] + SS.landing] as const,
+  flight = [SS.z[0] + SS.landing, SS.z[1] - SS.landing] as const;
+/** The four flights' heights: the deck, the three landings between and the lounge. */
+const stairY = [0, 1, 2, 3, 4].map((k) => D + ((O - D) * k) / 4);
+
+/** One side stair's floors: up the outer lane from the near end, back down the inner lane, and so on. */
+function sideStairFloors(sx: number): HQFloor[] {
+  const name = sx > 0 ? 'north-east stair' : 'south-west stair';
+  const outer = side(sx, lanes.outer),
+    inner = side(sx, lanes.inner),
+    whole = side(sx, SS.x);
+  const f = (x: readonly [number, number], z: readonly [number, number], y: number, to?: number): HQFloor => ({ name, x, z, y, runway: true, ...(to === undefined ? {} : { rise: { axis: 'z' as const, to } }) });
+  return [
+    f(whole, SS.z, D),
+    // Up the outer lane away from the pillar, the far landing, back up the inner lane toward it...
+    f(outer, flight, stairY[1], stairY[0]),
+    f(whole, farLanding, stairY[1]),
+    f(inner, flight, stairY[1], stairY[2]),
+    f(whole, nearLanding, stairY[2]),
+    f(outer, flight, stairY[3], stairY[2]),
+    f(whole, farLanding, stairY[3]),
+    f(inner, flight, stairY[3], stairY[4]),
+    // ...and out onto the lounge's floor at the inner lane's near end.
+    f(inner, nearLanding, O),
+  ];
+}
+
+const towerHoles = [1, -1].map((sx) => ({ x: side(sx, SS.x), z: SS.z }));
 
 export const heroHQFloors: readonly HQFloor[] = [
   { name: 'forecourt', x: r.forecourt.x, z: r.forecourt.z, y: F },
@@ -273,7 +357,73 @@ export const heroHQFloors: readonly HQFloor[] = [
   { name: 'entry steps', x: r.steps.x, z: r.steps.z, y: F, rise: { axis: 'x', to: 0 } },
   // The roof, overhanging the walls the hill buries.
   { name: 'podium roof', x: [P.x[0], P.x[1] + roofOver], z: [P.z[0] - roofOver, P.z[1] + roofOver], y: P.roof, under: P.height },
+  // The aircraft level: the runway level through the arch and down its ramp, the F-16 apron, the
+  // helipad and the walkway from the north-east stair onto it.
+  { name: 'runway', x: [-r.runway.width / 2, r.runway.width / 2], z: [r.runway.start, r.runway.level], y: D, runway: true, under: deckUnder, thick: deckSlab },
+  { name: 'runway ramp', x: [-r.runway.width / 2, r.runway.width / 2], z: [r.runway.level, r.runway.level + r.runway.ramp], y: D, rise: { axis: 'z', to: rampEnd }, runway: true, thick: deckSlab },
+  { name: 'apron', x: r.apron.x, z: r.apron.z, y: D, runway: true, under: deckUnder, thick: deckSlab },
+  { name: 'helipad', x: r.helipad.x, z: r.helipad.z, y: D, runway: true, under: deckUnder, thick: deckSlab },
+  { name: 'helipad walkway', x: [SS.x[1], r.helipad.x[0]], z: nearLanding, y: D, runway: true, under: deckUnder, thick: deckSlab },
+  ...sideStairFloors(1),
+  ...sideStairFloors(-1),
+  // The crown's floor: the lounge, the vestibule in the elevator's core and the terrace round it.
+  { name: 'lounge', x: [-r.crown.radius, r.crown.radius], z: [-r.crown.radius, r.crown.radius], disc: r.crown.radius, holes: towerHoles, y: O, runway: true, under: crownUnder },
 ];
+
+/** The lounge's ceiling and the crown's roof over it and the terrace, up to the spire's collar. */
+export const heroHQCeilings: readonly HQCeiling[] = [
+  { name: 'crown roof', x: [-r.crown.radius - 3, r.crown.radius + 3], z: [-r.crown.radius - 3, r.crown.radius + 3], disc: r.crown.radius + 3, under: O + r.crown.ceiling, top: r.roof },
+];
+
+/** The elevator's stops: where its doors open, from the bottom up. */
+export const heroHQStops: readonly { name: string; y: number }[] = [
+  { name: 'Grand Lobby', y: 0 },
+  { name: 'Observation Deck', y: O },
+];
+
+/**
+ * A ride from height `from` to `to`: how long it takes, s, and the cabin's height `t` s in,
+ * speeding up and slowing down evenly at the lift's rate, at its top speed between.
+ */
+export function liftRide(from: number, to: number) {
+  const { speed, accel } = r.lift;
+  const d = Math.abs(to - from),
+    dir = Math.sign(to - from);
+  // Speeding up for `ramp` s, cruising `cruise` s at `peak`, slowing for `ramp` s.
+  const ramp = Math.min(speed / accel, Math.sqrt(d / accel));
+  const peak = accel * ramp;
+  const cruise = (d - accel * ramp * ramp) / Math.max(peak, 1e-9);
+  const duration = 2 * ramp + cruise;
+  const covered = (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= duration) return d;
+    if (t < ramp) return 0.5 * accel * t * t;
+    if (t < ramp + cruise) return 0.5 * accel * ramp * ramp + peak * (t - ramp);
+    const left = duration - t;
+    return d - 0.5 * accel * left * left;
+  };
+  return { duration, height: (t: number) => from + dir * covered(t) };
+}
+
+/** The angular extents of the lounge's doors onto the terrace (from +x toward +z, radians). */
+export function heroHQCrownDoors(): (readonly [number, number])[] {
+  const step = (Math.PI * 2) / r.crown.sides;
+  return r.crown.doors.map((i) => [i * step, (i + 1) * step] as const);
+}
+
+/** Where the aircraft stand on the site: F-16s in their apron bays, Apaches on their circles, with yaws for a model whose nose is −z. */
+export function heroHQAircraft() {
+  const place = (x: number, z: number, noseX: number, noseZ: number) => {
+    const [px, , pz] = toSite([x, 0, z]);
+    const [nx, , nz] = toSite([noseX, 0, noseZ]);
+    // Model front (−z) turned by yaw points along (−sin yaw, −cos yaw).
+    return { x: px, y: D, z: pz, yaw: Math.atan2(-nx, -nz) };
+  };
+  return {
+    f16: [place(-49, -56, 1, 0), place(-49, -32, 1, 0)],
+    apache: r.helipad.pads.map(([x, z]) => place(x, z, 0, 1)),
+  };
+}
 
 /**
  * The garage's two rows of bays: along its north wall east of the stair, and along its south wall
@@ -334,26 +484,108 @@ export const heroHQSolids: readonly HQSolid[] = [
   wall('step cheek', r.steps.x, [r.steps.z[0] - 0.3, r.steps.z[0]], [F, rail]),
   wall('step cheek', r.steps.x, [r.steps.z[1], r.steps.z[1] + 0.3], [F, rail]),
   ...[0, 1, 2, 3, 4, 5].map((k) => post('step bollard', r.steps.x[0] - 0.6, r.steps.z[0] + k * 2, 0.25, [F, F + 1])),
-  // The shaft: from the lobby up to the split, and below it only outside the podium.
-  { name: 'shaft', x: [-r.shaft.across, r.shaft.across], z: [-r.shaft.along[0], r.shaft.along[0]], y: [0, r.split], runway: true },
+  // The shaft: from the lobby up to the decks (the arch's notch hides under the runway), and below
+  // the lobby only outside the podium.
+  { name: 'shaft', x: [-r.shaft.across, r.shaft.across], z: [-r.shaft.along[0], r.shaft.along[0]], y: [0, deckUnder], runway: true },
   { name: 'shaft foot', x: [-r.shaft.across, r.shaft.across], z: [-r.shaft.along[0], r.shaft.along[0]], y: [F - 60, 0], runway: true, outsidePodium: true },
-  // The elevator's tube, and in the lobby the Mt. Tam model's plinth and the hero cases.
-  { ...post('elevator', 0, 0, r.elevator.radius, [0, r.observation]), x: [r.elevator.x, r.elevator.x], z: [r.elevator.z, r.elevator.z], runway: true },
+  // The elevator's tube, up into its core in the lounge, and in the lobby the Mt. Tam model's
+  // plinth and the hero cases.
+  { ...post('elevator', 0, 0, r.elevator.radius, [0, O + K.height]), x: [r.elevator.x, r.elevator.x], z: [r.elevator.z, r.elevator.z], runway: true },
   post('Mt. Tam model', -38, 5, 3.6, [0, 1]),
   wall('hero cases', [-49, -23], [P.z[0] + W, P.z[0] + W + 2], [0, 3.6]),
+  ...upTop(),
 ];
 
-/** A floor's height at (x, z), or null off it. */
+/** The solids up top, in the runway's frame: the arch's pillars, curbs and parapets, the side stairs' towers, the core, and the crown's glass. */
+function upTop(): HQSolid[] {
+  const box = (name: string, x: readonly [number, number], z: readonly [number, number], y: readonly [number, number]): HQSolid => ({ name, x, z, y, runway: true });
+  const w = r.runway.width / 2,
+    { start, level, ramp } = r.runway,
+    half = r.arch.width / 2,
+    along = r.shaft.along[1],
+    curb = 0.3,
+    para = r.crown.parapet,
+    t = 0.3;
+  const out: HQSolid[] = [];
+  for (const sx of [1, -1]) {
+    // The pillars over the decks, up to the crown's slab.
+    out.push(box('pillar', side(sx, [half, r.shaft.across]), [-along, along], [deckUnder, crownUnder]));
+    // The runway's curbs along its edges, open on the south-west where the apron joins it; down
+    // the ramp, a step of curb every 10 m.
+    out.push(box('runway curb', side(sx, [w - curb, w]), [sx > 0 ? start : r.apron.z[1], level], [D, D + 0.5]));
+    for (let z = level; z < level + ramp - 1e-6; z += 10) out.push(box('runway curb', side(sx, [w - curb, w]), [z, z + 10], [runwayDeck(z + 10)!, runwayDeck(z)! + 0.5]));
+    // The side stair's tower: its walls, the divider between its lanes, and the doors at its top
+    // (onto the lounge, from the inner lane) and its foot (out of the outer lane's near end).
+    const x0 = side(sx, [SS.x[0], SS.x[0] + SS.wall]),
+      x1 = side(sx, [SS.x[1] - SS.wall, SS.x[1]]);
+    const top = O + 3;
+    out.push(box('stair tower', x0, SS.z, [D, top]));
+    out.push(box('stair tower', x1, [SS.z[0], nearLanding[0]], [D, top]));
+    out.push(box('stair tower', x1, nearLanding, [D + 3, top]));
+    out.push(box('stair tower', side(sx, SS.x), [SS.z[0], SS.z[0] + SS.wall], [D, top]));
+    out.push(box('stair tower', side(sx, SS.x), [SS.z[1] - SS.wall, SS.z[1]], [D, O]));
+    out.push(box('stair tower', side(sx, [lanes.outer[0], SS.x[1]]), [SS.z[1] - SS.wall, SS.z[1]], [O, top]));
+    out.push(box('stair divider', side(sx, [lanes.outer[0] - 0.1, lanes.outer[0] + 0.1]), flight, [D, top]));
+    // The lounge's railing across the outer lane's top, beside the way in.
+    out.push(box('stair railing', side(sx, [lanes.outer[0] - 0.1, lanes.outer[0] + 0.1]), nearLanding, [O, O + 1.1]));
+  }
+  // Across the runway's start, and the parapets round the apron's and the helipad's open edges.
+  const { apron, helipad } = r;
+  out.push(box('runway parapet', [-w, w], [start - t, start], [D, D + para]));
+  out.push(box('apron parapet', apron.x, [apron.z[0] - t, apron.z[0]], [D, D + para]));
+  out.push(box('apron parapet', [apron.x[0] - t, apron.x[0]], apron.z, [D, D + para]));
+  out.push(box('apron parapet', [apron.x[0], -r.shaft.across], [apron.z[1], apron.z[1] + t], [D, D + para]));
+  out.push(box('apron parapet', [-half, apron.x[1]], [apron.z[1], apron.z[1] + t], [D, D + para]));
+  out.push(box('helipad parapet', [helipad.x[1], helipad.x[1] + t], helipad.z, [D, D + para]));
+  out.push(box('helipad parapet', helipad.x, [helipad.z[0] - t, helipad.z[0]], [D, D + para]));
+  out.push(box('helipad parapet', helipad.x, [helipad.z[1], helipad.z[1] + t], [D, D + para]));
+  out.push(box('helipad parapet', [helipad.x[0] - t, helipad.x[0]], [helipad.z[0], nearLanding[0]], [D, D + para]));
+  out.push(box('helipad parapet', [helipad.x[0] - t, helipad.x[0]], [along, helipad.z[1]], [D, D + para]));
+  out.push(box('walkway railing', [SS.x[1], helipad.x[0]], [nearLanding[0] - t, nearLanding[0]], [D, D + para]));
+  // The elevator's core round the vestibule, with its doorway into the lounge.
+  const kt: readonly [number, number] = [O, O + K.height];
+  out.push(box('core', [K.x[0], K.x[0] + t], K.z, kt));
+  out.push(box('core', [K.x[1] - t, K.x[1]], [K.z[0], K.door[0]], kt));
+  out.push(box('core', [K.x[1] - t, K.x[1]], [K.door[1], K.z[1]], kt));
+  out.push(box('core', K.x, [K.z[0], K.z[0] + t], kt));
+  out.push(box('core', K.x, [K.z[1] - t, K.z[1]], kt));
+  // The lounge's glass, open at its doors; the terrace's parapet; the crown's roof and the spire.
+  const ring = (name: string, rr: readonly [number, number], y: readonly [number, number], gaps?: (readonly [number, number])[]): HQSolid => ({ name, x: [0, 0], z: [0, 0], y, ring: rr, gaps });
+  out.push(ring('lounge glass', [r.crown.glass - 0.15, r.crown.glass + 0.15], [O, O + r.crown.ceiling], heroHQCrownDoors()));
+  out.push(ring('terrace parapet', [r.crown.radius - 0.45, r.crown.radius - 0.15], [O, O + para]));
+  out.push(ring('crown roof', [r.crown.glass, r.crown.radius + 3], [O + r.crown.ceiling, r.roof]));
+  out.push(post('spire', 0, 0, 6, [r.roof, r.height]));
+  return out;
+}
+
+/** Whether site (x, z) is within an outline. */
+function inOutline(o: HQOutline, x: number, z: number): boolean {
+  const [u, v] = o.runway ? toRunway(x, z) : [x, z];
+  if (u < o.x[0] || u > o.x[1] || v < o.z[0] || v > o.z[1]) return false;
+  if (o.disc !== undefined && Math.hypot(x, z) > o.disc) return false;
+  return !o.holes?.some((h) => u > h.x[0] && u < h.x[1] && v > h.z[0] && v < h.z[1]);
+}
+
+/** A floor's height at site (x, z), or null off it. */
 export function floorHeight(f: HQFloor, x: number, z: number): number | null {
-  if (x < f.x[0] || x > f.x[1] || z < f.z[0] || z > f.z[1]) return null;
+  if (!inOutline(f, x, z)) return null;
   if (!f.rise) return f.y;
+  const [u, v] = f.runway ? toRunway(x, z) : [x, z];
   const [a0, a1] = f.rise.axis === 'x' ? f.x : f.z;
-  const t = ((f.rise.axis === 'x' ? x : z) - a0) / (a1 - a0);
+  const t = ((f.rise.axis === 'x' ? u : v) - a0) / (a1 - a0);
   return f.y + (f.rise.to - f.y) * t;
 }
 
 /** Whether a site point is inside the podium's walls. */
 export const inPodium = (x: number, z: number) => x > P.x[0] && x < P.x[1] && z > P.z[0] && z < P.z[1];
+
+/**
+ * Asking from this high (above the plaza) means "the surface", as the game asks to place things:
+ * the decks and the crown, high in the air, don't count, only what's on the ground.
+ */
+export const heroHQSky = 4000;
+/** Floors higher than this are up the tower, in the air over the site. */
+const aloft = 100;
 
 /**
  * The highest floor at (x, z) no higher than `fromY` + 0.5 (site frame, above the plaza), with its
@@ -362,15 +594,34 @@ export const inPodium = (x: number, z: number) => x > P.x[0] && x < P.x[1] && z 
 export function heroHQFloor(x: number, z: number, fromY: number): { y: number; floor: HQFloor } | null {
   let best: { y: number; floor: HQFloor } | null = null;
   for (const f of heroHQFloors) {
+    if (fromY >= heroHQSky && f.y > aloft) continue;
     const y = floorHeight(f, x, z);
     if (y === null) continue;
     // A flight of steps is solid down to its foot, as the ground is: anything sunk into it from
     // above its foot stands on it, not only what's within half a meter of its top (a car's wheel
     // that dips deeper would find nothing under it, and its body would be flung up the slope).
-    const under = f.rise ? fromY + 0.5 >= Math.min(f.y, f.rise.to) : y <= fromY + 0.5;
+    // A deck is solid through its slab.
+    const reach = fromY + 0.5;
+    const under = f.thick !== undefined ? reach >= y - f.thick : f.rise ? reach >= Math.min(f.y, f.rise.to) : y <= reach;
     if (under && (!best || y > best.y)) best = { y, floor: f };
   }
   return best;
+}
+
+/** Everything with an underside: the slabs' and the crown's roof. */
+const overheads: readonly (HQOutline & { under: number; top: number })[] = [
+  ...heroHQFloors.filter((f) => f.under !== undefined).map((f) => ({ ...f, under: f.under!, top: f.y })),
+  ...heroHQCeilings,
+];
+
+/**
+ * The lowest underside over site (x, z) at or above `fromY` (above the plaza), with no floor
+ * between: what stops someone jumping or flying up from there. Infinity if nothing's overhead.
+ */
+export function heroHQCeiling(x: number, z: number, fromY: number): number {
+  let low = Infinity;
+  for (const o of overheads) if (o.under >= fromY - 1e-6 && o.under < low && inOutline(o, x, z)) low = o.under;
+  return low;
 }
 
 type Contact = { nx: number; nz: number; depth: number };
@@ -401,7 +652,8 @@ export function heroHQSolid(x: number, z: number, radius: number, y0: number, y1
     if (y1 <= s.y[0] || y0 >= s.y[1]) continue;
     if (s.outsidePodium && inPodium(x, z)) continue;
     let c: Contact | null;
-    if (s.radius !== undefined) {
+    if (s.ring) c = ringContact(x, z, radius, s.ring, s.gaps);
+    else if (s.radius !== undefined) {
       const [cx, , cz] = s.runway ? toSite([s.x[0], 0, s.z[0]]) : [s.x[0], 0, s.z[0]];
       const dx = x - cx,
         dz = z - cz,
@@ -419,9 +671,27 @@ export function heroHQSolid(x: number, z: number, radius: number, y0: number, y1
     if (c && (!best || c.depth > best.depth)) best = c;
   }
   if (best) return best;
-  for (const f of heroHQFloors) {
-    if (f.under === undefined || y1 <= f.under || y0 >= f.y) continue;
-    if (x >= f.x[0] && x <= f.x[1] && z >= f.z[0] && z <= f.z[1]) return { nx: 0, nz: 0, depth: 0 };
+  for (const o of overheads) {
+    if (y1 <= o.under || y0 >= o.top) continue;
+    if (inOutline(o, x, z)) return { nx: 0, nz: 0, depth: 0 };
   }
   return null;
+}
+
+/** Push-out for an upright cylinder against a round wall about the axis from `ring[0]` to `ring[1]`, open across `gaps`; or null. */
+function ringContact(x: number, z: number, radius: number, ring: readonly [number, number], gaps?: readonly (readonly [number, number])[]): Contact | null {
+  const d = Math.hypot(x, z);
+  if (d + radius <= ring[0] || d - radius >= ring[1] || d < 1e-9) return null;
+  if (gaps) {
+    let a = Math.atan2(z, x);
+    if (a < 0) a += Math.PI * 2;
+    // Through a gap, clear unless the cylinder reaches past its edges onto the wall.
+    const slack = Math.asin(Math.min(1, radius / d));
+    if (gaps.some(([a0, a1]) => a >= a0 + slack && a <= a1 - slack)) return null;
+  }
+  const nx = x / d,
+    nz = z / d;
+  // Out the nearer face: inward from inside the wall's middle, outward from beyond it.
+  const mid = (ring[0] + ring[1]) / 2;
+  return d < mid ? { nx: -nx, nz: -nz, depth: d + radius - ring[0] } : { nx, nz, depth: ring[1] + radius - d };
 }
