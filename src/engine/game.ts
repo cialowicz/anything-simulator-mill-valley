@@ -34,6 +34,7 @@ import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
+import { seasonDays } from '../net/town-clock';
 import { GroundShadows } from './ground-shadows';
 import { breathe, type LoadingBar } from './startup';
 import { rushRules } from '../gameplay/rush';
@@ -82,7 +83,7 @@ import { storyMap } from '../gameplay/story-map';
 import { barricade } from '../gameplay/climb';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
-import { Activities, giverIds, giverNames, type GiverId } from '../gameplay/activities';
+import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
 import { FireRenderer } from './fire-actors';
@@ -409,6 +410,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     changed: game.parkedChanged,
   });
   const water = new WaterRenderer(app, world.terrain, gfx.quality.detail, ocean);
+  water.setCreekThaw(world.muirWoods?.thaw ?? null);
   const snowfall = new Snowfall(app);
   const nightSky = new NightSkyRenderer(app);
   nightSky.setReach(gfx.quality.view);
@@ -767,6 +769,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ahead = camera.forward;
     // On Mesozoic Mountain, a dinosaur in front of you comes first.
     if (park?.photo({ x: eye.x, z: eye.z }, { x: ahead.x, z: ahead.z })) return;
+    // On Ranger Ash's salmon count, a redd you're facing from the bank (specs/55-muir-woods.md#salmon-count-winter-only).
+    if (activities.countRedd(game, { x: eye.x, y: eye.y, z: eye.z, dx: ahead.x, dz: ahead.z })) return;
     const spot = activities.snap(game, { x: eye.x, z: eye.z, dx: ahead.x, dz: ahead.z });
     if (spot) photos.snap(spot.id);
   };
@@ -891,6 +895,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const winter = installWinter({ app, world, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys, client: () => lobby.client });
   const autumn = installAutumn({ app, world, game, forest, traffic, storage, settings, weather, clock, audio, camera, ticks, client: () => lobby.client });
   const { santa } = winter;
+  // E at Ranger Ash's lost hiker helps them up (specs/55-muir-woods.md#lost-hiker), before the seasons' own.
+  {
+    const prevExtra = game.extraAction;
+    game.extraAction = () => {
+      const label = activities.hikerAction(game);
+      return label ? { label, run: () => activities.helpHiker(game) } : (prevExtra?.() ?? null);
+    };
+  }
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
    * town, the server's, as late as the town is drawn; alone, the game's own.
@@ -994,6 +1006,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (santaDarkWas && santaOver && !shared) clock.morning(nightRules.dawnHour);
       santaDarkWas = santaDark;
       const santaHour = santaNight.hold(game.paused ? 0 : dt, clock.base, santaDark, santaOver);
+      // Ash's lost hiker is searched for at dusk: alone, a cycling clock moves on to it if it's still day.
+      if (activities.takeDusk() && !shared) {
+        const day = seasonDays[clock.season],
+          dusk = day.sunset - activityRules.lostHiker.dusk;
+        if (clock.base >= day.sunrise && clock.base < dusk) clock.morning(dusk);
+      }
       const halloweenHour = autumn.duskOverride();
       if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : halloweenHour;
     }

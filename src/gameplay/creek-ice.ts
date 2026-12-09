@@ -25,6 +25,8 @@ export class CreekIce {
   constructor(
     streams: readonly (readonly Point[])[],
     private readonly terrain: { heightAt(x: number, z: number): number },
+    /** Where the creeks keep running all winter: Redwood Creek through Muir Woods' sheltered canyon. */
+    private readonly thaw: { x: number; z: number; radius: number } | null = null,
   ) {
     const { cell, half } = creekIceRules;
     for (const s of streams)
@@ -52,6 +54,7 @@ export class CreekIce {
     const { cell, half, lift, share } = creekIceRules;
     const list = this.cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell)));
     if (!list) return false;
+    if (this.thaw && Math.hypot(x - this.thaw.x, z - this.thaw.z) <= this.thaw.radius) return false;
     let on = false;
     for (const id of list) {
       const s = this.segs;

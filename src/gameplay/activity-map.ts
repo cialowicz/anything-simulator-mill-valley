@@ -78,6 +78,11 @@ export interface ActivityMap {
   ash: Point & { yaw: number; shop: string };
   /** The Canopy Line's zip lines (specs/55-muir-woods.md#free-ride-and-the-timed-run), or none without it. */
   canopy?: CanopyMap | null;
+  /** Ranger Ash's jobs (specs/55-muir-woods.md#ranger-jobs): redd spots up Redwood Creek in order upstream, and spots a lost hiker can sit. */
+  redds?: (Point & { y: number; along: number; yaw: number })[];
+  lostSpots?: (Point & { y: number; trail: string })[];
+  /** How far (x, z) is from the middle of a creek at Muir Woods, m (Infinity far off). */
+  creekDistance?: (x: number, z: number) => number;
 }
 
 /** What the timed run needs of the Canopy Line. */
@@ -468,5 +473,6 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
       par: () => line.par.time,
     };
   }
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash, canopy };
+  const woodsJobs = woods ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12) } : {};
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

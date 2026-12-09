@@ -41,10 +41,11 @@ class Host implements ActivityHost {
     this.messages.push(text);
   }
   placed: { x: number; z: number; yaw: number }[] = [];
+  seats: number | undefined = undefined;
   aircraft: ActivityHost['aircraft'] = undefined;
   wantedStars = 0;
   wind = { x: 0, z: 0 };
-  groundAt() {
+  groundAt(_x: number, _z: number) {
     return 0;
   }
   /** Flying `model` at (x, z), `agl` m up, moving at (vx, vz), ramp open 0–1. */
@@ -959,7 +960,7 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
     const host = new Rider();
     expect(a.hasNews('ash')).toBe(true);
     const lines = a.conversation('ash', 'Sam');
-    expect(lines[0].choices!.map((ch) => ch.label)).toEqual(['Ride the Canopy Line', 'Timed run', 'Tell me about the woods', 'Maybe later']);
+    expect(lines[0].choices!.map((ch) => ch.label)).toEqual(['Ride the Canopy Line', 'Timed run', 'Find a lost hiker', 'Tell me about the woods', 'Maybe later']);
     a.finishTalk('ash', host, true, 1);
     expect(host.walked.at(-1)).toEqual({ x: c.launch.x, z: c.launch.z, y: c.launch.y, yaw: c.launch.yaw });
     expect(a.running).toBeNull();
@@ -1031,5 +1032,227 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
       expect(p.canopy).toBeUndefined();
       expect(p.rescues).toBe(2);
     }
+  });
+});
+
+describe("Ranger Ash's jobs (specs/55-muir-woods.md#ranger-jobs)", () => {
+  const ash = map.ash;
+  /** Ash's opening choices. */
+  const choices = (a: Activities) => a.conversation('ash', 'Sam')[0].choices!.map((ch) => ch.label);
+  /** The line a choice leads to. */
+  const lineOf = (a: Activities, label: string) => a.conversation('ash', 'Sam')[0].choices!.find((ch) => ch.label.startsWith(label))!.next;
+  /** A host on the real terrain, its ground read through `this` as the game's is. */
+  class Woods extends Host {
+    private terrain = world.terrain;
+    override groundAt(x: number, z: number) {
+      return this.terrain.heightAt(x, z);
+    }
+  }
+  /** Your eyes, 1.7 m up, looking toward `at`. */
+  const camera = (host: Host, at: { x: number; z: number }) => ({ x: host.active.x, y: host.groundAt(host.active.x, host.active.z) + 1.7, z: host.active.z, dx: at.x - host.active.x, dz: at.z - host.active.z });
+  /** Stands you on the bank `back` m from redd `r`, across from it, off the creek. */
+  const onBank = (host: Host, r: { x: number; z: number }, back = 12) => {
+    // Out from the creek: the way away from its nearest bit, sideways.
+    let best = { x: r.x + back, z: r.z, d: -1 };
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const p = { x: r.x + Math.cos(a) * back, z: r.z + Math.sin(a) * back };
+      const d = map.creekDistance!(p.x, p.z);
+      if (d > best.d) best = { ...p, d };
+    }
+    host.at(best);
+  };
+
+  it('offers the salmon count only in winter, and a lost hiker any season', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    a.season = 'summer';
+    expect(choices(a)).toEqual(['Ride the Canopy Line', 'Timed run', 'Find a lost hiker', 'Tell me about the woods', 'Maybe later']);
+    // Out of season Ash says when the coho come.
+    expect(a.conversation('ash', 'Sam').map((l) => l.text).join(' ')).toMatch(/coho.*winter/i);
+    a.season = 'winter';
+    expect(choices(a)).toEqual(['Ride the Canopy Line', 'Timed run', 'Count salmon', 'Find a lost hiker', 'Tell me about the woods', 'Maybe later']);
+  });
+
+  it('picks five redds at least 80 m apart, different from count to count, ordered upstream', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    a.season = 'winter';
+    const host = new Woods();
+    host.at(ash);
+    const picks: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      a.finishTalk('ash', host, true, lineOf(a, 'Count salmon'));
+      const r = a.running;
+      expect(r?.kind).toBe('salmon');
+      if (r?.kind !== 'salmon') return;
+      expect(r.redds).toHaveLength(activityRules.salmon.redds);
+      for (let i = 0; i < r.redds.length; i++) for (let j = 0; j < i; j++) expect(dist(r.redds[i], r.redds[j])).toBeGreaterThanOrEqual(80);
+      for (let i = 1; i < r.redds.length; i++) expect(r.redds[i].along).toBeGreaterThan(r.redds[i - 1].along);
+      // The circle is near the next redd, not on it.
+      const t = a.objective(host)!.target!;
+      expect(t.radius).toBe(activityRules.salmon.circle);
+      const off = dist(t, r.redds[0]);
+      expect(off).toBeGreaterThan(0);
+      expect(off).toBeLessThanOrEqual(activityRules.salmon.offset + 1e-6);
+      picks.push(r.redds.map((d) => `${d.x.toFixed(1)},${d.z.toFixed(1)}`).join(' '));
+      a.quit(host);
+    }
+    expect(new Set(picks).size).toBe(3);
+  });
+
+  it('counts a redd with a photo from the bank, facing it, and gives stars for five', () => {
+    const storage = new Memory();
+    const a = new Activities(map, { storage });
+    a.season = 'winter';
+    const host = new Woods();
+    host.at(ash);
+    a.finishTalk('ash', host, true, lineOf(a, 'Count salmon'));
+    const r = a.running;
+    if (r?.kind !== 'salmon') throw new Error('no count');
+    expect(r.limit % 5).toBe(0);
+    // A splash shows where each redd is, every 6 s, heard within 200 m.
+    run(a, host, activityRules.salmon.splash + 0.2);
+    expect(a.splashes.every((p) => dist(p, host.active) <= activityRules.salmon.heard)).toBe(true);
+    onBank(host, r.redds[0]);
+    a.splashes.length = 0;
+    run(a, host, activityRules.salmon.splash + 0.2);
+    expect(a.splashes.some((p) => p.x === r.redds[0].x && p.z === r.redds[0].z)).toBe(true);
+    // Not facing it: a hint, and not counted.
+    onBank(host, r.redds[0]);
+    const away = camera(host, r.redds[0]);
+    expect(a.countRedd(host, { ...away, dx: -away.dx, dz: -away.dz })).toBe('tried');
+    expect(r.redds[0].state).toBe('hidden');
+    let fish = 0;
+    for (const [i, redd] of r.redds.entries()) {
+      onBank(host, redd);
+      expect(a.countRedd(host, camera(host, redd))).toBe('counted');
+      expect(redd.state).toBe('counted');
+      fish += redd.fish;
+      if (i < r.redds.length - 1) expect(host.messages.at(-1)).toMatch(new RegExp(`Redd ${i + 1} of 5: a female and (one male|two males)`));
+    }
+    // Done in no time: three stars, and the totals saved.
+    expect(a.running).toBeNull();
+    expect(a.progress.salmon).toEqual({ counts: 1, fish, stars: 3 });
+    expect(new Activities(map, { storage }).progress.salmon).toEqual({ counts: 1, fish, stars: 3 });
+  });
+
+  it("can't count from too far, and wading near a redd scares its fish off, leaving the count unfinished", () => {
+    const a = new Activities(map, { storage: new Memory() });
+    a.season = 'winter';
+    const host = new Woods();
+    host.at(ash);
+    a.finishTalk('ash', host, true, lineOf(a, 'Count salmon'));
+    const r = a.running;
+    if (r?.kind !== 'salmon') throw new Error('no count');
+    onBank(host, r.redds[0], activityRules.salmon.reach + 8);
+    expect(a.countRedd(host, camera(host, r.redds[0]))).toBe('tried');
+    // Into the creek beside it.
+    host.at({ x: r.redds[0].x + 3, z: r.redds[0].z });
+    host.at({ x: r.redds[0].x, z: r.redds[0].z + 0.5 });
+    run(a, host, 0.2);
+    expect(r.redds[0].state).toBe('scared');
+    expect(host.messages.at(-1)).toMatch(/scared them off/);
+    for (const redd of r.redds.slice(1)) {
+      onBank(host, redd);
+      expect(a.countRedd(host, camera(host, redd))).toBe('counted');
+    }
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/4 of 5/);
+    expect(a.progress.salmon).toMatchObject({ counts: 0, stars: 0 });
+    expect(a.progress.salmon!.fish).toBeGreaterThan(0);
+  });
+
+  it('ends the count unfinished when time runs out', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    a.season = 'winter';
+    const host = new Woods();
+    host.at(ash);
+    a.finishTalk('ash', host, true, lineOf(a, 'Count salmon'));
+    const r = a.running;
+    if (r?.kind !== 'salmon') throw new Error('no count');
+    run(a, host, r.limit + 1, 0.5);
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/Out of time/);
+  });
+
+  it('sends you after a lost hiker at dusk: calls, E to help them up, they follow you back to Ash for stars', () => {
+    const storage = new Memory();
+    const a = new Activities(map, { storage });
+    const host = new Woods();
+    host.at(ash);
+    a.finishTalk('ash', host, true, lineOf(a, 'Find a lost hiker'));
+    const r = a.running;
+    if (r?.kind !== 'hiker') throw new Error('no search');
+    expect(a.takeDusk()).toBe(true);
+    expect(a.takeDusk()).toBe(false);
+    // Ash's marker is off while you're out on her job.
+    expect(a.hasNews('ash')).toBe(false);
+    const h = a.hiker!;
+    const fromAsh = dist(h, ash);
+    expect(fromAsh).toBeGreaterThanOrEqual(300);
+    expect(fromAsh).toBeLessThanOrEqual(1500);
+    const t = a.objective(host)!.target!;
+    expect(t.radius).toBe(activityRules.lostHiker.circle);
+    expect(dist(t, h)).toBeLessThanOrEqual(activityRules.lostHiker.offset + 1e-6);
+    // They call out every 8 s.
+    run(a, host, activityRules.lostHiker.call + 0.2);
+    expect(host.messages.at(-1)).toMatch(/Hello\? Over here!/);
+    expect(a.hikerCalls).toHaveLength(1);
+    // E within 3 m, on foot.
+    host.at({ x: h.x + 5, z: h.z });
+    expect(a.hikerAction(host)).toBeNull();
+    host.at({ x: h.x + 2, z: h.z });
+    expect(a.hikerAction(host)).toBe('Help the hiker');
+    a.helpHiker(host);
+    expect(host.messages.at(-1)).toMatch(/Can you help me back/);
+    // They hobble after you, no faster than 2 m/s, stopping 2 m behind.
+    const start = { x: h.x, z: h.z };
+    host.at({ x: h.x + 30, z: h.z });
+    run(a, host, 5);
+    expect(dist(a.hiker!, start)).toBeLessThanOrEqual(activityRules.lostHiker.follow * 5 + 0.2);
+    run(a, host, 20);
+    expect(dist(a.hiker!, host.active)).toBeCloseTo(activityRules.lostHiker.behind, 1);
+    // Into a car with a seat, and to Ash.
+    host.drive();
+    run(a, host, 0.2);
+    expect(a.hiker!.riding).toBe(true);
+    host.at({ x: ash.x + 5, z: ash.z }, 0);
+    run(a, host, 0.2);
+    expect(a.running).toBeNull();
+    expect(a.hiker).toBeNull();
+    expect(a.progress.hikers).toEqual({ found: 1, stars: 3 });
+    expect(new Activities(map, { storage }).progress.hikers).toEqual({ found: 1, stars: 3 });
+  });
+
+  it("won't squeeze into a car without a seat, and a rescue team finds them when time runs out", () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = new Woods();
+    host.at(ash);
+    a.finishTalk('ash', host, true, lineOf(a, 'Find a lost hiker'));
+    const r = a.running;
+    if (r?.kind !== 'hiker') throw new Error('no search');
+    const h = a.hiker!;
+    host.at({ x: h.x + 2, z: h.z });
+    a.helpHiker(host);
+    host.drive();
+    host.seats = 0;
+    run(a, host, 0.5);
+    expect(a.hiker!.riding).toBe(false);
+    expect(host.messages.at(-1)).toMatch(/room/);
+    run(a, host, r.limit + 1, 0.5);
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/rescue team/);
+    expect(a.progress.hikers?.found ?? 0).toBe(0);
+    expect(a.hiker).toBeNull();
+  });
+
+  it("drops a salmon or hiker record that doesn't add up, keeping the rest", () => {
+    const storage = new Memory();
+    storage.setItem('anything-simulator.activities.v1', JSON.stringify({ rescues: 2, salmon: { counts: 1.5, fish: 3, stars: 2 }, hikers: { found: 2, stars: 3 } }));
+    const p = loadActivityProgress(storage);
+    expect(p.rescues).toBe(2);
+    expect(p.salmon).toBeUndefined();
+    expect(p.hikers).toEqual({ found: 2, stars: 3 });
+    storage.setItem('anything-simulator.activities.v1', JSON.stringify({ hikers: { found: 2, stars: 4 } }));
+    expect(loadActivityProgress(storage).hikers).toBeUndefined();
   });
 });

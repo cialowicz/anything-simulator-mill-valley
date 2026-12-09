@@ -35,6 +35,21 @@ export const activityRules = {
   trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
   /** The Canopy Line's timed run (specs/55-muir-woods.md#free-ride-and-the-timed-run): R rides again for `again` s after; wandering `away` m off ends it. */
   canopy: { again: 30, away: 1500 },
+  /**
+   * Ranger Ash's salmon count, in winter (specs/55-muir-woods.md#salmon-count-winter-only): `redds`
+   * redds at least `apart` m apart; the search circle (`circle` m) round a point up to `offset` m from
+   * the next; a splash at each every `splash` s, heard within `heard` m; a photo counts one within
+   * `reach` m facing within `aim` of it, out of the water (more than `wade` m from the creek's middle);
+   * wading within `scare` m of one scares its fish off. Time: the walk ÷ `speed` + `extra` s.
+   */
+  salmon: { redds: 5, apart: 80, circle: 40, offset: 20, splash: 6, heard: 80, reach: 20, aim: (25 * Math.PI) / 180, wade: 2.5, scare: 10, speed: 2.5, extra: 60 },
+  /**
+   * Ash's lost hiker (specs/55-muir-woods.md#lost-hiker): the search circle (`circle` m) round a point
+   * up to `offset` m from them; a call every `call` s; E within `find` m; they hobble after you at up
+   * to `follow` m/s, `behind` m back; home within `home` m of Ash. Time: there and back ÷ `speed` +
+   * `extra` s. Taken before sunset, the clock goes to `dusk` h before it.
+   */
+  lostHiker: { circle: 80, offset: 40, call: 8, find: 3, follow: 2, behind: 2, home: 8, speed: 2, extra: 60, dusk: 0.25 },
   dog: { circle: 90, offset: 45, bark: 8, find: 3, follow: 8, behind: 2, home: 6 },
   pizza: { shift: 5, near: 400, far: 1800, speed: 9, extra: 25, reach: 10, stopSpeed: 2 },
   photo: { reach: 25, aim: (30 * Math.PI) / 180 },
@@ -100,6 +115,10 @@ export interface ActivityProgress {
   challenges: Record<string, { best: number; medal: Medal | null }>;
   /** The Canopy Line's timed run: the best score (0–100), its medal and its time, s. */
   canopy?: { best: number; medal: Medal | null; time: number };
+  /** Ash's salmon counts finished, the fish counted in all, and the best stars for a count. */
+  salmon?: { counts: number; fish: number; stars: number };
+  /** Ash's lost hikers brought back, and the best stars. */
+  hikers?: { found: number; stars: number };
 }
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
@@ -179,7 +198,25 @@ type Running =
   | { kind: 'challenge'; course: number; run: ChallengeRun; last: { x: number; y: number; z: number } | null }
   | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
   /** The Canopy Line's timed run: waiting at the first post, or riding (the clock running), and each line's arrival so far. */
-  | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] };
+  | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] }
+  | { kind: 'salmon'; redds: Redd[]; left: number; limit: number }
+  | { kind: 'hiker'; found: boolean; circle: { x: number; z: number }; call: number; left: number; limit: number };
+
+/** A redd in the salmon count: where, how far upstream, its fish (a female and one or two males), and whether counted or scared off. */
+export interface Redd {
+  x: number;
+  y: number;
+  z: number;
+  along: number;
+  /** Facing upstream, as the fish hold. */
+  yaw: number;
+  fish: number;
+  state: 'hidden' | 'counted' | 'scared';
+  /** Seconds to its next splash. */
+  splash: number;
+  /** The search circle's middle while it's the next to count. */
+  circle: { x: number; z: number };
+}
 
 const freshProgress = (): ActivityProgress => ({
   trials: {},
@@ -241,6 +278,10 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
     const medal = medalFor(cl.best as number);
     if ((cl.medal ?? null) === medal) out.canopy = { best: cl.best as number, medal, time: cl.time };
   }
+  const sc = raw.salmon as Record<string, unknown> | undefined;
+  if (sc && isCount(sc.counts) && isCount(sc.fish) && isCount(sc.stars) && (sc.stars as number) <= 3) out.salmon = { counts: sc.counts as number, fish: sc.fish as number, stars: sc.stars as number };
+  const hk = raw.hikers as Record<string, unknown> | undefined;
+  if (hk && isCount(hk.found) && isCount(hk.stars) && (hk.stars as number) <= 3) out.hikers = { found: hk.found as number, stars: hk.stars as number };
   if (Array.isArray(raw.photos))
     out.photos = [...new Set(raw.photos.filter((id): id is string => typeof id === 'string' && (!map || map.photos.some((s) => s.id === id))))];
   return out;
@@ -303,6 +344,15 @@ export class Activities {
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
   /** Where Biscuit barked since the game last took them, for the sound. */
   readonly barks: { x: number; z: number }[] = [];
+  /** Where redds splashed, and where the lost hiker called out, since the game last took them. */
+  readonly splashes: { x: number; y: number; z: number }[] = [];
+  readonly hikerCalls: { x: number; z: number }[] = [];
+  /** Ash's lost hiker, while lost or with you; null otherwise. */
+  hiker: { x: number; z: number; yaw: number; speed: number; riding: boolean; found: boolean } | null = null;
+  /** Counts started this session, so each picks different redds. */
+  private salmonTries = 0;
+  /** Set when the lost hiker's search starts: the game brings on dusk (see `takeDusk`). */
+  private duskWanted = false;
   onChange?: () => void;
   private storage?: StorageLike;
   private route: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
@@ -370,7 +420,7 @@ export class Activities {
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire' && this.season !== 'winter';
     // Ranger Ash sends you up the Canopy Line (specs/55-muir-woods.md#free-ride-and-the-timed-run).
-    if (id === 'ash') return !!this.map.canopy && r?.kind !== 'canopy';
+    if (id === 'ash') return !!this.map.canopy && r?.kind !== 'canopy' && r?.kind !== 'salmon' && r?.kind !== 'hiker';
     if (isInstructor(id)) return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
@@ -525,32 +575,48 @@ export class Activities {
     if (!this.map.canopy) return woods;
     const rec = this.progress.canopy;
     const best = rec ? ` · ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'}, ${clockTime(rec.time)}` : '';
-    const end = 6;
+    const winter = this.season === 'winter';
+    const r = this.running;
+    const back = r?.kind === 'canopy' || r?.kind === 'salmon' || r?.kind === 'hiker';
+    const end = 9;
+    const go = [
+      { label: "Let's go!", next: end },
+      { label: 'Something else', next: 0 },
+    ];
     return [
       {
-        text: this.running?.kind === 'canopy' ? `Back down already, ${name}? Want another go?` : `Hi, ${name}! I'm Ranger Ash. Want to see the redwoods from up where the owls live? The Canopy Line runs eight zip lines down through the giants.`,
+        text: back ? `Back already, ${name}? What next?` : `Hi, ${name}! I'm Ranger Ash. Want to see the redwoods from up where the owls live? The Canopy Line runs eight zip lines down through the giants. And I could use a hand with ranger work, too.`,
         choices: [
           { label: 'Ride the Canopy Line', next: 1 },
           { label: `Timed run${best}`, next: 2 },
-          { label: 'Tell me about the woods', next: 3 },
+          ...(winter ? [{ label: 'Count salmon', next: 3 }] : []),
+          { label: 'Find a lost hiker', next: 4 },
+          { label: 'Tell me about the woods', next: 5 },
           { label: 'Maybe later', next: end },
         ],
       },
       {
         text: "I'll send you up to the launch deck. Clip on at the post, then tuck in to go faster, or brake to slow down. Brake through the red flag at the end, or you'll hit the stop hard!",
-        choices: [
-          { label: "Let's go!", next: end },
-          { label: 'Something else', next: 0 },
-        ],
+        choices: go,
       },
       {
         text: 'Eight lines, launch to landing, against the clock. Smooth arrivals score, and so does a quick time. Let go or climb down a ladder and the run is over.',
-        choices: [
-          { label: "Let's go!", next: end },
-          { label: 'Something else', next: 0 },
-        ],
+        choices: go,
+      },
+      {
+        text: "The coho are back! They swim up Redwood Creek to lay their eggs in gravel nests called redds. Find five and count each one with a photo from the bank. Listen for splashes, and don't wade in, or you'll scare them off!",
+        choices: go,
+      },
+      {
+        text: "A hiker set out up the canyon this afternoon and hasn't come back, and it's getting dark. Listen for them calling, and bring them back here. They might need help walking!",
+        choices: go,
       },
       ...woods.slice(1),
+      {
+        text: winter
+          ? 'The coho salmon are in the creek right now, laying their eggs. Ask me and you can help count them!'
+          : 'In winter, coho salmon swim all the way up Redwood Creek from the ocean to lay their eggs. Come back then and help me count them!',
+      },
       { text: 'The Canopy Line starts up the Canopy View Trail. Ask me anytime and I can send you right up.' },
     ];
   }
@@ -616,6 +682,8 @@ export class Activities {
     if (id === 'ash') {
       if (from === 1) this.toLaunch(host, 'Canopy Line · clip on at the post with E');
       else if (from === 2) this.startCanopy(host);
+      else if (from === 3 && this.season === 'winter') this.startSalmon(host);
+      else if (from === 4) this.startHiker(host);
       return;
     }
     if (!agreed) return;
@@ -656,6 +724,10 @@ export class Activities {
         return `the ${missionNames[r.id].toLowerCase()}`;
       case 'canopy':
         return 'the Canopy Line run';
+      case 'salmon':
+        return 'the salmon count';
+      case 'hiker':
+        return 'the search for the lost hiker';
     }
   }
 
@@ -676,6 +748,7 @@ export class Activities {
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     if (r.kind === 'challenge') this.endChallenge(r, host);
     if (r.kind === 'canopy') this.canopyAgain = activityRules.canopy.again;
+    if (r.kind === 'hiker') this.hiker = null;
     host.message(why, 3);
     this.onChange?.();
   }
@@ -709,6 +782,8 @@ export class Activities {
     else if (r.kind === 'fire') this.burn(dt, host, r);
     else if (r.kind === 'challenge') this.challenge(dt, host, r);
     else if (r.kind === 'canopy') this.canopyRun(dt, host, r, zips);
+    else if (r.kind === 'salmon') this.salmonCount(dt, host, r);
+    else if (r.kind === 'hiker') this.lostHiker(dt, host, r);
     if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
   }
@@ -970,6 +1045,249 @@ export class Activities {
     this.save();
   }
 
+  // Ranger Ash's salmon count -------------------------------------------------------------
+
+  private startSalmon(host: ActivityHost) {
+    const S = activityRules.salmon;
+    const spots = this.map.redds ?? [];
+    if (spots.length < S.redds) return;
+    const seed = (this.progress.salmon?.counts ?? 0) * 101 + this.salmonTries++ * 37 + 11;
+    // Shuffled the same way for the same count, then the first five far enough apart, in order upstream.
+    const order = spots.map((s, i) => ({ s, k: hashed(seed + i * 7.31) })).sort((a, b) => a.k - b.k);
+    const picked: typeof spots = [];
+    for (const { s } of order) {
+      if (picked.length === S.redds) break;
+      if (picked.every((q) => Math.hypot(q.x - s.x, q.z - s.z) >= S.apart)) picked.push(s);
+    }
+    if (picked.length < S.redds) return;
+    picked.sort((a, b) => a.along - b.along);
+    const redds: Redd[] = picked.map((p, i) => {
+      const angle = hashed(seed + 300 + i) * Math.PI * 2;
+      const off = S.offset * (0.4 + 0.6 * hashed(seed + 400 + i));
+      return { x: p.x, y: p.y, z: p.z, along: p.along, yaw: p.yaw, fish: 2 + (hashed(seed + 500 + i) < 0.5 ? 1 : 0), state: 'hidden', splash: S.splash * (0.3 + 0.7 * hashed(seed + 600 + i)), circle: { x: p.x + Math.cos(angle) * off, z: p.z + Math.sin(angle) * off } };
+    });
+    let walk = 0,
+      from: { x: number; z: number } = this.map.ash;
+    for (const d of redds) {
+      walk += this.walking(from, d);
+      from = d;
+    }
+    const limit = Math.ceil((walk / S.speed + S.extra) / 5) * 5;
+    this.begin({ kind: 'salmon', redds, left: limit, limit }, host);
+    host.message(`Salmon count! Find ${S.redds} redds up Redwood Creek in ${clockTime(limit).replace(/\.0$/, '')}`, 3.5);
+  }
+
+  /** Whether you're on foot in the creek, wading. */
+  private wading(host: ActivityHost) {
+    const a = host.active;
+    return host.mode === 'foot' && (this.map.creekDistance?.(a.x, a.z) ?? Infinity) <= activityRules.salmon.wade;
+  }
+
+  private salmonCount(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'salmon' }>) {
+    const S = activityRules.salmon;
+    const a = host.active;
+    r.left -= dt;
+    for (const d of r.redds) {
+      if (d.state !== 'hidden') continue;
+      // A splash now and then shows where they are.
+      d.splash -= dt;
+      if (d.splash <= 0) {
+        d.splash = S.splash;
+        if (Math.hypot(d.x - a.x, d.z - a.z) <= S.heard) this.splashes.push({ x: d.x, y: d.y, z: d.z });
+      }
+      // Wading in close scares them off.
+      if (this.wading(host) && Math.hypot(d.x - a.x, d.z - a.z) <= S.scare) {
+        d.state = 'scared';
+        host.message('You scared them off! Count from the bank next time.', 3.5);
+        this.onChange?.();
+      }
+    }
+    if (this.splashes.length > 32) this.splashes.splice(0, this.splashes.length - 32);
+    if (r.redds.every((d) => d.state !== 'hidden')) return this.endSalmon(host, r);
+    if (r.left <= 0) {
+      this.running = null;
+      const counted = r.redds.filter((d) => d.state === 'counted').length;
+      host.message(`Out of time! Count unfinished: ${counted} of ${r.redds.length} counted.`, 4);
+      this.save();
+    }
+  }
+
+  private endSalmon(host: ActivityHost, r: Extract<Running, { kind: 'salmon' }>) {
+    this.running = null;
+    const counted = r.redds.filter((d) => d.state === 'counted').length;
+    const totals = (this.progress.salmon ??= { counts: 0, fish: 0, stars: 0 });
+    if (counted < r.redds.length) {
+      host.message(`Count unfinished: ${counted} of ${r.redds.length} counted. Ash says thanks anyway!`, 4);
+      this.save();
+      return;
+    }
+    const stars = this.starsFor(r.left, r.limit);
+    totals.counts++;
+    totals.stars = Math.max(totals.stars, stars);
+    const fish = r.redds.reduce((sum, d) => sum + d.fish, 0);
+    host.message(`Count done: ${fish} coho on ${r.redds.length} redds! ${'★'.repeat(stars)}`, 4);
+    this.save();
+  }
+
+  /**
+   * P during the salmon count: counts the redd you're facing from the bank, if one's within reach
+   * ('counted'), or says why not ('tried'); null when no count is running, for the usual photo.
+   */
+  countRedd(host: ActivityHost, camera: { x: number; y: number; z: number; dx: number; dz: number }): 'counted' | 'tried' | null {
+    const r = this.running;
+    if (r?.kind !== 'salmon') return null;
+    const S = activityRules.salmon;
+    const a = host.active;
+    const near = r.redds.filter((d) => d.state === 'hidden').map((d) => ({ d, far: Math.hypot(d.x - a.x, d.z - a.z) })).filter((n) => n.far <= S.reach).sort((p, q) => p.far - q.far);
+    if (!near.length) {
+      host.message('No redd in view here. Listen for the splashes!', 2.5);
+      return 'tried';
+    }
+    if (this.wading(host)) {
+      host.message('Out of the water first: count from the bank!', 2.5);
+      return 'tried';
+    }
+    const ahead = Math.hypot(camera.dx, camera.dz) || 1;
+    const facing = near.find(({ d }) => {
+      const tx = d.x - camera.x,
+        tz = d.z - camera.z;
+      return (tx * camera.dx + tz * camera.dz) / ((Math.hypot(tx, tz) || 1) * ahead) >= Math.cos(S.aim);
+    });
+    if (!facing) {
+      const d = near[0].d;
+      host.message(`Turn toward the redd (to the ${direction(d.x - a.x, d.z - a.z)}) for the photo`, 2.5);
+      return 'tried';
+    }
+    const d = facing.d;
+    // A clear view: the ground nowhere between up in the way.
+    if (host.groundAt) {
+      const ground = (x: number, z: number) => host.groundAt!(x, z);
+      const steps = Math.ceil(facing.far / 1.5);
+      for (let k = 1; k < steps; k++) {
+        const t = k / steps;
+        const y = camera.y + (d.y + 0.2 - camera.y) * t;
+        if (ground(camera.x + (d.x - camera.x) * t, camera.z + (d.z - camera.z) * t) > y + 0.3) {
+          host.message("The bank's in the way: find a clearer view", 2.5);
+          return 'tried';
+        }
+      }
+    }
+    d.state = 'counted';
+    const totals = (this.progress.salmon ??= { counts: 0, fish: 0, stars: 0 });
+    totals.fish += d.fish;
+    const n = r.redds.filter((q) => q.state === 'counted').length;
+    host.message(`Redd ${n} of ${r.redds.length}: a female and ${d.fish === 3 ? 'two males' : 'one male'}.`, 3);
+    this.save();
+    if (r.redds.every((q) => q.state !== 'hidden')) this.endSalmon(host, r);
+    return 'counted';
+  }
+
+  // Ranger Ash's lost hiker ---------------------------------------------------------------
+
+  private startHiker(host: ActivityHost) {
+    const H = activityRules.lostHiker;
+    const spots = this.map.lostSpots ?? [];
+    if (!spots.length) return;
+    const found = this.progress.hikers?.found ?? 0;
+    const spot = spots[(found * 37 + 11) % spots.length];
+    const angle = hashed(found + 700) * Math.PI * 2;
+    const off = H.offset * (0.4 + 0.6 * hashed(found + 800));
+    this.hiker = { x: spot.x, z: spot.z, yaw: angle, speed: 0, riding: false, found: false };
+    const limit = Math.ceil(((this.walking(this.map.ash, spot) * 2) / H.speed + H.extra) / 5) * 5;
+    this.begin({ kind: 'hiker', found: false, circle: { x: spot.x + Math.cos(angle) * off, z: spot.z + Math.sin(angle) * off }, call: H.call, left: limit, limit }, host);
+    this.duskWanted = true;
+    host.message('Find the lost hiker! Listen for them calling.', 3);
+  }
+
+  /** Whether the lost hiker's search just started, so the game should bring on dusk; true once. */
+  takeDusk() {
+    const want = this.duskWanted;
+    this.duskWanted = false;
+    return want;
+  }
+
+  /** What E would do for the lost hiker: help them up, on foot within reach; null otherwise. */
+  hikerAction(host: ActivityHost): string | null {
+    const h = this.hiker;
+    if (this.running?.kind !== 'hiker' || !h || h.found || host.mode !== 'foot') return null;
+    return Math.hypot(h.x - host.active.x, h.z - host.active.z) <= activityRules.lostHiker.find ? 'Help the hiker' : null;
+  }
+
+  /** E at the lost hiker: they lean on you and come along. */
+  helpHiker(host: ActivityHost) {
+    const r = this.running;
+    if (r?.kind !== 'hiker' || !this.hiker) return;
+    this.hiker.found = r.found = true;
+    host.message('“Oh, thank goodness! Can you help me back?”', 3);
+    this.onChange?.();
+  }
+
+  private lostHiker(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'hiker' }>) {
+    const H = activityRules.lostHiker;
+    const h = this.hiker;
+    if (!h) return;
+    const a = host.active;
+    r.left -= dt;
+    if (r.left <= 0) {
+      this.running = null;
+      this.hiker = null;
+      host.message('Ash on the radio: “A rescue team found them. Thanks for looking!”', 4);
+      return;
+    }
+    const d = Math.hypot(h.x - a.x, h.z - a.z);
+    if (!r.found) {
+      h.speed = 0;
+      r.call -= dt;
+      if (r.call <= 0) {
+        r.call = H.call;
+        const where = d < 15 ? 'right here!' : `${d < 120 ? 'close by' : 'far off'} to the ${direction(h.x - a.x, h.z - a.z)}`;
+        host.message(`“Hello? Over here!” A voice ${where}`, 2.5);
+        this.hikerCalls.push({ x: h.x, z: h.z });
+        if (this.hikerCalls.length > 8) this.hikerCalls.shift();
+      }
+      return;
+    }
+    // With you: aboard a car with a seat, or hobbling after you on foot.
+    const seat = !!host.car && !host.plane && (host.seats ?? 1) >= 1;
+    if (h.riding && host.mode === 'foot') {
+      // Out of the car beside you.
+      h.riding = false;
+      h.x = a.x + Math.cos(a.yaw) * H.behind;
+      h.z = a.z - Math.sin(a.yaw) * H.behind;
+    }
+    if (host.mode !== 'foot' && !h.riding) {
+      if (seat && d <= 8) {
+        h.riding = true;
+        host.message('The hiker climbs in. Back to Ash!', 2.5);
+      } else if (!seat && d <= 8 && host.time - this.askedSeat > 5) {
+        this.askedSeat = host.time;
+        host.message("There's no room for me in there!", 3);
+      }
+    }
+    if (h.riding) {
+      h.x = a.x;
+      h.z = a.z;
+      h.speed = 0;
+    } else if (host.mode === 'foot' && d > H.behind) {
+      const step = Math.min(d - H.behind, H.follow * dt);
+      h.x += ((a.x - h.x) / d) * step;
+      h.z += ((a.z - h.z) / d) * step;
+      h.yaw = Math.atan2(-(a.x - h.x), -(a.z - h.z));
+      h.speed = step / dt;
+    } else h.speed = 0;
+    const ash = this.map.ash;
+    if (Math.hypot(ash.x - h.x, ash.z - h.z) <= H.home) {
+      const stars = this.starsFor(r.left, r.limit);
+      const totals = (this.progress.hikers ??= { found: 0, stars: 0 });
+      totals.found++;
+      totals.stars = Math.max(totals.stars, stars);
+      this.running = null;
+      this.hiker = null;
+      host.message(`The hiker is safe! Ash says thank you. ${'★'.repeat(stars)}`, 4);
+      this.save();
+    }
+  }
+
   // Biscuit ---------------------------------------------------------------------------
 
   private startDog(host: ActivityHost) {
@@ -1101,6 +1419,11 @@ export class Activities {
   private limit(meters: number, job: FareJob) {
     const R = activityRules[job];
     return Math.ceil((meters / R.speed + R.extra) / 5) * 5;
+  }
+
+  /** On foot along the woods' winding trails, m: the roads' route would send you the long way round. */
+  private walking(a: { x: number; z: number }, b: { x: number; z: number }) {
+    return Math.hypot(a.x - b.x, a.z - b.z) * 1.4;
   }
 
   private meters(a: { x: number; z: number }, b: { x: number; z: number }) {
@@ -1529,6 +1852,18 @@ export class Activities {
       const split = r.split === null ? '' : ` · ${splitText(r.split, true)}`;
       return { text: `${t.name} · ${clockTime(r.clock)} · checkpoint ${r.next + 1} / ${t.gates.length} · ${goal}${split}`, target: { x: g.x, z: g.z, label: r.next === t.gates.length - 1 ? 'Finish' : 'Checkpoint' } };
     }
+    if (r.kind === 'salmon') {
+      const S = activityRules.salmon;
+      const next = r.redds.find((d) => d.state === 'hidden');
+      const counted = r.redds.filter((d) => d.state === 'counted').length;
+      const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left`;
+      return { text: `Salmon count · ${counted} / ${r.redds.length} redds · ${clock}`, target: next ? { ...next.circle, label: 'Redd', radius: S.circle } : null };
+    }
+    if (r.kind === 'hiker') {
+      const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left`;
+      if (r.found) return { text: `Bring the hiker back to Ranger Ash · ${clock}`, target: { x: this.map.ash.x, z: this.map.ash.z, label: 'Ranger Ash' } };
+      return { text: `Find the lost hiker · listen for calls · ${clock}`, target: { ...r.circle, label: 'Search here', radius: activityRules.lostHiker.circle } };
+    }
     if (r.kind === 'dog') {
       if (r.found) return { text: 'Bring Biscuit back to Maya', target: { ...this.map.maya, label: 'Maya' } };
       return { text: 'Find Biscuit · listen for barking', target: { ...r.circle, label: 'Search here', radius: activityRules.dog.circle } };
@@ -1641,6 +1976,10 @@ export class Activities {
       canopy: p.canopy
         ? `Canopy Line: ${p.canopy.medal ? p.canopy.medal[0].toUpperCase() + p.canopy.medal.slice(1) : 'no medal'} · best ${p.canopy.best} points · ${clockTime(p.canopy.time)}`
         : 'Canopy Line: not ridden against the clock yet',
+      salmon: p.salmon?.fish
+        ? `Salmon counts: ${p.salmon.counts} finished · ${p.salmon.fish} coho counted${p.salmon.stars ? ` · best ${'★'.repeat(p.salmon.stars)}` : ''}`
+        : 'Salmon counts: none yet (the coho come in winter)',
+      hikers: p.hikers?.found ? `Lost hikers brought back: ${p.hikers.found} · best ${'★'.repeat(p.hikers.stars)}` : 'Lost hikers brought back: none yet',
     };
   }
 }

@@ -62,6 +62,27 @@ export const muirWoodsRules = {
     /** In a tight spot a planted tree is made slimmer (and so shorter) to fit, down to this trunk. */
     slimmest: 1.6,
   },
+  /**
+   * Ranger Ash's salmon count (specs/55-muir-woods.md#salmon-count-winter-only): spots for redds in
+   * Redwood Creek every `step` m, from Bridge 1 at the entrance up to Bridge 4, within `trail` m of a
+   * trail, the boardwalk or a footbridge. In winter the creek keeps running in a circle round them
+   * all, `thawMargin` m past the farthest.
+   */
+  redds: { step: 10, trail: 30, from: 'Bridge 1', to: 'Bridge 4', thawMargin: 40 },
+  /**
+   * Where a lost hiker can sit (specs/55-muir-woods.md#lost-hiker): `aside` m off one of these
+   * trails' edges, every `step` m along them, `near`–`far` m from Ash, on ground at least `level`
+   * flat (the normal's height) and more than `dry` m from a creek.
+   */
+  lost: {
+    trails: ['Redwood Creek Trail', 'Fern Creek Trail', 'Hillside Trail', 'Ben Johnson Trail', 'Bootjack Trail', 'Canopy View Trail', 'Dipsea Trail'],
+    step: 30,
+    aside: 2.5,
+    near: 300,
+    far: 1500,
+    level: 0.95,
+    dry: 6,
+  },
 };
 
 /** How much the canyon's giants are stretched at (x, z), `y` m up: 1 on the canyon floor, 0 out of it. */
@@ -278,6 +299,12 @@ export class MuirWoods {
   planted = 0;
   /** The Canopy Line's zip lines (specs/55-muir-woods.md#the-canopy-line), or null if the map's trees can't hold it. */
   readonly course: CanopyLine | null;
+  /** Spots for coho redds in Redwood Creek, upstream from the entrance: how far upstream each is, m, and the yaw facing upstream. */
+  readonly redds: (Point & { y: number; along: number; yaw: number })[];
+  /** Where Redwood Creek keeps running in winter, so the coho have water: a circle round the redds. */
+  readonly thaw: Point & { radius: number };
+  /** Spots a lost hiker can sit, beside the named trails, and which trail. */
+  readonly lostSpots: (Point & { y: number; trail: string })[];
 
   constructor(
     private readonly world: MillValley,
@@ -403,6 +430,9 @@ export class MuirWoods {
     this.logs = this.layLogs();
     // The zip lines, on the trees as they stand now (before any is cleared or planted).
     this.course = world.trees ? canopyLine(world, this, world.trees) : null;
+    this.redds = this.findRedds();
+    this.thaw = this.thawCircle();
+    this.lostSpots = this.findLostSpots();
     const all = [...this.boardwalk, archAt, back, this.hollow, ...this.logs.flatMap((l) => [l.a, l.b])];
     const pad = r.ferns.radius + 10;
     this.box = {
@@ -679,6 +709,96 @@ export class MuirWoods {
   }
 
   /** How far (x, z) is from the boardwalk's edge (negative on it); exact to `reach` m. */
+  /** Redwood Creek's redd spots: along the stream nearest both footbridges, between them, near a trail. */
+  private findRedds() {
+    const r = muirWoodsRules.redds;
+    const w = this.world;
+    const middle = (name: string) => {
+      const e = w.edges.find((e) => e.name === name && e.points.some((p) => dist(p, this.ash) < 2500));
+      return e ? { x: (e.points[0].x + e.points[e.points.length - 1].x) / 2, z: (e.points[0].z + e.points[e.points.length - 1].z) / 2 } : null;
+    };
+    const from = middle(r.from),
+      to = middle(r.to);
+    if (!from || !to) return [];
+    // The stream passing nearest both, and where along it each is.
+    const nearest = (s: Point[], p: Point) => s.reduce((best, q, i) => (dist(q, p) < dist(s[best], p) ? i : best), 0);
+    const creek = w.streams.map((s) => ({ s, gap: dist(s[nearest(s, from)], from) + dist(s[nearest(s, to)], to) })).sort((a, b) => a.gap - b.gap)[0]?.s;
+    if (!creek) return [];
+    let i0 = nearest(creek, from),
+      i1 = nearest(creek, to);
+    const line = i0 <= i1 ? creek.slice(i0, i1 + 1) : creek.slice(i1, i0 + 1).reverse();
+    [i0, i1] = [0, line.length - 1];
+    const out: (Point & { y: number; along: number; yaw: number })[] = [];
+    let along = 0,
+      next = 0;
+    for (let i = 1; i <= i1; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      const len = dist(a, b);
+      while (next <= along + len) {
+        const t = len > 0 ? (next - along) / len : 0;
+        const x = a.x + (b.x - a.x) * t,
+          z = a.z + (b.z - a.z) * t;
+        if (Math.min(this.trails.clearance(x, z, r.trail + 2), this.walk.clearance(x, z, r.trail + 2)) <= r.trail)
+          out.push({ x, z, y: w.terrain.heightAt(x, z), along: next, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) });
+        next += r.step;
+      }
+      along += len;
+    }
+    return out;
+  }
+
+  /** The circle round the redds (their box's middle) where the creek runs all winter. */
+  private thawCircle() {
+    const r = this.redds;
+    if (!r.length) return { x: this.grove.x, z: this.grove.z, radius: 0 };
+    const xs = r.map((p) => p.x),
+      zs = r.map((p) => p.z);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+      z = (Math.min(...zs) + Math.max(...zs)) / 2;
+    return { x, z, radius: Math.max(...r.map((p) => Math.hypot(p.x - x, p.z - z))) + muirWoodsRules.redds.thawMargin };
+  }
+
+  /** The lost hiker's spots: beside the named trails, on dry, level ground, off the paths. */
+  private findLostSpots() {
+    const L = muirWoodsRules.lost;
+    const w = this.world;
+    const out: (Point & { y: number; trail: string })[] = [];
+    for (const e of w.edges) {
+      if (!L.trails.includes(e.name)) continue;
+      let next = 0,
+        along = 0;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const len = dist(a, b);
+        if (len < 0.01) continue;
+        const ux = (b.x - a.x) / len,
+          uz = (b.z - a.z) / len;
+        while (next <= along + len) {
+          const t = (next - along) / len;
+          const px = a.x + (b.x - a.x) * t,
+            pz = a.z + (b.z - a.z) * t;
+          next += L.step;
+          const d = Math.hypot(px - this.ash.x, pz - this.ash.z);
+          if (d < L.near || d > L.far) continue;
+          // Either side: the flatter that's dry and off every path.
+          const side = e.width / 2 + L.aside;
+          const sides = [1, -1]
+            .map((s) => ({ x: px - uz * side * s, z: pz + ux * side * s }))
+            .filter((q) => {
+              const fromAsh = Math.hypot(q.x - this.ash.x, q.z - this.ash.z);
+              return fromAsh >= L.near && fromAsh <= L.far && w.terrain.normalAt(q.x, q.z).y >= L.level && this.creekDistance(q.x, q.z, L.dry + 4) > L.dry && !w.roadAt(q.x, q.z) && this.trails.clearance(q.x, q.z, 3) > 1;
+            })
+            .sort((p, q) => w.terrain.normalAt(q.x, q.z).y - w.terrain.normalAt(p.x, p.z).y);
+          if (sides[0]) out.push({ ...sides[0], y: w.terrain.heightAt(sides[0].x, sides[0].z), trail: e.name });
+        }
+        along += len;
+      }
+    }
+    return out;
+  }
+
   boardwalkClearance(x: number, z: number, reach = 4) {
     return this.walk.clearance(x, z, reach);
   }

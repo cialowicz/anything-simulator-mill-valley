@@ -548,7 +548,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 
 1. ~~The place: entrance arch with its carved sign, ranger's kiosk, flagstone plaza, boardwalk to Bridge 2, tree slice, walk-in hollow redwood, ferns and fallen logs, Ranger Ash, fast travel, the location name, a monster safe area, an Activities tab section; the giants: the canyon's redwoods up to 1.5× taller (tallest 115 m) and about twice as many on its floor.~~ Done.
 2. ~~The Canopy Line: eight zip lines on decks round the giants, from a launch deck on the Canopy View spur down across Redwood Creek, laid out from the map's trees as it loads (anchors' crowns trimmed over their decks, trees in the lines' way cleared); W tucks, S brakes, rope ladders down from every deck; Ranger Ash's free ride and timed run scored on arrivals and time, with a results card, saved bests and the journal; the trolley seen by other players; whir and thunk.~~ Done.
-3. Ranger jobs: a winter salmon count from the creek banks, and a lost hiker at dusk.
+3. ~~Ranger jobs: in winter, count five coho redds up Redwood Creek with P from the bank, following their splashes (wade in close and they're gone); any season, find a lost hiker at dusk by their calls and blinking phone, E to help them up, and bring them back to Ash on foot or by car, for stars against the clock. Rows on the Activities tab (the salmon count's only in winter) and journal lines.~~ Done.
 4. The Last Clutch: after Tide Pools, an optional glowing egg cluster up Redwood Creek to smash at night.
 
 ## Ideas for next time

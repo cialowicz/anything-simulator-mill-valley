@@ -1,7 +1,8 @@
 // Muir Woods (specs/55-muir-woods.md): fast-travel there, walk through the arch onto the
 // boardwalk, step into the hollow redwood, talk to Ranger Ash, and find the place on the
 // Activities tab; then ride the Canopy Line's first zip line in a timed run, braking in, and
-// start the run over with R. Through the keyboard and the menus.
+// start the run over with R; find the lost hiker at dusk and bring them back, and count a redd
+// in winter. Through the keyboard and the menus.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, jumpTo, skipDrawing, startPlaying, until } from './controls';
 
@@ -183,4 +184,117 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
     return Math.hypot(game.walker.x - d.x, game.walker.z - d.z) - d.outer;
   });
   expect(back, 'back on the launch deck').toBeLessThan(0);
+});
+
+/** Up to Ranger Ash, E, and pick `choice` and then "Let's go!". */
+async function askAsh(page: Page, choice: string) {
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const a = activities.map.ash;
+    game.travel({ x: a.x - Math.sin(a.yaw) * 1.6, z: a.z - Math.cos(a.yaw) * 1.6, yaw: a.yaw + Math.PI });
+  });
+  await advanceTime(page, 400);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.locator('#dialogue-choices button', { hasText: choice }).click();
+  await advanceTime(page, 100);
+  await page.locator('#dialogue-choices button', { hasText: "Let's go!" }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+}
+
+test("find Ranger Ash's lost hiker at dusk: E to help them up, and they follow you back to Ash", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Muir Woods');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+
+  await askAsh(page, 'Find a lost hiker');
+  await expect(page.locator('#objective')).toContainText('Find the lost hiker');
+  // The clock moved on to dusk: a quarter hour before a summer sunset, 8 pm.
+  const hour = await page.evaluate(() => (window as unknown as { simulator: { clock: { base: number } } }).simulator.clock.base);
+  expect(hour).toBeGreaterThan(19.7);
+  expect(hour).toBeLessThan(19.9);
+
+  // Beside them, E helps them up.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const h = activities.hiker!;
+    game.travel({ x: h.x + 2.2, z: h.z, yaw: Math.PI / 2 });
+  });
+  await until(page, () => document.getElementById('prompt')!.textContent!.includes('Help the hiker'), 8, undefined, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toContainText('Bring the hiker back to Ranger Ash');
+
+  // Staged near Ash with the hiker just behind (rather than the long walk back): walk on, and they follow you in.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const a = activities.map.ash;
+    const fx = Math.sin(a.yaw),
+      fz = Math.cos(a.yaw);
+    // 16 m out in front of Ash, facing Ash; the hiker 2 m farther out.
+    const yaw = Math.atan2(-fx, -fz);
+    game.travel({ x: a.x - fx * 16, z: a.z - fz * 16, yaw });
+    Object.assign(activities.hiker!, { x: a.x - fx * 18, z: a.z - fz * 18 });
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.down('w');
+  await until(
+    page,
+    () => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const a = activities.map.ash;
+      return Math.hypot(game.walker.x - a.x, game.walker.z - a.z) < 4 || !activities.running;
+    },
+    10,
+    undefined,
+    100,
+  );
+  await page.keyboard.up('w');
+  await until(page, () => !(window as unknown as { simulator: Sim }).simulator.activities.running, 15, undefined, 200);
+  const saved = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.hikers);
+  expect(saved?.found).toBe(1);
+  expect(saved?.stars).toBeGreaterThanOrEqual(1);
+});
+
+test("count salmon for Ranger Ash in winter: P from the bank, facing a redd, counts it", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&season=winter');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Muir Woods');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+
+  await askAsh(page, 'Count salmon');
+  await expect(page.locator('#objective')).toContainText('Salmon count · 0 / 5 redds');
+
+  // On the bank 10 m from the first redd, out of the water, facing it.
+  await page.evaluate(() => {
+    const { game, world, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const r = activities.running;
+    if (r?.kind !== 'salmon') throw new Error('no count');
+    const d = r.redds[0];
+    const site = world.muirWoods!;
+    let best = { x: d.x, z: d.z, score: -Infinity };
+    for (let k = 0; k < 24; k++) {
+      const t = (k / 24) * Math.PI * 2;
+      const x = d.x + Math.cos(t) * 10,
+        z = d.z + Math.sin(t) * 10;
+      // Dry, and not much higher than the redd (a clear view down to it).
+      const score = Math.min(site.creekDistance(x, z, 12), 6) - Math.abs(world.terrain.heightAt(x, z) - d.y) * 0.5;
+      if (score > best.score) best = { x, z, score };
+    }
+    game.travel({ x: best.x, z: best.z, yaw: Math.atan2(-(d.x - best.x), -(d.z - best.z)) });
+  });
+  await advanceTime(page, 400);
+  await page.keyboard.press('p');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toContainText('Salmon count · 1 / 5 redds');
 });
