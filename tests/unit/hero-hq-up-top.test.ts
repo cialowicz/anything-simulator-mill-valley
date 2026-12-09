@@ -10,7 +10,7 @@ import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Plane } from '../../src/physics/plane';
 import { heliRules } from '../../src/physics/helicopter';
 import { V3 } from '../../src/physics/math';
-import { heroHQAircraft, heroHQCeiling, heroHQCrownDoors, heroHQFloor, heroHQLiftDoor, heroHQRules as r, heroHQStops, liftRide, runwayDeck, toRunway, toSite } from '../../src/world/hero-hq-site';
+import { heroHQAircraft, heroHQCeiling, heroHQCrownDoors, heroHQFloor, heroHQLiftDoor, heroHQRules as r, heroHQSolid, heroHQStops, liftRide, runwayDeck, toRunway, toSite } from '../../src/world/hero-hq-site';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -86,11 +86,12 @@ function toDoor(g: Simulation, id: string) {
   return { there: [nose, beside, { x: d.x, z: d.z }], back: [beside, nose] };
 }
 
-/** Presses E (`interact`), then steps until `done` or `seconds` pass; the time it took. */
-function pressE(g: Simulation, seconds: number, done: () => boolean) {
+/** E at the elevator's doors opens its panel; picking stop `to` rides there. The time the ride took. */
+function ride(g: Simulation, to: number) {
   g.interact();
+  g.chooseLift(to);
   let t = 0;
-  for (; t < seconds && !done(); t += dt) g.step(dt, new Set());
+  for (; t < 20 && g.lift !== null; t += dt) g.step(dt, new Set());
   return t;
 }
 
@@ -112,9 +113,9 @@ describe('the plan up top', () => {
     expect(down.height(down.duration / 2)).toBeCloseTo(r.observation / 2, 6);
   });
 
-  it('has two stops: the lobby and the observation deck', () => {
-    expect(heroHQStops.map((s) => s.name)).toEqual(['Grand Lobby', 'Observation Deck']);
-    expect(heroHQStops.map((s) => s.y)).toEqual([0, r.observation]);
+  it('stops at the lobby, the launch platform and the observation deck', () => {
+    expect(heroHQStops.map((s) => s.name)).toEqual(['Grand Lobby', 'Launch Platform', 'Observation Deck']);
+    expect(heroHQStops.map((s) => s.y)).toEqual([0, r.launch, r.observation]);
   });
 
   it('has the vestibule level with the lounge, and four doors in the glass', () => {
@@ -141,6 +142,22 @@ describe('the plan up top', () => {
       const [tx, , tz] = toSite([-r.runway.width / 2 + 0.5, 0, v]);
       expect(heroHQFloor(sx, sz, r.deck + 1)!.y).toBeCloseTo(r.deck, 6);
       expect(heroHQFloor(tx, tz, r.deck + 1)!.y).toBeCloseTo(r.deck, 6);
+    }
+  });
+
+  it('decks the helipad’s side from the runway’s parapet out, round the north-east stair’s foot', () => {
+    // Every point beside the runway on the north-east side, from its parapet to the helipad, is deck.
+    for (let x = r.runway.width / 2 + 0.5; x < r.helipad.x[1]; x += 1)
+      for (let z = r.helipad.z[0] + 0.5; z < r.helipad.z[1]; z += 1) {
+        const [sx, , sz] = toSite([x, 0, z]);
+        const f = heroHQFloor(sx, sz, r.deck + 1);
+        if (f?.floor.name.startsWith('north-east stair')) continue;
+        expect(f?.y, `deck at ${x}, ${z}`).toBeCloseTo(r.deck, 6);
+      }
+    // And a parapet stands between it and the runway the whole way.
+    for (let z = r.helipad.z[0] + 0.5; z < r.helipad.z[1]; z += 1) {
+      const [sx, , sz] = toSite([r.runway.width / 2 + 0.15, 0, z]);
+      expect(heroHQSolid(sx, sz, 0.1, r.deck + 0.2, r.deck + 1.2), `parapet at ${z}`).not.toBeNull();
     }
   });
 
@@ -181,8 +198,8 @@ describe('the plan up top', () => {
 describe('the elevator', () => {
   it('rides from the lobby to the vestibule within 12 s and back, on E', () => {
     const g = game(lobbyStand);
-    expect(g.eAction()).toMatchObject({ kind: 'lift', to: 'Observation Deck' });
-    const up = pressE(g, 20, () => g.lift === null);
+    expect(g.eAction()).toEqual({ kind: 'lift' });
+    const up = ride(g, 2);
     expect(up).toBeLessThanOrEqual(12.1);
     const w = g.walker;
     expect(Math.hypot(w.x - deckStand.x, w.z - deckStand.z)).toBeLessThan(0.3);
@@ -190,8 +207,8 @@ describe('the elevator', () => {
     // Still there a moment later: standing on the vestibule's floor.
     for (let t = 0; t < 1; t += dt) g.step(dt, new Set());
     expect(w.y).toBeCloseTo(O, 1);
-    expect(g.eAction()).toMatchObject({ kind: 'lift', to: 'Grand Lobby' });
-    const down = pressE(g, 20, () => g.lift === null);
+    expect(g.eAction()).toEqual({ kind: 'lift' });
+    const down = ride(g, 0);
     expect(down).toBeLessThanOrEqual(12.1);
     expect(w.y).toBeCloseTo(T.plaza, 1);
     expect(Math.hypot(w.x - lobbyStand.x, w.z - lobbyStand.z)).toBeLessThan(0.3);
@@ -200,6 +217,7 @@ describe('the elevator', () => {
   it('carries you up the tube: partway, you’re in it, higher than the lobby', () => {
     const g = game(lobbyStand);
     g.interact();
+    g.chooseLift(2);
     for (let t = 0; t < 5; t += dt) g.step(dt, new Set());
     const [ex, , ez] = toSite([r.elevator.x, 0, r.elevator.z]);
     expect(Math.hypot(g.walker.x - T.x - ex, g.walker.z - T.z - ez)).toBeLessThan(0.5);

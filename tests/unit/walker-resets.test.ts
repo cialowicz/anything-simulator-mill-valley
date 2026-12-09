@@ -8,7 +8,7 @@ import { Quat, V3 } from '../../src/physics/math';
 import { dt, hold, testGame } from './helpers';
 
 /** The walker's passing states: each one something you're doing on foot that a move must end. */
-const passing = ['tumble', 'lying', 'lyingDoll', 'fall', 'swing', 'fling', 'flight', 'jet', 'glide', 'grapple', 'slide', 'deck'] as const;
+const passing = ['tumble', 'lying', 'lyingDoll', 'fall', 'swing', 'fling', 'flight', 'jet', 'glide', 'grapple', 'slide', 'deck', 'launch'] as const;
 
 /** Caught in the middle of everything at once. */
 function dirty(game: Simulation) {
@@ -30,6 +30,7 @@ function dirty(game: Simulation) {
     jet: { velocity: new V3(0, 3, 0) },
     glide: { vx: 1, vz: 1, time: 2 },
     grapple: { to: new V3(0, 9, 0) },
+    launch: { vx: 50, vz: 50 },
     crouch: 0.6,
     slide: { vx: 2, vz: 0 },
     deck: { id: 'nowhere', x: 0, z: 0, h: 0, vy: 0, yaw: 0, wx: 0, wz: 0 },

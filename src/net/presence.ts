@@ -112,6 +112,8 @@ export interface FootPose {
   bn?: 1;
   /** An emote playing: wave, point, cheer or hands up. */
   em?: Emote;
+  /** Riding Hero Headquarters' elevator: from stop, to stop, and seconds into the ride (specs/53-hero-headquarters.md#elevator). */
+  lf?: [number, number, number];
   /**
    * On horseback: the horse's place in the herd's roster, its speed, whether it's bucking (1),
    * and its gait phase (0–1) (specs/44-horses.md#on-the-home-network); `yaw` is the horse's.
@@ -318,6 +320,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.sh === 1 || o.sh === 2 ? { sh: o.sh } : {}),
       ...(o.bt === 1 || o.bt === 2 ? { bt: o.bt } : {}),
       ...(o.bn === 1 ? { bn: 1 as const } : {}),
+      ...(Array.isArray(o.lf) && o.lf.length === 3 && Number.isInteger(o.lf[0]) && within(o.lf[0], 0, 7) && Number.isInteger(o.lf[1]) && within(o.lf[1], 0, 7) && o.lf[0] !== o.lf[1] && within(o.lf[2], 0, 60)
+        ? { lf: [o.lf[0] as number, o.lf[1] as number, o.lf[2] as number] as [number, number, number] }
+        : {}),
       ...(Array.isArray(o.hr) && (o.hr.length === 2 || o.hr.length === 4) && Number.isInteger(o.hr[0]) && within(o.hr[0], 0, 31) && within(o.hr[1], -10, 30)
         ? {
             hr:

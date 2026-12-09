@@ -136,6 +136,12 @@ describe('checking an update', () => {
   });
 
   // A crafted update naming "constructor" made other devices build a vehicle from a function.
+  it('carries an elevator ride, refusing one that does not look like one', () => {
+    expect(parsePose(foot(1, 2, 0, { lf: [0, 2, 3.5] }))).toMatchObject({ lf: [0, 2, 3.5] });
+    for (const lf of [[0, 0, 1], [0, 2, -1], [0, 2, 99], [0.5, 2, 1], [0, 2], 'up'])
+      expect(parsePose(foot(1, 2, 0, { lf } as unknown as Partial<FootPose>))).not.toHaveProperty('lf');
+  });
+
   it('finds no vehicle for a model named after something every object has', () => {
     for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
       expect(name in specs, name).toBe(false);

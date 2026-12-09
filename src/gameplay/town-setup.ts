@@ -16,6 +16,7 @@ import { onIsland } from '../world/mesozoic';
 import { Dinosaurs } from './dinosaurs';
 import { baldHillDinos, onBaldHill } from './bald-hill';
 import { SeaLife } from './sealife';
+import { heroHQDriveway } from '../world/hero-hq-site';
 
 /** What the ground is at (x, z), for animals and monsters. */
 export function habitatOf(world: MillValley) {
@@ -86,7 +87,8 @@ export function townSystems(world: MillValley, options: TownOptions) {
     seed: 2026,
     benches: options.benches,
     festive: { ...festiveSpots(world), open: options.crowd ?? (() => false) },
-    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z) || onBaldHill(p.x, p.z)),
+    // Not up the road that dead-ends at Hero Headquarters' doors, only to turn round there.
+    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z) || onBaldHill(p.x, p.z)) || (world.hq !== null && heroHQDriveway(e, world.hq)),
     // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
     buses: options.cars >= 20 ? 3 : 1,
     // As busy as downtown for its roads, wherever you are (specs/06-living-town.md#traffic).

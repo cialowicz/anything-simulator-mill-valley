@@ -115,6 +115,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(hold?.aim ? { ad: 1 as const } : {}),
     ...(hold?.turn !== undefined ? { ga: gunAim(game) } : {}),
     ...(game.binoculars ? { bn: 1 as const } : {}),
+    ...(game.lift ? { lf: [game.lift.from, game.lift.to, Math.round(game.lift.t * 100) / 100] as [number, number, number] } : {}),
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : rising ? [rising.x, rising.y, rising.z, rising.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
     ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),

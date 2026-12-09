@@ -4,7 +4,7 @@
 // to an F-16 and back.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, jumpTo, skipDrawing, startPlaying, until } from './controls';
-import { heroHQLiftDoor, toSite } from '../../src/world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, toSite } from '../../src/world/hero-hq-site';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -29,7 +29,7 @@ test('drive into the garage, climb into the lobby, walk to the elevator and driv
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await jumpTo(page, 'Hero Headquarters');
+  await jumpTo(page, 'Vindicators Viewtower');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   // On the forecourt, level with the road, short of the entry steps.
@@ -128,11 +128,11 @@ test('ride the elevator to the observation deck, go down to an F-16 and board it
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
-  await jumpTo(page, 'Hero Headquarters');
+  await jumpTo(page, 'Vindicators Viewtower');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
 
-  // At the lobby's elevator doors, E rides to the deck.
+  // At the lobby's elevator doors, E opens the floor panel and 3 rides to the deck.
   const lift = heroHQLiftDoor();
   await page.evaluate((stand) => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -140,9 +140,14 @@ test('ride the elevator to the observation deck, go down to an F-16 and board it
     Object.assign(game.walker, { x: hq.x + stand.x, z: hq.z + stand.z, y: hq.plaza });
   }, lift.stand);
   await advanceTime(page, 200);
-  await expect(page.locator('#prompt')).toContainText('E · Elevator to the Observation Deck');
+  await expect(page.locator('#prompt')).toContainText('E · Elevator');
   await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#lift-panel')).toBeVisible();
+  await expect(page.locator('#lift-panel button[data-stop="0"]')).toBeDisabled();
+  await page.keyboard.press('3');
   await advanceTime(page, 5000);
+  await expect(page.locator('#lift-panel')).toBeHidden();
   const riding = await onSite(page);
   expect(riding.y, 'partway up the tube').toBeGreaterThan(50);
   expect(riding.y).toBeLessThan(454);
@@ -150,7 +155,7 @@ test('ride the elevator to the observation deck, go down to an F-16 and board it
   const top = await onSite(page);
   expect(top.y, 'in the vestibule, level with the lounge').toBeCloseTo(454, 1);
   expect(Math.hypot(top.x - lift.stand.x, top.z - lift.stand.z)).toBeLessThan(0.5);
-  await expect(page.locator('#prompt')).toContainText('E · Elevator to the Grand Lobby');
+  await expect(page.locator('#prompt')).toContainText('E · Elevator');
 
   // Down the south-west stair onto the apron, by an F-16's cockpit, and in.
   const route = [
@@ -216,8 +221,81 @@ test('ride the elevator to the observation deck, go down to an F-16 and board it
   }, lift.stand);
   await advanceTime(page, 300);
   await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.keyboard.press('1');
   await advanceTime(page, 12500);
   const lobby = await onSite(page);
   expect(lobby.y).toBeCloseTo(0, 1);
   expect(Math.hypot(lobby.x - lift.stand.x, lobby.z - lift.stand.z)).toBeLessThan(0.5);
+});
+
+test('ride to the launch platform, launch as a human, and come down on the meadow a mile out', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Vindicators Viewtower');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+
+  // The panel's middle stop, picked with a tap on its button.
+  const lift = heroHQLiftDoor();
+  await page.evaluate((stand) => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const hq = world.hq!;
+    Object.assign(game.walker, { x: hq.x + stand.x, z: hq.z + stand.z, y: hq.plaza });
+  }, lift.stand);
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.locator('#lift-panel button[data-stop="1"]').dispatchEvent('pointerdown');
+  await advanceTime(page, 12000);
+  const off = await onSite(page);
+  const walkway = heroHQLiftDoor(1.5, 1);
+  expect(off.y, 'out on the launch platform’s walkway').toBeCloseTo(355.6, 1);
+  expect(Math.hypot(off.x - walkway.stand.x, off.z - walkway.stand.z)).toBeLessThan(0.5);
+
+  // Along the walkway to the spot.
+  const spot = heroHQLaunchSpot();
+  await page.keyboard.down('w');
+  await until(
+    page,
+    ({ x, z }) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      const w = game.walker;
+      const dx = world.hq!.x + x - w.x,
+        dz = world.hq!.z + z - w.z;
+      w.yaw = Math.atan2(-dx, -dz);
+      return Math.hypot(dx, dz) < 0.4;
+    },
+    20,
+    { x: spot.x, z: spot.z },
+    50,
+  );
+  await page.keyboard.up('w');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('E · Launch');
+  await page.keyboard.press('e');
+  await advanceTime(page, 3000);
+  const flying = await onSite(page);
+  expect(flying.y, 'up and away').toBeGreaterThan(380);
+
+  // Hands off: the canopy opens by itself and flies down to the meadow.
+  await until(
+    page,
+    () => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const w = game.walker;
+      return !w.airborne && !w.fall && !w.launch;
+    },
+    150,
+    {},
+    1000,
+  );
+  const down = await onSite(page);
+  const [mx, mz] = heroHQRules.launchArc.meadow;
+  expect(Math.hypot(down.x - mx, down.z - mz), 'on the meadow').toBeLessThan(heroHQRules.launchArc.meadowRadius);
+  expect(Math.hypot(down.x - spot.x, down.z - spot.z), 'about a mile out').toBeGreaterThan(1450);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.health)).toBe(100);
 });

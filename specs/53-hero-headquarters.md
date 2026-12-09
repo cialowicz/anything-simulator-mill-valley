@@ -1,6 +1,6 @@
-# 53 · Hero Headquarters
+# 53 · Vindicators Viewtower (Hero Headquarters)
 
-**Requested 2026-12-08. Status: approved 2026-12-08, building.** A 1,750 ft (533.4 m) hero tower on the wooded knoll at the end of the paved Meadow Club Road, beside the Meadow Club near Fairfax. It takes over the **Meadow Club** fast-travel place, and the club's clubhouse buildings stay as they are. This spec covers the **building**: its site, earthworks, model, collision, garage, elevator, decks and launcher. Missions and other gameplay come later, in their own spec.
+**Requested 2026-12-08. Status: approved 2026-12-08; phases 1–3 built.** **Vindicators Viewtower**, a 1,750 ft (533.4 m) hero tower on the wooded knoll at the end of the paved Meadow Club Road, beside the Meadow Club near Fairfax. It takes over the **Meadow Club** fast-travel place, and the club's clubhouse buildings stay as they are. This spec covers the **building**: its site, earthworks, model, collision, garage, elevator, decks and launcher. Missions and other gameplay come later, in their own spec.
 
 ## References
 
@@ -35,7 +35,7 @@ These are world meters, as in the rest of the specs: x runs east and z runs **so
 The building is set into the hill: the ground changes only inside the podium's walls and under the forecourt. The legs, the terrace and the steps stand on the ground as it is. [The placement sketch](../docs/hq-references/placement-sketch.jpg) shows it from the real map (drawn before the track was cut back instead of rerouted).
 
 - **Where.** The paved Meadow Club Road (residential, 6.5 m) leaves Fairfax–Bolinas Road at (-6313, -7443) and ends after about 120 m at (-6195, -7470), local (-80, -12), 224.85 m up on its surface, where the dirt Meadow Club Road carried on east. The clubhouse stands south-west of the road's end, and the course spreads south and south-east. East of the road's end, a wooded knoll rises to 256 m. The podium stands on the knoll's west shoulder, the ground under it climbing 20 m from west to east.
-- **The forecourt** is paved in pale stone at the road's own height, local x -80…-55, z -27…+18, from the road's end to the podium's west wall. The ground under it is leveled to just under the paving. You drive straight on from the road, turn round on it, and drive into the garage's door in the podium's west wall.
+- **The forecourt** is paved in pale stone at the road's own height, local x -80…-55, z -27…+18, from the road's end to the podium's west wall. The ground under it is leveled to just under the paving. You drive straight on from the road, turn round on it, and drive into the garage's door in the podium's west wall. The road stops 1.5 m short of its west edge, at an angle to it, so a paved apron in the forecourt's stone joins them: from the road's full width 13 m back, widening to 14 m at the forecourt's edge. Town traffic keeps off this last stretch of paved road; it only ever led to the doors.
 - **The entry terrace and steps.** The terrace before the lobby's doors is level at P (x -66…-55, z -27…-13), on a stone base rising from the forecourt, with a glass parapet. Broad steps climb 4.4 m to it from the forecourt (x -74…-66, z -25…-15), with bollards at their foot so no car can climb them.
 - **The podium** (x -55…+20, z -27…+18, its edges on the terrain's 5 m grid) holds the lobby at P over the garage. Inside its outline the ground is cut to 0.5 m under the garage floor. Outside, the hill is kept: on the east and the east half of the north and south sides it buries the walls, and above the roof on the east. The roof overhangs the north, east and south walls by 5 m, over the steep bank between the cut and the hill.
 - **The dirt Meadow Club Road** no longer reaches the paved road. Its stretch through the site goes, and it now ends on its bench south of the tower, at local (-11, +37). A reroute round the building was measured and dropped: the knoll's south flank there climbs about 40%, too steep for a track without cutting into the hillside the clubhouse and its outbuilding stand on.
@@ -103,22 +103,23 @@ Following the [lobby rendering](../docs/hq-references/lobby.jpg).
   | Launch Platform | 355.6 m | The walkway to the [launch platform](#launch-platform-3556-m) |
   | Observation Deck | 454 m | An enclosed vestibule flush with the lounge floor |
 
-- **Riding.** Stand within 2.5 m of the elevator doors, at any stop or inside the cabin, and press **E**. A small floor panel appears, listing the three stops with the one you're at greyed out. Pick one with **1**, **2** or **3**, a click, or a tap. The doors close, the cabin rides there and the doors open, and you're standing in the cabin's doorway, facing out.
-  - In phase 2, with only two stops, E rides straight to the other one with no panel.
+- **The doors.** At each stop the doors are plain to see: a bronze frame on the tube with two glass leaves, a lit strip over them, a lit call button on the jamb, and a lit square on the floor in front, 2.4 m across, where you stand to ride. In the lobby, glass closes the rest of the tube's foot.
+- **Riding.** Stand within 2.5 m of the elevator doors and press **E** (the prompt reads **E · Elevator**). A small floor panel appears, listing the three stops with the one you're at greyed out. Pick one with **1**, **2** or **3**, a click, or a tap. E again, or walking away, closes it. The cabin rides there, and you step out standing where you stood on the square, facing out.
+  - In phase 2, with only two stops, E rode straight to the other one with no panel.
   - Rides go up or down from any stop to any other. Top speed is 60 m/s, speeding up and slowing down at 15 m/s² (an express), so the lobby ↔ deck trip takes **at most 12 s** (11.6 s).
-  - While riding, the camera stays in the cabin looking out through the glass. Esc pauses as usual. E does nothing until the doors open.
+  - While riding, you see from your own eyes, in first person, looking out through the cabin's glass; a third-person camera squeezed into the tube shook and saw the inside of your head. Esc pauses as usual. E does nothing until the doors open.
 - **People only.** Vehicles, horses and carried dinosaurs can't be taken in. Riding cancels a jet pack's thrust, and puts away what you hold. You get in on foot, not flying, falling or swimming.
-- **Multiplayer.** Every rider has their own cabin, drawn at their height in the tube, so two players can ride at once. Other players see you in a cabin moving up the tube.
+- **Riding together.** Anyone standing on a stop's lit square when a ride leaves it goes too, if it left at most 1.5 s ago: in multiplayer, your pose carries your ride (from, to, seconds in), and other players on the square join it in step. Riders keep their places in the cabin (up to 1 m off its middle), so friends ride side by side and step out side by side. Riders sharing a ride share one cabin; separate rides each get their own, drawn at their heights in the tube.
 
 ### Launch platform (355.6 m)
 
-- **The walkway.** From the elevator's middle stop, a level walkway 3 m wide with glass railings runs about 15 m along the shaft's south-west face to the platform.
-- **The platform** is a cantilevered pad 16 m long and 10 m wide, sticking out of the shaft's south side.
-  - Its launch spot lies 30 m across (south-west) from the runway's line.
-  - It points at **bearing 150°**, out over the golf-course valley toward Mt. Tam, 5° to the right of the runway and 84 m below it.
-  - It's armored: faceted dark-gray plates with **illuminated edges** (a cool white light strip that glows at night). A low armored rim runs around it, open at the tip.
-- **The launch spot.** A marked 2 m circle (a lit ring and a chevron pointing out) sits 3 m from the tip. **One launch button** stands on a short pillar beside it, lit, at hand height.
-- **Launching.** Standing on the spot, any character can press **E** (the prompt reads **E · Launch**): a human or any hero, with or without a jet pack or other gear. You're flung out along 150°. See [the launch](#the-launch).
+- **The walkway.** The elevator's middle stop opens the other way from the lobby's and the deck's, onto a level walkway 5 m wide with a glass railing that runs 9 m along the shaft's south-west face to the platform.
+- **The platform** is a cantilevered pad 16 m long and 10 m wide, sticking out of the shaft's south side, on an armored wedge.
+  - Its launch spot lies 28 m across (south-west) from the runway's line.
+  - The launch points at **bearing 152°**, out over the golf-course valley toward Mt. Tam, 7° to the right of the runway and 84 m below it.
+  - It's armored: dark-gray plates with **illuminated edges** (a cool white light strip that glows at night). A low armored rim (0.6 m) runs all the way round it but where the walkway joins, so nobody walks off the tip.
+- **The launch spot.** A marked 2 m circle (a lit ring and a chevron pointing along the launch) sits 3 m from the tip. **One launch button** stands on a short pillar beside it, lit, at hand height.
+- **Launching.** Standing on the spot (within 1.2 m of its middle), any character can press **E** (the prompt reads **E · Launch**): a human or any hero, with or without a jet pack or other gear. You're flung out along 152°, clear of the rim. See [the launch](#the-launch).
 
 ### Observation deck (454 m)
 
@@ -134,6 +135,7 @@ Following the lower half of the [crown rendering](../docs/hq-references/observat
 - **The side stairs.** The runway passes between the two pillars, so the only way from one side of it to the other is over it, through the crown. So the side stair is a pair: a glass stair tower against each pillar's back (north-west) face, 4.4 m across and 10 m long (runway frame across ±18…±22.4, along −21…−11), clear of the elevator's tube. Its top opens into the lounge's floor, walled round 3 m high, with a way in at its inner lane's pillar end. Inside, four flights of 3.5 m in two 2 m lanes, 6 m long (about 30°), turn at 2 m landings at each end, down 14 m to the aircraft level:
   - **South-west stair** → out of its foot's outer wall straight onto the F-16 apron.
   - **North-east stair** → out of its foot onto a 2 m walkway with a railing, onto the helipad.
+  - **Seeing the way.** The towers' glass has silver mullions every 2.5 m and a rail at each landing, so it reads as a wall. The doorway at each foot is open (no glass in it) in a bronze frame with a lit strip over it. The crown's underside and the lounge's floor are both cut open over each stairwell, lined with stone through the slab, so climbing you see the lounge's ceiling ahead rather than a solid lid.
 
   You reach either aircraft platform from the lounge without setting foot on the runway.
 
@@ -165,18 +167,17 @@ The level sits directly below the observation deck, as in the renderings: the ru
 
 ## The launch
 
-- **Hands-off flight.** The launch fires you out along **150°** at a fixed speed and angle (tunables, roughly 110 m/s at 30° up). You fly a streamlined arc: gravity with light drag, without free fall's horizontal braking. The default arc carries you **about one mile (1.6 km)** horizontally with no input.
-- **Why 150°.** A mile out, the only gentle, dry ground near the tower lies down the golf-course valley, at bearings 140–150°. The other headings a mile out end on steep slopes (30–100%) or in the drowned valleys' water. Along 150°, gentle ground at about 245 m starts 1.5 km out.
-- **Safe landing.** If you can't fly, a parachute opens by itself once you're coming down and within 150 m of the ground below. You can open it earlier with E, as when skydiving ([spec 05's free fall](05-flight.md)). Under the auto-opened canopy, the usual chute controls apply.
-- **Flying heroes take over.** At any moment after the launch:
+- **Hands-off flight.** The launch fires you out along **152°** at 115 m/s, 30° up. You fly a streamlined arc: gravity with light drag (0.0004 per m of speed), without free fall's horizontal braking. It tops out about 145 m over the platform.
+- **The parachute.** Anyone who can't fly or glide is launched wearing one (the message says so: **Parachute on · E to open it**), and can open it with **E** any time after the launch. If you don't, it **opens by itself** as the arc turns over and you're falling at 25 m/s, about 640 m out and 600 m above the ground; or sooner, if you come down within 150 m of the ground. (Opening it only 150 m up, at the arc's 80 m/s, didn't leave it time to fill: you hit the ground hard.)
+- **The landing meadow.** The canopy flies **itself**, hands-off, to a landing meadow **1.66 km (about a mile) out** along the valley: a gentle patch (slopes under 15%, 30 m round) at bearing 142°. It heads for it crabbing against the wind, circles down over it while still high, and lands into the wind. Steer (the stick or WASD) and it's yours from then on. In calm and moderate wind it lands within 30 m of the meadow's middle; in a storm stronger than the canopy's 10 m/s, the wind carries you short and you land wherever it takes you, still under a full canopy.
+- **Why this valley.** A mile out, the only gentle, dry ground near the tower lies down the golf-course valley. The other headings a mile out end on steep slopes (30–100%) or in the drowned valleys' water.
+- **Flying heroes take over.** At any moment in the arc:
   - **Steelsuit** presses **Space** to fly, as after a jump.
   - The **Brooding Benevolent Billionaire** presses **Space** to open his glide.
-  - A worn **jet pack** fires as usual.
+  - A worn **jet pack** fires on **Space** as usual.
 
-  Taking over ends the launch arc. Heroes who can't fly (Wolfclaw, Eyeblast, Webshot, Mr. Hangreen) get the auto-opening parachute like a human.
-- **Clear of the building.** The arc keeps at least 25 m from every part of the tower, the legs, the runway and its braces, the apron and the helipad.
-  - It starts 30 m across from the runway's line and 84 m below it, and veers 5° further away.
-  - By the time it climbs to the deck's height, about 150 m out, it's more than 25 m clear of the deck's edge.
+  Taking over ends the launch arc. If they don't, they get the self-opening parachute like a human. Heroes who can't fly (Wolfclaw, Eyeblast, Webshot, Mr. Hangreen) are launched wearing the parachute.
+- **Clear of the building.** The arc keeps at least 25 m from every part of the tower, the legs, the runway and its braces, the apron and the helipad. It starts 28 m across from the runway's line and 84 m below it, and veers 7° further away; the closest it comes is the runway ramp's edge, 24 m across and 24 m up (34 m away).
 - **Multiplayer.** Others see you fly the arc and your canopy, as with any skydiver.
 
 ## Collision and floors
@@ -186,13 +187,14 @@ The level sits directly below the observation deck, as in the renderings: the ru
 - **Solids.** The core, shaft, pillars, walls, columns, cases, parapets, curbs, the lounge's glass (round, open at its doors), the stair towers, legs (as chains of short boxes) and footings are solid for people, vehicles, animals, rag dolls and aircraft, each over its own height range.
 - **Ceilings.** The undersides of the garage ceiling, lobby ceiling, decks and crown stop the third-person camera, which pulls in under them instead of looking through. They also stop Steelsuit flying and a jet pack climbing up into them (`MillValley.ceiling`): a hero flying up into the runway's underside stops with his head under it. You're never shoved sideways out of a slab. A deck is solid through its 2.5 m slab, so a wheel or hull that dips into it stands on it.
 - **Asking from the sky.** The game asks `ground(x, z, 10 km)` for "the surface" when it places things (cars, people, trees, fast travel). From that high (4 km or more over the plaza), the floors up the tower don't count, so the forecourt under the apron is still the forecourt.
+- **The legs** are solid along their trusses (a chain of upright posts every 3 m, as deep as the truss), and each footing's plinth from below the ground to where its leg lands. Each plinth reaches down below the lowest ground under its 14 m square, so on a slope the hill rises into it rather than a corner floating.
 - **Aircraft.** Flying into the tower, a leg or a deck crashes you, as into a building. The town's air traffic keeps well clear: its loops pass more than 3 km from the tower.
 
 ## Fast travel
 
-- **Meadow Club** becomes **Hero Headquarters** in the Around Marin list ([spec 13](13-navigation.md#places)), and on the big map's label.
+- **Meadow Club** becomes **Vindicators Viewtower**, listed under **Police, Military & Heroes** ([spec 13](13-navigation.md#places)), and on the big map's label. Its working name, Hero Headquarters, stays in the code (`heroHQ…`).
 - You arrive on the forecourt facing the entry steps, with a car waiting beside you.
-- Anything that still names the old place (a saved start point, say) goes to the new one.
+- Anything that still names an old name (a saved start point or `?at=` naming the Meadow Club or Hero Headquarters) goes to the new one.
 
 ## Training and mission rooms
 
@@ -203,7 +205,7 @@ The level sits directly below the observation deck, as in the renderings: the ru
 
 ## Activities
 
-Nothing to do is added in phases 1–2, apart from exploring. When the launcher lands (phase 3), the Activities tab gets a row under its places section: **Hero Headquarters — ride the express elevator and launch from the platform** ([rule 7](46-activities-tab.md#keeping-it-current)).
+Nothing to do was added in phases 1–2, apart from exploring. With the launcher (phase 3), the Activities tab has a row under its places section, **Launch off Vindicators Viewtower**, whose button takes you to the forecourt ([rule 7](46-activities-tab.md#keeping-it-current)).
 
 ## Budgets
 
@@ -220,13 +222,16 @@ Nothing to do is added in phases 1–2, apart from exploring. When the launcher 
 | Garage (`hero-hq-site.test.ts`) | The forecourt, the garage floor and the paved road's end are level with each other (± 0.05 m). The garage has at least 20 marked bays, a drive aisle at least 8 m wide and a clear turnaround at least 18 m across; 3.4 m of clearance everywhere in it. |
 | Driving in and out (sim) | From the paved road's end, a hatchback, the SUV, the sport car and the Humvee each drive onto the forecourt, through the door, along the aisle, U-turn in the turnaround and drive back out onto the road. Nothing stops them short. A car driven at a wall or the stair is stopped, and none can climb the entry steps. |
 | Walking (sim) | From a car parked in a bay, the walker reaches the stair, climbs to the lobby (ending at P ± 0.05), and walks to within 2.5 m of the elevator doors. From the forecourt, the walker climbs the steps and walks in through the front doors. A straight line from the front doors' middle to the elevator doors at eye height meets nothing solid. |
-| Elevator (sim, `hero-hq-up-top.test.ts`) | Within 2.5 m of the lobby's doors, E offers the Observation Deck; the ride arrives within 12 s, standing in the vestibule at the lounge's floor height, and partway up you're in the tube with nothing to do on E. E on the deck → Grand Lobby comes back. Away from the doors it isn't offered. Phase 3: **Launch Platform** can be picked from the lobby (going up) and from the deck (going down), and arrives on the walkway at 355.6 m. The stop you're at can't be picked. A car can't be ridden in. |
+| Elevator (sim, `hero-hq-up-top.test.ts`) | Within 2.5 m of the lobby's doors, E offers the Observation Deck; the ride arrives within 12 s, standing in the vestibule at the lounge's floor height, and partway up you're in the tube with nothing to do on E. E on the deck → Grand Lobby comes back. Away from the doors it isn't offered. Phase 3: E opens the floor panel instead; **Launch Platform** can be picked from the lobby (going up) and from the deck (going down), and arrives on the walkway at 355.6 m. The stop you're at can't be picked. E again, or walking off, closes the panel. |
 | Deck and aircraft level (sim) | From the vestibule, the walker crosses the lounge, goes out onto the terrace and can't walk off it, and can't walk out through the glass between the doors. It takes the south-west stair down to the apron and reaches both F-16s, then goes back up and takes the north-east stair down to the helipad and reaches both Apaches. It never stands on the runway's surface. The vestibule floor and the lounge floor are level with each other (± 0.02 m). |
 | Runway (sim) | Both F-16 bays are at the runway's height (± 0.02 m) and joined to its start. Nothing is parked on the runway. An F-16 on the runway's start, at full throttle with afterburner and pulled up past the ramp's end, leaves the runway and is climbing above stall speed before dropping 120 m below the deck, without crashing or rolling off the runway's sides. Each Apache spools up and lifts straight off its pad, more than 20 m up within 15 m of it, without crashing. The F-16s and Apaches are in the game's fleet. Asked from the sky, the ground under the apron is the forecourt's, not the deck's. Both board with E as anywhere else. |
-| Launch (sim) | A hands-off **human** launched from the spot lands **1.45–1.75 km** horizontally from it, on dry ground with a slope under 25%, under a full canopy: vertical speed at most 6 m/s, not knocked out, health unchanged. A **Steelsuit** launch followed by Space a second later hovers. The **Billionaire**'s Space glides. The arc keeps at least 25 m from the tower, the legs, the decks and the braces. |
+| Launch (sim, `hero-hq-launch.test.ts`) | A hands-off **human** launched from the spot lands **1.45–1.75 km** horizontally from it, mostly along the launch's heading, on the meadow (within 30 m of its middle), on dry ground with a slope under 25%, under the canopy (the last 10 m take over 1.5 s): not knocked out, health unchanged. The parachute opens by itself at 25 ± 1 m/s of sink, more than 150 m up. Steering the canopy ends its self-flying. A launched **Wolfclaw** is offered **E · Open the parachute**, and E opens it. A **Steelsuit** launch followed by Space flies; the **Billionaire**'s Space glides. The arc keeps at least 25 m from the tower, the legs and the decks. A plane flown into a leg crashes; walking into a footing stops you. |
+| Riding together (sim, `hero-hq-launch.test.ts`) | Standing on the lobby's square 0.8 m off its middle, another rider's ride to the deck leaving 0.3 s ago takes you along, 0.5–1.1 m off the cabin's middle, and you step out 0.8 m off the deck's stand spot. Off the square, at another stop, or 3 s after it left, it doesn't. Your ride shows in your pose (`lf`), and a pose's ride that doesn't look like one is dropped. |
+| Footings (`hero-hq-site.test.ts`) | Every footing's bottom is at or below the ground across its 14 m square, and its top is 5 m over the leg's foot. |
+| Town traffic (`hero-hq-site.test.ts`) | Town cars keep off the paved Meadow Club Road, the one road dead-ending at the forecourt (they drove up only to turn round at the doors, and honked at anyone in their way), and off no other road near it. |
 | Collision (sim) | A car driving at the core, a column or a garage wall is stopped. The camera behind a car in the garage stays under the ceiling. Steelsuit flying up under the apron stops with his head under its slab. A plane flown into the shaft crashes. |
 | Budgets (`models.test.ts`) | The triangle and draw-call budgets above. |
-| In the browser (e2e, `53-hero-headquarters.spec.ts`) | Fast-travel to **Hero Headquarters**: you're on the forecourt facing the steps. Drive the waiting car into the garage, park in a bay, get out, climb the stair into the lobby, ride to the Observation Deck and back, ride to the Launch Platform, and launch: you land about a mile away, conscious, under the canopy. Fast-travel back, drive out of the garage onto Meadow Club Road. Screenshots, on Ultra, beside each rendering's angle: the tower from the road, the lobby from the doors, the garage, the lounge, and the crown with the aircraft level. |
+| In the browser (e2e, `53-hero-headquarters.spec.ts`) | Fast-travel to **Vindicators Viewtower**: you're on the forecourt facing the steps. Drive the waiting car into the garage, park in a bay, get out, climb the stair into the lobby, ride to the Observation Deck and back, ride to the Launch Platform, and launch: you land about a mile away, conscious, under the canopy. Fast-travel back, drive out of the garage onto Meadow Club Road. Screenshots, on Ultra, beside each rendering's angle: the tower from the road, the lobby from the doors, the garage, the lounge, and the crown with the aircraft level. |
 
 ## Decisions (2026-12-08)
 

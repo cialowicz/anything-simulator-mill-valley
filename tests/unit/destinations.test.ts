@@ -49,7 +49,7 @@ const added = [
   'Redwood High School',
   'Corte Madera Town Park',
   'College of Marin',
-  'Hero Headquarters',
+  'Vindicators Viewtower',
   'Duxbury Point Light',
 ];
 
@@ -92,9 +92,9 @@ describe('fast-travel destinations', () => {
     expect(layout.vehicles.some((v) => v.model === 'gyro' && dist(v, place('Corte Madera Town Park')) < 250)).toBe(true);
   });
 
-  it('puts Hero Headquarters on its forecourt, facing the entry steps, with a car beside you, in place of the Meadow Club', () => {
+  it('puts Vindicators Viewtower on its forecourt, facing the entry steps, with a car beside you, in place of the Meadow Club', () => {
     const hq = world.hq!;
-    const at = place('Hero Headquarters');
+    const at = place('Vindicators Viewtower');
     const local = { x: at.x - hq.x, z: at.z - hq.z };
     const r = heroHQRules;
     expect(local.x).toBeGreaterThan(r.forecourt.x[0]);
@@ -173,7 +173,6 @@ describe('fast-travel destinations', () => {
       'Stinson Beach',
       'Muir Beach',
       'Mt. Tam Peak',
-      'Hero Headquarters',
       'Duxbury Point Light',
       'Mesozoic Mountain Landing',
     ]);
