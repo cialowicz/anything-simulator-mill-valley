@@ -199,6 +199,10 @@ The speedboat idles on a 2.0 s loop of a Dodge Charger's big-cammed V8 loping at
 - **Loading**: the recordings load after **Play**. Until they arrive, or if any fail, the synthesized versions play.
 - The bat's whoosh, the click as a reload ends, the bicycle's freewheel and chain, and a crash's low thud stay synthesized.
 
+## Sound lab
+
+<a id="sound-lab"></a>In development, `/sound-lab.html` plays the storm's sounds together through the game's own sound system, for setting their levels by ear. You stand still facing ahead, out in the open or in a closed car, Humvee or open car (each one's [cabin](#cabin)). It has sliders for the volume, the canyon echo, the rain (falling in waves with the gusts, on a roof or all around) and the wind. One strike of thunder can be played at any distance from 40 m to 7 km, flash first and then the thunder after the sound's travel time. The page shows which recording a strike picks and how loud, muffled and echoing it is. It also runs the island storm's lightning at any stage of [how fierce](45-mesozoic-mountain.md#how-fierce) it gets, and plays the T. rex's footfalls (one, or at its walk or run) and calls at a chosen distance. It isn't part of the built game.
+
 ## Acceptance checks
 
 These checks are unit tests in `tests/unit/sound.test.ts`, `tests/unit/engine-dsp.test.ts`, `tests/unit/samples.test.ts`, `tests/unit/spatial.test.ts`, `tests/unit/crash.test.ts`, `tests/unit/voices.test.ts`, `tests/unit/animals.test.ts` and `tests/unit/traffic.test.ts`, except where marked.

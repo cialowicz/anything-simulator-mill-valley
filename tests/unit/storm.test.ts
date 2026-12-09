@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { boltBeside, Storm, stormRules, type Strike, type Thunder } from '../../src/gameplay/storm';
 import { Weather } from '../../src/gameplay/weather';
-import { thunderMix } from '../../src/audio/events';
+import { thunderMix, thunderRules } from '../../src/audio/events';
+import { stormSamples } from '../../src/audio/samples';
 
 const run = (storm: Storm, on: boolean, seconds: number, each?: (r: ReturnType<Storm['update']>) => void) => {
   for (let t = 0; t < seconds; t += 1 / 30) {
@@ -288,13 +289,20 @@ describe('thunder as heard (specs/45-mesozoic-mountain.md#thunder)', () => {
       expect(at[i].cutoff).toBeLessThan(at[i - 1].cutoff + 1e-9);
       expect(at[i].echo).toBeGreaterThanOrEqual(at[i - 1].echo);
     }
-    expect(at[0].level).toBe(1);
+    // Close by, 3 dB up on its recording's loudness: thunder is loud (2026-12-08, by ear in the sound lab).
+    expect(thunderRules.loud).toBeCloseTo(10 ** (3 / 20), 5);
+    expect(at[0].level).toBeCloseTo(thunderRules.loud, 5);
     // The farthest roll still carries: no more than about 10 dB under the clap.
-    expect(at[at.length - 1].level).toBeGreaterThan(0.3);
-    expect(at[at.length - 1].level).toBeLessThan(0.45);
+    expect(at[at.length - 1].level / at[0].level).toBeGreaterThan(0.3);
+    expect(at[at.length - 1].level / at[0].level).toBeLessThan(0.45);
     // A strike a kilometer off is under 4 dB down.
-    expect(thunderMix(1000).level).toBeGreaterThan(10 ** (-4 / 20));
+    expect(thunderMix(1000).level / at[0].level).toBeGreaterThan(10 ** (-4 / 20));
     expect(at[at.length - 1].cutoff).toBeLessThan(1000);
     expect(at[0].cutoff).toBeGreaterThan(8000);
+    // The roll's recording plays 3 dB up on the strike's, so a distant roll carries over the rain;
+    // all three 3 dB up on where loudness leveling first put them (2026-12-08, by ear in the sound lab).
+    expect(stormSamples.thunderFar.loudness - stormSamples.thunderMid.loudness).toBeCloseTo(3, 1);
+    expect(stormSamples.thunderNear.loudness).toBeCloseTo(-6, 1);
+    expect(stormSamples.thunderMid.loudness).toBeCloseTo(-7.3, 1);
   });
 });

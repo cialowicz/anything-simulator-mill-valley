@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callRepeat, dinoAmbient, voiceOf } from '../../src/gameplay/dino-voice';
-import { dinoVoice, fallbackVoice, stompMix } from '../../src/audio/events';
+import { dinoVoice, fallbackVoice, rexLoud, stompMix } from '../../src/audio/events';
 import { samples, winterSamples } from '../../src/audio/samples';
 import type { DinoCall } from '../../src/gameplay/dinosaurs';
 import type { DinoSpecies } from '../../src/world/models/dinosaurs';
@@ -48,7 +48,7 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
         for (const layer of v!) {
           expect(known, `${who} ${what}`).toContain(layer.sample);
           expect(layer.level, `${who} ${what}`).toBeGreaterThan(0);
-          expect(layer.level, `${who} ${what}`).toBeLessThanOrEqual(1);
+          expect(layer.level, `${who} ${what}`).toBeLessThanOrEqual(who === 'rex' ? rexLoud : 1);
           expect(layer.pitch, `${who} ${what}`).toBeGreaterThan(0.45);
           expect(layer.pitch, `${who} ${what}`).toBeLessThan(2);
           expect(layer.range, `${who} ${what}`).toBeGreaterThanOrEqual(80);
@@ -58,6 +58,16 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     // A T. rex's roar carries; its cry, heard from far off, farther still.
     expect(dinoVoice('roar', 'rex')![0].range).toBe(500);
     expect(Math.min(...dinoVoice('cry', 'rex')!.map((v) => v.range))).toBe(700);
+  });
+
+  it('are 3 dB louder from a T. rex, its footfalls too, and no louder from a raptor', () => {
+    expect(rexLoud).toBeCloseTo(10 ** (3 / 20), 5);
+    expect(dinoVoice('roar', 'rex')![0].level).toBeCloseTo(rexLoud, 5);
+    expect(dinoVoice('snarl', 'rex')![0].level).toBeCloseTo(0.9 * rexLoud, 5);
+    expect(dinoVoice('snarl', 'raptor')![0].level).toBe(0.75);
+    expect(dinoVoice('screech', 'raptor')![0].level).toBe(0.7);
+    // The stomp is the T. rex's alone: its recording itself plays 3 dB up.
+    expect(samples.dinoStep.loudness).toBeCloseTo(-5.5, 1);
   });
 
   it('cry out as a screech and a growl together, deep', () => {
