@@ -2830,3 +2830,34 @@ body.touch-play #scoreboard {
     margin-top: 0.8rem;
   }
 }
+
+/* The menu on a phone held upright (specs/41-menus.md#next-to-play): the screen's width less a
+   margin each side, over a darker backdrop, and each choice's name above it. Beside the names,
+   Season and Graphics need more room than the screen has, and the scroll box cut them off. */
+@media (max-width: 520px) and (orientation: portrait) {
+  #menu {
+    background: linear-gradient(180deg, rgba(19, 33, 30, 0.92), rgba(19, 33, 30, 0.7));
+  }
+  .menu-content {
+    width: calc(100vw - 2 * clamp(24px, 6vw, 110px) + 20px);
+  }
+  .launch-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+  .launch-option > :first-child:not(:only-child) {
+    margin-top: 0.35rem;
+  }
+  .launch-note {
+    grid-column: 1;
+  }
+  /* Every choice in full, sharing the row: none runs past the end. */
+  .season-toggle {
+    justify-self: stretch;
+  }
+  .season-toggle label {
+    flex: 1 1 auto;
+    text-align: center;
+    padding-inline: 0.4rem;
+  }
+}
