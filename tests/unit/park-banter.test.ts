@@ -13,7 +13,7 @@ const context = (over: Partial<ParkContext> = {}): ParkContext => ({
   power: true,
   sight: 0,
   riding: false,
-  near: { post: false, gate: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false, deer: false },
+  near: { post: false, gate: false, landing: false, heli: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false, deer: false },
   pair: 'stranded',
   fuel: false,
   fill: false,
@@ -159,6 +159,39 @@ describe('the narrator', () => {
     expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 3, riding: true }), 8))).toMatch(/back|landing/i);
     // It stops at the gate.
     expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 5, riding: true }), 20))).toMatch(/gate/i);
+  });
+
+  // The kill at Parasaur Hollow, the talk at the landing, then the T. rex at the gate (specs/45-mesozoic-mountain.md#the-chase).
+  it('shouts as the T. rex takes a parasaurolophus, talks it over at the landing, then sees it at the gate', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const, stage: 'escape', sight: 3 };
+    n.step(dt, context({ ...all, chase: 3, riding: true }));
+    listen(n, context({ ...all, chase: 3, riding: true }), 8);
+    expect(text(listen(n, context({ ...all, chase: 6, riding: true }), 8))).toMatch(/parasaur/i);
+    // Driving on, nothing more about it; at the landing they talk it over.
+    listen(n, context({ ...all, chase: 6, riding: true }), 20);
+    const talk = text(listen(n, context({ ...all, chase: 6, near: near({ landing: true }) }), 16));
+    expect(talk).toMatch(/meal|eating/i);
+    expect(talk).not.toMatch(/gate/i);
+    // It comes to the gate, and won't come into the lights.
+    const gate = text(listen(n, context({ ...all, chase: 5, near: near({ landing: true }) }), 12));
+    expect(gate).toMatch(/gate/i);
+    expect(gate).toMatch(/lights/i);
+  });
+
+  it('says flying in the storm is madness, at a helicopter, and not before the storm', () => {
+    const n = new Narrator();
+    const all = { present: everyone, pair: 'following' as const };
+    n.step(dt, context({ ...all, stage: 'tour' }));
+    listen(n, context({ ...all, stage: 'tour' }), 60);
+    expect(text(listen(n, context({ ...all, stage: 'tour', near: near({ heli: true }) }), 10))).not.toMatch(/fly/i);
+    listen(n, context({ ...all, stage: 'generator' }), 60);
+    const said = text(listen(n, context({ ...all, stage: 'generator', near: near({ heli: true }) }), 20));
+    expect(said).toMatch(/fly/i);
+    expect(said).toMatch(/storm|wind|lightning|see/i);
+    // Once, then again only a while later.
+    expect(text(listen(n, context({ ...all, stage: 'generator', near: near({ heli: true }) }), 50))).not.toMatch(/fly/i);
+    expect(text(listen(n, context({ ...all, stage: 'generator', near: near({ heli: true }) }), 80))).toMatch(/fly/i);
   });
 
   it('says each sighting once, and nothing of a sighting it joined after', () => {

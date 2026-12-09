@@ -3,7 +3,8 @@
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
-import { inParkClearing, mesozoicMountain, type MesozoicPark } from './mesozoic';
+import { inParkClearing, mesozoicMountain, onIsland, type MesozoicPark } from './mesozoic';
+import { clearOfRoads, type RoadStretch } from './road-clearance';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Snow, type Surface } from '../physics/world';
@@ -656,8 +657,7 @@ export class MillValley implements PhysicsWorld {
         grid.add({ edge, i }, Math.min(a.x, b.x) - r, Math.min(a.z, b.z) - r, Math.max(a.x, b.x) + r, Math.max(a.z, b.z) + r);
       }
     }
-    this.buildings = json.buildings.map((b) => {
-      const ring = decode(b.p);
+    const footprint = (b: MapJson['buildings'][number], ring: Point[]) => {
       let base = Infinity,
         high = -Infinity;
       for (const p of ring) {
@@ -683,6 +683,26 @@ export class MillValley implements PhysicsWorld {
       };
       this.blocks.add(building, building.minX, building.minZ, building.maxX, building.maxZ);
       return building;
+    };
+    // On Mesozoic Mountain, buildings give way to the roads you can drive (specs/45-mesozoic-mountain.md#the-island).
+    const drivable = (e: Edge) => (e.kind <= Kind.Track || e.kind === Kind.Link) && !e.deck;
+    this.buildings = json.buildings.flatMap((b) => {
+      const ring = decode(b.p);
+      let minX = Infinity,
+        maxX = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity;
+      for (const p of ring) (minX = Math.min(minX, p.x)), (maxX = Math.max(maxX, p.x)), (minZ = Math.min(minZ, p.z)), (maxZ = Math.max(maxZ, p.z));
+      if (!onIsland((minX + maxX) / 2, (minZ + maxZ) / 2)) return [footprint(b, ring)];
+      const roads: RoadStretch[] = [];
+      const seen = new Set<string>();
+      for (const { edge, i } of this.roads.near(minX - 12, minZ - 12, maxX + 12, maxZ + 12)) {
+        const key = `${edge.index}:${i}`;
+        if (seen.has(key) || !drivable(edge)) continue;
+        seen.add(key);
+        roads.push({ a: edge.points[i - 1], b: edge.points[i], half: edge.width / 2 });
+      }
+      return clearOfRoads(ring, roads).map((piece) => footprint(b, piece));
     });
     this.pools = json.pools.map(decode);
     this.poolLevels = this.pools.map((ring, i) =>

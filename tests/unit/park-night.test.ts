@@ -150,10 +150,11 @@ describe('the storm’s mist', () => {
     // From the moment the tour sets off, the same distance on every setting.
     for (const s of [...stormRules.gather, 0.6, 0.85, 1]) expect(stormMist(s, 0, low)).toEqual(stormMist(s, 0, ultra));
     expect(stormMist(stormRules.gather[0], 0, low).end).toBeGreaterThan(low.end);
-    // A T. rex glimpse shows in it, not lost, from the storm breaking to its height.
+    // A T. rex glimpse shows in it, not lost (at least 30% of it through the mist at its farthest),
+    // from the storm breaking to its height.
     for (const s of [0.85, 1]) {
       const fog = stormMist(s, 0, ultra);
-      expect(fog.end).toBeGreaterThan(glimpseRules.far * 1.4);
+      expect((fog.end - glimpseRules.far) / (fog.end - fog.start)).toBeGreaterThanOrEqual(0.3);
     }
   });
 

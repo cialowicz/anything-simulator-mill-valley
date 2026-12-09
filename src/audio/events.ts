@@ -126,6 +126,12 @@ export function dinoVoice(what: DinoCall['what'], species: DinoSpecies): Voice[]
       return species === 'trike' ? one('snort', 0.9, 0.5, 150) : null;
     case 'snarl':
       return species === 'rex' ? one('dinoSnarl', 0.9, 0.68, 250) : one('dinoSnarl', 0.75, 1, 150);
+    case 'bite':
+      // The T. rex's jaws closing on its kill (specs/45-mesozoic-mountain.md#the-chase): a deep snarl with a growl under it.
+      return [
+        { sample: 'dinoSnarl', level: 1, pitch: 0.6, range: 400 },
+        { sample: 'dinoGrowl', level: 0.7, pitch: 0.8, range: 400 },
+      ];
     case 'screech':
       return one('dinoScreech', 0.7, 1.1, 200);
     case 'shriek':

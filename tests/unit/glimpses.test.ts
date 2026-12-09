@@ -1,7 +1,7 @@
 // The T. rex glimpsed in the storm's lightning (specs/45-mesozoic-mountain.md#glimpses): rare,
 // far off to one side, there for one flash.
 import { describe, expect, it } from 'vitest';
-import { Glimpses, clearView, glimpseRules } from '../../src/gameplay/glimpses';
+import { Glimpses, amongTrees, clearView, glimpseRules } from '../../src/gameplay/glimpses';
 
 const r = glimpseRules;
 let seed = 1;
@@ -33,6 +33,28 @@ describe('glimpses', () => {
     expect(storm(g, 1200)).toHaveLength(r.most);
   });
 
+  it('stand out in the mist a little to one side of ahead, never dead ahead and never close', () => {
+    expect(r.near).toBeGreaterThanOrEqual(38);
+    expect(r.far).toBeLessThanOrEqual(50);
+    expect(r.side[0]).toBeGreaterThan(0.1);
+    expect(r.side[1]).toBeLessThanOrEqual(0.4);
+    expect(r.hide).toBeGreaterThanOrEqual(35);
+  });
+
+  // Never out in the open (specs/45-mesozoic-mountain.md#glimpses).
+  it('stand among trees: at least two within 12 m', () => {
+    const trees = [
+      { x: 0, z: 0 },
+      { x: 8, z: 0 },
+      { x: 30, z: 0 },
+    ];
+    const near = (x: number, z: number, radius: number) => trees.filter((t) => Math.hypot(t.x - x, t.z - z) < radius).length;
+    expect(amongTrees(4, 0, near)).toBe(true);
+    expect(amongTrees(-5, 0, near)).toBe(false);
+    expect(amongTrees(30, 2, near)).toBe(false);
+    expect(amongTrees(100, 100, near)).toBe(false);
+  });
+
   it('stand far off and to one side, never dead ahead', () => {
     for (let k = 0; k < 40; k++) {
       const spot = new Glimpses().strike(0, eye, facing, random, anywhere)!;
@@ -52,14 +74,14 @@ describe('glimpses', () => {
     expect(storm(g, 600, 5, () => false)).toEqual([]);
   });
 
-  it('look about a flash for somewhere they may stand, up to a dozen spots, then give up', () => {
-    expect(r.tries).toBe(12);
+  it('look about a flash for somewhere they may stand, up to two dozen spots, then give up', () => {
+    expect(r.tries).toBe(24);
     // Room only to the east: a glimpse there in every flash it's due.
     const east = (x: number) => x > eye.x;
     const seen = storm(new Glimpses(), 1200, 5, east);
     expect(seen).toHaveLength(r.most);
     for (const s of seen) expect(s.x).toBeGreaterThan(eye.x);
-    // It asks about no more than a dozen.
+    // It asks about no more than two dozen.
     let asked = 0;
     new Glimpses().strike(0, eye, facing, random, () => (asked++, false));
     expect(asked).toBe(r.tries);

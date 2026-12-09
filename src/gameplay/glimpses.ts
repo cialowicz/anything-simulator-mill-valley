@@ -8,13 +8,18 @@ export const glimpseRules = {
   most: 3,
   gap: 45,
   /** Spots tried in each flash for somewhere it may stand, in sight. */
-  tries: 12,
-  /** How far off, m, out in the storm's mist but not lost in it, and how far to one side of the view, radians. */
-  near: 30,
-  far: 48,
-  side: [0.3, 0.6] as [number, number],
+  tries: 24,
+  /**
+   * How far off, m, out in the storm's mist but not lost in it, and how far to one side of where
+   * you look, radians: ahead, but never dead ahead.
+   */
+  near: 38,
+  far: 50,
+  side: [0.15, 0.4] as [number, number],
+  /** Never out in the open: at least `count` trees within `radius` m of it. */
+  trees: { count: 2, radius: 12 },
   /** Not drawn within this of you; not stood within these of a road, or of the real T. rex, m. */
-  hide: 25,
+  hide: 35,
   road: 15,
   rex: 200,
   /**
@@ -22,7 +27,7 @@ export const glimpseRules = {
    * in the way), and so many tries to find somewhere it may stand; with nowhere in sight, looked
    * for again `every` s as you move on, for up to `wait` s.
    */
-  sight: { near: 26, far: 42, side: [0.1, 0.33] as [number, number], road: 6, tries: 40, every: 0.25, wait: 10 },
+  sight: { near: 26, far: 42, side: [0.1, 0.33] as [number, number], road: 6, hide: 20, tries: 40, every: 0.25, wait: 10 },
   /**
    * A sighting's line of sight, m: from your eyes (above the ground) to its head, looked along
    * every `step`, leaving out what's within `near` of you or of it; a trunk or wall within `wide`
@@ -51,11 +56,18 @@ export function clearView(eye: Point, spot: Point, ground: (x: number, z: number
   return true;
 }
 
+/** Whether (x, z) stands among trees (`count(x, z, r)` says how many stand within r m), not out in the open. */
+export function amongTrees(x: number, z: number, count: (x: number, z: number, radius: number) => number) {
+  const t = glimpseRules.trees;
+  return count(x, z, t.radius) >= t.count;
+}
+
 export class Glimpses {
   private count = 0;
   private last = -Infinity;
-  /** Where the one in this flash stands. */
+  /** Where the one in this flash stands, and how near it may be drawn. */
   private at: Point | null = null;
+  private hide: number = glimpseRules.hide;
 
   /** The story's sighting waiting for somewhere in sight: which, since when, and when to look next. */
   private wanted: { n: number; since: number; next: number; tries: number } | null = null;
@@ -118,6 +130,7 @@ export class Glimpses {
     this.count++;
     this.last = time;
     this.at = spot;
+    this.hide = r.hide;
     return spot;
   }
 
@@ -132,6 +145,7 @@ export class Glimpses {
       if (!clear(spot.x, spot.z)) continue;
       this.last = time;
       this.at = spot;
+      this.hide = r.hide;
       return spot;
     }
     return null;
@@ -140,7 +154,7 @@ export class Glimpses {
   /** Whether to draw it now, with the flash this bright; when the flash is over, it's gone. */
   visible(eye: Point, flash: number) {
     if (flash <= 0) this.at = null;
-    return this.at !== null && flash > 0.2 && Math.hypot(this.at.x - eye.x, this.at.z - eye.z) >= glimpseRules.hide;
+    return this.at !== null && flash > 0.2 && Math.hypot(this.at.x - eye.x, this.at.z - eye.z) >= this.hide;
   }
 }
 

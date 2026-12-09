@@ -537,6 +537,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
             send: (cast) => void (parkOut.cast = cast),
           },
           storage,
+          (x, z, r) => {
+            let n = 0;
+            for (const t of forest.within(x - r, z - r, x + r, z + r)) if (Math.hypot(t.x - x, t.z - z) < r) n++;
+            return n;
+          },
         )
       : null;
   if (park) {

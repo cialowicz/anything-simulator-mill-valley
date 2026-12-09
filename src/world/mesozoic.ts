@@ -46,6 +46,11 @@ export const storySpots = {
    * Perimeter Road's branch, 30 m down it, the way the directions first point.
    */
   fork: { x: 10993.7, z: 4740.5, rex: { x: 11011.3, z: 4764.6 } },
+  /**
+   * Where the road down to the landing passes Parasaur Hollow, about 180 m before the gate: on the
+   * escape, the T. rex leaves your car for a parasaurolophus here (specs/45-mesozoic-mountain.md#the-chase).
+   */
+  kill: { x: 9975, z: 4587 },
   /** The raptors' kill beside the walk from the generator to the fuel can (specs/45-mesozoic-mountain.md#at-the-generator). */
   deer: [
     { kind: 'doe', x: 11221.3, z: 4966.1, yaw: 0.7 },

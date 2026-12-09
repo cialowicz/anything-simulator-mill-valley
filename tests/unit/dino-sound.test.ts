@@ -5,7 +5,7 @@ import { samples, winterSamples } from '../../src/audio/samples';
 import type { DinoCall } from '../../src/gameplay/dinosaurs';
 import type { DinoSpecies } from '../../src/world/models/dinosaurs';
 
-const calls: DinoCall['what'][] = ['honk', 'bellow', 'grunt', 'stamp', 'swish', 'roar', 'growl', 'screech', 'shriek', 'chirp', 'snarl', 'cry', 'step'];
+const calls: DinoCall['what'][] = ['honk', 'bellow', 'grunt', 'stamp', 'swish', 'roar', 'growl', 'screech', 'shriek', 'chirp', 'snarl', 'cry', 'step', 'bite'];
 const species: DinoSpecies[] = ['brachio', 'parasaur', 'trike', 'stego', 'rex', 'raptor', 'ptero', 'compy', 'mosa'];
 const plantEaters: DinoSpecies[] = ['brachio', 'parasaur', 'trike', 'stego'];
 /** Recordings a dinosaur may borrow: summer's own, and outside winter the reindeer's, loaded with the island's. */
@@ -64,6 +64,13 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     const cry = dinoVoice('cry', 'rex')!;
     expect(cry.map((v) => v.sample).sort()).toEqual(['dinoGrowl', 'dinoScreech']);
     for (const v of cry) expect(v.pitch).toBeLessThan(1);
+  });
+
+  it('bite into a kill with a deep snarl and a growl, heard well off', () => {
+    const bite = dinoVoice('bite', 'rex')!;
+    expect(bite.map((v) => v.sample).sort()).toEqual(['dinoGrowl', 'dinoSnarl']);
+    for (const v of bite) expect(v.pitch).toBeLessThan(1);
+    expect(Math.min(...bite.map((v) => v.range))).toBeGreaterThanOrEqual(300);
   });
 
   it('snarl deeper from a T. rex than from a raptor', () => {
