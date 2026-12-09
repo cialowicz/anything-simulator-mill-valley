@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, openSettings } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, openSettings, skipDrawing } from './controls';
 import { loops, samples, winterLoops, winterSamples, winterSongs } from '../../src/audio/samples';
 import { readFileSync } from 'node:fs';
 
@@ -45,6 +45,7 @@ async function board(page: Page, id: string) {
 test('sound starts with Play, recordings and the modeled engine load, downtown echoes like a street, the pistol plays a recorded shot, the Maluch revs, and H sounds the horn', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).context).toBe('running');
   await expect.poll(async () => (await sound(page)).engine).toBe('modeled');
   // Every recorded sound and engine loop loads.
@@ -88,6 +89,7 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
 test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna starts up and plays its recorded engine', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).loops).toBe(Object.keys(loops).length);
   await board(page, 'bmx');
   await driveFor(page, ['w'], 2500);
@@ -230,6 +232,7 @@ test('every recording decodes as the game plays it: in step with its master, as 
 test('on foot, birds sing and the town hums downtown by day, muffled in a closed car and gone 300 m up, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&weather=clear');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
   await advanceTime(page, 3000);
   const downtown = (await sound(page)).ambience;
@@ -300,6 +303,7 @@ test('on foot, birds sing and the town hums downtown by day, muffled in a closed
 test('dropping into the bay splashes, and diving under brings the murmur of the deep', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
   // 6 m over Richardson Bay, 12 m deep.
   await page.evaluate(() => {
@@ -320,6 +324,7 @@ test('dropping into the bay splashes, and diving under brings the murmur of the 
 test('a car on fire roars and crackles beside you, and falls quiet once you walk away', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&weather=clear');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).fire.loaded, { timeout: 30_000 }).toBe(true);
   await page.evaluate(() => {
     const { game, traffic } = (window as unknown as { simulator: Sim & { traffic: import('../../src/gameplay/traffic').Traffic } }).simulator;
@@ -365,6 +370,7 @@ test('an airplane crashing 30 m away crunches where it lies', async ({ page, bro
 test('dropped from 15 m onto the road, you land with a thud and grunt', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await skipDrawing(page);
   await expect.poll(async () => (await sound(page)).samples, { timeout: 30_000 }).toBeGreaterThan(20);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

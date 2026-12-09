@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying, openSettings, jumpTo } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings, jumpTo, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -11,6 +11,7 @@ type Sim = {
 test('monsters roam the Old Railroad Grade at night, and a rifle shot makes one disappear', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   // Fast travel appears once the game has run a frame.
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');

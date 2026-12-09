@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying, state } from './controls';
+import { advanceTime, driveFor, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -12,6 +12,7 @@ type Sim = {
 test('hop on the BMX beside the start and ride it, drawn in the saddle', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const door = game.entryPoint('bmx', -1);
@@ -41,6 +42,7 @@ test('hop on the BMX beside the start and ride it, drawn in the saddle', async (
 test('get off a dirt bike lying upside down, and R sets it back up beside a car parked in its spot', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   // Park the Maluch in the dirt bike's spot, then get on the bike.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
@@ -121,6 +123,7 @@ test('get off a dirt bike lying upside down, and R sets it back up beside a car 
 test('lean a sport bike through a hard turn and straighten up without wobbling or skidding', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   // On the sport bike.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

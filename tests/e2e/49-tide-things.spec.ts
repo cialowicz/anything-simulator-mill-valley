@@ -6,7 +6,7 @@
 // Tide Mother, her barnacles are shot off Sausalito, she swims for it, and her last stand off the
 // Mill Valley shore ends the act at Lytton Square.
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -38,6 +38,7 @@ test('Sea Smell to Glow Watch: Patel, Frank and the night, then a glow spotted w
   // The night's 11 s of frames crawl when the machine is busy.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   // Sea Smell, in front of Dr. Patel.
   await page.evaluate(() => {
@@ -136,6 +137,7 @@ test("Dee's Boat to Run the Bay: the Sea Pickle, night, Kai aboard, then the raf
   // The night's 11 s of frames crawl when the machine is busy.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'boat';
@@ -205,6 +207,7 @@ test("Dee's Boat to Run the Bay: the Sea Pickle, night, Kai aboard, then the raf
 test('The Dive: Dee on the dock, aboard the Sea Pickle to Fort Baker, then diving with C to a pod pops it, and three move on', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'dive';
@@ -271,6 +274,7 @@ test("The Tide Mother to Homecoming: Patel's briefing and the night, her barnacl
   // The night's 11 s of frames crawl when the machine is busy.
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'mother';

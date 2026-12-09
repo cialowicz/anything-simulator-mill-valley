@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics, skipDrawing } from './controls';
+import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -103,6 +103,7 @@ test.describe('on a touch screen', () => {
 test('on Low, the air base runway shows around you from its far end, not only near its other end', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley; scenery: unknown };
   // Stand on the north-west end of the 2.4 km runway (the other end is far past the Low radius).
   await page.evaluate(() => {
@@ -126,5 +127,6 @@ test('on Low, the air base runway shows around you from its far end, not only ne
   expect(runway.chunks).toBeGreaterThanOrEqual(8);
   expect(runway.near).toBeGreaterThanOrEqual(2);
   expect(runway.built).toBe(runway.near);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('runway.png') });
 });

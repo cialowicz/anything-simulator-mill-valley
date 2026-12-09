@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -13,6 +13,7 @@ type Sim = {
 test('knock a streetlight flat with the Maluch, then rustle through a bush', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   // Into your car, 20 m from the streetlight nearest the start, heading for it at 15 m/s.
   const id = await page.evaluate(() => {

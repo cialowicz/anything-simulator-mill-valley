@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, driveFor, startPlaying } from './controls';
+import { advanceTime, driveFor, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -13,6 +13,7 @@ type Sim = {
 test('hit an officer in front of another: wanted, a cruiser with its siren on, busted, the cell, and out again', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // The jail cell stands by the station.
   const cell = await page.evaluate(() => {
@@ -174,6 +175,7 @@ test('on a story mission, honking at a one-star chase gets you off: official may
 test('trouble nobody from the police sees: someone calls them, and two quiet cruisers come to look', async ({ page, browserName }) => {
   test.setTimeout(90_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Two townspeople hit, 2 s apart, with nobody from the police about.
   const hit = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.offense('person'));

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying, openSettings, skipDrawing } from './controls';
+import { advanceTime, captureMouse, startPlaying, openSettings, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -18,6 +18,7 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
     if (/failed to (compile|link)/i.test(m.text())) shaderErrors.push(m.text());
   });
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await openSettings(page);
@@ -53,12 +54,14 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   await advanceTime(page, 12000);
   await expect(page.locator('body')).not.toHaveClass(/underwater/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.walker.swimming)).toBe(true);
+  await drawNow(page);
   expect(shaderErrors).toEqual([]);
 });
 
 test('swimming beside a marina dock, Space climbs you out onto it', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Schoonmaker Point Marina' }).click();
@@ -103,6 +106,7 @@ test('swimming beside a marina dock, Space climbs you out onto it', async ({ pag
 test('the Pacific swell lifts a swimmer in the surf at Stinson Beach, more than the bay does', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await skipDrawing(page);
   // Swim 2.5–3 m deep off a beach and watch how far the water lifts and drops you over 8 s.
   const bob = async (where: 'pacific' | 'bay') => {
     await page.evaluate((w) => {

@@ -11,6 +11,7 @@ type Sim = {
 test('talk to Mayor Rosa, open the journal, and find a place and an acorn', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).toHaveText(/Talk to Mayor Rosa/);
   // Walk up beside the mayor.
@@ -107,6 +108,7 @@ test('with ?discover=off nothing is discovered, so standing at City Hall the pro
 test('fight up the grade with Ranger Kai: the barricade holds until the zombies are beaten', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   // On The Nest, in your car, beside Kai at the foot of the grade.
   await page.evaluate(() => {
@@ -183,6 +185,7 @@ test('fight up the grade with Ranger Kai: the barricade holds until the zombies 
 test('the nest fight: pop its pods, then it opens and lobs goo at you', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;
@@ -227,6 +230,7 @@ test('the nest fight: pop its pods, then it opens and lobs goo at you', async ({
 test('on the road to Kai: the Pack waits in the trees, then charges', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;
@@ -264,6 +268,7 @@ test('on the road to Kai: the Pack waits in the trees, then charges', async ({ p
 test('the ending: all six have a line, and the Golden Pickle stands in the square', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.evaluate(() => {
     const { game, story } = (window as unknown as { simulator: Sim }).simulator;

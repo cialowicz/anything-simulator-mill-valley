@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, standBeforeCar, standBehind, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, standBeforeCar, standBehind, startPlaying, state, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -12,6 +12,7 @@ type Sim = {
 test('fire the pistol at a car, then knock someone over with the bat', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await page.keyboard.press('2');
   await advanceTime(page, 160);
   await expect(page.locator('#ammo')).toHaveText('Pistol · 12 / 12');
@@ -48,6 +49,7 @@ test('fire the pistol at a car, then knock someone over with the bat', async ({ 
 test('fire the RPG: a rocket flies, it reloads, and it bursts', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await page.keyboard.press('5');
   await advanceTime(page, 160);
   await expect(page.locator('#ammo')).toHaveText('RPG · 1 / 1');
@@ -56,6 +58,7 @@ test('fire the RPG: a rocket flies, it reloads, and it bursts', async ({ page, b
     (window as unknown as { simulator: Sim }).simulator.game.lookPitch = -0.08;
   });
   await advanceTime(page, 300);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('rpg-held.png') });
   await page.mouse.down();
   await advanceTime(page, 50);
@@ -72,6 +75,7 @@ test('fire the RPG: a rocket flies, it reloads, and it bursts', async ({ page, b
 test('punch someone with no weapon, and look through the binoculars', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await expect(page.locator('#keys')).toContainText('Click punch');
   // Fists: someone right in front of you goes down.
   const personId = await standBehind(page, 0.9);
@@ -114,6 +118,7 @@ test('punch someone with no weapon, and look through the binoculars', async ({ p
 test('draw the pistol on the BMX and fire it while pedaling', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     const door = game.entryPoint('bmx', -1);
@@ -155,6 +160,7 @@ test('draw the pistol on the BMX and fire it while pedaling', async ({ page, bro
   expect(held).not.toBeNull();
   expect(held!.grip).toBeLessThan(0.08);
   expect(held!.along).toBeGreaterThan(0.95);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('bmx-pistol.png') });
   await page.keyboard.press('0');
   await advanceTime(page, 160);

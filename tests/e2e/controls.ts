@@ -23,6 +23,14 @@ export async function skipDrawing(page: Page) {
   await setDrawing(page, false);
 }
 
+/**
+ * Draws the game as it is now, once, without stepping it: before a screenshot of a test that
+ * skips drawing, or to compile the shaders of what's in view.
+ */
+export async function drawNow(page: Page) {
+  await page.evaluate(() => (window as unknown as { simulator: { app: { render(): void } } }).simulator.app.render());
+}
+
 /** Draws again as the game steps, after `skipDrawing`. */
 export async function keepDrawing(page: Page) {
   undrawn.delete(page);

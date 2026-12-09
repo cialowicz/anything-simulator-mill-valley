@@ -6,6 +6,7 @@ test.use({ deviceScaleFactor: 0.5 });
 test('cars, people and airplanes are out and about downtown', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 5000);
   const counts = await page.evaluate(() => {
     const { game, traffic } = (window as unknown as {
@@ -32,6 +33,7 @@ test('cars, people and airplanes are out and about downtown', async ({ page, bro
 test('as busy as its roads: the whole town downtown, and only a few cars and people out by Duxbury Point Light', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 2000);
   const counts = () =>
     page.evaluate(() => {
@@ -53,6 +55,7 @@ test('as busy as its roads: the whole town downtown, and only a few cars and peo
 test('out on the open Pacific, far from every road, the town keeps up without slowing the game', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 1000);
   type Sim = {
     game: import('../../src/gameplay/simulation').Simulation;
@@ -122,6 +125,7 @@ test('downtown traffic keeps to one-way streets and to its lanes', async ({ page
 test('a car in traffic pulls over to the right for a police cruiser coming up behind with its lights and siren on', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 300);
   type Sim = { traffic: import('../../src/gameplay/traffic').Traffic; game: import('../../src/gameplay/simulation').Simulation };
   // Into a cruiser at the station.
@@ -158,6 +162,7 @@ test('a car in traffic pulls over to the right for a police cruiser coming up be
 test('city buses and a school bus run in traffic, with bus stops by the big roads', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 2000);
   type Sim = { traffic: import('../../src/gameplay/traffic').Traffic; app: import('playcanvas').AppBase };
   const seen = await page.evaluate(() => {
@@ -178,6 +183,7 @@ test('city buses and a school bus run in traffic, with bus stops by the big road
 test('now and then a parked car pulls out into traffic, leaving its spot empty', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 1000);
   type Sim = {
     game: import('../../src/gameplay/simulation').Simulation;
@@ -229,6 +235,7 @@ test('now and then a parked car pulls out into traffic, leaving its spot empty',
 test('downtown, townspeople are headed places: shops, cafés and parks nearby', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 3000);
   type Sim = { traffic: import('../../src/gameplay/traffic').Traffic };
   const seen = await page.evaluate(() => {

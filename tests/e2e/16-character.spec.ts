@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying, waitForPlay } from './controls';
+import { advanceTime, captureMouse, startPlaying, waitForPlay, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -13,6 +13,7 @@ const hero = (page: Page) => page.evaluate(() => (window as unknown as { simulat
 test('make a character in the creator, keep it after a reload, and get a haircut in town', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Character' }).click();
@@ -62,6 +63,7 @@ test('make a character in the creator, keep it after a reload, and get a haircut
 test('put on army gear, and see the night through the goggles', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByLabel('Time of day').selectOption('night');

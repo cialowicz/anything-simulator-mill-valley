@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, skipDrawing, startPlaying } from './controls';
+import { advanceTime, captureMouse, skipDrawing, startPlaying, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -8,6 +8,7 @@ type Sim = { simulator: { game: import('../../src/gameplay/simulation').Simulati
 test('choose a place for directions, follow the turn sign, and open the big map', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
   await page.getByLabel('Directions').selectOption({ label: 'Richardson Bay Airfield' });
@@ -80,6 +81,7 @@ test('choose a place for directions, follow the turn sign, and open the big map'
 test('jump to another place from the driver’s seat: you arrive on foot, the car stays behind', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await page.keyboard.press('e');
   await advanceTime(page, 200);
@@ -109,6 +111,7 @@ test('start at Hawk Hill, picked in the start menu and remembered', async ({ pag
   await startPlaying(page, browserName, '?quality=low', async () => {
     await page.getByLabel('Start at').selectOption({ label: 'Hawk Hill' });
   });
+  await skipDrawing(page);
   await advanceTime(page, 200);
   await expect(page.locator('#start-label')).toBeHidden();
   const at = await page.evaluate(() => {
@@ -150,6 +153,7 @@ test('?at= in the address starts you at a place for the visit, remembering nothi
 test('the minimap shows the land around you from a few tiles, and the big map shows the whole map', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 500);
   type Pictures = { kept: number; size: { width: number; height: number } };
   const kept = () => page.evaluate(() => (window as unknown as { simulator: { mapPictures: Pictures } }).simulator.mapPictures.kept);
@@ -184,6 +188,7 @@ test('the minimap shows the land around you from a few tiles, and the big map sh
   await expect(page.locator('#bigmap')).toBeVisible();
   await advanceTime(page, 100);
   expect(await land('bigmap')).toBeGreaterThan(0.2);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('bigmap.png') });
 });
 

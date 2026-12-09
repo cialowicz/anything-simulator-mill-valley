@@ -173,6 +173,7 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
 test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweeps round at its 9 g', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -230,6 +231,7 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
 test('bail out of the Iskra in flight with E, then open the parachute with E', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -270,6 +272,7 @@ test('bail out of the Iskra in flight with E, then open the parachute with E', a
 test('retractable gear: G raises and lowers the Iskra gear in flight, and it stays down on the ground', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');
@@ -307,6 +310,7 @@ test('retractable gear: G raises and lowers the Iskra gear in flight, and it sta
 test('nav lights: dark when parked, steady with a flashing beacon aboard, halos at night', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await openSettings(page);
@@ -571,6 +575,7 @@ test('helicopter: A and D swing the nose in forward flight, as the pedals do, an
 test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500 on the ball field', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Tam Valley Elementary' }).click();
@@ -605,6 +610,7 @@ test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting
       return { throttle: p.controls.throttle, brake: p.controls.brake, side: p.controls.brakeSide ?? 0, speed: Math.abs(p.speed) };
     });
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');

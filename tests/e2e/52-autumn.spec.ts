@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -55,6 +55,7 @@ test('autumn brings the leaf toggle, October sunset at 18:02, Showers weather, z
 test('in autumn leaf piles burst when walked past, Activities shows leaf rows only, Halloween shifts daylight to dusk, and Bolinas spawns the farm tractor & pumpkins', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'autumn');
   await choose(page, 'Time of day', 'noon');
 
@@ -153,6 +154,7 @@ test('in autumn leaf piles burst when walked past, Activities shows leaf rows on
 test('the haunted house at Mountain Home Inn: every room stood in, every scare once, the skeleton knocked down', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'autumn');
   await choose(page, 'Time of day', 'noon');
 
@@ -202,6 +204,7 @@ test('the haunted house at Mountain Home Inn: every room stood in, every scare o
 test("R6 · Bolinas farm: visitors and the hayride by day, and Go on Pumpkin chunkin' mans the cannon, whose shot flies, lands and scores", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'autumn');
   await choose(page, 'Time of day', 'noon');
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -20,6 +20,7 @@ const yours = (page: import('@playwright/test').Page) =>
 test('make a car yours at a garage, watch it go home, then pick another from the menu and keep it after a reload', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   // Park the sports car on a garage pad and get in.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;

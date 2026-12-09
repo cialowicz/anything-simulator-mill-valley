@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, state } from './controls';
+import { advanceTime, captureMouse, driveFor, startPlaying, state, skipDrawing, drawNow } from './controls';
 
 // Speedboat challenges (specs/47-speedboat-challenges.md): Grandma Dot and her sugar run.
 test.use({ deviceScaleFactor: 0.5 });
@@ -13,6 +13,7 @@ type Sim = {
 test("Grandma Dot's sugar run: aboard the speedboat with the sacks and gates, and delivered", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await skipDrawing(page);
   await advanceTime(page, 300);
   // Beside Grandma on her dock in Tiburon.
   await page.evaluate(() => {
@@ -46,6 +47,7 @@ test("Grandma Dot's sugar run: aboard the speedboat with the sacks and gates, an
   // W gets her going.
   await driveFor(page, ['w'], 3000);
   expect((await state(page)).speed).toBeGreaterThan(5);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('sugar-run.png') });
   // Set her stopped by Grandma's dock: delivered, with the results card.
   await page.evaluate(() => {

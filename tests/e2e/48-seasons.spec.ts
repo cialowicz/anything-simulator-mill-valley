@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, look, startPlaying, state, skipDrawing } from './controls';
+import { advanceTime, captureMouse, jumpTo, look, startPlaying, state, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -454,6 +454,7 @@ type Third = {
 test("winter's third pass: ice on the creeks underfoot, Hal by the plow, arrows down his route, grooves down the ski runs, and Santa's team galloping", async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   // A creek up in the hills, off the roads: standing on it, you're on ice and slipping.
   await page.evaluate(() => {
@@ -559,6 +560,7 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
   type Airfield = { game: { vehicles: { id: string }[]; plane: { airborne: boolean } | null } };
   const ids = () => page.evaluate(() => (window as unknown as { simulator: Airfield }).simulator.game.vehicles.map((e) => e.id));
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   expect(await ids()).not.toContain('jet');
   expect(await ids()).toContain('airfield-sleigh');
@@ -692,6 +694,7 @@ test('the sailboats at anchor are frozen into the bay in winter: they stay put a
       return game.vehicles.filter((e) => e.id.startsWith('anchored-')).map((e) => ({ id: e.id, x: e.physics.body.position.x, y: e.physics.body.position.y, z: e.physics.body.position.z, up: e.physics.body.up.y }));
     });
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   const summer = await boats();
   expect(summer).toHaveLength(14);
@@ -723,5 +726,6 @@ test('the sailboats at anchor are frozen into the bay in winter: they stay put a
   await page.keyboard.up('w');
   const end = (await boats()).find((b) => b.id === id)!;
   expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeLessThan(0.5);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('frozen-in.png') });
 });

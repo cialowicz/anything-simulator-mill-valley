@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, look, startPlaying } from './controls';
+import { advanceTime, captureMouse, look, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -8,6 +8,7 @@ type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { 
 test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -49,12 +50,14 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   await expect(page.locator('#ammo')).toHaveText('120 mm cannon · Reloading…');
   // Heard as a cannon's boom (or, once the shell lands, its burst).
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.lastSample)).toMatch(/^(cannon|shellBoom|boom)$/);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('tank.png') });
 });
 
 test('board an Apache on a helipad: the panel shows its chain gun and rockets, and its rotor booms', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -72,12 +75,14 @@ test('board an Apache on a helipad: the panel shows its chain gun and rockets, a
   // Its rotor spools up booming like a Huey, not the MD 500's JetRanger.
   await advanceTime(page, 1000);
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('rotor');
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('apache.png') });
 });
 
 test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes while it fires', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -105,12 +110,14 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   expect(fired).toBeGreaterThan(0);
   await advanceTime(page, 300);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan)).toBe(0);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('f16.png') });
 });
 
 test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb into an F-16 there', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
@@ -135,6 +142,7 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
 test('board the AC-130 on the base apron, take it up, fire the howitzer flying it, then from the gunner’s seat out the left side', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -170,6 +178,7 @@ test('board the AC-130 on the base apron, take it up, fire the howitzer flying i
   // Flying it, a click fires too; looking ahead, the gun can't reach the crosshair (a red X).
   await expect(page.locator('#keys')).toContainText('Click howitzer');
   expect((await gunner()).outOfReach).toBe(true);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('out-of-reach.png') });
   await page.mouse.down();
   await advanceTime(page, 150);
@@ -187,6 +196,7 @@ test('board the AC-130 on the base apron, take it up, fire the howitzer flying i
   await advanceTime(page, 150);
   await page.mouse.up();
   expect((await gunner()).shells).toBe(before + 1);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('gunner.png') });
   await page.keyboard.press('k');
   await advanceTime(page, 200);
@@ -196,6 +206,7 @@ test('board the AC-130 on the base apron, take it up, fire the howitzer flying i
 test('drive a tank over a Humvee at the base: it goes flat, and the tank keeps going', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -246,5 +257,6 @@ test('drive a tank over a Humvee at the base: it goes flat, and the tank keeps g
     game.lookPitch = -0.15;
   });
   await advanceTime(page, 500);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('crushed-humvee.png') });
 });

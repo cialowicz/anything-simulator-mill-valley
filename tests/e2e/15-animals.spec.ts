@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, startPlaying, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -34,6 +34,7 @@ test('deer graze on the hills and townspeople walk dogs on leashes', async ({ pa
 test('a walking dog keeps its feet on the ground, on a leash from its owner’s hand', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
+  await skipDrawing(page);
   await advanceTime(page, 1000);
   type P = { x: number; y: number; z: number };
   type Probe = { soles: P[]; leash: P; hand: P | null } | null;

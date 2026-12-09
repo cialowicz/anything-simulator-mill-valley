@@ -39,6 +39,7 @@ type Sim = {
 test('D turns the wheel in quicker when slow than at speed, and a car holds its cornering rating', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 160);
@@ -76,6 +77,7 @@ test('D turns the wheel in quicker when slow than at speed, and a car holds its 
 test('the sports car kicks its tail out flooring it in a slow corner, and the tires squeal', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   // Into the sports car, then set down on the runway rolling at 10 m/s.
   await page.evaluate(() => {
@@ -116,6 +118,7 @@ test('the sports car kicks its tail out flooring it in a slow corner, and the ti
 test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

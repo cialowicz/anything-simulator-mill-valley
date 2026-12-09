@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, startPlaying } from './controls';
+import { advanceTime, captureMouse, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -11,6 +11,7 @@ type Sim = {
 test('fast-travel to Bolinas Mesa Air Base and arrive by its Humvees and tanks', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
@@ -29,5 +30,6 @@ test('fast-travel to Bolinas Mesa Air Base and arrive by its Humvees and tanks',
   expect(where.humvee).toBeLessThan(20);
   expect(where.tank).toBeLessThan(20);
   expect(Math.abs(where.height)).toBeLessThan(0.6);
+  await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('arrival.png') });
 });

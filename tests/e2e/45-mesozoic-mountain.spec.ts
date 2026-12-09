@@ -21,6 +21,7 @@ const read = (page: Page) =>
 test('fast-travel to the landing, take a tour car, and drive it into a paddock fence', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Angel Island Barracks' })).toHaveCount(0);
