@@ -5,6 +5,7 @@ import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } fro
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, onIsland, type MesozoicPark } from './mesozoic';
 import { HeroHQ, type HQSite } from './hero-hq-place';
+import { muirWoods, type MuirWoods } from './muir-woods';
 import { clearOfRoads, type RoadStretch } from './road-clearance';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
@@ -606,6 +607,8 @@ export class MillValley implements PhysicsWorld {
   stable: Stable | null = null;
   /** Mesozoic Mountain on Angel Island (specs/45-mesozoic-mountain.md), if the map reaches it. */
   mesozoic: MesozoicPark | null = null;
+  /** Muir Woods' entrance, boardwalk, hollow redwood and logs (specs/55-muir-woods.md), if the map reaches it. */
+  muirWoods: MuirWoods | null = null;
   /** Docks out over the water (the seaplane base's), walkable at their deck height. */
   docks: Dock[] = [];
   /** Extra obstacles such as tree trunks, provided by the scenery. */
@@ -832,7 +835,9 @@ export class MillValley implements PhysicsWorld {
   ground(x: number, z: number, fromY: number): GroundHit {
     const hit = this.baseGround(x, z, fromY);
     const hq = this.hq?.ground(x, z, fromY);
-    return hq && hq.y > hit.y ? hq : hit;
+    const best = hq && hq.y > hit.y ? hq : hit;
+    const woods = this.muirWoods?.ground(x, z, fromY);
+    return woods && woods.y > best.y ? woods : best;
   }
 
   private baseGround(x: number, z: number, fromY: number): GroundHit {
@@ -1090,6 +1095,9 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
     const hq = (world.hq = new HeroHQ(json.hq, (x, z) => terrain.heightAt(x, z)));
     if (world.trees) world.trees = withoutTrees(world.trees, (x, z) => hq.clears(x, z));
   }
+  // Muir Woods: the hollow giant is drawn by itself, and nothing grows on the arch, kiosk or slice.
+  const woods = (world.muirWoods = muirWoods(world));
+  if (woods && world.trees) world.trees = withoutTrees(world.trees, (x, z) => woods.clears(x, z));
   return world;
 }
 

@@ -9,6 +9,7 @@ const gearKeys: Record<GearKind, string> = {
   snowshoes: 'WASD walk · Shift run · Space jump',
 };
 import { onIsland } from '../world/mesozoic';
+import { inMuirWoods } from '../world/muir-woods';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
@@ -339,6 +340,7 @@ export function createHud(
     // Angel Island is the dinosaur park (specs/45-mesozoic-mountain.md#the-island).
     if (onIsland(x, z)) return 'Mesozoic Mountain';
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
+    if (world.muirWoods && inMuirWoods(world.muirWoods, x, z)) return 'Muir Woods';
     if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
     const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);
     return town?.name ?? 'Mill Valley';

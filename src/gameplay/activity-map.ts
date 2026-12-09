@@ -74,6 +74,8 @@ export interface ActivityMap {
   dot: Point & { yaw: number; shop: string };
   /** Every flight and speedboat challenge, the glider's first; each giver offers those for their craft. */
   courses: Course[];
+  /** Ranger Ash by the kiosk at Muir Woods' entrance (specs/55-muir-woods.md#the-place); far away without it. */
+  ash: Point & { yaw: number; shop: string };
 }
 
 export const trialPlan = [
@@ -437,5 +439,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     dot = { x: pier.b.x - ux * 0.6, z: pier.b.z - uz * 0.6, yaw: Math.atan2(-ux, -uz), shop: 'the Corinthian Yacht Club' };
     courses.push(...boatCourses(world, { vehicle: speedboat.id, dock: { x: pier.b.x, z: pier.b.z, ux, uz } }));
   }
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses };
+  const woods = world.muirWoods;
+  const ash = woods ? { x: woods.ash.x, z: woods.ash.z, yaw: woods.ash.yaw, shop: 'Muir Woods' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash };
 }

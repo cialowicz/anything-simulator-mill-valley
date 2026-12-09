@@ -6,6 +6,7 @@ import { Gore } from './gore';
 import { fenceObstacles, onIsland } from '../world/mesozoic';
 import { seawallObstacles } from '../world/seawall';
 import { lighthouseLayout, lighthouseObstacles } from '../world/lighthouse';
+import { muirWoodsObstacles } from '../world/muir-woods';
 import { LighthouseLight } from './lighthouse-light';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
@@ -213,6 +214,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Duxbury Point Light's tower and keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
   const lighthouse = world.lighthouse ? lighthouseLayout(world.lighthouse, (x, z) => world.terrain.heightAt(x, z)) : null;
   if (lighthouse) for (const o of lighthouseObstacles(lighthouse)) fixedSolid.add(o);
+  // Muir Woods' arch, kiosk, tree slice and hollow redwood (specs/55-muir-woods.md#the-place).
+  if (world.muirWoods) for (const o of muirWoodsObstacles(world.muirWoods)) fixedSolid.add(o);
   world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).

@@ -543,6 +543,13 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 4. Animals and dinosaurs: skinned bodies on their rigs, from conformation references.
 5. Aircraft: fuselages lofted through stations.
 
+[Muir Woods](specs/55-muir-woods.md): the redwood canyon becomes a place, with Ranger Ash at the entrance.
+
+1. ~~The place: entrance arch with its carved sign, ranger's kiosk, flagstone plaza, boardwalk to Bridge 2, tree slice, walk-in hollow redwood, ferns and fallen logs, Ranger Ash, fast travel, the location name, a monster safe area, an Activities tab section.~~ Done.
+2. The Canopy Line: eight zip lines between the real LiDAR redwoods from the Canopy View spur down across Redwood Creek; free ride and a timed run for medals.
+3. Ranger jobs: a winter salmon count from the creek banks, and a lost hiker at dusk.
+4. The Last Clutch: after Tide Pools, an optional glowing egg cluster up Redwood Creek to smash at night.
+
 ## Ideas for next time
 
 - A radio with code-made music.
@@ -551,3 +558,4 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 - A parachute and mountain bikes for the fire roads.
 - Building interiors and shop signs downtown.
 - Gamepad and touch controls.
+- Owl Watch at Muir Woods: a Canopy Line ride where you photograph northern spotted owls perched near the lines ([spec 55](specs/55-muir-woods.md)).

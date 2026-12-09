@@ -12,10 +12,10 @@ import { MovingAir } from './air';
 import { saveKeys } from './saves';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot', 'ash'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Vanessa', jo: 'Jo', ortiz: 'Sergeant Ogden', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Vanessa', jo: 'Jo', ortiz: 'Sergeant Ogden', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot', ash: 'Ranger Ash' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -353,6 +353,8 @@ export class Activities {
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire' && this.season !== 'winter';
+    // Ranger Ash has nothing to give yet: the Canopy Line and the ranger jobs come later (specs/55-muir-woods.md#phases).
+    if (id === 'ash') return false;
     if (isInstructor(id)) return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
@@ -361,6 +363,12 @@ export class Activities {
     const r = this.running;
     if (id === 'dot' && this.season === 'winter' && !this.coursesOf('dot').length) return [{ text: `Oh, ${name}, the cove's iced in! No racing until the thaw. Come by for cookies anyway.` }];
     if (isInstructor(id)) return this.instructorLines(id, name);
+    if (id === 'ash')
+      return [
+        { text: `Welcome to Muir Woods, ${name}! I'm Ranger Ash.` },
+        { text: 'Some of these redwoods were already old when Columbus sailed. The tallest one here is taller than a 20-story building!' },
+        { text: "Take the boardwalk up to Founders Grove, and peek inside the hollow tree. Fire burned it out long ago, and it's still growing!" },
+      ];
     if (id === 'maya') {
       if (r?.kind === 'dog')
         return [{ text: r.found ? 'Biscuit! Come here, boy!' : `Biscuit is out there somewhere, ${name}. Listen for him barking!` }];

@@ -32,6 +32,8 @@ const looks: Record<GiverId, PersonLook> = {
   dot: { skin: 0xe6bc9c, hair: 0xdcdad6, shirt: 0xf6ecdf, pants: 0x7d6a86, shoes: 0x6a4a3a, height: 1.56, build: 0.65, hairStyle: 'curly', glasses: 'round', top: 'jacket', jacket: 0xb49ad0, bottom: 'skirt', senior: true },
   // Swift the jet pack instructor in a silver-and-red flight suit.
   swift: { skin: 0x5e3b27, hair: 0x15100c, shirt: 0xc8ccd0, pants: 0xc8ccd0, shoes: 0x2a2a2a, height: 1.7, build: 0.45, hairStyle: 'short', top: 'jacket', jacket: 0xc8342a },
+  // Ranger Ash in a ranger's gray-green shirt and olive trousers, under a wide-brimmed tan hat, with no agency's badge.
+  ash: { skin: 0xb98360, hair: 0x5a3a24, shirt: 0x9a9c7c, pants: 0x4b5238, shoes: 0x3a2618, height: 1.72, build: 0.55, hairStyle: 'sunhat', cap: 0xb59a6a, top: 'long' },
 };
 
 /** A supply crate, its bottom at the origin. */
