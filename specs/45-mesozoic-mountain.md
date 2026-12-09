@@ -84,6 +84,8 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | Stegosaurus | Grazing, fed; hit | A grunting snort (a reindeer's, pitched down); a bellow when hit |
 | Parasaurolophus | A predator near; hit | Its **honk**, a deep trumpeting call through its crest (slugzilla's grazer call, Freesound, CC0); the same call quicker and higher when hit; grazing, now and then a low mewing call (a reindeer's, pitched down) |
 
+Every call of a T. rex plays 3 dB louder than its level in the table of voices, and its footfall's recording 3 dB louder too, set by ear in the [sound lab](10-sound.md#sound-lab); a raptor's snarl and screech, from the same recordings, don't.
+
 Grazing plant eaters call now and then, each about every half minute, within 150 m of you, the same moments for everyone.
 
 ### Plant eaters
@@ -277,9 +279,9 @@ Thunder is [recorded](10-sound.md#recorded-sounds) (Pixabay: a big close clap, a
 | --- | --- | --- | --- |
 | Under 350 m | A **clap** (2 variants) | Full out to 400 m | Sharp and bright, little echo |
 | 350 m–1.6 km | A **strike** (2 variants) | About 2.5 dB softer at each doubling of the distance past 400 m | Duller, echoing off the hills more |
-| Past 1.6 km | A **roll** (3 variants) | Down to about a third at 7 km, still heard over the rain | Low and muffled (its highs fall off with distance, to 550 Hz), half of it the hills' long echo |
+| Past 1.6 km | A **roll** (3 variants) | Its recording played 3 dB up on the strike's; down to about a third of that at 7 km, still heard over the rain | Low and muffled (its highs fall off with distance, to 550 Hz), half of it the hills' long echo |
 
-Each is played a little higher or lower. Until the recordings load (they load the first time the storm or the island is near), a synthesized rumble stands in.
+Each is played a little higher or lower. All three play 3 dB louder than loudness leveling first set them (−6, −7.3 and −4.3 LUFS), and every strike 3 dB up on that again, so 6 dB in all, set by ear in the [sound lab](10-sound.md#sound-lab). Until the recordings load (they load the first time the storm or the island is near), a synthesized rumble stands in.
 
 ### Glimpses
 

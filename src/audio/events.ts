@@ -82,6 +82,14 @@ export function animalCall(species: Species, what: Call['what'] | 'howl'): Voice
  * snort and the reindeer; a parasaur's honk a trumpeting call.
  */
 export function dinoVoice(what: DinoCall['what'], species: DinoSpecies): Voice[] | null {
+  const voice = dinoVoiceOf(what, species);
+  return species === 'rex' && voice ? voice.map((v) => ({ ...v, level: v.level * rexLoud })) : voice;
+}
+
+/** A T. rex is heard this much louder than its calls' levels say: 3 dB (specs/45-mesozoic-mountain.md#calls). */
+export const rexLoud = 10 ** (3 / 20);
+
+function dinoVoiceOf(what: DinoCall['what'], species: DinoSpecies): Voice[] | null {
   const one = (sample: Voice['sample'], level: number, pitch: number, range: number): Voice[] => [{ sample, level, pitch, range }];
   switch (what) {
     case 'roar':
@@ -218,6 +226,8 @@ export const thunderRules = {
    */
   full: 400,
   perDoubling: 2.5,
+  /** How loud it plays close by, on top of its recording's loudness: 3 dB up. */
+  loud: 10 ** (3 / 20),
   /** The highs left in it (low-pass, Hz) out to `clear` m, falling off with distance, never under `floor`. */
   clear: 250,
   bright: 9000,
@@ -238,7 +248,7 @@ export function thunderMix(distance: number): { sample: 'thunderNear' | 'thunder
   const d = Math.max(1, distance);
   const sample = d < r.near ? 'thunderNear' : d < r.mid ? 'thunderMid' : 'thunderFar';
   const doublings = Math.max(0, Math.log2(d / r.full));
-  const level = 10 ** ((-r.perDoubling * doublings) / 20);
+  const level = r.loud * 10 ** ((-r.perDoubling * doublings) / 20);
   const cutoff = Math.max(r.floor, r.bright * Math.min(1, (r.clear / d) ** 0.75));
   const echo = r.echoMost * Math.max(0, Math.min(1, (d - r.echoFrom) / (r.echoTo - r.echoFrom)));
   return { sample, level, cutoff, echo };

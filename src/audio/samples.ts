@@ -112,7 +112,7 @@ export const samples = {
   /** A parasaur's trumpeting call through its crest. */
   dinoHonk: { rate: other, files: variants('dino-honk', 1), loudness: -10 },
   /** A T. rex's stomp (specs/45-mesozoic-mountain.md#footfalls). */
-  dinoStep: { rate: other, files: variants('dino-step', 2), loudness: -8.5 },
+  dinoStep: { rate: other, files: variants('dino-step', 2), loudness: -5.5 },
 } satisfies Record<string, SoundSet>;
 
 export type SampleName = keyof typeof samples;
@@ -295,9 +295,9 @@ export const halloweenSongs = {
  * island is near, not with the rest, so a day in town decodes none of it.
  */
 export const stormSamples = {
-  thunderNear: { rate: other, files: variants('thunder-near', 2), loudness: -9 },
-  thunderMid: { rate: other, files: variants('thunder-mid', 2), loudness: -10.3 },
-  thunderFar: { rate: other, files: variants('thunder-far', 3), loudness: -11 },
+  thunderNear: { rate: other, files: variants('thunder-near', 2), loudness: -6 },
+  thunderMid: { rate: other, files: variants('thunder-mid', 2), loudness: -7.3 },
+  thunderFar: { rate: other, files: variants('thunder-far', 3), loudness: -4.3 },
 } satisfies Record<string, SoundSet>;
 
 export type StormSampleName = keyof typeof stormSamples;
