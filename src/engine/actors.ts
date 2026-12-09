@@ -45,6 +45,8 @@ import { ReindeerActor, TeamGait } from './reindeer-actor';
 import { personModelFor, townsfolkCostume, townsfolkKey } from './person-models';
 import { plainLook } from '../gameplay/halloween';
 import { halloweenStreetRules } from '../gameplay/halloween-streets';
+import { ziplineRules } from '../gameplay/zipline';
+import { trolleyModel } from '../world/canopy-line-mesh';
 
 const meshes = new Map<string, Mesh>();
 
@@ -1092,6 +1094,9 @@ export class WalkerActor {
    */
   jetpack: { thrust: number; pitch: number; roll: number; flying: boolean } | null = null;
   private pack: { entity: Entity; flames: Entity[] } | null = null;
+  /** Riding a Canopy Line zip line (specs/55-muir-woods.md#riding): the cable's heading and slope there (rad), for the trolley over your head. */
+  zipline: { yaw: number; pitch: number } | null = null;
+  private trolley: Entity | null = null;
   private clawBlades: Entity[] = [];
   /**
    * Winter gear worn (specs/48-seasons.md#skiing): skis with poles in hand, skates or snowshoes.
@@ -1152,6 +1157,21 @@ export class WalkerActor {
       const length = (boost ? 0.7 : hand ? 0.22 : 0.4) * flicker;
       e.setLocalScale(1, length, 1);
     });
+  }
+
+  /** The zip line's trolley on the cable over your head, along the line, its strap down to your harness. */
+  private showTrolley(at: { x: number; y: number; z: number; yaw: number; pitch: number } | null) {
+    if (at && !this.trolley) {
+      this.trolley = meshEntity(this.app.graphicsDevice, 'Trolley', cached(this.app, 'trolley', trolleyModel));
+      this.app.root.addChild(this.trolley);
+    }
+    if (!this.trolley) return;
+    this.trolley.enabled = !!at;
+    if (!at) return;
+    this.trolley.setPosition(at.x, at.y, at.z);
+    this.trolley.setEulerAngles(0, (at.yaw * 180) / Math.PI, 0);
+    // Tipped along the cable's slope, the strap still hanging straight.
+    this.trolley.rotateLocal((at.pitch * 180) / Math.PI, 0, 0);
   }
 
   /** The jet pack on your back, its nozzles flaming as it burns, longer the harder. */
@@ -1440,7 +1460,8 @@ export class WalkerActor {
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : this.jetpack?.flying && !t ? 'hover' : undefined,
       glide: this.gliding && !t,
       // Under a canopy: a hand on each toggle (specs/54-steerable-canopy.md#how-it-looks).
-      canopy: w.fall?.opened && !t ? wingBrakes(w.fall.wing ?? newWing()) : undefined,
+      // On a zip line too: both hands up on the trolley's strap.
+      canopy: w.fall?.opened && !t ? wingBrakes(w.fall.wing ?? newWing()) : this.zipline && !t ? { left: 0.08, right: 0.08 } : undefined,
       crouch: this.crouch,
       gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
       visor: this.visor,
@@ -1452,6 +1473,7 @@ export class WalkerActor {
     this.showWings(this.gliding && !t);
     this.showPack(Boolean(this.jetpack), this.jetpack && !t ? this.jetpack.thrust : 0);
     this.showGear(this.feet);
+    this.showTrolley(this.zipline && !t && visible ? { ...this.zipline, x: w.x, y: w.y + ziplineRules.hang, z: w.z } : null);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {

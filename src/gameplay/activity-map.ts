@@ -76,6 +76,20 @@ export interface ActivityMap {
   courses: Course[];
   /** Ranger Ash by the kiosk at Muir Woods' entrance (specs/55-muir-woods.md#the-place); far away without it. */
   ash: Point & { yaw: number; shop: string };
+  /** The Canopy Line's zip lines (specs/55-muir-woods.md#free-ride-and-the-timed-run), or none without it. */
+  canopy?: CanopyMap | null;
+}
+
+/** What the timed run needs of the Canopy Line. */
+export interface CanopyMap {
+  /** Where Ash sends you: on the launch deck, facing the first post. */
+  launch: Point & { y: number; yaw: number };
+  /** Each line's post to clip onto, in order. */
+  posts: (Point & { y: number })[];
+  /** The landing deck. */
+  landing: Point & { y: number };
+  /** The run's par, s (worked out when first asked). */
+  par(): number;
 }
 
 export const trialPlan = [
@@ -441,5 +455,18 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   }
   const woods = world.muirWoods;
   const ash = woods ? { x: woods.ash.x, z: woods.ash.z, yaw: woods.ash.yaw, shop: 'Muir Woods' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash };
+  const line = woods?.course;
+  let canopy: CanopyMap | null = null;
+  if (line) {
+    const launch = line.decks[0],
+      landing = line.decks[line.decks.length - 1];
+    const first = line.lines[0].start;
+    canopy = {
+      launch: { x: launch.x, z: launch.z, y: launch.y, yaw: Math.atan2(-(first.x - launch.x), -(first.z - launch.z)) },
+      posts: line.lines.map((l) => ({ x: l.start.x, z: l.start.z, y: line.decks[l.from].y })),
+      landing: { x: landing.x, z: landing.z, y: landing.y },
+      par: () => line.par.time,
+    };
+  }
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash, canopy };
 }

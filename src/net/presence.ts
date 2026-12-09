@@ -114,6 +114,8 @@ export interface FootPose {
   em?: Emote;
   /** Riding Hero Headquarters' elevator: from stop, to stop, and seconds into the ride (specs/53-hero-headquarters.md#elevator). */
   lf?: [number, number, number];
+  /** Riding a Canopy Line zip line: the line, how far along it, m, and the twist on the strap, rad (specs/55-muir-woods.md#riding). */
+  zl?: [number, number, number];
   /**
    * On horseback: the horse's place in the herd's roster, its speed, whether it's bucking (1),
    * and its gait phase (0–1) (specs/44-horses.md#on-the-home-network); `yaw` is the horse's.
@@ -320,6 +322,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.sh === 1 || o.sh === 2 ? { sh: o.sh } : {}),
       ...(o.bt === 1 || o.bt === 2 ? { bt: o.bt } : {}),
       ...(o.bn === 1 ? { bn: 1 as const } : {}),
+      ...(Array.isArray(o.zl) && o.zl.length === 3 && Number.isInteger(o.zl[0]) && within(o.zl[0], 0, 15) && within(o.zl[1], 0, 1000) && within(o.zl[2], -1.1, 1.1)
+        ? { zl: [o.zl[0] as number, o.zl[1] as number, o.zl[2] as number] as [number, number, number] }
+        : {}),
       ...(Array.isArray(o.lf) && o.lf.length === 3 && Number.isInteger(o.lf[0]) && within(o.lf[0], 0, 7) && Number.isInteger(o.lf[1]) && within(o.lf[1], 0, 7) && o.lf[0] !== o.lf[1] && within(o.lf[2], 0, 60)
         ? { lf: [o.lf[0] as number, o.lf[1] as number, o.lf[2] as number] as [number, number, number] }
         : {}),

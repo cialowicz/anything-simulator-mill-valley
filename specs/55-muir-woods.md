@@ -66,15 +66,17 @@ Reference photos are in `docs/muir-woods-references/`. They're third-party photo
 
 Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs, at about 180 m, down to a **landing deck** by the entrance plaza, at about 45 m. That's about 1.1 km of cable. On the way, the trees grow from 40 m on the ridge to giants of 100 m and more near the creek. The last line crosses Redwood Creek.
 
-- **Anchors.** The course follows planned waypoints down the spur, about every 140 m:
+- **Stations.** Nine stations, eight lines between them, about every 140 m down the spur:
 
-  (−2140, 430) → (−2225, 708) → (−2264, 845) → (−2242, 987) → (−2255, 1125) → (−2302, 1260) → (−2330, 1400) → landing (−2240, 1500)
+  launch (−2140, 430) → (−2272, 490) → (−2290, 640) → (−2264, 845) → (−2290, 990) → (−2345, 1130) → (−2322, 1300) → (−2330, 1400) → landing (−2240, 1500)
 
-  At each waypoint the course takes the tallest redwood of at least 40 m within 30 m, with no path within 6 m of its trunk. The launch and landing decks stand on the ground.
-- **Platforms.** A deck rings each anchor's trunk, reaching 2.5 m out from the bark, with a rope rail all round. There's a gap in the rail for the line out, and another for the line in. The deck sits between 12 m above the ground and 65% of the tree's height. Its height is the one, in steps of 1 m, that gives every line the riding in [Lines](#lines). Decks are floors you walk on, and their rails are solid.
+  The course swings west of the spur's crest through the side valley: a straight line from the launch down the crest would cross a hump higher than the launch.
+
+  The launch and landing decks stand on the ground at their points: square timber decks on stilts, faced downhill. The line never leaves over a deck's back (at most 110° from downhill). The floor is 0.25 m over the highest ground under it, and its back edge stays within 0.7 m of the ground so you can step on from up the slope; the way on is a gap in the back rail. No ground deck stands more than 10 m over the ground at its front. At each of the seven between, the course takes the tallest redwood of at least 40 m within 30 m, with no path within 6 m of its trunk, as an **anchor**.
+- **Platforms.** A deck rings each anchor's trunk, reaching 2.5 m out from the bark, with a rope rail all round. There's a gap in the rail for each line's post, and one for the ladder, round the trunk as far from the lines as it can be, off paths and the creek where it can. The deck sits between 12 m above the ground and 65% of the tree's height. The course draws its anchors itself rather than the forest, the same model, turn and size, but with every crown tier that reaches below 5 m over the deck trimmed away (and higher where a line passes under the crown, 2.5 m over the cable): you stand on a deck round a bare red column with the crown above, never inside the foliage. At least three of the seven tiers stay. Its height is the one, in steps of 1 m, that gives every line the riding in [Lines](#lines). Decks are floors you walk on, and their rails are solid.
 - **Rope ladders.** A rope ladder hangs from each platform to the ground. **E** at its top climbs down, at 3 m/s. **E** at its foot climbs up, at 1.5 m/s. You can explore the decks without riding, and get down from any of them.
-- **Lines.** A steel cable runs from a post on one deck to a post on the next. It sags in a curve 2.5% of its span below the straight line at its middle, so it's steepest leaving and flattens toward the end. A red flag on the cable marks the last 15 m: the braking zone. At the far end, a spring brake block on the cable stops you.
-- **Clearance.** You hang 1.8 m below the cable, to your feet. Along every line's curve, your feet clear the ground by at least 1 m and every trunk by at least 1.5 m. Trees the line would pass through are cleared, at most 12 per line; anchor trees are never cleared.
+- **Lines.** A steel cable runs from a post on one deck to a post on the next, 2.6 m above each deck. It sags in a curve 4% of its span below the straight line at its middle, so it's steepest leaving and flattens toward the end. A red flag on the cable marks the last 15 m: the braking zone. At the far end, a spring brake block on the cable stops you.
+- **Clearance.** You hang 2.2 m below the cable, to your feet. Along every line's curve, your feet clear the ground by at least 1 m and every trunk by at least 1.5 m, and no crown hangs round you or the camera 2 m over the cable. Trees the line would pass through are cleared, at most 12 per line (3–9 on the map today); anchor trees are never cleared, and the course has no layout if one stands in a line's way. New trees planted round the grove keep their trunks off the lines, decks and ladders, and their crowns off the lines.
 - **Placed when the map loads.** The course is worked out from the map's trees at load time, like Hero HQ's floors, so the same map always gives the same course. Nothing is baked into the map file.
 - **The launch deck** is a timber deck on the ground beside the Canopy View Trail, with a sign: **CANOPY LINE**. The trail passes it, so you can walk up from the entrance (about 1 km and 135 m of climbing).
 - **The cables and decks** can be seen from the road and from the air. Cables aren't solid to anything; decks, rails and posts are.
@@ -91,7 +93,7 @@ Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs,
   | Braking | **S** | back | slows you at up to 4 m/s² |
 
   The stick works as far as it's pushed. **A** and **D** twist you on the strap, up to 60° either way, and you swing a little front to back as the slope changes. Look around freely with the mouse.
-- **Lines.** Every line is laid out so that riding it upright, with no braking, reaches the far post at 5–11 m/s. To come in smoothly you have to brake; tucking gets you there sooner but hotter.
+- **Lines.** Every line is laid out so that riding it upright, with no braking, reaches the far post at 5–11 m/s. The decks' heights are searched for together, from the launch down, so every line lands in that range; on the map today that's 5.4–10.6 m/s. To come in smoothly you have to brake; tucking gets you there sooner but hotter.
 - **Arriving.** The spring block stops you, and you unclip onto the deck, facing the next line's post:
 
   | Arrival speed | Result |
@@ -100,10 +102,10 @@ Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs,
   | 4–8 m/s | **Bumpy** |
   | Over 8 m/s | **Slam!** You bounce off the block and stagger for 2 s, unhurt. |
   | Over 14 m/s | You're knocked flat on the deck, a tumble with 20 damage. |
-- **Stalling.** Brake too hard and you stop short. You roll back to the lowest point of the sag, swinging, and settle. Hold **W** to pull yourself hand over hand toward the far post at 1.2 m/s. The prompt reads **W · Pull yourself in**.
+- **Stalling.** Brake too hard and you stop short. You roll back toward the lowest point of the sag and settle near it (the sag is shallow, so this is slow). Hold **W** to pull yourself hand over hand toward the far post at 1.2 m/s. The prompt reads **W · Pull yourself in**.
 - **Letting go.** **Space** lets go anywhere on a line: you drop from there as from any height. There's no other way off mid-line.
 - **The HUD** shows **Zip line**, your speed, and **W tuck · S brake · Space let go** (on a touch screen, **Stick: tuck, brake**).
-- **Sound.** A trolley whir on the cable that rises in pitch with your speed, the wind as elsewhere, and a thunk at the spring block.
+- **Sound.** A trolley whir on the cable that rises in pitch and loudness with your speed (the rolling-tire loop, sped up), wind that grows with speed, and a thunk at the spring block, louder the harder you came in.
 - **Others.** A line carries any number of riders, and riders pass through each other. In multiplayer, others see you hanging under your trolley, twisting and swinging as you do (presence field `zl`: line, distance along it, twist).
 
 ### Free ride and the timed run
@@ -118,7 +120,7 @@ Talk to Ranger Ash (**E**):
 - **Arrivals, 60 points.** For each of the 8 lines, 7.5 for a smooth arrival, 4 for a bumpy one, none for a slam.
 - **Time, 40 points.** The full 40 at or under par, falling evenly to none at twice par. Par is each line's time ridden tucked until the latest point that still allows braking to a 4 m/s arrival, plus 6 s per deck for the walk to the next post.
 
-**Medals:** bronze from 50, silver from 70, gold from 90. A results card shows the arrivals, the time, the total, the medal, and how the run compares with your best. Your best score, medal and time are saved.
+**Medals:** bronze from 50, silver from 70, gold from 90. A results card shows the arrivals (how many smooth, bumpy and slammed) out of 60, the time against par out of 40, the total, the medal, and how the run compares with your best, with **R to ride again**. Your best score, medal and time are saved, and the journal's Muir Woods section shows them.
 
 ## Ranger jobs
 
@@ -198,7 +200,7 @@ The user chose these on 2026-12-09:
 | The place (`muir-woods.test.ts`) | On the real map, **Muir Woods** is in *Around Marin*. You arrive on the plaza within 25 m of the arch, on dry, level ground, facing it, and a car is parked within 80 m. Ash stands within 6 m of the kiosk, and walking straight up, **E** reaches Ash first. The arch's posts, the kiosk and the slice's frame are solid, and the way through the arch is open. The boardwalk runs from the arch to *Bridge 2*, never more than 25 cm over the ground beneath it. The hollow redwood's room can be walked into, and you can't walk through its walls. No fern grows on a trail, the boardwalk or the creek. Within 700 m of Founders Grove, off the road, the location panel says Muir Woods. No monster group appears within 600 m of the course's middle. |
 | The course (`canopy-line.test.ts`, real map) | There are 8 lines. Every anchor is a redwood of at least 40 m with no path within 6 m. Every deck is between 12 m and 65% of its tree's height. The launch deck is at least 120 m above the landing deck. Along each line, a rider's feet clear the ground by at least 1 m and every remaining trunk by 1.5 m. No line clears more than 12 trees, and no anchor is cleared. The same map gives the same course. |
 | Hands-off arrival (`canopy-line.test.ts`) | Ridden upright with no braking, every line reaches its far post at 5–11 m/s. |
-| The ride (`zipline.test.ts`) | On a straight 10° cable, upright settles at 16 ± 1 m/s and tucked at 21 ± 1 m/s. S slows you at 3–4 m/s². On a sagging cable, a rider stopped short rolls back and comes to rest at the lowest point within 20 s, and W then pulls them to the far post at 1.2 m/s. |
+| The ride (`zipline.test.ts`) | On a straight 10° cable, upright settles at 16 ± 1 m/s and tucked at 21 ± 1 m/s. S slows you at 3–4 m/s². On a sagging cable, a rider stopped short rolls back and comes to rest within 3 m of the lowest point within 60 s, and W then pulls them to the far post at 1.2 m/s. |
 | Arrivals (`zipline.test.ts`) | Arriving at 3 m/s is smooth, at 6 m/s bumpy, and at 10 m/s a slam with no damage. At 15 m/s you're knocked flat with 20 damage. Each time you end up standing on the deck, facing the next post. |
 | Letting go (`zipline.test.ts`) | Space mid-line drops you with the trolley's velocity, and you land as from any fall. |
 | Decks and ladders | You can walk all the way round each deck without falling off, and the rails stop you at the edge. E at a ladder's top brings you to its foot, and E at its foot brings you back up. |

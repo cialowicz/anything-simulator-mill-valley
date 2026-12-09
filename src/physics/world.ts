@@ -1,5 +1,6 @@
 // What the physics needs to know about the world. The game backs this with the Mill Valley
 // terrain, bridge decks and buildings. Tests back it with small synthetic worlds.
+import type { CanopyLine } from '../world/canopy-line';
 import { V3 } from './math';
 
 /** `ice` is frozen water in winter (specs/48-seasons.md#ice). */
@@ -141,6 +142,8 @@ export interface PhysicsWorld {
   ceiling?(x: number, z: number, fromY: number): number;
   /** Hero Headquarters' site, if the map has it (specs/53-hero-headquarters.md): its axis and its plaza's height. */
   readonly hq?: { x: number; z: number; plaza: number } | null;
+  /** Muir Woods, for the Canopy Line's zip lines (specs/55-muir-woods.md#the-canopy-line). */
+  readonly muirWoods?: { course: CanopyLine | null } | null;
   readonly waterLevel: number;
   /** How wet the ground is from rain, 0 (dry) to 1 (soaked). Dry when left out. */
   readonly wetness?: number;

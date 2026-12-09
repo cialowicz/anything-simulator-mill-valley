@@ -1074,6 +1074,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const pack = game.mode === 'foot' && game.jetpack?.worn ? game.jetpack.pack : null;
     walker.jetpack = pack ? { thrust: pack.thrust / jetpackRules.full, pitch: pack.pitch, roll: pack.roll, flying: Boolean(game.walker.jet) } : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);
+    // On a Canopy Line zip line: the trolley along the cable over your head (specs/55-muir-woods.md#riding).
+    const zip = game.mode === 'foot' ? game.walker.zip : null;
+    const zipLine = zip ? world.muirWoods?.course?.lines[zip.line] : undefined;
+    const zipAlong = zip && zipLine ? zipLine.cable.tangent(zip.ride.d) : null;
+    walker.zipline = zipAlong ? { yaw: Math.atan2(-zipAlong.x, -zipAlong.z), pitch: Math.asin(zipAlong.y) } : null;
     walker.feet = game.mode === 'foot' ? (game.gear?.kind ?? null) : null;
     walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
     const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;

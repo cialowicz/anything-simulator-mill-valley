@@ -8,7 +8,7 @@ import { onLaunch } from './lookout';
 import { inStableYard } from './stable';
 import { inParkClearing } from './mesozoic';
 import { BUILDING_BIT, Cover, LIDAR_BIT, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
-import { treeModel, trunkColliders } from './models/nature';
+import { treeModel, treeParts, trunkColliders } from './models/nature';
 
 export type TreeKind = 'redwood' | 'oak' | 'bay' | 'eucalyptus' | 'bush';
 export const treeKinds: TreeKind[] = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
@@ -85,6 +85,47 @@ export function placeTrunk(t: Tree): Obstacle[] {
     if (o.bottom !== undefined) placed.bottom = base + o.bottom * t.scale;
     return placed;
   });
+}
+
+/**
+ * Scanned tree `i` of the world's trees as drawn where no road is near: its model, scale, spread
+ * and turn. The forest narrows the spread of a tree beside a road (`Forest.offRoad`).
+ */
+export function scannedTree(world: MillValley, i: number): Tree {
+  const s = world.trees!;
+  const kind = (s.kinds[s.kind[i]] ?? 'oak') as TreeKind;
+  const x = s.x[i],
+    z = s.z[i];
+  const cx = Math.floor(x * 8),
+    cz = Math.floor(z * 8);
+  const variant = Math.floor(hash(cx, cz, 6) * 2);
+  const size = modelSize(kind, variant);
+  const scale = s.h[i] / size.height;
+  const spread = Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown));
+  return { x, z, y: world.terrain.heightAt(x, z), kind, variant, scale, spread, yaw: hash(cx, cz, 7) * Math.PI * 2, trunk: trunkReach(kind, variant) * spread, height: s.h[i] };
+}
+
+/** The lowest foliage of each tree model, in model units over its base. */
+const crownBottoms = new Map<string, number>();
+
+/** The world height of a tree's lowest foliage, as drawn. */
+export function crownBottomAt(t: Pick<Tree, 'kind' | 'variant' | 'y' | 'scale'>) {
+  const key = t.kind + (((Math.round(t.variant) % 4) + 4) % 4);
+  let low = crownBottoms.get(key);
+  if (low === undefined) crownBottoms.set(key, (low = treeParts(t.kind, t.variant).crown.bounds().min[1]));
+  return t.y - 0.2 + low * t.scale;
+}
+
+/** How far a tree's crown reaches from its middle, as drawn (as the far view takes it). */
+export function crownRadiusOf(t: Pick<Tree, 'kind' | 'variant' | 'spread'>) {
+  return t.spread * modelSize(t.kind, t.variant).crown;
+}
+
+/** How far a tree's trunk reaches from its center at world height `y` (0 above the tree or for a bush). */
+export function trunkReachAt(t: Tree, y: number) {
+  let reach = 0;
+  for (const o of placeTrunk(t)) if (y <= o.height && y >= (o.bottom ?? -Infinity)) reach = Math.max(reach, Math.hypot(o.x - t.x, o.z - t.z) + o.radius);
+  return reach;
 }
 
 /** Where a tree stands, as a key: trees are found again by where they are. */
@@ -164,35 +205,17 @@ export class Forest {
     return lo;
   }
 
-  /** A scanned tree as the game draws and bumps into it. */
+  /** A scanned tree as the game draws and bumps into it: as `scannedTree` has it, its trunk kept off the roads. */
   private scanned(i: number): Tree {
-    const s = this.world.trees!;
-    const kind = (s.kinds[s.kind[i]] ?? 'oak') as TreeKind;
-    const x = s.x[i],
-      z = s.z[i];
-    const cx = Math.floor(x * 8),
-      cz = Math.floor(z * 8);
-    const variant = Math.floor(hash(cx, cz, 6) * 2);
-    const size = modelSize(kind, variant);
-    const scale = s.h[i] / size.height;
+    const t = scannedTree(this.world, i);
     let spread = this.spreads![i];
     if (Number.isNaN(spread)) {
-      spread = this.offRoad(x, z, kind, variant, Math.min(1.6 * scale, Math.max(0.6 * scale, s.crown[i] / size.crown)), 0.4 * scale);
+      spread = this.offRoad(t.x, t.z, t.kind, t.variant, t.spread, 0.4 * t.scale);
       this.spreads![i] = spread;
     }
-    return {
-      x,
-      z,
-      y: this.world.terrain.heightAt(x, z),
-      kind,
-      variant,
-      scale,
-      spread,
-      yaw: hash(cx, cz, 7) * Math.PI * 2,
-      trunk: trunkReach(kind, variant) * spread,
-      height: s.h[i],
-    };
+    return { ...t, spread, trunk: trunkReach(t.kind, t.variant) * spread };
   }
+
 
   at(cx: number, cz: number): Tree | null {
     const key = (cx + 32768) * 65536 + (cz + 32768);

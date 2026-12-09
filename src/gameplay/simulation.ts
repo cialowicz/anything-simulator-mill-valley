@@ -52,6 +52,8 @@ import { horseRules, type Horse, type Horses, type RideEnv } from './horses';
 import type { FlightMode } from '../settings';
 import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
+import { arrivalGrade, newRide, rideStep, riderVelocity, ziplineRules, type Ride as ZipRide, type ZipEvent } from './zipline';
+import { canopyRules as canopyLineRules } from '../world/canopy-line';
 import {
   MountTrigger,
   autoAim,
@@ -261,6 +263,10 @@ export interface Walker {
    * world spot you were put at, so anything else moving you takes you off the deck.
    */
   deck?: { id: string; x: number; z: number; h: number; vy: number; yaw: number; wx: number; wz: number } | null;
+  /** Riding a Canopy Line zip line (specs/55-muir-woods.md#riding): which line, and the ride along it. */
+  zip?: { line: number; ride: ZipRide } | null;
+  /** On a rope ladder from a Canopy Line deck: the deck, climbing down or up, and how far below its top, m. */
+  ladder?: { deck: number; down: boolean; drop: number } | null;
 }
 
 /**
@@ -294,6 +300,8 @@ export const walkerAtRest = () =>
     crouch: 0,
     slide: null,
     deck: null,
+    zip: null,
+    ladder: null,
     help: undefined,
     helpedUp: false,
   }) satisfies Partial<Walker>;
@@ -485,6 +493,8 @@ export type EAction =
   | { kind: 'launch' }
   | { kind: 'visit'; spot: Spot }
   | { kind: 'suits' }
+  | { kind: 'clip' }
+  | { kind: 'ladder'; down: boolean }
   | { kind: 'mount'; horse: Horse }
   | { kind: 'target'; id: string }
   | { kind: 'feed' };
@@ -1480,7 +1490,7 @@ export class Simulation {
     if (this.horses?.riding) return { kind: 'getOff' };
     // Out of a shelter, or into one.
     if (this.shelter) return { kind: 'leaveShelter', hut: this.shelter.kind === 'hut' };
-    if (this.lift) return null;
+    if (this.lift || w.zip || w.ladder) return null;
     // A friend lying within reach comes first.
     const friend = this.helpUp?.offer();
     if (friend) return { kind: 'helpUp', name: friend.name };
@@ -1492,6 +1502,10 @@ export class Simulation {
     if (this.liftStopNear() !== null) return { kind: 'lift' };
     if (this.launchSpotNear()) return { kind: 'launch' };
     if (this.suitStationNear()) return { kind: 'suits' };
+    // The Canopy Line's posts and ladders (specs/55-muir-woods.md#riding).
+    if (this.zipLineNear() >= 0) return { kind: 'clip' };
+    const ladder = this.ladderNear();
+    if (ladder) return { kind: 'ladder', down: ladder.down };
     const who = this.talkTarget();
     if (who) return { kind: 'talk', id: who.id, name: who.name };
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
@@ -1573,6 +1587,10 @@ export class Simulation {
           return this.onVisit?.(a.spot);
         case 'suits':
           return this.onSuitStation?.();
+        case 'clip':
+          return this.clipOn();
+        case 'ladder':
+          return this.takeLadder();
         case 'mount':
           return this.mountHorse(a.horse);
         case 'feed':
@@ -5446,6 +5464,148 @@ export class Simulation {
     Object.assign(w, { x: hq.x + tx + l.offset.x, z: hq.z + tz + l.offset.z, y: hq.plaza + l.ride.height(l.t), vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
   }
 
+  // The Canopy Line -------------------------------------------------------------------------
+
+  /** What happened on the Canopy Line since the activities last took it (specs/55-muir-woods.md#free-ride-and-the-timed-run). */
+  readonly zipEvents: ZipEvent[] = [];
+  /** Seconds left staggering after slamming into a zip line's brake block. */
+  staggered = 0;
+  /** How many times you've come in against a brake block, and how fast the last time, m/s: for its thunk. */
+  zipArrivals = { count: 0, speed: 0 };
+
+  private zipEvent(e: ZipEvent) {
+    // Nothing takes them in some games (no activities): keep only the latest few.
+    if (this.zipEvents.length >= 16) this.zipEvents.shift();
+    this.zipEvents.push(e);
+  }
+
+  private get canopy() {
+    return this.world.muirWoods?.course ?? null;
+  }
+
+  /** Free to clip on or take a ladder: on foot, standing, and doing nothing else. */
+  private get onFootFree() {
+    const w = this.walker;
+    return !(this.mode !== 'foot' || this.helpless || this.grabbed || this.horses?.riding || this.lift || this.shelter || this.carrying || w.airborne || w.fall || w.launch || w.swimming || w.zip || w.ladder || w.tumble || w.getUp < 1);
+  }
+
+  /** The Canopy Line's line whose post you stand at, to clip onto with E; -1 if none. */
+  zipLineNear(): number {
+    const c = this.canopy;
+    if (!c || !this.onFootFree) return -1;
+    const w = this.walker;
+    return c.clipAt(w.x, w.y, w.z);
+  }
+
+  /** A Canopy Line ladder within reach: at its top on a deck (to climb down) or its foot (to climb up). */
+  ladderNear(): { deck: number; down: boolean } | null {
+    const c = this.canopy;
+    if (!c || !this.onFootFree) return null;
+    const w = this.walker;
+    return c.ladderAt(w.x, w.y, w.z);
+  }
+
+  /** E at a post: hanging from a trolley on the line, facing down it; the ride starts by itself. */
+  clipOn(line = this.zipLineNear()) {
+    const c = this.canopy;
+    if (!c || line < 0 || !c.lines[line]) return;
+    this.armory.select(null);
+    this.binoculars = 0;
+    this.walker.zip = { line, ride: newRide() };
+    this.placeOnLine();
+    this.zipEvent({ kind: 'clip', line });
+  }
+
+  /** Where you hang on the line: under the trolley, facing along it, turned on the strap. */
+  private placeOnLine() {
+    const w = this.walker,
+      z = w.zip!;
+    const l = this.canopy!.lines[z.line];
+    const p = l.cable.at(z.ride.d),
+      t = l.cable.tangent(z.ride.d);
+    Object.assign(w, { x: p.x, y: p.y - ziplineRules.hang, z: p.z, yaw: Math.atan2(-t.x, -t.z) - z.ride.twist, vy: 0, speed: 0, forward: 0, side: 0, airborne: true });
+  }
+
+  /**
+   * Riding a zip line (specs/55-muir-woods.md#riding): W tucks and S brakes, as far as the stick
+   * is pushed; A and D twist you; Space lets go. At the brake block you unclip onto the deck,
+   * facing the next line's post, the harder you came in the worse it goes.
+   */
+  private rideZip(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      z = w.zip!;
+    const c = this.canopy;
+    const l = c?.lines[z.line];
+    if (!c || !l) {
+      w.zip = null;
+      return;
+    }
+    if (this.spacePressed) {
+      const v = riderVelocity(l.cable, z.ride);
+      w.zip = null;
+      Object.assign(w, { airborne: true, vy: v.y, fling: { vx: v.x, vz: v.z } });
+      this.zipEvent({ kind: 'drop', line: z.line });
+      return;
+    }
+    const ahead = this.ahead(keys);
+    rideStep(z.ride, l.cable, { tuck: Math.max(0, ahead), brake: Math.max(0, -ahead), twist: this.sideways(keys) }, dt);
+    if (!z.ride.arrived) return this.placeOnLine();
+    const speed = z.ride.arrival ?? 0;
+    const { grade, damage, flat } = arrivalGrade(speed);
+    const deck = c.decks[l.to];
+    const stop = l.cable.at(l.cable.length - ziplineRules.block);
+    // Facing the next line's post, or back the way you came at the landing.
+    const next = c.lines[z.line + 1];
+    const post = next ? c.post(deck, c.decks[next.to]) : null;
+    const t = l.cable.tangent(l.cable.length);
+    const yaw = post ? Math.atan2(-(post.x - stop.x), -(post.z - stop.z)) : Math.atan2(-t.x, -t.z);
+    this.placeWalker({ x: stop.x, z: stop.z, y: deck.y, yaw });
+    this.zipEvent({ kind: 'arrive', line: z.line, speed, grade });
+    this.zipArrivals = { count: this.zipArrivals.count + 1, speed };
+    if (flat) {
+      this.hurt(damage);
+      // Knocked flat on the deck, thrown in toward the trunk so you stay on it.
+      const inward = deck.tree === null ? { x: 0, z: 0 } : { x: deck.x - stop.x, z: deck.z - stop.z };
+      const n = Math.hypot(inward.x, inward.z) || 1;
+      this.tumble(new V3((inward.x / n) * 1.5, 0.5, (inward.z / n) * 1.5));
+      this.message('Slam! Knocked flat', 2.5);
+    } else if (grade === 'slam') {
+      this.staggered = ziplineRules.arrival.stagger;
+      this.message('Slam!', 2);
+    } else this.message(grade === 'smooth' ? 'Smooth!' : 'Bumpy', 1.5);
+  }
+
+  /** E at a ladder: down from the deck to the ground, or up from the ground to the deck. */
+  takeLadder() {
+    const c = this.canopy;
+    const at = this.ladderNear();
+    if (!c || !at) return;
+    const lad = c.decks[at.deck].ladder!;
+    this.armory.select(null);
+    this.binoculars = 0;
+    this.walker.ladder = { deck: at.deck, down: at.down, drop: at.down ? 0 : lad.top.y - lad.foot.y };
+    this.zipEvent({ kind: 'ladder', deck: at.deck, down: at.down });
+    this.climbLadder(0);
+  }
+
+  /** On a rope ladder, facing the trunk: at its foot you step off onto the ground, at its top onto the deck. */
+  private climbLadder(dt: number) {
+    const w = this.walker,
+      l = w.ladder!;
+    const deck = this.canopy?.decks[l.deck];
+    const lad = deck?.ladder;
+    if (!deck || !lad) {
+      w.ladder = null;
+      return;
+    }
+    const length = lad.top.y - lad.foot.y;
+    l.drop = Math.max(0, Math.min(length, l.drop + (l.down ? canopyLineRules.ladder.down : -canopyLineRules.ladder.up) * dt));
+    const yaw = Math.atan2(lad.out.x, lad.out.z);
+    if (l.down && l.drop >= length) return this.placeWalker({ x: lad.foot.x + lad.out.x * 0.6, z: lad.foot.z + lad.out.z * 0.6, yaw: yaw + Math.PI });
+    if (!l.down && l.drop <= 0) return this.placeWalker({ x: lad.top.x, z: lad.top.z, y: deck.y, yaw: yaw + Math.PI });
+    Object.assign(w, { x: lad.foot.x, z: lad.foot.z, y: lad.top.y - l.drop, yaw, vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
+  }
+
   /** A companion's shot into monster `id` (Ranger Kai's rifle), here and on the server (specs/22-story.md#ranger-kai-rides-along). */
   companionShot(id: number, at: { x: number; z: number }, damage: number, push: { x: number; z: number }) {
     const t = this.targetsNear(at.x, at.z, 3, false).find((q) => q.ref?.on === 'monster' && q.ref.id === id);
@@ -5666,6 +5826,8 @@ export class Simulation {
     else if (c && this.mode === c.id) this.walker.speed = 0;
     else if (this.grabbed) this.beHeld(dt);
     else if (this.lift) this.stepLift(dt);
+    else if (this.walker.zip) this.rideZip(dt, keys);
+    else if (this.walker.ladder) this.climbLadder(dt);
     else if (this.walker.launch) this.flyLaunch(dt);
     else if (this.shelter) this.walker.speed = 0;
     else if (this.walker.fall) this.skydive(dt, keys);
@@ -6571,6 +6733,12 @@ export class Simulation {
       return;
     }
     if (this.knockedOut > 0) return;
+    // Staggering off a zip line's brake block: no walking for a moment.
+    if (this.staggered > 0) {
+      this.staggered = Math.max(0, this.staggered - dt);
+      w.speed = w.forward = w.side = 0;
+      return;
+    }
     // Bent down helping a friend up: you stay put until they're up.
     if (this.helpUp?.helping) {
       w.speed = w.forward = w.side = 0;

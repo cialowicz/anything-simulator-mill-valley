@@ -116,6 +116,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(hold?.turn !== undefined ? { ga: gunAim(game) } : {}),
     ...(game.binoculars ? { bn: 1 as const } : {}),
     ...(game.lift ? { lf: [game.lift.from, game.lift.to, Math.round(game.lift.t * 100) / 100] as [number, number, number] } : {}),
+    ...(w.zip ? { zl: [w.zip.line, r2(w.zip.ride.d), r2(w.zip.ride.twist)] as [number, number, number] } : {}),
     tq: t ? [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] : rising ? [rising.x, rising.y, rising.z, rising.w] : null,
     ...(t?.doll ? { rd: t.doll.relative() } : rising && w.lyingDoll ? { rd: w.lyingDoll.relative() } : {}),
     ...(rising ? { gu: w.getUp, ...(w.helpedUp ? { hu: 1 as const } : {}) } : {}),
@@ -675,6 +676,10 @@ export class RemotePlayers implements Rides {
         c = Math.cos(p.yaw);
       r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
       r.walker.jetpack = p.jp ? { thrust: p.jp[0], pitch: p.jp[1], roll: p.jp[2], flying: p.jp[3] === 1 } : null;
+      // On a zip line: the trolley along the cable where they hang (specs/55-muir-woods.md#riding).
+      const zipLine = p.zl ? this.world.muirWoods?.course?.lines[p.zl[0]] : undefined;
+      const along = p.zl && zipLine ? zipLine.cable.tangent(p.zl[1]) : null;
+      r.walker.zipline = along ? { yaw: Math.atan2(-along.x, -along.z), pitch: Math.asin(along.y) } : null;
       r.walker.feet = gearOf(p).feet;
       // Mr. Hangreen: a new pound rings out dust; a car over his head or flying from his hands.
       if (p.pd !== undefined) {

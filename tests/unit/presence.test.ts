@@ -142,6 +142,15 @@ describe('checking an update', () => {
       expect(parsePose(foot(1, 2, 0, { lf } as unknown as Partial<FootPose>))).not.toHaveProperty('lf');
   });
 
+  it('carries a zip line ride, leaving out one that does not look like one, not the whole pose', () => {
+    expect(parsePose(foot(1, 2, 0, { zl: [3, 41.5, -0.4] }))).toMatchObject({ zl: [3, 41.5, -0.4] });
+    for (const zl of [[0.5, 1, 0], [-1, 1, 0], [16, 1, 0], [2, -1, 0], [2, 1e4, 0], [2, 1, 2], [2, 1], 'on']) {
+      const pose = parsePose(foot(1, 2, 0, { zl } as unknown as Partial<FootPose>));
+      expect(pose).toMatchObject({ k: 'foot', x: 1 });
+      expect(pose).not.toHaveProperty('zl');
+    }
+  });
+
   it('finds no vehicle for a model named after something every object has', () => {
     for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
       expect(name in specs, name).toBe(false);
