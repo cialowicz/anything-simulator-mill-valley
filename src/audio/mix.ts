@@ -389,28 +389,70 @@ export const snowHush = { cutoff: 3500, deep: 40, echo: 0.6 };
 /** How much snow `cm` deep hushes, 0–1. */
 export const hushOf = (cm = 0) => Math.max(0, Math.min(1, cm / snowHush.deep));
 
-/** How much of the world outside a vehicle's body lets through: a share of the loudness, and a low-pass (Hz). */
-export interface Cabin {
+/** How much a vehicle's body lets through: a share of the loudness, and a low-pass (Hz). */
+export interface Muffle {
   gain: number;
   cutoff: number;
 }
 
-/** Out in the open: all of it. */
-export const openAir: Cabin = { gain: 1, cutoff: 20000 };
+/** Nothing in the way. */
+export const unmuffled: Muffle = { gain: 1, cutoff: 20000 };
 
 /**
- * What the vehicle you're in lets through of the ambience (specs/10-sound.md#cabin): bikes, boats,
- * the hang glider and the gyrocopter are open; the open car nearly so; the Humvee's thin body
- * some; a closed car, SUV or bus little; an airplane's or helicopter's cabin hardly any; the tank none.
+ * What the body of the vehicle you sit in lets through (specs/10-sound.md#cabin), from its seat
+ * (see `cabinHeard`): of the ambience (`gain` and `cutoff`), of the world's sounds (`world`: shots, crashes,
+ * sirens, traffic, voices, and their echoes) and of your own vehicle (`own`: its engine and
+ * exhaust, its airplane loops, the wind past it).
+ */
+export interface Cabin extends Muffle {
+  world: Muffle;
+  own: Muffle;
+}
+
+/** Out in the open: all of it. */
+export const openAir: Cabin = { ...unmuffled, world: unmuffled, own: unmuffled };
+
+/**
+ * What the vehicle you're in lets through, from its seat (specs/10-sound.md#cabin): bikes, boats,
+ * the hang glider and the gyrocopter are open (the gyrocopter's engine and rotor right beside you,
+ * louder than from behind it); the open car nearly so; the Humvee's thin body some; a closed car,
+ * SUV or bus little; an airplane's or helicopter's cabin hardly any; the tank none. The world's
+ * sounds come through more than the ambience (they're loud, and a game must let you hear them),
+ * and your own engine most of all: it's under the floor and behind the firewall, not out there.
  */
 export function cabinOf(spec: VehicleSpec | undefined): Cabin {
   if (!spec || spec.kind === 'boat') return openAir;
-  if (spec.kind === 'plane') return spec.feet || spec.gyro ? openAir : { gain: 0.05, cutoff: 600 };
+  if (spec.kind === 'plane') {
+    if (spec.gyro) return { ...openAir, own: { gain: 1.25, cutoff: 20000 } };
+    return spec.feet ? openAir : { gain: 0.05, cutoff: 600, world: { gain: 0.2, cutoff: 700 }, own: { gain: 0.55, cutoff: 1100 } };
+  }
   if (spec.bike) return openAir;
-  if (spec.open) return { gain: 0.85, cutoff: 12000 };
-  if (spec.style === 'tank') return { gain: 0.02, cutoff: 300 };
-  if (spec.style === 'humvee') return { gain: 0.3, cutoff: 1500 };
-  return { gain: 0.15, cutoff: 900 };
+  if (spec.open) return { gain: 0.85, cutoff: 12000, world: { gain: 0.85, cutoff: 12000 }, own: unmuffled };
+  if (spec.style === 'tank') return { gain: 0.02, cutoff: 300, world: { gain: 0.15, cutoff: 400 }, own: { gain: 0.6, cutoff: 700 } };
+  if (spec.style === 'humvee') return { gain: 0.3, cutoff: 1500, world: { gain: 0.4, cutoff: 1500 }, own: { gain: 0.7, cutoff: 2000 } };
+  return { gain: 0.15, cutoff: 900, world: { gain: 0.28, cutoff: 1000 }, own: { gain: 0.55, cutoff: 1200 } };
+}
+
+/**
+ * A cargo plane's hold with its ramp all the way down (specs/10-sound.md#cabin): the open back lets
+ * in much of the outside and the engines' roar, though you're still inside it.
+ */
+export const rampDown: Cabin = { gain: 0.4, cutoff: 5000, world: { gain: 0.75, cutoff: 8000 }, own: { gain: 1.1, cutoff: 8000 } };
+
+/** `a` eased toward `b` by `k` (0–1): the loudness evenly, the low-pass by octaves. */
+const toward = (a: Muffle, b: Muffle, k: number): Muffle => ({ gain: a.gain + (b.gain - a.gain) * k, cutoff: a.cutoff * (b.cutoff / a.cutoff) ** k });
+
+/**
+ * What you hear the world through (specs/10-sound.md#cabin): the body of the vehicle you sit in from
+ * its seat (`firstPerson`), or nothing from a chase camera, which hears it from outside. A cargo
+ * plane's ramp, `ramp` open (0 shut, 1 down), lets more of it in.
+ */
+export function cabinHeard(firstPerson: boolean, spec: VehicleSpec | undefined, ramp = 0): Cabin {
+  if (!firstPerson) return openAir;
+  const shut = cabinOf(spec);
+  const k = spec?.kind === 'plane' && spec.ramp ? Math.max(0, Math.min(1, ramp)) : 0;
+  if (k === 0) return shut;
+  return { ...toward(shut, rampDown, k), world: toward(shut.world, rampDown.world, k), own: toward(shut.own, rampDown.own, k) };
 }
 
 /** How far up each of the ambience's sounds carries from the ground (m), by the distance model (specs/10-sound.md#height). */
@@ -494,6 +536,9 @@ export interface Mix {
   ambience: Record<AmbienceName, number>;
   /** The ambience's low-pass (Hz), through a vehicle's body and the air below you. */
   ambienceCutoff: number;
+  /** The world's sounds, and your own vehicle's, through the body of the vehicle you sit in (see `cabinOf`). */
+  world: Muffle;
+  own: Muffle;
   /** The nearest fire's roar and crackle, and where it is. */
   fire: { gain: number; at: Vec };
   /** A coasting bicycle's freewheel: ticks per second and loudness. */
@@ -690,6 +735,8 @@ export function mixFor(s: SoundState): Mix {
     luff: 0,
     ambience: { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 },
     ambienceCutoff: 20000,
+    world: s.surroundings?.cabin.world ?? unmuffled,
+    own: s.surroundings?.cabin.own ?? unmuffled,
     fire: { gain: 0, at: { x: 0, y: 0, z: 0 } },
   };
   if (v === 0) return mix;

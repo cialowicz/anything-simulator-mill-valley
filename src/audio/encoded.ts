@@ -10,17 +10,26 @@ import { calibrationSamples } from './chirp';
 export { calibrationFile, calibrationSamples } from './chirp';
 
 /**
- * A sound as encoded: its length in samples at its own rate, the lead-in before it, and the gain
- * that evens it out with the rest of its set (none: 1).
+ * A sound as encoded: its length in samples at its own rate, the lead-in before it, and its
+ * master's loudness in LUFS (scripts/loudness.mjs).
  */
 export interface Encoded {
   length: number;
   pad: number;
-  gain?: number;
+  loudness?: number;
 }
 
-/** What `scripts/encode-sounds.mjs` wrote: each file's length and lead-in. */
+/** What `scripts/encode-sounds.mjs` wrote: each file's length, lead-in and loudness. */
 export const encoded: Record<string, Encoded> = manifest.files;
+
+/**
+ * The gain that brings a recording from its own loudness to `plays`, the loudness its sound plays
+ * at (specs/10-sound.md#loudness); 1 for a file not measured or a sound with none.
+ */
+export function gainOf(file: string, plays: number | undefined) {
+  const measured = encoded[file]?.loudness;
+  return plays === undefined || measured === undefined ? 1 : 10 ** ((plays - measured) / 20);
+}
 
 /** How late (s) the chirp comes out of `decoded` (decoded at `rate`): the codec's start delay. */
 export function measureDelay(decoded: Float32Array, rate: number, most = 0.15) {

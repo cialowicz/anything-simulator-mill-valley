@@ -171,6 +171,8 @@ function stubVoices(sound: SoundSystem, ctx: FakeContext) {
     aircraft: { ...osc(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() },
     siren: { tone: ctx.createOscillator(), gain: gain() },
     sirens: [0, 1].map(() => ({ tone: Object.assign(ctx.createOscillator(), { detune: new Param() }), gain: gain(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() })),
+    worldBody: { tone: ctx.createBiquadFilter(), level: gain() },
+    ownBody: { tone: ctx.createBiquadFilter(), level: gain() },
   });
 }
 
