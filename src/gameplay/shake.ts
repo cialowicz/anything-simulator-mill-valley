@@ -26,11 +26,11 @@ export const shakeRules = {
    * heavy jolt of its own, this many degrees right under it, felt this far (m), never building
    * past `stompMost` degrees; it swings at `stompRate` Hz and dies away over `stompFade` s.
    */
-  stomp: 0.32,
-  stompReach: 50,
-  stompMost: 1,
-  stompRate: 4.5,
-  stompFade: 0.11,
+  stomp: 0.75,
+  stompReach: 70,
+  stompMost: 1.5,
+  stompRate: 4,
+  stompFade: 0.15,
   /** How fast the view jitters, Hz. */
   rate: 17,
 };

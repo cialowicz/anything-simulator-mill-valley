@@ -4,7 +4,7 @@
 // are solid. Everything here is plain data and meshes, so it is tested without a GPU.
 import { drapePolygon } from './drape';
 import { MeshData, type Color } from './lowpoly';
-import { Kind, closestOnSegment, pointInRing, type MillValley, type Obstacle, type Point } from './map';
+import { Kind, closestOnSegment, pointInRing, type Edge, type MillValley, type Obstacle, type Point } from './map';
 import { parkColliders, parkModel, propColliders, propModel, type ParkKind } from './models';
 import { placeColliders, type Collider } from '../physics/world';
 import { triangulate } from './triangulate';
@@ -230,14 +230,15 @@ export function layOutParks(world: MillValley): ParkLayout {
     return { name: g.name, ring: g.ring, pieces: list };
   });
   for (const g of playgrounds) pieces.push(...g.pieces);
-  // Mapped equipment outside any playground still stands where it is mapped.
+  // Mapped equipment outside any playground still stands where it is mapped, if not in a road.
   for (const m of mapped)
-    if (!playgrounds.some((g) => pointInRing(g.ring, m.x, m.z))) pieces.push({ kind: m.kind as ParkKind, x: m.x, z: m.z, yaw: 0, variant: 0 });
-  // Mapped benches, tables and fountains, facing the nearest path or street.
+    if (!playgrounds.some((g) => pointInRing(g.ring, m.x, m.z))) pieces.push({ kind: m.kind as ParkKind, ...besideRoads(world, m.x, m.z, pieceRadius[m.kind] ?? 1), yaw: 0, variant: 0 });
+  // Mapped benches, tables and fountains, beside any road they're mapped in, facing the nearest path or street.
   for (const item of data.items) {
     if (item.kind !== 'bench' && item.kind !== 'picnicTable' && item.kind !== 'fountain') continue;
-    const near = world.streetNear(item.x, item.z, 15);
-    pieces.push({ kind: item.kind, x: item.x, z: item.z, yaw: near ? facing(near.x - item.x, near.z - item.z) : 0, variant: 0 });
+    const at = besideRoads(world, item.x, item.z, item.kind === 'picnicTable' ? 1.2 : 0.6);
+    const near = world.streetNear(at.x, at.z, 15);
+    pieces.push({ kind: item.kind, ...at, yaw: near ? facing(near.x - at.x, near.z - at.z) : 0, variant: 0 });
   }
   // Parks short of benches get them beside their paths, and picnic tables on open grass.
   const clear = (x: number, z: number, r: number) =>
@@ -278,6 +279,45 @@ export function layOutParks(world: MillValley): ParkLayout {
       }
   }
   return { pitches, playgrounds, pieces };
+}
+
+/** Ways a car drives along: nothing mapped may stand in them. */
+const drivable = (e: Edge) => e.kind <= Kind.Track || e.kind === Kind.Link;
+
+/**
+ * (x, z), or, if something `r` m across stands there in a road you can drive, the nearest spot
+ * beside it: the map puts the odd drinking fountain in the middle of a fire road.
+ */
+export function besideRoads(world: MillValley, x: number, z: number, r: number): Point {
+  const clear = r + 0.5;
+  let at = { x, z };
+  for (let tries = 0; tries < 4; tries++) {
+    let worst: { edge: Edge; x: number; z: number; distance: number } | null = null;
+    for (let k = 0; k <= 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const edge = world.roadAt(at.x + (k ? Math.cos(a) * clear : 0), at.z + (k ? Math.sin(a) * clear : 0));
+      if (!edge || !drivable(edge)) continue;
+      for (let i = 1; i < edge.points.length; i++) {
+        const c = closestOnSegment(at.x, at.z, edge.points[i - 1], edge.points[i]);
+        if (c.distance < edge.width / 2 + clear && (!worst || c.distance - edge.width / 2 < worst.distance - worst.edge.width / 2)) worst = { edge, x: c.x, z: c.z, distance: c.distance };
+      }
+    }
+    if (!worst) return at;
+    // Straight out from the road's middle, to its side; dead on the middle line, out to its right.
+    const seg = worst.edge.points;
+    let ux = at.x - worst.x,
+      uz = at.z - worst.z;
+    let l = Math.hypot(ux, uz);
+    if (l < 1e-3) {
+      const b = seg[1],
+        a = seg[0];
+      const m = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      [ux, uz, l] = [-(b.z - a.z) / m, (b.x - a.x) / m, 1];
+    }
+    const out = worst.edge.width / 2 + clear;
+    at = { x: worst.x + (ux / l) * out, z: worst.z + (uz / l) * out };
+  }
+  return at;
 }
 
 /** A piece's solid parts in its own frame. */

@@ -66,7 +66,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 - **They're solid.** Cars and people bump into them; you can walk under a brachiosaurus between its legs.
 - **Putting one to sleep.** Every weapon and superpower takes its toll, and a dinosaur that has taken enough lies down asleep for 30 seconds, then gets up as good as new. Big ones take far more. A dinosaur that's hit is annoyed: a gentle one moves away, a triceratops charges.
 - **Motion** is made in code: each walks with a gait that keeps pace with its speed.
-- **Calls are [recorded](10-sound.md#recorded-sounds):** see [calls](#calls). A parasaurolophus' honk and a triceratops' stamp are synthesized, as are all of them until the recordings load.
+- **Calls are [recorded](10-sound.md#recorded-sounds):** see [calls](#calls). A triceratops' stamp is synthesized, as are all of them until the recordings load.
 
 ### Calls
 
@@ -75,13 +75,13 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | T. rex | First seen (each [sighting](#sightings), [the fork](#the-fork)), and heard from far off while it's out | A **cry**: a screech and a growl together, deep, carrying 700 m. Out of its paddock with nobody within 150 m, now and then (about once a minute, the same moment for everyone), it cries from wherever it is. |
 | T. rex | Prowling | A growl |
 | T. rex | Hunting someone it has noticed | A deep **snarl**, again every 4 s while it hunts |
-| T. rex | [Chasing your car](#the-chase), ramming, at a fence, at [the gate](#the-chase), biting | A **roar**; chasing, again every 7 s |
+| T. rex | [Chasing your car](#the-chase), ramming, at a fence, biting | A **roar**, loud; chasing, again every 7 s. The scariest moments (the chase's first burst, [the gate](#the-chase)) are its cry instead |
 | Raptors | Stalking, hunting, lunging | Snarls and screeches |
 | Pteranodon | Circling, diving | Shrieks |
 | Brachiosaurus | Fed; hit and moving off | A very low bellow (the bellow pitched down); grazing, now and then a deep rumble |
 | Triceratops | Warning you off; hit | A deep snort (a horse's snort pitched well down) with its stamp; a low bellow when hit |
 | Stegosaurus | Grazing, fed; hit | A grunting snort (a reindeer's, pitched down); a bellow when hit |
-| Parasaurolophus | A predator near; hit | Its honk; a higher bellow when hit; grazing, now and then a low mewing call (a reindeer's, pitched down) |
+| Parasaurolophus | A predator near; hit | Its **honk**, a deep trumpeting call through its crest (slugzilla's grazer call, Freesound, CC0); the same call quicker and higher when hit; grazing, now and then a low mewing call (a reindeer's, pitched down) |
 
 Grazing plant eaters call now and then, each about every half minute, within 150 m of you, the same moments for everyone.
 
@@ -195,7 +195,7 @@ The island story is a night tour. Whatever the [Time of day](12-day-and-night.md
 
 - **Nightfall:** starting the story, the sky wheels round to 10:30 pm over about 10 seconds. If it's already deep night (9 pm to 4:30 am), the hour you have is kept. It holds there; the clock in the location panel shows it.
 - **A bright moon:** moonlight and ambient light are lifted a little, so dinosaurs can be made out, and the gathering storm doesn't darken the night further.
-- **Storm mist:** the morning [marine layer](12-day-and-night.md#marine-layer) stays away, but a mist comes in with the storm, over the whole map. How far you see in it is the story's own, the same on every graphics setting and whatever the weather's haze. It closes in as the storm [grows](#how-fierce): about 2 km as the tour starts, 450 m after the second stop, 160 m once the storm breaks and **110 m at its height** (the generator and the escape), so headlights and lightning matter. Far hills fade into it, the sky low over them goes the mist's gray as it thickens (no ridgeline shows against the sky beyond the mist), and a lightning flash lights it from within, so a [glimpse](#glimpses) of a T. rex shows dark against it. It thins with the storm at dawn.
+- **Storm mist:** the morning [marine layer](12-day-and-night.md#marine-layer) stays away, but a mist comes in with the storm, over the whole map. How far you see in it is the story's own, the same on every graphics setting and whatever the weather's haze. It closes in as the storm [grows](#how-fierce): about 2 km as the tour starts, 450 m after the second stop, 80 m once the storm breaks (about five of the [arrows on the road](#directions)) and **70 m at its height** (the generator and the escape), so headlights and lightning matter. Far hills fade into it, the sky low over them goes the mist's gray as it thickens (no ridgeline shows against the sky beyond the mist), and a lightning flash lights it from within, so a [glimpse](#glimpses) of a T. rex shows dark against it. It thins with the storm at dawn.
 - **Dawn:** when the story is finished, the storm clears slowly (70 seconds) and the sun comes up over about a minute, into a clear morning. On **Cycle** the day carries on from there. A **Night** setting just stays night. Other pinned times are restored.
 - **Quitting** the story brings the usual time back within a few seconds.
 - **Together:** everyone in the game sees the same night, including someone who joins partway through. When the danger is over the server sets the shared clock to morning, so everyone sees the same sunrise.
@@ -204,7 +204,7 @@ The island story is a night tour. Whatever the [Time of day](12-day-and-night.md
 
 The park is lit, so you can see the moment its power fails:
 
-- **Road lamps:** low lanterns every 36 m or so along Perimeter Road and the road up from the landing.
+- **Road lamps:** low lanterns every 36 m or so along Perimeter Road, Fire Road and the road up from the landing, and along the tracks within 200 m of a ranger hut, so the road by each tour stop is lit when the power goes.
 - **Exhibit lights:** floodlights at each exhibit sign, and porch lamps on the ranger huts.
 - **Fence lights:** an amber lamp on top of every third fence post.
 
@@ -216,17 +216,24 @@ While the power is out, a red lamp blinks over the fuel can, and then over the g
 
 The story's first step is a tour in your own vehicle: **Triceratops Flats**, then **Brachiosaur Valley**, then **Stegosaur Ridge**. As you come within 400 m of a stop, its herd wanders over to the road side, so there's something to see. On the way out of the landing you pass Parasaur Hollow, then two empty exhibits.
 
-**The weather turns** as you go, a little more at each stop ([how fierce](#how-fierce)). As the tour sets off, faint lightning flickers now and then far out over the bay, its thunder a low rumble long after. After the first stop the sky darkens, the wind picks up and the flashes come more often; after the second it's heavy and dim, with spots of rain, and the lightning is nearer, brighter and more frequent, its thunder louder. It doesn't ground anything yet. The [storm](#the-storm) breaks at the third stop: lightning strikes right by Stegosaur Ridge, and the power fails with it.
+**The weather turns** as you go, a little more at each stop ([how fierce](#how-fierce)). As the tour sets off, faint lightning flickers now and then far out over the bay, its thunder a low rumble long after. After the first stop the sky darkens, the wind picks up and the flashes come more often; after the second it's heavy and dim, with spots of rain, and the lightning is nearer, brighter and more frequent, its thunder louder. It doesn't ground anything yet. The [storm](#the-storm) breaks at the third stop, and moments later lightning strikes right by Stegosaur Ridge and [the power fails](#the-power-cut).
 
 ## The storm
 
 - The island story's storm comes over **the whole map** within half a minute, whatever the Weather setting: wind to 21 m/s, rain, big waves, low haze, lightning and thunder. A flash lights everything, and its thunder follows at the speed of sound. Over the island a flash may show a [glimpse](#glimpses) of a T. rex.
-- **It breaks with a strike:** as the storm breaks, a bolt hits beside the third tour stop (about 40 m off the road, on the far side from the park's middle): a full flash and a crack of thunder at once, and the lamps stutter and go dark.
+- **It breaks, then strikes:** see [the power cut](#the-power-cut).
 - **A tree comes down** across Perimeter Road on the way back from Fort McDowell to the landing, about 1.3 km out from the fort: its torn-up root plate down the slope on the seaward side, its trunk slanting across the road, and its crown stopping short of the bank on the other side. That leaves a gap of about 3.3 m between the crown and the bank, room for a tour car or a Humvee with a meter or so to spare (about one and a half of them wide), so you slow down and squeeze through. There's no way round the root end. It's there while the storm blows.
 - While it blows, nothing takes off: airplanes only taxi, helicopters and the jet pack stay down. Anything already in the air is buffeted and told to land.
 - Boats can't cross a ring 150 m outside the island: they're pushed back to the side they came from.
 - It clears within 20 seconds if you quit the story, and over 70 seconds at [dawn](#night-and-dawn); then the Weather setting applies again. Superheroes' own powers still work.
 - **One storm for everyone.** Its strikes come at moments and places set by the shared clock, as often and as far off as [how fierce](#how-fierce) it is. Every player sees each flash at the same moment and hears its thunder after their own distance from the strike, at the speed of sound. The strike that breaks it comes as everyone sees the storm break. A glimpse is placed off to one side of where you look, so it's yours, but it's chosen by the strike: players side by side looking the same way see the same shape.
+
+### The power cut
+
+The storm breaks with the third stop seen, the lamps still lit. 2.5 seconds later a bolt hits beside that stop (about 40 m off the road, on the far side from the park's middle): a full flash and a crack of thunder at once, and you watch the lamps along the road stutter and go dark. The objective says the lights just went out while everyone works out what happened ("...that's odd. The lights just..." / "That bolt hit the line. The power's out. So are the fences."); only then, 14 seconds after the strike, does the crossing start, with the new goal and someone saying to drive to the generator at Fort McDowell.
+
+- **In the dark:** with the lamps along the road and by the stop lit until then, you see them die. Road lamps stand along Fire Road and the tracks by every ranger hut, so the road you came in on goes dark too.
+- **Together:** the power is the server's; every player sees the bolt and the lamps die at once, and hears the same lines.
 
 ### How fierce
 
@@ -247,6 +254,7 @@ The story sets how fierce the storm is, and it works up to that over a few secon
 | The tour, setting off | 0.15 |
 | After the first stop | 0.3 |
 | After the second | 0.45 |
+| The power cut | 0.6 |
 | The crossing | 0.85 |
 | The generator | 1 |
 | The escape | 1 |
@@ -264,9 +272,9 @@ Thunder is [recorded](10-sound.md#recorded-sounds) (Pixabay: a big close clap, a
 
 | Distance | Recording | Loudness | Sound |
 | --- | --- | --- | --- |
-| Under 350 m | A **clap** (2 variants) | Full out to 250 m | Sharp and bright, little echo |
-| 350 m–1.6 km | A **strike** (2 variants) | About 3.5 dB softer at each doubling of the distance past 250 m | Duller, echoing off the hills more |
-| Past 1.6 km | A **roll** (3 variants) | Down to about a fifth at 7 km | Low and muffled (its highs fall off with distance, to 550 Hz), half of it the hills' long echo |
+| Under 350 m | A **clap** (2 variants) | Full out to 400 m | Sharp and bright, little echo |
+| 350 m–1.6 km | A **strike** (2 variants) | About 2.5 dB softer at each doubling of the distance past 400 m | Duller, echoing off the hills more |
+| Past 1.6 km | A **roll** (3 variants) | Down to about a third at 7 km, still heard over the rain | Low and muffled (its highs fall off with distance, to 550 Hz), half of it the hills' long echo |
 
 Each is played a little higher or lower. Until the recordings load (they load the first time the storm or the island is near), a synthesized rumble stands in.
 
@@ -275,8 +283,8 @@ Each is played a little higher or lower. Until the recordings load (they load th
 A T. rex silhouette, there for one flash and gone. It's a rare scare, never a thing you can catch out:
 
 - At most **3 in a storm**, at least 45 seconds apart. A full flash looks at up to 12 spots for one, so one usually shows when it may.
-- **Out in the mist** (45–75 m) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
-- It lasts **one flash** and doesn't come back to the same spot. Drive within 40 m and it isn't drawn.
+- **Out in the mist** (30–48 m, inside it) and off to one side of your view, never dead ahead, and at least 15 m off every road and path, so it's never in your way.
+- It lasts **one flash** and doesn't come back to the same spot. Drive within 25 m and it isn’t drawn.
 - None while the real T. rex is within 200 m, or is [chasing you](#the-chase), or in the lull between its bursts.
 
 ### Sightings
@@ -284,30 +292,31 @@ A T. rex silhouette, there for one flash and gone. It's a rare scare, never a th
 Besides the storm's chance glimpses, the story shows you the T. rex on purpose, twice on the crossing, before it ever comes for you:
 
 - **When:** 12 seconds into the crossing (unless someone has already got within 200 m of Fort McDowell); then at [the fork](#the-fork).
-- **What:** a bolt strikes beyond it and, in its flash, a T. rex stands 40–65 m off, a tenth to a third of a radian to one side of where you're looking, so it's in view as you drive (on dry ground, off every road and path, never within 40 m of you, and in plain sight: no hill, building, pole or tree within 2 m of the line from your eyes to its head), crying out. A story's bolt flickers on for over a second (three bright stabs, never quite dark between), long enough to see it; it's gone when the flash is. Everyone sees a flash, each their own T. rex in their own view.
+- **What:** a bolt strikes beyond it and, in its flash, a T. rex stands 26–42 m off, inside the mist, a tenth to a third of a radian to one side of where you're looking, so it's in view as you drive (on dry ground, at least 6 m off every road and path, never within 25 m of you, and in plain sight: no hill, building, pole or tree within 2 m of the line from your eyes to its head), crying out. A story's bolt flickers on for over a second (three bright stabs, never quite dark between), long enough to see it; it's gone when the flash is. Everyone sees a flash, each their own T. rex in their own view.
 - **Waiting for a view:** with nowhere in sight just then (deep in the woods), it waits, looking again four times a second as you move on, until somewhere is; after 10 seconds without, the bolt strikes and it roars from somewhere unseen. Along the crossing there's somewhere in sight within 120 m of every point of the road.
 - **Said:** your companions react to each one, and the HUD keeps pointing at Fort McDowell.
 - The third sighting is the [raptors at the generator](#at-the-generator), shown whether or not the second came.
 
 ### The fork
 
-Halfway across, Fire Road comes up from Stegosaur Ridge to a T-junction with Perimeter Road: right for Fort McDowell, left for the landing (and the long way round the island). A house on the inside corner hides the left branch until you're at the junction.
+About 1 km into the crossing, Perimeter Road, on its way north to Fort McDowell, splits from a service road that climbs to the fort the other way. The two leave barely 50° apart, the T. rex's branch bearing left, so both lie ahead as you drive up to the junction. Both reach the fort, the service road less than 150 m longer.
 
-- **Waiting there:** as the crossing starts, the real T. rex is placed standing in the road about 35 m down the left branch, facing the junction, instead of off in the trees. It holds there through the crossing: it turns to watch anyone within 150 m, and doesn't hunt or chase. A car that comes within 20 m of it makes it roar (again every 6 s while the car stays close); someone on foot within 15 m it hunts as usual, standing still or not.
-- **Seen:** when someone comes within 25 m of the junction, a bolt strikes beyond it and in the long flash it cries out, standing in the road (the second [sighting](#sightings), for everyone). Your companions shout to go right: that's the way to the fort anyway.
+- **Waiting there:** as the crossing starts, the real T. rex is placed standing in the road 30 m down the left branch, Perimeter Road's, facing the junction, instead of off in the trees. That's the way the directions and the arrows on the road first point. It holds there through the crossing: it turns to watch anyone within 150 m, and doesn't hunt or chase. A car that comes within 20 m of it makes it roar (again every 6 s while the car stays close); someone on foot within 15 m it hunts as usual, standing still or not.
+- **Seen:** when someone comes within 30 m of the junction, a bolt strikes beyond it and in the long flash it cries out, standing in the road dead ahead (the second [sighting](#sightings), for everyone). Your companions shout to go right, that road gets to the fort too.
+- **The way changes:** from then on the [directions](#directions), the route on the maps and the arrows on the road keep off the T. rex's road and take the right branch, passing it some 24 m off.
 - **After:** once the generator is reached it walks off toward the fallen tree, where the [chase](#the-chase) starts from later.
 
 ### The chase
 
 With the power back on, you [escape](#the-story-blackout) from Fort McDowell to the landing at Ayala Cove, about 3.2 km by road, and the T. rex comes after your car in two bursts. It's meant to be close and frightening, never unfair: it stays right behind you whatever you do, and only hurts you if you stop.
 
-- **First burst:** once a car is being driven at least 5 m/s, 150 m or more from the generator, it bursts out about 35 m **behind** that car in the flash of a bolt, roaring, and follows the line it drove, so it never cuts a corner or turns up in front. The screen shakes with its footfalls, the HUD says to keep driving, and your companions shout.
+- **First burst:** once a car is being driven at least 5 m/s, 150 m or more from the generator, it bursts out about 35 m **behind** that car in the flash of a bolt, crying out (screech and roar), and follows the line it drove, so it never cuts a corner or turns up in front. The screen shakes with its footfalls, the HUD says to keep driving, and your companions shout.
 - **The tree:** it keeps on your tail until your car comes within 8 m of the [fallen tree](#the-storm). There it stops short and roars: it can't follow you through the gap.
 - **The lull:** it isn't gone. It hangs back about 130 m along your line, out in the mist, where you can still hear and feel its footfalls but hardly see it. It doesn't ram. Your companions wonder if you've lost it.
 - **Second burst:** after you've driven 500 m more, a bolt strikes and it bursts out of the trees about 35 m behind you, from the high side of the road, for the run down to the landing.
 - **Pace:** up to 20 m/s (72 km/h). It tries to stay about 18 m behind, matching your speed. Drive slowly and it closes right up behind you; floor it and it falls back a little, but once it's 110 m back, out of sight, it makes up the ground unseen to 100 m, so it's never lost. It **rams** you (6% damage and a shove, then drops back a moment) only if your car is all but stopped (under 2 m/s) and it's within 7 m.
 - **Roaring:** it roars as it bursts out, and again every 7 seconds while it's on your tail.
-- **It ends at the gate:** when your car passes through the park's gate on the road down to the landing (within 12 m of it, or within 70 m of the ranger post), it doesn't follow. It runs on to just outside the gate, 8 m short of it, and stops; turns side on, its head toward you; and after a second roars, while a bolt strikes behind it and its long flash shows it black in the gateway. Three seconds later it turns and runs off back up the road at full speed toward its paddock. Then the escape is over once it's 100 m from everyone, or 20 seconds later.
+- **It ends at the gate:** when your car passes through the park's gate on the road down to the landing (within 12 m of it, or within 70 m of the ranger post), it doesn't follow. It runs on to just outside the gate, 8 m short of it, and stops; turns side on, its head toward you; and after a second screeches and roars (its cry), while a bolt strikes behind it and its long flash shows it black in the gateway. Three seconds later it turns and runs off back up the road at full speed toward its paddock. Then the escape is over once it's 100 m from everyone, or 20 seconds later.
 - **Out of the car,** it hunts you as usual, and the chase waits: the next burst comes after you've driven 500 m again. Put to sleep, it bursts out again when it wakes. Anyone else is left alone; it's after one car.
 
 ## The story: Blackout
@@ -340,8 +349,8 @@ The way to each step is shown as for any [objective](13-navigation.md#on-screen)
 
 A stray only goes home to its **own** pen, following a flare.
 
-- **Flares:** every ranger and every park vehicle carries them, as many as you need. At the fence of a stray's own pen (within 7 m), with that stray within 90 m, **E** throws one over. In a vehicle, E throws it out of the window instead of getting out, so the safe way is to drive up alongside the fence. That's any vehicle, a Humvee with its gun too (its gun is aimed by looking and fired as usual, and E stays the flare), and from a passenger's seat as well as the driver's; on a touch screen, **Use** throws it.
-- **Where:** the objective names the nearest stray and its pen ("Lure the T. rex home · flare at its fence", "Lure the raptors home · flare at their pen") and points at the spot on that pen's fence nearest the stray, labelled with the pen's name. The red emergency lamp blinks over that spot. The marker is never on the dinosaur itself.
+- **Flares:** every ranger and every park vehicle carries them, as many as you need. At the fence of a stray's own pen (within 12 m, so from a car pulled up on the road beside it too), with that stray within 150 m, **E** throws one over, and the prompt says so ("E · Throw a flare out of the window"). In a vehicle, E throws it out of the window instead of getting out, so the safe way is to drive up alongside the fence. That's any vehicle, a Humvee with its gun too (its gun is aimed by looking and fired as usual, and E stays the flare), and from a passenger's seat as well as the driver's; on a touch screen, **Use** throws it.
+- **Where:** the objective names the nearest stray and says where to go ("Lure the T. rex home · go to the red lamp", "Lure the raptors home · go to the red lamp"), and points at the spot on that pen's fence nearest the stray, labelled with the pen's name. Within 40 m of it, the objective says what to do there: "At the red lamp, press E: throw a flare". The red emergency lamp blinks over that spot. The marker is never on the dinosaur itself.
 - **The wrong pen:** at the fence of another pen, the HUD says that no stray of this pen is near, and names the pen to go to.
 - **A flare** burns red where it lands, inside the pen, for 20 seconds. The stray goes after it, and the HUD says it's home and how many are still out.
 - **Taught:** when the round-up starts, Dr. Vance explains flares, the own-pen rule, and to stay in the car near the T. rex.
@@ -416,7 +425,7 @@ Built in order, each with its checks; playtested together at the end.
 | Night and dawn (`park-night.test.ts`, `lobby-server.test.ts`) | Night falls at the start and holds, a joiner sees it at once, dawn rises slowly to the clock's morning and quitting returns the time; the storm's mist closes in step by step with how fierce the storm is (110 m at its height), the same on every graphics setting from the tour's start and thinning high up; the server sets the shared clock to morning when the story ends on Cycle. |
 | The tour (`park-story.test.ts`, `storm.test.ts`) | The stops come in order; each stop's herd comes over as you near; the storm grows as the tour sets off and after the first and second stops, its lightning faint and far at first, then nearer, brighter and more often, never grounding anything; it breaks at the third with a strike beside it, and is fiercest at the generator. |
 | Escapes (`dinosaurs.test.ts`, `park-story.test.ts`) | With the fences live, no dinosaur outside a pen walks into one. When the story cuts the power every penned dinosaur is outside its fence, none within 40 m of a player, and stays out; when it returns the plant eaters walk back in. |
-| Footfalls (`dino-motion.test.ts`, `dino-sound.test.ts`, `dino-sync.test.ts`, `shake.test.ts`) | A step sounds each time a T. rex's foot plants as drawn, sparse walking slowly, about 85–90 a minute at full chase and never over 95 at any speed, the same moments on every device, with no step skipped or doubled as it speeds up or slows; running, each foot is down for no more than 4.2 m of ground and the body rises between footfalls; the thud is most of it up close and the echo far off, both fading with distance; a near step jolts the view more than a far one, a jolt dies away before the next step, and steps close by never build past 1°. |
+| Footfalls (`dino-motion.test.ts`, `dino-sound.test.ts`, `dino-sync.test.ts`, `shake.test.ts`) | A step sounds each time a T. rex's foot plants as drawn, sparse walking slowly, about 85–90 a minute at full chase and never over 95 at any speed, the same moments on every device, with no step skipped or doubled as it speeds up or slows; running, each foot is down for no more than 4.2 m of ground and the body rises between footfalls; the thud is most of it up close and the echo far off, both fading with distance; a near step jolts the view more than a far one, a jolt dies away before the next step, steps are felt out to 70 m and close by never build past 1.5°. |
 | Calls (`dino-sound.test.ts`) | Each state has its call, as the calls table says, the plant eaters each their own; the T. rex growls as it prowls, snarls hunting (again and again), roars chasing (again and again) and cries out far off; grazing plant eaters and a T. rex out of its paddock call now and then, the same moments for everyone; a circling pteranodon shrieks again and again; every recorded call is a listed sample at a sensible level, pitch and range. |
 | Pteranodons (`predators.test.ts`) | One circles at least 5 s, shrieking, before it dives; none comes too soon after you arrive or after the last; only one at a time per player; a hit while circling or carrying sends it off, drops you and buys 3 minutes; hiding calls it off. |
 | Sleep (`dinosaurs.test.ts`) | Enough hits put a dinosaur to sleep, a brachiosaurus far more than a parasaurolophus; it wakes after 30 s with its strength back. One the park Apache brings down stays down until the park is reset. |
@@ -425,16 +434,16 @@ Built in order, each with its checks; playtested together at the end.
 | Being attacked (`predators.test.ts`) | A T. rex bite ends you, in halves with gore on and with no blood with it off. A raptor draws blood without halving. You wake in the last hut you hid in, or at the landing; hidden, nothing reaches you. A superhero takes more from a T. rex, and Mr. Hangreen can't be grabbed. |
 | Glimpses (`glimpses.test.ts`) | No more than three a storm, 45 s apart, out in the mist to the side, clear of roads and the real T. rex, found among several spots when the first won't do; each lasts one flash and is never drawn close. A sighting always stands, nearer and in view, clear of roads, and only in plain sight (no hill, wall or tree on the line to its head); with nowhere in sight it looks again four times a second, and after 10 s roars unseen. |
 | Sightings (`park-story.test.ts`, `park-banter.test.ts`, `storm.test.ts`) | The first on the crossing at its time, none once someone is near the fort; the second at the fork; the raptors' once the fuel can is taken; each said once; a story's bolt lights it for over a second. |
-| The fork (`park-story.test.ts`, `mesozoic.test.ts`) | On the real map the fork is where Fire Road meets Perimeter Road on the drive from the third stop to the fort, the T. rex's spot is on the left branch's road, and the route to the fort takes the right one. With the crossing, the T. rex stands there facing the junction and stays, hunting no one in a car; it roars at a car within 20 m; nearing the junction shows the sighting; reaching the generator sends it off. |
+| The fork (`park-story.test.ts`, `mesozoic.test.ts`) | On the real map the fork is on the drive from the third stop to the fort, the T. rex's spot 20–40 m down the branch that drive first takes, nearly dead ahead as you come up; keeping off that branch there's another way to the fort under 150 m longer that passes it more than 15 m off, also ahead as you come up. With the crossing, the T. rex stands there facing the junction and stays, hunting no one in a car; it roars at a car within 20 m; nearing the junction shows the sighting; reaching the generator sends it off. |
 | The chase (`chase.test.ts`, `park-story.test.ts`) | Never on the crossing. On the escape it starts only once a car drives away from the fort, behind it; follows its line and keeps up, closing in on a slow car but ramming only a stopped one; catches up unseen when left far behind; stops at the tree and hangs back in the lull without ramming; bursts out again 500 m on; roars again and again on your tail; at the gate it stops short outside it, stands side on and roars, then runs off, and the round-up follows once it's away. Getting out ends a burst and it hunts as usual. |
 | The fallen tree (`mesozoic.test.ts`) | On the real map it lies on the escape's road; a car can get past it only through a gap 3–3.6 m wide between its crown and the bank, and not round its root end. |
 | Dead deer (`mesozoic.test.ts`) | Each lies on dry ground near the walk from the generator to the fuel can, off the road and clear of the hut, generator and tower. |
 | The storm (`storm.test.ts`, `storm-grounding.test.ts`) | It rolls in over 30 s and out over 20 s; strikes flash and thunder follows by distance; each kind of lightning comes as often, as far off and as bright as its table says, far off with long delays as the tour sets off and nearer at each stop, some of it at its height under half a second from flash to thunder; thunder is heard from the strike's way, a clap close by, a strike farther and a roll far off, quieter, duller and more echo the farther; it overrides any weather setting and lets go of it. Airplanes and helicopters can't take off; boats can't cross the ring either way. |
-| Directions (`blackout.test.ts`, `navigation.test.ts`) | Before the story the objective points at the ranger post; each step's objective is named for its place. Arrows lie along a route every 15 m, starting 7.5 m in, each pointing along its stretch, and the shown ones run from just behind you to 160 m ahead. On the real map, every step is reachable by car from the one before. |
+| Directions (`blackout.test.ts`, `navigation.test.ts`) | Before the story the objective points at the ranger post; each step's objective is named for its place. Arrows lie along a route every 15 m, starting 7.5 m in, each pointing along its stretch, and the shown ones run from just behind you to 160 m ahead. A route kept off some roads takes another way, or none. On the real map, every step is reachable by car from the one before. |
 | Blackout (`blackout.test.ts`, `park-story.test.ts`) | Each step happens only in reach and in order, from the ranger post through the tour, storm, generator, escape, round-up, radio and camp to the Apache, which is kept. The T. rex breaks out with the power; at the generator two raptor scouts come once it's filled and the other four from the other side once it's primed, waking the scouts, and any that lose you come back while you work; a flare over the fence brings a stray home to stay. The round-up points at the fence of the nearest stray's own pen, never at the stray, names another pen at its fence, and says where a flare lands. Only the host ends it on the home network; ending puts the dinosaurs back. |
 | Extras (`park-extras.test.ts`) | Every species has a guide entry; amber lies dry and open outside the paddocks and is collected once; seeing and photographing note the species, only when facing it; feeding and leading the visitor home tick their jobs; left waiting far behind, they don't come along in a car taken elsewhere (nor count as aboard); it's saved, and anything unreadable starts fresh. |
 | Models (`dino-models.test.ts`) | Each is well formed, within 2,500 triangles, at its size, feet on the ground; walking, its feet keep pace with its speed. |
-| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the lamps going dark and coming back, the T. rex sighted in a flash on the crossing, the mist closing in to 110 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the dead deer in blood with gore on and without it off, three raptors in a flash once the fuel can is taken (the second T. rex sighting skipped by getting there first), the generator's instructions, back to the landing for the round-up, a flare thrown out of a car's window at the marked fence and the morning after. |
+| In the browser, the story (e2e) | Blackout from the ranger post to the Apache: the objective pointing at the ranger post before it starts, the first stop named on the sign, orange arrows on the road ahead of a tour car driving there, the founder's welcome, the storm breaking with the lamps lit, a bolt putting them out and the crew's lines before the new goal, the lamps coming back, the T. rex sighted in a flash on the crossing, the T. rex in the road at the fork and the directions keeping off its road once it's seen, the mist closing in to 70 m at the generator on Low graphics, night falling, the darkening sky, Jamie and Officer Brooks climbing into a tour car stopped beside them, the dead deer in blood with gore on and without it off, three raptors in a flash once the fuel can is taken (the second T. rex sighting skipped by getting there first), the generator's instructions, back to the landing for the round-up, a flare thrown out of a car's window at the marked fence and the morning after. |
 | In the browser, the chase (e2e) | Driving away from the generator after the last breaker brings the T. rex, with the objective and captions saying so, its footfalls heard and felt; reaching the landing ends it and starts the round-up. |
 | In the browser, the dinosaurs (e2e) | Feed a brachiosaurus, hide in a hut, and be bitten with and without blood. |
 | In the browser, Bald Hill (e2e) | Standing on Bald Hill, its dinosaurs are drawn, the T. rex among them, with an off-roader on the island you can get into, and Bald Hill is no fast-travel place. A hungry T. rex runs down a parasaurolophus nearby and feeds at it. |
@@ -446,7 +455,7 @@ A T. rex is heard before it's seen. Each time one of its feet comes down, as dra
 
 - **In time with its legs:** a step as each foot plants, two to a stride. Walking, its stride is about 4 m (a step every 2 m), so prowling slowly the steps come a second or more apart. Running (over 6.4 m/s) it lengthens its stride rather than quickening it, like a heavy animal and not a jogger: from about 68 steps a minute as it breaks into a run to about **88 a minute at full chase** (20 m/s, a 13.6 m step), against a jogger's 160. Each foot is down only as long as its leg can reach (about 4 m of ground), so a long running stride is mostly in the air: the body rises between footfalls and drops onto each one, heavily.
 - **The stomp** is a recorded one (dragon-studio's colossal footsteps, from Pixabay), cut into two variants, driven hard and leveled loud so it carries on small speakers, each played a little higher or lower. A running step lands a little harder than a walking one.
-- **Near or far:** far off it's mostly echo, low and booming, with no telling where it is; as it comes closer the echo gives way to the thud itself, sharper and louder, until close up it's nearly all thud. The echo is the hills' long one, whatever the surroundings. Heard out to 350 m, its echo to 600 m.
+- **Near or far:** far off it's mostly echo, low and booming, with no telling where it is; as it comes closer the echo gives way to the thud itself, sharper and louder, until close up it's nearly all thud. The echo is the hills' long one, whatever the surroundings. Heard out to 450 m, its echo to 700 m.
 
 | Distance | Thud | Echo |
 | --- | --- | --- |
@@ -454,7 +463,7 @@ A T. rex is heard before it's seen. Each time one of its feet comes down, as dra
 | 25–120 m | Fading | Taking over, and deeper |
 | Past 120 m | Faint | Most of it, muffled |
 
-- **Felt:** within 50 m each step jolts the view, harder the nearer it is: about a quarter of a degree from 10 m away. Each jolt is a slow, heavy one that dies away before the next step, not a jitter; even close behind you the steps never build past 1° (and none with reduced motion).
+- **Felt:** within 70 m each step jolts the view, harder the nearer it is: about two thirds of a degree from 10 m away. Each jolt is a slow, heavy one that dies away before the next step, not a jitter; even close behind you the steps never build past 1.5° (and none with reduced motion).
 - **The same for everyone:** each device hears the steps from the T. rex's walked distance and speed as its owner keeps them, so every player hears and feels them as its feet come down.
 
 ## Sounds of what they do

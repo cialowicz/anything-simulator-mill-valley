@@ -138,8 +138,11 @@ function slice(e: Edge, from: number, to: number): Point[] {
   return from <= to ? out : out.reverse();
 }
 
-/** Shortest route between the road points nearest `from` and `to`. */
-export function findRoute(network: Network, from: Point, to: Point, mode: Travel): Route | null {
+/**
+ * Shortest route between the road points nearest `from` and `to`, keeping off the edges in `avoid`
+ * (a T. rex standing in one, specs/45-mesozoic-mountain.md#the-fork) unless it starts or ends on one.
+ */
+export function findRoute(network: Network, from: Point, to: Point, mode: Travel, avoid?: ReadonlySet<Edge>): Route | null {
   const start = snap(network, from, mode),
     goal = snap(network, to, mode);
   if (!start || !goal) return null;
@@ -184,6 +187,7 @@ export function findRoute(network: Network, from: Point, to: Point, mode: Travel
       bestEnd = { node, forward: false };
     }
     for (const leg of adjacency.get(node) ?? []) {
+      if (avoid?.has(leg.edge) && leg.edge !== goal.edge) continue;
       const next = leg.forward ? leg.edge.b : leg.edge.a;
       if (!closed.has(next)) push(next, g + leg.edge.length, leg);
     }
@@ -381,6 +385,8 @@ export class Navigator {
   private routedAt = -Infinity;
   /** Following a route given to it (`follow`) rather than finding its own. */
   private following = false;
+  /** Roads to keep off, if any. */
+  private avoid: ReadonlySet<Edge> | null = null;
 
   constructor(private readonly network: Network) {}
 
@@ -392,6 +398,16 @@ export class Navigator {
     this.arrived = false;
     this.routedAt = -Infinity;
     this.following = false;
+  }
+
+  /** Keeps off `edges` from now on (null: none), finding the way again at once if that changes it. */
+  setAvoid(edges: ReadonlySet<Edge> | null) {
+    if (edges === this.avoid) return;
+    this.avoid = edges;
+    if (!this.following) {
+      this.route = null;
+      this.routedAt = -Infinity;
+    }
   }
 
   /** Whether it's following a route given to it. */
@@ -427,7 +443,7 @@ export class Navigator {
     if ((mode !== this.mode || !this.route || off > 30) && now - this.routedAt >= 1) {
       this.mode = mode;
       this.routedAt = now;
-      this.route = findRoute(this.network, p, d, mode);
+      this.route = findRoute(this.network, p, d, mode, this.avoid ?? undefined);
     }
     this.instruction = this.route ? nextManeuver(this.route, p, this.place) : null;
   }

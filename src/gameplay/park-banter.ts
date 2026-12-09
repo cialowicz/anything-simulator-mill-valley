@@ -81,6 +81,8 @@ export interface ParkContext {
   tourSeen: number;
   /** The chase: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over. */
   chase: number;
+  /** The park's power is on. */
+  power: boolean;
   /** The story's sightings shown so far: the T. rex twice on the crossing, then the raptors. */
   sight: number;
   riding: boolean;
@@ -147,7 +149,9 @@ export class Narrator {
       if (ctx.stage === 'tour') {
         this.banter.reset();
         say('welcome');
-      } else if (ctx.stage === 'crossing') say('blackout');
+      } else if (ctx.stage === 'outage') {
+        // Nothing yet: the bolt comes first.
+      } else if (ctx.stage === 'crossing') say('crossingGo');
       else if (ctx.stage === 'generator') say('generator');
       else if (ctx.stage === 'escape') say('escape');
       else if (ctx.stage === 'roundup') say('roundup');
@@ -156,6 +160,9 @@ export class Narrator {
       else if (ctx.stage === 'done') say('dawn');
       else this.banter.reset();
     }
+
+    // The bolt takes the power: what just happened (specs/45-mesozoic-mountain.md#the-power-cut).
+    if (ctx.stage === 'outage' && was?.power && !ctx.power) say('blackout');
 
     // The pair, whatever else is going on.
     if (ctx.near.pair && ctx.pair === 'stranded') say('pairSpot');

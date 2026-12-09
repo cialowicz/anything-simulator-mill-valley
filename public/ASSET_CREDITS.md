@@ -40,6 +40,7 @@ The recordings in `audio/` are trimmed from these sources, all released under [C
 - **msantoro11**: deer bleats. [Deer meewing](https://freesound.org/people/msantoro11/sounds/351113/)
 - **dkaufman**: a coyote howling. [Coyote barks and howls](https://freesound.org/people/dkaufman/sounds/256533/)
 - **lauramellis**: a tiger's roar, for the mountain lion. [Tiger roar](https://freesound.org/people/lauramellis/sounds/263115/)
+- **slugzilla**: a trumpeting grazer call (a heavy chair dragged on concrete), the parasaurs' honk on Mesozoic Mountain. [grazer_call.wav](https://freesound.org/people/slugzilla/sounds/157818/)
 - **TheRandomSoundByte2637**: a Cessna 172S cruising, the Cessna's engine. [Cessna 172S cruise loop](https://freesound.org/people/TheRandomSoundByte2637/sounds/737571/)
 - **Daveshu88**: the cabin of a Cessna 414 in flight, the cabin's drone under the piston airplanes' cruise. [Airplane inside ambient, Cessna 414](https://freesound.org/people/Daveshu88/sounds/325845/)
 - **Cheeseheadburger**: a Cessna taxiing and idling, the piston airplanes at low throttle ([Plane Cessna Taxi Prop wash.wav](https://freesound.org/people/Cheeseheadburger/sounds/141522/)), and a Cessna starting, idling and stopping, their start-up and shutdown ([Plane Cessna start stop.wav](https://freesound.org/people/Cheeseheadburger/sounds/141519/)). Under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), not CC0: free to use, adapt and share with credit; trimmed into a loop and two clips here. Not covered by the project's MIT License.

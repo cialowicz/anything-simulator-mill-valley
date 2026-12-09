@@ -34,8 +34,8 @@ export const nightRules = {
     ends: [
       [0.15, 2000],
       [0.45, 450],
-      [0.85, 160],
-      [1, 110],
+      [0.85, 80],
+      [1, 70],
     ] as [number, number][],
     start: 0.06,
     above: [250, 450] as [number, number],
@@ -70,7 +70,7 @@ export function stormMist(strength: number, altitude: number, clear: { start: nu
 }
 
 /** The story's stages that are night. */
-const nightStages = new Set(['tour', 'crossing', 'generator', 'escape', 'roundup', 'radio', 'camp']);
+const nightStages = new Set(['tour', 'outage', 'crossing', 'generator', 'escape', 'roundup', 'radio', 'camp']);
 
 const wrap = (h: number) => ((h % 24) + 24) % 24;
 /** Hours forward from `a` to `b`. */

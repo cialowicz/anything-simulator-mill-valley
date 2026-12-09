@@ -7,7 +7,7 @@
 import type { SharedState, StateRule } from '../net/shared-state';
 import { stormRules } from './storm';
 
-export type Stage = 'off' | 'tour' | 'crossing' | 'generator' | 'escape' | 'roundup' | 'radio' | 'camp' | 'done';
+export type Stage = 'off' | 'tour' | 'outage' | 'crossing' | 'generator' | 'escape' | 'roundup' | 'radio' | 'camp' | 'done';
 export type Action = 'start' | 'fuel' | 'fill' | 'prime' | 'breaker' | 'radio' | 'flare';
 export const actions: Action[] = ['start', 'fuel', 'fill', 'prime', 'breaker', 'radio', 'flare'];
 
@@ -25,6 +25,12 @@ export const blackoutRules = {
    */
   home: 70,
   turnBack: 20,
+  /**
+   * The power cut (specs/45-mesozoic-mountain.md#the-power-cut): seconds after the last tour stop
+   * until the bolt that takes the power, and then while everyone works out what happened, before
+   * the drive to the fort.
+   */
+  outage: { cut: 2.5, talk: 14 },
 };
 
 type Point = { x: number; z: number };
@@ -112,6 +118,8 @@ export class Blackout {
   /** Seconds sheltered at the camp, and since someone reached the landing on the escape. */
   private rested = 0;
   private landed = -1;
+  /** Seconds since the last tour stop was seen, through the power cut. */
+  private dark = 0;
 
   constructor(
     readonly spots: BlackoutSpots,
@@ -190,11 +198,19 @@ export class Blackout {
         });
         s.set('bo:tour', mask);
         if (mask === (1 << this.spots.tour.length) - 1) {
-          // The storm breaks: the power goes and the fences drop.
+          // The storm breaks; a moment later a bolt takes the power.
           s.set('park:storm', true);
-          s.set('park:power', false);
-          s.set('bo:stage', 'crossing');
+          s.set('bo:stage', 'outage');
+          this.dark = 0;
         }
+        return;
+      }
+      case 'outage': {
+        // The lamps die with the strike, the fences drop, and once it sinks in, the drive to the fort.
+        const { cut, talk } = blackoutRules.outage;
+        this.dark += dt;
+        if (this.dark >= cut && s.get('park:power')) s.set('park:power', false);
+        if (this.dark >= cut + talk) s.set('bo:stage', 'crossing');
         return;
       }
       case 'crossing':
@@ -241,6 +257,7 @@ export class Blackout {
     if (apache) this.state.set('park:apache', true);
     this.rested = 0;
     this.landed = -1;
+    this.dark = 0;
   }
 
   /** How fierce the storm is at this step (specs/45-mesozoic-mountain.md#how-fierce): 0 calm, 1 at its height. */
@@ -268,6 +285,8 @@ export class Blackout {
         // Where to go, said plainly; the line under it names the place and how far.
         return { text: `Opening night: drive to tour stop ${next + 1} of ${spots.tour.length}`, target: spots.tour[next] ?? null, label };
       }
+      case 'outage':
+        return { text: s.get('park:power') ? 'Opening night: all three stops seen' : 'The lights just went out…', target: null };
       case 'crossing':
         return { text: 'The power is out! Get to Fort McDowell', target: spots.generator, label: 'Fort McDowell' };
       case 'generator': {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, pointInRing, type MapJson } from '../../src/world/map';
+import { Kind, closestOnSegment, parseMap, pointInRing, type MapJson } from '../../src/world/map';
 import { obstacleContact, obstacleSpans } from '../../src/physics/world';
 import { ParkObstacles, fitPlayground, layOutParks, minAreaRect, pieceObstacles, pieceRadius, pitchPaint, parkGround, type Piece } from '../../src/world/parks';
 import { readTerrain } from './map-files';
@@ -98,6 +98,24 @@ describe("Mill Valley's parks", () => {
           if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan((pieceRadius[a.kind] ?? 1) + (pieceRadius[b.kind] ?? 1) - 0.01);
       }
     }
+  });
+
+  it('stands nothing in a road you can drive: mapped benches, tables and fountains are moved to its side', () => {
+    // Bridges pass over what stands beneath them.
+    const drivable = world.edges.filter((e) => (e.kind <= Kind.Track || e.kind === Kind.Link) && !e.deck);
+    for (const p of layout.pieces) {
+      if (p.kind !== 'bench' && p.kind !== 'picnicTable' && p.kind !== 'fountain') continue;
+      for (const e of drivable) {
+        if (!e.points.some((q) => Math.abs(q.x - p.x) < 400 && Math.abs(q.z - p.z) < 400)) continue;
+        for (let i = 1; i < e.points.length; i++) {
+          const c = closestOnSegment(p.x, p.z, e.points[i - 1], e.points[i]);
+          expect(c.distance, `${p.kind} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} on ${e.name || e.kind}`).toBeGreaterThan(e.width / 2 + 0.3);
+        }
+      }
+    }
+    // The drinking fountain the map has in the middle of Angel Island's Fire Road stands beside it.
+    const fountain = layout.pieces.find((p) => p.kind === 'fountain' && Math.hypot(p.x - 10795.1, p.z - 4766.6) < 8);
+    expect(fountain).toBeDefined();
   });
 
   it('drapes pitch surfaces and wood chips onto the ground', () => {

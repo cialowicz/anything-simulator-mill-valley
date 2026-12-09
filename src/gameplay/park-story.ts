@@ -12,8 +12,11 @@ import { predatorRules } from './predators';
 export const parkStoryRules = {
   /** The use number that ends the story (actions count from 0). */
   quit: 99,
-  /** A flare goes over the fence from within this of it, and lures strays within this of you, m. */
-  flare: { fence: 7, near: 90, into: 12 },
+  /**
+   * A flare goes over the fence from within this of it (from a car pulled up on the road too), and
+   * lures strays within this of you, m; within `told` of the red lamp, the objective says to press E.
+   */
+  flare: { fence: 12, near: 150, into: 12, told: 40 },
   /** A tour stop's herd comes over to be seen as you come within this of it, m. */
   gather: 400,
   /**
@@ -30,8 +33,11 @@ export const parkStoryRules = {
    * at the fork); and seconds after the fuel can is taken for the raptors'.
    */
   sightings: { at: [12], fort: 200, raptors: 2.5 },
-  /** The fork (#the-fork): someone within `reach` m of the junction sees the T. rex standing in the road. */
-  fork: { reach: 25 },
+  /**
+   * The fork (#the-fork): someone within `reach` m of the junction sees the T. rex standing in the
+   * road down the way the directions point, and they turn to the other.
+   */
+  fork: { reach: 30 },
   /** The gate (#the-chase): a car within `reach` m of it has got away. */
   gate: { reach: 12 },
   /** The escape is over once no T. rex is within this of anyone, m. */
@@ -223,7 +229,9 @@ export class ParkStory {
     const l = Math.hypot(c.x - p.x, c.z - p.z) || 1;
     const out = parkStoryRules.outside;
     const target = { x: c.x + ((c.x - p.x) / l) * out, z: c.z + ((c.z - p.z) / l) * out, label: p.name };
-    const text = d.species === 'rex' ? 'Lure the T. rex home · flare at its fence' : 'Lure the raptors home · flare at their pen';
+    // Far off, where to go; at the lamp, what to do there (specs/45-mesozoic-mountain.md#the-round-up).
+    const there = Math.hypot(target.x - at.x, target.z - at.z) <= parkStoryRules.flare.told;
+    const text = there ? 'At the red lamp, press E: throw a flare' : d.species === 'rex' ? 'Lure the T. rex home · go to the red lamp' : 'Lure the raptors home · go to the red lamp';
     return { text, target };
   }
 
@@ -367,7 +375,7 @@ export class ParkStory {
     this.stage = stage;
     if (stage === 'crossing') {
       // The fences drop and everything gets out; the T. rex stands in the road at the fork, down
-      // the branch that isn't the way to the fort (#the-fork).
+      // the branch the directions first take to the fort (#the-fork).
       this.dinos.escape(players, storySpots.generator);
       const { fork } = storySpots;
       this.dinos.guard(fork.rex, fork);

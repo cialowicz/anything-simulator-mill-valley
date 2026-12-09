@@ -54,17 +54,19 @@ describe('camera shake', () => {
     expect(stacked.trauma).toBeLessThanOrEqual(1);
   });
 
-  it('jolts at a T. rex\'s footfall, harder the nearer, a slow heavy jolt that dies before the next step and never builds past 1° (specs/45-mesozoic-mountain.md#footfalls)', () => {
+  it('jolts at a T. rex\'s footfall, harder the nearer, a slow heavy jolt that dies before the next step and never builds past 1.5° (specs/45-mesozoic-mountain.md#footfalls)', () => {
     const jolt = (distance: number) => {
       const s = new Shake();
       s.footfall(distance);
       return peak(s, 0.3);
     };
-    expect(jolt(10)).toBeGreaterThan(0.15);
-    expect(jolt(10)).toBeLessThan(0.4);
+    // Felt: over half a degree close by.
+    expect(jolt(10)).toBeGreaterThan(0.5);
+    expect(jolt(10)).toBeLessThan(0.9);
     expect(jolt(30)).toBeLessThan(jolt(10));
     expect(jolt(30)).toBeGreaterThan(0.01);
-    expect(jolt(55)).toBe(0);
+    expect(jolt(60)).toBeGreaterThan(0);
+    expect(jolt(75)).toBe(0);
     // Slow, not a jitter: few swings in its first half second.
     const s = new Shake();
     s.footfall(5);
@@ -82,7 +84,7 @@ describe('camera shake', () => {
     const first = peak(one, 0.3);
     peak(one, 0.3);
     expect(peak(one, 0.1)).toBeLessThan(first * 0.05);
-    // Running at you, from 8 m, as fast as the steps ever come: never past 1°.
+    // Running at you, from 8 m, as fast as the steps ever come: never past 1.5°.
     for (const every of [0.68, 0.25]) {
       const run = new Shake();
       let most = 0;
@@ -90,8 +92,8 @@ describe('camera shake', () => {
         run.footfall(8);
         most = Math.max(most, peak(run, every));
       }
-      expect(most).toBeGreaterThan(0.15);
-      expect(most).toBeLessThanOrEqual(1 + 1e-9);
+      expect(most).toBeGreaterThan(0.5);
+      expect(most).toBeLessThanOrEqual(1.5 + 1e-9);
     }
   });
 

@@ -213,6 +213,9 @@ const sounds = [
   { out: 'dino-screech-1', src: 'dino/gsmsea-dinosaur-roar-or-scream-2-431297.mp3', at: 0, length: 2.2, rate: other },
   { out: 'dino-shriek-1', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 0.4, length: 1.35, rate: other },
   { out: 'dino-shriek-2', src: 'dino/freesound_community-dinosaur-99810.mp3', at: 1.9, length: 0.95, rate: other },
+  // The parasaurs' trumpeting call through their crests: slugzilla's grazer call (Freesound
+  // 157818, CC0, the HQ preview), its fourth and shortest call.
+  { out: 'dino-honk-1', src: 'dino/fs157818_grazer_call.mp3', at: 9.85, length: 1.95, rate: other },
   // The T. rex's footfalls: the two stomps in dragon-studio's colossal footsteps, driven hard so
   // they stay loud and carry on small speakers.
   { out: 'dino-step-1', src: 'dino/dragon-studio-colossal-footsteps-467495.mp3', at: 0, length: 1.05, rate: other, drive: 2 },

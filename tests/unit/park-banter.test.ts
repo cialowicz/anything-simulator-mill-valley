@@ -10,6 +10,7 @@ const context = (over: Partial<ParkContext> = {}): ParkContext => ({
   stage: 'off',
   tourSeen: 0,
   chase: 0,
+  power: true,
   sight: 0,
   riding: false,
   near: { post: false, gate: false, exhibit: null, stop: null, ptero: false, brachio: false, rex: false, raptors: false, pair: false, deer: false },
@@ -135,7 +136,13 @@ describe('the narrator', () => {
     listen(n, context({ ...all, stage: 'tour' }), 40);
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 1 }), 30))).toMatch(/dark|weather|coming/i);
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 2 }), 30))).toMatch(/Pressure|back/i);
-    expect(text(listen(n, context({ ...all, stage: 'crossing', tourSeen: 3 }), 30))).toMatch(/power|fences/i);
+    // The storm breaks: nothing said until the bolt takes the power, then what happened, then where to go.
+    expect(text(listen(n, context({ ...all, stage: 'outage', tourSeen: 3, power: true }), 2))).not.toMatch(/power|fences/i);
+    const cut = text(listen(n, context({ ...all, stage: 'outage', tourSeen: 3, power: false }), 16));
+    expect(cut).toMatch(/power/i);
+    expect(cut).toMatch(/fences/i);
+    expect(cut).not.toMatch(/Fort McDowell/);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', tourSeen: 3, power: false }), 20))).toMatch(/Fort McDowell/);
     // Seen in the lightning on the crossing, then standing in the road at the fork: go right.
     expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 1, riding: true }), 12))).toMatch(/what was that/i);
     expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 2, riding: true }), 12))).toMatch(/right/i);

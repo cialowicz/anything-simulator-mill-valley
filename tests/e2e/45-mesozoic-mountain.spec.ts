@@ -228,11 +228,19 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await advanceTime(page, 12_000);
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.2);
   for (const s of stops.slice(1)) await stand(page, s.x + 4, s.z);
-  await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
-  // The lamps stutter and go dark, and everyone remarks on it.
-  await advanceTime(page, 2500);
+  // The storm breaks at the last stop, its lamps still lit along the road (specs/45-mesozoic-mountain.md#the-power-cut).
+  await expect(page.locator('#objective')).toContainText('all three stops');
+  expect(await lamps(page)).toEqual(['road', 'exhibit', 'fence']);
+  // A moment later a bolt takes the power: the lamps stutter and go dark, and everyone works out
+  // what happened before the new goal.
+  await advanceTime(page, 4500);
   expect(await lamps(page)).toEqual([]);
-  await expect(page.locator('#speech')).toBeVisible();
+  await expect(page.locator('#objective')).toContainText('lights just went out');
+  const said = () => page.locator('#speech').textContent();
+  for (let s = 0; s < 10 && !/odd|power|fences/.test((await said()) ?? ''); s++) await advanceTime(page, 500);
+  expect(await said()).toMatch(/odd|power|fences/);
+  for (let s = 0; s < 40 && !/Get to Fort McDowell/.test((await page.locator('#objective').textContent()) ?? ''); s++) await advanceTime(page, 500);
+  await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
   // With the power out, no penned dinosaur is near its pen's middle any more.
   const stillIn = await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -245,36 +253,42 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   expect(await page.evaluate(() => (window as unknown as { simulator: Story }).simulator.weather.storm)).toBeGreaterThan(0.1);
   // A little way into the crossing, the T. rex stands in a flash, and everyone reacts (specs/45-mesozoic-mountain.md#sightings).
   // Among the trees here there's little in clear view: it may take a few seconds to find somewhere.
+  // (Away from the hut, which hides everything from beside it.)
+  await stand(page, stops[2].x + 14, stops[2].z);
   await advanceTime(page, 6000);
   // Only whether it's there: handing the whole actor back crashes Firefox's tab.
   const sighted = () => page.evaluate(() => (window as unknown as { simulator: { park: { silhouette: object | null } } }).simulator.park.silhouette !== null);
-  for (let s = 0; s < 20 && !(await sighted()); s++) await advanceTime(page, 500);
+  for (let s = 0; s < 30 && !(await sighted()); s++) await advanceTime(page, 500);
   expect(await sighted()).toBe(true);
   await expect(page.locator('#speech')).toContainText(/WHAT WAS THAT|In the flash|Eyes on the road/);
   await hush(page);
-  // At the fork, the T. rex stands in the road down the left branch, lit by a bolt, and everyone
-  // shouts to go right (specs/45-mesozoic-mountain.md#the-fork).
-  await stand(page, 10848.5, 4330.6, 0);
+  // At the fork, the T. rex stands in the road down the left branch, the way the directions point,
+  // lit by a bolt; everyone shouts to go right, and the directions take the right branch
+  // (specs/45-mesozoic-mountain.md#the-fork). Coming up Perimeter Road, 22 m short of the junction.
+  const forkYaw = Math.atan2(-Math.sin(0.366), -Math.cos(0.366));
+  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { objective(): { avoid?: Set<unknown> } } } }).simulator.park.objective().avoid)).toBeUndefined();
+  await stand(page, 10993.7 - Math.sin(0.366) * 22, 4740.5 - Math.cos(0.366) * 22, forkYaw);
   await advanceTime(page, 600);
+  expect(await page.evaluate(() => (window as unknown as { simulator: { park: { objective(): { avoid?: Set<unknown> } } } }).simulator.park.objective().avoid?.size)).toBeGreaterThan(0);
   const atFork = await page.evaluate(() => {
     const { game, park } = (window as unknown as { simulator: Story & { park: { storm: { flash: number } } } }).simulator;
     const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
     return { x: rex.x, z: rex.z, flash: park.storm.flash };
   });
   // (Hushed above, it may be asleep on its feet; it's there all the same.)
-  expect(Math.hypot(atFork.x - 10817.5, atFork.z - 4326.2)).toBeLessThan(3);
+  expect(Math.hypot(atFork.x - 11011.3, atFork.z - 4764.6)).toBeLessThan(3);
   await expect(page.locator('#speech')).toContainText(/LEFT|RIGHT|go right|watching us/);
   await hush(page);
 
   await stand(page, 11185, 4994.5, Math.PI);
   await hush(page);
   await expect(page.locator('#objective')).toContainText('fuel can');
-  // At the generator the storm is at its height, and the mist closes in to 110 m, even on Low graphics.
+  // At the generator the storm is at its height, and the mist closes in to 70 m, even on Low graphics.
   // (Hurried through the tour here, it broke weak, so it takes a while to build.)
   await advanceTime(page, 25_000);
   await hush(page);
   const fogEnd = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.app.scene.fog.end);
-  expect(await fogEnd()).toBeCloseTo(110, -1);
+  expect(await fogEnd()).toBeCloseTo(70, -1);
   const fuel = await page.evaluate(() => {
     const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
     return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
@@ -330,6 +344,8 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await page.keyboard.down('Space');
   await advanceTime(page, 5000);
   await expect(page.locator('#prompt')).toHaveText('E · Throw a flare out of the window');
+  // And the objective says so, there at the lamp.
+  await expect(page.locator('#objective')).toContainText('At the red lamp, press E');
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await page.keyboard.up('Space');
@@ -477,6 +493,8 @@ test('the T. rex comes after your car on the escape, and stops at the gate', asy
   await press(page);
   const stops = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts.slice(2, 5).map((h) => ({ x: h.x, z: h.z })));
   for (const s of stops) await stand(page, s.x + 4, s.z);
+  // Through the power cut.
+  for (let s = 0; s < 40 && !/Get to Fort McDowell/.test((await page.locator('#objective').textContent()) ?? ''); s++) await advanceTime(page, 500);
   await expect(page.locator('#objective')).toContainText('Get to Fort McDowell');
   await hush(page);
   await stand(page, 11185, 4994.5, Math.PI);

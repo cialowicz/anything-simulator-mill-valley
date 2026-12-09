@@ -122,13 +122,22 @@ export const scenes = {
       founder('Back? You haven’t seen the stegosaurs!'),
     ],
   },
+  // The bolt takes the power, and the lamps die (specs/45-mesozoic-mountain.md#the-power-cut).
   blackout: {
     urgent: true,
     lines: [
       founder('...that’s odd. The lights just... hold on...'),
-      scientist('The power’s out. The fences are out. Everything that was in is now... not in.'),
-      hiker('Define “not in”.'),
-      officer('The generator’s at Fort McDowell. Drive. Now.'),
+      scientist('That bolt hit the line. The power’s out. So are the fences.'),
+      hiker('So everything that was in is now...'),
+      scientist('Not in. Yes.'),
+    ],
+  },
+  // Then, the way to fix it: the drive to the fort.
+  crossingGo: {
+    keep: true,
+    lines: [
+      officer('The backup generator’s at Fort McDowell. Drive. Now.'),
+      scientist('Fort McDowell. Back in the car, and don’t stop for anything.'),
       founder('(crackle) ...generator... Fort McDowell... (static)'),
     ],
   },
@@ -144,7 +153,12 @@ export const scenes = {
   // Standing in the road at the fork (specs/45-mesozoic-mountain.md#the-fork).
   sight2: {
     urgent: true,
-    lines: [hiker('LEFT! In the road! It’s right there!'), officer('Go right! RIGHT! The fort’s that way anyway!'), scientist('Don’t stop. Don’t look at it. Just... gently... go right.'), hiker('It’s watching us go.')],
+    lines: [
+      hiker('LEFT! In the road! It’s right there!'),
+      officer('Go right! RIGHT! That road gets to the fort too!'),
+      scientist('Don’t stop. Don’t look at it. Just... gently... bear right.'),
+      hiker('It’s watching us go.'),
+    ],
   },
   // At the fort, before the raptors come (specs/45-mesozoic-mountain.md#at-the-generator).
   deer: {
