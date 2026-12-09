@@ -69,6 +69,8 @@ export const muirWoodsRules = {
    * all, `thawMargin` m past the farthest.
    */
   redds: { step: 10, trail: 30, from: 'Bridge 1', to: 'Bridge 4', thawMargin: 40 },
+  /** The Last Clutch (specs/55-muir-woods.md#the-last-clutch): in the creek this far upstream of this footbridge, m. */
+  clutch: { bridge: 'Bridge 2', upstream: 25 },
   /**
    * Where a lost hiker can sit (specs/55-muir-woods.md#lost-hiker): `aside` m off one of these
    * trails' edges, every `step` m along them, `near`–`far` m from Ash, on ground at least `level`
@@ -301,6 +303,10 @@ export class MuirWoods {
   readonly course: CanopyLine | null;
   /** Spots for coho redds in Redwood Creek, upstream from the entrance: how far upstream each is, m, and the yaw facing upstream. */
   readonly redds: (Point & { y: number; along: number; yaw: number })[];
+  /** The Last Clutch's egg cluster, half sunk in Redwood Creek past Bridge 2, and how far upstream it is (as the redds' `along`). */
+  readonly clutch: (Point & { y: number; along: number }) | null;
+  /** Redwood Creek from Bridge 1 up to Bridge 4. */
+  private creekWay: Point[] = [];
   /** Where Redwood Creek keeps running in winter, so the coho have water: a circle round the redds. */
   readonly thaw: Point & { radius: number };
   /** Spots a lost hiker can sit, beside the named trails, and which trail. */
@@ -431,6 +437,7 @@ export class MuirWoods {
     // The zip lines, on the trees as they stand now (before any is cleared or planted).
     this.course = world.trees ? canopyLine(world, this, world.trees) : null;
     this.redds = this.findRedds();
+    this.clutch = this.findClutch();
     this.thaw = this.thawCircle();
     this.lostSpots = this.findLostSpots();
     const all = [...this.boardwalk, archAt, back, this.hollow, ...this.logs.flatMap((l) => [l.a, l.b])];
@@ -727,6 +734,7 @@ export class MuirWoods {
     let i0 = nearest(creek, from),
       i1 = nearest(creek, to);
     const line = i0 <= i1 ? creek.slice(i0, i1 + 1) : creek.slice(i1, i0 + 1).reverse();
+    this.creekWay = line;
     [i0, i1] = [0, line.length - 1];
     const out: (Point & { y: number; along: number; yaw: number })[] = [];
     let along = 0,
@@ -746,6 +754,42 @@ export class MuirWoods {
       along += len;
     }
     return out;
+  }
+
+  /** The Last Clutch: on the creek, `upstream` m on from where it passes nearest its footbridge. */
+  private findClutch() {
+    const c = muirWoodsRules.clutch;
+    const line = this.creekWay;
+    const e = this.world.edges.find((e) => e.name === c.bridge && e.points.some((p) => dist(p, this.ash) < 2500));
+    if (!e || line.length < 2) return null;
+    const mid = { x: (e.points[0].x + e.points[e.points.length - 1].x) / 2, z: (e.points[0].z + e.points[e.points.length - 1].z) / 2 };
+    // How far along the creek its nearest point to the bridge lies.
+    let along = 0,
+      best = { d: Infinity, along: 0 };
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      const len = dist(a, b);
+      const t = len > 0 ? Math.max(0, Math.min(1, ((mid.x - a.x) * (b.x - a.x) + (mid.z - a.z) * (b.z - a.z)) / (len * len))) : 0;
+      const d = Math.hypot(a.x + (b.x - a.x) * t - mid.x, a.z + (b.z - a.z) * t - mid.z);
+      if (d < best.d) best = { d, along: along + len * t };
+      along += len;
+    }
+    const want = best.along + c.upstream;
+    along = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      const len = dist(a, b);
+      if (along + len >= want && len > 0) {
+        const t = (want - along) / len;
+        const x = a.x + (b.x - a.x) * t,
+          z = a.z + (b.z - a.z) * t;
+        return { x, z, y: this.world.terrain.heightAt(x, z), along: want };
+      }
+      along += len;
+    }
+    return null;
   }
 
   /** The circle round the redds (their box's middle) where the creek runs all winter. */

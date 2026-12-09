@@ -73,6 +73,8 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 
 **Co-op.** The clusters and scuttlers are the server's, out for everyone; each cluster smashed is smashed for the party, and the briefing heard is the party's.
 
+**One got away.** Once Tide Pools is done, one more cluster glows up Redwood Creek in Muir Woods: [The Last Clutch](55-muir-woods.md#the-last-clutch), an optional side encounter that isn't one of the act's missions.
+
 ## Dee's Boat
 
 **The briefing.** Talk to Dee at the garage (she has the yellow **!**). She's been building a boat for the bay since Glow Watch: the *Sea Pickle*, a bowrider painted pickle green with a machine gun on a pintle at the bow, moored at Schoonmaker Point Marina in Sausalito. The end of her talk puts it there.

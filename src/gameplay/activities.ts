@@ -349,6 +349,10 @@ export class Activities {
   readonly hikerCalls: { x: number; z: number }[] = [];
   /** Ash's lost hiker, while lost or with you; null otherwise. */
   hiker: { x: number; z: number; yaw: number; speed: number; riding: boolean; found: boolean } | null = null;
+  /** How the Last Clutch up Redwood Creek stands (specs/55-muir-woods.md#the-last-clutch): the game sets it from the story. */
+  clutch: () => 'later' | 'out' | 'smashed' = () => 'later';
+  /** Ash has thanked you for smashing it, this session. */
+  private clutchThanked = false;
   /** Counts started this session, so each picks different redds. */
   private salmonTries = 0;
   /** Set when the lost hiker's search starts: the game brings on dusk (see `takeDusk`). */
@@ -579,13 +583,20 @@ export class Activities {
     const r = this.running;
     const back = r?.kind === 'canopy' || r?.kind === 'salmon' || r?.kind === 'hiker';
     const end = 9;
+    // The Last Clutch (specs/55-muir-woods.md#the-last-clutch): a word about the glow while it's out, and thanks once it's smashed.
+    const clutch = this.clutch();
+    const thanks = clutch === 'smashed' && !this.clutchThanked ? "The creek's clear. The coho will thank you too! " : '';
+    const glow = clutch === 'out' ? " There's been a green light up the creek at night, past the second bridge. The salmon won't swim past it." : '';
     const go = [
       { label: "Let's go!", next: end },
       { label: 'Something else', next: 0 },
     ];
     return [
       {
-        text: back ? `Back already, ${name}? What next?` : `Hi, ${name}! I'm Ranger Ash. Want to see the redwoods from up where the owls live? The Canopy Line runs eight zip lines down through the giants. And I could use a hand with ranger work, too.`,
+        text:
+          thanks +
+          (back ? `Back already, ${name}? What next?` : `Hi, ${name}! I'm Ranger Ash. Want to see the redwoods from up where the owls live? The Canopy Line runs eight zip lines down through the giants. And I could use a hand with ranger work, too.`) +
+          glow,
         choices: [
           { label: 'Ride the Canopy Line', next: 1 },
           { label: `Timed run${best}`, next: 2 },
@@ -680,6 +691,7 @@ export class Activities {
       return;
     }
     if (id === 'ash') {
+      if (this.clutch() === 'smashed') this.clutchThanked = true;
       if (from === 1) this.toLaunch(host, 'Canopy Line · clip on at the post with E');
       else if (from === 2) this.startCanopy(host);
       else if (from === 3 && this.season === 'winter') this.startSalmon(host);
@@ -1049,16 +1061,24 @@ export class Activities {
 
   private startSalmon(host: ActivityHost) {
     const S = activityRules.salmon;
-    const spots = this.map.redds ?? [];
+    // The salmon won't swim past the Last Clutch while it glows: only the redds below it.
+    const below = this.clutch() === 'out' && this.map.clutchAlong !== undefined ? this.map.clutchAlong : Infinity;
+    const spots = (this.map.redds ?? []).filter((r) => r.along < below);
     if (spots.length < S.redds) return;
     const seed = (this.progress.salmon?.counts ?? 0) * 101 + this.salmonTries++ * 37 + 11;
     // Shuffled the same way for the same count, then the first five far enough apart, in order upstream.
     const order = spots.map((s, i) => ({ s, k: hashed(seed + i * 7.31) })).sort((a, b) => a.k - b.k);
     const picked: typeof spots = [];
-    for (const { s } of order) {
-      if (picked.length === S.redds) break;
-      if (picked.every((q) => Math.hypot(q.x - s.x, q.z - s.z) >= S.apart)) picked.push(s);
-    }
+    const pick = (from: typeof spots) => {
+      picked.length = 0;
+      for (const s of from) {
+        if (picked.length === S.redds) break;
+        if (picked.every((q) => Math.hypot(q.x - s.x, q.z - s.z) >= S.apart)) picked.push(s);
+      }
+    };
+    pick(order.map((o) => o.s));
+    // In a short stretch a shuffled pick may not fit five: then evenly up from the bottom.
+    if (picked.length < S.redds) pick(spots);
     if (picked.length < S.redds) return;
     picked.sort((a, b) => a.along - b.along);
     const redds: Redd[] = picked.map((p, i) => {

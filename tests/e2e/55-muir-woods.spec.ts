@@ -2,7 +2,8 @@
 // boardwalk, step into the hollow redwood, talk to Ranger Ash, and find the place on the
 // Activities tab; then ride the Canopy Line's first zip line in a timed run, braking in, and
 // start the run over with R; find the lost hiker at dusk and bring them back, and count a redd
-// in winter. Through the keyboard and the menus.
+// in winter; and after Tide Pools find the Last Clutch glowing up the creek at night and smash it.
+// Through the keyboard and the menus.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, jumpTo, skipDrawing, startPlaying, until } from './controls';
 
@@ -297,4 +298,72 @@ test("count salmon for Ranger Ash in winter: P from the bank, facing a redd, cou
   await page.keyboard.press('p');
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).toContainText('Salmon count · 1 / 5 redds');
+});
+
+test('The Last Clutch: after Tide Pools a glow up Redwood Creek at night; smash it, and Ranger Ash thanks you', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await advanceTime(page, 160);
+  // Tide Pools is done, and it's night.
+  await page.evaluate(() => {
+    const s = (window as unknown as { simulator: Sim & { story: { progress: { step: string } }; clock: { setting: string } } }).simulator;
+    s.story.progress.step = 'boat';
+    s.clock.setting = 'night';
+  });
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Muir Woods');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+
+  // Ash mentions it.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const a = activities.map.ash;
+    game.travel({ x: a.x - Math.sin(a.yaw) * 1.6, z: a.z - Math.cos(a.yaw) * 1.6, yaw: a.yaw + Math.PI });
+  });
+  await advanceTime(page, 400);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue-text')).toContainText('green light up the creek at night');
+  await page.locator('#dialogue-choices button', { hasText: 'Maybe later' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+
+  // Up the creek: the cluster and its column of light are there.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const c = world.muirWoods!.clutch!;
+    game.travel({ x: c.x + 6, z: c.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 800);
+  const seen = await page.evaluate(() => {
+    const s = (window as unknown as { simulator: Sim & { monsters: { monsters: { kind: string; tag?: string }[] }; app: { root: { findByName(n: string): unknown } } } }).simulator;
+    return { clutch: s.monsters.monsters.filter((m) => m.tag === 'woods:clutch').length, eggs: s.app.root.findByName('Egg cluster') !== null, beam: s.app.root.findByName('Last Clutch beam') !== null };
+  });
+  expect(seen).toEqual({ clutch: 1, eggs: true, beam: true });
+  // Nothing to fight here: no monster warning.
+  await expect(page.locator('#threat')).toBeHidden();
+
+  // Smashed: the glow is out, kept in the story.
+  await page.evaluate(() => {
+    const { monsters } = (window as unknown as { simulator: { monsters: { monsters: { tag?: string }[]; hit(m: unknown, d: number, from: { x: number; z: number }, you: boolean, weapon: string): void } } }).simulator;
+    for (const m of monsters.monsters.filter((q) => q.tag === 'woods:clutch')) monsters.hit(m, 9999, { x: 0, z: 0 }, true, 'bat');
+  });
+  await advanceTime(page, 300);
+  const after = await page.evaluate(() => {
+    const s = (window as unknown as { simulator: Sim & { story: { progress: { clutch?: boolean } }; app: { root: { findByName(n: string): unknown } } } }).simulator;
+    return { smashed: s.story.progress.clutch, beam: s.app.root.findByName('Last Clutch beam') !== null };
+  });
+  expect(after).toEqual({ smashed: true, beam: false });
+
+  // Ash thanks you.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const a = activities.map.ash;
+    game.travel({ x: a.x - Math.sin(a.yaw) * 1.6, z: a.z - Math.cos(a.yaw) * 1.6, yaw: a.yaw + Math.PI });
+  });
+  await advanceTime(page, 400);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue-text')).toContainText("The creek's clear. The coho will thank you too!");
 });

@@ -81,6 +81,8 @@ export interface ActivityMap {
   /** Ranger Ash's jobs (specs/55-muir-woods.md#ranger-jobs): redd spots up Redwood Creek in order upstream, and spots a lost hiker can sit. */
   redds?: (Point & { y: number; along: number; yaw: number })[];
   lostSpots?: (Point & { y: number; trail: string })[];
+  /** How far upstream the Last Clutch lies, as the redds' `along` (specs/55-muir-woods.md#the-last-clutch). */
+  clutchAlong?: number;
   /** How far (x, z) is from the middle of a creek at Muir Woods, m (Infinity far off). */
   creekDistance?: (x: number, z: number) => number;
 }
@@ -473,6 +475,8 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
       par: () => line.par.time,
     };
   }
-  const woodsJobs = woods ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12) } : {};
+  const woodsJobs = woods
+    ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
+    : {};
   return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

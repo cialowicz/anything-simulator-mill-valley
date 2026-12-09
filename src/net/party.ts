@@ -54,12 +54,16 @@ export interface PartyProgress {
   pods?: number[];
   /** The Tide Mother: the stages won (1–2). */
   tide?: number;
+  /** The Last Clutch up Redwood Creek smashed, at any step after Tide Pools (specs/55-muir-woods.md#the-last-clutch). */
+  clutch?: true;
   /** Santa's rescue, once anyone has started it in co-op. It isn't the story: starting the story over keeps it. */
   santa?: PartySanta;
 }
 
 export const freshParty = (): PartyProgress => ({ step: 'meet', sightings: [], items: { goo: 0, firstAid: 0 }, acorns: [], found: [] });
 
+/** After Tide Pools, when the Last Clutch can be up the creek. */
+const afterPools = (step: PartyStep) => partySteps.indexOf(step) > partySteps.indexOf('pools');
 const count = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
 
@@ -94,6 +98,7 @@ export function mergeProgress(a: PartyProgress, b: PartyProgress): PartyProgress
     ...mergeSet('rafts', 'bay', step, a, b),
     ...mergeSet('pods', 'dive', step, a, b),
     ...mergeTide(step, a, b),
+    ...(afterPools(step) && (a.clutch || b.clutch) ? { clutch: true as const } : {}),
     ...(santa ? { santa } : {}),
   };
 }
@@ -153,6 +158,7 @@ export function parseParty(v: unknown): PartyProgress | null {
   if (p.rafts !== undefined && (!Array.isArray(p.rafts) || p.rafts.length > raftCount || !p.rafts.every((c) => count(c, raftCount - 1)))) return null;
   if (p.pods !== undefined && (!Array.isArray(p.pods) || p.pods.length > podCount || !p.pods.every((c) => count(c, podCount - 1)))) return null;
   if (p.tide !== undefined && !count(p.tide, 2)) return null;
+  if (p.clutch !== undefined && p.clutch !== true) return null;
   const santa = p.santa === undefined ? undefined : parseSanta(p.santa);
   if (santa === null) return null;
   return {
@@ -169,6 +175,7 @@ export function parseParty(v: unknown): PartyProgress | null {
     ...(p.step === 'bay' && Array.isArray(p.rafts) && p.rafts.length ? { rafts: union(p.rafts as number[], []) } : {}),
     ...(p.step === 'dive' && Array.isArray(p.pods) && p.pods.length ? { pods: union(p.pods as number[], []) } : {}),
     ...(p.step === 'mother' && p.tide ? { tide: p.tide as number } : {}),
+    ...(afterPools(p.step as PartyStep) && p.clutch === true ? { clutch: true as const } : {}),
     ...(santa ? { santa } : {}),
   };
 }

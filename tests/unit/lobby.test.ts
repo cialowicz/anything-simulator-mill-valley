@@ -598,6 +598,17 @@ describe("co-op's party", () => {
     expect(lobby.view().party?.progress.climb).toEqual([0, 1]);
   });
 
+  it('saves the Last Clutch smashed for the party (specs/55-muir-woods.md#the-last-clutch)', () => {
+    const { lobby, sam } = coop(at('boat'));
+    lobby.start(sam, 1);
+    const world = { wave: false, left: 0, nest: null, goo: [] };
+    expect(lobby.storyWorld([{ news: 'The glow is out.', clutch: true }], world)).toBe(true);
+    expect(lobby.view().party?.progress.clutch).toBe(true);
+    // Kept as the party moves on.
+    expect(lobby.storyWorld([{ news: 'On!', advance: 'bay' }], world)).toBe(true);
+    expect(lobby.view().party?.progress).toMatchObject({ step: 'bay', clutch: true });
+  });
+
   it('restarts for the host only', () => {
     const { lobby, sam, leo } = coop(at('nest', { acorns: [1, 2] }));
     lobby.start(sam, 1);

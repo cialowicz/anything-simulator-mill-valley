@@ -2,6 +2,7 @@
 // anyone with news), the pickups (slime samples, first-aid kits and golden acorns, spinning),
 // and a gold beacon of light over the current objective.
 import { watchedBy } from '../gameplay/notice';
+import { clutchRules } from '../gameplay/last-clutch';
 import { type AppBase, Entity, type Mesh } from 'playcanvas';
 import { actOneOver, characterIds, type CharacterId, type ItemId, type Story } from '../gameplay/story';
 import { slicks, standing } from '../gameplay/climb';
@@ -293,6 +294,8 @@ export class StoryRenderer {
   private pools: Entity[] = [];
   /** The second act's green glows on the beaches, each its eggs with a column of light over them. */
   private glows: ({ eggs: Entity; beam: Entity } | null)[] = [];
+  /** The Last Clutch's column of light up Redwood Creek, from dusk to dawn (specs/55-muir-woods.md#the-last-clutch). */
+  private clutchBeam: Entity | null = null;
   /** Run the Bay's rafts afloat: mats of goo and kelp the pods sit on (specs/49-the-tide-things.md#run-the-bay). */
   private rafts: (Entity | null)[] = [];
   /** The Dive's pods on the bay floor, and the column of light over them (specs/49-the-tide-things.md#the-dive). */
@@ -402,6 +405,27 @@ export class StoryRenderer {
       this.pickle.destroy();
       this.pickle = null;
     }
+  }
+
+  /**
+   * The Last Clutch's faint pulsing column up Redwood Creek, while it stands, from dusk to dawn and
+   * within 600 m (specs/55-muir-woods.md#the-last-clutch). The eggs themselves are its monster.
+   */
+  private creekGlow(near: (q: { x: number; z: number }, range: number) => boolean, camera: { x: number; z: number }) {
+    const c = this.story.map.clutch;
+    const show = !!c && this.story.lastClutch === 'out' && this.night() && near(c, clutchRules.seen);
+    if (show && !this.clutchBeam) {
+      this.clutchBeam = meshEntity(this.app.graphicsDevice, 'Last Clutch beam', this.mesh('glow-beam', glowBeamModel), { castShadows: false, receiveShadows: false, material: bulbGlowMaterial() });
+      this.clutchBeam.setPosition(c!.x, this.world.ground(c!.x, c!.z, 1e4).y - 0.2, c!.z);
+      this.app.root.addChild(this.clutchBeam);
+    } else if (!show && this.clutchBeam) {
+      this.clutchBeam.destroy();
+      this.clutchBeam = null;
+    }
+    if (!this.clutchBeam) return;
+    // Narrower than the beaches' (it rises out of a creek between the trunks), pulsing as they do.
+    const pulse = 0.35 * (1 + Math.sin(this.time * 1.3 + 5) * 0.25) * Math.min(2, Math.max(1, Math.hypot(c!.x - camera.x, c!.z - camera.z) / 300));
+    this.clutchBeam.setLocalScale(pulse, 1, pulse);
   }
 
   /** The green glows on the beaches, from Glow Watch through Tide Pools (specs/49-the-tide-things.md#glow-watch). */
@@ -596,6 +620,7 @@ export class StoryRenderer {
     this.climb(near);
     this.clues(near);
     this.coast(near, camera);
+    this.creekGlow(near, camera);
     this.bay(near);
     this.dive(near, camera);
     this.frank(near);

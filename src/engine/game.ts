@@ -35,6 +35,7 @@ import { showFrameStats } from './frame-stats';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
 import { seasonDays } from '../net/town-clock';
+import { lastClutchTag } from '../gameplay/last-clutch';
 import { GroundShadows } from './ground-shadows';
 import { breathe, type LoadingBar } from './startup';
 import { rushRules } from '../gameplay/rush';
@@ -842,7 +843,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
   hud.people = () => characterIds.map((id) => ({ ...story.placeOf(id), news: story.hasNews(id) }));
-  hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated');
+  // Not the Last Clutch: nothing in it fights, and finding it up the creek is the point (specs/55-muir-woods.md#the-last-clutch).
+  hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated' && m.tag !== lastClutchTag);
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();
   audio.volume = settings.volume;
@@ -1227,6 +1229,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.setSeason(clock.season);
     hud.setSeason(clock.season);
     activities.season = clock.season;
+    activities.clutch = () => story.lastClutch;
     npcs.setSeason(clock.season);
     activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
     winter.frameSnow(dt);

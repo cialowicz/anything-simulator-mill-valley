@@ -1,6 +1,6 @@
 # Muir Woods
 
-**Status** — Approved (2026-12-09). Building in four phases, with a check-in after each. Phases 1–3 (the place, the Canopy Line and the ranger jobs) are built (2026-12-09).
+**Status** — Approved (2026-12-09). Building in four phases, with a check-in after each. All four phases are built (2026-12-09).
 
 The redwood canyon under Mt. Tamalpais's south side, about 2.3 km west-south-west of downtown. The map already has the grove: the LiDAR scan finds about 3,500 redwoods in the canyon, the tallest 78 m (the real tallest is about 79 m). This spec makes it a place you go to:
 
@@ -155,14 +155,15 @@ In winter (the [season](48-seasons.md#the-season) set to Winter), coho salmon co
 An optional side encounter tied to [The Tide Things](49-the-tide-things.md). It's never needed to finish the story, and it doesn't add to the act's mission count.
 
 - **When.** Once [Tide Pools](49-the-tide-things.md#tide-pools) is done (the eggs smashed at Muir Beach), and from then on, through the rest of the act and after it.
-- **The glow.** One egg cluster, carried up from the sea, sits half sunk in the gravel of Redwood Creek, within 40 m upstream of *Bridge 2*. It's the same heap of glowing green eggs as on Muir Beach, with the same faint pulsing column of green light the glows had in [Glow Watch](49-the-tide-things.md#glow-watch).
-  - The column shows only from dusk to dawn, while the sky's lights are on. It can be seen from up to 600 m, so it's visible from the Canopy Line's decks and from Panoramic Highway.
+- **The glow.** One egg cluster, carried up from the sea, sits half sunk in the gravel of Redwood Creek, 25 m upstream (along the creek) of where it passes *Bridge 2*. It's out while anyone is within 400 m, and goes with nobody within 600 m. It's the same heap of glowing green eggs as on Muir Beach, with the same faint pulsing column of green light the glows had in [Glow Watch](49-the-tide-things.md#glow-watch).
+  - The column shows only from dusk to dawn, while the sky's lights are on. It's drawn within 600 m, seen wherever the trunks and crowns leave a gap. It's narrower than the beaches' columns, rising between the trunks.
+  - It isn't a threat: there's no "Monsters nearby!" warning and no red dot on the minimap for it.
   - By day the eggs still glow faintly, but there's no column.
-- **The hint.** Once it's out, Ash mentions it when you talk: "There's been a green light up the creek at night, past the second bridge. The salmon won't swim past it." In winter, the salmon count's redds are never upstream of the clutch until it's gone.
+- **The hint.** Once it's out, Ash mentions it when you talk: "There's been a green light up the creek at night, past the second bridge. The salmon won't swim past it." In winter, the salmon count's redds are never upstream of the clutch until it's gone. Five 80 m apart only just fit below it, so when a shuffled pick can't fit five, they're spaced evenly up from Bridge 1.
 - **Smashing it.** It takes 150 damage, as the beach clusters do (three swings of the bat), from any weapon or hero's power. Nothing attacks you here: it's in the safe area, and no scuttlers come. Smashed: `The glow is out. Ranger Ash will want to hear about this.`
-- **Telling Ash.** Ash thanks you ("The creek's clear. The coho will thank you too!"), and the journal's Tide Things page gets an entry: *The Last Clutch: one cluster had drifted up Redwood Creek. Smashed.*
-- **Where it's kept.** In the story save, as Tide Pools' eggs are. A reload keeps it smashed. **New story** brings it back once Tide Pools is done again.
-- **Co-op.** As for Tide Pools: the cluster is the server's, smashed for the party.
+- **Telling Ash.** The next time you talk to Ash (once a session), Ash starts with thanks: "The creek's clear. The coho will thank you too!" The journal lists it with the finished missions: *The Last Clutch: one cluster had drifted up Redwood Creek. Smashed.*
+- **Where it's kept.** In the story save (`clutch: true`), at any step after Tide Pools; a save claiming it earlier is read without it. A reload keeps it smashed. **New story** brings it back once Tide Pools is done again.
+- **Co-op.** As for Tide Pools: the cluster is the server's, smashed for the party. The party's progress keeps `clutch` from either device at any step after Tide Pools.
 
 ## The Activities tab and the journal
 
@@ -212,6 +213,6 @@ The user chose these on 2026-12-09:
 | Saving (`activities.test.ts`) | Saved progress loads back. A bad score, a mismatched medal, a non-positive time or a fractional count is dropped without losing the rest. |
 | Activities tab (`activity-list.test.ts`) | The Muir Woods section lists its rows. The salmon count is only listed in winter. Ash's rows take you to Ash, and the free ride to the launch deck. |
 | Seen by others (`presence.test.ts`) | `zl` goes out with the presence and comes back. A bad `zl` is left out, not the whole pose. |
-| The Last Clutch (`story.test.ts`) | Before Tide Pools is done there's no cluster. After it, the cluster stands in the creek within 40 m upstream of *Bridge 2*, and its column shows only while the sky's lights are on. 150 damage smashes it; the smash is saved and survives a reload. Ash's talk mentions it while it stands and thanks you once it's gone. The Activities row's status follows it. |
+| The Last Clutch (`story-world.test.ts`, `story.test.ts`, `party.test.ts`, `lobby.test.ts`, `muir-woods.test.ts`, `activities.test.ts`, `activity-list.test.ts`) | On the real map the cluster is in the creek within 40 m upstream of *Bridge 2*, inside the safe area. Before Tide Pools is done there's no cluster; after it, it's out for anyone within 400 m at any step, goes with nobody within 600 m, and brings no scuttlers. Smashed, it says so once; the smash is saved at any later step, shown in the journal, merged and kept by the party, and a new story brings it back. Ash's talk mentions it while it stands and thanks you once it's gone; the count's redds stay below it. The Activities row's status follows it. |
 | Lettering (`pixel-font.test.ts`) | Words read left to right from the side they face, centered where asked. |
-| In the browser | `tests/e2e/55-muir-woods.spec.ts`. Phase 1: fast travel to Muir Woods, see its name, walk through the arch onto the boardwalk, step into the hollow redwood, talk to Ash, and find the Muir Woods section on the Activities tab. Later phases add: talk to Ash, start the free ride, clip on and ride the first line braking into a **Smooth!** arrival, then **R**-restart a timed run. Phase 3 adds: take the lost hiker job from Ash, see the clock move to dusk, walk to the hiker, press E, and bring them back for stars; and in winter, start a salmon count. |
+| In the browser | `tests/e2e/55-muir-woods.spec.ts`. Phase 1: fast travel to Muir Woods, see its name, walk through the arch onto the boardwalk, step into the hollow redwood, talk to Ash, and find the Muir Woods section on the Activities tab. Later phases add: talk to Ash, start the free ride, clip on and ride the first line braking into a **Smooth!** arrival, then **R**-restart a timed run. Phase 3 adds: take the lost hiker job from Ash, see the clock move to dusk, walk to the hiker, press E, and bring them back for stars; and in winter, start a salmon count. Phase 4: after Tide Pools, at night, Ash mentions the glow, the cluster and its column are there up the creek, smashing it puts out the column and saves it, and Ash thanks you. |
