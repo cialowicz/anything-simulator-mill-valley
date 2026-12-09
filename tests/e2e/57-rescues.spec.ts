@@ -2,7 +2,8 @@
 // Room's door, which stays shut for a Human; as Steelsuit it opens, Nova hands you Capsized in the
 // Bay, the launcher aims for it, and carrying the three sailors to the dock wins a medal that the
 // board and the Activities tab show. As the Billionaire, Fire on the Roof holds the night, and a
-// grapple from the roof rigs the line the office workers slide down.
+// grapple from the roof rigs the line the office workers slide down. As Mr. Hangreen, E grabs the
+// bus on the brink and walking back (S) drags it onto the road; Lost in the Fog brings the fog in.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, openYou, skipDrawing, startPlaying, until } from './controls';
 import { heroHQLaunchSpot, heroHQMissionRoom, heroHQRules } from '../../src/world/hero-hq-site';
@@ -65,8 +66,8 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   let panel = await openActivities(page);
   await expect(panel.getByRole('heading', { name: 'Hero rescues' })).toBeVisible();
   const steelRow = panel.locator('li', { hasText: 'Steelsuit' });
-  await expect(steelRow).toContainText('1 rescue · no medals yet');
-  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('1 rescue · no medals yet');
+  await expect(steelRow).toContainText('2 rescues · no medals yet');
+  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('2 rescues · no medals yet');
   await steelRow.getByRole('button', { name: 'Go: Steelsuit' }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await captureMouse(page, 'Resume');
@@ -176,7 +177,7 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
 
   // The medal on the Activities tab.
   panel = await openActivities(page);
-  await expect(panel.locator('li', { hasText: 'Steelsuit' })).toContainText(`1 of 1 won · 1 ${medal}`);
+  await expect(panel.locator('li', { hasText: 'Steelsuit' })).toContainText(`1 of 2 won · 1 ${medal}`);
 });
 
 test('Fire on the Roof: night falls, and a grapple from the roof rigs the line they slide down', async ({ page, browserName }) => {
@@ -232,4 +233,73 @@ test('Fire on the Roof: night falls, and a grapple from the roof rigs the line t
   await advanceTime(page, 12000);
   const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.hour);
   expect(after > 8 && after < 18, `day again (hour ${after.toFixed(1)})`).toBe(true);
+});
+
+/** Plays as `hero`, picked from the menu. */
+async function playAs(page: Page, hero: string) {
+  await page.keyboard.press('Escape');
+  await openYou(page);
+  await page.locator('#play-as [data-mode="hero"]').click();
+  await page.locator(`#hero-list [data-hero="${hero}"]`).click();
+  await captureMouse(page, 'Resume');
+}
+
+test('Bus on the Brink: E grabs the bumper, and walking back drags the bus onto the road', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await playAs(page, 'hangreen');
+  // Started as Nova would, standing behind its back bumper, facing it.
+  await page.evaluate(() => {
+    const { game, rescues } = (window as unknown as { simulator: Sim }).simulator;
+    rescues.start('bus', game);
+    const s = (rescues as unknown as { sites: () => import('../../src/gameplay/rescue-sites').RescueSites }).sites().bus;
+    game.placeWalker({ x: s.edge.x - s.out.x * 30, z: s.edge.z - s.out.z * 30, y: s.edge.y + 1, yaw: 0 });
+  });
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, rescues } = (window as unknown as { simulator: Sim }).simulator;
+    const scene = rescues.scene as import('../../src/gameplay/rescue-bus').BusScene;
+    const s = (rescues as unknown as { sites: () => import('../../src/gameplay/rescue-sites').RescueSites }).sites().bus;
+    const b = scene.bumper();
+    const at = { x: b.x - s.out.x * 1.3, z: b.z - s.out.z * 1.3 };
+    game.placeWalker({ ...at, y: b.y + 0.5, yaw: Math.atan2(-s.out.x, -s.out.z) });
+  });
+  await advanceTime(page, 300);
+  expect(await eLabel(page)).toBe('Grab the bumper');
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.rescues.scene as import('../../src/gameplay/rescue-bus').BusScene).held)).toBe(true);
+  // Facing the bus, S walks him back from the edge.
+  await page.keyboard.down('s');
+  await until(page, () => !(window as unknown as { simulator: Sim }).simulator.rescues.running, 40, undefined, 1000);
+  await page.keyboard.up('s');
+  const best = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.rescues.progress.best.bus);
+  expect(best?.medal, 'the kids climbed out').toBeTruthy();
+});
+
+test('Lost in the Fog: thick fog comes in on the ridge above Pantoll, and lifts after', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&time=noon&weather=clear');
+  await advanceTime(page, 160);
+  await playAs(page, 'eyeblast');
+  const clear = await page.evaluate(() => {
+    const { game, rescues, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    rescues.start('fog', game);
+    const s = (rescues as unknown as { sites: () => import('../../src/gameplay/rescue-sites').RescueSites }).sites().fog;
+    game.placeWalker({ x: s.landing.x, z: s.landing.z, y: s.landing.y, yaw: 0 });
+    return app.scene.fog.end;
+  });
+  await advanceTime(page, 8000);
+  const foggy = await page.evaluate(() => (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.scene.fog.end);
+  expect(foggy, `fog closes in (from ${Math.round(clear)} m)`).toBeLessThan(Math.min(250, clear / 2));
+  // Ended, it lifts.
+  await page.evaluate(() => {
+    const { game, rescues } = (window as unknown as { simulator: Sim }).simulator;
+    rescues.quit(game);
+  });
+  await advanceTime(page, 10000);
+  const after = await page.evaluate(() => (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.scene.fog.end);
+  expect(after).toBeGreaterThan(foggy * 2);
 });

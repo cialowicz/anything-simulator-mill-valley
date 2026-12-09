@@ -2,13 +2,23 @@
 // people and things, and the landing spot the launcher aims for. Worked out once from the world,
 // as the marinas' docks are, so they sit on whatever the map build made.
 import type { PhysicsWorld } from '../physics/world';
-import type { Building, Edge, Point } from '../world/map';
+import type { Building, Edge, Point, ScannedTrees } from '../world/map';
+import type { CanopyLine } from '../world/canopy-line';
 import { marinaDock, marinas } from './marinas';
 import type { RescueId } from './rescues';
-import { along, roadPath, type RoadPath } from './road-path';
+import { along, nearestAlong, roadPath, type RoadPath } from './road-path';
+import type { Cable } from './zipline';
 
 /** The map a rescue's site is worked out on: the ground, its roads and its buildings. */
-export type SiteWorld = PhysicsWorld & { readonly edges: readonly Edge[]; readonly buildings: readonly Building[]; streetNear?(x: number, z: number, r: number): Point | undefined };
+export type SiteWorld = PhysicsWorld & {
+  readonly edges: readonly Edge[];
+  readonly buildings: readonly Building[];
+  streetNear?(x: number, z: number, r: number): Point | undefined;
+  /** The LiDAR trees, for open ground and the treetops above Stinson. */
+  readonly trees?: ScannedTrees | null;
+  /** Muir Woods, for its Canopy Line. */
+  readonly muirWoods?: { readonly course: CanopyLine | null } | null;
+};
 
 export interface Spot extends Point {
   y: number;
@@ -94,6 +104,73 @@ export interface RoofSite {
   lineTo: Point;
 }
 
+/** Stuck on the Canopy Line: riders hanging along the course's longest line, and the deck it runs to. */
+export interface CanopySite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  cable: Cable;
+  /** How far along the cable each rider hangs, m. */
+  riders: number[];
+  /** The decks either end: where to set them down. */
+  decks: (Spot & { outer: number })[];
+}
+
+/** Bus on the Brink: a bend on Panoramic Highway with a drop beside it. */
+export interface BusSite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  /** The road's edge at the bend, and the way out over the drop. */
+  edge: Spot;
+  out: Point;
+}
+
+/** Crane Collapse: a tower crane by Magnolia Avenue, its jib out over the sidewalk. */
+export interface CraneSite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  /** The mast's foot and the jib's tip; its height. */
+  mast: Spot;
+  tip: Point;
+  height: number;
+  /** Where each beam slips from, along the jib, and lands on the sidewalk below. */
+  drops: Spot[];
+}
+
+/** Fire at Redwood High: the gym, its four fire doors along one side, the field outside. */
+export interface GymSite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  ring: Point[];
+  /** The roof's height. */
+  top: number;
+  /** The doors along the side, from the end the fire starts at; each with its way out. */
+  doors: (Spot & { out: Point })[];
+  field: Spot;
+}
+
+/** Lost in the Fog: three hikers on the ridge above Pantoll, and the trailhead. */
+export interface FogSite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  hikers: Point[];
+  trailhead: Spot;
+}
+
+/** Snagged above Stinson: paragliders hanging in three tall trees, the beach below. */
+export interface StinsonSite {
+  name: string;
+  center: Point;
+  landing: Spot;
+  /** Each glider: where they hang, and their lines' snag above them. */
+  gliders: (Spot & { snag: Spot })[];
+  beach: Spot;
+}
+
 export interface RescueSites {
   capsized: BaySite;
   quake: QuakeSite;
@@ -101,10 +178,16 @@ export interface RescueSites {
   pileup: PileupSite;
   rockslide: RockSite;
   roof: RoofSite;
+  canopyLine: CanopySite;
+  bus: BusSite;
+  crane: CraneSite;
+  gym: GymSite;
+  fog: FogSite;
+  stinson: StinsonSite;
 }
 
 export type BuiltRescue = keyof RescueSites;
-export const builtRescues: readonly RescueId[] = ['capsized', 'quake', 'truck', 'pileup', 'rockslide', 'roof'] satisfies BuiltRescue[];
+export const builtRescues: readonly RescueId[] = ['capsized', 'quake', 'truck', 'pileup', 'rockslide', 'roof', 'canopyLine', 'bus', 'crane', 'gym', 'fog', 'stinson'] satisfies BuiltRescue[];
 
 export const rescueSiteRules = {
   /** The capsized sailboat: this far out from the dock's tip, m, along the dock's line. */
@@ -115,9 +198,182 @@ export const rescueSiteRules = {
 
 const spot = (world: PhysicsWorld, p: Point): Spot => ({ ...p, y: world.ground(p.x, p.z, 1e4).y });
 
+/**
+ * The nearest open spot to `near` within `most` m, on a spiral of 5 m steps: dry, a slope under
+ * 25%, no building and no scanned tree within 6 m, and `clear` m from each of `avoid` (a rescue's
+ * people). The launcher lands you on these.
+ */
+export function openSpot(world: SiteWorld, near: Point, avoid: readonly Point[] = [], clear = 40, most = 400): Spot {
+  const trees = world.trees;
+  const close: Point[] = [];
+  if (trees)
+    for (let i = 0; i < trees.count; i++) if (Math.abs(trees.x[i] - near.x) < most + 10 && Math.abs(trees.z[i] - near.z) < most + 10) close.push({ x: trees.x[i], z: trees.z[i] });
+  const h = (x: number, z: number) => world.ground(x, z, 1e4).y;
+  const ok = (x: number, z: number) => {
+    const y = h(x, z);
+    if (y <= world.waterLevel + 0.5) return false;
+    const slope = Math.max(Math.abs(h(x + 3, z) - h(x - 3, z)), Math.abs(h(x, z + 3) - h(x, z - 3))) / 6;
+    if (slope > 0.25) return false;
+    if (world.solid(x, z, 6, y, y + 4)) return false;
+    if (close.some((t) => Math.hypot(t.x - x, t.z - z) < 6)) return false;
+    return avoid.every((a) => Math.hypot(a.x - x, a.z - z) >= clear);
+  };
+  for (let r = 0; r <= most; r += 5) {
+    const n = Math.max(1, Math.round((2 * Math.PI * r) / 5));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      const x = near.x + Math.cos(a) * r,
+        z = near.z + Math.sin(a) * r;
+      if (ok(x, z)) return { x, z, y: h(x, z) };
+    }
+  }
+  throw new Error(`No open ground within ${most} m of (${Math.round(near.x)}, ${Math.round(near.z)}) for a rescue's landing`);
+}
+
 /** The sites, worked out on `world`. */
 export function rescueSites(world: SiteWorld): RescueSites {
-  return { capsized: baySite(world), quake: quakeSite(world), truck: truckSite(world), pileup: pileupSite(world), rockslide: rockSite(world), roof: roofSite(world) };
+  return {
+    capsized: baySite(world),
+    quake: quakeSite(world),
+    truck: truckSite(world),
+    pileup: pileupSite(world),
+    rockslide: rockSite(world),
+    roof: roofSite(world),
+    canopyLine: canopySite(world),
+    bus: busSite(world),
+    crane: craneSite(world),
+    gym: gymSite(world),
+    fog: fogSite(world),
+    stinson: stinsonSite(world),
+  };
+}
+
+/**
+ * Stuck on the Canopy Line: the line that runs highest over the ground where its four riders hang,
+ * and the decks at either end to set them down on (specs/57-rescues.md#steelsuit--flying-and-carrying).
+ */
+function canopySite(world: SiteWorld): CanopySite {
+  const course = world.muirWoods?.course;
+  if (!course) throw new Error('No Canopy Line on the map for a rescue');
+  const at = [0.3, 0.45, 0.6, 0.75];
+  const lowest = (c: Cable) => Math.min(...at.map((f) => c.at(f * c.length)).map((p) => p.y - world.ground(p.x, p.z, 1e4).y));
+  const line = course.lines.reduce((a, b) => (lowest(b.cable) > lowest(a.cable) ? b : a));
+  const cable = line.cable;
+  const riders = at.map((f) => f * cable.length);
+  const mid = cable.at(cable.length / 2);
+  const decks = [course.decks[line.from], course.decks[line.to]].map((d) => ({ x: d.x, y: d.y, z: d.z, outer: d.outer }));
+  return { name: 'Stuck on the Canopy Line', center: mid, landing: openSpot(world, mid, riders.map((d) => cable.at(d))), cable, riders, decks };
+}
+
+/**
+ * Bus on the Brink: the bend on Panoramic Highway 4 km from its Stinson end, where the ground
+ * drops 15 m east of the road (specs/57-rescues.md#mr-hangreen--lifting-and-smashing).
+ */
+function busSite(world: SiteWorld): BusSite {
+  const path = road(world, 'Panoramic Highway', { x: -4233, z: -640 });
+  const a = along(path, 4000);
+  // Out to the east, over the drop: to the right of the way the path runs here.
+  const out = { x: -a.dz, z: a.dx };
+  const half = 4.5;
+  const edge = spot(world, { x: a.x + out.x * half, z: a.z + out.z * half });
+  return { name: 'Bus on the Brink', center: edge, landing: spot(world, along(path, 4070)), edge, out };
+}
+
+/**
+ * Crane Collapse: a building site on Magnolia Avenue by Larkspur's City Hall, the crane's jib out
+ * over the sidewalk (specs/57-rescues.md#webshot--webbing-and-swinging).
+ */
+function craneSite(world: SiteWorld): CraneSite {
+  const path = road(world, 'Magnolia Avenue', { x: 1109, z: -3172 });
+  const d0 = nearestAlong(path, { x: 1109, z: -3172 });
+  // The first open lot beside the road, 16 m off it, near City Hall.
+  let lot: { d: number; side: number } | null = null;
+  for (let k = 0; k < 60 && !lot; k++)
+    for (const side of [1, -1]) {
+      const d = d0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5;
+      const p = aside(path, d, side * 16);
+      const y = world.ground(p.x, p.z, 1e4).y;
+      if (!world.solid(p.x, p.z, 7, y, y + 30)) {
+        lot = { d, side };
+        break;
+      }
+    }
+  if (!lot) throw new Error('No lot on Magnolia Avenue for Crane Collapse');
+  const mast = spot(world, aside(path, lot.d, lot.side * 16));
+  const tip = aside(path, lot.d, lot.side * -2);
+  // Along the jib, over the sidewalk's 6 m strip and the road's edge.
+  const drops = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => spot(world, aside(path, lot!.d - 10.5 + i * 3, lot!.side * (5 + (i % 3)))));
+  return { name: 'Crane Collapse', center: mast, landing: openSpot(world, along(path, lot.d + 70), drops), mast, tip, height: 36, drops };
+}
+
+/**
+ * Fire at Redwood High: the flat-roofed gym at the campus's south-east corner, its four fire
+ * doors along the east side, the playing field beyond (specs/57-rescues.md#wolfclaw--clawing-and-healing).
+ */
+function gymSite(world: SiteWorld): GymSite {
+  const middle = (b: Building) => b.ring.reduce((s, p) => ({ x: s.x + p.x / b.ring.length, z: s.z + p.z / b.ring.length }), { x: 0, z: 0 });
+  const gym = world.buildings.filter((q) => q.type === 'school').sort((p, q) => Math.hypot(middle(p).x - 2160, middle(p).z + 3465) - Math.hypot(middle(q).x - 2160, middle(q).z + 3465))[0];
+  const c = middle(gym);
+  // Its longest side, and the way out of it.
+  let side = { a: gym.ring[0], b: gym.ring[1], len: 0 };
+  for (let i = 0; i < gym.ring.length; i++) {
+    const a = gym.ring[i],
+      b = gym.ring[(i + 1) % gym.ring.length];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (len > side.len) side = { a, b, len };
+  }
+  const u = { x: (side.b.x - side.a.x) / side.len, z: (side.b.z - side.a.z) / side.len };
+  let out = { x: -u.z, z: u.x };
+  const m = { x: (side.a.x + side.b.x) / 2, z: (side.a.z + side.b.z) / 2 };
+  if ((m.x - c.x) * out.x + (m.z - c.z) * out.z < 0) out = { x: -out.x, z: -out.z };
+  const doors = [0.15, 0.38, 0.62, 0.85].map((f) => ({ ...spot(world, { x: side.a.x + u.x * side.len * f + out.x * 0.6, z: side.a.z + u.z * side.len * f + out.z * 0.6 }), out }));
+  const field = spot(world, { x: m.x + out.x * 28, z: m.z + out.z * 28 });
+  return { name: 'Fire at Redwood High', center: m, landing: openSpot(world, { x: m.x + out.x * 60, z: m.z + out.z * 60 }, doors), ring: gym.ring, top: gym.base + gym.height, doors, field };
+}
+
+/**
+ * Lost in the Fog: three hikers 110 m up the ridge west-southwest of Pantoll, the trailhead at
+ * Pantoll (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim).
+ */
+function fogSite(world: SiteWorld): FogSite {
+  const head = { x: -4918, z: 311 };
+  const a = (240 * Math.PI) / 180;
+  const at = { x: head.x + Math.cos(a) * 110, z: head.z + Math.sin(a) * 110 };
+  const hikers = [
+    { x: at.x, z: at.z },
+    { x: at.x + 5, z: at.z + 3 },
+    { x: at.x - 3, z: at.z + 6 },
+  ];
+  return { name: 'Lost in the Fog', center: at, landing: openSpot(world, head, hikers), hikers, trailhead: spot(world, head) };
+}
+
+/**
+ * Snagged above Stinson: three paragliders hanging in the tallest redwoods on the slope 500 m
+ * above the town, the beach below (specs/57-rescues.md#the-brooding-benevolent-billionaire--gliding-grappling-and-wingblades).
+ */
+function stinsonSite(world: SiteWorld): StinsonSite {
+  const t = world.trees;
+  if (!t) throw new Error('No trees on the map for Snagged above Stinson');
+  const near = { x: -8255, z: 285 };
+  const tall: { x: number; z: number; h: number; crown: number }[] = [];
+  for (let i = 0; i < t.count; i++) if (Math.hypot(t.x[i] - near.x, t.z[i] - near.z) < 150 && t.h[i] >= 30) tall.push({ x: t.x[i], z: t.z[i], h: t.h[i], crown: t.crown[i] });
+  tall.sort((p, q) => q.h - p.h || p.x - q.x);
+  const picked: typeof tall = [];
+  for (const p of tall) if (picked.length < 3 && picked.every((q) => Math.hypot(q.x - p.x, q.z - p.z) >= 20)) picked.push(p);
+  if (picked.length < 3) throw new Error('Not three tall trees above Stinson');
+  const beach = spot(world, { x: -8470, z: 760 });
+  const gliders = picked.map((p) => {
+    const g = world.ground(p.x, p.z, 1e4).y;
+    // Hanging just clear of the crown on the beach side, 60% of the way up, their lines up into it.
+    const d = Math.hypot(beach.x - p.x, beach.z - p.z) || 1;
+    const out = Math.max(3, p.crown) + 1.2;
+    const x = p.x + ((beach.x - p.x) / d) * out,
+      z = p.z + ((beach.z - p.z) / d) * out;
+    const y = g + p.h * 0.6;
+    return { x, y, z, snag: { x, y: y + 4, z } };
+  });
+  const mid = { x: (gliders[0].x + gliders[1].x + gliders[2].x) / 3, z: (gliders[0].z + gliders[1].z + gliders[2].z) / 3 };
+  return { name: 'Snagged above Stinson', center: mid, landing: openSpot(world, mid, gliders), gliders, beach };
 }
 
 /** A road the map must have, or the rescue can't be laid out. */

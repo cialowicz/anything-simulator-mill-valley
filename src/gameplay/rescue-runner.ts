@@ -14,6 +14,12 @@ import { TruckScene } from './rescue-truck';
 import { PileupScene } from './rescue-pileup';
 import { RockScene } from './rescue-rockslide';
 import { RoofScene } from './rescue-roof';
+import { CanopyScene } from './rescue-canopy';
+import { BusScene } from './rescue-bus';
+import { CraneScene } from './rescue-crane';
+import { GymScene } from './rescue-gym';
+import { FogScene } from './rescue-fog';
+import { StinsonScene } from './rescue-stinson';
 
 /** How a person in a scene is posed, for drawing. */
 export type ScenePose = 'swim' | 'lying' | 'stand' | 'walk' | 'carried' | 'knocked';
@@ -37,14 +43,14 @@ export interface ScenePerson {
 
 export interface SceneProp {
   key: string;
-  kind: 'capsized' | 'ambulance' | 'truck' | 'boulder' | 'rubble' | 'fire' | 'line' | 'wreck' | 'door';
+  kind: 'capsized' | 'ambulance' | 'truck' | 'boulder' | 'rubble' | 'fire' | 'line' | 'wreck' | 'door' | 'crane' | 'beam' | 'glider' | 'reserve';
   x: number;
   y: number;
   z: number;
   yaw: number;
-  /** A line's far end. */
+  /** A line's far end; the crane's jib tip. */
   to?: { x: number; y: number; z: number };
-  /** How big: a boulder's radius, a fire's. */
+  /** How big: a boulder's radius, a fire's, the crane's height; a door's 1 shut, 0 open. */
   size?: number;
 }
 
@@ -83,6 +89,8 @@ export interface RescueScene {
   grapple?(sim: Simulation, at: V3): boolean;
   /** It happens at night: the sky holds dark while it runs. */
   night?(): boolean;
+  /** How thick its fog is, 0–1 (Lost in the Fog's). */
+  fog?(): number;
   /** Its own medal, where it isn't by the time left (the truck: by where it's stopped). */
   medal?(): Medal | null;
 }
@@ -143,6 +151,13 @@ export class Rescues {
     if (id === 'pileup') return new PileupScene(s.pileup, sim);
     if (id === 'rockslide') return new RockScene(s.rockslide, (x, z) => sim.world.ground(x, z, 1e4).y);
     if (id === 'roof') return new RoofScene(s.roof);
+    const ground = (x: number, z: number) => sim.world.ground(x, z, 1e4).y;
+    if (id === 'canopyLine') return new CanopyScene(s.canopyLine);
+    if (id === 'bus') return new BusScene(s.bus, sim);
+    if (id === 'crane') return new CraneScene(s.crane);
+    if (id === 'gym') return new GymScene(s.gym);
+    if (id === 'fog') return new FogScene(s.fog, ground);
+    if (id === 'stinson') return new StinsonScene(s.stinson, ground);
     return null;
   }
 
@@ -253,6 +268,11 @@ export class Rescues {
   /** Whether the sky should hold dark: a night rescue under way. */
   night() {
     return this.running?.scene.night?.() ?? false;
+  }
+
+  /** How thick a rescue's fog should be, 0–1: Lost in the Fog's while it runs. */
+  fog() {
+    return this.running?.scene.fog?.() ?? 0;
   }
 
   /** The running scene's cars (Earthquake at Tam High's). */

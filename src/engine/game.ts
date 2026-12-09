@@ -566,6 +566,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const santaNight = new ParkNight();
   // A night rescue's held dark (specs/57-rescues.md#the-brooding-benevolent-billionaire--gliding-grappling-and-wingblades).
   const rescueNight = new ParkNight();
+  // A foggy rescue's mist, 0–1, eased in and out.
+  let rescueMist = 0;
   let santaDarkWas = false;
   // Co-op: Pilot Frank rides with one player at a time on Glow Watch (specs/49-the-tide-things.md#glow-watch).
   story.frankLink = {
@@ -1185,8 +1187,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     cloudsNow.visibility = visibility;
     const hazeEnd = Math.min(seen.end * (1 - weather.haze * 0.45), visibility);
     const clearView = { start: Math.min(seen.start * (1 - weather.haze * 0.4), hazeEnd * 0.4), end: hazeEnd };
+    // A foggy rescue's mist comes in over a few seconds and lifts after (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim).
+    const mistWant = played ? rescues.rescues.fog() : 0;
+    rescueMist += Math.max(-dt / 6, Math.min(dt / 4, mistWant - rescueMist));
     // The island story's mist is its own distance, whatever the graphics setting or the weather's haze.
-    const fog = park && played ? stormMist(park.storm.strength, altitude, clearView) : clearView;
+    const mist = Math.max(park && played ? park.storm.strength : 0, rescueMist);
+    const fog = (park && played) || rescueMist > 0.001 ? stormMist(mist, altitude, clearView) : clearView;
     // Under water it closes in to about 25 m, blue-green.
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
     app.scene.fog.start = under ? 0 : fog.start;
@@ -1197,7 +1203,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const tint = cloudTint(sky).map((v) => v * (1 - 0.12 * cloudsNow.deck) * (1 - 0.45 * cloudsNow.dark)) as [number, number, number];
     scenery.tintClouds(tint, under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end)), cover);
     // Far hills fade into a blue haze by day.
-    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...(park && played ? mistColor(park.storm.strength, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
+    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant.
     if (park && park.storm.strength > 0) {
       const flash = under ? 0 : park.storm.flash;
