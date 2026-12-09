@@ -124,6 +124,65 @@ describe('Blackout on the island', () => {
     expect(pack.map((d) => ({ x: d.x, z: d.z }))).toEqual(where);
   });
 
+  it('cuts you off with two raptors on the way back from the fuel can, and brings two more when it’s filled', () => {
+    const { dinos, story, spots } = make();
+    const r = parkStoryRules.raptors.ambush;
+    powerOut(story, spots);
+    const gen = spots.generator;
+    const near = () => dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - gen.x, d.z - gen.z) < 100);
+    for (const d of near()) Object.assign(d, { x: 0, z: 0 });
+    story.step(0.1, [at(gen)]);
+    expect(story.story.stage).toBe('generator');
+    expect(story.act('fuel', spots.fuel)).toBe(true);
+    // Walking back with it, slowly.
+    const toward = { x: gen.x - spots.fuel.x, z: gen.z - spots.fuel.z };
+    const l = Math.hypot(toward.x, toward.z);
+    const walk = (t: number) => ({ x: spots.fuel.x + (toward.x / l) * t * 1.5, z: spots.fuel.z + (toward.z / l) * t * 1.5 });
+    let t = 0;
+    for (; t < r.at - 0.15; t += 0.1) story.step(0.1, [at(walk(t))]);
+    expect(near()).toHaveLength(0);
+    for (; t < r.at + 0.3; t += 0.1) story.step(0.1, [at(walk(t))]);
+    const me = walk(t);
+    const scouts = near();
+    expect(scouts).toHaveLength(parkStoryRules.raptors.scouts);
+    const side = (d: { x: number; z: number }) => Math.sign((d.x - me.x) * toward.z - (d.z - me.z) * toward.x);
+    for (const d of scouts) {
+      // Ahead, between you and the generator, coming for you.
+      const off = Math.hypot(d.x - me.x, d.z - me.z);
+      expect(off).toBeGreaterThan(r.ahead - 4);
+      expect(off).toBeLessThan(r.ahead + 4);
+      expect((d.x - me.x) * toward.x + (d.z - me.z) * toward.z).toBeGreaterThan(0);
+      expect(Math.hypot(d.target!.x - me.x, d.target!.z - me.z)).toBeLessThan(3);
+      expect(d.home).toEqual(gen);
+    }
+    // One either side of the way.
+    expect(scouts.map(side).sort()).toEqual([-1, 1]);
+    // Filling it brings two more, out where the scouts come from; priming brings the rest.
+    expect(story.act('fill', gen)).toBe(true);
+    story.step(0.1, [at(gen)]);
+    expect(near()).toHaveLength(parkStoryRules.raptors.scouts * 2);
+    const second = near().filter((d) => !scouts.includes(d));
+    for (const d of second) expect(Math.hypot(d.x - gen.x, d.z - gen.z)).toBeGreaterThan(50);
+    for (let i = 0; i < blackoutRules.primes; i++) story.act('prime', gen);
+    story.step(0.1, [at(gen)]);
+    expect(near()).toHaveLength(6);
+  });
+
+  it('leaves the scouts for the fill if you’re already at the generator with the can', () => {
+    const { dinos, story, spots } = make();
+    powerOut(story, spots);
+    const gen = spots.generator;
+    const near = () => dinos.dinos.filter((d) => d.species === 'raptor' && Math.hypot(d.x - gen.x, d.z - gen.z) < 100);
+    for (const d of near()) Object.assign(d, { x: 0, z: 0 });
+    story.step(0.1, [at(gen)]);
+    story.act('fuel', spots.fuel);
+    for (let t = 0; t < parkStoryRules.raptors.ambush.at + 2; t += 0.1) story.step(0.1, [at({ x: gen.x + 5, z: gen.z })]);
+    expect(near()).toHaveLength(0);
+    story.act('fill', gen);
+    story.step(0.1, [at(gen)]);
+    expect(near()).toHaveLength(parkStoryRules.raptors.scouts);
+  });
+
   it('keeps the raptors at the generator coming back for you', () => {
     const { dinos, story, spots } = make();
     powerOut(story, spots);

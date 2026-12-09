@@ -10,8 +10,8 @@ import { boltBeside, Storm, stormRules, type Thunder } from '../gameplay/storm';
 import { nightRules, ParkNight } from '../gameplay/park-night';
 import type { GameClock } from '../gameplay/sky';
 import type { Weather } from '../gameplay/weather';
-import { Glimpses, clearView, glimpseRules } from '../gameplay/glimpses';
-import { actions, blackoutState, chasing } from '../gameplay/blackout';
+import { Glimpses, amongTrees, clearView, glimpseRules } from '../gameplay/glimpses';
+import { actions, blackoutRules, blackoutState, chasing } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
@@ -25,7 +25,7 @@ import type { SettingsStorage } from '../settings';
 import { MeshData } from '../world/lowpoly';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
 import { DinoActor } from './dinos';
-import { DeadDeer } from './park-deer';
+import { DeadDeer, bloodPool } from './park-deer';
 import { ParkLights } from './park-lights';
 import { lampZones, parkLamps } from '../world/park-tour';
 import { signFoot } from '../world/solids';
@@ -107,6 +107,9 @@ export class ParkScene {
   /** Whether the T. rex was last seen standing at the gate, roaring. */
   private stood = false;
   private readonly deer: DeadDeer;
+  /** The pool of blood under the T. rex's kill by Parasaur Hollow, once it's down (specs/45-mesozoic-mountain.md#the-chase). */
+  private readonly killPool: Entity;
+  private killedAt: { x: number; z: number } | null = null;
   /** The story's night, and its stage when last lit. */
   private readonly night = new ParkNight();
   private lit: string | null = null;
@@ -155,6 +158,8 @@ export class ParkScene {
     private readonly dinos: Dinosaurs,
     private readonly link: ParkLink,
     private readonly storage: SettingsStorage | undefined,
+    /** How many trees stand within r m of (x, z): glimpses stand among them. */
+    private readonly trees: (x: number, z: number, r: number) => number = () => 0,
   ) {
     const park = world.mesozoic!;
     this.story = new ParkStory(park, dinos, this.state);
@@ -175,6 +180,10 @@ export class ParkScene {
     this.tree = make('Fallen tree', propModel('fallenTree'), t.x, base, t.z, t.yaw);
     this.treeSolids = placeColliders(propColliders('fallenTree'), t.x, t.z, t.yaw, base);
     this.deer = new DeadDeer(app, ground);
+    this.killPool = meshEntity(app.graphicsDevice, 'Blood', bloodPool(3));
+    this.killPool.setLocalScale(3.2, 1, 3.2);
+    this.killPool.enabled = false;
+    app.root.addChild(this.killPool);
     // A lamp for each paddock along the top of the ranger post's map.
     const r = storySpots.ranger;
     const { yaw } = storyPost;
@@ -587,6 +596,8 @@ export class ParkScene {
       near: {
         post: near(this.founder, 9),
         gate: near(park.gate, 25),
+        landing: near(storySpots.ranger, blackoutRules.home),
+        heli: sim.current?.id.startsWith('park-heli') === true || sim.vehicles.some((v) => v.id.startsWith('park-heli') && near(v.physics.body.position, 12)),
         exhibit: park.exhibits?.find((e) => near(e, 45))?.name ?? null,
         stop: stop >= 0 ? stop : null,
         ptero: this.dinos.dinos.some((d) => d.species === 'ptero' && near(d, 150)),
@@ -703,6 +714,7 @@ export class ParkScene {
     this.fuel.enabled = this.on && !this.get('bo:fuel');
     this.tree.enabled = storming;
     this.deer.update(storming && stage !== 'tour' && stage !== 'done' && stage !== 'off', this.sim.gore);
+    this.killBlood(stage);
     const power = this.get('park:power') as boolean;
     const breakers = this.get('bo:breakers') as number;
     this.lamps.forEach((lamp, i) => {
@@ -828,20 +840,34 @@ export class ParkScene {
   private glimpse(struck: number | null, eye: { x: number; z: number }, facing: { x: number; z: number }) {
     if (struck !== null && onIsland(eye.x, eye.z)) {
       // Off to one side of where you look, chosen by the strike: players looking the same way see the same shape.
-      // Somewhere it may stand and that you can see, no hill, building or trunk between.
+      // Somewhere it may stand among the trees and that you can see, no hill, building or trunk between.
       const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
       const solid = (x: number, z: number, y0: number, y1: number) => this.world.solid(x, z, glimpseRules.view.wide, y0, y1) !== null;
-      const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z) && clearView(eye, { x, z }, ground, solid));
+      const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z) && amongTrees(x, z, this.trees) && clearView(eye, { x, z }, ground, solid));
       if (spot) this.showRex(spot, eye);
     }
     if (this.silhouette) this.silhouette.root.enabled = this.glimpses.visible(eye, this.storm.flash);
+  }
+
+  /** Once the T. rex's kill is down, a pool of blood spreads under it, there till the story ends (with gore on). */
+  private killBlood(stage: string) {
+    if (stage === 'off' || stage === 'done' || stage === 'tour' || stage === 'outage' || stage === 'crossing' || stage === 'generator') this.killedAt = null;
+    else if (!this.killedAt && this.get('bo:chase') === 6) {
+      const rex = this.dinos.dinos.find((d) => d.species === 'rex');
+      const down = rex && this.dinos.dinos.find((d) => d.species === 'parasaur' && d.state === 'asleep' && Math.hypot(d.x - rex.x, d.z - rex.z) < 15);
+      if (down) {
+        this.killedAt = { x: down.x, z: down.z };
+        this.killPool.setPosition(down.x, this.world.ground(down.x, down.z, 1e4).y + 0.02, down.z);
+      }
+    }
+    this.killPool.enabled = this.killedAt !== null && this.sim.gore;
   }
 
   /** Dry island ground, off the roads and paths, with the real T. rex nowhere near (unless it's the story's own sighting). */
   private lurkable(x: number, z: number, sighting = false) {
     const r = glimpseRules;
     const chase = this.get('bo:chase') as number;
-    if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2 || chase === 5)) return false;
+    if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2 || chase === 5 || chase === 6)) return false;
     if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
     if (!sighting && this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
     const road = sighting ? r.sight.road : r.road;

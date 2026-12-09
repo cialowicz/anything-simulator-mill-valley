@@ -46,6 +46,28 @@ const level = (p: Point, radius: number, rise: number) =>
 const ringOf = (p: Paddock) => fenceSegments(p).map((s) => s.a);
 
 describe('the island', () => {
+  it('keeps every building off the roads you can drive, splitting the one at Fort McDowell the service road ran through', () => {
+    const drivable = world.edges.filter((e) => (e.kind <= Kind.Track || e.kind === Kind.Link) && !e.deck && e.points.some((p) => onIsland(p.x, p.z)));
+    let checked = 0;
+    for (const b of world.buildings) {
+      if (!onIsland((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)) continue;
+      checked++;
+      for (const e of drivable)
+        for (let i = 1; i < e.points.length; i++) {
+          const a = e.points[i - 1],
+            c = e.points[i];
+          if (Math.max(a.x, c.x) + e.width < b.minX || Math.min(a.x, c.x) - e.width > b.maxX || Math.max(a.z, c.z) + e.width < b.minZ || Math.min(a.z, c.z) - e.width > b.maxZ) continue;
+          for (const p of b.ring) expect(closestOnSegment(p.x, p.z, a, c).distance, `${b.type} at ${b.minX.toFixed(0)},${b.minZ.toFixed(0)}`).toBeGreaterThan(e.width / 2);
+          for (let t = 0; t <= 1; t += 0.05) expect(pointInRing(b.ring, a.x + (c.x - a.x) * t, a.z + (c.z - a.z) * t)).toBe(false);
+        }
+    }
+    expect(checked).toBeGreaterThan(20);
+    // Both halves of the building by the fort's service road still stand, one either side of it.
+    const there = world.buildings.filter((b) => b.maxX > 10964 && b.minX < 11009 && b.maxZ > 4763 && b.minZ < 4827 && b.type === 'commercial');
+    expect(there.some((b) => b.maxX < 10983)).toBe(true);
+    expect(there.some((b) => b.minX > 10986.5)).toBe(true);
+  });
+
   it('covers Angel Island and stops short of Tiburon', () => {
     expect(onIsland(island.x, island.z)).toBe(true);
     for (const poi of world.pois.filter((q) => /Angel Island|Mount Caroline Livermore|SF-91L|Point Stuart/.test(q.name))) expect(onIsland(poi.x, poi.z), poi.name).toBe(true);

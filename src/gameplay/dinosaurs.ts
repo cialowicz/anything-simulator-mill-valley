@@ -82,12 +82,21 @@ export interface Dino {
   hurry?: boolean;
   /** The dinosaur it's going for: a wild hunter's quarry, a triceratops' hunter (./wild-hunt.ts). */
   quarry?: number | null;
+  /**
+   * The T. rex's kill on the escape (specs/45-mesozoic-mountain.md#the-chase): the dinosaur it's
+   * after and how many times it has bitten it. On the one it's after, `bolting` is where it runs.
+   */
+  kill?: { victim: number; bites: number } | null;
+  bolting?: Point | null;
 }
+
+/** The T. rex's kill on the escape (specs/45-mesozoic-mountain.md#the-chase): bites, and seconds between them. */
+export const killRules = { bites: 3, every: 0.8 };
 
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
 export interface DinoCall {
   species: DinoSpecies;
-  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'cry' | 'step';
+  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'cry' | 'step' | 'bite';
   x: number;
   z: number;
   /** The dinosaur's number, for the shared town's events. */
@@ -342,8 +351,8 @@ export class Dinosaurs implements Herd {
    * The fences are down and these come out near `at` (unless someone is there to see: false), and
    * head for `home` to prowl there if it's given.
    */
-  breakOut(dinos: Dino[], at: Point, players: Point[], home: Point = { x: at.x, z: at.z }) {
-    if (players.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 25)) return false;
+  breakOut(dinos: Dino[], at: Point, players: Point[], home: Point = { x: at.x, z: at.z }, clear = 25) {
+    if (players.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < clear)) return false;
     dinos.forEach((d, i) => {
       const x = at.x + (i % 3) * 4,
         z = at.z + Math.floor(i / 3) * 4;
@@ -480,6 +489,83 @@ export class Dinosaurs implements Herd {
     d.chase!.stand = { at: { x: at.x, z: at.z }, face: { x: face.x, z: face.z }, arrived: false, time: 0 };
     d.chase!.lull = false;
     return true;
+  }
+
+  /**
+   * The chasing T. rex leaves the car for `victim` (specs/45-mesozoic-mountain.md#the-chase), which
+   * bolts from `from` across to `to`. False if none is chasing.
+   */
+  kill(victim: Dino, from: Point, to: Point) {
+    const rex = this.dinos.find((q) => q.chase && q.state !== 'asleep');
+    if (!rex || victim.state === 'asleep') return false;
+    Object.assign(rex, { chase: null, prey: null, kill: { victim: victim.id, bites: 0 }, calm: 0 });
+    this.enter(rex, 'hunt', 1e6);
+    Object.assign(victim, { x: from.x, z: from.z, y: this.world.ground(from.x, from.z, 1e4).y, yaw: yawTo(to.x - from.x, to.z - from.z), lured: null, chase: null, guard: null, target: null, bolting: { ...to } });
+    this.enter(victim, 'flee', 1e6);
+    this.call(victim, 'honk');
+    return true;
+  }
+
+  /** The T. rex after its kill: at it, three bites, then it stands over it feeding. */
+  private killStep(d: Dino, dt: number) {
+    const k = killRules;
+    const v = this.dinos.find((q) => q.id === d.kill!.victim);
+    if (!v) {
+      d.kill = null;
+      this.enter(d, 'graze', 2);
+      return;
+    }
+    const dx = v.x - d.x,
+      dz = v.z - d.z;
+    const l = Math.hypot(dx, dz) || 1;
+    if (v.state === 'asleep') {
+      // Down: it feeds.
+      d.yaw = yawTo(dx, dz);
+      d.speed = 0;
+      if (d.state !== 'eat') this.enter(d, 'eat', 1e6);
+      return;
+    }
+    const reach = Dinosaurs.size(d).length / 2 + Dinosaurs.size(v).radius + 1.5;
+    if (l > reach) {
+      if (!this.move(d, dt, v, predatorRules.chase.max)) d.speed = 0;
+      return;
+    }
+    d.yaw = yawTo(dx, dz);
+    d.speed = 0;
+    if (d.calm > 0) return;
+    // A bite: the blood and the crunch where it bites, and the victim's cry.
+    d.kill!.bites++;
+    d.calm = k.every;
+    this.calls.push({ id: d.id, species: d.species, what: 'bite', x: v.x, z: v.z });
+    this.call(v, 'bellow');
+    // Caught: it stays where it is.
+    Object.assign(v, { bolting: { x: v.x, z: v.z }, speed: 0 });
+    if (d.kill!.bites >= k.bites) {
+      this.enter(v, 'asleep', 1e9);
+      this.call(d, 'roar');
+    } else this.enter(v, 'call', 1e6);
+  }
+
+  /** The one the T. rex is after, bolting across the road until it's caught. */
+  private bolt(d: Dino, dt: number) {
+    if (d.state !== 'flee') {
+      d.speed = 0;
+      return;
+    }
+    const to = d.bolting!;
+    if (Math.hypot(to.x - d.x, to.z - d.z) < 1.5 || !this.move(d, dt, to, dinoRules.species[d.species].run)) d.speed = 0;
+  }
+
+  /**
+   * From its kill, the T. rex comes up `trail` (the road from it) to stop short at the gate, `at`,
+   * facing `face`, as at the end of a chase. False if it's asleep or there's no T. rex.
+   */
+  comeToGate(prey: string, trail: Point[], at: Point, face: Point) {
+    const rex = this.dinos.find((q) => q.species === 'rex' && q.state !== 'asleep');
+    if (!rex || !trail.length) return false;
+    rex.kill = null;
+    if (!this.chase(prey, trail)) return false;
+    return this.standOff(at, face);
   }
 
   /** The T. rex stands its ground at `at`, facing `face`, until `release`d (the fork, #the-fork). */
@@ -672,7 +758,9 @@ export class Dinosaurs implements Herd {
       // Whatever stopped it holding on, it lets go.
       if (d.holding && d.state !== 'hold' && d.state !== 'carry') letGo(d, town);
       if (this.wild && wildAct(this, d, dt, town)) continue;
-      if (d.chase) chaseStep(this, d, dt, town);
+      if (d.kill) this.killStep(d, dt);
+      else if (d.bolting) this.bolt(d, dt);
+      else if (d.chase) chaseStep(this, d, dt, town);
       else if (d.guard) guardStep(this, d, dt, town);
       // On the way home (after a flare, or the power), whatever else is about.
       else if (d.lured) this.homeward(d, dt);

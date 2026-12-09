@@ -618,6 +618,150 @@ test('the T. rex comes after your car on the escape, and stops at the gate', asy
   await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
 });
 
+test('raptors cut you off with the fuel can, and on the escape the T. rex takes a parasaurolophus, then comes to the gate once you have talked it over', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await stand(page, 9983, 4308.2, Math.PI);
+  await press(page);
+  const stops = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts.slice(2, 5).map((h) => ({ x: h.x, z: h.z })));
+  for (const s of stops) await stand(page, s.x + 4, s.z);
+  for (let s = 0; s < 40 && !/Get to Fort McDowell/.test((await page.locator('#objective').textContent()) ?? ''); s++) await advanceTime(page, 500);
+  await stand(page, 11185, 4994.5, Math.PI);
+  const fuel = await page.evaluate(() => {
+    const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[1];
+    return { x: h.x - Math.sin(h.yaw) * 2.6 + Math.cos(h.yaw) * 1.4, z: h.z - Math.cos(h.yaw) * 2.6 - Math.sin(h.yaw) * 1.4 };
+  });
+  await stand(page, fuel.x + 1, fuel.z);
+  await press(page);
+  // Still by the can a few seconds on: two raptors spring out between you and the generator
+  // (specs/45-mesozoic-mountain.md#at-the-generator).
+  await advanceTime(page, 5000);
+  const ahead = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const me = game.active,
+      gen = { x: 11185, z: 4996 };
+    return game.dinos!.dinos.filter((d) => d.species === 'raptor' && d.state !== 'asleep' && Math.hypot(d.x - me.x, d.z - me.z) < 32 && (d.x - me.x) * (gen.x - me.x) + (d.z - me.z) * (gen.z - me.z) > 0).length;
+  });
+  expect(ahead).toBe(2);
+  await hush(page);
+  // By the fort's helicopter, they say flying out in this is madness (specs/45-mesozoic-mountain.md#the-people).
+  await stand(page, 11204 + 8, 4971);
+  const heard = () => page.locator('#speech').textContent();
+  for (let s = 0; s < 40 && !/fly/i.test((await heard()) ?? ''); s++) await advanceTime(page, 500);
+  expect(await heard()).toMatch(/fly/i);
+  await stand(page, 11185, 4994.5, Math.PI);
+  await press(page, 6);
+  await expect(page.locator('#objective')).toContainText('Drive back to the landing');
+  await hush(page);
+  // Into the fort's ranger truck, and on down the road past Parasaur Hollow toward the gate, the T. rex awake.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('park-ranger-1', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: game.world.ground(door.x, door.z, door.y + 2).y });
+    game.interact();
+    const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+    Object.assign(rex, { state: 'graze', timer: 1, stamina: 900, calm: 30 });
+    const parasaur = game.dinos!.dinos.find((d) => d.species === 'parasaur')!;
+    Object.assign(parasaur, { state: 'graze', timer: 5 });
+  });
+  await advanceTime(page, 500);
+  // The road from above the hollow to the gate, 4 m a step at the pace of the steps.
+  const road = [
+    [10127, 4648],
+    [10117, 4648],
+    [10109, 4647],
+    [10088, 4639],
+    [10066, 4633],
+    [10039, 4624],
+    [10014, 4610],
+    [9998, 4601],
+    [9975, 4587],
+    [9949, 4565],
+    [9939, 4550],
+    [9935, 4522],
+    [9928, 4499],
+    [9928, 4479],
+    [9931, 4465],
+    [9934, 4450],
+  ];
+  let step = 0;
+  const drive = () =>
+    page.evaluate(
+      ([step, road]) => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        let d = step * 4;
+        for (let i = 1; i < road.length; i++) {
+          const [ax, az] = road[i - 1],
+            [bx, bz] = road[i];
+          const l = Math.hypot(bx - ax, bz - az);
+          if (d > l && i < road.length - 1) {
+            d -= l;
+            continue;
+          }
+          const t = Math.min(1, d / l);
+          game.placeVehicle(ax + (bx - ax) * t, az + (bz - az) * t, Math.atan2(-(bx - ax), -(bz - az)));
+          break;
+        }
+        const body = game.current!.physics.body;
+        body.velocity = body.forward.scale(13);
+        body.wake();
+        return (window as unknown as { simulator: { park: { get(k: string): unknown } } }).simulator.park.get('bo:chase') as number;
+      },
+      [step++, road] as const,
+    );
+  let chase = 0;
+  while (step < 60 && chase !== 6) {
+    chase = await drive();
+    await advanceTime(page, 300);
+  }
+  expect(chase).toBe(6);
+  await expect(page.locator('#speech')).toContainText(/parasaur|Better it than us|look back/i);
+  // It catches it and brings it down, then feeds; in a pool of blood (gore is on).
+  type Kill = Sim & { park: { killPool: { enabled: boolean } } };
+  const kill = () =>
+    page.evaluate(() => {
+      const { game, park } = (window as unknown as { simulator: Kill }).simulator;
+      const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+      const down = game.dinos!.dinos.find((d) => d.species === 'parasaur' && d.state === 'asleep' && Math.hypot(d.x - rex.x, d.z - rex.z) < 15);
+      return { rex: rex.state, down: !!down, pool: park.killPool.enabled };
+    });
+  for (let s = 0; s < 20 && !(await kill()).pool; s++) {
+    await drive();
+    await advanceTime(page, 300);
+  }
+  expect(await kill()).toEqual({ rex: 'eat', down: true, pool: true });
+  // At the landing they talk it over; then it comes to the gate, stops short, roars in a flash, and runs off.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.placeVehicle(9990, 4345, 0));
+  await advanceTime(page, 1000);
+  const said = () => page.locator('#speech').textContent();
+  for (let s = 0; s < 20 && !/meal|eating/.test((await said()) ?? ''); s++) await advanceTime(page, 500);
+  expect(await said()).toMatch(/meal|eating/);
+  type Gate = Sim & { park: { storm: { flash: number }; get(k: string): unknown } };
+  const gateNow = () =>
+    page.evaluate(() => {
+      const { game, park } = (window as unknown as { simulator: Gate }).simulator;
+      const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+      return { chase: park.get('bo:chase') as number, state: rex.state, flash: park.storm.flash };
+    });
+  for (let s = 0; s < 40 && (await gateNow()).chase === 6; s++) await advanceTime(page, 500);
+  expect((await gateNow()).chase).toBe(5);
+  let stood = false,
+    lit = false;
+  for (let s = 0; s < 80 && !(stood && lit); s++) {
+    await advanceTime(page, 100);
+    const g = await gateNow();
+    if (g.state === 'roar') {
+      stood = true;
+      lit ||= g.flash > 0.2;
+    }
+  }
+  expect(stood && lit).toBe(true);
+  for (let s = 0; s < 20 && !/gate|lights/i.test((await said()) ?? ''); s++) await advanceTime(page, 300);
+  expect(await said()).toMatch(/gate|lights/i);
+});
+
 test('Bald Hill: wild dinosaurs on the island, the T. rex among them, an off-roader to take, and no fast travel there', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

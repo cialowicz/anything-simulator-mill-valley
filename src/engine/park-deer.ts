@@ -10,7 +10,7 @@ import { meshEntity } from './meshes';
 const blood = { bottom: 0x5e0806, top: 0x8e0e0c };
 
 /** A pool of blood: overlapping flat discs, ragged at the edge. */
-function pool(seed: number) {
+export function bloodPool(seed: number) {
   const m = new MeshData();
   const discs: [number, number, number][] = [
     [0, 0, 0.55],
@@ -45,7 +45,7 @@ export class DeadDeer {
       actor.attach(cut);
       // The pool spreads from under the belly.
       const belly = actor.bodyPoint(new Vec3(0, -actor.model.depth * 0.6, 0)).point;
-      const spill = meshEntity(app.graphicsDevice, 'Blood', pool(i));
+      const spill = meshEntity(app.graphicsDevice, 'Blood', bloodPool(i));
       spill.setPosition(belly.x, ground(belly.x, belly.z) + 0.01, belly.z);
       spill.setEulerAngles(0, d.yaw * 57.3, 0);
       app.root.addChild(spill);

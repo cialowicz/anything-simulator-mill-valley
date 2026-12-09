@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { predatorRules } from '../../src/gameplay/predators';
-import { ParkStory, parkStorySpots } from '../../src/gameplay/park-story';
+import { ParkStory, parkStoryRules, parkStorySpots } from '../../src/gameplay/park-story';
 import { blackoutRules, blackoutState, chasing as chasingState } from '../../src/gameplay/blackout';
 import { callRepeat } from '../../src/gameplay/dino-voice';
 import { SharedState } from '../../src/net/shared-state';
@@ -374,6 +374,82 @@ describe('the chase in the story', () => {
     Object.assign(s.rex, { x: ranger.x + 400, z: ranger.z });
     s.drive(0, 0.5);
     expect(s.state.get('bo:stage')).toBe('roundup');
+  });
+
+  // The kill (specs/45-mesozoic-mountain.md#the-chase).
+  it('leaves the car for a parasaurolophus by Parasaur Hollow, kills it with three bites, feeds, then comes to the gate once you’ve talked it over at the landing', () => {
+    const s = story();
+    const k = parkStoryRules.kill;
+    const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+    const victim = s.dinos.dinos.find((d) => d.species === 'parasaur')!;
+    Object.assign(victim, { state: 'graze', timer: 1e6 });
+    s.drive(14, 600, () => s.state.get('bo:chase') === 6 || (s.state.get('bo:chase') as number) >= 4);
+    expect(s.state.get('bo:chase')).toBe(6);
+    const car = along(s.travelled());
+    expect(dist(car, storySpots.kill)).toBeLessThan(k.reach + 1);
+    // It bolts out behind the car, between it and the T. rex, which leaves the car for it.
+    expect(dist(victim, car)).toBeGreaterThan(k.behind - 4);
+    expect(dist(victim, car)).toBeLessThan(dist(s.rex, car));
+    expect(s.dinos.chasing()).toBeNull();
+    expect(s.park.story.objective().text).toMatch(/landing/i);
+    // Three bites, 0.8 s apart; then it's down and the T. rex feeds.
+    const bites: number[] = [];
+    let t = 0;
+    s.dinos.calls.length = 0;
+    for (; t < 12 && victim.state !== 'asleep'; t += 0.1) {
+      s.drive(14, 0.1);
+      if (s.dinos.calls.some((c) => c.what === 'bite')) bites.push(t);
+      s.dinos.calls.length = 0;
+    }
+    expect(bites).toHaveLength(k.bites);
+    for (let i = 1; i < bites.length; i++) expect(bites[i] - bites[i - 1]).toBeCloseTo(k.every, 0);
+    expect(victim.state).toBe('asleep');
+    s.drive(14, 2);
+    expect(s.rex.state).toBe('eat');
+    expect(dist(s.rex, victim)).toBeLessThan(10);
+    // On to the landing: it stays at its kill, and the escape waits, however long you talk.
+    s.drive(14, 600, () => dist(along(s.travelled()), ranger) < blackoutRules.home - 1);
+    expect(s.state.get('bo:chase')).toBe(6);
+    s.drive(0, k.talk - 1);
+    expect(s.state.get('bo:chase')).toBe(6);
+    expect(s.rex.state).toBe('eat');
+    expect(victim.state).toBe('asleep');
+    s.drive(0, 2);
+    expect(s.state.get('bo:chase')).toBe(5);
+    // Up the road to just outside the gate, where it stops short, roars and runs off.
+    const gate = testPark.gate;
+    let roared = false;
+    for (let w = 0; w < 15 && s.state.get('bo:chase') === 5; w += 0.1) {
+      s.drive(0, 0.1);
+      expect(s.state.get('bo:stage')).toBe('escape');
+      if (s.rex.state === 'roar') {
+        roared = true;
+        expect(dist(s.rex, gate)).toBeLessThan(predatorRules.stand.back + 2);
+      }
+    }
+    expect(roared).toBe(true);
+    expect(s.state.get('bo:chase')).toBe(4);
+    // The kill lies where it fell.
+    expect(victim.state).toBe('asleep');
+    Object.assign(s.rex, { x: ranger.x + 400, z: ranger.z });
+    s.drive(0, 0.5);
+    expect(s.state.get('bo:stage')).toBe('roundup');
+  });
+
+  it('comes to the gate from its kill even if you got to the landing without driving the road', () => {
+    const s = story();
+    const victim = s.dinos.dinos.find((d) => d.species === 'parasaur')!;
+    Object.assign(victim, { state: 'graze', timer: 1e6 });
+    s.drive(14, 600, () => s.state.get('bo:chase') === 6 || (s.state.get('bo:chase') as number) >= 4);
+    expect(s.state.get('bo:chase')).toBe(6);
+    s.drive(14, 4);
+    // Straight to the landing.
+    for (let t = 0; t < parkStoryRules.kill.talk + 1; t += 0.1) {
+      s.dinos.step(0.1, { time: 0, world: plain, players: [Object.assign(s.me, { x: ranger.x, z: ranger.z, speed: 0 })], vehicles: [] });
+      s.park.step(0.1, [{ id: 'me', x: ranger.x, z: ranger.z, sheltered: false }]);
+    }
+    expect(s.state.get('bo:chase')).toBe(5);
+    expect(Math.hypot(s.rex.x - testPark.gate.x, s.rex.z - testPark.gate.z)).toBeLessThan(predatorRules.stand.from);
   });
 
   it('roars again and again on your tail, and not in the lull', () => {

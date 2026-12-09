@@ -196,7 +196,9 @@ export function installListening(setting: ListeningSetting) {
     // dinosaur's voice just played for a change of state. Footfalls are the renderer's.
     for (const herd of [town.dinos, town.baldHill])
       for (const c of herd?.calls.splice(0) ?? []) {
-        if (c.what === 'step' || game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6) continue;
+        // A T. rex's bite into its kill throws blood, with gore on (specs/45-mesozoic-mountain.md#the-chase).
+        if (c.what === 'bite' && game.gore) game.bites.push({ by: 'rex', halved: false, x: c.x, y: world.ground(c.x, c.z, 1e4).y + 1.6, z: c.z, yaw: 0 });
+        if (c.what === 'step' || (c.what !== 'bite' && game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6)) continue;
         audio.dino(c.what, onGround(herd!.dinos.find((d) => d.id === c.id) ?? c), c.choice, c.species);
       }
     // Now and then a dog out for a walk barks, a monster nearby growls, and coyotes howl in the

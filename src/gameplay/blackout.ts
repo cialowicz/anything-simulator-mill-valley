@@ -21,10 +21,12 @@ export const blackoutRules = {
   rest: 15,
   /**
    * The escape ends within this of the ranger post at the landing (m), once whatever chased
-   * you has turned back, or this long after someone got there anyway (s).
+   * you has turned back, or this long after someone got there anyway (s); `staged` s longer while
+   * the T. rex is at its kill or stopping short at the gate (specs/45-mesozoic-mountain.md#the-chase).
    */
   home: 70,
   turnBack: 20,
+  staged: 30,
   /**
    * The power cut (specs/45-mesozoic-mountain.md#the-power-cut): seconds after the last tour stop
    * until the bolt that takes the power, and then while everyone works out what happened, before
@@ -109,6 +111,8 @@ export interface StoryWorldView {
   lure?(at: Point): void;
   /** Whether nothing that chased you is still close: the escape can end. */
   calm?(): boolean;
+  /** Whether the T. rex is busy at its kill or stopping short at the gate: the escape waits a while longer. */
+  staged?(): boolean;
 }
 
 /** Whether `chase` (the shared 'bo:chase') has the T. rex right behind someone. */
@@ -221,7 +225,7 @@ export class Blackout {
         if (this.landed < 0 && players.some((p) => within(p, this.spots.ranger, blackoutRules.home))) this.landed = 0;
         if (this.landed < 0) return;
         this.landed += dt;
-        if ((world.calm?.() ?? true) || this.landed >= blackoutRules.turnBack) {
+        if ((world.calm?.() ?? true) || this.landed >= blackoutRules.turnBack + (world.staged?.() ? blackoutRules.staged : 0)) {
           this.landed = -1;
           s.set('bo:stage', 'roundup');
         }
@@ -298,7 +302,7 @@ export class Blackout {
       }
       case 'escape': {
         const chase = s.get('bo:chase');
-        const text = chasing(chase) ? 'The T. rex is behind you! Keep driving!' : chase === 2 ? 'Keep going! Get to the landing' : 'Drive back to the landing at Ayala Cove';
+        const text = chasing(chase) ? 'The T. rex is behind you! Keep driving!' : chase === 2 || chase === 6 ? 'Keep going! Get to the landing' : 'Drive back to the landing at Ayala Cove';
         return { text, target: spots.ranger, label: 'Ayala Cove landing' };
       }
       case 'roundup':

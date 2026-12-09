@@ -195,6 +195,43 @@ export const scenes = {
     urgent: true,
     lines: [officer('IT’S BACK! RIGHT BEHIND US!'), hiker('NO NO NO NO NO!'), scientist('The landing! Make for the lights!')],
   },
+  // It leaves the car for a parasaurolophus by the hollow (specs/45-mesozoic-mountain.md#the-chase).
+  kill: {
+    urgent: true,
+    lines: [
+      hiker('It’s- it went for the parasaur! Behind us!'),
+      officer('Better it than us. Don’t slow down!'),
+      scientist('Don’t look back. The landing. Go.'),
+    ],
+  },
+  // At the landing, talking it over while it feeds; then it comes to the gate.
+  landingTalk: {
+    keep: true,
+    lines: [
+      hiker('Is it... is it still eating?'),
+      scientist('It traded us for an easier meal. We were never the only thing on the menu tonight.'),
+      officer('Will it come down here?'),
+      scientist('The landing’s lit up again. Big predators keep to the dark.'),
+      founder('(crackle) ...every light at the cove is on. You’re safe there. I think.'),
+    ],
+  },
+  gateLights: {
+    urgent: true,
+    lines: [
+      hiker('THERE! At the gate!'),
+      scientist('It won’t come in. Not into the lights.'),
+      officer('Then let’s not give it a reason to change its mind.'),
+    ],
+  },
+  // Walking up to a helicopter in the storm (specs/45-mesozoic-mountain.md#the-people).
+  heli: {
+    again: 120,
+    lines: [
+      hiker('Wait, a helicopter! We could just fly out!'),
+      officer('In this? You can’t see eighty meters, and the wind would put us in the bay.'),
+      scientist('Lightning, a gale and no visibility. Flying tonight is madness. We drive.'),
+    ],
+  },
   // It stops short at the gate (specs/45-mesozoic-mountain.md#the-chase).
   chaseEnd: {
     lines: [

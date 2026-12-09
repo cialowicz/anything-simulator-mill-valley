@@ -79,7 +79,7 @@ export interface ParkContext {
   stage: string;
   /** Tour stops visited. */
   tourSeen: number;
-  /** The chase: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over. */
+  /** The chase: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over, 5 stopping short at the gate, 6 at its kill. */
   chase: number;
   /** The park's power is on. */
   power: boolean;
@@ -90,6 +90,10 @@ export interface ParkContext {
   near: {
     post: boolean;
     gate: boolean;
+    /** At the landing, by the ranger post. */
+    landing: boolean;
+    /** By one of the park's helicopters, or in it. */
+    heli: boolean;
     /** The exhibit sign you're passing. */
     exhibit: string | null;
     /** The tour stop you're at, 0–2. */
@@ -186,6 +190,9 @@ export class Narrator {
       if (ctx.chase === 1 && this.chased > banterRules.chaseMid) say('chaseMid');
       if (ctx.rammed) say('ram');
     } else if (was && chasing(was.chase) && ctx.chase === 2) say('lost');
+    // It leaves you for a parasaurolophus; at the landing they talk it over; then it's at the gate.
+    else if (was && chasing(was.chase) && ctx.chase === 6) say('kill');
+    else if (was?.chase === 6 && ctx.chase === 5) say('gateLights');
     // It stops short at the gate (5), or turns back somewhere else (4).
     else if (was && chasing(was.chase) && (ctx.chase === 4 || ctx.chase === 5)) say('chaseEnd');
 
@@ -206,6 +213,9 @@ export class Narrator {
       if (ctx.hurt) say('hurt');
     }
     if (ctx.near.brachio && !ctx.riding) say('brachio');
+    if (ctx.stage === 'escape' && ctx.chase === 6 && ctx.near.landing) say('landingTalk');
+    // Flying out in the storm: madness.
+    if (ctx.near.heli && afterCut.includes(ctx.stage)) say('heli');
 
     // Something to say on a long quiet stretch.
     if (afterCut.includes(ctx.stage) && !on && this.banter.quiet > banterRules.idle)

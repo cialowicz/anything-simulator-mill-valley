@@ -6,7 +6,7 @@ import type { SharedState } from '../net/shared-state';
 import { closestOnSegment, type Point } from '../world/map';
 import { storySpots, type MesozoicPark } from '../world/mesozoic';
 import { actions, Blackout, blackoutRules, chasing, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
-import type { Dino, Dinosaurs } from './dinosaurs';
+import { killRules, type Dino, type Dinosaurs } from './dinosaurs';
 import { predatorRules } from './predators';
 
 export const parkStoryRules = {
@@ -24,7 +24,20 @@ export const parkStoryRules = {
    * out about 80 m off (x, z from it) once it's filled, the rest from `pack` once it's primed; every
    * `every` s, any of them not hunting sets off toward the nearest player within `near` m of it.
    */
-  raptors: { scouts: 2, x: -70, z: 40, pack: { x: 40, z: -69 }, every: 6, near: 150 },
+  raptors: {
+    scouts: 2,
+    x: -70,
+    z: 40,
+    pack: { x: 40, z: -69 },
+    every: 6,
+    near: 150,
+    /**
+     * Cut off with the fuel can: `at` s after it's taken, the scouts spring out `ahead` m in front
+     * of whoever has it on the way to the generator, `side` m either side of the line, if they're
+     * still more than `from` m from it.
+     */
+    ambush: { at: 4.5, ahead: 22, side: 5, from: 30 },
+  },
   /** The marker for the round-up stands this far outside the fence. */
   outside: 3,
   /**
@@ -38,6 +51,13 @@ export const parkStoryRules = {
    * road down the way the directions point, and they turn to the other.
    */
   fork: { reach: 30 },
+  /**
+   * The kill (#the-chase): on a burst, a car within `reach` m of the road beside Parasaur Hollow
+   * (storySpots.kill) has a parasaurolophus bolt out `behind` m back on its line, from `out` m to
+   * the hollow's side across to `across` m the other; the T. rex goes for it. At the landing,
+   * `talk` s later, it comes to the gate.
+   */
+  kill: { reach: 30, behind: 10, out: 7, across: 9, talk: 14, ...killRules },
   /** The gate (#the-chase): a car within `reach` m of it has got away. */
   gate: { reach: 12 },
   /** The escape is over once no T. rex is within this of anyone, m. */
@@ -103,6 +123,10 @@ export class ParkStory {
   /** Seconds into the crossing, and since the fuel can was taken. */
   private crossed = 0;
   private fueled = 0;
+  /** The scouts have sprung out on whoever has the fuel can. */
+  private ambushed = false;
+  /** The kill (#the-chase): whose car the T. rex left for it, the road that car drove on from it to the gate, and seconds talked at the landing. */
+  private killed: { prey: string; road: Point[]; talked: number } | null = null;
   /** Where everyone was at the last step. */
   private players: StoryPlayer[] = [];
   /** Which tour stops' herds have come over. */
@@ -138,8 +162,15 @@ export class ParkStory {
       const target = this.flareTarget(at);
       if (target) this.dinos.lure(target.paddock, target.at);
     },
-    calm: () => !this.dinos.dinos.some((d) => d.species === 'rex' && this.players.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < parkStoryRules.calm)),
+    calm: () => !this.staged() && !this.dinos.dinos.some((d) => d.species === 'rex' && this.players.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < parkStoryRules.calm)),
+    staged: () => this.staged(),
   };
+
+  /** Whether the T. rex is at its kill, or stopping short at the gate: the escape isn't over. */
+  private staged() {
+    const chase = this.state.get('bo:chase');
+    return chase === 5 || chase === 6;
+  }
 
   offer(at: Point) {
     return this.story.offer(at, this.view);
@@ -174,6 +205,7 @@ export class ParkStory {
     if (this.story.stage !== 'generator') {
       this.sent.clear();
       this.wave = 0;
+      this.ambushed = false;
       return;
     }
     const { x, z } = this.story.spots.generator;
@@ -184,6 +216,32 @@ export class ParkStory {
       return true;
     };
     const awake = () => this.dinos.dinos.filter((d) => d.species === 'raptor' && d.state !== 'asleep' && !this.sent.has(d));
+    // Cut off on the way back with the fuel can: the scouts spring out ahead, one either side. Then
+    // filling the generator brings two more, and priming it the rest.
+    const a = r.ambush;
+    if (this.wave === 0 && !this.ambushed && this.state.get('bo:fuel') && !this.state.get('bo:fill') && this.fueled >= a.at) {
+      this.ambushed = true;
+      const fuel = this.story.spots.fuel;
+      const carrier = players
+        .filter((p) => Math.hypot(p.x - x, p.z - z) > a.from)
+        .sort((p, q) => Math.hypot(p.x - fuel.x, p.z - fuel.z) - Math.hypot(q.x - fuel.x, q.z - fuel.z))[0];
+      if (carrier) {
+        const l = Math.hypot(x - carrier.x, z - carrier.z);
+        const u = { x: (x - carrier.x) / l, z: (z - carrier.z) / l };
+        const scouts = awake()
+          .sort((p, q) => p.pack - q.pack)
+          .slice(0, r.scouts);
+        scouts.forEach((d, i) => {
+          const side = i % 2 ? 1 : -1;
+          const spot = { x: carrier.x + u.x * a.ahead - u.z * a.side * side, z: carrier.z + u.z * a.ahead + u.x * a.side * side };
+          if (!this.dinos.breakOut([d], spot, players, { x, z }, a.ahead - a.side * 2)) return;
+          this.sent.add(d);
+          d.target = { x: carrier.x, z: carrier.z };
+          this.dinos.enter(d, 'walk', 30);
+          this.dinos.call(d, 'snarl');
+        });
+      }
+    }
     if (this.wave === 0 && this.state.get('bo:fill') && send(awake().sort((a, b) => a.pack - b.pack).slice(0, r.scouts), r)) this.wave = 1;
     if (this.wave === 1 && (this.state.get('bo:prime') as number) >= blackoutRules.primes && send(awake(), r.pack)) {
       this.wave = 2;
@@ -284,17 +342,21 @@ export class ParkStory {
    * away from the fort, stops at the fallen tree and hangs back, bursts out again further on,
    * and turns back at the landing.
    */
-  private escape(players: StoryPlayer[]) {
+  private escape(dt: number, players: StoryPlayer[]) {
     const r = predatorRules.chase;
     const state = this.state.get('bo:chase') as number;
     if (this.story.stage !== 'escape') {
       this.drives.clear();
       this.lulled.clear();
+      this.killed = null;
       if (this.dinos.chasing()) this.dinos.turnBack();
       if (state !== 0 && state !== 4) this.state.set('bo:chase', 4);
       return;
     }
     const fort = this.story.spots.generator;
+    const { ranger } = this.story.spots;
+    const gate = this.park.gate;
+    const home = (p: Point) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home || Math.hypot(p.x - gate.x, p.z - gate.z) < parkStoryRules.gate.reach;
     // Each driver's line, kept long enough to start a burst from, and how far they've driven.
     for (const p of players) {
       const id = p.id ?? 'me';
@@ -309,16 +371,35 @@ export class ParkStory {
       else drive.driven += step;
       drive.trail.push({ x: p.x, z: p.z });
       if (drive.trail.length > (r.behind * 2) / r.crumb) drive.trail.shift();
+      // From the kill on, the road it drove to the gate, for the T. rex to come up later.
+      if (state === 6 && this.killed?.prey === id && !players.some(home)) this.killed.road.push({ x: p.x, z: p.z });
     }
     // Stopping short at the gate, then off.
     if (state === 5) {
       if (!this.dinos.chasing()) this.state.set('bo:chase', 4);
       return;
     }
+    // At its kill: once someone's at the landing and they've talked it over, it comes to the gate.
+    if (state === 6) {
+      const k = this.killed;
+      if (!k || !players.some(home)) return;
+      k.talked += dt;
+      if (k.talked < parkStoryRules.kill.talk) return;
+      const outside = gateOutside(gate, ranger);
+      const face = players.find((q) => (q.id ?? 'me') === k.prey) ?? players.find(home) ?? ranger;
+      // Up the road the car drove from the kill, on to just outside the gate, a point every couple of meters.
+      const way = [...(k.road.length ? k.road : [storySpots.kill]), outside];
+      const road: Point[] = [way[0]];
+      for (let i = 1; i < way.length; i++) {
+        const a = way[i - 1],
+          b = way[i];
+        const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / r.crumb));
+        for (let j = 1; j <= n; j++) road.push({ x: a.x + ((b.x - a.x) * j) / n, z: a.z + ((b.z - a.z) * j) / n });
+      }
+      this.state.set('bo:chase', this.dinos.comeToGate(k.prey, road, outside, face) ? 5 : 4);
+      return;
+    }
     // Through the gate to the lit landing: it stops short at the gate, or (too far off) turns back.
-    const { ranger } = this.story.spots;
-    const gate = this.park.gate;
-    const home = (p: Point) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home || Math.hypot(p.x - gate.x, p.z - gate.z) < parkStoryRules.gate.reach;
     if (players.some(home)) {
       if (state !== 4) {
         const prey = this.dinos.chasing();
@@ -353,11 +434,43 @@ export class ParkStory {
       const prey = this.dinos.chasing();
       // Out of the car, or put to sleep: the next burst waits for more driving.
       if (!prey) return lull();
-      if (state !== 1) return;
       const p = players.find((q) => (q.id ?? 'me') === prey);
+      if (p && this.killAt(p, prey)) return;
+      if (state !== 1) return;
       const tree = storySpots.tree;
       if (p && Math.hypot(p.x - tree.x, p.z - tree.z) < r.tree && this.dinos.hangBack()) lull();
     }
+  }
+
+  /**
+   * The kill (#the-chase): if `p`, the car the T. rex is after, is passing Parasaur Hollow, a
+   * parasaurolophus bolts across its line behind it, between it and the T. rex, which goes for it.
+   */
+  private killAt(p: StoryPlayer, prey: string) {
+    const k = parkStoryRules.kill;
+    const spot = storySpots.kill;
+    if (Math.hypot(p.x - spot.x, p.z - spot.z) > k.reach) return false;
+    const victim = this.dinos.dinos
+      .filter((d) => d.species === 'parasaur' && d.state !== 'asleep')
+      .sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.z) - Math.hypot(b.x - spot.x, b.z - spot.z))[0];
+    const trail = this.drives.get(prey)?.trail ?? [];
+    if (!victim || trail.length < 2) return false;
+    // `behind` m back along the line it drove, and which way is across it.
+    let i = trail.length - 1,
+      back = 0;
+    for (; i > 0 && back < k.behind; i--) back += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].z - trail[i - 1].z);
+    const at = trail[i],
+      next = trail[Math.min(trail.length - 1, i + 1)];
+    const l = Math.hypot(next.x - at.x, next.z - at.z) || 1;
+    const n = { x: -(next.z - at.z) / l, z: (next.x - at.x) / l };
+    const hollow = this.park.paddocks.find((q) => q.name === 'Parasaur Hollow') ?? victim;
+    const toward = Math.sign((hollow.x - at.x) * n.x + (hollow.z - at.z) * n.z) || 1;
+    const from = { x: at.x + n.x * k.out * toward, z: at.z + n.z * k.out * toward };
+    const to = { x: at.x - n.x * k.across * toward, z: at.z - n.z * k.across * toward };
+    if (!this.dinos.kill(victim, from, to)) return false;
+    this.killed = { prey, road: [], talked: 0 };
+    this.state.set('bo:chase', 6);
+    return true;
   }
 
   /** Moves the story on, and does to the park what its stage calls for. */
@@ -367,7 +480,7 @@ export class ParkStory {
     this.dinos.fenced = this.state.get('park:power') as boolean;
     const stage = this.story.stage;
     this.sightings(dt, players);
-    this.escape(players);
+    this.escape(dt, players);
     this.herdOver(players);
     this.raptors(dt, players);
     if (stage === this.stage) return;
