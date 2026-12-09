@@ -4,7 +4,7 @@
 // trail runs, which redwood is hollow, where the logs lie. The meshes are in muir-woods-mesh.ts.
 import { V3 } from '../physics/math';
 import { boxCollider, placeColliders, type GroundHit, type Obstacle } from '../physics/world';
-import { Kind, type Edge, type MillValley, type Point } from './map';
+import { Kind, type Edge, type MillValley, type Point, type ScannedTrees } from './map';
 
 export const muirWoodsRules = {
   /** The map's points for the grove and the tree slice. */
@@ -33,7 +33,81 @@ export const muirWoodsRules = {
   name: 700,
   /** No monsters within this circle: the middle of the Canopy Line (specs/55-muir-woods.md#the-place). */
   safe: { x: -2250, z: 950, radius: 600 },
+  /**
+   * The canyon grown grander than life (specs/55-muir-woods.md#the-place, the giants): redwoods
+   * stretched up to `1 + stretch` times their height (never past `tallest`), fully within `radius`
+   * of `center` and below `floor` m up, fading over `fade` m outward and up to `top` m. Where the
+   * stretch is at least `plantFrom`, redwoods are planted on a `cell` grid, kept where a hash falls
+   * under `keep` times the stretch, `height` tall before the stretch, crowns `crown` of that, clear
+   * of other trunks, roads and trails, the boardwalk, the creek and the plaza's things by `clear`,
+   * made slimmer to fit beside trails (down to a `slimmest` trunk).
+   * Eucalyptus is redwood wherever the outward fade (at any height) is over `eucalyptus`.
+   */
+  giants: {
+    center: { x: -2420, z: 1080 },
+    radius: 800,
+    fade: 450,
+    floor: 120,
+    top: 230,
+    stretch: 0.5,
+    tallest: 115,
+    plantFrom: 0.34,
+    cell: 7,
+    keep: 0.6,
+    height: [38, 70] as const,
+    crown: 0.14,
+    eucalyptus: 0.25,
+    clear: { trunk: 2.5, road: 1.5, walk: 1.5, creek: 2, built: 1 },
+    /** In a tight spot a planted tree is made slimmer (and so shorter) to fit, down to this trunk. */
+    slimmest: 1.6,
+  },
 };
+
+/** How much the canyon's giants are stretched at (x, z), `y` m up: 1 on the canyon floor, 0 out of it. */
+export function giantWeight(x: number, z: number, y: number) {
+  const g = muirWoodsRules.giants;
+  return inCanyon(x, z) * smooth(1 - (y - g.floor) / (g.top - g.floor));
+}
+
+const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+/** How far into the canyon (x, z) is, at any height: 1 within the giants' radius, fading to 0 past it. */
+function inCanyon(x: number, z: number) {
+  const g = muirWoodsRules.giants;
+  return smooth(1 - (Math.hypot(x - g.center.x, z - g.center.z) - g.radius) / g.fade);
+}
+
+/**
+ * About how far a tree's trunk reaches from its middle, as the game draws it: a redwood (or
+ * eucalyptus) about half its crown's radius, but at least about 7% of its height (the model is never
+ * drawn narrower than 0.6 of its height's scale); other trees about a third of their crown.
+ */
+export function trunkGuess(kind: string, crown: number, height = 0) {
+  if (kind === 'bush') return 0.5;
+  if (kind === 'redwood' || kind === 'eucalyptus') return 0.5 * Math.max(crown, 0.069 * height);
+  return 0.3 * crown;
+}
+
+/**
+ * The canyon's redwoods stretched taller, and its eucalyptus made redwoods, in place. Done before
+ * the site is laid out, so the hollow giant and the logs see the trees as they'll stand.
+ */
+export function stretchGiants(world: MillValley, trees: ScannedTrees) {
+  const g = muirWoodsRules.giants;
+  const redwood = trees.kinds.indexOf('redwood'),
+    eucalyptus = trees.kinds.indexOf('eucalyptus');
+  if (redwood < 0) return;
+  const reach = g.radius + g.fade;
+  for (let i = 0; i < trees.count; i++) {
+    const x = trees.x[i],
+      z = trees.z[i];
+    if (Math.abs(x - g.center.x) > reach || Math.abs(z - g.center.z) > reach) continue;
+    if (trees.kind[i] === eucalyptus && inCanyon(x, z) > g.eucalyptus) trees.kind[i] = redwood;
+    const w = giantWeight(x, z, world.terrain.heightAt(x, z));
+    if (w <= 0) continue;
+    if (trees.kind[i] === redwood && trees.h[i] < g.tallest) trees.h[i] = Math.min(g.tallest, trees.h[i] * (1 + g.stretch * w));
+  }
+}
 
 /** Forward is (−sin yaw, −cos yaw), as for everything placed in the world. */
 export type Spot = Point & { yaw: number; y: number };
@@ -88,12 +162,19 @@ class SegmentGrid {
         else this.cells.set(key, [s]);
       }
   }
-  /** The nearest segment's edge: distance from (x, z) less the segment's half-width (negative inside). */
-  clearance(x: number, z: number) {
+  /**
+   * The nearest segment's edge: distance from (x, z) less the segment's half-width (negative
+   * inside). Exact up to `reach` m out (every cell that near is looked in); past that, Infinity
+   * or something farther.
+   */
+  clearance(x: number, z: number, reach = 4) {
     const n = SegmentGrid.size;
-    const list = this.cells.get((Math.floor(x / n) + 32768) * 65536 + (Math.floor(z / n) + 32768));
     let best = Infinity;
-    if (list) for (const s of list) best = Math.min(best, onSegment(x, z, s.a, s.b).d - s.half);
+    for (let cx = Math.floor((x - reach) / n); cx <= Math.floor((x + reach) / n); cx++)
+      for (let cz = Math.floor((z - reach) / n); cz <= Math.floor((z + reach) / n); cz++) {
+        const list = this.cells.get((cx + 32768) * 65536 + (cz + 32768));
+        if (list) for (const s of list) best = Math.min(best, onSegment(x, z, s.a, s.b).d - s.half);
+      }
     return best;
   }
 }
@@ -192,6 +273,8 @@ export class MuirWoods {
   private readonly creeks = new SegmentGrid();
   /** The scanned trees round the grove, by index. */
   private readonly local: number[] = [];
+  /** How many redwoods were planted, at the end of the map's trees (see `plant`). */
+  planted = 0;
 
   constructor(
     private readonly world: MillValley,
@@ -207,7 +290,13 @@ export class MuirWoods {
     const reach = r.ferns.radius + 120;
     const trailEdges = world.edges.filter((e) => e.kind >= Kind.Service && e.kind <= Kind.Footway && e.points.some((p) => near(p, reach)));
     for (const e of trailEdges) for (let i = 1; i < e.points.length; i++) this.trails.add({ a: e.points[i - 1], b: e.points[i], half: e.width / 2 });
-    for (const s of world.streams) if (s.some((p) => near(p, reach))) for (let i = 1; i < s.length; i++) this.creeks.add({ a: s[i - 1], b: s[i], half: 0 });
+    // And on out through the canyon the giants grow in, for planting clear of them.
+    const g = r.giants;
+    const inCanyon = (p: Point) => dist(p, g.center) < g.radius + g.fade + 50;
+    for (const e of world.edges)
+      if (e.kind >= Kind.Service && e.kind <= Kind.Footway && !trailEdges.includes(e) && e.points.some(inCanyon))
+        for (let i = 1; i < e.points.length; i++) this.trails.add({ a: e.points[i - 1], b: e.points[i], half: e.width / 2 });
+    for (const s of world.streams) if (s.some((p) => near(p, reach) || inCanyon(p))) for (let i = 1; i < s.length; i++) this.creeks.add({ a: s[i - 1], b: s[i], half: 0 });
     const trees = world.trees;
     if (trees) for (let i = 0; i < trees.count; i++) if (Math.abs(trees.x[i] - grove.x) < reach && Math.abs(trees.z[i] - grove.z) < reach) this.local.push(i);
 
@@ -421,6 +510,118 @@ export class MuirWoods {
     return Math.hypot(x - this.plaza.x, z - this.plaza.z) < this.plaza.radius + margin;
   }
 
+  /**
+   * `trees` with redwoods planted in the canyon's gaps, after them (specs/55-muir-woods.md#the-place,
+   * the giants). Sets `planted`. Call once the site is laid out and its own clearing is done.
+   */
+  plant(trees: ScannedTrees): ScannedTrees {
+    const g = muirWoodsRules.giants;
+    const { world } = this;
+    const redwood = trees.kinds.indexOf('redwood');
+    if (redwood < 0) return trees;
+    const reach = g.radius + g.fade;
+    // Every tree in the canyon by 20 m bucket, as x, z and trunk.
+    const bucket = 20;
+    const key = (bx: number, bz: number) => (bx + 32768) * 65536 + (bz + 32768);
+    const buckets = new Map<number, number[]>();
+    const put = (x: number, z: number, trunk: number) => {
+      const k = key(Math.floor(x / bucket), Math.floor(z / bucket));
+      const list = buckets.get(k);
+      if (list) list.push(x, z, trunk);
+      else buckets.set(k, [x, z, trunk]);
+    };
+    for (let i = 0; i < trees.count; i++) {
+      const x = trees.x[i],
+        z = trees.z[i];
+      if (Math.abs(x - g.center.x) > reach + 30 || Math.abs(z - g.center.z) > reach + 30) continue;
+      put(x, z, trunkGuess(trees.kinds[trees.kind[i]], trees.crown[i], trees.h[i]));
+    }
+    const crowded = (x: number, z: number, trunk: number) => {
+      const bx = Math.floor(x / bucket),
+        bz = Math.floor(z / bucket);
+      for (let i = bx - 1; i <= bx + 1; i++)
+        for (let j = bz - 1; j <= bz + 1; j++) {
+          const list = buckets.get(key(i, j));
+          if (!list) continue;
+          for (let k = 0; k < list.length; k += 3) if (Math.hypot(list[k] - x, list[k + 1] - z) < trunk + list[k + 2] + g.clear.trunk) return true;
+        }
+      return false;
+    };
+    const steep = Math.cos((35 * Math.PI) / 180);
+    const added: number[] = [];
+    const c0 = Math.floor((g.center.x - reach) / g.cell),
+      c1 = Math.floor((g.center.x + reach) / g.cell),
+      r0 = Math.floor((g.center.z - reach) / g.cell),
+      r1 = Math.floor((g.center.z + reach) / g.cell);
+    for (let cx = c0; cx <= c1; cx++)
+      for (let cz = r0; cz <= r1; cz++) {
+        const x = (cx + 0.15 + 0.7 * hash(cx, cz, 31)) * g.cell,
+          z = (cz + 0.15 + 0.7 * hash(cx, cz, 32)) * g.cell;
+        const y = world.terrain.heightAt(x, z);
+        if (y < 2) continue;
+        const w = giantWeight(x, z, y);
+        if (w < g.plantFrom || hash(cx, cz, 33) >= g.keep * w) continue;
+        const before = g.height[0] + (g.height[1] - g.height[0]) * hash(cx, cz, 34);
+        let h = Math.min(g.tallest, before * (1 + g.stretch * w)),
+          crown = g.crown * before;
+        const full = trunkGuess('redwood', crown, h);
+        if (world.terrain.normalAt(x, z).y < steep) continue;
+        // As thick as the trails, the boardwalk and the creek leave room for; a slimmer redwood is
+        // a shorter one too (the model is never drawn narrower than 0.6 of its height's scale).
+        const reach = full + 4;
+        const trunk = Math.min(
+          full,
+          this.trails.clearance(x, z, reach) - g.clear.road,
+          this.walk.clearance(x, z, reach) - g.clear.walk,
+          this.creeks.clearance(x, z, reach) - g.clear.creek,
+        );
+        if (trunk < g.slimmest) continue;
+        if (trunk < full) {
+          crown = Math.min(crown, 2 * trunk);
+          h = Math.min(h, trunk / (0.5 * 0.069));
+        }
+        // Trunks stay under the buckets' reach: 2 × ~8 m + 2.5 m < 20 m.
+        if (this.nearBuilt(x, z, trunk + g.clear.built) || !this.clear(x, z, trunk + g.clear.built)) continue;
+        if (this.logs.some((l) => onSegment(x, z, l.a, l.b).d < l.radius + trunk + g.clear.built)) continue;
+        if (world.onDeck(x, z, trunk + 2) || world.solid(x, z, trunk + 1, y, y + 10)) continue;
+        let road = !!world.roadAt(x, z);
+        for (let k = 0; k < 8 && !road; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          road = !!world.roadAt(x + Math.cos(a) * (trunk + g.clear.road), z + Math.sin(a) * (trunk + g.clear.road));
+        }
+        if (road || crowded(x, z, trunk)) continue;
+        put(x, z, trunk);
+        added.push(x, z, h, crown);
+      }
+    const n = added.length / 4;
+    this.planted = n;
+    if (!n) return trees;
+    const count = trees.count + n;
+    const grow = <T extends Float32Array | Uint8Array>(from: T, make: (n: number) => T) => {
+      const out = make(count);
+      out.set(from);
+      return out;
+    };
+    const out: ScannedTrees = {
+      count,
+      kinds: trees.kinds,
+      x: grow(trees.x, (k) => new Float32Array(k)),
+      z: grow(trees.z, (k) => new Float32Array(k)),
+      h: grow(trees.h, (k) => new Float32Array(k)),
+      crown: grow(trees.crown, (k) => new Float32Array(k)),
+      kind: grow(trees.kind, (k) => new Uint8Array(k)),
+    };
+    for (let k = 0; k < n; k++) {
+      const i = trees.count + k;
+      out.x[i] = added[k * 4];
+      out.z[i] = added[k * 4 + 1];
+      out.h[i] = added[k * 4 + 2];
+      out.crown[i] = added[k * 4 + 3];
+      out.kind[i] = redwood;
+    }
+    return out;
+  }
+
   /** Whether a scanned tree here gives way: the hollow giant (drawn by us), and any on the arch, the kiosk or the slice. */
   clears(x: number, z: number) {
     if (this.hollow.outer && Math.hypot(x - this.hollow.x, z - this.hollow.z) < 0.5) return true;
@@ -451,7 +652,7 @@ export class MuirWoods {
     const b = this.box;
     if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
     let best: GroundHit | null = null;
-    if (this.walk.clearance(x, z) <= 0) {
+    if (this.walk.clearance(x, z, 0) <= 0) {
       const y = this.world.terrain.heightAt(x, z) + muirWoodsRules.boardwalk.raise;
       if (y <= fromY + 0.5) best = { y, normal: this.world.terrain.normalAt(x, z), surface: 'pavement' };
     }
@@ -469,17 +670,17 @@ export class MuirWoods {
     return best;
   }
 
-  /** How far (x, z) is from the boardwalk's edge (negative on it). */
-  boardwalkClearance(x: number, z: number) {
-    return this.walk.clearance(x, z);
+  /** How far (x, z) is from the boardwalk's edge (negative on it); exact to `reach` m. */
+  boardwalkClearance(x: number, z: number, reach = 4) {
+    return this.walk.clearance(x, z, reach);
   }
-  /** How far (x, z) is from the nearest trail's or road's edge round here. */
-  trailClearance(x: number, z: number) {
-    return this.trails.clearance(x, z);
+  /** How far (x, z) is from the nearest trail's or small road's edge in the canyon; exact to `reach` m. */
+  trailClearance(x: number, z: number, reach = 4) {
+    return this.trails.clearance(x, z, reach);
   }
-  /** How far (x, z) is from the nearest creek's line. */
-  creekDistance(x: number, z: number) {
-    return this.creeks.clearance(x, z);
+  /** How far (x, z) is from the nearest creek's line in the canyon; exact to `reach` m. */
+  creekDistance(x: number, z: number, reach = 4) {
+    return this.creeks.clearance(x, z, reach);
   }
 }
 
@@ -494,11 +695,13 @@ function segmentsApart(a: Point, b: Point, c: Point, d: Point) {
   return Math.min(onSegment(c.x, c.z, a, b).d, onSegment(d.x, d.z, a, b).d, onSegment(a.x, a.z, c, d).d, onSegment(b.x, b.z, c, d).d);
 }
 
-/** Muir Woods on this map, or null where the map doesn't reach it. */
-export function muirWoods(world: MillValley): MuirWoods | null {
+/** Muir Woods on this map, or null where the map doesn't reach it. `before` changes the map's trees first (the giants), only if it does. */
+export function muirWoods(world: MillValley, before?: (trees: ScannedTrees) => void): MuirWoods | null {
   const grove = world.pois.find((p) => p.name === muirWoodsRules.grovePoi);
   const slice = world.pois.find((p) => p.name === muirWoodsRules.slicePoi);
   if (!grove || !slice) return null;
+  // Only where the map has the grove: the canyon's trees change before it's laid out.
+  if (before && world.trees) before(world.trees);
   return new MuirWoods(world, grove, slice);
 }
 
