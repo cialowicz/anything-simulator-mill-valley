@@ -72,6 +72,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
 const placeRows = [
   { id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' },
   { id: 'hero-hq', name: 'Launch off Vindicators Viewtower', place: 'Vindicators Viewtower' },
+  { id: 'suit-station', name: 'Suit up at Vindicators Viewtower', place: 'Vindicators Viewtower' },
 ];
 
 export interface ActivityRow {

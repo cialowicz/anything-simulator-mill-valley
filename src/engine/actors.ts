@@ -16,7 +16,7 @@ import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneS
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { cupModel, songbookModel } from '../world/models/winter';
-import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, suitPaints, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
 import { canopyModel, type CanopyFlap } from '../world/models/canopy';
 import { newWing, wingBrakes } from '../gameplay/canopy';
@@ -1123,7 +1123,9 @@ export class WalkerActor {
   private showWings(on: boolean) {
     if (on && !this.wings) {
       const height = this.height;
-      this.wings = meshEntity(this.app.graphicsDevice, 'Cape wings', cached(this.app, 'cape-wings:' + height.toFixed(2), () => capeWingsModel(height)));
+      // In his Cowl & cape paint (specs/56-suit-station.md#each-heros-paints).
+      const paint = suitPaints(this.look)[1];
+      this.wings = meshEntity(this.app.graphicsDevice, 'Cape wings', cached(this.app, `cape-wings:${height.toFixed(2)}:${paint ?? 'classic'}`, () => capeWingsModel(height, paint)));
       this.wings.setLocalPosition(0, this.shoulder, 0);
       this.person.part('chest').addChild(this.wings);
     }

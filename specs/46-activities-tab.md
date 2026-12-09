@@ -23,6 +23,8 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | Around town | Find Biscuit | Times found | **Go** | Maya |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
 | | Ride and tame horses | "2 of 3 tamed" (the wild ones) | **Go** | Horse Hill Stables |
+| | Launch off Vindicators Viewtower | — | **Go** | The tower's forecourt ([the launch](53-hero-headquarters.md#launch-platform-3556-m)) |
+| | Suit up at Vindicators Viewtower | — | **Go** | The tower's forecourt ([the Suit Station](56-suit-station.md)) |
 | | Golden acorns | "3 of 20 found" | — (they're hidden: finding them is the point) | — |
 | | Discover places | "4 of 40 · gold paint at 10", then "· gold paint earned" | — | — |
 | | Hold off the military ★★★★★ | "12 police takedowns in one chase, then 4 minutes" | — (it comes to you: [five stars](32-wanted.md#five-stars-the-military)) | — |

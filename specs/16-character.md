@@ -49,6 +49,7 @@ Five rows in the clothes section, so clothes shops have them too. All start off.
 - On foot, within 3 m of a pole or rack, the prompt reads **E · Get a haircut at Russ' Barber Shop** or **E · Try on clothes at …**. When a shop has no name, it uses "the barber" or "the shop".
 - **E** pauses the game and opens the creator showing only that shop's section: hair and facial hair at a barber, clothes and glasses at a clothes shop. **Done** goes straight back to playing.
 - A shop's prompt only wins over a vehicle's when the shop is closer.
+- The **Suit Station** in Vindicators Viewtower's lobby opens the creator's **Suit** section: the hero you play and his suit's colors ([spec 56](56-suit-station.md)).
 
 ## Acceptance checks
 

@@ -385,6 +385,8 @@ export function createHud(
         return game.liftPanel ? 'E · Close the floor panel' : 'E · Elevator';
       case 'launch':
         return 'E · Launch';
+      case 'suits':
+        return 'E · Suit up';
       case 'gear':
         return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':

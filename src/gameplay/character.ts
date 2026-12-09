@@ -1,7 +1,7 @@
 // The player's character: a name and a look, chosen in the creator or at shops in town,
 // saved in local storage.
-import { heroLook, type PersonLook } from '../world/models';
-import { isHero } from './heroes';
+import { heroLook, suitPaintNames, type PersonLook } from '../world/models';
+import { heroIds, isHero, type HeroId } from './heroes';
 import { saveKeys } from './saves';
 import { candyBags, costumes } from './halloween';
 export { candyBags, costumes };
@@ -33,6 +33,31 @@ export const palettes = {
 export interface Hero {
   name: string;
   look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg' | 'costume' | 'candyBag'>>;
+  /**
+   * Each hero's suit colors from the Suit Station (specs/56-suit-station.md#saving-and-multiplayer),
+   * as `look.paint` carries them: 'red,navy,classic'. A hero left out is in Classic.
+   */
+  paints?: Partial<Record<HeroId, string>>;
+}
+
+/** Three paint names, each Classic or a shared color; Classic for any it doesn't know, null if all are Classic or it isn't a list of three. */
+export function cleanPaint(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const names = v.split(',');
+  if (names.length !== 3) return null;
+  const clean = names.map((n) => ((suitPaintNames as readonly string[]).includes(n) ? n : 'classic'));
+  return clean.every((n) => n === 'classic') ? null : clean.join(',');
+}
+
+/** Each hero's paints that aren't all Classic; undefined when none are. */
+function cleanPaints(v: unknown): Hero['paints'] {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: Partial<Record<HeroId, string>> = {};
+  for (const id of heroIds) {
+    const paint = cleanPaint((v as Record<string, unknown>)[id]);
+    if (paint) out[id] = paint;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export const defaultHero: Hero = Object.freeze({
@@ -64,11 +89,17 @@ export function cleanName(v: unknown) {
 }
 
 export function sanitizeHero(raw: unknown): Hero {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { name?: unknown; look?: Record<string, unknown> };
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { name?: unknown; look?: Record<string, unknown>; paints?: unknown };
   const l = r.look && typeof r.look === 'object' ? r.look : {};
   const d = defaultHero.look;
+  const paints = cleanPaints(r.paints);
+  // The hero you play wears his paints: from your own per-hero colors, or (a friend's look, which
+  // carries only the one) from the look itself.
+  const suit = isHero(l.suit) ? l.suit : null;
+  const paint = suit ? ('paints' in r ? (paints?.[suit] ?? null) : cleanPaint(l.paint)) : null;
   return {
     name: cleanName(r.name),
+    ...(paints ? { paints } : {}),
     look: {
       skin: choice(l.skin, palettes.skin, d.skin),
       hair: choice(l.hair, palettes.hair, d.hair),
@@ -95,7 +126,8 @@ export function sanitizeHero(raw: unknown): Hero {
       // Which of the costume's three colorways (specs/52-autumn.md#r4--halloween-night), kept only past the first.
       ...(l.colorway === 1 || l.colorway === 2 ? { colorway: l.colorway } : {}),
       // Playing as a superhero (specs/37-superheroes.md); anything else is Human.
-      ...(isHero(l.suit) ? { suit: l.suit } : {}),
+      ...(suit ? { suit } : {}),
+      ...(paint ? { paint } : {}),
     },
   };
 }

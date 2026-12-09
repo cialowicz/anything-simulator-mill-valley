@@ -27,7 +27,7 @@ import type { Fires } from './fires';
 import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
-import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, heroHQStops, liftRide, toSite } from '../world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, heroHQStops, heroHQSuitStation, liftRide, toSite } from '../world/hero-hq-site';
 import type { Leader, PoliceForce } from './police';
 import { wantedRules, type Offense, type Wanted } from './wanted';
 import { mtbTrickFits } from './mtb';
@@ -484,6 +484,7 @@ export type EAction =
   | { kind: 'lift' }
   | { kind: 'launch' }
   | { kind: 'visit'; spot: Spot }
+  | { kind: 'suits' }
   | { kind: 'mount'; horse: Horse }
   | { kind: 'target'; id: string }
   | { kind: 'feed' };
@@ -670,6 +671,8 @@ export class Simulation {
   /** Shops you can walk up to, and what happens when you press E at one. */
   spots: Spot[] = [];
   onVisit?: (spot: Spot) => void;
+  /** E on the Suit Station's pad, in Vindicators Viewtower's lobby (specs/56-suit-station.md). */
+  onSuitStation?: () => void;
   /** Animals and anything else that lives around the player. */
   wildlife?: { step(dt: number, town: Town): void; targets?(x: number, z: number, range: number): Target[]; carriables?(x: number, z: number, range: number): Carriable[] };
   /** Horse Hill's herd (specs/44-horses.md), and the horse you're on. */
@@ -1488,6 +1491,7 @@ export class Simulation {
     // Hero Headquarters' elevator, at its doors (specs/53-hero-headquarters.md#elevator).
     if (this.liftStopNear() !== null) return { kind: 'lift' };
     if (this.launchSpotNear()) return { kind: 'launch' };
+    if (this.suitStationNear()) return { kind: 'suits' };
     const who = this.talkTarget();
     if (who) return { kind: 'talk', id: who.id, name: who.name };
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
@@ -1567,6 +1571,8 @@ export class Simulation {
           return this.launchOff();
         case 'visit':
           return this.onVisit?.(a.spot);
+        case 'suits':
+          return this.onSuitStation?.();
         case 'mount':
           return this.mountHorse(a.horse);
         case 'feed':
@@ -5346,6 +5352,15 @@ export class Simulation {
   }
 
   /** Whether you're standing on the launch spot, on foot and free to go. */
+  /** Standing on the Suit Station's pad, on foot (specs/56-suit-station.md#the-station). */
+  suitStationNear(): boolean {
+    const hq = this.world.hq;
+    const w = this.walker;
+    if (!hq || this.mode !== 'foot' || this.helpless || this.grabbed || this.horses?.riding || w.airborne || w.swimming || this.carrying) return false;
+    const s = heroHQSuitStation();
+    return Math.abs(w.y - hq.plaza - s.y) < 1 && Math.hypot(w.x - hq.x - s.x, w.z - hq.z - s.z) <= s.pad;
+  }
+
   launchSpotNear(): boolean {
     const hq = this.world.hq;
     const w = this.walker;

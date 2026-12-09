@@ -1,9 +1,12 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
 import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { heroIds, heroStats, type HeroId } from '../gameplay/heroes';
+import { suitClassicPaints, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
 import { quietFocus } from './quiet-focus';
 
-export type CreatorSection = 'all' | 'hair' | 'clothes';
+/** Everything, a shop's part, or the Suit Station's heroes and their colors (specs/56-suit-station.md). */
+export type CreatorSection = 'all' | 'hair' | 'clothes' | 'suit';
 type Group = 'body' | 'hair' | 'clothes';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -87,13 +90,21 @@ export class Creator {
   private views = new Map<Row, { element: HTMLElement; refresh: () => void }>();
   private resume = false;
   open = false;
+  private suitBox: HTMLElement;
+  private refreshSuit: () => void = () => {};
 
+  /**
+   * `changed` gets your own look as you edit it; `suited` gets a change made at the Suit Station
+   * (the hero you play, or his colors), which also changes who you are.
+   */
   constructor(
     private hero: Hero,
     private readonly changed: (hero: Hero) => void,
     private readonly closed: (resume: boolean) => void,
+    private readonly suited: (hero: Hero) => void = changed,
   ) {
     const holder = document.getElementById('creator-rows')!;
+    this.suitBox = this.suitRows(holder);
     for (const row of rows) {
       const element = document.createElement('div');
       element.className = 'creator-row';
@@ -157,7 +168,7 @@ export class Creator {
     this.name.addEventListener('change', () => (this.name.value = this.hero.name));
     document.getElementById('surprise')!.addEventListener('click', () => {
       // eslint-disable-next-line no-restricted-properties -- the hero creator's Surprise me: your own choice, then sent as your look
-      const next = randomHero(Math.random, this.hero.name);
+      const next: Hero = { ...randomHero(Math.random, this.hero.name), paints: this.hero.paints };
       // At a shop, only that shop's part changes.
       const keep = (key: keyof Hero['look']) => {
         const row = rows.find((r) => r.key === key)!;
@@ -175,7 +186,119 @@ export class Creator {
 
   private section: CreatorSection = 'all';
   private shows(group: Group) {
-    return this.section === 'all' || (this.section === 'hair' ? group === 'hair' : group === 'clothes');
+    return this.section === 'all' || (this.section === 'hair' ? group === 'hair' : this.section === 'clothes' && group === 'clothes');
+  }
+
+  /** Which section is showing. */
+  get shown() {
+    return this.section;
+  }
+
+  /**
+   * The Suit Station's rows: the hero you play, his three paints, and Classic colors. Each paint
+   * steps through Classic and the shared colors; with Human picked they're off.
+   */
+  private suitRows(holder: HTMLElement) {
+    const box = document.createElement('div');
+    box.id = 'creator-suit';
+    box.hidden = true;
+    holder.appendChild(box);
+    const heroes: (HeroId | null)[] = [null, ...heroIds];
+    const playing = () => this.hero.look.suit ?? null;
+    const paintsOf = (id: HeroId): SuitPaintName[] => {
+      const names = (this.hero.paints?.[id] ?? 'classic,classic,classic').split(',');
+      return names.map((n) => ((suitPaintNames as readonly string[]).includes(n) ? n : 'classic')) as SuitPaintName[];
+    };
+    const suit = (hero: Hero) => {
+      this.hero = sanitizeHero(hero);
+      this.refresh();
+      this.suited(this.hero);
+    };
+    const pickHero = (by: number) => {
+      const i = heroes.indexOf(playing());
+      const next = heroes[(i + by + heroes.length) % heroes.length];
+      const { suit: _old, ...look } = this.hero.look;
+      suit({ ...this.hero, look: next ? { ...look, suit: next } : look });
+    };
+    const setPaint = (k: number, by: number) => {
+      const id = playing();
+      if (!id) return;
+      const names = paintsOf(id);
+      const i = suitPaintNames.indexOf(names[k]);
+      names[k] = suitPaintNames[(i + by + suitPaintNames.length) % suitPaintNames.length];
+      suit({ ...this.hero, paints: { ...this.hero.paints, [id]: names.join(',') } });
+    };
+    const row = (label: string, step: (by: number) => void) => {
+      const element = document.createElement('div');
+      element.className = 'creator-row';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const picker = document.createElement('div');
+      picker.className = 'picker';
+      const back = document.createElement('button'),
+        next = document.createElement('button');
+      back.type = next.type = 'button';
+      back.textContent = '‹';
+      next.textContent = '›';
+      const value = document.createElement('span');
+      value.className = 'value';
+      value.setAttribute('aria-live', 'polite');
+      back.addEventListener('click', () => step(-1));
+      next.addEventListener('click', () => step(1));
+      picker.append(back, value, next);
+      element.append(name, picker);
+      box.appendChild(element);
+      const label_ = (text: string) => {
+        name.textContent = text;
+        back.setAttribute('aria-label', `Previous ${text.toLowerCase()}`);
+        next.setAttribute('aria-label', `Next ${text.toLowerCase()}`);
+      };
+      label_(label);
+      return { element, back, next, value, label: label_ };
+    };
+    const heroRow = row('Hero', pickHero);
+    heroRow.element.dataset.row = 'hero';
+    const paintRows = [0, 1, 2].map((k) => {
+      const r = row(`Paint ${k + 1}`, (by) => setPaint(k, by));
+      r.element.dataset.row = `paint-${k + 1}`;
+      return r;
+    });
+    const classic = document.createElement('button');
+    classic.type = 'button';
+    classic.id = 'suit-classic';
+    classic.className = 'secondary';
+    classic.textContent = 'Classic colors';
+    classic.addEventListener('click', () => {
+      const id = playing();
+      if (!id) return;
+      const { [id]: _gone, ...rest } = this.hero.paints ?? {};
+      suit({ ...this.hero, paints: rest });
+    });
+    box.appendChild(classic);
+    this.refreshSuit = () => {
+      const id = playing();
+      heroRow.value.textContent = id ? heroStats[id].name : 'Human';
+      heroRow.value.dataset.value = id ?? 'human';
+      const names = id ? paintsOf(id) : null;
+      paintRows.forEach((r, k) => {
+        r.label(id ? suitPaintLabels[id][k] : `Paint ${k + 1}`);
+        r.back.disabled = r.next.disabled = !id;
+        r.value.replaceChildren();
+        if (!id || !names) {
+          r.value.textContent = 'Pick a hero';
+          r.value.dataset.value = '';
+          return;
+        }
+        const n = names[k];
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = hex(n === 'classic' ? suitClassicPaints[id][k] : suitPaintColors[n]);
+        r.value.append(swatch, n === 'classic' ? 'Classic' : n[0].toUpperCase() + n.slice(1));
+        r.value.dataset.value = n;
+      });
+      classic.disabled = !id || !this.hero.paints?.[id];
+    };
+    return box;
   }
 
   private set(key: keyof Hero['look'], value: string | number) {
@@ -187,6 +310,13 @@ export class Creator {
   private refresh() {
     this.name.value = this.hero.name;
     for (const { refresh } of this.views.values()) refresh();
+    this.refreshSuit();
+  }
+
+  /** Takes up who you are now (the menu may have picked another hero while it was closed). */
+  load(hero: Hero) {
+    this.hero = hero;
+    this.refresh();
   }
 
   /** Shows the creator. `resume` returns straight to playing when done. */
@@ -196,6 +326,8 @@ export class Creator {
     this.title.textContent = title;
     for (const [row, view] of this.views) view.element.hidden = !this.shows(row.group);
     (this.name.parentElement as HTMLElement).hidden = section !== 'all';
+    this.suitBox.hidden = section !== 'suit';
+    document.getElementById('surprise')!.hidden = section === 'suit';
     this.refresh();
     this.panel.hidden = false;
     this.open = true;

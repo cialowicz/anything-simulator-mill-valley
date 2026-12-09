@@ -214,6 +214,8 @@ export interface PersonLook {
   uniform?: 'police';
   /** Playing as a superhero: his suit replaces the clothes and hair (specs/37-superheroes.md). */
   suit?: SuitId;
+  /** The suit's three paints, each Classic or a shared color: 'red,navy,classic' (specs/56-suit-station.md). */
+  paint?: string;
   /** The neck's color where a suit's cowl covers it (built from the suit, not saved); bare skin otherwise. */
   neck?: number;
 }
