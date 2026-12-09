@@ -1,4 +1,5 @@
 // Where everything starts: the player, the parked vehicles and the airfield.
+import { heroHQBays, heroHQRules } from '../world/hero-hq-site';
 import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
@@ -444,6 +445,12 @@ export function aircraftSpot(
   return null;
 }
 
+/** Who's parked in Hero Headquarters' garage, and in which of its bays (by `heroHQBays` order). */
+export const hqGarageCars: [string, ModelId, number][] = [
+  ['hq-suv', 'suv', 20],
+  ['hq-coupe', 'coupe', 24],
+];
+
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const base = world.airfields.find((f) => f.military);
   // At the air base you arrive by its Humvees and tanks rather than at the gate the map was built with.
@@ -463,6 +470,14 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   ];
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
   if (world.stable) vehicles.push({ id: 'stable-car', model: 'offroad', ...world.stable.parking });
+  // An SUV and a coupe in Hero Headquarters' garage, nosed into their bays (specs/53-hero-headquarters.md#garage-44-m).
+  if (world.hq) {
+    const bays = heroHQBays();
+    for (const [id, model, k] of hqGarageCars) {
+      const b = bays[k];
+      vehicles.push({ id, model, x: world.hq.x + b.x, z: world.hq.z + b.z, y: world.hq.plaza + heroHQRules.garage.floor, yaw: b.noseZ < 0 ? 0 : Math.PI });
+    }
+  }
   // Two off-roaders on Bald Hill, among its wild dinosaurs (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs):
   // on the east shore across the water from Phoenix Landing and by the houses at the north-east end, facing up the hill.
   if (world.ground(baldHillSummit.x, baldHillSummit.z, 1e4).y > world.waterLevel + 100)

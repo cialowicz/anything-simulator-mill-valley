@@ -903,7 +903,8 @@ export class Simulation {
   private build(spot: ParkingSpot): VehicleEntry {
     const spec = specs[spot.model];
     const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : spec.gyro ? new Gyro(spec) : new Plane(spec);
-    physics.place(this.world, spot.x, spot.z, spot.yaw);
+    // On its own floor where it has one (a garage under a lobby, a deck high on a tower).
+    physics.place(this.world, spot.x, spot.z, spot.yaw, spot.y === undefined ? 1e4 : spot.y + 1.5);
     this.park(physics);
     return { id: spot.id, model: spot.model, spec, spot, physics, complete: false, taken: false, condition: 100, dents: [], ...(spot.paint !== undefined ? { paint: spot.paint } : {}) };
   }
@@ -2102,7 +2103,7 @@ export class Simulation {
       if (Math.hypot(at.x - place.x, at.z - place.z) > 30) {
         const spot = this.besideYou(ride.spec);
         if (spot) {
-          ride.physics.place(this.world, spot.x, spot.z, spot.yaw);
+          ride.physics.place(this.world, spot.x, spot.z, spot.yaw, spot.y + 1.5);
           ride.physics.body.wake();
           this.park(ride.physics);
           this.message(`Your ${ride.spec.name} came along.`, 2);
@@ -3775,16 +3776,16 @@ export class Simulation {
     if (!model || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
     const spot = this.besideYou(specs[model]);
     if (spot) {
-      const { x, z, yaw } = spot;
+      const { x, y, z, yaw } = spot;
       let e = this.byId.get(model);
       if (e && (this.riding(e) || this.mode === e.id)) return false;
       if (!e) {
-        e = this.build({ id: model, model, x, z, yaw });
+        e = this.build({ id: model, model, x, y, z, yaw });
         if (model === 'nightcar') e.loadout = { weapon: 'guns', ram: false, armor: true, ammo: mountStats.guns.ammo };
         this.addVehicle(e);
       } else {
         // It comes good as new: a burning or burnt-out one blew up beside him.
-        e.spot = { ...e.spot, x, y: undefined, z, yaw };
+        e.spot = { ...e.spot, x, y, z, yaw };
         this.restore(e, { x, z });
         if (e.loadout?.weapon) e.loadout.ammo = mountStats[e.loadout.weapon].ammo;
         this.park(e.physics);
@@ -3801,7 +3802,7 @@ export class Simulation {
    * right or left (a little farther out if there's no room), else ahead or behind you turned
    * side-on. Null if there's no room.
    */
-  private besideYou(spec: VehicleSpec): { x: number; z: number; yaw: number } | null {
+  private besideYou(spec: VehicleSpec): { x: number; y: number; z: number; yaw: number } | null {
     const w = this.walker;
     const a = capeRules.nightcar.aside;
     // Farther out when there's no room, but never so far its door is out of reach (3 m).
@@ -3826,7 +3827,7 @@ export class Simulation {
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
       if ([-1.9, 0, 1.9].some((k) => this.world.solid(x + fx * k, z + fz * k, 1.15, y + 0.3, y + 1.4))) continue;
-      return { x, z, yaw };
+      return { x, y, z, yaw };
     }
     return null;
   }

@@ -12,6 +12,7 @@
 //   &steer=<deg>   turn the steered wheels (positive is left)
 //   &gear=<0–1>    retractable gear: 1 down (default), 0 up
 //   &trees=close   draw trees with the fuller crowns close trees get on High
+//   &eye=x,y,z&at=x,y,z[&fov=<deg>]   place the camera exactly (with only=heroHQ, for its interiors)
 import {
   AppBase,
   AppOptions,
@@ -57,6 +58,9 @@ import {
 import { horseKinds } from './world/models/animals';
 import { dinoModel, dinoSpecies } from './world/models/dinosaurs';
 import { depotHarvestModel, halloweenPropMeshes } from './world/models/halloween-props';
+import { heroHQAircraft, heroHQModel, heroHQRules } from './world/hero-hq';
+import { paneMaterial } from './engine/hero-hq-render';
+import { terrainLayout, unpackTerrain } from './world/map-pack';
 
 // &shade=smooth|soft[&angle=<deg>]: try smoothing groups on every model. Faces meeting at less
 // than `angle` (default 40°) share an averaged normal; "soft" goes only halfway there from flat.
@@ -158,7 +162,8 @@ async function start() {
   app.scene.ambientLight = new Color(0.62, 0.66, 0.68);
 
   const camera = new Entity('Camera');
-  camera.addComponent('camera', { clearColor: sky, nearClip: 0.05, farClip: 2000, fov: 45 });
+  const huge = only === 'heroHQ';
+  camera.addComponent('camera', { clearColor: sky, nearClip: huge ? 0.3 : 0.05, farClip: huge ? 12000 : 2000, fov: Number(params.get('fov') ?? 45) });
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
   const sun = new Entity('Sun');
@@ -168,7 +173,7 @@ async function start() {
     color: new Color(1, 0.95, 0.85),
     castShadows: true,
     shadowType: SHADOW_PCF3_32F,
-    shadowDistance: only ? 120 : 400,
+    shadowDistance: huge ? 1400 : only ? 120 : 400,
     shadowResolution: 2048,
     shadowBias: 0.2,
     normalOffsetBias: 0.05,
@@ -176,12 +181,15 @@ async function start() {
   sun.setEulerAngles(50, 35, 0);
   app.root.addChild(sun);
 
+  const g = huge ? 6000 : 600;
+  // Under the real terrain when the tower stands on its site (&site).
+  const gy = huge && params.has('site') ? -60 : 0;
   const ground = new MeshData().polygon(
     [
-      [-600, 0, 600],
-      [600, 0, 600],
-      [600, 0, -600],
-      [-600, 0, -600],
+      [-g, gy, g],
+      [g, gy, g],
+      [g, gy, -g],
+      [-g, gy, -g],
     ],
     0xc3cbab,
   );
@@ -410,6 +418,74 @@ async function start() {
     add(kind, meshEntity(device, kind, mesh), mesh);
   });
 
+  // Hero Headquarters (specs/53-hero-headquarters.md) on flat ground, with its F-16s and Apaches.
+  // Only built when asked for: it's 533 m tall.
+  if (huge) {
+    const hq = new Entity('heroHQ');
+    // &site: stand it on the real terrain round its site, with the legs where &legs=bearing:out,…
+    // puts them (the site layout's footings), the ground under the podium cut flat.
+    let groundAt = (_x: number, _z: number) => 0;
+    let placements: { bearing: number; out: number }[] | undefined;
+    if (params.has('site')) {
+      const [json, packed] = await Promise.all(['/data/mill-valley.json', '/data/mill-valley.pack.bin'].map((u) => fetch(u).then((res) => res.arrayBuffer())));
+      const map = JSON.parse(new TextDecoder().decode(json));
+      const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const t = map.terrain;
+      const heights = new Uint16Array(unpackTerrain(raw, terrainLayout(map)).buffer, 0, t.cols * t.rows);
+      const site = heroHQRules.site;
+      groundAt = (x, z) => {
+        const fx = (x + site.x - t.minX) / t.cell,
+          fz = (z + site.z - t.minZ) / t.cell;
+        const c = Math.floor(fx),
+          r = Math.floor(fz),
+          u = fx - c,
+          v = fz - r;
+        const at = (cc: number, rr: number) => t.heightBase + heights[rr * t.cols + cc] * t.heightStep - site.plaza;
+        return at(c, r) * (1 - u) * (1 - v) + at(c + 1, r) * u * (1 - v) + at(c, r + 1) * (1 - u) * v + at(c + 1, r + 1) * u * v;
+      };
+      placements = params
+        .get('legs')
+        ?.split(',')
+        .map((s) => s.split(':').map(Number))
+        .map(([bearing, out]) => ({ bearing, out }));
+      const { x: px, z: pz } = heroHQRules.podium;
+      const shown = (x: number, z: number) => (x > px[0] - 3 && x < px[1] + 3 && z > pz[0] - 3 && z < pz[1] + 3 ? Math.min(groundAt(x, z), -0.3) : groundAt(x, z));
+      const patch = new MeshData();
+      const R = 520,
+        step = 5;
+      for (let x = -R; x < R; x += step)
+        for (let z = -R; z < R; z += step) {
+          const y = (xx: number, zz: number): [number, number, number] => [xx, shown(xx, zz), zz];
+          const h = (shown(x, z) + shown(x + step, z + step)) / 2;
+          const color = h < -25 ? 0x9fae7c : h < -5 ? 0xa9b885 : h < 10 ? 0xb5c08e : 0xa2ad7a;
+          patch.polygon([y(x, z + step), y(x + step, z + step), y(x + step, z), y(x, z)], color);
+        }
+      app.root.addChild(meshEntity(device, 'site terrain', patch, { castShadows: false }));
+    }
+    const { solid: outside, glass, inside } = heroHQModel(groundAt, placements);
+    hq.addChild(meshEntity(device, 'heroHQ outside', outside));
+    hq.addChild(meshEntity(device, 'heroHQ inside', inside));
+    // Its panes, see-through.
+    hq.addChild(meshEntity(device, 'heroHQ glass', glass, { material: paneMaterial(), castShadows: false }));
+    const aircraft = heroHQAircraft();
+    for (const [id, spots] of [
+      ['f16', aircraft.f16],
+      ['apache', aircraft.apache],
+    ] as const)
+      for (const spot of spots) {
+        const model = vehicleModel(specs[id]);
+        const rest = new MeshData();
+        for (const part of assemble(model)) if (part.name !== 'effect') rest.append(part.mesh, (p) => [p[0] + part.at[0], p[1] + part.at[1], p[2] + part.at[2]]);
+        const e = meshEntity(device, id, rest);
+        e.setPosition(spot.x, spot.y, spot.z);
+        e.setEulerAngles(0, (spot.yaw * 180) / Math.PI, 0);
+        hq.addChild(e);
+      }
+    stats.heroHQ = outside.triangleCount;
+    stats['heroHQ inside'] = inside.triangleCount;
+    add('heroHQ', hq, outside);
+  }
+
   // Lay everything out in rows, or show one item at the origin.
   const shown = only ? items.filter((i) => i.name === only) : items;
   for (const item of items) item.entity.enabled = shown.includes(item);
@@ -469,7 +545,12 @@ async function start() {
     time += dt;
     const angle = fixedAngle !== null ? (Number(fixedAngle) * Math.PI) / 180 : -0.6 + time * 0.12;
     const spec = only && only in specs ? specs[only as keyof typeof specs] : undefined;
-    if (eyeView && spec) {
+    const eye = params.get('eye')?.split(',').map(Number),
+      at = params.get('at')?.split(',').map(Number);
+    if (eye?.length === 3 && at?.length === 3) {
+      camera.setPosition(eye[0], eye[1], eye[2]);
+      camera.lookAt(at[0], at[1], at[2]);
+    } else if (eyeView && spec) {
       camera.camera!.fov = 60;
       camera.setPosition(...spec.eye);
       camera.setEulerAngles(-8, (Number(fixedAngle ?? 0) * 1) || 0, 0);

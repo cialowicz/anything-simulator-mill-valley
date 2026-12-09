@@ -5,8 +5,14 @@ import { saveKeys } from './saves';
 
 const key = saveKeys.start.key;
 
+/** Places since renamed, by their old names: a saved choice or `?at=` with the old name finds the new. */
+const renamed: Record<string, string> = { 'meadow club': 'hero headquarters' };
+
 /** A place's name as `?at=` may give it: any case, hyphens or spaces between words. */
-const plain = (name: string) => name.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+const plain = (name: string) => {
+  const p = name.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+  return renamed[p] ?? p;
+};
 
 /**
  * The index of the start place among `names`: `?at=` in the address for this visit, else the
@@ -19,7 +25,8 @@ export function loadStartPlace(storage: SettingsStorage | undefined, names: read
     if (i >= 0) return i;
   }
   try {
-    const i = names.indexOf(storage?.getItem(key) ?? '');
+    const saved = plain(storage?.getItem(key) ?? '');
+    const i = saved ? names.findIndex((n) => plain(n) === saved) : -1;
     return i >= 0 ? i : 0;
   } catch {
     return 0;

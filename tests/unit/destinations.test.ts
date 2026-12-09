@@ -8,6 +8,7 @@ import { policeStation } from '../../src/gameplay/police';
 import { specs } from '../../src/gameplay/vehicles';
 import { readTerrain } from './map-files';
 import { lighthouseLayout, lighthouseRules } from '../../src/world/lighthouse';
+import { heroHQRules } from '../../src/world/hero-hq-site';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -48,7 +49,7 @@ const added = [
   'Redwood High School',
   'Corte Madera Town Park',
   'College of Marin',
-  'Meadow Club',
+  'Hero Headquarters',
   'Duxbury Point Light',
 ];
 
@@ -74,7 +75,7 @@ describe('fast-travel destinations', () => {
     expect(layout.vehicles.some((v) => v.model === 'apache' && dist(v, place('Fort Baker')) < 120)).toBe(true);
   });
 
-  it('has Larkspur, Redwood High, Corte Madera Town Park, College of Marin and the Meadow Club, each where it is', () => {
+  it('has Larkspur, Redwood High, Corte Madera Town Park and College of Marin, each where it is', () => {
     const at = (lat: number, lon: number) => ({
       x: (lon + 122.54801) * (Math.PI / 180) * 6378137 * Math.cos(37.90649 * (Math.PI / 180)),
       z: -(lat - 37.90649) * (Math.PI / 180) * 6378137,
@@ -86,10 +87,27 @@ describe('fast-travel destinations', () => {
     expect(dist(place('Redwood High School'), poi('Redwood High School'))).toBeLessThan(250);
     expect(dist(place('Corte Madera Town Park'), at(37.92698, -122.52454))).toBeLessThan(200);
     expect(dist(place('College of Marin'), at(37.9515, -122.5488))).toBeLessThan(250);
-    expect(dist(place('Meadow Club'), at(37.9712, -122.613))).toBeLessThan(250);
     // Redwood High's MD 500 and the park's gyrocopter are a short walk away.
     expect(layout.vehicles.some((v) => v.model === 'md500' && dist(v, place('Redwood High School')) < 250)).toBe(true);
     expect(layout.vehicles.some((v) => v.model === 'gyro' && dist(v, place('Corte Madera Town Park')) < 250)).toBe(true);
+  });
+
+  it('puts Hero Headquarters on its forecourt, facing the entry steps, with a car beside you, in place of the Meadow Club', () => {
+    const hq = world.hq!;
+    const at = place('Hero Headquarters');
+    const local = { x: at.x - hq.x, z: at.z - hq.z };
+    const r = heroHQRules;
+    expect(local.x).toBeGreaterThan(r.forecourt.x[0]);
+    expect(local.x).toBeLessThan(r.terrace.x[0]);
+    expect(local.z).toBeGreaterThan(r.terrace.z[1]);
+    expect(local.z).toBeLessThan(r.garage.door.z[0]);
+    expect(world.ground(at.x, at.z, 1e4).y).toBeCloseTo(hq.plaza + r.forecourt.y, 2);
+    // Facing the steps' foot, within 45°.
+    const foot = { x: hq.x + r.steps.x[0], z: hq.z + (r.steps.z[0] + r.steps.z[1]) / 2 };
+    const want = Math.atan2(-(foot.x - at.x), -(foot.z - at.z));
+    expect(Math.abs(Math.atan2(Math.sin(at.yaw - want), Math.cos(at.yaw - want)))).toBeLessThan(Math.PI / 4);
+    expect(layout.vehicles.some((v) => specs[v.model].kind === 'car' && dist(v, at) < 15)).toBe(true);
+    expect(layout.places.some((p) => p.name === 'Meadow Club')).toBe(false);
   });
 
   it('has Duxbury Point Light: on its pad, facing the tower, clear of it and the cottage, with a car by the cottage', () => {
@@ -155,7 +173,7 @@ describe('fast-travel destinations', () => {
       'Stinson Beach',
       'Muir Beach',
       'Mt. Tam Peak',
-      'Meadow Club',
+      'Hero Headquarters',
       'Duxbury Point Light',
       'Mesozoic Mountain Landing',
     ]);

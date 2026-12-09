@@ -35,6 +35,12 @@ describe('the start place', () => {
     expect(() => saveStartPlace(blocked, 'Hawk Hill')).not.toThrow();
   });
 
+  it('takes a place that was renamed to its new name: the Meadow Club is Hero Headquarters now', () => {
+    const list = [...names, 'Hero Headquarters'];
+    expect(loadStartPlace(memory({ 'anything-simulator:start': 'Meadow Club' }), list)).toBe(3);
+    expect(loadStartPlace(memory(), list, '?at=meadow-club')).toBe(3);
+  });
+
   it('takes ?at= from the address over the saved place, by name in any case and with hyphens or + for spaces, saving nothing', () => {
     const store = memory({ 'anything-simulator:start': 'Old Railroad Grade' });
     for (const search of ['?at=Hawk%20Hill', '?at=hawk-hill', '?at=HAWK+HILL', '?quality=low&at=hawk-hill']) expect(loadStartPlace(store, names, search)).toBe(2);

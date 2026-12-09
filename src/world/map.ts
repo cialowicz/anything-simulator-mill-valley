@@ -4,6 +4,7 @@ import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, onIsland, type MesozoicPark } from './mesozoic';
+import { HeroHQ, type HQSite } from './hero-hq-place';
 import { clearOfRoads, type RoadStretch } from './road-clearance';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
@@ -89,6 +90,8 @@ export interface MapJson {
   seawalls?: { p: number[]; t: number[] }[];
   /** The lighthouse's level pad above Duxbury Point: name, center (dm), level (cm), radius (dm). */
   lighthouse?: { n: string; x: number; z: number; y: number; r: number };
+  /** Hero Headquarters' site, where the build made its earthworks (specs/53-hero-headquarters.md). */
+  hq?: HQSite;
   /** Junction nodes with signals, and flat [node, edge] stop-sign approaches. */
   controls?: { signals: number[]; stops: number[] };
   /** Points of interest: kind (OSM amenity, shop, leisure or tourism value), name, x, z (dm). */
@@ -591,6 +594,8 @@ export class MillValley implements PhysicsWorld {
   readonly parks: ParkData;
   /** Trees measured in the LiDAR scan, if the map has them. */
   trees: ScannedTrees | null = null;
+  /** Hero Headquarters' floors and walls, if the map was built with its earthworks. */
+  hq: HeroHQ | null = null;
   /** Gardner Lookout on the East Peak and its hang-glider launches, if the map has the peak. */
   lookout: Lookout | null = null;
   /** Mayor's Lookout's hang-glider launch (specs/43-flight-challenges.md#more-launches). */
@@ -825,6 +830,12 @@ export class MillValley implements PhysicsWorld {
   }
 
   ground(x: number, z: number, fromY: number): GroundHit {
+    const hit = this.baseGround(x, z, fromY);
+    const hq = this.hq?.ground(x, z, fromY);
+    return hq && hq.y > hit.y ? hq : hit;
+  }
+
+  private baseGround(x: number, z: number, fromY: number): GroundHit {
     let y = this.terrain.heightAt(x, z);
     // Each bridge's height where it's nearest (a humped deck's points are close together, so
     // its other pieces within reach are farther along, at other heights); then the highest
@@ -879,6 +890,8 @@ export class MillValley implements PhysicsWorld {
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     let best: Contact | null = this.iceContact(x, z, radius, y0, y1);
+    const hq = this.hq?.solid(x, z, radius, y0, y1);
+    if (hq && (!best || hq.depth > best.depth)) best = hq;
     const seen = new Set<Building>();
     for (const b of this.blocks.near(x - radius, z - radius, x + radius, z + radius)) {
       if (seen.has(b)) continue;
@@ -1067,6 +1080,11 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   // And the park's fences and gate stand clear of them.
   const park = (world.mesozoic = mesozoicMountain(world));
   if (park && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inParkClearing(park, x, z));
+  // Hero Headquarters, where the map has its earthworks: none grow on its site or by its footings.
+  if (json.hq) {
+    const hq = (world.hq = new HeroHQ(json.hq, (x, z) => terrain.heightAt(x, z)));
+    if (world.trees) world.trees = withoutTrees(world.trees, (x, z) => hq.clears(x, z));
+  }
   return world;
 }
 

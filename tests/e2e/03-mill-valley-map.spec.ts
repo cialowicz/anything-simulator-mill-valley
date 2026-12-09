@@ -23,7 +23,7 @@ test('start downtown and jump to each landmark from the pause menu', async ({ pa
     ['Redwood High School', /· \d/],
     ['Corte Madera Town Park', /· \d/],
     ['College of Marin', /· \d/],
-    ['Meadow Club', /· \d/],
+    ['Hero Headquarters', /· \d/],
     ['Downtown Mill Valley', /Miller Avenue|Throckmorton Avenue|Downtown Mill Valley/],
   ] as const) {
     await page.keyboard.press('Escape');

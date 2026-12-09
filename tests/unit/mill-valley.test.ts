@@ -29,6 +29,7 @@ import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
 // @ts-expect-error: a plain JavaScript build script
 import { watershedRia } from '../../scripts/coastline.mjs';
+import { heroHQRules } from '../../src/world/hero-hq-site';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -570,6 +571,9 @@ describe('the real Mill Valley map', () => {
       for (let a = 0; a < 16; a++) for (const d of [10, 20, 30, 40]) if (t.heightAt(x + Math.cos((a * Math.PI) / 8) * d, z + Math.sin((a * Math.PI) / 8) * d) < 0) return true;
       return false;
     };
+    const hq = world.hq!;
+    const { podium } = heroHQRules;
+    const inHQPodium = (x: number, z: number) => x >= hq.x + podium.x[0] - 0.1 && x <= hq.x + podium.x[1] + 0.1 && z >= hq.z + podium.z[0] - 0.1 && z <= hq.z + podium.z[1] + 0.1;
     const c0 = Math.round((-14000 - t.minX) / t.cell),
       c1 = Math.round((-1500 - t.minX) / t.cell),
       r0 = Math.round((-9400 - t.minZ) / t.cell),
@@ -582,6 +586,8 @@ describe('the real Mill Valley map', () => {
         // Except where a held road runs along the brink with the water within 40 m: the ground
         // under it stands over the water as a fjord's cliff (Bolinas–Fairfax Road by Alpine
         // Dam's gorge, Sky Oaks Road round the head of Bon Tempe's arm).
+        // And Hero Headquarters' podium, cut into the hill, whose walls stand against the bank.
+        if (inHQPodium(t.minX + c * t.cell, t.minZ + r * t.cell)) continue;
         for (const o of [i + 1, i + t.cols]) {
           const g = t.height(o);
           if (g >= 1 && Math.abs(g - h) > 20 && !underHeld(t.minX + c * t.cell, t.minZ + r * t.cell)) steps.push(`${Math.round(t.minX + c * t.cell)}, ${Math.round(t.minZ + r * t.cell)}: ${h.toFixed(0)} to ${g.toFixed(0)}`);
