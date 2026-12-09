@@ -435,7 +435,7 @@ describe('prompts name buttons, not keys', () => {
     ['Engine wrecked · Delete to tow', 'Engine wrecked · Reset to tow'],
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
     ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
-    ['A/D turn · W faster · S slower', 'Stick: turn, faster, slower'],
+    ['A/D turn · W dive · S flare', 'Stick: turn, dive, flare'],
     ['R · Race again', 'Retry · Race again'],
     ['Space · Climb out', 'Jump · Climb out'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],

@@ -570,6 +570,11 @@ export function createHud(
             : `${heightText(p.y)} above the sea`,
       );
       if (jet && w.jet) set('speed', speedText(Math.hypot(w.jet.velocity.x, w.jet.velocity.z)));
+      // Skydiving: speed over the ground, and height over where you'd land, to time a flare by.
+      if (sky && !w.tumble) {
+        set('speed', speedText(Math.hypot(sky.vx, sky.vz)));
+        set('details', `${heightText(Math.max(0, game.heightOverLanding()))} above the ground · ${climbText(w.vy)}`);
+      }
       if (ride) {
         set('speed', speedText(Math.abs(ride.speed)));
         set('details', `${ride.name} · ${heightText(p.y)} above the sea`);
@@ -607,7 +612,7 @@ export function createHud(
       // Co-op: down and waiting for a friend, or helping one up.
       if (game.helpUp?.waiting()) prompt = `Waiting for a friend to help you up · ${Math.ceil(game.helpUp.waitLeft())} s · Space to wake up downtown`;
       else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
-      else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
+      else if (sky) prompt = sky.opened ? 'A/D turn · W dive · S flare' : 'E · Open the parachute';
       else if (act) prompt = eLabel(act);
       else if (game.passenger) prompt = 'E · ' + (game.parkOffer?.() ?? 'Get out');
       else if (!c && horseHint()) prompt = horseHint();

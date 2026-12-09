@@ -108,7 +108,8 @@ describe('the Hercules on the ground', () => {
 });
 
 import { hold, testGame } from './helpers';
-import { chuteRules, type Simulation } from '../../src/gameplay/simulation';
+import { type Simulation } from '../../src/gameplay/simulation';
+import { canopyRules } from '../../src/gameplay/canopy';
 
 /** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
 function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
@@ -326,7 +327,7 @@ describe('jumping with the parachute', () => {
     expect(w.y).toBeLessThan(p.body.position.y);
   });
 
-  it('opens with E a second time and slows to 5 m/s within 2 s, then glides and turns', () => {
+  it('opens with E a second time and sinks under 6 m/s within 3 s, then dives, brakes and turns (specs/54-steerable-canopy.md)', () => {
     const { game } = inFlight();
     game.interact();
     hold(game, [], 3);
@@ -335,20 +336,24 @@ describe('jumping with the parachute', () => {
     game.interact();
     expect(game.walker.fall!.opened).toBe(true);
     expect(game.mode).toBe('foot');
-    hold(game, [], 0.1);
-    hold(game, [], 2);
-    expect(game.walker.vy).toBeGreaterThan(-5.5);
-    expect(game.walker.vy).toBeLessThan(-4.5);
-    const glide = () => Math.hypot(game.walker.fall!.vx, game.walker.fall!.vz);
     hold(game, [], 3);
-    expect(glide()).toBeCloseTo(6, 0);
-    hold(game, ['KeyW'], 3);
-    expect(glide()).toBeCloseTo(9, 0);
-    hold(game, ['KeyS'], 3);
-    expect(glide()).toBeCloseTo(3, 0);
+    expect(game.walker.vy).toBeGreaterThan(-6);
+    const glide = () => Math.hypot(game.walker.fall!.vx, game.walker.fall!.vz);
+    hold(game, [], 8);
+    expect(Math.abs(glide() - canopyRules.trim.ahead)).toBeLessThan(1);
+    expect(Math.abs(-game.walker.vy - canopyRules.trim.sink)).toBeLessThan(1);
+    hold(game, ['KeyW'], 6);
+    expect(glide()).toBeGreaterThan(14);
+    expect(-game.walker.vy).toBeGreaterThan(7);
+    hold(game, ['KeyS'], 8);
+    expect(Math.abs(glide() - canopyRules.brakes.ahead)).toBeLessThan(0.5);
+    expect(Math.abs(-game.walker.vy - canopyRules.brakes.sink)).toBeLessThan(0.5);
+    hold(game, [], 4);
     const yaw = game.walker.yaw;
-    hold(game, ['KeyD'], 2);
-    expect(Math.abs(Math.atan2(Math.sin(game.walker.yaw - yaw), Math.cos(game.walker.yaw - yaw)))).toBeGreaterThan(0.8);
+    hold(game, ['KeyD'], 3);
+    // Turning right: forward is (−sin yaw, −cos yaw), so the yaw goes down.
+    expect(Math.atan2(Math.sin(game.walker.yaw - yaw), Math.cos(game.walker.yaw - yaw))).toBeLessThan(-1.2);
+    expect(game.walker.fall!.wing!.bank).toBeGreaterThan(0.6);
   });
 
   it('also opens with Space', () => {
@@ -447,21 +452,51 @@ describe('jumping with the parachute', () => {
     expect(land(70).knockedOut).toBeGreaterThan(0);
   });
 
-  it('lets you land at a full canopy’s fastest glide unhurt', () => {
+  /** On open ground under a full canopy facing east, `height` up, gliding `ahead` east and sinking `sink`. */
+  function landing(ahead: number, sink: number, height = 0.5) {
     const game = apron({ ramp: false });
     // Facing east, gliding east: forward is (−sin yaw, −cos yaw).
-    Object.assign(game.walker, { x: 60, z: -60, yaw: -Math.PI / 2 });
-    game.walker.fall = { vx: chuteRules.fast, vz: 0, opened: true, open: 1 };
-    game.walker.y = game.world.ground(game.walker.x, game.walker.z, 1e4).y + 0.5;
-    game.walker.vy = -chuteRules.descent;
-    hold(game, ['KeyW'], 0.5);
+    Object.assign(game.walker, { x: 60, z: -60, yaw: -Math.PI / 2, airborne: true });
+    game.walker.fall = { vx: ahead, vz: 0, opened: true, open: 1 };
+    game.walker.y = game.world.ground(game.walker.x, game.walker.z, 1e4).y + height;
+    game.walker.vy = -sink;
+    return game;
+  }
+
+  it('lets you land hands up under a full canopy unhurt', () => {
+    const game = landing(canopyRules.trim.ahead, canopyRules.trim.sink);
+    hold(game, [], 0.5);
     expect(game.walker.fall).toBeNull();
     expect(game.health).toBe(100);
+    expect(game.walker.tumble).toBeNull();
+  });
+
+  it('tumbles and hurts you landing out of a dive', () => {
+    const game = landing(15, 8, 0.1);
+    hold(game, ['KeyW'], 0.5);
+    expect(game.walker.fall).toBeNull();
+    expect(game.walker.tumble).not.toBeNull();
+    expect(game.health).toBeLessThan(85);
+    expect(game.health).toBeGreaterThan(60);
+    expect(game.knockedOut).toBe(0);
+  });
+
+  it('lands you softly on a flare, and says so', () => {
+    // Hands up 6 m over the ground; S as it comes in 1.5 m up, and the canopy flies level.
+    const game = landing(canopyRules.trim.ahead, canopyRules.trim.sink, 6);
+    for (let t = 0; t < 5 && game.walker.fall; t += 1 / 60) {
+      const low = game.heightOverLanding() < 1.5;
+      hold(game, low ? ['KeyS'] : [], 1 / 60);
+    }
+    expect(game.walker.fall).toBeNull();
+    expect(game.health).toBe(100);
+    expect(game.walker.tumble).toBeNull();
+    expect(game.notice).toBe('Nice flare!');
   });
 
   describe('onto a rooftop', () => {
     /** A 12 m building, 20 m square around (0, -100), and you under a full canopy over it. */
-    function overRoof(x = 0, z = -92, height = 30) {
+    function overRoof(x = 0, z = -92, height = 20) {
       const game = testGame({ boxes: [[-10, -110, 10, -90, 12]] });
       game.resume();
       Object.assign(game.walker, { x, z, y: height, vy: -5, yaw: 0, airborne: true, fall: { vx: 0, vz: 0, opened: true, open: 1 } });
@@ -473,7 +508,7 @@ describe('jumping with the parachute', () => {
 
     it('lands you on its roof, on your feet, and you can walk around up there', () => {
       const game = overRoof();
-      // S slows the glide to 3 m/s: from 30 m at 5 m/s down, about 10 m north, still over the roof.
+      // S brakes the glide to 4.5 m/s forward, 3 m/s down: from 20 m, about 12 m north, still over the roof.
       down(game, ['KeyS']);
       expect(game.walker.fall).toBeNull();
       expect(game.walker.y).toBeCloseTo(12, 1);
@@ -487,7 +522,7 @@ describe('jumping with the parachute', () => {
     });
 
     it('drops you to the ground when you walk off its edge', () => {
-      const game = overRoof(0, -95, 20);
+      const game = overRoof(0, -92, 17);
       down(game, ['KeyS']);
       expect(game.walker.y).toBeCloseTo(12, 1);
       // Turn round and walk off its south edge, at z = -90.

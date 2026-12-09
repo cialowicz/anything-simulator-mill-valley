@@ -124,6 +124,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(game.shelter ? { sh: game.shelter.kind === 'hut' ? (1 as const) : (2 as const) } : {}),
     ...(game.knockedOut > 0 && game.bitePose() ? { bt: game.bitePose()! } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
+    ...(w.fall?.opened && w.fall.wing ? { cw: [r2(w.fall.wing.bank), r2(w.fall.wing.swing), r2(w.fall.wing.pull), r2(w.fall.wing.turn)] as [number, number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
     ...(w.glide ? { gl: 1 as const } : {}),
@@ -289,7 +290,7 @@ function walkerOf(p: FootPose, height = 1.75, ground?: (x: number, z: number, y:
     tumble,
     getUp: 1,
     lying: null,
-    fall: p.fall ? { vx: 0, vz: 0, opened: p.fall === 2, open: p.open } : null,
+    fall: p.fall ? { vx: 0, vz: 0, opened: p.fall === 2, open: p.open, ...(p.cw ? { wing: { bank: p.cw[0], swing: p.cw[1], pull: p.cw[2], turn: p.cw[3] } } : {}) } : null,
     ...(p.hp !== undefined ? { help: p.hp } : {}),
     // On skis or skates: posed on them, sliding at the pose's speed.
     stance: gearOf(p).stance,

@@ -18,10 +18,12 @@ import type { AirTraffic } from '../gameplay/air-traffic';
 import { cupModel, songbookModel } from '../world/models/winter';
 import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
+import { canopyModel, type CanopyFlap } from '../world/models/canopy';
+import { newWing, wingBrakes } from '../gameplay/canopy';
 import { skateModel, skiModel, skiPoleModel, snowshoeModel, tireDressModel } from '../world/models/winter';
 import { beaconColor } from '../gameplay/police';
 import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
-import { MeshData, orientToward, type Vec3 as V } from '../world/lowpoly';
+import { MeshData, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
 import { Animator, eulerQuat, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
@@ -1050,6 +1052,10 @@ const toBody = (yaw: number, d: V3) => {
 
 export type { Hold };
 
+/** Under a canopy: the harness over your feet, m, and how far a flap dips at a full pull, degrees. */
+const harnessHeight = 1.45;
+const flapMost = 40;
+
 export class WalkerActor {
   person: PersonActor;
   private bones: Skeleton;
@@ -1057,7 +1063,7 @@ export class WalkerActor {
   private lift = 0;
   private look: PersonLook;
   private weapon: { id: WeaponId | 'binoculars'; entity: Entity } | null = null;
-  private canopy: Entity | null = null;
+  private canopy: { root: Entity; flaps: { hinge: Entity; flap: CanopyFlap }[] } | null = null;
   /** A gesture standing (binoculars up, or a player's emote), unless something else moves the arms. */
   gesture: Gesture | null = null;
   /** Wolfclaw's claws are out (specs/37-superheroes.md). */
@@ -1431,6 +1437,8 @@ export class WalkerActor {
       reach: this.web && !t ? new V3(0.1, 1, -0.12) : this.grapple && !t ? toBody(w.yaw, this.grapple.sub(new V3(w.x, w.y + 1.4, w.z))) : (this.reach ?? undefined),
       fly: this.flying && !t ? (this.flying.boost ? 'boost' : 'hover') : this.jetpack?.flying && !t ? 'hover' : undefined,
       glide: this.gliding && !t,
+      // Under a canopy: a hand on each toggle (specs/54-steerable-canopy.md#how-it-looks).
+      canopy: w.fall?.opened && !t ? wingBrakes(w.fall.wing ?? newWing()) : undefined,
       crouch: this.crouch,
       gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
       visor: this.visor,
@@ -1511,7 +1519,7 @@ export class WalkerActor {
       return;
     }
     const f = w.fall;
-    if (this.canopy) this.canopy.enabled = Boolean(f?.opened);
+    if (this.canopy) this.canopy.root.enabled = Boolean(f?.opened);
     if (f && !f.opened) {
       // Free fall: spread out, belly down, facing where you're headed.
       const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-80, 0, 0));
@@ -1519,13 +1527,23 @@ export class WalkerActor {
       return;
     }
     if (f) {
-      // Hanging under the canopy, which billows open as it fills.
-      this.person.stand(w.x, w.y, w.z, w.yaw);
+      // Hanging under the wing, which spreads as it fills. You and it lean into a bank together
+      // and swing forward as it slows, about the harness; each trailing edge dips with its toggle.
+      const wing = f.wing ?? newWing();
+      const q = new Quat().mul2(new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0), new Quat().setFromEulerAngles((wing.swing * 180) / Math.PI, 0, (-wing.bank * 180) / Math.PI));
+      const harness = new Vec3(w.x, w.y + harnessHeight, w.z);
+      const hips = q.transformVector(new Vec3(0, this.person.hipHeight - harnessHeight, 0));
+      this.person.tumble(new Vec3(harness.x + hips.x, harness.y + hips.y, harness.z + hips.z), q);
       const canopy = (this.canopy ??= this.buildCanopy());
-      canopy.setPosition(w.x, w.y, w.z);
-      canopy.setEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
+      canopy.root.setPosition(harness);
+      canopy.root.setRotation(q);
       const open = 0.25 + 0.75 * f.open;
-      canopy.setLocalScale(open, 0.5 + 0.5 * f.open, open);
+      canopy.root.setLocalScale(open, 0.5 + 0.5 * f.open, open);
+      const brakes = wingBrakes(wing);
+      for (const { hinge, flap } of canopy.flaps) {
+        const pull = flap.side === 'left' ? brakes.left : flap.side === 'right' ? brakes.right : (brakes.left + brakes.right) / 2;
+        hinge.setLocalEulerAngles(pull * flap.weight * flapMost, 0, 0);
+      }
       return;
     }
     if (w.underwater) {
@@ -1538,31 +1556,22 @@ export class WalkerActor {
     this.placeGear(pose, w);
   }
 
-  /** A striped canopy on its lines, drawn from both sides since you see it from below. */
+  /** The ram-air wing on its lines, with a flap for each cell's trailing edge (src/world/models/canopy.ts). */
   private buildCanopy() {
-    const m = new MeshData();
-    const sides = 12;
-    const ring = (radius: number, y: number): V[] =>
-      Array.from({ length: sides }, (_, i) => [Math.cos((i / sides) * Math.PI * 2) * radius, y, Math.sin((i / sides) * Math.PI * 2) * radius]);
-    const top: V = [0, 7.4, 0],
-      upper = ring(2.3, 7.05),
-      lower = ring(3.6, 6.1);
-    const colors = [0xd8392c, 0xf4f1ea, 0xf2c230];
-    const both = (pts: V[], color: number) => {
-      m.polygon(orientToward(pts, [0, 20, 0]), color);
-      m.polygon(orientToward(pts, [0, 0, 0]), color);
-    };
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      const color = colors[i % colors.length];
-      both([top, upper[i], upper[j]], color);
-      both([upper[i], lower[i], lower[j], upper[j]], color);
-    }
-    // Lines from the harness at the shoulders to the canopy's edge.
-    for (let i = 0; i < sides; i += 2) m.cylinder([lower[i][0] * 0.05, 1.5, lower[i][2] * 0.05], lower[i], 0.015, 0.015, 3, 0x3a3d40);
-    const e = meshEntity(this.app.graphicsDevice, 'Parachute', m);
-    this.app.root.addChild(e);
-    return e;
+    const model = canopyModel();
+    const root = meshEntity(this.app.graphicsDevice, 'Parachute', model.wing);
+    const flaps = model.flaps.map((flap) => {
+      // On the arch at its hinge; the flap inside pitches down about it.
+      const seat = new Entity('Parachute flap');
+      seat.setLocalPosition(...flap.hinge);
+      seat.setLocalEulerAngles(0, 0, (flap.roll * 180) / Math.PI);
+      const hinge = meshEntity(this.app.graphicsDevice, 'Parachute flap mesh', flap.mesh);
+      seat.addChild(hinge);
+      root.addChild(seat);
+      return { hinge, flap };
+    });
+    this.app.root.addChild(root);
+    return { root, flaps };
   }
 }
 

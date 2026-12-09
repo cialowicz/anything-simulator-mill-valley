@@ -94,6 +94,8 @@ export interface Motion {
   visor?: boolean;
   /** Brooding Benevolent Billionaire gliding: arms spread wide holding his cape's wings, legs trailing together. */
   glide?: boolean;
+  /** Hanging under a canopy (specs/54-steerable-canopy.md): how far each toggle is pulled, 0 (hands up) to 1 (down at the hip). */
+  canopy?: { left: number; right: number };
   /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
   crouch?: number;
   /** On skis or skates (specs/48-seasons.md#skiing): posed on them, not striding. */
@@ -486,6 +488,10 @@ export class Animator {
       pose = glidePose();
       state = 'glide';
       this.wasAirborne = true;
+    } else if (m.canopy && m.airborne) {
+      pose = this.hang(m.canopy);
+      state = 'canopy';
+      this.wasAirborne = true;
     } else if (m.fly) {
       pose = flyPose(m.fly);
       state = 'fly-' + m.fly;
@@ -633,6 +639,30 @@ export class Animator {
     const previous = this.last?.joints.rightUpperArm;
     pose.joints.rightUpperArm = previous ? nearestAngles(sol.upperArm, previous) : sol.upperArm;
     pose.joints.rightForearm = sol.forearm;
+  }
+
+  /**
+   * Hanging in the harness under a canopy: legs down and a little forward, a hand up on each
+   * toggle, coming down from overhead to the hip as that toggle is pulled.
+   */
+  private hang(toggles: { left: number; right: number }): Pose {
+    const j = blank();
+    j.leftThigh = [22, 0, -6];
+    j.rightThigh = [18, 0, 6];
+    j.leftShin = [-18, 0, 0];
+    j.rightShin = [-14, 0, 0];
+    const pose: Pose = { bob: 0, joints: j };
+    const rig = this.rig;
+    const reach = rig.upper + rig.lower;
+    const previous = this.last?.joints;
+    for (const [side, sign] of [['left', -1], ['right', 1]] as const) {
+      const pull = clamp(toggles[side], 0, 1);
+      const shoulder = rig.bones[`${side}UpperArm`].pivot;
+      const s = solveArm(shoulder, shoulder.add(new V3(sign * (0.1 + 0.12 * pull), (0.85 - 1.2 * pull) * reach, -0.06 - 0.12 * pull)), new V3(sign, -0.2, 0.3), rig.upper, rig.lower);
+      j[`${side}UpperArm`] = previous ? nearestAngles(s.upperArm, previous[`${side}UpperArm`]) : s.upperArm;
+      j[`${side}Forearm`] = s.forearm;
+    }
+    return pose;
   }
 
   /** The right arm out straight along `dir` (body frame), the elbow down and out. */

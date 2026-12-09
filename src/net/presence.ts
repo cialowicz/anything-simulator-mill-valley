@@ -81,6 +81,8 @@ export interface FootPose {
   bm?: [number, number, number];
   /** Brooding Benevolent Billionaire gliding on his cape, and where his grappling line is hooked. */
   gl?: 1;
+  /** Under an open canopy: its bank and your swing under it (rad), the toggles pulled together (−1 risers … 1 brakes) and the turn (−1…1) (specs/54-steerable-canopy.md). */
+  cw?: [number, number, number, number];
   /** Wearing the jet pack: its thrust (share of full), lean forward and right (rad), and 1 when up on it (specs/43-flight-challenges.md#the-jet-pack). */
   jp?: [number, number, number, 0 | 1];
   gp?: [number, number, number];
@@ -292,6 +294,9 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.wb === 1 ? { wb: 1 as const } : {}),
       ...(o.fl === 1 || o.fl === 2 ? { fl: o.fl } : {}),
       ...(o.gl === 1 ? { gl: 1 as const } : {}),
+      ...(o.fall === 2 && Array.isArray(o.cw) && o.cw.length === 4 && within(o.cw[0], -1.5, 1.5) && within(o.cw[1], -1, 1) && within(o.cw[2], -1, 1) && within(o.cw[3], -1, 1)
+        ? { cw: [o.cw[0], o.cw[1], o.cw[2], o.cw[3]] as [number, number, number, number] }
+        : {}),
       ...(Array.isArray(o.jp) && o.jp.length === 4 && within(o.jp[0], 0, 1) && within(o.jp[1], -1, 1) && within(o.jp[2], -1, 1) && (o.jp[3] === 0 || o.jp[3] === 1)
         ? { jp: [o.jp[0], o.jp[1], o.jp[2], o.jp[3]] as [number, number, number, 0 | 1] }
         : {}),
@@ -449,6 +454,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       tq: a.tq && b.tq ? nlerp(a.tq, b.tq, t) : (step as FootPose).tq,
       ...(a.rd && b.rd ? { rd: a.rd.map((v, i) => lerp(v, b.rd![i], t)) } : (step as FootPose).rd ? { rd: (step as FootPose).rd } : {}),
       ...(a.rl !== undefined && b.rl !== undefined && b.rl >= a.rl ? { rl: lerp(a.rl, b.rl, t) } : {}),
+      ...(a.cw && b.cw ? { cw: a.cw.map((v, i) => lerp(v, b.cw![i], t)) as [number, number, number, number] } : {}),
     };
   }
   if (a.k === 'ride' && b.k === 'ride') {

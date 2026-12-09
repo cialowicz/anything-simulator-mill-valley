@@ -263,6 +263,29 @@ describe('a rag doll between players', () => {
   });
 });
 
+describe('a canopy between players (specs/54-steerable-canopy.md#how-it-looks)', () => {
+  const under = (cw: unknown) => ({ ...foot(0, 0, 0, { fall: 2, open: 1 }), cw });
+
+  it('carries its bank, swing and toggles, and blends them', () => {
+    const a = parsePose(under([0.5, 0.1, 0.25, 1])) as FootPose;
+    expect(a.cw).toEqual([0.5, 0.1, 0.25, 1]);
+    const b = parsePose(under([0.7, -0.1, 0.75, 0])) as FootPose;
+    const mid = blendPose(a, b, 0.5) as FootPose;
+    expect(mid.cw![0]).toBeCloseTo(0.6, 6);
+    expect(mid.cw![2]).toBeCloseTo(0.5, 6);
+  });
+
+  it('leaves out a canopy that does not look like one, but keeps the pose', () => {
+    for (const cw of [[0.5, 0.1, 0.25], [9, 0, 0, 0], [0, 0, 2, 0], 'wing']) {
+      const p = parsePose(under(cw)) as FootPose;
+      expect(p).not.toBeNull();
+      expect(p.cw).toBeUndefined();
+    }
+    // Only under an open canopy.
+    expect((parsePose({ ...foot(0, 0, 0, { fall: 1 }), cw: [0, 0, 0, 0] }) as FootPose).cw).toBeUndefined();
+  });
+});
+
 describe('checking a look', () => {
   it('keeps a small flat object of strings, numbers and booleans', () => {
     const look = { skin: 0xc68642, hairStyle: 'short', height: 1.6, beard: 'none' };
