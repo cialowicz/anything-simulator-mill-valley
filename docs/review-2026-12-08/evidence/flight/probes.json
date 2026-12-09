@@ -1,0 +1,810 @@
+{
+  "floatplaneWreckBug": {
+    "cub": {
+      "directCrashNaN": true,
+      "posAfter1Step": [
+        null,
+        null,
+        null
+      ],
+      "naturalWaterCrash": {
+        "crashStep": null,
+        "crashReason": "",
+        "nanStep": null,
+        "stepsAfterCrashToNaN": null
+      },
+      "sidewaysCrashUnclamped": {
+        "maxSpeedAfterCrashMs": 8.4,
+        "anyNaN": false
+      }
+    },
+    "beaver": {
+      "directCrashNaN": true,
+      "posAfter1Step": [
+        null,
+        null,
+        null
+      ],
+      "naturalWaterCrash": {
+        "crashStep": 48,
+        "crashReason": "Hit the water too fast",
+        "nanStep": null,
+        "stepsAfterCrashToNaN": null
+      },
+      "sidewaysCrashUnclamped": {
+        "maxSpeedAfterCrashMs": 7.8,
+        "anyNaN": false
+      }
+    }
+  },
+  "stallChatter": {
+    "plane": {
+      "stallAngleDeg": 13.77,
+      "toggles": 33,
+      "toggleHz": 3.2,
+      "alphaBandDeg": [
+        13.77,
+        14.13
+      ],
+      "peakPitchRateDuringChatterDegS": 8.6,
+      "sample10": [
+        {
+          "t": 1.883,
+          "a": 13.77,
+          "st": 0,
+          "q": 8.1
+        },
+        {
+          "t": 1.9,
+          "a": 13.77,
+          "st": 0,
+          "q": 8.5
+        },
+        {
+          "t": 1.917,
+          "a": 13.78,
+          "st": 1,
+          "q": 8.4
+        },
+        {
+          "t": 1.933,
+          "a": 13.78,
+          "st": 1,
+          "q": 8
+        },
+        {
+          "t": 1.95,
+          "a": 13.78,
+          "st": 1,
+          "q": 7.7
+        },
+        {
+          "t": 1.967,
+          "a": 13.78,
+          "st": 1,
+          "q": 7.3
+        },
+        {
+          "t": 1.983,
+          "a": 13.77,
+          "st": 0,
+          "q": 7.7
+        },
+        {
+          "t": 2,
+          "a": 13.77,
+          "st": 0,
+          "q": 8
+        },
+        {
+          "t": 2.017,
+          "a": 13.78,
+          "st": 1,
+          "q": 7.6
+        },
+        {
+          "t": 2.033,
+          "a": 13.78,
+          "st": 1,
+          "q": 7.3
+        },
+        {
+          "t": 2.05,
+          "a": 13.78,
+          "st": 1,
+          "q": 6.9
+        },
+        {
+          "t": 2.067,
+          "a": 13.77,
+          "st": 0,
+          "q": 7
+        }
+      ]
+    },
+    "beaver": {
+      "stallAngleDeg": 17.76,
+      "toggles": 39,
+      "toggleHz": 3.8,
+      "alphaBandDeg": [
+        17.75,
+        17.79
+      ],
+      "peakPitchRateDuringChatterDegS": 7.9,
+      "sample10": [
+        {
+          "t": 1.867,
+          "a": 17.77,
+          "st": 1,
+          "q": 7
+        },
+        {
+          "t": 1.883,
+          "a": 17.76,
+          "st": 0,
+          "q": 7.1
+        },
+        {
+          "t": 1.9,
+          "a": 17.75,
+          "st": 0,
+          "q": 7.5
+        },
+        {
+          "t": 1.917,
+          "a": 17.76,
+          "st": 0,
+          "q": 7.8
+        },
+        {
+          "t": 1.933,
+          "a": 17.76,
+          "st": 1,
+          "q": 7.7
+        },
+        {
+          "t": 1.95,
+          "a": 17.77,
+          "st": 1,
+          "q": 7.3
+        },
+        {
+          "t": 1.967,
+          "a": 17.77,
+          "st": 1,
+          "q": 7
+        },
+        {
+          "t": 1.983,
+          "a": 17.77,
+          "st": 1,
+          "q": 6.7
+        },
+        {
+          "t": 2,
+          "a": 17.76,
+          "st": 0,
+          "q": 6.7
+        },
+        {
+          "t": 2.017,
+          "a": 17.76,
+          "st": 0,
+          "q": 7.1
+        },
+        {
+          "t": 2.033,
+          "a": 17.76,
+          "st": 0,
+          "q": 7.4
+        },
+        {
+          "t": 2.05,
+          "a": 17.77,
+          "st": 1,
+          "q": 7
+        }
+      ]
+    },
+    "jet": {
+      "stallAngleDeg": 14.9,
+      "toggles": 123,
+      "toggleHz": 11.8,
+      "alphaBandDeg": [
+        14.89,
+        14.91
+      ],
+      "peakPitchRateDuringChatterDegS": 7.3,
+      "sample10": [
+        {
+          "t": 1.783,
+          "a": 14.9,
+          "st": 1,
+          "q": 7.3
+        },
+        {
+          "t": 1.8,
+          "a": 14.9,
+          "st": 1,
+          "q": 6.9
+        },
+        {
+          "t": 1.817,
+          "a": 14.9,
+          "st": 1,
+          "q": 6.5
+        },
+        {
+          "t": 1.833,
+          "a": 14.9,
+          "st": 0,
+          "q": 6.6
+        },
+        {
+          "t": 1.85,
+          "a": 14.89,
+          "st": 0,
+          "q": 7
+        },
+        {
+          "t": 1.867,
+          "a": 14.9,
+          "st": 1,
+          "q": 7
+        },
+        {
+          "t": 1.883,
+          "a": 14.9,
+          "st": 1,
+          "q": 6.6
+        },
+        {
+          "t": 1.9,
+          "a": 14.9,
+          "st": 1,
+          "q": 6.2
+        },
+        {
+          "t": 1.917,
+          "a": 14.89,
+          "st": 0,
+          "q": 6.7
+        },
+        {
+          "t": 1.933,
+          "a": 14.89,
+          "st": 0,
+          "q": 7.1
+        },
+        {
+          "t": 1.95,
+          "a": 14.9,
+          "st": 1,
+          "q": 7
+        },
+        {
+          "t": 1.967,
+          "a": 14.9,
+          "st": 1,
+          "q": 6.6
+        }
+      ]
+    },
+    "f16": {
+      "stallAngleDeg": 21.65,
+      "toggles": 127,
+      "toggleHz": 12.2,
+      "alphaBandDeg": [
+        21.63,
+        21.67
+      ],
+      "peakPitchRateDuringChatterDegS": 6.4,
+      "sample10": [
+        {
+          "t": 1.8,
+          "a": 21.64,
+          "st": 0,
+          "q": 6.4
+        },
+        {
+          "t": 1.817,
+          "a": 21.66,
+          "st": 1,
+          "q": 5.9
+        },
+        {
+          "t": 1.833,
+          "a": 21.67,
+          "st": 1,
+          "q": 5.5
+        },
+        {
+          "t": 1.85,
+          "a": 21.67,
+          "st": 1,
+          "q": 5.1
+        },
+        {
+          "t": 1.867,
+          "a": 21.66,
+          "st": 1,
+          "q": 4.8
+        },
+        {
+          "t": 1.883,
+          "a": 21.65,
+          "st": 1,
+          "q": 4.5
+        },
+        {
+          "t": 1.9,
+          "a": 21.64,
+          "st": 0,
+          "q": 4.6
+        },
+        {
+          "t": 1.917,
+          "a": 21.63,
+          "st": 0,
+          "q": 5.1
+        },
+        {
+          "t": 1.933,
+          "a": 21.63,
+          "st": 0,
+          "q": 5.5
+        },
+        {
+          "t": 1.95,
+          "a": 21.63,
+          "st": 0,
+          "q": 5.9
+        },
+        {
+          "t": 1.967,
+          "a": 21.65,
+          "st": 1,
+          "q": 5.9
+        },
+        {
+          "t": 1.983,
+          "a": 21.66,
+          "st": 1,
+          "q": 5.5
+        }
+      ]
+    },
+    "spooky": {
+      "stallAngleDeg": 15.98,
+      "toggles": 135,
+      "toggleHz": 12.9,
+      "alphaBandDeg": [
+        15.96,
+        15.99
+      ],
+      "peakPitchRateDuringChatterDegS": 6.9,
+      "sample10": [
+        {
+          "t": 1.8,
+          "a": 15.99,
+          "st": 1,
+          "q": 5.5
+        },
+        {
+          "t": 1.817,
+          "a": 15.97,
+          "st": 0,
+          "q": 5.6
+        },
+        {
+          "t": 1.833,
+          "a": 15.96,
+          "st": 0,
+          "q": 6.1
+        },
+        {
+          "t": 1.85,
+          "a": 15.96,
+          "st": 0,
+          "q": 6.5
+        },
+        {
+          "t": 1.867,
+          "a": 15.97,
+          "st": 0,
+          "q": 6.9
+        },
+        {
+          "t": 1.883,
+          "a": 15.98,
+          "st": 1,
+          "q": 6.4
+        },
+        {
+          "t": 1.9,
+          "a": 15.98,
+          "st": 1,
+          "q": 6
+        },
+        {
+          "t": 1.917,
+          "a": 15.98,
+          "st": 1,
+          "q": 5.7
+        },
+        {
+          "t": 1.933,
+          "a": 15.97,
+          "st": 0,
+          "q": 5.8
+        },
+        {
+          "t": 1.95,
+          "a": 15.97,
+          "st": 0,
+          "q": 6.2
+        },
+        {
+          "t": 1.967,
+          "a": 15.97,
+          "st": 0,
+          "q": 6.6
+        },
+        {
+          "t": 1.983,
+          "a": 15.98,
+          "st": 1,
+          "q": 6.2
+        }
+      ]
+    }
+  },
+  "loadAndTrim": {
+    "plane": {
+      "vTest": 58.2,
+      "loadLimit": 3.8,
+      "peakPosG": 3.12,
+      "peakNegG": -1.64,
+      "neutralYokeMaxG": 2.11,
+      "neutralYokePeakPitchDeg": 32.4,
+      "trimNeededAtVmax": -0.339,
+      "trimClicksNeeded": 17,
+      "exceedsMaxTrim0_6": false,
+      "vyAtMaxDownTrimMs": -42.82
+    },
+    "jet": {
+      "vTest": 257.7,
+      "loadLimit": 6,
+      "peakPosG": 7.27,
+      "peakNegG": -7.8,
+      "neutralYokeMaxG": 7.27,
+      "neutralYokePeakPitchDeg": 25.8,
+      "trimNeededAtVmax": -0.552,
+      "trimClicksNeeded": 28,
+      "exceedsMaxTrim0_6": false,
+      "vyAtMaxDownTrimMs": -23.93
+    },
+    "f16": {
+      "vTest": 414.8,
+      "loadLimit": 9,
+      "peakPosG": 7.8,
+      "peakNegG": -9.87,
+      "neutralYokeMaxG": 7.8,
+      "neutralYokePeakPitchDeg": 27.2,
+      "trimNeededAtVmax": -0.614,
+      "trimClicksNeeded": 31,
+      "exceedsMaxTrim0_6": true,
+      "vyAtMaxDownTrimMs": 31.59
+    },
+    "spooky": {
+      "vTest": 127,
+      "loadLimit": 3,
+      "peakPosG": 2.77,
+      "peakNegG": -1.99,
+      "neutralYokeMaxG": 2.77,
+      "neutralYokePeakPitchDeg": 26,
+      "trimNeededAtVmax": -0.417,
+      "trimClicksNeeded": 21,
+      "exceedsMaxTrim0_6": false,
+      "vyAtMaxDownTrimMs": -40.41
+    },
+    "gyro": {
+      "vTest": 40.5,
+      "loadLimit": 3.5,
+      "peakPosG": 2.36,
+      "peakNegG": -2.88,
+      "neutralYokeMaxG": 2.36,
+      "neutralYokePeakPitchDeg": 60.1,
+      "trimNeededAtVmax": -0.395,
+      "trimClicksNeeded": 20,
+      "exceedsMaxTrim0_6": false,
+      "vyAtMaxDownTrimMs": -47.56
+    },
+    "glider": {
+      "vTest": 22,
+      "loadLimit": 4,
+      "peakPosG": 2.34,
+      "peakNegG": -1.7,
+      "neutralYokeMaxG": 1.55,
+      "neutralYokePeakPitchDeg": 30.6,
+      "trimNeededAtVmax": -0.32,
+      "trimClicksNeeded": 17,
+      "exceedsMaxTrim0_6": false,
+      "vyAtMaxDownTrimMs": -34.52
+    }
+  },
+  "spiralCoordinated": {
+    "plane": {
+      "overbankToSpiralRatio": 1.5,
+      "bank0Deg": 25,
+      "bank10Deg": 24.3,
+      "diverges": false
+    },
+    "cub": {
+      "overbankToSpiralRatio": 1.5,
+      "bank0Deg": 25,
+      "bank10Deg": 22.8,
+      "diverges": false
+    },
+    "beaver": {
+      "overbankToSpiralRatio": 1.5,
+      "bank0Deg": 25,
+      "bank10Deg": 26,
+      "diverges": true
+    },
+    "jet": {
+      "overbankToSpiralRatio": 1.33,
+      "bank0Deg": 25,
+      "bank10Deg": 24.5,
+      "diverges": false
+    },
+    "f16": {
+      "overbankToSpiralRatio": 1.33,
+      "bank0Deg": 25,
+      "bank10Deg": 25.7,
+      "diverges": false
+    },
+    "spooky": {
+      "overbankToSpiralRatio": 1.25,
+      "bank0Deg": 25,
+      "bank10Deg": 23.4,
+      "diverges": false
+    },
+    "glider": {
+      "overbankToSpiralRatio": 0.67,
+      "bank0Deg": 25,
+      "bank10Deg": 2.9,
+      "diverges": false
+    },
+    "gyro": {
+      "overbankToSpiralRatio": 0.75,
+      "bank0Deg": 25,
+      "bank10Deg": 13.4,
+      "diverges": false
+    },
+    "sleigh": {
+      "overbankToSpiralRatio": 0.75,
+      "bank0Deg": 25,
+      "bank10Deg": 13.2,
+      "diverges": false
+    }
+  },
+  "thermalBoundaryKick": {
+    "glider": {
+      "ringJumpMs": 0.75,
+      "coreJumpMs": 0.75,
+      "maxPitchRateDegS": 21,
+      "max1FramePitchRateKickDegS": 18.6,
+      "gRange": [
+        0.46,
+        1.31
+      ]
+    },
+    "plane": {
+      "ringJumpMs": 0.75,
+      "coreJumpMs": 0.77,
+      "maxPitchRateDegS": 13.5,
+      "max1FramePitchRateKickDegS": 5.7,
+      "gRange": [
+        0.72,
+        1.29
+      ]
+    },
+    "gyro": {
+      "ringJumpMs": 0.75,
+      "coreJumpMs": 0.78,
+      "maxPitchRateDegS": 17.4,
+      "max1FramePitchRateKickDegS": 10.1,
+      "gRange": [
+        0.5,
+        1.54
+      ]
+    }
+  },
+  "touchAirborneAimFight": {
+    "thumbOffsetPx": {
+      "dx": 8,
+      "dy": -50
+    },
+    "stickX": 0.0588,
+    "stickKeys": [
+      "KeyW"
+    ],
+    "playerRequestedTurnRightDeg": 45,
+    "aimYawAfter3sDeg": 0.4,
+    "planeHeadingAfter3sDeg": 0.9,
+    "aimClobberedImmediately": true
+  },
+  "landingFlareAndBounce": {
+    "plane": {
+      "sink1.5": {
+        "actualSink": 1.88,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.46,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "cub": {
+      "sink1.5": {
+        "actualSink": 1.5,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.5,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "beaver": {
+      "sink1.5": {
+        "actualSink": 1.5,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.5,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "jet": {
+      "sink1.5": {
+        "actualSink": 2.05,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.68,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "f16": {
+      "sink1.5": {
+        "actualSink": 2.29,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.89,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "spooky": {
+      "sink1.5": {
+        "actualSink": 2.04,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.69,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "glider": {
+      "sink1.5": {
+        "actualSink": 1.25,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.48,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "gyro": {
+      "sink1.5": {
+        "actualSink": 1.54,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 3.11,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    },
+    "sleigh": {
+      "sink1.5": {
+        "actualSink": 0.96,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      },
+      "sink3.5": {
+        "actualSink": 2.82,
+        "touchdowns": 1,
+        "maxBounceM": 0,
+        "landed": true,
+        "crashed": false,
+        "reason": ""
+      }
+    }
+  },
+  "heliGroundDiscontinuity": {
+    "touchStep": 157,
+    "preTouchAccelY_ms2": 0.1,
+    "postTouchAccelY_ms2": -6.65,
+    "maxSkidCompressionMm": 0,
+    "skidTravelMm": 50,
+    "thrustDropOnTouchdownFractionW": 0.75
+  }
+}
