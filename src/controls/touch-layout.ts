@@ -376,7 +376,7 @@ const promptWords: [RegExp, string][] = [
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
   [/^⚠ Gear up! · G$/, '⚠ Gear up! · Gear in ⋯'],
-  [/^A\/D turn · W faster · S slower$/, 'Stick: turn, faster, slower'],
+  [/^A\/D turn · W dive · S flare$/, 'Stick: turn, dive, flare'],
   [/^R · Race again$/, 'Retry · Race again'],
   [/ R to race again$/, ' Retry to race again'],
   [/^R · Go again$/, 'Retry · Go again'],

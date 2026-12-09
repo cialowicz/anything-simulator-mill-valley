@@ -12,6 +12,7 @@ import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter, heliRules } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
+import { canopyLanding, canopyRules, canopyStep, newWing, type Wing } from './canopy';
 import { gearNames, skate, ski, skiRules, slip, winterGearRules, type GearKind, type GearRack, type SkiClimb, type Slide } from './winter-gear';
 import { Boat } from '../physics/boat';
 import { gravity } from '../physics/rigid-body';
@@ -228,8 +229,9 @@ export interface Walker {
   /**
    * Skydiving: horizontal velocity, and the parachute (opened, and 0–1 how full it is).
    * `held`: Space is still down from before the jump (a helicopter's Hover), so it doesn't open the canopy until pressed again.
+   * `wing`: the canopy's toggles, bank and swing once it's open (specs/54-steerable-canopy.md).
    */
-  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean } | null;
+  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean; wing?: Wing } | null;
   /** Swinging on a web line (specs/37-superheroes.md). */
   swing?: Swing | null;
   /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
@@ -298,23 +300,12 @@ const lexLess = (a: number[], b: number[]) => {
   return false;
 };
 
+/** Free fall; the canopy itself flies by `canopyRules` (specs/54-steerable-canopy.md). */
 export const chuteRules = {
-  /** Seconds for the canopy to fill. */
-  inflate: 1.5,
-  /** Descent under a full canopy, m/s. */
-  descent: 5,
-  /** Glide: normal, with W, with S, m/s. */
-  glide: 6,
-  fast: 9,
-  slow: 3,
-  /** Turning under the canopy, rad/s. */
-  turn: 0.6,
   /** Free fall's top speed, m/s: 120 mph, belly down. */
   terminal: 53.6448,
-  /** Landing harder than this without a full canopy knocks you out, m/s. */
+  /** Landing harder than this knocks you out, canopy or not, m/s. */
   hard: 12,
-  /** Landing faster than this sideways, short of a full canopy, hurts as jumping out of a car does, m/s. */
-  run: 4,
 };
 
 export interface VehicleEntry {
@@ -1803,11 +1794,17 @@ export class Simulation {
   }
 
   /** Opens the parachute in free fall. */
+  /** How high your feet are over what you'd land on (ground, a roof or water), m: the HUD's height while skydiving. */
+  heightOverLanding() {
+    const w = this.walker;
+    return w.y - Math.max(this.onFoot.ground(w.x, w.z, w.y + 2).y, this.surfaceAt(w.x, w.z) - 0.5);
+  }
+
   private openChute() {
     const f = this.walker.fall;
     if (!f || f.opened) return;
     f.opened = true;
-    this.message('Parachute · A/D turn · W/S speed', 3);
+    this.message('Parachute · A/D turn · W dive · S flare', 3);
   }
 
   /** Takes an NPC car out of traffic and puts the player at the wheel. */
@@ -2554,15 +2551,15 @@ export class Simulation {
     if (!keys.has('Space')) f.held = false;
     else if (!f.opened && !f.held) this.openChute();
     if (f.opened) {
-      f.open = Math.min(1, f.open + dt / chuteRules.inflate);
-      w.yaw -= axis(keys, 'KeyD', 'KeyA') * chuteRules.turn * dt;
-      const glide = keys.has('KeyW') ? chuteRules.fast : keys.has('KeyS') ? chuteRules.slow : chuteRules.glide;
-      const k = Math.min(1, dt * 1.5 * f.open);
-      f.vx += (-Math.sin(w.yaw) * glide - f.vx) * k;
-      f.vz += (-Math.cos(w.yaw) * glide - f.vz) * k;
-      // The canopy takes over from gravity as it fills.
-      w.vy -= gravity * dt * (1 - f.open);
-      w.vy += (-chuteRules.descent - w.vy) * Math.min(1, dt * 5 * f.open);
+      // Flying the canopy (specs/54-steerable-canopy.md): the stick back brakes, forward dives.
+      f.open = Math.min(1, f.open + dt / canopyRules.inflate);
+      const wing = (f.wing ??= newWing());
+      const air = this.air ? this.air.at(w.x, w.y + 6, w.z) : new V3(this.wind.x, 0, this.wind.z);
+      const next = canopyStep(wing, f.open, new V3(f.vx, w.vy, f.vz), w.yaw, { pull: -this.ahead(keys), turn: this.sideways(keys) }, air, dt);
+      f.vx = next.velocity.x;
+      f.vz = next.velocity.z;
+      w.vy = next.velocity.y;
+      w.yaw = next.yaw;
     } else {
       // Free fall: air drag toward terminal speed, and a little steering.
       w.vy -= gravity * dt * (1 - (w.vy / chuteRules.terminal) ** 2 * Math.sign(-w.vy));
@@ -2598,10 +2595,9 @@ export class Simulation {
       return;
     }
     const impact = -w.vy;
-    // The ground is as hard sideways as from above: past a run's speed (or a full canopy's
-    // fastest glide), landing hurts as jumping out of a car at that speed does.
-    const sideways = Math.hypot(f.vx, f.vz);
-    const safe = f.open >= 1 ? chuteRules.fast + 1 : chuteRules.run;
+    // The ground is as hard sideways as from above: past a run's speed, landing hurts as jumping
+    // out of a car at that speed does. A full canopy lands gentler, and a flare softest of all.
+    const touch = canopyLanding({ open: f.opened ? f.open : 0, sink: impact, speed: Math.hypot(f.vx, f.vz) });
     w.fall = null;
     w.airborne = false;
     w.vy = 0;
@@ -2613,10 +2609,10 @@ export class Simulation {
     if (!wet && impact > chuteRules.hard) {
       this.tumble(new V3(f.vx, -impact, f.vz), 'flop');
       this.hurt(healthRules.max * 2);
-    } else if (!wet && sideways > safe) {
+    } else if (!wet && touch.tumble) {
       this.tumble(new V3(f.vx, 1.5, f.vz));
-      this.hurt(0.45 * (sideways - safe) ** 2);
-    }
+      this.hurt(touch.hurt);
+    } else if (!wet && touch.flare) this.message('Nice flare!', 2);
   }
 
   /** Your car as the browser remembers it. */

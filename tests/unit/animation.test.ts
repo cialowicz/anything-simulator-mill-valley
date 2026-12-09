@@ -467,6 +467,20 @@ describe('gestures', () => {
     for (const side of ['left', 'right'] as const) expect(handPoint(rig, cower, side).sub(head).length()).toBeLessThan(0.3);
   });
 
+  it('hangs under a canopy with both hands up on the toggles, and brings a hand down as its toggle is pulled (specs/54-steerable-canopy.md)', () => {
+    const hanging = { airborne: true, vy: -4.5 };
+    const up = run({ ...hanging, canopy: { left: 0, right: 0 } }).at(-1)!;
+    for (const side of ['left', 'right'] as const) expect(handPoint(rig, up, side).y).toBeGreaterThan(heroLook.height);
+    // Not flailing as in a long fall, though sinking fast in a dive.
+    const dive = run({ ...hanging, vy: -9, canopy: { left: 0, right: 0 } }, 1);
+    const ys = dive.slice(30).map((p) => handPoint(rig, p, 'left').y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.01);
+    const right = run({ ...hanging, canopy: { left: 0, right: 1 } }).at(-1)!;
+    const shoulder = jointFrames(rig.bones, right).rightUpperArm.origin;
+    expect(handPoint(rig, right, 'right').y).toBeLessThan(shoulder.y);
+    expect(handPoint(rig, right, 'left').y).toBeGreaterThan(heroLook.height);
+  });
+
   it('points the right arm out straight ahead, and cheers with both fists pumping overhead', () => {
     const point = run({ gesture: 'point' }).at(-1)!;
     const shoulder = jointFrames(rig.bones, point).rightUpperArm.origin;

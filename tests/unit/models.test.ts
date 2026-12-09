@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
+import { canopyModel } from '../../src/world/models/canopy';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
 import { bindPerson, partSurface } from '../../src/gameplay/skinning';
 import { cabinLayout, carShape, shapeStyles, vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
@@ -1583,5 +1584,42 @@ describe('the boats (specs/40-watercraft.md)', () => {
       expect(main.max[1]).toBeGreaterThan(spec.sail.top - 1);
       expect(sails.main.mesh.triangleCount + sails.jib.mesh.triangleCount).toBeLessThan(200);
     }
+  });
+});
+
+describe('the ram-air canopy (specs/54-steerable-canopy.md#how-it-looks)', () => {
+  const model = canopyModel();
+  const xs = (m: MeshData) => m.positions.filter((_, i) => i % 3 === 0);
+  const ys = (m: MeshData) => m.positions.filter((_, i) => i % 3 === 1);
+  const zs = (m: MeshData) => m.positions.filter((_, i) => i % 3 === 2);
+
+  it('is a wing 8.5 m across and 3 m deep, arched over the harness on its lines', () => {
+    expectWellFormed(model.wing);
+    const x = xs(model.wing),
+      z = zs(model.wing),
+      y = ys(model.wing);
+    near(Math.max(...x) - Math.min(...x), 8.5, 0.05);
+    near(Math.max(...x), -Math.min(...x), 0.01);
+    // Its depth with the trailing-edge flaps.
+    const flapZ = model.flaps.flatMap((f) => zs(f.mesh).map((v) => v + f.hinge[2]));
+    near(Math.max(...z, ...flapZ) - Math.min(...z), 3, 0.05);
+    // The top of the arch about 5.6 m over the harness, its ends lower; the lines reach down to it.
+    expect(Math.max(...y)).toBeGreaterThan(5.4);
+    expect(Math.max(...y)).toBeLessThan(6.2);
+    expect(Math.min(...y)).toBeLessThan(0.2);
+  });
+
+  it('has nine cells, each with a trailing-edge flap that dips on its own side', () => {
+    expect(model.flaps).toHaveLength(9);
+    for (const f of model.flaps) {
+      expectWellFormed(f.mesh);
+      if (f.hinge[0] < -0.5) expect(f.side).toBe('left');
+      else if (f.hinge[0] > 0.5) expect(f.side).toBe('right');
+      else expect(f.side).toBe('both');
+    }
+    // The outer flaps pull down furthest.
+    const weights = model.flaps.map((f) => f.weight);
+    expect(weights[0]).toBeGreaterThan(weights[4]);
+    expect(weights[8]).toBeGreaterThan(weights[4]);
   });
 });

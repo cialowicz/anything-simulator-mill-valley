@@ -212,9 +212,11 @@ export class CameraRig {
         return;
       }
       this.smoothed = null;
-      const focus = new Vec3(w.x, w.y + 1.45 + mounted, w.z);
+      // Under a canopy the view backs off and up as it fills, to take in the wing over you (specs/54-steerable-canopy.md#how-it-looks).
+      const wing = w.fall?.opened ? w.fall.open : 0;
+      const focus = new Vec3(w.x, w.y + 1.45 + mounted + 2 * wing, w.z);
       const e = 0.25 - pitch * 0.65,
-        range = mounted ? 6.2 : 4.4;
+        range = mounted ? 6.2 : 4.4 + 8 * wing;
       const desired = new Vec3(
         w.x + Math.sin(w.yaw) * range * Math.cos(e),
         focus.y + range * Math.sin(e),
