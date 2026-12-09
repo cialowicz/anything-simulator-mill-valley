@@ -32,8 +32,9 @@ export const heroHQRules = {
   runway: { width: 24, start: -70, level: 70, ramp: 70, slope: 8 },
   /** The F-16 apron and the helipad, in the runway's frame: across (x) and along (z) extents. */
   apron: { x: [-62, -12] as const, z: [-75, -10] as const },
-  /** The helipad's pads (across, along): far enough out that a rotor lifting off clears the crown's rim overhead. */
-  helipad: { x: [24, 72] as const, z: [-30, 30] as const, pads: [[58, -15], [58, 15]] as const },
+  /** The helipad's deck runs in from its pads to the runway's edge (a parapet between), round the
+   *  north-east pillar and under its stair. Its pads (across, along): far enough out that a rotor lifting off clears the crown's rim overhead. */
+  helipad: { x: [12, 72] as const, z: [-30, 30] as const, pads: [[58, -15], [58, 15]] as const },
   /** Where the elevator's tube runs up, in the runway's frame. */
   elevator: { x: -26.5, z: 0, radius: 2.5 },
   /**
@@ -54,7 +55,50 @@ export const heroHQRules = {
    */
   sideStair: { x: [18, 22.4] as const, z: [-21, -11] as const, landing: 2, wall: 0.2 },
   /** The elevator's top speed (m/s) and its starts and stops (m/s²). */
-  lift: { speed: 60, accel: 15 },
+  /**
+   * The elevator's ride: top speed (m/s) and acceleration (m/s²); within `aboard` m of a stop's
+   * stand spot you're on its lit square and ride along with anyone's ride leaving it up to `join` s
+   * ago; riders keep their places up to `room` m off the cabin's middle.
+   */
+  lift: { speed: 60, accel: 15, aboard: 1.2, join: 1.5, room: 1 },
+  /**
+   * The launch platform two-thirds up (runway frame): the walkway from the elevator's middle stop
+   * along the shaft's south-west face, the armored pad off the shaft's south side with a low rim
+   * all round, the launch spot 3 m from its tip and the button's pillar beside it.
+   */
+  launchPad: {
+    walkway: { x: [-29, -24] as const, z: [2.5, 11.5] as const },
+    pad: { x: [-33, -23] as const, z: [10.3, 26.3] as const },
+    rim: 0.6,
+    spot: [-28, 23.3] as const,
+    button: [-25.3, 23.3] as const,
+    /** How near the spot's middle (m) you must stand to launch. */
+    reach: 1.2,
+  },
+  /**
+   * The launch (specs/53-hero-headquarters.md#the-launch): its bearing (5° right of the runway's,
+   * away from it), speed (m/s) and angle up (°); the streamlined arc's drag (per m: a ×|v|v), and
+   * how far above the ground below the parachute opens by itself, coming down.
+   */
+  launchArc: {
+    /** The launch's heading (°), its speed off the spot (m/s) and climb (°), and its streamlined drag per m of speed. */
+    bearing: 152,
+    speed: 115,
+    pitch: 30,
+    drag: 0.0004,
+    /**
+     * The parachute opens by itself once the arc turns down and you fall this fast (m/s), or
+     * sooner, coming down within `chute` m of the ground; the canopy flies the rest of the way.
+     */
+    openSink: 25,
+    chute: 150,
+    /**
+     * The landing meadow a mile out (site frame, x and z) and its gentle radius, m: the canopy flies
+     * itself there hands-off, circles down over it and lands into the wind.
+     */
+    meadow: [1006, 1335] as [number, number],
+    meadowRadius: 30,
+  },
   /**
    * The lobby podium, in the site frame (x east, z south), its edges on the terrain's 5 m grid:
    * the lobby inside at the plaza's height, its ceiling `height` up and the roof slab's top at
@@ -63,6 +107,11 @@ export const heroHQRules = {
   podium: { x: [-55, 20] as const, z: [-27, 18] as const, height: 10, roof: 11.4, wall: 1, door: { z: [-22, -18] as const, height: 4 } },
   /** The paved forecourt at the paved road's end, level with it: 4.4 m under the plaza. */
   forecourt: { x: [-80, -55] as const, z: [-27, 18] as const, y: -4.4 },
+  /**
+   * The paved apron joining Meadow Club Road's end to the forecourt: from the road's middle `from`
+   * (its full width), widening to the forecourt's west edge between z `flare`.
+   */
+  roadApron: { from: [-93, -10.2] as [number, number], width: 6.5, flare: [-18, -4] as [number, number] },
   /** The entry terrace before the lobby's doors, at the plaza's height, and the steps up to it from the forecourt (rising east). */
   terrace: { x: [-66, -55] as const, z: [-27, -13] as const },
   steps: { x: [-74, -66] as const, z: [-25, -15] as const },
@@ -153,6 +202,17 @@ export function runwayDeck(along: number): number | null {
 
 /** Ground height above the plaza at a point in the site frame. */
 export type Ground = (x: number, z: number) => number;
+
+/**
+ * A leg's footing plinth on the ground (site frame): a 14 m square round the foot, its top where
+ * the leg lands and its bottom below the lowest ground under it, so no corner floats on a slope.
+ */
+export function heroHQFooting(foot: Vec3, groundAt: Ground) {
+  const half = 7;
+  let low = foot[1];
+  for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) low = Math.min(low, groundAt(foot[0] + i * half, foot[2] + j * half));
+  return { x: foot[0], z: foot[2], half, bottom: low - 0.5, top: foot[1] + r.legs.plinth };
+}
 /** Where the site layout puts each leg's footing: its bearing and distance from the axis. */
 export type Placements = readonly { bearing: number; out: number }[];
 
@@ -233,13 +293,31 @@ export function heroHQLegs(groundAt: Ground, placements: Placements | null = r.l
  * The elevator's doors at the lobby, on its tube's uphill side (toward the runway's start), facing
  * back toward the front doors; and where you stand to call it, `stand` m out in front (site frame).
  */
-export function heroHQLiftDoor(stand = 1.5) {
+export function heroHQLiftDoor(stand = 1.5, faces: 1 | -1 = -1) {
   const { x, z, radius } = r.elevator;
-  const [dx, , dz] = toSite([x, 0, z - radius - 0.1]);
-  const [sx, , sz] = toSite([x, 0, z - radius - stand]);
-  // The doors face along the runway frame's −z.
-  const [fx, , fz] = toSite([0, 0, -1]);
+  const [dx, , dz] = toSite([x, 0, z + faces * (radius + 0.1)]);
+  const [sx, , sz] = toSite([x, 0, z + faces * (radius + stand)]);
+  // The doors face along the runway frame's −z (+z at the launch platform).
+  const [fx, , fz] = toSite([0, 0, faces]);
   return { x: dx, z: dz, stand: { x: sx, z: sz }, facing: { x: fx, z: fz } };
+}
+
+/**
+ * Whether road `e` is the one dead-ending at the forecourt (an end of it at the road's apron),
+ * which town traffic keeps off: driving up only to turn round at the doors (`site` the HQ's place).
+ */
+export function heroHQDriveway(e: { points: readonly { x: number; z: number }[] }, site: { x: number; z: number }) {
+  const [ax, az] = r.roadApron.from;
+  const near = (p: { x: number; z: number }) => Math.hypot(p.x - site.x - ax, p.z - site.z - az) < 20;
+  return near(e.points[0]) || near(e.points[e.points.length - 1]);
+}
+
+/** The launch spot's middle and the way the launch flies, on the site (x east, z south). */
+export function heroHQLaunchSpot() {
+  const [x, , z] = toSite([r.launchPad.spot[0], 0, r.launchPad.spot[1]]);
+  const b = rad(r.launchArc.bearing);
+  // A bearing from north, clockwise: east is +x, north −z.
+  return { x, y: r.launch, z, heading: { x: Math.sin(b), z: -Math.cos(b) } };
 }
 
 // ---- The plan: what you stand on, what stops you and what's overhead, in the site frame. ----
@@ -357,15 +435,16 @@ export const heroHQFloors: readonly HQFloor[] = [
   { name: 'entry steps', x: r.steps.x, z: r.steps.z, y: F, rise: { axis: 'x', to: 0 } },
   // The roof, overhanging the walls the hill buries.
   { name: 'podium roof', x: [P.x[0], P.x[1] + roofOver], z: [P.z[0] - roofOver, P.z[1] + roofOver], y: P.roof, under: P.height },
-  // The aircraft level: the runway level through the arch and down its ramp, the F-16 apron, the
-  // helipad and the walkway from the north-east stair onto it.
+  // The aircraft level: the runway level through the arch and down its ramp, the F-16 apron and the helipad.
   { name: 'runway', x: [-r.runway.width / 2, r.runway.width / 2], z: [r.runway.start, r.runway.level], y: D, runway: true, under: deckUnder, thick: deckSlab },
   { name: 'runway ramp', x: [-r.runway.width / 2, r.runway.width / 2], z: [r.runway.level, r.runway.level + r.runway.ramp], y: D, rise: { axis: 'z', to: rampEnd }, runway: true, thick: deckSlab },
   { name: 'apron', x: r.apron.x, z: r.apron.z, y: D, runway: true, under: deckUnder, thick: deckSlab },
   { name: 'helipad', x: r.helipad.x, z: r.helipad.z, y: D, runway: true, under: deckUnder, thick: deckSlab },
-  { name: 'helipad walkway', x: [SS.x[1], r.helipad.x[0]], z: nearLanding, y: D, runway: true, under: deckUnder, thick: deckSlab },
   ...sideStairFloors(1),
   ...sideStairFloors(-1),
+  // The launch platform: the walkway from the elevator and the armored pad.
+  { name: 'launch walkway', x: r.launchPad.walkway.x, z: r.launchPad.walkway.z, y: r.launch, runway: true, under: r.launch - 1.2, thick: 1.2 },
+  { name: 'launch platform', x: r.launchPad.pad.x, z: r.launchPad.pad.z, y: r.launch, runway: true, under: r.launch - 1.6, thick: 1.6 },
   // The crown's floor: the lounge, the vestibule in the elevator's core and the terrace round it.
   { name: 'lounge', x: [-r.crown.radius, r.crown.radius], z: [-r.crown.radius, r.crown.radius], disc: r.crown.radius, holes: towerHoles, y: O, runway: true, under: crownUnder },
 ];
@@ -375,10 +454,15 @@ export const heroHQCeilings: readonly HQCeiling[] = [
   { name: 'crown roof', x: [-r.crown.radius - 3, r.crown.radius + 3], z: [-r.crown.radius - 3, r.crown.radius + 3], disc: r.crown.radius + 3, under: O + r.crown.ceiling, top: r.roof },
 ];
 
-/** The elevator's stops: where its doors open, from the bottom up. */
-export const heroHQStops: readonly { name: string; y: number }[] = [
-  { name: 'Grand Lobby', y: 0 },
-  { name: 'Observation Deck', y: O },
+/**
+ * The elevator's stops, from the bottom up: where its doors open, and which way they face along
+ * the runway's line (−1 back toward the lobby's front doors, the deck's vestibule; +1 out onto the
+ * launch platform's walkway).
+ */
+export const heroHQStops: readonly { name: string; y: number; faces: 1 | -1 }[] = [
+  { name: 'Grand Lobby', y: 0, faces: -1 },
+  { name: 'Launch Platform', y: r.launch, faces: 1 },
+  { name: 'Observation Deck', y: O, faces: -1 },
 ];
 
 /**
@@ -539,9 +623,18 @@ function upTop(): HQSolid[] {
   out.push(box('helipad parapet', [helipad.x[1], helipad.x[1] + t], helipad.z, [D, D + para]));
   out.push(box('helipad parapet', helipad.x, [helipad.z[0] - t, helipad.z[0]], [D, D + para]));
   out.push(box('helipad parapet', helipad.x, [helipad.z[1], helipad.z[1] + t], [D, D + para]));
-  out.push(box('helipad parapet', [helipad.x[0] - t, helipad.x[0]], [helipad.z[0], nearLanding[0]], [D, D + para]));
-  out.push(box('helipad parapet', [helipad.x[0] - t, helipad.x[0]], [along, helipad.z[1]], [D, D + para]));
-  out.push(box('walkway railing', [SS.x[1], helipad.x[0]], [nearLanding[0] - t, nearLanding[0]], [D, D + para]));
+  out.push(box('helipad parapet', [helipad.x[0], helipad.x[0] + t], helipad.z, [D, D + para]));
+  // The launch platform's walkway railing, the pad's low rim all round but where the walkway
+  // joins it, and the button's pillar.
+  const LP = r.launchPad,
+    L = r.launch;
+  out.push(box('walkway railing', [LP.walkway.x[0] - t, LP.walkway.x[0]], [LP.walkway.z[0], LP.pad.z[0]], [L, L + 1.1]));
+  out.push(box('launch rim', [LP.pad.x[0], LP.pad.x[0] + t], LP.pad.z, [L, L + LP.rim]));
+  out.push(box('launch rim', [LP.pad.x[1] - t, LP.pad.x[1]], LP.pad.z, [L, L + LP.rim]));
+  out.push(box('launch rim', LP.pad.x, [LP.pad.z[1] - t, LP.pad.z[1]], [L, L + LP.rim]));
+  out.push(box('launch rim', [LP.pad.x[0], LP.walkway.x[0]], [LP.pad.z[0], LP.pad.z[0] + t], [L, L + LP.rim]));
+  out.push(box('launch rim', [LP.walkway.x[1], LP.pad.x[1]], [LP.pad.z[0], LP.pad.z[0] + t], [L, L + LP.rim]));
+  out.push({ ...post('launch button', 0, 0, 0.3, [L, L + 1.2]), x: [LP.button[0], LP.button[0]], z: [LP.button[1], LP.button[1]], runway: true });
   // The elevator's core round the vestibule, with its doorway into the lounge.
   const kt: readonly [number, number] = [O, O + K.height];
   out.push(box('core', [K.x[0], K.x[0] + t], K.z, kt));

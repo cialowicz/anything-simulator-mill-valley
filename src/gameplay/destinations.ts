@@ -200,7 +200,7 @@ export function addDestinations(
       return p.x > r.forecourt.x[0] + margin && p.x < r.terrace.x[0] - margin && p.z > r.terrace.z[1] + margin && p.z < r.garage.door.z[0] - margin;
     };
     const foot = { x: hq.x + r.steps.x[0], z: hq.z + (r.steps.z[0] + r.steps.z[1]) / 2 };
-    add('Hero Headquarters', 'hero-hq', { x: hq.x + r.steps.x[0] - 3, z: hq.z + r.terrace.z[1] + 4 }, 8, foot, { clear: onForecourt });
+    add('Vindicators Viewtower', 'hero-hq', { x: hq.x + r.steps.x[0] - 3, z: hq.z + r.terrace.z[1] + 4 }, 8, foot, { clear: onForecourt });
   }
   // Duxbury Point Light: on its pad, facing the tower, clear of it and the keeper's cottage
   // (specs/03-mill-valley-map.md#duxbury-point-light), which the layout doesn't see as solid.

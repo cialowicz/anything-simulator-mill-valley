@@ -67,7 +67,10 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
 };
 
 /** Places to do things at that have no giver and nothing saved. */
-const placeRows = [{ id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' }];
+const placeRows = [
+  { id: 'horses', name: 'Ride and tame horses', place: 'Horse Hill Stables' },
+  { id: 'hero-hq', name: 'Launch off Vindicators Viewtower', place: 'Vindicators Viewtower' },
+];
 
 export interface ActivityRow {
   id: string;

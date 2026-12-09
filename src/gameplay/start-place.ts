@@ -6,7 +6,7 @@ import { saveKeys } from './saves';
 const key = saveKeys.start.key;
 
 /** Places since renamed, by their old names: a saved choice or `?at=` with the old name finds the new. */
-const renamed: Record<string, string> = { 'meadow club': 'hero headquarters' };
+const renamed: Record<string, string> = { 'meadow club': 'vindicators viewtower', 'hero headquarters': 'vindicators viewtower' };
 
 /** A place's name as `?at=` may give it: any case, hyphens or spaces between words. */
 const plain = (name: string) => {

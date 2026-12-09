@@ -203,7 +203,9 @@ export class CameraRig {
         cam.lookAt(this.smoothed.clone().add(dir));
         return;
       }
-      if (sim.firstPerson) {
+      // Riding the elevator (specs/53-hero-headquarters.md#elevator), from your eyes: the cabin's glass
+      // and the valley falling away, rather than a camera squeezed into the tube.
+      if (sim.firstPerson || sim.lift) {
         // Riding with the pistol out, the eyes follow the aim rather than the horse.
         const yaw = rider ? rider.yaw + sim.lookYaw : w.yaw;
         cam.setPosition(eye);

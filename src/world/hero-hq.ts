@@ -4,7 +4,7 @@
 // apron, helipad, launch platform) are laid out in the runway's frame and turned onto the site:
 // there +z runs along the runway toward Mt. Tam (its bearing) and +x across it to the north-east.
 import { MeshData, orientToward, turn, type Vec3 } from './lowpoly';
-import { heroHQBays, heroHQCrownDoors, heroHQLegs, heroHQLiftDoor, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toRunway, toSite, type Ground, type Placements } from './hero-hq-site';
+import { heroHQBays, heroHQCrownDoors, heroHQFooting, heroHQLegs, heroHQStops, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toRunway, toSite, type Ground, type Placements } from './hero-hq-site';
 
 export { heroHQAircraft, heroHQLegs, heroHQRules, runwayDeck, toSite, type HQLeg, type Placements } from './hero-hq-site';
 
@@ -31,6 +31,8 @@ const stone = 0xe6dccb,
   silver = 0xd3d6da,
   concrete = 0x9d9990,
   asphalt = 0x5a5d62,
+  /** The map's paved roads (road-mesh's asphalt). */
+  roadAsphalt = 0x5a5e61,
   white = 0xf1f1ec,
   yellow = 0xe2b02a,
   armor = 0x474d56,
@@ -132,8 +134,9 @@ function upperWorks(m: MeshData) {
 
   // Stone edges down the shaft's narrow ends, and on its broad faces a zigzag of angled braces.
   for (const sx of [-1, 1]) {
+    // Topped just under the shaft's top, not in its plane.
     const y0 = 0,
-      y1 = r.split;
+      y1 = r.split - 0.1;
     const half = (y: number) => shaftAlong(y) - r.shaft.chamfer * 0.5;
     block(
       m,
@@ -182,8 +185,11 @@ function upperWorks(m: MeshData) {
       [sx * x1, y, -depth],
       [sx * x0, y, -depth],
     ];
-    block(m, box(halfWidth, across, r.deck), box(0.01, across, r.split), stone);
-    block(m, box(halfWidth, across, crownUnder + 2), box(halfWidth, across, r.deck), stone);
+    // Their lower parts stop just inside the deck's slab, and the upper start just below it, so
+    // no stone face lies in the deck's surface.
+    block(m, box(halfWidth, across, r.deck - 0.1), box(0.01, across, r.split), stone);
+    // Up into the crown's slab, short of the lounge's floor: a top level with it showed through in stripes.
+    block(m, box(halfWidth, across, crownUnder + 1.9), box(halfWidth, across, r.deck - 0.2), stone);
     // A blue glass panel set in each pillar's outer face.
     const gx = sx * (across + 0.15);
     const panel: Vec3[] = [
@@ -276,6 +282,8 @@ function upperWorks(m: MeshData) {
   parapet([helipad.x[1], top, helipad.z[0]], [helipad.x[1], top, helipad.z[1]]);
   parapet([helipad.x[0], top, helipad.z[0]], [helipad.x[1], top, helipad.z[0]]);
   parapet([helipad.x[1], top, helipad.z[1]], [helipad.x[0], top, helipad.z[1]]);
+  // Along the runway's edge, between it and the deck.
+  parapet([helipad.x[0] + 0.15, top, helipad.z[1]], [helipad.x[0] + 0.15, top, helipad.z[0]]);
   // Two landing circles with an H in each.
   for (const [xc, zc] of helipad.pads) {
     const y = top + 0.02;
@@ -319,20 +327,41 @@ function upperWorks(m: MeshData) {
   for (const sx of [-1, 1]) {
     const x0 = sx > 0 ? SS.x[0] : -SS.x[1],
       x1 = sx > 0 ? SS.x[1] : -SS.x[0];
-    const glassBox = (y0: number, y1: number) => {
-      const c = (x: number, z: number, y: number): Vec3 => [x, y, z];
-      const faces: Vec3[][] = [
-        [c(x0, SS.z[0], y0), c(x1, SS.z[0], y0), c(x1, SS.z[0], y1), c(x0, SS.z[0], y1)],
-        [c(x0, SS.z[1], y0), c(x1, SS.z[1], y0), c(x1, SS.z[1], y1), c(x0, SS.z[1], y1)],
-        [c(x0, SS.z[0], y0), c(x0, SS.z[1], y0), c(x0, SS.z[1], y1), c(x0, SS.z[0], y1)],
-        [c(x1, SS.z[0], y0), c(x1, SS.z[1], y0), c(x1, SS.z[1], y1), c(x1, SS.z[0], y1)],
-      ];
-      for (const f of faces) {
-        panes.polygon(f, glassPale);
-        panes.polygon(f.slice().reverse(), glassPale);
-      }
+    // Glass on all four sides from the deck to the crown's underside, but for the doorway at the
+    // foot of the outer wall (onto the apron or the helipad's deck): open, in a lit bronze frame.
+    // Silver mullions and a rail at each landing show the glass for the wall it is.
+    const y0 = r.deck,
+      y1 = crownUnder;
+    const outerX = sx > 0 ? x1 : x0;
+    const doorZ = [SS.z[1] - SS.landing, SS.z[1]] as const,
+      doorTop = r.deck + 3;
+    const pane = (a: Vec3, b: Vec3, c: Vec3, d: Vec3) => {
+      panes.polygon([a, b, c, d], glassPale);
+      panes.polygon([d, c, b, a], glassPale);
     };
-    glassBox(r.deck, crownUnder);
+    const c = (x: number, z: number, y: number): Vec3 => [x, y, z];
+    pane(c(x0, SS.z[0], y0), c(x1, SS.z[0], y0), c(x1, SS.z[0], y1), c(x0, SS.z[0], y1));
+    // (Its near side is the pillar's face: glass there flickered against the stone.)
+    const innerX = sx > 0 ? x0 : x1;
+    pane(c(innerX, SS.z[0], y0), c(innerX, SS.z[1], y0), c(innerX, SS.z[1], y1), c(innerX, SS.z[0], y1));
+    pane(c(outerX, SS.z[0], y0), c(outerX, doorZ[0], y0), c(outerX, doorZ[0], y1), c(outerX, SS.z[0], y1));
+    pane(c(outerX, doorZ[0], doorTop), c(outerX, doorZ[1], doorTop), c(outerX, doorZ[1], y1), c(outerX, doorZ[0], y1));
+    const out = sx > 0 ? 0.2 : -0.2;
+    beam(m, [outerX + out, r.deck, doorZ[0]], [outerX + out, doorTop, doorZ[0]], 0.25, bronze);
+    beam(m, [outerX + out, r.deck, doorZ[1]], [outerX + out, doorTop, doorZ[1]], 0.25, bronze);
+    beam(m, [outerX + out, doorTop, doorZ[0]], [outerX + out, doorTop, doorZ[1]], 0.3, bronze);
+    beam(m, [outerX + out * 1.6, doorTop + 0.25, doorZ[0] + 0.2], [outerX + out * 1.6, doorTop + 0.25, doorZ[1] - 0.2], 0.12, warm);
+    // Mullions every 2.5 m along the long sides, and a rail round at each landing's height.
+    for (const wx of [x0, x1])
+      for (let z = SS.z[0] + 2.5; z < SS.z[1] - 0.5; z += 2.5) if (!(wx === outerX && z > doorZ[0] - 0.1)) beam(m, [wx, y0, z], [wx, y1, z], 0.12, silver);
+    for (let k = 1; k < 4; k++) {
+      const ry = r.deck + ((r.observation - r.deck) * k) / 4 + 1;
+      if (ry >= y1) continue;
+      beam(m, [x0, ry, SS.z[0]], [x1, ry, SS.z[0]], 0.1, silver);
+      beam(m, [x0, ry, SS.z[1]], [x1, ry, SS.z[1]], 0.1, silver);
+      beam(m, [x0, ry, SS.z[0]], [x0, ry, SS.z[1]], 0.1, silver);
+      beam(m, [x1, ry, SS.z[0]], [x1, ry, SS.z[1]], 0.1, silver);
+    }
     // Above the lounge's floor, a 3 m glass enclosure round the stairwell with a silver rail,
     // open at the inner lane's pillar end where you step in.
     {
@@ -421,46 +450,61 @@ function upperWorks(m: MeshData) {
   coreWall(K.x, [K.z[1] - kt, K.z[1]]);
   slab(m, K.x, K.z, kTop + 0.5, 0.5, stone);
 
-  // The launch platform two-thirds up: a walkway from the elevator's middle stop to an armored
-  // wedge pointing 5° right of the runway (toward −x), lit along its edges, with the launch
-  // spot's ring, a chevron and the button on its pillar.
-  slab(m, [e.x - 2.5, e.x + 2.5], [e.z + e.radius, shaftAlong(r.launch) + 1], r.launch, 1.2, armor);
-  const veer = rad(-5);
-  const along = (s: number, x: number): Vec3 => [-28 + x * Math.cos(veer) + s * Math.sin(veer), r.launch, shaftAlong(r.launch) - 1 + s * Math.cos(veer) - x * Math.sin(veer)];
-  const len = 17;
-  const plate = [along(0, -5), along(0, 5), along(len, 3.5), along(len, -3.5)];
-  block(
-    m,
-    plate,
-    plate.map((p) => add(p, [0, -1.6, 0])),
-    armor,
-  );
+  // The launch platform two-thirds up: a walkway from the elevator's middle stop along the shaft's
+  // south-west face to an armored pad off its south side, lit along its edges, with a low rim all
+  // round, the launch spot's ring, a chevron pointing the way the launch flies (5° right of the
+  // runway's line, toward −x), and the button on its pillar.
+  const LP = r.launchPad,
+    L = r.launch;
+  slab(m, LP.walkway.x, LP.walkway.z, L, 1.2, armor);
+  beam(panes, [LP.walkway.x[0] - 0.15, L + 0.55, LP.walkway.z[0]], [LP.walkway.x[0] - 0.15, L + 0.55, LP.pad.z[0]], 1.1, glassPale);
+  beam(m, [LP.walkway.x[0] - 0.15, L + 1.15, LP.walkway.z[0]], [LP.walkway.x[0] - 0.15, L + 1.15, LP.pad.z[0]], 0.12, silver);
+  slab(m, LP.pad.x, LP.pad.z, L, 1.6, armor);
   // An armored wedge under it, deep at the shaft and thin at the tip.
   block(
     m,
-    plate.map((p) => add(p, [0, -1.6, 0])),
-    [add(plate[0], [0, -9, 0]), add(plate[1], [0, -9, 0]), add(plate[2], [0, -2.2, 0]), add(plate[3], [0, -2.2, 0])],
+    [
+      [LP.pad.x[0], L - 1.6, LP.pad.z[0]],
+      [LP.pad.x[1], L - 1.6, LP.pad.z[0]],
+      [LP.pad.x[1], L - 1.6, LP.pad.z[1]],
+      [LP.pad.x[0], L - 1.6, LP.pad.z[1]],
+    ],
+    [
+      [LP.pad.x[0], L - 9, LP.pad.z[0]],
+      [LP.pad.x[1], L - 9, LP.pad.z[0]],
+      [LP.pad.x[1], L - 2.2, LP.pad.z[1]],
+      [LP.pad.x[0], L - 2.2, LP.pad.z[1]],
+    ],
     0x3a3f47,
   );
-  for (const sx of [-1, 1]) {
-    const a = along(0.5, sx * 4.9),
-      b = along(len - 0.3, sx * 3.45);
-    beam(m, add(a, [0, 0.35, 0]), add(b, [0, 0.35, 0]), 0.5, armor);
-    beam(m, add(a, [0, 0.7, 0]), add(b, [0, 0.7, 0]), 0.18, edgeLight);
-    beam(m, add(a, [0, -1.55, 0]), add(b, [0, -1.55, 0]), 0.16, edgeLight);
-  }
-  const spot = len - 3;
+  // The rim, with light strips along its top and the pad's lower edge.
+  const rimRun = (a: Vec3, b: Vec3) => {
+    beam(m, add(a, [0, LP.rim / 2, 0]), add(b, [0, LP.rim / 2, 0]), 0.35, armor);
+    beam(m, add(a, [0, LP.rim + 0.05, 0]), add(b, [0, LP.rim + 0.05, 0]), 0.14, edgeLight);
+    beam(m, add(a, [0, -1.55, 0]), add(b, [0, -1.55, 0]), 0.14, edgeLight);
+  };
+  const [px0, px1] = LP.pad.x,
+    [pz0, pz1] = LP.pad.z;
+  rimRun([px0 + 0.15, L, pz0], [px0 + 0.15, L, pz1 - 0.15]);
+  rimRun([px1 - 0.15, L, pz0 + 0.15], [px1 - 0.15, L, pz1 - 0.15]);
+  rimRun([LP.walkway.x[1], L, pz0 + 0.15], [px1 - 0.15, L, pz0 + 0.15]);
+  rimRun([px0 + 0.15, L, pz1 - 0.15], [px1 - 0.15, L, pz1 - 0.15]);
+  rimRun([px0 + 0.15, L, pz0 + 0.15], [LP.walkway.x[0], L, pz0 + 0.15]);
+  // The spot: a lit ring, and a chevron along the launch's heading.
+  const [sx0, sz0] = LP.spot;
+  const veer = rad(r.runwayBearing - r.launchArc.bearing);
+  const along = (s: number, x: number): Vec3 => [sx0 + x * Math.cos(veer) + s * Math.sin(veer), L + 0.02, sz0 + s * Math.cos(veer) - x * Math.sin(veer)];
   for (let i = 0; i < 12; i++) {
     const a0 = (i / 12) * Math.PI * 2,
       a1 = ((i + 1) / 12) * Math.PI * 2;
-    const p = (a: number, rr: number) => add(along(spot + Math.sin(a) * rr, Math.cos(a) * rr), [0, 0.02, 0]);
+    const p = (a: number, rr: number): Vec3 => [sx0 + Math.cos(a) * rr, L + 0.02, sz0 + Math.sin(a) * rr];
     mark(m, [p(a0, 0.85), p(a1, 0.85), p(a1, 1.0), p(a0, 1.0)], edgeLight);
   }
-  mark(m, [along(spot + 1.6, -0.9), along(spot + 1.6, -0.5), along(spot + 2.4, 0.1), along(spot + 2.4, -0.3)].map((p) => add(p, [0, 0.02, 0])), edgeLight);
-  mark(m, [along(spot + 2.4, -0.3), along(spot + 2.4, 0.1), along(spot + 1.6, 0.9), along(spot + 1.6, 0.5)].map((p) => add(p, [0, 0.02, 0])), edgeLight);
-  const button = along(spot, 2.2);
-  m.box(button[0], r.launch + 0.55, button[2], 0.4, 1.1, 0.4, armor);
-  m.box(button[0], r.launch + 1.17, button[2], 0.3, 0.14, 0.3, 0xff5a3c);
+  mark(m, [along(1.6, -0.9), along(1.6, -0.5), along(2.4, 0.1), along(2.4, -0.3)], edgeLight);
+  mark(m, [along(2.4, -0.3), along(2.4, 0.1), along(1.6, 0.9), along(1.6, 0.5)], edgeLight);
+  const [bx, bz] = LP.button;
+  m.box(bx, L + 0.55, bz, 0.4, 1.1, 0.4, armor);
+  m.box(bx, L + 1.17, bz, 0.3, 0.14, 0.3, 0xff5a3c);
 }
 
 /** The crown and spire, on the axis (the same in either frame but for the spikes' line). */
@@ -475,7 +519,11 @@ function crown(m: MeshData) {
   // The floor slab with its terrace (its underside is the arch's top), the lounge's glass and its V braces.
   const under = r.deck + r.arch.clear;
   m.loft([ringAt(radius - 4, under).reverse(), ringAt(radius, under + 1).reverse(), ringAt(radius, o).reverse()], silver, false);
-  m.polygon(orientToward(ringAt(radius - 4, under), [0, under - 10, 0]), silver);
+  // Its underside (the arch's top), open over the two side stairs like the floor above.
+  const underDisc = ringAt(radius - 4, under, 32).map(([x, , z]): Vec3 => {
+    const [u, , v] = toRunwayVec([x, 0, z]);
+    return [u, under, v];
+  });
   // Its top, the lounge's and terrace's floor, open over the two side stairs: the disc cut into
   // convex pieces round them (in the runway's frame, then turned onto the site).
   const SS = r.sideStair;
@@ -498,6 +546,35 @@ function crown(m: MeshData) {
   const band = clip(clip(disc, 2, SS.z[0], true), 2, SS.z[1], false);
   pieces.push(clip(band, 0, -SS.x[1], false), clip(clip(band, 0, -SS.x[0], true), 0, SS.x[0], false), clip(band, 0, SS.x[1], true));
   for (const piece of pieces) if (piece.length >= 3) m.polygon(orientToward(piece.map((p) => toSite(p)), [0, o + 10, 0]), floorGray);
+  const capBand = clip(clip(underDisc, 2, SS.z[0], true), 2, SS.z[1], false);
+  for (const piece of [
+    clip(underDisc, 2, SS.z[0], false),
+    clip(underDisc, 2, SS.z[1], true),
+    clip(capBand, 0, -SS.x[1], false),
+    clip(clip(capBand, 0, -SS.x[0], true), 0, SS.x[0], false),
+    clip(capBand, 0, SS.x[1], true),
+  ])
+    if (piece.length >= 3) m.polygon(orientToward(piece.map((p) => toSite(p)), [0, under - 10, 0]), silver);
+  // The stairwells' linings through the slab, facing in.
+  for (const sx of [1, -1]) {
+    const wx0 = sx > 0 ? SS.x[0] : -SS.x[1],
+      wx1 = sx > 0 ? SS.x[1] : -SS.x[0];
+    const cx = (wx0 + wx1) / 2,
+      cz = (SS.z[0] + SS.z[1]) / 2;
+    const wall = (a: [number, number], b: [number, number]) => {
+      const q: Vec3[] = [
+        [a[0], under, a[1]],
+        [b[0], under, b[1]],
+        [b[0], o, b[1]],
+        [a[0], o, a[1]],
+      ];
+      m.polygon(orientToward(q.map((p) => toSite(p)), toSite([cx, (under + o) / 2, cz])), stone);
+    };
+    wall([wx0, SS.z[0]], [wx1, SS.z[0]]);
+    wall([wx0, SS.z[1]], [wx1, SS.z[1]]);
+    wall([wx0, SS.z[0]], [wx0, SS.z[1]]);
+    wall([wx1, SS.z[0]], [wx1, SS.z[1]]);
+  }
   // The glass in panels, but for the four doors onto the terrace: bronze frames there instead.
   {
     const sides = r.crown.sides,
@@ -558,7 +635,9 @@ function legs(m: MeshData, groundAt: Ground, placements?: Placements) {
     for (let j = 1; j < pts.length; j++) {
       const a = chordsAt[j - 1],
         b = chordsAt[j];
-      for (let k = 0; k < 3; k++) beam(m, a[k], b[k], 1.6, silver, 3);
+      // Every other segment's chords a touch slimmer: at a joint, two the same size met face to face
+      // in one plane and flickered.
+      for (let k = 0; k < 3; k++) beam(m, a[k], b[k], j % 2 ? 1.6 : 1.5, silver, 3);
       const bays = Math.max(1, Math.round(Math.hypot(...sub(pts[j], pts[j - 1])) / L.bay));
       for (let s = 0; s < bays; s++) {
         const at = (k: number, t: number) => lerp(a[k], b[k], t);
@@ -570,8 +649,9 @@ function legs(m: MeshData, groundAt: Ground, placements?: Placements) {
         flip = !flip;
       }
     }
-    const [fx, fy, fz] = leg.foot;
-    m.box(fx, fy + L.plinth / 2 - 0.5, fz, 14, L.plinth + 1, 14, concrete, [0.6, 0.6]);
+    // Down below the lowest ground under it, so the hill rises into it rather than a corner floating.
+    const f = heroHQFooting(leg.foot, groundAt);
+    m.box(f.x, (f.bottom + f.top) / 2, f.z, f.half * 2, f.top - f.bottom, f.half * 2, concrete, [0.6, 0.6]);
   }
 }
 
@@ -580,7 +660,7 @@ function legs(m: MeshData, groundAt: Ground, placements?: Placements) {
  * the forecourt's level, the lobby's glass front over it, stone walls the hill buries, and the
  * roof overhanging them; the forecourt, the entry terrace on its stone base and the steps up to it.
  */
-function podium(m: MeshData) {
+function podium(m: MeshData, groundAt: Ground) {
   const { x, z, height, roof, wall, door } = r.podium;
   const F = r.forecourt.y,
     G = r.garage,
@@ -588,13 +668,43 @@ function podium(m: MeshData) {
     St = r.steps;
   // The forecourt's paving, level with the road's end.
   slab(m, r.forecourt.x, r.forecourt.z, F + 0.03, 0.8, plaza);
+  // The road carried on to the forecourt in its own asphalt, draped on the ground just under the
+  // road's surface where they overlap and widening into a mouth over the forecourt's edge.
+  const A = r.roadApron,
+    edge = r.forecourt.x[0] + 0.6,
+    steps = Math.ceil(edge - A.from[0]);
+  const across = (t: number): [number, number] => [
+    A.from[1] - A.width / 2 + (A.flare[0] - A.from[1] + A.width / 2) * t * t,
+    A.from[1] + A.width / 2 + (A.flare[1] - A.from[1] - A.width / 2) * t * t,
+  ];
+  const onGround = (x: number, z: number) => (x > r.forecourt.x[0] ? F + 0.04 : Math.max(groundAt(x, z) + 0.13, F - 0.5));
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps,
+      t1 = (i + 1) / steps,
+      x0 = A.from[0] + (edge - A.from[0]) * t0,
+      x1 = A.from[0] + (edge - A.from[0]) * t1,
+      [a0, b0] = across(t0),
+      [a1, b1] = across(t1);
+    for (let k = 0; k < 4; k++) {
+      const za0 = a0 + ((b0 - a0) * k) / 4,
+        zb0 = a0 + ((b0 - a0) * (k + 1)) / 4,
+        za1 = a1 + ((b1 - a1) * k) / 4,
+        zb1 = a1 + ((b1 - a1) * (k + 1)) / 4;
+      mark(m, [
+        [x0, onGround(x0, za0), za0],
+        [x1, onGround(x1, za1), za1],
+        [x1, onGround(x1, zb1), zb1],
+        [x0, onGround(x0, zb0), zb0],
+      ], roadAsphalt);
+    }
+  }
   // The terrace on its stone base, and the steps up to it between sloping cheeks, with bollards at their foot.
   slab(m, T.x, T.z, 0.03, -F + 0.4, stone);
   const treads = 16;
   for (let i = 0; i < treads; i++) {
     const x0 = St.x[0] + ((St.x[1] - St.x[0]) * i) / treads,
       x1 = St.x[0] + ((St.x[1] - St.x[0]) * (i + 1)) / treads;
-    slab(m, [x0, x1 + 0.01], St.z, F + (-F * (i + 0.75)) / treads, (-F * (i + 0.75)) / treads + 0.2, i % 2 ? stone : stoneShade);
+    slab(m, [x0, x1 + 0.004], St.z, F + (-F * (i + 0.75)) / treads, (-F * (i + 0.75)) / treads + 0.2, i % 2 ? stone : stoneShade);
   }
   for (const [z0, z1] of [
     [St.z[0] - 0.3, St.z[0]],
@@ -609,11 +719,13 @@ function podium(m: MeshData) {
     block(m, ring(F + 1.1, 1.1), ring(F, F), stone);
   }
   for (let k = 0; k < 6; k++) m.cylinder([St.x[0] - 0.6, F, St.z[0] + k * 2], [St.x[0] - 0.6, F + 1, St.z[0] + k * 2], 0.25, 0.22, 6, stoneShade);
+  // The parapet's glass a little in from the base's edges, not in its faces.
+  const g = 0.05;
   for (const [px, pz] of [
-    [T.x, [T.z[0], T.z[0] + 0.1]],
-    [T.x, [T.z[1] - 0.1, T.z[1]]],
-    [[T.x[0], T.x[0] + 0.1], [T.z[0], St.z[0]]],
-    [[T.x[0], T.x[0] + 0.1], [St.z[1], T.z[1]]],
+    [[T.x[0] + g, T.x[1] - g], [T.z[0] + g, T.z[0] + 0.1 + g]],
+    [[T.x[0] + g, T.x[1] - g], [T.z[1] - 0.1 - g, T.z[1] - g]],
+    [[T.x[0] + g, T.x[0] + 0.1 + g], [T.z[0] + g, St.z[0]]],
+    [[T.x[0] + g, T.x[0] + 0.1 + g], [St.z[1], T.z[1] - g]],
   ] as [readonly [number, number], readonly [number, number]][])
     slab(panes, px, pz, 1.1, 1.1, glassPale);
   // The west face: stone at the garage's level round its door, glass between stone piers above,
@@ -622,7 +734,7 @@ function podium(m: MeshData) {
   slab(m, wx, [z[0], G.door.z[0]], 0, -F, stone);
   slab(m, wx, [G.door.z[1], z[1]], 0, -F, stone);
   slab(m, wx, G.door.z, 0, -G.ceiling, stone);
-  slab(panes, [x[0] + 0.35, x[0] + 0.65], [z[0], door.z[0]], height, height, glassPale);
+  slab(panes, [x[0] + 0.35, x[0] + 0.65], [z[0] + 0.05, door.z[0]], height, height, glassPale);
   slab(panes, [x[0] + 0.35, x[0] + 0.65], [door.z[1], z[1]], height, height, glassPale);
   slab(panes, [x[0] + 0.35, x[0] + 0.65], door.z, height, height - door.height, glassPale);
   for (let k = 0; k <= 9; k++) {
@@ -678,7 +790,7 @@ export function heroHQModel(groundAt: Ground, placements?: Placements) {
 
 function outside(groundAt: Ground, placements?: Placements): MeshData {
   const m = new MeshData();
-  podium(m);
+  podium(m, groundAt);
   // The upper works and their panes are laid out in the runway's frame, then turned onto the site.
   const sitePanes = panes;
   panes = new MeshData();
@@ -701,19 +813,9 @@ function garage(m: MeshData) {
     G = r.garage,
     S = r.stair,
     { x: px, wall } = r.podium;
-  slab(m, [px[0] + wall, G.x[1]], G.z, F + 0.02, 0.3, asphalt);
-  m.polygon(
-    orientToward(
-      [
-        [px[0] + wall, G.ceiling, G.z[0]],
-        [G.x[1], G.ceiling, G.z[0]],
-        [G.x[1], G.ceiling, G.z[1]],
-        [px[0] + wall, G.ceiling, G.z[1]],
-      ],
-      [-30, F, 8],
-    ),
-    concrete,
-  );
+  slab(m, [px[0] + wall, G.x[1]], [G.z[0] - 0.05, G.z[1]], F + 0.02, 0.3, asphalt);
+  // Its ceiling is the lobby slab's underside (heroHQInterior), open over the stair: a second
+  // ceiling drawn in the same plane flickered against it, and lidded the stair.
   // The back wall: the foundation's face along the north side.
   m.polygon(
     orientToward(
@@ -792,9 +894,10 @@ function garage(m: MeshData) {
     slab(m, [x0, x1 + 0.01], S.z, F + (-F * (i + 0.75)) / treads, (-F * (i + 0.75)) / treads + 0.2, i % 2 ? stone : stoneShade);
   }
   slab(m, S.x, [S.z[1], S.z[1] + 0.3], 0, -F, stoneShade);
-  slab(panes, S.x, [S.z[1], S.z[1] + 0.08], 1.1, 1.1, glassPale);
-  slab(panes, S.x, [S.z[0] - 0.08, S.z[0]], 1.1, 1.1, glassPale);
-  slab(panes, [S.x[0] - 0.08, S.x[0]], S.z, 1.1, 1.1, glassPale);
+  // Standing on the slab, not down its edge's face.
+  slab(panes, S.x, [S.z[1], S.z[1] + 0.08], 1.12, 1.1, glassPale);
+  slab(panes, S.x, [S.z[0] - 0.08, S.z[0]], 1.12, 1.1, glassPale);
+  slab(panes, [S.x[0] - 0.08, S.x[0]], S.z, 1.12, 1.1, glassPale);
   const bollard = heroHQSolids.find((s) => s.name === 'stair bollard')!;
   m.cylinder([bollard.x[0], F, bollard.z[0]], [bollard.x[0], F + 1, bollard.z[0]], 0.25, 0.22, 6, yellow);
 }
@@ -811,7 +914,8 @@ export function heroHQInterior(): MeshData {
   // The lobby's floor round the stair's opening, its underside the garage's ceiling.
   for (const [fx, fz] of [
     [[x[0] + wall, x[1] - wall], [z[0] + wall, S.z[0]]],
-    [[x[0] + wall, x[1] - wall], [S.z[1], z[1] - wall]],
+    // (Its edge by the stair starts inside the stair's wall, not in the wall's face.)
+    [[x[0] + wall, x[1] - wall], [S.z[1] + 0.01, z[1] - wall]],
     [[x[0] + wall, S.x[0]], S.z],
     [[S.x[1], x[1] - wall], S.z],
   ] as [readonly [number, number], readonly [number, number]][])
@@ -862,11 +966,7 @@ export function heroHQInterior(): MeshData {
   });
   // Benches by the front glass.
   for (const zz of [-12, 12]) slab(m, [x[0] + 2, x[0] + 3.2], [zz - 2.5, zz + 2.5], 0.65, 0.45, leather);
-  // The elevator's bronze doors at the foot of its tube.
-  const [ex, , ez] = toSite([r.elevator.x, 0, r.elevator.z]);
-  const door = heroHQLiftDoor();
-  m.box(door.x, 1.6, door.z, 1.6, 3.2, 1.6, bronze);
-  panes.box(ex, 1.6, ez, 4.6, 3.2, 4.6, glassPale);
+  liftDoors(m);
 
   // The lounge: wood ceiling, ring light, benches facing out and potted trees.
   const o = r.observation;
@@ -896,6 +996,55 @@ export function heroHQInterior(): MeshData {
     }
   }
   return m;
+}
+
+/**
+ * The elevator's doors at each stop, laid out in the runway's frame and turned onto the site: a
+ * bronze frame with a lit strip over it, two glass leaves, the call button on the jamb and a lit
+ * square on the floor where you stand to ride (specs/53-hero-headquarters.md#elevator). In the
+ * lobby, glass round the rest of the tube's foot.
+ */
+function liftDoors(site: MeshData) {
+  const m = new MeshData(),
+    g = new MeshData();
+  const { x: ex, z: ez, radius } = r.elevator;
+  const stand = 1.5,
+    aboard = r.lift.aboard;
+  for (const stop of heroHQStops) {
+    const y = stop.y,
+      f = stop.faces;
+    const zf = ez + f * (radius + 0.05);
+    m.box(ex - 1.3, y + 1.8, zf, 0.3, 3.6, 0.3, bronze);
+    m.box(ex + 1.3, y + 1.8, zf, 0.3, 3.6, 0.3, bronze);
+    m.box(ex, y + 3.45, zf, 2.9, 0.3, 0.3, bronze);
+    m.box(ex, y + 3.45, zf + f * 0.17, 2.0, 0.12, 0.04, warm);
+    for (const side of [-1, 1]) g.box(ex + side * 0.57, y + 1.65, zf, 1.1, 3.3, 0.06, glassPale);
+    // The call button on the right of the doors as you face them.
+    const bx = ex - f * 1.75;
+    m.box(bx, y + 1.25, zf, 0.32, 0.5, 0.08, bronze);
+    m.box(bx, y + 1.25, zf + f * 0.05, 0.16, 0.16, 0.04, warm);
+    // The lit square you stand on, outlined.
+    const sz = ez + f * (radius + stand),
+      h = aboard,
+      w = 0.12,
+      fy = y + 0.02;
+    const strip = (x0: number, x1: number, z0: number, z1: number) =>
+      mark(m, [
+        [x0, fy, z0],
+        [x1, fy, z0],
+        [x1, fy, z1],
+        [x0, fy, z1],
+      ], warm);
+    strip(ex - h, ex + h, sz - h, sz - h + w);
+    strip(ex - h, ex + h, sz + h - w, sz + h);
+    strip(ex - h, ex - h + w, sz - h + w, sz + h - w);
+    strip(ex + h - w, ex + h, sz - h + w, sz + h - w);
+  }
+  // Glass round the rest of the tube's foot in the lobby: its far side and its outer side.
+  g.box(ex, 1.8, ez + (radius + 0.05), radius * 2, 3.6, 0.06, glassPale);
+  g.box(ex - (radius + 0.05), 1.8, ez, 0.06, 3.6, radius * 2, glassPale);
+  site.append(m, runwayPoint, runwayNormal);
+  panes.append(g, runwayPoint, runwayNormal);
 }
 
 /**

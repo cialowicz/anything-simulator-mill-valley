@@ -28,6 +28,7 @@ import {
   Vec3,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
+import { installLiftPanel, liftKey } from './lift-panel';
 import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
 import type { NetCast } from '../net/outbox';
@@ -687,6 +688,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return out;
   };
   npcs.players = playersOnFoot;
+  const liftPanel = installLiftPanel(game);
   // Hero Headquarters' elevator cabins: under you while you ride, and under anyone else in its tube.
   scenery.liftRiders = () => {
     const others: { x: number; y: number; z: number }[] = [];
@@ -729,6 +731,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   for (const e of emotes) extraKeys['Emote:' + e] = () => emote(e);
   const controls = bindControls(canvas, game, extraKeys, (code) => {
+    // Hero Headquarters' elevator panel, while it's open, takes 1–3 for its stops.
+    const stop = game.liftPanel ? liftKey(code) : null;
+    if (stop !== null) {
+      game.chooseLift(stop);
+      return true;
+    }
     const n = /^Digit([1-4])$/.exec(code);
     if (!n || !emoting.picking) return false;
     emote(emotes[Number(n[1]) - 1]);
@@ -913,6 +921,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.flight = flightMode(flightPick.setting, controls.touch);
     game.touch = controls.touch;
     multiplayer.sync();
+    // Standing on an elevator stop's square as another player's ride leaves it, you go too.
+    if (!game.paused && world.hq && !game.lift)
+      for (const m of remotes.markers()) {
+        const p = remotes.poseOf(m.id);
+        if (p?.k === 'foot' && p.lf && game.joinLift(p.lf[0], p.lf[1], p.lf[2])) break;
+      }
     if (!game.paused) {
       played = true;
       // Shots go where the camera (and its crosshair) points.
@@ -1073,11 +1087,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     else if (pillion) walker.ride(dt, pillion.seat, pillion.style, pillion.speed, pillion.wheelRadius);
     // On horseback, seen from outside.
     else if (mount && !creator.open && !game.firstPerson && !game.binoculars) walker.astride(dt, mount.point, mount.rotation, weapons.hold());
-    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.binoculars) || tumbling || !played)), weapons.hold(), weapons.punch(), weapons.slash());
+    else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.lift && !game.binoculars) || tumbling || !played)), weapons.hold(), weapons.punch(), weapons.slash());
     // Inside a hut, or bitten in half, there's nobody to draw.
     if (!creator.open && (game.shelter?.kind === 'hut' || (game.halved && game.knockedOut > 0))) walker.person.visible = false;
     // An emote plays while you stand there, hands free.
     const w0 = game.walker;
+    liftPanel.update();
     emoting.update(dt, { free: game.mode === 'foot' && !game.helpless && !w0.swimming && !w0.airborne && !game.binoculars && !game.armory.current, moving: Math.hypot(w0.forward, w0.side) > 0.6 });
     walker.gesture = emoting.shown;
     // Landing hard on foot jolts the view.

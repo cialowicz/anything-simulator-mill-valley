@@ -4,8 +4,8 @@ import { groupPlaces, labelsThatFit, travelGroups } from '../../src/gameplay/tra
 const places = (...names: string[]) => names.map((name) => ({ name }));
 
 describe('fast travel groups', () => {
-  it('are Mill Valley, Around Marin, Airports, Marinas, then Police & Military', () => {
-    expect(travelGroups).toEqual(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military']);
+  it('are Mill Valley, Around Marin, Airports, Marinas, then Police, Military & Heroes', () => {
+    expect(travelGroups).toEqual(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes']);
   });
 
   it('sorts places into their groups, in each group’s own order, keeping where each is in the list', () => {
@@ -21,10 +21,15 @@ describe('fast travel groups', () => {
       'Old Railroad Grade',
     );
     const groups = groupPlaces(list, ['Travis Marina']);
-    expect(groups.map((g) => g.group)).toEqual(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police & Military']);
+    expect(groups.map((g) => g.group)).toEqual(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes']);
     expect(groups[0].places.map((p) => p.name)).toEqual(['Downtown Mill Valley', 'Old Railroad Grade', 'Community Center', 'Hawk Hill']);
     expect(groups[1].places.map((p) => p.name)).toEqual(['Sausalito', 'Bolinas']);
     for (const g of groups) for (const p of g.places) expect(list[p.index].name).toBe(p.name);
+  });
+
+  it('lists Vindicators Viewtower with the police and the military', () => {
+    const groups = groupPlaces(places('Fort Baker', 'Vindicators Viewtower', 'Sausalito'), []);
+    expect(groups.find((g) => g.group === 'Police, Military & Heroes')!.places.map((p) => p.name)).toEqual(['Fort Baker', 'Vindicators Viewtower']);
   });
 
   it('leaves out empty groups, and puts a place it doesn’t know around Marin, after the ones it does', () => {

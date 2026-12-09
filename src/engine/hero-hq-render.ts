@@ -66,18 +66,21 @@ export class HeroHQView {
    * waiting at the stop the last ride of yours ended at; `yours` is your own ride's height, if any.
    */
   cabinsAt(riders: { x: number; y: number; z: number }[], yours: number | null) {
-    const heights = riders.filter((p) => Math.hypot(p.x - this.hq.x - this.tube.x, p.z - this.hq.z - this.tube.z) < 1.5).map((p) => p.y - this.hq.plaza);
+    const heights = riders.filter((p) => Math.hypot(p.x - this.hq.x - this.tube.x, p.z - this.hq.z - this.tube.z) < 2).map((p) => p.y - this.hq.plaza);
     if (yours !== null) {
       heights.push(yours);
       this.parked = yours;
     }
     if (!heights.length) heights.push(this.parked);
-    heights.forEach((y, i) => {
+    // Riders sharing a cabin share its height: one cabin for each.
+    heights.sort((a, b) => a - b);
+    const cabins = heights.filter((y, i) => i === 0 || y - heights[i - 1] > 2);
+    cabins.forEach((y, i) => {
       const e = this.cabin(i);
       e.enabled = true;
       e.setLocalPosition(this.tube.x, y, this.tube.z);
     });
-    for (let i = heights.length; i < this.cabins.length; i++) this.cabins[i].enabled = false;
+    for (let i = cabins.length; i < this.cabins.length; i++) this.cabins[i].enabled = false;
   }
 
   /** Shows the inside only near the podium or the crown. */

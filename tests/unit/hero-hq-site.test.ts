@@ -1,7 +1,7 @@
 // Hero Headquarters' site plan and its place on the map (specs/53-hero-headquarters.md#the-site).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { heroHQBays, heroHQFloor, heroHQLiftDoor, heroHQLegs, heroHQRules as r, heroHQSolid, inPodium, toSite } from '../../src/world/hero-hq-site';
+import { heroHQBays, heroHQDriveway, heroHQFloor, heroHQFooting, heroHQLiftDoor, heroHQLegs, heroHQRules as r, heroHQSolid, inPodium, toSite } from '../../src/world/hero-hq-site';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
 
@@ -181,6 +181,21 @@ describe('the headquarters on the map', () => {
         for (let i = 0, j = b.ring.length - 1; i < b.ring.length; j = i++) expect(segmentDistance(f, b.ring[j], b.ring[i]) - half, `${leg.bearing}° to a building`).toBeGreaterThanOrEqual(7.5);
       }
     }
+  });
+
+  it('sits each footing flush on its slope: no corner or edge above the ground', () => {
+    const ground = (x: number, z: number) => terrain(x, z);
+    for (const leg of heroHQLegs(ground)) {
+      const f = heroHQFooting(leg.foot, ground);
+      for (let i = -1; i <= 1; i += 0.1) for (let j = -1; j <= 1; j += 0.1) expect(f.bottom, `${leg.bearing}° footing`).toBeLessThanOrEqual(ground(f.x + i * f.half, f.z + j * f.half));
+      expect(f.top - leg.foot[1]).toBeCloseTo(r.legs.plinth, 6);
+    }
+  });
+
+  it('keeps town traffic off the paved road that dead-ends at the forecourt, and only that one', () => {
+    const spur = world.edges.filter((e) => heroHQDriveway(e, T));
+    expect(spur.map((e) => `${e.name} ${e.kind}`)).toEqual(['Meadow Club Road 4']);
+    expect(world.edges.filter((e) => e.name === 'Fairfax-Bolinas Road').some((e) => heroHQDriveway(e, T))).toBe(false);
   });
 
   it('clears the scanned trees from the site and round each footing', () => {

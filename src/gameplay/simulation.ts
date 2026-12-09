@@ -27,7 +27,7 @@ import type { Fires } from './fires';
 import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
-import { heroHQLiftDoor, heroHQRules, heroHQStops, liftRide, toSite } from '../world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, heroHQStops, liftRide, toSite } from '../world/hero-hq-site';
 import type { Leader, PoliceForce } from './police';
 import { wantedRules, type Offense, type Wanted } from './wanted';
 import { mtbTrickFits } from './mtb';
@@ -232,13 +232,15 @@ export interface Walker {
    * `held`: Space is still down from before the jump (a helicopter's Hover), so it doesn't open the canopy until pressed again.
    * `wing`: the canopy's toggles, bank and swing once it's open (specs/54-steerable-canopy.md).
    */
-  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean; wing?: Wing } | null;
+  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean; wing?: Wing; aim?: { x: number; z: number } | null } | null;
   /** Swinging on a web line (specs/37-superheroes.md). */
   swing?: Swing | null;
   /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
   fling?: { vx: number; vz: number } | null;
   /** Flying in Steelsuit's armor (specs/37-superheroes.md). */
   flight?: Flight | null;
+  /** Flung off Hero Headquarters' launch platform: the streamlined arc's horizontal velocity, m/s (specs/53-hero-headquarters.md#the-launch). */
+  launch?: { vx: number; vz: number } | null;
   /** Flying on the jet pack you wear (specs/43-flight-challenges.md#the-jet-pack): your velocity, m/s. */
   jet?: { velocity: V3 } | null;
   /** Gliding on Brooding Benevolent Billionaire's cape: horizontal velocity, m/s, and seconds open. */
@@ -285,6 +287,7 @@ export const walkerAtRest = () =>
     swing: null,
     fling: null,
     flight: null,
+    launch: null,
     jet: null,
     glide: null,
     grapple: null,
@@ -478,7 +481,8 @@ export type EAction =
   | { kind: 'pack'; rack: number | null }
   | { kind: 'gear'; rack: number; gear: GearKind; on: boolean }
   | { kind: 'extra'; label: string }
-  | { kind: 'lift'; to: string }
+  | { kind: 'lift' }
+  | { kind: 'launch' }
   | { kind: 'visit'; spot: Spot }
   | { kind: 'mount'; horse: Horse }
   | { kind: 'target'; id: string }
@@ -626,7 +630,13 @@ export class Simulation {
    * Riding Hero Headquarters' express elevator (specs/53-hero-headquarters.md#elevator): the
    * stop it's going to, the ride's seconds so far, and its course.
    */
-  lift: { to: number; t: number; ride: ReturnType<typeof liftRide> } | null = null;
+  /**
+   * Riding Hero Headquarters' elevator: from stop and to stop (indexes into `heroHQStops`), seconds
+   * in, and where you stand in the cabin, off its middle (site frame), kept from the doors' square.
+   */
+  lift: { from: number; to: number; t: number; ride: ReturnType<typeof liftRide>; offset: { x: number; z: number } } | null = null;
+  /** The elevator's floor panel, open at the stop `from` (an index into `heroHQStops`): pick a stop on it with 1–3. */
+  liftPanel: { from: number } | null = null;
   lastShelter: number | null = null;
   /** Called each time you feed a brachiosaurus. */
   onFed?: () => void;
@@ -1462,7 +1472,7 @@ export class Simulation {
   eAction(): EAction | null {
     if (this.mode !== 'foot') return null;
     const w = this.walker;
-    if (w.fall) return { kind: 'chute' };
+    if (w.fall || w.launch) return { kind: 'chute' };
     if (this.helpless || this.helpUp?.helping) return null;
     if (this.horses?.riding) return { kind: 'getOff' };
     // Out of a shelter, or into one.
@@ -1476,8 +1486,8 @@ export class Simulation {
     const shelter = this.shelterNear();
     if (shelter) return { kind: 'shelter', at: shelter, hut: shelter.kind === 'hut' };
     // Hero Headquarters' elevator, at its doors (specs/53-hero-headquarters.md#elevator).
-    const stop = this.liftStopNear();
-    if (stop !== null) return { kind: 'lift', to: heroHQStops[this.liftTo(stop)].name };
+    if (this.liftStopNear() !== null) return { kind: 'lift' };
+    if (this.launchSpotNear()) return { kind: 'launch' };
     const who = this.talkTarget();
     if (who) return { kind: 'talk', id: who.id, name: who.name };
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
@@ -1552,7 +1562,9 @@ export class Simulation {
         case 'extra':
           return this.extraAction?.()?.run();
         case 'lift':
-          return this.rideLift();
+          return this.toggleLiftPanel();
+        case 'launch':
+          return this.launchOff();
         case 'visit':
           return this.onVisit?.(a.spot);
         case 'mount':
@@ -1818,6 +1830,12 @@ export class Simulation {
 
   /** Opens the parachute in free fall. */
   private openChute() {
+    const w = this.walker;
+    // In the launch's arc: out of it, under the canopy.
+    if (w.launch) {
+      w.fall = { vx: w.launch.vx, vz: w.launch.vz, opened: false, open: 0, held: true, aim: this.meadow() };
+      w.launch = null;
+    }
     const f = this.walker.fall;
     if (!f || f.opened) return;
     f.opened = true;
@@ -2572,7 +2590,11 @@ export class Simulation {
       f.open = Math.min(1, f.open + dt / canopyRules.inflate);
       const wing = (f.wing ??= newWing());
       const air = this.air ? this.air.at(w.x, w.y + 6, w.z) : new V3(this.wind.x, 0, this.wind.z);
-      const next = canopyStep(wing, f.open, new V3(f.vx, w.vy, f.vz), w.yaw, { pull: -this.ahead(keys), turn: this.sideways(keys) }, air, dt);
+      let ask = { pull: -this.ahead(keys), turn: this.sideways(keys) };
+      // After a launch, the canopy flies itself to the landing meadow until you steer.
+      if (f.aim && (ask.pull || ask.turn)) f.aim = null;
+      if (f.aim) ask = this.canopyAutopilot(f.aim, air);
+      const next = canopyStep(wing, f.open, new V3(f.vx, w.vy, f.vz), w.yaw, ask, air, dt);
       f.vx = next.velocity.x;
       f.vz = next.velocity.z;
       w.vy = next.velocity.y;
@@ -5018,6 +5040,7 @@ export class Simulation {
     this.grabbed = null;
     this.shelter = null;
     this.lift = null;
+    this.liftPanel = null;
     this.halved = false;
     this.horses?.release();
     if (this.mode === 'passenger') this.leaveRide('');
@@ -5217,31 +5240,175 @@ export class Simulation {
   liftStopNear(): number | null {
     const hq = this.world.hq;
     const w = this.walker;
-    if (!hq || this.mode !== 'foot' || this.lift || this.shelter || this.helpless || this.grabbed || this.horses?.riding || w.fall || w.flight || w.swimming) return null;
-    const door = heroHQLiftDoor();
-    if (Math.hypot(w.x - hq.x - door.x, w.z - hq.z - door.z) > heroHQLiftReach) return null;
+    if (!hq || this.mode !== 'foot' || this.lift || this.shelter || this.helpless || this.grabbed || this.horses?.riding || w.fall || w.flight || w.launch || w.swimming) return null;
     const i = heroHQStops.findIndex((s) => Math.abs(w.y - hq.plaza - s.y) < 1.5);
-    return i < 0 ? null : i;
+    if (i < 0) return null;
+    const door = heroHQLiftDoor(1.5, heroHQStops[i].faces);
+    return Math.hypot(w.x - hq.x - door.x, w.z - hq.z - door.z) > heroHQLiftReach ? null : i;
   }
 
-  /** Where a ride from stop `from` goes: with two stops, the other one. */
-  liftTo(from: number) {
-    return from === 0 ? heroHQStops.length - 1 : 0;
+  /** E at the elevator's doors: its floor panel opens, or closes again. */
+  toggleLiftPanel() {
+    if (this.liftPanel) {
+      this.liftPanel = null;
+      return;
+    }
+    const from = this.liftStopNear();
+    if (from !== null) this.liftPanel = { from };
   }
 
-  /** Into the cabin at the stop you're at, and off to the other (specs/53-hero-headquarters.md#elevator). */
-  rideLift(to?: number) {
+  /** A stop picked on the open floor panel (0 the lobby, up to the deck): the ride there, unless it's where you are. */
+  chooseLift(to: number) {
+    const panel = this.liftPanel;
+    if (!panel || to === panel.from || !heroHQStops[to]) return;
+    this.liftPanel = null;
+    this.rideLift(to);
+  }
+
+  /** Into the cabin at the stop you're at, and off to stop `to` (specs/53-hero-headquarters.md#elevator). */
+  rideLift(to: number) {
     const from = this.liftStopNear();
     const hq = this.world.hq;
-    if (from === null || !hq) return;
-    const dest = to ?? this.liftTo(from);
-    if (dest === from) return;
+    if (from === null || !hq || to === from || !heroHQStops[to]) return;
+    this.startLift(from, to, 0);
+  }
+
+  /** Into the cabin at stop `from`, `t` seconds into the ride to `to`, standing where you were on the doors' square. */
+  private startLift(from: number, to: number, t: number) {
+    const hq = this.world.hq!;
+    const w = this.walker;
+    const door = heroHQLiftDoor(1.5, heroHQStops[from].faces);
+    let ox = w.x - hq.x - door.stand.x,
+      oz = w.z - hq.z - door.stand.z;
+    const off = Math.hypot(ox, oz),
+      most = heroHQRules.lift.room;
+    if (off > most) {
+      ox *= most / off;
+      oz *= most / off;
+    }
     this.armory.select(null);
     this.binoculars = 0;
+    this.liftPanel = null;
     // The jet pack's thrust stops for the ride; you get in on foot.
-    if (this.walker.jet) this.walker.jet = null;
-    this.lift = { to: dest, t: 0, ride: liftRide(heroHQStops[from].y, heroHQStops[dest].y) };
+    if (w.jet) w.jet = null;
+    this.lift = { from, to, t, ride: liftRide(heroHQStops[from].y, heroHQStops[to].y), offset: { x: ox, z: oz } };
     this.stepLift(0);
+  }
+
+  /**
+   * Someone else's ride leaving stop `from` for `to`, `t` seconds ago (another player's, in
+   * multiplayer): you go too if you're standing on that stop's square, free, and it has only just
+   * left. Whether you did.
+   */
+  joinLift(from: number, to: number, t: number): boolean {
+    const hq = this.world.hq;
+    if (!hq || this.lift || t > heroHQRules.lift.join || !heroHQStops[from] || !heroHQStops[to] || from === to) return false;
+    if (this.liftStopNear() !== from) return false;
+    const door = heroHQLiftDoor(1.5, heroHQStops[from].faces);
+    const w = this.walker;
+    if (Math.hypot(w.x - hq.x - door.stand.x, w.z - hq.z - door.stand.z) > heroHQRules.lift.aboard) return false;
+    this.startLift(from, to, t);
+    return true;
+  }
+
+  /**
+   * The canopy's hands-off flying after a launch (specs/53-hero-headquarters.md#the-launch): toward
+   * the meadow, crabbing against the wind; circling down once over it while still high; and the
+   * last stretch into the wind. Returns the toggles to pull, as the stick would.
+   */
+  private canopyAutopilot(aim: { x: number; z: number }, air: V3) {
+    const w = this.walker;
+    const dx = aim.x - w.x,
+      dz = aim.z - w.z,
+      dist = Math.hypot(dx, dz);
+    const high = w.y - this.onFoot.ground(w.x, w.z, w.y + 2).y;
+    const calm = Math.hypot(air.x, air.z) < 0.5;
+    const { trim } = canopyRules;
+    let want: number;
+    if (dist > heroHQRules.launchArc.meadowRadius * 0.6 || (high < 25 && calm)) {
+      // Head so the air's velocity plus the wind's carries you straight at it.
+      const ax = (dx / Math.max(dist, 1e-6)) * trim.ahead - air.x,
+        az = (dz / Math.max(dist, 1e-6)) * trim.ahead - air.z;
+      want = Math.atan2(-ax, -az);
+    } else if (high > 25) return { pull: 0, turn: 1 };
+    else want = Math.atan2(air.x, air.z);
+    let diff = want - w.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    // Yaw grows turning left; the toggles' turn is +1 right.
+    return { pull: 0, turn: clamp(-diff * 2, -1, 1) };
+  }
+
+  /** The launch's landing meadow, in world x and z. */
+  private meadow() {
+    const hq = this.world.hq!;
+    const [mx, mz] = heroHQRules.launchArc.meadow;
+    return { x: hq.x + mx, z: hq.z + mz };
+  }
+
+  /** Whether you're standing on the launch spot, on foot and free to go. */
+  launchSpotNear(): boolean {
+    const hq = this.world.hq;
+    const w = this.walker;
+    if (!hq || this.mode !== 'foot' || this.helpless || this.grabbed || this.horses?.riding || w.airborne || w.fall || w.swimming || this.carrying) return false;
+    const s = heroHQLaunchSpot();
+    return Math.abs(w.y - hq.plaza - s.y) < 1 && Math.hypot(w.x - hq.x - s.x, w.z - hq.z - s.z) <= heroHQRules.launchPad.reach;
+  }
+
+  /** Who can take over in the launch's arc: Steelsuit flies, the Billionaire glides, a worn jet pack burns. */
+  private get canFly() {
+    return this.heroId === 'steelsuit' || this.heroId === 'billionaire' || Boolean(this.jetpack?.worn);
+  }
+
+  /** E on the launch spot: flung out over the valley along the launch's heading (specs/53-hero-headquarters.md#the-launch). */
+  launchOff() {
+    const hq = this.world.hq;
+    if (!hq || !this.launchSpotNear()) return;
+    const s = heroHQLaunchSpot();
+    const { speed, pitch } = heroHQRules.launchArc;
+    const a = pitch * (Math.PI / 180);
+    this.armory.select(null);
+    this.binoculars = 0;
+    const yaw = Math.atan2(-s.heading.x, -s.heading.z);
+    this.placeWalker({ x: hq.x + s.x, z: hq.z + s.z, y: hq.plaza + s.y + 0.8, yaw }, { airborne: true, vy: speed * Math.sin(a), launch: { vx: s.heading.x * speed * Math.cos(a), vz: s.heading.z * speed * Math.cos(a) } }, true);
+    this.message(this.canFly ? 'Launched! Space to take over' : 'Launched! Parachute on · E to open it', 4);
+  }
+
+  /**
+   * In the launch's streamlined arc: gravity and light drag, with none of free fall's braking.
+   * Space hands over to Steelsuit's flight, the Billionaire's glide or a worn jet pack; coming
+   * down within the launch's chute height of the ground, the parachute opens by itself.
+   */
+  private flyLaunch(dt: number) {
+    const w = this.walker,
+      l = w.launch!;
+    if (this.spacePressed && this.canFly) {
+      const v = new V3(l.vx, w.vy, l.vz);
+      w.launch = null;
+      w.airborne = true;
+      if (this.jetpack?.worn) w.jet = { velocity: v };
+      else if (this.heroId === 'steelsuit') w.flight = { velocity: v, boost: false };
+      else w.glide = { vx: l.vx, vz: l.vz, time: 0 };
+      return;
+    }
+    const { drag, chute, openSink } = heroHQRules.launchArc;
+    const speed = Math.hypot(l.vx, w.vy, l.vz);
+    const k = Math.exp(-drag * speed * dt);
+    l.vx *= k;
+    l.vz *= k;
+    w.vy = w.vy * k - gravity * dt;
+    const { radius, tall } = this.girth;
+    const x = w.x + l.vx * dt,
+      z = w.z + l.vz * dt,
+      y = w.y + w.vy * dt;
+    const hit = this.world.solid(x, z, radius, y + 0.3, y + tall);
+    Object.assign(w, { x, y, z, speed: Math.hypot(l.vx, l.vz), airborne: true });
+    const below = Math.max(this.onFoot.ground(x, z, y + 2).y, this.surfaceAt(x, z) - 0.5);
+    // Into something, or down near the ground: out of the arc, falling, and the canopy opens by itself coming down.
+    if (hit || (w.vy < 0 && (y - below <= chute || -w.vy >= openSink))) {
+      w.fall = { vx: hit ? 0 : l.vx, vz: hit ? 0 : l.vz, opened: false, open: 0, held: true, aim: this.meadow() };
+      w.launch = null;
+      if (!hit) this.openChute();
+    }
   }
 
   /** The cabin moving up or down the tube with you in it; at the stop, out of its doors facing out. */
@@ -5255,13 +5422,13 @@ export class Simulation {
     l.t += dt;
     const w = this.walker;
     if (l.t >= l.ride.duration) {
-      const door = heroHQLiftDoor();
+      const door = heroHQLiftDoor(1.5, heroHQStops[l.to].faces);
       this.lift = null;
-      this.placeWalker({ x: hq.x + door.stand.x, z: hq.z + door.stand.z, y: hq.plaza + heroHQStops[l.to].y, yaw: Math.atan2(-door.facing.x, -door.facing.z) });
+      this.placeWalker({ x: hq.x + door.stand.x + l.offset.x, z: hq.z + door.stand.z + l.offset.z, y: hq.plaza + heroHQStops[l.to].y, yaw: Math.atan2(-door.facing.x, -door.facing.z) });
       return;
     }
     const [tx, , tz] = toSite([heroHQRules.elevator.x, 0, heroHQRules.elevator.z]);
-    Object.assign(w, { x: hq.x + tx, z: hq.z + tz, y: hq.plaza + l.ride.height(l.t), vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
+    Object.assign(w, { x: hq.x + tx + l.offset.x, z: hq.z + tz + l.offset.z, y: hq.plaza + l.ride.height(l.t), vy: 0, speed: 0, forward: 0, side: 0, airborne: false });
   }
 
   /** A companion's shot into monster `id` (Ranger Kai's rifle), here and on the server (specs/22-story.md#ranger-kai-rides-along). */
@@ -5465,6 +5632,8 @@ export class Simulation {
     this.stepCargo(dt);
     // Set again below while you're at a gun.
     this.gunOutOfReach = false;
+    // The elevator's floor panel closes once you're away from its doors.
+    if (this.liftPanel && this.liftStopNear() !== this.liftPanel.from) this.liftPanel = null;
     if (c && this.mode === c.id && !this.riding(c)) {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
@@ -5482,6 +5651,7 @@ export class Simulation {
     else if (c && this.mode === c.id) this.walker.speed = 0;
     else if (this.grabbed) this.beHeld(dt);
     else if (this.lift) this.stepLift(dt);
+    else if (this.walker.launch) this.flyLaunch(dt);
     else if (this.shelter) this.walker.speed = 0;
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);

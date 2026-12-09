@@ -131,6 +131,7 @@ describe('the activities tab’s rows', () => {
   it('sends the horses and the island to their fast-travel places', () => {
     const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
     expect(row('horses').go({ x: 0, z: 0 })).toEqual(place('Horse Hill Stables'));
+    expect(row('hero-hq').go({ x: 0, z: 0 })).toEqual(place('Vindicators Viewtower'));
     expect(row('mesozoic').go({ x: 0, z: 0 })).toEqual(place('Mesozoic Mountain Landing'));
     expect(row('field-guide').go({ x: 0, z: 0 })).toEqual(place('Mesozoic Mountain Landing'));
     // Blackout puts you in front of the ranger post, within reach of it.

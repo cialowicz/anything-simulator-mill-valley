@@ -3,7 +3,7 @@
 // and solid queries; and the ground cleared of trees round it.
 import { V3 } from '../physics/math';
 import type { Contact, GroundHit } from '../physics/world';
-import { heroHQCeiling, heroHQCeilings, heroHQFloor, heroHQFloors, heroHQLegs, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
+import { heroHQCeiling, heroHQCeilings, heroHQFloor, heroHQFloors, heroHQFooting, heroHQLegs, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
 
 export interface HQSite {
   x: number;
@@ -20,6 +20,11 @@ export class HeroHQ {
   private readonly box: [number, number, number, number];
   /** Where each footing stands (site frame), once the ground is known. */
   private feet: { x: number; z: number }[] = [];
+  /**
+   * The legs as chains of upright posts along each truss, and the footings' plinths (site frame,
+   * heights above the plaza), once the ground is known: solid for anyone and anything.
+   */
+  private legPosts: { x: number; z: number; y0: number; y1: number; r: number }[] = [];
 
   constructor(site: HQSite, groundAt?: (x: number, z: number) => number) {
     this.x = site.x;
@@ -49,8 +54,34 @@ export class HeroHQ {
           grow(px - reach, pz - reach);
           grow(px + reach, pz + reach);
         }
+    if (groundAt) {
+      const legs = heroHQLegs((x, z) => groundAt(site.x + x, site.z + z) - site.plaza);
+      this.feet = legs.map((l) => ({ x: l.foot[0], z: l.foot[2] }));
+      const half = heroHQRules.legs.depth / 2;
+      for (const l of legs) {
+        // A post every 3 m along the truss, each as tall as it's deep, so they overlap.
+        for (let i = 1; i < l.path.length; i++) {
+          const a = l.path[i - 1],
+            b = l.path[i];
+          const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 3));
+          for (let k = 0; k <= n; k++) {
+            const t = k / n;
+            const x = a[0] + (b[0] - a[0]) * t,
+              y = a[1] + (b[1] - a[1]) * t,
+              z = a[2] + (b[2] - a[2]) * t;
+            this.legPosts.push({ x, z, y0: y - half, y1: y + half, r: half });
+          }
+        }
+        // The footing's plinth, from below the ground up to where the leg lands on it.
+        const f = heroHQFooting(l.foot, (x, z) => groundAt(site.x + x, site.z + z) - site.plaza);
+        this.legPosts.push({ x: f.x, z: f.z, y0: f.bottom, y1: f.top, r: f.half });
+      }
+      for (const q of this.legPosts) {
+        grow(q.x - q.r, q.z - q.r);
+        grow(q.x + q.r, q.z + q.r);
+      }
+    }
     this.box = [x0, x1, z0, z1];
-    if (groundAt) this.feet = heroHQLegs((x, z) => groundAt(site.x + x, site.z + z) - site.plaza).map((l) => ({ x: l.foot[0], z: l.foot[2] }));
   }
 
   /** Whether a circle `r` round world (x, z) could touch the plan. */
@@ -82,7 +113,21 @@ export class HeroHQ {
   /** Push-out from the tower's walls, posts and shaft, or a ceiling's zero-depth stop; null when clear. */
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     if (!this.near(x, z, radius)) return null;
-    return heroHQSolid(x - this.x, z - this.z, radius, y0 - this.plaza, y1 - this.plaza);
+    const u = x - this.x,
+      v = z - this.z,
+      lo = y0 - this.plaza,
+      hi = y1 - this.plaza;
+    let best = heroHQSolid(u, v, radius, lo, hi);
+    for (const q of this.legPosts) {
+      if (hi <= q.y0 || lo >= q.y1) continue;
+      const dx = u - q.x,
+        dz = v - q.z,
+        d = Math.hypot(dx, dz);
+      if (d >= radius + q.r) continue;
+      const c = d > 1e-9 ? { nx: dx / d, nz: dz / d, depth: radius + q.r - d } : { nx: 1, nz: 0, depth: radius + q.r };
+      if (!best || c.depth > best.depth) best = c;
+    }
+    return best;
   }
 
   /** The lowest underside over world (x, z) at or above `fromY` (a slab's, a deck's, the crown's roof), or Infinity. */
