@@ -105,9 +105,9 @@ Following the [lobby rendering](../docs/hq-references/lobby.jpg).
 
 - **Riding.** Stand within 2.5 m of the elevator doors, at any stop or inside the cabin, and press **E**. A small floor panel appears, listing the three stops with the one you're at greyed out. Pick one with **1**, **2** or **3**, a click, or a tap. The doors close, the cabin rides there and the doors open, and you're standing in the cabin's doorway, facing out.
   - In phase 2, with only two stops, E rides straight to the other one with no panel.
-  - Rides go up or down from any stop to any other. Top speed is 45 m/s, with gentle starts and stops, so the lobby ↔ deck trip takes **at most 12 s**.
-  - While riding, the camera stays in the cabin looking out through the glass. Esc pauses as usual.
-- **People only.** Vehicles, horses and carried dinosaurs can't be taken in. Riding cancels a jet pack's thrust. You get in on foot.
+  - Rides go up or down from any stop to any other. Top speed is 60 m/s, speeding up and slowing down at 15 m/s² (an express), so the lobby ↔ deck trip takes **at most 12 s** (11.6 s).
+  - While riding, the camera stays in the cabin looking out through the glass. Esc pauses as usual. E does nothing until the doors open.
+- **People only.** Vehicles, horses and carried dinosaurs can't be taken in. Riding cancels a jet pack's thrust, and puts away what you hold. You get in on foot, not flying, falling or swimming.
 - **Multiplayer.** Every rider has their own cabin, drawn at their height in the tube, so two players can ride at once. Other players see you in a cabin moving up the tube.
 
 ### Launch platform (355.6 m)
@@ -124,16 +124,16 @@ Following the [lobby rendering](../docs/hq-references/lobby.jpg).
 
 Following the lower half of the [crown rendering](../docs/hq-references/observation-deck.jpg).
 
-- **The vestibule.** The elevator's tube rises through the terrace into a stone-faced core segment at the lounge's edge. Its doors open into an enclosed vestibule, flush with the lounge floor, with a glass doorway into the lounge.
+- **The vestibule.** The elevator's tube rises through the crown's floor into a stone core in the lounge, 7 × 10 m and 12 m tall (runway frame across −30…−23, along −7…+3). Its doors open into an enclosed vestibule in front of them, flush with the lounge floor, with a doorway 2.5 m wide in the core's inner face into the lounge.
 - **The lounge** is circular, 74 m across inside, with panoramic glazing all around.
   - Subtle **web-like braces** cross the glass: slim steel struts leaning in alternate directions, so they meet in V's around the ring.
   - A wood ceiling rises in radial slats to the middle, with a ring light.
   - Leather benches face the glass, and potted trees stand in round metal planters.
   - The floor is gray stone.
-- **The terrace.** Four glass doors open onto an outdoor terrace 6 m wide running all the way around the crown, under the roof's overhanging rim. It's **guarded** by a 1.3 m glass parapet with a steel top rail: you can't walk or fall off it, but you can jump or fly over it.
-- **The side stairs.** The runway passes between the two pillars, so the only way from one side of it to the other is over it, through the crown. So the side stair is a pair: a door off the lounge on each side leads into a glass stair tower against that pillar's back (north-west) face, clear of the elevator's tube. Each goes down four flights (14 m) to the aircraft level:
-  - **South-west stair** → the F-16 apron.
-  - **North-east stair** → the Apache helipad.
+- **The terrace.** Four glass doors (one panel of the 32 round the lounge each, about 7 m wide, framed in bronze) open onto an outdoor terrace 6 m wide running all the way around the crown, under the roof's overhanging rim. It's **guarded** by a 1.3 m glass parapet with a steel top rail: you can't walk or fall off it, but you can jump or fly over it. The glass between the doors stops you too.
+- **The side stairs.** The runway passes between the two pillars, so the only way from one side of it to the other is over it, through the crown. So the side stair is a pair: a glass stair tower against each pillar's back (north-west) face, 4.4 m across and 10 m long (runway frame across ±18…±22.4, along −21…−11), clear of the elevator's tube. Its top opens into the lounge's floor, walled round 3 m high, with a way in at its inner lane's pillar end. Inside, four flights of 3.5 m in two 2 m lanes, 6 m long (about 30°), turn at 2 m landings at each end, down 14 m to the aircraft level:
+  - **South-west stair** → out of its foot's outer wall straight onto the F-16 apron.
+  - **North-east stair** → out of its foot onto a 2 m walkway with a railing, onto the helipad.
 
   You reach either aircraft platform from the lounge without setting foot on the runway.
 
@@ -153,9 +153,9 @@ The level sits directly below the observation deck, as in the renderings: the ru
   - Each bay's lead-in line joins the runway's start on the level, so you taxi out of the bay, turn onto the runway, line up and go.
   - The F-16s stand fully off the runway.
   - A 1.3 m parapet runs around the apron's open edges.
-- **The helipad** is a separate, level pad on the **opposite (north-east)** side of the arch, cantilevered off the north-east pillar: 40 × 60 m (across +24…+64, along -30…+30), with a 1.3 m parapet all around.
-  - **Two Apaches** stand on two marked circles (20 m across, with an "H").
-  - Each rotor's disc is at least 25 m from the runway's edge and 10 m from the tower.
+- **The helipad** is a separate, level pad on the **opposite (north-east)** side of the arch, cantilevered off the north-east pillar: 48 × 60 m (across +24…+72, along -30…+30), with a 1.3 m parapet all around, open only where the north-east stair's walkway joins it.
+  - **Two Apaches** stand on two marked circles (20 m across, with an "H") at across +58, along ±15.
+  - Each rotor's disc is at least 25 m from the runway's edge and 10 m from the tower, and 5 m clear of the crown's rim overhead (its roof reaches 47 m from the axis), so it can lift straight off. (Nearer in, a rotor climbing off the pad struck the crown's floor slab.)
 - **Boarding.** The aircraft are the game's own F-16 and Apache ([spec 39](39-military-vehicles.md)), boarded with E as anywhere else. Getting out on a deck puts you on the deck, using the usual door and exit rules.
 - **Pedestrian routes stay off the runway.**
   - Vestibule → lounge → south-west stair → apron (F-16 bays).
@@ -183,8 +183,9 @@ The level sits directly below the observation deck, as in the renderings: the ru
 
 - **Floors.** A new layer of walkable surfaces: level or sloped rectangles (forecourt, lobby, garage, terrace, entry steps, garage stair, podium roof, walkway, platform, lounge, terrace ring, apron, runway with its ramp, helipad, stairs). `MillValley.ground` takes the highest surface at or below your height + 0.5 m, as it does for bridge decks and docks. So a car in the garage drives on the garage floor while the lobby is above it, and an F-16 rolls on the runway 440 m up.
 - **Flights of steps** (the entry steps, the garage stair, and the side stairs up top) are solid down to their foot, as the ground is: anything sunk into one stands on it. Under each, a solid step every meter is level with the flight where it starts, so you walk up over them but a car meets them as a wall instead of riding up the slope.
-- **Solids.** The core, shaft, pillars, walls, columns, cases, parapets, curbs, legs (as chains of short boxes) and footings are solid for people, vehicles, animals, rag dolls and aircraft, each over its own height range.
-- **Ceilings.** The undersides of the garage ceiling, lobby ceiling, decks and crown stop the third-person camera, which pulls in under them instead of looking through. They also stop anyone jumping or flying up into them: a hero flying up into the runway's underside stops under it. You're never shoved sideways out of a slab.
+- **Solids.** The core, shaft, pillars, walls, columns, cases, parapets, curbs, the lounge's glass (round, open at its doors), the stair towers, legs (as chains of short boxes) and footings are solid for people, vehicles, animals, rag dolls and aircraft, each over its own height range.
+- **Ceilings.** The undersides of the garage ceiling, lobby ceiling, decks and crown stop the third-person camera, which pulls in under them instead of looking through. They also stop Steelsuit flying and a jet pack climbing up into them (`MillValley.ceiling`): a hero flying up into the runway's underside stops with his head under it. You're never shoved sideways out of a slab. A deck is solid through its 2.5 m slab, so a wheel or hull that dips into it stands on it.
+- **Asking from the sky.** The game asks `ground(x, z, 10 km)` for "the surface" when it places things (cars, people, trees, fast travel). From that high (4 km or more over the plaza), the floors up the tower don't count, so the forecourt under the apron is still the forecourt.
 - **Aircraft.** Flying into the tower, a leg or a deck crashes you, as into a building. The town's air traffic keeps well clear: its loops pass more than 3 km from the tower.
 
 ## Fast travel
@@ -219,11 +220,11 @@ Nothing to do is added in phases 1–2, apart from exploring. When the launcher 
 | Garage (`hero-hq-site.test.ts`) | The forecourt, the garage floor and the paved road's end are level with each other (± 0.05 m). The garage has at least 20 marked bays, a drive aisle at least 8 m wide and a clear turnaround at least 18 m across; 3.4 m of clearance everywhere in it. |
 | Driving in and out (sim) | From the paved road's end, a hatchback, the SUV, the sport car and the Humvee each drive onto the forecourt, through the door, along the aisle, U-turn in the turnaround and drive back out onto the road. Nothing stops them short. A car driven at a wall or the stair is stopped, and none can climb the entry steps. |
 | Walking (sim) | From a car parked in a bay, the walker reaches the stair, climbs to the lobby (ending at P ± 0.05), and walks to within 2.5 m of the elevator doors. From the forecourt, the walker climbs the steps and walks in through the front doors. A straight line from the front doors' middle to the elevator doors at eye height meets nothing solid. |
-| Elevator (sim) | E at the lobby → Observation Deck arrives within 12 s, standing in the vestibule at the lounge's floor height. E on the deck → Grand Lobby comes back. **Launch Platform** can be picked from the lobby (going up) and from the deck (going down), and arrives on the walkway at 355.6 m. The stop you're at can't be picked. A car can't be ridden in. |
-| Deck and aircraft level (sim) | From the vestibule, the walker crosses the lounge, goes out onto the terrace and can't walk off it. It takes the south-west stair down to the apron and reaches both F-16s, then goes back up and takes the north-east stair down to the helipad and reaches both Apaches. It never stands on the runway's surface. The vestibule floor and the lounge floor are level with each other (± 0.02 m). |
-| Runway (sim) | Both F-16 bays are at the runway's height (± 0.02 m) and joined to its start. Nothing is parked on the runway. An F-16 taxied out of either bay onto the runway's start, then at full throttle with afterburner and pulled up at the ramp's end, leaves the runway and is climbing above stall speed before dropping 120 m below the deck. Its wheels never leave the deck before the end, and it never touches the arch or a parapet. Each Apache lifts straight off its pad clear of everything. Both board with E as anywhere else. |
+| Elevator (sim, `hero-hq-up-top.test.ts`) | Within 2.5 m of the lobby's doors, E offers the Observation Deck; the ride arrives within 12 s, standing in the vestibule at the lounge's floor height, and partway up you're in the tube with nothing to do on E. E on the deck → Grand Lobby comes back. Away from the doors it isn't offered. Phase 3: **Launch Platform** can be picked from the lobby (going up) and from the deck (going down), and arrives on the walkway at 355.6 m. The stop you're at can't be picked. A car can't be ridden in. |
+| Deck and aircraft level (sim) | From the vestibule, the walker crosses the lounge, goes out onto the terrace and can't walk off it, and can't walk out through the glass between the doors. It takes the south-west stair down to the apron and reaches both F-16s, then goes back up and takes the north-east stair down to the helipad and reaches both Apaches. It never stands on the runway's surface. The vestibule floor and the lounge floor are level with each other (± 0.02 m). |
+| Runway (sim) | Both F-16 bays are at the runway's height (± 0.02 m) and joined to its start. Nothing is parked on the runway. An F-16 on the runway's start, at full throttle with afterburner and pulled up past the ramp's end, leaves the runway and is climbing above stall speed before dropping 120 m below the deck, without crashing or rolling off the runway's sides. Each Apache spools up and lifts straight off its pad, more than 20 m up within 15 m of it, without crashing. The F-16s and Apaches are in the game's fleet. Asked from the sky, the ground under the apron is the forecourt's, not the deck's. Both board with E as anywhere else. |
 | Launch (sim) | A hands-off **human** launched from the spot lands **1.45–1.75 km** horizontally from it, on dry ground with a slope under 25%, under a full canopy: vertical speed at most 6 m/s, not knocked out, health unchanged. A **Steelsuit** launch followed by Space a second later hovers. The **Billionaire**'s Space glides. The arc keeps at least 25 m from the tower, the legs, the decks and the braces. |
-| Collision (sim) | A car driving at the core, a column or a garage wall is stopped. The camera behind a car in the garage stays under the ceiling. Steelsuit flying up under the runway stops under it. A plane flown into the shaft crashes. |
+| Collision (sim) | A car driving at the core, a column or a garage wall is stopped. The camera behind a car in the garage stays under the ceiling. Steelsuit flying up under the apron stops with his head under its slab. A plane flown into the shaft crashes. |
 | Budgets (`models.test.ts`) | The triangle and draw-call budgets above. |
 | In the browser (e2e, `53-hero-headquarters.spec.ts`) | Fast-travel to **Hero Headquarters**: you're on the forecourt facing the steps. Drive the waiting car into the garage, park in a bay, get out, climb the stair into the lobby, ride to the Observation Deck and back, ride to the Launch Platform, and launch: you land about a mile away, conscious, under the canopy. Fast-travel back, drive out of the garage onto Meadow Club Road. Screenshots, on Ultra, beside each rendering's angle: the tower from the road, the lobby from the doors, the garage, the lounge, and the crown with the aircraft level. |
 

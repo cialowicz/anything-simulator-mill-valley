@@ -1,5 +1,5 @@
 // Where everything starts: the player, the parked vehicles and the airfield.
-import { heroHQBays, heroHQRules } from '../world/hero-hq-site';
+import { heroHQAircraft, heroHQBays, heroHQRules } from '../world/hero-hq-site';
 import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
@@ -477,6 +477,10 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       const b = bays[k];
       vehicles.push({ id, model, x: world.hq.x + b.x, z: world.hq.z + b.z, y: world.hq.plaza + heroHQRules.garage.floor, yaw: b.noseZ < 0 ? 0 : Math.PI });
     }
+    // Two F-16s in their bays on the apron and two Apaches on the helipad, 440 m up (specs/53-hero-headquarters.md#aircraft-level-440-m).
+    const { f16, apache } = heroHQAircraft();
+    const up = (kind: 'f16' | 'apache', p: { x: number; y: number; z: number; yaw: number }, i: number): ParkingSpot => ({ id: `hq-${kind}-${i}`, model: kind, x: world.hq!.x + p.x, z: world.hq!.z + p.z, y: world.hq!.plaza + p.y, yaw: p.yaw });
+    vehicles.push(...f16.map((p, i) => up('f16', p, i)), ...apache.map((p, i) => up('apache', p, i)));
   }
   // Two off-roaders on Bald Hill, among its wild dinosaurs (specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs):
   // on the east shore across the water from Phoenix Landing and by the houses at the north-east end, facing up the hill.

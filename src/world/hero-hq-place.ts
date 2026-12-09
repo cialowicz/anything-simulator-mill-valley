@@ -3,7 +3,7 @@
 // and solid queries; and the ground cleared of trees round it.
 import { V3 } from '../physics/math';
 import type { Contact, GroundHit } from '../physics/world';
-import { heroHQFloor, heroHQFloors, heroHQLegs, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
+import { heroHQCeiling, heroHQCeilings, heroHQFloor, heroHQFloors, heroHQLegs, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
 
 export interface HQSite {
   x: number;
@@ -35,11 +35,16 @@ export class HeroHQ {
       z0 = Math.min(z0, z);
       z1 = Math.max(z1, z);
     };
-    for (const f of heroHQFloors) for (const x of f.x) for (const z of f.z) grow(x, z);
+    for (const f of [...heroHQFloors, ...heroHQCeilings])
+      for (const x of f.x)
+        for (const z of f.z) {
+          const [px, , pz] = f.runway ? toSite([x, 0, z]) : [x, 0, z];
+          grow(px, pz);
+        }
     for (const s of heroHQSolids)
       for (const x of s.x)
         for (const z of s.z) {
-          const reach = s.radius ?? 0;
+          const reach = s.ring ? s.ring[1] : (s.radius ?? 0);
           const [px, , pz] = s.runway ? toSite([x, 0, z]) : [x, 0, z];
           grow(px - reach, pz - reach);
           grow(px + reach, pz + reach);
@@ -66,7 +71,10 @@ export class HeroHQ {
     if (f.rise) {
       const [a0, a1] = f.rise.axis === 'x' ? f.x : f.z;
       const slope = (f.rise.to - f.y) / (a1 - a0);
-      normal = (f.rise.axis === 'x' ? new V3(-slope, 1, 0) : new V3(0, 1, -slope)).normalize();
+      // In the floor's own frame, then turned onto the site.
+      const [nx, ny, nz] = f.rise.axis === 'x' ? [-slope, 1, 0] : [0, 1, -slope];
+      const [sx, sy, sz] = f.runway ? toSite([nx, ny, nz]) : [nx, ny, nz];
+      normal = new V3(sx, sy, sz).normalize();
     }
     return { y: this.plaza + hit.y, normal, surface: 'pavement' };
   }
@@ -75,6 +83,12 @@ export class HeroHQ {
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     if (!this.near(x, z, radius)) return null;
     return heroHQSolid(x - this.x, z - this.z, radius, y0 - this.plaza, y1 - this.plaza);
+  }
+
+  /** The lowest underside over world (x, z) at or above `fromY` (a slab's, a deck's, the crown's roof), or Infinity. */
+  ceiling(x: number, z: number, fromY: number): number {
+    if (!this.near(x, z)) return Infinity;
+    return this.plaza + heroHQCeiling(x - this.x, z - this.z, fromY - this.plaza);
   }
 
   /** Whether no tree grows at world (x, z): the forecourt, the podium and its roof, and round each footing. */

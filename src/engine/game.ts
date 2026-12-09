@@ -687,6 +687,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return out;
   };
   npcs.players = playersOnFoot;
+  // Hero Headquarters' elevator cabins: under you while you ride, and under anyone else in its tube.
+  scenery.liftRiders = () => {
+    const others: { x: number; y: number; z: number }[] = [];
+    for (const m of remotes.markers()) {
+      const pose = remotes.poseOf(m.id);
+      if (pose?.k === 'foot') others.push({ x: pose.x, y: pose.y, z: pose.z });
+    }
+    return { others, yours: game.lift && world.hq ? game.walker.y - world.hq.plaza : null };
+  };
   storyActors.players = playersOnFoot;
   storyActors.talking = () => dialogue.speaking();
   storyActors.night = () => sky.lightsOn;

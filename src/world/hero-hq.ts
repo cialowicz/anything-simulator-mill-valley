@@ -4,9 +4,9 @@
 // apron, helipad, launch platform) are laid out in the runway's frame and turned onto the site:
 // there +z runs along the runway toward Mt. Tam (its bearing) and +x across it to the north-east.
 import { MeshData, orientToward, turn, type Vec3 } from './lowpoly';
-import { heroHQBays, heroHQLegs, heroHQLiftDoor, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toSite, type Ground, type Placements } from './hero-hq-site';
+import { heroHQBays, heroHQCrownDoors, heroHQLegs, heroHQLiftDoor, heroHQRules, heroHQSolids, runwayDeck, runwayYaw, toRunway, toSite, type Ground, type Placements } from './hero-hq-site';
 
-export { heroHQLegs, heroHQRules, runwayDeck, toSite, type HQLeg, type Placements } from './hero-hq-site';
+export { heroHQAircraft, heroHQLegs, heroHQRules, runwayDeck, toSite, type HQLeg, type Placements } from './hero-hq-site';
 
 const r = heroHQRules;
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -16,6 +16,11 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
  */
 let panes = new MeshData();
 const [runwayPoint, runwayNormal] = turn('y', runwayYaw);
+/** A site-frame vector in the runway's frame. */
+const toRunwayVec = (p: Vec3): Vec3 => {
+  const [u, v] = toRunway(p[0], p[2]);
+  return [u, p[1], v];
+};
 
 
 // Colors.
@@ -272,9 +277,8 @@ function upperWorks(m: MeshData) {
   parapet([helipad.x[0], top, helipad.z[0]], [helipad.x[1], top, helipad.z[0]]);
   parapet([helipad.x[1], top, helipad.z[1]], [helipad.x[0], top, helipad.z[1]]);
   // Two landing circles with an H in each.
-  for (const zc of [-15, 15]) {
-    const xc = 46,
-      y = top + 0.02;
+  for (const [xc, zc] of helipad.pads) {
+    const y = top + 0.02;
     for (let i = 0; i < 16; i++) {
       const a0 = (i / 16) * Math.PI * 2,
         a1 = ((i + 1) / 16) * Math.PI * 2;
@@ -309,10 +313,78 @@ function upperWorks(m: MeshData) {
   haunch(-across - 20, -across + 0.5, -40, -12, 'x1', 40);
   haunch(across - 0.5, across + 22, -16, 16, 'x0', 40);
 
-  // The two side-stair towers on the pillars' back faces, from the decks up to the lounge.
+  // The two side-stair towers on the pillars' back faces, from the decks up to the lounge: glass
+  // round four flights in two lanes, with silver corner posts.
+  const SS = r.sideStair;
   for (const sx of [-1, 1]) {
-    slab(panes, [sx * 22.5 - 2.5, sx * 22.5 + 2.5], [-depth - 5, -depth], r.observation, r.observation - r.deck, glassPale);
-    for (const [ox, oz] of [[-2.5, -5], [2.5, -5], [-2.5, 0], [2.5, 0]]) beam(m, [sx * 22.5 + ox, r.deck, -depth + oz], [sx * 22.5 + ox, r.observation, -depth + oz], 0.3, silver);
+    const x0 = sx > 0 ? SS.x[0] : -SS.x[1],
+      x1 = sx > 0 ? SS.x[1] : -SS.x[0];
+    const glassBox = (y0: number, y1: number) => {
+      const c = (x: number, z: number, y: number): Vec3 => [x, y, z];
+      const faces: Vec3[][] = [
+        [c(x0, SS.z[0], y0), c(x1, SS.z[0], y0), c(x1, SS.z[0], y1), c(x0, SS.z[0], y1)],
+        [c(x0, SS.z[1], y0), c(x1, SS.z[1], y0), c(x1, SS.z[1], y1), c(x0, SS.z[1], y1)],
+        [c(x0, SS.z[0], y0), c(x0, SS.z[1], y0), c(x0, SS.z[1], y1), c(x0, SS.z[0], y1)],
+        [c(x1, SS.z[0], y0), c(x1, SS.z[1], y0), c(x1, SS.z[1], y1), c(x1, SS.z[0], y1)],
+      ];
+      for (const f of faces) {
+        panes.polygon(f, glassPale);
+        panes.polygon(f.slice().reverse(), glassPale);
+      }
+    };
+    glassBox(r.deck, crownUnder);
+    // Above the lounge's floor, a 3 m glass enclosure round the stairwell with a silver rail,
+    // open at the inner lane's pillar end where you step in.
+    {
+      const o = r.observation,
+        t = o + 3,
+        innerEdge = sx > 0 ? SS.x[1] - SS.wall - 2 : -(SS.x[1] - SS.wall - 2);
+      const pane = (a: Vec3, b: Vec3) => {
+        const f: Vec3[] = [a, b, [b[0], t, b[2]], [a[0], t, a[2]]];
+        panes.polygon(f, glassPale);
+        panes.polygon(f.slice().reverse(), glassPale);
+        beam(m, [a[0], t, a[2]], [b[0], t, b[2]], 0.15, silver);
+      };
+      pane([x0, o, SS.z[0]], [x1, o, SS.z[0]]);
+      pane([x0, o, SS.z[0]], [x0, o, SS.z[1]]);
+      pane([x1, o, SS.z[0]], [x1, o, SS.z[1]]);
+      // The near side over the outer lane only, and the rail across the outer lane's top.
+      const outerSide = sx > 0 ? x1 : x0;
+      pane([innerEdge, o, SS.z[1]], [outerSide, o, SS.z[1]]);
+      beam(m, [innerEdge, o + 1.1, SS.z[1] - SS.landing], [innerEdge, o + 1.1, SS.z[1]], 0.12, silver);
+    }
+    for (const [px, pz] of [
+      [x0, SS.z[0]],
+      [x1, SS.z[0]],
+      [x0, SS.z[1]],
+      [x1, SS.z[1]],
+    ])
+      beam(m, [px, r.deck, pz], [px, crownUnder, pz], 0.3, silver);
+    // Flights and landings, as stone slabs: the treads read as a ramp from outside.
+    const stepY = (k: number) => r.deck + ((r.observation - r.deck) * k) / 4;
+    const lane = (outer: boolean): [number, number] => {
+      const a = outer ? SS.x[1] - SS.wall - 2 : SS.x[0] + SS.wall,
+        b = a + 2;
+      return sx > 0 ? [a, b] : [-b, -a];
+    };
+    const near = SS.z[1] - SS.landing,
+      far = SS.z[0] + SS.landing;
+    for (let k = 0; k < 4; k++) {
+      const outer = k % 2 === 0;
+      const [a, b] = lane(outer);
+      const yNear = stepY(k % 2 === 0 ? k : k + 1),
+        yFar = stepY(k % 2 === 0 ? k + 1 : k);
+      const top: Vec3[] = [
+        [a, yFar, far],
+        [b, yFar, far],
+        [b, yNear, near],
+        [a, yNear, near],
+      ];
+      block(m, top, top.map((p) => add(p, [0, -0.4, 0])), stoneShade);
+      if (k < 3) slab(m, [x0 + SS.wall, x1 - SS.wall], k % 2 === 0 ? [SS.z[0] + SS.wall, far] : [near, SS.z[1] - SS.wall], stepY(k + 1), 0.4, stoneShade);
+    }
+    // The top landing, level with the lounge, at the inner lane's pillar end.
+    slab(m, lane(false), [near, SS.z[1]], r.observation, 0.4, floorGray);
   }
 
   // The elevator's tube: four silver posts, a glass back toward the tower and a band every 30 m,
@@ -335,8 +407,19 @@ function upperWorks(m: MeshData) {
   panes.polygon(orientToward(back, [e.x - 10, 100, e.z]), glassPale);
   panes.polygon(orientToward(back, [e.x + 10, 100, e.z]), glassPale);
   for (let y = 30; y < tubeTop; y += 30) slab(m, [e.x - e.radius - 0.2, e.x + e.radius + 0.2], [e.z - e.radius - 0.2, e.z + e.radius + 0.2], y + 0.3, 0.6, silver);
-  slab(m, [e.x - 1.5, e.x + 1.5], [e.z - 1.5, e.z + 1.5], r.launch + 3.2, 3.2, warm);
-  slab(m, [e.x - 3, e.x + 3.5], [e.z - 5, e.z + 5], r.roof - 4, r.roof - 4 - r.observation, stone);
+  // The core: stone walls round the vestibule, with a doorway into the lounge, and a stone cap.
+  const K = r.core,
+    kt = 0.3,
+    o = r.observation,
+    kTop = o + K.height;
+  const coreWall = (x: readonly [number, number], z: readonly [number, number], y0 = o) => slab(m, x, z, kTop, kTop - y0, stone);
+  coreWall([K.x[0], K.x[0] + kt], K.z);
+  coreWall([K.x[1] - kt, K.x[1]], [K.z[0], K.door[0]]);
+  coreWall([K.x[1] - kt, K.x[1]], [K.door[1], K.z[1]]);
+  coreWall([K.x[1] - kt, K.x[1]], K.door, o + 3.2);
+  coreWall(K.x, [K.z[0], K.z[0] + kt]);
+  coreWall(K.x, [K.z[1] - kt, K.z[1]]);
+  slab(m, K.x, K.z, kTop + 0.5, 0.5, stone);
 
   // The launch platform two-thirds up: a walkway from the elevator's middle stop to an armored
   // wedge pointing 5° right of the runway (toward −x), lit along its edges, with the launch
@@ -391,8 +474,50 @@ function crown(m: MeshData) {
     });
   // The floor slab with its terrace (its underside is the arch's top), the lounge's glass and its V braces.
   const under = r.deck + r.arch.clear;
-  m.loft([ringAt(radius - 4, under).reverse(), ringAt(radius, under + 1).reverse(), ringAt(radius, o).reverse()], silver);
-  ringWall(panes, glass, o, o + 10, 16, glassPale);
+  m.loft([ringAt(radius - 4, under).reverse(), ringAt(radius, under + 1).reverse(), ringAt(radius, o).reverse()], silver, false);
+  m.polygon(orientToward(ringAt(radius - 4, under), [0, under - 10, 0]), silver);
+  // Its top, the lounge's and terrace's floor, open over the two side stairs: the disc cut into
+  // convex pieces round them (in the runway's frame, then turned onto the site).
+  const SS = r.sideStair;
+  const disc = ringAt(radius, o, 32).map(([x, , z]): Vec3 => {
+    const [u, , v] = toRunwayVec([x, 0, z]);
+    return [u, o, v];
+  });
+  const clip = (poly: Vec3[], axis: 0 | 2, at: number, keepAbove: boolean): Vec3[] => {
+    const out: Vec3[] = [];
+    const inside = (p: Vec3) => (keepAbove ? p[axis] >= at : p[axis] <= at);
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i],
+        b = poly[(i + 1) % poly.length];
+      if (inside(a)) out.push(a);
+      if (inside(a) !== inside(b)) out.push(lerp(a, b, (at - a[axis]) / (b[axis] - a[axis])));
+    }
+    return out;
+  };
+  const pieces: Vec3[][] = [clip(disc, 2, SS.z[0], false), clip(disc, 2, SS.z[1], true)];
+  const band = clip(clip(disc, 2, SS.z[0], true), 2, SS.z[1], false);
+  pieces.push(clip(band, 0, -SS.x[1], false), clip(clip(band, 0, -SS.x[0], true), 0, SS.x[0], false), clip(band, 0, SS.x[1], true));
+  for (const piece of pieces) if (piece.length >= 3) m.polygon(orientToward(piece.map((p) => toSite(p)), [0, o + 10, 0]), floorGray);
+  // The glass in panels, but for the four doors onto the terrace: bronze frames there instead.
+  {
+    const sides = r.crown.sides,
+      doors = heroHQCrownDoors();
+    for (let i = 0; i < sides; i++) {
+      const a0 = (i / sides) * Math.PI * 2,
+        a1 = ((i + 1) / sides) * Math.PI * 2;
+      const p = (a: number, y: number): Vec3 => [Math.cos(a) * glass, y, Math.sin(a) * glass];
+      const isDoor = doors.some(([d0]) => Math.abs(d0 - a0) < 1e-6);
+      const y0 = isDoor ? o + 3.2 : o;
+      const quad = [p(a0, y0), p(a1, y0), p(a1, o + r.crown.ceiling), p(a0, o + r.crown.ceiling)];
+      panes.polygon(quad, glassPale);
+      panes.polygon(quad.slice().reverse(), glassPale);
+      if (isDoor) {
+        beam(m, p(a0, o), p(a0, o + 3.2), 0.25, bronze);
+        beam(m, p(a1, o), p(a1, o + 3.2), 0.25, bronze);
+        beam(m, p(a0, o + 3.2), p(a1, o + 3.2), 0.25, bronze);
+      }
+    }
+  }
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2,
       b = ((i + 0.5) / 16) * Math.PI * 2,
@@ -773,16 +898,53 @@ export function heroHQInterior(): MeshData {
   return m;
 }
 
-/** Where the aircraft stand on the site: F-16s in their bays, Apaches on their circles, with yaws for a model whose nose is −z. */
-export function heroHQAircraft() {
-  const place = (x: number, z: number, noseX: number, noseZ: number) => {
-    const [px, , pz] = toSite([x, 0, z]);
-    const [nx, , nz] = runwayNormal([noseX, 0, noseZ]);
-    // Model front (−z) turned by yaw points along (−sin yaw, −cos yaw).
-    return { x: px, y: r.deck, z: pz, yaw: Math.atan2(-nx, -nz) };
-  };
-  return {
-    f16: [place(-49, -56, 1, 0), place(-49, -32, 1, 0)],
-    apache: [place(46, -15, 0, 1), place(46, 15, 0, 1)],
-  };
+/**
+ * The elevator's cabin, its floor at the origin and its doors facing the runway frame's −z turned
+ * onto the site: a lit box with bronze trim and a glass front, drawn wherever a rider is.
+ */
+export function heroHQCabin(): { solid: MeshData; glass: MeshData } {
+  const m = new MeshData(),
+    g = new MeshData();
+  const c = new MeshData(),
+    cg = new MeshData();
+  const half = 1.5,
+    tall = 3.2;
+  // Floor and roof, a lit ceiling, bronze corner posts, and glass on the three sides but the back.
+  c.box(0, 0.1, 0, half * 2, 0.2, half * 2, bronze);
+  c.box(0, tall - 0.1, 0, half * 2, 0.2, half * 2, bronze);
+  c.box(0, tall - 0.25, 0, half * 1.4, 0.1, half * 1.4, warm);
+  for (const [x, z] of [
+    [-half, -half],
+    [half, -half],
+    [-half, half],
+    [half, half],
+  ])
+    c.box(x, tall / 2, z, 0.15, tall, 0.15, bronze);
+  c.box(half - 0.05, tall / 2, 0, 0.1, tall, half * 2, warm);
+  for (const face of [
+    [
+      [-half, 0, -half],
+      [half, 0, -half],
+      [half, tall, -half],
+      [-half, tall, -half],
+    ],
+    [
+      [-half, 0, half],
+      [half, 0, half],
+      [half, tall, half],
+      [-half, tall, half],
+    ],
+    [
+      [-half, 0, -half],
+      [-half, 0, half],
+      [-half, tall, half],
+      [-half, tall, -half],
+    ],
+  ] as Vec3[][]) {
+    cg.polygon(face, glassPale);
+    cg.polygon(face.slice().reverse(), glassPale);
+  }
+  m.append(c, runwayPoint, runwayNormal);
+  g.append(cg, runwayPoint, runwayNormal);
+  return { solid: m, glass: g };
 }

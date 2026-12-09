@@ -193,7 +193,8 @@ describe('the marinas on the map', () => {
       const spec = specs[v.model];
       if (spec.kind === 'car') continue;
       const physics = spec.kind === 'boat' ? new Boat(spec) : new Plane(spec);
-      physics.place(world, v.x, v.z, v.yaw);
+      // On its own floor where its spot has one, as the game places it (Hero Headquarters' decks).
+      physics.place(world, v.x, v.z, v.yaw, v.y === undefined ? 1e4 : v.y + 1.5);
       for (const c of physics.footprint()) expect(world.solid(c.x, c.z, c.radius, c.y0, c.y1), `${v.id}`).toBeNull();
     }
   });
