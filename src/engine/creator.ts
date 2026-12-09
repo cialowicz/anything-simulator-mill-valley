@@ -2,7 +2,7 @@
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
 import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 import { heroIds, heroStats, type HeroId } from '../gameplay/heroes';
-import { suitClassicPaints, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
+import { suitClassicPaints, suitPaintChoices, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
 import { quietFocus } from './quiet-focus';
 
 /** Everything, a shop's part, or the Suit Station's heroes and their colors (specs/56-suit-station.md). */
@@ -92,6 +92,8 @@ export class Creator {
   open = false;
   private suitBox: HTMLElement;
   private refreshSuit: () => void = () => {};
+  /** Whether a hero has earned Chrome and Neon (specs/57-rescues.md#rewards): the game sets it. */
+  rewards: (id: HeroId) => boolean = () => false;
 
   /**
    * `changed` gets your own look as you edit it; `suited` gets a change made at the Suit Station
@@ -224,8 +226,9 @@ export class Creator {
       const id = playing();
       if (!id) return;
       const names = paintsOf(id);
-      const i = suitPaintNames.indexOf(names[k]);
-      names[k] = suitPaintNames[(i + by + suitPaintNames.length) % suitPaintNames.length];
+      const choices = suitPaintChoices(this.rewards(id));
+      const i = choices.indexOf(names[k]);
+      names[k] = choices[(i + by + choices.length) % choices.length];
       suit({ ...this.hero, paints: { ...this.hero.paints, [id]: names.join(',') } });
     };
     const row = (label: string, step: (by: number) => void) => {
@@ -275,6 +278,11 @@ export class Creator {
       suit({ ...this.hero, paints: rest });
     });
     box.appendChild(classic);
+    // How to earn the reward paints, until he has them.
+    const earn = document.createElement('p');
+    earn.id = 'suit-earn';
+    earn.className = 'creator-note';
+    box.appendChild(earn);
     this.refreshSuit = () => {
       const id = playing();
       heroRow.value.textContent = id ? heroStats[id].name : 'Human';
@@ -297,6 +305,8 @@ export class Creator {
         r.value.dataset.value = n;
       });
       classic.disabled = !id || !this.hero.paints?.[id];
+      earn.hidden = !id || this.rewards(id);
+      earn.textContent = id ? `Win gold in all three of ${heroStats[id].name}’s rescues to earn Chrome and Neon.` : '';
     };
     return box;
   }

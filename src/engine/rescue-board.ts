@@ -49,7 +49,7 @@ export class RescueBoard {
       choices.replaceChildren();
     } else {
       const r = rescueById.get(pick)!;
-      brief.textContent = `${heroStats[hero].name}, we’ve got one. ${r.brief} The launcher’s two floors down, or grab an Apache off the helipad.`;
+      brief.textContent = `${heroStats[hero].name}, we’ve got one. ${r.brief} ${r.drive ? 'It’s just down the road: take a car from the garage.' : 'The launcher’s two floors down, or grab an Apache off the helipad.'}`;
       choices.replaceChildren(button('Not now', () => this.close(), true), button(`Go: ${r.name}`, () => take(pick)));
     }
     const list = document.getElementById('rescue-list')!;

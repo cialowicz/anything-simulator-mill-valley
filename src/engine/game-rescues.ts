@@ -8,6 +8,7 @@ import type { MillValley } from '../world/map';
 import type { Running } from '../gameplay/mission-end';
 import type { SettingsStorage } from '../settings';
 import { Rescues } from '../gameplay/rescue-runner';
+import { allRescuesWon } from '../gameplay/rescues';
 import { rescueSites, type RescueSites } from '../gameplay/rescue-sites';
 import { heroHQMissionRoom, heroHQRules } from '../world/hero-hq-site';
 import { RescueBoard } from './rescue-board';
@@ -42,11 +43,22 @@ export function installRescues(setting: RescueSetting) {
   game.sceneTargets = (x, z, range) => rescues.targets(x, z, range);
   game.vehicleHitHook = (e, weapon) => rescues.vehicleHit(e, weapon);
   game.grappleHook = (at) => rescues.grapple(game, at);
+  // Trees Down's broken trunks to throw, and Lights in the Dark's ridge wind under the cape.
+  game.sceneCarriables = (x, z, range) => rescues.carriables(x, z, range);
+  game.sceneLift = (x, z) => rescues.lift(x, z);
+  // The menu's Vindicators badge, once all eighteen are won (specs/57-rescues.md#rewards).
+  const badge = document.getElementById('vindicators-badge');
+  const showBadge = () => {
+    const won = allRescuesWon(rescues.progress);
+    if (badge && badge.hidden === won) badge.hidden = !won;
+  };
+  showBadge();
   // Stepped with the game, after the story and the activities.
   const stepped = game.story?.step;
   if (game.story) game.story.step = (dt, sim) => {
     stepped?.(dt, sim);
     rescues.step(dt, sim);
+    showBadge();
   };
 
   /** Whether you're standing by Nova, in the Mission Room. */

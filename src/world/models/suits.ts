@@ -16,8 +16,16 @@ const builds: Record<SuitId, number> = { webshot: 0.35, wolfclaw: 0.95, eyeblast
  * Classic (his own color) or one of the shared colors below. A look carries them as
  * `paint: 'red,navy,classic'`, for the hero it's dressed as.
  */
-export const suitPaintNames = ['classic', 'red', 'orange', 'gold', 'yellow', 'lime', 'green', 'teal', 'sky', 'blue', 'navy', 'purple', 'pink', 'white', 'black'] as const;
+export const suitPaintNames = ['classic', 'red', 'orange', 'gold', 'yellow', 'lime', 'green', 'teal', 'sky', 'blue', 'navy', 'purple', 'pink', 'white', 'black', 'chrome', 'neon'] as const;
 export type SuitPaintName = (typeof suitPaintNames)[number];
+
+/** The paints a hero earns with gold in all three of his rescues (specs/57-rescues.md#rewards). */
+export const suitRewardPaints = ['chrome', 'neon'] as const;
+
+/** The paints the station steps through: the shared ones, and the rewards once he's earned them. */
+export function suitPaintChoices(rewards: boolean): readonly SuitPaintName[] {
+  return rewards ? suitPaintNames : suitPaintNames.filter((n) => !(suitRewardPaints as readonly string[]).includes(n));
+}
 
 export const suitPaintColors: Record<Exclude<SuitPaintName, 'classic'>, Color> = {
   red: 0xd42a2a,
@@ -34,6 +42,9 @@ export const suitPaintColors: Record<Exclude<SuitPaintName, 'classic'>, Color> =
   pink: 0xe96aa7,
   white: 0xeeeeea,
   black: 0x1b1c20,
+  // The rewards: a bright, mirror-like silver, and an electric green-cyan.
+  chrome: 0xf3f6fa,
+  neon: 0x3dffc8,
 };
 
 /** What each hero's three paints are called at the station. */

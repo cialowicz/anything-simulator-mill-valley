@@ -549,7 +549,11 @@ export function heroHQMissionRoom() {
     inner = m.radius - m.wall / 2;
   const face = Math.sqrt(inner ** 2 - (width / 2 + 0.2) ** 2) - 0.05;
   const board = { ...at(face, angle + Math.PI), angle: angle + Math.PI, face, width };
-  return { radius: m.radius, height: m.height, table: m.table, door, nova, board, inside: (x: number, z: number) => Math.hypot(x, z) < m.radius - m.wall / 2 };
+  // The trophy wall a quarter turn the other way from the door, across the table from Nova (specs/57-rescues.md#rewards).
+  const trophyWidth = 4.4;
+  const trophyFace = Math.sqrt(inner ** 2 - (trophyWidth / 2 + 0.2) ** 2) - 0.05;
+  const trophies = { ...at(trophyFace, angle - Math.PI / 2), angle: angle - Math.PI / 2, face: trophyFace, width: trophyWidth };
+  return { radius: m.radius, height: m.height, table: m.table, door, nova, board, trophies, inside: (x: number, z: number) => Math.hypot(x, z) < m.radius - m.wall / 2 };
 }
 
 /** Push-out from the Mission Room's shut door, or null (specs/57-rescues.md#the-mission-room). */

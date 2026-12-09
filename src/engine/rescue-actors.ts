@@ -11,7 +11,7 @@ import { rescueList } from '../gameplay/rescues';
 import { heroHQMissionRoom, heroHQRules } from '../world/hero-hq-site';
 import { MeshData, turn } from '../world/lowpoly';
 import { pixelText } from '../world/pixel-font';
-import { boatModel, carModel, personModel, type PersonLook } from '../world/models';
+import { animalKinds, animalModel, boatModel, carModel, personModel, seaModel, type AnimalKind, type AnimalPart, type PersonLook } from '../world/models';
 import { specs, type BoatSpec, type CarSpec } from '../gameplay/vehicles';
 import { PersonActor } from './actors';
 import { glowMaterial, meshEntity } from './meshes';
@@ -44,6 +44,11 @@ const looks: Record<ScenePerson['look'], PersonLook[]> = {
     { skin: 0x5e3b27, hair: 0x15100c, shirt: 0x7aa6d0, pants: 0x3a3a40, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'curly' },
     { skin: 0xd7a27a, hair: 0x7a4a26, shirt: 0xc94f6a, pants: 0x23262b, shoes: 0x3a2618, height: 1.64, build: 0.45, hairStyle: 'long' },
     { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xe8e2d4, pants: 0x4a4f55, shoes: 0x111111, height: 1.82, build: 0.65, hairStyle: 'buzz', top: 'jacket', jacket: 0x2a3a5a },
+  ],
+  // Park rangers and the stable hand, in tan shirts and green trousers.
+  ranger: [
+    { skin: 0xc68a62, hair: 0x3a2a20, shirt: 0xc9b48a, pants: 0x3f4f33, shoes: 0x3a2618, height: 1.76, build: 0.6, hairStyle: 'sunhat' },
+    { skin: 0xe6bc9c, hair: 0x7a4a26, shirt: 0xc9b48a, pants: 0x3f4f33, shoes: 0x3a2618, height: 1.66, build: 0.45, hairStyle: 'ponytail' },
   ],
   // Students and a teacher at Tam High.
   student: [
@@ -190,6 +195,106 @@ function reserveModel() {
   return m;
 }
 
+/** A tour yacht 14 m long, its bow toward −z: a white hull, a cabin with dark windows and a flybridge. */
+function yachtModel() {
+  const m = new MeshData();
+  const white = 0xf4f4f0,
+    navy = 0x1d2d4f,
+    glass = 0x1a2430;
+  m.box(0, 0.3, 1, 4.4, 1.8, 10, white);
+  m.cone([0, 0.3, -4], [0, 0.3, -7.2], 2.2, 4, white);
+  m.box(0, -0.45, 0, 4.5, 0.3, 12, navy);
+  m.box(0, 1.25, 0.3, 4.3, 0.12, 12.4, 0xc8a878);
+  m.box(0, 2.2, 1.4, 3.4, 1.8, 6, white);
+  m.box(0, 2.35, -1.62, 3.2, 0.9, 0.06, glass);
+  for (const k of [-1, 1]) m.box(k * 1.72, 2.35, 1.4, 0.06, 0.9, 5.4, glass);
+  m.box(0, 3.25, 2, 3, 0.3, 4, white);
+  m.cylinder([0, 3.4, 3], [0, 5, 3], 0.05, 0.05, 4, 0xd8d8d8);
+  return m;
+}
+
+/** A fallen tree's trunk `length` m long along z, its axis at y = 0, with stubs of branches. */
+function logModel(length: number) {
+  const m = new MeshData();
+  m.cylinder([0, 0, -length / 2], [0, 0, length / 2], 0.55, 0.45, 7, 0x5a3e28);
+  for (let z = -length / 2 + 1.5; z < length / 2 - 1; z += 2.3) {
+    const a = z * 2.1;
+    m.cylinder([0, 0, z], [Math.cos(a) * 1.1, Math.sin(a) * 1.1, z + 0.4], 0.12, 0.06, 4, 0x4a3220);
+  }
+  // A clump of dark needles at one end, the crown.
+  if (length > 10) m.blob(0, 0.4, length / 2 + 1, 1.6, 1.3, 1.8, 0x2f4a2a, 6);
+  return m;
+}
+
+const horseKinds = animalKinds.slice(animalKinds.indexOf('chestnut')) as AnimalKind[];
+
+/** A standing horse, its parts put together at rest, facing −z. */
+function horseModel(variant: number) {
+  const model = animalModel(horseKinds[variant % horseKinds.length]);
+  const at = (part: AnimalPart): [number, number, number] => {
+    const p = model.parts[part];
+    const up = p.parent ? at(p.parent) : [0, 0, 0];
+    return [up[0] + p.pivot[0], up[1] + p.pivot[1], up[2] + p.pivot[2]];
+  };
+  const m = new MeshData();
+  for (const part of Object.keys(model.parts) as AnimalPart[]) {
+    const [x, y, z] = at(part);
+    m.append(model.parts[part].mesh, (q) => [q[0] + x, q[1] + y, q[2] + z]);
+  }
+  return m;
+}
+
+/** A soft white web cocoon round a horse's body, strands across it. */
+function cocoonModel() {
+  const m = new MeshData();
+  m.blob(0, 1.25, 0, 0.75, 0.7, 1.35, 0xf2f2ee, 7);
+  for (const z of [-0.9, -0.3, 0.3, 0.9]) m.box(0, 1.25, z, 1.62, 1.5, 0.06, 0xe0e0dc);
+  return m;
+}
+
+/** A sea lion, a big seal, facing −z. */
+function seaLionModel() {
+  const m = new MeshData();
+  m.append(seaModel('seal'), (q) => [q[0] * 1.8, q[1] * 1.8 + 0.5, q[2] * 1.8]);
+  return m;
+}
+
+/** A torn net draped over a sea lion: dark green cords crossing. */
+function netModel() {
+  const m = new MeshData();
+  const cord = 0x3a4a2a;
+  for (let i = -3; i <= 3; i++) {
+    m.box(i * 0.35, 0.75 + Math.cos(i * 0.4) * 0.2, 0, 0.04, 0.04, 2.6, cord);
+    m.box(0, 0.75 + Math.cos(i * 0.4) * 0.2, i * 0.4, 2.2, 0.04, 0.04, cord);
+  }
+  m.box(0.4, 0.5, 1.2, 0.5, 0.3, 0.3, 0xe0b040);
+  return m;
+}
+
+/** A tall pine marked for the firebreak with an orange band, standing on y = 0. */
+function markedTreeModel() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 12, 0], 0.4, 0.18, 6, 0x5a3e28);
+  m.cylinder([0, 1.5, 0], [0, 1.9, 0], 0.43, 0.42, 6, 0xff7a1a);
+  for (const [y, r] of [[4, 2.6], [6.5, 2.1], [9, 1.5], [11.2, 0.9]]) m.cone([0, y, 0], [0, y + 3, 0], r, 6, 0x2f5a2f);
+  return m;
+}
+
+/** A hiker's flashlight blinking: a bright glow, big enough to see from the air. */
+function flashModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0, 2, 2, 2, 0xfff6c8, 6);
+  return m;
+}
+
+/** A road flare burning red on the ground. */
+function flareModel() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.25, 0], 0.04, 0.04, 5, 0x8a1a12);
+  m.blob(0, 0.45, 0, 0.35, 0.45, 0.35, 0xff3a1a, 5);
+  return m;
+}
+
 /** The sloop, over on its side in the water: its hull half under, the mast flat out across the water. */
 function capsizedModel() {
   const model = boatModel(specs.sloop as BoatSpec);
@@ -210,6 +315,8 @@ export class RescueRenderer {
   private lightsKey = '';
   private board: Entity | null = null;
   private boardKey = '';
+  private trophies: Entity | null = null;
+  private trophiesKey = '';
   private people = new Map<string, PersonActor>();
   private props = new Map<string, Entity>();
   private time = 0;
@@ -333,6 +440,51 @@ export class RescueRenderer {
     this.app.root.addChild(this.board);
   }
 
+  /**
+   * The trophy wall (specs/57-rescues.md#rewards): a plaque with a medal for each rescue in its
+   * best color under its hero's name, empty sockets for those not won, and the Vindicators star
+   * over it all once every one is.
+   */
+  private drawTrophies() {
+    const p = this.rescues.progress;
+    const key = rescueList.map((r) => `${r.id}:${p.best[r.id]?.medal ?? ''}`).join();
+    if (key === this.trophiesKey) return;
+    this.trophiesKey = key;
+    this.trophies?.destroy();
+    const t = this.room.trophies;
+    const m = new MeshData();
+    m.box(0, 0.4, 0.02, t.width, 2.3, 0.05, 0x5a3e28);
+    const col = t.width / heroIds.length;
+    heroIds.forEach((h, i) => {
+      const x = t.width / 2 - col * (i + 0.5);
+      pixelText(m, heroLabel[h], x, 1.3, -0.01, 0.012, 0xe8d8b0, 0.02);
+      rescueList
+        .filter((r) => r.hero === h)
+        .forEach((r, k) => {
+          const medal = p.best[r.id]?.medal;
+          const y = 0.85 - k * 0.55;
+          if (medal) {
+            // A ribbon and the medal on it.
+            m.box(x, y + 0.2, -0.02, 0.12, 0.2, 0.02, 0x1d3a8a);
+            m.cylinder([x, y, -0.01], [x, y, -0.05], 0.17, 0.17, 10, medalColor[medal]);
+          } else m.cylinder([x, y, -0.005], [x, y, -0.015], 0.17, 0.17, 10, 0x2a2018);
+        });
+    });
+    if (rescueList.every((r) => p.best[r.id])) {
+      // The Vindicators star.
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        m.cone([0, 1.85, -0.03], [Math.sin(a) * 0.32, 1.85 + Math.cos(a) * 0.32, -0.03], 0.09, 3, 0xffd23a);
+      }
+    }
+    const [place, rotate] = turn('y', Math.atan2(Math.cos(t.angle), Math.sin(t.angle)), [t.x, 0, t.z]);
+    const placed = new MeshData();
+    placed.append(m, place, rotate);
+    this.trophies = meshEntity(this.app.graphicsDevice, 'Mission Room trophy wall', placed, { castShadows: false });
+    this.trophies.setPosition(this.hq.x, this.hq.plaza + heroHQRules.observation + 1.3, this.hq.z);
+    this.app.root.addChild(this.trophies);
+  }
+
   update(dt: number, eye: { x: number; y: number; z: number }, game: Simulation) {
     this.time += dt;
     const near = Math.hypot(eye.x - this.hq.x, eye.z - this.hq.z) < 120 && Math.abs(eye.y - this.hq.plaza - heroHQRules.observation) < 40;
@@ -342,6 +494,7 @@ export class RescueRenderer {
     if (this.table) this.table.enabled = near;
     if (this.lights) this.lights.enabled = near;
     if (this.board) this.board.enabled = near;
+    if (this.trophies) this.trophies.enabled = near;
     if (near) this.drawRoom(dt, game);
     this.drawScene(dt, eye, game);
   }
@@ -350,6 +503,7 @@ export class RescueRenderer {
     if (!this.table) this.buildTable();
     this.drawLights();
     this.drawBoard();
+    this.drawTrophies();
     const O = this.hq.plaza + heroHQRules.observation;
     // Nova, facing the table, talking now and then.
     const n = this.world(this.room.nova);
@@ -443,9 +597,23 @@ export class RescueRenderer {
       return;
     }
     // Scenes set y for things off the ground (a fire on a roof, a rolling boulder); 0 means on the ground.
-    const y = p.kind === 'capsized' ? game.world.waterLevel + Math.sin(this.time * 1.3) * 0.08 : p.y || this.heightAt(p.x, p.z);
+    const bob = Math.sin(this.time * 1.3 + p.x) * 0.08;
+    const y = p.kind === 'capsized' ? game.world.waterLevel + bob : p.kind === 'yacht' ? p.y + bob : p.y || this.heightAt(p.x, p.z);
     e.setPosition(p.x, y, p.z);
-    if (p.kind === 'fire') {
+    const yaw = (p.yaw * 180) / Math.PI;
+    if (p.kind === 'log') {
+      // Lying with its axis a trunk's radius up, tumbling about it as it flies.
+      e.setPosition(p.x, y + 0.55, p.z);
+      e.setRotation(new Quat().setFromEulerAngles(0, yaw, 0).mul(new Quat().setFromEulerAngles(0, 0, ((p.roll ?? 0) * 180) / Math.PI)));
+    } else if (p.kind === 'tree') {
+      // Falling away from the inn: tipped forward (−z) about its foot.
+      e.setRotation(new Quat().setFromEulerAngles(0, yaw, 0).mul(new Quat().setFromEulerAngles(-88 * (p.size ?? 0), 0, 0)));
+    } else if (p.kind === 'flash') {
+      e.setLocalScale(1, 1, 1);
+    } else if (p.kind === 'flare') {
+      const f = 1 + Math.sin(this.time * 23 + p.x) * 0.2;
+      e.setLocalScale(f, f, f);
+    } else if (p.kind === 'fire') {
       // Flickering.
       const f = 1 + Math.sin(this.time * 11 + p.x) * 0.12 + Math.sin(this.time * 17 + p.z) * 0.08;
       e.setLocalScale(1, f, 1);
@@ -490,6 +658,24 @@ export class RescueRenderer {
         return meshEntity(device, 'Rescue glider wing', wingModel(), { castShadows: false });
       case 'reserve':
         return meshEntity(device, 'Rescue reserve chute', reserveModel(), { castShadows: false });
+      case 'yacht':
+        return meshEntity(device, 'Rescue yacht', yachtModel());
+      case 'log':
+        return meshEntity(device, 'Rescue fallen tree', logModel(size));
+      case 'horse':
+        return meshEntity(device, 'Rescue horse', horseModel(size));
+      case 'cocoon':
+        return meshEntity(device, 'Rescue cocoon', cocoonModel());
+      case 'sealion':
+        return meshEntity(device, 'Rescue sea lion', seaLionModel());
+      case 'net':
+        return meshEntity(device, 'Rescue net', netModel(), { castShadows: false });
+      case 'tree':
+        return meshEntity(device, 'Rescue marked tree', markedTreeModel());
+      case 'flash':
+        return meshEntity(device, 'Rescue flashlight', flashModel(), { castShadows: false, material: glowMaterial() });
+      case 'flare':
+        return meshEntity(device, 'Rescue flare', flareModel(), { castShadows: false, material: glowMaterial() });
       default:
         return meshEntity(device, `Rescue ${p.kind}`, boulderModel(size));
     }

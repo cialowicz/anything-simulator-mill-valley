@@ -105,7 +105,7 @@ import { skyHazeStrength } from '../gameplay/graphics';
 import { installWinter } from './game-winter';
 import { installAutumn } from './game-autumn';
 import { installRescues } from './game-rescues';
-import { rescueJournal } from '../gameplay/rescues';
+import { rescueJournal, rewardPaints } from '../gameplay/rescues';
 import { installListening } from './game-sound';
 import { installWeapons } from './game-weapons';
 import { installMultiplayer } from './game-multiplayer';
@@ -914,6 +914,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   }
   // Rescues from Vindicators Viewtower's Mission Room (specs/57-rescues.md).
   const rescues = installRescues({ app, world, game, storage, pauseFor, backToGame, shake: (s) => rig.shake.quake(s) });
+  // Chrome and Neon at the Suit Station for a hero with gold in all his rescues (specs/57-rescues.md#rewards).
+  creator.rewards = (id) => rewardPaints(rescues.rescues.progress, id);
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
    * town, the server's, as late as the town is drawn; alone, the game's own.

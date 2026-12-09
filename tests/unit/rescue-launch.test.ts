@@ -10,6 +10,7 @@ import type { HeroId } from '../../src/gameplay/heroes';
 import { heroHQLaunchSpot, heroHQRules as r } from '../../src/world/hero-hq-site';
 import { dropPoint, rescueArcRules as A } from '../../src/gameplay/rescue-arc';
 import { rescueSites } from '../../src/gameplay/rescue-sites';
+import { rescueById, type RescueId } from '../../src/gameplay/rescues';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -35,7 +36,10 @@ function run(g: Simulation, seconds: number, done: () => boolean = () => false, 
   for (let t = 0; t < seconds && !done(); t += dt) g.step(dt, new Set(keys));
 }
 
-const landings = Object.entries(sites).map(([id, s]) => [id, s] as const);
+// All but those just down the road, which you drive to (specs/57-rescues.md#the-rescue-launch).
+const landings = Object.entries(sites)
+  .filter(([id]) => !rescueById.get(id as RescueId)?.drive)
+  .map(([id, s]) => [id, s] as const);
 
 describe('the rescue launch', () => {
   it.each(landings)('to %s: hands off, it reaches the drop point in 20 s + 2 s a km, clear of the tower and the ground', (_, site) => {

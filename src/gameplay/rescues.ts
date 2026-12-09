@@ -43,6 +43,8 @@ export interface RescueInfo {
   where: string;
   /** What Nova says has happened. */
   brief: string;
+  /** Just down the road: no launch to it, and Nova sends you to the garage instead. */
+  drive?: boolean;
 }
 
 /** All eighteen, each hero's three in order (specs/57-rescues.md#the-rescues). */
@@ -52,7 +54,7 @@ export const rescueList: readonly RescueInfo[] = [
   { id: 'duxbury', hero: 'steelsuit', name: 'Adrift off Duxbury Reef', where: 'Duxbury Point', brief: 'A tour yacht’s lost its engines in the fog, drifting for Duxbury Reef.' },
   { id: 'quake', hero: 'hangreen', name: 'Earthquake at Tam High', where: 'Tamalpais High School', brief: 'A quake at Tam High. Cars have tipped onto people beside the school.' },
   { id: 'bus', hero: 'hangreen', name: 'Bus on the Brink', where: 'Panoramic Highway', brief: 'A school bus has skidded off Panoramic Highway. It’s hanging over the edge.' },
-  { id: 'trees', hero: 'hangreen', name: 'Trees Down on Bolinas Road', where: 'Fairfax-Bolinas Road', brief: 'The storm’s dropped trees across Bolinas Road, and an ambulance is stuck behind them.' },
+  { id: 'trees', hero: 'hangreen', name: 'Trees Down on Bolinas Road', where: 'Fairfax-Bolinas Road', brief: 'The storm’s dropped trees across Bolinas Road, and an ambulance is stuck behind them.', drive: true },
   { id: 'truck', hero: 'webshot', name: 'Runaway Truck', where: 'Into Mill Valley', brief: 'A delivery truck’s brakes have failed at the top of the hill into town.' },
   { id: 'crane', hero: 'webshot', name: 'Crane Collapse', where: 'Downtown Larkspur', brief: 'A crane’s cable has snapped in downtown Larkspur. Steel beams are slipping off over the sidewalk.' },
   { id: 'horses', hero: 'webshot', name: 'Loose Horses', where: 'Horse Hill', brief: 'The fence is down at Horse Hill, and six horses are wandering toward the road.' },
@@ -90,6 +92,16 @@ export function rescueMedal(r: { saved: number; total: number; left: number; lim
   else medal = r.saved * 2 >= r.total ? 'bronze' : null;
   if (!medal) return null;
   return medals[Math.max(0, medalRank[medal] - 1 - r.slips)];
+}
+
+/** Whether `hero` has gold in all three of his rescues: Chrome and Neon at the Suit Station (specs/57-rescues.md#rewards). */
+export function rewardPaints(progress: RescueProgress, hero: HeroId) {
+  return rescueList.filter((r) => r.hero === hero).every((r) => progress.best[r.id]?.medal === 'gold');
+}
+
+/** Whether every rescue is won, any medal: the Vindicators badge (specs/57-rescues.md#rewards). */
+export function allRescuesWon(progress: RescueProgress) {
+  return rescueList.every((r) => progress.best[r.id]);
 }
 
 /** Seconds allowed to reach a scene `distance` m (straight) from the Mission Room. */
