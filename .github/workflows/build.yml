@@ -43,7 +43,9 @@ jobs:
     # so it gets a job of its own, with room for its retry; the rest split into six shards by test,
     # not by file, so the long flight and town files don't load one shard. Five shards had grown to
     # 17–37 minutes each by 7 December, and the slowest ran out of time with nothing failing.
-    timeout-minutes: 50
+    # The tests get their own 50 minutes (below); the job's extra time is for setup, which once
+    # took 15–42 minutes on a slow Ubuntu mirror and left the tests too little.
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -63,32 +65,68 @@ jobs:
         with:
           name: dist
           path: dist/
-      - id: playwright
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - id: versions
+        run: |
+          echo "playwright=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - id: browser-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
+          key: playwright-${{ runner.os }}-${{ steps.versions.outputs.playwright }}-${{ matrix.browser }}
       - if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-      - if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps ${{ matrix.browser }}
-      # The runner has no GPU or sound card. Mesa's llvmpipe draws WebGL, xvfb gives headed
-      # Firefox a display, and a PulseAudio null sink lets the Web Audio context start.
-      - name: Install software rendering, a virtual display and a null sound card
+        run: npx playwright install ${{ matrix.browser }}
+      # The system packages the browser needs, plus the runner's missing GPU and sound card:
+      # Mesa's llvmpipe draws WebGL, xvfb gives headed Firefox a display, and PulseAudio's null
+      # sink lets the Web Audio context start. libegl1 is the libEGL.so.1 loader Chromium's ANGLE
+      # opens; without it Chromium silently falls back to SwiftShader and the gameplay tests time out.
+      #
+      # The .deb files are cached per runner image, so a job installs them without the mirror. On
+      # 8 December a mirror answering at 20–50 kB/s, after a 30 s timeout per file, kept seven jobs
+      # in apt for 15–42 minutes. On a miss, apt gives up on a silent mirror after 10 s.
+      - id: apt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/apt-debs
+          key: apt-${{ steps.versions.outputs.image }}-${{ matrix.browser }}-${{ steps.versions.outputs.playwright }}-1
+      - id: apt-install
+        name: Install system packages, software rendering, a virtual display and a null sound card
+        timeout-minutes: 15
         run: |
-          # libegl1 is the libEGL.so.1 loader Chromium's ANGLE opens. Without it, Chromium
-          # silently falls back to SwiftShader and the gameplay tests time out.
-          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri xvfb pulseaudio
+          printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' 'Acquire::Retries "5";' \
+            'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ci > /dev/null
+          debs=(~/apt-debs/*.deb)
+          if [ -e "${debs[0]}" ] && sudo apt-get install -y --no-install-recommends "${debs[@]}"; then
+            echo "Installed ${#debs[@]} packages from the cache"
+          else
+            npx playwright install-deps ${{ matrix.browser }}
+            sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri xvfb pulseaudio
+            rm -rf ~/apt-debs && mkdir -p ~/apt-debs
+            if cp /var/cache/apt/archives/*.deb ~/apt-debs/; then
+              echo "Caching $(ls ~/apt-debs | wc -l) packages"
+              echo "fresh=1" >> "$GITHUB_OUTPUT"
+            fi
+          fi
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci
           pactl set-default-sink ci
+      # Saved straight away, so a failing test later on doesn't lose it.
+      - if: steps.apt-install.outputs.fresh == '1'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ~/apt-debs
+          key: ${{ steps.apt-cache.outputs.cache-primary-key }}
+      # One retry: a browser that comes up without WebGL once is a flake (Firefox did twice in
+      # seven runs on 8 December); one that does it twice is missing a package.
       - name: Check that WebGL draws with llvmpipe
-        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --retries=0 tests/e2e/00-project-scaffold.spec.ts -g llvmpipe
+        timeout-minutes: 5
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --retries=1 tests/e2e/00-project-scaffold.spec.ts -g llvmpipe
       - if: matrix.shard == 'multiplayer'
+        timeout-minutes: 50
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
       - if: matrix.shard != 'multiplayer'
+        timeout-minutes: 50
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/6
         env:
           E2E_WITHOUT_MULTIPLAYER: '1'

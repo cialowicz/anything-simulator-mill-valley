@@ -31,7 +31,17 @@ export default defineConfig({
         launchOptions: linux ? { args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl-egl'] } : {},
       },
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], headless: !linux } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        headless: !linux,
+        // Firefox probes the GPU as it starts and blocks WebGL if the probe fails or is slow, as
+        // on a cold CI runner now and then ("no WebGL 2" twice in seven runs on 8 December).
+        // llvmpipe draws WebGL fine, so skip the blocklist.
+        launchOptions: linux ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {},
+      },
+    },
   ],
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4175 --strictPort',

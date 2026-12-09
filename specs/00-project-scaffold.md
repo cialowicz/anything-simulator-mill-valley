@@ -23,7 +23,9 @@ Browser tests run each case in Chromium and Firefox. Headless Chromium on macOS 
 
 On Linux, as on the GPU-less CI runners, both browsers draw with Mesa's llvmpipe software renderer instead. It is several times faster than SwiftShader, which let slow frames back up until keyboard input stalled. Headless Firefox on Linux has no WebGL, so it runs headed, and CI wraps the tests in `xvfb-run` to give it a display. CI also starts a PulseAudio null sink, because without a sound card Firefox leaves the Web Audio context suspended.
 
-Chromium reaches llvmpipe through ANGLE on EGL, which needs the `libegl1` loader. Without it, Chromium silently falls back to SwiftShader. Each CI job first checks that the browser's WebGL renderer is llvmpipe, so a missing package fails the job in seconds rather than through gameplay-test timeouts.
+Chromium reaches llvmpipe through ANGLE on EGL, which needs the `libegl1` loader. Without it, Chromium silently falls back to SwiftShader. Each CI job first checks that the browser's WebGL renderer is llvmpipe, so a missing package fails the job in seconds rather than through gameplay-test timeouts. The check gets one retry: now and then Firefox starts on a cold runner with WebGL blocked, so on Linux it skips its GPU blocklist (`webgl.force-enabled`), and if a browser still refuses, the check prints the reason it gave.
+
+The e2e jobs cache the system packages' `.deb` files per runner image and browser, so a job installs them in seconds without the Ubuntu mirror. On 8 December a mirror answering at 20–50 kB/s kept seven jobs in apt for 15–42 minutes, and they ran out of time mid-test. On a cache miss, apt now gives up on a silent mirror after 10 s rather than 30. The test step has its own 50-minute limit, and the job has 20 minutes more for setup.
 
 On Linux, Chromium runs as the full browser in its new headless mode (`channel: 'chromium'`), not Playwright's default headless shell. With the shell, each 80 ms test step took about 370 ms on llvmpipe. With the full browser it takes about 200 ms, against about 120 ms in Firefox. Before the switch, the longest Chromium cases ran into their 3-minute limits.
 
