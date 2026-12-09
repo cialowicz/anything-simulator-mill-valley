@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -647,13 +647,14 @@ describe('ambience', () => {
     expect(ambienceFor(park).surf).toBe(0);
   });
 
-  it('comes through each vehicle as much as its body lets it, from either camera', () => {
+  it('comes through each vehicle as much as its body lets it, from its seat', () => {
     const open = ambienceFor({ ...park, coast: 1, town: 0.5 });
     const inside = (spec: (typeof specs)[keyof typeof specs]) => ambienceFor({ ...park, coast: 1, town: 0.5, cabin: cabinOf(spec) });
     // Out in the open on a bike, a horse (no vehicle), a boat, the hang glider or the gyrocopter.
-    for (const spec of [specs.roadBike, specs.cruiser, specs.scooter, specs.runabout, specs.jetski, specs.glider, specs.gyro, undefined]) {
+    for (const spec of [specs.roadBike, specs.cruiser, specs.scooter, specs.runabout, specs.jetski, specs.glider, undefined]) {
       expect(cabinOf(spec)).toEqual(openAir);
     }
+    expect({ gain: cabinOf(specs.gyro).gain, cutoff: cabinOf(specs.gyro).cutoff, world: cabinOf(specs.gyro).world }).toEqual({ gain: 1, cutoff: 20000, world: openAir.world });
     expect(inside(specs.webcar).birds).toBeGreaterThan(0.7 * open.birds);
     // A closed car or SUV much less, an airplane or helicopter hardly at all, the tank not at all.
     for (const k of ['birds', 'town', 'surf'] as const) {
@@ -671,6 +672,87 @@ describe('ambience', () => {
     expect(tone(openAir)).toBe(20000);
     expect(tone(cabinOf(specs.sedan))).toBeLessThanOrEqual(1000);
     expect(tone(cabinOf(specs.f16))).toBeLessThan(tone(cabinOf(specs.sedan)));
+  });
+
+  it('muffles the world’s sounds and your own engine through the body too, less than the ambience (specs/10-sound.md#cabin)', () => {
+    // Out in the open, nothing is muffled.
+    for (const spec of [specs.roadBike, specs.cruiser, specs.runabout, specs.glider, specs.gyro, undefined]) {
+      expect(cabinOf(spec).world, spec?.name).toEqual({ gain: 1, cutoff: 20000 });
+      expect(cabinOf(spec).own.cutoff, spec?.name).toBe(20000);
+    }
+    // In the gyrocopter's open seat the engine and rotor are right beside you: louder, not muffled.
+    expect(cabinOf(specs.gyro).own.gain).toBeGreaterThan(1);
+    expect(cabinOf(specs.gyro).own.gain).toBeLessThanOrEqual(1.5);
+    for (const spec of [specs.roadBike, specs.cruiser, specs.runabout, specs.glider, undefined]) expect(cabinOf(spec).own.gain, spec?.name).toBe(1);
+    const closed = [specs.webcar, specs.humvee, specs.sedan, specs.suv, specs.plane, specs.md500, specs.f16, specs.tank];
+    for (const spec of closed) {
+      const c = cabinOf(spec);
+      // Shots, crashes and sirens come through the body, but louder and brighter than the birds:
+      // they're loud to start with, and a game has to let you hear them.
+      expect(c.world.gain, spec.name).toBeGreaterThanOrEqual(c.gain);
+      expect(c.world.cutoff, spec.name).toBeGreaterThanOrEqual(c.cutoff);
+      // Your own engine is right there, under the floor and the firewall: muffled least of all.
+      expect(c.own.gain, spec.name).toBeGreaterThanOrEqual(c.world.gain);
+      expect(c.own.cutoff, spec.name).toBeGreaterThanOrEqual(c.world.cutoff);
+      expect(c.own.gain, spec.name).toBeGreaterThanOrEqual(0.5);
+    }
+    // But closed in, both are well muffled: the world to under a third and its highs above 1 kHz
+    // cut, your own engine to about half and its highs above 1.2 kHz.
+    for (const spec of [specs.sedan, specs.suv, specs.plane, specs.md500, specs.tank]) {
+      expect(cabinOf(spec).world.gain, spec.name).toBeLessThanOrEqual(0.3);
+      expect(cabinOf(spec).world.cutoff, spec.name).toBeLessThanOrEqual(1000);
+      expect(cabinOf(spec).own.gain, spec.name).toBeLessThanOrEqual(0.6);
+      expect(cabinOf(spec).own.cutoff, spec.name).toBeLessThanOrEqual(1200);
+    }
+    // The Humvee's thin body less so, but still clearly.
+    expect(cabinOf(specs.humvee).world.cutoff).toBeLessThanOrEqual(1500);
+    expect(cabinOf(specs.humvee).own.cutoff).toBeLessThanOrEqual(2000);
+    // The thinner the body, the more comes through.
+    expect(cabinOf(specs.webcar).world.cutoff).toBeGreaterThan(cabinOf(specs.humvee).world.cutoff);
+    expect(cabinOf(specs.humvee).world.cutoff).toBeGreaterThan(cabinOf(specs.sedan).world.cutoff);
+    expect(cabinOf(specs.sedan).world.cutoff).toBeGreaterThan(cabinOf(specs.plane).world.cutoff);
+    expect(cabinOf(specs.plane).world.cutoff).toBeGreaterThan(cabinOf(specs.tank).world.cutoff);
+    expect(cabinOf(specs.sedan).world.gain).toBeGreaterThan(cabinOf(specs.tank).world.gain);
+    // The mix carries it, from either camera; knowing nothing of where you are, nothing's muffled.
+    const inSedan = mixFor({ ...silentState, surroundings: { ...park, cabin: cabinOf(specs.sedan) } });
+    expect(inSedan.world).toEqual(cabinOf(specs.sedan).world);
+    expect(inSedan.own).toEqual(cabinOf(specs.sedan).own);
+    expect(mixFor(silentState).world).toEqual({ gain: 1, cutoff: 20000 });
+    expect(mixFor(silentState).own).toEqual({ gain: 1, cutoff: 20000 });
+  });
+
+  it('is heard through the body only from its seat: from a chase camera you hear it from outside', () => {
+    for (const spec of [specs.sedan, specs.suv, specs.humvee, specs.webcar, specs.plane, specs.md500, specs.f16, specs.tank, specs.gyro, specs.runabout, specs.roadBike, undefined]) {
+      expect(cabinHeard(true, spec), spec?.name).toEqual(cabinOf(spec));
+      expect(cabinHeard(false, spec), spec?.name).toEqual(openAir);
+    }
+  });
+
+  it('lets more in, and your engines louder, as the AC-130’s ramp comes down', () => {
+    for (const spec of [specs.spooky]) {
+      const shut = cabinHeard(true, spec, 0),
+        half = cabinHeard(true, spec, 0.5),
+        down = cabinHeard(true, spec, 1);
+      expect(shut, spec.name).toEqual(cabinOf(spec));
+      for (const [k, of] of [
+        ['ambience', (c: typeof shut) => c],
+        ['world', (c: typeof shut) => c.world],
+        ['own', (c: typeof shut) => c.own],
+      ] as const) {
+        expect(of(half).gain, `${spec.name} ${k}`).toBeGreaterThan(of(shut).gain);
+        expect(of(down).gain, `${spec.name} ${k}`).toBeGreaterThan(of(half).gain);
+        expect(of(half).cutoff, `${spec.name} ${k}`).toBeGreaterThan(of(shut).cutoff);
+        expect(of(down).cutoff, `${spec.name} ${k}`).toBeGreaterThan(of(half).cutoff);
+        // Still inside the hold, though: not as open as the open air.
+        expect(of(down).cutoff, `${spec.name} ${k}`).toBeLessThan(20000);
+      }
+      // The engines' roar comes in through the open back, louder than with the ramp up.
+      expect(down.own.gain, spec.name).toBeGreaterThan(1);
+      // From the chase camera, it's the outside either way.
+      expect(cabinHeard(false, spec, 1)).toEqual(openAir);
+    }
+    // An airplane with no ramp has nothing to open.
+    expect(cabinHeard(true, specs.plane, 1)).toEqual(cabinOf(specs.plane));
   });
 
   it('fades with height over the ground or the water below', () => {

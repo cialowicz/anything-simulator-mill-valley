@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
+import { cabinOf, silentState } from '../../src/audio/mix';
 import type { Heard } from '../../src/audio/spatial';
+import { specs } from '../../src/gameplay/vehicles';
 
 /** An audio parameter that remembers its targets. */
 class Param {
@@ -153,9 +155,12 @@ type Inside = Record<string, unknown> & {
   ambienceLoops: Record<string, Node>;
   otherJet: { gain: Node } | null;
   muffle: Node;
+  turretMotor: { gain: Node };
+  worldBody: { tone: Node & { frequency: Param }; level: Node };
+  ownBody: { tone: Node & { frequency: Param }; level: Node };
   engine: { set(v: unknown, t: number): void };
   recordings: Map<string, unknown[]>;
-  play(name: string, level: number, at: Heard | null): boolean;
+  play(name: string, level: number, at: Heard | 'own' | 'cockpit' | null): boolean;
   boom(at: Heard, big?: boolean, shell?: boolean): void;
   crashAt(at: Heard, impact: number): void;
   thump(impact: number): void;
@@ -222,6 +227,84 @@ describe('what echoes (specs/10-sound.md#echo)', () => {
       expect(heard(node), `${name} is heard`).toBe(true);
       expect(echoes(node), `${name} echoes`).toBe(true);
       expect(heard(node, inside.muffle), `${name} is muffled`).toBe(false);
+    }
+  });
+});
+
+describe('through the body of the vehicle you’re in (specs/10-sound.md#cabin)', () => {
+  /** The sources a call starts. */
+  function started(ctx: GraphContext, call: () => void) {
+    const before = ctx.made.length;
+    call();
+    return ctx.made.slice(before).filter((n) => n.kind === 'oscillator' || n.kind === 'buffer');
+  }
+
+  it('muffles the world through one body, your own vehicle through another, and the radio and cockpit through neither', async () => {
+    const { inside, ctx } = await built();
+    inside.recordings.set('pistol', [{}]);
+    inside.recordings.set('radio', [{}]);
+    inside.engine.set({ freq: 50, brightness: 900, gain: 0.321, rpm: 1000, load: 0.5, profile: { cylinders: 0 } }, 1);
+    const world = inside.worldBody.tone,
+      own = inside.ownBody.tone;
+    const through = (node: unknown, body: unknown) => heard(node) && !heard(node, body);
+    const reaches = (node: unknown, body: unknown) => reach(node).includes(body as Node);
+    // The world's sounds, and their echoes, are heard only through the world's muffle.
+    const outside = {
+      'a shot over there': started(ctx, () => inside.play('pistol', 1, { x: 30, y: 0, z: 0 }))[0],
+      'your own shot': started(ctx, () => inside.play('pistol', 1, null))[0],
+      squeal: inside.squeal,
+      siren: inside.sirens[0].gain,
+      traffic: inside.traffic.panner,
+      'pattern airplanes': inside.aircraft.panner,
+      ...Object.fromEntries(ctx.made.filter((n) => n.kind === 'convolver').map((n, i) => [`echo ${i}`, n])),
+    };
+    for (const [name, node] of Object.entries(outside)) {
+      expect(through(node, world), `${name} through the world's muffle`).toBe(true);
+      expect(reaches(node, own), `${name} not through your engine's`).toBe(false);
+    }
+    // Your vehicle: its engine, loops, propeller, jet, the wind past it and its turret's motor.
+    const engine = ctx.made.find((n) => n.gain.targets.includes(0.321));
+    const yours = {
+      engine,
+      prop: inside.prop.gain,
+      jet: inside.jet.gain,
+      roar: inside.jet.roar,
+      wind: inside.wind,
+      turret: inside.turretMotor.gain,
+      'your crash': started(ctx, () => (inside as unknown as { thump(i: number): void }).thump(14))[0],
+      ...Object.fromEntries(Object.entries(inside.engineLoops).filter(([k]) => k !== 'cabin').map(([k, v]) => [`loop ${k}`, v.gain])),
+    };
+    for (const [name, node] of Object.entries(yours)) {
+      expect(through(node, own), `${name} through your vehicle's muffle`).toBe(true);
+      expect(reaches(node, world), `${name} not through the world's`).toBe(false);
+    }
+    // At your ear or in the cockpit with you: the radio, the instruments' tones, and the
+    // airplane's cabin drone (recorded inside one).
+    const radio = started(ctx, () => (inside as unknown as { radio(s: string): void }).radio('Kai'))[0];
+    const ear = { radio, vario: inside.varioTone.gain, seeker: inside.seekerTone.gain, 'cabin drone': inside.engineLoops.cabin.gain };
+    for (const [name, node] of Object.entries(ear)) {
+      expect(heard(node), `${name} is heard`).toBe(true);
+      expect(reaches(node, world) || reaches(node, own), `${name} isn't muffled by the body`).toBe(false);
+      expect(echoes(node), `${name} doesn't echo`).toBe(false);
+    }
+    // The ambience has its own muffle (specs/10-sound.md#ambience).
+    for (const [name, node] of Object.entries(inside.ambienceLoops)) expect(reaches(node, world) || reaches(node, own), name).toBe(false);
+  });
+
+  it('sets both from the vehicle you sit in, and opens them again when you get out', async () => {
+    const { sound, inside } = await built();
+    const park = { daylight: 1, rain: 0, town: 0, coast: 0, height: 1.7, underwater: false };
+    const last = (p: Param) => p.targets[p.targets.length - 1];
+    sound.update({ ...silentState, surroundings: { ...park, cabin: cabinOf(specs.sedan) } });
+    expect(last(inside.worldBody.tone.frequency)).toBe(cabinOf(specs.sedan).world.cutoff);
+    expect(last(inside.worldBody.level.gain)).toBe(cabinOf(specs.sedan).world.gain);
+    expect(last(inside.ownBody.tone.frequency)).toBe(cabinOf(specs.sedan).own.cutoff);
+    expect(last(inside.ownBody.level.gain)).toBe(cabinOf(specs.sedan).own.gain);
+    expect(last(inside.worldBody.tone.frequency)).toBeLessThan(20000);
+    sound.update({ ...silentState, surroundings: { ...park, cabin: cabinOf(undefined) } });
+    for (const body of [inside.worldBody, inside.ownBody]) {
+      expect(last(body.tone.frequency)).toBe(20000);
+      expect(last(body.level.gain)).toBe(1);
     }
   });
 });

@@ -4,7 +4,7 @@
 // synthesized stand-ins until they load.
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import { mixFor, winterMix, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
   Picker,
   ambience,
@@ -15,6 +15,7 @@ import {
   halloweenSamples,
   halloweenSongs,
   loops,
+  loudnessOf,
   chosen,
   pitchFor,
   samples,
@@ -40,7 +41,7 @@ import type { Season } from '../gameplay/seasons';
 import { doppler, impulse, toListener, type Heard, type Vec } from './spatial';
 import { crashLayers, dinoVoice, fallbackVoice, monsterCall, stompMix, thunderMix, type Voice } from './events';
 import { shotHeard } from './remote-sound';
-import { calibrationFile, encoded, measureDelay, trimRange } from './encoded';
+import { calibrationFile, encoded, gainOf, measureDelay, trimRange } from './encoded';
 import type { FxWeapon } from '../net/outbox';
 import type { Snow, Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
@@ -50,6 +51,14 @@ import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
 const smooth = 0.06;
+
+/**
+ * Where a sound goes when it isn't out in the world at a place (specs/10-sound.md#cabin): `own`,
+ * your own vehicle, muffled by its body as its engine is; `cockpit`, at your ear or in the cabin
+ * with you (the radio, an instrument's tone), muffled by nothing. Null is yours but out in the
+ * world: your shots, your footsteps, echoing and muffled as the world's sounds are.
+ */
+type Bus = 'own' | 'cockpit';
 
 /** How loud each of Halloween's recordings plays, before distance (specs/52-autumn.md#sound). */
 const halloweenLevels: Record<HalloweenSampleName, number> = {
@@ -193,9 +202,18 @@ export class SoundSystem {
   private master!: GainNode;
   /**
    * The volume, under-water muffle and limiter: the way out for everything, and the way in for
-   * what doesn't echo (rain, wind, the ambience, and your own engine and cockpit).
+   * what neither echoes nor comes through a vehicle's body (rain, the ambience with its own muffle,
+   * the radio and the cockpit's tones).
    */
   private out!: GainNode;
+  /** Your own vehicle: its engine and exhaust, its airplane loops, the wind past it, its turret's motor. */
+  private own!: GainNode;
+  /**
+   * The body of the vehicle you sit in (specs/10-sound.md#cabin): what the world's sounds, echoes
+   * and all, come through, and what your own vehicle's do. Open, a low-pass at 20 kHz and all of it.
+   */
+  private worldBody!: { tone: BiquadFilterNode; level: GainNode };
+  private ownBody!: { tone: BiquadFilterNode; level: GainNode };
   private noise!: AudioBuffer;
   private engine!: EngineSound;
   /** 'modeled' once the AudioWorklet engine is running, 'simple' for the oscillator fallback. */
@@ -356,6 +374,7 @@ export class SoundSystem {
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
       fire: { loaded: this.fire !== null, gain: this.last?.fire.gain ?? 0 },
       ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }), cutoff: this.last?.ambienceCutoff ?? 20000 },
+      body: { world: this.last?.world ?? unmuffled, own: this.last?.own ?? unmuffled },
     };
   }
 
@@ -372,10 +391,24 @@ export class SoundSystem {
     this.muffle.type = 'lowpass';
     this.muffle.frequency.value = 20000;
     this.out.connect(this.muffle).connect(limiter).connect(ctx.destination);
+    const body = () => {
+      const tone = ctx.createBiquadFilter();
+      tone.type = 'lowpass';
+      tone.frequency.value = 20000;
+      tone.Q.value = Math.SQRT1_2;
+      const level = ctx.createGain();
+      level.gain.value = 1;
+      tone.connect(level).connect(this.out);
+      return { tone, level };
+    };
+    this.worldBody = body();
+    this.ownBody = body();
     this.master = ctx.createGain();
-    this.master.connect(this.out);
-    // Echoes of the world's sounds: a street's and a canyon's, with responses made in code. Rain,
-    // wind and your own cabin go straight out: their echo only smeared them.
+    this.master.connect(this.worldBody.tone);
+    this.own = ctx.createGain();
+    this.own.connect(this.ownBody.tone);
+    // Echoes of the world's sounds: a street's and a canyon's, with responses made in code, heard
+    // through the body as the sounds are. Rain, wind and your own cabin don't echo: it only smeared them.
     const echo = (kind: 'street' | 'canyon') => {
       const [left, right] = impulse(kind, ctx.sampleRate);
       const response = ctx.createBuffer(2, left.length, ctx.sampleRate);
@@ -386,7 +419,7 @@ export class SoundSystem {
       this.reverbs[kind] = convolver;
       const send = ctx.createGain();
       send.gain.value = this.echoLevels[kind];
-      this.master.connect(send).connect(convolver).connect(this.out);
+      this.master.connect(send).connect(convolver).connect(this.worldBody.tone);
       return send;
     };
     this.echoes = { street: echo('street'), canyon: echo('canyon') };
@@ -415,7 +448,9 @@ export class SoundSystem {
       return gain;
     };
     const voice = (input: AudioNode, ...chain: AudioNode[]) => voiceTo(this.master, input, ...chain);
-    // Your own, and the weather: no echo.
+    // Your own vehicle: no echo, and muffled by its body.
+    const yours = (input: AudioNode, ...chain: AudioNode[]) => voiceTo(this.own, input, ...chain);
+    // At your ear, and the weather: no echo, and not muffled.
     const dry = (input: AudioNode, ...chain: AudioNode[]) => voiceTo(this.out, input, ...chain);
     const filter = (type: BiquadFilterType, frequency: number, q = 1) => {
       const f = ctx.createBiquadFilter();
@@ -426,7 +461,7 @@ export class SoundSystem {
     };
 
     // Engines start as oscillators, and switch to the model once its worklet loads.
-    this.engine = oscillatorEngine(ctx, this.out);
+    this.engine = oscillatorEngine(ctx, this.own);
     const trafficPanner = headPanner(ctx);
     const trafficAir = airFilter(ctx, 20000);
     trafficPanner.connect(trafficAir).connect(this.master);
@@ -445,7 +480,7 @@ export class SoundSystem {
 
     this.squeal = voice(noiseSource(), filter('bandpass', 1500, 9));
     this.crunch = voice(noiseSource(), filter('lowpass', 700, 0.7));
-    this.wind = dry(noiseSource(), filter('lowpass', 420, 0.5));
+    this.wind = yours(noiseSource(), filter('lowpass', 420, 0.5));
     // Leaves: bright hiss, crackling as slow noise swings its loudness.
     const crackle = ctx.createGain();
     crackle.gain.value = 0.7;
@@ -490,18 +525,18 @@ export class SoundSystem {
 
     const prop = ctx.createOscillator();
     prop.type = 'sawtooth';
-    this.prop = { osc: prop, gain: dry(prop, filter('lowpass', 900, 1.5)) };
+    this.prop = { osc: prop, gain: yours(prop, filter('lowpass', 900, 1.5)) };
     prop.start();
 
     const whine = ctx.createOscillator();
     whine.type = 'sine';
-    this.jet = { osc: whine, gain: dry(whine), roar: dry(noiseSource(), filter('bandpass', 700, 0.8)) };
+    this.jet = { osc: whine, gain: yours(whine), roar: yours(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
 
     // A turret's motor: a buzzing saw, its upper harmonics singing through a resonant filter.
     const motor = ctx.createOscillator();
     motor.type = 'sawtooth';
-    this.turretMotor = { osc: motor, gain: voice(motor, filter('lowpass', 1400, 4)) };
+    this.turretMotor = { osc: motor, gain: yours(motor, filter('lowpass', 1400, 4)) };
     motor.start();
 
     // The Vulcan: a 100 Hz saw, its rounds, over a roar of noise; the seeker: a soft square tone.
@@ -573,8 +608,8 @@ export class SoundSystem {
   }
 
   /** The pitch factor for a sound at `p` as the listener hears it: its Doppler shift (1 for your own). */
-  private shift(p: Heard | null) {
-    return p ? doppler(this.eye, this.hearing, p, p.v ?? still) : 1;
+  private shift(p: Heard | Bus | null) {
+    return p && typeof p === 'object' ? doppler(this.eye, this.hearing, p, p.v ?? still) : 1;
   }
 
   /** A voice that stays (an engine, a siren, a fire): placed where it is, its highs soaked up by the air between. */
@@ -593,9 +628,14 @@ export class SoundSystem {
     this.echoes.canyon.gain.setTargetAtTime(levels.canyon, ctx.currentTime, 0.5);
   }
 
-  /** The output for a sound at a world position, or straight to the mix when it's the player's own. */
-  private at(position: Vec | null): AudioNode {
+  /**
+   * The output for a sound at a world position; straight to the world's mix when it's the
+   * player's own out in the world, or to the bus it's on (see `Bus`).
+   */
+  private at(position: Vec | Bus | null): AudioNode {
     const ctx = this.ctx!;
+    if (position === 'own') return this.own;
+    if (position === 'cockpit') return this.out;
     if (!position) return this.master;
     const panner = headPanner(ctx);
     placePanner(panner, toListener(this.eye, this.forward, position), ctx.currentTime, 0);
@@ -612,10 +652,10 @@ export class SoundSystem {
   /** Nodes that go with a one-shot's output, let go with it. */
   private readonly chains = new WeakMap<AudioNode, AudioNode[]>();
 
-  /** Disconnects a finished one-shot's nodes (never the master). */
+  /** Disconnects a finished one-shot's nodes (never a bus it went out on). */
   private release(...nodes: AudioNode[]) {
     for (const n of nodes)
-      if (n !== this.master) {
+      if (n !== this.master && n !== this.own && n !== this.out) {
         n.disconnect();
         for (const c of this.chains.get(n) ?? []) c.disconnect();
       }
@@ -688,8 +728,8 @@ export class SoundSystem {
     const n = Math.max(1, Math.min(length, decoded.length - start));
     const out = ctx.createBuffer(1, n, decoded.sampleRate);
     const cut = decoded.getChannelData(0).subarray(start, start + n);
-    // As loud as the rest of its set.
-    const gain = sound.gain ?? 1;
+    // At its sound's loudness, whatever its own (specs/10-sound.md#loudness).
+    const gain = gainOf(file, loudnessOf(file));
     out.copyToChannel(gain === 1 ? cut : cut.map((v) => v * gain), 0);
     return out;
   }
@@ -1402,7 +1442,8 @@ export class SoundSystem {
           const buffer = await this.decode(ctx, loops[name].file, loops[name].rate);
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          gain.connect(this.out);
+          // Your vehicle's, through its body; the cabin's drone was recorded inside one already.
+          gain.connect(name === 'cabin' ? this.out : this.own);
           // The C-130 runs four of them, each from its own point in the loop, a touch apart, across the wings.
           // The speedboat's twin V8s play their recorded idle once per engine, likewise.
           const engines = name === 'turboprop' ? turboprops : name === 'v8idle' ? recordedTwins : [{ detune: 1, offset: 0, pan: 0 }];
@@ -1453,7 +1494,7 @@ export class SoundSystem {
    * variant and pitch are the same on every device; without, picked here.
    */
   /** Plays a variant of `name`, each a touch off in pitch unless `exact` (a voice that must stay its own). */
-  private play(name: AnySampleName, level: number, position: Heard | null = null, pitch = 1, delay = 0, choice?: number, exact = false) {
+  private play(name: AnySampleName, level: number, position: Heard | Bus | null = null, pitch = 1, delay = 0, choice?: number, exact = false) {
     const ctx = this.ctx;
     const buffers = this.recordings.get(name);
     if (!ctx || !buffers) return false;
@@ -1487,7 +1528,7 @@ export class SoundSystem {
   private async loadEngines(ctx: AudioContext) {
     try {
       await ctx.audioWorklet.addModule(engineWorklet);
-      const player = modeledEngine(ctx, this.out, 1);
+      const player = modeledEngine(ctx, this.own, 1);
       const traffic = modeledEngine(ctx, this.traffic.panner, 2);
       this.engine.stop();
       this.traffic.engine.stop();
@@ -1535,7 +1576,7 @@ export class SoundSystem {
     set(this.vulcan.gain.gain, m.vulcan.gain * buzz);
     set(this.vulcan.roar.gain, m.vulcan.gain * 0.8 * buzz);
     const firing = m.vulcan.gain > 0;
-    if (this.vulcanFiring && !firing && !this.muted) this.play('vulcanTail', 0.8);
+    if (this.vulcanFiring && !firing && !this.muted) this.play('vulcanTail', 0.8, 'own');
     this.vulcanFiring = firing;
     set(this.seekerTone.osc.frequency, m.seeker.freq);
     set(this.seekerTone.gain.gain, m.seeker.gain);
@@ -1579,6 +1620,11 @@ export class SoundSystem {
     }
     if (this.winterVoices.bellsRun && (w.bellsRun?.gain ?? 0) > 0) set(this.varioTone.gain.gain, 0);
     if (this.ambienceTone) set(this.ambienceTone.frequency, m.ambienceCutoff);
+    // Through the body of the vehicle you sit in (specs/10-sound.md#cabin).
+    set(this.worldBody.tone.frequency, m.world.cutoff);
+    set(this.worldBody.level.gain, m.world.gain);
+    set(this.ownBody.tone.frequency, m.own.cutoff);
+    set(this.ownBody.level.gain, m.own.gain);
     if (this.fire) {
       set(this.fire.gain.gain, m.fire.gain);
       this.place(this.fire.panner, this.fire.air, m.fire.at, t);
@@ -1634,7 +1680,7 @@ export class SoundSystem {
   }
 
   /** A two-tone car horn at `position`, or the player's own when null. */
-  private beep(duration: number, level: number, position: Heard | null, pitch = 1) {
+  private beep(duration: number, level: number, position: Heard | Bus | null, pitch = 1) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const gain = ctx.createGain();
@@ -1669,7 +1715,7 @@ export class SoundSystem {
     if (!ctx) return;
     this.radioPlaying?.stop(ctx.currentTime + 0.02);
     this.radioPlaying = null;
-    if (!this.play('radio', 0.35, null, radioVoices[speaker] ?? 1, 0, undefined, true)) return;
+    if (!this.play('radio', 0.35, 'cockpit', radioVoices[speaker] ?? 1, 0, undefined, true)) return;
     this.radioPlaying = this.lastSource;
     this.radios = [...this.radios.slice(-4), speaker];
   }
@@ -1680,7 +1726,7 @@ export class SoundSystem {
     if (bell) {
       if (!this.play('bell', 0.35)) this.ring();
     }
-    else this.beep(0.5, 1, null);
+    else this.beep(0.5, 1, 'own');
     this.hornUntil = this.ctx.currentTime + 0.5;
   }
 
@@ -1704,7 +1750,7 @@ export class SoundSystem {
     g.gain.linearRampToValueAtTime(0.05, t + 0.3);
     g.gain.setValueAtTime(0.05, t + seconds - 0.2);
     g.gain.linearRampToValueAtTime(0, t + seconds);
-    o.connect(tone).connect(g).connect(this.master);
+    o.connect(tone).connect(g).connect(this.own);
     o.start(t);
     o.stop(t + seconds + 0.05);
     // Turned around mid-swing: the first whine fades out quickly rather than running on under this one.
@@ -1721,7 +1767,7 @@ export class SoundSystem {
     this.gearLock?.stop();
     const lock = ctx.createConstantSource();
     lock.onended = () => {
-      if (this.gearLock === lock) this.burst(0.45, 220, 0.18);
+      if (this.gearLock === lock) this.burst(0.45, 220, 0.18, 'lowpass', 'own');
     };
     lock.start(t);
     lock.stop(t + seconds);
@@ -1735,7 +1781,7 @@ export class SoundSystem {
 
   /** The gear warning horn: one short, high beep in the cockpit. */
   gearHorn() {
-    if (this.ctx) this.beep(0.18, 0.6, null, 2);
+    if (this.ctx) this.beep(0.18, 0.6, 'cockpit', 2);
   }
 
   /** A bicycle bell: two quick dings of a struck metal dome, its partials out of tune with each other. */
@@ -1773,10 +1819,10 @@ export class SoundSystem {
   thump(impact: number) {
     if (!this.ctx) return;
     const { hits, thud } = crashLayers(impact);
-    for (const h of hits) if (!this.play(h.sample, h.level, null, 1, h.delay) && h.delay === 0) this.burst(h.level, 180, 0.35);
+    for (const h of hits) if (!this.play(h.sample, h.level, 'own', 1, h.delay) && h.delay === 0) this.burst(h.level, 180, 0.35, 'lowpass', 'own');
     // The body's weight: a low drop of pitch and a dull crumple of noise.
     this.tone(70, thud, 0.35);
-    this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud);
+    this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud, 'lowpass', 'own');
   }
 
   /**
@@ -2157,7 +2203,7 @@ export class SoundSystem {
   }
 
   /** A short dropping tone, for thumps under shots. */
-  private tone(frequency: number, level: number, duration: number, at: Heard | null = null) {
+  private tone(frequency: number, level: number, duration: number, at: Heard | Bus | null = null) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const o = ctx.createOscillator();
@@ -2183,22 +2229,22 @@ export class SoundSystem {
   getIn(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
     if (!this.ctx) return;
     if (v.door) {
-      this.play('doorOpen', 0.3);
-      this.play('doorClose', 0.4, null, 1, 0.55);
+      this.play('doorOpen', 0.3, 'own');
+      this.play('doorClose', 0.4, 'own', 1, 0.55);
     }
     // A single (the dirt bike, the snowmobile) is kicked into life; a car's engine turns over.
-    if (v.engine && v.prop) this.play('propStart', 0.3, null, v.prop, 0, 0, true);
-    else if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, null, 1, v.door ? 0.95 : 0.1);
+    if (v.engine && v.prop) this.play('propStart', 0.3, 'own', v.prop, 0, 0, true);
+    else if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, 'own', 1, v.door ? 0.95 : 0.1);
   }
 
   /** Getting out: the engine switched off, then the door opened and shut behind you. */
   getOut(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
     if (!this.ctx) return;
-    if (v.engine && v.prop) this.play('propStop', 0.3, null, v.prop, 0, 0, true);
-    else if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35);
+    if (v.engine && v.prop) this.play('propStop', 0.3, 'own', v.prop, 0, 0, true);
+    else if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35, 'own');
     if (v.door) {
-      this.play('doorOpen', 0.3, null, 1, v.engine ? 0.25 : 0);
-      this.play('doorClose', 0.4, null, 1, v.engine ? 0.95 : 0.7);
+      this.play('doorOpen', 0.3, 'own', 1, v.engine ? 0.25 : 0);
+      this.play('doorClose', 0.4, 'own', 1, v.engine ? 0.95 : 0.7);
     }
   }
 
@@ -2359,7 +2405,7 @@ export class SoundSystem {
     this.burst(0.06 * level, 620, 0.5, 'bandpass', at, 0.15);
   }
 
-  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | null = null, delay = 0) {
+  private burst(level: number, frequency: number, duration: number, type: BiquadFilterType = 'lowpass', at: Heard | Bus | null = null, delay = 0) {
     const ctx = this.ctx!;
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();

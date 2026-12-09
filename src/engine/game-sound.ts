@@ -31,7 +31,7 @@ import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
-import { aircraftRange, boatRpm, cabinOf, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
+import { aircraftRange, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
@@ -410,9 +410,9 @@ export function installListening(setting: ListeningSetting) {
       daylight: setting.sky().daylight,
       rain: weather.rain,
       ...around,
-      // Through the body of the vehicle you sit in, from either camera, and fading the higher you
-      // are over the ground or the water (specs/10-sound.md#cabin, #height).
-      cabin: cabinOf(game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)),
+      // Through the body of the vehicle you sit in, from its seat (a chase camera hears it from
+      // outside), and fading the higher you are over the ground or the water (specs/10-sound.md#cabin, #height).
+      cabin: cabinHeard(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined), game.current?.ramp ?? (game.passenger ? game.rides?.get(game.passenger.driver)?.ramp : undefined) ?? 0),
       height: eye.y - Math.max(world.terrain.heightAt(eye.x, eye.z), world.waterLevel),
       underwater: eye.y < game.surfaceAt(eye.x, eye.z) - 0.02,
       ...(world.snow > 0 ? { snow: snowShare(world.terrain, eye.x, eye.z) * world.snow } : {}),

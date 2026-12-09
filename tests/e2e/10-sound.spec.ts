@@ -4,7 +4,7 @@ import { loops, samples, winterLoops, winterSamples, winterSongs } from '../../s
 import { readFileSync } from 'node:fs';
 
 /** What the encoder wrote down for each recording (src/audio/encoded.json), read as is: the test runner won't import JSON. */
-const encoded: Record<string, { gain?: number }> = JSON.parse(readFileSync(new URL('../../src/audio/encoded.json', import.meta.url), 'utf8')).files;
+const encoded: Record<string, { loudness?: number }> = JSON.parse(readFileSync(new URL('../../src/audio/encoded.json', import.meta.url), 'utf8')).files;
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -26,6 +26,7 @@ type SoundReport = {
   rain: { model: string; rain: number; roof: boolean };
   ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number; cutoff: number };
   fire: { loaded: boolean; gain: number };
+  body: { world: { gain: number; cutoff: number }; own: { gain: number; cutoff: number } };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
 
@@ -173,19 +174,19 @@ test('every recording decodes as the game plays it: in step with its master, as 
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await expect.poll(async () => (await sound(page)).context).toBe('running');
   const list = [
-    ...Object.values(samples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
-    ...Object.values(loops).map((l) => ({ file: l.file, rate: l.rate, loop: true })),
+    ...Object.values(samples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false, plays: s.loudness }))),
+    ...Object.values(loops).map((l) => ({ file: l.file, rate: l.rate, loop: true, plays: l.loudness })),
     // Winter's too (specs/48-seasons.md#sound): its sets, loops and the carolers' songs.
-    ...Object.values(winterSamples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
-    ...Object.values(winterLoops).map((l) => ({ file: l.file, rate: l.rate, loop: true })),
-    ...Object.values(winterSongs).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false }))),
+    ...Object.values(winterSamples).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false, plays: s.loudness }))),
+    ...Object.values(winterLoops).map((l) => ({ file: l.file, rate: l.rate, loop: true, plays: l.loudness })),
+    ...Object.values(winterSongs).flatMap((s) => s.files.map((file) => ({ file, rate: s.rate, loop: false, plays: s.loudness }))),
   ];
   const results = await page.evaluate(async (list) => {
     type Audio = { decode(ctx: AudioContext, file: string, rate: number): Promise<AudioBuffer>; ctx: AudioContext };
     const audio = (window as unknown as { simulator: { audio: Audio } }).simulator.audio;
     const ctx = audio.ctx;
-    const out: { file: string; rates: [number, number]; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number; loudness: number }[] = [];
-    for (const { file, rate, loop } of list) {
+    const out: { file: string; plays: number; rates: [number, number]; lag: number; inStep: number; lengths: [number, number]; seam: number; step: number; loudness: number }[] = [];
+    for (const { file, rate, loop, plays } of list) {
       const decoded = await audio.decode(ctx, file, rate);
       const game = decoded.getChannelData(0);
       const wav = await (await fetch(`/sound-masters/${file.replace(/\.mp3$/, '.wav')}`)).arrayBuffer();
@@ -213,7 +214,7 @@ test('every recording decodes as the game plays it: in step with its master, as 
       // A ringing tone matches a cycle off almost as well as in step: in step, it's as good.
       const inStep = score(0) / top;
       const steps = Array.from(game.subarray(1), (v, i) => Math.abs(v - game[i])).sort((a, b) => a - b);
-      out.push({ file, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)], loudness: Math.sqrt(game.reduce((s, v) => s + v * v, 0) / Math.max(1e-12, raw.reduce((s, v) => s + v * v, 0))) });
+      out.push({ file, plays, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)], loudness: Math.sqrt(game.reduce((s, v) => s + v * v, 0) / Math.max(1e-12, raw.reduce((s, v) => s + v * v, 0))) });
     }
     return out;
   }, list);
@@ -222,15 +223,17 @@ test('every recording decodes as the game plays it: in step with its master, as 
     expect(Math.abs(r.lag) <= 2 || r.inStep > 0.95, r.file).toBe(true);
     expect(Math.abs(r.lengths[0] - r.lengths[1]), r.file).toBeLessThanOrEqual(2);
     expect(r.seam, r.file).toBeLessThanOrEqual(2 * r.step + 0.01);
-    // As loud as the rest of its set (finding 5.13): the decoded MP3's energy times its gain.
-    expect(r.loudness / (encoded[r.file]?.gain ?? 1), r.file).toBeGreaterThan(0.95);
-    expect(r.loudness / (encoded[r.file]?.gain ?? 1), r.file).toBeLessThan(1.05);
+    // At its sound's loudness (specs/10-sound.md#loudness): the decoded MP3's energy times the
+    // gain that brings its measured loudness to the one its sound plays at.
+    const gain = 10 ** ((r.plays - encoded[r.file].loudness!) / 20);
+    expect(r.loudness / gain, r.file).toBeGreaterThan(0.95);
+    expect(r.loudness / gain, r.file).toBeLessThan(1.05);
   }
 });
 
 // Standing still on foot was silence (finding 5.1): now birds by day, the town's hum, surf on
 // the shore, and crickets at night.
-test('on foot, birds sing and the town hums downtown by day, muffled in a closed car and gone 300 m up, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
+test('on foot, birds sing and the town hums downtown by day, heard from outside a closed car from the chase camera and muffled from its seat (the street and your own engine too), gone 300 m up, surf breaks at Stinson Beach, and crickets chirp at night', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&weather=clear');
   await skipDrawing(page);
@@ -241,16 +244,32 @@ test('on foot, birds sing and the town hums downtown by day, muffled in a closed
   expect(downtown.town).toBeGreaterThan(0.05);
   expect(downtown.surf).toBe(0);
   expect(downtown.cutoff).toBe(20000);
-  // In a closed car, watched from the chase camera, it comes through the body muffled
-  // (specs/10-sound.md#cabin).
+  expect((await sound(page)).body.world).toEqual({ gain: 1, cutoff: 20000 });
+  // In a closed car, from the chase camera, you hear it all from outside (specs/10-sound.md#cabin).
   await page.keyboard.press('0');
   await advanceTime(page, 160);
   await page.keyboard.press('e');
+  await advanceTime(page, 600);
+  const chase = await sound(page);
+  expect(chase.ambience.cutoff).toBe(20000);
+  expect(chase.ambience.birds).toBeGreaterThan(downtown.birds / 2);
+  expect(chase.body.world).toEqual({ gain: 1, cutoff: 20000 });
+  expect(chase.body.own).toEqual({ gain: 1, cutoff: 20000 });
+  // From its seat, it comes through the body muffled.
+  await page.keyboard.press('v');
   await advanceTime(page, 600);
   const inCar = (await sound(page)).ambience;
   expect(inCar.birds).toBeLessThanOrEqual(downtown.birds / 5);
   expect(inCar.town).toBeLessThanOrEqual(downtown.town / 5);
   expect(inCar.cutoff).toBeLessThanOrEqual(1000);
+  // And so do the street's sounds, and your own engine, if less (specs/10-sound.md#cabin).
+  const body = (await sound(page)).body;
+  expect(body.world.cutoff).toBeLessThanOrEqual(1500);
+  expect(body.world.gain).toBeLessThan(1);
+  expect(body.own.cutoff).toBeGreaterThan(body.world.cutoff);
+  expect(body.own.cutoff).toBeLessThan(20000);
+  await page.keyboard.press('v');
+  await advanceTime(page, 160);
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   // 300 m up, the birds are far below and gone, and the town's hum is faint and dull (#height).
@@ -301,6 +320,53 @@ test('on foot, birds sing and the town hums downtown by day, muffled in a closed
 
 
 // Diving in, swimming and going under were silent (finding 5.5).
+// The sound is heard where the camera is (specs/10-sound.md#sound-in-space): a chase camera
+// swung low behind a boat dips under the water, and everything goes muffled with it.
+test('a chase camera that dips under the water behind a boat hears the deep, muffled', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');
+  await skipDrawing(page);
+  await expect.poll(async () => (await sound(page)).ambience.loaded, { timeout: 30_000 }).toBe(5);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Schoonmaker Point Marina' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  const id = await page.evaluate(() => {
+    const game = (window as unknown as { simulator: Sim }).simulator.game;
+    const boat = game.vehicles.find((e) => e.model === 'runabout' && e.id.startsWith('marina-'))!;
+    const doors = [-1, 1].map((side) => game.entryPoint(boat.id, side));
+    const door = doors.find((d) => d.y > game.world.waterLevel) ?? doors[0];
+    Object.assign(game.walker, { ...door, y: Math.max(door.y, game.world.waterLevel - 1.25) });
+    return boat.id;
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 600);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe(id);
+  // Level behind it, the camera's above the water: birds, and no murmur.
+  expect((await sound(page)).ambience.underwater).toBe(0);
+  expect((await sound(page)).ambience.birds).toBeGreaterThan(0);
+  // Looking up from behind swings the camera down under the water.
+  const under = () =>
+    page.evaluate(() => {
+      const sim = (window as unknown as { simulator: Sim & { cameraRig: { camera: { getPosition(): { x: number; y: number; z: number } } } } }).simulator;
+      const eye = sim.cameraRig.camera.getPosition();
+      return eye.y < sim.game.surfaceAt(eye.x, eye.z);
+    });
+  await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.lookPitch = 1.05));
+  await advanceTime(page, 600);
+  expect(await under()).toBe(true);
+  await expect(page.locator('body')).toHaveClass(/underwater/);
+  const deep = (await sound(page)).ambience;
+  expect(deep.underwater).toBeGreaterThan(0);
+  expect(deep.birds).toBe(0);
+  // Level again, it's back above.
+  await page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.lookPitch = 0));
+  await advanceTime(page, 600);
+  expect(await under()).toBe(false);
+  expect((await sound(page)).ambience.underwater).toBe(0);
+});
+
 test('dropping into the bay splashes, and diving under brings the murmur of the deep', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear');

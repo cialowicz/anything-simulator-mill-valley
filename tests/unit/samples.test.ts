@@ -12,6 +12,7 @@ import {
   halloweenSamples,
   halloweenSongs,
   loops,
+  loudnessOf,
   pitchFor,
   sampleCredits,
   samples,
@@ -23,9 +24,9 @@ import {
   winterSongs,
 } from '../../src/audio/samples';
 import { hash01 } from '../../src/net/objects';
-import { calibrationFile, encoded } from '../../src/audio/encoded';
+import { calibrationFile, encoded, gainOf } from '../../src/audio/encoded';
 // @ts-expect-error: a plain script, without types
-import { evenOut, loudness, median, mostGain } from '../../scripts/loudness.mjs';
+import { loudness, median, mostGain } from '../../scripts/loudness.mjs';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
 const dir = join(__dirname, '../../public/audio');
@@ -157,8 +158,8 @@ describe('recorded sounds', () => {
       expect(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, file).toBe(true);
       const samplesInMaster = wavSamples(readFileSync(master(file))).length;
       expect(encoded[file], file).toMatchObject({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
-      // A gain only where it evens out a set.
-      if (encoded[file].gain !== undefined) expect(encoded[file].gain, file).toBeGreaterThan(0);
+      // And how loud it is, as measured.
+      expect(encoded[file].loudness, file).toEqual(expect.any(Number));
     }
     const rates = new Set([...files, ...loopFiles, ...ambienceFiles, ...songFiles].map((f) => f.rate));
     const shipped = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
@@ -166,27 +167,61 @@ describe('recorded sounds', () => {
     expect(Object.keys(encoded).sort()).toEqual([...files, ...loopFiles, ...ambienceFiles, ...songFiles].map((f) => f.file).sort());
   });
 
-  // Leveled by peak alone, one shell burst sounded 12 dB louder than its sibling (finding 5.13).
-  it('evens out loudness within a set: everything to the median, by at most 12 dB', () => {
-    const tone = (amp: number) => ({ rate: 22050, samples: Float32Array.from({ length: 6000 }, (_, i) => amp * Math.sin(i / 3)) });
-    const set = [tone(0.9), tone(0.3), tone(0.001)];
-    const gains: number[] = evenOut(set);
-    const after = set.map((v, i) => loudness(v.samples, v.rate) + 20 * Math.log10(gains[i]));
-    expect(after[0]).toBeCloseTo(after[1], 3);
-    expect(gains[1]).toBeCloseTo(1, 5);
-    expect(20 * Math.log10(gains[2])).toBeCloseTo(mostGain, 3);
-  });
+  // Leveled by peak alone, one shell burst sounded 12 dB louder than its sibling (finding 5.13);
+  // measured without the ear's weighting, a soft step full of deep thump was boosted 7 dB past its
+  // siblings, and a crash that was mostly sub-bass sat 9 dB under its own.
+  describe('loudness, as the ear hears it (specs/10-sound.md#loudness)', () => {
+    const tone = (hz: number, rate: number, seconds: number, amp = 1) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / rate));
 
-  it('ships every set of variants within half a dB of its median loudness, with their gains', () => {
-    for (const set of sets) {
-      if (set.files.length < 2) continue;
-      const levels = set.files.map((f) => loudness(Float32Array.from(wavSamples(readFileSync(master(f)))), set.rate) + 20 * Math.log10(encoded[f].gain ?? 1));
-      const middle = median(levels);
-      set.files.forEach((f, i) => {
-        const moved = Math.abs(20 * Math.log10(encoded[f].gain ?? 1));
-        if (moved < mostGain - 0.01) expect(Math.abs(levels[i] - middle), f).toBeLessThan(0.5);
-      });
-    }
+    it('reads a full-scale 1 kHz tone at −3 LUFS, at every rate the sounds use', () => {
+      for (const rate of [22050, 32000, 48000]) expect(Math.abs(loudness(tone(997, rate, 1), rate) + 3.01), `${rate}`).toBeLessThan(0.1);
+      // Half as loud: 6 dB down.
+      expect(loudness(tone(997, 22050, 1, 0.5), 22050) - loudness(tone(997, 22050, 1), 22050)).toBeCloseTo(-6.02, 1);
+    });
+
+    it('weights it as the ear does: deep rumble counts for less and presence for more', () => {
+      const at = (hz: number) => loudness(tone(hz, 22050, 1), 22050);
+      expect(at(40)).toBeLessThan(at(997) - 4);
+      expect(at(100)).toBeLessThan(at(997) - 1);
+      expect(at(4000)).toBeGreaterThan(at(997) + 2.5);
+      expect(at(4000)).toBeLessThan(at(997) + 4.5);
+    });
+
+    it('takes the loudest 400 ms: a tenth of a second of a tone is 6 dB under it held', () => {
+      expect(loudness(tone(997, 22050, 0.1), 22050) - loudness(tone(997, 22050, 1), 22050)).toBeCloseTo(-6.02, 1);
+      // A quiet second after a loud tenth doesn't water it down.
+      const burst = Float32Array.from({ length: 22050 * 2 }, (_, i) => (i < 2205 ? Math.sin(i / 3) : 0.01 * Math.sin(i / 3)));
+      expect(loudness(burst, 22050)).toBeCloseTo(loudness(tone(22050 / (6 * Math.PI), 22050, 0.1), 22050), 1);
+    });
+
+    it('writes down every recording’s loudness as its master measures', () => {
+      for (const { file, rate } of [...files, ...loopFiles, ...ambienceFiles, ...songFiles]) {
+        const measured = loudness(Float32Array.from(wavSamples(readFileSync(master(file)))), rate);
+        expect(Math.abs(encoded[file].loudness! - measured), file).toBeLessThanOrEqual(0.051);
+      }
+    });
+
+    it('gives every sound a loudness to play at, no variant more than 12 dB from its own', () => {
+      for (const { file } of [...files, ...loopFiles, ...ambienceFiles, ...songFiles]) {
+        const target = loudnessOf(file);
+        expect(target, file).toEqual(expect.any(Number));
+        expect(target, file).toBeGreaterThan(-35);
+        expect(target, file).toBeLessThan(-3);
+        expect(Math.abs(target! - encoded[file].loudness!), file).toBeLessThanOrEqual(mostGain);
+      }
+      expect(loudnessOf('nothing.mp3')).toBeUndefined();
+    });
+
+    it('plays each recording at its sound’s loudness, so every variant of a set sounds as loud', () => {
+      for (const set of sets) {
+        const heard = set.files.map((f) => encoded[f].loudness! + 20 * Math.log10(gainOf(f, loudnessOf(f))));
+        for (const [i, f] of set.files.entries()) expect(heard[i], f).toBeCloseTo(median(heard), 5);
+      }
+      // A recording 6 dB quieter than its sound plays at twice the amplitude; one not listed as it is.
+      expect(gainOf('pistol-1.mp3', encoded['pistol-1.mp3'].loudness! + 20 * Math.log10(2))).toBeCloseTo(2, 5);
+      expect(gainOf('pistol-1.mp3', undefined)).toBe(1);
+      expect(gainOf('nothing.mp3', -12)).toBe(1);
+    });
   });
 
   // Raised from 3 MB and 10 MB for winter's sounds, the masters to 18 MB for the carols
