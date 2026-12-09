@@ -76,18 +76,21 @@ export function animalCall(species: Species, what: Call['what'] | 'howl'): Voice
 
 /**
  * A dinosaur's recorded call (specs/45-mesozoic-mountain.md#calls): one or more recordings played
- * together, or null for those made in code (the honk, the swish and all but a triceratops' stamp).
+ * together, or null for those made in code (the swish and all but a triceratops' stamp).
  * Each kind has its own: a T. rex's snarl is a raptor's, deeper; its cry a screech and a growl
  * together; each plant eater's grunt and bellow pitched to its size, some borrowed from a horse's
- * snort and the reindeer.
+ * snort and the reindeer; a parasaur's honk a trumpeting call.
  */
 export function dinoVoice(what: DinoCall['what'], species: DinoSpecies): Voice[] | null {
   const one = (sample: Voice['sample'], level: number, pitch: number, range: number): Voice[] => [{ sample, level, pitch, range }];
   switch (what) {
     case 'roar':
-      return one('dinoRoar', 0.95, 0.92, 400);
+      return one('dinoRoar', 1, 0.92, 500);
     case 'growl':
       return one('dinoGrowl', 0.6, 1, 150);
+    case 'honk':
+      // A parasaur's trumpet through its crest, deep and carrying.
+      return one('dinoHonk', 0.85, 0.82, 450);
     case 'cry':
       return [
         { sample: 'dinoScreech', level: 0.75, pitch: 0.72, range: 700 },
@@ -100,7 +103,8 @@ export function dinoVoice(what: DinoCall['what'], species: DinoSpecies): Voice[]
         case 'trike':
           return one('dinoBellow', 0.75, 0.85, 400);
         case 'parasaur':
-          return one('dinoBellow', 0.7, 1.25, 350);
+          // Fleeing, its call quick and high.
+          return one('dinoHonk', 0.8, 1.15, 350);
         default:
           return one('dinoBellow', 0.8, 1, 400);
       }
@@ -142,8 +146,8 @@ export function fallbackVoice(v: Voice): Voice {
 
 export const stompRules = {
   /** The thud is heard this far, m; its echo farther. */
-  range: 350,
-  echoRange: 600,
+  range: 450,
+  echoRange: 700,
   /** The echo takes over between these distances, m, from this share of the sound to that one. */
   wetFrom: 25,
   wetTo: 120,
@@ -202,10 +206,14 @@ export const thunderRules = {
   /** Under `near` m it's the close clap; under `mid`, a middling strike; past that, a distant roll. */
   near: 350,
   mid: 1600,
-  /** Full loudness out to `full` m, then this many dB softer at each doubling of the distance. */
-  full: 250,
-  perDoubling: 3.5,
-  /** The highs left in it (low-pass, Hz) at `full` m, falling off with distance, never under `floor`. */
+  /**
+   * Full loudness out to `full` m, then this many dB softer at each doubling of the distance: thunder
+   * is loud, and a distant roll still carries over the rain.
+   */
+  full: 400,
+  perDoubling: 2.5,
+  /** The highs left in it (low-pass, Hz) out to `clear` m, falling off with distance, never under `floor`. */
+  clear: 250,
   bright: 9000,
   floor: 550,
   /** How much of it goes to the hills' long echo, from `echoFrom` m to the most at `echoTo`. */
@@ -225,7 +233,7 @@ export function thunderMix(distance: number): { sample: 'thunderNear' | 'thunder
   const sample = d < r.near ? 'thunderNear' : d < r.mid ? 'thunderMid' : 'thunderFar';
   const doublings = Math.max(0, Math.log2(d / r.full));
   const level = 10 ** ((-r.perDoubling * doublings) / 20);
-  const cutoff = Math.max(r.floor, r.bright * Math.min(1, (r.full / d) ** 0.75));
+  const cutoff = Math.max(r.floor, r.bright * Math.min(1, (r.clear / d) ** 0.75));
   const echo = r.echoMost * Math.max(0, Math.min(1, (d - r.echoFrom) / (r.echoTo - r.echoFrom)));
   return { sample, level, cutoff, echo };
 }

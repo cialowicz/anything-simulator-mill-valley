@@ -8,6 +8,7 @@ import { lampSpacing, parkLamps } from '../../src/world/park-tour';
 import { exhibitSign, exhibitSignColliders, signGlyphs } from '../../src/world/models/mesozoic';
 import { Forest } from '../../src/world/trees';
 import { readTerrain } from './map-files';
+import { parkStorySpots } from '../../src/gameplay/park-story';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -67,7 +68,7 @@ describe('the lamps', () => {
   const lamps = parkLamps(world, park);
   const of = (zone: string) => lamps.filter((l) => l.zone === zone);
 
-  it('line Perimeter Road and the road up from the landing, off the road and out of the pens', () => {
+  it('line Perimeter Road, Fire Road and the road up from the landing, off the road and out of the pens', () => {
     const road = of('road');
     expect(road.length).toBeGreaterThan(150);
     expect(road.length).toBeLessThan(400);
@@ -80,6 +81,9 @@ describe('the lamps', () => {
     // Every stretch of Perimeter Road has one within a few spacings.
     for (const e of world.edges.filter((e) => e.name === 'Perimeter Road'))
       for (const p of e.points) if (onIsland(p.x, p.z)) expect(Math.min(...road.map((l) => Math.hypot(l.x - p.x, l.z - p.z)))).toBeLessThan(lampSpacing * 2);
+    // And Fire Road, past the last tour stop, so you see them die when the power goes.
+    const last = parkStorySpots(park).tour.at(-1)!;
+    expect(road.filter((l) => Math.hypot(l.x - last.x, l.z - last.z) < 60).length).toBeGreaterThanOrEqual(2);
     // And the way out of the landing.
     expect(road.some((l) => Math.hypot(l.x - park.gate.x, l.z - park.gate.z) < lampSpacing * 2)).toBe(true);
   });

@@ -103,14 +103,16 @@ export const samples = {
   /** A bicycle's tires skidding on dirt, in every season (specs/52-autumn.md#sound). */
   mtbSkid: { rate: other, files: variants('mtb-skid', 3), loudness: -14.5 },
   // Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs).
-  dinoRoar: { rate: other, files: variants('dino-roar', 3), loudness: -12.8 },
+  dinoRoar: { rate: other, files: variants('dino-roar', 3), loudness: -10 },
   dinoGrowl: { rate: other, files: variants('dino-growl', 1), loudness: -7.6 },
   dinoBellow: { rate: other, files: variants('dino-bellow', 1), loudness: -10 },
   dinoSnarl: { rate: other, files: variants('dino-snarl', 1), loudness: -17.1 },
-  dinoScreech: { rate: other, files: variants('dino-screech', 1), loudness: -12.8 },
+  dinoScreech: { rate: other, files: variants('dino-screech', 1), loudness: -10.5 },
   dinoShriek: { rate: other, files: variants('dino-shriek', 2), loudness: -11.6 },
+  /** A parasaur's trumpeting call through its crest. */
+  dinoHonk: { rate: other, files: variants('dino-honk', 1), loudness: -10 },
   /** A T. rex's stomp (specs/45-mesozoic-mountain.md#footfalls). */
-  dinoStep: { rate: other, files: variants('dino-step', 2), loudness: -11.8 },
+  dinoStep: { rate: other, files: variants('dino-step', 2), loudness: -8.5 },
 } satisfies Record<string, SoundSet>;
 
 export type SampleName = keyof typeof samples;
@@ -293,9 +295,9 @@ export const halloweenSongs = {
  * island is near, not with the rest, so a day in town decodes none of it.
  */
 export const stormSamples = {
-  thunderNear: { rate: other, files: variants('thunder-near', 2), loudness: -10.3 },
-  thunderMid: { rate: other, files: variants('thunder-mid', 2), loudness: -11.8 },
-  thunderFar: { rate: other, files: variants('thunder-far', 3), loudness: -13.7 },
+  thunderNear: { rate: other, files: variants('thunder-near', 2), loudness: -9 },
+  thunderMid: { rate: other, files: variants('thunder-mid', 2), loudness: -10.3 },
+  thunderFar: { rate: other, files: variants('thunder-far', 3), loudness: -11 },
 } satisfies Record<string, SoundSet>;
 
 export type StormSampleName = keyof typeof stormSamples;
@@ -328,6 +330,7 @@ export const sampleCredits = [
   'msantoro11',
   'dkaufman',
   'lauramellis',
+  'slugzilla',
   'TheRandomSoundByte2637',
   'Cheeseheadburger',
   'Fight2FlyPhoto',

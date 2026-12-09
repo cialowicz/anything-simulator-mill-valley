@@ -9,6 +9,13 @@ import { flatWorld } from '../../src/physics/world';
 import { stormRules } from '../../src/gameplay/storm';
 import { storySpots } from '../../src/world/mesozoic';
 
+/** Seconds from the last tour stop through the power cut to the crossing. */
+const outage = blackoutRules.outage.cut + blackoutRules.outage.talk + 0.2;
+/** Waits by the last tour stop through the power cut, as the game steps. */
+const throughCut = (story: ParkStory, stop: { x: number; z: number }) => {
+  for (let t = 0; t < outage; t += 0.1) story.step(0.1, [{ x: stop.x, z: stop.z, sheltered: false }]);
+};
+
 const park = testPark;
 const huts = testPark.huts;
 const ring = (i: number) => park.fences[i].map((s) => s.a);
@@ -40,6 +47,8 @@ describe('Blackout on the island', () => {
   const powerOut = (story: ParkStory, spots: ReturnType<typeof parkStorySpots>) => {
     story.act('start', spots.ranger);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
   };
 
   it('lets every dinosaur out when the power goes, clear of the players, and they stay out', () => {
@@ -72,6 +81,8 @@ describe('Blackout on the island', () => {
     const { dinos, state, story, spots } = make();
     expect(story.act('start', spots.ranger)).toBe(true);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
     expect(state.get('bo:stage')).toBe('crossing');
     expect(dinos.fenced).toBe(false);
     expect(dinos.strays().map((d) => d.species).sort()).toEqual(['raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'raptor', 'rex']);
@@ -145,6 +156,8 @@ describe('Blackout on the island', () => {
     const { dinos, state, story, spots } = make();
     story.act('start', spots.ranger);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
     story.step(0.1, [at(spots.generator)]);
     story.act('fuel', spots.fuel);
     story.act('fill', spots.generator);
@@ -181,6 +194,8 @@ describe('Blackout on the island', () => {
     const { dinos, story, spots } = make();
     story.act('start', spots.ranger);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
     expect(dinos.strays().length).toBeGreaterThan(0);
     story.quit();
     story.step(0.1, [at(spots.ranger)]);
@@ -197,6 +212,8 @@ describe('the round-up', () => {
     const { story, spots } = made;
     story.act('start', spots.ranger);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
     story.step(0.1, [at(spots.generator)]);
     story.act('fuel', spots.fuel);
     story.act('fill', spots.generator);
@@ -213,7 +230,7 @@ describe('the round-up', () => {
     const from = { x: rex.x + 30, z: rex.z + 30 };
     for (const d of dinos.strays()) if (d !== rex) Object.assign(d, { x: d.x + 5000 });
     const goal = story.goal(from)!;
-    expect(goal.text).toBe('Lure the T. rex home · flare at its fence');
+    expect(goal.text).toBe('Lure the T. rex home · go to the red lamp');
     expect(goal.target.label).toBe('Rex Paddock');
     // Just outside the fence, near the T. rex, and a flare works from there.
     const fence = Math.min(...park.fences[3].map((s) => closestOnSegment(goal.target.x, goal.target.z, s.a, s.b).distance));
@@ -222,15 +239,19 @@ describe('the round-up', () => {
     expect(Math.hypot(goal.target.x - rex.x, goal.target.z - rex.z)).toBeLessThan(parkStoryRules.flare.near - 20);
     expect(Math.hypot(goal.target.x - rex.x, goal.target.z - rex.z)).toBeGreaterThan(3);
     expect(story.offer(goal.target)).toBe('flare');
+    // At the lamp, it says what to do there; and a car pulled up on a road a little way off the fence still throws one.
+    expect(story.goal(goal.target)!.text).toBe('At the red lamp, press E: throw a flare');
+    expect(parkStoryRules.flare.fence).toBeGreaterThanOrEqual(10);
   });
 
   it('names the raptors’ pen for a raptor, and gives nothing once none is out', () => {
     const { dinos, story } = roundup();
     const raptor = dinos.strays().find((d) => d.species === 'raptor')!;
     for (const d of dinos.strays()) if (d !== raptor) Object.assign(d, { x: d.x + 5000 });
-    const goal = story.goal({ x: raptor.x + 20, z: raptor.z })!;
-    expect(goal.text).toBe('Lure the raptors home · flare at their pen');
+    const goal = story.goal({ x: raptor.x + 70, z: raptor.z })!;
+    expect(goal.text).toBe('Lure the raptors home · go to the red lamp');
     expect(goal.text.length).toBeLessThanOrEqual(44);
+    expect(story.goal(goal.target)!.text.length).toBeLessThanOrEqual(44);
     expect(goal.target.label).toBe('Raptor Pen');
     expect(story.offer(goal.target)).toBe('flare');
     for (const d of dinos.strays()) Object.assign(d, { x: park.paddocks[d.paddock].x, z: park.paddocks[d.paddock].z });
@@ -260,6 +281,8 @@ describe('the round-up', () => {
     const { dinos, story, spots } = make();
     story.act('start', spots.ranger);
     for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(story, spots.tour[2]);
     story.step(0.1, [at(spots.generator)]);
     story.act('fuel', spots.fuel);
     story.act('fill', spots.generator);
@@ -313,6 +336,11 @@ describe('the tour', () => {
     story.step(0.1, [at(spots.tour[1])]);
     expect(story.story.fierceness()).toBe(stormRules.gather[2]);
     story.step(0.1, [at(spots.tour[2])]);
+    // The power cut, a little fiercer, then the crossing.
+    expect(story.story.stage).toBe('outage');
+    expect(story.story.fierceness()).toBeGreaterThan(stormRules.gather[2]);
+    expect(story.story.fierceness()).toBeLessThan(stormRules.stages.crossing);
+    throughCut(story, spots.tour[2]);
     expect(story.story.stage).toBe('crossing');
     expect(story.story.fierceness()).toBe(stormRules.stages.crossing);
     story.step(0.1, [at(spots.generator)]);
@@ -332,6 +360,8 @@ describe('sightings (specs/45-mesozoic-mountain.md#sightings)', () => {
     const made = make();
     made.story.act('start', made.spots.ranger);
     for (const stop of made.spots.tour) made.story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(made.story, made.spots.tour[2]);
     expect(made.state.get('bo:stage')).toBe('crossing');
     return made;
   };
@@ -383,6 +413,8 @@ describe('the fork (specs/45-mesozoic-mountain.md#the-fork)', () => {
     const made = make();
     made.story.act('start', made.spots.ranger);
     for (const stop of made.spots.tour) made.story.step(0.1, [at(stop)]);
+    // Through the power cut.
+    throughCut(made.story, made.spots.tour[2]);
     expect(made.state.get('bo:stage')).toBe('crossing');
     return made;
   };

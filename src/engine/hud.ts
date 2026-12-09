@@ -13,7 +13,7 @@ import { climbText, distanceText, feetPerMeter, heightText, speedText } from '..
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
 import { clearBelow, gaugeRules, gaugeTop } from '../gameplay/hud-layout';
-import { closestOnSegment, type MillValley } from '../world/map';
+import { closestOnSegment, type Edge, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
@@ -270,7 +270,8 @@ export function createHud(
      * The story's objective, when there is one. `way`, if given, is the road to follow from here
      * (its turns called and drawn as the route) instead of the shortest to the target, and
      * `trace` more of the way to draw on the maps. With `arrows`, driving there shows arrows on the
-     * road along the route (specs/45-mesozoic-mountain.md#directions).
+     * road along the route (specs/45-mesozoic-mountain.md#directions). The directions keep off the
+     * roads in `avoid` (the T. rex standing in one, #the-fork).
      */
     objective: (): {
       text: string;
@@ -278,6 +279,7 @@ export function createHud(
       way?: Route;
       trace?: { x: number; z: number }[];
       arrows?: boolean;
+      avoid?: ReadonlySet<Edge>;
     } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
@@ -412,6 +414,7 @@ export function createHud(
     let target: { x: number; z: number; label: string } | null = null;
     goalWay = goalTrace = null;
     goalArrows = false;
+    let avoid: ReadonlySet<Edge> | null = null;
     if (plane) {
       const entry = c!;
       // Floatplanes take off from and land on the water, and steer with water rudders.
@@ -456,6 +459,7 @@ export function createHud(
       goalWay = o.way ?? null;
       goalTrace = o.trace ?? null;
       goalArrows = Boolean(o.arrows && target);
+      avoid = o.avoid ?? null;
       if (!target) {
         // Free roam after the story: point at the nearest vehicle when on foot.
         let best = Infinity;
@@ -494,6 +498,7 @@ export function createHud(
       }
     }
     set('objective', self.touch() ? touchPrompt(objective) : objective);
+    nav.setAvoid(avoid);
     directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
     if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);

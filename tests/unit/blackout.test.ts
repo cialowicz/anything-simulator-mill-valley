@@ -40,9 +40,23 @@ describe('the Blackout story', () => {
     expect(state.get('bo:stage')).toBe('tour');
     expect(story.objective().target).toEqual(spots.tour[2]);
     step(story, [at(300)]);
-    expect(state.get('bo:stage')).toBe('crossing');
+    // The storm breaks, the lamps still lit (specs/45-mesozoic-mountain.md#the-power-cut).
+    expect(state.get('bo:stage')).toBe('outage');
     expect(state.get('park:storm')).toBe(true);
+    expect(state.get('park:power')).toBe(true);
+    expect(story.objective().target).toBeNull();
+    // A moment later a bolt takes the power; while everyone works out what happened, no goal yet.
+    const { cut, talk } = blackoutRules.outage;
+    step(story, [at(300)], cut + 0.2);
     expect(state.get('park:power')).toBe(false);
+    expect(state.get('bo:stage')).toBe('outage');
+    expect(story.objective().target).toBeNull();
+    expect(story.objective().text).toMatch(/lights/i);
+    expect(talk).toBeGreaterThanOrEqual(8);
+    // Then the drive to the fort.
+    step(story, [at(300)], talk);
+    expect(state.get('bo:stage')).toBe('crossing');
+    expect(story.objective().target).toEqual(spots.generator);
   });
 
   /** A story past its tour. */
@@ -50,6 +64,8 @@ describe('the Blackout story', () => {
     const s = make();
     s.story.act('start', at(0));
     for (const p of spots.tour) step(s.story, [at(p.x)]);
+    // Through the power cut.
+    step(s.story, [at(spots.tour[2].x)], blackoutRules.outage.cut + blackoutRules.outage.talk + 0.2);
     return s;
   }
 
@@ -190,10 +206,10 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
     expect(story.objective()).toEqual({ text: 'Start the island story at the ranger post', target: spots.ranger, label: 'Ranger post' });
     step(story, [at(0)]);
     story.act('start', at(0));
-    const labels: string[] = [];
+    const labels: (string | undefined)[] = [];
     const texts: string[] = [];
     const seen = () => {
-      labels.push(story.objective().label!);
+      labels.push(story.objective().label);
       texts.push(story.objective().text);
     };
     seen();
@@ -201,7 +217,10 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
       step(story, [at(p.x)]);
       seen();
     }
-    expect(labels).toEqual(['Triceratops Flats', 'Brachiosaur Valley', 'Stegosaur Ridge', 'Fort McDowell']);
+    // Through the power cut, which points nowhere, to the drive to the fort.
+    step(story, [at(spots.tour[2].x)], blackoutRules.outage.cut + blackoutRules.outage.talk + 0.2);
+    seen();
+    expect(labels).toEqual(['Triceratops Flats', 'Brachiosaur Valley', 'Stegosaur Ridge', undefined, 'Fort McDowell']);
     // The tour says where to go next, not just to tour the park.
     expect(texts.slice(0, 3)).toEqual([1, 2, 3].map((n) => `Opening night: drive to tour stop ${n} of 3`));
     for (const t of texts) expect(t.length).toBeLessThanOrEqual(44);

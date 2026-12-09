@@ -36,11 +36,11 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     expect(callRepeat({ species: 'raptor', state: 'hunt' })).toBeNull();
   });
 
-  it('are recordings, at a sensible level, pitch and range, all but the honk and swish', () => {
+  it('are recordings, at a sensible level, pitch and range, all but the swish', () => {
     for (const what of calls)
       for (const who of species) {
         const v = dinoVoice(what, who);
-        if (what === 'honk' || what === 'swish' || (what === 'stamp' && who !== 'trike')) {
+        if (what === 'swish' || (what === 'stamp' && who !== 'trike')) {
           expect(v, `${who} ${what}`).toBeNull();
           continue;
         }
@@ -56,7 +56,7 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
         }
       }
     // A T. rex's roar carries; its cry, heard from far off, farther still.
-    expect(dinoVoice('roar', 'rex')![0].range).toBe(400);
+    expect(dinoVoice('roar', 'rex')![0].range).toBe(500);
     expect(Math.min(...dinoVoice('cry', 'rex')!.map((v) => v.range))).toBe(700);
   });
 
@@ -80,10 +80,17 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     expect(dinoVoice('grunt', 'parasaur')![0].sample).toBe('reindeer');
     // The biggest calls lowest.
     const bellow = (s: DinoSpecies) => dinoVoice('bellow', s)![0];
-    for (const s of plantEaters) expect(bellow(s).sample).toBe('dinoBellow');
+    for (const s of plantEaters) expect(bellow(s).sample).toBe(s === 'parasaur' ? 'dinoHonk' : 'dinoBellow');
     expect(bellow('brachio').pitch).toBeLessThan(bellow('stego').pitch);
-    expect(bellow('parasaur').pitch).toBeGreaterThan(bellow('trike').pitch);
+    expect(bellow('stego').pitch).toBeGreaterThan(bellow('trike').pitch);
     expect(bellow('brachio').range).toBeGreaterThan(bellow('parasaur').range);
+  });
+
+  it('give the parasaurs a trumpeting honk of their own, deeper than when they flee', () => {
+    const honk = dinoVoice('honk', 'parasaur')![0];
+    expect(honk.sample).toBe('dinoHonk');
+    expect(honk.pitch).toBeLessThan(dinoVoice('bellow', 'parasaur')![0].pitch);
+    expect(honk.range).toBeGreaterThanOrEqual(400);
   });
 
   it('borrow the reindeer only as a stand-in that falls back to the bellow until it loads', () => {
@@ -125,7 +132,7 @@ describe('a T. rex\'s stomp (specs/45-mesozoic-mountain.md#footfalls)', () => {
     const v = dinoVoice('step', 'rex')![0];
     expect(v.sample).toBe('dinoStep');
     expect(samples.dinoStep.files).toHaveLength(2);
-    expect(v.range).toBe(350);
+    expect(v.range).toBe(450);
   });
 
   it('is mostly the thud close up and mostly echo far off, deeper and fading with distance', () => {
@@ -139,9 +146,9 @@ describe('a T. rex\'s stomp (specs/45-mesozoic-mountain.md#footfalls)', () => {
     expect(far.dry).toBeLessThan(mid.dry);
     expect(far.wet).toBeLessThan(stompMix(120, 4).wet);
     expect(far.cutoff).toBeLessThan(near.cutoff);
-    expect(stompMix(360, 4).dry).toBe(0);
-    expect(stompMix(360, 4).wet).toBeGreaterThan(0);
-    expect(stompMix(610, 4)).toMatchObject({ dry: 0, wet: 0 });
+    expect(stompMix(460, 4).dry).toBe(0);
+    expect(stompMix(460, 4).wet).toBeGreaterThan(0);
+    expect(stompMix(710, 4)).toMatchObject({ dry: 0, wet: 0 });
   });
 
   it('lands harder running than walking', () => {

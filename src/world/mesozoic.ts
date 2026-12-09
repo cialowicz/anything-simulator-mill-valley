@@ -18,7 +18,7 @@ export const mesozoicRules = {
   /** No scanned or grown trees this close to a fence, or to the gate, m. */
   clear: 3.5,
   gateClear: 9,
-  hutClear: 4.5,
+  hutClear: 7,
   /** The gate stands on the road up from the cove, at the point nearest this. */
   gate: { x: 9961, z: 4401 },
   /** Where the landing's vehicles wait and you arrive, near the Ayala Cove dock. */
@@ -40,18 +40,28 @@ export const storySpots = {
    */
   tree: { x: 10554.6, z: 4063.9, yaw: 2.3189 },
   /**
-   * The fork on the crossing (specs/45-mesozoic-mountain.md#the-fork): where Fire Road comes up
-   * from Stegosaur Ridge to Perimeter Road (right for the fort, left for the landing), and where
-   * the T. rex stands in the left branch's road, about 35 m down it, out of sight round the
-   * house on the corner until you're at the junction.
+   * The fork on the crossing (specs/45-mesozoic-mountain.md#the-fork): where Perimeter Road, on its
+   * way north to Fort McDowell, splits from the service road that climbs to the fort the other way,
+   * the two barely 50° apart so both lie ahead as you drive up; and where the T. rex stands in
+   * Perimeter Road's branch, 30 m down it, the way the directions first point.
    */
-  fork: { x: 10848.5, z: 4310.6, rex: { x: 10817.5, z: 4326.2 } },
+  fork: { x: 10993.7, z: 4740.5, rex: { x: 11011.3, z: 4764.6 } },
   /** The raptors' kill beside the walk from the generator to the fuel can (specs/45-mesozoic-mountain.md#at-the-generator). */
   deer: [
     { kind: 'doe', x: 11221.3, z: 4966.1, yaw: 0.7 },
     { kind: 'buck', x: 11186.1, z: 4986.1, yaw: 2.4 },
   ] as const,
 };
+
+/** The road the T. rex stands in at the fork: the ways out of the junction that pass its spot. */
+export function forkBranch(world: MillValley): MillValley['edges'] {
+  const { fork } = storySpots;
+  return world.edges.filter((e) => {
+    const ends = [e.points[0], e.points[e.points.length - 1]];
+    if (!ends.some((p) => Math.hypot(p.x - fork.x, p.z - fork.z) < 3)) return false;
+    return e.points.slice(1).some((b, i) => closestOnSegment(fork.rex.x, fork.rex.z, e.points[i], b).distance < 4);
+  });
+}
 
 /** Which way the ranger post's map faces, and how far in front of it to stand, m. */
 export const storyPost = { yaw: 1.2, front: 2.2 };

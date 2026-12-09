@@ -289,8 +289,11 @@ describe('thunder as heard (specs/45-mesozoic-mountain.md#thunder)', () => {
       expect(at[i].echo).toBeGreaterThanOrEqual(at[i - 1].echo);
     }
     expect(at[0].level).toBe(1);
-    expect(at[at.length - 1].level).toBeGreaterThan(0.1);
-    expect(at[at.length - 1].level).toBeLessThan(0.3);
+    // The farthest roll still carries: no more than about 10 dB under the clap.
+    expect(at[at.length - 1].level).toBeGreaterThan(0.3);
+    expect(at[at.length - 1].level).toBeLessThan(0.45);
+    // A strike a kilometer off is under 4 dB down.
+    expect(thunderMix(1000).level).toBeGreaterThan(10 ** (-4 / 20));
     expect(at[at.length - 1].cutoff).toBeLessThan(1000);
     expect(at[0].cutoff).toBeGreaterThan(8000);
   });

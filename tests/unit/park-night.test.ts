@@ -132,15 +132,15 @@ describe('the story’s night', () => {
 describe('the storm’s mist', () => {
   const ultra = { start: 700, end: 16_000 };
   const low = { start: 700, end: 900 };
-  it('closes in step by step with how fierce the storm is, 110 m at its height, and goes with it', () => {
+  it('closes in step by step with how fierce the storm is, 70 m at its height, and goes with it', () => {
     expect(stormMist(0, 0, ultra)).toEqual(ultra);
     const ends = [...stormRules.gather, 0.65, 0.75, 0.85, 1].map((s) => stormMist(s, 0, ultra).end);
     for (let i = 1; i < ends.length; i++) expect(ends[i]).toBeLessThan(ends[i - 1]);
     expect(ends[0]).toBeLessThan(ultra.end);
     expect(ends[0]).toBeGreaterThan(1500);
     expect(stormMist(stormRules.gather[2], 0, ultra).end).toBeCloseTo(450, -1);
-    expect(stormMist(0.85, 0, ultra).end).toBeCloseTo(160, -1);
-    expect(stormMist(1, 0, ultra).end).toBe(110);
+    expect(stormMist(0.85, 0, ultra).end).toBeCloseTo(80, -1);
+    expect(stormMist(1, 0, ultra).end).toBe(70);
     expect(stormMist(1, 0, ultra).start).toBeLessThan(20);
     // A little storm is a little mist.
     expect(stormMist(0.05, 0, ultra).end).toBeGreaterThan(stormMist(0.1, 0, ultra).end);
@@ -167,7 +167,7 @@ describe('the storm’s mist', () => {
   });
 
   it('thins out high above the ground', () => {
-    expect(stormMist(1, 300, ultra).end).toBeGreaterThan(stormMist(1, 0, ultra).end * 1.4);
+    expect(stormMist(1, 350, ultra).end).toBeGreaterThan(stormMist(1, 0, ultra).end * 1.4);
     expect(stormMist(1, 400, ultra).end).toBeGreaterThan(1500);
     expect(stormMist(1, 600, ultra)).toEqual(ultra);
   });

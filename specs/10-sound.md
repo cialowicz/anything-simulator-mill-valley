@@ -168,7 +168,7 @@ These sounds are CC0 or public-domain recordings, credited in [ASSET_CREDITS.md]
 | T. rex footfalls | Two stomps from dragon-studio's colossal footsteps, driven hard; mostly echo far off, the thud close up ([footfalls](45-mesozoic-mountain.md#footfalls)) | 2 |
 | Raptors | A snarl and a screech (freesound_community, gsmsea) | 1 + 1 |
 | Pteranodons | High shrieks (freesound_community); compys chirp with them, 70% higher and quiet | 2 |
-| Big plant eaters | A long low call (freesound_community), pitched for each kind; a triceratops' snort is the horse's, well down; a stegosaurus' and a parasaurolophus' grunts are the reindeer's, down ([calls](45-mesozoic-mountain.md#calls)) | 1 |
+| Big plant eaters | A long low call (freesound_community), pitched for each kind; a triceratops' snort is the horse's, well down; a stegosaurus' and a parasaurolophus' grunts are the reindeer's, down; a parasaurolophus' honk is slugzilla's trumpeting grazer call (Freesound, CC0) ([calls](45-mesozoic-mountain.md#calls)) | 1 + 1 |
 | Thunder | The island storm's: u_q2hb2391vb's thunder clap and a crack from soundreality's thunder in rain close by, universfield's strike and another of soundreality's (its rain hiss filtered down) farther off, and three of dragon-studio's dry thunder rolls far off ([thunder](45-mesozoic-mountain.md#thunder)); loaded the first time the storm or the island is near | 2 + 2 + 3 |
 
 Starting and shutting down a piston airplane are Cheeseheadburger's Cessna starting, idling and stopping, seen from in front: 4.5 s from the starter engaging (the engine catches about 1.5 s in), and 4.5 s from the last of its idle as it's shut down.
@@ -187,7 +187,7 @@ Airplane engines are loops of 1.5–4 s:
 | Apache | A UH-1 Huey hovering overhead, its two big blades slapping at 10.64 Hz; 1.974 s, 21 slaps |
 | F-16's Vulcan | The steady middle of an M61A2's 6,000-rounds-a-minute burst on an F-35; 1.6 s, at 32 kHz |
 
-The speedboat idles on a 2.0 s loop of a Dodge Charger's big-cammed V8 loping at 720 RPM, twelve turns of its cycle. It and the [dinosaurs'](45-mesozoic-mountain.md#dinosaurs) calls are from Pixabay, under the Pixabay Content License. The Cessna's taxi, start-up and shutdown (Cheeseheadburger) are under Creative Commons Attribution 4.0 and the Beaver's radial (Fight2FlyPhoto) under Attribution 3.0: free to use and share, with credit, which [ASSET_CREDITS.md](../public/ASSET_CREDITS.md) gives.
+The speedboat idles on a 2.0 s loop of a Dodge Charger's big-cammed V8 loping at 720 RPM, twelve turns of its cycle. It and the [dinosaurs'](45-mesozoic-mountain.md#dinosaurs) calls are from Pixabay, under the Pixabay Content License, but for the parasaurolophus' honk, which is CC0. The Cessna's taxi, start-up and shutdown (Cheeseheadburger) are under Creative Commons Attribution 4.0 and the Beaver's radial (Fight2FlyPhoto) under Attribution 3.0: free to use and share, with credit, which [ASSET_CREDITS.md](../public/ASSET_CREDITS.md) gives.
 
 - **Voice limit**: at most 32 recordings play at once; one more cuts off the oldest. Each lets go of its nodes when it ends.
 - **Variation**: each play picks a random variant, never the same one twice in a row, and shifts the pitch by up to ±6%, so repeats don't sound mechanical.

@@ -1,5 +1,6 @@
 // Where Mesozoic Mountain's lamps stand (specs/45-mesozoic-mountain.md#lights): along Perimeter
-// Road and the road up from the landing, floodlights at the exhibit signs, porch lamps on the
+// Road, Fire Road, the last stretch of track to each ranger hut (the tour's stops, where you see
+// them die) and the road up from the landing, floodlights at the exhibit signs, porch lamps on the
 // huts and an amber lamp on every third fence post. The game lights them while the power is on.
 import { closestOnSegment, Kind, pointInRing, type MillValley, type Point } from './map';
 import { island, mesozoicRules, onIsland, type MesozoicPark } from './mesozoic';
@@ -21,7 +22,7 @@ export interface Lamp {
 
 /** About how far apart the road lamps are, their height and how far off the road's edge, m. */
 export const lampSpacing = 36;
-export const lampRules = { height: 1.5, off: 0.9, landing: 700 };
+export const lampRules = { height: 1.5, off: 0.9, landing: 700, hut: 200 };
 
 export function parkLamps(world: MillValley, park: MesozoicPark): Lamp[] {
   const ground = (x: number, z: number) => world.ground(x, z, 1e4).y;
@@ -40,11 +41,15 @@ export function parkLamps(world: MillValley, park: MesozoicPark): Lamp[] {
 
   // The road lamps, alternating sides.
   const main = near.filter(
-    (e) => e.name === 'Perimeter Road' || (e.kind === Kind.Residential && e.points.some((p) => Math.hypot(p.x - park.gate.x, p.z - park.gate.z) < lampRules.landing)),
+    (e) => e.name === 'Perimeter Road' || e.name === 'Fire Road' || (e.kind === Kind.Residential && e.points.some((p) => Math.hypot(p.x - park.gate.x, p.z - park.gate.z) < lampRules.landing)),
   );
+  // And the last stretch of every track up to a ranger hut (the tour's stops among them).
+  const byHut = (p: Point) => park.huts.some((h) => Math.hypot(p.x - h.x, p.z - h.z) < lampRules.hut);
+  const tracks = near.filter((e) => !main.includes(e) && e.kind <= Kind.Track && e.points.some(byHut));
   const placed: Point[] = [];
   let side = 1;
-  for (const e of main) {
+  for (const e of [...main, ...tracks]) {
+    const all = main.includes(e);
     let left = lampSpacing / 2;
     for (let i = 1; i < e.points.length; i++) {
       const a = e.points[i - 1],
@@ -58,7 +63,7 @@ export function parkLamps(world: MillValley, park: MesozoicPark): Lamp[] {
         side = -side;
         const spot = [side, -side]
           .map((s) => ({ x: a.x + ux * at - uz * s * out, z: a.z + uz * at + ux * s * out }))
-          .find((p) => onIsland(p.x, p.z) && ground(p.x, p.z) > world.waterLevel + 0.4 && !onWay(p) && !penned(p) && placed.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > lampSpacing / 3));
+          .find((p) => (all || byHut(p)) && onIsland(p.x, p.z) && ground(p.x, p.z) > world.waterLevel + 0.4 && !onWay(p) && !penned(p) && placed.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > lampSpacing / 3));
         if (!spot) continue;
         placed.push(spot);
         add('road', spot.x, spot.z, lampRules.height);

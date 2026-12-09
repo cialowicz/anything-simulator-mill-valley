@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { closestOnSegment, Kind, parseMap, pointInRing, type MapJson, type Point } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
-import { fenceObstacles, fenceSegments, island, mesozoicRules, onIsland, storySpots, type Paddock } from '../../src/world/mesozoic';
+import { fenceObstacles, fenceSegments, forkBranch, island, mesozoicRules, onIsland, storySpots, type Paddock } from '../../src/world/mesozoic';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { townSystems } from '../../src/gameplay/town-setup';
 import { townSafeAreas, storyMap } from '../../src/gameplay/story-map';
@@ -193,23 +193,47 @@ describe('the fork (specs/45-mesozoic-mountain.md#the-fork)', () => {
   const s = parkStorySpots(park);
   const fork = storySpots.fork;
   const route = findRoute(world, s.tour[s.tour.length - 1], s.generator, 'drive')!;
-  const offRoute = (q: Point) => Math.min(...route.points.slice(1).map((b, i) => closestOnSegment(q.x, q.z, route.points[i], b).distance));
+  const near = (r: typeof route, q: Point) => Math.min(...r.points.slice(1).map((b, i) => closestOnSegment(q.x, q.z, r.points[i], b).distance));
+  const branch = forkBranch(world);
 
-  it('is a junction on the drive from the last stop to the fort, which takes the other branch', () => {
+  it('is a narrow fork on the drive from the last stop to the fort, the directions first down the T. rex’s branch', () => {
     expect(route).not.toBeNull();
-    expect(offRoute(fork)).toBeLessThan(8);
-    // Three or more ways meet there.
-    const ends = world.edges.filter((e) => e.points.some((p) => dist(p, fork) < 3));
-    expect(ends.length).toBeGreaterThanOrEqual(2);
-    // The T. rex's spot is off the route, well clear of it.
-    expect(offRoute(fork.rex)).toBeGreaterThan(15);
+    expect(near(route, fork)).toBeLessThan(8);
+    expect(near(route, fork.rex)).toBeLessThan(4);
+    expect(branch.length).toBeGreaterThan(0);
+    for (const e of branch) expect(e.points.some((p) => dist(p, fork) < 3)).toBe(true);
   });
 
-  it('stands the T. rex in the road, a little way down the branch', () => {
+  it('has another way to the fort, not much longer, that keeps away from the T. rex', () => {
+    const round = findRoute(world, s.tour[s.tour.length - 1], s.generator, 'drive', new Set(branch))!;
+    expect(round).not.toBeNull();
+    expect(dist(round.points.at(-1)!, s.generator)).toBeLessThan(30);
+    expect(near(round, fork)).toBeLessThan(8);
+    expect(near(round, fork.rex)).toBeGreaterThan(15);
+    expect(round.length).toBeLessThan(route.length + 150);
+  });
+
+  it('opens so narrow that both ways lie ahead as you drive up to it, the T. rex in view', () => {
+    // Where the drive comes from, 40 m before the junction, and the way each branch leaves it.
+    const i = route.points.findIndex((p) => dist(p, fork) < 3);
+    let back = route.points[i];
+    for (let k = i; k >= 0 && dist(route.points[k], fork) < 40; k--) back = route.points[k];
+    const heading = Math.atan2(fork.x - back.x, fork.z - back.z);
+    const round = findRoute(world, s.tour[s.tour.length - 1], s.generator, 'drive', new Set(branch))!;
+    // The first point past the junction 25 m along a route.
+    const away = (r: typeof route) => r.points.slice(r.points.findIndex((p) => dist(p, fork) < 3)).find((p) => dist(p, fork) > 25)!;
+    const turn = (p: Point) => Math.abs(((Math.atan2(p.x - fork.x, p.z - fork.z) - heading + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    expect(turn(fork.rex)).toBeLessThan(0.6);
+    expect(turn(away(round))).toBeLessThan(0.9);
+    expect(dist(fork.rex, fork)).toBeGreaterThan(20);
+    expect(dist(fork.rex, fork)).toBeLessThan(40);
+  });
+
+  it('stands the T. rex in the road, a little way down its branch', () => {
     expect(fromPaved(fork.rex)).toBeLessThan(0);
-    expect(dist(fork.rex, fork)).toBeGreaterThan(25);
-    expect(dist(fork.rex, fork)).toBeLessThan(45);
     expect(onIsland(fork.rex.x, fork.rex.z)).toBe(true);
+    // Far enough from the fort that the generator stays out of it.
+    expect(dist(fork, s.generator)).toBeGreaterThan(250);
   });
 });
 
@@ -268,6 +292,13 @@ describe('the escape (specs/45-mesozoic-mountain.md#the-chase)', () => {
       for (const v of onTheIsland) expect(dist(d, v), `${name} by ${v.id}`).toBeGreaterThan(7);
       expect(level(d, 1.2, 0.5), name).toBe(true);
     }
+  });
+
+  it('keeps every tree and bush back from the fuel can and the hut doors, so nothing hides or blocks them', () => {
+    const near = (q: Point, r: number) => [...forest.within(q.x - r, q.z - r, q.x + r, q.z + r)].filter((t) => dist(t, q) < r);
+    // A bush's drawn crown reaches out about 3 m, a tree's further overhead.
+    expect(near(s.fuel, 6.5).map((t) => `${t.kind} at ${t.x}, ${t.z}`)).toEqual([]);
+    for (const h of park.huts) expect(near(h, mesozoicRules.hutClear).length, `hut at ${h.x}, ${h.z}`).toBe(0);
   });
 });
 

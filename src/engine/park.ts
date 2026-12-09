@@ -15,7 +15,7 @@ import { actions, blackoutState, chasing } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
-import { island, onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
+import { forkBranch, island, onIsland, storyPost, storySpots, type MesozoicPark } from '../world/mesozoic';
 import { seeded } from '../net/objects';
 import { closestOnSegment } from '../world/map';
 import { storySizes } from '../world/models/mesozoic';
@@ -30,7 +30,7 @@ import { ParkLights } from './park-lights';
 import { lampZones, parkLamps } from '../world/park-tour';
 import { signFoot } from '../world/solids';
 import { exhibitSignColliders } from '../world/models/mesozoic';
-import type { MillValley } from '../world/map';
+import type { Edge, MillValley } from '../world/map';
 import { ParkPeople } from './park-people';
 import { Narrator, type ParkContext } from '../gameplay/park-banter';
 import { cast, type Speaker } from '../gameplay/park-script';
@@ -99,6 +99,10 @@ export class ParkScene {
   private shapesAt = -Infinity;
   /** The story's sightings and chase as last seen, so each is shown as it comes (null: not seen yet). */
   private sighted: number | null = null;
+  /** The road the T. rex stands in at the fork, for the directions to keep off once it's seen. */
+  private readonly forkRoad: ReadonlySet<Edge>;
+  /** Whether the power was on at the last step (null: not seen yet). */
+  private powered: boolean | null = null;
   private chased: number | null = null;
   /** Whether the T. rex was last seen standing at the gate, roaring. */
   private stood = false;
@@ -186,6 +190,7 @@ export class ParkScene {
     this.fuel.enabled = this.tree.enabled = false;
     this.signSolids = (park.exhibits ?? []).flatMap((e) => placeColliders(exhibitSignColliders(), e.x, e.z, e.yaw, signFoot(e, ground)));
     this.lights = new ParkLights(app, parkLamps(world, park), park, ground);
+    this.forkRoad = new Set(forkBranch(world));
     this.extras = new ParkExtras(extraSpots(park), storage);
     // Amber: a glowing lump of it at each hiding place, an insect inside.
     const gem = new MeshData().cone([0, 0, 0], [0, 0.18, 0], 0.13, 6, 0xf09a1e).cone([0, 0, 0], [0, -0.16, 0], 0.13, 6, 0xd47a10);
@@ -306,7 +311,9 @@ export class ParkScene {
     const target = o.target;
     // The generator's work is done on foot.
     const text = this.get('bo:stage') === 'generator' && this.sim.mode !== 'foot' ? `Get out (E). ${o.text}` : o.text;
-    return { text, target: target ? { ...target, label: o.label ?? 'Story' } : null, arrows: true };
+    // Once the T. rex is seen standing in the road at the fork, the directions take the other way (#the-fork).
+    const avoid = this.get('bo:stage') === 'crossing' && (this.get('bo:sight') as number) >= 2 ? this.forkRoad : undefined;
+    return { text, target: target ? { ...target, label: o.label ?? 'Story' } : null, arrows: true, avoid };
   }
 
   /** The motion tracker: dinosaurs on the move near you, while the story runs. */
@@ -574,6 +581,7 @@ export class ParkScene {
       stage,
       tourSeen: story.spots.tour.filter((_, i) => mask & (1 << i)).length,
       chase,
+      power: this.get('park:power') as boolean,
       sight: this.get('bo:sight') as number,
       riding: sim.mode !== 'foot',
       near: {
@@ -631,8 +639,10 @@ export class ParkScene {
       }
     }
     const stage = this.get('bo:stage') as string;
-    // Seen breaking (not joined partway): it breaks with a bolt by the last tour stop.
-    const broke = this.stage === 'tour' && stage === 'crossing';
+    // Seen going (not joined partway): the power goes with a bolt by the last tour stop, and the lamps die.
+    const powered = this.get('park:power') as boolean;
+    const broke = stage === 'outage' && this.powered === true && !powered;
+    this.powered = powered;
     if (stage !== this.stage) {
       this.stage = stage;
       if (news[stage]) this.sim.message(news[stage], 6);
@@ -678,11 +688,13 @@ export class ParkScene {
     if (this.chased !== null && chase !== this.chased && chasing(chase) && rex) {
       const at = boltBeside(rex, island);
       this.storm.bolt({ x: at.x - island.x, z: at.z - island.z }, listener);
+      // The scariest moments get its screech, over the roar.
+      this.dinos.calls.push({ species: 'rex', what: 'cry', x: rex.x, z: rex.z, id: -1 });
     }
     this.chased = chase;
     // At the gate: as it stops, turns and roars, a bolt behind it.
     const standing = chase === 5 && rex?.state === 'roar';
-    if (standing && !this.stood && rex) this.backlight(rex, eye, listener);
+    if (standing && !this.stood && rex) this.backlight(rex, eye, listener, 'cry');
     this.stood = standing;
     const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, this.story.story.fierceness(), clearing, listener);
     this.thunder.push(...thunder);
@@ -832,7 +844,8 @@ export class ParkScene {
     if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2 || chase === 5)) return false;
     if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
     if (!sighting && this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
-    return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < r.road + e.width / 2));
+    const road = sighting ? r.sight.road : r.road;
+    return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < road + e.width / 2));
   }
 }
 

@@ -10,18 +10,19 @@ export const glimpseRules = {
   /** Spots tried in each flash for somewhere it may stand, in sight. */
   tries: 12,
   /** How far off, m, out in the storm's mist but not lost in it, and how far to one side of the view, radians. */
-  near: 45,
-  far: 75,
+  near: 30,
+  far: 48,
   side: [0.3, 0.6] as [number, number],
   /** Not drawn within this of you; not stood within these of a road, or of the real T. rex, m. */
-  hide: 40,
+  hide: 25,
   road: 15,
   rex: 200,
   /**
-   * The story's sightings: nearer, less to one side, and so many tries to find somewhere it may
-   * stand; with nowhere in sight, looked for again `every` s as you move on, for up to `wait` s.
+   * The story's sightings: nearer, less to one side, nearer a road (gone with the flash, it's never
+   * in the way), and so many tries to find somewhere it may stand; with nowhere in sight, looked
+   * for again `every` s as you move on, for up to `wait` s.
    */
-  sight: { near: 40, far: 65, side: [0.1, 0.33] as [number, number], tries: 40, every: 0.25, wait: 10 },
+  sight: { near: 26, far: 42, side: [0.1, 0.33] as [number, number], road: 6, tries: 40, every: 0.25, wait: 10 },
   /**
    * A sighting's line of sight, m: from your eyes (above the ground) to its head, looked along
    * every `step`, leaving out what's within `near` of you or of it; a trunk or wall within `wide`
