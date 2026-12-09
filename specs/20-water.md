@@ -18,6 +18,8 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 - The wind blows mostly from the west, swinging slowly through 60°.
 - Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).
 - Rain falls as streaks around the camera, patters on the water as ripples, and sounds like rain.
+- **Wind drives it.** In a wind the rain drifts with it and the streaks slant along their path: none in still air, a slight angle in a breeze (about 10° off vertical at 7 m/s), and well over sideways in a storm (about 30° in a lull at 21 m/s to about 55° in a gust).
+- **It comes in waves with the gusts.** Past a fresh breeze (8 m/s), the rain thickens as each gust comes and thins in the lull after it, by up to 45% at a storm's 21 m/s: fewer streaks, and softer on the roof and the water. The gusts come on the shared clock, so everyone sees and hears the same waves.
 
 ## Waves
 

@@ -33,9 +33,9 @@ export const nightRules = {
   mist: {
     ends: [
       [0.15, 2000],
-      [0.45, 700],
-      [0.85, 260],
-      [1, 150],
+      [0.45, 450],
+      [0.85, 160],
+      [1, 110],
     ] as [number, number][],
     start: 0.06,
     above: [250, 450] as [number, number],

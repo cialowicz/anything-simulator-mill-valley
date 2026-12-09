@@ -267,6 +267,19 @@ export const halloweenSongs = {
   organ: { rate: other, files: variants('song-organ', 1) },
 } satisfies Record<string, { rate: number; files: string[] }>;
 
+/**
+ * The island storm's thunder (specs/45-mesozoic-mountain.md#thunder), by how far off the strike:
+ * a close clap, a middling strike and a long distant roll. Loaded the first time the storm or the
+ * island is near, not with the rest, so a day in town decodes none of it.
+ */
+export const stormSamples = {
+  thunderNear: { rate: other, files: variants('thunder-near', 2) },
+  thunderMid: { rate: other, files: variants('thunder-mid', 2) },
+  thunderFar: { rate: other, files: variants('thunder-far', 3) },
+} satisfies Record<string, { rate: number; files: string[] }>;
+
+export type StormSampleName = keyof typeof stormSamples;
+
 /** The source packs, as credited in ASSET_CREDITS.md. */
 export const sampleCredits = [
   'The Free Firearm Sound Library',
@@ -315,6 +328,8 @@ export const sampleCredits = [
   'thumblegray',
   'blendertimer',
   'tanweraman',
+  'u_q2hb2391vb',
+  'soundreality',
   'BurghRecords',
   'hdfreema',
   'janbezouska',
@@ -377,8 +392,8 @@ export const sampleCredits = [
 ];
 
 /** Every recorded set: winter's load only in winter, autumn's and Halloween's only in autumn (sound.ts `setSeason`). */
-export type AnySampleName = SampleName | WinterSampleName | AutumnSampleName | HalloweenSampleName;
-const allSamples: Record<AnySampleName, { rate: number; files: string[] }> = { ...samples, ...winterSamples, ...autumnSamples, ...halloweenSamples };
+export type AnySampleName = SampleName | WinterSampleName | AutumnSampleName | HalloweenSampleName | StormSampleName;
+const allSamples: Record<AnySampleName, { rate: number; files: string[] }> = { ...samples, ...winterSamples, ...autumnSamples, ...halloweenSamples, ...stormSamples };
 
 /** Which footsteps a surface takes; none in water. */
 export function stepsOn(surface: Surface): SampleName | null {

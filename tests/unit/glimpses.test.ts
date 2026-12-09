@@ -52,6 +52,19 @@ describe('glimpses', () => {
     expect(storm(g, 600, 5, () => false)).toEqual([]);
   });
 
+  it('look about a flash for somewhere they may stand, up to a dozen spots, then give up', () => {
+    expect(r.tries).toBe(12);
+    // Room only to the east: a glimpse there in every flash it's due.
+    const east = (x: number) => x > eye.x;
+    const seen = storm(new Glimpses(), 1200, 5, east);
+    expect(seen).toHaveLength(r.most);
+    for (const s of seen) expect(s.x).toBeGreaterThan(eye.x);
+    // It asks about no more than a dozen.
+    let asked = 0;
+    new Glimpses().strike(0, eye, facing, random, () => (asked++, false));
+    expect(asked).toBe(r.tries);
+  });
+
   it('last one flash, and are never drawn close', () => {
     const g = new Glimpses();
     const spot = g.strike(0, eye, facing, random, anywhere)!;

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { TownFeed, emptySnapshot } from '../../src/net/town-net';
 import { dinoKind } from '../../src/net/town-kinds';
-import { dinoPose, dinoPoseInputs, dinoModel, gaitStride } from '../../src/gameplay/dino-motion';
+import { dinoPose, dinoPoseInputs, dinoModel, gaitAdvance, gaitStride } from '../../src/gameplay/dino-motion';
 import { dinoSounds } from '../../src/gameplay/dino-voice';
 import type { Dinosaurs, Dino } from '../../src/gameplay/dinosaurs';
 
@@ -23,7 +23,7 @@ function serverRex() {
     const speed = state === 'stalk' ? 2 : 9;
     if (k % 3 === 0)
       out.push({ t, net: { i: 7, sp: 'rex', st: state, p: 0, t: 30, x: 10 + distance, y: 0, z: 0, h: 0, v: speed, w: Math.round(distance * 100) / 100, sn: Math.round(since * 100) / 100, sm: 0.8 } });
-    distance = (distance + speed / 30) % (8 * stride);
+    distance = (distance + gaitAdvance(dinoModel('rex'), speed, speed / 30)) % (8 * stride);
     since += 1 / 30;
   }
   return out;

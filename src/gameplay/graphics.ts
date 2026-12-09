@@ -193,6 +193,37 @@ export function windDrift(speed: number, direction: number) {
   return speed === 0 ? { x: 0, z: 0 } : { x: Math.cos(direction) * speed, z: Math.sin(direction) * speed };
 }
 
+export const rainWindRules = {
+  /** How fast a streak falls, m/s (the shader's). */
+  fall: 9,
+  /** Its lean, as metres across for each metre down: none below `calm` m/s of wind, `slight` at it, `gale` at `full` m/s. */
+  calm: 2,
+  slight: 0.1,
+  gale: 0.95,
+  full: 21,
+  /** A gust leans it as much again as this share, a lull eases it as much. */
+  gust: 0.4,
+  /** Waves: from `wavesFrom` m/s, up to `depth` of the rain thins in the lull between gusts at `full`. */
+  wavesFrom: 8,
+  depth: 0.45,
+};
+
+/**
+ * Rain in the wind (specs/20-water.md#weather): how fast the streaks drift across as they fall
+ * (m/s along x and z, the way `windDrift` blows), leaning slightly in a breeze and near sideways
+ * in a gale, more in a gust; and how much of the `rain` is falling at this moment of `gust` (the
+ * shared gust clock, −1 to 1), heavy rain sweeping through in waves with the gusts in a high wind.
+ */
+export function rainInWind(rain: number, wind: number, direction: number, gust: number) {
+  const r = rainWindRules;
+  const g = Math.max(-1, Math.min(1, gust));
+  const k = Math.max(0, Math.min(1, (wind - r.calm) / (r.full - r.calm)));
+  const lean = wind <= r.calm ? 0 : (r.slight + (r.gale - r.slight) * k * k) * (1 + r.gust * g * k);
+  const across = lean * r.fall;
+  const depth = r.depth * Math.max(0, Math.min(1, (wind - r.wavesFrom) / (r.full - r.wavesFrom)));
+  return { drift: { x: Math.cos(direction) * across, z: Math.sin(direction) * across }, amount: rain * (1 - (depth * (1 - g)) / 2) };
+}
+
 /** Spray puffs a second from a hull or float moving on the water. */
 export function sprayRate(onWater: boolean, speed: number) {
   return onWater && speed > 3 ? Math.min(30, (speed - 3) * 2) : 0;

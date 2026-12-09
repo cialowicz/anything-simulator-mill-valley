@@ -6,7 +6,7 @@ import { castRole, vanceTo } from '../gameplay/park-cast';
 import type { CastMember, NetCast } from '../net/outbox';
 import { type AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
-import { boltBeside, Storm, stormRules } from '../gameplay/storm';
+import { boltBeside, Storm, stormRules, type Thunder } from '../gameplay/storm';
 import { nightRules, ParkNight } from '../gameplay/park-night';
 import type { GameClock } from '../gameplay/sky';
 import type { Weather } from '../gameplay/weather';
@@ -100,6 +100,8 @@ export class ParkScene {
   /** The story's sightings and chase as last seen, so each is shown as it comes (null: not seen yet). */
   private sighted: number | null = null;
   private chased: number | null = null;
+  /** Whether the T. rex was last seen standing at the gate, roaring. */
+  private stood = false;
   private readonly deer: DeadDeer;
   /** The story's night, and its stage when last lit. */
   private readonly night = new ParkNight();
@@ -113,7 +115,7 @@ export class ParkScene {
   /** Seconds since the power failed, for the flicker. */
   private blackout = Infinity;
   /** Thunder now heard, at these distances, m. */
-  readonly thunder: number[] = [];
+  readonly thunder: Thunder[] = [];
   /** The field guide, amber and ranger jobs (specs/45-mesozoic-mountain.md#extras). */
   readonly extras: ParkExtras;
   private readonly amber = new Map<number, Entity>();
@@ -239,10 +241,10 @@ export class ParkScene {
     return this.extras.offer(sim.walker) ? 'Ask Jamie and Officer Brooks along' : null;
   }
 
-  /** At the wheel of a vehicle on the ground. */
+  /** At the wheel of a vehicle on the ground, or riding along in one (a passenger throws flares too). */
   private driving() {
     const sim = this.sim;
-    if (!sim.current || sim.mode === 'passenger') return false;
+    if (!sim.current && !sim.passenger) return false;
     const at = sim.active;
     return at.y - this.world.ground(at.x, at.z, at.y + 2).y < 2.5;
   }
@@ -658,10 +660,15 @@ export class ParkScene {
     // sees it come (not one that came before you joined). The second T. rex never comes if you
     // reach the fort first: then the raptors follow the first.
     const sight = this.get('bo:sight') as number;
+    const rexNow = this.dinos.dinos.find((d) => d.species === 'rex');
     if (this.sighted !== null && sight > this.sighted && onIsland(eye.x, eye.z)) {
       if (sight >= 3) {
         this.glimpses.forget();
         this.raptorShapes(listener);
+      } else if (sight === 2 && rexNow) {
+        // At the fork: the real one, standing in the road, lit from behind.
+        this.glimpses.forget();
+        this.backlight(rexNow, eye, listener, 'cry');
       } else this.glimpses.want(sight, this.time);
     }
     this.sighted = sight;
@@ -673,6 +680,10 @@ export class ParkScene {
       this.storm.bolt({ x: at.x - island.x, z: at.z - island.z }, listener);
     }
     this.chased = chase;
+    // At the gate: as it stops, turns and roars, a bolt behind it.
+    const standing = chase === 5 && rex?.state === 'roar';
+    if (standing && !this.stood && rex) this.backlight(rex, eye, listener);
+    this.stood = standing;
     const { strike, thunder } = this.storm.update(this.sim.paused ? 0 : dt, this.story.story.fierceness(), clearing, listener);
     this.thunder.push(...thunder);
     this.sim.storm = this.storm.strength;
@@ -717,8 +728,15 @@ export class ParkScene {
     const { spot } = found;
     if (found.seen) this.showRex(spot, eye);
     const l = Math.hypot(spot.x - eye.x, spot.z - eye.z) || 1;
-    this.storm.bolt({ x: spot.x + ((spot.x - eye.x) / l) * 35 - island.x, z: spot.z + ((spot.z - eye.z) / l) * 35 - island.z }, listener);
-    this.dinos.calls.push({ species: 'rex', what: 'roar', x: spot.x, z: spot.z, id: -1 });
+    this.storm.bolt({ x: spot.x + ((spot.x - eye.x) / l) * 35 - island.x, z: spot.z + ((spot.z - eye.z) / l) * 35 - island.z }, listener, true);
+    this.dinos.calls.push({ species: 'rex', what: 'cry', x: spot.x, z: spot.z, id: -1 });
+  }
+
+  /** A long bolt just beyond the T. rex as you see it, standing it out black against the flash, and its call if given. */
+  private backlight(rex: { x: number; z: number }, eye: { x: number; z: number }, listener: { now: number; x: number; z: number }, call?: 'cry') {
+    const l = Math.hypot(rex.x - eye.x, rex.z - eye.z) || 1;
+    this.storm.bolt({ x: rex.x + ((rex.x - eye.x) / l) * 40 - island.x, z: rex.z + ((rex.z - eye.z) / l) * 40 - island.z }, listener, true);
+    if (call) this.dinos.calls.push({ species: 'rex', what: call, x: rex.x, z: rex.z, id: -1 });
   }
 
   /** The raptors standing in the trees by the generator in a flash, the same spot for everyone. */
@@ -798,7 +816,10 @@ export class ParkScene {
   private glimpse(struck: number | null, eye: { x: number; z: number }, facing: { x: number; z: number }) {
     if (struck !== null && onIsland(eye.x, eye.z)) {
       // Off to one side of where you look, chosen by the strike: players looking the same way see the same shape.
-      const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z));
+      // Somewhere it may stand and that you can see, no hill, building or trunk between.
+      const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+      const solid = (x: number, z: number, y0: number, y1: number) => this.world.solid(x, z, glimpseRules.view.wide, y0, y1) !== null;
+      const spot = this.glimpses.strike(this.time, eye, facing, seeded(struck), (x, z) => this.lurkable(x, z) && clearView(eye, { x, z }, ground, solid));
       if (spot) this.showRex(spot, eye);
     }
     if (this.silhouette) this.silhouette.root.enabled = this.glimpses.visible(eye, this.storm.flash);
@@ -808,7 +829,7 @@ export class ParkScene {
   private lurkable(x: number, z: number, sighting = false) {
     const r = glimpseRules;
     const chase = this.get('bo:chase') as number;
-    if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2)) return false;
+    if (!sighting && (this.dinos.chasing() || chasing(chase) || chase === 2 || chase === 5)) return false;
     if (!onIsland(x, z) || this.world.ground(x, z, 1e4).y <= this.world.waterLevel + 0.5) return false;
     if (!sighting && this.dinos.dinos.some((d) => d.species === 'rex' && Math.hypot(d.x - x, d.z - z) < r.rex)) return false;
     return !this.world.edges.some((e) => e.points.some((b, i) => i > 0 && closestOnSegment(x, z, e.points[i - 1], b).distance < r.road + e.width / 2));

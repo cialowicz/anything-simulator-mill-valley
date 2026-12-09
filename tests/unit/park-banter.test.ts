@@ -136,9 +136,9 @@ describe('the narrator', () => {
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 1 }), 30))).toMatch(/dark|weather|coming/i);
     expect(text(listen(n, context({ ...all, stage: 'tour', tourSeen: 2 }), 30))).toMatch(/Pressure|back/i);
     expect(text(listen(n, context({ ...all, stage: 'crossing', tourSeen: 3 }), 30))).toMatch(/power|fences/i);
-    // Seen in the lightning, twice on the crossing.
+    // Seen in the lightning on the crossing, then standing in the road at the fork: go right.
     expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 1, riding: true }), 12))).toMatch(/what was that/i);
-    expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 2, riding: true }), 12))).toMatch(/again/i);
+    expect(text(listen(n, context({ ...all, stage: 'crossing', sight: 2, riding: true }), 12))).toMatch(/right/i);
     // At the fort: the deer, then shapes in the trees.
     expect(text(listen(n, context({ ...all, stage: 'generator', sight: 2, near: near({ deer: true }) }), 40))).toMatch(/deer/i);
     expect(text(listen(n, context({ ...all, stage: 'generator', sight: 3, fuel: true }), 15))).toMatch(/raptors/i);
@@ -150,8 +150,8 @@ describe('the narrator', () => {
     // It stops at the tree; you've lost it, or have you?
     expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 2, riding: true }), 20))).toMatch(/tree|lost/i);
     expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 3, riding: true }), 8))).toMatch(/back|landing/i);
-    // It turns back at the landing.
-    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 4, riding: true }), 20))).toMatch(/lights/i);
+    // It stops at the gate.
+    expect(text(listen(n, context({ ...all, stage: 'escape', sight: 3, chase: 5, riding: true }), 20))).toMatch(/gate/i);
   });
 
   it('says each sighting once, and nothing of a sighting it joined after', () => {

@@ -37,6 +37,13 @@ export interface DinoModel {
    * distance's wrap at 8 walking strides ends a running stride too.
    */
   run?: number;
+  /**
+   * A heavy runner's bounding gait (specs/45-mesozoic-mountain.md#footfalls), in place of `run`:
+   * past a walk it lengthens its stride rather than quickening it, from `steps[0]` steps a minute
+   * to `steps[1]` at `full` m/s; each foot down for at most `reach` m of ground, the rest of the
+   * stride in the air.
+   */
+  bound?: { steps: [number, number]; full: number; reach: number };
   /** Neck, neck and head turns (degrees about x) that bring the head down to eat. */
   graze: [number, number, number];
   /** The tip of the mouth, in the head's frame: where food goes and a held player hangs. */

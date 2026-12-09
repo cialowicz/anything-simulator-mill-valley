@@ -7,9 +7,10 @@ import { V3 } from '../physics/math';
 import { closestOnSegment, pointInRing, type Point } from '../world/map';
 import { island, type MesozoicPark } from '../world/mesozoic';
 import { dinoModel, type DinoSpecies } from '../world/models/dinosaurs';
+import { gaitAdvance } from './dino-motion';
 import type { HitWeapon, Target } from './simulation';
 import { inReach, type Town, type TownPlayer } from './town';
-import { chaseStep, compyStep, endChase, letGo, mosaStep, predatorRules, pteroStep, rexStep, wander, type Chase, type Herd } from './predators';
+import { chaseStep, compyStep, endChase, guardStep, letGo, mosaStep, predatorRules, pteroStep, rexStep, wander, type Chase, type Herd } from './predators';
 import { packsThink, raptorStep, scatter, type Pack } from './raptor-pack';
 import { wildAct, wildStart, wildThink, wildWay, type WildPlan, type WildState } from './wild-hunt';
 
@@ -26,6 +27,8 @@ export type DinoState =
   | 'asleep'
   // The predators' (./predators.ts).
   | 'hunt'
+  // The T. rex after your car on the escape (./predators.ts chaseStep).
+  | 'chase'
   | 'hold'
   | 'roar'
   | 'stalk'
@@ -71,8 +74,12 @@ export interface Dino {
   struck: boolean;
   /** Following a flare back into its paddock. */
   lured?: Point | null;
-  /** After a car (the T. rex on the crossing). */
+  /** After a car (the T. rex on the escape). */
   chase?: Chase | null;
+  /** Standing its ground in the road (the T. rex at the fork on the crossing): where, and what it faces. */
+  guard?: { at: Point; face: Point } | null;
+  /** On its way home at a run (the T. rex off from the gate). */
+  hurry?: boolean;
   /** The dinosaur it's going for: a wild hunter's quarry, a triceratops' hunter (./wild-hunt.ts). */
   quarry?: number | null;
 }
@@ -80,7 +87,7 @@ export interface Dino {
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
 export interface DinoCall {
   species: DinoSpecies;
-  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'step';
+  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'cry' | 'step';
   x: number;
   z: number;
   /** The dinosaur's number, for the shared town's events. */
@@ -341,7 +348,7 @@ export class Dinosaurs implements Herd {
       const x = at.x + (i % 3) * 4,
         z = at.z + Math.floor(i / 3) * 4;
       if (!this.dry(x, z)) return;
-      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home, calm: 0, lured: null, chase: null });
+      Object.assign(d, { x, z, y: this.world.ground(x, z, 1e4).y, home, calm: 0, lured: null, chase: null, guard: null, hurry: false });
       if (Math.hypot(home.x - x, home.z - z) > dinoRules.roam) {
         d.target = { ...home };
         this.enter(d, 'walk', 60);
@@ -444,7 +451,7 @@ export class Dinosaurs implements Herd {
     }
     if (d.holding) d.holding = null;
     Object.assign(d, { x: at.x, z: at.z, y: this.world.ground(at.x, at.z, 1e4).y, yaw: yawTo(next.x - at.x, next.z - at.z), lured: null, calm: 0 });
-    this.enter(d, 'hunt', 1e6);
+    this.enter(d, 'chase', 1e6);
     d.prey = prey;
     d.chase = { prey, trail: trail.slice(i + 1).map((q) => ({ x: q.x, z: q.z })), time: 0, rest: 0, lull: false };
     this.call(d, 'roar');
@@ -457,7 +464,41 @@ export class Dinosaurs implements Herd {
     if (!d) return false;
     if (!d.chase!.lull) this.call(d, 'roar');
     d.chase!.lull = true;
+    // Out in the mist it keeps after you quietly: no roars, only its footfalls.
+    this.enter(d, 'walk', 1e6);
     return true;
+  }
+
+  /**
+   * At the gate the chasing T. rex stops short `predatorRules.stand.back` m outside it (`at`),
+   * stands side on to `face` and roars, then runs off. False if none is chasing, or it's too far
+   * off to come up to it.
+   */
+  standOff(at: Point, face: Point) {
+    const d = this.dinos.find((q) => q.chase && q.state !== 'asleep');
+    if (!d || Math.hypot(d.x - at.x, d.z - at.z) > predatorRules.stand.from) return false;
+    d.chase!.stand = { at: { x: at.x, z: at.z }, face: { x: face.x, z: face.z }, arrived: false, time: 0 };
+    d.chase!.lull = false;
+    return true;
+  }
+
+  /** The T. rex stands its ground at `at`, facing `face`, until `release`d (the fork, #the-fork). */
+  guard(at: Point, face: Point) {
+    const d = this.dinos.find((q) => q.species === 'rex');
+    if (!d) return;
+    Object.assign(d, { x: at.x, z: at.z, y: this.world.ground(at.x, at.z, 1e4).y, yaw: yawTo(face.x - at.x, face.z - at.z), lured: null, chase: null, calm: 0, guard: { at: { ...at }, face: { ...face } } });
+    this.enter(d, 'watch', 1e6);
+  }
+
+  /** The T. rex leaves its spot for `to`, at a walk. */
+  release(to: Point) {
+    for (const d of this.dinos)
+      if (d.guard) {
+        d.guard = null;
+        d.home = { ...to };
+        d.lured = { ...to };
+        this.enter(d, 'walk', 600);
+      }
   }
 
   /** At the lit landing the chasing T. rex roars and turns back for its paddock. */
@@ -552,7 +593,7 @@ export class Dinosaurs implements Herd {
     d.timer = timer;
     d.since = 0;
     d.struck = false;
-    if (state !== 'walk' && state !== 'charge' && state !== 'flee' && state !== 'hunt' && state !== 'lunge' && state !== 'fly' && state !== 'circle' && state !== 'dive' && state !== 'carry') d.speed = 0;
+    if (state !== 'walk' && state !== 'charge' && state !== 'flee' && state !== 'hunt' && state !== 'chase' && state !== 'lunge' && state !== 'fly' && state !== 'circle' && state !== 'dive' && state !== 'carry') d.speed = 0;
   }
 
   /** Walks toward `to` at `speed`, turning as it can and never through the fence. */
@@ -612,6 +653,7 @@ export class Dinosaurs implements Herd {
     for (const p of town.players) this.mercy.set(p.id, p.helpless ? predatorRules.mercy : Math.max(0, (this.mercy.get(p.id) ?? 0) - dt));
     packsThink(this, dt, town);
     if (this.plan.wild && this.wild) wildThink(this, this.plan.wild, dt);
+    const walked = this.dinos.map((d) => d.distance);
     for (const d of this.dinos) {
       d.since += dt;
       d.timer -= dt;
@@ -631,6 +673,7 @@ export class Dinosaurs implements Herd {
       if (d.holding && d.state !== 'hold' && d.state !== 'carry') letGo(d, town);
       if (this.wild && wildAct(this, d, dt, town)) continue;
       if (d.chase) chaseStep(this, d, dt, town);
+      else if (d.guard) guardStep(this, d, dt, town);
       // On the way home (after a flare, or the power), whatever else is about.
       else if (d.lured) this.homeward(d, dt);
       else if (plantEaters.includes(d.species)) {
@@ -638,9 +681,14 @@ export class Dinosaurs implements Herd {
         this.act(d, dt, town);
       } else this.prowl(d, dt, town);
     }
-    // Its walked distance (its gait), kept here for every device to draw (docs/object-model-design.md):
-    // it starts over every 8 strides, where walking and running strides both end, so the legs never jump.
-    for (const d of this.dinos) d.distance %= 8 * dinoModel(d.species).stride;
+    // Its gait, kept here for every device to draw (docs/object-model-design.md): the metres it
+    // walked this step counted in walking strides whatever its stride now (a T. rex's lengthens as
+    // it runs), so its legs keep their place as it speeds up. It starts over every 8 strides.
+    this.dinos.forEach((d, i) => {
+      const model = dinoModel(d.species);
+      d.distance = walked[i] + gaitAdvance(model, d.speed, d.distance - walked[i]);
+      d.distance = ((d.distance % (8 * model.stride)) + 8 * model.stride) % (8 * model.stride);
+    });
   }
 
   /** Counts down how long the pteranodons leave each player on the island alone. */
@@ -656,7 +704,8 @@ export class Dinosaurs implements Herd {
   /** Walking back into its pen, through the gate. */
   private homeward(d: Dino, dt: number) {
     const to = d.lured!;
-    if (Math.hypot(to.x - d.x, to.z - d.z) < 3 || !this.move(d, dt, to, dinoRules.species[d.species].run * 0.6)) {
+    if (Math.hypot(to.x - d.x, to.z - d.z) < 3 || !this.move(d, dt, to, dinoRules.species[d.species].run * (d.hurry ? 1 : 0.6))) {
+      d.hurry = false;
       d.lured = null;
       d.home = null;
       d.calm = 8;

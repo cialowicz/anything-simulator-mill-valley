@@ -21,10 +21,16 @@ export const shakeRules = {
   crashSoft: 5,
   crashFull: 30,
   crash: 0.75,
-  /** A T. rex's footfall: trauma right under it, how far it's felt (m), and the most its steps build to. */
-  stomp: 0.6,
+  /**
+   * A T. rex's footfall (specs/45-mesozoic-mountain.md#footfalls): not trauma's jitter but a slow,
+   * heavy jolt of its own, this many degrees right under it, felt this far (m), never building
+   * past `stompMost` degrees; it swings at `stompRate` Hz and dies away over `stompFade` s.
+   */
+  stomp: 0.32,
   stompReach: 50,
-  stompMost: 0.75,
+  stompMost: 1,
+  stompRate: 4.5,
+  stompFade: 0.11,
   /** How fast the view jitters, Hz. */
   rate: 17,
 };
@@ -36,6 +42,9 @@ export class Shake {
   /** Less motion asked for (the browser's reduced-motion setting): no shake at all. */
   reduced = false;
   private time = 0;
+  /** The footfall's jolt: how big (degrees) and how long since it landed, s. */
+  private jolt = 0;
+  private joltAge = 0;
 
   private add(amount: number, most = 1) {
     if (amount > 0) this.trauma = Math.max(this.trauma, Math.min(most, this.trauma + amount));
@@ -47,7 +56,17 @@ export class Shake {
    */
   footfall(distance: number) {
     const r = shakeRules;
-    this.add(r.stomp * clamp01(1 - distance / r.stompReach) ** 1.2, r.stompMost);
+    const a = r.stomp * clamp01(1 - distance / r.stompReach) ** 1.2;
+    if (a <= 0) return;
+    // What's left of the last one, and a little more, but never past the most.
+    const left = this.jolt * Math.exp(-this.joltAge / r.stompFade);
+    this.jolt = Math.min(r.stompMost, Math.max(a, left + a * 0.25));
+    this.joltAge = 0;
+  }
+
+  /** How big the footfall's jolt is now, degrees, as it dies away. */
+  get stomp() {
+    return this.jolt * Math.exp(-this.joltAge / shakeRules.stompFade);
   }
 
   /** A blast `distance` m away; `big` for a vehicle blowing up or a shell. */
@@ -72,12 +91,18 @@ export class Shake {
   /** Steps `dt` seconds: the view's turn now, degrees. */
   update(dt: number) {
     this.time += dt;
-    const k = this.reduced ? 0 : this.trauma * this.trauma * shakeRules.maxDegrees;
-    this.trauma = Math.max(0, this.trauma - shakeRules.decay * dt);
-    if (k === 0) return { pitch: 0, yaw: 0, roll: 0 };
+    const r = shakeRules;
+    const k = this.reduced ? 0 : this.trauma * this.trauma * r.maxDegrees;
+    this.trauma = Math.max(0, this.trauma - r.decay * dt);
+    // A footfall: the view dips with the ground and swings back, slowly, dying away.
+    this.joltAge += dt;
+    const fade = Math.exp(-this.joltAge / r.stompFade);
+    if (fade < 0.01) this.jolt = 0;
+    const j = this.reduced || this.jolt === 0 ? 0 : this.jolt * fade * Math.cos(2 * Math.PI * r.stompRate * this.joltAge);
+    if (k === 0 && j === 0) return { pitch: 0, yaw: 0, roll: 0 };
     // Three out-of-step wobbles, each a pair of sines, so the shake never looks like a loop.
-    const w = 2 * Math.PI * shakeRules.rate * this.time;
+    const w = 2 * Math.PI * r.rate * this.time;
     const wobble = (a: number, b: number) => (Math.sin(w * a + b) + Math.sin(w * a * 1.73 + b * 2.1)) / 2;
-    return { pitch: k * wobble(1, 0.3), yaw: k * wobble(0.87, 1.9), roll: 0.6 * k * wobble(0.71, 4.2) };
+    return { pitch: k * wobble(1, 0.3) - j, yaw: k * wobble(0.87, 1.9), roll: 0.6 * k * wobble(0.71, 4.2) + 0.25 * j };
   }
 }

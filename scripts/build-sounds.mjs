@@ -45,6 +45,8 @@
 //   autumn/                        autumn's and Halloween's (specs/52-autumn.md#sound) from Freesound
 //                                  (fs<id>_…, the HQ preview), and the user's ElevenLabs clip
 //                                  (elevenlabs-trick-or-treat.wav); its Pixabay ones are in pixabay/
+//   storm/                         the island storm's thunder (specs/45-mesozoic-mountain.md#thunder),
+//                                  from Pixabay (<uploader>-…), as downloaded
 //
 // Name some sounds after <sources> to rebuild only the ones that start with those names.
 import { execFileSync } from 'node:child_process';
@@ -215,6 +217,17 @@ const sounds = [
   // they stay loud and carry on small speakers.
   { out: 'dino-step-1', src: 'dino/dragon-studio-colossal-footsteps-467495.mp3', at: 0, length: 1.05, rate: other, drive: 2 },
   { out: 'dino-step-2', src: 'dino/dragon-studio-colossal-footsteps-467495.mp3', at: 1.1, length: 1.2, rate: other, drive: 2 },
+  // The island storm's thunder (specs/45-mesozoic-mountain.md#thunder), by how far off the strike:
+  // a big close clap (u_q2hb2391vb) and a crack out of soundreality's thunder in rain; a
+  // middling strike (universfield) and another of soundreality's, its rain hiss taken down; and
+  // three of dragon-studio's long, dry, distant rolls.
+  { out: 'thunder-near-1', src: 'storm/u_q2hb2391vb-thunder-clap-521194.mp3', at: 0.3, length: 6.4, rate: other },
+  { out: 'thunder-near-2', src: 'storm/soundreality-thunder-sound-375727.mp3', at: 10.3, length: 4.6, rate: other, lowpass: 5000 },
+  { out: 'thunder-mid-1', src: 'storm/universfield-thunder-strike-124463.mp3', at: 0.1, length: 7, rate: other },
+  { out: 'thunder-mid-2', src: 'storm/soundreality-thunder-sound-375727.mp3', at: 34.3, length: 6, rate: other, lowpass: 2500 },
+  { out: 'thunder-far-1', src: 'storm/dragon-studio-dry-thunder-364468.mp3', at: 1.5, length: 6.5, rate: other },
+  { out: 'thunder-far-2', src: 'storm/dragon-studio-dry-thunder-364468.mp3', at: 35.5, length: 6.5, rate: other },
+  { out: 'thunder-far-3', src: 'storm/dragon-studio-dry-thunder-364468.mp3', at: 121.5, length: 6.5, rate: other },
   // Ambience on foot (specs/10-sound.md#ambience), each a steady stretch looped: birds in spring
   // (BurghRecords), crickets off a back porch (hdfreema), distant late-night traffic in a city
   // (janbezouska), and ocean waves (Noted451).
@@ -559,7 +572,11 @@ try {
         const level = 10 ** (-1 / 20) / sound.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
         for (let i = 0; i < sound.length; i++) sound[i] *= level;
       }
-    } else sound = cut(samples, rate, s.at, s.length, s.fade, s.drive, s.fadeIn);
+    } else {
+      // Its highs taken down first (a rain hiss under thunder), twice over for a steeper slope.
+      if (s.lowpass) for (let pass = 0; pass < 2; pass++) biquad(samples, rate, 'lowpass', s.lowpass);
+      sound = cut(samples, rate, s.at, s.length, s.fade, s.drive, s.fadeIn);
+    }
     // A one-shot or song ends where it falls silent, not after (a loop must keep its length).
     if (!s.loop) sound = trimTail(sound, s.rate);
     const wav = writeWav(sound, s.rate);

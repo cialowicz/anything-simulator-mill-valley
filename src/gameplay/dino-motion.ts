@@ -46,21 +46,47 @@ export const dinoGait = {
   runStrides: 1.6,
 };
 
-/** Its stride at `speed`, m: walking, or a longer running one past `runStrides` a second. */
-export function gaitStride(model: DinoModel, speed: number) {
-  return speed / model.stride > dinoGait.runStrides ? model.stride * (model.run ?? 1.6) : model.stride;
+/** Whether it runs at `speed`: faster than `runStrides` walking strides a second. */
+export function running(model: DinoModel, speed: number) {
+  return speed / model.stride > dinoGait.runStrides;
 }
 
 /**
- * How many of its feet plant (the moment each comes down, as drawn) as its walked distance
- * goes from `from` to `to` at `speed` (specs/45-mesozoic-mountain.md#footfalls). The distance
- * wraps at 8 walking strides, which ends a stride walking or running.
+ * Its stride at `speed`, m: walking, or a longer running one past `runStrides` a second. A heavy
+ * runner (`bound`) lengthens it smoothly instead, so its steps quicken only a little as it speeds up.
+ */
+export function gaitStride(model: DinoModel, speed: number) {
+  const b = model.bound;
+  if (!b) return running(model, speed) ? model.stride * (model.run ?? 1.6) : model.stride;
+  const [slow, fast] = b.steps;
+  if ((120 * speed) / model.stride <= slow) return model.stride;
+  const from = (slow * model.stride) / 120;
+  const t = Math.min(1, (speed - from) / Math.max(1e-6, b.full - from));
+  return (120 * speed) / (slow + (fast - slow) * t);
+}
+
+/** Its footfalls a minute at `speed`, m/s: two to a stride. */
+export function stepsPerMinute(model: DinoModel, speed: number) {
+  return (120 * speed) / gaitStride(model, speed);
+}
+
+/**
+ * How far along its gait `metres` walked at `speed` take it. Its gait (a dinosaur's `distance`)
+ * counts walking strides, so a stride is the same length of it at any speed: the legs keep their
+ * place in the stride as it speeds up or slows, and no step is skipped or doubled.
+ */
+export function gaitAdvance(model: DinoModel, speed: number, metres: number) {
+  return (metres * model.stride) / gaitStride(model, speed);
+}
+
+/**
+ * How many of its feet plant (the moment each comes down, as drawn) as its gait goes from
+ * `from` to `to` (specs/45-mesozoic-mountain.md#footfalls). The gait wraps at 8 strides.
  */
 export function footfalls(model: DinoModel, from: number, to: number, speed: number) {
   if (speed <= 0.1) return 0;
-  const stride = gaitStride(model, speed);
   const end = to < from ? to + 8 * model.stride : to;
-  return model.legs.reduce((n, leg) => n + Math.floor(end / stride + leg.phase) - Math.floor(from / stride + leg.phase), 0);
+  return model.legs.reduce((n, leg) => n + Math.floor(end / model.stride + leg.phase) - Math.floor(from / model.stride + leg.phase), 0);
 }
 
 const deg = 180 / Math.PI;
@@ -85,6 +111,26 @@ export function footAt(model: DinoModel, leg: DinoLeg, pose: DinoPose) {
   const knee = turned(leg.knee, upper),
     foot = turned(leg.foot, lower);
   return { x: hip[0], y: pose.height + hip[1] + knee.y + foot.y, z: hip[2] + knee.z + foot.z };
+}
+
+/**
+ * A bounding biped's rise and fall (its two feet half a stride apart): up through the air between
+ * footfalls as far as it would fly (never past 0.6 m), and down onto each foot as it lands, heavily.
+ */
+function bounce(model: DinoModel, m: DinoMotion, stride: number, duty: number) {
+  const flight = 0.5 - duty;
+  if (flight <= 0) return 0;
+  const T = (flight * stride) / m.speed;
+  const rise = Math.min(0.6, (9.8 * T * T) / 8);
+  let since = Infinity,
+    down = -1;
+  for (const leg of model.legs) {
+    const p = fract(m.distance / model.stride + leg.phase);
+    if (p < duty) down = p / duty;
+    else since = Math.min(since, p - duty);
+  }
+  if (down >= 0) return -0.5 * rise * Math.sin(Math.PI * down);
+  return rise * Math.sin(Math.PI * Math.min(1, since / flight));
 }
 
 export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
@@ -150,14 +196,16 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
   }
 
   const moving = m.speed > 0.1;
-  const run = m.speed / model.stride > dinoGait.runStrides;
-  const duty = run ? dinoGait.run : dinoGait.walk;
+  const run = running(model, m.speed);
   const stride = gaitStride(model, m.speed);
+  // A heavy runner's foot is down only as far as its leg reaches; the rest of the stride it's in the air.
+  const duty = Math.min(run ? dinoGait.run : dinoGait.walk, model.bound ? model.bound.reach / stride : 1);
+  const swing = model.bound && run ? 58 : 42;
   let sunk = 0,
     bearing = 0;
   if (moving)
     model.legs.forEach((leg, i) => {
-      const p = fract(m.distance / stride + leg.phase);
+      const p = fract(m.distance / model.stride + leg.phase);
       let z: number,
         lift = 0;
       if (p < duty) z = -(duty * stride) / 2 + p * stride;
@@ -169,7 +217,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       }
       const a = swingAngle(leg, z);
       set(leg.upper, a * deg);
-      set(leg.lower, -lift * 42);
+      set(leg.lower, -lift * swing);
       if (planted[i]) {
         // A turned leg reaches less far down: the body sinks to keep the foot on the ground.
         const y = leg.knee[1] + leg.foot[1];
@@ -178,10 +226,11 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       }
     });
   if (bearing) height -= sunk / bearing;
+  if (moving && run && model.bound && model.legs.length === 2) height += bounce(model, m, stride, duty);
 
   // Breathing, and the tail and head swaying as it goes.
   height += Math.sin(t * 1.4) * 0.015;
-  const sway = moving ? Math.sin((m.distance / stride) * Math.PI * 2) : Math.sin(t * 0.7) * 0.6;
+  const sway = moving ? Math.sin((m.distance / model.stride) * Math.PI * 2) : Math.sin(t * 0.7) * 0.6;
   set('tail1', 0, sway * 7);
   set('tail2', 0, sway * 10);
   set('neck1', Math.sin(t * 0.8) * 1.5);
@@ -216,6 +265,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       break;
     }
     case 'hunt':
+    case 'chase':
       set('neck1', -14);
       set('head', 8);
       set('jaw', -14 - Math.sin(t * 5) * 6);

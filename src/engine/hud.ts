@@ -604,7 +604,7 @@ export function createHud(
       else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
       else if (sky) prompt = sky.opened ? 'A/D turn · W faster · S slower' : 'E · Open the parachute';
       else if (act) prompt = eLabel(act);
-      else if (game.passenger) prompt = 'E · Get out';
+      else if (game.passenger) prompt = 'E · ' + (game.parkOffer?.() ?? 'Get out');
       else if (!c && horseHint()) prompt = horseHint();
       else if (!c && game.canClimb) prompt = 'Space · Climb out';
       else if (jet && jet.pack.fuel < 0.999 && game.rackNear() !== null) prompt = 'G · Hang it on the rack';

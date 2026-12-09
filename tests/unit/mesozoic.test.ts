@@ -189,6 +189,30 @@ function passage(at: Point, u: Point, n: Point, obstacles: Obstacle[], { along =
   return 2 * widest;
 }
 
+describe('the fork (specs/45-mesozoic-mountain.md#the-fork)', () => {
+  const s = parkStorySpots(park);
+  const fork = storySpots.fork;
+  const route = findRoute(world, s.tour[s.tour.length - 1], s.generator, 'drive')!;
+  const offRoute = (q: Point) => Math.min(...route.points.slice(1).map((b, i) => closestOnSegment(q.x, q.z, route.points[i], b).distance));
+
+  it('is a junction on the drive from the last stop to the fort, which takes the other branch', () => {
+    expect(route).not.toBeNull();
+    expect(offRoute(fork)).toBeLessThan(8);
+    // Three or more ways meet there.
+    const ends = world.edges.filter((e) => e.points.some((p) => dist(p, fork) < 3));
+    expect(ends.length).toBeGreaterThanOrEqual(2);
+    // The T. rex's spot is off the route, well clear of it.
+    expect(offRoute(fork.rex)).toBeGreaterThan(15);
+  });
+
+  it('stands the T. rex in the road, a little way down the branch', () => {
+    expect(fromPaved(fork.rex)).toBeLessThan(0);
+    expect(dist(fork.rex, fork)).toBeGreaterThan(25);
+    expect(dist(fork.rex, fork)).toBeLessThan(45);
+    expect(onIsland(fork.rex.x, fork.rex.z)).toBe(true);
+  });
+});
+
 describe('the escape (specs/45-mesozoic-mountain.md#the-chase)', () => {
   const s = parkStorySpots(park);
   const route = findRoute(world, s.generator, s.ranger, 'drive')!;

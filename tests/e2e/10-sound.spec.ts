@@ -147,7 +147,8 @@ test('a storm rains through the rain model, and drums on the roof from the drive
   await page.getByLabel('Weather').selectOption('stormy');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);
-  expect((await sound(page)).rain.rain).toBeGreaterThan(0.9);
+  // Heavy, though in a storm's wind it comes in waves with the gusts, softer in the lulls (specs/20-water.md#weather).
+  expect((await sound(page)).rain.rain).toBeGreaterThan(0.65);
   expect((await sound(page)).rain.roof).toBe(false);
   await board(page, 'police-0');
   expect((await sound(page)).rain.roof).toBe(false);

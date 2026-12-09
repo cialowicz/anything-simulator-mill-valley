@@ -119,6 +119,24 @@ describe('riding along in another player’s vehicle', () => {
     expect(game.walker.tumble).toBeNull();
   });
 
+  it('throws a flare out of the window at a stray’s pen, riding along in a Humvee, instead of getting out (specs/45-mesozoic-mountain.md#flares)', () => {
+    const { game, ride } = setup('humvee');
+    stand(game, door(ride, 2));
+    game.interact();
+    expect(game.mode).toBe('passenger');
+    hold(game, [], 0.2);
+    let thrown = 0;
+    let offered = true;
+    game.parkAct = () => offered && ++thrown > 0;
+    game.interact();
+    expect(thrown).toBe(1);
+    expect(game.mode).toBe('passenger');
+    // Nothing to throw at: E gets you out as ever.
+    offered = false;
+    game.interact();
+    expect(game.mode).toBe('foot');
+  });
+
   it('tumbles out of a car moving faster than 4 m/s', () => {
     const { game, ride } = setup();
     stand(game, door(ride, 1));

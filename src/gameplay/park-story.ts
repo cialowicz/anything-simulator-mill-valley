@@ -26,14 +26,27 @@ export const parkStoryRules = {
   outside: 3,
   /**
    * The story's sightings (specs/45-mesozoic-mountain.md#sightings): seconds into the crossing
-   * for each of the T. rex's, none once someone is within `fort` m of the generator; and seconds
-   * after the fuel can is taken for the raptors'.
+   * for the T. rex's first, none once someone is within `fort` m of the generator (its second is
+   * at the fork); and seconds after the fuel can is taken for the raptors'.
    */
-  sightings: { at: [12, 40], fort: 200, raptors: 2.5 },
+  sightings: { at: [12], fort: 200, raptors: 2.5 },
+  /** The fork (#the-fork): someone within `reach` m of the junction sees the T. rex standing in the road. */
+  fork: { reach: 25 },
+  /** The gate (#the-chase): a car within `reach` m of it has got away. */
+  gate: { reach: 12 },
   /** The escape is over once no T. rex is within this of anyone, m. */
   calm: 100,
 };
 
+
+/** Where the T. rex stops short of the gate: `predatorRules.stand.back` m out along the road, on the far side from the landing. */
+export function gateOutside(gate: { x: number; z: number; yaw: number }, ranger: Point): Point {
+  const back = predatorRules.stand.back;
+  const ux = -Math.sin(gate.yaw),
+    uz = -Math.cos(gate.yaw);
+  const [a, b] = [1, -1].map((k) => ({ x: gate.x + ux * back * k, z: gate.z + uz * back * k }));
+  return Math.hypot(a.x - ranger.x, a.z - ranger.z) > Math.hypot(b.x - ranger.x, b.z - ranger.z) ? a : b;
+}
 
 /** The story's places on the park's own spots. */
 export function parkStorySpots(park: MesozoicPark): BlackoutSpots {
@@ -252,6 +265,9 @@ export class ParkStory {
       const near = players.some((p) => Math.hypot(p.x - fort.x, p.z - fort.z) < r.fort);
       const due = r.at.filter((t) => this.crossed >= t).length;
       if (!near && due > shown) this.state.set('bo:sight', due);
+      // The second: the T. rex in the road at the fork, as someone comes up to the junction.
+      const { fork } = storySpots;
+      if (shown < 2 && players.some((p) => Math.hypot(p.x - fork.x, p.z - fork.z) < parkStoryRules.fork.reach)) this.state.set('bo:sight', 2);
     } else if (this.fueled >= r.raptors && shown < 3) this.state.set('bo:sight', 3);
   }
 
@@ -267,7 +283,7 @@ export class ParkStory {
       this.drives.clear();
       this.lulled.clear();
       if (this.dinos.chasing()) this.dinos.turnBack();
-      if (state > 0 && state < 4) this.state.set('bo:chase', 4);
+      if (state !== 0 && state !== 4) this.state.set('bo:chase', 4);
       return;
     }
     const fort = this.story.spots.generator;
@@ -286,12 +302,24 @@ export class ParkStory {
       drive.trail.push({ x: p.x, z: p.z });
       if (drive.trail.length > (r.behind * 2) / r.crumb) drive.trail.shift();
     }
-    // At the lit landing, it turns back.
+    // Stopping short at the gate, then off.
+    if (state === 5) {
+      if (!this.dinos.chasing()) this.state.set('bo:chase', 4);
+      return;
+    }
+    // Through the gate to the lit landing: it stops short at the gate, or (too far off) turns back.
     const { ranger } = this.story.spots;
-    if (players.some((p) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home)) {
+    const gate = this.park.gate;
+    const home = (p: Point) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home || Math.hypot(p.x - gate.x, p.z - gate.z) < parkStoryRules.gate.reach;
+    if (players.some(home)) {
       if (state !== 4) {
-        this.dinos.turnBack();
-        this.state.set('bo:chase', 4);
+        const prey = this.dinos.chasing();
+        const face = players.find((q) => (q.id ?? 'me') === prey) ?? ranger;
+        if (prey && this.dinos.standOff(gateOutside(gate, ranger), face)) this.state.set('bo:chase', 5);
+        else {
+          this.dinos.turnBack();
+          this.state.set('bo:chase', 4);
+        }
       }
       return;
     }
@@ -338,13 +366,11 @@ export class ParkStory {
     const was = this.stage;
     this.stage = stage;
     if (stage === 'crossing') {
-      // The fences drop and everything gets out; the T. rex well away to the north, by the road back from the fort.
+      // The fences drop and everything gets out; the T. rex stands in the road at the fork, down
+      // the branch that isn't the way to the fort (#the-fork).
       this.dinos.escape(players, storySpots.generator);
-      this.dinos.breakOut(
-        this.dinos.dinos.filter((d) => d.species === 'rex'),
-        { x: storySpots.tree.x + 40, z: storySpots.tree.z + 60 },
-        players,
-      );
+      const { fork } = storySpots;
+      this.dinos.guard(fork.rex, fork);
     } else if (stage === 'roundup') {
       // With the lights back, the plant eaters walk home and the strays prowl just outside their
       // own paddocks.
@@ -361,5 +387,7 @@ export class ParkStory {
         );
       }
     } else if ((stage === 'off' || stage === 'done') && was !== 'off') this.dinos.reset();
+    // Past the crossing it leaves the fork, off toward the fallen tree where the chase starts from.
+    if (stage !== 'crossing') this.dinos.release({ x: storySpots.tree.x + 40, z: storySpots.tree.z + 60 });
   }
 }

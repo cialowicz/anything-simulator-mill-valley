@@ -43,6 +43,9 @@ export interface WaterLook {
   wakes: { rings: Float32Array; shape: Float32Array; wash: Float32Array };
   wind: number;
   rain: number;
+  /** The rain blown across as it falls, m/s along x and z, and the share of it falling in this gust's wave (see rainInWind). */
+  rainDrift?: { x: number; z: number };
+  rainShown?: number;
   sunDirection: [number, number, number];
   sunColor: [number, number, number];
   ambient: [number, number, number];
@@ -347,17 +350,26 @@ attribute vec3 aPosition;
 uniform mat4 matrix_viewProjection;
 uniform vec3 view_position;
 uniform float uTime;
+// Blown across as it falls (m/s along x and z), and the share of streaks falling in this wave.
+uniform vec2 uDrift;
+uniform float uShown;
 varying float vFade;
 void main(void) {
-  // Each streak's own column of rain, wrapped in a 40 m box around the camera.
+  // Each streak's own column of rain, wrapped in a 40 m box around the camera, carried along by the wind.
   vec3 p = aPosition;
   float fall = mod(p.y - uTime * 9.0, 24.0) - 8.0;
-  vec3 w = vec3(view_position.x + mod(p.x - view_position.x + 20.0, 40.0) - 20.0,
+  vec2 blown = p.xz + uDrift * uTime;
+  vec3 w = vec3(view_position.x + mod(blown.x - view_position.x + 20.0, 40.0) - 20.0,
                 view_position.y + fall,
-                view_position.z + mod(p.z - view_position.z + 20.0, 40.0) - 20.0);
-  // The streak's two ends: the top vertex sits 0.6 m above.
-  w.y += fract(p.y * 13.7) > 0.5 ? 0.6 : 0.0;
-  vFade = 1.0 - smoothstep(12.0, 20.0, distance(w.xz, view_position.xz));
+                view_position.z + mod(blown.y - view_position.z + 20.0, 40.0) - 20.0);
+  // The streak's two ends: the top vertex sits 0.6 m above, upwind, along the way it falls.
+  if (fract(p.y * 13.7) > 0.5) {
+    w.y += 0.6;
+    w.xz -= uDrift * (0.6 / 9.0);
+  }
+  // In the lull between gusts some streaks stop.
+  float seed = fract(sin(dot(floor(p.xz * 37.0), vec2(12.9898, 78.233))) * 43758.5453);
+  vFade = (1.0 - smoothstep(12.0, 20.0, distance(w.xz, view_position.xz))) * step(seed, uShown);
   gl_Position = matrix_viewProjection * vec4(w, 1.0);
 }
 `;
@@ -601,5 +613,7 @@ export class WaterRenderer {
     this.rain.enabled = look.rain > 0.02;
     this.rainMaterial.setParameter('uTime', look.time);
     this.rainMaterial.setParameter('uRain', look.rain);
+    this.rainMaterial.setParameter('uDrift', [look.rainDrift?.x ?? 0, look.rainDrift?.z ?? 0]);
+    this.rainMaterial.setParameter('uShown', look.rainShown ?? 1);
   }
 }
