@@ -105,7 +105,7 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     expect(wide.joinTop).toBeGreaterThanOrEqual(wide.playBottom);
     expect(upright).toEqual({ past: [], cut: [0, 0], overflow: 0 });
     // Start at and Directions list the places in their groups.
-    const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes'];
+    const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Fire, Military & Heroes'];
     for (const list of ['Start at', 'Directions'])
       expect(await page.getByLabel(list).locator('optgroup').evaluateAll((all) => all.map((g) => (g as HTMLOptGroupElement).label))).toEqual(groups);
     expect((await page.getByLabel('Directions').locator('option').allTextContents()).slice(0, 3)).toEqual(['Follow the current goal', 'Nearest ride', 'No directions']);
@@ -146,8 +146,10 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
   const travel = page.getByRole('navigation', { name: 'Fast travel' });
-  await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes']);
-  await expect(travel.getByRole('group', { name: 'Police, Military & Heroes' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
+  await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Fire, Military & Heroes']);
+  await expect(travel.getByRole('group', { name: 'Police, Fire, Military & Heroes' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
+  for (const station of ['Mill Valley Fire Station', 'Throckmorton Ridge Fire Station'])
+    await expect(travel.getByRole('group', { name: 'Police, Fire, Military & Heroes' }).getByRole('button', { name: station })).toBeVisible();
   await expect(travel.getByRole('group', { name: 'Around Marin' }).getByRole('button', { name: 'Mesozoic Mountain Landing' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
   await expect(page.locator('#start-choices')).toBeHidden();

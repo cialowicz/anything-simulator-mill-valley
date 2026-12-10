@@ -1,6 +1,6 @@
 // The fast-travel places, grouped as the menus list them. See specs/13-navigation.md#places.
 
-export const travelGroups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes'] as const;
+export const travelGroups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Fire, Military & Heroes'] as const;
 
 export type TravelGroup = (typeof travelGroups)[number];
 
@@ -40,7 +40,14 @@ const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
     'Mesozoic Mountain Landing',
   ],
   Airports: ['Richardson Bay Airfield', 'Seaplane base', 'Phoenix Landing Seaplane Base'],
-  'Police, Military & Heroes': ['Mill Valley Police Station', 'Bolinas Mesa Air Base', 'Fort Baker', 'Vindicators Viewtower'],
+  'Police, Fire, Military & Heroes': [
+    'Mill Valley Police Station',
+    'Mill Valley Fire Station',
+    'Throckmorton Ridge Fire Station',
+    'Bolinas Mesa Air Base',
+    'Fort Baker',
+    'Vindicators Viewtower',
+  ],
 };
 
 /**

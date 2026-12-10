@@ -37,7 +37,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 | Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Redwood High School, College of Marin, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Duxbury Point Light, Mesozoic Mountain Landing |
 | Airports | Richardson Bay Airfield, Seaplane base, Phoenix Landing Seaplane Base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |
-| Police, Military & Heroes | Mill Valley Police Station, Bolinas Mesa Air Base, Fort Baker, Vindicators Viewtower |
+| Police, Fire, Military & Heroes | Mill Valley Police Station, Mill Valley Fire Station, Throckmorton Ridge Fire Station, Bolinas Mesa Air Base, Fort Baker, Vindicators Viewtower |
 
 - **The schools and the other places added with them** face open ground, with room behind for the camera: never a wall up close.
 - **The location panel** says **Mesozoic Mountain** on Angel Island, off its named roads ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
@@ -45,6 +45,8 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 - **A school** puts you outside it, by its street where there's room, facing it.
 - **Mayor's Lookout** puts you beside its hang glider, looking down the [launch](43-flight-challenges.md#more-launches). It's still a viewpoint to [discover](22-story.md).
 - **Mill Valley Police Station** puts you by the station's door, clear of the officers' posts.
+- **Mill Valley Fire Station** is the downtown station where Chief Ruiz and Dana stand ([jobs](42-jobs.md#fires)): you arrive beside them, facing the fire engine.
+- **Throckmorton Ridge Fire Station** is the station up on Panoramic Highway (the map's Throckmorton Fire Station), the home of the [wildfire crew](42-jobs.md#wildfires): you arrive by the station, facing it, with a car parked within 40 m.
 - **Mesozoic Mountain Landing**, listed under Around Marin, is at Ayala Cove on Angel Island, the island's only place ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Fort Baker** puts you by its parked aircraft.
 - **Phoenix Landing** is two places, side by side ([watercraft](40-watercraft.md#phoenix-landing)): **Phoenix Landing Marina**, under Marinas, puts you on the marina's dock, and **Phoenix Landing Seaplane Base**, under Airports, on the seaplane dock beside the Beaver and Super Cub.
@@ -120,7 +122,7 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Off route | The route is recomputed after the player strays more than 30 m from it, and not before. |
 | Arrival | Within 20 m of the chosen place, the instruction is **You've arrived**. |
 | Groups (`travel.test.ts`) | The five groups come in order, each listing its places in the table's order; an empty group is left out, and an unknown place goes around Marin. A big map label is written only where it clears those already written. |
-| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing, Fort Baker, Larkspur, Redwood High School, Corte Madera Town Park, College of Marin, Vindicators Viewtower (on its forecourt, facing the entry steps) and Duxbury Point Light, each where it is, on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Redwood High has an MD 500 and the park a gyrocopter within 250 m. Every place has a group and a name of its own. |
+| Destinations (`destinations.test.ts`) | On the real map, every Mill Valley school is a place within 180 m of it, along with the Community Center, Mayor's Lookout, the police station, both fire stations (Mill Valley's within 40 m of Chief Ruiz and facing the fire engine, Throckmorton Ridge's within 150 m of the map's Throckmorton Fire Station), Mesozoic Mountain Landing, Fort Baker, Larkspur, Redwood High School, Corte Madera Town Park, College of Marin, Vindicators Viewtower (on its forecourt, facing the entry steps) and Duxbury Point Light, each where it is, on clear, dry ground with a car within 40 m (the glider at Mayor's Lookout). Redwood High has an MD 500 and the park a gyrocopter within 250 m. Every place has a group and a name of its own. |
 | Hawk Hill (`start-place.test.ts`) | Hawk Hill is a fast-travel place within 30 m of 37.8836° N, 122.5301° W, on dry ground more than 110 m up, with its MD 500 parked within 60 m and no car. |
 | Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
 | Start at by address (`start-place.test.ts`) | `?at=Hawk%20Hill`, `?at=hawk-hill` and `?at=HAWK+HILL` all give Hawk Hill over a saved place, and save nothing; an unknown `?at=` gives the saved place, or downtown. |
