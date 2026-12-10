@@ -350,7 +350,7 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
   await chooseFlying(page, 'Mouse aim');
-  await jumpTo(page, 'Seaplane base');
+  await jumpTo(page, 'Manzanita Seaplane Base');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 240);
   // Down the dock to where it forks, then out along the Cub's finger until its door is in reach.

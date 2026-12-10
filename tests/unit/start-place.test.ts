@@ -43,6 +43,12 @@ describe('the start place', () => {
     expect(loadStartPlace(memory(), list, '?at=hero-headquarters')).toBe(3);
   });
 
+  it('takes the first seaplane base by its old name, Seaplane base, to Manzanita Seaplane Base', () => {
+    const list = [...names, 'Manzanita Seaplane Base', 'Phoenix Landing Seaplane Base'];
+    expect(loadStartPlace(memory({ 'anything-simulator:start': 'Seaplane base' }), list)).toBe(names.length);
+    expect(loadStartPlace(memory(), list, '?at=seaplane-base')).toBe(names.length);
+  });
+
   it('takes ?at= from the address over the saved place, by name in any case and with hyphens or + for spaces, saving nothing', () => {
     const store = memory({ 'anything-simulator:start': 'Old Railroad Grade' });
     for (const search of ['?at=Hawk%20Hill', '?at=hawk-hill', '?at=HAWK+HILL', '?quality=low&at=hawk-hill']) expect(loadStartPlace(store, names, search)).toBe(2);

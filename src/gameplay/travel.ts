@@ -5,7 +5,7 @@ export const travelGroups = ['Mill Valley', 'Around Marin', 'Schools', 'Airfield
 export type TravelGroup = (typeof travelGroups)[number];
 
 /** Each group's places, in the order it lists them. The marinas are the map's own. */
-const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
+export const listedPlaces: Record<Exclude<TravelGroup, 'Marinas'>, readonly string[]> = {
   'Mill Valley': ['Downtown Mill Valley', 'Old Railroad Grade', 'Community Center', 'Hawk Hill', "Mayor's Lookout", 'Horse Hill Stables'],
   'Around Marin': [
     'Sausalito',
@@ -34,7 +34,7 @@ const listed: Record<Exclude<TravelGroup, 'Marinas'>, string[]> = {
     'Redwood High School',
     'College of Marin',
   ],
-  Airfields: ['Richardson Bay Airfield', 'Seaplane base', 'Phoenix Landing Seaplane Base'],
+  Airfields: ['Richardson Bay Airfield', 'Manzanita Seaplane Base', 'Phoenix Landing Seaplane Base'],
   'Emergency & bases': [
     'Mill Valley Police Station',
     'Mill Valley Fire Station',
@@ -69,7 +69,7 @@ export const placeKeywords: Record<string, readonly string[]> = {
   'Old Mill Elementary': ['helicopter', 'md 500'],
   'Redwood High School': ['helicopter', 'md 500'],
   'Richardson Bay Airfield': ['airport', 'planes', 'cessna', 'runway'],
-  'Seaplane base': ['floatplane', 'planes'],
+  'Manzanita Seaplane Base': ['floatplane', 'beaver', 'super cub', 'tour', 'richardson bay'],
   'Phoenix Landing Seaplane Base': ['floatplane', 'beaver', 'super cub'],
   'Mill Valley Police Station': ['cops', 'officers'],
   'Mill Valley Fire Station': ['firefighters', 'fire engine', 'chief ruiz'],
@@ -92,7 +92,7 @@ export function placeSearchText(name: string, group: TravelGroup) {
 
 /** The group that lists `name`, or null for a place no group knows. */
 export function groupOf(name: string, marinas: readonly string[]): TravelGroup | null {
-  const named: Record<TravelGroup, readonly string[]> = { ...listed, Marinas: marinas };
+  const named: Record<TravelGroup, readonly string[]> = { ...listedPlaces, Marinas: marinas };
   return travelGroups.find((g) => named[g].includes(name)) ?? null;
 }
 
@@ -101,7 +101,7 @@ export function groupOf(name: string, marinas: readonly string[]): TravelGroup |
  * A name no group lists goes at the end of Around Marin.
  */
 export function groupPlaces(places: readonly { name: string }[], marinas: readonly string[]) {
-  const named: Record<TravelGroup, readonly string[]> = { ...listed, Marinas: marinas };
+  const named: Record<TravelGroup, readonly string[]> = { ...listedPlaces, Marinas: marinas };
   const found = places.map(({ name }, index) => {
     const group = groupOf(name, marinas) ?? 'Around Marin';
     const at = named[group].indexOf(name);

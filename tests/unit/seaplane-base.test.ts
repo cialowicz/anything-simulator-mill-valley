@@ -169,7 +169,7 @@ describe('the seaplane base in Mill Valley', () => {
     const dock = mv.docks[0];
     expect(Math.hypot(dock.b.x - seaplaneAnchor.x, dock.b.z - seaplaneAnchor.z)).toBeLessThan(800);
     expect(Math.hypot(dock.b.x - beaver.x, dock.b.z - beaver.z)).toBeLessThan(20);
-    expect(layout.places.some((p) => p.name === 'Seaplane base')).toBe(true);
+    expect(layout.places.some((p) => p.name === 'Manzanita Seaplane Base')).toBe(true);
     // A car waits on the shore.
     expect(layout.vehicles.some((v) => v.id === 'seaplane-car')).toBe(true);
   });
@@ -186,7 +186,7 @@ describe('the seaplane base in Mill Valley', () => {
     expect(clearWayOut(mv, { spot: second[1], spec: specs.cub as PlaneSpec }, { spot: second[0], spec: specs.beaver as PlaneSpec }, 60)).toBeGreaterThan(0.5);
     // The HUD leads floatplanes home to the nearer base.
     expect(layout.seaplaneBases?.length).toBe(2);
-    expect(layout.places.filter((p) => p.name === 'Seaplane base').length).toBe(1);
+    expect(layout.places.filter((p) => p.name === 'Manzanita Seaplane Base').length).toBe(1);
     expect(layout.places.some((p) => p.name === 'Phoenix Landing Seaplane Base')).toBe(true);
   });
 

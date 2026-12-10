@@ -164,7 +164,7 @@ Line up with a runway, throttle back, and come down gently. Touch down with your
 
 **Seaplanes**
 
-A wooden dock at the **seaplane base** (in the fast-travel list), on the bay's channel near Seaplane Adventures on Redwood Highway, has two floatplanes tied up: a yellow **Piper Super Cub** for two and a **de Havilland Beaver** for six. Walk out along the dock to the door and press **E**.
+A wooden dock at **Manzanita Seaplane Base** (in the fast-travel list), on the bay's channel near Seaplane Adventures on Redwood Highway, has two floatplanes tied up: a yellow **Piper Super Cub** for two and a **de Havilland Beaver** for six. Walk out along the dock to the door and press **E**.
 
 - They fly like the other airplanes, but take off from and land on the water. Give it full throttle and pull back a little: the floats rise onto the "step" and skim until the wing lifts you off.
 - **A/D** steer with the water rudders while you're slow.
@@ -513,7 +513,7 @@ The Activities tab lists everything winter has to do, marked with a snowflake.
   - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout and Horse Hill Stables.
   - **Around Marin:** Sausalito, Tiburon, Larkspur, Corte Madera, Bolinas, Stinson Beach, Muir Beach, Muir Woods, Mt. Tam Peak, Duxbury Point Light and [Mesozoic Mountain](#mesozoic-mountain) Landing.
   - **Schools:** every Mill Valley school, Redwood High and College of Marin.
-  - **Airfields:** Richardson Bay Airfield and both seaplane bases.
+  - **Airfields:** Richardson Bay Airfield, Manzanita Seaplane Base and Phoenix Landing Seaplane Base.
   - **Marinas:** all eight.
   - **Emergency & bases:** the police station, both fire stations, Bolinas Mesa Air Base, Fort Baker and Vindicators Viewtower.
 

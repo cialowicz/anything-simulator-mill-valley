@@ -126,6 +126,7 @@ test('the Activities tab is laid out like the places: sections with their counts
   await panel.getByRole('searchbox', { name: 'Search activities' }).fill('taxi');
   await expect(panel.getByRole('listitem').filter({ visible: true })).toHaveCount(1);
   await expect(panel.getByRole('listitem').filter({ visible: true })).toContainText('Taxi · Lou');
+  await expect(panel.getByRole('listitem').filter({ visible: true }).locator('.activity-icon')).toHaveText('🚕');
   await expect(rail.getByRole('button')).toHaveText([/^Jobs\s*1$/]);
   await panel.getByRole('searchbox', { name: 'Search activities' }).press('Enter');
   await expect(page.locator('#menu')).toBeHidden();

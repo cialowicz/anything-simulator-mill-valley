@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { SantaQuest } from '../../src/gameplay/santa';
 import { describe, expect, it } from 'vitest';
+import { activityIcon, isOneEmoji } from '../../src/gameplay/icons';
 import { parseMap, type MapJson, type Place } from '../../src/world/map';
 import { layOutParks } from '../../src/world/parks';
 import { Forest } from '../../src/world/trees';
@@ -108,6 +109,10 @@ describe('the activities tab’s rows', () => {
       expect(s.rows.length, s.title).toBeGreaterThan(0);
     }
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+
+  it('gives every row one emoji for what it is (specs/46-activities-tab.md#the-tab)', () => {
+    for (const s of sections) for (const r of s.rows) expect(isOneEmoji(activityIcon(r.id, s.id)), r.id).toBe(true);
   });
 
   it('has a row for everyone who gives an activity, in its section', () => {

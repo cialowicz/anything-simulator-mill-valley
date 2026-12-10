@@ -1,6 +1,7 @@
 // The menu's Activities tab (specs/46-activities-tab.md): each section, and under it a row with
 // a button for each thing to do, in a picker like the places' (specs/46-activities-tab.md#the-tab).
 import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
+import { activityIcon } from '../gameplay/icons';
 import { Picker } from './picker';
 
 /**
@@ -31,6 +32,7 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
     const rows = add(block, 'ul');
     for (const row of section.rows) {
       const item = add(rows, 'li', '', 'picker-row activity-row');
+      add(item, 'span', activityIcon(row.id, section.id), 'activity-icon').setAttribute('aria-hidden', 'true');
       const name = add(item, 'span', row.name, 'name');
       if (row.season === 'winter') {
         const flake = document.createElement('span');
