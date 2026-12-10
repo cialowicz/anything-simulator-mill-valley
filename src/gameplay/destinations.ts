@@ -7,7 +7,7 @@ import { policeStation } from './police';
 import { mesozoicRules } from '../world/mesozoic';
 import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
 import { heroHQRules } from '../world/hero-hq-site';
-import { fireCrew, throckmortonStation } from './fire-stations';
+import { fireCrew, ridgeCrew, throckmortonStation } from './fire-stations';
 
 type Point = { x: number; z: number };
 type Parked = Point & { id: string; model: ModelId; yaw: number };
@@ -137,9 +137,17 @@ export function addDestinations(
    * A place near `near`, facing `face` as nearly as an open view allows, with a car within
    * reach: one already there, or one parked for it as `${id}-car`, the next in `cars` unless
    * `model` names it. Spots that are walled in or have no room for the car are passed over.
+   * `straight` faces `face` dead on, whatever stands behind it, for a `clear` that sees to the way there.
    */
-  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean; clear?: (q: Point, margin: number) => boolean; model?: ModelId } = {}) => {
-    const { clear, model, ...where } = options;
+  const add = (
+    name: string,
+    id: string,
+    near: Point,
+    within: number,
+    face: Point,
+    options: { avoid?: Point[]; street?: boolean; clear?: (q: Point, margin: number) => boolean; model?: ModelId; straight?: boolean } = {},
+  ) => {
+    const { clear, model, straight, ...where } = options;
     let car: Place | null = null;
     let yaw = 0;
     const find = (street: boolean) =>
@@ -148,7 +156,7 @@ export function addDestinations(
         street,
         ok: (q) => {
           if (clear && !clear(q, 1.5)) return false;
-          const open = openYaw(world, q, toward(q, face), plants);
+          const open = straight ? toward(q, face) : openYaw(world, q, toward(q, face), plants);
           if (open === null) return false;
           yaw = open;
           if (carNear(q)) return true;
@@ -174,7 +182,7 @@ export function addDestinations(
   if (station) add('Mill Valley Police Station', 'station', station.door, 40, cruiser ?? station, { avoid: station.posts });
 
   // The fire stations: downtown beside Chief Ruiz and Dana, facing the fire engine, clear of
-  // them both; and Throckmorton Ridge's up on Panoramic Highway, facing the station.
+  // them both; and Throckmorton Ridge's up on Panoramic Highway, on its west side facing Captain Hollis and the wildland engine.
   const { dana, ruiz } = fireCrew(world);
   const engine = vehicles.find((v) => v.id === 'fire-engine');
   // Somewhere the engine is in plain sight: it's parked round the side of the station from them.
@@ -187,7 +195,26 @@ export function addDestinations(
   };
   add('Mill Valley Fire Station', 'fire-station', ruiz, 35, engine ?? ruiz, { avoid: [dana, ruiz], clear: seesEngine });
   const throckmorton = throckmortonStation(world);
-  if (throckmorton) add('Throckmorton Ridge Fire Station', 'throckmorton', throckmorton, 120, throckmorton, { street: true, model: 'offroad' });
+  const ridge = ridgeCrew(world);
+  if (ridge) {
+    // West of Hollis, across the fire road from him, so he and the engine behind him are in view.
+    const { hollis, engine } = ridge;
+    const west = { x: hollis.x - Math.sin(hollis.yaw) * 9, z: hollis.z - Math.cos(hollis.yaw) * 9 };
+    // With nothing in the way of him: no wall, tree, bush or rise of the ground between, nor where the camera hangs behind you.
+    const seesHollis = (q: Point) => {
+      const d = dist(q, hollis),
+        eye = world.ground(q.x, q.z, 1e4).y + 1.6,
+        face = world.ground(hollis.x, hollis.z, 1e4).y + 1.5;
+      for (let t = -4; t < d - 1; t += 0.5) {
+        const x = q.x + ((hollis.x - q.x) * t) / d,
+          z = q.z + ((hollis.z - q.z) * t) / d;
+        const sight = eye + ((face - eye) * Math.max(0, t)) / d;
+        if (plants?.clutter(x, z, 0.6) || world.solid(x, z, 0.5, sight - 0.5, sight + 0.5) || world.ground(x, z, 1e4).y > sight - 0.7) return false;
+      }
+      return true;
+    };
+    add('Throckmorton Ridge Fire Station', 'throckmorton', west, 18, hollis, { avoid: [hollis, engine], model: 'offroad', clear: seesHollis, straight: true });
+  } else if (throckmorton) add('Throckmorton Ridge Fire Station', 'throckmorton', throckmorton, 120, throckmorton, { street: true, model: 'offroad' });
 
   for (const [name, mapped, id] of schools) {
     const school = world.pois.find((p) => p.kind === 'school' && p.name === mapped);

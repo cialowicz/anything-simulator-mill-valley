@@ -1,12 +1,16 @@
 // Draws the fires burning in town (specs/42-jobs.md#fires): flames licking up from each patch,
 // thinner as its heat drops, and a column of dark smoke above it.
-import type { AppBase, Entity } from 'playcanvas';
+import { Color, StandardMaterial, type AppBase, type Entity } from 'playcanvas';
 import type { Fires } from '../gameplay/fires';
-import type { WildCell } from '../gameplay/wildfire';
+import type { WildCell, plumeOf } from '../gameplay/wildfire';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { Smoke } from './actors';
 import { meshEntity } from './meshes';
+import { cloudFogPS } from './world-render';
+
+/** How far off a patch's fire is drawn, m, and how much bigger a wildfire's puffs are. */
+const fireLook = { reach: 900, wildReach: 2500, wildFlames: 6, wildSmoke: 5 };
 
 export class FireRenderer {
   private patches = new Map<number, { flames: Smoke; smoke: Smoke }>();
@@ -20,10 +24,12 @@ export class FireRenderer {
     const still = new V3(0, 0, 0);
     const live = new Set<number>();
     for (const p of this.fires.burning) {
-      if (Math.hypot(p.x - camera.x, p.z - camera.z) > 900) continue;
+      // A wildfire's patches are drawn farther off, and bigger (specs/42-jobs.md#wildfires).
+      if (Math.hypot(p.x - camera.x, p.z - camera.z) > (p.spread ? fireLook.wildReach : fireLook.reach)) continue;
       live.add(p.id);
       let a = this.patches.get(p.id);
-      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app), smoke: new Smoke(this.app) }));
+      const look = p.spread ? { scale: fireLook.wildFlames, spread: p.spread } : {};
+      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app, look), smoke: new Smoke(this.app, p.spread ? { scale: fireLook.wildSmoke, spread: p.spread / 2 } : {}) }));
       // A cooling patch flickers: flames only part of the time, smoke thinning to steam.
       // eslint-disable-next-line no-restricted-properties -- a cooling fire's flicker
       const flaming = Math.random() < 0.35 + 0.65 * (p.heat / 100);
@@ -106,5 +112,83 @@ export class ScorchRenderer {
   /** Patches drawn red with retardant, for checking in the browser. */
   get coated() {
     return this.key ? Number(this.key.split(':')[2]) : 0;
+  }
+}
+
+/** How the smoke column is drawn: puffs in it, seconds for one to rise its height, and its colors foot to top. */
+const plumeLook = { puffs: 28, rise: 90, dark: 0x4a4541, pale: 0xb4ab9e, paleFrom: 0.4 };
+
+/**
+ * A wildfire's column of smoke (specs/42-jobs.md#wildfires): big puffs rising up a column over
+ * what's burning, dark at its foot and paler higher up, the top carried downwind. Drawn at any
+ * distance and never more than a third lost in the haze, so it's seen from miles off.
+ */
+export class PlumeRenderer {
+  private puffs: Entity[] = [];
+  private readonly dark: StandardMaterial;
+  private readonly pale: StandardMaterial;
+  private time = 0;
+  private shown: ReturnType<typeof plumeOf> = null;
+
+  constructor(
+    private readonly app: AppBase,
+    private readonly plume: () => ReturnType<typeof plumeOf>,
+    private readonly height: (x: number, z: number) => number,
+  ) {
+    const material = (color: number) => {
+      const m = new StandardMaterial();
+      m.diffuse = new Color(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
+      // Its shaded side never goes black: smoke glows a little with the light through it.
+      m.emissive = m.diffuse.clone().mulScalar(0.25);
+      m.getShaderChunks('glsl').set('fogPS', cloudFogPS);
+      m.setParameter('uFogReach', 1);
+      m.update();
+      return m;
+    };
+    this.dark = material(plumeLook.dark);
+    this.pale = material(plumeLook.pale);
+  }
+
+  /** `haze`: how many times the fog's distances it fogs out over, for a column that far from `eye` (see `plumeHaze`). */
+  update(dt: number, eye: { x: number; y: number; z: number }, haze: (distance: number) => number) {
+    const p = this.plume();
+    this.shown = p;
+    if (!p) {
+      for (const e of this.puffs) e.destroy();
+      this.puffs = [];
+      return;
+    }
+    this.time += dt;
+    // Out to its top's far side, so none of it's lost past half.
+    const foot = this.height(p.x, p.z);
+    const far = Math.hypot(p.x - eye.x, p.z - eye.z) + Math.hypot(p.lean.x, p.lean.z) + Math.abs(foot + p.height - eye.y) + p.height * 0.3;
+    const reach = haze(far);
+    for (const m of [this.dark, this.pale]) m.setParameter('uFogReach', reach);
+    const L = plumeLook;
+    while (this.puffs.length < L.puffs) {
+      const blob = new MeshData();
+      blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 5);
+      const e = meshEntity(this.app.graphicsDevice, 'Plume', blob, { castShadows: false, receiveShadows: false, material: this.dark });
+      this.app.root.addChild(e);
+      this.puffs.push(e);
+    }
+    this.puffs.forEach((e, i) => {
+      // Each puff climbs the column and starts again at the foot, a sixteenth behind the next.
+      const t = (i / L.puffs + this.time / L.rise) % 1;
+      const wobble = Math.sin(i * 2.7) * p.height * 0.04;
+      const bend = t ** 1.5;
+      e.setPosition(p.x + p.lean.x * bend + wobble, foot + 10 + p.height * t, p.z + p.lean.z * bend + Math.cos(i * 1.9) * p.height * 0.04);
+      // Wider as it rises, swelling in at the foot and thinning away at the top.
+      const size = p.height * (0.12 + 0.3 * t) * Math.min(1, 0.4 + t * 10, (1 - t) * 5);
+      e.setLocalScale(size, size * 0.85, size);
+      const material = t < L.paleFrom ? this.dark : this.pale;
+      const mi = e.render!.meshInstances[0];
+      if (mi.material !== material) mi.material = material;
+    });
+  }
+
+  /** The column drawn now, for checking in the browser. */
+  get drawn() {
+    return this.shown ? { x: this.shown.x, z: this.shown.z, height: this.shown.height, puffs: this.puffs.length } : null;
   }
 }

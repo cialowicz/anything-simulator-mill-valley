@@ -24,6 +24,16 @@ const place = (name: string) => {
   return found!.place;
 };
 const poi = (name: string) => world.pois.find((p) => p.name === name)!;
+/** Whether a point is inside a footprint (even-odd rule). */
+const inside = (ring: { x: number; z: number }[], v: { x: number; z: number }) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j];
+    if (a.z > v.z !== b.z > v.z && v.x < ((b.x - a.x) * (v.z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
+  }
+  return hit;
+};
 
 /** Each Mill Valley school's fast-travel name, and its name on the map. */
 const schools: [string, string][] = [
@@ -93,8 +103,68 @@ describe('fast-travel destinations', () => {
     // The wildland engine waits at Throckmorton, the ride there (specs/42-jobs.md#wildfires).
     const brush = layout.vehicles.find((v) => v.id === 'wildland-engine')!;
     expect(brush.model).toBe('wildland');
-    expect(dist(brush, poi('Throckmorton Fire Station'))).toBeLessThan(60);
     expect(dist(brush, place('Throckmorton Ridge Fire Station'))).toBeLessThan(40);
+  });
+
+  it('puts the wildland engine and Captain Hollis on Throckmorton Ridge Fire Station’s west side, and you arrive facing them (specs/42-jobs.md#wildfires)', () => {
+    const station = poi('Throckmorton Fire Station');
+    const building = world.buildings.find((b) => inside(b.ring, station))!;
+    expect(building).toBeDefined();
+    const cx = building.ring.reduce((t, p) => t + p.x, 0) / building.ring.length;
+    // Its west wall: the side whose outward face points most to the west, by length.
+    const walls = building.ring.map((p, i) => [p, building.ring[(i + 1) % building.ring.length]] as const);
+    const westness = ([p, q]: (typeof walls)[number]) => Math.abs(q.z - p.z) * (p.x + q.x < 2 * cx ? 1 : -1);
+    const [p, q] = walls.reduce((best, w) => (westness(w) > westness(best) ? w : best));
+    const along = { x: (q.x - p.x) / dist(p, q), z: (q.z - p.z) / dist(p, q) };
+    const fromWall = (v: { x: number; z: number }) => Math.abs((v.x - p.x) * along.z - (v.z - p.z) * along.x);
+    const { hollis } = activityMap(world, layout);
+    const brush = layout.vehicles.find((v) => v.id === 'wildland-engine')!;
+    for (const who of [brush, hollis]) {
+      expect(inside(building.ring, who)).toBe(false);
+      expect(who.x).toBeLessThan(cx);
+      // Beside the wall, not off past either end of it.
+      const t = (who.x - p.x) * along.x + (who.z - p.z) * along.z;
+      expect(t).toBeGreaterThan(-2);
+      expect(t).toBeLessThan(dist(p, q) + 2);
+    }
+    expect(fromWall(brush)).toBeLessThan(6);
+    expect(fromWall(hollis)).toBeLessThan(8);
+    // Parked along the wall: its forward (−sin yaw, −cos yaw) within 20° of the wall's line.
+    expect(Math.abs(-Math.sin(brush.yaw) * along.x - Math.cos(brush.yaw) * along.z)).toBeGreaterThan(Math.cos((20 * Math.PI) / 180));
+    // Level enough to stay put, with nothing solid where it stands.
+    const y = world.ground(brush.x, brush.z, 1e4).y;
+    expect(world.solid(brush.x, brush.z, 1, y + 0.3, y + 2)).toBeNull();
+    for (const [dx, dz] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) expect(Math.abs(world.ground(brush.x + dx, brush.z + dz, 1e4).y - y)).toBeLessThan(0.5);
+    // Hollis clear of the engine (its doors take E first), on open ground, facing west.
+    expect(dist(hollis, brush)).toBeGreaterThan(4);
+    expect(dist(hollis, brush)).toBeLessThan(10);
+    const hy = world.ground(hollis.x, hollis.z, 1e4).y;
+    expect(world.solid(hollis.x, hollis.z, 0.6, hy + 0.2, hy + 1.8)).toBeNull();
+    expect(world.roadAt(hollis.x, hollis.z)).toBeUndefined();
+    expect(forest.clutter(hollis.x, hollis.z, 0.8)).toBe(false);
+    expect(-Math.sin(hollis.yaw)).toBeLessThan(-0.7);
+    // Fast travel: on that side too, within 25 m of them both, facing Hollis within 45°.
+    const arrive = place('Throckmorton Ridge Fire Station');
+    expect(arrive.x).toBeLessThan(cx);
+    expect(dist(arrive, hollis)).toBeLessThan(25);
+    expect(dist(arrive, brush)).toBeLessThan(25);
+    expect(dist(arrive, hollis)).toBeGreaterThan(3);
+    const to = { x: hollis.x - arrive.x, z: hollis.z - arrive.z };
+    expect((-Math.sin(arrive.yaw) * to.x - Math.cos(arrive.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.7);
+    // Nearly straight ahead, with nothing in the way of him: no wall, tree, bush or rise of the
+    // ground between, nor round where the camera hangs behind you.
+    expect((-Math.sin(arrive.yaw) * to.x - Math.cos(arrive.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(Math.cos((15 * Math.PI) / 180));
+    const eye = world.ground(arrive.x, arrive.z, 1e4).y + 1.6,
+      face = world.ground(hollis.x, hollis.z, 1e4).y + 1.5;
+    const d = dist(arrive, hollis);
+    for (let t = -4; t < d - 1; t += 0.5) {
+      const x = arrive.x + (to.x / d) * t,
+        z = arrive.z + (to.z / d) * t;
+      const sight = eye + ((face - eye) * Math.max(0, t)) / d;
+      expect(forest.clutter(x, z, 0.4), `plant ${t.toFixed(1)} m along`).toBe(false);
+      expect(world.solid(x, z, 0.3, sight - 0.4, sight + 0.4), `solid ${t.toFixed(1)} m along`).toBeNull();
+      expect(world.ground(x, z, 1e4).y, `ground ${t.toFixed(1)} m along`).toBeLessThan(sight - 0.5);
+    }
   });
 
   it('has Larkspur, Redwood High, Corte Madera Town Park and College of Marin, each where it is', () => {

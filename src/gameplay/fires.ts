@@ -19,6 +19,8 @@ export interface FirePatch {
   z: number;
   /** 0–100: 100 is roaring, 0 is out. */
   heat: number;
+  /** How far across its flames spread, m: a wildfire's patch is a stretch of hillside. Unset, a small fire's. */
+  spread?: number;
 }
 
 export class Fires {

@@ -860,7 +860,14 @@ export class Smoke {
   private meshes: Record<PuffKind, Mesh>;
   private seed = 1;
 
-  constructor(private readonly app: AppBase) {
+  /**
+   * `look.scale` makes every puff that much bigger and quicker to rise, and `look.spread` sets how
+   * far across they start, m: a wildfire's patch is a stretch of burning hillside (specs/42-jobs.md#wildfires).
+   */
+  constructor(
+    private readonly app: AppBase,
+    private readonly look: { scale?: number; spread?: number } = {},
+  ) {
     const blob = (color: number) => {
       const m = new MeshData();
       m.blob(0, 0, 0, 0.5, 0.42, 0.5, color, 5);
@@ -894,15 +901,16 @@ export class Smoke {
         });
         this.app.root.addChild(entity);
         const r = () => this.random() - 0.5;
-        // Flames spread over the whole engine bay.
-        const spread = fire ? 0.9 : 0.3;
+        // Flames spread over the whole engine bay, or a patch of hillside.
+        const scale = this.look.scale ?? 1;
+        const spread = this.look.spread ?? (fire ? 0.9 : 0.3);
         this.puffs.push({
           entity,
           age: 0,
           life: k.life,
           position: at.add(new V3(r() * spread, 0, r() * spread)),
-          velocity: carVelocity.scale(0.6).add(new V3(r() * 0.6, k.rise + this.random() * 0.6, r() * 0.6)),
-          size: k.size,
+          velocity: carVelocity.scale(0.6).add(new V3(r() * 0.6, (k.rise + this.random() * 0.6) * scale, r() * 0.6)),
+          size: k.size * scale,
         });
       }
     } else this.pending = 0;
@@ -910,7 +918,8 @@ export class Smoke {
       p.age += dt;
       // Horizontal drift dies away; warm air keeps rising.
       const keep = Math.max(0, 1 - 1.8 * dt);
-      p.velocity = new V3(p.velocity.x * keep, p.velocity.y + (1.4 - p.velocity.y) * Math.min(1, 2 * dt), p.velocity.z * keep);
+      const lift = 1.4 * (this.look.scale ?? 1);
+      p.velocity = new V3(p.velocity.x * keep, p.velocity.y + (lift - p.velocity.y) * Math.min(1, 2 * dt), p.velocity.z * keep);
       p.position = p.position.addScaled(p.velocity, dt);
       const t = p.age / p.life;
       // Grow, then shrink away at the end.

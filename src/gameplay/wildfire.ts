@@ -6,6 +6,8 @@ import type { Fires, FirePatch } from './fires';
 import type { Season } from './seasons';
 
 export const wildfireRules = {
+  /** How far across each patch's flames spread, m: most of its 8 m square of hillside. */
+  flames: 7,
   /** The grid's spacing, m, and how far a patch sits off its grid point, at most, m. */
   cell: 8,
   jitter: 1.5,
@@ -314,7 +316,7 @@ export class Wildfire {
 
   private light(c: Cell) {
     const [patch] = this.fires.ignite(c.x, this.ground.height(c.x, c.z), c.z, 1);
-    c.patch = Object.assign(patch, { i: c.i, j: c.j });
+    c.patch = Object.assign(patch, { i: c.i, j: c.j, spread: wildfireRules.flames });
     c.state = 'burning';
     c.fuel = wildfireRules.fuel;
     this.cellMap.set(`${c.i},${c.j}`, c);
@@ -339,4 +341,38 @@ export class Wildfire {
     }
     return null;
   }
+}
+
+/** The column of smoke over a wildfire (specs/42-jobs.md#wildfires), meters and seconds. */
+export const plumeRules = {
+  /** Its height over a single burning patch, and at `full` patches or more. */
+  low: 600,
+  high: 1500,
+  full: 20,
+  /** How far its top is carried per m/s of wind, as seconds of drift; never past half its height. */
+  drift: 30,
+};
+
+/**
+ * The smoke column over what's burning: centered on the burning patches, taller the more there
+ * are, and its top carried downwind. Null with nothing burning.
+ */
+export function plumeOf(burning: readonly { x: number; z: number }[], wind: { x: number; z: number }) {
+  const n = burning.length;
+  if (!n) return null;
+  const x = burning.reduce((t, p) => t + p.x, 0) / n,
+    z = burning.reduce((t, p) => t + p.z, 0) / n;
+  const R = plumeRules;
+  const height = R.low + ((R.high - R.low) * (Math.min(n, R.full) - 1)) / (R.full - 1);
+  const speed = Math.hypot(wind.x, wind.z);
+  const reach = speed > 0 ? Math.min(speed * R.drift, height / 2) / speed : 0;
+  return { x, z, height, lean: { x: wind.x * reach, z: wind.z * reach } };
+}
+
+/**
+ * How many times the fog's distances the smoke column fogs out over, `distance` m off: the
+ * clouds' `reach` close by, and far enough that at most a third of it is lost in the haze.
+ */
+export function plumeHaze(distance: number, fog: { start: number; end: number }, reach: number) {
+  return Math.max(reach, distance / (fog.start + (fog.end - fog.start) / 3));
 }
