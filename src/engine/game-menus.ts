@@ -39,6 +39,7 @@ import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
 import { weatherLabels } from '../gameplay/weather';
+import type { Rescues } from '../gameplay/rescue-runner';
 import { endQuestion, travelQuestion, type Running } from '../gameplay/mission-end';
 
 /** What the menus need of the game around them. */
@@ -72,6 +73,10 @@ export interface MenusSetting {
   winter: ReturnType<typeof installWinter>;
   autumn: ReturnType<typeof installAutumn>;
   horses: ReturnType<typeof horseHerd>;
+  /** The heroes' rescues (specs/57-rescues.md), for their rows on the Activities tab. */
+  rescues: Rescues;
+  /** Puts you at the Mission Room's door, up in the lounge. */
+  toMissionRoom: () => void;
   /** Saves your car as chosen. */
   rememberCar: () => void;
   /** What's running that fast travel or the End button would end, and ending it (gameplay/mission-end.ts). */
@@ -81,7 +86,7 @@ export interface MenusSetting {
 }
 
 export function installMenus(setting: MenusSetting) {
-  const { app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rememberCar } = setting;
+  const { app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues, toMissionRoom, rememberCar } = setting;
   const { traffic, wildlife, monsters } = town;
   const lobby = { get client() {
     return setting.client();
@@ -204,7 +209,7 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
   // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined }), (row, button) => {
+  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } }), (row, button) => {
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;
     void goTo(to, button).then((arrived) => {

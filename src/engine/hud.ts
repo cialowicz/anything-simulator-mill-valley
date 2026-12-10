@@ -383,8 +383,10 @@ export function createHud(
         return 'E · ' + a.label;
       case 'lift':
         return game.liftPanel ? 'E · Close the floor panel' : 'E · Elevator';
-      case 'launch':
-        return 'E · Launch';
+      case 'launch': {
+        const aim = game.launchAim?.();
+        return aim ? `E · Launch to ${aim.name}` : 'E · Launch';
+      }
       case 'suits':
         return 'E · Suit up';
       case 'clip':

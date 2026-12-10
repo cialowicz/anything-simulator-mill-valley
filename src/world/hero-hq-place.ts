@@ -3,7 +3,7 @@
 // and solid queries; and the ground cleared of trees round it.
 import { V3 } from '../physics/math';
 import type { Contact, GroundHit } from '../physics/world';
-import { heroHQCeiling, heroHQCeilings, heroHQFloor, heroHQFloors, heroHQFooting, heroHQLegs, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
+import { heroHQCeiling, heroHQCeilings, heroHQFloor, heroHQFloors, heroHQFooting, heroHQLegs, heroHQMissionDoor, heroHQRules, heroHQSolid, heroHQSolids, inPodium, toSite } from './hero-hq-site';
 
 export interface HQSite {
   x: number;
@@ -25,6 +25,8 @@ export class HeroHQ {
    * heights above the plaza), once the ground is known: solid for anyone and anything.
    */
   private legPosts: { x: number; z: number; y0: number; y1: number; r: number }[] = [];
+  /** The Mission Room's door, shut: a Human outside it (specs/57-rescues.md#the-mission-room). The simulation sets it each step. */
+  missionDoorShut = true;
 
   constructor(site: HQSite, groundAt?: (x: number, z: number) => number) {
     this.x = site.x;
@@ -118,6 +120,8 @@ export class HeroHQ {
       lo = y0 - this.plaza,
       hi = y1 - this.plaza;
     let best = heroHQSolid(u, v, radius, lo, hi);
+    const door = this.missionDoorShut ? heroHQMissionDoor(u, v, radius, lo, hi) : null;
+    if (door && (!best || door.depth > best.depth)) best = door;
     for (const q of this.legPosts) {
       if (hi <= q.y0 || lo >= q.y1) continue;
       const dx = u - q.x,

@@ -17,7 +17,11 @@ export const hangreenRules = {
    * Grabbing within `reach` m in front; holding a car `over` m and a person or animal `carry` m
    * above his feet; throwing a car at `speed` m/s and anything else at `living`, rising `up`.
    */
-  throw: { reach: 3.5, over: 3.2, carry: 2.9, speed: 28, living: 22, up: 6 },
+  /**
+   * `setDown`: a held car is set down gently where the crosshair meets the ground within this many
+   * m of him, at least `clear` m out (specs/57-rescues.md#mr-hangreen--lifting-and-smashing).
+   */
+  throw: { reach: 3.5, over: 3.2, carry: 2.9, speed: 28, living: 22, up: 6, setDown: 6, clear: 3 },
   /** Bowling over what's in front while running faster than `speed` m/s, every `every` s. */
   slam: { speed: 6, every: 0.25, damage: 40, range: 1.3, spread: 140 * degree, shove: 9 },
   /** Running into a tree faster than this fells it, m/s; felled trees stand again `back` s later, once he's `away` m off. */

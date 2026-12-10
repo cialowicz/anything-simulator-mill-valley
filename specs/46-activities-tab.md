@@ -7,7 +7,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 ## The tab
 
 - **Activities** is the menu's first tab, before **Play** (**Travel** when paused), [the other tabs](41-menus.md#tabs) after it. The menu still opens on Play, and pausing from Play still opens Travel.
-- It lists seven sections, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
+- It lists the sections below, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
 
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | | Golden acorns | "3 of 20 found" | — (they're hidden: finding them is the point) | — |
 | | Discover places | "4 of 40 · gold paint at 10", then "· gold paint earned" | — | — |
 | | Hold off the military ★★★★★ | "12 police takedowns in one chase, then 4 minutes" | — (it comes to you: [five stars](32-wanted.md#five-stars-the-military)) | — |
+| Hero rescues | One row for each hero ([rescues](57-rescues.md#activities-journal-and-saving)) | "2 of 3 won · 1 gold, 1 silver", "1 rescue · no medals yet", or "Coming soon" | **Go** (none while coming soon) | The lounge outside Vindicators Viewtower's Mission Room |
 
 Statuses are up to date whenever the menu opens.
 

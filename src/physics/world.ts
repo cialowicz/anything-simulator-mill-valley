@@ -141,7 +141,7 @@ export interface PhysicsWorld {
   /** The lowest underside over (x, z) at or above `fromY` (Hero Headquarters' slabs and decks), or Infinity; none when left out. */
   ceiling?(x: number, z: number, fromY: number): number;
   /** Hero Headquarters' site, if the map has it (specs/53-hero-headquarters.md): its axis and its plaza's height. */
-  readonly hq?: { x: number; z: number; plaza: number } | null;
+  readonly hq?: { x: number; z: number; plaza: number; missionDoorShut?: boolean } | null;
   /** Muir Woods, for the Canopy Line's zip lines (specs/55-muir-woods.md#the-canopy-line). */
   readonly muirWoods?: { course: CanopyLine | null } | null;
   readonly waterLevel: number;
