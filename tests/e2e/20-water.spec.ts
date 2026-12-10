@@ -190,3 +190,62 @@ test('a shark hit under water is knocked out: it floats up belly-up, then swims 
   expect(after.down).toBeLessThanOrEqual(0);
   expect(after.up).toBeGreaterThan(0.9);
 });
+
+// Thunderstorms (specs/20-water.md#thunderstorms): pinned, the lightning rolls in, flashes and is
+// heard as the island storm's recorded thunder; in winter it's thundersnow, snow and hail together.
+test('a thunderstorm rolls in with lightning and thunder, and is thundersnow in winter', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  type Thundery = Sim & {
+    weather: { thunder: number; lightning: { strength: number; flash: number } };
+    audio: { state: { recent: string[] } };
+  };
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=thunder');
+  await skipDrawing(page);
+  await advanceTime(page, 2000);
+  const read = () =>
+    page.evaluate(() => {
+      const { weather, audio, app } = (window as unknown as { simulator: Thundery }).simulator;
+      return {
+        kind: weather.kind,
+        thunder: weather.thunder,
+        rain: weather.rain,
+        strength: weather.lightning.strength,
+        flash: weather.lightning.flash,
+        heard: audio.state.recent.filter((s) => s.startsWith('thunder')).length,
+        snowing: app.root.findByName('Snowfall')!.enabled,
+        hailing: app.root.findByName('Hailfall')!.enabled,
+      };
+    });
+  let now = await read();
+  expect(now.kind).toBe('thunder');
+  expect(now.thunder).toBe(1);
+  expect(now.rain).toBeGreaterThan(0.9);
+  // Rolling in over a minute: a little way in after two seconds.
+  expect(now.strength).toBeGreaterThan(0);
+  expect(now.strength).toBeLessThan(0.2);
+  // Brought to its height, it flashes and the recorded thunder follows.
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Thundery }).simulator.weather.lightning.strength = 1;
+  });
+  let flashed = false;
+  for (let t = 0; t < 40_000 && !(flashed && now.heard > 0); t += 100) {
+    await advanceTime(page, 100);
+    now = await read();
+    flashed ||= now.flash > 0.5;
+  }
+  expect(flashed).toBe(true);
+  expect(now.heard).toBeGreaterThan(0);
+
+  // Winter's is thundersnow: snow and hail fall together, and the setting says so.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Season' }).getByText(/winter/i).click();
+  await expect(page.getByLabel('Weather').locator('option:checked')).toHaveText('Thundersnow');
+  await page.getByRole('button', { name: /Resume/ }).click();
+  await advanceTime(page, 400);
+  now = await read();
+  expect(now.kind).toBe('thunder');
+  expect(now.rain).toBe(0);
+  expect(now.snowing).toBe(true);
+  expect(now.hailing).toBe(true);
+});

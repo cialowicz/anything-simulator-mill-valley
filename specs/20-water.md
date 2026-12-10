@@ -6,14 +6,17 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 
 ## Weather
 
-- The weather moves through **clear**, **breezy**, **windy** and **stormy**. With the **Weather** [setting](09-settings.md) on **Changing**, it picks a new kind every 2–5 game hours (2–5 real minutes), from a seed, and blends into it over 20 game minutes. **Clear**, **Windy** and **Stormy** pin it.
+- The weather moves through **clear**, **breezy**, **windy**, **stormy** and, rarely, a **thunderstorm**. With the **Weather** [setting](09-settings.md) on **Changing**, it picks a new kind every 2–5 game hours (2–5 real minutes), from a seed, and blends into it over 20 game minutes. **Clear**, **Windy**, **Stormy** and **Thunderstorm** pin it.
 
-| Weather | Wind | Rain | Sky |
-| --- | --- | --- | --- |
-| Clear | 2 m/s | None | As the [time of day](12-day-and-night.md), a few clouds ([cloud cover](35-graphics.md#cloud-cover)) |
-| Breezy | 6 m/s | None | As the time of day |
-| Windy | 11 m/s | None | A little hazier, scattered clouds |
-| Stormy | 16 m/s | Heavy | Overcast, dark and gray, with closer fog on every graphics level |
+| Weather | Odds | Wind | Rain | Sky |
+| --- | --- | --- | --- | --- |
+| Clear | 0.35 | 2 m/s | None | As the [time of day](12-day-and-night.md), a few clouds ([cloud cover](35-graphics.md#cloud-cover)) |
+| Breezy | 0.30 | 6 m/s | None | As the time of day |
+| Windy | 0.20 | 11 m/s | None | A little hazier, scattered clouds |
+| Stormy | 0.10 | 16 m/s | Heavy | Overcast, dark and gray, with closer fog on every graphics level |
+| Thunderstorm | 0.05 | 16 m/s | Heavy | As Stormy, with lightning and thunder ([thunderstorms](#thunderstorms)) |
+
+- Summer never picks the same kind twice running, so its odds are each kind's chance at a change, not its share of the time: about 0.31 clear, 0.29 breezy, 0.22 windy, 0.12 stormy and 0.065 thunderstorm of the time. (Before thunderstorms, Stormy's odds were 0.15; the two together are as likely as Stormy alone was.)
 
 - The wind blows mostly from the west, swinging slowly through 60°.
 - Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).
@@ -21,6 +24,28 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 - **Not under a roof.** With a ceiling within 30 m over the camera (Vindicators Viewtower's lobby, garage and lounge), no rain, snow or hail falls round it, and the rain sounds as it does from inside a car, on the roof.
 - **Wind drives it.** In a wind the rain drifts with it and the streaks slant along their path: none in still air, a slight angle in a breeze (about 10° off vertical at 7 m/s), and well over sideways in a storm (about 30° in a lull at 21 m/s to about 55° in a gust).
 - **It comes in waves with the gusts.** Past a fresh breeze (8 m/s), the rain thickens as each gust comes and thins in the lull after it, by up to 45% at a storm's 21 m/s: fewer streaks, and softer on the roof and the water. The gusts come on the shared clock, so everyone sees and hears the same waves.
+
+### Thunderstorms
+
+A rare kind in every season: a **Thunderstorm** in summer and autumn, **Thundersnow** in winter ([winter weather](48-seasons.md#winter-weather), [autumn weather](52-autumn.md#autumn-weather)). It is a Stormy day with lightning and thunder that roll in, build to a height and roll away again.
+
+| Season | Stormy | Thunderstorm | What falls in the thunderstorm |
+| --- | --- | --- | --- |
+| Summer | 0.10 | 0.05 | Heavy rain (as Stormy) |
+| Autumn | 0.03 | 0.02 | Heavy rain (as Stormy) |
+| Winter | 0.17 | 0.03 | Thundersnow: heavy snow (0.8) with hail (0.5) |
+
+- **Its weather.** Wind 16 m/s and haze 1 in summer and autumn, rain 1, as Stormy. Winter's thundersnow: wind 16 m/s, snow 0.8, hail 0.5, haze 0.9; it falls as snow (the heavier). The town's snow grows 6.9 cm a game hour in it (8 × 0.8 + 1 × 0.5). Its snow and hail fall together: snow and hail are each their own layer of points, drawn while each falls (a draw each), so they show together here and while one kind blends into the other.
+- **How fierce, 0–1** (`weather.thunder`), worked out from the game hours and the schedule alone, so every device agrees:
+  - **Rolls in.** Over the game hour before it starts (a real minute), the weather before it holds but the sky darkens (haze 70% of the way to the storm's) and the wind picks up (halfway); the lightning starts far off and creeps nearer, rising smoothly from 0 to 0.45. Nothing falls until the storm starts; then its rain or snow blends in over 20 game minutes, like any kind's.
+  - **Ramps up.** Over the first 40% of its time it grows smoothly from 0.45 to 1.
+  - **Rolls away.** Over its last 25% it falls smoothly back to 0, as the weather after it comes.
+  - Two thunderstorms in a row (autumn and winter may repeat a kind) run on at full between them, with no roll-away and roll-in.
+  - Pinned (**Weather: Thunderstorm**), it is 1, and its lightning rolls in over a minute.
+- **Lightning and thunder** are the island story's storm's ([the storm](45-mesozoic-mountain.md#the-storm)): its tiers by how fierce, faint flashes 5–7 km off at first with the thunder a quarter of a minute later, then nearer, brighter and more often, until at its height strikes land 40–700 m away and the crack comes with the flash. Each flash lights the sky, the fog and the land (not under water). The thunder is the island's recordings ([thunder](45-mesozoic-mountain.md#thunder)), loaded the first time a thunderstorm comes (a synthesized rumble until they load); the island's plant eaters' grunts don't load with them.
+- **The same storm for everyone.** Its strikes come at moments of the shared clock, the same bearing and distance from each player (the storm is all around), with their own key so they never fall with the island storm's.
+- **The island story's storm comes first.** While it blows, the town's thunderstorm's lightning holds off (fading over 20 s), so only one storm's lightning flashes. A fair morning after the story and Hal's plow runs hold it off too.
+- **Unlike the island storm**, it doesn't ground aircraft: they fly in it as in any Stormy weather.
 
 ## Waves
 

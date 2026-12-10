@@ -50,9 +50,14 @@ const kinds = {
   hail: { fall: 13, sway: 0, size: 0.025, color: [0.88, 0.9, 0.94] },
 };
 
+type Kind = keyof typeof kinds;
+
+/**
+ * Snow and hail, each its own layer over the same points, so both show together in thundersnow
+ * (specs/20-water.md#thunderstorms) and while one blends into the other: a draw for each falling.
+ */
 export class Snowfall {
-  private entity: Entity;
-  private material: ShaderMaterial;
+  private layers: Record<Kind, { entity: Entity; material: ShaderMaterial }>;
 
   constructor(app: AppBase, count = 9000) {
     const positions: number[] = [];
@@ -62,16 +67,20 @@ export class Snowfall {
     const mesh = new Mesh(app.graphicsDevice);
     mesh.setPositions(positions);
     mesh.update(PRIMITIVE_POINTS);
-    this.material = new ShaderMaterial({ uniqueName: 'Snowfall', vertexGLSL: vertex, fragmentGLSL: fragment, attributes: { aPosition: SEMANTIC_POSITION } });
-    this.material.blendType = BLEND_NORMAL;
-    this.material.depthWrite = false;
-    this.material.update();
-    const instance = new MeshInstance(mesh, this.material);
-    instance.cull = false;
-    this.entity = new Entity('Snowfall');
-    this.entity.addComponent('render', { meshInstances: [instance], castShadows: false, receiveShadows: false });
-    this.entity.enabled = false;
-    app.root.addChild(this.entity);
+    const layer = (name: string) => {
+      const material = new ShaderMaterial({ uniqueName: 'Snowfall', vertexGLSL: vertex, fragmentGLSL: fragment, attributes: { aPosition: SEMANTIC_POSITION } });
+      material.blendType = BLEND_NORMAL;
+      material.depthWrite = false;
+      material.update();
+      const instance = new MeshInstance(mesh, material);
+      instance.cull = false;
+      const entity = new Entity(name);
+      entity.addComponent('render', { meshInstances: [instance], castShadows: false, receiveShadows: false });
+      entity.enabled = false;
+      app.root.addChild(entity);
+      return { entity, material };
+    };
+    this.layers = { snow: layer('Snowfall'), hail: layer('Hailfall') };
   }
 
   /**
@@ -79,22 +88,23 @@ export class Snowfall {
    * pixels per meter at 1 m (its height over twice the tangent of half the field of view).
    */
   update(s: { time: number; snow: number; hail: number; wind: { x: number; z: number }; pixels: number; light: number }) {
-    const hail = s.hail > s.snow;
-    const amount = Math.max(s.snow, s.hail);
-    this.entity.enabled = amount > 0.02;
-    if (!this.entity.enabled) return;
-    const k = hail ? kinds.hail : kinds.snow;
-    const m = this.material;
-    m.setParameter('uTime', s.time);
-    // Flakes drift with the full wind; hail is barely pushed.
-    m.setParameter('uWind', hail ? [s.wind.x * 0.15, s.wind.z * 0.15] : [s.wind.x * 0.8, s.wind.z * 0.8]);
-    m.setParameter('uFall', k.fall);
-    m.setParameter('uSway', k.sway);
-    m.setParameter('uSize', k.size);
-    m.setParameter('uPixels', s.pixels);
-    m.setParameter('uAmount', amount);
-    // Dimmer at night, lit a little by the town.
-    const l = 0.25 + 0.75 * s.light;
-    m.setParameter('uColor', k.color.map((v) => v * l));
+    for (const kind of ['snow', 'hail'] as Kind[]) {
+      const { entity, material: m } = this.layers[kind];
+      const amount = s[kind];
+      entity.enabled = amount > 0.02;
+      if (!entity.enabled) continue;
+      const k = kinds[kind];
+      m.setParameter('uTime', s.time);
+      // Flakes drift with the full wind; hail is barely pushed.
+      m.setParameter('uWind', kind === 'hail' ? [s.wind.x * 0.15, s.wind.z * 0.15] : [s.wind.x * 0.8, s.wind.z * 0.8]);
+      m.setParameter('uFall', k.fall);
+      m.setParameter('uSway', k.sway);
+      m.setParameter('uSize', k.size);
+      m.setParameter('uPixels', s.pixels);
+      m.setParameter('uAmount', amount);
+      // Dimmer at night, lit a little by the town.
+      const l = 0.25 + 0.75 * s.light;
+      m.setParameter('uColor', k.color.map((v) => v * l));
+    }
   }
 }

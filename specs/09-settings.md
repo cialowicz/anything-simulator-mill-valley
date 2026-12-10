@@ -15,7 +15,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Pull back to climb (yoke) | On, Off | On |
 | Volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
-| Weather | Changing, Clear, Windy, Stormy | Changing |
+| Weather | Changing, Clear, Windy, Stormy, Thunderstorm | Changing |
 | Season | Summer, Winter ([seasons](48-seasons.md)) | Summer |
 | Blood and gore | On, Off | On |
 
@@ -55,13 +55,13 @@ The graphics level is the one setting the game can't guess well: a fast computer
 - **Pull back to climb** is the yoke style from [flight](05-flight.md): moving the mouse down raises the nose. Turning it off makes moving the mouse up raise the nose. The ↑ and ↓ keys follow the same choice.
 - **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing.
 - **Time of day** either runs the [day and night](12-day-and-night.md) cycle or pins the clock to one time.
-- **Weather** lets the [weather](20-water.md) change on its own or pins it to clear, windy or stormy.
+- **Weather** lets the [weather](20-water.md) change on its own or pins it to clear, windy, stormy or a [thunderstorm](20-water.md#thunderstorms) (Thundersnow in winter).
 
 ## Saving
 
 - Settings are saved in the browser's local storage and loaded at startup. If storage is blocked or holds something unreadable, the defaults are used and the game still starts.
 - The URL options `?quality=low|medium|high|ultra` and `?traffic=off` override the saved settings for that visit only and aren't saved. Tests use them.
-- So do `?time=cycle|morning|noon|sunset|night`, `?weather=changing|clear|windy|stormy` and `?season=summer|autumn|winter`, the Time of day, Weather and Season choices by their values (`windy` is winter's Snowy and autumn's Showers). An unknown value is ignored.
+- So do `?time=cycle|morning|noon|sunset|night`, `?weather=changing|clear|windy|stormy|thunder` and `?season=summer|autumn|winter`, the Time of day, Weather and Season choices by their values (`windy` is winter's Snowy and autumn's Showers; `thunder` is winter's Thundersnow). An unknown value is ignored.
 - `?hour=` followed by an hour from 0 to 24 (decimals allowed, `?hour=19.5`) starts a running clock at that hour rather than 2 pm. It only sets where the clock starts: a pinned Time of day keeps its own hour, and a shared town's clock is the server's. Anything else is ignored.
 
 ## Acceptance checks

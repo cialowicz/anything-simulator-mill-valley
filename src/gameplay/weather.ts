@@ -2,15 +2,16 @@
 // schedule (or pinned by a setting), blending over 20 game minutes. It sets the wind that
 // raises the waves, the rain, and how hazy the sky is. Winter (specs/48-seasons.md#winter-weather)
 // has its own kinds, sunny, snowy and stormy (hail), on a schedule of its own, and the town's snow
-// depth worked out from that schedule alone.
+// depth worked out from that schedule alone. Every season has a rare thunderstorm, rolling in,
+// building and rolling away (specs/20-water.md#thunderstorms).
 import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
-import { stormRules } from './storm';
+import { Storm, stormRules } from './storm';
 import { plowStormRules } from './plow-runs';
 import { gustAt, sailingWind, squallAt } from './sailing-wind';
 
-export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy';
-export type AutumnKind = 'clear' | 'breezy' | 'windy' | 'showers' | 'stormy';
-export type WinterKind = 'sunny' | 'snowy' | 'stormy';
+export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy' | 'thunder';
+export type AutumnKind = 'clear' | 'breezy' | 'windy' | 'showers' | 'stormy' | 'thunder';
+export type WinterKind = 'sunny' | 'snowy' | 'stormy' | 'thunder';
 export type WeatherKind = SummerKind | AutumnKind | WinterKind;
 export type { WeatherSetting };
 /** What falls from the sky. */
@@ -22,6 +23,7 @@ export const weatherKinds: Record<SummerKind, { wind: number; rain: number; haze
   breezy: { wind: 6, rain: 0, haze: 0 },
   windy: { wind: 11, rain: 0, haze: 0.25 },
   stormy: { wind: 16, rain: 1, haze: 1 },
+  thunder: { wind: 16, rain: 1, haze: 1 },
 };
 
 interface KindRules {
@@ -33,11 +35,12 @@ interface KindRules {
   falls: Falls;
 }
 
-/** Winter's kinds: it snows or hails, and never rains. */
+/** Winter's kinds: it snows or hails, and never rains. Its thunderstorm is thundersnow, with hail. */
 export const winterKinds: Record<WinterKind, KindRules> = {
   sunny: { wind: 2, rain: 0, snow: 0, hail: 0, haze: 0, falls: 'none' },
   snowy: { wind: 4, rain: 0, snow: 1, hail: 0, haze: 0.6, falls: 'snow' },
   stormy: { wind: 16, rain: 0, snow: 0, hail: 1, haze: 0.8, falls: 'hail' },
+  thunder: { wind: 16, rain: 0, snow: 0.8, hail: 0.5, haze: 0.9, falls: 'snow' },
 };
 
 /** Autumn's kinds: summer's four plus showers (specs/52-autumn.md#autumn-weather). */
@@ -47,33 +50,47 @@ export const autumnKinds: Record<AutumnKind, KindRules> = {
   windy: { wind: 11, rain: 0, snow: 0, hail: 0, haze: 0.25, falls: 'none' },
   showers: { wind: 5, rain: 0.35, snow: 0, hail: 0, haze: 0.4, falls: 'rain' },
   stormy: { wind: 16, rain: 1, snow: 0, hail: 0, haze: 1, falls: 'rain' },
+  thunder: { wind: 16, rain: 1, snow: 0, hail: 0, haze: 1, falls: 'rain' },
 };
 
 const summerRules = (k: SummerKind): KindRules => ({ ...weatherKinds[k], snow: 0, hail: 0, falls: weatherKinds[k].rain > 0 ? 'rain' : 'none' });
 const kindRules = (k: WeatherKind, season: Season): KindRules =>
   season === 'winter' ? winterKinds[k as WinterKind] : season === 'autumn' ? autumnKinds[k as AutumnKind] : summerRules(k as SummerKind);
 
+// Thunderstorms last in each list, taking a share of Stormy's odds: every other draw lands as it did.
 const summerOdds: [SummerKind, number][] = [
   ['clear', 0.35],
   ['breezy', 0.3],
   ['windy', 0.2],
-  ['stormy', 0.15],
+  ['stormy', 0.1],
+  ['thunder', 0.05],
 ];
 const autumnOdds: [AutumnKind, number][] = [
   ['clear', 0.3],
   ['breezy', 0.25],
   ['windy', 0.2],
   ['showers', 0.2],
-  ['stormy', 0.05],
+  ['stormy', 0.03],
+  ['thunder', 0.02],
 ];
 const winterOdds: [WinterKind, number][] = [
   ['sunny', 0.45],
   ['snowy', 0.35],
-  ['stormy', 0.2],
+  ['stormy', 0.17],
+  ['thunder', 0.03],
 ];
 /** The Weather setting's pinned choices as winter's and autumn's kinds. */
-const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', windy: 'snowy', stormy: 'stormy' };
-const autumnPinned: Record<Exclude<WeatherSetting, 'changing'>, AutumnKind> = { clear: 'clear', windy: 'showers', stormy: 'stormy' };
+const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', windy: 'snowy', stormy: 'stormy', thunder: 'thunder' };
+const autumnPinned: Record<Exclude<WeatherSetting, 'changing'>, AutumnKind> = { clear: 'clear', windy: 'showers', stormy: 'stormy', thunder: 'thunder' };
+
+/**
+ * How a thunderstorm comes and goes (specs/20-water.md#thunderstorms), in game hours and shares of
+ * its time: over the `lead` hour before it the lightning grows from nothing to `before` (far off),
+ * the sky darkening `haze` of the way to the storm's and the wind `wind` of the way, though nothing
+ * falls yet; over the first `build` of its time it grows to full; over the last `fade`, it rolls
+ * away. Pinned, its lightning rolls in over `rollIn` real seconds.
+ */
+export const thunderRules = { lead: 1, before: 0.45, build: 0.4, fade: 0.25, haze: 0.7, wind: 0.5, rollIn: 60 };
 
 export { weatherLabels };
 
@@ -134,14 +151,18 @@ class Schedule {
     return options[options.length - 1][0];
   }
 
-  /** The slot at `hours` and the one before it. Extends the schedule as far as needed: each kind lasts 2–5 hours. */
+  /**
+   * The slot at `hours`, the one before it and the one after. Extends the schedule as far as needed
+   * (each kind lasts 2–5 hours), always one slot past `hours`: drawn in the same order, so it's the
+   * same schedule however far ahead it has looked.
+   */
   at(hours: number) {
-    for (let last = this.plan[this.plan.length - 1]; hours >= last.end; last = this.plan[this.plan.length - 1])
+    for (let last = this.plan[this.plan.length - 1]; hours >= last.start; last = this.plan[this.plan.length - 1])
       this.plan.push({ kind: this.pick(last.kind), start: last.end, end: last.end + 2 + this.random() * 3 });
-    // Mostly asked about now, at the end.
+    // Mostly asked about now, near the end.
     let i = this.plan.length - 1;
     while (i > 0 && this.plan[i].start > hours) i--;
-    return { i, now: this.plan[i], before: this.plan[Math.max(0, i - 1)] };
+    return { i, now: this.plan[i], before: this.plan[Math.max(0, i - 1)], after: this.plan[i + 1] };
   }
 }
 
@@ -153,6 +174,8 @@ interface Blend {
   snow: number;
   hail: number;
   haze: number;
+  /** How fierce a thunderstorm's lightning, 0–1. */
+  thunder: number;
 }
 
 /** How near overhead (m) a roof keeps the rain, snow and hail off round the camera (specs/20-water.md#weather). */
@@ -176,6 +199,17 @@ export class Weather {
   direction = 0;
   /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
   storm = 0;
+  /**
+   * How fierce a thunderstorm's lightning is now, 0–1 (specs/20-water.md#thunderstorms): from the
+   * game hours and the schedule alone, so every device agrees. None while the island story's storm,
+   * the fair morning after it or a plow run's snowstorm holds it off.
+   */
+  thunder = 0;
+  /**
+   * The thunderstorm's lightning and thunder (the island storm's, with strikes of its own), stepped by
+   * the game toward `thunder` on the shared clock.
+   */
+  readonly lightning = new Storm({ key: 'weather', rollIn: thunderRules.rollIn });
   /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
   fair = 0;
   /** The snowstorm Hal's plow runs are in, 0–1 (specs/48-seasons.md#the-snowplow): winter only, this player's own. */
@@ -230,6 +264,7 @@ export class Weather {
     this.snow = b.snow;
     this.hail = b.hail;
     this.haze = b.haze;
+    this.thunder = b.thunder;
     const winter = this.season === 'winter';
     const f = this.fair;
     if (f > 0) {
@@ -241,6 +276,8 @@ export class Weather {
       this.haze += (clear.haze - this.haze) * f;
       if (f > 0.5) this.kind = winter ? 'sunny' : 'clear';
     }
+    // Only one storm's lightning at a time: the island story's, a plow run's snow and the fair morning come first.
+    this.thunder *= Math.max(0, 1 - f) * Math.max(0, 1 - 4 * this.storm) * (winter ? Math.max(0, 1 - this.plowStorm) : 1);
     const p = winter ? this.plowStorm : 0;
     if (p > 0) {
       const r = plowStormRules;
@@ -290,14 +327,30 @@ export class Weather {
     const season = this.season;
     if (this.setting !== 'changing') {
       const kind = season === 'winter' ? winterPinned[this.setting] : season === 'autumn' ? autumnPinned[this.setting] : this.setting;
-      return { kind, ...kindRules(kind, season) };
+      return { kind, ...kindRules(kind, season), thunder: kind === 'thunder' ? 1 : 0 };
     }
-    const { i, now, before } = this.schedules[season].at(hours);
+    const { i, now, before, after } = this.schedules[season].at(hours);
+    const r = thunderRules;
     const t = i === 0 ? 1 : smooth((hours - now.start) / blend);
-    const a = kindRules(before.kind, season),
-      b = kindRules(now.kind, season);
+    // Before a thunderstorm the sky darkens and the wind rises over its lead hour; it starts from there.
+    const darkened = (k: KindRules, by: number): KindRules => {
+      const storm = kindRules('thunder', season);
+      return { ...k, haze: k.haze + (storm.haze - k.haze) * r.haze * by, wind: k.wind + (storm.wind - k.wind) * r.wind * by };
+    };
+    const leadIn = now.kind !== 'thunder' && after.kind === 'thunder' ? smooth(1 - (after.start - hours) / r.lead) : 0;
+    const startsStorm = now.kind === 'thunder' && before.kind !== 'thunder' && i > 0;
+    const a = startsStorm ? darkened(kindRules(before.kind, season), 1) : kindRules(before.kind, season),
+      b = leadIn > 0 ? darkened(kindRules(now.kind, season), leadIn) : kindRules(now.kind, season);
     const mix = (x: number, y: number) => x + (y - x) * t;
-    return { kind: now.kind, wind: mix(a.wind, b.wind), rain: mix(a.rain, b.rain), snow: mix(a.snow, b.snow), hail: mix(a.hail, b.hail), haze: mix(a.haze, b.haze) };
+    // How fierce its lightning: rolling in, building, at its height, rolling away.
+    let thunder = r.before * leadIn;
+    if (now.kind === 'thunder') {
+      const length = now.end - now.start;
+      const up = before.kind === 'thunder' && i > 0 ? 1 : r.before + (1 - r.before) * smooth((hours - now.start) / (r.build * length));
+      const down = after.kind === 'thunder' ? 1 : smooth((now.end - hours) / (r.fade * length));
+      thunder = Math.min(up, down);
+    }
+    return { kind: now.kind, wind: mix(a.wind, b.wind), rain: mix(a.rain, b.rain), snow: mix(a.snow, b.snow), hail: mix(a.hail, b.hail), haze: mix(a.haze, b.haze), thunder };
   }
 
   /** Game hours since snow or hail last fell harder than 0.1 at `hours`, up to `limit` (cached to a hundredth of an hour). */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Weather, autumnKinds, snowRules, weatherKinds, weatherLabels, winterKinds, type WeatherSetting } from '../../src/gameplay/weather';
+import { Weather, autumnKinds, snowRules, thunderRules, weatherKinds, weatherLabels, winterKinds, type WeatherSetting } from '../../src/gameplay/weather';
+import type { Season } from '../../src/net/town-clock';
 
 describe('weather', () => {
   it('follows the same schedule for the same seed, changing every 2–5 hours', () => {
@@ -43,6 +44,7 @@ describe('weather', () => {
       breezy: { wind: 6, rain: 0, haze: 0 },
       windy: { wind: 11, rain: 0, haze: 0.25 },
       stormy: { wind: 16, rain: 1, haze: 1 },
+      thunder: { wind: 16, rain: 1, haze: 1 },
     });
     const w = new Weather(3);
     let prev: number | null = null;
@@ -59,8 +61,9 @@ describe('weather', () => {
 // Winter weather (specs/48-seasons.md#winter-weather): its own kinds and odds, snow and hail,
 // and the town's snow worked out from the schedule alone.
 describe('winter weather', () => {
-  it('has Sunny, Snowy and Stormy, with snow from Snowy and hail from Stormy', () => {
-    expect(Object.keys(winterKinds)).toEqual(['sunny', 'snowy', 'stormy']);
+  it('has Sunny, Snowy, Stormy and Thundersnow, with snow from Snowy and hail from Stormy', () => {
+    expect(Object.keys(winterKinds)).toEqual(['sunny', 'snowy', 'stormy', 'thunder']);
+    expect(winterKinds.thunder).toMatchObject({ wind: 16, falls: 'snow', snow: 0.8, hail: 0.5, haze: 0.9 });
     expect(winterKinds.sunny).toMatchObject({ wind: 2, falls: 'none', haze: 0 });
     expect(winterKinds.snowy).toMatchObject({ wind: 4, falls: 'snow', snow: 1, haze: 0.6 });
     expect(winterKinds.stormy).toMatchObject({ wind: 16, falls: 'hail', hail: 1, haze: 0.8 });
@@ -84,10 +87,10 @@ describe('winter weather', () => {
     }
   });
 
-  it('spends 0.45 of the time sunny, 0.35 snowy and 0.20 stormy over 1,000 days', () => {
+  it('spends 0.45 of the time sunny, 0.35 snowy, 0.17 stormy and 0.03 in thundersnow over 1,000 days', () => {
     const w = new Weather(31);
     w.season = 'winter';
-    const time: Record<string, number> = { sunny: 0, snowy: 0, stormy: 0 };
+    const time: Record<string, number> = { sunny: 0, snowy: 0, stormy: 0, thunder: 0 };
     const step = 0.25;
     for (let hour = 0; hour < 24_000; hour += step) {
       w.update(hour);
@@ -95,21 +98,22 @@ describe('winter weather', () => {
     }
     expect(Math.abs(time.sunny / 24_000 - 0.45)).toBeLessThan(0.03);
     expect(Math.abs(time.snowy / 24_000 - 0.35)).toBeLessThan(0.03);
-    expect(Math.abs(time.stormy / 24_000 - 0.2)).toBeLessThan(0.03);
+    expect(Math.abs(time.stormy / 24_000 - 0.17)).toBeLessThan(0.03);
+    expect(Math.abs(time.thunder / 24_000 - 0.03)).toBeLessThan(0.01);
   });
 
   it('reads the Weather setting as Sunny, Snowy or Stormy in winter', () => {
     const w = new Weather(5);
     w.season = 'winter';
-    const seen: Record<string, [string, string]> = { clear: ['sunny', 'none'], windy: ['snowy', 'snow'], stormy: ['stormy', 'hail'] };
+    const seen: Record<string, [string, string]> = { clear: ['sunny', 'none'], windy: ['snowy', 'snow'], stormy: ['stormy', 'hail'], thunder: ['thunder', 'snow'] };
     for (const [setting, [kind, falls]] of Object.entries(seen)) {
       w.setting = setting as WeatherSetting;
       w.update(3);
       expect(w.kind).toBe(kind);
       expect(w.falls).toBe(falls);
     }
-    expect(weatherLabels('winter')).toEqual({ changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy' });
-    expect(weatherLabels('summer')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy' });
+    expect(weatherLabels('winter')).toEqual({ changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy', thunder: 'Thundersnow' });
+    expect(weatherLabels('summer')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy', thunder: 'Thunderstorm' });
   });
 
   it('turns the island story’s storm to hail in winter', () => {
@@ -180,11 +184,13 @@ describe("the town's snow", () => {
     expect(snowRules.start).toBe(45);
   });
 
-  it('grows 8 cm an hour while it snows, and 1 cm an hour in a hailstorm', () => {
+  it('grows 8 cm an hour while it snows, 1 cm an hour in a hailstorm and 6.9 in thundersnow', () => {
     const [a, b] = depths('windy', [2, 4]);
     expect(b - a).toBeCloseTo(16, 0);
     const [c, d] = depths('stormy', [2, 4]);
     expect(d - c).toBeCloseTo(2, 0);
+    const [e, f] = depths('thunder', [2, 4]);
+    expect(f - e).toBeCloseTo(13.8, 0);
   });
 
   it('melts only in sunny daylight, 1.5 cm an hour', () => {
@@ -233,19 +239,20 @@ describe("the town's snow", () => {
 
 describe('autumn weather (specs/52-autumn.md)', () => {
   it('adds showers with rain 0.35 and keeps summer and winter unchanged', () => {
-    expect(Object.keys(autumnKinds)).toEqual(['clear', 'breezy', 'windy', 'showers', 'stormy']);
+    expect(Object.keys(autumnKinds)).toEqual(['clear', 'breezy', 'windy', 'showers', 'stormy', 'thunder']);
+    expect(autumnKinds.thunder).toMatchObject({ wind: 16, rain: 1, haze: 1, falls: 'rain' });
     expect(autumnKinds.showers).toMatchObject({ wind: 5, rain: 0.35, haze: 0.4, falls: 'rain' });
     for (const k of Object.values(autumnKinds)) {
       expect(k.snow).toBe(0);
       expect(k.hail).toBe(0);
     }
-    expect(weatherLabels('autumn')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy' });
+    expect(weatherLabels('autumn')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy', thunder: 'Thunderstorm' });
   });
 
   it('matches its listed odds within 0.02 over many seeded days (repeats = true)', () => {
     const w = new Weather(31);
     w.season = 'autumn';
-    const time: Record<string, number> = { clear: 0, breezy: 0, windy: 0, showers: 0, stormy: 0 };
+    const time: Record<string, number> = { clear: 0, breezy: 0, windy: 0, showers: 0, stormy: 0, thunder: 0 };
     const step = 0.25;
     const total = 48_000;
     for (let hour = 0; hour < total; hour += step) {
@@ -256,7 +263,8 @@ describe('autumn weather (specs/52-autumn.md)', () => {
     expect(Math.abs(time.breezy / total - 0.25)).toBeLessThan(0.02);
     expect(Math.abs(time.windy / total - 0.2)).toBeLessThan(0.02);
     expect(Math.abs(time.showers / total - 0.2)).toBeLessThan(0.02);
-    expect(Math.abs(time.stormy / total - 0.05)).toBeLessThan(0.02);
+    expect(Math.abs(time.stormy / total - 0.03)).toBeLessThan(0.01);
+    expect(Math.abs(time.thunder / total - 0.02)).toBeLessThan(0.01);
   });
 
   it('pins Showers when Weather is set to windy in autumn, and fires Diablo gusts on Windy and Stormy days', () => {
@@ -285,5 +293,186 @@ describe('autumn weather (specs/52-autumn.md)', () => {
       peakSummer = Math.max(peakSummer, w.diabloGust);
     }
     expect(peakSummer).toBe(0);
+  });
+});
+
+// Thunderstorms (specs/20-water.md#thunderstorms): rare in every season, rolling in over the
+// hour before, building to a height, and rolling away at the end.
+describe('thunderstorms', () => {
+  /** The hours of each thunderstorm in a season's schedule, and the kinds either side. */
+  const storms = (season: Season, seed = 31, until = 6000) => {
+    const w = new Weather(seed);
+    w.season = season;
+    const out: { start: number; end: number; before: string; after: string }[] = [];
+    let last = '',
+      startedAt = -1,
+      before = '';
+    for (let h = 0; h < until; h += 0.01) {
+      w.update(h);
+      if (w.kind !== last) {
+        if (last === 'thunder' && startedAt > 0) out.push({ start: startedAt, end: h, before, after: w.kind });
+        if (w.kind === 'thunder') {
+          startedAt = h;
+          before = last;
+        }
+        last = w.kind;
+      }
+    }
+    return out;
+  };
+
+  it('spends about 0.31 clear, 0.29 breezy, 0.22 windy, 0.12 stormy and 0.065 in thunderstorms in summer (no repeats)', () => {
+    const w = new Weather(31);
+    const time: Record<string, number> = { clear: 0, breezy: 0, windy: 0, stormy: 0, thunder: 0 };
+    const step = 0.25,
+      total = 48_000;
+    for (let hour = 0; hour < total; hour += step) {
+      w.update(hour);
+      time[w.kind] += step;
+    }
+    // A chain that never repeats spends w(1 − w) of its time, normalized, in a kind of odds w.
+    const odds = { clear: 0.35, breezy: 0.3, windy: 0.2, stormy: 0.1, thunder: 0.05 };
+    const sum = Object.values(odds).reduce((s, o) => s + o * (1 - o), 0);
+    for (const [k, o] of Object.entries(odds)) expect(Math.abs(time[k] / total - (o * (1 - o)) / sum)).toBeLessThan(0.015);
+  });
+
+  it('pins a thunderstorm at full in every season, as heavy as Stormy', () => {
+    const w = new Weather(4);
+    w.setting = 'thunder';
+    w.update(3);
+    expect(w.kind).toBe('thunder');
+    expect(w.thunder).toBe(1);
+    expect(w.rain).toBeCloseTo(1, 6);
+    expect(w.wind).toBeCloseTo(16, 0);
+    expect(w.falls).toBe('rain');
+    w.season = 'autumn';
+    w.update(3);
+    expect(w.kind).toBe('thunder');
+    expect(w.rain).toBeCloseTo(1, 6);
+    w.season = 'winter';
+    w.update(3);
+    expect(w.kind).toBe('thunder');
+    expect(w.thunder).toBe(1);
+    expect(w.rain).toBe(0);
+    expect(w.snow).toBeCloseTo(0.8, 6);
+    expect(w.hail).toBeCloseTo(0.5, 6);
+    expect(w.falls).toBe('snow');
+    // Any other setting has none.
+    for (const setting of ['clear', 'windy', 'stormy'] as WeatherSetting[]) {
+      w.setting = setting;
+      w.update(3);
+      expect(w.thunder).toBe(0);
+    }
+  });
+
+  it('rolls in over the hour before: the sky darkens and the lightning starts far off, but nothing falls yet', () => {
+    const s = storms('summer').find((x) => x.before === 'clear' || x.before === 'breezy')!;
+    expect(s).toBeTruthy();
+    const w = new Weather(31);
+    w.update(s.start - thunderRules.lead - 0.3);
+    expect(w.thunder).toBe(0);
+    const hazeBefore = w.haze;
+    let prev = 0;
+    for (let h = s.start - thunderRules.lead; h < s.start - 0.02; h += 0.01) {
+      w.update(h);
+      expect(w.thunder).toBeGreaterThanOrEqual(prev - 1e-9);
+      expect(w.rain).toBe(0);
+      prev = w.thunder;
+    }
+    expect(w.thunder).toBeGreaterThan(thunderRules.before - 0.02);
+    expect(w.thunder).toBeLessThanOrEqual(thunderRules.before);
+    expect(w.haze).toBeGreaterThan(hazeBefore + 0.6);
+    expect(w.wind).toBeGreaterThan(8);
+  });
+
+  it('builds to its height over its first 40%, holds, and rolls away over its last 25%', () => {
+    for (const season of ['summer', 'autumn', 'winter'] as Season[]) {
+      const list = storms(season).filter((x) => x.before !== 'thunder' && x.after !== 'thunder');
+      expect(list.length).toBeGreaterThan(0);
+      const s = list[0];
+      const w = new Weather(31);
+      w.season = season;
+      const at = (f: number) => {
+        w.update(s.start + (s.end - s.start) * f);
+        return w.thunder;
+      };
+      expect(at(0.001)).toBeCloseTo(thunderRules.before, 1);
+      expect(at(0.2)).toBeGreaterThan(thunderRules.before);
+      expect(at(0.2)).toBeLessThan(1);
+      expect(at(0.41)).toBeCloseTo(1, 6);
+      expect(at(0.6)).toBeCloseTo(1, 6);
+      expect(at(0.85)).toBeLessThan(1);
+      expect(at(0.85)).toBeGreaterThan(0);
+      expect(at(0.999)).toBeLessThan(0.02);
+      // After it, none.
+      w.update(s.end + 0.05);
+      expect(w.thunder).toBe(0);
+    }
+  });
+
+  it('changes smoothly, with no jumps in the lightning, the wind or the haze', () => {
+    const w = new Weather(31);
+    let prev: { thunder: number; wind: number; haze: number } | null = null;
+    for (let h = 0; h < 3000; h += 0.002) {
+      w.update(h);
+      if (prev) {
+        expect(Math.abs(w.thunder - prev.thunder)).toBeLessThan(0.01);
+        expect(Math.abs(w.haze - prev.haze)).toBeLessThan(0.02);
+      }
+      prev = { thunder: w.thunder, wind: w.wind, haze: w.haze };
+    }
+  });
+
+  it('runs on at full between two in a row', () => {
+    // A repeat shows as one long thunderstorm (the kind never changes between them), longer than one slot's 5 hours.
+    const w = new Weather(31);
+    w.season = 'winter';
+    let longest = 0;
+    for (const s of storms('winter', 31, 24_000)) longest = Math.max(longest, s.end - s.start);
+    expect(longest).toBeGreaterThan(5);
+    // Through the longest, no dip in the middle.
+    const s = storms('winter', 31, 24_000).find((x) => x.end - x.start === longest)!;
+    for (let f = 0.4 * Math.min(5, longest) / longest; f < 1 - 0.25 * Math.min(5, longest) / longest; f += 0.01) {
+      w.update(s.start + longest * f);
+      expect(w.thunder).toBeCloseTo(1, 6);
+    }
+  });
+
+  it('agrees on two devices with the same game hours, whatever each saw before', () => {
+    const s = storms('summer')[0];
+    const a = new Weather(31),
+      b = new Weather(31);
+    for (let h = 0; h < s.start + 0.5; h += 0.05) a.update(h);
+    b.update(s.start + 0.5);
+    a.update(s.start + 0.5);
+    expect(b.thunder).toBe(a.thunder);
+    expect(b.haze).toBe(a.haze);
+  });
+
+  it('holds off while the island story’s storm blows, the morning after, and on a plow run', () => {
+    const w = new Weather(2);
+    w.setting = 'thunder';
+    w.storm = 1;
+    w.update(3);
+    expect(w.thunder).toBe(0);
+    w.storm = 0;
+    w.fair = 1;
+    w.update(3);
+    expect(w.thunder).toBe(0);
+    w.fair = 0;
+    w.season = 'winter';
+    w.plowStorm = 1;
+    w.update(3);
+    expect(w.thunder).toBe(0);
+  });
+
+  it('brings no Diablo gusts in autumn', () => {
+    const w = new Weather(11);
+    w.season = 'autumn';
+    w.setting = 'thunder';
+    for (let h = 0; h < 2; h += 0.005) {
+      w.update(h);
+      expect(w.diabloGust).toBe(0);
+    }
   });
 });

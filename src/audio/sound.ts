@@ -294,6 +294,9 @@ export class SoundSystem {
    */
   private parkLoading: Promise<void> | null = null;
   private parkFailed = 0;
+  /** The thunder alone, for a thunderstorm in town (specs/20-water.md#thunderstorms): loading now, and loads come back short. */
+  private thunderLoading: Promise<void> | null = null;
+  private thunderFailed = 0;
   private autumnLoading: Promise<void> | null = null;
   private halloweenLoading: Promise<void> | null = null;
   private autumnRound = 0;
@@ -750,6 +753,21 @@ export class SoundSystem {
     ]).then(() => {
       if (!has()) this.parkFailed++;
       this.parkLoading = null;
+    });
+  }
+
+  /**
+   * Loads the thunder alone, the first time a thunderstorm comes to town (specs/20-water.md#thunderstorms),
+   * without the island's grunts. Cheap to call every frame.
+   */
+  loadThunder() {
+    const ctx = this.ctx;
+    if (!ctx || this.thunderLoading || this.parkLoading || this.thunderFailed >= 3) return;
+    const has = () => (Object.keys(stormSamples) as (keyof typeof stormSamples)[]).every((n) => this.recordings.has(n));
+    if (has()) return;
+    this.thunderLoading = this.loadSets(ctx, stormSamples, () => true).then(() => {
+      if (!has()) this.thunderFailed++;
+      this.thunderLoading = null;
     });
   }
 
@@ -2046,7 +2064,7 @@ export class SoundSystem {
   thunder(distance: number, bearing = 0) {
     const ctx = this.ctx;
     if (!ctx) return;
-    this.loadPark();
+    this.loadThunder();
     const mix = thunderMix(distance);
     const buffers = this.recordings.get(mix.sample);
     if (buffers) {
