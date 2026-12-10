@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Car } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
 import { flatWorld } from '../../src/physics/world';
-import { bikeStyles, leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
+import { bikeStyles, boardVerbs, leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { Animator, type Motion } from '../../src/gameplay/animation';
 import { bikeModel } from '../../src/world/models';
 
@@ -152,5 +152,18 @@ describe('riding pose', () => {
     expect(cruiser.joints.leftThigh[0]).toBeGreaterThan(sport.joints.leftThigh[0] - 5);
     expect(cruiser.joints.leftShin[0]).toBeGreaterThan(sport.joints.leftShin[0]);
     expect(sport.joints.torso[0]).toBeLessThan(cruiser.joints.torso[0] - 20);
+  });
+});
+
+describe('the prompt to get on', () => {
+  it('rides and gets off every two-wheeler, and enters and exits anything else', () => {
+    const all = Object.values(specs);
+    const twoWheelers = all.filter((s) => s.kind === 'car' && s.bike);
+    expect(twoWheelers.length).toBeGreaterThanOrEqual(7);
+    for (const s of twoWheelers) expect(boardVerbs(s), s.name).toEqual({ on: 'Ride', off: 'Get off' });
+    for (const s of all.filter((s) => !(s.kind === 'car' && s.bike))) expect(boardVerbs(s), s.name).toEqual({ on: 'Enter', off: 'Exit' });
+    expect(boardVerbs(specs.mountainBike).on).toBe('Ride');
+    expect(boardVerbs(specs.cruiser).on).toBe('Ride');
+    expect(boardVerbs(specs.sedan).on).toBe('Enter');
   });
 });

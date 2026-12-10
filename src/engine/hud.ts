@@ -33,7 +33,7 @@ import { waterName } from '../gameplay/water';
 import { labelsThatFit } from '../gameplay/travel';
 import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
 import { quietFocus } from './quiet-focus';
-import { gunOf } from '../gameplay/vehicles';
+import { boardVerbs, gunOf } from '../gameplay/vehicles';
 import { monstersNearby } from '../gameplay/monsters';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
@@ -402,10 +402,14 @@ export function createHud(
         return game.horses!.wild(a.horse) ? `E · Swing up onto ${a.horse.name}` : `E · Ride ${a.horse.name}`;
       case 'feed':
         return 'E · Feed the brachiosaurus';
-      case 'target':
+      case 'target': {
         if (a.id.startsWith('officer:'))
           return game.police?.officers.find((o) => 'officer:' + o.id === a.id)?.recruit != null ? `E · Send ${game.targetName(a.id)} back to the station` : `E · Ask ${game.targetName(a.id)} to come along`;
-        return (a.id.startsWith('npc:') ? 'E · Take the ' : 'E · Enter ') + game.targetName(a.id);
+        if (a.id.startsWith('npc:')) return 'E · Take the ' + game.targetName(a.id);
+        // You ride a bike rather than enter it (specs/17-bikes.md#riding).
+        const spec = game.targetSpec(a.id);
+        return `E · ${spec ? boardVerbs(spec).on : 'Enter'} ${game.targetName(a.id)}`;
+      }
     }
     return '';
   }
@@ -663,7 +667,7 @@ export function createHud(
       else if (plane && c.ramp !== undefined && c.ramp > 0) prompt = c.ramp >= 1 ? 'Ramp open · B raises it' : c.rampDown ? 'Lowering the ramp…' : 'Raising the ramp…';
       else if (game.car?.flooded) prompt = 'Delete · Tow the car back';
       else if (game.car && c.condition <= 0) prompt = c.spec.kind === 'car' && c.spec.bike === 'bicycle' ? 'Bike wrecked · Delete to reset' : 'Engine wrecked · Delete to tow';
-      else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = 'E · Exit ' + name;
+      else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = `E · ${boardVerbs(c.spec).off} ${name}`;
     }
     if (self.dropReady()) prompt = 'F · Drop the crate';
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);

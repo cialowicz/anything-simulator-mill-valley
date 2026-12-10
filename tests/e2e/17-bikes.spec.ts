@@ -19,7 +19,7 @@ test('hop on the BMX beside the start and ride it, drawn in the saddle', async (
     Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
   });
   await advanceTime(page, 160);
-  await expect(page.locator('#prompt')).toContainText('E · Enter BMX');
+  await expect(page.locator('#prompt')).toContainText('E · Ride BMX');
   await page.keyboard.press('e');
   await advanceTime(page, 160);
   await expect(page.locator('#mode')).toHaveText('BMX');
@@ -54,10 +54,12 @@ test('get off a dirt bike lying upside down, and R sets it back up beside a car 
     Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
   });
   await advanceTime(page, 300);
-  await expect(page.locator('#prompt')).toContainText('E · Enter Dirt bike');
+  await expect(page.locator('#prompt')).toContainText('E · Ride Dirt bike');
   await page.keyboard.press('e');
   await advanceTime(page, 200);
   await expect(page.locator('#mode')).toHaveText('Dirt bike');
+  // You get off a bike, rather than exit it.
+  await expect(page.locator('#prompt')).toContainText('E · Get off Dirt bike');
 
   const flip = () =>
     page.evaluate(() => {

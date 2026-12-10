@@ -438,6 +438,7 @@
 - [The steerable canopy](specs/54-steerable-canopy.md): the parachute is a ram-air wing with a flight model of its own: A/D bank and turn (steeper, faster turns sink harder), W pulls the front risers to dive and speed up, S brakes to a slow glide and, pulled quickly at speed, flares to a soft landing (**Nice flare!**); it drifts with the weather's wind, lands gently hands up but hurts out of a dive or downwind in a gale, shows height over the ground and sink on the HUD, and is drawn as a striped nine-cell wing whose trailing edges dip with the toggles, banking and swinging with you (seen the same way by other players).
 - [The start menu on a phone held upright](specs/41-menus.md#next-to-play): the menu takes the screen's width over a darker backdrop, with each choice's name above it, so Season, Graphics and the lists are no longer cut off at the right on an iPhone.
 - [Monsters nearby! counts height](specs/19-monsters.md#looks-and-sounds): the warning measures the 60 m in a straight line, so flying high over monsters, or standing up a tower above them, no longer sets it off.
+- [Ride a bike, get off a bike](specs/17-bikes.md#riding): every two-wheeler's prompt reads **E · Ride Mountain bike** and **E · Get off Mountain bike** instead of Enter and Exit, a seat on another player's too.
 
 ## In progress
 

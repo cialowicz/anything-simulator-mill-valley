@@ -462,6 +462,11 @@ export function ridesInView(spec: VehicleSpec) {
   return spec.kind === 'boat' || (spec.kind === 'car' && (Boolean(spec.bike) || Boolean(spec.open))) || (spec.kind === 'plane' && (Boolean(spec.feet) || Boolean(spec.gyro)));
 }
 
+/** What the prompt calls getting on and off it (specs/17-bikes.md#riding): you ride a two-wheeler and get off it, and enter and exit anything else. */
+export function boardVerbs(spec: VehicleSpec): { on: 'Ride' | 'Enter'; off: 'Get off' | 'Exit' } {
+  return spec.kind === 'car' && spec.bike ? { on: 'Ride', off: 'Get off' } : { on: 'Enter', off: 'Exit' };
+}
+
 /** Balance lean for a speed (m/s) and turning rate (rad/s, positive left), clamped to 45°. */
 export function leanAngle(speed: number, yawRate: number) {
   const a = Math.atan((speed * yawRate) / 9.81);
