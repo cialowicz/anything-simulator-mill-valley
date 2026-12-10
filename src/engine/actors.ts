@@ -8,6 +8,7 @@ import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, type Material
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
+import { armorFlightPose } from './flight-pose';
 import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { Boat } from '../physics/boat';
@@ -39,7 +40,6 @@ import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
 import { foldPoint } from '../gameplay/gear';
-import { armorRules } from '../gameplay/armor';
 import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
 import { ReindeerActor, TeamGait } from './reindeer-actor';
@@ -1554,19 +1554,9 @@ export class WalkerActor {
       return;
     }
     if (this.flying) {
-      // Leaning into the way he moves; boosting, flat out along his path, head first.
-      const v = this.flying.velocity;
-      const flat = Math.hypot(v.x, v.z);
-      let up = new Vec3(0, 1, 0);
-      if (this.flying.boost && v.length() > 5) up = new Vec3(v.x, v.y, v.z).normalize();
-      else if (flat > 0.3) {
-        const a = Math.min(armorRules.maxLean, flat * armorRules.lean * (Math.PI / 180));
-        up = new Vec3((v.x / flat) * Math.sin(a), Math.cos(a), (v.z / flat) * Math.sin(a));
-      }
-      const turn = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0);
-      const axis = new Vec3().cross(Vec3.UP, up);
-      const lean = axis.length() > 1e-4 ? new Quat().setFromAxisAngle(axis.normalize(), (Math.acos(Math.min(1, up.y)) * 180) / Math.PI) : new Quat();
-      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), new Quat().mul2(lean, turn));
+      // Leaning into the way he moves; boosting, flat out along his path, head first, banked into a turn.
+      const { q, up } = armorFlightPose(w.yaw, this.flying.velocity, this.flying.boost);
+      this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
       return;
     }
     const jet = this.jetpack;

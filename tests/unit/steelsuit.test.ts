@@ -2,7 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
-import { armorRules } from '../../src/gameplay/armor';
+import { Vec3 } from 'playcanvas';
+import { armorRules, boostBank } from '../../src/gameplay/armor';
+import { armorFlightPose } from '../../src/engine/flight-pose';
+import { V3 } from '../../src/physics/math';
 import { heroStats, powerStats } from '../../src/gameplay/heroes';
 import type { Simulation, Target } from '../../src/gameplay/simulation';
 import { Match, matchRules } from '../../src/net/match';
@@ -180,6 +183,60 @@ describe('blasters and missiles', () => {
     expect(matchRules.ranges.blaster).toBe(powerStats.blaster.range);
     const m = new Match('deathmatch', 'downtown', 0);
     expect(m.hitOk('a', 'b', 18, 'blaster', { x: 0, z: 0 }, { x: 80, z: 0 }, () => null, 1)).toBe(true);
+  });
+});
+
+describe('banking while boosting', () => {
+  // He faces -Z at yaw 0, so his left is -X, his back +Z and his head +Y, before he leans.
+  const pose = (yaw: number, v: V3) => {
+    const { q } = armorFlightPose(yaw, v, true);
+    const along = (x: number, y: number, z: number) => q.transformVector(new Vec3(x, y, z));
+    return { head: along(0, 1, 0), back: along(0, 0, 1), left: along(-1, 0, 0) };
+  };
+  const tilt = (back: Vec3) => Math.acos(Math.min(1, back.y));
+
+  it("doesn't bank flying straight: head first along his path, belly down", () => {
+    const { head, back, left } = pose(0, new V3(0, 0, -60));
+    expect(boostBank(0, new V3(0, 0, -60))).toBeCloseTo(0, 6);
+    expect(head.z).toBeCloseTo(-1, 5);
+    expect(back.y).toBeCloseTo(1, 5);
+    expect(left.y).toBeCloseTo(0, 5);
+  });
+
+  it('turning left, his left side dips and his back tilts into the turn', () => {
+    const v = new V3(0, 0, -60);
+    expect(boostBank(0.3, v)).toBeGreaterThan(0);
+    const { head, back, left } = pose(0.3, v);
+    expect(left.y).toBeLessThan(-0.3);
+    expect(back.x).toBeLessThan(-0.3);
+    // Still head first along his path, not where he looks.
+    expect(head.z).toBeCloseTo(-1, 5);
+  });
+
+  it('turning right, the other way', () => {
+    const v = new V3(0, 0, -60);
+    expect(boostBank(-0.3, v)).toBeLessThan(0);
+    const { back, left } = pose(-0.3, v);
+    expect(left.y).toBeGreaterThan(0.3);
+    expect(back.x).toBeGreaterThan(0.3);
+  });
+
+  it('banks more in a sharper turn, never past 70°', () => {
+    const v = new V3(0, 0, -60);
+    const mild = tilt(pose(0.1, v).back);
+    const sharp = tilt(pose(1.2, v).back);
+    expect(sharp).toBeGreaterThan(mild);
+    expect(tilt(pose(Math.PI / 2, v).back)).toBeLessThanOrEqual(armorRules.maxBank + 1e-6);
+    expect(Math.abs(boostBank(Math.PI / 2, v))).toBeLessThanOrEqual(armorRules.maxBank);
+  });
+
+  it('banks the way he turns in flight', () => {
+    const { game } = town();
+    takeOff(game);
+    run(game, 3, ['KeyW', 'ShiftLeft']);
+    game.walker.yaw += 0.4; // the mouse swings his look left
+    run(game, 0.2, ['KeyW', 'ShiftLeft']);
+    expect(boostBank(game.walker.yaw, game.walker.flight!.velocity)).toBeGreaterThan(0.2);
   });
 });
 

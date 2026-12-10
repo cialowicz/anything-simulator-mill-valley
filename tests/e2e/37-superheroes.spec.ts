@@ -7,6 +7,7 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   traffic: import('../../src/gameplay/traffic').Traffic;
   hero: () => import('../../src/gameplay/character').Hero;
+  walker: import('../../src/engine/actors').WalkerActor;
 };
 const heroOf = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.hero());
 const playingAs = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.hero);
@@ -169,6 +170,26 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
   await page.keyboard.up('Space');
   const high = await walker();
   expect(high.y).toBeGreaterThan(up.y + 8);
+  // Boosting, then looking left: he banks into the turn, his left side dipping.
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  await advanceTime(page, 2000);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.walker.yaw += 0.4;
+  });
+  await advanceTime(page, 200);
+  const leftSide = await page.evaluate(() => {
+    const { game, walker } = (window as unknown as { simulator: Sim }).simulator;
+    const q = walker.person.root.getRotation();
+    // His left is -X before he's turned; how far down it points now.
+    const x = -1;
+    const y = 2 * (q.x * q.y + q.w * q.z) * x;
+    return { boost: game.walker.flight?.boost, y };
+  });
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('ShiftLeft');
+  expect(leftSide.boost).toBe(true);
+  expect(leftSide.y).toBeLessThan(-0.3);
   // Down with C until he lands.
   await page.keyboard.down('KeyC');
   await advanceTime(page, 4000);
