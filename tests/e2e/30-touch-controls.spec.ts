@@ -600,6 +600,13 @@ test.describe('on a phone held upright', () => {
     expect(outside).toEqual([]);
     expect(coverage).toBeLessThanOrEqual(0.2);
     expect(smallest).toBeGreaterThanOrEqual(56);
+    // The prompt sits just above the stick, on the left, not over the middle of the view.
+    const prompt = (await page.locator('#prompt').boundingBox())!;
+    const stick = (await page.locator('#touch .stick').boundingBox())!;
+    expect(prompt.x).toBeLessThan(stick.x + 4);
+    expect(prompt.x + prompt.width).toBeLessThan(390 / 2 + 1);
+    expect(stick.y - (prompt.y + prompt.height)).toBeGreaterThanOrEqual(0);
+    expect(stick.y - (prompt.y + prompt.height)).toBeLessThan(16);
   });
 
   test('the view opens up to see about as far across as a square screen, not a telephoto slice', async ({ page }) => {

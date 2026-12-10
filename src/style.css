@@ -2758,10 +2758,15 @@ body.touch-play #scoreboard {
   body.touch-play #challenge-card {
     top: calc(var(--top) + 13.5rem);
   }
-  /* Above the controls: the prompt, as wide as it needs, and what someone says above it. */
+  /* Just above the stick, on the left, so the middle of the view stays clear: it wraps to stay
+     left of Weapon and Reload (13.25rem in from the right). What someone says stays above the
+     controls. */
   body.touch-play #prompt {
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 13.2rem);
-    max-width: calc(100vw - 1rem);
+    left: var(--hud-left);
+    transform: none;
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 112px + 0.4rem);
+    max-width: calc(100vw - var(--hud-left) - 14rem);
+    text-align: left;
   }
   body.touch-play #speech {
     bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 15.4rem);
