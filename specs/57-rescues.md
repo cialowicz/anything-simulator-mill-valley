@@ -39,6 +39,7 @@ Until a hero's rescues are built, Nova tells him "All quiet for you right now. C
   - once all three are won, the one with your lowest medal;
   - with gold in all three, the one after the last you played, in turn.
 - **She briefs you** in two or three lines: what's happened, and the fastest way there ("Launcher's two floors down. Or grab an Apache off the helipad."). Then you can **Go** (the rescue starts and the clock runs) or **Not now**.
+- **Go sends you on your way.** Nova radios where to go next, for 6 s: "Nova: Take the elevator to 2 · Launch Platform and launch from there. Go, go!" (or, for one you drive to, "…down to 1 · Grand Lobby, then grab a car in the garage. Go!").
 - **The Rescue Board** lists all eighteen rescues under their heroes, with where each is and your best medal and time.
   - Each hero has a card. Your own hero's comes first, outlined in gold, and its rescues can be picked there to replay one in particular, with a small **Go** (or **Again**) beside each.
   - Each other hero's card says once who its rescues need ("Needs Webshot").
@@ -49,7 +50,13 @@ Until a hero's rescues are built, Nova tells him "All quiet for you right now. C
 
 The [launch platform](53-hero-headquarters.md#launch-platform-3556-m) is the fastest way to any rescue.
 
-- **During a rescue,** the objective's first step is the launch platform. The elevator's panel marks its stop, and the launch button reads **E · Launch to *the rescue's name***.
+- **During a rescue,** the objective's first steps walk you out of the tower:
+  - On foot at any of the elevator's stops, within 70 m of the tower's axis, it points to the elevator's doors: "*the rescue's name* · elevator to 2 · Launch Platform · *time left*".
+  - Riding the elevator, it says the same and points to the launcher.
+  - On the launch platform, it points to the launcher: "*the rescue's name* · to the launcher · E · Launch".
+  - For a rescue you drive to, it points you down to 1 · Grand Lobby instead, and leaves you to the garage from there.
+  - Anywhere else (off the tower, on the aircraft level, launched or flying), it points to the scene as before.
+- **The elevator's floor panel** marks **2 Launch Platform · rescue launch** in a brighter orange while a launch rescue is on, and the launch button reads **E · Launch to *the rescue's name***.
 - **The launcher aims for you.** It computes an arc to a **drop point** above the rescue's **landing spot**: open, dry ground close to the scene, at least 40 m from anyone in it.
   - **The arc:**
     - It leaves along the platform's heading, as every launch does, so it stays clear of the tower ([the launch](53-hero-headquarters.md#the-launch)).
@@ -244,6 +251,7 @@ Unit tests: `tests/unit/rescues.test.ts` (rules, medals, Nova, saving, the journ
 | --- | --- |
 | The Mission Room | The door opens for a hero, and stays shut and solid for a Human, showing the Heroes only prompt. From inside it opens for anyone. Nova stands at the table; E talks to her. Every point of the room is walkable and clear of the core and the elevator. |
 | Nova's choice | She gives the hero his first unwon rescue, then his lowest medal, then in turn. A hero with none built hears "All quiet". The board lists all eighteen; only your hero's can be picked. |
+| Out of the tower | Go has Nova radio "Take the elevator to 2 · Launch Platform" (to drive: down to 1 · Grand Lobby and the garage). Until you're off the tower, the objective points to the elevator's doors from each stop, then to the launcher on the platform; the floor panel marks the platform during a launch rescue (`tests/unit/rescue-tower.test.ts`, and the e2e's Capsized in the Bay). |
 | The rescue launch | For every rescue's landing spot (all but Trees Down, which you drive to), a hands-off launch reaches the drop point within 60 m, at 30 ± 5 m/s, in 20 s + 2 s per km (± 3 s). The arc keeps 25 m from the tower and never touches the ground before the drop point. Webshot, Wolfclaw and Eyeblast wear a parachute that doesn't open by itself, and E opens it. Steelsuit and the Billionaire take over with Space. Mr. Hangreen lands in a stomp, unhurt. Every landing spot is dry, open and under a 25% slope, and 40 m from the rescue's people where there's room (closer at the cramped phase 4 sites: the marina's dock, the stable yard, the road below the fallen trees). A launch with no rescue still goes to the meadow. |
 | Medals | All saved with half the time left is gold, a quarter silver, otherwise bronze. Half saved is bronze, fewer none. A slip costs a medal where the rescue says so. Each is saved and reloaded. Changing hero ends the rescue. |
 | Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`, phase 3's in `rescue-scenes-3.test.ts`, phase 4's in `rescue-scenes-4.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |

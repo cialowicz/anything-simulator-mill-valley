@@ -5,7 +5,7 @@ import type { Medal } from './activities';
 import type { Carriable, HitWeapon, Simulation, Target, VehicleEntry } from './simulation';
 import type { V3 } from '../physics/math';
 import { heroStats, type HeroId } from './heroes';
-import { heroHQRules } from '../world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQRules, heroHQStops } from '../world/hero-hq-site';
 import { builtRescues, type RescueSites, type Spot } from './rescue-sites';
 import { allRescuesWon, loadRescueProgress, recordRescue, rescueById, rescueMedal, rescueRules, saveRescueProgress, travelAllowance, type RescueId, type RescueInfo, type RescueProgress } from './rescues';
 import { BayScene } from './rescue-bay';
@@ -206,7 +206,7 @@ export class Rescues {
     return null;
   }
 
-  /** Starts rescue `id` for its own hero; false for anyone else, or one not built. */
+  /** Starts rescue `id` for its own hero, and Nova sends you to the elevator; false for anyone else, or one not built. */
   start(id: RescueId, sim: Simulation): boolean {
     const info = rescueById.get(id);
     if (!info || sim.hero !== info.hero || !this.built.includes(id)) return false;
@@ -217,7 +217,50 @@ export class Rescues {
     const tower = heroHQRules.site;
     const travel = travelAllowance(Math.hypot(scene.center.x - tower.x, scene.center.z - tower.z));
     this.running = { id, info, scene, phase: 'travel', travelLeft: travel, left: scene.rescueTime, limit: scene.rescueTime };
+    const stop = this.liftMark()!;
+    const floor = `${stop + 1} · ${heroHQStops[stop].name}`;
+    sim.message(info.drive ? `Nova: Take the elevator down to ${floor}, then grab a car in the garage. Go!` : `Nova: Take the elevator to ${floor} and launch from there. Go, go!`, 6);
     return true;
+  }
+
+  /**
+   * The elevator's stop on the way out to the rescue under way, an index into `heroHQStops`: the
+   * launch platform, or the lobby (over the garage) for one you drive to; null with none on.
+   */
+  liftMark(): number | null {
+    const r = this.running;
+    if (r?.phase !== 'travel') return null;
+    return r.info.drive ? 0 : heroHQStops.findIndex((s) => s.y === heroHQRules.launch);
+  }
+
+  /**
+   * The way out of the tower while you're still in it, on foot at one of the elevator's stops (or
+   * riding it): to the elevator's doors, then on the launch platform to the launcher. Null once
+   * you're off the tower, on the lobby floor to drive, or on your way some other way (a launch,
+   * a fall, flying).
+   */
+  private wayOut(sim: Simulation): { text: string; target: { x: number; z: number; label: string } } | null {
+    const hq = sim.world.hq;
+    const w = sim.walker;
+    const goal = this.liftMark();
+    if (!hq || goal === null || sim.mode !== 'foot' || w.launch || w.fall || w.flight || w.swimming) return null;
+    const stop = heroHQStops[goal];
+    const ride = { text: `elevator to ${goal + 1} · ${stop.name}`, label: 'Elevator' };
+    const launcher = () => {
+      const s = heroHQLaunchSpot();
+      return { text: 'to the launcher · E · Launch', target: { x: hq.x + s.x, z: hq.z + s.z, label: 'Launcher' } };
+    };
+    if (sim.lift) {
+      if (!this.running!.info.drive) return { text: ride.text, target: launcher().target };
+      const d = heroHQLiftDoor(1.5, stop.faces);
+      return { text: ride.text, target: { x: hq.x + d.x, z: hq.z + d.z, label: stop.name } };
+    }
+    if (Math.hypot(w.x - hq.x, w.z - hq.z) > rescueRules.tower.reach) return null;
+    const at = heroHQStops.findIndex((s) => Math.abs(w.y - hq.plaza - s.y) < 1.5);
+    if (at < 0) return null;
+    if (at === goal) return this.running!.info.drive ? null : launcher();
+    const d = heroHQLiftDoor(1.5, heroHQStops[at].faces);
+    return { text: ride.text, target: { x: hq.x + d.x, z: hq.z + d.z, label: ride.label } };
   }
 
   /** Ends the rescue now, handing it on; nothing earned. */
@@ -292,6 +335,9 @@ export class Rescues {
     if (!r) return null;
     if (r.phase === 'travel') {
       const clock = Math.ceil(r.travelLeft);
+      const time = `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`;
+      const way = this.wayOut(sim);
+      if (way) return { text: `${r.info.name} · ${way.text} · ${time}`, target: way.target };
       return { text: `${r.info.name} · get there · ${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`, target: { x: r.scene.center.x, z: r.scene.center.z, label: r.info.name, radius: rescueRules.travel.arrive } };
     }
     const o = r.scene.objective(sim);
