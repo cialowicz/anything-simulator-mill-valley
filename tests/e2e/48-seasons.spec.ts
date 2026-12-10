@@ -57,7 +57,7 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   expect(await snow()).toBeGreaterThanOrEqual(25);
   expect(await snow()).toBeLessThanOrEqual(90);
   await page.keyboard.press('Escape');
-  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Sunny', 'Snowy', 'Stormy']);
+  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Sunny', 'Snowy', 'Stormy', 'Thundersnow']);
   await page.getByLabel('Weather').selectOption('windy');
   await page.getByRole('button', { name: /Resume/ }).click();
   await advanceTime(page, 400);
@@ -82,7 +82,7 @@ test('winter covers the hills in snow, names its weather, and summer melts it', 
   await choose(page, 'Season', 'summer');
   expect(await snow()).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy']);
+  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Windy', 'Stormy', 'Thunderstorm']);
   expect(shaderErrors).toEqual([]);
 });
 

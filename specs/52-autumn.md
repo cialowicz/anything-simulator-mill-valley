@@ -55,14 +55,15 @@ Autumn uses summer's four kinds plus a new one, **showers**: light rain without 
 | Breezy | 0.25 | 6 | 0 | 0 |
 | Windy | 0.20 | 11 | 0 | 0.25 |
 | Showers | 0.20 | 5 | 0.35 | 0.4 |
-| Stormy | 0.05 | 16 | 1 | 1 |
+| Stormy | 0.03 | 16 | 1 | 1 |
+| Thunderstorm | 0.02 | 16 | 1 | 1 |
 
-- Rain falls a quarter of the time, against 0.15 in summer, but a full storm is rare.
+- Rain falls a quarter of the time, against 0.15 in summer, but a full storm is rare, and one with thunder and lightning rarer still ([thunderstorms](20-water.md#thunderstorms)).
 - Showers (`rain = 0.35`) bring light rain streaks, water ripples (clearing the `> 0.3` threshold in `src/engine/game.ts`), windshield rain/wipers and wet roads (grip follows wetness, less slick than a storm).
 - **The schedule** is the same kind of seeded schedule as the others (changing every 2–5 game hours, blending over 20 minutes), with autumn's own seed and `repeats = true` (like winter's in `src/gameplay/weather.ts`), so each kind's long-run share equals its listed odds rather than shifting under no-repeat transitions. Summer's and winter's schedules draw exactly as before.
-- **The Weather setting** follows the season, as winter's does: **Changing, Clear, Showers, Stormy** in autumn (`weatherLabels` in `src/net/town-clock.ts`, used by the menu and lobby chat announcements). These are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged. Because `Windy` isn't a separate pinned choice, leaf flurries also trigger noticeably in `Breezy`, `Showers` and `Stormy`.
+- **The Weather setting** follows the season, as winter's does: **Changing, Clear, Showers, Stormy, Thunderstorm** in autumn (`weatherLabels` in `src/net/town-clock.ts`, used by the menu and lobby chat announcements). These are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged. Because `Windy` isn't a separate pinned choice, leaf flurries also trigger noticeably in `Breezy`, `Showers` and `Stormy`.
 - **Diablo wind gusts:** On `Windy` and `Stormy` autumn days, periodic gusts sweep across the hills and town (reusing the gust envelope math from `sailingWind` / `storm.ts`). Each gust shakes a fresh flurry of leaves from nearby turned trees, sways Halloween inflatables harder, swells `windAutumn`, and gently buffets hang gliders and light aircraft along Mt. Tam's ridges. Winter's synthesized wind `howl` (`src/engine/game.ts`) stays 0 in autumn so it never doubles up with the recorded `windAutumn`.
-- **Summer's and winter's odds are unchanged** (summer: clear 0.35, breezy 0.30, windy 0.20, stormy 0.15; winter: sunny 0.45, snowy 0.35, stormy 0.20).
+- **Summer's and winter's odds are unchanged** but for thunderstorms, which take a share of each season's Stormy (summer: clear 0.35, breezy 0.30, windy 0.20, stormy 0.10, thunderstorm 0.05; winter: sunny 0.45, snowy 0.35, stormy 0.17, thundersnow 0.03). Diablo gusts don't blow in a thunderstorm.
 
 ## How it looks
 

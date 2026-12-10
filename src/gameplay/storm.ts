@@ -1,5 +1,6 @@
 // The island story's storm (specs/45-mesozoic-mountain.md#the-storm): how fast it rolls in,
-// its lightning and the thunder after each strike, and gusts. Pure, so tests can run it.
+// its lightning and the thunder after each strike, and gusts. Pure, so tests can run it. The
+// town's thunderstorms (specs/20-water.md#thunderstorms) run one of their own.
 
 import { hash01 } from '../net/objects';
 
@@ -110,6 +111,14 @@ export class Storm {
   private long = false;
   /** Thunder on its way: when it's heard, from how far and which way. */
   private rolling: (Thunder & { at: number })[] = [];
+  /** What its strikes are chosen by, so two storms never strike together; and its seconds to roll in. */
+  private readonly key: string;
+  private readonly rollIn: number;
+
+  constructor(options: { key?: string; rollIn?: number } = {}) {
+    this.key = options.key ?? 'storm';
+    this.rollIn = options.rollIn ?? stormRules.rollIn;
+  }
 
   /**
    * Steps `dt` seconds with the storm `on`, off, or gathering to a strength under 1, clearing
@@ -124,7 +133,7 @@ export class Storm {
     const from = this.last === null || now - this.last > 2 || now < this.last ? now - dt : this.last;
     this.last = now;
     const target = Number(on);
-    this.strength = target > this.strength ? Math.min(target, this.strength + dt / stormRules.rollIn) : Math.max(target, this.strength - dt / out);
+    this.strength = target > this.strength ? Math.min(target, this.strength + dt / this.rollIn) : Math.max(target, this.strength - dt / out);
     const thunder: Thunder[] = [];
     let strike: Strike | null = null;
     // Its lightning, as fierce as it has grown: faint and far as it gathers, all around once it rages.
@@ -134,11 +143,11 @@ export class Storm {
     });
     if (kind >= 0) {
       const { every, within, distance: [lo, hi], glow } = stormRules.lightning[kind];
-      for (const s of slots(`storm:strike:${kind}`, from, now, every, within)) {
-        const key = `storm:where:${kind}`;
+      for (const s of slots(`${this.key}:strike:${kind}`, from, now, every, within)) {
+        const key = `${this.key}:where:${kind}`;
         const bearing = hash01(key, 2 * s.k) * Math.PI * 2,
           reach = lo + hash01(key, 2 * s.k + 1) * (hi - lo);
-        strike = this.strikeAt({ x: Math.sin(bearing) * reach, z: Math.cos(bearing) * reach }, me, s.at, hash01(`storm:seed:${kind}`, s.k), glow);
+        strike = this.strikeAt({ x: Math.sin(bearing) * reach, z: Math.cos(bearing) * reach }, me, s.at, hash01(`${this.key}:seed:${kind}`, s.k), glow);
       }
     }
     while (this.rolling.length && this.rolling[0].at <= now) {

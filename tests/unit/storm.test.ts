@@ -272,6 +272,35 @@ describe('one storm for everyone (docs/object-model-design.md)', () => {
   });
 });
 
+// The town's thunderstorms (specs/20-water.md#thunderstorms) run a storm of their own.
+describe("the town's thunderstorm", () => {
+  const strikes = (storm: Storm, seconds: number) => {
+    const out: number[] = [];
+    for (let now = 0; now < seconds; ) {
+      now += 1 / 60;
+      if (storm.update(1 / 60, 1, stormRules.rollOut, { now, x: 0, z: 0 }).strike) out.push(Math.round(now * 100));
+    }
+    return out;
+  };
+
+  it("strikes at moments of its own, never with the island storm's", () => {
+    const island = strikes(new Storm(), 240);
+    const town = strikes(new Storm({ key: 'weather' }), 240);
+    expect(town.length).toBeGreaterThan(15);
+    expect(town).not.toEqual(island);
+    // The island's storm is as it was.
+    expect(strikes(new Storm({ key: 'storm' }), 240)).toEqual(island);
+  });
+
+  it('rolls in over its own time', () => {
+    const storm = new Storm({ key: 'weather', rollIn: 60 });
+    run(storm, true, 30);
+    expect(storm.strength).toBeCloseTo(0.5, 1);
+    run(storm, true, 31);
+    expect(storm.strength).toBe(1);
+  });
+});
+
 describe('thunder as heard (specs/45-mesozoic-mountain.md#thunder)', () => {
   it('cracks close by, booms at a middling distance and rolls far off', () => {
     expect(thunderMix(60).sample).toBe('thunderNear');

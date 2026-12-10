@@ -30,7 +30,7 @@ test('autumn brings the leaf toggle, October sunset at 18:02, Showers weather, z
   const seasonGroup = page.getByRole('radiogroup', { name: 'Season' });
   await expect(seasonGroup.locator('svg.leaf-icon')).toBeVisible();
   await seasonGroup.getByText(/Autumn/i).click();
-  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Showers', 'Stormy']);
+  await expect(page.getByLabel('Weather').locator('option')).toHaveText(['Changing', 'Clear', 'Showers', 'Stormy', 'Thunderstorm']);
   await page.getByLabel('Time of day').selectOption('sunset');
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.locator('#hud')).toBeVisible();

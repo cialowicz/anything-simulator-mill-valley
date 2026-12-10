@@ -449,6 +449,7 @@
 - [Wildfires you can see](specs/42-jobs.md#wildfires): each patch is drawn as burning hillside (flames 5–7 m tall across 7 m, thick smoke, drawn from 2.5 km), and one smoke column, 600 m growing to 1,500 m and leaning downwind, stands over the fire at any distance and is never more than a third lost in the haze, so the air attack's fire shows from Richardson Bay.
 - [Tap the minimap for the big map](specs/30-touch-controls.md#menus): on a touch screen, a quick tap on the minimap opens the full-size map, as **Map** in the ☰ menu does; a drag or long press there still looks around.
 - [The prompt out of the middle on an upright phone](specs/30-touch-controls.md#held-upright): the prompt (Use · Bail out, Use · Enter the Sedan) sits just above the stick on the left, wrapping to stay clear of the buttons, instead of over the middle of the view.
+- [Thunderstorms](specs/20-water.md#thunderstorms): a rare fifth kind of weather in every season (summer 0.05, autumn 0.02, winter's thundersnow 0.03, each taken from Stormy's odds), and a **Thunderstorm** choice in the Weather setting (Thundersnow in winter). Over the hour before it the sky darkens and the wind rises while lightning flickers far off; it builds over its first 40% until strikes land a few hundred meters away with the crack right behind the flash, and rolls away over its last quarter, with the island storm's lightning and recorded thunder, the same moments for everyone. Thundersnow drops snow and hail together.
 
 ## In progress
 

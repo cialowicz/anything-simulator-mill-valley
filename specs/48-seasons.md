@@ -73,10 +73,11 @@ Winter has its own kinds in place of summer's:
 | --- | --- | --- | --- | --- |
 | Sunny | 0.45 | 2 | Nothing | 0 |
 | Snowy | 0.35 | 4 | Snow | 0.6 |
-| Stormy | 0.20 | 16 | Hail, with gusts | 0.8 |
+| Stormy | 0.17 | 16 | Hail, with gusts | 0.8 |
+| Thundersnow | 0.03 | 16 | Snow (0.8) and hail (0.5), with lightning and thunder ([thunderstorms](20-water.md#thunderstorms)) | 0.9 |
 
 - The same kind of seeded schedule as today (it changes every 2–5 game hours and blends over 20 minutes), so every device agrees without sending it. Winter has its own schedule from its own seed, so summer's draws exactly as before. Unlike summer's, it may pick the same kind twice running, so the odds are each kind's share of the time.
-- The Weather setting's choices follow the season: Changing, Sunny, Snowy and Stormy in winter. They are the same setting values as summer's Changing, Clear, Windy and Stormy, relabeled, so saved settings and the `sky` message are unchanged.
+- The Weather setting's choices follow the season: Changing, Sunny, Snowy, Stormy and Thundersnow in winter. They are the same setting values as summer's Changing, Clear, Windy, Stormy and Thunderstorm, relabeled, so saved settings and the `sky` message are unchanged.
 - **Snow** falls as slow, drifting flakes, using the rain's particle system with its own shape, speed and sway. They drift with the wind and are thicker the heavier it falls.
 - **Hail** falls as small white pellets that bounce off the ground, roofs and cars, and lie for a while as a thin white skin that makes roads slick ([slush](#grip)). Gusts push on cars and aircraft as the island story's storm does (`storm.ts` gusts).
 - **Weather kinds gain a `falls` field** (`none | rain | snow | hail`) next to `wind`, `rain` and `haze`, and amounts `snow` and `hail` beside `rain`. Summer's table is unchanged and its kinds fall rain. The weather's own `falls` is whichever falls hardest at the moment.

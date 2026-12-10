@@ -1058,6 +1058,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const r = sailingRules;
       weather.sailing = Math.max(0, Math.min(1, weather.sailing + (aboardSailboat(game) ? dt / r.in : -dt / r.out)));
       weather.update(weatherClock.hours);
+      // A thunderstorm's lightning, the same moments for everyone, all around (specs/20-water.md#thunderstorms).
+      const bolts = weather.lightning.update(dt, weather.thunder, stormRules.rollOut, { now: sharedClock(), x: 0, z: 0 });
+      for (const t of bolts.thunder) audio.thunder(t.distance, t.bearing);
+      if (weather.thunder > 0) audio.loadThunder();
       waves = bay.waves = waveSet(weather.wind, weather.direction);
       swell = bay.swell = swellSet(weather.wind);
       // Vehicles stir the water; raindrops patter on it. Boats and floatplanes going faster
@@ -1231,12 +1235,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     plume.update(dt, eye, (d) => plumeHaze(d, app.scene.fog, cloudReach));
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
-    // Lightning lights the whole sky and land for an instant.
-    if (park && park.storm.strength > 0) {
-      const flash = under ? 0 : park.storm.flash;
+    // Lightning lights the whole sky and land for an instant: the island story's storm's, or a thunderstorm's.
+    const lightning = park && park.storm.strength > 0 ? park.storm : weather.lightning;
+    if (lightning.strength > 0) {
+      const flash = under ? 0 : lightning.flash;
       fogColor.lerp(fogColor, new Color(0.92, 0.94, 1), flash * 0.75);
       // A far strike lights up the sky and mist, hardly the land around you.
-      app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * park.storm.glow ** 2 * 0.9) as [number, number, number]));
+      app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * lightning.glow ** 2 * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
     // The overcast deck behind the clouds: mostly the haze they fade into far off, with a little
