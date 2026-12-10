@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isMapTap,
   mapTitle,
   knobOffset,
   menuItems,
@@ -543,3 +544,26 @@ describe("the big map's title", () => {
   });
 });
 
+
+describe('tapping the minimap (specs/30-touch-controls.md#menus)', () => {
+  const panel = { left: 10, top: 10, right: 130, bottom: 100 };
+  const on = { x: 60, y: 50 };
+  it('a quick, still tap on the panel opens the map', () => {
+    expect(isMapTap(panel, on, { x: 63, y: 54 }, 0.15)).toBe(true);
+    expect(isMapTap(panel, on, on, 0)).toBe(true);
+  });
+  it('a finger landing off the panel does not', () => {
+    expect(isMapTap(panel, { x: 140, y: 50 }, { x: 140, y: 50 }, 0.1)).toBe(false);
+    expect(isMapTap(panel, { x: 60, y: 105 }, { x: 60, y: 105 }, 0.1)).toBe(false);
+  });
+  it('a drag looks around instead', () => {
+    expect(isMapTap(panel, on, { x: 60 + touchRules.tapSlop, y: 50 }, 0.1)).toBe(false);
+    expect(isMapTap(panel, on, { x: 200, y: 300 }, 0.1)).toBe(false);
+  });
+  it('a long press does not', () => {
+    expect(isMapTap(panel, on, on, touchRules.tapTime)).toBe(false);
+  });
+  it('a hidden panel (no size) never takes a tap', () => {
+    expect(isMapTap({ left: 0, top: 0, right: 0, bottom: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 0)).toBe(false);
+  });
+});
