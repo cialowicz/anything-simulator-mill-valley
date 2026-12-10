@@ -108,6 +108,7 @@ The cowls (Wolfclaw's, Eyeblast's and the Billionaire's) fit over the whole back
 - **W**/**S** fly forward and back and **A**/**D** sideways, at up to 14 m/s, toward where you face. **Space** climbs and **C** descends, at up to 9 m/s. Let go and he slows to a hover (in about half a second).
 - **Shift** with **W** boosts: he flies the way you look, up or down too, speeding up to 60 m/s.
 - He leans into the way he's moving, up to 25° when cruising. Boosting, he flies flat out, head first, along his path, belly down, and banks into a turn like a plane: his back tilts toward the inside of the turn by as much as the turn pulls him sideways against gravity, up to 70°. Flames burn under his boots, and under his palms when hovering.
+- **Sound.** His boots and palms roar like rockets ([thrusters](10-sound.md#your-vehicle)): softest coming down, steady hovering, harder cruising and climbing, and at full roar boosting, brighter the faster he goes, with the wind rising. Taking off and kicking into a boost light the burners with a deep whump. Other players hear him where he flies.
 - **Land** by coming down onto the ground without holding Space; he walks off. Coming down faster than his safe landing (30 m/s) hurts. Touching the water drops him in to swim.
 - Buildings and hills stop him, as anyone on foot. He can fly up to 1,500 m above the sea.
 - A big blast knocks him out of the air.

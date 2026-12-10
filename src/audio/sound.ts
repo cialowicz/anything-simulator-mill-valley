@@ -4,7 +4,7 @@
 // synthesized stand-ins until they load.
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import { mixFor, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
   Picker,
   ambience,
@@ -98,6 +98,66 @@ function airFilter(ctx: AudioContext, cutoff: number) {
 
 /** Still: no velocity. */
 const still: Vec = { x: 0, y: 0, z: 0 };
+
+/**
+ * A rocket's burners (specs/10-sound.md#your-vehicle): the recorded fire's roar and the recorded
+ * jet's rush through one low-pass (`tone`), each attached once its recording loads, and a
+ * fluttering rumble of low noise under them.
+ */
+interface ThrusterVoice {
+  tone: BiquadFilterNode;
+  roar: { gain: GainNode; src: AudioBufferSourceNode | null };
+  rush: { gain: GainNode; src: AudioBufferSourceNode | null };
+  rumble: GainNode;
+}
+
+/** The rumble's noise is quiet once low-passed: this brings it up to the level the mix asks for. */
+const rumbleLevel = 1.5;
+
+function thrusterGraph(ctx: AudioContext, out: AudioNode, noise: AudioBuffer): ThrusterVoice {
+  const tone = airFilter(ctx, 1200);
+  tone.connect(out);
+  const layer = () => {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(tone);
+    return { gain, src: null };
+  };
+  // Noise below 140 Hz, twice low-passed, its level fluttering at two unrelated rates as a flame does.
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const low = airFilter(ctx, 140);
+  const lower = airFilter(ctx, 140);
+  const flutter = ctx.createGain();
+  flutter.gain.value = 1;
+  for (const [rate, depth] of [
+    [5.3, 0.18],
+    [8.9, 0.12],
+  ]) {
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = rate;
+    const amount = ctx.createGain();
+    amount.gain.value = depth;
+    lfo.connect(amount).connect(flutter.gain);
+    lfo.start();
+  }
+  const rumble = ctx.createGain();
+  rumble.gain.value = 0;
+  src.connect(low).connect(lower).connect(flutter).connect(rumble).connect(out);
+  src.start();
+  return { tone, roar: layer(), rush: layer(), rumble };
+}
+
+/** Starts `buffer` looping into a thruster's layer, from `offset` of the way in. */
+function attachLayer(ctx: AudioContext, layer: ThrusterVoice['roar'], buffer: AudioBuffer, offset: number) {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.connect(layer.gain);
+  src.start(0, offset * buffer.duration);
+  layer.src = src;
+}
 
 function placePanner(panner: PannerNode, p: Vec, t: number, glide = smooth) {
   if (panner.positionX) {
@@ -243,8 +303,12 @@ export class SoundSystem {
   private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode }>> = {};
   /** The fire's loop, once loaded, placed where the nearest fire burns. */
   private fire: { gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
-  /** Another player's jet pack: the recorded jet, placed where they are. */
-  private otherJet: { src: AudioBufferSourceNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
+  /** Your jet pack's or armor's burners. */
+  private thruster: ThrusterVoice | null = null;
+  /** Another player's, placed where they fly. */
+  private otherThruster: (ThrusterVoice & { panner: PannerNode; air: BiquadFilterNode }) | null = null;
+  /** Steelsuit was flying, and boosting, at the last `burners`: lighting them whumps. */
+  private lit = { flying: false, boost: false };
   /** The ambience's loops, once loaded, each a gain over two copies panned apart. */
   private ambienceLoops: Partial<Record<AmbienceName, GainNode>> = {};
   /** The ambience's low-pass: a vehicle's body, and the air between you and the ground. */
@@ -376,6 +440,11 @@ export class SoundSystem {
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
       fire: { loaded: this.fire !== null, gain: this.last?.fire.gain ?? 0 },
+      burners: {
+        loaded: Boolean(this.thruster?.roar.src && this.thruster.rush.src),
+        gain: this.last ? this.last.thruster.roar.gain + this.last.thruster.rush.gain + this.last.thruster.rumble : 0,
+        cutoff: this.last?.thruster.cutoff ?? 0,
+      },
       ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }), cutoff: this.last?.ambienceCutoff ?? 20000 },
       body: { world: this.last?.world ?? unmuffled, own: this.last?.own ?? unmuffled },
     };
@@ -535,6 +604,13 @@ export class SoundSystem {
     whine.type = 'sine';
     this.jet = { osc: whine, gain: yours(whine), roar: yours(noiseSource(), filter('bandpass', 700, 0.8)) };
     whine.start();
+    this.thruster = thrusterGraph(ctx, this.own, this.noise);
+    {
+      const panner = headPanner(ctx);
+      const air = airFilter(ctx, 20000);
+      panner.connect(air).connect(this.master);
+      this.otherThruster = { ...thrusterGraph(ctx, panner, this.noise), panner, air };
+    }
 
     // A turret's motor: a buzzing saw, its upper harmonics singing through a resonant filter.
     const motor = ctx.createOscillator();
@@ -595,19 +671,48 @@ export class SoundSystem {
   }
 
   /**
-   * The nearest other player's jet pack, `burn` 0–1, roaring where they fly (fading by 150 m,
-   * shifting as they pass), or none; call every frame.
+   * The nearest other player's jet pack or Steelsuit's armor, `burn` 0–1, roaring where they fly
+   * (fading by 150 m, shifting as they pass), or none; call every frame.
    */
-  jetpackAt(at: Heard | null, burn: number) {
+  thrusterAt(at: Heard | null, burn: number) {
     const ctx = this.ctx,
-      jet = this.otherJet;
+      jet = this.otherThruster;
     if (!ctx || !jet) return;
     const t = ctx.currentTime;
-    const k = Math.max(0, Math.min(1, burn));
-    jet.gain.gain.setTargetAtTime(at ? 0.45 * k * attenuate(this.distanceTo(at), 150) : 0, t, smooth);
-    if (!at) return;
-    jet.src.playbackRate.setTargetAtTime((0.75 + 0.35 * k) * this.shift(at), t, smooth);
-    this.place(jet.panner, jet.air, at, t);
+    const near = at ? attenuate(this.distanceTo(at), 150) : 0;
+    const shift = at ? this.shift(at) : 1;
+    this.drive(jet, thrusterVoice(near > 0 ? burn : 0), near, shift, t);
+    if (at) this.place(jet.panner, jet.air, at, t);
+  }
+
+  /** Moves a thruster's layers toward `m`, at `level` and played `shift` faster. */
+  private drive(voice: ThrusterVoice, m: Mix['thruster'], level: number, shift: number, t: number) {
+    const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
+    set(voice.tone.frequency, m.cutoff);
+    set(voice.roar.gain.gain, m.roar.gain * level);
+    set(voice.rush.gain.gain, m.rush.gain * level);
+    set(voice.rumble.gain, m.rumble * level * rumbleLevel);
+    if (voice.roar.src) set(voice.roar.src.playbackRate, m.roar.rate * shift);
+    if (voice.rush.src) set(voice.rush.src.playbackRate, m.rush.rate * shift);
+  }
+
+  /**
+   * Steelsuit's burners (specs/37-superheroes.md#flying): taking off, and kicking into a boost,
+   * light them with a deep whump; call every frame.
+   */
+  burners(flying: boolean, boost: boolean) {
+    const was = this.lit;
+    this.lit = { flying, boost: flying && boost };
+    if (!this.ctx) return;
+    if (flying && !was.flying) this.ignite(0.55);
+    else if (flying && boost && !was.boost) this.ignite(0.8);
+  }
+
+  /** A rocket lighting: the recorded launch slowed right down, or a low thump and a roar of noise. */
+  private ignite(level: number) {
+    if (this.play('launch', level, 'own', 0.6)) return;
+    this.tone(55, level * 0.6, 0.3);
+    this.burst(level * 0.4, 400, 0.4);
   }
 
   /** The pitch factor for a sound at `p` as the listener hears it: its Doppler shift (1 for your own). */
@@ -1447,6 +1552,9 @@ export class SoundSystem {
       src.connect(gain).connect(panner).connect(air).connect(this.master);
       src.start();
       this.fire = { gain, panner, air };
+      // The burners' roar, yours and another player's, each from its own point in the loop.
+      if (this.thruster) attachLayer(ctx, this.thruster.roar, buffer, 0.4);
+      if (this.otherThruster) attachLayer(ctx, this.otherThruster.roar, buffer, 0.75);
     } catch (e) {
       console.warn('Fire sound unavailable.', e);
     }
@@ -1476,18 +1584,10 @@ export class SoundSystem {
             return { src, detune: e.detune };
           });
           this.engineLoops[name] = { sources, gain };
-          // Another player's jet pack, where they fly.
+          // The burners' rush, yours and another player's.
           if (name === 'jet') {
-            const src = ctx.createBufferSource();
-            src.buffer = buffer;
-            src.loop = true;
-            const loud = ctx.createGain();
-            loud.gain.value = 0;
-            const panner = headPanner(ctx);
-            const air = airFilter(ctx, 20000);
-            src.connect(loud).connect(panner).connect(air).connect(this.master);
-            src.start(0, buffer.duration / 3);
-            this.otherJet = { src, gain: loud, panner, air };
+            if (this.thruster) attachLayer(ctx, this.thruster.rush, buffer, 0.6);
+            if (this.otherThruster) attachLayer(ctx, this.otherThruster.rush, buffer, 1 / 3);
           }
           if (name === 'piston') {
             const src = ctx.createBufferSource();
@@ -1649,6 +1749,7 @@ export class SoundSystem {
     }
     set(this.prop.osc.frequency, m.prop.freq);
     set(this.prop.gain.gain, propGain);
+    if (this.thruster) this.drive(this.thruster, m.thruster, 1, 1, t);
     set(this.jet.osc.frequency, m.jet.freq);
     set(this.jet.gain.gain, jetGain * 0.5);
     set(this.jet.roar.gain, jetGain * 1.4);
