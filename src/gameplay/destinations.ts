@@ -1,5 +1,5 @@
 // More fast-travel places (specs/13-navigation.md#places): the Mill Valley schools, the
-// Community Center, Mayor's Lookout, the police station, Mesozoic Mountain Landing and Fort
+// Community Center, Mayor's Lookout, the police and fire stations, Mesozoic Mountain Landing and Fort
 // Baker, where you arrive at each, and what's parked there.
 import type { MillValley, Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
@@ -7,6 +7,7 @@ import { policeStation } from './police';
 import { mesozoicRules } from '../world/mesozoic';
 import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
 import { heroHQRules } from '../world/hero-hq-site';
+import { fireCrew, throckmortonStation } from './fire-stations';
 
 type Point = { x: number; z: number };
 type Parked = Point & { id: string; model: ModelId; yaw: number };
@@ -134,11 +135,11 @@ export function addDestinations(
   const carNear = (q: Point) => vehicles.some((v) => specs[v.model].kind === 'car' && !(specs[v.model] as { bike?: string }).bike && dist(v, q) < 38);
   /**
    * A place near `near`, facing `face` as nearly as an open view allows, with a car within
-   * reach: one already there, or one parked for it as `${id}-car`. Spots that are walled in
-   * or have no room for the car are passed over.
+   * reach: one already there, or one parked for it as `${id}-car`, the next in `cars` unless
+   * `model` names it. Spots that are walled in or have no room for the car are passed over.
    */
-  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean; clear?: (q: Point, margin: number) => boolean } = {}) => {
-    const { clear, ...where } = options;
+  const add = (name: string, id: string, near: Point, within: number, face: Point, options: { avoid?: Point[]; street?: boolean; clear?: (q: Point, margin: number) => boolean; model?: ModelId } = {}) => {
+    const { clear, model, ...where } = options;
     let car: Place | null = null;
     let yaw = 0;
     const find = (street: boolean) =>
@@ -151,14 +152,14 @@ export function addDestinations(
           if (open === null) return false;
           yaw = open;
           if (carNear(q)) return true;
-          car = carSpot(world, { ...q, yaw: 0 }, vehicles, [...arrivals, q], plants, undefined, clear ? (x, z) => clear({ x, z }, 3.5) : undefined);
+          car = carSpot(world, { ...q, yaw: 0 }, vehicles, [...arrivals, q], plants, model, clear ? (x, z) => clear({ x, z }, 3.5) : undefined);
           return car !== null;
         },
       });
     // Out front by the street if there's room, or anywhere near.
     const spot = (options.street ? find(true) : null) ?? find(false);
     if (!spot) return;
-    if (car) vehicles.push({ ...(car as Place), id: `${id}-car`, model: cars[next++ % cars.length] });
+    if (car) vehicles.push({ ...(car as Place), id: `${id}-car`, model: model ?? cars[next++ % cars.length] });
     arrivals.push(spot);
     places.push({ name, place: { ...spot, yaw } });
   };
@@ -171,6 +172,22 @@ export function addDestinations(
   // Facing the cruisers, if the view's open that way.
   const cruiser = vehicles.find((v) => v.id === 'police-0');
   if (station) add('Mill Valley Police Station', 'station', station.door, 40, cruiser ?? station, { avoid: station.posts });
+
+  // The fire stations: downtown beside Chief Ruiz and Dana, facing the fire engine, clear of
+  // them both; and Throckmorton Ridge's up on Panoramic Highway, facing the station.
+  const { dana, ruiz } = fireCrew(world);
+  const engine = vehicles.find((v) => v.id === 'fire-engine');
+  // Somewhere the engine is in plain sight: it's parked round the side of the station from them.
+  const seesEngine = (q: Point) => {
+    if (!engine) return true;
+    const y = world.ground(q.x, q.z, 1e4).y,
+      d = dist(q, engine);
+    for (let t = 1; t < d - reach('fireEngine'); t++) if (world.solid(q.x + ((engine.x - q.x) * t) / d, q.z + ((engine.z - q.z) * t) / d, 0.8, y + 1, y + 2.5)) return false;
+    return true;
+  };
+  add('Mill Valley Fire Station', 'fire-station', ruiz, 35, engine ?? ruiz, { avoid: [dana, ruiz], clear: seesEngine });
+  const throckmorton = throckmortonStation(world);
+  if (throckmorton) add('Throckmorton Ridge Fire Station', 'throckmorton', throckmorton, 120, throckmorton, { street: true, model: 'offroad' });
 
   for (const [name, mapped, id] of schools) {
     const school = world.pois.find((p) => p.kind === 'school' && p.name === mapped);

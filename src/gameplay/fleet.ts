@@ -12,6 +12,7 @@ import { streetlightSpots } from '../world/street';
 import { shopSpots } from './shops';
 import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
+import { downtownFireStation } from './fire-stations';
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
 import { mesozoicRules, storySpots } from '../world/mesozoic';
@@ -553,7 +554,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       if (spot) vehicles.push({ id: `police-${i}`, model: 'police', ...spot });
     }
   // The fire engine at the fire station nearest downtown (specs/42-jobs.md#fires).
-  const fireStation = world.pois.filter((q) => q.kind === 'fire_station').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  const fireStation = downtownFireStation(world);
   if (fireStation) {
     const spot = carSpot(world, { x: fireStation.x, z: fireStation.z, yaw: 0 }, vehicles, arrivals, plants, 'fireEngine');
     if (spot) vehicles.push({ id: 'fire-engine', model: 'fireEngine', ...spot });

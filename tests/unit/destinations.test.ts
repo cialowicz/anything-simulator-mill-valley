@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { activityMap } from '../../src/gameplay/activity-map';
 import { groupPlaces } from '../../src/gameplay/travel';
 import { policeStation } from '../../src/gameplay/police';
 import { specs } from '../../src/gameplay/vehicles';
@@ -43,6 +44,8 @@ const added = [
   'Community Center',
   "Mayor's Lookout",
   'Mill Valley Police Station',
+  'Mill Valley Fire Station',
+  'Throckmorton Ridge Fire Station',
   'Mesozoic Mountain Landing',
   'Fort Baker',
   'Larkspur',
@@ -73,6 +76,20 @@ describe('fast-travel destinations', () => {
     expect(dist(place('Mill Valley Police Station'), policeStation(world)!.door)).toBeLessThan(40);
     expect(dist(place('Fort Baker'), at(37.837055, -122.479662))).toBeLessThan(300);
     expect(layout.vehicles.some((v) => v.model === 'apache' && dist(v, place('Fort Baker')) < 120)).toBe(true);
+  });
+
+  it('has both fire stations: Mill Valley’s by Chief Ruiz, facing the fire engine, and Throckmorton Ridge’s up on the ridge', () => {
+    const { ruiz, dana } = activityMap(world, layout);
+    const downtown = place('Mill Valley Fire Station');
+    expect(dist(downtown, ruiz)).toBeLessThan(40);
+    // Not on top of them.
+    expect(dist(downtown, ruiz)).toBeGreaterThan(2);
+    expect(dist(downtown, dana)).toBeGreaterThan(2);
+    const engine = layout.vehicles.find((v) => v.id === 'fire-engine')!;
+    const to = { x: engine.x - downtown.x, z: engine.z - downtown.z };
+    // Forward is (−sin yaw, −cos yaw): the engine is within 45° of straight ahead.
+    expect((-Math.sin(downtown.yaw) * to.x - Math.cos(downtown.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.7);
+    expect(dist(place('Throckmorton Ridge Fire Station'), poi('Throckmorton Fire Station'))).toBeLessThan(150);
   });
 
   it('has Larkspur, Redwood High, Corte Madera Town Park and College of Marin, each where it is', () => {

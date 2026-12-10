@@ -7,6 +7,7 @@ import { clearSpot } from './story-map';
 import { jetpackRackRules, type Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
+import { fireCrew } from './fire-stations';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -384,7 +385,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     return { ...spot, yaw: curb ? Math.atan2(spot.x - curb.x, spot.z - curb.z) : 0, shop: poi.name || fallback };
   };
   const lou = giver('fuel', 'the gas station');
-  const dana = giver('fire_station', 'the fire station');
+  const { dana, ruiz } = fireCrew(world);
   // Where fares go: named places, at the curb in front.
   const destinations = new Set(['cafe', 'restaurant', 'school', 'library', 'park', 'post_office', 'museum', 'townhall']);
   const places: (Point & { name: string })[] = [];
@@ -420,7 +421,6 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const station = policeStation(world);
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
-  const ruiz = { ...dana, x: dana.x + Math.cos(dana.yaw) * 3, z: dana.z - Math.sin(dana.yaw) * 3 };
   const lookout = world.lookout;
   const wren = lookout ? { ...lookout.wren, shop: 'Gardner Lookout' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
   const courses = flightCourses(world, lookout);
