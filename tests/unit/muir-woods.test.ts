@@ -243,3 +243,48 @@ describe('Muir Woods', () => {
     for (const p of [site.arch, site.grove, site.hollow, site.boardwalk[site.boardwalk.length - 1]]) expect(dist(p, area!)).toBeLessThan(area!.radius);
   });
 });
+
+describe("the ranger jobs' spots (specs/55-muir-woods.md#ranger-jobs)", () => {
+  const bridge = (name: string) => world.edges.find((e) => e.name === name && e.points.some((p) => dist(p, site.ash) < 2500))!;
+  const middle = (e: { points: { x: number; z: number }[] }) => ({ x: (e.points[0].x + e.points.at(-1)!.x) / 2, z: (e.points[0].z + e.points.at(-1)!.z) / 2 });
+
+  it('finds redds in Redwood Creek from the entrance up to Bridge 4, each within 30 m of a trail or footbridge', () => {
+    const redds = site.redds;
+    expect(redds.length).toBeGreaterThanOrEqual(40);
+    for (const r of redds) {
+      expect(site.creekDistance(r.x, r.z, 3), 'in the creek').toBeLessThan(1);
+      expect(Math.min(site.trailClearance(r.x, r.z, 32), site.boardwalkClearance(r.x, r.z, 32)), 'near a trail').toBeLessThanOrEqual(muirWoodsRules.redds.trail);
+      expect(r.y).toBeCloseTo(world.terrain.heightAt(r.x, r.z), 5);
+    }
+    // In order upstream, from by Bridge 1 to by Bridge 4.
+    for (let i = 1; i < redds.length; i++) expect(redds[i].along).toBeGreaterThan(redds[i - 1].along);
+    expect(dist(redds[0], middle(bridge('Bridge 1')))).toBeLessThan(150);
+    expect(dist(redds.at(-1)!, middle(bridge('Bridge 4')))).toBeLessThan(150);
+    // Room for five 80 m apart, many times over.
+    expect(redds.at(-1)!.along - redds[0].along).toBeGreaterThan(800);
+  });
+
+  it('keeps Redwood Creek running in winter over every redd, with the zone a circle round them', () => {
+    const t = site.thaw;
+    for (const r of site.redds) expect(Math.hypot(r.x - t.x, r.z - t.z) + muirWoodsRules.redds.thawMargin).toBeLessThanOrEqual(t.radius + 1e-6);
+    // No bigger than it needs to be: the creeks of the ridge above stay frozen.
+    expect(t.radius).toBeLessThan(900);
+  });
+
+  it('puts lost hikers beside the named trails, 300–1500 m from Ash, on dry, level ground', () => {
+    const spots = site.lostSpots;
+    expect(spots.length).toBeGreaterThanOrEqual(60);
+    const trails = new Set(spots.map((s) => s.trail));
+    expect(trails.size).toBeGreaterThanOrEqual(5);
+    for (const s of spots) {
+      expect(muirWoodsRules.lost.trails).toContain(s.trail);
+      const d = dist(s, site.ash);
+      expect(d).toBeGreaterThanOrEqual(300);
+      expect(d).toBeLessThanOrEqual(1500);
+      expect(world.terrain.normalAt(s.x, s.z).y, 'level').toBeGreaterThanOrEqual(muirWoodsRules.lost.level);
+      expect(site.creekDistance(s.x, s.z, 10), 'dry').toBeGreaterThan(muirWoodsRules.lost.dry);
+      expect(world.roadAt(s.x, s.z)).toBeFalsy();
+      expect(s.y).toBeCloseTo(world.terrain.heightAt(s.x, s.z), 5);
+    }
+  });
+});

@@ -135,7 +135,7 @@ export function installWinter(setting: WinterSetting) {
       }
     }
     // Frozen creeks are ice underfoot and under wheels (worked out the first time winter asks).
-    if (surface !== 'water' && (creekIce ??= new CreekIce(world.streams, world.terrain)).at(x, z)) return { condition: 'ice', depth: 0 };
+    if (surface !== 'water' && (creekIce ??= new CreekIce(world.streams, world.terrain, world.muirWoods?.thaw ?? null)).at(x, z)) return { condition: 'ice', depth: 0 };
     return snowUnder(world.terrain, x, z, surface, world.snow, weather.snow + weather.hail, roadWeather.deep);
   };
   let bayIce: IceField | null = null,

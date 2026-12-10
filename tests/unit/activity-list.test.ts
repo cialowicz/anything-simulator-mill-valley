@@ -490,7 +490,7 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
   it('lists the timed run with Ash and the free ride, taking you to Ash and to the launch deck facing the first post', () => {
     const { sections, row, activities } = setUp();
     const woods = sections.find((s) => s.id === 'woods')!;
-    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line']);
+    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line', 'Salmon count · Ranger Ash', 'Lost hiker · Ranger Ash']);
     expect(row('ash').status()).toBe('Not ridden');
     activities.progress.canopy = { best: 93, medal: 'gold', time: 161.3 };
     expect(row('ash').status()).toBe('Gold · 2:41.3');
@@ -500,5 +500,24 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
     const ride = row('canopy-ride').go({ x: 0, z: 0 })!;
     expect(ride).toMatchObject({ x: c.launch.x, z: c.launch.z, yaw: c.launch.yaw });
     expect(world.ground(ride.x, ride.z, 1e4).y).toBeCloseTo(c.launch.y, 5);
+  });
+
+  it("lists Ash's salmon count only in winter, and the lost hiker always, both taking you to Ash", () => {
+    const { row, activities } = setUp();
+    const salmon = row('salmon'),
+      lost = row('lost-hiker');
+    expect(salmon.season).toBe('winter');
+    activities.season = 'summer';
+    expect(salmon.shown!()).toBe(false);
+    activities.season = 'winter';
+    expect(salmon.shown!()).toBe(true);
+    expect(lost.shown).toBeUndefined();
+    expect(salmon.status()).toBe('');
+    activities.progress.salmon = { counts: 2, fish: 13, stars: 3 };
+    expect(salmon.status()).toBe('2 counts · 13 fish');
+    expect(lost.status()).toBe('');
+    activities.progress.hikers = { found: 1, stars: 2 };
+    expect(lost.status()).toBe('1 hiker found');
+    for (const r of [salmon, lost]) expect(dist(r.go({ x: 0, z: 0 })!, map.ash)).toBeLessThan(6);
   });
 });

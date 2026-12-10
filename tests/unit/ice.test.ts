@@ -342,6 +342,15 @@ describe('frozen creeks', () => {
     // Below the snow line nothing freezes.
     expect(new CreekIce([[{ x: 0, z: 0 }, { x: 50, z: 0 }]], { heightAt: () => 2 }).at(25, 0)).toBe(false);
   });
+
+  it('leaves a creek running inside a thaw circle (Redwood Creek through Muir Woods, specs/55-muir-woods.md#salmon-count-winter-only)', async () => {
+    const { CreekIce } = await import('../../src/gameplay/creek-ice');
+    const flat = { heightAt: () => 100 };
+    const creeks = new CreekIce([[{ x: 0, z: 0 }, { x: 50, z: 0 }]], flat, { x: 0, z: 0, radius: 20 });
+    expect(creeks.at(10, 0)).toBe(false);
+    expect(creeks.at(19, 0)).toBe(false);
+    expect(creeks.at(25, 0)).toBe(true);
+  });
 });
 
 function segDistance(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) {

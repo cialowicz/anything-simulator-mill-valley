@@ -7,6 +7,7 @@ import { giverIds, type Activities, type ActivityHost, type GiverId } from '../g
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { personModel, propModel, type PersonLook } from '../world/models';
+import { keepSnowOff } from '../world/models/glass';
 import { PersonActor } from './actors';
 import { AnimalActor } from './animals';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
@@ -56,6 +57,28 @@ function canopyModel() {
 const fareLook: PersonLook = { skin: 0xe0b089, hair: 0x6b3f22, shirt: 0x7a4fa0, pants: 0x2f3e55, shoes: 0x3a2a1a, height: 1.7, build: 0.45, hairStyle: 'short', bag: 'backpack' };
 const hikerLook: PersonLook = { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xd9532f, pants: 0x5a5a40, shoes: 0x5a3a1a, height: 1.72, build: 0.5, hairStyle: 'beanie', cap: 0x2d6b4f, bag: 'backpack' };
 
+/** Ranger Ash's lost hiker, in a yellow rain jacket (specs/55-muir-woods.md#lost-hiker). */
+const lostLook: PersonLook = { skin: 0xd9a77e, hair: 0x7a4a26, shirt: 0x3a5a7a, pants: 0x3b4048, shoes: 0x5a3a1a, height: 1.68, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0xe8c22a, bag: 'backpack' };
+
+/** A spawning coho, 0.7 m long, nose to −z: red flanks, a dark green head and back, a hooked jaw. */
+function cohoModel() {
+  const m = new MeshData();
+  m.blob(0, 0, 0.02, 0.12, 0.16, 0.3, { bottom: 0xc8383a, top: 0x8a2a2a }, 6);
+  m.blob(0, 0.01, -0.26, 0.09, 0.12, 0.11, { bottom: 0x6a7a3a, top: 0x2e4a2a }, 6);
+  m.box(0, 0.11, 0.0, 0.03, 0.07, 0.14, 0x2e4a2a);
+  m.box(0, 0, 0.36, 0.02, 0.14, 0.09, 0x5a2a24);
+  // In the water: no snow on their backs.
+  keepSnowOff(m, 0, m.colors.length / 4);
+  return m;
+}
+
+/** A phone's screen, lit. */
+function phoneModel() {
+  const m = new MeshData();
+  m.box(0, 0, 0, 0.08, 0.14, 0.02, 0xffffff);
+  return m;
+}
+
 /** A chunky question mark, 0.7 m tall, standing on y = 0. */
 function questionModel() {
   const m = new MeshData();
@@ -91,6 +114,11 @@ export class ActivityRenderer {
   /** Whoever a job is picking up: a fare waving at the curb, or a hiker lying hurt. */
   private waiting: { taxi?: PersonActor; ambulance?: PersonActor } = {};
   private dog: AnimalActor;
+  /** Ash's lost hiker, and the phone they wave about while lost. */
+  private lost: PersonActor | null = null;
+  private phone: Entity | null = null;
+  /** Coho on their redds, as many as are near. */
+  private coho: Entity[] = [];
   private gates = new Map<string, Entity>();
   private cameras = new Map<string, Entity>();
   private meshes = new Map<string, Mesh>();
@@ -113,6 +141,66 @@ export class ActivityRenderer {
       this.meshes.set(key, m);
     }
     return m;
+  }
+
+  /** Ranger Ash's jobs: coho on the redds still to count, and the lost hiker. */
+  private drawWoodsJobs(dt: number, camera: { x: number; z: number }, near: (q: { x: number; z: number }, range: number) => boolean) {
+    const a = this.activities;
+    const r = a.running;
+    let n = 0;
+    if (r?.kind === 'salmon')
+      for (const [i, d] of r.redds.entries()) {
+        if (d.state === 'scared' || !near(d, 70)) continue;
+        for (let k = 0; k < d.fish; k++) {
+          let e = this.coho[n];
+          if (!e) {
+            e = this.coho[n] = meshEntity(this.app.graphicsDevice, 'Coho', this.mesh('coho', cohoModel), { castShadows: false });
+            this.app.root.addChild(e);
+          }
+          n++;
+          e.enabled = true;
+          // Holding nose into the current over the gravel, backs just breaking the surface: the
+          // female (the first, a touch smaller) over the nest, a male to each side a little behind.
+          const t = this.time * 2.2 + i * 1.7 + k * 2.3;
+          const fx = -Math.sin(d.yaw),
+            fz = -Math.cos(d.yaw);
+          const across = k === 0 ? 0 : k === 1 ? 0.38 : -0.38,
+            along = (k === 0 ? 0 : -0.35) + Math.sin(t * 0.4) * 0.1;
+          e.setPosition(d.x + fx * along - fz * across, d.y - 0.03, d.z + fz * along + fx * across);
+          e.setEulerAngles(0, (d.yaw * 180) / Math.PI + Math.sin(t * 3) * 7, Math.sin(t) * 4);
+          const size = k === 0 ? 0.9 : 1;
+          e.setLocalScale(size, size, size);
+        }
+      }
+    for (let k = n; k < this.coho.length; k++) this.coho[k].enabled = false;
+    // The lost hiker: waving their phone's light while lost, hobbling after you once found, hidden in a car.
+    const h = a.hiker;
+    const show = h !== null && !h.riding && near(h, 250);
+    if (!show) {
+      if (this.lost) this.lost.visible = false;
+      if (this.phone) this.phone.enabled = false;
+      return;
+    }
+    if (!this.lost) {
+      this.lost = new PersonActor(this.app, 'lost-hiker', personModel(lostLook));
+      this.phone = meshEntity(this.app.graphicsDevice, 'Hiker phone', this.mesh('phone', phoneModel), { castShadows: false, material: glowMaterial() });
+      this.app.root.addChild(this.phone);
+    }
+    const y = this.ground(h!.x, h!.z);
+    this.lost.visible = true;
+    const yaw = h!.found ? h!.yaw : Math.atan2(-(camera.x - h!.x), -(camera.z - h!.z));
+    const waving = !h!.found && near(h!, 40);
+    this.lost.apply(this.lost.animator.update(dt, { forward: h!.speed, side: 0, airborne: false, vy: 0, swimming: false, height: lostLook.height, yaw, ...(waving ? { gesture: 'wave' as const } : {}) }));
+    this.lost.stand(h!.x, y, h!.z, yaw);
+    // The phone's light blinks while they're lost, held up beside them.
+    const blink = !h!.found && Math.sin(this.time * 6) > -0.2;
+    this.phone!.enabled = blink;
+    if (blink) {
+      const sx = Math.cos(yaw) * 0.35,
+        sz = -Math.sin(yaw) * 0.35;
+      this.phone!.setPosition(h!.x + sx, y + (waving ? 1.95 : 1.25), h!.z + sz);
+      this.phone!.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
+    }
   }
 
   private ground(x: number, z: number) {
@@ -191,6 +279,7 @@ export class ActivityRenderer {
     const showDog = dog !== null && !dog.riding && near(dog, 250);
     this.dog.visible = showDog;
     if (showDog) this.dog.update(dt, dog!.x, this.ground(dog!.x, dog!.z), dog!.z, dog!.yaw, { speed: dog!.speed, wag: true, sit: dog!.speed < 0.1 });
+    this.drawWoodsJobs(dt, camera, near);
     // Gates: the next checkpoint while racing, the start gates when you're free to race.
     const wanted = new Map<string, { x: number; z: number; dx: number; dz: number; color: number }>();
     for (const g of a.shownGates(host))

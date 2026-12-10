@@ -1,6 +1,6 @@
 # Muir Woods
 
-**Status** — Approved (2026-12-09). Building in four phases, with a check-in after each. Phase 1, the place, is built (2026-12-09).
+**Status** — Approved (2026-12-09). Building in four phases, with a check-in after each. Phases 1–3 (the place, the Canopy Line and the ranger jobs) are built (2026-12-09).
 
 The redwood canyon under Mt. Tamalpais's south side, about 2.3 km west-south-west of downtown. The map already has the grove: the LiDAR scan finds about 3,500 redwoods in the canyon, the tallest 78 m (the real tallest is about 79 m). This spec makes it a place you go to:
 
@@ -128,25 +128,25 @@ Ash's jobs follow the [jobs](42-jobs.md) model: a short run against the clock, w
 
 ### Salmon count (winter only)
 
-In winter (the [season](48-seasons.md#the-season) set to Winter), coho salmon come up Redwood Creek to spawn, as they really do from December to early February. In the other seasons, Ash says the coho come in winter, and the job isn't offered.
+In winter (the [season](48-seasons.md#the-season) set to Winter), coho salmon come up Redwood Creek to spawn, as they really do from December to early February. In the other seasons, Ash says the coho come in winter, and the job isn't offered. The creek doesn't freeze through the canyon, as it doesn't really: in a circle round all the redd spots, 40 m past the farthest, it runs all winter ([where it freezes](48-seasons.md#where-it-freezes)).
 
-- **The fish.** Coho in spawning colors: dark red flanks, a greenish back and head, about 65 cm long. The males have a hooked jaw. They hold in the creek's flow over their **redds**, the nests in the gravel. A female turns on her side to dig, and one or two males hold beside her.
-- **A count** is five redds on Redwood Creek between the entrance and the upstream footbridge, picked from creek points at least 80 m apart. Each is within 30 m of a trail or footbridge, with a clear view from the bank. The picks differ from count to count.
-- **Finding them.** The beacon and minimap show a 40 m circle around a point within 20 m of the next uncounted redd, not on it. A redd shows itself with a splash every 6 s.
-- **Counting.** Within 20 m of a redd, out of the water, press **P** facing within 25° of it with a clear line of sight: "Redd 2 of 5: a female and two males." The photo goes in the album.
+- **The fish.** Coho in spawning colors: dark red flanks, a greenish back and head, about 65 cm long. The males have a hooked jaw. They hold in the creek's flow over their **redds**, the nests in the gravel: a female over the nest and one or two males a little behind beside her, all nose into the current, their backs breaking the surface, with no snow on them.
+- **A count** is five redds on Redwood Creek from Bridge 1 at the entrance up to Bridge 4, picked from points every 10 m along the creek that lie within 30 m of a trail, the boardwalk or a footbridge, at least 80 m apart. They're counted in order upstream, and the picks differ from count to count.
+- **Finding them.** The beacon and minimap show a 40 m circle around a point within 20 m of the next uncounted redd, not on it. Each redd splashes every 6 s, heard within 80 m. The fish are drawn within 70 m.
+- **Counting.** Within 20 m of a redd, out of the water (more than 2.5 m from the creek's middle), press **P** facing within 25° of it, with no ground between the camera and the redd: "Redd 2 of 5: a female and two males." Otherwise a hint says why not (too far, in the water, turn toward it, the bank's in the way). The count's photos don't go in the album, which stays the photo spots'.
 - **Stay out of the creek.** Wading within 10 m of an uncounted redd scares its fish off: "You scared them off! Count from the bank next time." That redd can't be counted.
-- **The clock.** The time limit is the walking route through the five redds ÷ 2.5 m/s, plus 60 s, rounded up to 5 s. With all five counted, half the time or more left earns 3 stars, a quarter or more 2, and less 1. Missing redds (scared or not reached before time runs out) leave the count unfinished, with no stars.
+- **The clock.** The time limit is the walk from Ash through the five redds (straight lines × 1.4 for the winding trails) ÷ 2.5 m/s, plus 60 s, rounded up to 5 s. With all five counted, half the time or more left earns 3 stars, a quarter or more 2, and less 1. Missing redds (scared or not reached before time runs out) leave the count unfinished, with no stars.
 - **Saved:** counts finished, fish counted, and your best stars.
 
 ### Lost hiker
 
 "A hiker set out up the canyon this afternoon and hasn't come back." Any season.
 
-- **Dusk.** Taking the job before sunset moves the clock to 15 minutes before sunset, as the Halloween activities move it to dusk. After dark, the clock stays where it is.
-- **Where they are.** The hiker sits with a twisted ankle beside a trail 300–1500 m from Ash, on dry, level ground. The trails are Redwood Creek, Fern Creek, Hillside, Ben Johnson, Bootjack, Canopy View or the Dipsea. The spot is picked deterministically from how many hikers you've found.
-- **Searching.** As in the [search for Biscuit](24-activities.md#lost-dog), an 80 m search circle shows around a point within 40 m of the hiker. Every 8 s they call out "Hello? Over here!", from where they are, with how far off and which way. Their phone's light blinks every 4 s, visible from 150 m once it's dusk.
+- **Dusk.** Taking the job in daylight moves a cycling clock on to 15 minutes before sunset. After dark, with the time pinned in the settings, or in the shared town, the clock stays where it is.
+- **Where they are.** The hiker, in a yellow rain jacket, waits with a twisted ankle 2.5 m off a trail's edge, 300–1500 m from Ash, on dry, level ground. The trails are Redwood Creek, Fern Creek, Hillside, Ben Johnson, Bootjack, Canopy View or the Dipsea. The spot is picked deterministically from how many hikers you've found.
+- **Searching.** As in the [search for Biscuit](24-activities.md#lost-dog), an 80 m search circle shows around a point within 40 m of the hiker. Every 8 s they call out "Hello? Over here!", heard from where they are within 300 m, with the message saying how far off ("close by" within 120 m, "right here" within 15 m) and which way. While lost they hold up their phone, its light blinking about once a second, and wave it once you're within 40 m.
 - **Finding them.** On foot, within 3 m, **E**: "Oh, thank goodness! Can you help me back?" They hobble after you at up to 2 m/s, stopping 2 m behind. They'll get into any vehicle with a passenger seat, as a taxi fare does.
-- **Bringing them back.** Within 8 m of Ash. The time limit runs from taking the job: the walking route there and back ÷ 2 m/s, plus 60 s, rounded up to 5 s. Stars are as for the salmon count. When time runs out, Ash's radio says a rescue team found them: the job ends with no stars.
+- **Bringing them back.** Within 8 m of Ash. The time limit runs from taking the job: the walk there and back (straight × 1.4) ÷ 2 m/s, plus 60 s, rounded up to 5 s. Stars are as for the salmon count. When time runs out, Ash's radio says a rescue team found them: the job ends with no stars.
 - **The woods at night.** Deer, coyotes and the odd mountain lion live there as everywhere ([animals](15-animals.md)), so it's best not to dawdle.
 - **Saved:** hikers found, and your best stars.
 
@@ -205,11 +205,13 @@ The user chose these on 2026-12-09:
 | Letting go (`zipline.test.ts`) | Space mid-line drops you with the trolley's velocity, and you land as from any fall. |
 | Decks and ladders | You can walk all the way round each deck without falling off, and the rails stop you at the edge. E at a ladder's top brings you to its foot, and E at its foot brings you back up. |
 | Scoring (`canopy-line.test.ts`) | Eight smooth arrivals at par score 100. Eight bumpy arrivals at twice par score 32. The medal is bronze from 50, silver from 70 and gold from 90. A slower run keeps the saved best. |
-| Salmon count (`ranger-jobs.test.ts`) | In summer the job isn't offered and its row isn't listed. In winter, the 5 redds are in the creek, at least 80 m apart, each within 30 m of a trail and seen from a dry spot within 20 m. Each circle holds its redd. P within 20 m, facing it, counts it. Wading within 10 m spooks it, and then it can't be counted. |
-| Lost hiker (`ranger-jobs.test.ts`) | The hiker is 300–1500 m from Ash beside a named trail, inside the circle but not at its center. Calls name the right direction. Taking the job before sunset moves the clock to dusk. Found, they follow, and get into a car with a passenger seat. Within 8 m of Ash the job ends with stars for the time left. |
+| Redd and hiker spots (`muir-woods.test.ts`) | Redds lie in the creek, in order upstream from by Bridge 1 to by Bridge 4, each within 30 m of a trail or the boardwalk. Hiker spots lie beside the named trails 300–1500 m from Ash, on level, dry ground off the roads. |
+| Salmon count (`activities.test.ts`) | In summer the job isn't offered and Ash says the coho come in winter. In winter, the 5 redds are at least 80 m apart, in order upstream, differing count to count, each circle near but not on its redd. Splashes are heard within 80 m. P from the bank facing a redd counts it; facing away or from too far doesn't. Wading within 10 m spooks it, and the count ends unfinished. Running out of time ends it too. |
+| Lost hiker (`activities.test.ts`) | The hiker is 300–1500 m from Ash, inside the circle but not at its center, and the job asks for dusk once. Calls come every 8 s. E works within 3 m, not 5. Found, they follow at up to 2 m/s, 2 m behind, and get into a car with a seat but not one without. Within 8 m of Ash the job ends with stars for the time left; when time runs out a rescue team finds them. Bad records are dropped. |
+| Activities tab (`activity-list.test.ts`) | The salmon count's row shows only in winter, the lost hiker's always; their statuses, and both go to Ash. |
 | Saving (`activities.test.ts`) | Saved progress loads back. A bad score, a mismatched medal, a non-positive time or a fractional count is dropped without losing the rest. |
 | Activities tab (`activity-list.test.ts`) | The Muir Woods section lists its rows. The salmon count is only listed in winter. Ash's rows take you to Ash, and the free ride to the launch deck. |
 | Seen by others (`presence.test.ts`) | `zl` goes out with the presence and comes back. A bad `zl` is left out, not the whole pose. |
 | The Last Clutch (`story.test.ts`) | Before Tide Pools is done there's no cluster. After it, the cluster stands in the creek within 40 m upstream of *Bridge 2*, and its column shows only while the sky's lights are on. 150 damage smashes it; the smash is saved and survives a reload. Ash's talk mentions it while it stands and thanks you once it's gone. The Activities row's status follows it. |
 | Lettering (`pixel-font.test.ts`) | Words read left to right from the side they face, centered where asked. |
-| In the browser | `tests/e2e/55-muir-woods.spec.ts`. Phase 1: fast travel to Muir Woods, see its name, walk through the arch onto the boardwalk, step into the hollow redwood, talk to Ash, and find the Muir Woods section on the Activities tab. Later phases add: talk to Ash, start the free ride, clip on and ride the first line braking into a **Smooth!** arrival, then **R**-restart a timed run. A separate test runs the lost hiker search to the find. |
+| In the browser | `tests/e2e/55-muir-woods.spec.ts`. Phase 1: fast travel to Muir Woods, see its name, walk through the arch onto the boardwalk, step into the hollow redwood, talk to Ash, and find the Muir Woods section on the Activities tab. Later phases add: talk to Ash, start the free ride, clip on and ride the first line braking into a **Smooth!** arrival, then **R**-restart a timed run. Phase 3 adds: take the lost hiker job from Ash, see the clock move to dusk, walk to the hiker, press E, and bring them back for stars; and in winter, start a salmon count. |

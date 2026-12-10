@@ -193,6 +193,9 @@ export function installListening(setting: ListeningSetting) {
     for (const c of wildlife.calls.splice(0)) audio.voice(animalCall(c.species, c.what), onGround(c), c.choice);
     // Biscuit, lost: a bark you can hear across the search (specs/24-activities.md#lost-dog).
     for (const b of activities.barks.splice(0)) audio.voice({ ...dogCry('bark'), level: 0.7, range: 300 }, onGround(b));
+    // Ranger Ash's jobs (specs/55-muir-woods.md#ranger-jobs): coho splashing on their redds, and the lost hiker calling out.
+    for (const sp of activities.splashes.splice(0)) audio.splash(0.35, onGround(sp));
+    for (const c of activities.hikerCalls.splice(0)) audio.voice({ sample: 'startledHigh', level: 0.7, pitch: 0.92, range: 300 }, onGround(c));
     // Dinosaur sounds: the renderer's as it sees each one's state change, and the simulation's
     // own calls (a roar at the fence, a pack's snarls, a bellow when hit again) unless that
     // dinosaur's voice just played for a change of state. Footfalls are the renderer's.

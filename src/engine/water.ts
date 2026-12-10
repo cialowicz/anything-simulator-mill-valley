@@ -314,12 +314,14 @@ uniform vec2 uFog;
 uniform float uTime;
 // Winter's town snow (cm at share 1, 0 in summer): creeks freeze where their snow share is over 0.1.
 uniform float uCreekSnow;
+// Where the creeks keep running all winter (x, z, radius): Redwood Creek through Muir Woods.
+uniform vec3 uCreekThaw;
 ${shapeShareGLSL()}
 varying vec3 vWorld;
 varying vec3 vNormal;
 void main(void) {
   float dist0 = distance(view_position, vWorld);
-  if (uCreekSnow > 0.0 && snowHeightShare(vWorld.y) > 0.1) {
+  if (uCreekSnow > 0.0 && snowHeightShare(vWorld.y) > 0.1 && distance(vWorld.xz, uCreekThaw.xy) > uCreekThaw.z) {
     // Frozen over: white frost on dull blue-grey ice.
     float frost = 0.5 + 0.5 * sin(vWorld.x * 0.9 + sin(vWorld.z * 0.7) * 2.0);
     vec3 ice = mix(lin(vec3(0.62, 0.72, 0.8)), lin(vec3(0.9, 0.93, 0.96)), frost * 0.6);
@@ -487,6 +489,7 @@ export class WaterRenderer {
       attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
     });
     this.creeks.setParameter('uCreekSnow', 0);
+    this.creeks.setParameter('uCreekThaw', [0, 0, -1]);
     this.creeks.update();
 
     // Rain: 900 streaks, two vertices each, animated in the shader.
@@ -547,6 +550,11 @@ export class WaterRenderer {
     entity.addComponent('render', { meshInstances: [instance], castShadows: false, receiveShadows: false });
     this.app.root.addChild(entity);
     return entity;
+  }
+
+  /** Where the creeks keep running in winter (Redwood Creek through Muir Woods), or nowhere. */
+  setCreekThaw(thaw: { x: number; z: number; radius: number } | null) {
+    this.creeks.setParameter('uCreekThaw', thaw ? [thaw.x, thaw.z, thaw.radius] : [0, 0, -1]);
   }
 
   /**

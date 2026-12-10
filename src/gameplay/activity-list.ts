@@ -67,6 +67,8 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
   canopy: () => ['ash'],
+  salmon: () => ['salmon'],
+  hikers: () => ['lost-hiker'],
 };
 
 /** Places to do things at that have no giver and nothing saved. */
@@ -625,10 +627,36 @@ export function activityList({ world, layout, activities, story, objective, plan
     ? [{ id: 'canopy-ride', name: 'Ride the Canopy Line', status: () => '', button: go, go: () => ({ x: canopy.launch.x, z: canopy.launch.z, yaw: canopy.launch.yaw }) }]
     : [];
 
+  // Ash's ranger jobs (specs/55-muir-woods.md#ranger-jobs): the salmon count only in winter, when the coho are in the creek.
+  const ashJobs: ActivityRow[] =
+    map.ash.x < 1e6 && map.canopy
+      ? [
+          {
+            id: 'salmon',
+            name: 'Salmon count · Ranger Ash',
+            status: () => {
+              const s = progress().salmon;
+              return s?.fish ? `${plural(s.counts, 'count')} · ${s.fish} fish` : '';
+            },
+            button: go,
+            go: () => besidePerson(map.ash),
+            season: 'winter',
+            shown: () => activities.season === 'winter',
+          },
+          {
+            id: 'lost-hiker',
+            name: 'Lost hiker · Ranger Ash',
+            status: () => (progress().hikers?.found ? `${plural(progress().hikers!.found, 'hiker')} found` : ''),
+            button: go,
+            go: () => besidePerson(map.ash),
+          },
+        ]
+      : [];
+
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow],
     park: parkRows,
-    woods: [...givers('woods'), ...rideRows],
+    woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,
