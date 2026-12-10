@@ -966,6 +966,23 @@ button.secondary:hover {
 #suit-classic {
   margin-top: 0.4rem;
 }
+#suit-earn {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+#suit-earn[hidden],
+#vindicators-badge[hidden] {
+  display: none;
+}
+#vindicators-badge {
+  margin: 0.4rem 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.4rem;
+  background: rgba(255, 210, 58, 0.16);
+  color: #ffd23a;
+  font-weight: 600;
+}
 #hero-list button {
   display: flex;
   flex-direction: column;

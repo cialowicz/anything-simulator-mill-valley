@@ -3169,6 +3169,10 @@ export class Simulation {
   vehicleHitHook?: (e: VehicleEntry, weapon: HitWeapon | undefined, damage: number) => boolean;
   /** The grapple hooking `at`: true if a rescue made it a line of its own (the roof's rescue line), so he isn't pulled. */
   grappleHook?: (at: V3) => boolean;
+  /** A running rescue's things Mr. Hangreen can pick up and throw near (x, z): Trees Down's broken trunks. */
+  sceneCarriables?: (x: number, z: number, range: number) => Carriable[];
+  /** A running rescue's rising air at (x, z), m/s, under the cape (Lights in the Dark's ridge wind). */
+  sceneLift?: (x: number, z: number) => number;
 
   /** Winter's gear racks (specs/48-seasons.md): the game sets them in winter, none in summer. */
   gearRacks: GearRack[];
@@ -3509,7 +3513,7 @@ export class Simulation {
     const k = 1 - Math.exp(-capeRules.respond * dt);
     g.vx += (-Math.sin(w.yaw) * mode.speed - g.vx) * k;
     g.vz += (-Math.cos(w.yaw) * mode.speed - g.vz) * k;
-    const vy = w.vy + (-mode.sink - w.vy) * k;
+    const vy = w.vy + (-mode.sink + (this.sceneLift?.(w.x, w.z) ?? 0) - w.vy) * k;
     const from = new V3(w.x, w.y, w.z);
     w.vy = vy;
     const p = this.flyClear(from.add(new V3(g.vx, vy, g.vz).scale(dt)), dt);
@@ -3685,6 +3689,7 @@ export class Simulation {
       ...(this.wildlife?.carriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
       ...(this.monsters?.carriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
       ...(this.police?.carriables(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
+      ...(this.sceneCarriables?.(w.x, w.z, hangreenRules.throw.reach + 2) ?? []),
     ];
     for (const t of things) {
       const d = Math.hypot(t.x - w.x, t.z - w.z) - t.radius;

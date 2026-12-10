@@ -1,6 +1,6 @@
 # Rescues
 
-**Status** — Approved (2026-12-09): no finale. Building in four phases. Phases 1–3 built (2026-12-09): every hero has two rescues.
+**Status** — Approved (2026-12-09): no finale. Building in four phases. Built (2026-12-09): all four phases. Every hero has three rescues, and the rewards are in.
 
 Rescue missions from [Vindicators Viewtower](53-hero-headquarters.md), for heroes only. Become a hero ([superheroes](37-superheroes.md)), go up to the tower's **Mission Room** and check in with **Ops Chief Nova**. She hands you an emergency that needs *your* powers. Each hero has **three rescues**, eighteen in all, and each is built around what that hero does best: Steelsuit flies sailors out of the bay, Mr. Hangreen lifts cars off people, Webshot webs a runaway truck to a stop.
 
@@ -68,6 +68,7 @@ The [launch platform](53-hero-headquarters.md#launch-platform-3556-m) is the fas
   - Steelsuit and the Billionaire can fly or glide straight off the observation deck.
   - The elevator goes down to the garage, for driving.
   - The objective points to the scene whichever way you go.
+- **Trees Down on Bolinas Road** is the one exception: it's just down the road, so the button keeps its usual launch, and Nova sends you to the garage for a car.
 - **A launch with no rescue under way** is unchanged: it heads for the landing meadow a mile out, and a human's parachute still opens by itself.
 
 ## Every rescue
@@ -97,7 +98,10 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
 
 1. **Capsized in the Bay** (Richardson Bay, 300 m out from the Sausalito Yacht Club's dock, 17 km). A sloop has gone over on its side, and three sailors in life jackets wave from the water beside it. Carry each to the dock (set down within 8 m of it, or 25 m of the ambulance at its shore end), and they walk to the medics. Each sailor's cold meter runs out after 180 s in the water; then the harbor patrol picks them up (Nova says so), and they count as not saved. The landing spot is the dock's shore end. *Rescue time 180 s.*
 2. **Stuck on the Canopy Line** (Muir Woods, [spec 55](55-muir-woods.md)). A zip line's brake has jammed, and four riders hang stuck along the line that runs highest over the ground (40 m and more where they hang). Hover beside each among the trunks, unclip them (**E · Pick up**, within 2.5 m) and fly them to a deck at either end of the line; standing on it, **E · Set down**. The line sags 2 m lower in its middle every 30 s, toward the creek, so the last riders are the hardest to reach. Dropping one, the rangers' ropes catch them, as not saved. *Rescue time 150 s.*
-3. **Adrift off Duxbury Reef** (Duxbury Point, by the lighthouse). A tour yacht's engines have quit in the fog, and it's drifting toward the reef with its passengers on deck. Fly against its bow and hold **W**: Steelsuit pushes it at up to 2 m/s against its 0.8 m/s drift. Turn it and push it 400 m clear of the reef before it touches. The lighthouse beam sweeps through the fog. Medal by the time left, or none if it touches. *Rescue time 120 s.*
+3. **Adrift off Duxbury Reef** (Duxbury Point, below the lighthouse). A tour yacht's engines have quit in the fog (the fog at 0.6 of Lost in the Fog's), and it's drifting at 0.8 m/s onto the reef, a line of rocks running 180–620 m out from the lighthouse, with its ten passengers waving on deck. It starts 80 m off the reef, on its open-sea side, so it touches in about 85 s.
+   - **Pushing:** flying against its hull (within 1.5 m of its side, no higher than 3 m over its deck) and into it, Steelsuit pushes it the way he flies, at up to 3 m/s. It swings round to follow the push. Let go and it drifts back onto its course. He can't fly through it.
+   - **Clear:** 200 m from the reef, all ten are safe. Medal by the time left. Touching the reef (within 12 m), the lifeboat takes them off, and no medal.
+   - The landing spot is the shore nearest the yacht. *Rescue time 120 s.*
 
 ### Mr. Hangreen — lifting and smashing
 
@@ -112,10 +116,10 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
    - Once all its wheels are on the road (its nose 1 m inside the edge), the eight kids climb out and cheer.
    - If the tip meter fills, a tow truck's winch catches it instead, and no medal.
    - *Rescue time 90 s.*
-3. **Trees Down on Bolinas Road** (Fairfax-Bolinas Road, near the tower). After a storm, five big trees lie across the road, and an ambulance with a patient waits behind them.
-   - **Smash** (**1**) breaks a tree in two. Each half can be **thrown** (**3**) off the road.
-   - The ambulance rolls forward as the road clears, to the next tree.
-   - The rain keeps up through the rescue.
+3. **Trees Down on Bolinas Road** (Fairfax-Bolinas Road, 700 m down it from the tower toward Fairfax). After a storm, five big trees (16 m trunks) lie across the road 35 m apart, and an ambulance with a patient waits behind them.
+   - **Smash** (**1**) breaks a tree in two; nothing else does. Each half can be picked up and **thrown** (**3**); it's off the road once it lands 6 m or more from the road's middle. A tree is cleared when both halves are.
+   - The ambulance rolls up to 12 m short of the next tree still down, and once all five are clear, it drives on past them (the rescue's over 10 m past the first).
+   - **It's just down the road, so there's no launch to it.** Nova says to take a car from the garage, and the launch button does its usual launch. Each tree cleared counts as one person.
    - *Rescue time 150 s.*
 
 ### Webshot — webbing and swinging
@@ -133,10 +137,9 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
    - **A beam you miss** crashes onto the sidewalk. People dive clear, but it costs a medal.
    - **Medals:** gold catching all eight, silver missing one, bronze missing two or three.
    - *Rescue time 60 s, then the crane's crew makes it safe.*
-3. **Loose Horses** (the stable at Horse Hill, [spec 44](44-horses.md), beside US 101). The paddock fence has broken, and six horses are wandering toward the frontage road and its traffic.
-   - **Horses:** a web on a horse ties it in a soft cocoon that holds until the stable hand leads it home.
-   - **Cars:** a web on a car stops it, as always. Use it on any car coming at a horse.
-   - **Saved:** a horse safe in the paddock is saved. One that reaches the frontage road is caught by a deputy's trailer, as not saved.
+3. **Loose Horses** (the stable at Horse Hill, [spec 44](44-horses.md)). The paddock fence has broken, and six horses wander from beyond the stable yard toward Lomita Drive, below it, each on a way clear of the barns. The first reaches the road 55 s after you arrive, the rest every 15 s after.
+   - **Horses:** a web on a horse ties it in a soft cocoon, and it's saved. After 6 s the stable hand leads it home to the yard.
+   - **Lost:** one that reaches the road is caught by a deputy's trailer, as not saved.
    - *Rescue time 150 s.*
 
 ### Wolfclaw — clawing and healing
@@ -152,10 +155,10 @@ His edge in all three: fire, cold and water hurt everyone, and he heals 25 a sec
    - **Doors:** two slashes tear a door open (slashes within 0.2 s count as one swing), and its student runs out to the playing field.
    - **The fire:** it moves along the gym's roof from one end, past a door every 25 s. A student still inside when the fire reaches their door is brought out by the firefighters, as not saved. Standing at a burning door hurts 8 a second.
    - *Rescue time 100 s.*
-3. **Tangled at the Marina** (Schoonmaker Point Marina, Sausalito, 17 km). A torn fishing net has drifted in among the docks, and five sea lions are tangled in it, on the floats and in the water.
-   - **Freeing them:** three slashes cut a sea lion free. It barks and slides into the bay.
-   - **In the water:** two are in the water, and he swims to them.
-   - **The tide** comes in through the rescue, pulling the net tighter. A sea lion still tangled when time runs out is freed by the marine rescue team, as not saved.
+3. **Tangled at the Marina** (Schoonmaker Point Marina, Sausalito, 17 km). A torn fishing net has drifted in among the docks, and five sea lions are tangled in it: three along the dock, and two in the water off its end.
+   - **Freeing them:** three slashes cut a sea lion free (slashes within 0.2 s count as one swing). It barks and slides off into the bay.
+   - **In the water:** he swims to the two in the water and slashes there.
+   - **The tide** comes in through the rescue, pulling the net tighter: one more slash each every 40 s. A sea lion still tangled when time runs out is freed by the marine rescue team, as not saved.
    - *Rescue time 120 s.*
 
 ### Eyeblast — beam work and careful aim
@@ -175,10 +178,11 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
    - **Getting them back:** bring each within 8 m of the Pantoll trailhead.
    - **Edges:** a hiker stops at the edge of a drop (2.5 m within 2 m ahead) rather than walk off it.
    - *Rescue time 180 s.*
-3. **Firebreak at Mountain Home** (Mountain Home Inn, 8 km). A grass fire is creeping up the slope toward the inn, and its guests are gathered on the deck.
-   - **Cutting the break:** eight trees on the slope are marked for a firebreak. Holding the beam on one for 1 s fells it, away from the inn.
-   - **The fire:** it climbs in eight lanes, one past each tree. Felling a tree before the fire reaches it stops that lane.
-   - **Losing a lane:** a lane that reaches the inn's yard brings the fire engine, and the guests are driven off, as not saved.
+3. **Firebreak at Mountain Home** (Mountain Home Inn, 8 km). A grass fire is creeping up the slope toward the inn, and its guests are gathered on its uphill side.
+   - **The lanes:** eight, 15° apart, up the inn's most downhill side. The fire starts 120 m down each.
+   - **Cutting the break:** each lane has a pine marked with an orange band, about 50 m out (moved a few meters where a building stands). Holding the beam on its trunk for 1 s fells it, away from the inn; letting go starts the count again.
+   - **The fire:** felling a lane's tree before the fire reaches it stops that lane. The fire reaches the trees from 20 s after you arrive, one every 12 s, in a scattered order.
+   - **Losing a lane:** a lane that reaches the inn's yard (22 m) brings the fire engine, and the guests are driven off, as not saved.
    - **Medals:** each lane counts as one person.
    - *Rescue time 120 s.*
 
@@ -193,25 +197,25 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
    - **Cutting them free:** a wingblade thrown at a glider's lines (a target about 1 m across, 4 m above them) cuts them; nothing else will. Their reserve chute pops and they float down, sinking 3.5 m/s and drifting toward the beach, safe once down.
    - **Getting close:** a miss flies back to his hand as usual. He'll want the grapple and short glides to get in close.
    - *Rescue time 120 s.*
-3. **Lights in the Dark** (Mt. Tam's north side, above Lake Lagunitas, at night). Three hikers are lost in the woods, each flashing a light every few seconds.
-   - **The search:** spot the lights from the air, glide down and land within 10 m of each.
-   - **E · Give a flare** lights theirs, and a ranger's truck comes for them.
-   - **Climbing again:** the grapple and the hills' updrafts get him back up for the next one. A ridge's wind, where it blows up the slope, gives 1.5 m/s of lift.
+3. **Lights in the Dark** (Mt. Tam's north side, above Lake Lagunitas, at night). Three hikers are lost in clearings in the woods, each flashing a light for half a second every 3 s. The launcher lands you on the ridge above.
+   - **The search:** spot the lights from the air, glide down and land within 10 m of each. The objective points to the search area, not the hikers.
+   - **E · Give a flare** (on foot) lights theirs, and a ranger's truck comes for them.
+   - **Climbing again:** the grapple and the ridge wind get him back up. The wind is from the north: where a slope climbs southward, it lifts the cape by up to 3 m/s (full on a 35% slope), within 80 m of the ground. That's enough to climb on the steepest slopes.
    - *Rescue time 240 s.*
 
 ## Rewards
 
-In phase 4:
+Built in phase 4:
 
-- **The trophy wall** in the Mission Room holds a medal for each rescue, in your best color, under the hero's name.
-- **Gold in all three of a hero's rescues** unlocks two more paints for his suit at the [Suit Station](56-suit-station.md): **Chrome** (bright, mirror-like silver) and **Neon** (a color that glows at night). The station says how to earn them until you have them.
-- **All eighteen won** puts a Vindicators badge on your character's profile in the menu, and Nova says something nice.
+- **The trophy wall** in the Mission Room, a quarter turn round from the door across the table from Nova: a wood plaque with a medal for each rescue in its best color, on a blue ribbon, under its hero's name, and an empty socket for each not yet won. A gold star tops it once all eighteen are won.
+- **Gold in all three of a hero's rescues** unlocks two more paints for his suit at the [Suit Station](56-suit-station.md): **Chrome** (a bright, mirror-like silver) and **Neon** (an electric green-cyan; it's a bright paint, not a light). They come after Black in each paint's row. Until he has them, the station says "Win gold in all three of *hero*'s rescues to earn Chrome and Neon."
+- **All eighteen won** puts a **★ Vindicators badge** on the menu's You tab, and Nova says so: "…that's all eighteen. Every corner of this valley owes you one, hero. You've earned your Vindicators badge." 
 
 ## Activities, journal and saving
 
 - **The Activities tab** gets a **Hero rescues** section, last, with a row for each hero: "Steelsuit · 2 of 3 won · 1 gold, 1 silver", "1 rescue · no medals yet", or "Coming soon" (no button) before any of his are built. **Go** fast-travels to the tower and puts you in the lounge outside the Mission Room's door ([rule 7](46-activities-tab.md#keeping-it-current)).
 - **The journal** has a **Hero rescues** list: each rescue won, with its best medal and time ("Capsized in the Bay · Gold · 2:05").
-- **Saving:** each rescue's best medal and best time, and each hero's last played (for Nova's turn), are saved under `anything-simulator.rescues.v1`. The unlocked paints join them in phase 4. An unreadable entry starts again at none.
+- **Saving:** each rescue's best medal and best time, and each hero's last played (for Nova's turn), are saved under `anything-simulator.rescues.v1`. The rewards need nothing more saved: they follow from the medals. An unreadable entry starts again at none.
 
 ## Multiplayer
 
@@ -238,9 +242,9 @@ Unit tests: `tests/unit/rescues.test.ts` (rules, medals, Nova, saving, the journ
 | --- | --- |
 | The Mission Room | The door opens for a hero, and stays shut and solid for a Human, showing the Heroes only prompt. From inside it opens for anyone. Nova stands at the table; E talks to her. Every point of the room is walkable and clear of the core and the elevator. |
 | Nova's choice | She gives the hero his first unwon rescue, then his lowest medal, then in turn. A hero with none built hears "All quiet". The board lists all eighteen; only your hero's can be picked. |
-| The rescue launch | For every rescue's landing spot, a hands-off launch reaches the drop point within 60 m, at 30 ± 5 m/s, in 20 s + 2 s per km (± 3 s). The arc keeps 25 m from the tower and never touches the ground before the drop point. Webshot, Wolfclaw and Eyeblast wear a parachute that doesn't open by itself, and E opens it. Steelsuit and the Billionaire take over with Space. Mr. Hangreen lands in a stomp, unhurt. Every landing spot is dry, open, under a 25% slope and 40 m from the rescue's people. A launch with no rescue still goes to the meadow. |
+| The rescue launch | For every rescue's landing spot (all but Trees Down, which you drive to), a hands-off launch reaches the drop point within 60 m, at 30 ± 5 m/s, in 20 s + 2 s per km (± 3 s). The arc keeps 25 m from the tower and never touches the ground before the drop point. Webshot, Wolfclaw and Eyeblast wear a parachute that doesn't open by itself, and E opens it. Steelsuit and the Billionaire take over with Space. Mr. Hangreen lands in a stomp, unhurt. Every landing spot is dry, open and under a 25% slope, and 40 m from the rescue's people where there's room (closer at the cramped phase 4 sites: the marina's dock, the stable yard, the road below the fallen trees). A launch with no rescue still goes to the meadow. |
 | Medals | All saved with half the time left is gold, a quarter silver, otherwise bronze. Half saved is bronze, fewer none. A slip costs a medal where the rescue says so. Each is saved and reloaded. Changing hero ends the rescue. |
-| Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`, phase 3's in `rescue-scenes-3.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |
+| Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`, phase 3's in `rescue-scenes-3.test.ts`, phase 4's in `rescue-scenes-4.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |
 | Activities | A Rescues section with a row for each hero, showing rescues won and best medals; Go takes you to the Mission Room. |
-| Rewards (phase 4) | Gold in a hero's three unlocks Chrome and Neon for him at the Suit Station, and they're kept after a reload. The trophy wall shows each best medal. |
+| Rewards (phase 4) | Gold in a hero's three unlocks Chrome and Neon for him, and only him, at the Suit Station; before that the station says how to earn them (`rescue-rewards.test.ts`, and in the browser). All eighteen won shows the badge on the You tab, and Nova says so once. The trophy wall is inside the room, clear of the door, the board and Nova. |
 | In the browser | Phase 1: as a Human the door stays shut; as Steelsuit, talk to Nova, launch, win Capsized in the Bay, and see the medal in the Activities tab. Phase 2: as the Billionaire, Fire on the Roof brings the night down over noon, a grapple from the roof rigs the line, all four come down for gold, and the day comes back. Phase 3: as Mr. Hangreen, E grabs the bus's bumper and holding S drags it onto the road for a medal; Lost in the Fog brings the fog in to under 250 m, and it lifts after. |

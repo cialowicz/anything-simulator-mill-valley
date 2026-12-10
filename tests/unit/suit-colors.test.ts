@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { personModel, type PersonLook, type PersonModel } from '../../src/world/models';
-import { capeWingsModel, suitPaintColors, suitPaintLabels, suitPaintNames, suitClassicPaints, suitPaints } from '../../src/world/models/suits';
+import { capeWingsModel, suitPaintColors, suitPaintChoices, suitPaintLabels, suitPaintNames, suitClassicPaints, suitPaints } from '../../src/world/models/suits';
 import { heroIds, type HeroId } from '../../src/gameplay/heroes';
 import { defaultHero } from '../../src/gameplay/character';
 import type { MeshData } from '../../src/world/lowpoly';
@@ -60,8 +60,9 @@ function wears(colors: number[][], color: number) {
 const apart = (a: number, b: number) => Math.max(...rgb(a).map((x, k) => Math.abs(x - rgb(b)[k])));
 
 describe('suit colors', () => {
-  it('offers Classic and 14 shared colors, three named paints a hero', () => {
-    expect(suitPaintNames).toEqual(['classic', 'red', 'orange', 'gold', 'yellow', 'lime', 'green', 'teal', 'sky', 'blue', 'navy', 'purple', 'pink', 'white', 'black']);
+  it('offers Classic and 14 shared colors, three named paints a hero; Chrome and Neon once earned (specs/57-rescues.md#rewards)', () => {
+    expect(suitPaintChoices(false)).toEqual(['classic', 'red', 'orange', 'gold', 'yellow', 'lime', 'green', 'teal', 'sky', 'blue', 'navy', 'purple', 'pink', 'white', 'black']);
+    expect(suitPaintNames).toEqual([...suitPaintChoices(false), 'chrome', 'neon']);
     for (const id of heroIds) expect(suitPaintLabels[id]).toHaveLength(3);
     expect(suitPaintLabels.steelsuit).toEqual(['Armor', 'Plating', 'Glow']);
     expect(suitPaintLabels.hangreen).toEqual(['Skin', 'Shorts', 'Hair']);

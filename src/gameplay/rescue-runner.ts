@@ -2,12 +2,12 @@
 // out, the scene's own clock once you arrive, Nova on the radio, the medal at the end, and the
 // scene left on show until you're well away.
 import type { Medal } from './activities';
-import type { HitWeapon, Simulation, Target, VehicleEntry } from './simulation';
+import type { Carriable, HitWeapon, Simulation, Target, VehicleEntry } from './simulation';
 import type { V3 } from '../physics/math';
 import { heroStats, type HeroId } from './heroes';
 import { heroHQRules } from '../world/hero-hq-site';
 import { builtRescues, type RescueSites, type Spot } from './rescue-sites';
-import { loadRescueProgress, recordRescue, rescueById, rescueMedal, rescueRules, saveRescueProgress, travelAllowance, type RescueId, type RescueInfo, type RescueProgress } from './rescues';
+import { allRescuesWon, loadRescueProgress, recordRescue, rescueById, rescueMedal, rescueRules, saveRescueProgress, travelAllowance, type RescueId, type RescueInfo, type RescueProgress } from './rescues';
 import { BayScene } from './rescue-bay';
 import { QuakeScene } from './rescue-quake';
 import { TruckScene } from './rescue-truck';
@@ -20,6 +20,12 @@ import { CraneScene } from './rescue-crane';
 import { GymScene } from './rescue-gym';
 import { FogScene } from './rescue-fog';
 import { StinsonScene } from './rescue-stinson';
+import { DuxburyScene } from './rescue-duxbury';
+import { TreesScene } from './rescue-trees';
+import { HorsesScene } from './rescue-horses';
+import { MarinaScene } from './rescue-marina';
+import { FirebreakScene } from './rescue-firebreak';
+import { LightsScene } from './rescue-lights';
 
 /** How a person in a scene is posed, for drawing. */
 export type ScenePose = 'swim' | 'lying' | 'stand' | 'walk' | 'carried' | 'knocked';
@@ -34,7 +40,7 @@ export interface ScenePerson {
   /** Waving for help. */
   wave?: boolean;
   /** Which outfit: a sailor in a life jacket, a driver, a student, a hiker, someone from an office. */
-  look: 'sailor' | 'driver' | 'student' | 'hiker' | 'office';
+  look: 'sailor' | 'driver' | 'student' | 'hiker' | 'office' | 'ranger';
   /** Sliding down a rescue line: hands up on it. */
   sliding?: boolean;
   /** Walking speed, m/s, for the stride. */
@@ -43,15 +49,42 @@ export interface ScenePerson {
 
 export interface SceneProp {
   key: string;
-  kind: 'capsized' | 'ambulance' | 'truck' | 'boulder' | 'rubble' | 'fire' | 'line' | 'wreck' | 'door' | 'crane' | 'beam' | 'glider' | 'reserve';
+  kind:
+    | 'capsized'
+    | 'ambulance'
+    | 'truck'
+    | 'boulder'
+    | 'rubble'
+    | 'fire'
+    | 'line'
+    | 'wreck'
+    | 'door'
+    | 'crane'
+    | 'beam'
+    | 'glider'
+    | 'reserve'
+    | 'yacht'
+    | 'log'
+    | 'horse'
+    | 'cocoon'
+    | 'sealion'
+    | 'net'
+    | 'tree'
+    | 'flash'
+    | 'flare';
   x: number;
   y: number;
   z: number;
   yaw: number;
   /** A line's far end; the crane's jib tip. */
   to?: { x: number; y: number; z: number };
-  /** How big: a boulder's radius, a fire's, the crane's height; a door's 1 shut, 0 open. */
+  /**
+   * How big: a boulder's radius, a fire's, the crane's height, a log's length; a door's 1 shut, 0
+   * open; a marked tree's fall, 0 standing to 1 down; which horse.
+   */
   size?: number;
+  /** A log's or a felled tree's tilt about its long axis, radians (a log thrown, tumbling). */
+  roll?: number;
 }
 
 /** One rescue's scene: its people and things, what E does there, and how it's going. */
@@ -93,6 +126,10 @@ export interface RescueScene {
   fog?(): number;
   /** Its own medal, where it isn't by the time left (the truck: by where it's stopped). */
   medal?(): Medal | null;
+  /** Its own things Mr. Hangreen can pick up near (x, z): Trees Down's broken trunks. */
+  carriables?(x: number, z: number, range: number): Carriable[];
+  /** Rising air at (x, z) under the cape, m/s (Lights in the Dark's ridge wind). */
+  lift?(x: number, z: number): number;
 }
 
 export interface RunningRescue {
@@ -120,6 +157,8 @@ export interface RescueResult {
   saved: number;
   total: number;
   best: boolean;
+  /** This one made it all eighteen won: the Vindicators badge (specs/57-rescues.md#rewards). */
+  everyOne?: boolean;
 }
 
 export class Rescues {
@@ -158,6 +197,12 @@ export class Rescues {
     if (id === 'gym') return new GymScene(s.gym);
     if (id === 'fog') return new FogScene(s.fog, ground);
     if (id === 'stinson') return new StinsonScene(s.stinson, ground);
+    if (id === 'duxbury') return new DuxburyScene(s.duxbury, sim.world.waterLevel);
+    if (id === 'trees') return new TreesScene(s.trees, ground);
+    if (id === 'horses') return new HorsesScene(s.horses, ground);
+    if (id === 'marina') return new MarinaScene(s.marina, sim.world.waterLevel);
+    if (id === 'firebreak') return new FirebreakScene(s.firebreak, ground);
+    if (id === 'lights') return new LightsScene(s.lights, ground);
     return null;
   }
 
@@ -216,14 +261,17 @@ export class Rescues {
     const r = this.running!;
     const s = r.scene;
     const medal = s.medal ? s.medal() : rescueMedal({ saved: s.saved(), total: s.total, left: r.left, limit: r.limit, slips: s.slips });
+    const before = allRescuesWon(this.progress);
     const best = medal ? recordRescue(this.progress, r.id, medal, r.limit - r.left) : false;
     if (medal) saveRescueProgress(this.storage, this.progress);
-    this.results.push({ id: r.id, medal, saved: s.saved(), total: s.total, best });
+    const everyOne = !before && allRescuesWon(this.progress);
+    this.results.push({ id: r.id, medal, saved: s.saved(), total: s.total, best, ...(everyOne ? { everyOne } : {}) });
     s.stop(sim);
     this.running = null;
     this.leftover = s;
     const name = medal ? medal[0].toUpperCase() + medal.slice(1) : '';
-    sim.message(medal ? `Nova: Nice work, hero. ${s.saved()} of ${s.total} safe. ${name}!` : `Nova: ${s.saved()} of ${s.total} safe. The crews got the rest. Try it again?`, 6);
+    if (everyOne) sim.message(`Nova: ${name}! And that’s all eighteen. Every corner of this valley owes you one, hero. You’ve earned your Vindicators badge.`, 8);
+    else sim.message(medal ? `Nova: Nice work, hero. ${s.saved()} of ${s.total} safe. ${name}!` : `Nova: ${s.saved()} of ${s.total} safe. The crews got the rest. Try it again?`, 6);
   }
 
   /** What E does on the scene, if anything. */
@@ -235,7 +283,7 @@ export class Rescues {
   /** The launcher's aim while getting there (specs/57-rescues.md#the-rescue-launch). */
   launchAim() {
     const r = this.running;
-    return r?.phase === 'travel' ? { ...r.scene.landing, name: r.info.name } : null;
+    return r?.phase === 'travel' && !r.info.drive ? { ...r.scene.landing, name: r.info.name } : null;
   }
 
   /** The HUD's goal. */
@@ -263,6 +311,16 @@ export class Rescues {
   /** The grapple hooking `at`: true if the running scene made a line of it. */
   grapple(sim: Simulation, at: V3) {
     return this.running?.phase === 'scene' ? (this.running.scene.grapple?.(sim, at) ?? false) : false;
+  }
+
+  /** The running scene's things Mr. Hangreen can pick up near (x, z). */
+  carriables(x: number, z: number, range: number): Carriable[] {
+    return this.running?.phase === 'scene' ? (this.running.scene.carriables?.(x, z, range) ?? []) : [];
+  }
+
+  /** Rising air under the cape at (x, z), m/s: a running scene's own. */
+  lift(x: number, z: number) {
+    return this.running?.phase === 'scene' ? (this.running.scene.lift?.(x, z) ?? 0) : 0;
   }
 
   /** Whether the sky should hold dark: a night rescue under way. */

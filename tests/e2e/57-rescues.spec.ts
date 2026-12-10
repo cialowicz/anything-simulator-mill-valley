@@ -4,9 +4,11 @@
 // board and the Activities tab show. As the Billionaire, Fire on the Roof holds the night, and a
 // grapple from the roof rigs the line the office workers slide down. As Mr. Hangreen, E grabs the
 // bus on the brink and walking back (S) drags it onto the road; Lost in the Fog brings the fog in.
+// Lights in the Dark holds the night, and E gives each lost hiker a flare. The rewards: gold in all
+// of Webshot's rescues puts Chrome and Neon at the Suit Station, and all eighteen the menu's badge.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, openYou, skipDrawing, startPlaying, until } from './controls';
-import { heroHQLaunchSpot, heroHQMissionRoom, heroHQRules } from '../../src/world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQMissionRoom, heroHQRules, heroHQSuitStation } from '../../src/world/hero-hq-site';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -66,8 +68,8 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   let panel = await openActivities(page);
   await expect(panel.getByRole('heading', { name: 'Hero rescues' })).toBeVisible();
   const steelRow = panel.locator('li', { hasText: 'Steelsuit' });
-  await expect(steelRow).toContainText('2 rescues · no medals yet');
-  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('2 rescues · no medals yet');
+  await expect(steelRow).toContainText('3 rescues · no medals yet');
+  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('3 rescues · no medals yet');
   await steelRow.getByRole('button', { name: 'Go: Steelsuit' }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await captureMouse(page, 'Resume');
@@ -177,7 +179,7 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
 
   // The medal on the Activities tab.
   panel = await openActivities(page);
-  await expect(panel.locator('li', { hasText: 'Steelsuit' })).toContainText(`1 of 2 won · 1 ${medal}`);
+  await expect(panel.locator('li', { hasText: 'Steelsuit' })).toContainText(`1 of 3 won · 1 ${medal}`);
 });
 
 test('Fire on the Roof: night falls, and a grapple from the roof rigs the line they slide down', async ({ page, browserName }) => {
@@ -302,4 +304,100 @@ test('Lost in the Fog: thick fog comes in on the ridge above Pantoll, and lifts 
   await advanceTime(page, 10000);
   const after = await page.evaluate(() => (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator.app.scene.fog.end);
   expect(after).toBeGreaterThan(foggy * 2);
+});
+
+test('Lights in the Dark: the night holds, and E by each hiker gives them a flare', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&time=noon');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await playAs(page, 'billionaire');
+  const hikers = await page.evaluate(() => {
+    const { game, rescues } = (window as unknown as { simulator: Sim }).simulator;
+    rescues.start('lights', game);
+    const s = (rescues as unknown as { sites: () => import('../../src/gameplay/rescue-sites').RescueSites }).sites().lights;
+    game.placeWalker({ x: s.landing.x, z: s.landing.z, y: s.landing.y, yaw: 0 });
+    return s.hikers;
+  });
+  await until(page, () => (window as unknown as { simulator: Sim }).simulator.rescues.running?.phase === 'scene', 5, undefined, 200);
+  await advanceTime(page, 8000);
+  const hour = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.hour);
+  expect(hour < 5 || hour > 20, `night held (hour ${hour.toFixed(1)})`).toBe(true);
+  for (const h of hikers) {
+    // On his feet on the ground 5 m from them.
+    await page.evaluate((h) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      game.placeWalker({ x: h.x + 5, z: h.z, y: world.ground(h.x + 5, h.z, 1e4).y, yaw: Math.PI / 2 });
+    }, h);
+    await advanceTime(page, 600);
+    expect(await eLabel(page)).toBe('Give a flare');
+    await page.keyboard.press('e');
+    await advanceTime(page, 200);
+  }
+  await until(page, () => !(window as unknown as { simulator: Sim }).simulator.rescues.running, 5, undefined, 200);
+  const best = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.rescues.progress.best.lights);
+  expect(best?.medal, 'all three found').toBe('gold');
+});
+
+test('the rewards: Chrome and Neon at the Suit Station for gold in all three, and the badge for all eighteen', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await playAs(page, 'webshot');
+  const s = heroHQSuitStation();
+  const onPad = async () => {
+    await page.evaluate(
+      ({ x, z }) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        const hq = world.hq!;
+        game.placeWalker({ x: hq.x + x, z: hq.z + z, y: hq.plaza, yaw: 0 });
+      },
+      { x: s.x, z: s.z },
+    );
+    await advanceTime(page, 300);
+    await expect(page.locator('#prompt')).toContainText('E · Suit up');
+    await page.keyboard.press('e');
+    await expect(page.locator('#creator-suit')).toBeVisible();
+  };
+  const back = (row: string) => page.locator(`#creator-suit [data-row="${row}"] button`).first();
+  const value = (row: string) => page.locator(`#creator-suit [data-row="${row}"] .value`);
+
+  // Not yet earned: the station says how, and one back from Classic is Black.
+  await onPad();
+  await expect(page.locator('#suit-earn')).toBeVisible();
+  await expect(page.locator('#suit-earn')).toContainText('Webshot');
+  await back('paint-1').click();
+  await expect(value('paint-1')).toHaveText('Black');
+  await page.locator('#suit-classic').click();
+  await page.locator('#creator-done').click();
+  await advanceTime(page, 200);
+
+  // Gold in all three of his: Neon is one back from Classic, then Chrome.
+  await page.evaluate(() => {
+    const { rescues } = (window as unknown as { simulator: Sim }).simulator;
+    for (const id of ['truck', 'crane', 'horses'] as const) rescues.progress.best[id] = { medal: 'gold', time: 30 };
+  });
+  await onPad();
+  await expect(page.locator('#suit-earn')).toBeHidden();
+  await back('paint-1').click();
+  await expect(value('paint-1')).toHaveText('Neon');
+  await back('paint-1').click();
+  await expect(value('paint-1')).toHaveText('Chrome');
+  await page.locator('#creator-done').click();
+  await advanceTime(page, 200);
+
+  // All eighteen: the badge on the You tab.
+  await page.keyboard.press('Escape');
+  await openYou(page);
+  await expect(page.locator('#vindicators-badge')).toBeHidden();
+  await captureMouse(page, 'Resume');
+  await page.evaluate(() => {
+    const { rescues } = (window as unknown as { simulator: Sim }).simulator;
+    for (const r of rescues.built) rescues.progress.best[r] ??= { medal: 'bronze', time: 90 };
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('Escape');
+  await openYou(page);
+  await expect(page.locator('#vindicators-badge')).toBeVisible();
 });
