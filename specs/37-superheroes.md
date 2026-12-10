@@ -12,6 +12,7 @@ Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over 
 - The choice works from the start menu and from the pause menu, which is the same menu. **Human** turns you back into your own character.
 - The choice is saved in the browser with your character and loads at startup. An unknown hero falls back to Human.
 - The **Character** creator still edits your own human look. While it's open you see yourself out of costume.
+- A hero's suit colors are changed at the **Suit Station** in Vindicators Viewtower's lobby, which can also pick the hero. A note under the heroes says so, with a **Go** button to the tower ([spec 56](56-suit-station.md)).
 
 ## Every hero
 

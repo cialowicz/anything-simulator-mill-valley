@@ -8,7 +8,7 @@ export { hoopRim, parkColliders, parkKinds, parkModel, type ParkCollider, type P
 export { animalHip, animalKinds, animalModel, dogKinds, type AnimalKind, type AnimalLeg, type AnimalModel, type AnimalPart } from './animals';
 export { bikeModel, type BikeModel } from './bikes';
 export { binocularsModel, weaponGrips, weaponModel } from './weapons';
-export { capeWingsModel, clawModel, flameModel, suitHeights } from './suits';
+export { capeWingsModel, clawModel, flameModel, suitClassicPaints, suitHeights, suitPaintColors, suitPaintLabels, suitPaintNames, suitPaints, type SuitPaintName } from './suits';
 export { camoColors } from './army';
 export { clutchGlow, clutchModel, monsterLook, nestCore, nestGlow, nestModel, nestOpenModel, podGlow, podModel, scuttlerModel, slimeModel, swimmerModel, tideMotherGlow, tideMotherModel } from './monsters';
 export { seaModel } from './sealife';

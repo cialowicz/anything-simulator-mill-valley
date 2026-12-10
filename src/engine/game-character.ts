@@ -11,7 +11,7 @@ import type { bindControls } from '../controls/input';
 import type { LobbyPanel } from './lobby-panel';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
-import { type Hero, saveHero } from '../gameplay/character';
+import { type Hero, sanitizeHero, saveHero } from '../gameplay/character';
 import { HeroPicker } from './hero-picker';
 import { shopTitle } from '../gameplay/shops';
 import { takesTires } from '../gameplay/your-car';
@@ -40,17 +40,20 @@ export interface CharacterSetting {
 export function installCharacter(setting: CharacterSetting) {
   const { game, world, layout, story, storage, walker, goggled, rememberCar } = setting;
   /**
-   * In the creator you see yourself out of costume; otherwise in your hero's suit, or with your
-   * night vision goggles where they are. Their view is off while the creator shows you.
+   * In the creator you see yourself out of costume (at the Suit Station, in it); otherwise in your
+   * hero's suit, or with your night vision goggles where they are. Their view is off while the
+   * creator shows you.
    */
   const dress = () => {
     const hero = setting.hero();
-    const { suit: _suit, ...plain } = hero.look;
-    walker.setLook(creator.open ? plain : game.nightVision ? { ...hero.look, nvgDown: true } : hero.look);
+    const { suit: _suit, paint: _paint, ...plain } = hero.look;
+    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : plain) : game.nightVision ? { ...hero.look, nvgDown: true } : hero.look);
     setting.seeNight(game.nightVision && !creator.open);
   };
   /** Your character changed: kept, shown, saved and shared. */
-  const heroChanged = (changed: Hero) => {
+  const heroChanged = (raw: Hero) => {
+    // Cleaned, so the hero you play wears his own paints (specs/56-suit-station.md).
+    const changed = sanitizeHero(raw);
     setting.setHero(changed);
     const hero = changed;
     story.heroName = hero.name;
@@ -73,8 +76,13 @@ export function installCharacter(setting: CharacterSetting) {
       hadGoggles = game.goggles;
       if (resume) setting.controls().capture();
     },
+    // At the Suit Station: who you play and his colors, kept as the menu's Play as row would.
+    (changed) => {
+      heroChanged(changed);
+      picker.set(game.hero);
+    },
   );
-  new HeroPicker(game.hero, (suit) => {
+  const picker = new HeroPicker(game.hero, (suit) => {
     const hero = setting.hero();
     const { suit: _old, ...look } = hero.look;
     heroChanged({ ...hero, look: suit ? { ...look, suit } : look });
@@ -86,6 +94,7 @@ export function installCharacter(setting: CharacterSetting) {
       const door = game.entryPoint(c.id, -1);
       Object.assign(game.walker, { x: door.x, z: door.z, y: world.ground(door.x, door.z, door.y + 1).y, yaw: c.physics.body.yaw + Math.PI / 2 });
     }
+    creator.load(setting.hero());
     creator.show('all', 'Your character', false);
     dress();
   });
@@ -117,7 +126,15 @@ export function installCharacter(setting: CharacterSetting) {
     game.pause();
     setting.controls().release();
   };
+  game.onSuitStation = () => {
+    creator.load(setting.hero());
+    creator.show('suit', 'Suit Station', true);
+    dress();
+    game.pause();
+    setting.controls().release();
+  };
   game.onVisit = (spot) => {
+    creator.load(setting.hero());
     creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
     dress();
     game.pause();

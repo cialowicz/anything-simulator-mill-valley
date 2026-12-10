@@ -7,6 +7,8 @@ export class HeroPicker {
   private readonly heroes = new Map<HeroId, HTMLButtonElement>();
   /** The list is showing (Superhero picked) even before a hero is. */
   private browsing = false;
+  /** Where to change a suit's colors (specs/56-suit-station.md#the-menus-note), shown with the heroes. */
+  private readonly note: HTMLElement | null;
 
   constructor(
     private current: HeroId | null,
@@ -14,6 +16,7 @@ export class HeroPicker {
   ) {
     this.modes = [...document.querySelectorAll<HTMLButtonElement>('#play-as button')];
     this.list = document.getElementById('hero-list')!;
+    this.note = document.getElementById('suit-note');
     for (const id of heroIds) {
       const s = heroStats[id];
       const b = document.createElement('button');
@@ -41,6 +44,13 @@ export class HeroPicker {
     this.render();
   }
 
+  /** You became `hero` elsewhere (the Suit Station). */
+  set(hero: HeroId | null) {
+    this.current = hero;
+    this.browsing = hero !== null;
+    this.render();
+  }
+
   private pick(hero: HeroId | null) {
     this.browsing = hero !== null;
     if (hero !== this.current) {
@@ -54,6 +64,7 @@ export class HeroPicker {
     const heroMode = this.browsing || this.current !== null;
     for (const b of this.modes) b.setAttribute('aria-pressed', String((b.dataset.mode === 'hero') === heroMode));
     this.list.hidden = !heroMode;
+    if (this.note) this.note.hidden = !heroMode;
     for (const [id, b] of this.heroes) b.setAttribute('aria-pressed', String(id === this.current));
   }
 }

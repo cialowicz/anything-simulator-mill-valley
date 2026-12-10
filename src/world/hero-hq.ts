@@ -964,6 +964,27 @@ export function heroHQInterior(): MeshData {
       beam(m, [cx + ox, 0.9, cz + oz], [cx + ox, 3.4, cz + oz], 0.08, bronze);
     slab(m, [cx - 1.4, cx + 1.4], [cz - 0.9, cz + 0.9], 3.5, 0.1, warm);
   });
+  // The Suit Station before the cases (specs/56-suit-station.md#the-station): a dark pad with a lit
+  // rim, flush with the floor, and a bronze console with a lit screen facing it.
+  const SS = r.suitStation;
+  m.cylinder([SS.x, 0, SS.z], [SS.x, 0.035, SS.z], SS.pad, SS.pad, 20, edgeLight);
+  m.cylinder([SS.x, 0, SS.z], [SS.x, 0.045, SS.z], SS.pad - 0.15, SS.pad - 0.15, 20, 0x2d3138);
+  const cw = SS.console.width / 2;
+  slab(m, [SS.x - cw, SS.x + cw], SS.console.z, SS.console.height, SS.console.height, bronze);
+  slab(m, [SS.x - cw - 0.05, SS.x + cw + 0.05], [SS.console.z[0] - 0.05, SS.console.z[1] + 0.05], SS.console.height + 0.06, 0.06, stone);
+  const front = SS.console.z[1] + 0.01;
+  m.polygon(
+    orientToward(
+      [
+        [SS.x - cw + 0.15, 0.45, front],
+        [SS.x + cw - 0.15, 0.45, front],
+        [SS.x + cw - 0.15, SS.console.height - 0.12, front],
+        [SS.x - cw + 0.15, SS.console.height - 0.12, front],
+      ],
+      [SS.x, 0.8, SS.z],
+    ),
+    0x8fe8ff,
+  );
   // Benches by the front glass.
   for (const zz of [-12, 12]) slab(m, [x[0] + 2, x[0] + 3.2], [zz - 2.5, zz + 2.5], 0.65, 0.45, leather);
   liftDoors(m);

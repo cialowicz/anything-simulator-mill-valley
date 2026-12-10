@@ -77,6 +77,44 @@ describe('saving your character', () => {
   });
 });
 
+describe('suit colors (specs/56-suit-station.md#saving-and-multiplayer)', () => {
+  const memory = () => {
+    const items = new Map<string, string>();
+    return { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
+  };
+
+  it('keeps each hero’s paints through a save, and dresses the hero you play in his', () => {
+    const store = memory();
+    const hero = sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, suit: 'steelsuit' }, paints: { steelsuit: 'blue,white,classic', webshot: 'black,gold,white' } });
+    expect(hero.look.paint).toBe('blue,white,classic');
+    saveHero(store, hero);
+    const back = loadHero(store);
+    expect(back.paints).toEqual({ steelsuit: 'blue,white,classic', webshot: 'black,gold,white' });
+    expect(back.look.paint).toBe('blue,white,classic');
+    // Switching hero puts on that hero's paints; Human wears none.
+    expect(sanitizeHero({ ...back, look: { ...back.look, suit: 'webshot' } }).look.paint).toBe('black,gold,white');
+    expect(sanitizeHero({ ...back, look: { ...back.look, suit: 'eyeblast' } }).look.paint).toBeUndefined();
+    const { suit: _s, ...human } = back.look;
+    expect(sanitizeHero({ ...back, look: human }).look.paint).toBeUndefined();
+  });
+
+  it('loads Classic from an old save, unknown names and unknown heroes, and forgets all-Classic paints', () => {
+    expect(sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, suit: 'webshot' } }).paints).toBeUndefined();
+    const odd = sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, suit: 'webshot' }, paints: { webshot: 'plaid,red,classic', robot: 'red,red,red', hangreen: 'classic,classic,classic', wolfclaw: 7 } });
+    expect(odd.paints).toEqual({ webshot: 'classic,red,classic' });
+    expect(odd.look.paint).toBe('classic,red,classic');
+  });
+
+  it('draws a friend’s look in the paints it carries, and sends yours in one short entry', () => {
+    expect(sanitizeHero({ look: { suit: 'billionaire', paint: 'purple,navy,gold' } }).look.paint).toBe('purple,navy,gold');
+    expect(sanitizeHero({ look: { suit: 'billionaire', paint: 'purple,mauve,gold' } }).look.paint).toBe('purple,classic,gold');
+    expect(sanitizeHero({ look: { paint: 'purple,navy,gold' } }).look.paint).toBeUndefined();
+    const longest = sanitizeHero({ ...defaultHero, look: { ...defaultHero.look, camo: 'woodland', boots: 'army', belt: 'army', helmet: 'army', nvg: 'goggles', suit: 'hangreen', colorway: 2 }, paints: { hangreen: 'purple,orange,yellow' } }).look;
+    expect(longest.paint!.length).toBeLessThanOrEqual(32);
+    expect(parseLook(longest)).toEqual(longest);
+  });
+});
+
 describe('every look builds', () => {
   const lowest = (positions: number[]) => Math.min(...positions.filter((_, i) => i % 3 === 1));
   const highest = (positions: number[]) => Math.max(...positions.filter((_, i) => i % 3 === 1));

@@ -951,6 +951,21 @@ button.secondary:hover {
 #hero-list[hidden] {
   display: none;
 }
+#suit-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+#suit-note button {
+  margin-left: 0.4rem;
+  padding: 0.2rem 0.8rem;
+}
+#creator-suit[hidden] {
+  display: none;
+}
+#suit-classic {
+  margin-top: 0.4rem;
+}
 #hero-list button {
   display: flex;
   flex-direction: column;

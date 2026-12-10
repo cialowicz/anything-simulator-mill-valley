@@ -214,6 +214,15 @@ export function installMenus(setting: MenusSetting) {
       play.click();
     });
   });
+  // The You tab's note on the Suit Station: Go takes you to Vindicators Viewtower (specs/56-suit-station.md#the-menus-note).
+  const tower = layout.places.find((p) => p.name === 'Vindicators Viewtower');
+  const suitGo = document.getElementById('suit-note-go') as HTMLButtonElement;
+  if (tower)
+    suitGo.addEventListener('click', () => {
+      if (!mayLeave()) return;
+      void goTo(tower.place, suitGo).then((arrived) => arrived && play.click());
+    });
+  else suitGo.hidden = true;
   // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
   fillTravelMenus(
     layout.places,

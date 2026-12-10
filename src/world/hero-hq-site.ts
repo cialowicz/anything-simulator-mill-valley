@@ -116,6 +116,12 @@ export const heroHQRules = {
   terrace: { x: [-66, -55] as const, z: [-27, -13] as const },
   steps: { x: [-74, -66] as const, z: [-25, -15] as const },
   /**
+   * The Suit Station (specs/56-suit-station.md#the-station), in the lobby before the hero cases:
+   * a round pad `pad` m in radius at (x, z), flush with the floor, and a console on its north side
+   * (`console` its z, `width` across x, `height` tall).
+   */
+  suitStation: { x: -36, z: -21, pad: 1.5, console: { z: [-23.3, -22.7] as const, width: 2, height: 1.15 } },
+  /**
    * The garage under the lobby's south half, level with the forecourt: its floor, the lobby slab's
    * underside over it, the door in the west wall, the drive aisle in line with it, the bays either
    * side, and the clear turnaround at the east end.
@@ -313,6 +319,12 @@ export function heroHQDriveway(e: { points: readonly { x: number; z: number }[] 
 }
 
 /** The launch spot's middle and the way the launch flies, on the site (x east, z south). */
+/** The Suit Station's pad (site frame, on the lobby floor) and its console's near face. */
+export function heroHQSuitStation() {
+  const S = r.suitStation;
+  return { x: S.x, y: 0, z: S.z, pad: S.pad, console: { z: S.console.z[1], x: [S.x - S.console.width / 2, S.x + S.console.width / 2] as const } };
+}
+
 export function heroHQLaunchSpot() {
   const [x, , z] = toSite([r.launchPad.spot[0], 0, r.launchPad.spot[1]]);
   const b = rad(r.launchArc.bearing);
@@ -577,6 +589,7 @@ export const heroHQSolids: readonly HQSolid[] = [
   { ...post('elevator', 0, 0, r.elevator.radius, [0, O + K.height]), x: [r.elevator.x, r.elevator.x], z: [r.elevator.z, r.elevator.z], runway: true },
   post('Mt. Tam model', -38, 5, 3.6, [0, 1]),
   wall('hero cases', [-49, -23], [P.z[0] + W, P.z[0] + W + 2], [0, 3.6]),
+  wall('suit console', [r.suitStation.x - r.suitStation.console.width / 2, r.suitStation.x + r.suitStation.console.width / 2], r.suitStation.console.z, [0, r.suitStation.console.height]),
   ...upTop(),
 ];
 
