@@ -1094,8 +1094,8 @@ export class WalkerActor {
    */
   jetpack: { thrust: number; pitch: number; roll: number; flying: boolean } | null = null;
   private pack: { entity: Entity; flames: Entity[] } | null = null;
-  /** Riding a Canopy Line zip line (specs/55-muir-woods.md#riding): the cable's heading and slope there (rad), for the trolley over your head. */
-  zipline: { yaw: number; pitch: number } | null = null;
+  /** Riding a Canopy Line zip line (specs/55-muir-woods.md#riding): the cable's heading and slope there (rad), for the trolley over your head, and how far you're tucked (0–1). */
+  zipline: { yaw: number; pitch: number; tuck?: number } | null = null;
   private trolley: Entity | null = null;
   private clawBlades: Entity[] = [];
   /**
@@ -1462,6 +1462,7 @@ export class WalkerActor {
       // Under a canopy: a hand on each toggle (specs/54-steerable-canopy.md#how-it-looks).
       // On a zip line too: both hands up on the trolley's strap.
       canopy: w.fall?.opened && !t ? wingBrakes(w.fall.wing ?? newWing()) : this.zipline && !t ? { left: 0.08, right: 0.08 } : undefined,
+      tuck: this.zipline && !t ? this.zipline.tuck : undefined,
       crouch: this.crouch,
       gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
       visor: this.visor,

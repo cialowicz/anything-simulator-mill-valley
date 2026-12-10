@@ -481,6 +481,16 @@ describe('gestures', () => {
     expect(handPoint(rig, right, 'left').y).toBeGreaterThan(heroLook.height);
   });
 
+  it('tucks on a zip line: knees drawn up toward the chest as the tuck comes in (specs/55-muir-woods.md#riding)', () => {
+    const hanging = { airborne: true, vy: 0 };
+    const upright = run({ ...hanging, canopy: { left: 0.08, right: 0.08 } }).at(-1)!;
+    const tucked = run({ ...hanging, canopy: { left: 0.08, right: 0.08 }, tuck: 1 }).at(-1)!;
+    const knee = (p: typeof upright, side: 'left' | 'right') => jointFrames(rig.bones, p)[`${side}Shin`].origin;
+    for (const side of ['left', 'right'] as const) expect(knee(tucked, side).y - knee(upright, side).y).toBeGreaterThan(0.25);
+    // Hands stay up on the strap.
+    for (const side of ['left', 'right'] as const) expect(handPoint(rig, tucked, side).y).toBeGreaterThan(heroLook.height);
+  });
+
   it('points the right arm out straight ahead, and cheers with both fists pumping overhead', () => {
     const point = run({ gesture: 'point' }).at(-1)!;
     const shoulder = jointFrames(rig.bones, point).rightUpperArm.origin;

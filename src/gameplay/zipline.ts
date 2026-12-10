@@ -23,6 +23,8 @@ export const ziplineRules = {
   hang: 2.2,
   /** Cable above a deck at its posts, m. */
   post: 2.6,
+  /** How quickly the tuck's pose follows W, per s. */
+  tuckRate: 9,
   /** The spring brake block stops you this far short of the far post, m. */
   block: 1,
   /** The red flag marks this last stretch, m: the braking zone. */
@@ -48,7 +50,7 @@ export const ziplineRules = {
   /** Clipping on within this of a line's post on its deck, m. */
   clip: 2,
   /** The timed run: points for arrivals and time, per arrival, and seconds a deck adds to par. */
-  score: { arrivals: 60, time: 40, smooth: 7.5, bumpy: 4, deck: 6 },
+  score: { arrivals: 60, time: 40, bumpy: 8 / 15, deck: 6 },
 };
 
 export interface Point3 {
@@ -148,17 +150,22 @@ export interface Ride {
   stalled: boolean;
   /** Pulling yourself in hand over hand. */
   pulling: boolean;
+  /** How far you're tucked, 0–1, easing toward W's push: the knees come up as it does. */
+  tuck: number;
   /** At the far post's block, and how fast you hit it, m/s. */
   arrived: boolean;
   arrival: number | null;
 }
 
-export const newRide = (d = 0.5): Ride => ({ d, v: 0, twist: 0, swing: 0, swingRate: 0, stalled: false, pulling: false, arrived: false, arrival: null });
+export const newRide = (d = 0.5): Ride => ({ d, v: 0, twist: 0, swing: 0, swingRate: 0, stalled: false, pulling: false, tuck: 0, arrived: false, arrival: null });
 
 /** One step of riding `cable`: split into steps no longer than `most` s (the rules' `dt`). */
 export function rideStep(r: Ride, cable: Cable, input: RideInput, dt: number, most = ziplineRules.dt) {
   const steps = Math.max(1, Math.ceil(dt / most - 1e-9));
   for (let i = 0; i < steps && !r.arrived; i++) step(r, cable, input, dt / steps);
+  // The pose follows the tuck in about a tenth of a second, and not while pulling in hand over hand.
+  const want = r.pulling ? 0 : Math.max(0, Math.min(1, input.tuck));
+  r.tuck += (want - r.tuck) * (1 - Math.exp(-dt * ziplineRules.tuckRate));
 }
 
 function step(r: Ride, cable: Cable, input: RideInput, dt: number) {
@@ -297,10 +304,14 @@ export interface CanopyScore {
   medal: Medal | null;
 }
 
-/** The timed run's score: arrivals (60) and time (40, full at par, none at twice par), and its medal. */
-export function canopyScore(grades: readonly ArrivalGrade[], time: number, par: number): CanopyScore {
+/**
+ * The timed run's score: arrivals (60, shared evenly over the `lines`, a bumpy one scoring `bumpy`
+ * of its share) and time (40, full at par, none at twice par), and its medal.
+ */
+export function canopyScore(grades: readonly ArrivalGrade[], time: number, par: number, lines = grades.length): CanopyScore {
   const s = ziplineRules.score;
-  const arrivals = grades.reduce((sum, g) => sum + (g === 'smooth' ? s.smooth : g === 'bumpy' ? s.bumpy : 0), 0);
+  const share = s.arrivals / Math.max(1, lines);
+  const arrivals = grades.reduce((sum, g) => sum + (g === 'smooth' ? share : g === 'bumpy' ? share * s.bumpy : 0), 0);
   const timed = s.time * Math.max(0, Math.min(1, 2 - time / par));
   const total = Math.round(arrivals + timed);
   return { arrivals: Math.round(arrivals * 10) / 10, time: Math.round(timed * 10) / 10, total, medal: medalFor(total) };

@@ -173,8 +173,11 @@ describe('the real Mill Valley map', () => {
 
   it('parks seven bikes on clear ground downtown, at the trailhead and at the motorcycle shop', () => {
     const layout = millValleyLayout(world);
-    const bikes = layout.vehicles.filter((v) => (bikeStyles as readonly string[]).includes(v.model));
+    const all = layout.vehicles.filter((v) => (bikeStyles as readonly string[]).includes(v.model));
+    // Besides the Canopy Line's two mountain bikes at Muir Woods (specs/55-muir-woods.md#the-course).
+    const bikes = all.filter((v) => !v.id.startsWith('canopy-bike'));
     expect(bikes.map((b) => b.model).sort()).toEqual([...bikeStyles].sort());
+    expect(all.length - bikes.length).toBe(2);
     const near = (id: string, place: { x: number; z: number }, within: number) => {
       const b = bikes.find((v) => v.id === id)!;
       expect(Math.hypot(b.x - place.x, b.z - place.z)).toBeLessThan(within);
@@ -183,7 +186,7 @@ describe('the real Mill Valley map', () => {
     for (const id of ['mountainBike', 'dirtBike']) near(id, world.places.trailhead, 25);
     const shop = world.pois.find((p) => p.kind === 'motorcycle')!;
     for (const id of ['sportBike', 'cruiser']) near(id, shop, 40);
-    for (const b of bikes) {
+    for (const b of all) {
       const y = world.ground(b.x, b.z, 1e4).y;
       expect(y).toBeGreaterThan(world.waterLevel);
       expect(world.solid(b.x, b.z, 0.9, y + 0.2, y + 1.6)).toBeNull();

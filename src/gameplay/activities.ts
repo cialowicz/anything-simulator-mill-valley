@@ -321,6 +321,9 @@ function hashed(n: number) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
+/** A count of lines as Ash says it: in words up to twelve. */
+const lineCount = (n: number) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? String(n);
+
 export class Activities {
   progress: ActivityProgress;
   running: Running | null = null;
@@ -607,11 +610,11 @@ export class Activities {
         ],
       },
       {
-        text: "I'll send you up to the launch deck. Clip on at the post, then tuck in to go faster, or brake to slow down. Brake through the red flag at the end, or you'll hit the stop hard!",
+        text: "I'll send you up to the launch deck. Clip on at the post, then tuck in to go faster, or brake to slow down. Brake through the red flag at the end, or you'll hit the stop hard! Mountain bikes wait at the bottom for the ride back up.",
         choices: go,
       },
       {
-        text: 'Eight lines, launch to landing, against the clock. Smooth arrivals score, and so does a quick time. Let go or climb down a ladder and the run is over.',
+        text: `${lineCount(this.map.canopy?.posts.length ?? 0)} lines, launch to landing, against the clock. Smooth arrivals score, and so does a quick time. Let go or climb down a ladder and the run is over.`,
         choices: go,
       },
       {
@@ -854,7 +857,7 @@ export class Activities {
 
   private finishCanopy(host: ActivityHost, r: Extract<Running, { kind: 'canopy' }>) {
     const par = this.map.canopy!.par();
-    const score = canopyScore(r.grades, r.clock, par);
+    const score = canopyScore(r.grades, r.clock, par, this.map.canopy!.posts.length);
     this.running = null;
     this.canopyAgain = activityRules.canopy.again;
     const rec = this.progress.canopy;

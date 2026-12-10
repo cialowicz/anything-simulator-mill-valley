@@ -115,6 +115,9 @@ describe('the timed run’s score', () => {
     expect(canopyScore(Array(8).fill('smooth'), 120, 120).total).toBe(100);
     expect(canopyScore(Array(8).fill('bumpy'), 240, 120).total).toBe(32);
     expect(canopyScore(Array(8).fill('slam'), 400, 120).total).toBe(0);
+    // Shared over however many lines there are: twelve smooth at par are 100 too, a bumpy one 8/15 of a share.
+    expect(canopyScore(Array(12).fill('smooth'), 120, 120).total).toBe(100);
+    expect(canopyScore([...Array(11).fill('smooth'), 'bumpy'], 120, 120).arrivals).toBeCloseTo(55 + (5 * 8) / 15, 1);
     const s = canopyScore(['smooth', 'smooth', 'bumpy', 'slam', 'smooth', 'smooth', 'smooth', 'bumpy'], 150, 120);
     expect(s.arrivals).toBeCloseTo(5 * 7.5 + 2 * 4, 5);
     expect(s.time).toBeCloseTo(30, 5);

@@ -1111,7 +1111,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const zip = game.mode === 'foot' ? game.walker.zip : null;
     const zipLine = zip ? world.muirWoods?.course?.lines[zip.line] : undefined;
     const zipAlong = zip && zipLine ? zipLine.cable.tangent(zip.ride.d) : null;
-    walker.zipline = zipAlong ? { yaw: Math.atan2(-zipAlong.x, -zipAlong.z), pitch: Math.asin(zipAlong.y) } : null;
+    walker.zipline = zip && zipAlong ? { yaw: Math.atan2(-zipAlong.x, -zipAlong.z), pitch: Math.asin(zipAlong.y), tuck: zip.ride.tuck } : null;
     walker.feet = game.mode === 'foot' ? (game.gear?.kind ?? null) : null;
     walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
     const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;

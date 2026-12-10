@@ -1480,7 +1480,8 @@ export class Simulation {
       dx /= this.binoculars;
       dy /= this.binoculars;
     }
-    if (this.mode === 'foot' && !this.walker.tumble) this.walker.yaw -= dx * lookSpeed;
+    // On a zip line you hang along the cable, so the mouse turns only the view (specs/55-muir-woods.md#riding).
+    if (this.mode === 'foot' && !this.walker.tumble && !this.walker.zip) this.walker.yaw -= dx * lookSpeed;
     else this.lookYaw -= dx * lookSpeed;
     // From a gunner's chase view, only as far as the view goes (specs/39-military-vehicles.md).
     const c = this.current;
@@ -3080,6 +3081,7 @@ export class Simulation {
     return (
       (p === 'web' || p === 'blaster' || p === 'missiles' || p === 'beam' || p === 'wingblade' || p === 'grapple' || (p === 'throw' && (this.held !== null || this.carrying !== null))) &&
       this.mode === 'foot' &&
+      !w.zip &&
       !w.swing &&
       !w.fling &&
       !w.flight?.boost &&
@@ -5668,6 +5670,7 @@ export class Simulation {
     this.armory.select(null);
     this.binoculars = 0;
     this.walker.zip = { line, ride: newRide() };
+    this.lookYaw = 0;
     this.placeOnLine();
     this.zipEvent({ kind: 'clip', line });
   }
@@ -5699,6 +5702,7 @@ export class Simulation {
     if (this.spacePressed) {
       const v = riderVelocity(l.cable, z.ride);
       w.zip = null;
+      this.lookYaw = 0;
       Object.assign(w, { airborne: true, vy: v.y, fling: { vx: v.x, vz: v.z } });
       this.zipEvent({ kind: 'drop', line: z.line });
       return;
@@ -5706,6 +5710,7 @@ export class Simulation {
     const ahead = this.ahead(keys);
     rideStep(z.ride, l.cable, { tuck: Math.max(0, ahead), brake: Math.max(0, -ahead), twist: this.sideways(keys) }, dt);
     if (!z.ride.arrived) return this.placeOnLine();
+    this.lookYaw = 0;
     const speed = z.ride.arrival ?? 0;
     const { grade, damage, flat } = arrivalGrade(speed);
     const deck = c.decks[l.to];
