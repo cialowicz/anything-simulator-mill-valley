@@ -29,6 +29,7 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 - Motorcycle tires build their grip at half the slip angle of car tires (4° against 8°), as tires that corner by leaning do, so a motorcycle crabs less through a turn. Bikes steer like cars: eased in more gently at speed, and held to their cornering rating ([spec 04](04-driving-physics.md)).
 - The drawn bike leans into turns by the balance angle for its speed and the rate its path turns, `atan(speed × path turn rate / g)`, up to 52° (the sport bike leans about 46° at its 1.04 g). It's the path, not where the nose points, so the lean doesn't rock as the nose lines back up with the road after a turn. It leans about the line where its tires touch the ground, so they stay on the road.
 - Your character sits on the saddle and holds the bars. On a bicycle the legs pedal at a rate set by the speed. On a motorcycle the feet rest on the pegs: forward on the cruiser, back and tucked on the sport bike.
+- You ride a bike rather than enter it: walking up, the prompt reads **E · Ride BMX** (not "Enter"), and stopped on it, **E · Get off BMX** (not "Exit"). The same goes for every two-wheeler, bicycle or motorcycle, and for a seat on another player's.
 - E gets off at any speed, as in a car. Fast bail-outs tumble and hurt the same way.
 - Motorcycles have a single-cylinder thump (scooter, dirt bike) or a twin (sport bike, cruiser). Bicycles have no engine.
 - The dirt bike plays a recorded dirt bike (orationstudios, Pixabay) over its modeled single: running sped up with the revs, kicked into life as you get on and winding down as you get off. The snowmobile shares it ([specs/48-seasons.md](48-seasons.md#sound)).
@@ -54,6 +55,7 @@ These checks are unit tests in `tests/unit/bikes.test.ts`, `tests/unit/car-physi
 | No wobble (`car-physics.test.ts`) | Every bike at full steering and full throttle for 1.5 s, at about 12 and 25 m/s (or nearly top speed for a bicycle): no tire skids, it corners at over 0.35 g, and on straightening it never leans the other way by more than a tenth of its lean in the turn (or 2°), its nose swings back at under 5°/s (or a third of its turning rate, after a hard turn), and its heading changes direction at most once. |
 | Speeds | On flat pavement at full throttle, each bike tops out within 15% of its listed top speed. Every bike climbs a 25% grade from a stop. |
 | Mud | In mud, where tires slip, the knobby-tired mountain bike and dirt bike accelerate harder than the road bike and the far more powerful sport bike. Knobby tires grip 40–45% better off the pavement, and road and sport tires 15% worse. |
+| Prompts | Every two-wheeler is ridden and got off ("Ride", "Get off"); cars, boats and aircraft are entered and exited. |
 | Models | Each bike model is well formed and within budget, with two wheels in line on the centerline at its wheelbase. |
 | Riding pose | The riding pose bends hips and knees to sit. Pedaling swings the thighs in opposite phase at a rate set by the speed. The cruiser's feet are farther forward than the sport bike's. |
 | Fleet | Seven bikes are parked in the places listed, each on standable ground. |

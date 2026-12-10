@@ -1351,6 +1351,15 @@ export class Simulation {
     return this.byId.get(target)?.spec.name ?? '';
   }
 
+  /** The vehicle a `nearby()` target is, if it's a parked one or a seat in another player's. */
+  targetSpec(target: string): VehicleSpec | undefined {
+    if (target.startsWith('ride:')) {
+      const ride = this.rides?.get(target.slice(5));
+      return ride ? rideSpec(ride) : undefined;
+    }
+    return this.byId.get(target)?.spec;
+  }
+
   // ---------------------------------------------------------------------------------------
   // Player actions
 
