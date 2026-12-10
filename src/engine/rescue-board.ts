@@ -53,30 +53,35 @@ export class RescueBoard {
       choices.replaceChildren(button('Not now', () => this.close(), true), button(`Go: ${r.name}`, () => take(pick)));
     }
     const list = document.getElementById('rescue-list')!;
+    // Your own hero's card first; each card says once who its rescues need.
+    const order = hero ? [hero, ...heroIds.filter((h) => h !== hero)] : heroIds;
     list.replaceChildren(
-      ...heroIds.map((h) => {
+      ...order.map((h) => {
         const group = document.createElement('div');
         group.className = `rescue-hero${h === hero ? ' yours' : ''}`;
         const head = document.createElement('h4');
         head.textContent = heroStats[h].name;
+        group.append(head);
+        if (h !== hero) group.append(Object.assign(document.createElement('p'), { className: 'rescue-needs', textContent: `Needs ${heroStats[h].name}` }));
         const ul = document.createElement('ul');
         for (const r of rescueList.filter((q) => q.hero === h)) {
           const li = document.createElement('li');
           const text = document.createElement('span');
+          text.className = 'rescue-name';
           text.textContent = r.name;
-          const where = document.createElement('small');
-          const best = this.rescues.progress.best[r.id];
-          where.textContent = best ? `${best.medal[0].toUpperCase()}${best.medal.slice(1)} · ${rescueClock(best.time)}` : r.where;
-          if (best) where.className = `rescue-medal-${best.medal}`;
-          text.append(where);
+          text.append(Object.assign(document.createElement('small'), { textContent: r.where }));
           li.append(text);
+          const side = document.createElement('span');
+          side.className = 'rescue-side';
+          const best = this.rescues.progress.best[r.id];
+          if (best) side.append(Object.assign(document.createElement('small'), { className: `rescue-medal rescue-medal-${best.medal}`, textContent: `${best.medal[0].toUpperCase()}${best.medal.slice(1)} · ${rescueClock(best.time)}` }));
           const built = this.rescues.built.includes(r.id);
-          if (!built) li.append(Object.assign(document.createElement('small'), { textContent: 'Coming soon' }));
-          else if (h !== hero) li.append(Object.assign(document.createElement('small'), { textContent: `Needs ${heroStats[h].name}` }));
-          else if (!this.rescues.running) li.append(button(best ? 'Again' : 'Go', () => take(r.id)));
+          if (!built) side.append(Object.assign(document.createElement('small'), { textContent: 'Coming soon' }));
+          else if (h === hero && !this.rescues.running) side.append(button(best ? 'Again' : 'Go', () => take(r.id)));
+          li.append(side);
           ul.append(li);
         }
-        group.append(head, ul);
+        group.append(ul);
         return group;
       }),
     );
