@@ -1,6 +1,6 @@
 # Rescues
 
-**Status** — Approved (2026-12-09): no finale. Building in four phases. Phases 1 and 2 built (2026-12-09): every hero has his first rescue.
+**Status** — Approved (2026-12-09): no finale. Building in four phases. Phases 1–3 built (2026-12-09): every hero has two rescues.
 
 Rescue missions from [Vindicators Viewtower](53-hero-headquarters.md), for heroes only. Become a hero ([superheroes](37-superheroes.md)), go up to the tower's **Mission Room** and check in with **Ops Chief Nova**. She hands you an emergency that needs *your* powers. Each hero has **three rescues**, eighteen in all, and each is built around what that hero does best: Steelsuit flies sailors out of the bay, Mr. Hangreen lifts cars off people, Webshot webs a runaway truck to a stop.
 
@@ -96,7 +96,7 @@ Each rescue lists where it is, its rescue time and what's new in it. Places are 
 New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · Pick up** takes them in his arms. Carrying, he can't boost (he cruises at 14 m/s) and can't use his blasters or missiles. Landed, **E · Set down** puts them on their feet.
 
 1. **Capsized in the Bay** (Richardson Bay, 300 m out from the Sausalito Yacht Club's dock, 17 km). A sloop has gone over on its side, and three sailors in life jackets wave from the water beside it. Carry each to the dock (set down within 8 m of it, or 25 m of the ambulance at its shore end), and they walk to the medics. Each sailor's cold meter runs out after 180 s in the water; then the harbor patrol picks them up (Nova says so), and they count as not saved. The landing spot is the dock's shore end. *Rescue time 180 s.*
-2. **Stuck on the Canopy Line** (Muir Woods, [spec 55](55-muir-woods.md)). A zip line's brake has jammed, and four riders hang stuck along it, high in the redwoods. Hover beside each among the trunks, unclip them (**E · Pick up**) and fly them to the next platform. The line sags lower every 30 s, toward the creek, so the last riders are the hardest to reach. *Rescue time 150 s.*
+2. **Stuck on the Canopy Line** (Muir Woods, [spec 55](55-muir-woods.md)). A zip line's brake has jammed, and four riders hang stuck along the line that runs highest over the ground (40 m and more where they hang). Hover beside each among the trunks, unclip them (**E · Pick up**, within 2.5 m) and fly them to a deck at either end of the line; standing on it, **E · Set down**. The line sags 2 m lower in its middle every 30 s, toward the creek, so the last riders are the hardest to reach. Dropping one, the rangers' ropes catch them, as not saved. *Rescue time 150 s.*
 3. **Adrift off Duxbury Reef** (Duxbury Point, by the lighthouse). A tour yacht's engines have quit in the fog, and it's drifting toward the reef with its passengers on deck. Fly against its bow and hold **W**: Steelsuit pushes it at up to 2 m/s against its 0.8 m/s drift. Turn it and push it 400 m clear of the reef before it touches. The lighthouse beam sweeps through the fog. Medal by the time left, or none if it touches. *Rescue time 120 s.*
 
 ### Mr. Hangreen — lifting and smashing
@@ -106,10 +106,10 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
    - A click at the ground within 6 m sets the car down gently. A car thrown into someone freed knocks them over and costs a medal.
    - Every 40 s an aftershock shakes the ground (and the camera) for 2 s.
    - *Rescue time 120 s.*
-2. **Bus on the Brink** (Panoramic Highway, on a bend above the canyon). A school bus has skidded off the road and hangs over the edge, rocking, its back wheels still on the road.
-   - **E · Grab the bumper** takes hold. Walking backward drags it up at 0.5 m/s.
-   - Let go and it slides back toward the edge. Its tip meter fills while it's over the edge and empties while it's held.
-   - Once all its wheels are on the road, the kids climb out and cheer.
+2. **Bus on the Brink** (Panoramic Highway, on a bend 4 km from its Stinson end, where the ground drops 10 m or more beside the road). A school bus has skidded off the road and hangs nose-out 5 m over the edge, tipped down, its back wheels still on the road.
+   - **E · Grab the bumper** takes hold, within 3 m of its back bumper. Walking backward drags it up at 0.5 m/s at most; holding on, he can't walk away from it any faster. **E · Let go** lets go.
+   - Let go and it slides back out toward the edge. Its tip meter fills while it's over the edge and he isn't holding it (faster the further out), and empties while he is.
+   - Once all its wheels are on the road (its nose 1 m inside the edge), the eight kids climb out and cheer.
    - If the tip meter fills, a tow truck's winch catches it instead, and no medal.
    - *Rescue time 90 s.*
 3. **Trees Down on Bolinas Road** (Fairfax-Bolinas Road, near the tower). After a storm, five big trees lie across the road, and an ambulance with a patient waits behind them.
@@ -127,10 +127,11 @@ New for him: **carrying.** Hovering within 2.5 m of someone in a rescue, **E · 
    - **Reaching the foot:** it swerves into the runaway lane's gravel, and the rescue isn't won.
    - **Medals:** by how far from the junction you stop it. The first third of the road earns gold, the second silver, the last bronze.
    - *Rescue time 150 s.*
-2. **Crane Collapse** (a building site on Magnolia Avenue, downtown Larkspur). A tower crane's cable has snapped, and its load of steel beams is slipping off one at a time over a busy sidewalk.
-   - **Catching beams:** a web that hits a falling beam sticks it to the crane's mast or the nearest wall, where it hangs.
-   - **The beams:** eight fall, 3–5 s apart, each from a different spot along the jib. Each takes about 2.5 s to come down.
-   - **A beam you miss** crashes onto the empty sidewalk. People dive clear, but it costs a medal.
+2. **Crane Collapse** (an open lot on Magnolia Avenue by Larkspur's City Hall). A 36 m tower crane's cable has snapped, and its load of steel beams is slipping off one at a time over the sidewalk.
+   - **Catching beams:** a web that hits a falling beam sticks it where it is, held up by the web to the jib.
+   - **The beams:** eight fall, the first 3 s after you arrive and then 3–5 s apart, each from a different spot along the jib. Each takes 2.5 s to come down.
+   - **A beam you miss** crashes onto the sidewalk. People dive clear, but it costs a medal.
+   - **Medals:** gold catching all eight, silver missing one, bronze missing two or three.
    - *Rescue time 60 s, then the crane's crew makes it safe.*
 3. **Loose Horses** (the stable at Horse Hill, [spec 44](44-horses.md), beside US 101). The paddock fence has broken, and six horses are wandering toward the frontage road and its traffic.
    - **Horses:** a web on a horse ties it in a soft cocoon that holds until the stable hand leads it home.
@@ -147,10 +148,9 @@ His edge in all three: fire, cold and water hurt everyone, and he heals 25 a sec
    - **Doors:** two slashes on a car tear its jammed door off (slashes within 0.2 s count as one swing). The driver climbs out and runs to the ambulance up the road. His claws don't damage the scene's cars.
    - **Spreading:** the fire spreads to a new patch every 20 s, toward the cars. A car with fire within 5 m of it for 15 s gets too hot to reach, and the fire crew takes its driver out, as not saved.
    - *Rescue time 120 s.*
-2. **Fire at Redwood High** (Redwood High School, Larkspur). The gym has caught fire after practice, and four students are shut in behind jammed fire doors along its side.
-   - **Doors:** two slashes tear a door open, and its student runs out to the playing field.
-   - **The fire:** it moves along the gym from one end, past a door every 25 s. A student still inside when the fire reaches their door is brought out by the firefighters, as not saved.
-   - **The smoke** fills the gym, so the camera's view inside is close.
+2. **Fire at Redwood High** (Redwood High School, Larkspur: the flat-roofed gym at the campus's south-east corner). The gym has caught fire after practice, and four students are shut in behind jammed red fire doors along its long east side.
+   - **Doors:** two slashes tear a door open (slashes within 0.2 s count as one swing), and its student runs out to the playing field.
+   - **The fire:** it moves along the gym's roof from one end, past a door every 25 s. A student still inside when the fire reaches their door is brought out by the firefighters, as not saved. Standing at a burning door hurts 8 a second.
    - *Rescue time 100 s.*
 3. **Tangled at the Marina** (Schoonmaker Point Marina, Sausalito, 17 km). A torn fishing net has drifted in among the docks, and five sea lions are tangled in it, on the floats and in the water.
    - **Freeing them:** three slashes cut a sea lion free. It barks and slides into the bay.
@@ -169,10 +169,11 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
    - **Leading them out:** once the way is clear, the hikers follow you down to the trailhead, 200 m below, in a line, while you're within 15 m of them. A boulder still on the trail below them stops them.
    - **Time up:** the rangers' truck comes for any left, as not saved.
    - *Rescue time 150 s.*
-2. **Lost in the Fog** (Mt. Tam's west ridge above Pantoll, at dusk in thick fog). Three hikers have lost the trail near the cliffs.
-   - **Guiding:** each walks toward the beam's bright spot when it's on the ground within 20 m of them, so you guide them with it. The beam's dot is the one light they can see in the fog.
-   - **Getting them back:** bring each to the Pantoll trailhead.
-   - **Cliffs:** a hiker stops at the edge of a drop rather than walk off it.
+2. **Lost in the Fog** (the ridge 110 m west-southwest of Pantoll, in thick fog). Three hikers have lost the trail.
+   - **The fog** comes in over a few seconds once the rescue starts (the island storm's mist, at full strength) and lifts after.
+   - **Guiding:** each walks toward the beam's bright spot when it's on the ground within 20 m of them, at 1.8 m/s, so you guide them with it. The beam's dot is the one light they can see in the fog. A hiker the beam itself touches is knocked down for 3 s, and the first time costs a medal.
+   - **Getting them back:** bring each within 8 m of the Pantoll trailhead.
+   - **Edges:** a hiker stops at the edge of a drop (2.5 m within 2 m ahead) rather than walk off it.
    - *Rescue time 180 s.*
 3. **Firebreak at Mountain Home** (Mountain Home Inn, 8 km). A grass fire is creeping up the slope toward the inn, and its guests are gathered on the deck.
    - **Cutting the break:** eight trees on the slope are marked for a firebreak. Holding the beam on one for 1 s fells it, away from the inn.
@@ -188,8 +189,8 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
    - **The rescue line:** from the roof, a grapple fired at the ground 10–40 m from the building's edge rigs a line from the nearest edge down to where it hooks, and he stays on the roof (the grapple doesn't pull him). The people walk to the line's top, then slide down it one at a time, 4 s apart, at 8 m/s. Firing again moves the line.
    - **The fire:** a new patch of roof burns every 25 s. Anyone still up there when it's all burning, after 125 s, comes down the fire department's ladder, as not saved.
    - *Rescue time 125 s.*
-2. **Snagged above Stinson** (the slope above Stinson Beach, where paragliders fly, 8 km). Three paragliders' wings have caught in the treetops, and they hang by their lines.
-   - **Cutting them free:** a wingblade thrown at a glider's lines (a target about 1 m across) cuts them. Their reserve chute pops and they float down to the beach.
+2. **Snagged above Stinson** (the slope above Stinson Beach, where paragliders fly). Three paragliders' wings have caught in the crowns of the tallest redwoods, and they hang by their lines just outside them, 60% of the way up.
+   - **Cutting them free:** a wingblade thrown at a glider's lines (a target about 1 m across, 4 m above them) cuts them; nothing else will. Their reserve chute pops and they float down, sinking 3.5 m/s and drifting toward the beach, safe once down.
    - **Getting close:** a miss flies back to his hand as usual. He'll want the grapple and short glides to get in close.
    - *Rescue time 120 s.*
 3. **Lights in the Dark** (Mt. Tam's north side, above Lake Lagunitas, at night). Three hikers are lost in the woods, each flashing a light every few seconds.
@@ -239,7 +240,7 @@ Unit tests: `tests/unit/rescues.test.ts` (rules, medals, Nova, saving, the journ
 | Nova's choice | She gives the hero his first unwon rescue, then his lowest medal, then in turn. A hero with none built hears "All quiet". The board lists all eighteen; only your hero's can be picked. |
 | The rescue launch | For every rescue's landing spot, a hands-off launch reaches the drop point within 60 m, at 30 ± 5 m/s, in 20 s + 2 s per km (± 3 s). The arc keeps 25 m from the tower and never touches the ground before the drop point. Webshot, Wolfclaw and Eyeblast wear a parachute that doesn't open by itself, and E opens it. Steelsuit and the Billionaire take over with Space. Mr. Hangreen lands in a stomp, unhurt. Every landing spot is dry, open, under a 25% slope and 40 m from the rescue's people. A launch with no rescue still goes to the meadow. |
 | Medals | All saved with half the time left is gold, a quarter silver, otherwise bronze. Half saved is bronze, fewer none. A slip costs a medal where the rescue says so. Each is saved and reloaded. Changing hero ends the rescue. |
-| Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |
+| Each rescue | Its mechanics, as written above, each tested on its own (phase 2's in `rescue-scenes-2.test.ts`, phase 3's in `rescue-scenes-3.test.ts`). Then it's played through hands-on in the simulation, winning a medal. |
 | Activities | A Rescues section with a row for each hero, showing rescues won and best medals; Go takes you to the Mission Room. |
 | Rewards (phase 4) | Gold in a hero's three unlocks Chrome and Neon for him at the Suit Station, and they're kept after a reload. The trophy wall shows each best medal. |
-| In the browser | Phase 1: as a Human the door stays shut; as Steelsuit, talk to Nova, launch, win Capsized in the Bay, and see the medal in the Activities tab. Phase 2: as the Billionaire, Fire on the Roof brings the night down over noon, a grapple from the roof rigs the line, all four come down for gold, and the day comes back. |
+| In the browser | Phase 1: as a Human the door stays shut; as Steelsuit, talk to Nova, launch, win Capsized in the Bay, and see the medal in the Activities tab. Phase 2: as the Billionaire, Fire on the Roof brings the night down over noon, a grapple from the roof rigs the line, all four come down for gold, and the day comes back. Phase 3: as Mr. Hangreen, E grabs the bus's bumper and holding S drags it onto the road for a medal; Lost in the Fog brings the fog in to under 250 m, and it lifts after. |

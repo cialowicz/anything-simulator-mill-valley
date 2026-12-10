@@ -131,6 +131,65 @@ function fireModel(r: number) {
   return m;
 }
 
+/** A tower crane `height` m tall, its jib `reach` m out along −z (and a counter-jib behind), yellow lattice. */
+function craneModel(height: number, reach: number) {
+  const m = new MeshData();
+  const yellow = 0xf2b51c;
+  m.box(0, 0.4, 0, 3.2, 0.8, 3.2, 0x6f6f6f);
+  // The mast: four corner posts and cross braces every 3 m.
+  for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) m.box(x, height / 2, z, 0.18, height, 0.18, yellow);
+  for (let y = 1.5; y < height; y += 3) {
+    m.box(0, y, -0.8, 1.6, 0.1, 0.1, yellow);
+    m.box(0, y, 0.8, 1.6, 0.1, 0.1, yellow);
+    m.box(-0.8, y, 0, 0.1, 0.1, 1.6, yellow);
+    m.box(0.8, y, 0, 0.1, 0.1, 1.6, yellow);
+  }
+  // The cab, the jib out over the street and the counter-jib with its weights.
+  m.box(0.9, height - 1, 0, 1.2, 1.8, 1.8, 0xe8e8e8);
+  m.box(0, height + 0.4, -reach / 2, 1.2, 1.2, reach + 2, yellow);
+  m.box(0, height + 0.4, 6, 1.2, 1, 12, yellow);
+  m.box(0, height - 0.3, 10, 2, 2, 3, 0x7a7a7a);
+  m.cone([0, height + 1, 0], [0, height + 4.5, 0], 0.9, 4, yellow);
+  // The snapped cable hanging from the trolley.
+  m.box(0, height - 3, -reach * 0.6, 0.05, 6, 0.05, 0x1a1a1a);
+  return m;
+}
+
+/** A steel I-beam 6 m long, lying along x. */
+function beamModel() {
+  const m = new MeshData();
+  m.box(0, 0.18, 0, 6, 0.06, 0.4, 0x8a5a3a);
+  m.box(0, -0.18, 0, 6, 0.06, 0.4, 0x8a5a3a);
+  m.box(0, 0, 0, 6, 0.36, 0.06, 0x7a4e32);
+  return m;
+}
+
+/** A red steel fire door in its frame, 1.2 m wide, hinged on its left (−x) edge, facing −z. */
+function doorModel() {
+  const m = new MeshData();
+  m.box(0.6, 1.1, 0, 1.2, 2.2, 0.08, 0xb3261e);
+  m.box(1.0, 1.05, -0.06, 0.4, 0.06, 0.06, 0xd8d8d8);
+  return m;
+}
+
+/** A paraglider's wing snagged in a crown: a bright, crumpled arc. */
+function wingModel() {
+  const m = new MeshData();
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.22;
+    m.box(Math.sin(a) * 4, Math.cos(a) * 1.4 - 1.4 + (i % 2) * 0.35, 0, 1.3, 0.25, 2.2, i % 2 ? 0xff4f8b : 0xffd23f);
+  }
+  return m;
+}
+
+/** A round reserve chute, white and red, its mouth down. */
+function reserveModel() {
+  const m = new MeshData();
+  m.cone([0, -1.2, 0], [0, 0.8, 0], 3, 10, 0xf4f4f4, false);
+  m.cone([0, -0.2, 0], [0, 0.85, 0], 1.6, 10, 0xd8352a, false);
+  return m;
+}
+
 /** The sloop, over on its side in the water: its hull half under, the mast flat out across the water. */
 function capsizedModel() {
   const model = boatModel(specs.sloop as BoatSpec);
@@ -372,7 +431,17 @@ export class RescueRenderer {
       this.props.set(key, e);
     }
     e.enabled = true;
-    if (p.kind === 'line') return;
+    if (p.kind === 'line') {
+      // A unit line along −z, stretched from (x, y, z) to its far end.
+      const to = p.to ?? p;
+      const len = Math.max(0.01, Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z));
+      e.setPosition(p.x, p.y, p.z);
+      // Straight up or down, the usual up is along it: turn about x instead.
+      if (Math.abs(to.y - p.y) > len * 0.9) e.lookAt(to.x, to.y, to.z, 1, 0, 0);
+      else e.lookAt(to.x, to.y, to.z);
+      e.setLocalScale(1, 1, len);
+      return;
+    }
     // Scenes set y for things off the ground (a fire on a roof, a rolling boulder); 0 means on the ground.
     const y = p.kind === 'capsized' ? game.world.waterLevel + Math.sin(this.time * 1.3) * 0.08 : p.y || this.heightAt(p.x, p.z);
     e.setPosition(p.x, y, p.z);
@@ -381,6 +450,9 @@ export class RescueRenderer {
       const f = 1 + Math.sin(this.time * 11 + p.x) * 0.12 + Math.sin(this.time * 17 + p.z) * 0.08;
       e.setLocalScale(1, f, 1);
       e.setEulerAngles(0, (this.time * 40) % 360, 0);
+    } else if (p.kind === 'door') {
+      // Torn open: swung out flat against the wall.
+      e.setEulerAngles(0, (p.yaw * 180) / Math.PI + (p.size === 0 ? 100 : 0), 0);
     } else e.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
   }
 
@@ -401,12 +473,23 @@ export class RescueRenderer {
       case 'fire':
         return meshEntity(device, 'Rescue fire', fireModel(size), { castShadows: false, material: glowMaterial() });
       case 'line': {
-        // A taut line from (x, y, z) to `to`, in world space.
+        // A taut line 1 m long along −z, stretched to fit each frame.
         const m = new MeshData();
-        const to = p.to ?? p;
-        m.cylinder([p.x, p.y, p.z], [to.x, to.y, to.z], 0.03, 0.03, 4, 0x1a1a1a);
+        m.cylinder([0, 0, 0], [0, 0, -1], 0.03, 0.03, 4, 0xe8e8e8);
         return meshEntity(device, 'Rescue line', m, { castShadows: false });
       }
+      case 'crane': {
+        const to = p.to ?? p;
+        return meshEntity(device, 'Rescue crane', craneModel(size, Math.hypot(to.x - p.x, to.z - p.z)));
+      }
+      case 'beam':
+        return meshEntity(device, 'Rescue beam', beamModel());
+      case 'door':
+        return meshEntity(device, 'Rescue fire door', doorModel());
+      case 'glider':
+        return meshEntity(device, 'Rescue glider wing', wingModel(), { castShadows: false });
+      case 'reserve':
+        return meshEntity(device, 'Rescue reserve chute', reserveModel(), { castShadows: false });
       default:
         return meshEntity(device, `Rescue ${p.kind}`, boulderModel(size));
     }
