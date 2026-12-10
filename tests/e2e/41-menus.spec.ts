@@ -394,7 +394,8 @@ test('a first visit opens on Stories with New here?, Start plays the story, and 
     const rosa = story.placeOf('mayor');
     return Math.hypot(game.walker.x - rosa.x, game.walker.z - rosa.z);
   });
-  expect(fromRosa).toBeLessThan(6);
+  // Beside her: the nearest fast-travel place when it's within 15 m, as downtown is (activity-list.ts).
+  expect(fromRosa).toBeLessThan(15);
   // Next time: Locations, and no New here?.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
