@@ -13,6 +13,8 @@ export const rescueRules = {
   travel: { speed: 15, extra: 60, arrive: 400 },
   /** The scene clears once you're this far from it, after. */
   clear: 200,
+  /** The way out of the tower: the objective points you to the elevator and the launcher within `reach` m of its axis. */
+  tower: { reach: 70 },
 };
 
 export type RescueId =

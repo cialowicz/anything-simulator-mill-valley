@@ -439,6 +439,7 @@
 - [The start menu on a phone held upright](specs/41-menus.md#next-to-play): the menu takes the screen's width over a darker backdrop, with each choice's name above it, so Season, Graphics and the lists are no longer cut off at the right on an iPhone.
 - [Monsters nearby! counts height](specs/19-monsters.md#looks-and-sounds): the warning measures the 60 m in a straight line, so flying high over monsters, or standing up a tower above them, no longer sets it off.
 - [Ride a bike, get off a bike](specs/17-bikes.md#riding): every two-wheeler's prompt reads **E · Ride Mountain bike** and **E · Get off Mountain bike** instead of Enter and Exit, a seat on another player's too.
+- [Nova sends you to the launcher](specs/57-rescues.md#the-rescue-launch): Go has Nova radio "Take the elevator to 2 · Launch Platform" (or down to the lobby and the garage, to drive); until you're off the tower the objective points to the elevator, then the launcher, and the floor panel marks the platform.
 
 ## In progress
 

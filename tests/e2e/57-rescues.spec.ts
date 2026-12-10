@@ -8,7 +8,7 @@
 // of Webshot's rescues puts Chrome and Neon at the Suit Station, and all eighteen the menu's badge.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, openYou, skipDrawing, startPlaying, until } from './controls';
-import { heroHQLaunchSpot, heroHQMissionRoom, heroHQRules, heroHQSuitStation } from '../../src/world/hero-hq-site';
+import { heroHQLaunchSpot, heroHQLiftDoor, heroHQMissionRoom, heroHQRules, heroHQSuitStation } from '../../src/world/hero-hq-site';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -122,9 +122,28 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   await captureMouse(page, 'Resume');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.rescues.running?.id)).toBe('capsized');
 
-  // The launcher aims for it, and he hovers at the drop point.
+  // Nova sends him to the elevator: the objective points there, and its floor panel marks the
+  // launch platform; on the platform, the objective points to the launcher.
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('Nova: Take the elevator to 2 · Launch Platform');
+  await expect(page.locator('#objective')).toContainText('elevator to 2 · Launch Platform');
+  const door = heroHQLiftDoor(1.5, -1);
+  await standAt(page, door.stand, O, door);
+  // Past Nova's 6 s on the radio.
+  await advanceTime(page, 6500);
+  await expect(page.locator('#prompt')).toContainText('E · Elevator');
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#lift-panel button[data-stop="1"]')).toContainText('2  Launch Platform · rescue launch');
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#lift-panel')).toBeHidden();
   const spot = heroHQLaunchSpot();
   await standAt(page, spot, heroHQRules.launch, { x: spot.x + 10, z: spot.z + 10 });
+  await advanceTime(page, 100);
+  await expect(page.locator('#objective')).toContainText('Capsized in the Bay · to the launcher');
+
+  // The launcher aims for it, and he hovers at the drop point.
   await expect(page.locator('#prompt')).toContainText('E · Launch to Capsized in the Bay');
   await page.keyboard.press('e');
   await until(

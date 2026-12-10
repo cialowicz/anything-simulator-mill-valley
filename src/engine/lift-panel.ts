@@ -50,19 +50,25 @@ export function installLiftPanel(game: Simulation, parent: HTMLElement = documen
     return b;
   });
   parent.appendChild(panel);
-  let shownFrom: number | null = -1;
+  // The launch platform, marked while a rescue's launch waits there (specs/57-rescues.md#the-rescue-launch).
+  const platform = heroHQStops.findIndex((s) => s.name === 'Launch Platform');
+  let shown = '';
   return {
     /** Shows or hides it as the game's panel opens and closes. */
     update() {
       const from = game.liftPanel?.from ?? null;
-      if (from === shownFrom) return;
-      shownFrom = from;
+      const mark = game.launchAim?.() ? platform : null;
+      if (`${from}:${mark}` === shown) return;
+      shown = `${from}:${mark}`;
       panel.style.display = from === null ? 'none' : 'flex';
       buttons.forEach((b, i) => {
-        const here = i === from;
+        const here = i === from,
+          rescue = i === mark && !here;
         b.disabled = here;
         b.style.opacity = here ? '0.45' : '1';
-        b.textContent = `${i + 1}  ${heroHQStops[i].name}${here ? ' · here' : ''}`;
+        b.style.background = rescue ? '#ffb347' : '#ffdfa6';
+        b.style.boxShadow = rescue ? '0 0 0 2px #fff inset' : 'none';
+        b.textContent = `${i + 1}  ${heroHQStops[i].name}${here ? ' · here' : rescue ? ' · rescue launch' : ''}`;
       });
     },
   };
