@@ -87,6 +87,14 @@ export const monsterRules = {
   swim: 0.3,
 };
 
+/**
+ * Whether the HUD warns **Monsters nearby!** (specs/19-monsters.md#looks-and-sounds): one within
+ * 60 m in a straight line, height counted, so flying high over them doesn't set it off.
+ */
+export function monstersNearby(p: { x: number; y: number; z: number }, threats: readonly { x: number; y: number; z: number }[], range = 60) {
+  return threats.some((t) => Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < range);
+}
+
 export interface SafeArea {
   x: number;
   z: number;
