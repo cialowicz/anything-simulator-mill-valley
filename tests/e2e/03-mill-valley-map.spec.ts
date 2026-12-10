@@ -342,6 +342,39 @@ test("the gorge bridge's railings: a car driven at one and someone walking into 
   expect(walked.y0).toBeGreaterThan(180);
 });
 
+test('off the roads, the panel names the town around you, or Marin in between', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  for (const [x, z, label] of [
+    [1125, -3129, /^Larkspur · /],
+    [-790, -5066, /^Kentfield · /],
+    [-5000, 2900, /^Marin · /], // the slopes between Stinson Beach and Muir Beach
+  ] as const) {
+    const found = await page.evaluate(
+      ([x0, z0]) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        // The nearest dry ground off any named road, spiraling out from the spot.
+        for (let r = 0; r < 300; r += 5)
+          for (let a = 0; a < 16; a++) {
+            const x = x0 + r * Math.cos((a * Math.PI) / 8),
+              z = z0 + r * Math.sin((a * Math.PI) / 8);
+            if (world.terrain.heightAt(x, z) < 1 || world.roadAt(x, z)?.name || world.raceDistance(x, z, 12) !== undefined) continue;
+            game.placeWalker({ x, z, yaw: 0 });
+            return true;
+          }
+        return false;
+      },
+      [x, z],
+    );
+    expect(found).toBe(true);
+    await advanceTime(page, 200);
+    await expect(page.locator('#location')).toHaveText(label);
+  }
+});
+
 test('the map is an island: swim off each coast and the panel names the water', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
