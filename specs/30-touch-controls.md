@@ -207,6 +207,8 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 **☰ Menu:** Map (Tab), Journal (J), Chat (T, only in the lobby), Sound on/off (M), and Pause.
 
+**Tapping the minimap** opens [the big map](13-navigation.md#the-big-map), as **Map** does. A tap is a finger that lands on the minimap's panel and lifts within 0.4 s, having moved less than 12 px. A longer press or a drag there looks around (or moves the stick, where the panel reaches into the stick's zone), as anywhere else.
+
 **⋯ Actions**, depending on what you're in:
 
 | Item | Key | When |

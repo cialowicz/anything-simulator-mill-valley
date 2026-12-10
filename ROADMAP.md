@@ -442,6 +442,7 @@
 - [Nova sends you to the launcher](specs/57-rescues.md#the-rescue-launch): Go has Nova radio "Take the elevator to 2 · Launch Platform" (or down to the lobby and the garage, to drive); until you're off the tower the objective points to the elevator, then the launcher, and the floor panel marks the platform.
 - [The view from the seat](specs/58-seat-view.md): in first person the glass of the vehicle you're in isn't drawn (rain still beads where it would be), so the gyrocopter, Humvee, buses, fire engine and boats can be seen out of; the tank's commander looks out of the open hatch on the turret, turning with it; bikes show their handlebars; and closed vehicles get a simple charcoal interior with lit gauges, a screen, a round wheel and door cards in the body's paint (yokes, sticks, and the F-16's green HUD in aircraft), drawn only from the seat. The snowplow's eye, which floated over its hood, is in the cab.
 - [Fire stations in fast travel](specs/13-navigation.md#places): the group is now **Police, Fire, Military & Heroes**, with **Mill Valley Fire Station** (beside Chief Ruiz and Dana, the fire engine in sight) and **Throckmorton Ridge Fire Station** up on Panoramic Highway, an off-roader parked there.
+- [Tap the minimap for the big map](specs/30-touch-controls.md#menus): on a touch screen, a quick tap on the minimap opens the full-size map, as **Map** in the ☰ menu does; a drag or long press there still looks around.
 
 ## In progress
 

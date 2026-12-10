@@ -8,6 +8,10 @@ import { emoteRules, emotes } from '../gameplay/emotes';
 export const touchRules = {
   /** The stick's reach from its center, px: a phone's, and the old stick's everywhere. Elsewhere the drawn ring's radius. */
   radius: 56,
+  /** A finger that moves this far, px, is a drag, not a tap (tapping the minimap, specs/30-touch-controls.md#menus). */
+  tapSlop: 12,
+  /** Held this long, s, it's a press, not a tap. */
+  tapTime: 0.4,
   /** Less than this share of the reach, in any direction, says nothing (specs/30-touch-controls.md#how-far-you-push). */
   dead: 0.12,
   /** Less than this share of the reach does nothing. */
@@ -393,6 +397,16 @@ const promptWords: [RegExp, string][] = [
   [/Get out \(E\)/, 'Get out (Use)'],
   [/\bpress E\b/, 'tap Use'],
 ];
+
+/**
+ * Whether a finger that landed at `down` and lifted at `up`, `held` seconds later, tapped the
+ * minimap's panel (its box on the screen), opening the big map (specs/30-touch-controls.md#menus).
+ */
+export function isMapTap(panel: { left: number; top: number; right: number; bottom: number }, down: { x: number; y: number }, up: { x: number; y: number }, held: number) {
+  if (panel.right <= panel.left || panel.bottom <= panel.top) return false;
+  const inside = down.x >= panel.left && down.x <= panel.right && down.y >= panel.top && down.y <= panel.bottom;
+  return inside && held < touchRules.tapTime && Math.hypot(up.x - down.x, up.y - down.y) < touchRules.tapSlop;
+}
 
 /** The big map's title: how to use it, and with a keyboard how to close it (on a touch screen, its Close button). */
 export function mapTitle(touch: boolean) {

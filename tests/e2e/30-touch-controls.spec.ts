@@ -203,6 +203,13 @@ test.describe('the touch controls', () => {
     await expect(page.locator('#bigmap')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
 
+    // Tapping the minimap opens the big map too. The touch layer lies over it, so tap its spot.
+    const minimap = (await page.locator('#map').boundingBox())!;
+    await page.touchscreen.tap(minimap.x + minimap.width / 2, minimap.y + minimap.height / 2);
+    await expect(page.locator('#bigmap')).toBeVisible();
+    await page.locator('#bigmap-close').tap();
+    await expect(page.locator('#bigmap')).toBeHidden();
+
     // Pause from the options menu.
     await page.getByRole('button', { name: 'Menu', exact: true }).tap();
     await options.getByRole('menuitem', { name: 'Pause' }).tap();

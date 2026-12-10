@@ -75,7 +75,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 
 ## The big map
 
-- **Tab**, or **Map** in the touch screen's ☰ menu, opens a big map of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), the objective's star, the garages, other players, and your position and heading. It stays north up.
+- **Tab**, **Map** in the touch screen's ☰ menu, or tapping the minimap on a touch screen opens a big map of the whole map. It shows the route, the places with their names (a name that would cover one already written is left off, its dot still there), the objective's star, the garages, other players, and your position and heading. It stays north up.
 - **Opening it pauses the game,** as the journal does: the simulation stops, held controls are let go, and the mouse is freed to use on the map. It covers the whole screen, the pause menu included, so the menu never shows through. In a lobby only you pause, as with Esc: the town, the other players and the shared clock go on, and your character stands where you left it.
 - **Tab** or **Esc** closes it and goes back into the game, as does its **Close** button. If the browser refuses the mouse, the game stays paused behind the menu, as after the journal.
 - **It opens on the whole map,** fitted to the screen with a margin, each time.

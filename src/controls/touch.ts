@@ -5,6 +5,7 @@
 import { heroCars, powerStats } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
 import {
+  isMapTap,
   knobOffset,
   menuItems,
   stickKeys,
@@ -109,6 +110,8 @@ export class TouchControls {
   readonly scheme = stickSchemeOf(location.search);
   /** The stick's reach for the finger on it, px: the drawn ring's radius (the old stick's 56 px everywhere). */
   reach: number = touchRules.radius;
+  /** A finger that landed on the minimap, where and when: lifted soon and still, it opens the big map. */
+  private mapFinger: { id: number; x: number; y: number; at: number } | null = null;
   /** Fingers looking around, and where each was last. */
   private readonly lookers = new Map<number, { x: number; y: number }>();
   /** Buttons under a finger, and the keys they hold. */
@@ -337,6 +340,9 @@ export class TouchControls {
       return;
     }
     this.layer.setPointerCapture?.(e.pointerId);
+    // The minimap's panel is under this layer; a tap on it opens the big map (specs/30-touch-controls.md#menus).
+    if (isMapTap(this.minimapBox(), { x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY }, 0))
+      this.mapFinger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
     const inStickZone = e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4;
     if (inStickZone && !this.stickFinger) {
       const box = this.stick.getBoundingClientRect();
@@ -369,6 +375,16 @@ export class TouchControls {
   private up(e: PointerEvent) {
     if (this.stickFinger?.id === e.pointerId) this.endStick();
     this.lookers.delete(e.pointerId);
+    const f = this.mapFinger;
+    if (f?.id !== e.pointerId) return;
+    this.mapFinger = null;
+    if (e.type === 'pointerup' && this.playing && isMapTap(this.minimapBox(), f, { x: e.clientX, y: e.clientY }, (performance.now() - f.at) / 1000)) this.tap('Tab');
+  }
+
+  /** The minimap's panel on the screen, or an empty box while it's hidden. */
+  private minimapBox() {
+    const panel = document.getElementById('map')?.closest('.map');
+    return panel ? panel.getBoundingClientRect() : { left: 0, top: 0, right: 0, bottom: 0 };
   }
 
   private moveStick(x: number, y: number) {
