@@ -434,6 +434,19 @@ describe('fast travel', () => {
     game.bringHome(e.id);
     expect(away()).toBeGreaterThan(30);
   });
+
+  it('brings the C-130 back for a job even while you stand on its spot, repaired (specs/42-jobs.md)', () => {
+    const game = testGame({}, [{ id: 'cargo', model: 'tanker', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    const e = game.entry('cargo')!;
+    // Flown off and left 3 km away, knocked about.
+    e.physics.place(game.world, 3000, 0, 1);
+    e.condition = 40;
+    game.travel({ x: 0, z: 25, yaw: 0 });
+    game.bringHome('cargo');
+    expect(Math.hypot(e.physics.body.position.x - e.spot.x, e.physics.body.position.z - e.spot.z)).toBeLessThan(1);
+    expect(e.condition).toBe(100);
+  });
 });
 
 describe('winter rows (specs/48-seasons.md)', () => {

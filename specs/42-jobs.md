@@ -1,8 +1,10 @@
 # Jobs
 
-**Status** — Done: taxi, ambulance, seaplane tours, cargo drops, the sergeant's missions and fires.
+**Status** — Done: taxi, ambulance, seaplane tours, cargo drops, the sergeant's missions, fires, wildfires and the air attack.
 
 Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activities.md)): each job has a person who gives it, a blue **?** over them while they have work, a shift of a few runs against the clock, stars for each, and totals in the journal. Like the other activities, only one runs at a time, its objective takes the HUD, the beacon and the minimap star, **X** quits it, and its progress is saved in the browser with the rest.
+
+- **The job's vehicle is waiting.** A job that needs one vehicle brings it back to its spot, repaired, the moment you take the job, wherever you left it and even with you standing there: the C-130 for Jo's drops and Vega's air attack, the fire engine for Chief Ruiz, the wildland engine for Captain Hollis, and the Beaver and the Super Cub for Captain Vanessa's tours. Not one you're in or that rides in the C-130's hold, and not in a multiplayer town, where vehicles stay where they're left. Jobs done in any car (taxi, ambulance, pizzas, the sergeant's missions) bring nothing.
 
 ## Who gives them
 
@@ -14,6 +16,8 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 | Cargo drops | Jo, the loadmaster | Beside the C-130 (Spooky, the AC-130) at Richardson Bay Airfield |
 | The sergeant's missions | Sergeant Ogden | At the police station's door |
 | Fires | Chief Ruiz | Beside Dana at the fire station, where the fire engine is parked |
+| Wildfires | Captain Hollis | At Throckmorton Ridge Fire Station on Panoramic Highway, by the wildland engine |
+| Air attack | Air Boss Vega | On the Richardson Bay Airfield apron, beside Jo, by the Cal Fire tanker |
 
 ## Taxi
 
@@ -61,9 +65,33 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 - **Fires.** Each fire is three patches of burning brush 6 m apart, each with a heat from 0 to 100. Water takes up to 60 heat a second off a patch (less toward the edge of the wet circle); a patch left dry creeps back up 3 a second; at 0 it's out. Flames lick up from a burning patch, flickering as it cools, under a column of smoke that turns to steam.
 - **The job.** Talking to Chief Ruiz starts a shift of **3 fires**, each at a park, playground or trail spot near a street, 500–2500 m from the station. The clock is the route ÷ 12 m/s plus 90 s. Once no patch burns within 15 m, it's out: stars as for the taxi, and the next fire starts. Out of time, the fire is handed to the forest service and the shift is over; quitting puts it out too.
 
+## Wildfires
+
+Up on the mountain the fires are bigger, and they spread. Captain Hollis runs the wildland crew at **Throckmorton Ridge Fire Station** ([fast travel](13-navigation.md#places)), on Panoramic Highway below Mt. Tam.
+
+- **Only in fire weather.** A wildfire is only offered on a **clear, sunny, dry day**: not in winter, with the weather Clear or Breezy, nothing falling, no haze and no storm. Otherwise Hollis has no **?** and says the mountain is too wet (or too socked in) to burn today, and the Activities tab says **Clear, dry days only**. If rain or a storm rolls in while a wildfire burns, it puts the fire out: the run ends, not counted ("The rain's put it out. Good work holding it till then!").
+- **The wildland engine.** A red 4x4 Type 3 engine parked at the station: a crew cab on a high-riding chassis, 7.6 m long, with silver compartments down a boxy body, a hose reel at the back, a red and white light bar, and a brass water cannon on top of the body that turns to where you look. It's lighter and nimbler than the downtown pumper (9 t, 220 kW, 28 m/s), drives all four wheels, and climbs fire roads and grass slopes like the off-roader. **L** runs its lights and siren; holding the click (or Fire) sprays, exactly as the [fire engine's cannon](#fires).
+- **The fire.** A wildfire burns on a grid of patches 8 m apart, each like a brush fire's patch (heat 0–100, cooled by water, creeping back when dry). It starts as 5 patches on grass or scrub, 600–3000 m from the station, 25 m off a road or fire road, on ground no steeper than 30% (so the engine can stop beside it and reach it) and at least 80 m from any building.
+- **Spreading.** Every 2 s each patch burning hotter than 70 may light one of its 8 neighbors, picked at random: an 8% chance, up to three times that for a neighbor up a 40% grade (fire runs up slopes) and as little as half down one, and more downwind than upwind (the wind's push toward it ÷ 8 m/s more, or less, but never under a quarter). Left alone it takes about four to five minutes to burn 60 patches. (Tuned against a stand-in player: working the hottest patch, 3 s on each and 2 s to re-aim, arriving 30 s in, contains it about three times in four.)
+- **Smoldering till you come.** Until you're within 300 m of where it started, it smolders: its smoke is up, so you can drive toward it, but it neither spreads nor burns out. Only grass, scrub and wild land catch: roads, fire roads, water, rock, sand, buildings and town don't, so they're firebreaks. No more than 30 patches burn at once.
+- **Burning out.** A patch that burns above 50 for 80 s in all burns itself out: that ground is **burned**, drawn blackened. A patch put out by water is **saved** and can't catch again; nor can burned ground.
+- **Winning.** Once no patch burns, the fire's contained. Stars go by how much ground caught (the 5 it started with included): 3 with 12 or fewer patches, 2 with 25 or fewer, 1 otherwise. One wildfire is a run.
+- **Losing.** When 60 patches have burned, it's too big for one engine: "It's jumped the line. We're calling in the air tankers!" The run ends with the flames handed over and gone. Quitting (**X**) does the same.
+- **The objective** reads **Contain the wildfire · N burning · M / 60 burned**, pointing at the hottest part of the fire, with a ring round the whole of it.
+
+## Air attack
+
+From the air, the tanker fights the mountain's bigger fires. Air Boss Vega stands beside Jo on the Richardson Bay apron, by **Tanker 122**, the Cal Fire C-130 ([the cargo plane](27-cargo-plane.md#retardant)).
+
+- **Only in fire weather,** as for [wildfires](#wildfires): out of it, Vega has no **?** and says there's nothing burning today. Rain or a storm mid-run puts the fire out and ends the run, not counted.
+- **The fire.** A wildfire, burning and spreading exactly as Hollis's does, except that it starts as 9 patches (a 3 × 3 block, all on ground that burns), on Mt. Tam's slopes: on grass, scrub or wild land at least 250 m up, 3–9 km from the field, at least 150 m from any building, with no need for a road. It spreads at a 15% chance a tick (the air attack's fire has had a head start), and smolders until you're within 2000 m of it.
+- **Board, fly, drop.** Until you're in the tanker the objective reads **Board Tanker 122** and points at it. Then it reads **Air attack · N burning · M / 60 burned · Hold U to drop retardant**, pointing at the hottest part of the fire with a ring round it. Retardant that lands on burning patches puts them out; on the ground around the fire it makes a firebreak the fire can't cross. The water of the wildland engine works on it too, and the tanker's retardant on Hollis's fires.
+- **Winning.** Once no patch burns, it's contained: 3 stars with 30 or fewer patches caught (the 9 it started with included), 2 with 50 or fewer, 1 otherwise. "Air attack contained! N stars: M patches caught. Bring her home."
+- **Losing.** At 60 patches burned: "It's past what one tanker can hold. The hotshot crews have it from here." Quitting (**X**) does the same.
+
 ## Saving
 
-The taxi's, ambulance's, tours', drops' and fires' totals (runs, stars and best shift) are saved with the other activities, under `taxi`, `ambulance`, `tours`, `drops` and `fires`, with the sergeant's missions (wins of each, and whose turn is next) under `missions`; unreadable ones start again at zero.
+The taxi's, ambulance's, tours', drops' and fires' totals (runs, stars and best shift) are saved with the other activities, under `taxi`, `ambulance`, `tours`, `drops` and `fires`, with the sergeant's missions (wins of each, and whose turn is next) under `missions`, the wildfires (contained, stars in all, best stars) under `wildfires`, and the air attacks the same way under `airAttacks`; unreadable ones start again at zero.
 
 ## Acceptance checks
 
@@ -81,7 +109,14 @@ These are unit tests in `tests/unit/activities.test.ts`, except where marked.
 | The fire engine (`fires.test.ts`) | It has a water cannon on its roof, a light bar and red lenses. In it, holding the click with the cannon pitched a little down puts out a fire 20 m ahead within 6 s, and swung onto a burning sedan, puts that out too. L turns its lights and siren on. |
 | The cannon's reach (`fires.test.ts`) | Aimed high, the stream puts out a fire 95 m away; aimed level, it comes down 25–40 m out; aimed right down, within 15 m. It arcs over a low wall in its way and is stopped by a tall one. A fire 95 m out doesn't cool until the water has had time to get there. |
 | The fire job (`activities.test.ts`) | Chief Ruiz starts a fire 500–2500 m from the station with 3 patches; with every patch out it counts with 3 stars; left to burn, the shift ends and its flames go; the totals are saved. |
+| Fire weather (`wildfire.test.ts`) | Clear and Breezy summer and autumn days are fire weather; Windy, Stormy, showers, any rain or haze, the island storm and every winter day are not. |
+| Wildfire spreading (`wildfire.test.ts`) | Started on a grass slope, left alone, it grows past its 5 patches, faster uphill than down and downwind than up; it never lights a road, water or a building's ground; no more than 30 burn at once; burned-out and doused ground never catches again; left alone it never dies down by itself and reaches 60 burned within 6 minutes; while you're more than 300 m off it only smolders. |
+| Fighting a wildfire (`wildfire.test.ts`) | Water landing on its patches one after another, a patch every 2 s, contains a fresh wildfire with 12 or fewer caught; stars go 3, 2, 1 as more than 12 and then 25 catch. |
+| The wildland engine (`fires.test.ts`) | It has a water cannon on its body, a light bar and red lenses, drives all four wheels, and in it holding the click puts out a fire 20 m ahead within 6 s. It's parked within 60 m of Throckmorton Ridge Fire Station, within 40 m of where fast travel puts you (`destinations.test.ts`). |
+| The wildfire job (`activities.test.ts`) | Captain Hollis stands by Throckmorton Ridge Fire Station. In fire weather he has a **?** and starts a wildfire 600–3000 m away on burnable ground near a road; out of fire weather, nothing starts and he says why. Contained, it counts with its stars; 60 burned ends it with nothing counted; rain mid-run ends it; the totals are saved, and bad ones load as zero. |
 | Touch (`touch-layout.test.ts`) | The C-130 shows a Drop button (F) only while a crate can go out. |
 | Saving | Bad taxi or ambulance totals load as zero, and the other progress is kept. |
 | The sergeant in the activities (`activities.test.ts`) | Ogden stands by the station; wanted, he has nothing for you; then he gives Getaway, Escort and Roadblock in turn, a lost one again until it's won, and the wins and the turn are saved. |
-| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ogden's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. Take Chief Ruiz's fire: in the fire engine L turns on the lights and siren, and spraying from where the stream lands on the fire cools it. |
+| The air attack (`activities.test.ts`) | Air Boss Vega stands within 10 m of Jo, clear of the tanker. In fire weather Vega has a **?** and starts a fire of 9 patches 3–9 km away, at least 250 m up; out of fire weather nothing starts. The objective points at the tanker until you're aboard, then at the fire. Retardant coating every patch contains it for stars; 60 burned ends it with nothing counted; the totals are saved, and bad ones load as zero. |
+| The job's vehicle (`activities.test.ts`, `activity-list.test.ts`) | Taking Jo's drops or Vega's air attack asks for the C-130 back, Ruiz's fires the fire engine, Hollis's wildfire the wildland engine and Vanessa's tours both floatplanes; taxi and pizza ask for nothing, nor does saying no. The C-130 flown off and left elsewhere, with you standing on its spot, is back on it, repaired, once Jo's drops start. |
+| In the browser (e2e, `42-jobs.spec.ts`) | Talk to Lou, drive to the fare and pick them up, then drop them off at the destination for stars. Talk to Jo, take the C-130 up over the zone with the ramp open, and F drops a crate that floats down under its parachute. Take Sergeant Ogden's getaway: the robbers' car drives off, and once wrecked it pulls over and the mission counts. Take Chief Ruiz's fire: in the fire engine L turns on the lights and siren, and spraying from where the stream lands on the fire cools it. On a clear day, take Captain Hollis's wildfire: it spreads while you drive the wildland engine out, and spraying it puts patches out until it's contained. Take Vega's air attack: board the tanker, and retardant dropped from it over the fire puts patches out and coats ground. |

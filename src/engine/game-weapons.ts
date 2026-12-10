@@ -95,6 +95,11 @@ export function installWeapons(setting: WeaponsSetting) {
         effects.water(shot.from, shot.to, shot.time ?? 0.7);
         continue;
       }
+      // The tanker's retardant: a red curtain falling from the belly, splashing where it lands.
+      if (shot.weapon === 'retardant') {
+        effects.retardant(shot.from, shot.to, shot.time ?? 3);
+        continue;
+      }
       // A hand gun's flash starts at its drawn muzzle (in first person the hero isn't drawn).
       const muzzle = shot.weapon === 'pistol' || shot.weapon === 'shotgun' || shot.weapon === 'rifle' || shot.weapon === 'rpg' ? walker.muzzle() : null;
       effects.shot(muzzle ? { ...shot, from: muzzle } : shot);

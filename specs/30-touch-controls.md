@@ -42,6 +42,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun, rifle and RPG on foot. On a bike or horse it draws and puts away the pistol. |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
+| Bottom right | **Retardant** | U while held: drops fire retardant ([cargo plane](27-cargo-plane.md#retardant)). Shown flying the Cal Fire tanker. |
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
 | Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon, and on a bike without the pistol out. |
@@ -232,7 +233,7 @@ The center prompt names buttons rather than keys, such as "Use · Enter the Seda
 
 ## What people say
 
-Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Frank Fontaine says to hold the stick all the way up for take-off power and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
+Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Air Boss Vega says to hold **Retardant** to drop; Frank Fontaine says to hold the stick all the way up for take-off power and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
 
 ## The page
 

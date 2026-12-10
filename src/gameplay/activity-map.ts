@@ -7,7 +7,8 @@ import { clearSpot } from './story-map';
 import { jetpackRackRules, type Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
-import { fireCrew } from './fire-stations';
+import { fireCrew, throckmortonStation } from './fire-stations';
+import { airAttackSpots, wildfireSpots } from './wildfire-map';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -58,6 +59,16 @@ export interface ActivityMap {
   jo: Point & { yaw: number; shop: string };
   /** Chief Ruiz beside Dana at the fire station (specs/42-jobs.md#fires). */
   ruiz: Point & { yaw: number; shop: string };
+  /** Air Boss Vega beside Jo at the C-130 (specs/42-jobs.md#air-attack). */
+  vega: Point & { yaw: number; shop: string };
+  /** Where Tanker 122, the C-130, parks (specs/27-cargo-plane.md). */
+  tanker: Point;
+  /** Where an air attack's fire can start, on Mt. Tam's slopes (specs/42-jobs.md#air-attack). */
+  airAttacks: Point[];
+  /** Captain Hollis by Throckmorton Ridge Fire Station (specs/42-jobs.md#wildfires); far away without it. */
+  hollis: Point & { yaw: number; shop: string };
+  /** Where a wildfire can start: a drive from Throckmorton, near a road, on ground that burns. */
+  wildfires: Point[];
   /** Sergeant Ogden just out from the police station's door (specs/42-jobs.md#the-sergeants-missions). */
   ortiz: Point & { yaw: number; shop: string };
   /** Named sights a seaplane tour flies past: peaks, viewpoints and attractions. */
@@ -406,6 +417,9 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const mara = { x: dock.x, z: dock.z, yaw: 0, shop: 'the seaplane base' };
   const herc = layout?.vehicles.find((v) => v.id === 'cargo') ?? world.places.aircraft[0];
   const jo = { x: herc.x + Math.cos(herc.yaw) * 22, z: herc.z - Math.sin(herc.yaw) * 22, yaw: herc.yaw, shop: 'the C-130' };
+  // Air Boss Vega a few steps toward the nose from Jo, the same way round.
+  const vega = { x: jo.x - Math.sin(herc.yaw) * 5, z: jo.z - Math.cos(herc.yaw) * 5, yaw: herc.yaw, shop: 'Tanker 122' };
+  const airAttacks = airAttackSpots(world, jo);
   const sights: (Point & { name: string })[] = [];
   for (const poi of world.pois)
     if ((poi.kind === 'peak' || poi.kind === 'viewpoint' || poi.kind === 'attraction') && poi.name && !sights.some((q) => q.name === poi.name)) sights.push({ x: poi.x, z: poi.z, name: poi.name });
@@ -421,6 +435,15 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const station = policeStation(world);
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
+  // Captain Hollis by Throckmorton Ridge Fire Station, clear of the wildland engine, facing the street.
+  const ridge = throckmortonStation(world);
+  const engines = (layout?.vehicles ?? []).filter((v) => v.id === 'wildland-engine').map((v) => ({ x: v.x, z: v.z, r: 6 }));
+  const hollisSpot = ridge ? (clearSpot(world, ridge, engines, { min: 3, max: 40 }) ?? ridge) : null;
+  const ridgeCurb = hollisSpot ? world.streetNear(hollisSpot.x, hollisSpot.z, 60) : undefined;
+  const hollis = hollisSpot
+    ? { x: hollisSpot.x, z: hollisSpot.z, yaw: ridgeCurb ? Math.atan2(hollisSpot.x - ridgeCurb.x, hollisSpot.z - ridgeCurb.z) : 0, shop: 'Throckmorton Ridge Fire Station' }
+    : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  const wildfires = ridge ? wildfireSpots(world, ridge) : [];
   const lookout = world.lookout;
   const wren = lookout ? { ...lookout.wren, shop: 'Gardner Lookout' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
   const courses = flightCourses(world, lookout);
@@ -489,5 +512,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

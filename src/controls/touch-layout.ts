@@ -176,6 +176,8 @@ export interface TouchSituation {
   capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
+  /** Flying the Cal Fire tanker: U drops retardant (specs/27-cargo-plane.md#retardant). */
+  retardant?: boolean;
   /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
   drop?: boolean;
   /** Flying the AC-130, and at its gun (specs/39-military-vehicles.md#the-ac-130). */
@@ -207,7 +209,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'drop' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'drop' | 'retardant' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -312,6 +314,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     if (s.drop && !s.gunner) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
   } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
+  if (s.mode === 'plane' && s.retardant) list.push({ id: 'retardant', label: 'Retardant', key: 'KeyU', press: 'hold' });
   // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
   if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });
@@ -379,6 +382,8 @@ const promptWords: [RegExp, string][] = [
   [/^Delete · /, 'Reset · '],
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
+  // The air attack's objective (specs/42-jobs.md#air-attack).
+  [/ Hold U to drop retardant$/, ' Hold Retardant to drop'],
   [/^⚠ Gear up! · G$/, '⚠ Gear up! · Gear in ⋯'],
   [/^A\/D turn · W dive · S flare$/, 'Stick: turn, dive, flare'],
   [/^R · Race again$/, 'Retry · Race again'],
@@ -424,6 +429,8 @@ const speechWords: [RegExp, string][] = [
   [/\bL for the lights and siren; click to spray, and aim with the mouse\./, 'Lights & siren are in ⋯; hold Fire to spray, and drag to aim.'],
   [/\bRamp open with B, then F to push the crate out\./, 'Ramp open from ⋯, then Drop pushes the crate out.'],
   [/\bOpen the ramp with B, and F pushes\b/, 'Open the ramp from ⋯, and Drop pushes'],
+  // Air Boss Vega (specs/42-jobs.md#air-attack).
+  [/\bhold U\b/, 'hold Retardant'],
   [/\bthrottle up and pull back on the mouse!/, 'hold the stick all the way up for take-off power, and drag up to climb!'],
   // Dee's briefing on The Dive (specs/49-the-tide-things.md#the-dive).
   [/\bhold C to dive\b/, 'hold Dive'],

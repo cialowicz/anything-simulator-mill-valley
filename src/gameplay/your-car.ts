@@ -53,7 +53,7 @@ const sections: readonly { label: string; models: readonly ModelId[] }[] = [
   { label: 'Performance', models: ['sport', 'rs6'] },
   { label: 'Off Road and Trail', models: ['pickup', 'offroad', 'rstron'] },
   { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
-  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine'] },
+  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland'] },
   { label: 'Military', models: ['humvee', 'tank'] },
   { label: 'Superhero', models: ['webcar', 'nightcar'] },
 ];

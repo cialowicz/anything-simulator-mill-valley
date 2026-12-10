@@ -90,6 +90,11 @@ describe('fast-travel destinations', () => {
     // Forward is (−sin yaw, −cos yaw): the engine is within 45° of straight ahead.
     expect((-Math.sin(downtown.yaw) * to.x - Math.cos(downtown.yaw) * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.7);
     expect(dist(place('Throckmorton Ridge Fire Station'), poi('Throckmorton Fire Station'))).toBeLessThan(150);
+    // The wildland engine waits at Throckmorton, the ride there (specs/42-jobs.md#wildfires).
+    const brush = layout.vehicles.find((v) => v.id === 'wildland-engine')!;
+    expect(brush.model).toBe('wildland');
+    expect(dist(brush, poi('Throckmorton Fire Station'))).toBeLessThan(60);
+    expect(dist(brush, place('Throckmorton Ridge Fire Station'))).toBeLessThan(40);
   });
 
   it('has Larkspur, Redwood High, Corte Madera Town Park and College of Marin, each where it is', () => {

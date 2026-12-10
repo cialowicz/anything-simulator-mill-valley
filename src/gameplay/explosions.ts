@@ -75,6 +75,7 @@ export const toughnessOf: Record<CarStyle | PlaneSpec['style'] | BoatStyle, numb
   // indestructible (about 13 rockets) and drives over smaller vehicles (specs/39-military-vehicles.md).
   humvee: 700,
   fireEngine: 260,
+  wildland: 220,
   bus: 240,
   schoolBus: 220,
   tank: 6000,

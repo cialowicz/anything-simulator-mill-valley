@@ -1,11 +1,12 @@
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
+import { pixelText } from '../pixel-font';
 import { isLivery, parkLivery } from './liveries';
 import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
 import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
-import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel, tractorModel } from './armor';
+import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel, tractorModel, wildlandModel } from './armor';
 import { webCarModel } from './webcar';
 import { rstronModel } from './rstron';
 import { snowmobileModel } from './snowmobile';
@@ -429,7 +430,7 @@ export interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>, (f: Frame, paint: Color) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>, (f: Frame, paint: Color) => CarShape> = {
   // The Fiat 126p, measured off a side drawing and front and rear photos: a short nose sloping
   // from a high cowl to square headlights at its corners, no grille, a long flat roof, and one
   // 45° slope from the roof's back edge down through the rear window and the louvered engine
@@ -2452,6 +2453,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.style === 'humvee') return humveeModel(spec, paint);
   if (spec.style === 'tank') return tankModel(spec, paint);
   if (spec.style === 'fireEngine') return fireEngineModel(spec, paint);
+  if (spec.style === 'wildland') return wildlandModel(spec, paint);
   if (spec.style === 'bus' || spec.style === 'schoolBus') return busModel(spec, paint);
   if (spec.style === 'webcar') return webCarModel(spec, paint);
   if (spec.style === 'rstron') return rstronModel(spec, paint);
@@ -2459,7 +2461,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.style === 'plow') return plowTruckModel(spec, paint);
   if (spec.style === 'tractor') return tractorModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>](f, paint);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>](f, paint);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint, greenhouseFit(f, s).floor);
@@ -3153,16 +3155,28 @@ function hercules(spec: PlaneSpec): VehicleModel {
     [hold.front, 0.7, 5.3, 2.15],
     [hold.back, 0.7, 5.3, 2.15],
   ];
+  // The Cal Fire tanker's red: its stripe band, fin and lettering (specs/27-cargo-plane.md).
+  const calfire = spec.livery === 'calfire';
   m.tube(
     main.map(section),
     (segment, side) => {
       // A dark radome on the nose, and the cockpit's windows high behind it.
       if (segment <= 1) return 0x3c4a5a;
       if (segment === 3 && side >= 4 && side <= 6) return glass;
+      // The tanker's stripe, nose to ramp, along each side's band.
+      if (calfire && (side === 2 || side === 8)) return dark;
       return paint;
     },
     { y0, y1, caps: false },
   );
+  if (calfire) {
+    // CAL FIRE in white on the stripe, each side read from outside.
+    const band = 0.82 + 0.51 * (5.2 - 0.82);
+    const words = pixelText(new MeshData(), 'CAL FIRE', 0, 0, 0, 0.13, 0xffffff, 0.03);
+    // Just behind the cockpit, ahead of the propellers' arcs.
+    m.append(words, ...turn('y', -Math.PI / 2, [2.16, band, hold.front - 2.5]));
+    m.append(words, ...turn('y', Math.PI / 2, [-2.16, band, hold.front - 2.5]));
+  }
   // The tail boom, rising from above the ramp's opening to the fin.
   const boom: Station[] = [
     [hold.back, 3.35, 5.3, 2.15],
@@ -3252,9 +3266,15 @@ function hercules(spec: PlaneSpec): VehicleModel {
   m.tube([stab(-8), stab(0), stab(8)], paint, { y0, y1 });
   m.tube(
     [finSection(5.5, tail - 6.4, tail - 0.4, 0.4), finSection(8.5, tail - 4.85, tail - 0.6, 0.32), finSection(spec.height, tail - 3.3, tail - 1.05, 0.22)],
-    paint,
+    calfire ? dark : paint,
     { y0, y1 },
   );
+  if (calfire) {
+    // 122 in white on each side of the red fin, just proud of its thickest line.
+    const number = pixelText(new MeshData(), '122', 0, 0, 0, 0.22, 0xffffff, 0.17);
+    m.append(number, ...turn('y', -Math.PI / 2, [0.005, 8.3, tail - 2.5]));
+    m.append(number, ...turn('y', Math.PI / 2, [-0.005, 8.3, tail - 2.5]));
+  }
   // Sponsons along the lower fuselage, where the main gear folds.
   const [noseGear, mainGear] = spec.gear;
   const r = spec.wheelRadius;

@@ -87,7 +87,9 @@ import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
-import { FireRenderer } from './fire-actors';
+import { fireWeather } from '../gameplay/wildfire';
+import { wildGround } from '../gameplay/wildfire-map';
+import { FireRenderer, ScorchRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
 import { startDriveLog } from './drive-log-button';
@@ -502,6 +504,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.fires = fires;
   activities.fires = fires;
   const fireActors = new FireRenderer(app, fires);
+  // Captain Hollis's wildfires: over the grass and scrub, only in fire weather, the burned ground blackened (specs/42-jobs.md#wildfires).
+  activities.wildGround = wildGround(world);
+  activities.fireWeather = () => fireWeather(weather);
+  // The tanker's retardant coats a wildfire's ground where it lands (specs/27-cargo-plane.md#retardant).
+  game.onRetardant = (x, z, radius) => activities.retardant(x, z, radius);
+  const scorch = new ScorchRenderer(app, () => activities.wildfire?.cells() ?? null, (x, z) => world.terrain.heightAt(x, z));
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
@@ -1299,6 +1307,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     rescues.frameRescues(dt, eye);
     showCard();
     fireActors.update(dt, eye);
+    scorch.update();
     busStops.update(eye);
     scenery.update(eye, 2);
     scenery.updateFar(eye);

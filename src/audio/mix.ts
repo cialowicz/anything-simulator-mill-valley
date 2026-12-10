@@ -189,6 +189,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     // The big trucks all run diesels, and share the Humvee's recording.
     case 'humvee':
     case 'fireEngine':
+    case 'wildland':
     case 'bus':
     case 'schoolBus':
     case 'plow':

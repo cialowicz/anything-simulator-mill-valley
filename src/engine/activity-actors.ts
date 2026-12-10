@@ -24,6 +24,10 @@ const looks: Record<GiverId, PersonLook> = {
   ortiz: { skin: 0xb07a55, hair: 0x3a2a20, shirt: 0x1f2c45, pants: 0x1f2c45, shoes: 0x111111, height: 1.8, build: 0.8, hairStyle: 'cap', cap: 0x1a2438, beard: 'mustache', uniform: 'police', top: 'long' },
   // Chief Ruiz in a white chief's helmet and a turnout coat.
   ruiz: { skin: 0xc48a66, hair: 0x2a2018, shirt: 0xf1eee6, pants: 0x2a2a2a, shoes: 0x111111, height: 1.76, build: 0.75, hairStyle: 'cap', cap: 0xf4f4f0, beard: 'stubble', top: 'jacket', jacket: 0x2f2a20 },
+  // Captain Hollis in wildland yellow and green under a red helmet.
+  hollis: { skin: 0xd2a07c, hair: 0x7a5a3a, shirt: 0xe8c43a, pants: 0x4a5638, shoes: 0x2a2018, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0xb8261e, beard: 'stubble', top: 'long' },
+  // Air Boss Vega in a navy flight jacket and a red Cal Fire cap, sunglasses on.
+  vega: { skin: 0xb07a52, hair: 0x2a1a12, shirt: 0xf2f1ec, pants: 0x6b6450, shoes: 0x1e1a14, height: 1.7, build: 0.55, hairStyle: 'ponytail', top: 'jacket', jacket: 0x23324e, glasses: 'sunglasses' },
   jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long' },
   // Wren the flight instructor in a sky-blue windbreaker and sunglasses.
   wren: { skin: 0xd7a27a, hair: 0x6a3b22, shirt: 0xf4f1ea, pants: 0x3b4048, shoes: 0x5a3a24, height: 1.66, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0x3f8fd0, glasses: 'sunglasses' },

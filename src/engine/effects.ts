@@ -39,6 +39,21 @@ function waterMaterial() {
   return wet;
 }
 
+let pink: StandardMaterial | undefined;
+/** The tanker's retardant: the deep pink-red of the real stuff, a little see-through. */
+function retardantMaterial() {
+  if (!pink) {
+    pink = new StandardMaterial();
+    pink.diffuse = new Color(0.82, 0.22, 0.24);
+    pink.emissive = new Color(0.3, 0.06, 0.07);
+    pink.opacity = 0.8;
+    pink.blendType = BLEND_NORMAL;
+    pink.depthWrite = false;
+    pink.update();
+  }
+  return pink;
+}
+
 export class Effects {
   private live: Effect[] = [];
   private meshes: Record<'tracer' | 'bolt' | 'flash' | 'dust' | 'spark' | 'pow' | 'rocket' | 'smoke' | 'fire' | 'core' | 'flame' | 'soot' | 'debris' | 'drop' | 'splash', Mesh>;
@@ -162,6 +177,27 @@ export class Effects {
       splash.enabled = false;
       this.live[this.live.length - 1].age = -t;
     }
+  }
+
+  /**
+   * A burst of the tanker's retardant, falling `flight` s (specs/27-cargo-plane.md#retardant):
+   * red blobs that spread and fall behind the airplane, and a red splash where they land.
+   */
+  retardant(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, flight: number) {
+    const t = Math.max(0.3, flight);
+    for (let i = 0; i < 2; i++) {
+      // Straight from the belly to the ground, spreading as it goes: the sim's slowing fall is
+      // drawn as a steady one, which looks much the same from the cockpit or the chase view.
+      const r = () => (this.random() - 0.5) * 6;
+      const velocity = new Vec3((to.x + r() - from.x) / t, (to.y - from.y) / t, (to.z + r() - from.z) / t);
+      const blob = this.add(this.meshes.pow, new Vec3(from.x, from.y - i * 0.5, from.z), t, 1.2 + this.random(), 1.6, retardantMaterial(), { velocity });
+      blob.setLocalScale(1.4, 1.4, 1.4);
+    }
+    const r = () => (this.random() - 0.5) * 8;
+    const splash = this.add(this.meshes.pow, new Vec3(to.x + r(), to.y + 0.6, to.z + r()), 1.4, 3, 1.2, retardantMaterial());
+    // Not before it gets there.
+    splash.enabled = false;
+    this.live[this.live.length - 1].age = -t;
   }
 
   /** Powdered sugar puffing out of its sacks (specs/47-speedboat-challenges.md#the-sugar). */

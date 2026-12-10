@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-A four-propeller C-130 Hercules waits on the Richardson Bay apron: Spooky, the AC-130 gunship ([military vehicles](39-military-vehicles.md#the-ac-130)), with its 105 mm howitzer out the left side. It's big, heavy and slow, and needs most of a runway. Lower its rear ramp and you can drive a car or bike straight into the hold, fly it to Stinson Beach, and drive it out again. Or open the ramp in the air and jump, with a parachute.
+A four-propeller C-130 Hercules waits on the Richardson Bay apron: Tanker 122, a white and red Cal Fire air tanker that drops fire retardant ([below](#retardant)). It's big, heavy and slow, and needs most of a runway. Lower its rear ramp and you can drive a car or bike straight into the hold, fly it to Stinson Beach, and drive it out again. Or open the ramp in the air and jump, with a parachute. Spooky, the AC-130 gunship, is the same airplane with a howitzer, at the air base ([military vehicles](39-military-vehicles.md#the-ac-130)).
 
 ## The airplane
 
@@ -17,7 +17,8 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron: Spooky, the A
 | Chase camera | 40 m back and 14 m up (`chase` in its spec), outside the airframe and high enough to look over the tail fin at the whole airplane. The Cessna's camera stays 14.5 m back and the TS-11 Iskra's 19 m (the A-37B's was 17 m). |
 | Seats | 12: the pilot and copilot in the cockpit, and 10 along the walls of the hold ([riding together](31-multiplayer.md#riding-together)). |
 | Where | On the Richardson Bay Airfield apron, beside the Cessna, nose toward the runway. Like every vehicle, it goes home once you leave it out of sight. |
-| Which one | The AC-130 Spooky, in dark gray, the same gunship as at the air base: the ramp, the hold and the parachute work in it as below, and **K** takes you to its gun as there. There's no plain cargo C-130 any more: it was the same airplane without the gun. |
+| Which one | The Cal Fire tanker (model `tanker`, named **C-130 Cal Fire tanker**). It took over from Spooky here, keeping the vehicle id `cargo`, so Jo's drops, the pumpkin haul and saved places know it as before. The ramp, the hold and the parachute work in it as below; it has no gun. |
+| Livery | White, with a red tail fin, a red stripe along each side of the fuselage from nose to ramp, and red propeller spinners and engine fronts. **CAL FIRE** in white on the stripe on each side, just behind the cockpit, and **122** in white on each side of the red fin. An original paint scheme after the real one: the tanker's tank is inside the hold, so nothing hangs under the belly. |
 
 - Its body is solid along the whole fuselage. Its wings are solid only at wing height, so cars drive underneath them.
 
@@ -48,6 +49,16 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron: Spooky, the A
 - The empty plane flies on, wings level, holding its heading and the height you left it at, with at least 70% throttle. It goes home with anything in its hold once it's out of sight.
 - The HUD shows **Free fall · E opens the parachute**, then **Parachute · A/D turn · W dive · S flare**.
 
+## Retardant
+
+The tanker carries fire retardant, as much as you like: it never runs out.
+
+- Hold **U** to drop it: a stream of red retardant pours from the belly, a burst every 0.1 s while U is held. On a touch screen, **Retardant** is a held button beside the flying controls. **B** is still the ramp.
+- Each burst leaves the belly at the airplane's speed, slows as it falls (it's a heavy liquid, not a bomb) and lands well behind the release point. From 60 m up at 60 m/s it lands within about 2.5 s, 40–120 m ahead of where it left.
+- Where a burst lands, it coats the ground for 12 m around: any fire there goes out (patches of a fire, and burning vehicles), and a wildfire can't spread onto coated ground for the rest of that fire ([air attack](42-jobs.md#air-attack)). Coated wildfire ground shows red.
+- It works on the ground too (it lands at once, around the airplane). Other aircraft have no retardant: U does nothing in them.
+- The HUD's flying line adds **U drops retardant** in the tanker.
+
 ## Acceptance checks
 
 These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
@@ -65,6 +76,8 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 | Parachute | E with the ramp down in the air drops you in free fall out the back; with the ramp up, out beside the cockpit. E again, or a fresh press of Space, opens the parachute (Space held since before the jump doesn't), which slows you to under 6 m/s of sink within 3 s. It never opens by itself: from 600 m without it you reach 120 mph (52.5–53.7 m/s) and are knocked out on the ground. A/D turn, W dives and S brakes ([spec 54](54-steerable-canopy.md#acceptance-checks)). You land on your feet. A 20 m/s fall onto the ground without it knocks you out. Landing at 3 m/s sideways leaves you unhurt and standing; at 15 m/s you tumble and lose 40–60 health, as leaving a car at 15 m/s does; at 70 m/s you're knocked out. Under a full canopy, hands up, you land unhurt. |
 | Rooftops | Under the parachute over a 12 m building, braking with S, you land on its roof, on your feet, and can walk on it; walking off its edge, you fall to the ground. Falling past its wall, you're pushed out and land on the ground outside it, never inside. A knockdown on the roof stays on the roof. |
 | Empty plane | The plane holds its height within 30 m and its heading within 10° for 20 s after you jump. |
-| The gunship at Richardson Bay (`fleet-aircraft.test.ts`) | The Hercules on the apron is the AC-130 Spooky, and no vehicle is the plain cargo C-130: there's no such model. |
+| The tanker at Richardson Bay (`fleet-aircraft.test.ts`) | The Hercules on the apron (id `cargo`) is the Cal Fire tanker, with the ramp and hold and no gun; Spooky is only at the air base. |
+| Retardant | Holding U in the tanker at 60 m and 60 m/s drops bursts every 0.1 s that land within 5 s, 50–110 m beyond where each left; one landing on a fire puts out its patches within 12 m and a burning car there; a wildfire's ground there is coated. Releasing U stops it. Spooky drops nothing. |
+| Every hold works (`bolinas.test.ts`) | Pumpkins load into the tanker's hold as into Spooky's. |
 | Chase camera (`chase-camera.test.ts`) | For every airplane in level flight, the chase camera is outside the airframe's bounding box grown by 2 m, at least 2 m behind the tail, and the middle of the view passes over the top of the tail fin. The C-130's sits farther back than the airplane is long. |
-| In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into Spooky, fly it, land, and drive out; then jump with the parachute and land. Parachute onto a downtown roof: you're standing on top of the building. |
+| In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into the tanker, fly it, land, and drive out; then jump with the parachute and land. Parachute onto a downtown roof: you're standing on top of the building. |

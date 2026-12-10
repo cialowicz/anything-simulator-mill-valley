@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs';
+import { specs } from '../../src/gameplay/vehicles';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
 import { challengeRules } from '../../src/gameplay/challenges';
-import { Activities, activityRules, giverIds, loadActivityProgress, type ActivityHost } from '../../src/gameplay/activities';
+import { Activities, activityRules, giverIds, loadActivityProgress, type ActivityHost, type GiverId } from '../../src/gameplay/activities';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Fires } from '../../src/gameplay/fires';
+import { wildfireRules } from '../../src/gameplay/wildfire';
+import { wildGround } from '../../src/gameplay/wildfire-map';
+import { throckmortonStation } from '../../src/gameplay/fire-stations';
 import { V3 } from '../../src/physics/math';
 import { readTerrain } from './map-files';
 
@@ -45,6 +49,11 @@ class Host implements ActivityHost {
   aircraft: ActivityHost['aircraft'] = undefined;
   wantedStars = 0;
   wind = { x: 0, z: 0 };
+  /** Vehicles asked back to their spots, in order. */
+  broughtHome: string[] = [];
+  bringHome(id: string) {
+    this.broughtHome.push(id);
+  }
   groundAt(_x: number, _z: number) {
     return 0;
   }
@@ -655,6 +664,250 @@ describe('fires', () => {
     expect(a.running).toBeNull();
     expect(fires.burning.length).toBe(0);
     expect(loadActivityProgress(storage).fires).toMatchObject({ runs: 1, stars: 3, bestShift: 1 });
+  });
+});
+
+describe('wildfires (specs/42-jobs.md#wildfires)', () => {
+  const station = throckmortonStation(world)!;
+  const ground = wildGround(world);
+  const setUp = (weather = true) => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    const fires = new Fires();
+    a.fires = fires;
+    a.wildGround = ground;
+    let fair = weather;
+    a.fireWeather = () => fair;
+    host.at({ x: map.hollis.x + 1, z: map.hollis.z });
+    return { storage, host, a, fires, rain: () => (fair = false) };
+  };
+  /** Steps with every patch of the wildfire soaked. */
+  const soak = (a: Activities, fires: Fires, host: Host, seconds: number) => {
+    for (let t = 0; t < seconds && a.running; t += 0.1) {
+      for (const p of [...fires.burning]) fires.douse(new V3(p.x, 0, p.z), 2, 0.5);
+      host.time += 0.1;
+      a.step(0.1, host);
+    }
+  };
+
+  it('Captain Hollis stands by Throckmorton Ridge Fire Station, on clear ground, and can be talked to', () => {
+    expect(dist(map.hollis, station)).toBeLessThan(60);
+    const y = world.ground(map.hollis.x, map.hollis.z, 1e4).y;
+    expect(world.solid(map.hollis.x, map.hollis.z, 0.4, y + 0.2, y + 1.8)).toBeNull();
+    expect(giverIds).toContain('hollis');
+    const { a, host } = setUp();
+    expect(a.talkable(host)?.id).toBe('hollis');
+  });
+
+  it('in fire weather, starts a wildfire 600–3000 m away on ground that burns, near a road, which counts once contained', () => {
+    const { a, host, fires, storage } = setUp();
+    expect(a.hasNews('hollis')).toBe(true);
+    a.finishTalk('hollis', host, true);
+    expect(a.running?.kind).toBe('wildfire');
+    const fire = a.wildfire!;
+    expect(dist(fire.origin, station)).toBeGreaterThan(600);
+    expect(dist(fire.origin, station)).toBeLessThan(3000);
+    for (const p of fire.burning) expect(ground.burnable(p.x, p.z)).toBe(true);
+    // On ground gentle enough for the engine to stop beside it: no steeper than 30%.
+    for (const s of map.wildfires) {
+      const h = (x: number, z: number) => world.terrain.heightAt(x, z);
+      expect(Math.abs(h(s.x + 8, s.z) - h(s.x - 8, s.z)) / 16).toBeLessThanOrEqual(0.3);
+      expect(Math.abs(h(s.x, s.z + 8) - h(s.x, s.z - 8)) / 16).toBeLessThanOrEqual(0.3);
+    }
+    expect(map.wildfires.length).toBeGreaterThan(20);
+    expect(fire.burning).toHaveLength(wildfireRules.start);
+    expect(world.edges.some((e) => e.points.some((q) => dist(q, fire.origin) < 40 + wildfireRules.cell))).toBe(true);
+    expect(a.objective(host)!.text).toMatch(/Contain the wildfire · 5 burning · 0 \/ 60 burned/);
+    expect(dist(a.objective(host)!.target!, fire.origin)).toBeLessThan(30);
+    expect(a.hasNews('hollis')).toBe(false);
+    host.at(fire.origin);
+    soak(a, fires, host, 5);
+    expect(a.running).toBeNull();
+    expect(host.messages.some((m) => /contained.*3 stars/i.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).wildfires).toEqual({ contained: 1, stars: 3, best: 3 });
+  });
+
+  it('left to burn, is handed to the air tankers with nothing counted, and its flames go', () => {
+    const { a, host, fires, storage } = setUp();
+    a.finishTalk('hollis', host, true);
+    host.at(a.wildfire!.origin);
+    run(a, host, 600);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    expect(host.messages.some((m) => /air tankers/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).wildfires ?? { contained: 0, stars: 0, best: 0 }).toEqual({ contained: 0, stars: 0, best: 0 });
+  });
+
+  it('is put out by rain rolling in, not counted', () => {
+    const { a, host, fires, storage, rain } = setUp();
+    a.finishTalk('hollis', host, true);
+    run(a, host, 1);
+    rain();
+    run(a, host, 0.2);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    expect(host.messages.some((m) => /rain/i.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).wildfires?.contained ?? 0).toBe(0);
+  });
+
+  it('out of fire weather, Hollis has nothing, and says to come back on a clear, dry day', () => {
+    const { a, host, fires } = setUp(false);
+    expect(a.hasNews('hollis')).toBe(false);
+    expect(a.conversation('hollis', 'Sam').map((l) => l.text).join(' ')).toMatch(/clear, dry day/);
+    a.finishTalk('hollis', host, true);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    // Nor in winter, whatever the sky.
+    const w = setUp(true);
+    w.a.season = 'winter';
+    expect(w.a.hasNews('hollis')).toBe(false);
+  });
+
+  it('loads bad saved totals as none, keeping the rest', () => {
+    const storage = new Memory();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ wildfires: { contained: -1, stars: 2, best: 9 }, fires: { runs: 2, stars: 5, bestShift: 2 } }));
+    const p = loadActivityProgress(storage);
+    expect(p.wildfires).toBeUndefined();
+    expect(p.fires.runs).toBe(2);
+    storage.setItem(activityRules.storageKey, JSON.stringify({ wildfires: { contained: 2, stars: 5, best: 3 } }));
+    expect(loadActivityProgress(storage).wildfires).toEqual({ contained: 2, stars: 5, best: 3 });
+  });
+});
+
+describe('the air attack (specs/42-jobs.md#air-attack)', () => {
+  const ground = wildGround(world);
+  const herc = layout.vehicles.find((v) => v.id === 'cargo')!;
+  const setUp = (weather = true) => {
+    const storage = new Memory();
+    const host = new Host();
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    const fires = new Fires();
+    a.fires = fires;
+    a.wildGround = ground;
+    let fair = weather;
+    a.fireWeather = () => fair;
+    host.at({ x: map.vega.x + 1, z: map.vega.z });
+    return { storage, host, a, fires, rain: () => (fair = false) };
+  };
+
+  it('Air Boss Vega stands beside Jo, clear of the tanker, on clear ground, and can be talked to', () => {
+    expect(giverIds).toContain('vega');
+    expect(dist(map.vega, map.jo)).toBeLessThan(10);
+    expect(dist(map.vega, map.jo)).toBeGreaterThan(3);
+    expect(dist(map.vega, herc)).toBeGreaterThan(specs.tanker.length / 2);
+    const y = world.ground(map.vega.x, map.vega.z, 1e4).y;
+    expect(world.solid(map.vega.x, map.vega.z, 0.4, y + 0.2, y + 1.8)).toBeNull();
+    const { a, host } = setUp();
+    expect(a.talkable(host)?.id).toBe('vega');
+  });
+
+  it('in fire weather, starts 9 patches 3–9 km away and 250 m up; points at the tanker until you board, then the fire; retardant contains it', () => {
+    const { a, host, fires, storage } = setUp();
+    expect(a.hasNews('vega')).toBe(true);
+    a.finishTalk('vega', host, true);
+    expect(a.running?.kind).toBe('airAttack');
+    const fire = a.wildfire!;
+    expect(dist(fire.origin, map.jo)).toBeGreaterThan(3000);
+    expect(dist(fire.origin, map.jo)).toBeLessThan(9000);
+    expect(world.terrain.heightAt(fire.origin.x, fire.origin.z)).toBeGreaterThan(250);
+    expect(fire.burning).toHaveLength(9);
+    for (const p of fire.burning) expect(ground.burnable(p.x, p.z)).toBe(true);
+    expect(map.airAttacks.length).toBeGreaterThan(5);
+    expect(a.hasNews('vega')).toBe(false);
+    // On foot: board the tanker.
+    expect(a.objective(host)!.text).toMatch(/Board Tanker 122/);
+    expect(dist(a.objective(host)!.target!, herc)).toBeLessThan(30);
+    // Aboard: the fire, a flying job, so it leads the way in the air.
+    expect(a.flying()).toBe(true);
+    host.fly('cargo', herc, 0);
+    expect(a.objective(host)!.text).toMatch(/Air attack · 9 burning · 0 \/ 60 burned · Hold U to drop retardant/);
+    expect(dist(a.objective(host)!.target!, fire.origin)).toBeLessThan(30);
+    // A pass of retardant over every patch.
+    host.fly('cargo', fire.origin, 60);
+    for (const p of [...fire.burning]) a.retardant(p.x, p.z, 12);
+    host.time += 0.1;
+    a.step(0.1, host);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    expect(host.messages.some((m) => /Air attack contained! 3 stars/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).airAttacks).toEqual({ contained: 1, stars: 3, best: 3 });
+  });
+
+  it('left to burn, ends at 60 burned with nothing counted; rain ends it too', () => {
+    const { a, host, fires, storage } = setUp();
+    a.finishTalk('vega', host, true);
+    host.fly('cargo', a.wildfire!.origin, 200);
+    run(a, host, 900);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    expect(host.messages.some((m) => /hotshot crews/.test(m))).toBe(true);
+    expect(loadActivityProgress(storage).airAttacks?.contained ?? 0).toBe(0);
+    const wet = setUp();
+    wet.a.finishTalk('vega', wet.host, true);
+    run(wet.a, wet.host, 1);
+    wet.rain();
+    run(wet.a, wet.host, 0.2);
+    expect(wet.a.running).toBeNull();
+    expect(wet.fires.burning).toHaveLength(0);
+  });
+
+  it('out of fire weather, or in winter, Vega has nothing', () => {
+    const { a, host, fires } = setUp(false);
+    expect(a.hasNews('vega')).toBe(false);
+    expect(a.conversation('vega', 'Sam').map((l) => l.text).join(' ')).toMatch(/clear, dry day/);
+    a.finishTalk('vega', host, true);
+    expect(a.running).toBeNull();
+    expect(fires.burning).toHaveLength(0);
+    const w = setUp(true);
+    w.a.season = 'winter';
+    expect(w.a.hasNews('vega')).toBe(false);
+  });
+
+  it('retardant coats Hollis’s wildfire too', () => {
+    const { a, host, fires } = setUp();
+    host.at({ x: map.hollis.x + 1, z: map.hollis.z });
+    a.finishTalk('hollis', host, true);
+    const fire = a.wildfire!;
+    for (const p of [...fire.burning]) a.retardant(p.x, p.z, 12);
+    host.time += 0.1;
+    a.step(0.1, host);
+    expect(fires.burning).toHaveLength(0);
+    expect(a.running).toBeNull();
+  });
+
+  it('loads bad saved totals as none', () => {
+    const storage = new Memory();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ airAttacks: { contained: 1, stars: 2, best: 4 } }));
+    expect(loadActivityProgress(storage).airAttacks).toBeUndefined();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ airAttacks: { contained: 2, stars: 5, best: 3 } }));
+    expect(loadActivityProgress(storage).airAttacks).toEqual({ contained: 2, stars: 5, best: 3 });
+  });
+});
+
+describe('the job’s vehicle (specs/42-jobs.md)', () => {
+  const take = (id: GiverId, agreed = true) => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory(), route: (from, to) => dist(from, to) * 1.3 });
+    a.fires = new Fires();
+    a.wildGround = wildGround(world);
+    a.fireWeather = () => true;
+    a.finishTalk(id, host, agreed);
+    return host.broughtHome;
+  };
+
+  it('is brought back to its spot when a job that needs it starts', () => {
+    expect(take('jo')).toEqual(['cargo']);
+    expect(take('vega')).toEqual(['cargo']);
+    expect(take('ruiz')).toEqual(['fire-engine']);
+    expect(take('hollis')).toEqual(['wildland-engine']);
+    expect(take('mara')).toEqual(['beaver', 'cub']);
+  });
+
+  it('isn’t, for jobs done in any car, or when you say no', () => {
+    expect(take('lou')).toEqual([]);
+    expect(take('gio')).toEqual([]);
+    expect(take('jo', false)).toEqual([]);
   });
 });
 

@@ -212,3 +212,176 @@ test("Chief Ruiz's fire: the fire engine's lights and siren, and its water canno
   // The water shows as droplets arcing from the nozzle.
   expect(await page.evaluate(() => (window as unknown as { simulator: { fireActors: { drawn: number } } }).simulator.fireActors.drawn)).toBeGreaterThan(0);
 });
+
+test("Captain Hollis's wildfire on a clear day: the wildland engine's cannon knocks it down until it's contained", async ({ page, browserName }) => {
+  test.setTimeout(200_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  const hollis = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.hollis);
+  await page.evaluate((h) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.travel({ x: h.x + 1.5, z: h.z, yaw: Math.PI / 2 });
+  }, hollis);
+  await advanceTime(page, 600);
+  await agree(page, 'Captain Hollis', "I'm on it!");
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Contain the wildfire · 5 burning · 0 \/ 60 burned/);
+  // Into the wildland engine, lights and siren on.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('wildland-engine', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Wildland engine');
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('Lights and siren on');
+  // On the road nearest the fire, facing it: the slope beside it is too steep to stop on.
+  const heat = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.wildfire?.burning.reduce((s, p) => s + p.heat, 0) ?? 0);
+  const burning = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running?.kind === 'wildfire');
+  await page.evaluate(() => {
+    const { game, world, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const hot = activities.wildfire!.hottest()!;
+    let best = { x: hot.x, z: hot.z },
+      d = Infinity;
+    // A road or fire road (kinds up to Track), not a footpath.
+    for (const e of world.edges.filter((e) => e.kind <= 6))
+      for (const q of e.points) {
+        const k = Math.hypot(q.x - hot.x, q.z - hot.z);
+        if (k > 15 && k < d) [best, d] = [q, k];
+      }
+    game.car!.place(world, best.x, best.z, Math.atan2(best.x - hot.x, best.z - hot.z));
+  });
+  await advanceTime(page, 2000);
+  /** The pitch that last landed on a patch: the next sweep starts there. */
+  let good = -0.1;
+  /** Turns the cannon toward the nearest patch, and sweeps it up and down from the last good pitch until the stream cools it. */
+  const knockDown = async () => {
+    await page.evaluate(() => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const b = game.car!.body;
+      const near = activities.wildfire!.burning.sort((p, q) => Math.hypot(p.x - b.position.x, p.z - b.position.z) - Math.hypot(q.x - b.position.x, q.z - b.position.z))[0];
+      const d = b.orientation.unrotate(new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(near.x - b.position.x, 0, near.z - b.position.z));
+      game.lookYaw = Math.atan2(-d.x, -d.z);
+    });
+    // The handbrake on, so the engine doesn't roll down the slope while it sprays.
+    await page.keyboard.down('Space');
+    const pitches = Array.from({ length: 16 }, (_, i) => -0.3 + i * 0.05).sort((a, b) => Math.abs(a - good) - Math.abs(b - good));
+    for (const pitch of pitches) {
+      const before = await heat();
+      await page.evaluate((p) => ((window as unknown as { simulator: Sim }).simulator.game.lookPitch = p), pitch);
+      await page.mouse.down();
+      await advanceTime(page, 1500);
+      await page.mouse.up();
+      if (!(await burning()) || (await heat()) < before - 20) {
+        good = pitch;
+        await page.keyboard.up('Space');
+        return true;
+      }
+    }
+    await page.keyboard.up('Space');
+    return false;
+  };
+  const hot = await heat();
+  expect(await knockDown()).toBe(true);
+  expect(await heat()).toBeLessThan(hot);
+  // Working round it patch by patch until nothing burns.
+  for (let i = 0; i < 60 && (await burning()); i++) await knockDown();
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running)).toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.wildfires?.contained)).toBe(1);
+});
+
+test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant held on U puts the fire out and coats the ground", async ({ page, browserName }) => {
+  test.setTimeout(200_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  const vega = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.vega);
+  // The C-130 was flown off and left 3 km away: taking the job brings it back (specs/42-jobs.md).
+  const away = () =>
+    page.evaluate(() => {
+      const e = (window as unknown as { simulator: Sim }).simulator.game.entry('cargo')!;
+      return Math.hypot(e.physics.body.position.x - e.spot.x, e.physics.body.position.z - e.spot.z);
+    });
+  await page.evaluate((v) => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const e = game.entry('cargo')!;
+    e.physics.place(world, e.spot.x + 3000, e.spot.z, 0);
+    game.travel({ x: v.x + 1.5, z: v.z, yaw: Math.PI / 2 });
+  }, vega);
+  await advanceTime(page, 600);
+  expect(await away()).toBeGreaterThan(2000);
+  await agree(page, 'Air Boss Vega', "Let's fly!");
+  await advanceTime(page, 200);
+  expect(await away()).toBeLessThan(1);
+  await expect(page.locator('#objective')).toHaveText(/Board Tanker 122/);
+  // Into the tanker.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('cargo', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('C-130 Cal Fire tanker');
+  const burning = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.wildfire?.burning.length ?? 0);
+  const coated = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.wildfire?.cells().filter((c) => c.state === 'coated').length ?? 0);
+  /** Sets the tanker up 60 m over the ground, 90 m short of the nearest patch and heading for it at 60 m/s, then drops on it. */
+  const pass = async (check?: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const { game, world, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const fire = activities.wildfire!;
+      const p = game.entry('cargo')!.physics as import('../../src/physics/plane').Plane;
+      const target = fire.burning.sort((a, b) => b.heat - a.heat)[0];
+      // In from outside, over the hottest patch toward the fire's middle, so the drop lays a line across it.
+      const mid = fire.extent();
+      let dx = mid.x - target.x,
+        dz = mid.z - target.z;
+      const d = Math.hypot(dx, dz) || 1;
+      [dx, dz] = d < 1 ? [1, 0] : [dx / d, dz / d];
+      // Let go about 90 m short: that's how far it carries.
+      const x = target.x - dx * 85,
+        z = target.z - dz * 85;
+      const yaw = Math.atan2(-dx, -dz);
+      p.place(world, x, z, yaw);
+      // Level, 50 m over the highest ground from here to 150 m past the patch (it's a mountainside).
+      let top = -Infinity;
+      for (let s = 0; s <= 240; s += 10) top = Math.max(top, world.terrain.heightAt(x + dx * s, z + dz * s));
+      const Q = p.body.orientation.constructor as typeof import('../../src/physics/math').Quat;
+      p.body.orientation = Q.fromYawPitchRoll(yaw);
+      p.body.position = new (p.body.position.constructor as typeof import('../../src/physics/math').V3)(x, top + 50, z);
+      p.body.velocity = p.body.forward.scale(60);
+      p.body.angular = p.body.angular.scale(0);
+      p.body.wake();
+      p.airborne = true;
+      p.engine = 0.7;
+      p.controls = { ...p.controls, throttle: 0.7 };
+    });
+    await advanceTime(page, 200);
+    await check?.();
+    await page.keyboard.down('u');
+    await advanceTime(page, 1200);
+    await page.keyboard.up('u');
+    // Pull up and away, clear of the mountain, while it comes down.
+    await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const p = game.entry('cargo')!.physics;
+      p.body.position = p.body.position.add(p.body.up.scale(400));
+    });
+    await advanceTime(page, 5000);
+  };
+  const before = await burning();
+  // In the air, the objective is the fire.
+  await pass(() => expect(page.locator('#objective')).toHaveText(/Air attack · \d+ burning · 0 \/ 60 burned · Hold U to drop retardant/));
+  expect(await coated()).toBeGreaterThan(0);
+  const running = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running?.kind === 'airAttack');
+  if (await running()) expect(await burning()).toBeLessThan(before + 3);
+  // Pass after pass until it's out.
+  for (let i = 0; i < 30 && (await running()); i++) await pass();
+  expect(await running()).toBe(false);
+  const progress = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.airAttacks);
+  expect(progress?.contained).toBe(1);
+});

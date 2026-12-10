@@ -12,7 +12,7 @@ import { streetlightSpots } from '../world/street';
 import { shopSpots } from './shops';
 import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
-import { downtownFireStation } from './fire-stations';
+import { downtownFireStation, throckmortonStation } from './fire-stations';
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
 import { mesozoicRules, storySpots } from '../world/mesozoic';
@@ -464,9 +464,10 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     { id: 'pickup', model: 'pickup', ...p.trailhead },
     { id: 'plane', model: 'plane', ...p.aircraft[0] },
     { id: 'jet', model: 'jet', ...p.aircraft[1] },
-    // The Hercules, past the Cessna along the apron, wingtips well clear: Spooky, the AC-130
-    // (specs/27-cargo-plane.md). Its id stays 'cargo', as Jo's drops and saved places know it.
-    { id: 'cargo', model: 'spooky', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
+    // The Hercules, past the Cessna along the apron, wingtips well clear: Tanker 122, the Cal Fire
+    // C-130 (specs/27-cargo-plane.md), in Spooky's old place. Its id stays 'cargo', as Jo's drops
+    // and saved places know it.
+    { id: 'cargo', model: 'tanker', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
     ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
   ];
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
@@ -558,6 +559,12 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   if (fireStation) {
     const spot = carSpot(world, { x: fireStation.x, z: fireStation.z, yaw: 0 }, vehicles, arrivals, plants, 'fireEngine');
     if (spot) vehicles.push({ id: 'fire-engine', model: 'fireEngine', ...spot });
+  }
+  // The wildland engine at Throckmorton Ridge (specs/42-jobs.md#wildfires).
+  const ridge = throckmortonStation(world);
+  if (ridge) {
+    const spot = carSpot(world, { x: ridge.x, z: ridge.z, yaw: 0 }, vehicles, arrivals, plants, 'wildland');
+    if (spot) vehicles.push({ id: 'wildland-engine', model: 'wildland', ...spot });
   }
   // And the station's armor: a Humvee and a tank.
   if (station)

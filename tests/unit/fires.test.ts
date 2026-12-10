@@ -138,3 +138,34 @@ describe('the fire engine', () => {
     expect(game.entry('engine')!.siren).toBe(true);
   });
 });
+
+describe('the wildland engine (specs/42-jobs.md#wildfires)', () => {
+  it('is a red four-wheel-drive truck with a water cannon on its body, red lights and a siren', () => {
+    const spec = specs.wildland;
+    expect(spec.kind).toBe('car');
+    if (spec.kind !== 'car') return;
+    expect(spec.name).toBe('Wildland engine');
+    expect(spec.drive).toBe('all');
+    expect(spec.turret?.weapon).toBe('water');
+    expect(spec.lightBar).toBe(true);
+    expect(spec.length).toBeLessThan(specs.fireEngine.kind === 'car' ? specs.fireEngine.length : 0);
+    expect(spec.offroadGrip ?? 1).toBeGreaterThan(1);
+    const m = carModel(spec);
+    expect(m.turret).toBeDefined();
+    expect(m.beacons?.red.vertexCount).toBeGreaterThan(0);
+  });
+
+  it('puts out a fire 20 m ahead within 6 s', () => {
+    const game = testGame({}, [{ id: 'brush', model: 'wildland', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    const fires = new Fires();
+    game.fires = fires;
+    fires.ignite(0, 0, -20, 1);
+    Object.assign(game.walker, game.entryPoint('brush', -1));
+    game.interact();
+    expect(game.mode).toBe('brush');
+    game.lookPitch = -0.05;
+    hold(game, ['Mouse0'], 6);
+    expect(fires.burning.length).toBe(0);
+  });
+});

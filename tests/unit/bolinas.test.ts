@@ -81,6 +81,8 @@ describe('Phase 4 · Bolinas pumpkin patch, farm tractor and corn maze', () => {
     expect(vehicleCargoSlots('tractor').length).toBe(6);
     expect(vehicleCargoSlots('pickup').length).toBe(3);
     expect(vehicleCargoSlots('spooky').length).toBe(12);
+    // Richardson Bay's Hercules is the Cal Fire tanker: the same hold.
+    expect(vehicleCargoSlots('tanker')).toEqual(vehicleCargoSlots('spooky'));
     expect(vehicleCargoSlots('sedan').length).toBe(1);
     expect(vehicleCargoSlots('mountainBike').length).toBe(0);
 
@@ -98,6 +100,7 @@ describe('Phase 4 · Bolinas pumpkin patch, farm tractor and corn maze', () => {
     const p1 = farm.pumpkins[1];
     farm.pickUp(p1.id);
     expect(farm.loadIntoVehicle('spooky-1', 'spooky', 0)).toBe(false);
+    expect(farm.loadIntoVehicle('cargo', 'tanker', 0)).toBe(false);
     expect(farm.loadIntoVehicle('spooky-1', 'spooky', 1)).toBe(true);
     expect(p1.loadedIn).toEqual({ vehicleId: 'spooky-1', slot: 0 });
 
