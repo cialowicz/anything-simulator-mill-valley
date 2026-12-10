@@ -3,7 +3,7 @@ import { advanceTime, captureMouse, look, startPlaying, skipDrawing, drawNow } f
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; lastSample: string | null; turret: number; vulcan: number } } };
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { planeLoop: string | null; planeLoops: string[]; lastSample: string | null; turret: number; vulcan: number; burners: { gain: number; roar: number } } } };
 
 test('board a tank at the base, swing its turret with the mouse and fire', async ({ page, browserName }) => {
   test.setTimeout(120_000);
@@ -112,6 +112,22 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan)).toBe(0);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('f16.png') });
+  // Its jet plays alone over a rumble; at full throttle the afterburner lights its rocket roar under it
+  // (specs/10-sound.md#your-vehicle).
+  const heard = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
+  const idle = await heard();
+  expect(idle.planeLoops).toEqual(['jet']);
+  expect(idle.burners.roar).toBe(0);
+  expect(idle.burners.gain).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    const p = (window as unknown as { simulator: Sim }).simulator.game.entry('base-f16-0')!.physics as import('../../src/physics/plane').Plane;
+    p.engine = 1;
+    p.controls = { ...p.controls, throttle: 1 };
+  });
+  await advanceTime(page, 100);
+  const full = await heard();
+  expect(full.planeLoops).toEqual(['jet']);
+  expect(full.burners.roar).toBeGreaterThan(0.5);
 });
 
 test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb into an F-16 there', async ({ page, browserName }) => {

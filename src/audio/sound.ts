@@ -300,7 +300,7 @@ export class SoundSystem {
   private traffic!: { engine: EngineSound; panner: PannerNode; air: BiquadFilterNode };
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
-  private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode }>> = {};
+  private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode; low: BiquadFilterNode; high: BiquadFilterNode }>> = {};
   /** The fire's loop, once loaded, placed where the nearest fire burns. */
   private fire: { gain: GainNode; panner: PannerNode; air: BiquadFilterNode } | null = null;
   /** Your jet pack's or armor's burners. */
@@ -433,6 +433,7 @@ export class SoundSystem {
       turret: this.last?.turret.gain ?? 0,
       vulcan: this.last?.vulcan.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
+      planeLoops: this.last ? (Object.keys(this.last.loops) as LoopName[]).filter((k) => this.last!.loops[k].gain > 0) : [],
       lastSample: this.lastSample,
       radios: [...this.radios],
       recent: [...this.recent],
@@ -444,6 +445,7 @@ export class SoundSystem {
         loaded: Boolean(this.thruster?.roar.src && this.thruster.rush.src),
         gain: this.last ? this.last.thruster.roar.gain + this.last.thruster.rush.gain + this.last.thruster.rumble : 0,
         cutoff: this.last?.thruster.cutoff ?? 0,
+        roar: this.last?.thruster.roar.gain ?? 0,
       },
       ambience: { loaded: Object.keys(this.ambienceLoops).length, ...(this.last?.ambience ?? { birds: 0, crickets: 0, town: 0, surf: 0, underwater: 0 }), cutoff: this.last?.ambienceCutoff ?? 20000 },
       body: { world: this.last?.world ?? unmuffled, own: this.last?.own ?? unmuffled },
@@ -1568,8 +1570,14 @@ export class SoundSystem {
           const buffer = await this.decode(ctx, loops[name].file, loops[name].rate);
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          // Your vehicle's, through its body; the cabin's drone was recorded inside one already.
-          gain.connect(name === 'cabin' ? this.out : this.own);
+          // Filtered as the mix asks (a jet's whine low-passed until the throttle opens it up),
+          // then your vehicle's, through its body; the cabin's drone was recorded inside one already.
+          const high = ctx.createBiquadFilter();
+          high.type = 'highpass';
+          high.frequency.value = 10;
+          high.Q.value = Math.SQRT1_2;
+          const low = airFilter(ctx, 20000);
+          gain.connect(high).connect(low).connect(name === 'cabin' ? this.out : this.own);
           // The C-130 runs four of them, each from its own point in the loop, a touch apart, across the wings.
           // The speedboat's twin V8s play their recorded idle once per engine, likewise.
           const engines = name === 'turboprop' ? turboprops : name === 'v8idle' ? recordedTwins : [{ detune: 1, offset: 0, pan: 0 }];
@@ -1583,7 +1591,7 @@ export class SoundSystem {
             src.start(0, e.offset * buffer.duration);
             return { src, detune: e.detune };
           });
-          this.engineLoops[name] = { sources, gain };
+          this.engineLoops[name] = { sources, gain, low, high };
           // The burners' rush, yours and another player's.
           if (name === 'jet') {
             if (this.thruster) attachLayer(ctx, this.thruster.rush, buffer, 0.6);
@@ -1725,6 +1733,8 @@ export class SoundSystem {
         if (name === 'jet' || heli) jetGain = 0;
       }
       set(loop.gain.gain, target.gain);
+      set(loop.low.frequency, target.cutoff ?? 20000);
+      set(loop.high.frequency, target.highpass ?? 10);
       for (const { src, detune } of loop.sources) set(src.playbackRate, target.rate * detune);
     }
     for (const name of Object.keys(this.ambienceLoops) as AmbienceName[]) set(this.ambienceLoops[name]!.gain, m.ambience[name]);

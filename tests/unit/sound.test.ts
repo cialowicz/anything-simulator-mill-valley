@@ -124,7 +124,7 @@ describe('voices', () => {
     const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 0.2, speed: 30 };
     expect(mixFor({ ...plane, throttle: 1 }).prop.freq).toBeGreaterThan(mixFor(plane).prop.freq);
     const jet: SoundState = { ...plane, plane: 'iskra' };
-    expect(mixFor({ ...jet, throttle: 1 }).jet.freq).toBeGreaterThan(mixFor(jet).jet.freq);
+    expect(mixFor({ ...jet, throttle: 1 }).loops.jet.rate).toBeGreaterThan(mixFor(jet).loops.jet.rate);
     expect(mixFor(jet).prop.gain).toBe(0);
   });
 
@@ -256,7 +256,8 @@ describe('airplanes', () => {
       expect(low.loops[loop].gain, style).toBeGreaterThan(0);
       expect(high.loops[loop].gain, style).toBeGreaterThan(low.loops[loop].gain);
       expect(high.loops[loop].rate, style).toBeGreaterThan(low.loops[loop].rate);
-      for (const other of ['piston', 'turboprop', 'jet'] as const) if (other !== loop) expect(low.loops[other].gain, `${style} ${other}`).toBe(0);
+      // The C-130's turbines whine on the jet's recording over its propellers.
+      for (const other of ['piston', 'turboprop', 'jet'] as const) if (other !== loop && !(style === 'cargo' && other === 'jet')) expect(low.loops[other].gain, `${style} ${other}`).toBe(0);
       for (const rate of [low.loops[loop].rate, high.loops[loop].rate]) {
         expect(rate).toBeGreaterThanOrEqual(0.5);
         expect(rate).toBeLessThanOrEqual(1.6);
@@ -898,5 +899,45 @@ describe('thrusters (specs/10-sound.md#your-vehicle)', () => {
 
   it('burns nothing walking, or as another hero', () => {
     expect(loud(mixFor({ ...silentState, mode: 'foot', speed: 5 }))).toBe(0);
+  });
+});
+
+describe('jets and the C-130 (specs/10-sound.md#your-vehicle)', () => {
+  const flying = (plane: 'iskra' | 'f16' | 'cargo', throttle: number) => mixFor({ ...silentState, mode: 'plane', plane, throttle, speed: 100 });
+
+  it("plays the Iskra's and F-16's jet no faster than recorded, mellow at low throttle and brighter with it", () => {
+    for (const plane of ['iskra', 'f16'] as const) {
+      const low = flying(plane, 0.3),
+        full = flying(plane, 1);
+      expect(full.loops.jet.rate, plane).toBeLessThanOrEqual(1);
+      expect(low.loops.jet.cutoff, plane).toBeLessThan(2000);
+      expect(full.loops.jet.cutoff!, plane).toBeGreaterThan(low.loops.jet.cutoff!);
+      // No synthesized whine, and a rumble under the jet that rises with the throttle.
+      expect(full.jet.gain, plane).toBe(0);
+      expect(full.thruster.rumble, plane).toBeGreaterThan(low.thruster.rumble);
+      expect(low.thruster.rumble, plane).toBeGreaterThan(0);
+    }
+    expect(flying('f16', 1).loops.jet.rate).toBeLessThan(flying('iskra', 1).loops.jet.rate);
+  });
+
+  it("lights the F-16's afterburner over the top of the throttle, and the Iskra has none", () => {
+    expect(flying('f16', 0.8).thruster.roar.gain).toBe(0);
+    expect(flying('f16', 1).thruster.roar.gain).toBeGreaterThan(0.5);
+    expect(flying('f16', 0.95).thruster.roar.gain).toBeLessThan(flying('f16', 1).thruster.roar.gain);
+    expect(flying('iskra', 1).thruster.roar.gain).toBe(0);
+  });
+
+  it("beats the C-130's propellers at its four blades' rate, with the T56's whine over them", () => {
+    const low = flying('cargo', 0.3),
+      full = flying('cargo', 1);
+    for (const m of [low, full]) {
+      expect(m.loops.turboprop.rate).toBeGreaterThanOrEqual(0.66);
+      expect(m.loops.turboprop.rate).toBeLessThanOrEqual(0.7 + 1e-9);
+      expect(m.loops.jet.highpass).toBe(800);
+      expect(m.loops.jet.cutoff).toBe(3500);
+      expect(m.jet.gain).toBe(0);
+    }
+    expect(full.loops.jet.gain).toBeGreaterThan(low.loops.jet.gain);
+    expect(low.loops.jet.gain).toBeGreaterThan(0);
   });
 });
