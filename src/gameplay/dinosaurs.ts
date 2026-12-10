@@ -631,7 +631,7 @@ export class Dinosaurs implements Herd {
     if (this.held(d)) return this.spot(d.paddock, Dinosaurs.size(d).radius + 3);
     // A wild one far from where its kind now lives makes its way there.
     if (this.plan.wild && d.home && Math.hypot(d.home.x - d.x, d.home.z - d.z) > (this.plan.roam ?? dinoRules.roam)) return wildWay(this, d);
-    const home = d.home ?? this.park.paddocks[Math.max(0, d.paddock)];
+    const home = d.home ?? this.park.paddocks[Math.max(0, d.paddock)] ?? { x: d.x, z: d.z };
     for (let tries = 0; tries < 20; tries++) {
       const a = this.rand() * Math.PI * 2,
         r = this.rand() * (this.plan.roam ?? dinoRules.roam);
@@ -795,7 +795,8 @@ export class Dinosaurs implements Herd {
     if (Math.hypot(to.x - d.x, to.z - d.z) < 3 || !this.move(d, dt, to, dinoRules.species[d.species].run * (d.hurry ? 1 : 0.6))) {
       d.hurry = false;
       d.lured = null;
-      d.home = null;
+      // Back in its pen it has none; one with no paddock (Bald Hill's) keeps the home it walked to.
+      d.home = this.park.paddocks[d.paddock] ? null : (d.home ?? { x: to.x, z: to.z });
       d.calm = 8;
       this.enter(d, 'graze', 6);
     }

@@ -174,6 +174,39 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Webcar' })).toHaveCount(0);
   });
 
+  // The Sea Pickle's gun had no button on a touch screen, so Run the Bay could only be won by Kai.
+  test('at the Sea Pickle’s helm, Fire fires its gun', async ({ page }) => {
+    type Sim = { game: import('../../src/gameplay/simulation').Simulation; story: import('../../src/gameplay/story').Story };
+    await playWithTouch(page, 'tap', '&traffic=off');
+    // Past Dee's Boat, so the Sea Pickle is moored at Schoonmaker Point.
+    await page.evaluate(() => void ((window as unknown as { simulator: Sim }).simulator.story.progress.step = 'dive'));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('marina-0-seaPickle') !== undefined)).toBe(true);
+    await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      Object.assign(game.walker, game.entryPoint('marina-0-seaPickle', -1));
+      game.interact();
+    });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('marina-0-seaPickle');
+    const fire = page.getByRole('button', { name: 'Fire' });
+    await expect(fire).toBeVisible();
+    // The renderer takes the shots each frame: count them as they're fired.
+    await page.evaluate(() => {
+      const w = window as unknown as { simulator: Sim; fired: number };
+      const list = w.simulator.game.shots;
+      const push = list.push.bind(list);
+      w.fired = 0;
+      list.push = (...shots) => ((w.fired += shots.length), push(...shots));
+    });
+    const shots = () => page.evaluate(() => (window as unknown as { fired: number }).fired);
+    const before = await shots();
+    const box = (await fire.boundingBox())!;
+    // Held a moment, as a thumb would.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect.poll(shots).toBeGreaterThan(before);
+    await page.mouse.up();
+  });
+
   test('the actions menu changes the view, and the options menu opens the map', async ({ page }) => {
     await playWithTouch(page);
     const view = await firstPerson(page);

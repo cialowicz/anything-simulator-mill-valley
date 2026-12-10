@@ -51,6 +51,11 @@ describe('the movement stick', () => {
     expect(stickKeys(r * 0.1, -r * 0.7, r)).toEqual(['KeyW']);
   });
 
+  it('never runs wearing the jet pack, where Shift is Hover, which has its own button', () => {
+    expect(stickKeys(0, -r, r, false)).toEqual(['KeyW']);
+    expect(stickKeys(r * 0.3, -r * 3, r, false)).toEqual(['KeyW']);
+  });
+
   it('runs when pushed all the way forward, even past the rim', () => {
     expect(stickKeys(0, -r, r).sort()).toEqual(['KeyW', 'ShiftLeft']);
     expect(stickKeys(r * 0.3, -r * 3, r).sort()).toEqual(['KeyW', 'ShiftLeft']);
@@ -285,6 +290,15 @@ describe('the buttons', () => {
     expect(label(sail, 'jump')).toBe('Motor');
     const over = touchButtons({ ...onFoot, mode: 'car', boat: 'power', capsized: true });
     expect(label(over, 'retry')).toBe('Upright');
+  });
+
+  it('at the helm of a boat with a gun (the Sea Pickle), and in a friend’s gunner’s seat: Fire', () => {
+    const pickle = touchButtons({ ...onFoot, mode: 'car', boat: 'power', mounted: true });
+    expect(pickle.find((b) => b.id === 'fire')).toMatchObject({ label: 'Fire', key: 'Mouse0', press: 'hold' });
+    expect(ids(touchButtons({ ...onFoot, mode: 'passenger' }))).not.toContain('fire');
+    const gunner = touchButtons({ ...onFoot, mode: 'passenger', gunnerSeat: true });
+    expect(gunner.find((b) => b.id === 'fire')).toMatchObject({ label: 'Fire', key: 'Mouse0', press: 'hold' });
+    expect(ids(gunner)).toEqual(expect.arrayContaining(['use', 'actions']));
   });
 
   it('in a car on its side or roof: Upright, in place of Retry', () => {

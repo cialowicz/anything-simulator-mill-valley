@@ -316,6 +316,29 @@ describe('the chase', () => {
     expect(t.wanted.stars).toBe(4);
     expect(t.wanted.pursuers).toHaveLength(6);
     expect(t.wanted.ramming).toBe(true);
+    // The three that came at once came from apart, not on top of each other.
+    const [a, b, c] = t.wanted.pursuers.slice(3).map(at);
+    for (const [p, q] of [[a, b], [b, c], [a, c]]) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(15);
+  });
+
+  it('parks the roadblock clear of a wall along the road', () => {
+    // A wall along the street's east side, a meter past its edge.
+    const t = town({ boxes: [[5, -3000, 9, -40, 3]] });
+    drive(t.game);
+    chased(t);
+    const p = t.game.current!.physics;
+    let z = 0;
+    const along = () => {
+      z -= 15 * dt;
+      p.body.position = new V3(2, p.body.position.y, z);
+    };
+    cruise(t.game, 15, 1, along);
+    t.game.offense('takedown');
+    t.game.offense('takedown');
+    cruise(t.game, 15, 1, along);
+    expect(t.wanted.roadblock.length).toBeGreaterThan(0);
+    for (const e of t.wanted.roadblock)
+      for (const c of e.physics.footprint()) expect(t.game.world.solid(c.x, c.z, c.radius, c.y0, c.y1), `${e.id} at ${c.x}, ${c.z}`).toBeNull();
   });
 
   // Ramming cruisers during a chase changed nothing: the stars rose on the clock alone (finding 4.28).

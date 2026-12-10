@@ -6,7 +6,7 @@
 
 ## The people
 
-Each person stands at their place all day. A yellow **!** floats over anyone with something new to say about the story. Walk up and press **E** to talk (if a vehicle's door is closer, **E** gets in instead). Beside someone, the prompt reads **E · Talk to** and their name (**Use** on a touch screen), for story people and job givers alike. Everyone stands at least 5 m from where fast travel drops you. The game pauses while you talk. **E**, **Space** or **Enter** moves on, a button picks an answer, and **Escape** ends the conversation. Each press moves one line: holding a key doesn't run through them.
+Each person stands at their place all day. A yellow **!** floats over anyone with something new to say about the story. Walk up and press **E** to talk (if a vehicle's door is closer, **E** gets in instead). Beside someone, the prompt reads **E · Talk to** and their name (**Use** on a touch screen), for story people and job givers alike. Everyone stands at least 5 m from where fast travel drops you. The game pauses while you talk. **E**, **Space** or **Enter** moves on, a button picks an answer, and **Escape** closes the conversation without finishing it: nothing it would start or hand over happens, and talking again starts it over. Only reading to the end, or an answer that ends it, counts as having talked. Each press moves one line: holding a key doesn't run through them.
 
 | Who | Where |
 | --- | --- |

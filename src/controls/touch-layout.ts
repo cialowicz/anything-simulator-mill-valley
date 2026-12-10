@@ -83,8 +83,9 @@ export function stickStart(x: number, y: number, ring: number, view: { width: nu
   return { x: fit(x, view.width), y: fit(y, view.height) };
 }
 
-/** The keys a stick pushed by (dx, dy) presses; screen y grows downward. */
-export function stickKeys(dx: number, dy: number, radius = touchRules.radius): string[] {
+/** The keys a stick pushed by (dx, dy) presses; screen y grows downward. `run`: all the way forward
+ * runs (Shift), but not wearing the jet pack, where Shift hovers (it has its own button). */
+export function stickKeys(dx: number, dy: number, radius = touchRules.radius, run = true): string[] {
   const length = Math.hypot(dx, dy);
   if (length < radius * touchRules.deadZone) return [];
   const x = dx / length,
@@ -94,7 +95,7 @@ export function stickKeys(dx: number, dy: number, radius = touchRules.radius): s
   if (y > touchRules.diagonal) keys.push('KeyS');
   if (x < -touchRules.diagonal) keys.push('KeyA');
   if (x > touchRules.diagonal) keys.push('KeyD');
-  if (-dy >= radius * touchRules.run) keys.push('ShiftLeft');
+  if (run && -dy >= radius * touchRules.run) keys.push('ShiftLeft');
   return keys;
 }
 
@@ -183,6 +184,8 @@ export interface TouchSituation {
   /** Flying the AC-130, and at its gun (specs/39-military-vehicles.md#the-ac-130). */
   gunship?: boolean;
   gunner?: boolean;
+  /** In a friend's gunner's seat, manning their boat's gun (specs/49-the-tide-things.md#dees-boat). */
+  gunnerSeat?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
@@ -216,10 +219,12 @@ export interface TouchButton {
 }
 
 export function touchButtons(s: TouchSituation): TouchButton[] {
-  // A passenger can only get out (Use), or change the view from the actions menu.
+  // A passenger can only get out (Use), or change the view from the actions menu; in a gunner's
+  // seat they fire the gun too.
   if (s.mode === 'passenger')
     return [
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
+      ...(s.gunnerSeat ? [{ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' } as TouchButton] : []),
       { id: 'actions', label: '⋯' },
     ];
   // On horseback (specs/44-horses.md#riding): Jump (Soothe while taming) and Use to get off; the stick rides.
@@ -296,6 +301,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
     list.push({ id: 'weapon', label: 'Weapon' });
   } else if (s.mode === 'car' && s.boat) {
+    if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
     // A speedboat challenge R would race again (specs/47-speedboat-challenges.md).
     else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });

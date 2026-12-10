@@ -7,6 +7,7 @@ import { Forest } from '../../src/world/trees';
 import { Dinosaurs, isDinoRef, type Dino } from '../../src/gameplay/dinosaurs';
 import { baldHill, baldHillCars, baldHillDinos, baldHillHerd, baldHillSummit, onBaldHill } from '../../src/gameplay/bald-hill';
 import { millValleyLayout } from '../../src/gameplay/fleet';
+import { Simulation } from '../../src/gameplay/simulation';
 import { phoenixLanding } from '../../src/gameplay/marinas';
 import { specs } from '../../src/gameplay/vehicles';
 import type { Town, TownPlayer } from '../../src/gameplay/town';
@@ -393,6 +394,33 @@ describe("Bald Hill's wild ways", () => {
       if (rex.prey === 'pat') turned = true;
     });
     expect(turned).toBe(true);
+  });
+
+  it('sends each one home when called off, as a T. rex giving up a chase is, and goes on about the island', () => {
+    const herd = baldHillDinos(world)!;
+    const { player } = someone('sam', baldHillCars[1].x, baldHillCars[1].z);
+    for (const d of herd.dinos) herd.retire(d);
+    // Long enough to walk home, arrive, and pick somewhere new to wander.
+    expect(() => run(herd, [player], 60)).not.toThrow();
+    for (const d of herd.dinos) {
+      expect(d.home, `${d.species} ${d.id}`).not.toBeNull();
+      expect(Number.isFinite(d.x) && Number.isFinite(d.z)).toBe(true);
+    }
+  });
+
+  it('wakes someone knocked out by one at Phoenix Landing, across the water, not at Mesozoic Mountain', () => {
+    const layout = millValleyLayout(world, new Forest(world));
+    const g = new Simulation(world, layout);
+    g.resume();
+    const at = { x: baldHillCars[1].x + 6, z: baldHillCars[1].z };
+    g.placeWalker({ ...at, y: world.ground(at.x, at.z, 1e4).y });
+    g.bitten('rex', 1e4);
+    expect(g.knockedOut).toBeGreaterThan(0);
+    for (let s = 0; s < 10 && g.knockedOut > 0; s += 1 / 60) g.step(1 / 60, new Set());
+    expect(g.knockedOut).toBe(0);
+    expect(dist(g.walker, phoenixLanding)).toBeLessThan(1500);
+    expect(onBaldHill(g.walker.x, g.walker.z)).toBe(false);
+    expect(g.notice).toContain('Phoenix Landing');
   });
 
   it('leaves the park’s herd as it was: it never hunts its own', () => {

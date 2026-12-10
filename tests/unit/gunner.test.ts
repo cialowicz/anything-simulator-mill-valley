@@ -8,6 +8,8 @@ import { Monsters } from '../../src/gameplay/monsters';
 import { parsePose } from '../../src/net/presence';
 import { Quat, V3 } from '../../src/physics/math';
 import { dt, testGame } from './helpers';
+import { situationOf } from '../../src/controls/touch';
+import { touchButtons } from '../../src/controls/touch-layout';
 
 const gun = gunOf(specs.seaPickle)!;
 
@@ -53,6 +55,22 @@ describe("the Sea Pickle's gunner's seat", () => {
     const m = muzzleOf(gun, game.gunnerAim!);
     const shot = game.shots[game.shots.length - 1];
     expect(Math.hypot(shot.from.x - (20 + m.x), shot.from.y - m.y, shot.from.z - m.z)).toBeLessThan(0.3);
+  });
+
+  it('shows Fire on a touch screen at the helm and in the gunner’s seat, not in another seat', () => {
+    const fires = (g: ReturnType<typeof setup>['game']) => touchButtons(situationOf(g, false)).some((b) => b.id === 'fire');
+    const { game, ride } = setup();
+    sitIn(game, ride, 1);
+    expect(fires(game)).toBe(true);
+    const other = setup();
+    sitIn(other.game, other.ride, 2);
+    expect(fires(other.game)).toBe(false);
+    const helm = setup([{ id: 'pickle', model: 'seaPickle', x: 0, z: 0, yaw: 0 }]);
+    helm.game.rides = undefined;
+    Object.assign(helm.game.walker, helm.game.entryPoint('pickle', -1));
+    helm.game.interact();
+    expect(helm.game.mode).toBe('pickle');
+    expect(fires(helm.game)).toBe(true);
   });
 
   it("doesn't from any other seat", () => {

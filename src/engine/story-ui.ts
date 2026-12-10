@@ -114,7 +114,8 @@ export class DialoguePanel {
       done = this.done;
     this.who = null;
     this.done = null;
-    if (who) this.story.finishTalk(who, this.game);
+    // Only a talk read to its end (or ended by an answer) moves the story on: Escape just closes it.
+    if (who && this.endedAt >= 0) this.story.finishTalk(who, this.game);
     done?.(this.completed, this.endedAt);
     this.closed();
   }

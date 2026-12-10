@@ -49,7 +49,9 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     freeFall: !c && Boolean(fall && !fall.opened),
     weapon: c && !game.rider ? null : game.armory.current,
     oneHanded: Boolean(game.rider),
-    mounted: Boolean(c?.loadout?.weapon) || Boolean(spec?.kind === 'car' && spec.turret),
+    // A car's or a boat's own gun (the Sea Pickle's), fired from the driver's seat.
+    mounted: Boolean(c?.loadout?.weapon) || Boolean((spec?.kind === 'car' || spec?.kind === 'boat') && spec.turret),
+    gunnerSeat: game.gunnerSeat !== null,
     police: spec?.kind === 'car' && (spec.style === 'police' || Boolean(spec.lightBar)),
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
     gear: spec?.kind === 'plane' && Boolean(spec.retract),
@@ -395,7 +397,7 @@ export class TouchControls {
     this.finger = { x: dx, y: dy };
     const knob = knobOffset(dx, dy, this.reach);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
-    this.holdStick(stickKeys(dx, dy, this.reach));
+    this.holdStick(stickKeys(dx, dy, this.reach, !this.situation?.jetpack));
     this.game.stick = stickPush(dx, dy, this.reach, this.scheme);
   }
 

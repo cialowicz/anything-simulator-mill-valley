@@ -688,6 +688,7 @@ export class Horses {
     h.yaw += s.turn * 2.2 * dt;
     if (Math.floor(s.time / 1.4) !== Math.floor((s.time - dt) / 1.4)) s.turn = -s.turn;
     this.travel(h, 3 * dt, env);
+    this.fall(dt, h, env);
     env.walker.yaw = h.yaw;
     this.sit(env.walker);
   }
@@ -716,17 +717,22 @@ export class Horses {
     if (keys.has('Space') && env.spacePressed && grounded) h.vy = r.jump;
     if (this.hitByVehicle(h, env)) return;
     this.travel(h, h.speed * dt, env);
+    this.fall(dt, h, env);
+    this.sit(w);
+  }
+
+  /** Down onto the ground under it: stepping down a slope, or falling where it drops away. */
+  private fall(dt: number, h: Horse, env: RideEnv) {
     const ground = this.world.ground(h.x, h.z, h.y + 0.5).y;
     if (h.vy !== 0 || h.y > ground + 0.6) {
       h.vy -= gravity * dt;
       h.y += h.vy * dt;
       if (h.y <= ground) {
-        if (-h.vy > r.safe) env.hurt(6 * (-h.vy - r.safe));
+        if (-h.vy > horseRules.safe) env.hurt(6 * (-h.vy - horseRules.safe));
         h.y = ground;
         h.vy = 0;
       }
     } else h.y = ground;
-    this.sit(w);
   }
 
   /** A car running into you fast knocks you off, and the horse runs. */

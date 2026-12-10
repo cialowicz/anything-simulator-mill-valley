@@ -145,7 +145,10 @@ export interface Officer {
 export class PoliceForce {
   readonly officers: Officer[];
 
-  constructor(posts: Place[], ground: (x: number, z: number) => number = () => 0) {
+  constructor(
+    posts: Place[],
+    private readonly ground: (x: number, z: number) => number = () => 0,
+  ) {
     this.officers = posts.map((post, id) => ({
       id,
       name: officerNames[id % officerNames.length],
@@ -193,8 +196,8 @@ export class PoliceForce {
     const o = this.officers.find((x) => x.id === id);
     if (!o) return;
     if (o.riding) {
-      // Out of your vehicle and straight back at their post.
-      Object.assign(o, { x: o.post.x, z: o.post.z });
+      // Out of your vehicle and straight back at their post, on the ground there.
+      Object.assign(o, { x: o.post.x, y: this.ground(o.post.x, o.post.z), z: o.post.z });
     }
     o.recruit = null;
     o.riding = false;

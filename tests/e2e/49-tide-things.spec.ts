@@ -225,6 +225,8 @@ test('The Dive: Dee on the dock, aboard the Sea Pickle to Fort Baker, then divin
   });
   await advanceTime(page, 300);
   await expect(page.locator('#aboard')).toContainText('Dee');
+  // Its gun is fired as a turret's is, and the keys say so.
+  await expect(page.locator('#keys')).toContainText('Mouse aims the gun · Click fire');
 
   // Off Fort Baker: the pods glow on the floor, a column of light over them.
   await page.evaluate(() => {
