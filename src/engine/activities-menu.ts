@@ -1,6 +1,7 @@
 // The menu's Activities tab (specs/46-activities-tab.md): each section, and under it a row with
-// a button for each thing to do.
+// a button for each thing to do, in a picker like the places' (specs/46-activities-tab.md#the-tab).
 import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
+import { Picker } from './picker';
 
 /**
  * Fills `#panel-activities` from `sections`, calling `go` with a row when its button is
@@ -9,6 +10,8 @@ import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
  */
 export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (row: ActivityRow, button: HTMLButtonElement) => void) {
   const panel = document.getElementById('panel-activities')!;
+  const list = document.createElement('div');
+  const picker = new Picker({ panel, title: 'Activities', searchLabel: 'Search activities', railLabel: 'Activity sections', list, primary: (row) => row.querySelector('button') });
   const updates: (() => void)[] = [];
   const add = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = '', className = '') => {
     const el = document.createElement(tag);
@@ -18,15 +21,16 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
     return el;
   };
   for (const section of sections) {
-    const block = add(panel, 'section');
+    const block = document.createElement('section');
+    block.className = 'picker-section';
     const heading = add(block, 'h3', section.title);
     heading.id = `activities-${section.id}`;
     block.setAttribute('aria-labelledby', heading.id);
-    add(block, 'p', section.about);
-    const list = add(block, 'ul');
-    const items: { row: (typeof section.rows)[number]; item: HTMLElement }[] = [];
+    add(block, 'p', section.about, 'picker-about');
+    picker.addSection(section.id, section.title, block, heading);
+    const rows = add(block, 'ul');
     for (const row of section.rows) {
-      const item = add(list, 'li');
+      const item = add(rows, 'li', '', 'picker-row activity-row');
       const name = add(item, 'span', row.name, 'name');
       if (row.season === 'winter') {
         const flake = document.createElement('span');
@@ -42,8 +46,8 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
           '<svg class="leaf-icon" viewBox="0 0 16 16" width="13" height="13" focusable="false"><path fill="currentColor" d="M13.8 2.2C9.2 2.1 5.1 4.1 3.7 8.1c-.4 1.1-.4 2.2-.1 3.1L2 12.8l1.2 1.2 1.6-1.6c.9.3 2 .3 3.1-.1 4-1.4 6-5.5 5.9-10.1zM5.6 10.4c.7-1.7 2.5-3.8 5.2-5.2-1.8 1.9-3.3 3.7-4.2 5.4-.3.1-.7 0-1-.2z"/></svg> ';
         name.prepend(mark);
       }
-      items.push({ row, item });
       const status = add(item, 'span', '', 'status');
+      picker.addRow(section.id, item, () => `${row.name} · ${section.title} · ${status.textContent}`);
       const button = add(item, 'button');
       button.type = 'button';
       button.addEventListener('click', () => go(row, button));
@@ -56,10 +60,12 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
         button.setAttribute('aria-label', `${label}: ${row.name}`);
       });
     }
-    // A section with none of its rows listed goes too.
-    updates.push(() => (block.hidden = items.every(({ item }) => item.hidden)));
   }
-  const refresh = () => updates.forEach((update) => update());
+  // A section with none of its rows listed goes too (the picker sees to it).
+  const refresh = () => {
+    updates.forEach((update) => update());
+    picker.refresh();
+  };
   refresh();
   const menu = document.getElementById('menu')!;
   new MutationObserver(() => {

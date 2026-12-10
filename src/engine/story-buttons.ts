@@ -20,7 +20,12 @@ export function bindStoryButtons(storage: ReturnType<typeof browserStorage>, sto
     button.addEventListener('click', () => {
       const start = button.dataset.start;
       welcome(storage);
-      if (start === 'jobs') return document.getElementById('tab-activities')!.click();
+      if (start === 'jobs') {
+        // The Activities tab, its list at the jobs (specs/41-menus.md#how-to-play).
+        document.getElementById('tab-activities')!.click();
+        document.querySelector<HTMLButtonElement>('#panel-activities .picker-rail-item[data-section="jobs"]')?.click();
+        return;
+      }
       // Exploring: no directions to the story's next step.
       const directions = document.getElementById('directions') as HTMLSelectElement;
       directions.value = start === 'explore' ? 'off' : 'auto';

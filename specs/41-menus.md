@@ -1,20 +1,20 @@
 # Menus
 
-**Status** — Done: the words, the loading bar, the tabs, the pause menu, and the start row next to Play.
+**Status** — Done: the words, the loading bar, the tabs, the pause menu, the start row next to Play, and the pause menu as a card with its tabs and Resume along the top.
 
 The start menu, the pause menu, and the screen you see while the game loads.
 
 ## The words
 
-- **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and how to play all fit on a laptop's screen without scrolling. Where the menu does scroll (a long tab, a short screen), it scrolls by wheel, trackpad or touch without a scrollbar of its own, which would stand in the middle of the screen. Above it, the eyebrow says **Free roam**, or **Paused**.
-- **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. Paused, it says so instead (see [the prototype](01-browser-prototype.md)).
+- **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and how to play all fit on a laptop's screen without scrolling. Where the menu does scroll (a long tab, a short screen), it scrolls by wheel, trackpad or touch without a scrollbar of its own, which would stand in the middle of the screen. Above it, the eyebrow says **Free roam**. The pause menu leaves the eyebrow, title and intro out ([the pause menu](#the-pause-menu)).
+- **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. When the mouse can't be captured it says so, and asks you to press Play or Resume again: then it shows in the pause menu too, under the strip (see [the prototype](01-browser-prototype.md)).
 - **Controls** is grouped by what you're doing: On foot, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), K (the AC-130's gunner), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
 
 ## Next to Play
 
 The choices you make before setting off sit beside the **Play** (or **Resume**) button, not in a tab:
 
-- **Start at**: where you start ([in its groups](13-navigation.md#places), remembered). Only before you've played: paused, the places to jump to are in **Travel**.
+- **Start at**: a button naming where you start (remembered). Pressing it opens the **Play** tab, where [the place picker](13-navigation.md#the-place-picker) chooses it. Only before you've played: paused, the places to jump to are in **Travel**.
 - **Your car** ([your car](25-your-car.md)), before playing and paused alike.
 - **Season**: a toggle between **☀ Summer** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host").
 - **Time of day** and **Weather**: the Time of day and Weather settings ([settings](09-settings.md#other-settings)), as lists, under Season and always in view, before playing and paused. Like the season they're the host's in a lobby, and say "Set by the host".
@@ -39,8 +39,8 @@ On a first visit (the story not begun, and none of them nor Play pressed before)
 ## Tabs
 
 - Under all that, the rest of the menu sits in five tabs, one shown at a time:
-  - **Activities**: [what there is to do](46-activities-tab.md), each with a button that takes you there.
-  - **Play**: directions and **New story**. Paused, it's called **Travel**: the places to jump to, [in their groups](13-navigation.md#places), each under its name.
+  - **Activities**: [what there is to do](46-activities-tab.md), each with a button that takes you there, laid out like the places.
+  - **Play**: [the place picker](13-navigation.md#the-place-picker), where to start, with directions and **New story** under it. Paused, it's called **Travel**, and the picker jumps you to the place.
   - **You**: **Character**, and playing as a Human or a Superhero (and which hero).
   - **Settings**: traffic, blood and gore, the mouse, flying and volume (the season, time of day, weather and graphics are next to Play), as before ([settings](09-settings.md)), and [your save](#your-save).
   - **Controls**: the keys, grouped as above, and the map data and credits link.
@@ -70,7 +70,14 @@ The Settings tab ends with **Your save**:
 
 ## The pause menu
 
-- Pausing shows the same menu as a pause menu: the eyebrow says **Paused**, the title is smaller, the intro says so, and **Play** becomes **Resume**. Things only for starting (where you start, and how to play) are gone, and the places to jump to are in **Travel**. Your car, the season, time of day, weather and graphics stay beside Resume. While an activity, the island story or a winter run is going on, an **End …** button under Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
+- Pausing shows the same menu as a pause menu: **Play** becomes **Resume**, and things only for starting (the title and intro, where you start, and how to play) are gone. The places to jump to are in **Travel**. While an activity, the island story or a winter run is going on, an **End …** button beside Resume ends it, asked first, and fast travel asks before ending it ([Ending early](24-activities.md#ending-early)).
+- **A card.** The pause menu is a card down the left of the screen, the paused game showing beside it: 64% of the screen's width, at most 60rem, nearly its full height (on a tablet held upright, the screen's width less a margin). From the top:
+  - **The choices that stay beside Resume**, at the top: two columns, each name before its control, the names lined up and the controls lined up. On the left the lists, **Your car**, **Time of day** and **Weather**, all as wide as each other; on the right the toggles, **Season** and **Graphics**, also as wide as each other.
+  - **The tabs and Resume** under them on one line: the tabs on the left, **End …** and **Resume** on the right.
+  - **The open tab**, filling the rest. Travel and Activities fill it with their pickers, whose lists scroll by themselves ([the place picker](13-navigation.md#the-place-picker), [the Activities tab](46-activities-tab.md#the-tab)); You, Settings and Controls scroll inside it when they're longer.
+  - Nothing outside the card scrolls, so the tabs, Resume and the strip stay in view.
+- **On a phone held upright** the card takes the whole screen. The choices are one column, a name and its control on each line, the controls lined up. The tabs scroll sideways if they don't fit. **Resume** (and **End …**) go to the bottom, under the open tab, where a thumb reaches them. The pickers leave out their titles.
+- **On a phone held sideways** (500 px tall or less) the card is the screen's width less the margins, the choices are one row that scrolls sideways, and the pickers leave out their titles.
 - On a touch screen the ❚❚ button pauses, as before.
 - **Focus.** Pausing puts the keyboard focus on **Resume**, so Enter goes back in. The journal opens with its **Close** button focused, and the garage and the character creator with their **Done** buttons, so Enter or Space closes them. No focus ring is drawn around a button focused this way, even after the browser window loses the focus and gets it back (switching apps, taking a screenshot); moving the focus yourself (Tab) draws them as usual. A ring that is drawn shows whole, not cut off by the edge of the menu.
 - Closing a conversation, the journal or the garage goes back to the game once the mouse is captured (or the touch controls are back). If the browser refuses the mouse, the game stays paused behind the menu, rather than running there unseen.
@@ -92,7 +99,8 @@ The Settings tab ends with **Your save**:
 | --- | --- |
 | Mouse refused (e2e, `22-story.spec.ts`) | With pointer capture refused, closing the journal leaves the game paused. |
 | Tabs (`menu-tabs.test.ts`) | Before playing the tabs are Activities, Play, You, Settings and Controls; paused, Activities, Travel, You, Settings and Controls. Arrow keys step through them and wrap around. |
-| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab; Start at, Your car, Season, Time of day, Weather and Graphics show beside Play, in that order, whichever tab is open. Settings and Controls each show their own panel and hide the rest. Pausing shows Paused, Resume and the Travel tab with places to jump to and no Start at, while Your car, Season, Time of day, Weather and Graphics stay; Settings still opens there. |
+| Tabs and pause (e2e, `41-menus.spec.ts`) | The start menu shows the Play tab; Start at, Your car, Season, Time of day, Weather and Graphics show beside Play, in that order, whichever tab is open. Settings and Controls each show their own panel and hide the rest. Pausing shows Resume and the Travel tab with places to jump to and no Start at, while Your car, Season, Time of day, Weather and Graphics stay; Settings still opens there. |
+| The pause card (e2e, `41-menus.spec.ts`) | Paused, on a laptop (1440 × 900), a tablet held either way (1180 × 820, 820 × 1180) and a phone held either way (390 × 844, 844 × 390): the card is on the screen and nothing in the menu runs past it; the tabs and Resume are in view, the tabs on one line under the choices; the Travel list is under the tabs and has at least three rows in view; and on a phone held upright Resume is under the list. On the laptop and tablets Resume is on the tabs' line, the three lists start at one edge and are one width, as are the two toggles, and the groups are a column beside the list; on the upright phone the five controls start at one edge, and the groups are a row of chips above the list. |
 | Season toggle (e2e, `41-menus.spec.ts`) | Clicking Winter beside Play turns the season to winter and saves it; Summer turns it back. |
 | Loading bar (`startup.test.ts`) | The download fills 0–75% by bytes and says how many of how many MB; without a size it says how many MB and holds. Each stage says its line and moves to its share, and nothing moves it back. Done, it's hidden and its card leaves the middle of the screen; failed, the card stays there. Shown again for a wait, it's back in the middle, empty, saying what the wait is for, and fills by the progress it's given, never back. |
 | Failures (`startup.test.ts`, `map-pack.test.ts`) | A map of another version than the code is refused, and the line says the game has just been updated; the map is asked for with its version. A failed, short or damaged download blames the connection; a browser without gzip streams is called too old; a graphics failure names WebGL 2; anything else is quoted briefly. The browser's own noise during play isn't reported. |

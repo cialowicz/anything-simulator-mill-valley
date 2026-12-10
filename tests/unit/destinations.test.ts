@@ -259,8 +259,6 @@ describe('fast-travel destinations', () => {
       'Tiburon',
       'Larkspur',
       'Corte Madera Town Park',
-      'Redwood High School',
-      'College of Marin',
       'Bolinas',
       'Stinson Beach',
       'Muir Beach',

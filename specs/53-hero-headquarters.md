@@ -192,7 +192,7 @@ The level sits directly below the observation deck, as in the renderings: the ru
 
 ## Fast travel
 
-- **Meadow Club** becomes **Vindicators Viewtower**, listed under **Police, Fire, Military & Heroes** ([spec 13](13-navigation.md#places)), and on the big map's label. Its working name, Hero Headquarters, stays in the code (`heroHQ…`).
+- **Meadow Club** becomes **Vindicators Viewtower**, listed under **Emergency & bases** ([spec 13](13-navigation.md#places)), and on the big map's label. Its working name, Hero Headquarters, stays in the code (`heroHQ…`).
 - You arrive on the forecourt facing the entry steps, with a car waiting beside you.
 - Anything that still names an old name (a saved start point or `?at=` naming the Meadow Club or Hero Headquarters) goes to the new one.
 

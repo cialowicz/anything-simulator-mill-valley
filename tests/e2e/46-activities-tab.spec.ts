@@ -41,7 +41,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading')).toHaveText(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
   // By the exact name: the second act's row says it comes after The Night Things.
   await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Night Things', { exact: true }) })).toContainText('Mission 1 of 9 · Strange Things');
   await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Tide Things', { exact: true }) })).toContainText('After The Night Things');
@@ -103,6 +103,36 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await page.keyboard.press('e');
   await advanceTime(page, 1500);
   expect((await state(page)).mode).toBe('trial-miller-car');
+});
+
+test('the Activities tab is laid out like the places: sections with their counts, search, and Enter to go', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const panel = page.getByRole('tabpanel', { name: 'Activities' });
+  const rail = panel.getByRole('navigation', { name: 'Activity sections' });
+  await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
+    // How to play's Jobs card opens the tab at the jobs.
+    await page.locator('#start-choices').getByRole('button', { name: /Jobs/ }).click();
+    await expect(panel).toBeVisible();
+    await expect(rail.getByRole('button')).toHaveText(
+      ['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
+    );
+    await expect(rail.getByRole('button', { name: /^Jobs/ })).toHaveAttribute('aria-current', 'true');
+  });
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  // Search leaves the taxi alone, under Jobs, and Enter goes to Lou.
+  await panel.getByRole('searchbox', { name: 'Search activities' }).fill('taxi');
+  await expect(panel.getByRole('listitem').filter({ visible: true })).toHaveCount(1);
+  await expect(panel.getByRole('listitem').filter({ visible: true })).toContainText('Taxi · Lou');
+  await expect(rail.getByRole('button')).toHaveText([/^Jobs\s*1$/]);
+  await panel.getByRole('searchbox', { name: 'Search activities' }).press('Enter');
+  await expect(page.locator('#menu')).toBeHidden();
+  await advanceTime(page, 600);
+  const at = await state(page),
+    { lou } = await sim(page);
+  expect(Math.hypot(at.x - lou.x, at.z - lou.z)).toBeLessThan(25);
 });
 
 // Summer listed winter's rows with buttons that led nowhere (specs/46-activities-tab.md).

@@ -228,28 +228,57 @@ export function installMenus(setting: MenusSetting) {
       void goTo(tower.place, suitGo).then((arrived) => arrived && play.click());
     });
   else suitGo.hidden = true;
-  // Fast travel from the pause menu, and the places in Start at and Directions, all grouped.
-  fillTravelMenus(
+  // The place picker (fast travel paused, where you start before playing) and the places in
+  // Directions, all grouped (specs/13-navigation.md#the-place-picker).
+  const startAt = document.getElementById('start-at') as HTMLButtonElement;
+  const travelMenu = fillTravelMenus(
     layout.places,
     (layout.marinas ?? []).map((m) => m.name),
-    (i, button) => {
-      if (!mayLeave()) return;
-      void goTo(layout.places[i].place, button).then((arrived) => arrived && play.click());
+    {
+      pick: (i, button) => {
+        const { name, place } = layout.places[i];
+        if (!menu.classList.contains('paused')) {
+          // Before playing: where you start, remembered. You go at once, so the town loads
+          // around it while the menu is up.
+          saveStartPlace(storage, name);
+          startAt.textContent = name;
+          travelMenu.markStart(i);
+          void goTo(place, button);
+          return;
+        }
+        if (!mayLeave()) return;
+        void goTo(place, button).then((arrived) => arrived && play.click());
+      },
+      route: (i) => {
+        directions.value = String(i);
+        directions.dispatchEvent(new Event('input'));
+      },
     },
   );
-  // Where you start, picked in the start menu (and remembered): you go there at once, so the
-  // town loads around it while the menu is up.
-  const startAt = document.getElementById('start-at') as HTMLSelectElement;
+  /** The picker as the menu opens: titled for starting or travelling, and blocked where fast travel isn't allowed. */
+  const syncTravel = () => {
+    const paused = menu.classList.contains('paused');
+    travelMenu.setPaused(paused);
+    travelMenu.setBlocked(paused ? game.travelBlocked() : null);
+    travelMenu.showRoute();
+  };
+  new MutationObserver(() => {
+    if (!menu.hidden) syncTravel();
+  }).observe(menu, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  document.getElementById('tab-play')!.addEventListener('click', syncTravel);
+  syncTravel();
+  // Where you start, picked in the start menu (and remembered). Loading built the town around
+  // it already (game.ts), so this only moves you there.
   const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
-  startAt.value = String(startIndex);
-  // Loading built the town around it already (game.ts), so this only moves you there.
+  startAt.textContent = layout.places[startIndex].name;
+  travelMenu.markStart(startIndex);
   if (startIndex > 0) void goTo(layout.places[startIndex].place);
-  startAt.addEventListener('input', () => {
-    const { name, place } = layout.places[Number(startAt.value)];
-    saveStartPlace(storage, name);
-    void goTo(place);
+  // Start at opens the Play tab, the picker in view.
+  startAt.addEventListener('click', () => {
+    document.getElementById('tab-play')!.click();
+    travelMenu.picker.root.scrollIntoView({ block: 'start' });
+    travelMenu.picker.focusSearch();
   });
-  startAt.addEventListener('keydown', (e) => e.stopPropagation());
 
   // Settings apply immediately from the menu.
   /** Names the Weather setting's choices for the season: Sunny, Snowy and Stormy in winter. */

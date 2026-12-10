@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, startPlaying } from './controls';
+import { openSettings, skipDrawing, startPlaying } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -104,10 +104,10 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     expect(wide.cut).toEqual([0, 0]);
     expect(wide.joinTop).toBeGreaterThanOrEqual(wide.playBottom);
     expect(upright).toEqual({ past: [], cut: [0, 0], overflow: 0 });
-    // Start at and Directions list the places in their groups.
-    const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Fire, Military & Heroes'];
-    for (const list of ['Start at', 'Directions'])
-      expect(await page.getByLabel(list).locator('optgroup').evaluateAll((all) => all.map((g) => (g as HTMLOptGroupElement).label))).toEqual(groups);
+    // Directions lists the places in their groups, and Start at names downtown.
+    const groups = ['Mill Valley', 'Around Marin', 'Schools', 'Airfields', 'Marinas', 'Emergency & bases'];
+    expect(await page.getByLabel('Directions').locator('optgroup').evaluateAll((all) => all.map((g) => (g as HTMLOptGroupElement).label))).toEqual(groups);
+    await expect(page.getByLabel('Start at')).toHaveText('Downtown Mill Valley');
     expect((await page.getByLabel('Directions').locator('option').allTextContents()).slice(0, 3)).toEqual(['Follow the current goal', 'Nearest ride', 'No directions']);
     await expect(page.getByRole('group', { name: 'Play as' })).toBeHidden();
     // Graphics too, with the URL's level chosen, so nothing asks for a pick.
@@ -139,17 +139,17 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
   });
   await expect(page.locator('#menu')).toBeHidden();
-  // Paused: Paused, Resume, a smaller title and the Travel tab with places to jump to.
+  // Paused: Resume, and the Travel tab with places to jump to, the title and intro gone.
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#menu-mode')).toHaveText('Paused');
+  await expect(page.locator('#menu h1')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
   const travel = page.getByRole('navigation', { name: 'Fast travel' });
-  await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Fire, Military & Heroes']);
-  await expect(travel.getByRole('group', { name: 'Police, Fire, Military & Heroes' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
+  await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Schools', 'Airfields', 'Marinas', 'Emergency & bases']);
+  await expect(travel.getByRole('group', { name: 'Emergency & bases' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
   for (const station of ['Mill Valley Fire Station', 'Throckmorton Ridge Fire Station'])
-    await expect(travel.getByRole('group', { name: 'Police, Fire, Military & Heroes' }).getByRole('button', { name: station })).toBeVisible();
+    await expect(travel.getByRole('group', { name: 'Emergency & bases' }).getByRole('button', { name: station })).toBeVisible();
   await expect(travel.getByRole('group', { name: 'Around Marin' }).getByRole('button', { name: 'Mesozoic Mountain Landing' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
   await expect(page.locator('#start-choices')).toBeHidden();
@@ -158,6 +158,85 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
   await openSettings(page);
   await expect(page.getByLabel('Traffic')).toBeVisible();
+});
+
+test('the pause menu is a card: the choices on top, lined up, the tabs and Resume under them, and the places filling the rest, on any screen', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  const screens = [
+    { name: 'laptop', width: 1440, height: 900, phone: false, row: false },
+    { name: 'tablet sideways', width: 1180, height: 820, phone: false, row: false },
+    { name: 'tablet upright', width: 820, height: 1180, phone: false, row: false },
+    { name: 'phone upright', width: 390, height: 844, phone: true, row: false },
+    { name: 'phone sideways', width: 844, height: 390, phone: false, row: true },
+  ];
+  for (const screen of screens) {
+    await page.setViewportSize({ width: screen.width, height: screen.height });
+    const seen = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const content = document.querySelector('.menu-content')!;
+      const menu = document.getElementById('menu')!;
+      const card = box('.menu-content'),
+        tabs = box('.menu-tabs'),
+        resume = box('#play'),
+        strip = box('.launch-options'),
+        list = box('#places'),
+        rail = box('#panel-play .picker-rail');
+      const tabTops = [...document.querySelectorAll('.menu-tabs [role=tab]')].map((t) => Math.round(t.getBoundingClientRect().top));
+      const lists = ['#your-car', '#time-of-day', '#weather'].map(box);
+      const toggles = ['.season-toggle:not(.quality-toggle)', '#quality-toggle'].map(box);
+      const same = (values: number[]) => Math.max(...values) - Math.min(...values) < 1;
+      const rows = [...document.querySelectorAll('#places .place-row')].filter((r) => {
+        const b = r.getBoundingClientRect();
+        return b.height > 0 && b.top >= list.top - 1 && b.bottom <= list.bottom + 1;
+      }).length;
+      return {
+        onScreen: card.left >= 0 && card.top >= 0 && card.right <= innerWidth + 0.5 && card.bottom <= innerHeight + 0.5,
+        // How far the card's content and the menu run past their boxes. (Not the page's: the game's
+        // canvas takes the new size on the next frame, and the page never scrolls anyway.)
+        overflow: [content.scrollHeight - content.clientHeight, menu.scrollHeight - menu.clientHeight, menu.scrollWidth - menu.clientWidth],
+        tabsOnOneLine: new Set(tabTops).size === 1,
+        tabsInView: tabs.top >= 0 && tabs.bottom <= innerHeight,
+        resumeInView: resume.top >= 0 && resume.bottom <= innerHeight && resume.left >= 0 && resume.right <= innerWidth,
+        stripAboveTabs: strip.bottom <= tabs.top + 1,
+        listUnderTabs: list.top >= tabs.bottom - 1,
+        rows,
+        // The lists start at one edge and are one width; so are the toggles. Upright on a phone, all five start at one edge.
+        listsLinedUp: same(lists.map((b) => b.left)) && same(lists.map((b) => b.width)),
+        togglesLinedUp: same(toggles.map((b) => b.left)) && same(toggles.map((b) => b.right)),
+        oneEdge: same([...lists, ...toggles].map((b) => b.left)),
+        // Every choice shows whole, none cut off at the card's edge.
+        choicesInCard: [...lists, ...toggles].every((b) => b.left >= card.left && b.right <= card.right + 0.5),
+        sharedLine: resume.top < tabs.bottom && resume.bottom > tabs.top,
+        resumeUnderList: resume.top >= list.bottom - 1,
+        railBeside: rail.right <= list.left + 1 && rail.top < list.bottom,
+        chipsAbove: rail.bottom <= list.top + 1,
+      };
+    });
+    const { rows, overflow, choicesInCard, ...rest } = seen;
+    expect(rows, screen.name).toBeGreaterThanOrEqual(3);
+    // In a row that scrolls sideways, some are past the edge until scrolled to.
+    if (!screen.row) expect(choicesInCard, screen.name).toBe(true);
+    for (const past of overflow) expect(past, `${screen.name}: overflow ${overflow}`).toBeLessThanOrEqual(1);
+    expect(rest, screen.name).toEqual({
+      onScreen: true,
+      tabsOnOneLine: true,
+      tabsInView: true,
+      resumeInView: true,
+      stripAboveTabs: true,
+      listUnderTabs: true,
+      listsLinedUp: !screen.row,
+      togglesLinedUp: !screen.row,
+      oneEdge: screen.phone,
+      sharedLine: !screen.phone,
+      resumeUnderList: screen.phone,
+      railBeside: !screen.phone,
+      chipsAbove: screen.phone,
+    });
+  }
 });
 
 test('the season toggle beside Play turns winter on and off, and remembers it', async ({ page }) => {

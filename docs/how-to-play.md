@@ -35,7 +35,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 The start menu has five tabs: [**Activities**](#activities), **Play**, **You**, **Settings** and **Controls**.
 
 1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
-2. Beside the **Play** button, pick where to start in **Start at** (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play**, or one of the cards under it: **The story**, **Jobs** or **Just explore**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play**, or one of the cards under it: **The story**, **Jobs** or **Just explore**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
@@ -509,14 +509,15 @@ The Activities tab lists everything winter has to do, marked with a snowflake.
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel in its **Travel** tab, in five groups:
-  - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout, Horse Hill Stables and the schools.
-  - **Around Marin:** Sausalito, Tiburon, Bolinas, Stinson Beach, Muir Beach, Mt. Tam Peak and [Mesozoic Mountain](#mesozoic-mountain) Landing.
-  - **Airports:** Richardson Bay Airfield and the seaplane base.
-  - **Marinas:** all seven.
-  - **Police & Military:** the Mill Valley Police Station, Bolinas Mesa Air Base and Fort Baker.
+- The **pause menu** (Esc) has fast travel in its **Travel** tab: type in **Search places** (it knows what's there too: *lighthouse*, *dinosaurs*, *horses*, *boats*), or pick a group on the left and the list jumps to it. The six groups:
+  - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout and Horse Hill Stables.
+  - **Around Marin:** Sausalito, Tiburon, Larkspur, Corte Madera, Bolinas, Stinson Beach, Muir Beach, Muir Woods, Mt. Tam Peak, Duxbury Point Light and [Mesozoic Mountain](#mesozoic-mountain) Landing.
+  - **Schools:** every Mill Valley school, Redwood High and College of Marin.
+  - **Airfields:** Richardson Bay Airfield and both seaplane bases.
+  - **Marinas:** all eight.
+  - **Emergency & bases:** the police station, both fire stations, Bolinas Mesa Air Base, Fort Baker and Vindicators Viewtower.
 
-  Each has a car waiting nearby (a boat at a marina, a hang glider at the lookouts). The start menu's **Start at** picks one of them to begin from, and remembers it. **Directions** lists them the same way.
+  Each has a car waiting nearby (a boat at a marina, a hang glider at the lookouts). Press a place to go there, or its signpost to get **Directions** there instead. On the start menu, **Start at** opens the same list to pick where you begin, and remembers it.
 - **Directions** in the pause menu plan a route along the streets or trails to any of those places, or to the nearest ride, with turn-by-turn calls. Without a choice, directions lead to your current goal.
 - Fast travel works from inside a vehicle too (you leave it where it is), but not in a match, in jail or with the police after you.
 - **Delete** (or Backspace) resets you or your vehicle if you get stuck.
