@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
+import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -31,8 +31,9 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
+import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { keepSnowOffGlass } from '../world/models/glass';
+import { seatInterior } from '../world/models/interior';
 import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
 import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
@@ -436,14 +437,26 @@ export class VehicleRig {
     if (this.brakes) this.brakes.enabled = on && !this.charred;
   }
 
+  /** Seen from its own seat: drawn without its glass (specs/58-seat-view.md#glass). */
+  private seated = false;
+  seatView(on: boolean) {
+    if (on === this.seated || this.charred) return;
+    this.seated = on;
+    this.swap(on ? vehicleMaterial() : seatMaterial(), on ? seatMaterial() : vehicleMaterial());
+  }
+
+  private swap(from: Material, to: Material) {
+    for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === from) mi.material = to;
+  }
+
   /** Burnt out: drawn in soot, with dead lamps. */
   private charred = false;
   char(on: boolean) {
     if (on === this.charred) return;
+    // A burnt shell is drawn whole in soot, glass and all, from the seat too.
+    this.seatView(false);
     this.charred = on;
-    const from = on ? vehicleMaterial() : charredMaterial(),
-      to = on ? charredMaterial() : vehicleMaterial();
-    for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === from) mi.material = to;
+    this.swap(on ? vehicleMaterial() : charredMaterial(), on ? charredMaterial() : vehicleMaterial());
     if (on) {
       this.nightLights(false);
       this.brakeLights(false);
@@ -605,6 +618,30 @@ export class PlayerVehicleActor {
   /** Panes of glass broken, for checking in the browser. */
   get panesBroken() {
     return this.damage?.panesBroken ?? 0;
+  }
+
+  /** Its inside as seen from the seat, built the first time you look out from it; null if it has none. */
+  private inside: Entity | null | undefined;
+
+  /**
+   * You're looking out from its seat, in first person (specs/58-seat-view.md): its glass isn't
+   * drawn, and its interior is.
+   */
+  seatView(on: boolean) {
+    this.rig.seatView(on);
+    if (on && this.inside === undefined) this.inside = this.buildInside();
+    if (this.inside) this.inside.enabled = on && !this.entry.burnt;
+  }
+
+  private buildInside() {
+    const c = seatInterior(this.entry.spec, this.rig.model);
+    if (!c) return null;
+    const e = new Entity('Seat interior');
+    if (c.body.vertexCount) e.addChild(meshEntity(this.device, 'Interior', toMesh(this.device, c.body), { castShadows: false, material: vehicleMaterial() }));
+    // Gauge faces, screens and a HUD glow on their own, day and night.
+    if (c.lit.vertexCount) e.addChild(meshEntity(this.device, 'Interior glow', toMesh(this.device, c.lit), { castShadows: false, receiveShadows: false, material: glowMaterial() }));
+    this.rig.root.addChild(e);
+    return e;
   }
 
   /** Someone at the wheel (set by `lights`), for the brake lamps. */

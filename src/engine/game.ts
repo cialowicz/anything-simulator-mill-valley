@@ -47,7 +47,7 @@ import { discovering, startHour } from '../url-options';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
-import { gunOf, ridesInView, specs } from '../gameplay/vehicles';
+import { gunOf, looksThroughGlass, ridesInView, specs } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
@@ -1083,6 +1083,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     for (const v of vehicles.values()) {
       v.update(dt, viewer);
       v.lights(v.entry.id === game.mode);
+      // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
+      v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }
     // The herd first, so riders (you and others) sit on it as drawn.
     horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280);
@@ -1155,7 +1157,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // Rain on the windshield from the seat of a closed car or a cockpit; a car's wipers sweep it.
     const seat = game.current;
     windshield.update(game.paused ? 0 : dt, {
-      inside: !creator.open && game.firstPerson && !!seat && seat.spec.kind !== 'boat' && !ridesInView(seat.spec),
+      inside: !creator.open && game.firstPerson && !!seat && looksThroughGlass(seat.spec),
       rain: weather.rain,
       speed: seat?.physics.speed ?? 0,
       wipers: seat?.spec.kind === 'car',

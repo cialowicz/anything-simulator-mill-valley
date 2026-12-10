@@ -2,7 +2,7 @@ import { type Entity, Quat, Vec3 } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
 import { Quat as BodyQuat, V3 } from '../physics/math';
-import { specs, type VehicleSpec } from '../gameplay/vehicles';
+import { seatEye, seatTilt, specs, type VehicleSpec } from '../gameplay/vehicles';
 import { mtbChase } from '../gameplay/mtb';
 import { gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
@@ -238,7 +238,8 @@ export class CameraRig {
     this.vehicleView(dt, sim, c.spec, {
       base: b.position.add(b.up.scale(-p.cgHeight)),
       orientation: b.orientation,
-      eye: p.toWorld(new V3(...c.spec.eye)),
+      // From a tank's hatch, round the ring with the turret (specs/58-seat-view.md#where-the-eye-sits).
+      eye: p.toWorld(new V3(...seatEye(c.spec, c.turret?.yaw ?? 0))),
       // Flying by the yoke, the view looks along the nose (and around, with the right button).
       aim: c.spec.kind === 'plane' && !sim.yoking ? sim.viewAim : null,
       velocity: b.velocity,
@@ -315,7 +316,9 @@ export class CameraRig {
         dir = at.aim;
         view = up.add(new V3(0, 1, 0)).normalize();
       } else {
-        const local = new V3(-Math.sin(sim.lookYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(sim.lookYaw) * Math.cos(pitch));
+        // Tipped down a little on a bike, to see the bars (specs/58-seat-view.md#where-the-eye-sits).
+        const look = pitch + seatTilt(spec);
+        const local = new V3(-Math.sin(sim.lookYaw) * Math.cos(look), Math.sin(look), -Math.cos(sim.lookYaw) * Math.cos(look));
         dir = orientation.rotate(local);
       }
       cam.lookAt(new Vec3(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z), new Vec3(view.x, view.y, view.z));

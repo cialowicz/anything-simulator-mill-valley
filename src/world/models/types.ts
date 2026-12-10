@@ -4,6 +4,7 @@ import type { Pane } from '../../gameplay/damage';
 import type { MeshData, Vec3 } from '../lowpoly';
 import type { NavLight } from '../../gameplay/nav-lights';
 import type { Fold } from '../../gameplay/gear';
+import type { Cockpit } from './interior';
 
 export interface WheelMount {
   /** Wheel center at rest in the model frame. */
@@ -71,6 +72,11 @@ export interface VehicleModel {
    * about its tack; each swings about y there by the boom's angle (positive out to the right).
    */
   sails?: { main: { mesh: MeshData; pivot: Vec3 }; jib: { mesh: MeshData; pivot: Vec3 } };
+  /**
+   * What's seen only from the seat (specs/58-seat-view.md#interiors): a car's dash and wheel, an
+   * airplane's panel and controls. Drawn only for the vehicle you're in, in first person.
+   */
+  cockpit?: Cockpit;
   /** Where a rider sits, on a bike's saddle or a boat's seat: the top of the seat, model frame. */
   seat?: Vec3;
   /**

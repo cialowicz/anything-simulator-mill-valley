@@ -28,6 +28,7 @@ import {
   type Vec3,
 } from '../lowpoly';
 import type { VehicleModel, WheelMount } from './types';
+import { carDash, charcoal as seatColors, drab as drabSeat, newCockpit, planePanel, stick, yoke, type Cockpit } from './interior';
 import { navLights, type NavColor, type NavLight } from '../../gameplay/nav-lights';
 
 /** Dark teal-blue glass, lighter toward the top where it catches the sky. */
@@ -40,7 +41,6 @@ const lamp = 0xfff3cf;
 const brake = 0xd43a2e;
 const amber = 0xf3a537;
 const charcoal = 0x303336;
-const gauge = 0xe8e2c9;
 
 type ZY = [number, number];
 
@@ -1900,27 +1900,16 @@ function dashLayout(f: Frame, s: CarShape) {
   return { top, bottom: belt - 0.16, front, back, wheelZ: Math.max(ez - 0.48, back + 0.14), wheelY };
 }
 
-/** Dashboard, gauges and a tilted steering wheel in front of the driver's eye. */
-function cockpit(m: MeshData, f: Frame, s: CarShape, sideX: Greenhouse['sideX']) {
-  const [ex] = f.eye;
-  const { top, bottom, front, back, wheelZ, wheelY } = dashLayout(f, s);
-  const half = sideX(top, (front + back) / 2) * 0.97;
-  m.box(0, (top + bottom) / 2, (front + back) / 2, half * 2, top - bottom, back - front, interior);
-  for (const dx of [-0.075, 0.075]) m.box(ex + dx, top - 0.065, back + 0.004, 0.09, 0.07, 0.02, gauge);
-  // Steering wheel built facing +z, then tilted so its top leans toward the windshield.
-  const wheel = new MeshData();
-  const R = 0.17,
-    t = 0.022;
-  const rim: Vec3[] = Array.from({ length: 9 }, (_, i) => {
-    const a = (Math.PI * 2 * i) / 8;
-    return [Math.cos(a) * R, Math.sin(a) * R, 0];
-  });
-  for (let i = 0; i < 8; i++) wheel.cylinder(rim[i], rim[i + 1], t, t, 4, 0x55585c);
-  wheel.box(0, -R / 2, 0.01, 0.035, R, 0.02, 0x4a4d50);
-  wheel.box(0, 0, 0.01, R * 2, 0.035, 0.02, 0x4a4d50);
-  wheel.cylinder([0, 0, 0.03], [0, 0, -0.03], 0.045, 0.045, 6, 0x4a4d50);
-  wheel.cylinder([0, 0, -0.03], [0, -0.06, -0.2], 0.025, 0.025, 5, 0x26282a);
-  m.append(wheel, ...turn('x', -0.5, [ex, wheelY, wheelZ]));
+/**
+ * Dashboard, gauges, screen and a tilted steering wheel in front of the driver's eye, seen only
+ * from the seat (specs/58-seat-view.md#interiors).
+ */
+function cockpit(f: Frame, s: CarShape, sideX: Greenhouse['sideX'], paint: Color): Cockpit {
+  const c = newCockpit();
+  const d = dashLayout(f, s);
+  const half = sideX(d.top, (d.front + d.back) / 2) * 0.97;
+  carDash(c, f.eye, { ...d, half }, seatColors, paint);
+  return c;
 }
 
 /**
@@ -2478,7 +2467,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   blackTrim(body, f, s);
   const gh = greenhouse(body, f, s, paint);
   const { panes } = gh;
-  cockpit(body, f, s, gh.sideX);
+  const inside = cockpit(f, s, gh.sideX, paint);
   const lamps = new MeshData(),
     halos = new MeshData(),
     brakes = new MeshData();
@@ -2524,7 +2513,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     mount(-spec.track / 2, f.ra, false),
     mount(spec.track / 2, f.ra, false),
   ];
-  return { body: painted, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66) };
+  return { body: painted, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66), cockpit: inside };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */
@@ -2697,14 +2686,6 @@ function finSection(y: number, le: number, te: number, t: number): Vec3[] {
   ];
 }
 
-function instrumentPanel(m: MeshData, eye: Vec3, z: number, top: number, half: number) {
-  const cx = Math.max(-half + 0.17, Math.min(half - 0.17, eye[0]));
-  m.box(0, top - 0.13, z, half * 2, 0.26, 0.12, interior);
-  m.box(0, top + 0.012, z - 0.02, half * 2 + 0.04, 0.024, 0.16, 0x252628);
-  for (const row of [0, 1])
-    for (const dx of [-0.13, -0.065, 0, 0.065, 0.13])
-      m.box(cx + dx, top - 0.05 - row * 0.07, z + 0.065, 0.05, 0.05, 0.012, row && dx === 0 ? 0x9fd0e0 : gauge);
-}
 
 function cessna(spec: PlaneSpec): VehicleModel {
   const m = new MeshData();
@@ -2799,10 +2780,10 @@ function cessna(spec: PlaneSpec): VehicleModel {
     interior,
   );
   const [ex, , ez] = spec.eye;
-  instrumentPanel(m, spec.eye, -1.3, 1.55, 0.5);
-  m.cylinder([ex, 1.42, -1.2], [ex, 1.42, ez - 0.45], 0.02, 0.02, 5, 0x4a4d50);
-  m.box(ex, 1.42, ez - 0.45, 0.32, 0.04, 0.04, 0x26282a);
-  for (const dx of [-0.15, 0.15]) m.box(ex + dx, 1.48, ez - 0.45, 0.04, 0.12, 0.04, 0x26282a);
+  // The panel and yoke, seen only from the seat (specs/58-seat-view.md#interiors).
+  const inside = newCockpit();
+  planePanel(inside, spec.eye, -1.3, 1.55, 0.5, seatColors);
+  yoke(inside, [ex, 1.42, ez - 0.45], -1.2, 0.16, seatColors);
   // Propeller: two pitched, white-tipped blades and the spinner.
   const blade = new MeshData()
     .box(0, 0.5, 0, 0.15, 0.86, 0.035, 0x3a3d40, [0.65, 1])
@@ -2812,6 +2793,7 @@ function cessna(spec: PlaneSpec): VehicleModel {
   const props = new MeshData().append(pitched).append(pitched, ...turn('z', Math.PI));
   props.cone([0, 0, 0.12], [0, 0, -0.3], 0.19, 8, paint);
   return {
+    cockpit: inside,
     body: m,
     wheel: wheelMesh(r, 0.13, 0xe6e6e2),
     wheels: gearMounts(spec),
@@ -2893,7 +2875,10 @@ function iskra(spec: PlaneSpec): VehicleModel {
     m.box(0, 1.85 + 0.03 * i, z, 0.46, 0.62, 0.1, 0x2c2d2f);
     m.box(0, 2.24 + 0.03 * i, z - 0.02, 0.26, 0.18, 0.12, 0x3a3b3d);
   }
-  instrumentPanel(m, spec.eye, -3.0, 1.96, 0.36);
+  // The panel and stick, seen only from the seat (specs/58-seat-view.md#interiors).
+  const inside = newCockpit();
+  planePanel(inside, spec.eye, -3.0, 1.96, 0.36, seatColors);
+  stick(inside, [spec.eye[0], spec.eye[1] - 0.95, spec.eye[2] - 0.3], [spec.eye[0], spec.eye[1] - 0.5, spec.eye[2] - 0.35], seatColors);
   m.box(0, 1.86, -1.85, 0.6, 0.22, 0.1, interior);
   // The straight wing, its root chord running back to the nozzle's fairing, tapering to a plain tip.
   const half = spec.wingspan / 2;
@@ -3001,7 +2986,7 @@ function iskra(spec: PlaneSpec): VehicleModel {
   }
   // Pitot probe under the nose.
   m.cylinder([0, 1.0, -4.7], [0, 1.0, -4.95], 0.015, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.16, 0x4f7a45), wheels: gearMounts(spec), gear };
+  return { body: m, wheel: wheelMesh(r, 0.16, 0x4f7a45), wheels: gearMounts(spec), gear, cockpit: inside };
 }
 
 /**
@@ -3122,11 +3107,14 @@ function f16(spec: PlaneSpec): VehicleModel {
     leg.box(sign * 0.08, 0.9 - pivot[1], 0, 0.03, 0.7, 0.7, shade(paint, 0.05));
     gear.push({ mesh: leg, pivot, axis: [0, 0, 1], angle: (-sign * Math.PI) / 2 });
   }
-  // Cockpit: the panel ahead of the pilot.
-  instrumentPanel(m, spec.eye, spec.eye[2] - 0.55, 2.66, 0.36);
+  // Cockpit: the panel ahead of the pilot and the stick by the right hand, seen only from the seat (specs/58-seat-view.md#interiors).
+  const inside = newCockpit();
+  const [ex, ey, ez] = spec.eye;
+  planePanel(inside, spec.eye, ez - 0.55, 2.66, 0.36, drabSeat);
+  stick(inside, [ex + 0.24, ey - 0.62, ez - 0.12], [ex + 0.24, ey - 0.48, ez - 0.16], drabSeat);
   // Pitot boom on the nose.
   m.cylinder([0, 2.04, nose], [0, 2.04, -spec.length / 2], 0.02, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.2, 0xd0d3cc), wheels: gearMounts(spec), gear };
+  return { body: m, wheel: wheelMesh(r, 0.2, 0xd0d3cc), wheels: gearMounts(spec), gear, cockpit: inside };
 }
 
 function gearMounts(spec: PlaneSpec): WheelMount[] {
@@ -3287,9 +3275,9 @@ function hercules(spec: PlaneSpec): VehicleModel {
   }
   // Cockpit: panel and yoke for the pilot, behind the windows.
   const [ex, , ez] = spec.eye;
-  instrumentPanel(m, spec.eye, ez - 0.9, 3.75, 1.1);
-  m.cylinder([ex, 3.55, ez - 0.8], [ex, 3.55, ez - 0.45], 0.03, 0.03, 5, 0x4a4d50);
-  m.box(ex, 3.55, ez - 0.45, 0.36, 0.05, 0.05, 0x26282a);
+  const inside = newCockpit();
+  planePanel(inside, spec.eye, ez - 0.9, 3.75, 1.1, seatColors);
+  yoke(inside, [ex, 3.55, ez - 0.45], ez - 0.8, 0.18, seatColors);
   // Four broad blades with dark tips.
   const blade = new MeshData().box(0, 1.05, 0, 0.32, 1.9, 0.06, 0x2e3134, [0.6, 1]).box(0, 1.95, 0, 0.22, 0.14, 0.061, 0xf2c230);
   const pitched = new MeshData().append(blade, ...turn('y', 0.3));
@@ -3305,6 +3293,7 @@ function hercules(spec: PlaneSpec): VehicleModel {
   const closed = -Math.atan2(boom[1][1] - hold.floor, boom[1][0] - hold.back);
   const open = Math.asin(Math.min(1, (hold.floor - 0.02) / rampLength));
   return {
+    cockpit: inside,
     body: m,
     wheel: wheelMesh(r, 0.4, 0x3a3d40),
     wheels: gearMounts(spec),
@@ -3502,8 +3491,9 @@ function floatplane(spec: PlaneSpec): VehicleModel {
   // Cockpit: a panel and a stick for the pilot.
   const [ex, ey, ez] = spec.eye;
   const panelZ = ez - 0.6;
-  instrumentPanel(m, spec.eye, panelZ, ey - 0.15, shape.stations[3][3] - 0.05);
-  m.cylinder([ex, ey - 0.9, ez - 0.3], [ex, ey - 0.45, ez - 0.35], 0.02, 0.02, 5, 0x26282a);
+  const inside = newCockpit();
+  planePanel(inside, spec.eye, panelZ, ey - 0.15, shape.stations[3][3] - 0.05, seatColors);
+  stick(inside, [ex, ey - 0.9, ez - 0.3], [ex, ey - 0.45, ez - 0.35], seatColors);
   // The propeller: pitched blades and a spinner.
   const r = shape.bladeLength;
   const blade = new MeshData().box(0, r * 0.52, 0, 0.14, r * 0.92, 0.035, 0x3a3d40, [0.65, 1]).box(0, r * 0.95, 0, 0.1, r * 0.1, 0.036, 0xf3f1ea);
@@ -3512,6 +3502,7 @@ function floatplane(spec: PlaneSpec): VehicleModel {
   for (let k = 0; k < shape.blades; k++) props.append(pitched, ...turn('z', (k * 2 * Math.PI) / shape.blades));
   props.cone([0, 0, 0.12], [0, 0, -0.32], shape.radial ? 0.24 : 0.17, 8, shape.radial ? 0x2e3033 : paint);
   return {
+    cockpit: inside,
     body: m,
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
@@ -3596,8 +3587,9 @@ function md500(spec: PlaneSpec): VehicleModel {
   for (const z of [front + 0.3, back - 0.25]) m.cylinder([-0.55, 0.6, z], [0.55, 0.6, z], 0.045, 0.045, 6, skid);
   // Cockpit: the panel ahead of both front seats, a cyclic stick for the pilot.
   const [ex, ey, ez] = spec.eye;
-  instrumentPanel(m, spec.eye, ez - 0.55, ey - 0.25, 0.55);
-  m.cylinder([ex, ey - 0.95, ez - 0.25], [ex, ey - 0.5, ez - 0.32], 0.02, 0.02, 5, 0x26282a);
+  const inside = newCockpit();
+  planePanel(inside, spec.eye, ez - 0.55, ey - 0.25, 0.55, seatColors);
+  stick(inside, [ex, ey - 0.95, ez - 0.25], [ex, ey - 0.5, ez - 0.32], seatColors);
   // The main rotor: five long, thin blades with yellow tips, round the hub.
   const r = rotor.radius;
   const blade = new MeshData().box((0.15 + r) / 2, 0, 0, r - 0.15, 0.04, 0.19, 0x2b2d30).box(r - 0.12, 0.001, 0, 0.24, 0.042, 0.195, 0xf2c14e);
@@ -3611,6 +3603,7 @@ function md500(spec: PlaneSpec): VehicleModel {
   for (let k = 0; k < rotor.tail.blades; k++) tail.append(tailBlade, ...turn('x', (k * 2 * Math.PI) / rotor.tail.blades));
   tail.cylinder([-0.03, 0, 0], [0.05, 0, 0], 0.06, 0.06, 6, steel);
   return {
+    cockpit: inside,
     body: m,
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
