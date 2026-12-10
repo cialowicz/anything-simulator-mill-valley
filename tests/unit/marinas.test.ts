@@ -160,14 +160,14 @@ describe('the marinas on the map', () => {
     expect(Math.hypot(car.x - phoenixLanding.x, car.z - phoenixLanding.z)).toBeLessThan(40);
     const road = world.edges.filter((e) => e.name === 'Phoenix Landing Road').flatMap((e) => e.points);
     expect(Math.min(...road.map((p) => Math.hypot(p.x - phoenixLanding.x, p.z - phoenixLanding.z)))).toBeLessThan(landingPad.radius);
-    // Two places: the marina under Marinas, on its dock; the seaplane base under Airports, on its own.
+    // Two places: the marina under Marinas, on its dock; the seaplane base under Airfields, on its own.
     const place = (name: string) => layout.places.find((p) => p.name === name)!.place;
     expect(toDock(place('Phoenix Landing Marina'), marina.dock)).toBeLessThan(3);
     expect(toDock(place('Phoenix Landing Seaplane Base'), sea)).toBeLessThan(3);
     const groups = groupPlaces(layout.places, layout.marinas!.map((m) => m.name));
     const inGroup = (g: string) => groups.find((x) => x.group === g)!.places.map((p) => p.name);
     expect(inGroup('Marinas')).toContain('Phoenix Landing Marina');
-    expect(inGroup('Airports')).toContain('Phoenix Landing Seaplane Base');
+    expect(inGroup('Airfields')).toContain('Phoenix Landing Seaplane Base');
     // Nothing is left under the peninsula, where Deer Park Landing was.
     expect(world.docks.some((d) => Math.hypot(d.a.x + 4680, d.a.z + 7330) < 800)).toBe(false);
     expect(layout.places.map((p) => p.name)).not.toContain('Deer Park Landing');

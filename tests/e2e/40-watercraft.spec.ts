@@ -211,7 +211,7 @@ test('sailboats lie at anchor out in the bay: swim out to one and climb aboard',
   await page.screenshot({ path: test.info().outputPath('anchored-sailboat.png') });
 });
 
-test('Phoenix Landing: its marina under Marinas and its seaplane base under Airports, each on its own dock, side by side', async ({ page, browserName }) => {
+test('Phoenix Landing: its marina under Marinas and its seaplane base under Airfields, each on its own dock, side by side', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -237,7 +237,7 @@ test('Phoenix Landing: its marina under Marinas and its seaplane base under Airp
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Travel' }).click();
   await expect(page.getByRole('group', { name: 'Marinas' }).getByRole('button', { name: 'Phoenix Landing Marina', exact: true })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Airports' }).getByRole('button', { name: 'Phoenix Landing Seaplane Base', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Airfields' }).getByRole('button', { name: 'Phoenix Landing Seaplane Base', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 100);

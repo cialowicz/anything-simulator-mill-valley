@@ -534,7 +534,6 @@ body.touch-play .wind-dial {
   gap: 0.3rem;
   margin-top: 1.5rem;
   border-bottom: 2px solid #ffffff2e;
-  max-width: 460px;
 }
 .menu-tabs button {
   min-width: 0;
@@ -558,6 +557,9 @@ body.touch-play .wind-dial {
   max-width: 460px;
   padding-top: 0.2rem;
 }
+.menu-panel.picker-panel {
+  max-width: none;
+}
 .menu-panel[hidden] {
   display: none;
 }
@@ -576,46 +578,253 @@ body.touch-play .wind-dial {
 .menu-panel .credits a {
   color: inherit;
 }
-/* The Activities tab (specs/46-activities-tab.md): each section's name and a line about it,
-   then a row for each thing to do, its status under its name and its button at the side. */
-#panel-activities h3 {
-  margin: 1.1rem 0 0;
-  font-size: 0.8rem;
+/* The menu's pickers (specs/13-navigation.md#the-place-picker, specs/46-activities-tab.md#the-tab):
+   a title, a search box, the sections in a column with their counts, and one list of every row
+   beside them, scrolling by itself under headings that stay at its top. */
+.picker-panel {
+  /* Narrow or wide by the tab's own width (the rail turns into chips under 34rem). */
+  container-type: inline-size;
+  /* What the headings hide the rows scrolling under them with: the start menu's list, or the card. */
+  --picker-bg: #1b2a22;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.picker-title {
+  font-family: 'Arial Black', 'Helvetica Neue', sans-serif;
+  font-weight: 900;
+  font-size: clamp(1.5rem, 2.4vw, 2.3rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: #f4eedc;
+  margin: 1rem 0 0.8rem;
+}
+.picker-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.picker-search svg {
+  position: absolute;
+  left: 0.9rem;
+  color: #d9dccb;
+  pointer-events: none;
+}
+.picker-search input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;
+  color: #f4f1e6;
+  background: #15201a;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem 0.7rem 2.6rem;
+}
+.picker-search input::placeholder {
+  color: #c9cdbd;
+  opacity: 0.85;
+}
+.picker-search input:focus-visible {
+  outline: 2px solid #c5e78a;
+  outline-offset: -1px;
+}
+/* Why fast travel isn't allowed just now. */
+.picker-notice {
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: #6b3f1a66;
+  color: #ffdcae;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.picker-body {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 13rem) minmax(0, 1fr);
+  gap: 1.1rem;
+  margin-top: 1rem;
+  min-height: 0;
+  /* In the scrolling start menu, a list of its own size; the pause card fills it instead. */
+  height: min(26rem, 60dvh);
+}
+.picker-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.picker-rail::-webkit-scrollbar {
+  display: none;
+}
+.picker-rail-item {
+  flex: none;
+  min-width: 0;
+  background: transparent;
+  color: #dfe3d3;
+  font-size: 1rem;
+  font-weight: 550;
+  text-align: left;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  gap: 0.8rem;
+}
+.picker-rail-item:hover {
+  background: #ffffff10;
+}
+.picker-rail-item[aria-current='true'] {
+  background: #c5e78a1f;
+  color: #c5e78a;
+  font-weight: 750;
+}
+.picker-rail-item:focus-visible {
+  outline: 2px solid #c5e78a;
+  outline-offset: -2px;
+}
+.picker-rail-name {
+  font-size: 1em;
+}
+.picker-count {
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.picker-list {
+  /* The sections' offsets are measured from here, to scroll to them. */
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--picker-bg);
+  border-radius: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+.picker-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  background: var(--picker-bg);
+  color: #c5e78a;
+  font-size: 1rem;
+  font-weight: 750;
+  border-bottom: 1px solid #ffffff1a;
+}
+.picker-row {
+  border-bottom: 1px solid #ffffff14;
+}
+.picker-row.picker-filtered {
+  display: none;
+}
+.picker-empty {
+  margin: 0;
+  padding: 1rem 0.9rem;
+  opacity: 0.8;
+}
+/* A place's row: its name with an arrow, then its signpost. */
+.place-row {
+  display: flex;
+  align-items: stretch;
+}
+.place-go {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 0;
+  text-align: left;
+  color: #f1eddf;
+  font-size: 1.02rem;
+  font-weight: 500;
+  padding: 0.8rem 2.5rem 0.8rem 0.9rem;
+  border-radius: 0;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 10h13M11 5l5 5-5 5' fill='none' stroke='%23e9e6d6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 0.8rem center / 1.15rem;
+}
+.place-go:hover:not(:disabled) {
+  background-color: #ffffff0d;
+}
+/* Where you start, before playing. */
+.place-go[aria-current] {
+  color: #c5e78a;
   font-weight: 700;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%23c5e78a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.place-go:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.place-route {
+  flex: none;
+  min-width: 0;
+  padding: 0 0.85rem;
+  border-radius: 0;
+  background: transparent;
+  color: #c9cdbd;
+  opacity: 0;
+}
+.place-route:hover {
+  background: #ffffff0d;
+  color: #f4f1e6;
+}
+.place-row:hover .place-route,
+.place-row:focus-within .place-route,
+.place-route[aria-pressed='true'] {
+  opacity: 1;
+}
+.place-route[aria-pressed='true'] {
   color: #c5e78a;
 }
-#panel-activities p {
-  margin: 0.2rem 0 0.35rem;
+@media (hover: none) {
+  .place-route {
+    opacity: 1;
+  }
+}
+.place-go:focus-visible,
+.place-route:focus-visible,
+.activity-row button:focus-visible {
+  outline: 2px solid #c5e78a;
+  outline-offset: -2px;
+}
+/* An activity's row: its name, how far you've got under it, and its button at the side. */
+.picker-about {
+  margin: 0.55rem 0.9rem 0.35rem;
   font-size: 0.85rem;
   line-height: 1.4;
+  opacity: 0.85;
 }
 #panel-activities ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-#panel-activities li {
+.activity-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.75rem;
-  min-height: 2.6rem;
-  padding: 0.2rem 0;
-  border-top: 1px solid #ffffff24;
+  min-height: 3rem;
+  padding: 0.55rem 0.9rem;
 }
-#panel-activities .name {
-  font-size: 0.9rem;
-  font-weight: 700;
+.activity-row .name {
+  font-size: 1rem;
+  font-weight: 600;
 }
-#panel-activities .status {
+.activity-row .status {
   grid-column: 1;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   opacity: 0.8;
 }
-#panel-activities .status:empty {
+.activity-row .status:empty {
   display: none;
 }
-#panel-activities button {
+.activity-row button {
   grid-column: 2;
   grid-row: 1 / span 2;
   justify-content: center;
@@ -624,11 +833,54 @@ body.touch-play .wind-dial {
   padding: 0.45rem 0.8rem;
   background: #f3ead2;
 }
-#panel-activities button:hover {
+.activity-row button:hover {
   background: #ffffff;
 }
-#panel-activities button[hidden] {
-  display: none;
+/* Directions and New story, under the places. */
+.panel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #ffffff1a;
+}
+.panel-footer .directions {
+  margin-top: 0;
+  min-width: 0;
+}
+.panel-footer #new-story {
+  font-size: 0.9rem;
+  padding: 0.45rem 0.9rem;
+}
+/* Narrow (a phone held upright): the sections are a row of chips above the list. */
+@container (max-width: 34rem) {
+  .picker-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.6rem;
+    margin-top: 0.8rem;
+  }
+  .picker-rail {
+    flex-direction: row;
+    gap: 0.4rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .picker-rail-item {
+    padding: 0.45rem 0.8rem;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: #ffffff14;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .picker-rail-item[aria-current='true'] {
+    background: #c5e78a;
+    color: #1b2b20;
+  }
 }
 /* Seasonal rows (specs/46-activities-tab.md, specs/52-autumn.md). */
 #panel-activities .winter-mark {
@@ -645,8 +897,7 @@ body.touch-play .wind-dial {
 }
 /* Where you start and how to play are for starting; the places to jump to are for the pause menu. */
 #menu.paused #start-row,
-#menu.paused #start-choices,
-#menu:not(.paused) #places {
+#menu.paused #start-choices {
   display: none;
 }
 /* Paused: a smaller title, so the tabs have room. */
@@ -662,45 +913,6 @@ body.touch-play .wind-dial {
   height: 100dvh;
   pointer-events: none;
 }
-#places {
-  margin-top: 1.2rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  max-width: 460px;
-}
-/* Each group of places under its name (specs/13-navigation.md#places). */
-#places [role='group'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  width: 100%;
-}
-#places h3 {
-  width: 100%;
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #c5e78a;
-}
-#places button {
-  min-width: 0;
-  font-size: 0.85rem;
-  padding: 0.5rem 0.8rem;
-  background: #f3ead2;
-}
-#places button:hover {
-  background: #ffffff;
-}
-#places::before {
-  content: 'Jump to';
-  width: 100%;
-  font-size: 0.7rem;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  font-weight: 700;
-}
-
 /* The vehicle's condition, your health and your breath, each labeled, under the vehicle's name
    (specs/08-player-and-carjacking.md#health). */
 .meters {
@@ -1469,6 +1681,25 @@ body.map-open #menu {
   border-radius: 6px;
   padding: 0.3rem 0.45rem;
 }
+/* Start at: like the lists beside it, but it opens the Play tab's place picker. */
+.launch-pick {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 0;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  color: #1b2b20;
+  padding: 0.3rem 1.8rem 0.3rem 0.45rem;
+  border-radius: 6px;
+  background: #f3ead2
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7 4l6 6-6 6' fill='none' stroke='%231b2b20' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 0.5rem center / 0.85rem;
+}
+.launch-pick:hover {
+  background-color: #ffffff;
+}
 .launch-note {
   grid-column: 2;
   font-size: 0.78rem;
@@ -1481,6 +1712,8 @@ body.map-open #menu {
 }
 /* Summer, autumn or winter: three parts of one switch. */
 .season-toggle {
+  /* Holds its hidden radio buttons, which would otherwise sit out past a strip scrolled sideways. */
+  position: relative;
   display: inline-flex;
   justify-self: start;
   border-radius: 6px;
@@ -2935,5 +3168,356 @@ body.touch-play #scoreboard {
     flex: 1 1 auto;
     text-align: center;
     padding-inline: 0.4rem;
+  }
+}
+
+/* The pause menu as a card (specs/41-menus.md#the-pause-menu): the choices that stay beside Resume
+   at the top, lined up in two columns; the tabs and Resume under them; and the open tab filling
+   the rest. Only the tab scrolls. */
+#menu.paused .menu-content {
+  --card: rgb(36 51 43 / 0.97);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'strip strip'
+    'tabs buttons'
+    'note note'
+    'panel panel';
+  width: min(60rem, 64vw);
+  height: calc(100dvh - 2.5rem);
+  max-height: none;
+  margin: 1.25rem 0 1.25rem max(env(safe-area-inset-left), clamp(16px, 3vw, 56px));
+  padding: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid #ffffff14;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px #0007;
+  text-shadow: none;
+}
+#menu.paused .picker-panel {
+  --picker-bg: #24332b;
+}
+#menu.paused .eyebrow,
+#menu.paused h1,
+#menu.paused .subtitle,
+#menu.paused #intro:not(.alert),
+#menu.paused #full-screen-tip,
+#menu.paused #loading-card:not(.centered) {
+  display: none;
+}
+#menu.paused .launch {
+  display: contents;
+}
+#menu.paused .launch-options {
+  background: #00000021;
+  border-bottom: 1px solid #ffffff14;
+}
+#menu.paused .menu-tabs,
+#menu.paused .menu-buttons {
+  border-bottom: 1px solid #ffffff14;
+}
+#menu.paused .menu-tabs {
+  grid-area: tabs;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.3rem 0 0 1.2rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#menu.paused .menu-tabs::-webkit-scrollbar {
+  display: none;
+}
+#menu.paused .menu-tabs button {
+  flex: none;
+  font-size: 1rem;
+  padding: 0.85rem 0.7rem 0.8rem;
+  margin-bottom: -1px;
+  border-radius: 6px 6px 0 0;
+}
+/* The tabs scroll sideways, which would cut a ring drawn outside them. */
+#menu.paused .menu-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+/* Resume at the end of the tabs' line, End before it. */
+#menu.paused .menu-buttons,
+#menu.paused .menu-buttons:has(#end-running:not([hidden])),
+#menu.paused .menu-buttons:has(#join:not([hidden])) {
+  grid-area: buttons;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.6rem 1.6rem 0.6rem 0.6rem;
+}
+#menu.paused #end-running {
+  order: -1;
+  white-space: nowrap;
+}
+#menu.paused #play {
+  min-width: 0;
+  gap: 1rem;
+  padding: 0.7rem 1.2rem;
+}
+/* The choices in two columns of names and controls: the lists on the left, one width, and the
+   toggles on the right, one width. Each option's name and control fall into the columns. */
+#menu.paused .launch-options {
+  grid-area: strip;
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 13rem) auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.45rem 0.7rem;
+  padding: 0.9rem 0 0.9rem 1.6rem;
+  font-size: 0.82rem;
+}
+#menu.paused .launch-option {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 0.2rem;
+}
+#menu.paused #car-row {
+  grid-area: 1 / 1 / auto / span 2;
+}
+#menu.paused #time-row {
+  grid-area: 2 / 1 / auto / span 2;
+}
+#menu.paused #weather-row {
+  grid-area: 3 / 1 / auto / span 2;
+}
+#menu.paused #season-row {
+  grid-area: 1 / 3 / auto / span 2;
+}
+#menu.paused #quality-row {
+  grid-area: 2 / 3 / auto / span 2;
+}
+/* Room between the two columns. */
+#menu.paused #season-row > :first-child,
+#menu.paused #quality-row > :first-child {
+  padding-left: 1.2rem;
+}
+#menu.paused .launch-option > :first-child:not(:only-child) {
+  margin-top: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+#menu.paused .launch-options select {
+  width: 100%;
+  max-width: none;
+  padding: 0.25rem 0.4rem;
+}
+#menu.paused .season-toggle {
+  justify-self: stretch;
+}
+#menu.paused .season-toggle label {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 0.25rem 0.55rem;
+}
+/* Why Resume didn't take the mouse, under the strip. */
+#menu.paused #intro.alert {
+  grid-area: note;
+  margin: 0;
+  padding: 0.6rem 1.6rem;
+  color: #ffdcae;
+  font-weight: 650;
+}
+#menu.paused .menu-panel {
+  grid-area: panel;
+  max-width: none;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.2rem 1.6rem 1.2rem;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+#menu.paused .picker-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#menu.paused .picker {
+  flex: 1 1 auto;
+}
+#menu.paused .picker-body {
+  flex: 1 1 auto;
+  height: auto;
+}
+#menu.paused .picker-list {
+  border-radius: 0;
+}
+/* A tablet held upright: the screen's width, less a margin. */
+@media (orientation: portrait) and (min-width: 521px) {
+  #menu.paused .menu-content {
+    width: calc(100vw - 5rem);
+    max-width: 60rem;
+    margin-inline: 2.5rem;
+  }
+}
+/* A phone held upright: the whole screen, the choices in one column of names and controls, and
+   Resume at the bottom where a thumb reaches it. */
+@media (max-width: 520px) and (orientation: portrait) {
+  #menu.paused .menu-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'strip'
+      'tabs'
+      'note'
+      'panel'
+      'buttons';
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  #menu.paused .menu-tabs {
+    padding: 0.1rem 0.6rem 0;
+  }
+  #menu.paused .menu-tabs button {
+    font-size: 0.95rem;
+    padding: 0.75rem 0.6rem 0.7rem;
+  }
+  #menu.paused .menu-buttons,
+  #menu.paused .menu-buttons:has(#end-running:not([hidden])),
+  #menu.paused .menu-buttons:has(#join:not([hidden])) {
+    flex-direction: row;
+    align-items: center;
+    border-bottom: 0;
+    border-top: 1px solid #ffffff14;
+    padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+  }
+  #menu.paused #end-running {
+    order: -1;
+  }
+  #menu.paused #play {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  #menu.paused .launch-options {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+    padding: 0.6rem 1rem;
+  }
+  /* Clear of the full-screen button in the corner, where there is one. */
+  body:has(#full-screen-corner:not([hidden])) #menu.paused .launch-options {
+    padding-right: 2.6rem;
+  }
+  #menu.paused #car-row,
+  #menu.paused #season-row,
+  #menu.paused #time-row,
+  #menu.paused #weather-row,
+  #menu.paused #quality-row {
+    grid-area: auto / 1 / auto / -1;
+  }
+  #menu.paused #season-row > :first-child,
+  #menu.paused #quality-row > :first-child {
+    padding-left: 0;
+  }
+  #menu.paused .season-toggle label {
+    padding-inline: 0.35rem;
+  }
+  #menu.paused .menu-panel {
+    padding: 0.2rem 1rem 0.8rem;
+  }
+  #menu.paused .picker-title {
+    display: none;
+  }
+  #menu.paused .picker-search {
+    margin-top: 0.7rem;
+  }
+}
+/* A phone held sideways: the screen's width less the margins, the choices in one row that scrolls
+   sideways beside Resume, no titles. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu.paused .menu-content {
+    /* Clear of the full-screen button in the top right corner. */
+    width: calc(100vw - max(0.75rem, env(safe-area-inset-left)) - max(2.6rem, env(safe-area-inset-right)));
+    max-width: 60rem;
+    height: calc(100dvh - 1rem);
+    margin: 0.5rem 0 0.5rem max(0.75rem, env(safe-area-inset-left));
+    border-radius: 12px;
+  }
+  #menu.paused .menu-tabs {
+    padding: 0.3rem 0 0 0.8rem;
+  }
+  #menu.paused .menu-tabs button {
+    font-size: 0.92rem;
+    padding: 0.6rem 0.55rem 0.55rem;
+  }
+  #menu.paused .menu-buttons,
+  #menu.paused .menu-buttons:has(#end-running:not([hidden])),
+  #menu.paused .menu-buttons:has(#join:not([hidden])) {
+    flex-direction: row;
+    align-items: center;
+    /* Room for Resume's focus ring inside the card's edge. */
+    padding: 0.55rem 0.9rem 0.55rem 0.5rem;
+  }
+  #menu.paused #end-running {
+    order: -1;
+  }
+  #menu.paused .menu-buttons button {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.95rem;
+  }
+  #menu.paused .launch-options {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 1.2rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0.4rem 1.2rem;
+  }
+  #menu.paused .launch-option {
+    display: flex;
+    flex: none;
+    gap: 0.45rem;
+  }
+  #menu.paused #season-row > :first-child,
+  #menu.paused #quality-row > :first-child {
+    padding-left: 0;
+  }
+  #menu.paused .launch-options select {
+    width: auto;
+    max-width: 11rem;
+  }
+  #menu.paused .season-toggle label {
+    flex: none;
+  }
+  #menu.paused .launch-options::-webkit-scrollbar {
+    display: none;
+  }
+  #menu.paused .menu-panel {
+    padding: 0 1.2rem 0.6rem;
+  }
+  #menu.paused .picker-title {
+    display: none;
+  }
+  #menu.paused .picker-search input {
+    padding-block: 0.45rem;
+  }
+  #menu.paused .picker-body {
+    margin-top: 0.5rem;
+  }
+  #menu.paused .place-go,
+  #menu.paused .picker-heading {
+    padding-block: 0.55rem;
+  }
+  #menu.paused .picker-rail-item {
+    padding-block: 0.45rem;
+  }
+  #menu.paused .panel-footer {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
   }
 }

@@ -109,7 +109,13 @@ test('jump to another place from the driver’s seat: you arrive on foot, the ca
 test('start at Hawk Hill, picked in the start menu and remembered', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low', async () => {
-    await page.getByLabel('Start at').selectOption({ label: 'Hawk Hill' });
+    // Start at opens the Play tab's picker; the row picked is marked, and Start at names it.
+    await page.getByLabel('Start at').click();
+    await expect(page.getByRole('navigation', { name: 'Where to start' })).toBeVisible();
+    await page.getByRole('button', { name: 'Hawk Hill', exact: true }).click();
+    await expect(page.getByLabel('Start at')).toHaveText('Hawk Hill');
+    await expect(page.getByRole('button', { name: 'Hawk Hill', exact: true })).toHaveAttribute('aria-current', 'location');
+    await expect(page.getByRole('button', { name: 'Downtown Mill Valley', exact: true })).not.toHaveAttribute('aria-current');
   });
   await skipDrawing(page);
   await advanceTime(page, 200);
@@ -130,10 +136,63 @@ test('start at Hawk Hill, picked in the start menu and remembered', async ({ pag
   expect(await page.evaluate(() => localStorage.getItem('anything-simulator:start'))).toBe('Hawk Hill');
 });
 
+test('the place picker: groups with their counts, search by keyword, Enter to go, and a signpost for directions', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.keyboard.press('Escape');
+  const panel = page.getByRole('tabpanel', { name: 'Travel' });
+  const rail = panel.getByRole('navigation', { name: 'Place groups' });
+  const shown = panel.locator('#places .place-go:visible');
+  await expect(rail.getByRole('button')).toHaveText([/^Mill Valley\s*6$/, /^Around Marin\s*11$/, /^Schools\s*12$/, /^Airfields\s*3$/, /^Marinas\s*8$/, /^Emergency & bases\s*6$/]);
+  await expect(rail.getByRole('button', { name: /^Mill Valley/ })).toHaveAttribute('aria-current', 'true');
+  // A group scrolls the list to its heading, and is lit.
+  await rail.getByRole('button', { name: /^Marinas/ }).click();
+  await expect(rail.getByRole('button', { name: /^Marinas/ })).toHaveAttribute('aria-current', 'true');
+  await expect(rail.getByRole('button', { name: /^Mill Valley/ })).not.toHaveAttribute('aria-current');
+  const below = await page.evaluate(() => {
+    const list = document.getElementById('places')!;
+    const heading = [...list.querySelectorAll('h3')].find((h) => h.textContent === 'Marinas')!;
+    return heading.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  });
+  expect(Math.abs(below)).toBeLessThan(2);
+  // Searching by what's there: one place left, in its group.
+  const search = panel.getByRole('searchbox', { name: 'Search places' });
+  await search.fill('lighthouse');
+  await expect(shown).toHaveText(['Duxbury Point Light']);
+  await expect(rail.getByRole('button')).toHaveText([/^Around Marin\s*1$/]);
+  await search.fill('zzz');
+  await expect(shown).toHaveCount(0);
+  await expect(panel.getByText('Nothing matches “zzz”')).toBeVisible();
+  // Typing on the tab, outside a field, starts a search.
+  await search.fill('');
+  await page.getByRole('button', { name: 'Resume' }).focus();
+  await page.keyboard.press('h');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('h');
+  // A signpost sets Directions to its place, and stays lit.
+  await search.fill('hawk');
+  const hawk = panel.locator('.place-row', { has: page.getByRole('button', { name: 'Hawk Hill', exact: true }) });
+  await hawk.getByRole('button', { name: 'Show the way' }).click();
+  await expect(page.getByLabel('Directions').locator('option:checked')).toHaveText('Hawk Hill');
+  await expect(hawk.getByRole('button', { name: 'Show the way' })).toHaveAttribute('aria-pressed', 'true');
+  // Enter goes to the first place left.
+  await search.fill('lighthouse');
+  await search.press('Enter');
+  await expect(page.locator('#menu')).toBeHidden();
+  const at = await page.evaluate(() => {
+    const { game } = (window as unknown as Sim).simulator;
+    const light = game.layout.places.find((p) => p.name === 'Duxbury Point Light')!.place;
+    return Math.hypot(game.walker.x - light.x, game.walker.z - light.z);
+  });
+  expect(at).toBeLessThan(5);
+});
+
 test('?at= in the address starts you at a place for the visit, remembering nothing', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&at=hawk-hill', async () => {
-    await expect(page.getByLabel('Start at').locator('option:checked')).toHaveText('Hawk Hill');
+    await expect(page.getByLabel('Start at')).toHaveText('Hawk Hill');
   });
   await skipDrawing(page);
   await advanceTime(page, 200);

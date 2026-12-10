@@ -51,15 +51,17 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     const playing = touch ? touchPlaying : document.pointerLockElement === canvas;
     keys.clear();
     released.clear();
+    const intro = document.getElementById('intro')!;
     if (playing) {
       game.resume();
       started = true;
+      intro.classList.remove('alert');
     } else {
       game.pause();
       if (started) {
         button.firstChild!.textContent = 'Resume ';
-        document.getElementById('intro')!.textContent =
-          'Paused. Resume where you left off, or jump to another part of Mill Valley.';
+        intro.textContent = 'Paused. Resume where you left off, or jump to another part of Mill Valley.';
+        intro.classList.remove('alert');
       }
     }
     menu.hidden = playing;
@@ -101,7 +103,10 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     await canvas.requestPointerLock();
   };
   const captureFailed = () => {
-    document.getElementById('intro')!.textContent = started
+    const intro = document.getElementById('intro')!;
+    // Said in the pause menu too, which otherwise leaves the intro out (style.css).
+    intro.classList.add('alert');
+    intro.textContent = started
       ? 'Click Resume again to capture the mouse.'
       : 'Click Play to capture the mouse. If capture is blocked, open the game in its own browser tab.';
   };

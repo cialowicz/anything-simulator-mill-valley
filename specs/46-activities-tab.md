@@ -7,7 +7,11 @@ A menu tab that shows what there is to do, each with a button that takes you str
 ## The tab
 
 - **Activities** is the menu's first tab, before **Play** (**Travel** when paused), [the other tabs](41-menus.md#tabs) after it. The menu still opens on Play, and pausing from Play still opens Travel.
-- It lists the sections below, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button. Everything is in view, nothing folds away, and the tab scrolls with the menu.
+- It lists the sections below, each with its name, a sentence or two about it, and a row for each thing to do: a name, how far you've got where there's something to say, and a button.
+- **Laid out like the places** ([the place picker](13-navigation.md#the-place-picker)): the title **Activities**, a search box (**Search activities**), the sections in a column on the left with how many rows each lists, and every row beside them in one list that scrolls by itself, each section's name staying at the top while its rows scroll under it. Pressing a section scrolls the list to it, and the section at the top of the list is lit. On a narrow tab the sections are a row of chips above the list.
+  - Search narrows the rows to those where each word typed starts a word of the row's name, its status or its section's name (`taxi` finds the taxi job, `gold` the trials with a gold medal). A section with no row left goes; Enter presses the first row's button; with nothing left, a line says so. Typing a letter on the tab starts a search, as on Travel.
+  - Before you've played the list is at most 26rem tall, in the scrolling start menu; paused, it fills the card.
+- **How to play**'s **Jobs** card opens the tab with the list at the Jobs section.
 
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
@@ -73,4 +77,5 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Tabs (`menu-tabs.test.ts`) | The tabs are Activities, Play (or Travel), You, Settings and Controls; the menu opens on Play. |
 | Travel (`activity-list.test.ts`) | Fast travel says whether it went, not in a match or knocked out. A parked car is fetched back to its spot, but not one you're in or one in a shared town. |
 | Chef Gio (`activities.test.ts`) | He stands within 12 m of a street, with nothing between. |
+| Layout (e2e, `46-activities-tab.spec.ts`) | The column names the nine sections in order with their counts. Typing *taxi* leaves the Taxi row alone, under Jobs, and Enter goes to Lou. The Jobs card opens the tab at the Jobs section, lit. |
 | In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. During the taxi shift, the pause menu offers End the taxi shift, and Go beside a time trial asks before ending it: cancelled, the menu stays and the shift runs on; accepted, it lands you beside the trial's car. |

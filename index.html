@@ -97,14 +97,15 @@
             <div class="launch-options">
               <div class="launch-option" id="start-row">
                 <label for="start-at">Start at</label>
-                <select id="start-at"></select>
+                <!-- Opens the Play tab's place picker (specs/13-navigation.md#where-you-start). -->
+                <button id="start-at" type="button" class="launch-pick">Downtown Mill Valley</button>
               </div>
-              <div class="launch-option">
+              <div class="launch-option" id="car-row">
                 <label for="your-car">Your car</label>
                 <select id="your-car"></select>
                 <span id="your-car-note" class="launch-note" aria-live="polite"></span>
               </div>
-              <div class="launch-option">
+              <div class="launch-option" id="season-row">
                 <span id="season-label">Season</span>
                 <div class="season-toggle" role="radiogroup" aria-labelledby="season-label">
                   <label><input type="radio" name="season" value="summer" form="settings" /><span aria-hidden="true">☀</span> Summer</label>
@@ -114,7 +115,7 @@
                 <small class="by-host launch-note">Set by the host</small>
               </div>
               <!-- The time of day and the weather: the host's in a lobby, like the season. -->
-              <div class="launch-option">
+              <div class="launch-option" id="time-row">
                 <label for="time-of-day">Time of day</label>
                 <select id="time-of-day" name="time" form="settings">
                   <option value="cycle">Cycle</option>
@@ -125,7 +126,7 @@
                 </select>
                 <small class="by-host launch-note">Set by the host</small>
               </div>
-              <div class="launch-option">
+              <div class="launch-option" id="weather-row">
                 <label for="weather">Weather</label>
                 <select id="weather" name="weather" form="settings">
                   <option value="changing">Changing</option>
@@ -166,17 +167,17 @@
             <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false" tabindex="-1">Settings</button>
             <button type="button" role="tab" id="tab-controls" data-tab="controls" aria-controls="panel-controls" aria-selected="false" tabindex="-1">Controls</button>
           </div>
-          <section class="menu-panel" role="tabpanel" id="panel-activities" data-tab="activities" aria-labelledby="tab-activities" hidden></section>
-          <section class="menu-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
-            <nav id="places" aria-label="Fast travel"></nav>
-            <label id="directions-label" class="directions">Directions
-              <select id="directions">
-                <option value="auto">Follow the current goal</option>
-                <option value="ride">Nearest ride</option>
-                <option value="off">No directions</option>
-              </select>
-            </label>
-            <div class="menu-row">
+          <!-- Activities and Play (Travel) hold pickers (src/engine/picker.ts), made as the game loads. -->
+          <section class="menu-panel picker-panel" role="tabpanel" id="panel-activities" data-tab="activities" aria-labelledby="tab-activities" hidden></section>
+          <section class="menu-panel picker-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
+            <div class="panel-footer">
+              <label id="directions-label" class="directions">Directions
+                <select id="directions">
+                  <option value="auto">Follow the current goal</option>
+                  <option value="ride">Nearest ride</option>
+                  <option value="off">No directions</option>
+                </select>
+              </label>
               <button id="new-story" type="button" class="secondary">New story</button>
             </div>
           </section>
