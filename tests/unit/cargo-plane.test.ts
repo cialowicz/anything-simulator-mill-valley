@@ -4,16 +4,16 @@ import { Quat, V3 } from '../../src/physics/math';
 import { Plane, mouseAim } from '../../src/physics/plane';
 import { Vehicle } from '../../src/physics/vehicle';
 import { flatWorld } from '../../src/physics/world';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
-const hercules = specs.spooky;
+const hercules = specs.tanker as PlaneSpec;
 
 describe('the Hercules in the air', () => {
-  it('is a big four-propeller freighter (the gunship, at Richardson Bay)', () => {
+  it('is a big four-propeller freighter (the Cal Fire tanker, at Richardson Bay)', () => {
     expect(hercules.kind).toBe('plane');
-    expect(hercules.name).toBe('AC-130 Spooky');
+    expect(hercules.name).toBe('C-130 Cal Fire tanker');
     expect(hercules.wingspan).toBeCloseTo(40.4, 1);
     expect(hercules.propellers).toHaveLength(4);
   });
@@ -114,7 +114,7 @@ import { canopyRules } from '../../src/gameplay/canopy';
 /** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
 function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
   const game = testGame({}, [
-    { id: 'cargo', model: 'spooky', x: 0, z: 0, yaw: 0 },
+    { id: 'cargo', model: 'tanker', x: 0, z: 0, yaw: 0 },
     { id: 'car', model: 'sedan', x: options.carX ?? 0, z: options.carZ ?? 24, yaw: options.carYaw ?? 0 },
     { id: 'bike', model: 'bmx', x: 8, z: 24, yaw: 0 },
   ]);
@@ -186,7 +186,7 @@ describe('taking a car along', () => {
     expect(car.aboard).toBe('cargo');
     expect(game.mode).toBe('cargo');
     const at = inPlane(game, 'car');
-    const h = specs.spooky.hold!;
+    const h = hercules.hold!;
     expect(at.z).toBeGreaterThan(h.front);
     expect(at.z).toBeLessThan(h.back);
     expect(Math.abs(at.x)).toBeLessThan(0.5);
@@ -284,7 +284,7 @@ describe('taking a car along', () => {
     expect(game.entry('car')!.aboard).toBeUndefined();
     expect(game.entry('cargo')!.cargo).toBeUndefined();
     const at = inPlane(game, 'car');
-    expect(at.z).toBeGreaterThan(specs.spooky.hold!.back + 3);
+    expect(at.z).toBeGreaterThan(hercules.hold!.back + 3);
     expect(game.entry('car')!.physics.body.position.y).toBeLessThan(2);
     // Again, but raise the ramp first: you leave on foot and the car stays aboard.
     const second = apron();
@@ -566,5 +566,76 @@ describe('jumping with the parachute', () => {
     expect(Math.abs(p.body.position.y - height)).toBeLessThan(30);
     expect(Math.abs(Math.atan2(Math.sin(p.body.yaw - heading), Math.cos(p.body.yaw - heading)))).toBeLessThan(10 * rad);
     expect(p.crashed).toBe(false);
+  });
+});
+
+import { Fires } from '../../src/gameplay/fires';
+
+describe('retardant (specs/27-cargo-plane.md#retardant)', () => {
+  /** The tanker flying north (−z) at 60 m/s, 60 m over the flat ground, you at the controls. */
+  function flying(model: 'tanker' | 'spooky' = 'tanker') {
+    const game = testGame({}, [
+      { id: 'cargo', model, x: 0, z: 0, yaw: 0 },
+      { id: 'car', model: 'sedan', x: 30, z: 200, yaw: 0 },
+    ]);
+    game.resume();
+    hold(game, [], 0.5);
+    board(game, 'cargo');
+    const p = game.entry('cargo')!.physics as Plane;
+    p.body.position = new V3(0, 60, 0);
+    p.body.velocity = new V3(0, 0, -60);
+    p.airborne = true;
+    return game;
+  }
+
+  it('pours from the belly every 0.1 s while U is held, landing 50–110 m beyond where each left within 5 s', () => {
+    const game = flying();
+    const shots: { from: V3; to: V3; time?: number }[] = [];
+    for (let t = 0; t < 1; t += 1 / 60) {
+      game.step(1 / 60, new Set(['KeyU']));
+      shots.push(...game.shots.filter((s) => s.weapon === 'retardant'));
+      game.shots.length = 0;
+    }
+    expect(shots.length).toBeGreaterThanOrEqual(9);
+    expect(shots.length).toBeLessThanOrEqual(11);
+    for (const s of shots) {
+      const ahead = s.from.z - s.to.z;
+      expect(ahead).toBeGreaterThan(50);
+      expect(ahead).toBeLessThan(110);
+      expect(Math.abs(s.to.x - s.from.x)).toBeLessThan(5);
+      expect(s.to.y).toBeCloseTo(0, 0);
+      expect(s.time!).toBeLessThan(5);
+      // Out of the belly, about where the airplane is (climbing a little at this speed).
+      expect(Math.abs(s.from.y - 60)).toBeLessThan(8);
+    }
+    // Let go of U, and it stops.
+    hold(game, [], 0.5);
+    expect(game.shots.some((s) => s.weapon === 'retardant')).toBe(false);
+  });
+
+  it('puts out the fire where it lands, and a burning car there, and coats the ground for a wildfire', () => {
+    const game = flying();
+    const fires = new Fires();
+    game.fires = fires;
+    // A line of fire where the drop comes down (the first burst lands about 90 m on), and one far beyond it.
+    for (let z = -92; z >= -148; z -= 8) fires.ignite(0, 0, z, 1);
+    const far = fires.ignite(0, 0, -900, 1)[0];
+    const car = game.entry('car')!;
+    car.physics.place(game.world, 4, -100, 0);
+    car.burning = 20;
+    const coated: { x: number; z: number; r: number }[] = [];
+    game.onRetardant = (x, z, r) => coated.push({ x, z, r });
+    hold(game, ['KeyU'], 1);
+    hold(game, [], 6);
+    expect(fires.burning.map((p) => p.id)).toEqual([far.id]);
+    expect(car.burning).toBeUndefined();
+    expect(coated.length).toBeGreaterThanOrEqual(9);
+    for (const c of coated) expect(c.r).toBe(12);
+  });
+
+  it('is only the tanker’s: U in Spooky drops nothing', () => {
+    const game = flying('spooky');
+    hold(game, ['KeyU'], 1);
+    expect(game.shots.some((s) => s.weapon === 'retardant')).toBe(false);
   });
 });

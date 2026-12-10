@@ -19,7 +19,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
 | Speedboat challenges | Sugar run and races (Grandma Dot) | "1 of 3 medals" | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
 | Time trials | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
-| Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Police missions, Seaplane tours, Cargo drops, each with who gives it | Runs done, once you've done one | **Go** | The person who gives it |
+| Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Wildfire, Police missions, Seaplane tours, Cargo drops, Air attack, each with who gives it | Runs done, once you've done one (Wildfire and Air attack: contained and best stars, and **Clear, dry days only** while they aren't offered) | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
 | | Ride and tame horses | "2 of 3 tamed" (the wild ones) | **Go** | Horse Hill Stables |

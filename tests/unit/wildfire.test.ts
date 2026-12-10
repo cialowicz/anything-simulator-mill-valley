@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { Fires } from '../../src/gameplay/fires';
+import { Wildfire, fireWeather, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
+import { V3 } from '../../src/physics/math';
+
+/** Flat open grass everywhere, unless told otherwise. */
+const grass = (over: Partial<WildGround> = {}): WildGround => ({ burnable: () => true, height: () => 0, ...over });
+const still = { x: 0, z: 0 };
+
+/** Runs the fire (and the patches' own creeping back) for `seconds`. */
+function run(fires: Fires, fire: Wildfire, seconds: number, wind = still, each?: (t: number) => void) {
+  const dt = 0.1;
+  for (let t = 0; t < seconds && !fire.done; t += dt) {
+    each?.(t);
+    fire.step(dt, wind);
+    fires.step(dt);
+  }
+}
+
+describe('fire weather', () => {
+  const day = { season: 'summer' as const, kind: 'clear', rain: 0, snow: 0, hail: 0, haze: 0, storm: 0 };
+  it('is a clear or breezy summer or autumn day, with nothing falling, no haze and no storm', () => {
+    expect(fireWeather(day)).toBe(true);
+    expect(fireWeather({ ...day, kind: 'breezy' })).toBe(true);
+    expect(fireWeather({ ...day, season: 'autumn' })).toBe(true);
+    expect(fireWeather({ ...day, season: 'autumn', kind: 'breezy' })).toBe(true);
+  });
+  it('is never windy, stormy, showery, rainy, hazy, the island storm, or winter', () => {
+    expect(fireWeather({ ...day, kind: 'windy', haze: 0.25 })).toBe(false);
+    expect(fireWeather({ ...day, kind: 'stormy', rain: 1, haze: 1 })).toBe(false);
+    expect(fireWeather({ ...day, season: 'autumn', kind: 'showers', rain: 0.35, haze: 0.4 })).toBe(false);
+    // Blending toward rain from a clear day, or a haze coming in.
+    expect(fireWeather({ ...day, rain: 0.1 })).toBe(false);
+    expect(fireWeather({ ...day, haze: 0.3 })).toBe(false);
+    expect(fireWeather({ ...day, storm: 0.2 })).toBe(false);
+    expect(fireWeather({ ...day, season: 'winter', kind: 'sunny' })).toBe(false);
+  });
+});
+
+describe('a wildfire', () => {
+  it('starts as 5 patches on the grid, burning at full heat', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 100, z: 50 }, 1);
+    expect(fire.burning).toHaveLength(wildfireRules.start);
+    expect(fire.burning.every((p) => p.heat === 100)).toBe(true);
+    for (const p of fire.burning) for (const q of fire.burning) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(wildfireRules.cell * 0.6);
+    expect(fires.burning).toHaveLength(wildfireRules.start);
+  });
+
+  it('left alone, grows, and reaches the burned limit within 6 minutes, never dying down by itself', () => {
+    for (let seed = 10; seed < 20; seed++) {
+      const f = new Fires();
+      const w = new Wildfire(f, grass(), { x: 0, z: 0 }, seed);
+      run(f, w, 360);
+      expect(w.lost, `seed ${seed}`).toBe(true);
+    }
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 2);
+    run(fires, fire, 30);
+    expect(fire.burning.length + fire.burned).toBeGreaterThan(wildfireRules.start);
+    run(fires, fire, 330);
+    expect(fire.burned).toBeGreaterThanOrEqual(wildfireRules.limit);
+    expect(fire.lost).toBe(true);
+    expect(fire.done).toBe(true);
+  });
+
+  it('smolders while you’re far off: no spreading, nothing burning out', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 9);
+    const far = { x: wildfireRules.wake + 50, z: 0 };
+    for (let t = 0; t < 120; t += 0.1) {
+      fire.step(0.1, { x: 5, z: 0 }, far);
+      fires.step(0.1);
+    }
+    expect(fire.burning).toHaveLength(wildfireRules.start);
+    expect(fire.burned).toBe(0);
+    // Close by, it wakes.
+    for (let t = 0; t < 60; t += 0.1) {
+      fire.step(0.1, still, { x: 100, z: 0 });
+      fires.step(0.1);
+    }
+    expect(fire.cells().length).toBeGreaterThan(wildfireRules.start);
+  });
+
+  it('never has more than 30 patches burning at once', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 3);
+    let most = 0;
+    run(fires, fire, 300, { x: 6, z: 0 }, () => (most = Math.max(most, fire.burning.length)));
+    expect(most).toBeLessThanOrEqual(wildfireRules.most);
+    expect(most).toBeGreaterThan(wildfireRules.start);
+  });
+
+  it('runs uphill faster than down, and downwind faster than up', () => {
+    let up = 0,
+      down = 0,
+      lee = 0,
+      windward = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      // A slope rising to the east, 1 in 3.
+      const slope = new Fires();
+      const a = new Wildfire(slope, grass({ height: (x) => x / 3 }), { x: 0, z: 0 }, seed);
+      run(slope, a, 60);
+      for (const c of a.cells()) (c.x > 4 ? (up += 1) : c.x < -4 ? (down += 1) : 0);
+      // Flat, the wind blowing toward +z at 8 m/s.
+      const flat = new Fires();
+      const b = new Wildfire(flat, grass(), { x: 0, z: 0 }, seed);
+      run(flat, b, 60, { x: 0, z: 8 });
+      for (const c of b.cells()) (c.z > 4 ? (lee += 1) : c.z < -4 ? (windward += 1) : 0);
+    }
+    expect(up).toBeGreaterThan(down * 1.5);
+    expect(lee).toBeGreaterThan(windward * 1.5);
+  });
+
+  it('never lights a road, water or a building: only what can burn', () => {
+    const fires = new Fires();
+    // A road 20 m wide across the slope from x = 12 to 32; nothing burns there.
+    const road = (x: number) => x > 12 && x < 32;
+    const fire = new Wildfire(fires, grass({ burnable: (x) => !road(x) }), { x: 0, z: 0 }, 4);
+    let lit = 0;
+    run(fires, fire, 300, { x: 10, z: 0 }, () => {
+      for (const p of fire.burning) if (road(p.x)) lit++;
+    });
+    expect(lit).toBe(0);
+    expect(fire.cells().every((c) => !road(c.x))).toBe(true);
+    expect(fire.cells().some((c) => c.x > 32)).toBe(false);
+  });
+
+  it('never lights burned or doused ground again', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 5);
+    // Douse the first patch at once: it's saved.
+    const first = fire.burning[0];
+    for (let t = 0; t < 3; t += 0.1) fires.douse(new V3(first.x, 0, first.z), 2, 0.1);
+    fire.step(0.1, still);
+    expect(fire.saved).toBe(1);
+    const seen = new Map<string, number>();
+    run(fires, fire, 300, still, () => {
+      for (const c of fire.cells()) {
+        const k = `${c.i},${c.j}`;
+        const was = seen.get(k);
+        if (was !== undefined && was !== 0 && c.state === 'burning') throw new Error(`${k} caught again`);
+        seen.set(k, c.state === 'burning' ? 0 : 1);
+      }
+    });
+    expect(fire.cells().find((c) => c.i === first.i && c.j === first.j)?.state).toBe('saved');
+  });
+
+  it('is contained by water landing on its patches, one every 2 s, with 12 or fewer caught', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 6);
+    // The engine has a few seconds' drive first, then works the hottest patch for 2 s at a time.
+    let target: { x: number; z: number } | null = null;
+    run(fires, fire, 600, { x: 3, z: 0 }, (t) => {
+      if (t < 10) return;
+      if (Math.round(t * 10) % 20 === 0 || !target || !fire.burning.some((p) => p.x === target!.x && p.z === target!.z)) {
+        const hottest = [...fire.burning].sort((a, b) => b.heat - a.heat)[0];
+        target = hottest ? { x: hottest.x, z: hottest.z } : null;
+      }
+      if (target) fires.douse(new V3(target.x, 0, target.z), 6, 0.1);
+    });
+    expect(fire.contained).toBe(true);
+    expect(fire.caught).toBeLessThanOrEqual(wildfireRules.stars[0]);
+    expect(fire.starsFor()).toBe(3);
+  });
+
+  it('gives stars by how much ground caught, and puts its flames out when called off', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 7);
+    expect(wildfireRules.stars).toEqual([12, 25]);
+    expect(fire.caught).toBe(wildfireRules.start);
+    expect(fire.starsFor()).toBe(3);
+    // Let it spread a while (you close by), then count.
+    const grown = (n: number) => {
+      while (fire.caught < n && !fire.done) {
+        fire.step(0.1, { x: 0, z: 0 });
+        fires.step(0.1);
+      }
+      return fire.starsFor();
+    };
+    expect(grown(13)).toBe(fire.caught <= 12 ? 3 : fire.caught <= 25 ? 2 : 1);
+    expect(grown(26)).toBe(1);
+    fires.ignite(500, 0, 500, 1);
+    fire.extinguish();
+    expect(fire.burning).toHaveLength(0);
+    // Only its own patches go: another fire burns on.
+    expect(fires.burning).toHaveLength(1);
+  });
+
+  it('starts only where the ground can burn, moving off a road to the nearest grass', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass({ burnable: (x) => x > 20 }), { x: 0, z: 0 }, 8);
+    expect(fire.burning.length).toBeGreaterThan(0);
+    expect(fire.burning.every((p) => p.x > 20)).toBe(true);
+  });
+
+  it('for the air attack: starts as a 3 × 3 block, wakes within its own distance, and has its own stars and pace', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 3, { start: 9, wake: 2000, chance: 0.15, stars: [30, 50] });
+    expect(fire.burning).toHaveLength(9);
+    const xs = new Set(fire.burning.map((p) => p.i)),
+      zs = new Set(fire.burning.map((p) => p.j));
+    expect(xs.size).toBe(3);
+    expect(zs.size).toBe(3);
+    // 2.5 km off it smolders; 1.5 km off it spreads.
+    for (let t = 0; t < 60; t += 0.1) fire.step(0.1, still, { x: 2500, z: 0 });
+    expect(fire.caught).toBe(9);
+    for (let t = 0; t < 60; t += 0.1) fire.step(0.1, still, { x: 1500, z: 0 });
+    expect(fire.caught).toBeGreaterThan(9);
+    expect(fire.starsFor()).toBe(fire.caught <= 30 ? 3 : fire.caught <= 50 ? 2 : 1);
+  });
+
+  it('can’t spread onto coated ground, and coating a burning patch puts it out', () => {
+    const fires = new Fires();
+    const fire = new Wildfire(fires, grass(), { x: 0, z: 0 }, 5);
+    // A ring of retardant round the start: the fire burns out inside it and goes no further.
+    for (let a = 0; a < Math.PI * 2; a += 0.2) fire.coat(Math.cos(a) * 30, Math.sin(a) * 30, 12);
+    run(fires, fire, 400);
+    for (const c of fire.cells()) if (c.state !== 'coated') expect(Math.hypot(c.x, c.z)).toBeLessThan(30);
+    expect(fire.done).toBe(true);
+    // A fresh one coated where it burns: out, and saved, at the next step.
+    const second = new Wildfire(fires, grass(), { x: 500, z: 0 }, 6);
+    for (const p of second.burning) second.coat(p.x, p.z, 12);
+    second.step(0.1, still);
+    expect(second.burning).toHaveLength(0);
+    expect(second.contained).toBe(true);
+    expect(second.saved).toBe(5);
+  });
+});

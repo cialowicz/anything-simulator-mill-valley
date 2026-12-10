@@ -560,6 +560,169 @@ export function fireEngineModel(spec: CarSpec, paint: Color): VehicleModel {
 }
 
 /**
+ * The wildland engine (specs/42-jobs.md#wildfires): a red Type 3 engine, a four-door crew cab on
+ * a high-riding four-wheel-drive chassis, its hood ahead of a raked windshield and a black brush
+ * guard over the grille; behind the cab a squared compartment body with silver doors down its
+ * sides, a white stripe along it all, a hose reel across the back, a red and white light bar on
+ * the cab, and the brass water cannon on top of the body's front.
+ */
+export function wildlandModel(spec: CarSpec, paint: Color): VehicleModel {
+  const fa = -spec.wheelbase / 2 - spec.cgBehind,
+    ra = spec.wheelbase / 2 - spec.cgBehind;
+  const nose = fa - spec.frontOverhang,
+    back = nose + spec.length;
+  const W = spec.width / 2 - 0.04;
+  const deck = 1.35;
+  const white = 0xf2f0ea,
+    chrome = 0xb9bec4,
+    brass = 0xc9a245,
+    black = 0x1d1f21;
+  // The grille's face, the cowl where the windshield starts, the cab's back, the body's end.
+  const face = nose + 0.18,
+    cowl = fa + 1.0,
+    rake = 0.45,
+    cabRoof = 2.55,
+    cabBack = cowl + 2.45,
+    end = back - 0.12,
+    top = 2.25,
+    hood = 1.85;
+  const shell = new MeshData();
+  const well = spec.wheelRadius + 0.22;
+  block(shell, -0.65, 0.5, nose + 0.2, 0.65, deck - 0.1, end - 0.1, dark);
+  for (const s of [-1, 1])
+    for (const [z0, z1] of [
+      [face, fa - well],
+      [fa + well, ra - well],
+      [ra + well, end],
+    ] as const)
+      block(shell, s < 0 ? -W : 0.65, 0.62, z0, s < 0 ? -0.65 : W, deck - 0.1, z1, paint);
+  block(shell, -W, deck - 0.1, face, W, deck, end, shade(paint, -0.15));
+  const body = new MeshData().append(shell);
+  // The hood, a little narrower than the cab, sloping down to the grille.
+  body.tube(
+    [
+      [
+        [-W + 0.08, deck, face],
+        [W - 0.08, deck, face],
+        [W - 0.08, hood - 0.08, face],
+        [-W + 0.08, hood - 0.08, face],
+      ],
+      [
+        [-W + 0.04, deck, cowl],
+        [W - 0.04, deck, cowl],
+        [W - 0.04, hood, cowl],
+        [-W + 0.04, hood, cowl],
+      ],
+    ],
+    paint,
+  );
+  // The cab: the windshield raked back from the cowl, the roof's edges chamfered.
+  const faceAt = (y: number) => cowl + (Math.max(0, y - hood) / (cabRoof - hood)) * rake;
+  const section = (z: (y: number) => number): Vec3[] => [
+    [-W, deck, z(deck)],
+    [W, deck, z(deck)],
+    [W, hood, z(hood)],
+    [W, cabRoof - 0.08, z(cabRoof - 0.08)],
+    [W - 0.08, cabRoof, z(cabRoof)],
+    [-W + 0.08, cabRoof, z(cabRoof)],
+    [-W, cabRoof - 0.08, z(cabRoof - 0.08)],
+    [-W, hood, z(hood)],
+  ];
+  body.tube([section(faceAt), section(() => cabBack)], paint);
+  // The compartment body behind, squared off and lower than the cab.
+  block(body, -W, deck, cabBack + 0.1, W, top, end, paint);
+  // The white stripe along each side, and across the grille's top.
+  for (const s of [-1, 1]) pane(body, s * (W + 0.006), 1.42, 1.56, face + 0.05, end - 0.005, white);
+  body.box(0, hood - 0.2, face - 0.012, 2 * W - 0.2, 0.1, 0.02, white);
+  // The windshield in a black rim, split down the middle; two windows down each side of the cab.
+  const shield = (x: number, y0: number, y1: number): Vec3[] => [
+    [-x, y0, faceAt(y0)],
+    [x, y0, faceAt(y0)],
+    [x, y1, faceAt(y1)],
+    [-x, y1, faceAt(y1)],
+  ];
+  const ahead: Vec3 = [0, rake * 0.02, -(cabRoof - hood) * 0.02];
+  rim(body, shield(1.1, hood + 0.03, cabRoof - 0.06), shield(1.06, hood + 0.07, cabRoof - 0.1), ahead, black);
+  slab(body, shield(1.06, hood + 0.07, cabRoof - 0.1).map(([x, y, z]): Vec3 => [x, y, z - 0.012]), ahead, glass);
+  slab(body, shield(0.03, hood + 0.07, cabRoof - 0.1).map(([x, y, z]): Vec3 => [x, y, z - 0.024]), ahead, black);
+  for (const s of [-1, 1]) {
+    for (const [z0, z1] of [
+      [cowl + rake + 0.08, cowl + 1.15],
+      [cowl + 1.3, cabBack - 0.15],
+    ] as const)
+      pane(body, s * (W + 0.01), hood + 0.06, cabRoof - 0.12, z0, z1, glass);
+    // Mirrors on arms by the windshield's corners.
+    body.box(s * (W + 0.025), hood + 0.05, cowl + 0.1, 0.05, 0.03, 0.03, black);
+    body.box(s * (W + 0.05), hood + 0.32, cowl + 0.08, 0.05, 0.5, 0.14, chrome);
+    // Silver compartment doors down the body: over the rear wheel (which stands right behind the
+    // cab) and behind it.
+    for (const [z0, z1, y0] of [
+      [ra - well + 0.05, ra + well - 0.05, deck + 0.05],
+      [ra + well + 0.05, end - 0.1, 0.66],
+    ] as const)
+      pane(body, s * (W + 0.01), y0, top - 0.08, z0, z1, chrome);
+  }
+  // The grille, black, with a brush guard of black bars standing out ahead of it; the bumper.
+  body.box(0, (deck + hood) / 2, face - 0.015, 1.2, hood - deck - 0.25, 0.03, black);
+  for (const y of [deck + 0.05, (deck + hood) / 2, hood - 0.12]) body.box(0, y, nose + 0.06, 2 * W - 0.3, 0.06, 0.06, black);
+  for (const x of [-0.75, -0.25, 0.25, 0.75]) body.box(x, (deck + hood) / 2 - 0.05, nose + 0.06, 0.06, hood - deck + 0.1, 0.06, black);
+  for (const s of [-1, 1]) block(body, s < 0 ? -0.8 : 0.74, (deck + hood) / 2 - 0.05, nose + 0.06, s < 0 ? -0.74 : 0.8, (deck + hood) / 2, face, black);
+  block(body, -W, 0.62, nose, W, 0.9, face, black);
+  // The faces under the floor ahead and behind; a step at the back.
+  block(body, -W, 0.9, face, W, deck - 0.12, face + 0.05, paint);
+  block(body, -W, 0.8, end - 0.05, W, deck - 0.12, end, paint);
+  block(body, -W + 0.1, 0.42, end - 0.25, W - 0.1, 0.56, back - 0.03, chrome);
+  // The back: a roll-up door, and the hose reel across the top with its red hose wound on.
+  body.box(0, (deck + top) / 2, end + 0.01, 1.4, top - deck - 0.2, 0.02, chrome);
+  body.cylinder([-0.7, top + 0.32, end - 0.45], [0.7, top + 0.32, end - 0.45], 0.32, 0.32, 10, black);
+  body.cylinder([-0.6, top + 0.32, end - 0.45], [0.6, top + 0.32, end - 0.45], 0.36, 0.36, 10, 0xa8231c);
+  for (const s of [-1, 1]) block(body, s * 0.72 - 0.03, top, end - 0.55, s * 0.72 + 0.03, top + 0.32, end - 0.35, chrome);
+  // The light bar on the cab: red and white lenses that flash in turn.
+  const red = new MeshData(),
+    blue = new MeshData();
+  const barZ = cowl + rake + 0.6;
+  body.box(0, cabRoof + 0.03, barZ, 1.9, 0.06, 0.4, dark);
+  for (let i = 0; i < 4; i++) {
+    const [x, color] = [-0.72 + i * 0.48, i % 2 ? 0xffffff : 0xff2a1c];
+    (i % 2 ? blue : red).box(x, cabRoof + 0.15, barZ, 0.44, 0.2, 0.36, color);
+    body.box(x, cabRoof + 0.145, barZ, 0.42, 0.18, 0.34, shade(color, -0.25));
+  }
+  // Red beacons on the body's back corners.
+  for (const s of [-1, 1]) {
+    body.box(s * 0.95, top + 0.03, end - 0.12, 0.3, 0.06, 0.2, dark);
+    red.box(s * 0.95, top + 0.13, end - 0.12, 0.26, 0.16, 0.18, 0xff2a1c);
+    body.box(s * 0.95, top + 0.125, end - 0.12, 0.24, 0.14, 0.16, shade(0xff2a1c, -0.25));
+  }
+  const { lamps, halos, brakes } = lights(face, end, 0.82, hood - 0.3, 1.1);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, steel);
+  const mount = (x: number, z: number, steer: boolean): WheelMount => {
+    const position: Vec3 = [x, spec.wheelRadius, z];
+    return { position, radius: spec.wheelRadius, steer, bump: wheelRoom(shell, position, spec.wheelRadius, spec.wheelWidth, steer ? spec.steer : 0) };
+  };
+  const wheels = [mount(-spec.track / 2, fa, true), mount(spec.track / 2, fa, true), mount(-spec.track / 2, ra, false), mount(spec.track / 2, ra, false)];
+  // The water cannon: a riser from the body's top, a turntable and a brass nozzle.
+  const t = spec.turret!;
+  body.cylinder([0, top, t.ring[2]], [0, t.ring[1], t.ring[2]], 0.08, 0.08, 8, chrome);
+  const turret = new MeshData();
+  turret.cylinder([0, 0, 0], [0, 0.1, 0], 0.28, 0.28, 10, dark);
+  turret.cylinder([0, 0.1, 0], [0, t.gun[1], 0], 0.08, 0.08, 8, chrome);
+  const gun = new MeshData();
+  gun.cylinder([0, 0, 0.14], [0, 0, -0.18], 0.11, 0.11, 8, brass);
+  gun.cylinder([0, 0, -0.18], [0, 0, -t.barrel], 0.07, 0.04, 8, brass);
+  return {
+    body,
+    wheel,
+    wheels,
+    lamps,
+    brakes,
+    halos,
+    beacons: { red, blue },
+    beam: headlightPool(frontOf(body), W * 0.75),
+    turret: { mesh: turret, ring: t.ring, gun: { mesh: gun, pivot: t.gun } },
+  };
+}
+
+/**
  * A city bus or a school bus (specs/06-living-town.md#buses), drawn from their sheets
  * (specs/50-vehicle-silhouettes.md#closer-fit): a long body with its roof's edges rounded off,
  * a band of side windows split by pillars, a big windshield and a door at the front right.

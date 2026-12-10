@@ -4,6 +4,19 @@
 import { missionNames, missionOrder, type MissionId } from './missions';
 import type { Season } from './seasons';
 import type { Fires } from './fires';
+import { Wildfire, wildfireRules, type WildfireOptions, type WildGround } from './wildfire';
+
+/** The vehicles a job needs, by id, brought back to their spots as it starts (specs/42-jobs.md). */
+const jobVehicles: Partial<Record<Running['kind'], readonly string[]>> = {
+  drop: ['cargo'],
+  airAttack: ['cargo'],
+  fire: ['fire-engine'],
+  wildfire: ['wildland-engine'],
+  tour: ['beaver', 'cub'],
+};
+
+/** The air attack's fire: a 3 × 3 start, awake from 2 km, quicker to spread, more ground for its stars (specs/42-jobs.md#air-attack). */
+export const airAttackFire: WildfireOptions = { start: 9, wake: 2000, chance: 0.15, stars: [30, 50] };
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
@@ -13,10 +26,10 @@ import { saveKeys } from './saves';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
-export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot', 'ash'] as const;
+export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'hollis', 'vega', 'wren', 'kestrel', 'swift', 'dot', 'ash'] as const;
 export type GiverId = (typeof giverIds)[number];
 
-export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Vanessa', jo: 'Jo', ortiz: 'Sergeant Ogden', ruiz: 'Chief Ruiz', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot', ash: 'Ranger Ash' };
+export const giverNames: Record<GiverId, string> = { maya: 'Maya', gio: 'Chef Gio', lou: 'Lou', dana: 'Dana', mara: 'Captain Vanessa', jo: 'Jo', ortiz: 'Sergeant Ogden', ruiz: 'Chief Ruiz', hollis: 'Captain Hollis', vega: 'Air Boss Vega', wren: 'Wren', kestrel: 'Kestrel', swift: 'Swift', dot: 'Grandma Dot', ash: 'Ranger Ash' };
 
 /** Which job each giver hands out, beyond Maya's and Gio's. */
 const jobOf = { lou: 'taxi', dana: 'ambulance', mara: 'tours', jo: 'drops' } as const;
@@ -93,6 +106,8 @@ export interface ActivityHost {
   craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number; velocity?: { x: number; y: number; z: number } } | null;
   /** What happened on the Canopy Line since the last step: the activities take (empty) it each step. */
   zipEvents?: ZipEvent[];
+  /** Brings a parked vehicle back to its spot, repaired, as a job that needs it starts (specs/42-jobs.md). */
+  bringHome?(id: string): void;
   /** Puts you on foot at a spot: Ash sends you up to the Canopy Line's launch deck. */
   placeWalker?(at: { x: number; z: number; y?: number; yaw?: number }): void;
 }
@@ -108,6 +123,10 @@ export interface ActivityProgress {
   tours: ShiftTotals;
   drops: ShiftTotals;
   fires: ShiftTotals;
+  /** Captain Hollis's wildfires contained, their stars in all, and the best stars for one (specs/42-jobs.md#wildfires). */
+  wildfires?: { contained: number; stars: number; best: number };
+  /** Air Boss Vega's air attacks contained, the same way (specs/42-jobs.md#air-attack). */
+  airAttacks?: { contained: number; stars: number; best: number };
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
   missions: Record<MissionId, number> & { turn: number };
   photos: string[];
@@ -197,6 +216,10 @@ type Running =
   /** A flight challenge, the course's index in the map, and where the aircraft was last step. */
   | { kind: 'challenge'; course: number; run: ChallengeRun; last: { x: number; y: number; z: number } | null }
   | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
+  /** Captain Hollis's wildfire, burning in `wildfire`. */
+  | { kind: 'wildfire' }
+  /** Air Boss Vega's air attack: a wildfire fought from the tanker, burning in `wildfire`. */
+  | { kind: 'airAttack' }
   /** The Canopy Line's timed run: waiting at the first post, or riding (the clock running), and each line's arrival so far. */
   | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] }
   | { kind: 'salmon'; redds: Redd[]; left: number; limit: number }
@@ -280,6 +303,10 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   }
   const sc = raw.salmon as Record<string, unknown> | undefined;
   if (sc && isCount(sc.counts) && isCount(sc.fish) && isCount(sc.stars) && (sc.stars as number) <= 3) out.salmon = { counts: sc.counts as number, fish: sc.fish as number, stars: sc.stars as number };
+  const wf = raw.wildfires as Record<string, unknown> | undefined;
+  if (wf && isCount(wf.contained) && isCount(wf.stars) && isCount(wf.best) && (wf.best as number) <= 3) out.wildfires = { contained: wf.contained as number, stars: wf.stars as number, best: wf.best as number };
+  const aa = raw.airAttacks as Record<string, unknown> | undefined;
+  if (aa && isCount(aa.contained) && isCount(aa.stars) && isCount(aa.best) && (aa.best as number) <= 3) out.airAttacks = { contained: aa.contained as number, stars: aa.stars as number, best: aa.best as number };
   const hk = raw.hikers as Record<string, unknown> | undefined;
   if (hk && isCount(hk.found) && isCount(hk.stars) && (hk.stars as number) <= 3) out.hikers = { found: hk.found as number, stars: hk.stars as number };
   if (Array.isArray(raw.photos))
@@ -341,7 +368,7 @@ export class Activities {
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
   get onDuty() {
     const k = this.running?.kind;
-    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'mission';
+    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'wildfire' || k === 'airAttack' || k === 'mission';
   }
   /** Biscuit, while lost or following you; null when he's home. */
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
@@ -426,6 +453,8 @@ export class Activities {
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire' && this.season !== 'winter';
+    if (id === 'hollis') return r?.kind !== 'wildfire' && this.burnDay() && this.map.wildfires.length > 0;
+    if (id === 'vega') return r?.kind !== 'airAttack' && this.burnDay() && this.map.airAttacks.length > 0;
     // Ranger Ash sends you up the Canopy Line (specs/55-muir-woods.md#free-ride-and-the-timed-run).
     if (id === 'ash') return !!this.map.canopy && r?.kind !== 'canopy' && r?.kind !== 'salmon' && r?.kind !== 'hiker';
     if (isInstructor(id)) return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
@@ -513,6 +542,64 @@ export class Activities {
           ],
         },
         { text: "The first one's on the map. Aim high to reach it, and get every patch!" },
+      ];
+    }
+    if (id === 'hollis') {
+      if (r?.kind === 'wildfire') return [{ text: "It's running up the slope! Get the wildland engine out there and knock it down before it gets away from us." }];
+      // Only in fire weather (specs/42-jobs.md#wildfires).
+      if (!this.burnDay())
+        return [
+          {
+            text:
+              this.season === 'winter'
+                ? `Not in winter, ${name}. The mountain's soaked through and green. Come back on a clear, dry day.`
+                : `All quiet up here, ${name}. Nothing much burns in weather like this. Come back on a clear, dry day.`,
+          },
+        ];
+      const t = this.progress.wildfires;
+      return [
+        {
+          text: t?.contained
+            ? `${name}! ${t.contained} wildfire${t.contained > 1 ? 's' : ''} held so far. The mountain's lucky to have you.`
+            : `I'm Captain Hollis, wildland crew. Clear, dry days like this, one spark in the grass and the whole ridge can go.`,
+        },
+        {
+          text: 'Smoke on the mountain! Take the wildland engine, knock the fire down before it spreads, and save as much ground as you can. It runs uphill and with the wind.',
+          choices: [
+            { label: "I'm on it!", next: 2 },
+            { label: 'Not now', next: 3 },
+          ],
+        },
+        { text: "Follow the smoke. Work the edges, and don't let it get above you." },
+      ];
+    }
+    if (id === 'vega') {
+      if (r?.kind === 'airAttack') return [{ text: `Tanker 122's fueled and loaded, ${name}. Get her up, line up on the head of the fire, and hold U to drop.` }];
+      // Only in fire weather, as Hollis's (specs/42-jobs.md#air-attack).
+      if (!this.burnDay())
+        return [
+          {
+            text:
+              this.season === 'winter'
+                ? `Tanker 122 sits out the winter, ${name}. Nothing's burning. Come back on a clear, dry day.`
+                : `Nothing burning in weather like this, ${name}. Come back on a clear, dry day.`,
+          },
+        ];
+      const t = this.progress.airAttacks;
+      return [
+        {
+          text: t?.contained
+            ? `${name}! ${t.contained} fire${t.contained > 1 ? 's' : ''} stopped from the air. Ready to fly another?`
+            : `I'm Vega, air attack. That white and red C-130 is Tanker 122, Cal Fire's, and on a dry day like this she flies.`,
+        },
+        {
+          text: 'A fire just started on the side of Mt. Tam. Take the tanker, hold U over the fire to drop retardant, and lay it on the flames and the grass ahead of them. You never run dry.',
+          choices: [
+            { label: "Let's fly!", next: 2 },
+            { label: 'Not now', next: 3 },
+          ],
+        },
+        { text: 'Low and slow over the drop, and climb out before the ridge. Go!' },
       ];
     }
     if (id === 'ortiz') {
@@ -688,6 +775,14 @@ export class Activities {
 
   /** A conversation ended; `agreed` if it went to its last line, `from` the line it ended from (-1 if closed early). */
   finishTalk(id: GiverId, host: ActivityHost, agreed: boolean, from = -1) {
+    const before = this.running;
+    this.takeJob(id, host, agreed, from);
+    // A job that needs its one vehicle finds it waiting at its spot, wherever it was left (specs/42-jobs.md).
+    const run = this.running;
+    if (run && run !== before) for (const v of jobVehicles[run.kind] ?? []) host.bringHome?.(v);
+  }
+
+  private takeJob(id: GiverId, host: ActivityHost, agreed: boolean, from: number) {
     if (isInstructor(id)) {
       const mine = this.coursesOf(id);
       if (from >= 1 && from <= mine.length) this.startChallenge(mine[from - 1], host);
@@ -709,6 +804,8 @@ export class Activities {
     else if (id === 'jo' && this.hasNews(id)) this.startDrop(host, 0, { done: 0, stars: 0 });
     else if (id === 'ortiz' && this.hasNews(id)) this.startMission(host);
     else if (id === 'ruiz' && this.hasNews(id)) this.startFire(host, 0, { done: 0, stars: 0 });
+    else if (id === 'hollis' && this.hasNews(id)) this.startWildfire(host);
+    else if (id === 'vega' && this.hasNews(id)) this.startWildfire(host, true);
   }
 
   // -------------------------------------------------------------------------------------
@@ -735,6 +832,10 @@ export class Activities {
         return 'the supply drops';
       case 'fire':
         return 'the firefighting shift';
+      case 'wildfire':
+        return 'the wildfire';
+      case 'airAttack':
+        return 'the air attack';
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
       case 'canopy':
@@ -760,6 +861,7 @@ export class Activities {
       this.douseAll(r.at);
       this.endTotals('fires', r.done);
     }
+    if (r.kind === 'wildfire' || r.kind === 'airAttack') this.endWildfire();
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     if (r.kind === 'challenge') this.endChallenge(r, host);
     if (r.kind === 'canopy') this.canopyAgain = activityRules.canopy.again;
@@ -795,6 +897,8 @@ export class Activities {
     else if (r.kind === 'drop') this.dropping(dt, host, r);
     else if (r.kind === 'mission') this.mission(dt, host, r);
     else if (r.kind === 'fire') this.burn(dt, host, r);
+    else if (r.kind === 'wildfire') this.wildfireStep(dt, host, false);
+    else if (r.kind === 'airAttack') this.wildfireStep(dt, host, true);
     else if (r.kind === 'challenge') this.challenge(dt, host, r);
     else if (r.kind === 'canopy') this.canopyRun(dt, host, r, zips);
     else if (r.kind === 'salmon') this.salmonCount(dt, host, r);
@@ -1676,7 +1780,7 @@ export class Activities {
   /** A job flown in an airplane is under way: its objective leads, not the airfield's. */
   flying() {
     const k = this.running?.kind;
-    return k === 'tour' || k === 'drop' || k === 'challenge';
+    return k === 'tour' || k === 'drop' || k === 'challenge' || k === 'airAttack';
   }
 
   /** Whether F would push a crate out now: on a drop, in the air with the ramp open, none falling. */
@@ -1806,6 +1910,85 @@ export class Activities {
     this.endTotals('fires', r.done);
   }
 
+  // Wildfires ---------------------------------------------------------------------------
+
+  /** The wildfire burning, while Hollis's run is on. */
+  wildfire: Wildfire | null = null;
+  /** The ground wildfires burn over, set by the game. */
+  wildGround?: WildGround;
+  /** Whether the weather is fire weather now (specs/42-jobs.md#wildfires), set by the game. */
+  fireWeather: () => boolean = () => true;
+  /** Wildfires started this session, so each starts somewhere new. */
+  private wildfireTries = 0;
+
+  /** A clear, dry day, out of winter: a wildfire can start. */
+  private burnDay() {
+    return this.season !== 'winter' && this.fireWeather();
+  }
+
+  /** Hollis's wildfire, or with `air` Vega's air attack on Mt. Tam (specs/42-jobs.md#air-attack). */
+  private startWildfire(host: ActivityHost, air = false) {
+    const spots = air ? this.map.airAttacks : this.map.wildfires;
+    if (!spots.length || !this.fires || !this.wildGround) return false;
+    const n = ((air ? this.progress.airAttacks : this.progress.wildfires)?.contained ?? 0) * 31 + this.wildfireTries++ * 17;
+    const spot = spots[Math.floor(hashed(n + 5) * spots.length)];
+    this.begin({ kind: air ? 'airAttack' : 'wildfire' }, host);
+    this.wildfire = new Wildfire(this.fires, this.wildGround, spot, 1 + Math.floor(hashed(n + 11) * 1e6), air ? airAttackFire : {});
+    host.message(air ? 'Fire on Mt. Tam! Get Tanker 122 in the air!' : 'Smoke on the mountain! Get the wildland engine up there!', 3.5);
+    return true;
+  }
+
+  /** Retardant from the tanker has landed at (x, z): the wildfire's ground there is coated (specs/27-cargo-plane.md#retardant). */
+  retardant(x: number, z: number, radius: number) {
+    this.wildfire?.coat(x, z, radius);
+  }
+
+  /** Puts the wildfire's flames out, whatever became of it. */
+  private endWildfire() {
+    this.wildfire?.extinguish();
+    this.wildfire = null;
+  }
+
+  private wildfireStep(dt: number, host: ActivityHost, air: boolean) {
+    const fire = this.wildfire;
+    if (!fire) {
+      this.running = null;
+      return;
+    }
+    // Rain or a storm rolling in puts it out: not counted.
+    if (!this.burnDay()) {
+      this.running = null;
+      this.endWildfire();
+      host.message("The rain's put it out. Good work holding it till then!", 4);
+      this.onChange?.();
+      return;
+    }
+    fire.step(dt, host.wind ?? { x: 0, z: 0 }, host.active);
+    if (fire.lost) {
+      this.running = null;
+      this.endWildfire();
+      host.message(air ? "It's past what one tanker can hold. The hotshot crews have it from here." : "It's jumped the line. We're calling in the air tankers!", 4);
+      this.onChange?.();
+      return;
+    }
+    if (fire.contained) {
+      const stars = fire.starsFor();
+      const t = air ? (this.progress.airAttacks ??= { contained: 0, stars: 0, best: 0 }) : (this.progress.wildfires ??= { contained: 0, stars: 0, best: 0 });
+      t.contained++;
+      t.stars += stars;
+      t.best = Math.max(t.best, stars);
+      this.running = null;
+      this.endWildfire();
+      host.message(
+        air
+          ? `Air attack contained! ${stars} star${stars > 1 ? 's' : ''}: ${fire.caught} patches caught. Bring her home.`
+          : `Wildfire contained! ${stars} star${stars > 1 ? 's' : ''}: ${fire.caught} patches caught.`,
+        4,
+      );
+      this.save();
+    }
+  }
+
   // The sergeant's missions -----------------------------------------------------------
 
   /** Runs the sergeant's missions, set by the game. */
@@ -1918,6 +2101,19 @@ export class Activities {
         target: { x: r.at.x, z: r.at.z, label: 'Fire', radius: F.reach },
       };
     }
+    if (r.kind === 'wildfire' || r.kind === 'airAttack') {
+      const f = this.wildfire;
+      if (!f) return null;
+      // The air attack starts with boarding the tanker (its id is still the C-130's, 'cargo').
+      if (r.kind === 'airAttack' && host.mode !== 'cargo') return { text: 'Board Tanker 122 · then fly to the fire on Mt. Tam', target: { x: this.map.tanker.x, z: this.map.tanker.z, label: 'Tanker 122' } };
+      const hot = f.hottest() ?? f.origin;
+      const { radius } = f.extent();
+      const counts = `${f.burning.length} burning · ${f.burned} / ${wildfireRules.limit} burned`;
+      return {
+        text: r.kind === 'airAttack' ? `Air attack · ${counts} · Hold U to drop retardant` : `Contain the wildfire · ${counts}`,
+        target: { x: hot.x, z: hot.z, label: 'Wildfire', radius },
+      };
+    }
     if (r.kind === 'drop') {
       const D = activityRules.drop;
       return {
@@ -1988,6 +2184,12 @@ export class Activities {
       taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
       missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ogden: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ogden yet',
       fires: p.fires.runs ? `${p.fires.runs} fire${p.fires.runs > 1 ? 's' : ''} put out · ${p.fires.stars} stars · best shift ${p.fires.bestShift}` : 'No fires put out yet',
+      wildfires: p.wildfires?.contained
+        ? `${p.wildfires.contained} wildfire${p.wildfires.contained > 1 ? 's' : ''} contained · ${p.wildfires.stars} stars · best ${'★'.repeat(p.wildfires.best)}`
+        : 'No wildfires contained yet',
+      airAttacks: p.airAttacks?.contained
+        ? `${p.airAttacks.contained} air attack${p.airAttacks.contained > 1 ? 's' : ''} contained · ${p.airAttacks.stars} stars · best ${'★'.repeat(p.airAttacks.best)}`
+        : 'No air attacks flown yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

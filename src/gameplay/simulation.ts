@@ -24,7 +24,7 @@ import { boatDeck, doorReach, gunOf, hullShape, spanOf, specs, type BoatSpec, ty
 import type { Spot } from './shops';
 import { homeRules, takesTires, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
-import type { Fires } from './fires';
+import { fireRules, type Fires } from './fires';
 import { crushable, crushes, crushRules } from './crush';
 import type { Vacancy } from './traffic';
 import type { Edge } from '../world/map';
@@ -343,6 +343,8 @@ export interface VehicleEntry {
   condition: number;
   /** On fire: seconds until it explodes. */
   burning?: number;
+  /** The tanker's retardant: seconds to its next burst while U is held. */
+  dropping?: number;
   /** Blown up: a charred shell until it's towed. */
   burnt?: boolean;
   /** Driven over by a tank: flattened and wrecked until it's towed or repaired (specs/39-military-vehicles.md#crushing-things). */
@@ -471,7 +473,7 @@ export interface Carriable {
 
 /** One shot, for tracers, flashes and sounds. */
 export interface Shot {
-  weapon: WeaponId | MountId | TurretSpec['weapon'] | 'vulcan' | 'sidewinder' | 'web' | 'blaster' | 'wingblade' | 'grapple';
+  weapon: WeaponId | MountId | TurretSpec['weapon'] | 'vulcan' | 'sidewinder' | 'web' | 'blaster' | 'wingblade' | 'grapple' | 'retardant';
   from: V3;
   to: V3;
   hit: Target['kind'] | 'world' | null;
@@ -4657,6 +4659,67 @@ export class Simulation {
     this.spray = this.spray.filter((d) => d.left > 0);
   }
 
+  /** Retardant falling from the tanker: where each burst comes down, and in how long. */
+  private retardant: { at: V3; left: number; radius: number }[] = [];
+  /** Retardant has landed at (x, z), coating `radius` m: the activities coat a wildfire's ground there. */
+  onRetardant?: (x: number, z: number, radius: number) => void;
+
+  /**
+   * U in the Cal Fire tanker: a burst of retardant from the belly every `rate` s while held, as
+   * long as you like ([cargo plane](../../specs/27-cargo-plane.md#retardant)).
+   */
+  private dropRetardant(c: VehicleEntry, r: NonNullable<PlaneSpec['retardant']>, dt: number, keys: ReadonlySet<string>) {
+    const held = keys.has('KeyU') && c.condition > 0;
+    c.dropping = Math.max(held ? -dt : 0, (c.dropping ?? 0) - dt);
+    if (!held) return;
+    const p = c.physics;
+    while (c.dropping <= 1e-9) {
+      c.dropping += r.rate;
+      const from = p.toWorld(new V3(r.belly[0], r.belly[1], r.belly[2]));
+      const { at, time } = this.retardantFall(from, p.body.velocity, r);
+      this.retardant.push({ at, left: time, radius: r.radius });
+      this.shots.push({ weapon: 'retardant', from, to: at, hit: null, time });
+    }
+  }
+
+  /** Where retardant let go at `from` moving at `velocity` lands: slowing across the ground, falling no faster than `fall`. */
+  private retardantFall(from: V3, velocity: V3, r: NonNullable<PlaneSpec['retardant']>) {
+    const step = 0.05;
+    let x = from.x,
+      y = from.y,
+      z = from.z,
+      vx = velocity.x,
+      vy = velocity.y,
+      vz = velocity.z;
+    const slow = Math.exp(-r.drag * step);
+    for (let k = 1; k <= 600; k++) {
+      vx *= slow;
+      vz *= slow;
+      vy = Math.max(vy - gravity * step, -r.fall);
+      x += vx * step;
+      y += vy * step;
+      z += vz * step;
+      const ground = this.world.ground(x, z, y + 1).y;
+      if (y <= ground) return { at: new V3(x, ground, z), time: k * step };
+    }
+    return { at: new V3(x, this.world.ground(x, z, y + 1).y, z), time: 600 * step };
+  }
+
+  /** Retardant arriving: fires within its circle go out, burning vehicles stop, and a wildfire's ground there is coated. */
+  private stepRetardant(dt: number) {
+    if (!this.retardant.length) return;
+    for (const drop of this.retardant) {
+      drop.left -= dt;
+      if (drop.left > 0) continue;
+      // Thick enough to put out any patch it covers.
+      this.fires?.douse(drop.at, drop.radius, 100 / fireRules.douse / 0.5);
+      for (const e of this.vehicles)
+        if (e.burning !== undefined && Math.hypot(e.physics.body.position.x - drop.at.x, e.physics.body.position.z - drop.at.z) < drop.radius + 2) e.burning = undefined;
+      this.onRetardant?.(drop.at.x, drop.at.z, drop.radius);
+    }
+    this.retardant = this.retardant.filter((d) => d.left > 0);
+  }
+
   /** A gunship's rocket pods: one rocket along the nose while F is held, left and right in turn. */
   private firePods(c: VehicleEntry, pods: readonly (readonly [number, number, number])[], dt: number, keys: ReadonlySet<string>) {
     const w = turretWeapons.hydra;
@@ -5975,6 +6038,7 @@ export class Simulation {
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
       this.useTurret(c, dt, keys);
+      if (c.spec.kind === 'plane' && c.spec.retardant) this.dropRetardant(c, c.spec.retardant, dt, keys);
       if (c.spec.kind === 'plane' && c.spec.fighter) this.useFighter(c, c.spec.fighter, dt, keys);
       else this.seeker = { state: 'off', held: 0, scan: 0 };
       this.keepInBounds(c);
@@ -6005,6 +6069,7 @@ export class Simulation {
     if (!(this.mode === 'foot' && !this.helpless)) this.binoculars = 0;
     this.flyRockets(dt);
     this.stepSpray(dt);
+    this.stepRetardant(dt);
     this.stepWingblades(dt);
     this.stepFlying(dt);
     this.burn(dt);

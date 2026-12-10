@@ -340,6 +340,17 @@ describe('a cargo drop', () => {
   });
 });
 
+describe('the Cal Fire tanker', () => {
+  it('holds U on a Retardant button while flying it, beside the cargo drop', () => {
+    const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', ramp: true };
+    expect(touchButtons(plane).find((x) => x.id === 'retardant')).toBeUndefined();
+    expect(touchButtons({ ...plane, retardant: true }).find((x) => x.id === 'retardant')).toMatchObject({ label: 'Retardant', key: 'KeyU', press: 'hold' });
+    const both = touchButtons({ ...plane, retardant: true, drop: true });
+    expect(both.find((x) => x.id === 'drop')).toMatchObject({ key: 'KeyF' });
+    expect(both.find((x) => x.id === 'retardant')).toBeDefined();
+  });
+});
+
 describe('the jet pack', () => {
   it('burns full on Thrust, hovers on Hover, flies a challenge again on Retry, and comes off from ⋯ on the ground', () => {
     const worn: Parameters<typeof touchButtons>[0] = { ...onFoot, jetpack: { flying: false } };
@@ -438,6 +449,7 @@ describe('prompts name buttons, not keys', () => {
     ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
     ['A/D turn · W dive · S flare', 'Stick: turn, dive, flare'],
     ['R · Race again', 'Retry · Race again'],
+    ['Air attack · 9 burning · 0 / 60 burned · Hold U to drop retardant', 'Air attack · 9 burning · 0 / 60 burned · Hold Retardant to drop'],
     ['Space · Climb out', 'Jump · Climb out'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],

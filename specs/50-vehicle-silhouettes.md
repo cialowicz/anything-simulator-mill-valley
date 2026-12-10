@@ -34,6 +34,7 @@ Use straight wheels, resting suspension, lowered landing gear, closed doors and 
   - **Rotorcraft, the glider, the sleigh (and its lead reindeer), the snowmobile and the plow** are scored on outline only, through `thingScores`.
   - **The heavy land vehicles and the Maluch** (`band` fits) frame their end views by the widest the vehicle is between 12% and 55% of its height, as their sheets do. Their glass isn't scored where the sheet has no rear window.
   - **The Nightcar and the Webcar** keep their own designs. Their sheets show well-known film and comic cars, and the game doesn't copy those.
+  - **The wildland engine** ([wildfires](42-jobs.md#wildfires)) is an original design with no sheet: its coarse outline is traced from its own drawing's dimensions, and it's held to the coarse checks and the strict caps like the other heavy land vehicles.
 - **Cutting a fixture.** `fixture.py <sheet> <id> [flags]` records its flags in the fixture, so it can be cut again the same way. The flags are:
   - **Kind:** `--bike` or `--boat` (`--faint` for a hull the shadow's own grey).
   - **Glass:** `--tint`, `--glass-sat` and `--glass-lum` for paints that pass for glass.
@@ -90,6 +91,7 @@ Each ID opens its source sheet. The listed cues are required visual checks.
 | [`cub`](../docs/vehicle-references/air/super-cub.png) | 1020 | Slim tandem cabin, paired floats |
 | [`beaver`](../docs/vehicle-references/air/beaver.png) | 1104 | Round radial cowling, broad cabin, paired floats |
 | [`spooky`](../docs/vehicle-references/air/spooky.png) | 782 | The Hercules shape ([reference](../docs/vehicle-references/air/hercules.png)): high straight wing, four nacelles, tall fin, ramp; dark finish and the howitzer's asymmetric details. The plain `cargo` C-130 is gone ([cargo plane](27-cargo-plane.md)). |
+| `tanker` | 782 | The same Hercules shape and reference as `spooky`, without the howitzer's mount: white, with the Cal Fire tanker's red fin, stripes and lettering (thin paint panels that don't change the outline). |
 | [`glider`](../docs/vehicle-references/air/hang-glider.png) | 276 | Swept delta, kingpost, triangular control frame |
 | [`gyro`](../docs/vehicle-references/air/gyrocopter.png) | 428 | Open tandem pod, pusher, mast, low tail boom |
 | [`md500`](../docs/vehicle-references/air/md-500.png) | 716 | Egg canopy, slender boom, skids |

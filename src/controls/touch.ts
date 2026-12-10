@@ -57,6 +57,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     sleigh: spec?.kind === 'plane' && spec.style === 'sleigh' ? (game.plane?.airborne ? 'flying' : 'ground') : undefined,
     armed: spec?.kind === 'plane' ? (spec.fighter ? 'missiles' : spec.rocketPods ? 'rockets' : undefined) : undefined,
     gunship: spec?.kind === 'plane' && spec.gun?.weapon === 'howitzer',
+    retardant: spec?.kind === 'plane' && Boolean(spec.retardant),
     gunner: game.gunner,
     bicycle: spec?.kind === 'car' && spec.bike === 'bicycle',
     mountainBike: spec?.kind === 'car' && spec.style === 'mountainBike',

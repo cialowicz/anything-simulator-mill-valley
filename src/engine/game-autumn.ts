@@ -41,6 +41,7 @@ import {
   carrySpeedFactor,
   cargoAccess,
   CornMazeTry,
+  hasHold,
   loadCornMazeBest,
   loadPumpkinHaulBest,
   mazeHaunted,
@@ -572,7 +573,7 @@ export function installAutumn(setting: AutumnSetting) {
       // A car's cargo deck answers E only when you stand at it, nearer it than the door, so a loaded
       // tractor or pickup can still be driven away (the C-130's hold is reached from its ramp).
       const atDeck = (v: (typeof game.vehicles)[number]) => {
-        if (v.model === 'spooky') return Math.hypot(w.x - v.physics.body.position.x, w.z - v.physics.body.position.z) <= 12;
+        if (hasHold(v.model)) return Math.hypot(w.x - v.physics.body.position.x, w.z - v.physics.body.position.z) <= 12;
         const slots = vehicleCargoSlots(v.model).map((o) => v.physics.toWorld(new V3(o[0], o[1], o[2])));
         let door = Infinity;
         if (Math.abs(v.physics.speed) <= 0.5) {
@@ -657,7 +658,7 @@ export function installAutumn(setting: AutumnSetting) {
           for (const v of game.vehicles) {
             const slots = vehicleCargoSlots(v.model);
             if (!slots.length) continue;
-            if (v.model === 'spooky' && (v.ramp ?? 0) <= 0.5) continue;
+            if (hasHold(v.model) && (v.ramp ?? 0) <= 0.5) continue;
             if (farm.loadedCount(v.id) < slots.length && atDeck(v)) {
               loadTarget = { id: v.id, model: v.model, name: v.spec.name, ramp: v.ramp ?? 0 };
               break;
@@ -1324,7 +1325,7 @@ export function installAutumn(setting: AutumnSetting) {
   const canDropC130Pumpkin = () => {
     if (clock.season !== 'autumn' || !farm) return false;
     const cur = game.current;
-    if (!cur || cur.model !== 'spooky' || (cur.ramp ?? 0) <= 0.5) return false;
+    if (!cur || !hasHold(cur.model) || (cur.ramp ?? 0) <= 0.5) return false;
     return farm.loadedCount(cur.id) > 0;
   };
 

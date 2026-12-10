@@ -124,7 +124,7 @@ export class JournalPanel {
   private panel = document.getElementById('journal')!;
   open = false;
   /** The activities' records and the photo album, when the game has them. */
-  extras?: () => { trials: string[]; challenges: string[]; canopy: string; salmon: string; hikers: string; rescues: string; pizzas: string; taxi: string; ambulance: string; tours: string; drops: string; fires: string; missions: string; heroes?: string[]; photos: string; album: { name: string; image: string | null }[]; guide: string[]; jobs: string[] };
+  extras?: () => { trials: string[]; challenges: string[]; canopy: string; salmon: string; hikers: string; rescues: string; pizzas: string; taxi: string; ambulance: string; tours: string; drops: string; fires: string; wildfires: string; airAttacks: string; missions: string; heroes?: string[]; photos: string; album: { name: string; image: string | null }[]; guide: string[]; jobs: string[] };
 
   constructor(
     private readonly story: Story,
@@ -166,7 +166,7 @@ export class JournalPanel {
       list('journal-trials', x.trials, 'No time trials yet');
       list('journal-challenges', x.challenges, 'No flight challenges yet');
       list('journal-woods', [x.canopy, x.salmon, x.hikers], '');
-      list('journal-errands', [x.rescues, x.pizzas, x.taxi, x.ambulance, x.tours, x.drops, x.fires, x.missions], '');
+      list('journal-errands', [x.rescues, x.pizzas, x.taxi, x.ambulance, x.tours, x.drops, x.fires, x.wildfires, x.airAttacks, x.missions], '');
       list('journal-heroes', x.heroes ?? [], 'No rescues won yet');
       set('journal-photos', x.photos);
       list('journal-guide', x.guide, '');

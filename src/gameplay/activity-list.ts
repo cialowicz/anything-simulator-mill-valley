@@ -50,6 +50,8 @@ export const giverRows: Record<GiverId, { section: SectionId; name: string }> = 
   lou: { section: 'jobs', name: 'Taxi · Lou' },
   dana: { section: 'jobs', name: 'Ambulance · Dana' },
   ruiz: { section: 'jobs', name: 'Fires · Chief Ruiz' },
+  hollis: { section: 'jobs', name: 'Wildfire · Captain Hollis' },
+  vega: { section: 'jobs', name: 'Air attack · Air Boss Vega' },
   ortiz: { section: 'jobs', name: 'Police missions · Sergeant Ogden' },
   mara: { section: 'jobs', name: 'Seaplane tours · Captain Vanessa' },
   jo: { section: 'jobs', name: 'Cargo drops · Jo' },
@@ -68,6 +70,8 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   tours: () => ['mara'],
   drops: () => ['jo'],
   fires: () => ['ruiz'],
+  wildfires: () => ['hollis'],
+  airAttacks: () => ['vega'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
@@ -114,7 +118,7 @@ type Point = { x: number; z: number };
 interface Sources {
   world: MillValley;
   layout: Layout;
-  activities: Pick<Activities, 'map' | 'progress' | 'season'>;
+  activities: Pick<Activities, 'map' | 'progress' | 'season' | 'hasNews' | 'running'>;
   story: Pick<Story, 'map' | 'progress' | 'placeOf'>;
   /** Where the story wants you now. */
   objective: () => Point | null;
@@ -324,6 +328,20 @@ export function activityList({ world, layout, activities, story, objective, plan
     lou: () => (progress().taxi.runs ? plural(progress().taxi.runs, 'fare') : ''),
     dana: () => (progress().ambulance.runs ? `${progress().ambulance.runs} rescued` : ''),
     ruiz: () => (progress().fires.runs ? `${progress().fires.runs} put out` : ''),
+    // Only on clear, dry days (specs/42-jobs.md#wildfires).
+    hollis: () => {
+      const w = progress().wildfires;
+      const done = w?.contained ? `${w.contained} contained · best ${'★'.repeat(w.best)}` : '';
+      if (activities.hasNews('hollis') || activities.running?.kind === 'wildfire') return done;
+      return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
+    },
+    // The same, from the air (specs/42-jobs.md#air-attack).
+    vega: () => {
+      const w = progress().airAttacks;
+      const done = w?.contained ? `${w.contained} contained · best ${'★'.repeat(w.best)}` : '';
+      if (activities.hasNews('vega') || activities.running?.kind === 'airAttack') return done;
+      return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
+    },
     ortiz: () => {
       const won = missionOrder.reduce((sum, id) => sum + progress().missions[id], 0);
       return won ? `${won} won` : '';

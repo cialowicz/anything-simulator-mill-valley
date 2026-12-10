@@ -291,14 +291,19 @@ describe("room on Richardson Bay Airfield's apron", () => {
 });
 
 describe("Richardson Bay Airfield's Hercules", () => {
-  it('is Spooky, the AC-130 gunship, and there is no plain cargo C-130 (specs/27-cargo-plane.md)', () => {
+  it('is the Cal Fire tanker, with the ramp and hold and no gun; Spooky is only at the air base (specs/27-cargo-plane.md)', () => {
     const herc = layout.vehicles.find((v) => v.id === 'cargo')!;
-    expect(herc.model).toBe('spooky');
-    expect(specs.spooky.name).toBe('AC-130 Spooky');
-    expect(specs.spooky.ramp).toBeDefined();
-    expect(specs.spooky.hold).toBeDefined();
+    expect(herc.model).toBe('tanker');
+    const tanker = specs.tanker as PlaneSpec;
+    expect(tanker.name).toBe('C-130 Cal Fire tanker');
+    expect(tanker.ramp).toBeDefined();
+    expect(tanker.hold).toBeDefined();
+    expect(tanker.gun).toBeUndefined();
+    expect(tanker.retardant).toBeDefined();
+    expect(tanker.livery).toBe('calfire');
+    expect(specs.spooky.retardant).toBeUndefined();
     expect('cargo' in specs).toBe(false);
-    expect(layout.vehicles.filter((v) => specs[v.model].kind === 'plane' && (specs[v.model] as PlaneSpec).style === 'cargo').every((v) => v.model === 'spooky')).toBe(true);
+    expect(layout.vehicles.filter((v) => v.model === 'spooky').map((v) => v.id)).toEqual(['base-spooky']);
   });
 });
 

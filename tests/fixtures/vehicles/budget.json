@@ -134,6 +134,11 @@
     "total": 2044,
     "passes": 13
   },
+  "wildland": {
+    "body": 716,
+    "total": 2208,
+    "passes": 13
+  },
   "plow": {
     "body": 400,
     "total": 1748,
@@ -238,5 +243,10 @@
     "body": 620,
     "total": 668,
     "passes": 2
+  },
+  "tanker": {
+    "body": 1958,
+    "total": 3230,
+    "passes": 15
   }
 }

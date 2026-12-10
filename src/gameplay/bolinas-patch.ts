@@ -9,6 +9,12 @@ import { chunkinRules, cannonPoint } from './chunkin';
 import type { ParkingSpot } from './fleet';
 import { saveKeys } from './saves';
 import { specs, type ModelId } from './vehicles';
+
+/** A C-130 with a hold behind its ramp: Spooky at the air base, or the Cal Fire tanker at Richardson Bay. */
+export const hasHold = (model: ModelId) => {
+  const s = specs[model];
+  return s.kind === 'plane' && Boolean(s.hold);
+};
 import type { Vec3 } from '../world/lowpoly';
 
 export interface StorageLike {
@@ -105,8 +111,8 @@ export function vehicleCargoSlots(model: ModelId): Vec3[] {
       [0, 1.08, 1.85],
     ];
   }
-  if (model === 'spooky') {
-    // 12 slots along the C-130 Hercules cargo hold (loaded when the rear ramp is open).
+  if (hasHold(model)) {
+    // 12 slots along the C-130 Hercules cargo hold, Spooky's or the tanker's (loaded when the rear ramp is open).
     const out: Vec3[] = [];
     for (let i = 0; i < 6; i++) {
       const z = -2.4 + i * 1.4;
@@ -123,6 +129,7 @@ export function vehicleCargoSlots(model: ModelId): Vec3[] {
     spec.style !== 'bus' &&
     spec.style !== 'schoolBus' &&
     spec.style !== 'fireEngine' &&
+    spec.style !== 'wildland' &&
     spec.style !== 'plow'
   ) {
     // 1 trunk / rear-deck slot on everyday cars, SUVs and trucks.
@@ -818,7 +825,7 @@ export class BolinasFarm {
   loadIntoVehicle(vehicleId: string, model: ModelId, rampOpen = 0): boolean {
     const p = this.carried;
     if (!p) return false;
-    if (model === 'spooky' && rampOpen <= 0.5) return false;
+    if (hasHold(model) && rampOpen <= 0.5) return false;
     const slots = vehicleCargoSlots(model);
     if (!slots.length) return false;
     const taken = new Set<number>();

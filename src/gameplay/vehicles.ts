@@ -28,6 +28,7 @@ export type CarStyle =
   | 'humvee'
   | 'tank'
   | 'fireEngine'
+  | 'wildland'
   | 'bus'
   | 'schoolBus'
   | 'snowmobile'
@@ -226,6 +227,15 @@ export interface PlaneSpec {
   hold?: { floor: number; front: number; back: number; width: number };
   /** The rear ramp: hinged at the hold's back edge, `length` long, reaching the ground when down. */
   ramp?: { length: number };
+  /** A paint scheme beyond paint and trim: the Cal Fire tanker's red fin, stripes and lettering. */
+  livery?: 'calfire';
+  /**
+   * Fire retardant, dropped from the belly while U is held, without end
+   * ([cargo plane](../../specs/27-cargo-plane.md#retardant)): a burst every `rate` s from
+   * `belly` (model frame), slowing by `drag` per second across the ground and falling no faster
+   * than `fall` m/s, coating `radius` m where it lands.
+   */
+  retardant?: { rate: number; belly: Vec3; drag: number; fall: number; radius: number };
   /** Jet exhaust nozzles for jets. */
   exhausts?: Vec3[];
   /** Retractable gear: seconds to raise or lower it ([flight spec](../../specs/05-flight.md#retractable-gear)). */
@@ -1389,6 +1399,43 @@ export const specs = withoutPrototype({
     // Up in the cab, ahead of the front axle.
     eye: [-0.55, 2.3, -4.1],
   },
+  // The wildland crew's Type 3 engine at Throckmorton Ridge (specs/42-jobs.md#wildfires): a
+  // four-wheel-drive crew cab with a compartment body, lighter and nimbler than the pumper, that
+  // climbs fire roads, with the same water cannon on top of its body.
+  wildland: {
+    ...car('wildland', {
+      name: 'Wildland engine',
+      paint: 0xc8231c,
+      length: 7.6,
+      width: 2.4,
+      height: 3.1,
+      wheelbase: 4.3,
+      track: 1.95,
+      wheelRadius: 0.52,
+      frontOverhang: 1.05,
+      clearance: 0.4,
+      mass: 9000,
+      power: 220000,
+      drive: 'all',
+      cgHeight: 1.15,
+      cgBehind: 0.2,
+      springHz: 1.3,
+      travel: 0.3,
+      damping: 0.55,
+      grip: 1.1,
+      cornering: 0.6,
+      topSpeed: 28,
+      steer: 0.6,
+      offroadGrip: 1.35,
+      seat: 2.05,
+      seats: 4,
+      lightBar: true,
+      // On top of the body's front, just behind the cab, high enough to swing over its light bar.
+      turret: { weapon: 'water', ring: [0, 2.6, 1.6], gun: [0, 0.4, -0.1], barrel: 1.1, slew: 1.6, elevation: [(-15 * Math.PI) / 180, (40 * Math.PI) / 180], motor: 'electric' },
+    }),
+    // The driver's side of the crew cab's front seat.
+    eye: [-0.5, 2.1, -0.75],
+  },
   // Public works' snowplow (specs/48-seasons.md#the-snowplow): a dump truck with a blade on its
   // nose, as heavy and as steady as the fire engine, on snow tires. Only out in winter.
   plow: {
@@ -1610,6 +1657,16 @@ export const specs = withoutPrototype({
     paint: 0x5c636a,
     trim: 0x3d4349,
     gun: { weapon: 'howitzer', ring: [-2.05, 3.2, 3.5], gun: [-0.25, 0, 0], barrel: 3.4, slew: 0.9, elevation: [(-80 * Math.PI) / 180, (-5 * Math.PI) / 180], yawCenter: Math.PI / 2, yawLimit: (50 * Math.PI) / 180, motor: 'hydraulic' },
+  } as PlaneSpec,
+  // Tanker 122, the Cal Fire C-130 at Richardson Bay (specs/27-cargo-plane.md): the Hercules,
+  // ramp, hold and all, in white and red, without a gun, dropping retardant while U is held.
+  tanker: {
+    ...hercules,
+    name: 'C-130 Cal Fire tanker',
+    paint: 0xf2f1ec,
+    trim: 0xc4161c,
+    livery: 'calfire',
+    retardant: { rate: 0.1, belly: [0, 0.4, 2], drag: 0.6, fall: 25, radius: 12 },
   } as PlaneSpec,
   // The hang glider at Gardner Lookout (specs/43-flight-challenges.md#the-hang-glider): a
   // flex-wing delta with you in the harness. No engine and no lights; you run it off the launch.
