@@ -1,0 +1,207 @@
+# Muir Woods
+
+**Status** — Approved (2026-12-09). Building in four phases, with a check-in after each. Phase 1, the place, is built (2026-12-09).
+
+The redwood canyon under Mt. Tamalpais's south side, about 2.3 km west-south-west of downtown. The map already has the grove: the LiDAR scan finds about 3,500 redwoods in the canyon, the tallest 78 m (the real tallest is about 79 m). This spec makes it a place you go to:
+
+- an entrance plaza with a ranger;
+- the **Canopy Line**, a zip-line course hung between the real giants from the ridge down to the creek, ridden freely or timed for medals;
+- two **ranger jobs**: counting coho salmon in Redwood Creek in winter, and finding a lost hiker at dusk.
+
+There are no zip lines in the real Muir Woods. The course, the ranger and the jobs are the game's own.
+
+## Phases
+
+| Phase | What | Check-in shows |
+| --- | --- | --- |
+| 1 | [The place](#the-place): entrance arch, boardwalk, timber footbridges, tree slice, hollow redwood, ferns and fallen logs, Ranger Ash, fast travel, the location name, the safe area, the Activities tab section | Arriving at Muir Woods and talking to Ash |
+| 2 | [The Canopy Line](#the-canopy-line): platforms, cables, riding, the free ride and the timed run | Riding the course top to bottom |
+| 3 | [Ranger jobs](#ranger-jobs): the salmon count and the lost hiker | Both jobs, start to finish |
+| 4 | [The Last Clutch](#the-last-clutch): an optional glow up Redwood Creek after Tide Pools | Finding and smashing it at night |
+
+## The place
+
+The map has two points there: **Founders Grove** (−2294, 1418) and the **Redwood Tree Slice** (−2238, 1456). Muir Woods Road comes down to the entrance. Redwood Creek runs south-east past it on its way to Muir Beach, with footbridges at the entrance (OSM *Bridge 1*), at (−2400, 1185), at (−2400, 975) and upstream at (−2944, 590). The four small buildings by the entrance from OpenStreetMap stay as they are.
+
+Reference photos are in `docs/muir-woods-references/`. They're third-party photos, kept out of git because the repo is public.
+
+- **The entrance plaza.** A level, flagstone-paved plaza between the end of Muir Woods Road's parking and *Bridge 1*.
+- **The entrance arch** (`entrance-arch.png`, `entrance-arch-close.png`) stands where the plaza meets the boardwalk:
+  - two weathered log posts, 0.5 m thick and about 4.5 m tall, each on a 1 m stone-clad plinth with a flat stone cap;
+  - a log beam across the top with its ends sticking out past the posts, and a diagonal log brace from each post up to the beam;
+  - a weathered plank sign hanging on two chains under the beam, its carved white capitals reading **MUIR WOODS / NATIONAL MONUMENT**. There's no agency line and no emblem: the real sign's *National Park Service* line and the arrowhead on the stone sign are left off.
+
+  The posts and plinths are solid, and the way between them is open, 4 m wide.
+- **The boardwalk** (`grove-boardwalk.png`, `boardwalk-rain.png`): from the arch, the main trail through the grove (OSM's Redwood Creek and Bohemian Grove trails) is a timber boardwalk as far as *Bridge 2*, about 400 m.
+  - It's 3 m wide, its planks laid across it in two tones, its surface 20 cm over the ground under each edge (so the footway beneath never shows through where the ground slopes across), with a low edge board along each side.
+  - It follows the ground, on curves as the trail does, and you walk on it at that height.
+  - A two-rail timber railing runs along it where it's within 6 m of the creek bank. The railing is drawn only; it doesn't stop you.
+- **The footbridges** (`creek-footbridge.png`): the four over Redwood Creek keep the map's own footbridge decks and rustic railings ([bridge decks](03-mill-valley-map.md#bridge-decks)), which already read as timber. A deeper beam and square posts can come later if they look thin.
+- **The tree slice** (`tree-slice.png`) stands beside the boardwalk just past the arch:
+  - a cross-section of an old redwood, 2.4 m across, standing on edge in a frame of peeled logs: two posts, a sill, a top beam and small braces;
+  - its red-brown face shows the rings, with white lines tracing four of them, and six dark tags with white capitals stacked on its left side: *909 A.D. TREE IS BORN*, *1492 COLUMBUS SAILS*, *1776 INDEPENDENCE*, *1849 GOLD RUSH*, *1908 MUIR WOODS* and *1930 TREE FALLS*. The tags can be read from 4 m away.
+
+  All lettering in the world uses one blocky pixel font (`src/world/pixel-font.ts`).
+- **The hollow redwood** (`hollow-tree-path.png`, `hollow-tree-walk-in.png`). One of the giants beside the boardwalk, within 150 m of Founders Grove, is hollowed out by an old fire:
+  - an opening in its base, 1.1 m wide and 2.6 m tall, with a dark, charred room inside, 2.2 m across, on a plank floor;
+  - the trunk going on up from the hollow to a redwood's crown, sized as the scan measured the tree;
+  - you can walk in and stand inside. The walls are solid.
+- **The forest floor.**
+  - Sword ferns carpet the ground within 400 m of Founders Grove, except on the boardwalk, trails, creek, roads and plaza. They're drawn as one instanced draw of clumps near the camera: within 45 m on Low, 75 m on Medium, 110 m on High and 120 m on Ultra, at most 6,000 at once. Where they grow is worked out once per 25 m square as you come near, at most 25 squares a frame, so moving through never hitches.
+  - About 20 fallen logs lie off the trail along the slope, 6–20 m long and apart from each other, with moss along their tops. You can climb onto them.
+- **The kiosk.** The ranger's kiosk is a small timber booth on the plaza with a shingle roof and a window. It's solid.
+- **Ranger Ash** stands beside the kiosk, facing the plaza. Ash wears a ranger's gray-green shirt, olive trousers and a wide-brimmed tan hat, with no real agency's badge or emblem. A blue **?** shows over Ash while there's something to offer, as for the other givers.
+- **Fast travel.** **Muir Woods** joins *Around Marin* in the fast-travel and Directions lists and the start menu's **Start at**. You arrive in the plaza facing the arch and the grove beyond it. A car is parked in the lot.
+- **The location panel.** Off the road, within 700 m of Founders Grove, it says **Muir Woods**. This is checked before the Mt. Tamalpais and town checks.
+- **A safe area.** Monsters don't come within 600 m of (−2250, 950), the middle of the Canopy Line. That covers the entrance, the grove and every deck ([monsters](19-monsters.md)). The lost hiker can be farther out, beyond it.
+
+## The Canopy Line
+
+### The course
+
+Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs, at about 180 m, down to a **landing deck** by the entrance plaza, at about 45 m. That's about 1.1 km of cable. On the way, the trees grow from 40 m on the ridge to 70 m giants near the creek. The last line crosses Redwood Creek.
+
+- **Anchors.** The course follows planned waypoints down the spur, about every 140 m:
+
+  (−2140, 430) → (−2225, 708) → (−2264, 845) → (−2242, 987) → (−2255, 1125) → (−2302, 1260) → (−2330, 1400) → landing (−2240, 1500)
+
+  At each waypoint the course takes the tallest redwood of at least 40 m within 30 m, with no path within 6 m of its trunk. The launch and landing decks stand on the ground.
+- **Platforms.** A deck rings each anchor's trunk, reaching 2.5 m out from the bark, with a rope rail all round. There's a gap in the rail for the line out, and another for the line in. The deck sits between 12 m above the ground and 65% of the tree's height. Its height is the one, in steps of 1 m, that gives every line the riding in [Lines](#lines). Decks are floors you walk on, and their rails are solid.
+- **Rope ladders.** A rope ladder hangs from each platform to the ground. **E** at its top climbs down, at 3 m/s. **E** at its foot climbs up, at 1.5 m/s. You can explore the decks without riding, and get down from any of them.
+- **Lines.** A steel cable runs from a post on one deck to a post on the next. It sags in a curve 2.5% of its span below the straight line at its middle, so it's steepest leaving and flattens toward the end. A red flag on the cable marks the last 15 m: the braking zone. At the far end, a spring brake block on the cable stops you.
+- **Clearance.** You hang 1.8 m below the cable, to your feet. Along every line's curve, your feet clear the ground by at least 1 m and every trunk by at least 1.5 m. Trees the line would pass through are cleared, at most 12 per line; anchor trees are never cleared.
+- **Placed when the map loads.** The course is worked out from the map's trees at load time, like Hero HQ's floors, so the same map always gives the same course. Nothing is baked into the map file.
+- **The launch deck** is a timber deck on the ground beside the Canopy View Trail, with a sign: **CANOPY LINE**. The trail passes it, so you can walk up from the entrance (about 1 km and 135 m of climbing).
+- **The cables and decks** can be seen from the road and from the air. Cables aren't solid to anything; decks, rails and posts are.
+
+### Riding
+
+- **Clipping on.** On a deck, within 2 m of a line's post, the prompt reads **E · Clip on**. You hang under a red trolley on the cable, in a harness, hands on the strap, facing down the line. The ride starts by itself.
+- **The ride.** Gravity along the cable pulls you, against the trolley's rolling resistance and air drag. Targets, on a straight cable sloping 10° (the sagging lines get there by tuning, not by setting a speed):
+
+  | Riding | Keys | Touch stick | Settles to |
+  | --- | --- | --- | --- |
+  | Upright | nothing | — | 16 m/s |
+  | Tucked | **W** | forward | 21 m/s |
+  | Braking | **S** | back | slows you at up to 4 m/s² |
+
+  The stick works as far as it's pushed. **A** and **D** twist you on the strap, up to 60° either way, and you swing a little front to back as the slope changes. Look around freely with the mouse.
+- **Lines.** Every line is laid out so that riding it upright, with no braking, reaches the far post at 5–11 m/s. To come in smoothly you have to brake; tucking gets you there sooner but hotter.
+- **Arriving.** The spring block stops you, and you unclip onto the deck, facing the next line's post:
+
+  | Arrival speed | Result |
+  | --- | --- |
+  | 4 m/s or less | **Smooth!** |
+  | 4–8 m/s | **Bumpy** |
+  | Over 8 m/s | **Slam!** You bounce off the block and stagger for 2 s, unhurt. |
+  | Over 14 m/s | You're knocked flat on the deck, a tumble with 20 damage. |
+- **Stalling.** Brake too hard and you stop short. You roll back to the lowest point of the sag, swinging, and settle. Hold **W** to pull yourself hand over hand toward the far post at 1.2 m/s. The prompt reads **W · Pull yourself in**.
+- **Letting go.** **Space** lets go anywhere on a line: you drop from there as from any height. There's no other way off mid-line.
+- **The HUD** shows **Zip line**, your speed, and **W tuck · S brake · Space let go** (on a touch screen, **Stick: tuck, brake**).
+- **Sound.** A trolley whir on the cable that rises in pitch with your speed, the wind as elsewhere, and a thunk at the spring block.
+- **Others.** A line carries any number of riders, and riders pass through each other. In multiplayer, others see you hanging under your trolley, twisting and swinging as you do (presence field `zl`: line, distance along it, twist).
+
+### Free ride and the timed run
+
+Talk to Ranger Ash (**E**):
+
+- **Ride the Canopy Line.** Ash sends you up: you're put on the launch deck facing the first post. Nothing is scored. You can also just walk up.
+- **Timed run.** You're put on the launch deck. The clock starts when you clip onto the first line and stops when you unclip at the landing deck. It's an [activity](24-activities.md): only one runs at a time, its objective takes the HUD, the beacon and the minimap star, and **X** quits it. **R** starts it again from the launch deck, during a run and for 30 s after one ends ("R · Ride again"). Climbing down a ladder or letting go ends the run.
+
+**Scoring.** Up to 100 points, as in the [flight challenges](43-flight-challenges.md#scoring):
+
+- **Arrivals, 60 points.** For each of the 8 lines, 7.5 for a smooth arrival, 4 for a bumpy one, none for a slam.
+- **Time, 40 points.** The full 40 at or under par, falling evenly to none at twice par. Par is each line's time ridden tucked until the latest point that still allows braking to a 4 m/s arrival, plus 6 s per deck for the walk to the next post.
+
+**Medals:** bronze from 50, silver from 70, gold from 90. A results card shows the arrivals, the time, the total, the medal, and how the run compares with your best. Your best score, medal and time are saved.
+
+## Ranger jobs
+
+Ash's jobs follow the [jobs](42-jobs.md) model: a short run against the clock, with stars, totals saved and in the journal. Ash's dialogue lists what's on offer.
+
+### Salmon count (winter only)
+
+In winter (the [season](48-seasons.md#the-season) set to Winter), coho salmon come up Redwood Creek to spawn, as they really do from December to early February. In the other seasons, Ash says the coho come in winter, and the job isn't offered.
+
+- **The fish.** Coho in spawning colors: dark red flanks, a greenish back and head, about 65 cm long. The males have a hooked jaw. They hold in the creek's flow over their **redds**, the nests in the gravel. A female turns on her side to dig, and one or two males hold beside her.
+- **A count** is five redds on Redwood Creek between the entrance and the upstream footbridge, picked from creek points at least 80 m apart. Each is within 30 m of a trail or footbridge, with a clear view from the bank. The picks differ from count to count.
+- **Finding them.** The beacon and minimap show a 40 m circle around a point within 20 m of the next uncounted redd, not on it. A redd shows itself with a splash every 6 s.
+- **Counting.** Within 20 m of a redd, out of the water, press **P** facing within 25° of it with a clear line of sight: "Redd 2 of 5: a female and two males." The photo goes in the album.
+- **Stay out of the creek.** Wading within 10 m of an uncounted redd scares its fish off: "You scared them off! Count from the bank next time." That redd can't be counted.
+- **The clock.** The time limit is the walking route through the five redds ÷ 2.5 m/s, plus 60 s, rounded up to 5 s. With all five counted, half the time or more left earns 3 stars, a quarter or more 2, and less 1. Missing redds (scared or not reached before time runs out) leave the count unfinished, with no stars.
+- **Saved:** counts finished, fish counted, and your best stars.
+
+### Lost hiker
+
+"A hiker set out up the canyon this afternoon and hasn't come back." Any season.
+
+- **Dusk.** Taking the job before sunset moves the clock to 15 minutes before sunset, as the Halloween activities move it to dusk. After dark, the clock stays where it is.
+- **Where they are.** The hiker sits with a twisted ankle beside a trail 300–1500 m from Ash, on dry, level ground. The trails are Redwood Creek, Fern Creek, Hillside, Ben Johnson, Bootjack, Canopy View or the Dipsea. The spot is picked deterministically from how many hikers you've found.
+- **Searching.** As in the [search for Biscuit](24-activities.md#lost-dog), an 80 m search circle shows around a point within 40 m of the hiker. Every 8 s they call out "Hello? Over here!", from where they are, with how far off and which way. Their phone's light blinks every 4 s, visible from 150 m once it's dusk.
+- **Finding them.** On foot, within 3 m, **E**: "Oh, thank goodness! Can you help me back?" They hobble after you at up to 2 m/s, stopping 2 m behind. They'll get into any vehicle with a passenger seat, as a taxi fare does.
+- **Bringing them back.** Within 8 m of Ash. The time limit runs from taking the job: the walking route there and back ÷ 2 m/s, plus 60 s, rounded up to 5 s. Stars are as for the salmon count. When time runs out, Ash's radio says a rescue team found them: the job ends with no stars.
+- **The woods at night.** Deer, coyotes and the odd mountain lion live there as everywhere ([animals](15-animals.md)), so it's best not to dawdle.
+- **Saved:** hikers found, and your best stars.
+
+## The Last Clutch
+
+An optional side encounter tied to [The Tide Things](49-the-tide-things.md). It's never needed to finish the story, and it doesn't add to the act's mission count.
+
+- **When.** Once [Tide Pools](49-the-tide-things.md#tide-pools) is done (the eggs smashed at Muir Beach), and from then on, through the rest of the act and after it.
+- **The glow.** One egg cluster, carried up from the sea, sits half sunk in the gravel of Redwood Creek, within 40 m upstream of *Bridge 2*. It's the same heap of glowing green eggs as on Muir Beach, with the same faint pulsing column of green light the glows had in [Glow Watch](49-the-tide-things.md#glow-watch).
+  - The column shows only from dusk to dawn, while the sky's lights are on. It can be seen from up to 600 m, so it's visible from the Canopy Line's decks and from Panoramic Highway.
+  - By day the eggs still glow faintly, but there's no column.
+- **The hint.** Once it's out, Ash mentions it when you talk: "There's been a green light up the creek at night, past the second bridge. The salmon won't swim past it." In winter, the salmon count's redds are never upstream of the clutch until it's gone.
+- **Smashing it.** It takes 150 damage, as the beach clusters do (three swings of the bat), from any weapon or hero's power. Nothing attacks you here: it's in the safe area, and no scuttlers come. Smashed: `The glow is out. Ranger Ash will want to hear about this.`
+- **Telling Ash.** Ash thanks you ("The creek's clear. The coho will thank you too!"), and the journal's Tide Things page gets an entry: *The Last Clutch: one cluster had drifted up Redwood Creek. Smashed.*
+- **Where it's kept.** In the story save, as Tide Pools' eggs are. A reload keeps it smashed. **New story** brings it back once Tide Pools is done again.
+- **Co-op.** As for Tide Pools: the cluster is the server's, smashed for the party.
+
+## The Activities tab and the journal
+
+A new section, **Muir Woods**: *The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.*
+
+| Row | Status | Button | Takes you to |
+| --- | --- | --- | --- |
+| Canopy Line (timed) · Ranger Ash | "Gold · 2:41.3", or "Not ridden" | **Go** | Ash |
+| Ride the Canopy Line | — | **Go** | The launch deck, facing the first post |
+| ❄ Salmon count · Ranger Ash (winter only) | "2 counts · 31 fish" | **Go** | Ash |
+| Lost hiker · Ranger Ash | Hikers found | **Go** | Ash |
+| The Last Clutch | "After Tide Pools", then "A glow up Redwood Creek, at night", then "Smashed" | — (finding it is the point) | — |
+
+The journal gets a **Muir Woods** section with the same totals.
+
+## Saving
+
+Saved with the other activities, under `anything-simulator.activities.v1`. The Canopy Line keeps its best score, medal and time; the salmon count its counts, fish and best stars; the lost hiker its finds and best stars. As elsewhere, anything unreadable is dropped without losing the rest: a score that isn't a whole number from 0 to 100, a medal that doesn't match its score, a time that isn't positive, or a count that isn't a whole number.
+
+## Decisions
+
+The user chose these on 2026-12-09:
+
+- The Canopy Line is the headline, with the ranger jobs as add-ons.
+- No gravity car run: a rail vehicle costs too much for what it adds.
+- Muir Woods is a monster safe area.
+- No Owl Watch for now. It's on the roadmap's ideas list.
+- The Act 2 tie-in is the optional [Last Clutch](#the-last-clutch), not a mission.
+
+## Acceptance checks
+
+| Check | Pass condition |
+| --- | --- |
+| The place (`muir-woods.test.ts`) | On the real map, **Muir Woods** is in *Around Marin*. You arrive on the plaza within 25 m of the arch, on dry, level ground, facing it, and a car is parked within 80 m. Ash stands within 6 m of the kiosk, and walking straight up, **E** reaches Ash first. The arch's posts, the kiosk and the slice's frame are solid, and the way through the arch is open. The boardwalk runs from the arch to *Bridge 2*, never more than 25 cm over the ground beneath it. The hollow redwood's room can be walked into, and you can't walk through its walls. No fern grows on a trail, the boardwalk or the creek. Within 700 m of Founders Grove, off the road, the location panel says Muir Woods. No monster group appears within 600 m of the course's middle. |
+| The course (`canopy-line.test.ts`, real map) | There are 8 lines. Every anchor is a redwood of at least 40 m with no path within 6 m. Every deck is between 12 m and 65% of its tree's height. The launch deck is at least 120 m above the landing deck. Along each line, a rider's feet clear the ground by at least 1 m and every remaining trunk by 1.5 m. No line clears more than 12 trees, and no anchor is cleared. The same map gives the same course. |
+| Hands-off arrival (`canopy-line.test.ts`) | Ridden upright with no braking, every line reaches its far post at 5–11 m/s. |
+| The ride (`zipline.test.ts`) | On a straight 10° cable, upright settles at 16 ± 1 m/s and tucked at 21 ± 1 m/s. S slows you at 3–4 m/s². On a sagging cable, a rider stopped short rolls back and comes to rest at the lowest point within 20 s, and W then pulls them to the far post at 1.2 m/s. |
+| Arrivals (`zipline.test.ts`) | Arriving at 3 m/s is smooth, at 6 m/s bumpy, and at 10 m/s a slam with no damage. At 15 m/s you're knocked flat with 20 damage. Each time you end up standing on the deck, facing the next post. |
+| Letting go (`zipline.test.ts`) | Space mid-line drops you with the trolley's velocity, and you land as from any fall. |
+| Decks and ladders | You can walk all the way round each deck without falling off, and the rails stop you at the edge. E at a ladder's top brings you to its foot, and E at its foot brings you back up. |
+| Scoring (`canopy-line.test.ts`) | Eight smooth arrivals at par score 100. Eight bumpy arrivals at twice par score 32. The medal is bronze from 50, silver from 70 and gold from 90. A slower run keeps the saved best. |
+| Salmon count (`ranger-jobs.test.ts`) | In summer the job isn't offered and its row isn't listed. In winter, the 5 redds are in the creek, at least 80 m apart, each within 30 m of a trail and seen from a dry spot within 20 m. Each circle holds its redd. P within 20 m, facing it, counts it. Wading within 10 m spooks it, and then it can't be counted. |
+| Lost hiker (`ranger-jobs.test.ts`) | The hiker is 300–1500 m from Ash beside a named trail, inside the circle but not at its center. Calls name the right direction. Taking the job before sunset moves the clock to dusk. Found, they follow, and get into a car with a passenger seat. Within 8 m of Ash the job ends with stars for the time left. |
+| Saving (`activities.test.ts`) | Saved progress loads back. A bad score, a mismatched medal, a non-positive time or a fractional count is dropped without losing the rest. |
+| Activities tab (`activity-list.test.ts`) | The Muir Woods section lists its rows. The salmon count is only listed in winter. Ash's rows take you to Ash, and the free ride to the launch deck. |
+| Seen by others (`presence.test.ts`) | `zl` goes out with the presence and comes back. A bad `zl` is left out, not the whole pose. |
+| The Last Clutch (`story.test.ts`) | Before Tide Pools is done there's no cluster. After it, the cluster stands in the creek within 40 m upstream of *Bridge 2*, and its column shows only while the sky's lights are on. 150 damage smashes it; the smash is saved and survives a reload. Ash's talk mentions it while it stands and thanks you once it's gone. The Activities row's status follows it. |
+| Lettering (`pixel-font.test.ts`) | Words read left to right from the side they face, centered where asked. |
+| In the browser | `tests/e2e/55-muir-woods.spec.ts`. Phase 1: fast travel to Muir Woods, see its name, walk through the arch onto the boardwalk, step into the hollow redwood, talk to Ash, and find the Muir Woods section on the Activities tab. Later phases add: talk to Ash, start the free ride, clip on and ride the first line braking into a **Smooth!** arrival, then **R**-restart a timed run. A separate test runs the lost hiker search to the find. |

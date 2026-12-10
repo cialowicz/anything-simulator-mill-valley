@@ -209,6 +209,10 @@ export function addDestinations(
     add('Duxbury Point Light', 'lighthouse', world.lighthouse, world.lighthouse.radius - 4, layout.tower, { clear: (q, margin) => lighthouseClear(layout, q.x, q.z, margin) });
   }
 
+  // Muir Woods: on the plaza, facing the arch, clear of it, the kiosk and the slice (specs/55-muir-woods.md#the-place).
+  const woods = world.muirWoods;
+  if (woods) add('Muir Woods', 'muir-woods', woods.plaza, woods.plaza.radius - 3, woods.arch, { clear: (q, margin) => woods.clear(q.x, q.z, margin) });
+
   // Mayor's Lookout: beside its glider, looking down the launch. The glider is the ride.
   const launch = world.mayorsLaunch;
   if (launch) {

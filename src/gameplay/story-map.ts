@@ -2,6 +2,7 @@
 // just outside downtown, a slime creek, the school and its attackers' starting points, the
 // nest at the top of the Old Railroad Grade, and the discoveries, acorns and first-aid kits.
 import { island } from '../world/mesozoic';
+import { muirWoodsRules } from '../world/muir-woods';
 import { Kind, type MillValley } from '../world/map';
 import type { Layout } from './fleet';
 import type { Garage } from './garage';
@@ -17,7 +18,7 @@ import { diveRules, type DiveMap } from './the-dive';
 import type { MotherMap } from './tide-mother';
 import { at as chart } from './marinas';
 
-/** Downtown, the airfield and Tam Valley Elementary: where monsters never go. */
+/** Downtown, the airfield, Tam Valley Elementary, the towns and Muir Woods: where monsters never go. */
 export function townSafeAreas(world: MillValley): SafeArea[] {
   const apron = world.airfield.apron;
   return [
@@ -30,6 +31,8 @@ export function townSafeAreas(world: MillValley): SafeArea[] {
     ...(world.mesozoic ? [{ x: island.x, z: island.z, radius: island.radius }] : []),
     // The towns of Stinson Beach, Muir Beach and Sausalito.
     ...world.places.towns.map((t, i) => ({ x: t.x, z: t.z, radius: [450, 250, 600][i] ?? 300 })),
+    // Muir Woods: the entrance, the grove and the Canopy Line (specs/55-muir-woods.md#the-place).
+    ...(world.muirWoods ? [{ ...muirWoodsRules.safe }] : []),
   ];
 }
 

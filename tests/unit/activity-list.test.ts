@@ -98,8 +98,8 @@ function inSight(at: Place, person: Point) {
 describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
-  it('lists seven sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
+  it('lists eight sections in order, each saying what it is', () => {
+    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);

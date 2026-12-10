@@ -172,6 +172,7 @@ describe('fast-travel destinations', () => {
       'Bolinas',
       'Stinson Beach',
       'Muir Beach',
+      'Muir Woods',
       'Mt. Tam Peak',
       'Duxbury Point Light',
       'Mesozoic Mountain Landing',

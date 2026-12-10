@@ -22,12 +22,13 @@ import { bolinasRules } from './bolinas-patch';
 import { cannonPoint, chunkinRules } from './chunkin';
 import type { Season } from '../net/town-clock';
 
-export type SectionId = 'story' | 'park' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
+export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town';
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
   story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions. Then The Tide Things: something from the sea.' },
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
+  woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam. Walk the boardwalk among the giants, and say hello to Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
   trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
@@ -49,6 +50,7 @@ export const giverRows: Record<GiverId, { section: SectionId; name: string }> = 
   jo: { section: 'jobs', name: 'Cargo drops · Jo' },
   dot: { section: 'boats', name: 'Sugar run and races · Grandma Dot' },
   maya: { section: 'town', name: 'Find Biscuit · Maya' },
+  ash: { section: 'woods', name: 'Visit Muir Woods · Ranger Ash' },
 };
 
 /** The rows that show each kind of saved progress. */
@@ -318,6 +320,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     mara: () => (progress().tours.runs ? `${progress().tours.runs} flown` : ''),
     jo: () => (progress().drops.runs ? `${progress().drops.runs} dropped` : ''),
     maya: () => (progress().rescues ? `Found ${plural(progress().rescues, 'time')}` : ''),
+    ash: () => '',
   };
 
   function medals(id: keyof typeof instructorCraft) {
@@ -614,6 +617,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow],
     park: parkRows,
+    woods: givers('woods'),
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,

@@ -4,6 +4,8 @@
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
 import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
+import { muirWoodsMesh } from '../world/muir-woods-mesh';
+import { FernBed, fernReach } from './ferns';
 import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
@@ -221,6 +223,8 @@ export class WorldRenderer {
   /** The close trees' fuller crowns (specs/23-parks-and-trees.md#close-trees), and their instance buffers. */
   private closeSet = new CloseTreeSet();
   private closeTrees: Entity | null = null;
+  /** Muir Woods' ferns, near the camera. */
+  private ferns: FernBed | null = null;
   private closeBuffers: VertexBuffer[] = [];
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
@@ -277,6 +281,7 @@ export class WorldRenderer {
       for (const p of stableProps(this.world.stable, (x, z) => this.world.terrain.heightAt(x, z))) this.props.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
     this.buildPark();
     this.buildClouds();
+    if (world.muirWoods) this.ferns = new FernBed(app, this.root, world.muirWoods, world);
     this.setQuality(quality);
     // In pieces by ground square: as one mesh its bounds spanned the map, and the sun's
     // shadow camera, fitting its depth to them, lost every shadow near the ground.
@@ -440,6 +445,7 @@ export class WorldRenderer {
     this.updateCloseTrees(camera, felled);
     this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
+    this.ferns?.update(camera);
     if (this.heroHQ) {
       this.heroHQ.update(camera);
       const riders = this.liftRiders();
@@ -560,6 +566,7 @@ export class WorldRenderer {
    */
   setQuality(quality: Graphics) {
     this.quality = quality;
+    if (this.ferns) this.ferns.reach = fernReach(quality.close);
     for (const c of this.chunks) if (c.trees?.render) c.trees.render.castShadows = quality.shadows > 0;
     setCloseTrees(this.app.graphicsDevice, quality.closeTrees);
     if (!quality.closeTrees) this.dropCloseTrees();
@@ -1181,6 +1188,8 @@ export class WorldRenderer {
     // Duxbury Point Light and its keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
     const light = this.world.lighthouse;
     if (light) this.props.append(lighthouseMesh(lighthouseLayout(light, (x, z) => this.world.terrain.heightAt(x, z))));
+    // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
+    if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));
   }
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */
