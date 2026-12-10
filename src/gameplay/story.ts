@@ -24,6 +24,7 @@ import { actOneOver, stepIds, type StepId } from './story-steps';
 import { Radio, type Drive } from './drives';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { poolRules, type PoolsMap } from './tide-pools';
+import { afterTidePools, clutchLines, clutchState, type ClutchState } from './last-clutch';
 import type { BayMap } from './run-the-bay';
 import { DeeRide, diveLines, diveRules, type DiveMap } from './the-dive';
 import type { MotherMap, MotherView } from './tide-mother';
@@ -124,6 +125,8 @@ export interface StoryMap {
   glows: Glow[];
   /** Tide Pools' beach at Muir Beach (specs/49-the-tide-things.md#tide-pools). */
   pools: PoolsMap;
+  /** The Last Clutch up Redwood Creek (specs/55-muir-woods.md#the-last-clutch), if the map has Muir Woods. */
+  clutch?: Place | null;
   /** Run the Bay's rafts, Kai's spot on the dock, and the Sea Pickle (specs/49-the-tide-things.md#run-the-bay). */
   bay: BayMap;
   /** The Dive's pods off Fort Baker, Dee's spot on the dock, and where a knockout wakes you (specs/49-the-tide-things.md#the-dive). */
@@ -165,6 +168,8 @@ export interface Progress {
   pods?: number[];
   /** The Tide Mother: the stages won so far, 1–2 (specs/49-the-tide-things.md#the-tide-mother). */
   tide?: number;
+  /** The Last Clutch up Redwood Creek smashed, at any step after Tide Pools (specs/55-muir-woods.md#the-last-clutch). */
+  clutch?: true;
 }
 
 export interface Pickup {
@@ -217,6 +222,7 @@ export function loadProgress(storage: StorageLike | undefined): Progress {
       ...(p.step === 'bay' && Array.isArray(p.rafts) ? { rafts: list<number>(p.rafts, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'dive' && Array.isArray(p.pods) ? { pods: list<number>(p.pods, (v) => isCount(v, 2)) } : {}),
       ...(p.step === 'mother' && isCount(p.tide, 2) && p.tide ? { tide: p.tide } : {}),
+      ...(stepIds.includes(p.step) && afterTidePools(p.step) && p.clutch === true ? { clutch: true as const } : {}),
     };
   } catch {
     return freshProgress();
@@ -755,6 +761,10 @@ export class Story {
         this.progress.pods = [...(this.progress.pods ?? []), e.popped];
         this.changed();
       }
+      if (e.clutch && afterTidePools(this.progress.step) && !this.progress.clutch) {
+        this.progress.clutch = true;
+        this.changed();
+      }
       if (e.stage !== undefined && this.progress.step === 'mother' && e.stage > (this.progress.tide ?? 0)) {
         this.progress.tide = Math.min(2, e.stage);
         this.changed();
@@ -1064,6 +1074,11 @@ export class Story {
     return this.world?.takeGoo(id) ?? false;
   }
 
+  /** How the Last Clutch up Redwood Creek stands (specs/55-muir-woods.md#the-last-clutch). */
+  get lastClutch(): ClutchState {
+    return clutchState(this.progress, this.map.clutch);
+  }
+
   /** What the journal shows. */
   journal(sim: Simulation) {
     const p = this.progress;
@@ -1073,10 +1088,14 @@ export class Story {
       mission: missionTitles[p.step],
       objective: this.objective(sim).text,
       // The first act's end isn't a mission of its own.
-      finished: stepIds
-        .slice(0, index)
-        .filter((s) => s !== 'done')
-        .map((s) => missionTitles[s]),
+      finished: [
+        ...stepIds
+          .slice(0, index)
+          .filter((s) => s !== 'done')
+          .map((s) => missionTitles[s]),
+        // The second act's side encounter, once it's done (specs/55-muir-woods.md#the-last-clutch).
+        ...(this.lastClutch === 'smashed' ? [clutchLines.journal] : []),
+      ],
       items: [
         ...(p.items.goo ? [`Slime samples × ${p.items.goo}`] : []),
         ...(p.items.firstAid ? [`First-aid kits × ${p.items.firstAid}`] : []),

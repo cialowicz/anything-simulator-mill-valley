@@ -231,7 +231,7 @@ export class Lobby {
   }
 
   /** The story's monsters: their news, the mission they move the party to, and what they're doing. True if anything changed. */
-  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number; stage?: number }[], world: PartyWorld) {
+  storyWorld(events: { news: string; advance?: PartyProgress['step']; won?: number; smashed?: number; sunk?: number; popped?: number; stage?: number; clutch?: boolean }[], world: PartyWorld) {
     let changed = false;
     for (const e of events) {
       this.announce(e.news);
@@ -255,6 +255,8 @@ export class Lobby {
       if (e.popped !== undefined && this.party.step === 'dive' && !this.party.pods?.includes(e.popped)) this.party = { ...this.party, pods: [...(this.party.pods ?? []), e.popped].sort((x, y) => x - y) };
       // A stage of the Tide Mother won (specs/49-the-tide-things.md#the-tide-mother).
       if (e.stage !== undefined && this.party.step === 'mother' && e.stage > (this.party.tide ?? 0)) this.party = { ...this.party, tide: Math.min(2, e.stage) };
+      // The Last Clutch up Redwood Creek smashed, kept from then on (specs/55-muir-woods.md#the-last-clutch).
+      if (e.clutch && partySteps.indexOf(this.party.step) > partySteps.indexOf('pools')) this.party = { ...this.party, clutch: true };
     }
     if (JSON.stringify(world) !== JSON.stringify(this.partyWorld)) {
       this.partyWorld = world;

@@ -264,6 +264,19 @@ describe("the ranger jobs' spots (specs/55-muir-woods.md#ranger-jobs)", () => {
     expect(redds.at(-1)!.along - redds[0].along).toBeGreaterThan(800);
   });
 
+  it('puts the Last Clutch in Redwood Creek, within 40 m upstream of Bridge 2, inside the safe area', () => {
+    const c = site.clutch!;
+    expect(c).toBeTruthy();
+    expect(site.creekDistance(c.x, c.z, 3), 'in the creek').toBeLessThan(1);
+    const b2 = middle(bridge('Bridge 2'));
+    const atBridge = site.redds.reduce((a, b) => (dist(b, b2) < dist(a, b2) ? b : a));
+    expect(c.along - atBridge.along).toBeGreaterThan(0);
+    expect(c.along - atBridge.along).toBeLessThanOrEqual(40);
+    expect(dist(c, b2)).toBeLessThan(45);
+    expect(c.y).toBeCloseTo(world.terrain.heightAt(c.x, c.z), 5);
+    expect(townSafeAreas(world).some((a) => dist(c, a) < a.radius - 50)).toBe(true);
+  });
+
   it('keeps Redwood Creek running in winter over every redd, with the zone a circle round them', () => {
     const t = site.thaw;
     for (const r of site.redds) expect(Math.hypot(r.x - t.x, r.z - t.z) + muirWoodsRules.redds.thawMargin).toBeLessThanOrEqual(t.radius + 1e-6);

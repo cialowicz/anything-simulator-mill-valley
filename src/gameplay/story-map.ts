@@ -593,5 +593,5 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   }
 
   const glows = coastGlows(world, safe);
-  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), dive: theDive(world, layout), mother: tideMother(world, safe), drives, discoveries, acorns, aid };
+  return { characters, sightings, slimeCreek, school, waveStarts, nest, climb, gathering, keepsake, glows, pools: tidePools(world, glows.find((g) => g.name === 'Muir Beach'), safe), bay: runTheBay(world, layout, safe), dive: theDive(world, layout), mother: tideMother(world, safe), drives, discoveries, acorns, aid, clutch: world.muirWoods?.clutch ? { x: world.muirWoods.clutch.x, z: world.muirWoods.clutch.z } : null };
 }

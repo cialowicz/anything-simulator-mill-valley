@@ -5,6 +5,7 @@
 // a row here (`giverRows`, `progressRows`). Anything with neither, like the horses or the
 // story's acorns and discoveries, has to be added by hand in `activityList`.
 import type { MillValley, Place } from '../world/map';
+import { clutchState } from './last-clutch';
 import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type GiverId } from './activities';
 import type { ActivityMap } from './activity-map';
 import { standSpot } from './destinations';
@@ -633,6 +634,19 @@ export function activityList({ world, layout, activities, story, objective, plan
     ? [{ id: 'canopy-ride', name: 'Ride the Canopy Line', status: () => '', button: go, go: () => ({ x: canopy.launch.x, z: canopy.launch.z, yaw: canopy.launch.yaw }) }]
     : [];
 
+  // The Last Clutch (specs/55-muir-woods.md#the-last-clutch): finding it is the point, so no button.
+  const clutchRow: ActivityRow[] = story.map.clutch
+    ? [
+        {
+          id: 'last-clutch',
+          name: 'The Last Clutch',
+          status: () => ({ later: 'After Tide Pools', out: 'A glow up Redwood Creek, at night', smashed: 'Smashed' })[clutchState(story.progress, story.map.clutch)],
+          button: () => null,
+          go: () => null,
+        },
+      ]
+    : [];
+
   // Ash's ranger jobs (specs/55-muir-woods.md#ranger-jobs): the salmon count only in winter, when the coho are in the creek.
   const ashJobs: ActivityRow[] =
     map.ash.x < 1e6 && map.canopy
@@ -686,7 +700,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow],
     park: parkRows,
-    woods: [...givers('woods'), ...rideRows, ...ashJobs],
+    woods: [...givers('woods'), ...rideRows, ...ashJobs, ...clutchRow],
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,

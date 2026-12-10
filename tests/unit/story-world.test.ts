@@ -10,6 +10,7 @@ import { poolRules } from '../../src/gameplay/tide-pools';
 import { bayRules } from '../../src/gameplay/run-the-bay';
 import { diveRules } from '../../src/gameplay/the-dive';
 import { motherRules } from '../../src/gameplay/tide-mother';
+import { clutchLines, clutchRules, lastClutchTag } from '../../src/gameplay/last-clutch';
 
 const map: StoryMap = {
   characters: {
@@ -54,6 +55,8 @@ const map: StoryMap = {
     pilot: { x: 1, z: 4, yaw: 0 },
   },
   keepsake: { x: 5, z: -12 },
+  // The Last Clutch up a creek, far from everything else, in a safe area like Muir Woods'.
+  clutch: { x: 7000, z: 0 },
   glows: [],
   // Tide Pools' beach, far from everything else: three clusters along it, the surf 40 m off.
   pools: {
@@ -116,7 +119,7 @@ const map: StoryMap = {
 
 function setup() {
   const game = testGame({}, []);
-  const monsters = new Monsters(game.world, () => 'open', { seed: 4, night: () => false, safe: [{ x: 0, z: 0, radius: 300 }, { ...map.school }], groupsDay: 0, groupsNight: 0 });
+  const monsters = new Monsters(game.world, () => 'open', { seed: 4, night: () => false, safe: [{ x: 0, z: 0, radius: 300 }, { ...map.school }, { x: 7000, z: 0, radius: 600 }], groupsDay: 0, groupsNight: 0 });
   return { world: new StoryWorld(map, monsters), monsters };
 }
 const at = (step: Progress['step']): Progress => ({ ...freshProgress(), step, ...(step === 'defend' ? { rallied: true } : {}) });
@@ -752,5 +755,57 @@ describe('Run the Bay (specs/49-the-tide-things.md#run-the-bay)', () => {
     expect(monsters.monsters.length).toBeGreaterThan(0);
     world.reset();
     expect(monsters.monsters).toHaveLength(0);
+  });
+});
+
+describe('The Last Clutch (specs/55-muir-woods.md#the-last-clutch)', () => {
+  const c = map.clutch!;
+  const by = (d: number) => ({ x: c.x + d, z: c.z });
+  const clutches = (monsters: Monsters) => monsters.monsters.filter((m) => m.tag === lastClutchTag);
+
+  it("isn't there before Tide Pools is done", () => {
+    const { world, monsters } = setup();
+    for (const step of ['glow', 'pools'] as const) world.step(0.1, 1, [by(20)], { ...at(step), rallied: true });
+    expect(clutches(monsters)).toHaveLength(0);
+  });
+
+  it('stands in the creek for anyone near once Tide Pools is done, through the rest of the act and after, and goes with nobody near', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(clutchRules.appear + 50)], at('boat'));
+    expect(clutches(monsters)).toHaveLength(0);
+    for (const step of ['boat', 'mother', 'over'] as const) {
+      world.step(0.1, 2, [far, by(clutchRules.appear - 50)], at(step));
+      const [m] = clutches(monsters);
+      expect(m).toMatchObject({ kind: 'clutch', x: c.x, z: c.z });
+      expect(clutches(monsters)).toHaveLength(1);
+      world.step(0.1, 3, [far], at(step));
+      expect(clutches(monsters)).toHaveLength(0);
+    }
+  });
+
+  it('brings nothing to fight: no scuttlers, however long you stay', () => {
+    const { world, monsters } = setup();
+    for (let t = 0; t < 60; t += 0.5) world.step(0.5, t, [by(5)], at('boat'));
+    expect(monsters.monsters.filter((m) => m.state !== 'defeated').map((m) => m.kind)).toEqual(['clutch']);
+  });
+
+  it('smashed, says so once, and stays gone with the progress saying so', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(10)], at('boat'));
+    monsters.hit(clutches(monsters)[0], 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [by(10)], at('boat'))).toEqual([{ news: clutchLines.smashed, clutch: true }]);
+    expect(world.step(0.1, 3, [by(10)], { ...at('boat'), clutch: true })).toEqual([]);
+    expect(clutches(monsters).filter((m) => m.state !== 'defeated')).toHaveLength(0);
+  });
+
+  it('goes when the progress says smashed (another player did it), and on a reset', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [by(10)], at('boat'));
+    world.step(0.1, 2, [by(10)], { ...at('boat'), clutch: true });
+    expect(clutches(monsters)).toHaveLength(0);
+    world.step(0.1, 3, [by(10)], at('boat'));
+    expect(clutches(monsters)).toHaveLength(1);
+    world.reset();
+    expect(clutches(monsters)).toHaveLength(0);
   });
 });

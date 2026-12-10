@@ -493,7 +493,7 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
   it('lists the timed run with Ash and the free ride, taking you to Ash and to the launch deck facing the first post', () => {
     const { sections, row, activities } = setUp();
     const woods = sections.find((s) => s.id === 'woods')!;
-    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line', 'Salmon count · Ranger Ash', 'Lost hiker · Ranger Ash']);
+    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line', 'Salmon count · Ranger Ash', 'Lost hiker · Ranger Ash', 'The Last Clutch']);
     expect(row('ash').status()).toBe('Not ridden');
     activities.progress.canopy = { best: 93, medal: 'gold', time: 161.3 };
     expect(row('ash').status()).toBe('Gold · 2:41.3');
@@ -503,6 +503,19 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
     const ride = row('canopy-ride').go({ x: 0, z: 0 })!;
     expect(ride).toMatchObject({ x: c.launch.x, z: c.launch.z, yaw: c.launch.yaw });
     expect(world.ground(ride.x, ride.z, 1e4).y).toBeCloseTo(c.launch.y, 5);
+  });
+
+  it('lists the Last Clutch with how it stands and no button (specs/55-muir-woods.md#the-last-clutch)', () => {
+    const { row, story } = setUp();
+    const r = row('last-clutch');
+    expect(r.name).toBe('The Last Clutch');
+    expect(r.button()).toBeNull();
+    story.progress.step = 'glow';
+    expect(r.status()).toBe('After Tide Pools');
+    story.progress.step = 'boat';
+    expect(r.status()).toBe('A glow up Redwood Creek, at night');
+    story.progress.clutch = true;
+    expect(r.status()).toBe('Smashed');
   });
 
   it("lists Ash's salmon count only in winter, and the lost hiker always, both taking you to Ash", () => {

@@ -7,6 +7,7 @@ import { Monsters, type Monster } from '../../src/gameplay/monsters';
 import { healthRules, type Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
 import { nestRules } from '../../src/gameplay/nest-fight';
+import { clutchLines, lastClutchTag } from '../../src/gameplay/last-clutch';
 
 /** A flat little town: downtown safe around the origin, the school safe 1 km east. */
 const map: StoryMap = {
@@ -45,6 +46,8 @@ const map: StoryMap = {
     pilot: { x: 1, z: 4, yaw: 0 },
   },
   keepsake: { x: 5, z: -12 },
+  // The Last Clutch, inside the test world (±3 km) and far from everything else.
+  clutch: { x: 2500, z: -2500 },
   // The second act's three green glows, out at the edges (specs/49-the-tide-things.md#glow-watch).
   glows: [
     { x: -2500, z: 2000, name: 'Muir Beach' },
@@ -1344,5 +1347,43 @@ describe('official mayoral business (specs/32-wanted.md#official-mayoral-busines
   it('is on from the second mission through the last of each act, not before the mayor, between the acts or after the end', () => {
     const off = ['meet', 'done', 'over'];
     for (const step of stepIds) expect(onMayoralBusiness(step), step).toBe(!off.includes(step));
+  });
+});
+
+describe('The Last Clutch in the story (specs/55-muir-woods.md#the-last-clutch)', () => {
+  const c = map.clutch!;
+  it('smashed, is kept in the story save at any step after, shows in the journal, and comes back with a new story', () => {
+    const { game, story, monsters, messages, storage } = setup('boat');
+    expect(story.lastClutch).toBe('out');
+    go(game, c.x + 10, c.z);
+    run(game, 0.1);
+    const [m] = monsters.monsters.filter((x) => x.tag === lastClutchTag);
+    expect(m).toBeTruthy();
+    monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    run(game, 0.1);
+    expect(story.progress.clutch).toBe(true);
+    expect(story.lastClutch).toBe('smashed');
+    expect(messages).toContain(clutchLines.smashed);
+    expect(loadProgress(storage).clutch).toBe(true);
+    expect(story.journal(game).finished).toContain(clutchLines.journal);
+    // Kept through the act's missions, which don't touch it.
+    story.progress.step = 'over';
+    saveProgress(storage, story.progress);
+    expect(loadProgress(storage)).toMatchObject({ step: 'over', clutch: true });
+    // A new story brings it back, once Tide Pools is done again.
+    story.reset();
+    expect(story.progress.clutch).toBeUndefined();
+    expect(story.lastClutch).toBe('later');
+    story.progress.step = 'bay';
+    expect(story.lastClutch).toBe('out');
+  });
+
+  it("isn't out before Tide Pools is done, and a save can't claim it smashed before then", () => {
+    const { story, storage } = setup('pools');
+    expect(story.lastClutch).toBe('later');
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'glow', clutch: true }));
+    expect(loadProgress(storage).clutch).toBeUndefined();
+    storage.setItem(storyRules.storageKey, JSON.stringify({ ...freshProgress(), step: 'boat', clutch: 'yes' }));
+    expect(loadProgress(storage).clutch).toBeUndefined();
   });
 });

@@ -56,6 +56,18 @@ describe("the party's progress", () => {
     expect(parseParty({ ...at('source'), rallied: true })).toEqual(at('source'));
   });
 
+  it('keeps the Last Clutch smashed when either device has it, at any later mission (specs/55-muir-woods.md#the-last-clutch)', () => {
+    expect(mergeProgress(at('boat', { clutch: true }), at('boat')).clutch).toBe(true);
+    expect(mergeProgress(at('bay'), at('boat', { clutch: true })).clutch).toBe(true);
+    expect(mergeProgress(at('bay'), at('bay')).clutch).toBeUndefined();
+    const p = at('over', { clutch: true });
+    expect(parseParty(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    expect(parseParty({ ...p, clutch: 'yes' })).toBeNull();
+    // Not before Tide Pools is done.
+    expect(parseParty({ ...at('glow'), clutch: true })).toEqual(at('glow'));
+    expect(mergeProgress(at('pools', { clutch: true }), at('pools')).clutch).toBeUndefined();
+  });
+
   it('keeps Coach Sam’s call when either device has it, on the same mission', () => {
     expect(mergeProgress(at('defend', { rallied: true }), at('defend')).rallied).toBe(true);
     expect(mergeProgress(at('defend'), at('defend', { rallied: true })).rallied).toBe(true);

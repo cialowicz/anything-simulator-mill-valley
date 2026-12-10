@@ -1245,6 +1245,34 @@ describe("Ranger Ash's jobs (specs/55-muir-woods.md#ranger-jobs)", () => {
     expect(a.hiker).toBeNull();
   });
 
+  it('has Ash mention the Last Clutch while it glows, thank you once it is smashed, and keep the count downstream of it (specs/55-muir-woods.md#the-last-clutch)', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const all = () => a.conversation('ash', 'Sam').map((l) => l.text).join(' ');
+    let state: 'later' | 'out' | 'smashed' = 'later';
+    a.clutch = () => state;
+    expect(all()).not.toMatch(/green light/);
+    state = 'out';
+    expect(all()).toMatch(/green light up the creek at night, past the second bridge/);
+    // The count's redds stay below it.
+    a.season = 'winter';
+    const host = new Woods();
+    host.at(ash);
+    const clutchAt = map.clutchAlong!;
+    for (let k = 0; k < 4; k++) {
+      a.finishTalk('ash', host, true, lineOf(a, 'Count salmon'));
+      const r = a.running;
+      if (r?.kind !== 'salmon') throw new Error('no count');
+      expect(r.redds).toHaveLength(5);
+      for (const d of r.redds) expect(d.along).toBeLessThan(clutchAt);
+      a.quit(host);
+    }
+    state = 'smashed';
+    expect(a.conversation('ash', 'Sam')[0].text).toMatch(/The creek's clear\. The coho will thank you too!/);
+    a.finishTalk('ash', host, false, -1);
+    expect(a.conversation('ash', 'Sam')[0].text).not.toMatch(/creek's clear/);
+    expect(all()).not.toMatch(/green light/);
+  });
+
   it("drops a salmon or hiker record that doesn't add up, keeping the rest", () => {
     const storage = new Memory();
     storage.setItem('anything-simulator.activities.v1', JSON.stringify({ rescues: 2, salmon: { counts: 1.5, fish: 3, stars: 2 }, hikers: { found: 2, stars: 3 } }));

@@ -12,6 +12,7 @@ import { eggIndex, TidePools } from './tide-pools';
 import { RunTheBay } from './run-the-bay';
 import { TheDive, type Diver } from './the-dive';
 import { TideMother, type MotherView } from './tide-mother';
+import { LastClutch, lastClutchTag } from './last-clutch';
 
 export const storyWorldRules = {
   /** The slime group by the creek appears when someone is this close. */
@@ -47,6 +48,8 @@ export interface StoryWorldEvent {
   popped?: number;
   /** A stage of the Tide Mother won: how many so far (specs/49-the-tide-things.md#the-tide-mother). */
   stage?: number;
+  /** The Last Clutch up Redwood Creek smashed (specs/55-muir-woods.md#the-last-clutch). */
+  clutch?: boolean;
 }
 
 type Point = { x: number; z: number };
@@ -89,6 +92,9 @@ export class StoryWorld {
   private readonly tideMother: TideMother;
   /** Clusters defeated since the last step, by index. */
   private smashed: number[] = [];
+  /** The Last Clutch (specs/55-muir-woods.md#the-last-clutch), and whether it was defeated since the last step. */
+  private readonly lastClutch: LastClutch;
+  private clutchSmashed = false;
 
   constructor(
     readonly map: StoryMap,
@@ -98,6 +104,7 @@ export class StoryWorld {
     this.bay = new RunTheBay(map.bay, monsters);
     this.dive = new TheDive(map.dive);
     this.tideMother = new TideMother(map.mother, monsters);
+    this.lastClutch = new LastClutch(map.clutch ?? null, monsters);
   }
 
   /** The wave is on, and how many of it are left. */
@@ -161,6 +168,9 @@ export class StoryWorld {
     if (progress.step !== 'dive') this.dive.end();
     if (progress.step !== 'pools') this.tide.end();
     if (progress.step !== 'bay') this.bay.end();
+    // Not a mission: up the creek at any step after Tide Pools, until it's smashed.
+    this.lastClutch.step(near, progress, this.clutchSmashed, out);
+    this.clutchSmashed = false;
     // A mission left behind (a reset, or another player moved the party on) takes its monsters with it.
     if (progress.step !== 'defend' && this.wave) this.endWave();
     if (progress.step !== 'nest') this.endClimb();
@@ -181,6 +191,8 @@ export class StoryWorld {
     this.bay.reset();
     this.dive.end();
     this.tideMother.reset();
+    this.lastClutch.end();
+    this.clutchSmashed = false;
     this.smashed = [];
     this.goo = [];
     this.calm(false);
@@ -208,6 +220,7 @@ export class StoryWorld {
       if ((d.kind === 'slime' || d.kind === 'smallSlime') && progress.step === 'samples') this.goo.push({ id: this.nextGoo++, x: d.x, z: d.z, expires: time + storyWorldRules.gooLife });
       const egg = eggIndex(d.tag);
       if (egg !== null && progress.step === 'pools') this.smashed.push(egg);
+      if (d.tag === lastClutchTag) this.clutchSmashed = true;
       if (d.tag === 'nest' && progress.step === 'nest') {
         this.nestMonster = null;
         this.fight = null;
