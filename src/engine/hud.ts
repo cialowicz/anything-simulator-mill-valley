@@ -34,6 +34,7 @@ import { labelsThatFit } from '../gameplay/travel';
 import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
 import { quietFocus } from './quiet-focus';
 import { gunOf } from '../gameplay/vehicles';
+import { monstersNearby } from '../gameplay/monsters';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
 import { windDial, windNote } from '../gameplay/sailing-wind';
@@ -264,7 +265,7 @@ export function createHud(
   let goalArrows = false,
     roadWay: { route: Route; at: { x: number; z: number } } | null = null;
   const self = {
-    threats: (): { x: number; z: number }[] => [],
+    threats: (): { x: number; y: number; z: number }[] => [],
     /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
     dropReady: (): boolean => false,
     /**
@@ -747,7 +748,7 @@ export function createHud(
     minimap.setAttribute('aria-label', `Local map, east ${Math.round(p.x * feetPerMeter)} ft, north ${Math.round(-p.z * feetPerMeter)} ft, heading ${heading}°`);
     const threats = self.threats();
     const threat = document.getElementById('threat')!;
-    threat.hidden = !threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 60);
+    threat.hidden = !monstersNearby(p, threats);
     drawMinimap(p, plane !== undefined, c !== undefined, threats);
     bigPose = { p: { x: p.x, z: p.z, yaw: p.yaw }, flying: plane !== undefined };
     if (!bigmap.hidden) drawBigMap(p, plane !== undefined);
@@ -1438,7 +1439,7 @@ export function createHud(
     set places(fn: typeof self.places) {
       self.places = fn;
     },
-    set threats(fn: () => { x: number; z: number }[]) {
+    set threats(fn: () => { x: number; y: number; z: number }[]) {
       self.threats = fn;
     },
     /** The island's motion tracker. */

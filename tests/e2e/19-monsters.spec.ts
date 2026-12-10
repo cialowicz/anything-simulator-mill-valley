@@ -72,4 +72,17 @@ test('monsters roam the Old Railroad Grade at night, and a rifle shot makes one 
   await advanceTime(page, 2400);
   const gone = await page.evaluate((zid) => !(window as unknown as { simulator: Sim }).simulator.monsters.monsters.some((m) => m.id === zid), id);
   expect(gone).toBe(true);
+
+  // The warning counts height: with one 20 m off, it shows, and 200 m up above it, it doesn't.
+  await page.evaluate(() => {
+    const { game, monsters } = (window as unknown as { simulator: Sim }).simulator;
+    monsters.addGroup('zombie', game.walker.x + 20, game.walker.z, 1);
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#threat')).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.walker.y += 200;
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#threat')).toBeHidden();
 });

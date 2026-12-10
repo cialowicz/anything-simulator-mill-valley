@@ -33,7 +33,7 @@ Like [animals](15-animals.md#reach), monsters reach only what's beside them (a l
 
 - Zombies are green-skinned townspeople in torn, faded clothes, walking with their arms out. Runners are gaunt and hunched. Brutes are huge, about 3 m tall, with tiny heads. Slimes are wobbling green blobs with eyes. At night their eyes glow.
 - Zombies groan, brutes roar when they smash, and slimes squelch, from recordings (see [sound](10-sound.md#recorded-sounds)). Runners groan 20% higher and small slimes squelch 40% higher. Until the recordings load, synthesized stand-ins play.
-- The minimap shows monsters as red dots, and the top of the screen warns **Monsters nearby!** when one is within 60 m.
+- The minimap shows monsters as red dots, and the top of the screen warns **Monsters nearby!** when one is within 60 m, counting height: flying over them, or standing up a tower above them, sets it off only if they're within 60 m in a straight line.
 
 ## Acceptance checks
 

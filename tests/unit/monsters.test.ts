@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Monsters, monsterRules, type Monster } from '../../src/gameplay/monsters';
+import { Monsters, monsterRules, monstersNearby, type Monster } from '../../src/gameplay/monsters';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
@@ -354,5 +354,22 @@ describe('with several players', () => {
     expect(dist(z, leo.player)).toBeLessThan(dist(z, game.walker));
     expect(leo.log.some((l) => l.startsWith('hurt'))).toBe(true);
     expect(game.health).toBe(health);
+  });
+});
+
+describe('the Monsters nearby! warning', () => {
+  const at = (x: number, y: number, z: number) => [{ x, y, z }];
+  it('shows when one is within 60 m at your height', () => {
+    expect(monstersNearby({ x: 0, y: 10, z: 0 }, at(40, 10, 30))).toBe(true);
+    expect(monstersNearby({ x: 0, y: 10, z: 0 }, at(61, 10, 0))).toBe(false);
+    expect(monstersNearby({ x: 0, y: 0, z: 0 }, [])).toBe(false);
+  });
+  it('counts height: not when you fly high over them or stand far above', () => {
+    expect(monstersNearby({ x: 0, y: 300, z: 0 }, at(0, 0, 0))).toBe(false);
+    // 40 m across and 50 m down is 64 m away.
+    expect(monstersNearby({ x: 0, y: 50, z: 0 }, at(40, 0, 0))).toBe(false);
+    expect(monstersNearby({ x: 0, y: 30, z: 0 }, at(40, 0, 0))).toBe(true);
+    // From below too.
+    expect(monstersNearby({ x: 0, y: 0, z: 0 }, at(0, 80, 0))).toBe(false);
   });
 });
