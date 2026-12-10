@@ -96,6 +96,8 @@ export interface Motion {
   glide?: boolean;
   /** Hanging under a canopy (specs/54-steerable-canopy.md): how far each toggle is pulled, 0 (hands up) to 1 (down at the hip). */
   canopy?: { left: number; right: number };
+  /** Tucked on a zip line, 0–1, while hanging (`canopy`): knees drawn up to the chest (specs/55-muir-woods.md#riding). */
+  tuck?: number;
   /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
   crouch?: number;
   /** On skis or skates (specs/48-seasons.md#skiing): posed on them, not striding. */
@@ -490,6 +492,14 @@ export class Animator {
       this.wasAirborne = true;
     } else if (m.canopy && m.airborne) {
       pose = this.hang(m.canopy);
+      if (m.tuck) {
+        // Knees up to the chest, shins folded under, leaning in a little.
+        const k = clamp(m.tuck, 0, 1);
+        const j = pose.joints;
+        for (const t of ['leftThigh', 'rightThigh'] as const) j[t][0] += 68 * k;
+        for (const s of ['leftShin', 'rightShin'] as const) j[s][0] -= 95 * k;
+        j.torso[0] -= 10 * k;
+      }
       state = 'canopy';
       this.wasAirborne = true;
     } else if (m.fly) {

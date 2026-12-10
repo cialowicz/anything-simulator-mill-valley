@@ -1,7 +1,7 @@
 // Muir Woods (specs/55-muir-woods.md): fast-travel there, walk through the arch onto the
 // boardwalk, step into the hollow redwood, talk to Ranger Ash, and find the place on the
 // Activities tab; then ride the Canopy Line's first zip line in a timed run, braking in, and
-// start the run over with R; find the lost hiker at dusk and bring them back, and count a redd
+// start the run over with R; take a mountain bike at the foot of the trail back up; find the lost hiker at dusk and bring them back, and count a redd
 // in winter; and after Tide Pools find the Last Clutch glowing up the creek at night and smash it.
 // Through the keyboard and the menus.
 import { expect, test, type Page } from '@playwright/test';
@@ -151,7 +151,17 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
   await page.keyboard.press('e');
   await advanceTime(page, 200);
   expect((await riding(page))?.line).toBe(0);
-  await expect(page.locator('#objective')).toContainText('line 1 / 8');
+  await expect(page.locator('#objective')).toContainText('line 1 / 12');
+
+  // The mouse turns the view, not the rider hanging along the cable.
+  const look = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const before = game.walker.yaw;
+    game.look(160, 0);
+    return { lookYaw: game.lookYaw, turned: game.walker.yaw - before };
+  });
+  expect(Math.abs(look.lookYaw), 'the view turned').toBeGreaterThan(0.2);
+  expect(look.turned, 'the body did not').toBe(0);
 
   // Down the line hands-off, braking through the red flag's stretch, pulling in if you stall.
   for (let k = 0; k < 400; k++) {
@@ -164,6 +174,8 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
   }
   await page.keyboard.up('s');
   await page.keyboard.up('w');
+  // The run takes the arrival on the next frame.
+  await advanceTime(page, 200);
   const landed = await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
     const d = world.muirWoods!.course!.decks[1];
@@ -173,7 +185,7 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
   expect(landed.arrivals.count).toBe(1);
   expect(landed.arrivals.speed, 'came in smooth').toBeLessThanOrEqual(4);
   expect(landed.off, 'on the next deck').toBeLessThan(landed.outer);
-  await expect(page.locator('#objective')).toContainText('line 2 / 8');
+  await expect(page.locator('#objective')).toContainText('line 2 / 12');
 
   // R starts the run over from the launch deck.
   await page.keyboard.press('r');
@@ -185,6 +197,33 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
     return Math.hypot(game.walker.x - d.x, game.walker.z - d.z) - d.outer;
   });
   expect(back, 'back on the launch deck').toBeLessThan(0);
+});
+
+test('the ride back up: a mountain bike at the landing deck, taken with E at the foot of the Canopy Line Trail', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Muir Woods');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  // Beside the first bike, facing it.
+  const bike = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const trail = world.muirWoods!.canopyTrail;
+    const v = game.entry('canopy-bike-1')!.physics.body.position;
+    const at = { x: v.x + 1.2, z: v.z };
+    game.travel({ x: at.x, z: at.z, yaw: Math.atan2(-(v.x - at.x), -(v.z - at.z)) });
+    return { trail: trail.length, toTrail: Math.hypot(v.x - trail[0].x, v.z - trail[0].z) };
+  });
+  expect(bike.trail, 'the trail is laid').toBeGreaterThan(2);
+  expect(bike.toTrail, 'the bike waits at its foot').toBeLessThan(10);
+  await advanceTime(page, 400);
+  await until(page, () => (window as unknown as { simulator: Sim }).simulator.game.eAction() !== null, 4, undefined, 100);
+  await page.keyboard.press('e');
+  await advanceTime(page, 600);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('canopy-bike-1');
 });
 
 /** Up to Ranger Ash, E, and pick `choice` and then "Let's go!". */

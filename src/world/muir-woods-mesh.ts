@@ -2,13 +2,14 @@
 // ranger's kiosk, the flagstone plaza, the boardwalk, the tree slice in its frame, the hollow
 // giant and the fallen logs. Built from the site the map works out (muir-woods.ts), in one mesh
 // for the world's props. The ferns are instanced near the camera by the engine (ferns.ts).
-import type { MillValley, Point } from './map';
+import { Kind, type MillValley, type Point } from './map';
 import { decalLayer, MeshData, mix, orientToward, shade, turn, type Color, type Vec3 } from './lowpoly';
 import { treeParts } from './models/nature';
 import { modelSize } from './trees';
 import { muirWoodsRules, type FallenLog, type HollowTree, type MuirWoods, type Spot } from './muir-woods';
 import { pixelText } from './pixel-font';
-import { canopyLineMesh } from './canopy-line-mesh';
+import { canopyLineMesh, signpost } from './canopy-line-mesh';
+import { lift, ribbon, roadColor } from './road-mesh';
 
 const log = 0x8a7258,
   logEnd = 0xb59c7a,
@@ -350,7 +351,45 @@ export function muirWoodsMesh(site: MuirWoods, world: MillValley): MeshData {
   boardwalk(m, site, world);
   for (const l of site.logs) logModel(m, l);
   if (site.course) m.append(canopyLineMesh(site.course, world));
+  canopyTrail(m, site, world);
   return m;
+}
+
+/**
+ * The Canopy Line Trail (specs/55-muir-woods.md#the-course): dirt, drawn as the map's paths are,
+ * except where it runs on one of them; and its signpost where it leaves them.
+ */
+function canopyTrail(m: MeshData, site: MuirWoods, world: MillValley) {
+  const trail = site.canopyTrail;
+  if (trail.length < 2) return;
+  const r = muirWoodsRules.canopyTrail;
+  const color = roadColor({ kind: Kind.Path, unpaved: true });
+  // Each stretch with an end off the other trails is its own, drawn straight by itself: joined
+  // into one ribbon, the switchbacks' sharp corners would flare out into wedges.
+  const surface = (x: number, z: number) => world.terrain.heightAt(x, z) + lift[Kind.Path];
+  const drape = { terrain: world.terrain, raise: lift[Kind.Path] };
+  for (let i = 1; i < trail.length; i++) {
+    if (!site.canopyTrailOwn[i - 1] && !site.canopyTrailOwn[i]) continue;
+    // Run on past each bend by half the width, so the stretches overlap round the corner.
+    const p = trail[i - 1],
+      q = trail[i];
+    const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    const ux = (q.x - p.x) / l,
+      uz = (q.z - p.z) / l;
+    const back = i > 1 ? r.width / 2 : 0,
+      on = i < trail.length - 1 ? r.width / 2 : 0;
+    ribbon(m, [{ x: p.x - ux * back, z: p.z - uz * back }, { x: q.x + ux * on, z: q.z + uz * on }], r.width, surface, color, 0, drape);
+  }
+  // The signpost where it leaves the other trails, beside its first stretch of its own, facing
+  // back down it.
+  const k = Math.max(1, site.canopyTrailOwn.indexOf(true));
+  const a = trail[k - 1],
+    b = trail[k];
+  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const ux = (b.x - a.x) / l,
+    uz = (b.z - a.z) / l;
+  const at = { x: a.x + ux * 2 - uz * 2.2, z: a.z + uz * 2 + ux * 2.2 };
+  signpost(m, at.x, world.terrain.heightAt(at.x, at.z) - 0.1, at.z, Math.atan2(ux, uz), 'CANOPY LINE TRAIL');
 }
 
 /**

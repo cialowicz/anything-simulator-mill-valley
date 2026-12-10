@@ -468,8 +468,19 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     const launch = line.decks[0],
       landing = line.decks[line.decks.length - 1];
     const first = line.lines[0].start;
+    // Round a launch tree you stand on its deck a step along from the first post, away from the
+    // ladder; on a ground deck, in its middle.
+    let stand = { x: launch.x, z: launch.z };
+    if (launch.tree !== null) {
+      const mid = (launch.bark + launch.outer) / 2;
+      const post = Math.atan2(first.z - launch.z, first.x - launch.x);
+      const ladder = launch.ladder ? Math.atan2(launch.ladder.out.z, launch.ladder.out.x) : post + Math.PI;
+      const side = Math.sin(ladder - post) > 0 ? -1 : 1;
+      const a = post + (side * 1.3) / mid;
+      stand = { x: launch.x + Math.cos(a) * mid, z: launch.z + Math.sin(a) * mid };
+    }
     canopy = {
-      launch: { x: launch.x, z: launch.z, y: launch.y, yaw: Math.atan2(-(first.x - launch.x), -(first.z - launch.z)) },
+      launch: { x: stand.x, z: stand.z, y: launch.y, yaw: Math.atan2(-(first.x - stand.x), -(first.z - stand.z)) },
       posts: line.lines.map((l) => ({ x: l.start.x, z: l.start.z, y: line.decks[l.from].y })),
       landing: { x: landing.x, z: landing.z, y: landing.y },
       par: () => line.par.time,

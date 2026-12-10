@@ -5,9 +5,11 @@
 // trolley you ride under is drawn with you (`trolleyModel`).
 import type { MillValley } from './map';
 import { MeshData, orientToward, shade, turn, type Color, type Vec3 } from './lowpoly';
-import { CanopyLine, canopyRules, type Deck } from './canopy-line';
+import { CanopyLine, canopyRules, crownTiers, type Deck } from './canopy-line';
+
+export { crownTiers };
 import { ziplineRules } from '../gameplay/zipline';
-import { pixelText } from './pixel-font';
+import { pixelText, textWidth } from './pixel-font';
 import { treeParts } from './models/nature';
 
 const plank = 0x8d6a48,
@@ -150,60 +152,47 @@ function cable(m: MeshData, course: CanopyLine, k: number) {
   m.cylinder([s0.x, s0.y, s0.z], [s1.x, s1.y, s1.z], 0.09, 0.09, 7, block);
 }
 
-/** The launch deck's sign, CANOPY LINE, on two posts at its back edge, facing the way on. */
+/**
+ * The launch's sign, CANOPY LINE: on a ground deck, on two posts at its back edge facing the way
+ * on; up a tree, on the ground at the ladder's foot, facing out from the trunk.
+ */
 function launchSign(m: MeshData, d: Deck) {
+  if (d.tree !== null) {
+    const l = d.ladder;
+    if (!l) return;
+    // A step aside from the foot, so the ladder stays clear.
+    const side = { x: -l.out.z, z: l.out.x };
+    const at = { x: l.foot.x + l.out.x * 1.2 + side.x * 2, z: l.foot.z + l.out.z * 1.2 + side.z * 2 };
+    signpost(m, at.x, l.foot.y - 0.1, at.z, Math.atan2(-l.out.x, -l.out.z), 'CANOPY LINE');
+    return;
+  }
   const c = Math.cos(d.yaw),
     s = Math.sin(d.yaw);
   // Back edge (local −a), just inside the rail, turned to face out the back.
   const back = { x: d.x - c * (d.outer - 0.4), z: d.z - s * (d.outer - 0.4) };
+  // Local −z faces out of the back edge: the way on is at angle yaw + π.
+  signpost(m, back.x, d.y, back.z, Math.atan2(c, s), 'CANOPY LINE');
+}
+
+/** A timber sign on two posts, `text` carved on both faces, its front (local −z) turned to `yaw`. */
+export function signpost(m: MeshData, x: number, y: number, z: number, yaw: number, text: string) {
   const local = new MeshData();
   const w = 2.6,
     h = 0.6,
     up = 2.2;
-  for (const x of [-1.5, 1.5]) local.cylinder([x, 0, 0], [x, up + h / 2 + 0.1, 0], 0.07, 0.07, 5, beam);
+  for (const px of [-1.5, 1.5]) local.cylinder([px, 0, 0], [px, up + h / 2 + 0.1, 0], 0.07, 0.07, 5, beam);
   local.box(0, up, 0, w, h, 0.08, { bottom: shade(sign, -0.1), top: sign });
   const face = new MeshData();
-  pixelText(face, 'CANOPY LINE', 0, up + 0.12, -0.04, 0.05, carve);
+  // As big as fits the board.
+  const px = Math.min(0.05, (w - 0.3) / Math.max(1, textWidth(text)));
+  pixelText(face, text, 0, up + 0.12, -0.04, px, carve);
   local.append(face);
   const [backTurn, backSpin] = turn('y', Math.PI);
   local.append(face, backTurn, backSpin);
-  // Local −z faces out of the back edge: the way on is at angle yaw + π.
-  const out = { x: -c, z: -s };
-  const yaw = Math.atan2(-out.x, -out.z);
-  const [point, spin] = turn('y', yaw, [back.x, d.y, back.z]);
+  const [point, spin] = turn('y', yaw, [x, y, z]);
   m.append(local, point, spin);
 }
 
-/**
- * The tiers of a crown: its triangles grouped by the corners they share (each tier a closed form
- * of its own), each with its lowest point.
- */
-export function crownTiers(crown: MeshData): { triangles: number[]; low: number }[] {
-  const p = crown.positions;
-  const parent = new Map<string, string>();
-  const find = (k: string): string => {
-    let r = k;
-    while (parent.get(r) !== r) r = parent.get(r)!;
-    parent.set(k, r);
-    return r;
-  };
-  const key = (v: number) => `${p[v * 3].toFixed(4)},${p[v * 3 + 1].toFixed(4)},${p[v * 3 + 2].toFixed(4)}`;
-  const n = crown.triangleCount;
-  for (let t = 0; t < n; t++) {
-    const ks = [key(t * 3), key(t * 3 + 1), key(t * 3 + 2)];
-    for (const k of ks) if (!parent.has(k)) parent.set(k, k);
-    for (const k of ks.slice(1)) parent.set(find(k), find(ks[0]));
-  }
-  const tiers = new Map<string, { triangles: number[]; low: number }>();
-  for (let t = 0; t < n; t++) {
-    const root = find(key(t * 3));
-    let tier = tiers.get(root);
-    if (!tier) tiers.set(root, (tier = { triangles: [], low: Infinity }));
-    tier.triangles.push(t);
-    for (let c = 0; c < 3; c++) tier.low = Math.min(tier.low, p[(t * 3 + c) * 3 + 1]);
-  }
-  return [...tiers.values()];
-}
 
 /**
  * A deck's anchor, drawn as the forest would draw it (the same model, turn and scale), its crown

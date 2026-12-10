@@ -954,8 +954,13 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
     });
   };
 
-  it('is offered by Ash: the free ride puts you on the launch deck, facing the first post', () => {
-    expect(c.posts).toHaveLength(8);
+  it('is offered by Ash: the free ride puts you on the launch deck, beside the first post and facing it', () => {
+    expect(c.posts).toHaveLength(12);
+    // On the deck round the launch tree: a step from the post, on its floor.
+    const step = Math.hypot(c.launch.x - c.posts[0].x, c.launch.z - c.posts[0].z);
+    expect(step).toBeGreaterThan(0.8);
+    expect(step).toBeLessThan(2);
+    expect(c.launch.y).toBeCloseTo(c.posts[0].y, 5);
     const a = new Activities(map);
     const host = new Rider();
     expect(a.hasNews('ash')).toBe(true);
@@ -979,7 +984,7 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
     run(a, host, 5);
     expect(a.running).toMatchObject({ clock: 0 });
     const par = c.par();
-    rideAll(a, host, Array(8).fill('smooth'), par - 5);
+    rideAll(a, host, Array(c.posts.length).fill('smooth'), par - 5);
     expect(a.running).toBeNull();
     expect(a.canopyResult!.score.total).toBe(100);
     expect(a.progress.canopy).toMatchObject({ best: 100, medal: 'gold' });
@@ -994,10 +999,11 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
     const a = new Activities(map, { storage: new Memory() });
     const host = new Rider();
     a.finishTalk('ash', host, true, 2);
-    rideAll(a, host, Array(8).fill('smooth'), c.par());
+    rideAll(a, host, Array(c.posts.length).fill('smooth'), c.par());
     const best = a.progress.canopy!;
     a.finishTalk('ash', host, true, 2);
-    rideAll(a, host, Array(8).fill('bumpy'), c.par() * 2);
+    rideAll(a, host, Array(c.posts.length).fill('bumpy'), c.par() * 2);
+    // Every arrival bumpy, at twice par: 8/15 of the arrivals' 60.
     expect(a.canopyResult!.score.total).toBe(32);
     expect(a.progress.canopy).toEqual(best);
   });

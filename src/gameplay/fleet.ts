@@ -605,6 +605,19 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spots = bikeSpots(world, near, models.length, vehicles, near.yaw ?? 0, arrivals, plants);
     models.forEach((model, i) => spots[i] && vehicles.push({ id: model, model, ...spots[i] }));
   }
+  // Two mountain bikes at the foot of the Canopy Line Trail, near the landing deck, for the ride
+  // back up (specs/55-muir-woods.md#the-course): off the deck, pointing up the trail.
+  {
+    const woods = world.muirWoods;
+    const course = woods?.course;
+    const trail = woods?.canopyTrail ?? [];
+    if (course && trail.length >= 2) {
+      const landing = course.decks[course.decks.length - 1];
+      const up = Math.atan2(-(trail[1].x - trail[0].x), -(trail[1].z - trail[0].z));
+      const spots = bikeSpots(world, trail[0], 6, vehicles, up, arrivals, plants).filter((p) => !course.onDeck(landing, p.x, p.z, 1.5) && Math.hypot(p.x - trail[0].x, p.z - trail[0].z) < 10);
+      spots.slice(0, 2).forEach((spot, i) => vehicles.push({ id: `canopy-bike-${i + 1}`, model: 'mountainBike', ...spot }));
+    }
+  }
   // The RS Wagon waits downtown, off the street near where you start (or by a curb spot), clear of the bikes.
   for (const near of [p.start, ...p.parking]) {
     const spot = carSpot(world, near, vehicles, arrivals, plants);

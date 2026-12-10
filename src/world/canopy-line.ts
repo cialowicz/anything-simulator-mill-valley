@@ -1,5 +1,5 @@
-// The Canopy Line (specs/55-muir-woods.md#the-canopy-line): eight zip lines from a launch deck on
-// the spur the Canopy View Trail climbs down to a landing deck by the entrance, between decks
+// The Canopy Line (specs/55-muir-woods.md#the-canopy-line): twelve zip lines from a launch deck up
+// a redwood on the ridge over the grove down to a landing deck by the entrance, between decks
 // ringing the trunks of the tallest redwoods on the way. Laid out from the map's trees when the
 // map loads: the anchors, each deck's height (tuned so a hands-off ride comes in at 5–11 m/s),
 // the cables, the ladders, and the trees cleared off the lines. Riding is in
@@ -9,27 +9,39 @@ import type { GroundHit, Obstacle } from '../physics/world';
 import { crownBottomAt, crownRadiusOf, placeTrunk, scannedTree, trunkReachAt, type Tree } from './trees';
 import { handsOff, lineCable, linePar, ziplineRules, type Cable, type Point3 } from '../gameplay/zipline';
 import { V3 } from '../physics/math';
+import type { MeshData } from './lowpoly';
+import { treeParts } from './models/nature';
 
 export const canopyRules = {
   /** The stations, launch first and landing last: the course looks for an anchor near each between. */
-  stations: [
-    { x: -2140, z: 430 },
-    { x: -2272, z: 490 },
-    { x: -2290, z: 640 },
-    { x: -2264, z: 845 },
-    { x: -2290, z: 990 },
-    { x: -2345, z: 1130 },
-    { x: -2322, z: 1300 },
-    { x: -2330, z: 1400 },
+  stations: <Station[]>[
+    // Picked by a search over the map's tall redwoods (specs/55-muir-woods.md#the-course): up a
+    // redwood on the ridge over the grove's east side, back and forth across the slope and over
+    // the creek, to the ground by the entrance.
+    { x: -2091, z: 1112, tree: true },
+    { x: -1995, z: 1146 },
+    { x: -2137, z: 1128 },
+    { x: -2153, z: 1044 },
+    { x: -2207, z: 1158 },
+    { x: -2275, z: 1276 },
+    { x: -2159, z: 1340 },
+    { x: -2075, z: 1352 },
+    { x: -2161, z: 1398 },
+    { x: -2279, z: 1328 },
+    { x: -2423, z: 1362 },
+    { x: -2331, z: 1444 },
     { x: -2240, z: 1500 },
   ],
-  /** An anchor: the tallest redwood of at least `least` m within `within` m, with no path within `path` m. */
-  anchor: { least: 40, within: 30, path: 6 },
+  /** An anchor: the tallest redwood of at least `least` m (the launch's, `launch` m) within `within` m, with no path within `path` m. */
+  anchor: { least: 40, launch: 50, within: 30, path: 6 },
   /**
-   * A ring deck: reaching out from the bark, m; between `low` m up and `high` of the tree, and
+   * A ring deck: reaching out from the bark, m; between `low` m up and `high` of the tree (the
+   * launch's no more than `launchUp` m up, for the climb, nor `launchHigh` of the tree, where the
+   * lines from the decks below it don't raise its crown's trim), and with at least `tiers` of
+   * its crown's tiers clear over the headroom, and
    * `headroom` m under its lowest foliage (for the post, you and the camera); in `step` m steps.
    */
-  deck: { reach: 2.5, low: 12, high: 0.65, headroom: 5, step: 1, post: 1, rail: 1.1, thick: 0.25 },
+  deck: { reach: 2.5, low: 12, high: 0.65, launchUp: 35, launchHigh: 0.45, headroom: 5, tiers: 3, step: 1, post: 1, rail: 1.1, thick: 0.25 },
   /**
    * A ground deck (the launch and the landing): its side, m; its floor this far over its highest
    * ground, standing on stilts where the ground falls away (at most `fall` m); its back edge, the
@@ -313,6 +325,13 @@ export class CanopyLine {
   }
 }
 
+/** A station: where the course looks for a deck. The launch's may be a tree's. */
+export interface Station {
+  x: number;
+  z: number;
+  tree?: boolean;
+}
+
 /** Where a tree stands, as a key for `cleared`. */
 export const treeAt = (x: number, z: number) => `${x},${z}`;
 
@@ -320,9 +339,8 @@ export const treeAt = (x: number, z: number) => `${x},${z}`;
  * The course on this map, or null if it can't be laid out (an anchor missing). `trees` are the
  * map's trees as they stand before the course clears any.
  */
-export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTrees): CanopyLine | null {
+export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTrees, st: readonly Station[] = r.stations): CanopyLine | null {
   const terrain = world.terrain;
-  const st = r.stations;
   const redwood = trees.kinds.indexOf('redwood');
   // The decks between: each round the tallest redwood near its station.
   // The trees round the course, gathered once.
@@ -334,10 +352,13 @@ export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTr
   const local: number[] = [];
   for (let i = 0; i < trees.count; i++) if (trees.x[i] >= minX && trees.x[i] <= maxX && trees.z[i] >= minZ && trees.z[i] <= maxZ) local.push(i);
   const anchors: number[] = [];
-  for (const s of st.slice(1, -1)) {
+  // The launch too, when it's a tree's (specs/55-muir-woods.md#the-course).
+  const inTrees = st.filter((s, k) => (k > 0 && k < st.length - 1) || (k === 0 && s.tree));
+  for (const s of inTrees) {
     let best = -1;
+    const least = s === st[0] ? r.anchor.launch : r.anchor.least;
     for (const i of local) {
-      if (trees.kind[i] !== redwood || trees.h[i] < r.anchor.least) continue;
+      if (trees.kind[i] !== redwood || trees.h[i] < least) continue;
       const x = trees.x[i],
         z = trees.z[i];
       if (Math.abs(x - s.x) > r.anchor.within || Math.abs(z - s.z) > r.anchor.within || Math.hypot(x - s.x, z - s.z) > r.anchor.within) continue;
@@ -348,16 +369,16 @@ export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTr
     if (best < 0) return null;
     anchors.push(best);
   }
-  const launch = groundDeck(world, site, st[0], st[1]);
   const landing = groundDeck(world, site, st[st.length - 1], st[st.length - 2]);
-  if (!launch || !landing) return null;
+  const launch = st[0].tree ? null : groundDeck(world, site, st[0], st[1]);
+  if ((!launch && !st[0].tree) || !landing) return null;
 
   // The ring decks, at heights still to be tuned.
   const rings = anchors.map((i): Deck => {
     const t = scannedTree(world, i);
     return { x: t.x, z: t.z, y: t.y, ground: t.y, tree: i, height: t.height, anchor: t, crownCut: Infinity, bark: 0, outer: 0, yaw: 0, ladder: null, gaps: [] };
   });
-  const decks = [launch, ...rings, landing];
+  const decks = [...(launch ? [launch] : []), ...rings, landing];
   const setHeight = (d: Deck, y: number) => {
     const t = d.anchor!;
     // The bark where you'd stand and where the line hangs: the trunk's widest there.
@@ -386,7 +407,10 @@ export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTr
   const heights = (d: Deck) => {
     const t = d.anchor!;
     const out: number[] = [];
-    for (let h = r.deck.low; h <= t.height * r.deck.high + 1e-6; h += r.deck.step) out.push(t.y + h);
+    const top = d === decks[0] ? Math.min(t.height * r.deck.launchHigh, r.deck.launchUp) : t.height * r.deck.high;
+    // Under enough of its crown: at least `tiers` of them left over the headroom.
+    const lows = crownLows(t);
+    for (let h = r.deck.low; h <= top + 1e-6; h += r.deck.step) if (lows.filter((low) => low >= t.y + h + r.deck.headroom).length >= r.deck.tiers) out.push(t.y + h);
     return out;
   };
   /**
@@ -440,7 +464,16 @@ export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTr
     dead.add(key);
     return false;
   };
-  if (!place(1)) return null;
+  // A launch in a tree goes as high as lets the course down from it, trying from the top.
+  if (decks[0].tree !== null) {
+    const tops = heights(decks[0]).reverse();
+    let placed = false;
+    for (const y of tops) {
+      setHeight(decks[0], y);
+      if ((placed = place(1))) break;
+    }
+    if (!placed) return null;
+  } else if (!place(1)) return null;
   // The quick look's margin covers its error: each line as ridden must still be in.
   for (let k = 1; k < decks.length; k++) {
     const l = look(decks[k - 1], decks[k], ziplineRules.dt);
@@ -537,7 +570,7 @@ export function canopyLine(world: MillValley, site: CourseSite, trees: ScannedTr
  * Whether tree `t` stands in the way of a rider on `cable`: its trunk within reach of their body
  * (from their feet up to the cable), or its crown round the body or the camera just over it.
  */
-function inTheWay(t: ReturnType<typeof scannedTree>, cable: Cable) {
+export function inTheWay(t: ReturnType<typeof scannedTree>, cable: Cable) {
   if (t.kind === 'bush') return false;
   const crown = crownRadiusOf(t),
     bottom = crownBottomAt(t),
@@ -558,7 +591,7 @@ function inTheWay(t: ReturnType<typeof scannedTree>, cable: Cable) {
  * the creek. It's turned to face downhill, its back edge (the way on) the uphill one, and the
  * line doesn't leave over the back.
  */
-function groundDeck(world: MillValley, site: CourseSite, at: { x: number; z: number }, toward: { x: number; z: number }): Deck | null {
+export function groundDeck(world: MillValley, site: CourseSite, at: { x: number; z: number }, toward: { x: number; z: number }): Deck | null {
   const g = r.ground;
   const half = g.side / 2;
   const h = (x: number, z: number) => world.terrain.heightAt(x, z);
@@ -591,4 +624,44 @@ function groundDeck(world: MillValley, site: CourseSite, at: { x: number; z: num
       return { x, z, y, ground: world.terrain.heightAt(x, z), tree: null, height: 0, anchor: null, crownCut: Infinity, bark: 0, outer: half, yaw, ladder: null, gaps: [] };
     }
   return null;
+}
+
+/**
+ * The tiers of a crown: its triangles grouped by the corners they share (each tier a closed form
+ * of its own), each with its lowest point.
+ */
+export function crownTiers(crown: MeshData): { triangles: number[]; low: number }[] {
+  const p = crown.positions;
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(k, r);
+    return r;
+  };
+  const key = (v: number) => `${p[v * 3].toFixed(4)},${p[v * 3 + 1].toFixed(4)},${p[v * 3 + 2].toFixed(4)}`;
+  const n = crown.triangleCount;
+  for (let t = 0; t < n; t++) {
+    const ks = [key(t * 3), key(t * 3 + 1), key(t * 3 + 2)];
+    for (const k of ks) if (!parent.has(k)) parent.set(k, k);
+    for (const k of ks.slice(1)) parent.set(find(k), find(ks[0]));
+  }
+  const tiers = new Map<string, { triangles: number[]; low: number }>();
+  for (let t = 0; t < n; t++) {
+    const root = find(key(t * 3));
+    let tier = tiers.get(root);
+    if (!tier) tiers.set(root, (tier = { triangles: [], low: Infinity }));
+    tier.triangles.push(t);
+    for (let c = 0; c < 3; c++) tier.low = Math.min(tier.low, p[(t * 3 + c) * 3 + 1]);
+  }
+  return [...tiers.values()];
+}
+
+const tierLows = new Map<string, number[]>();
+/** The low points of tree `t`'s crown tiers, as world heights. */
+export function crownLows(t: Tree): number[] {
+  const key = `${t.kind}:${t.variant}`;
+  let lows = tierLows.get(key);
+  if (!lows) tierLows.set(key, (lows = crownTiers(treeParts(t.kind, t.variant, true).crown).map((tier) => tier.low)));
+  return lows.map((low) => t.y - 0.2 + low * t.scale);
 }

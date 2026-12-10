@@ -3,7 +3,7 @@
 // every time.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
+import { Kind, parseMap, type MapJson } from '../../src/world/map';
 import { Forest, crownBottomAt, crownRadiusOf, placeTrunk, type Tree } from '../../src/world/trees';
 import { crownTiers } from '../../src/world/canopy-line-mesh';
 import { treeParts } from '../../src/world/models/nature';
@@ -15,6 +15,8 @@ import { Simulation } from '../../src/gameplay/simulation';
 import type { Layout } from '../../src/gameplay/fleet';
 import { readTerrain } from './map-files';
 
+type Point = { x: number; z: number };
+
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
 const load = () => parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
@@ -25,24 +27,96 @@ const forest = new Forest(world);
 const solids = muirWoodsObstacles(site);
 
 describe('the Canopy Line', () => {
-  it('runs 8 lines from a launch deck at least 120 m above the landing deck', () => {
+  it('runs 12 lines from a launch deck up a redwood on the ridge near the arch, 130 m or more over the landing deck on the ground', () => {
     expect(course).toBeTruthy();
-    expect(course.lines).toHaveLength(8);
-    expect(course.decks).toHaveLength(9);
-    expect(course.decks[0].tree).toBeNull();
-    expect(course.decks[8].tree).toBeNull();
-    expect(course.decks[0].y - course.decks[8].y).toBeGreaterThanOrEqual(120);
+    expect(course.lines).toHaveLength(12);
+    expect(course.decks).toHaveLength(13);
+    const launch = course.decks[0],
+      landing = course.decks[12];
+    expect(launch.tree).not.toBeNull();
+    expect(launch.anchor!.kind).toBe('redwood');
+    expect(launch.anchor!.height).toBeGreaterThanOrEqual(canopyRules.anchor.launch);
+    expect(launch.y - world.terrain.heightAt(launch.x, launch.z)).toBeLessThanOrEqual(35 + 1e-6);
+    expect(Math.hypot(launch.x - site.arch.x, launch.z - site.arch.z)).toBeLessThan(450);
+    expect(landing.tree).toBeNull();
+    expect(launch.y - landing.y).toBeGreaterThanOrEqual(130);
   });
 
-  it('anchors each deck between on a redwood of 40 m or more with no path within 6 m, its deck 12 m up to 65% of it', () => {
-    for (const d of course.decks.slice(1, -1)) {
+  it('ends low: the last two decks in the trees 22 m or less up, the last line 60 m or more', () => {
+    for (const d of course.decks.slice(-3, -1)) expect(d.y - world.terrain.heightAt(d.x, d.z)).toBeLessThanOrEqual(22 + 1e-6);
+    const last = course.decks.at(-1)!,
+      before = course.decks.at(-2)!;
+    expect(Math.hypot(last.x - before.x, last.z - before.z)).toBeGreaterThanOrEqual(60);
+  });
+
+  it('never crosses one line over another in plan', () => {
+    const o = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+    const ls = course.lines;
+    for (let i = 0; i < ls.length; i++)
+      for (let j = i + 2; j < ls.length; j++) {
+        const [a, b, c, d] = [ls[i].start, ls[i].end, ls[j].start, ls[j].end];
+        expect(o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0, `lines ${i} and ${j} cross`).toBe(false);
+      }
+  });
+
+  /** Whether (x, z) is on one of the map's own paths or footbridges. */
+  const onMapTrail = (p: Point) =>
+    world.edges.some((e) => e.kind >= Kind.Service && e.kind <= Kind.Footway && e.points.some((q, i) => i > 0 && segmentDistance(p, e.points[i - 1], q) < e.width / 2 + 1));
+  const segmentDistance = (p: Point, a: Point, b: Point) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+  };
+
+  it('runs the Canopy Line Trail from a trail by the landing deck up to the launch ladder, never steeper than 20%, off the creek but on a footbridge, with no tree on it', () => {
+    const trail = site.canopyTrail;
+    expect(trail.length).toBeGreaterThan(2);
+    const landing = course.decks.at(-1)!;
+    const lad = course.decks[0].ladder!;
+    // From the map's trail nearest the landing deck.
+    expect(Math.hypot(trail[0].x - landing.x, trail[0].z - landing.z)).toBeLessThan(60);
+    expect(onMapTrail(trail[0])).toBe(true);
+    expect(Math.hypot(trail.at(-1)!.x - lad.foot.x, trail.at(-1)!.z - lad.foot.z)).toBeLessThan(3);
+    // Walked every 5 m.
+    const pts: Point[] = [];
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1],
+        b = trail[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1));
+      for (let k = 0; k < n; k++) pts.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
+    pts.push(trail.at(-1)!);
+    const h = (p: Point) => world.terrain.heightAt(p.x, p.z);
+    let run = 0,
+      from = pts[0];
+    for (let i = 1; i < pts.length; i++) {
+      run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      if (run < 5) continue;
+      expect(Math.abs(h(pts[i]) - h(from)) / run, `steep at (${pts[i].x.toFixed(0)}, ${pts[i].z.toFixed(0)})`).toBeLessThanOrEqual(0.2 + 1e-6);
+      run = 0;
+      from = pts[i];
+    }
+    for (const p of pts) {
+      // Over the creek only on a footbridge, on the trail that crosses it.
+      if (site.creekDistance(p.x, p.z, 4) < 3) expect(onMapTrail(p), `by the creek off a footbridge at (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`).toBe(true);
+      for (const t of forest.within(p.x - 6, p.z - 6, p.x + 6, p.z + 6)) {
+        if (t.kind === 'bush') continue;
+        expect(Math.hypot(t.x - p.x, t.z - p.z) - t.trunk, `a ${t.kind} on the trail at (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`).toBeGreaterThan(0.8);
+      }
+    }
+  });
+
+  it('anchors each deck in the trees on a redwood of 40 m or more with no path within 6 m, its deck 12 m up to 65% of it', () => {
+    for (const d of course.decks.filter((d) => d.tree !== null)) {
       // The anchor stands where the deck is, drawn by the course, not the forest.
       const tree = d.anchor;
       expect(tree && Math.hypot(tree.x - d.x, tree.z - d.z)).toBeLessThan(0.01);
       expect([...forest.within(d.x - 1, d.z - 1, d.x + 1, d.z + 1)].some((t) => Math.hypot(t.x - d.x, t.z - d.z) < 0.01)).toBe(false);
       expect(tree?.kind).toBe('redwood');
       expect(tree!.height).toBeGreaterThanOrEqual(canopyRules.anchor.least);
-      expect(site.trailClearance(d.x, d.z, 10)).toBeGreaterThanOrEqual(canopyRules.anchor.path);
+      // (The Canopy Line Trail ends at the launch's ladder, by its tree.)
+      if (d !== course.decks[0]) expect(site.trailClearance(d.x, d.z, 10)).toBeGreaterThanOrEqual(canopyRules.anchor.path);
       expect(site.boardwalkClearance(d.x, d.z, 10)).toBeGreaterThanOrEqual(canopyRules.anchor.path);
       const up = d.y - world.terrain.heightAt(d.x, d.z);
       expect(up).toBeGreaterThanOrEqual(12 - 1e-6);
@@ -112,7 +186,7 @@ describe('the Canopy Line', () => {
       }
   });
 
-  it('puts each line’s post on its deck, with a ladder down from every deck in the trees', () => {
+  it('puts each line’s post on its deck, with a ladder down from every deck in the trees, the launch’s too', () => {
     for (const l of course.lines) {
       const a = course.decks[l.from];
       expect(world.ground(l.start.x, l.start.z, a.y + 1).y).toBeCloseTo(a.y, 5);
@@ -122,7 +196,7 @@ describe('the Canopy Line', () => {
       expect(world.ground(stop.x, stop.z, b.y + 1).y).toBeCloseTo(b.y, 5);
       expect(course.clipAt(l.start.x + 0.5, a.y, l.start.z)).toBe(course.lines.indexOf(l));
     }
-    for (const d of course.decks.slice(1, -1)) {
+    for (const d of course.decks.filter((d) => d.tree !== null)) {
       const lad = d.ladder!;
       expect(lad).toBeTruthy();
       expect(world.ground(lad.top.x, lad.top.z, d.y + 1).y).toBeCloseTo(d.y, 5);
@@ -133,7 +207,7 @@ describe('the Canopy Line', () => {
   });
 
   it('lets you walk round each deck in the trees, with the rail stopping you at the edge', () => {
-    for (const d of course.decks.slice(1, -1)) {
+    for (const d of course.decks.filter((d) => d.tree !== null)) {
       const mid = (d.bark + d.outer) / 2;
       for (let k = 0; k < 24; k++) {
         const a = (k / 24) * Math.PI * 2;
@@ -208,9 +282,11 @@ describe('riding the Canopy Line', () => {
   });
 
   it('brakes into a smooth arrival holding S through the flagged last stretch', () => {
-    const g = game(atPost(0));
+    // On the line that comes in fastest, so the brake has work to do.
+    const k = course.lines.reduce((best, l, i) => (l.handsOff > course.lines[best].handsOff ? i : best), 0);
+    const g = game(atPost(k));
     g.interact();
-    const l = course.lines[0];
+    const l = course.lines[k];
     run(g, 120, () => !g.walker.zip, (h) => (h.walker.zip && h.walker.zip.ride.d > l.cable.length - ziplineRules.flag && h.walker.zip.ride.v > 3 ? ['KeyS'] : []));
     const arrive = g.zipEvents.find((e) => e.kind === 'arrive');
     expect(arrive).toMatchObject({ grade: 'smooth' });
@@ -278,3 +354,33 @@ describe('riding the Canopy Line', () => {
     expect(world.ground(g.walker.x, g.walker.z, d.y + 1).y).toBeCloseTo(d.y, 5);
   });
 });
+
+describe('looking around and tucking on the line (specs/55-muir-woods.md#riding)', () => {
+  it('turns the view left and right with the mouse while you hang along the cable, and faces you ahead again once off', () => {
+    const g = game(atPost(0));
+    g.interact();
+    const cableYaw = () => {
+      const z = g.walker.zip!;
+      const t = course.lines[z.line].cable.tangent(z.ride.d);
+      return Math.atan2(-t.x, -t.z) - z.ride.twist;
+    };
+    run(g, 0.5);
+    g.look(200, 0);
+    run(g, 0.5);
+    // The body still hangs along the cable; only the view turned.
+    expect(g.walker.yaw).toBeCloseTo(cableYaw(), 5);
+    expect(Math.abs(g.lookYaw)).toBeGreaterThan(0.3);
+    run(g, 60, () => !g.walker.zip);
+    expect(g.lookYaw).toBe(0);
+  });
+
+  it('draws the knees up as W tucks, easing in and back out', () => {
+    const g = game(atPost(0));
+    g.interact();
+    run(g, 0.6, () => false, () => ['KeyW']);
+    expect(g.walker.zip!.ride.tuck).toBeGreaterThan(0.9);
+    run(g, 0.6);
+    expect(g.walker.zip!.ride.tuck).toBeLessThan(0.1);
+  });
+});
+

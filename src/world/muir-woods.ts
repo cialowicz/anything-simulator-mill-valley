@@ -5,7 +5,9 @@
 import { V3 } from '../physics/math';
 import { boxCollider, placeColliders, type GroundHit, type Obstacle } from '../physics/world';
 import { Kind, type Edge, type MillValley, type Point, type ScannedTrees } from './map';
-import { canopyLine, treeAt, type CanopyLine } from './canopy-line';
+import { canopyLine, canopyRules, treeAt, type CanopyLine } from './canopy-line';
+import { routeTrail } from './trail-route';
+import { scannedTree } from './trees';
 
 export const muirWoodsRules = {
   /** The map's points for the grove and the tree slice. */
@@ -69,6 +71,13 @@ export const muirWoodsRules = {
    * all, `thawMargin` m past the farthest.
    */
   redds: { step: 10, trail: 30, from: 'Bridge 1', to: 'Bridge 4', thawMargin: 40 },
+  /**
+   * The Canopy Line Trail (specs/55-muir-woods.md#the-course): its width, m; the steepest it routes
+   * at (under the spec's 20%, for the ground between its lattice points); the lattice, m, and how
+   * far round it may wander; how much it shuns climbing; and how far it keeps off the creek, the
+   * decks' ladders and trunks, m. It leaves the nearest trail to the landing deck within `join` m.
+   */
+  canopyTrail: { width: 1.6, grade: 0.17, cell: 2, margin: 120, climb: 6, creek: 3, ladder: 3, trunk: 1.2, join: 60 },
   /** The Last Clutch (specs/55-muir-woods.md#the-last-clutch): in the creek this far upstream of this footbridge, m. */
   clutch: { bridge: 'Bridge 2', upstream: 25 },
   /**
@@ -311,6 +320,10 @@ export class MuirWoods {
   readonly thaw: Point & { radius: number };
   /** Spots a lost hiker can sit, beside the named trails, and which trail. */
   readonly lostSpots: (Point & { y: number; trail: string })[];
+  /** The Canopy Line Trail's bends, from by the landing deck up to the launch's ladder (empty without a course). */
+  readonly canopyTrail: Point[];
+  /** For each bend, whether it's off the other trails (drawn as the trail's own dirt) or on one. */
+  readonly canopyTrailOwn: boolean[];
 
   constructor(
     private readonly world: MillValley,
@@ -440,7 +453,12 @@ export class MuirWoods {
     this.clutch = this.findClutch();
     this.thaw = this.thawCircle();
     this.lostSpots = this.findLostSpots();
-    const all = [...this.boardwalk, archAt, back, this.hollow, ...this.logs.flatMap((l) => [l.a, l.b])];
+    // Then the trail back up, a trail like any other from here on: trees aren't planted on it.
+    this.canopyTrail = this.course ? (this.routeCanopyTrail(this.course) ?? []) : [];
+    // Where it runs on another trail (over Bridge 1), that one's drawn; the rest is its own.
+    this.canopyTrailOwn = this.canopyTrail.map((p) => this.trails.clearance(p.x, p.z, 2) > 0.3);
+    for (let i = 1; i < this.canopyTrail.length; i++) this.trails.add({ a: this.canopyTrail[i - 1], b: this.canopyTrail[i], half: r.canopyTrail.width / 2 });
+    const all = [...this.boardwalk, archAt, back, this.hollow, ...this.logs.flatMap((l) => [l.a, l.b]), ...this.canopyTrail];
     const pad = r.ferns.radius + 10;
     this.box = {
       minX: Math.min(grove.x - pad, ...all.map((p) => p.x - 10)),
@@ -853,6 +871,78 @@ export class MuirWoods {
   /** How far (x, z) is from the nearest creek's line in the canyon; exact to `reach` m. */
   creekDistance(x: number, z: number, reach = 4) {
     return this.creeks.clearance(x, z, reach);
+  }
+
+  /**
+   * The Canopy Line Trail: from the map's trail nearest the landing deck, up to the foot of the
+   * launch's ladder, round the creek, the trunks, the logs and the other ladders.
+   */
+  private routeCanopyTrail(course: CanopyLine): Point[] | null {
+    const r = muirWoodsRules.canopyTrail;
+    const w = this.world;
+    const landing = course.decks[course.decks.length - 1],
+      launch = course.decks[0];
+    const top = launch.ladder?.foot;
+    if (!top) return null;
+    // It leaves the nearest of the map's trails to the landing deck, off the creek and its bridges.
+    let from: Point | null = null,
+      best = r.join;
+    for (const e of w.edges) {
+      if (e.kind < Kind.Service || e.kind > Kind.Footway || e.deck) continue;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const n = Math.max(1, Math.ceil(dist(a, b) / 2));
+        for (let k = 0; k <= n; k++) {
+          const p = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
+          const d = dist(p, landing);
+          if (d < best && this.creeks.clearance(p.x, p.z, r.creek + 2) >= r.creek + 1) {
+            best = d;
+            from = p;
+          }
+        }
+      }
+    }
+    if (!from) return null;
+    const to = { x: top.x, z: top.z };
+    // The trunks round about, bucketed by 8 m square.
+    const trees = w.trees;
+    const size = 8;
+    const trunks = new Map<number, { x: number; z: number; reach: number }[]>();
+    const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
+    const box = { minX: Math.min(from.x, to.x) - r.margin - 10, maxX: Math.max(from.x, to.x) + r.margin + 10, minZ: Math.min(from.z, to.z) - r.margin - 10, maxZ: Math.max(from.z, to.z) + r.margin + 10 };
+    if (trees)
+      for (let i = 0; i < trees.count; i++) {
+        const x = trees.x[i],
+          z = trees.z[i];
+        if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
+        const t = scannedTree(w, i);
+        if (t.kind === 'bush') continue;
+        const k = key(Math.floor(x / size), Math.floor(z / size));
+        const list = trunks.get(k);
+        const item = { x, z, reach: t.trunk + r.trunk };
+        if (list) list.push(item);
+        else trunks.set(k, [item]);
+      }
+    const onTrunk = (x: number, z: number) => {
+      for (let cx = Math.floor((x - 6) / size); cx <= Math.floor((x + 6) / size); cx++)
+        for (let cz = Math.floor((z - 6) / size); cz <= Math.floor((z + 6) / size); cz++)
+          for (const t of trunks.get(key(cx, cz)) ?? []) if (Math.hypot(x - t.x, z - t.z) < t.reach) return true;
+      return false;
+    };
+    const feet = course.decks.flatMap((d) => (d.ladder && d !== launch ? [d.ladder.foot] : []));
+    // Like any path, it keeps off the anchors between (specs/55-muir-woods.md#the-course).
+    const anchors = course.decks.filter((d) => d.tree !== null && d !== launch);
+    const keep = canopyRules.anchor.path + r.width / 2 + 0.5;
+    // It crosses the creek only on a footbridge, where it runs on another trail for a stretch.
+    const blocked = (x: number, z: number) =>
+      (this.creeks.clearance(x, z, r.creek + 1) < r.creek && this.trails.clearance(x, z, 2) > 0) ||
+      course.onDeck(landing, x, z, 1.5) ||
+      feet.some((f) => Math.hypot(f.x - x, f.z - z) < r.ladder) ||
+      anchors.some((d) => Math.hypot(d.x - x, d.z - z) < keep) ||
+      this.logs.some((l) => onSegment(x, z, l.a, l.b).d < l.radius + 0.6) ||
+      onTrunk(x, z);
+    return routeTrail(from, to, { height: (x, z) => w.terrain.heightAt(x, z), blocked, grade: r.grade, cell: r.cell, margin: r.margin, climb: r.climb, openStart: false });
   }
 }
 

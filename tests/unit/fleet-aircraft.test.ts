@@ -363,6 +363,18 @@ describe('vehicles parked around the map', () => {
     expect(blocked).toEqual([]);
   });
 
+  it('park two mountain bikes at the foot of the Canopy Line Trail, on the ground and off the landing deck (specs/55-muir-woods.md#the-course)', () => {
+    const landing = world.muirWoods!.course!.decks.at(-1)!;
+    const foot = world.muirWoods!.canopyTrail[0];
+    const bikes = layout.vehicles.filter((v) => v.id.startsWith('canopy-bike'));
+    expect(bikes.map((b) => b.model)).toEqual(['mountainBike', 'mountainBike']);
+    for (const b of bikes) {
+      expect(Math.hypot(b.x - foot.x, b.z - foot.z)).toBeLessThan(10);
+      expect(world.muirWoods!.course!.onDeck(landing, b.x, b.z, 1)).toBe(false);
+      expect(world.ground(b.x, b.z, 1e4).y).toBeCloseTo(world.terrain.heightAt(b.x, b.z), 1);
+    }
+  });
+
   it('leave the RS Tron and the trailhead bikes on the ground by the Old Railroad Grade', () => {
     for (const id of ['rstron', 'mountainBike', 'dirtBike']) {
       const v = layout.vehicles.find((s) => s.id === id)!;

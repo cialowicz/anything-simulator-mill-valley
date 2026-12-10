@@ -207,7 +207,8 @@ export class CameraRig {
       // and the valley falling away, rather than a camera squeezed into the tube.
       if (sim.firstPerson || sim.lift) {
         // Riding with the pistol out, the eyes follow the aim rather than the horse.
-        const yaw = rider ? rider.yaw + sim.lookYaw : w.yaw;
+        // On a zip line the view turns on its own, the body hanging along the cable.
+        const yaw = rider ? rider.yaw + sim.lookYaw : w.yaw + (w.zip ? sim.lookYaw : 0);
         cam.setPosition(eye);
         this.pivot = eye;
         cam.lookAt(eye.clone().add(new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))));
@@ -219,10 +220,11 @@ export class CameraRig {
       const focus = new Vec3(w.x, w.y + 1.45 + mounted + 2 * wing, w.z);
       const e = 0.25 - pitch * 0.65,
         range = mounted ? 6.2 : 4.4 + 8 * wing;
+      const yaw = w.yaw + (w.zip ? sim.lookYaw : 0);
       const desired = new Vec3(
-        w.x + Math.sin(w.yaw) * range * Math.cos(e),
+        w.x + Math.sin(yaw) * range * Math.cos(e),
         focus.y + range * Math.sin(e),
-        w.z + Math.cos(w.yaw) * range * Math.cos(e),
+        w.z + Math.cos(yaw) * range * Math.cos(e),
       );
       // In at once as a wall comes between, and back out gently after.
       this.footReach = easeReach(footPrior, clearReach(this.world, focus, desired), dt);
