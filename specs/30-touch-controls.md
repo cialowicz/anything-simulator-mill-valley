@@ -161,7 +161,8 @@ The status panel grows in a vehicle, with the labeled **Vehicle** bar above **He
 | Top right | **❚❚**, **☰** and **Chat**, then the mission, the speed panel and the directions under them |
 | Top left | A narrow minimap, the place and time wrapping under it, then the status panel and the ammo |
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
-| Above the controls | The prompt, as wide as it needs, and what someone is saying above it |
+| Above the stick | The prompt, on the left, wrapping to stay clear of the buttons, so the middle of the view stays clear |
+| Above the controls | What someone is saying |
 
 The view opens up on a screen taller than it's wide. The camera's lens is set by its angle up and down (60°), which held upright left only about 37° across, like a telephoto lens. There it opens up to see as far across as a square screen would, up to 80° up and down (about 52° across on a phone), and a zoom (binoculars, a rifle's scope, a gunner's sight) stays the same zoom across.
 

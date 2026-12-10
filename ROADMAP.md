@@ -446,6 +446,7 @@
 - [Cal Fire tanker and air attack](specs/27-cargo-plane.md#retardant): the C-130 at Richardson Bay is now Tanker 122, white and red with CAL FIRE and 122 lettered on it (Spooky stays at the air base), and holding **U** (or **Retardant** on a touch screen) drops fire retardant without end: it puts out fires and burning cars where it lands and coats wildfire ground red so the fire can't cross. Air Boss Vega, beside Jo, sends it to a wildfire on Mt. Tam on clear, dry days ([air attack](specs/42-jobs.md#air-attack)), for stars by how little caught.
 - [The job's vehicle is waiting](specs/42-jobs.md): taking a job that needs one vehicle (the C-130 for Jo and Vega, the fire engine, the wildland engine, the seaplane base's floatplanes) brings it back to its spot, repaired, wherever you left it, even with you standing there; before, a vehicle only went home once you couldn't see its spot, so a C-130 left out on a flight stayed missing.
 - [Tap the minimap for the big map](specs/30-touch-controls.md#menus): on a touch screen, a quick tap on the minimap opens the full-size map, as **Map** in the ☰ menu does; a drag or long press there still looks around.
+- [The prompt out of the middle on an upright phone](specs/30-touch-controls.md#held-upright): the prompt (Use · Bail out, Use · Enter the Sedan) sits just above the stick on the left, wrapping to stay clear of the buttons, instead of over the middle of the view.
 
 ## In progress
 
