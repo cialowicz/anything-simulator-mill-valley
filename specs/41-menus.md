@@ -24,6 +24,8 @@ The choices you make before setting off sit beside the **Play** (or **Resume**) 
 
 The toggles always show every choice in full: the column of controls is never narrower than Season's or Graphics', and when there isn't that much room beside Play the choices drop under it instead. The lists take whatever width is left.
 
+On a phone held upright the menu takes the screen's width, less a margin each side, over a darker backdrop. Each choice's name sits above it, so the toggles, the lists and the three how-to-play cards show in full. Nothing runs past the menu's edge, where it would be cut off.
+
 ## How to play
 
 Under Play, every time the start menu shows (not the pause menu), three cards in a row offer how to play:

@@ -88,9 +88,22 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
       join.hidden = wasHidden;
       return result;
     });
+    // On a phone held upright (an iPhone 15), nothing runs past the menu's edge: the toggles, lists
+    // and how-to-play cards all end inside it, and each toggle shows every choice.
+    await page.setViewportSize({ width: 393, height: 852 });
+    const upright = await page.evaluate(() => {
+      const menu = document.querySelector('.menu-content')!;
+      const edge = menu.getBoundingClientRect().right;
+      const past = [...document.querySelectorAll<HTMLElement>('.launch-options select, .season-toggle, .start-choices-row button')]
+        .filter((el) => el.getBoundingClientRect().right > edge - 10 + 0.5)
+        .map((el) => el.id || el.className || el.textContent);
+      const cut = [...document.querySelectorAll<HTMLElement>('.season-toggle')].map((t) => t.scrollWidth - t.clientWidth);
+      return { past, cut, overflow: menu.scrollWidth - menu.clientWidth };
+    });
     await page.setViewportSize(viewport);
     expect(wide.cut).toEqual([0, 0]);
     expect(wide.joinTop).toBeGreaterThanOrEqual(wide.playBottom);
+    expect(upright).toEqual({ past: [], cut: [0, 0], overflow: 0 });
     // Start at and Directions list the places in their groups.
     const groups = ['Mill Valley', 'Around Marin', 'Airports', 'Marinas', 'Police, Military & Heroes'];
     for (const list of ['Start at', 'Directions'])
