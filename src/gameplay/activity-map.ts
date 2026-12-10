@@ -7,7 +7,7 @@ import { clearSpot } from './story-map';
 import { jetpackRackRules, type Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
-import { fireCrew, throckmortonStation } from './fire-stations';
+import { fireCrew, ridgeCrew, throckmortonStation } from './fire-stations';
 import { airAttackSpots, wildfireSpots } from './wildfire-map';
 
 export interface Gate extends Point {
@@ -435,12 +435,16 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const station = policeStation(world);
   const door = station?.door ?? { x: 40, z: -40, yaw: 0 };
   const ortiz = { x: door.x - Math.sin(door.yaw) * 3, z: door.z - Math.cos(door.yaw) * 3, yaw: door.yaw, shop: station?.name ?? 'the police station' };
-  // Captain Hollis by Throckmorton Ridge Fire Station, clear of the wildland engine, facing the street.
+  // Captain Hollis on Throckmorton Ridge Fire Station's west side, by the wildland engine's tail (specs/42-jobs.md#wildfires);
+  // on a map without the building, anywhere clear of the engine near the station, facing the street.
   const ridge = throckmortonStation(world);
   const engines = (layout?.vehicles ?? []).filter((v) => v.id === 'wildland-engine').map((v) => ({ x: v.x, z: v.z, r: 6 }));
-  const hollisSpot = ridge ? (clearSpot(world, ridge, engines, { min: 3, max: 40 }) ?? ridge) : null;
+  const crew = ridgeCrew(world);
+  const hollisSpot = crew ? null : ridge ? (clearSpot(world, ridge, engines, { min: 3, max: 40 }) ?? ridge) : null;
   const ridgeCurb = hollisSpot ? world.streetNear(hollisSpot.x, hollisSpot.z, 60) : undefined;
-  const hollis = hollisSpot
+  const hollis = crew
+    ? crew.hollis
+    : hollisSpot
     ? { x: hollisSpot.x, z: hollisSpot.z, yaw: ridgeCurb ? Math.atan2(hollisSpot.x - ridgeCurb.x, hollisSpot.z - ridgeCurb.z) : 0, shop: 'Throckmorton Ridge Fire Station' }
     : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
   const wildfires = ridge ? wildfireSpots(world, ridge) : [];

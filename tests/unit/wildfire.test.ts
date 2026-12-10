@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fires } from '../../src/gameplay/fires';
-import { Wildfire, fireWeather, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
+import { Wildfire, fireWeather, plumeHaze, plumeOf, plumeRules, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
 import { V3 } from '../../src/physics/math';
 
 /** Flat open grass everywhere, unless told otherwise. */
@@ -16,6 +16,63 @@ function run(fires: Fires, fire: Wildfire, seconds: number, wind = still, each?:
     fires.step(dt);
   }
 }
+
+describe('a wildfire’s flames (specs/42-jobs.md#wildfires)', () => {
+  it('spread across 7 m of hillside, where a town fire’s are small', () => {
+    expect(wildfireRules.flames).toBe(7);
+    const fires = new Fires();
+    const town = fires.ignite(0, 0, 0, 1)[0];
+    expect(town.spread).toBeUndefined();
+    const wild = new Wildfire(fires, grass(), { x: 0, z: 0 }, 1);
+    expect(wild.burning.length).toBeGreaterThan(0);
+    for (const p of wild.burning) expect(p.spread).toBe(7);
+  });
+});
+
+describe('the smoke plume (specs/42-jobs.md#wildfires)', () => {
+  const at = (n: number, x0 = 100, z0 = -50) => Array.from({ length: n }, (_, i) => ({ x: x0 + (i % 5) * 8, z: z0 + Math.floor(i / 5) * 8 }));
+  const still = { x: 0, z: 0 };
+
+  it('stands over the middle of what’s burning, and is gone once nothing is', () => {
+    expect(plumeOf([], still)).toBeNull();
+    const p = plumeOf([{ x: 0, z: 0 }, { x: 40, z: 20 }], still)!;
+    expect(p.x).toBeCloseTo(20);
+    expect(p.z).toBeCloseTo(10);
+  });
+
+  it('grows with the fire, from 600 m for one patch to 1,500 m at 20 or more', () => {
+    expect(plumeOf(at(1), still)!.height).toBeCloseTo(plumeRules.low);
+    expect(plumeRules.low).toBe(600);
+    const heights = [1, 5, 10, 20].map((n) => plumeOf(at(n), still)!.height);
+    for (let i = 1; i < heights.length; i++) expect(heights[i]).toBeGreaterThan(heights[i - 1]);
+    expect(heights[3]).toBeCloseTo(1500);
+    expect(plumeOf(at(30), still)!.height).toBeCloseTo(1500);
+  });
+
+  it('is never more than a third lost in the haze, however far off; close by, it hazes like the clouds', () => {
+    // Linear fog: how much of the color is left at `depth`, the shader's depth over the reach.
+    const left = (depth: number, fog: { start: number; end: number }, reach: number) => Math.min(1, Math.max(0, (fog.end - depth / reach) / (fog.end - fog.start)));
+    for (const fog of [{ start: 360, end: 900 }, { start: 960, end: 2400 }, { start: 1360, end: 3400 }, { start: 6400, end: 16_000 }])
+      for (const d of [100, 1000, 3000, 6000, 9000, 20_000]) {
+        const clouds = Math.min(3, 9000 / fog.end);
+        const reach = plumeHaze(d, fog, clouds);
+        expect(reach).toBeGreaterThanOrEqual(clouds);
+        expect(left(d, fog, reach)).toBeGreaterThanOrEqual(2 / 3 - 1e-9);
+        if (left(d, fog, clouds) >= 2 / 3) expect(reach).toBe(clouds);
+      }
+  });
+
+  it('leans downwind, more in a stronger wind but never past half its height, and goes straight up in still air', () => {
+    expect(plumeOf(at(10), still)!.lean).toEqual({ x: 0, z: 0 });
+    const breeze = plumeOf(at(10), { x: 3, z: 0 })!;
+    expect(breeze.lean.x).toBeGreaterThan(0);
+    expect(Math.abs(breeze.lean.z)).toBeLessThan(1e-9);
+    const gale = plumeOf(at(10), { x: 0, z: -40 })!;
+    expect(gale.lean.z).toBeLessThan(0);
+    expect(Math.hypot(gale.lean.x, gale.lean.z)).toBeCloseTo(gale.height / 2);
+    expect(Math.hypot(plumeOf(at(10), { x: 0, z: -6 })!.lean.z, 0)).toBeGreaterThan(Math.abs(breeze.lean.x));
+  });
+});
 
 describe('fire weather', () => {
   const day = { season: 'summer' as const, kind: 'clear', rain: 0, snow: 0, hail: 0, haze: 0, storm: 0 };

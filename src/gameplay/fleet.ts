@@ -12,7 +12,7 @@ import { streetlightSpots } from '../world/street';
 import { shopSpots } from './shops';
 import { garageSpots } from './garage';
 import { addDestinations } from './destinations';
-import { downtownFireStation, throckmortonStation } from './fire-stations';
+import { downtownFireStation, ridgeCrew, throckmortonStation } from './fire-stations';
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
 import { mesozoicRules, storySpots } from '../world/mesozoic';
@@ -560,9 +560,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     const spot = carSpot(world, { x: fireStation.x, z: fireStation.z, yaw: 0 }, vehicles, arrivals, plants, 'fireEngine');
     if (spot) vehicles.push({ id: 'fire-engine', model: 'fireEngine', ...spot });
   }
-  // The wildland engine at Throckmorton Ridge (specs/42-jobs.md#wildfires).
+  // The wildland engine at Throckmorton Ridge, along the station's west wall (specs/42-jobs.md#wildfires).
   const ridge = throckmortonStation(world);
-  if (ridge) {
+  const crew = ridgeCrew(world);
+  if (crew) vehicles.push({ id: 'wildland-engine', model: 'wildland', ...crew.engine });
+  else if (ridge) {
     const spot = carSpot(world, { x: ridge.x, z: ridge.z, yaw: 0 }, vehicles, arrivals, plants, 'wildland');
     if (spot) vehicles.push({ id: 'wildland-engine', model: 'wildland', ...spot });
   }

@@ -318,6 +318,16 @@ test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant
   await advanceTime(page, 200);
   expect(await away()).toBeLessThan(1);
   await expect(page.locator('#objective')).toHaveText(/Board Tanker 122/);
+  // Its smoke column is up over Mt. Tam, kilometers off, where the patches' own fires aren't drawn (specs/42-jobs.md#wildfires).
+  const column = await page.evaluate(() => {
+    const { game, plume } = (window as unknown as { simulator: Sim & { plume: { drawn: { x: number; z: number; height: number; puffs: number } | null } } }).simulator;
+    const d = plume.drawn;
+    return d && { ...d, off: Math.hypot(d.x - game.walker.x, d.z - game.walker.z) };
+  });
+  expect(column).not.toBeNull();
+  expect(column!.off).toBeGreaterThan(2500);
+  expect(column!.height).toBeGreaterThanOrEqual(600);
+  expect(column!.puffs).toBe(28);
   // Into the tanker.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

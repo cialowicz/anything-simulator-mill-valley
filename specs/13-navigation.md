@@ -46,7 +46,7 @@ The fast-travel buttons, **Start at** and **Directions** list the places in five
 - **Mayor's Lookout** puts you beside its hang glider, looking down the [launch](43-flight-challenges.md#more-launches). It's still a viewpoint to [discover](22-story.md).
 - **Mill Valley Police Station** puts you by the station's door, clear of the officers' posts.
 - **Mill Valley Fire Station** is the downtown station where Chief Ruiz and Dana stand ([jobs](42-jobs.md#fires)): you arrive beside them, facing the fire engine.
-- **Throckmorton Ridge Fire Station** is the station up on Panoramic Highway (the map's Throckmorton Fire Station), the home of the [wildfire crew](42-jobs.md#wildfires): you arrive by the station, facing it, with the wildland engine parked within 40 m.
+- **Throckmorton Ridge Fire Station** is the station up on Panoramic Highway (the map's Throckmorton Fire Station), the home of the [wildfire crew](42-jobs.md#wildfires): you arrive on the station's west side, by the Hogback fire road, facing Captain Hollis with nothing in the way (no wall, tree or bush between you, nor behind you where the camera hangs), and the wildland engine behind him, both within 25 m.
 - **Mesozoic Mountain Landing**, listed under Around Marin, is at Ayala Cove on Angel Island, the island's only place ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
 - **Fort Baker** puts you by its parked aircraft.
 - **Phoenix Landing** is two places, side by side ([watercraft](40-watercraft.md#phoenix-landing)): **Phoenix Landing Marina**, under Marinas, puts you on the marina's dock, and **Phoenix Landing Seaplane Base**, under Airports, on the seaplane dock beside the Beaver and Super Cub.

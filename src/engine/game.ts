@@ -87,9 +87,9 @@ import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
-import { fireWeather } from '../gameplay/wildfire';
+import { fireWeather, plumeHaze, plumeOf } from '../gameplay/wildfire';
 import { wildGround } from '../gameplay/wildfire-map';
-import { FireRenderer, ScorchRenderer } from './fire-actors';
+import { FireRenderer, PlumeRenderer, ScorchRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
 import { startDriveLog } from './drive-log-button';
@@ -510,6 +510,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The tanker's retardant coats a wildfire's ground where it lands (specs/27-cargo-plane.md#retardant).
   game.onRetardant = (x, z, radius) => activities.retardant(x, z, radius);
   const scorch = new ScorchRenderer(app, () => activities.wildfire?.cells() ?? null, (x, z) => world.terrain.heightAt(x, z));
+  // Its column of smoke, seen from miles off (specs/42-jobs.md#wildfires).
+  const plume = new PlumeRenderer(
+    app,
+    () => {
+      const fire = activities.wildfire;
+      return fire && !fire.done ? plumeOf(fire.burning, game.wind) : null;
+    },
+    (x, z) => world.terrain.heightAt(x, z),
+  );
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
@@ -1217,7 +1226,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // though never past three times the fog's distance: a storm or the marine layer still hides them.
     // Grayer as the sky thickens and darker in the strongest storms; the deck behind them darker still.
     const tint = cloudTint(sky).map((v) => v * (1 - 0.12 * cloudsNow.deck) * (1 - 0.45 * cloudsNow.dark)) as [number, number, number];
-    scenery.tintClouds(tint, under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end)), cover);
+    const cloudReach = under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end));
+    scenery.tintClouds(tint, cloudReach, cover);
+    plume.update(dt, eye, (d) => plumeHaze(d, app.scene.fog, cloudReach));
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant.
@@ -1365,5 +1376,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

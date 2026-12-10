@@ -164,7 +164,7 @@ void getEmission() {
  * PlayCanvas's linear fog, measured at 1 ÷ `uFogReach` of the distance: the clouds' own, so they
  * fade into the haze toward the edge of what's drawn rather than within a few kilometers.
  */
-const cloudFogPS = `
+export const cloudFogPS = `
 float dBlendModeFogFactor = 1.0;
 uniform float uFogReach;
 #if (FOG != NONE)
