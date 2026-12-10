@@ -485,3 +485,20 @@ describe('winter rows (specs/48-seasons.md)', () => {
     expect(santa.away).toBe(false);
   });
 });
+
+describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-the-journal)', () => {
+  it('lists the timed run with Ash and the free ride, taking you to Ash and to the launch deck facing the first post', () => {
+    const { sections, row, activities } = setUp();
+    const woods = sections.find((s) => s.id === 'woods')!;
+    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line']);
+    expect(row('ash').status()).toBe('Not ridden');
+    activities.progress.canopy = { best: 93, medal: 'gold', time: 161.3 };
+    expect(row('ash').status()).toBe('Gold · 2:41.3');
+    const ash = row('ash').go({ x: 0, z: 0 })!;
+    expect(dist(ash, map.ash)).toBeLessThan(6);
+    const c = map.canopy!;
+    const ride = row('canopy-ride').go({ x: 0, z: 0 })!;
+    expect(ride).toMatchObject({ x: c.launch.x, z: c.launch.z, yaw: c.launch.yaw });
+    expect(world.ground(ride.x, ride.z, 1e4).y).toBeCloseTo(c.launch.y, 5);
+  });
+});

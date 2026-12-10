@@ -28,7 +28,7 @@ export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trial
 const sectionText: Record<SectionId, { title: string; about: string }> = {
   story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions. Then The Tide Things: something from the sea.' },
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
-  woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam. Walk the boardwalk among the giants, and say hello to Ranger Ash.' },
+  woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
   trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
@@ -50,7 +50,7 @@ export const giverRows: Record<GiverId, { section: SectionId; name: string }> = 
   jo: { section: 'jobs', name: 'Cargo drops · Jo' },
   dot: { section: 'boats', name: 'Sugar run and races · Grandma Dot' },
   maya: { section: 'town', name: 'Find Biscuit · Maya' },
-  ash: { section: 'woods', name: 'Visit Muir Woods · Ranger Ash' },
+  ash: { section: 'woods', name: 'Canopy Line (timed) · Ranger Ash' },
 };
 
 /** The rows that show each kind of saved progress. */
@@ -66,6 +66,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
+  canopy: () => ['ash'],
 };
 
 /** Places to do things at that have no giver and nothing saved. */
@@ -321,7 +322,10 @@ export function activityList({ world, layout, activities, story, objective, plan
     mara: () => (progress().tours.runs ? `${progress().tours.runs} flown` : ''),
     jo: () => (progress().drops.runs ? `${progress().drops.runs} dropped` : ''),
     maya: () => (progress().rescues ? `Found ${plural(progress().rescues, 'time')}` : ''),
-    ash: () => '',
+    ash: () => {
+      const rec = progress().canopy;
+      return rec ? `${rec.medal ? capital(rec.medal) : 'No medal'} · ${clockTime(rec.time)}` : 'Not ridden';
+    },
   };
 
   function medals(id: keyof typeof instructorCraft) {
@@ -615,10 +619,16 @@ export function activityList({ world, layout, activities, story, objective, plan
   const givers = (section: SectionId) =>
     (Object.keys(giverRows) as GiverId[]).filter((id) => giverRows[id].section === section && map[id].x < 1e6).map(giverRow);
 
+  // The Canopy Line's free ride: straight to the launch deck, facing the first post (specs/55-muir-woods.md#the-activities-tab-and-the-journal).
+  const canopy = map.canopy;
+  const rideRows: ActivityRow[] = canopy
+    ? [{ id: 'canopy-ride', name: 'Ride the Canopy Line', status: () => '', button: go, go: () => ({ x: canopy.launch.x, z: canopy.launch.z, yaw: canopy.launch.yaw }) }]
+    : [];
+
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow],
     park: parkRows,
-    woods: givers('woods'),
+    woods: [...givers('woods'), ...rideRows],
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,

@@ -5,6 +5,7 @@
 import { V3 } from '../physics/math';
 import { boxCollider, placeColliders, type GroundHit, type Obstacle } from '../physics/world';
 import { Kind, type Edge, type MillValley, type Point, type ScannedTrees } from './map';
+import { canopyLine, treeAt, type CanopyLine } from './canopy-line';
 
 export const muirWoodsRules = {
   /** The map's points for the grove and the tree slice. */
@@ -275,6 +276,8 @@ export class MuirWoods {
   private readonly local: number[] = [];
   /** How many redwoods were planted, at the end of the map's trees (see `plant`). */
   planted = 0;
+  /** The Canopy Line's zip lines (specs/55-muir-woods.md#the-canopy-line), or null if the map's trees can't hold it. */
+  readonly course: CanopyLine | null;
 
   constructor(
     private readonly world: MillValley,
@@ -398,6 +401,8 @@ export class MuirWoods {
     this.hollow = this.findHollow(nearestOnWalk) ?? { x: grove.x, z: grove.z, y: height(grove.x, grove.z), floor: height(grove.x, grove.z), yaw: 0, outer: 0, room: 0, height: 0, crown: 0 };
 
     this.logs = this.layLogs();
+    // The zip lines, on the trees as they stand now (before any is cleared or planted).
+    this.course = world.trees ? canopyLine(world, this, world.trees) : null;
     const all = [...this.boardwalk, archAt, back, this.hollow, ...this.logs.flatMap((l) => [l.a, l.b])];
     const pad = r.ferns.radius + 10;
     this.box = {
@@ -589,7 +594,7 @@ export class MuirWoods {
           const a = (k / 8) * Math.PI * 2;
           road = !!world.roadAt(x + Math.cos(a) * (trunk + g.clear.road), z + Math.sin(a) * (trunk + g.clear.road));
         }
-        if (road || crowded(x, z, trunk)) continue;
+        if (road || crowded(x, z, trunk) || this.course?.blocks(x, z, trunk, { y, height: h, crown })) continue;
         put(x, z, trunk);
         added.push(x, z, h, crown);
       }
@@ -622,8 +627,9 @@ export class MuirWoods {
     return out;
   }
 
-  /** Whether a scanned tree here gives way: the hollow giant (drawn by us), and any on the arch, the kiosk or the slice. */
+  /** Whether a scanned tree here gives way: the hollow giant and the Canopy Line's anchors (drawn by us), any in the lines' way, and any on the arch, the kiosk or the slice. */
   clears(x: number, z: number) {
+    if (this.course && (this.course.cleared.has(treeAt(x, z)) || this.course.drawn.has(treeAt(x, z)))) return true;
     if (this.hollow.outer && Math.hypot(x - this.hollow.x, z - this.hollow.z) < 0.5) return true;
     return this.onPlazaThing(x, z);
   }
@@ -649,12 +655,14 @@ export class MuirWoods {
 
   /** The boardwalk, the logs' tops and the hollow tree's floor, where they're the ground (or null). */
   ground(x: number, z: number, fromY: number): GroundHit | null {
+    // The Canopy Line's decks reach beyond the rest.
+    const deck = this.course?.ground(x, z, fromY) ?? null;
     const b = this.box;
-    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
-    let best: GroundHit | null = null;
+    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return deck;
+    let best: GroundHit | null = deck;
     if (this.walk.clearance(x, z, 0) <= 0) {
       const y = this.world.terrain.heightAt(x, z) + muirWoodsRules.boardwalk.raise;
-      if (y <= fromY + 0.5) best = { y, normal: this.world.terrain.normalAt(x, z), surface: 'pavement' };
+      if (y <= fromY + 0.5 && (!best || best.y < y)) best = { y, normal: this.world.terrain.normalAt(x, z), surface: 'pavement' };
     }
     for (const log of this.logs) {
       if (x < Math.min(log.a.x, log.b.x) - log.radius || x > Math.max(log.a.x, log.b.x) + log.radius) continue;
@@ -737,6 +745,7 @@ export function muirWoodsObstacles(site: MuirWoods): Obstacle[] {
   }
   out.push(...placeColliders([boxCollider(0, 0, r.kiosk.w, r.kiosk.d, r.kiosk.wall + 1)], kiosk.x, kiosk.z, kiosk.yaw, kiosk.y));
   out.push(...placeColliders([boxCollider(0, 0, r.slice.frame, r.slice.depth, r.slice.height)], slice.x, slice.z, slice.yaw, slice.y));
+  if (site.course) out.push(...site.course.obstacles());
   if (hollow.outer) {
     // The walls as rings of posts filling the trunk's thickness, but for the opening.
     const top = hollow.y + 12;

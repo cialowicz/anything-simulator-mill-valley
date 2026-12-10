@@ -928,3 +928,108 @@ describe('on a touch screen', () => {
     for (const c of map.courses) expect(namesKeys(touchSpeech(c.briefing)), `${c.id}: ${c.briefing}`).toBe(false);
   });
 });
+
+describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-the-timed-run)', () => {
+  /** A host that takes the Canopy Line's news and can be put on the launch deck. */
+  class Rider extends Host {
+    zipEvents: import('../../src/gameplay/zipline').ZipEvent[] = [];
+    walked: { x: number; z: number; y?: number; yaw?: number }[] = [];
+    placeWalker(at: { x: number; z: number; y?: number; yaw?: number }) {
+      this.walked.push(at);
+      this.at(at);
+    }
+  }
+  const c = map.canopy!;
+  /** Rides the whole course in `seconds`, arriving at each line as `grades` says. */
+  const rideAll = (a: Activities, host: Rider, grades: ('smooth' | 'bumpy' | 'slam')[], seconds: number) => {
+    host.zipEvents.push({ kind: 'clip', line: 0 });
+    run(a, host, 0.1);
+    const per = seconds / grades.length;
+    grades.forEach((grade, line) => {
+      if (line) host.zipEvents.push({ kind: 'clip', line });
+      run(a, host, per - 0.1);
+      host.zipEvents.push({ kind: 'arrive', line, speed: { smooth: 3, bumpy: 6, slam: 10 }[grade], grade });
+      run(a, host, 0.1);
+    });
+  };
+
+  it('is offered by Ash: the free ride puts you on the launch deck, facing the first post', () => {
+    expect(c.posts).toHaveLength(8);
+    const a = new Activities(map);
+    const host = new Rider();
+    expect(a.hasNews('ash')).toBe(true);
+    const lines = a.conversation('ash', 'Sam');
+    expect(lines[0].choices!.map((ch) => ch.label)).toEqual(['Ride the Canopy Line', 'Timed run', 'Tell me about the woods', 'Maybe later']);
+    a.finishTalk('ash', host, true, 1);
+    expect(host.walked.at(-1)).toEqual({ x: c.launch.x, z: c.launch.z, y: c.launch.y, yaw: c.launch.yaw });
+    expect(a.running).toBeNull();
+    // Facing the first post.
+    const want = Math.atan2(-(c.posts[0].x - c.launch.x), -(c.posts[0].z - c.launch.z));
+    expect(c.launch.yaw).toBeCloseTo(want, 5);
+  });
+
+  it('times a run from clipping onto the first line to the last arrival, and scores it', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = new Rider();
+    a.finishTalk('ash', host, true, 2);
+    expect(a.running).toMatchObject({ kind: 'canopy', phase: 'ready' });
+    expect(a.objective(host)!.text).toMatch(/clip onto the first line/);
+    // Waiting on the deck doesn't run the clock.
+    run(a, host, 5);
+    expect(a.running).toMatchObject({ clock: 0 });
+    const par = c.par();
+    rideAll(a, host, Array(8).fill('smooth'), par - 5);
+    expect(a.running).toBeNull();
+    expect(a.canopyResult!.score.total).toBe(100);
+    expect(a.progress.canopy).toMatchObject({ best: 100, medal: 'gold' });
+    expect(host.messages.at(-1)).toMatch(/100 points · Gold/);
+    // R rides again for a while after.
+    expect(a.canRetry(host)).toBe(true);
+    expect(a.retry(host)).toBe(true);
+    expect(a.running).toMatchObject({ kind: 'canopy', phase: 'ready' });
+  });
+
+  it('keeps the saved best after a slower, lower-scoring run', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = new Rider();
+    a.finishTalk('ash', host, true, 2);
+    rideAll(a, host, Array(8).fill('smooth'), c.par());
+    const best = a.progress.canopy!;
+    a.finishTalk('ash', host, true, 2);
+    rideAll(a, host, Array(8).fill('bumpy'), c.par() * 2);
+    expect(a.canopyResult!.score.total).toBe(32);
+    expect(a.progress.canopy).toEqual(best);
+  });
+
+  it('ends the run when you let go or climb down a ladder, and X quits it', () => {
+    for (const end of [{ kind: 'drop', line: 2 } as const, { kind: 'ladder', deck: 3, down: true } as const]) {
+      const a = new Activities(map);
+      const host = new Rider();
+      a.finishTalk('ash', host, true, 2);
+      rideAll(a, host, ['smooth', 'bumpy'], 20);
+      host.zipEvents.push(end);
+      run(a, host, 0.1);
+      expect(a.running).toBeNull();
+      expect(a.progress.canopy).toBeUndefined();
+    }
+    const a = new Activities(map);
+    const host = new Rider();
+    a.finishTalk('ash', host, true, 2);
+    expect(a.runningName()).toBe('the Canopy Line run');
+    a.quit(host);
+    expect(a.running).toBeNull();
+  });
+
+  it('saves the best run, and drops a bad score, a mismatched medal or a non-positive time', () => {
+    const storage = new Memory();
+    const save = (canopy: unknown) => storage.setItem(activityRules.storageKey, JSON.stringify({ rescues: 2, canopy }));
+    save({ best: 93, medal: 'gold', time: 161.2 });
+    expect(loadActivityProgress(storage, map).canopy).toEqual({ best: 93, medal: 'gold', time: 161.2 });
+    for (const bad of [{ best: 101, medal: 'gold', time: 100 }, { best: 93.5, medal: 'gold', time: 100 }, { best: 93, medal: 'silver', time: 100 }, { best: 93, medal: 'gold', time: 0 }, { best: 40, medal: 'bronze', time: 100 }, 'x']) {
+      save(bad);
+      const p = loadActivityProgress(storage, map);
+      expect(p.canopy).toBeUndefined();
+      expect(p.rescues).toBe(2);
+    }
+  });
+});

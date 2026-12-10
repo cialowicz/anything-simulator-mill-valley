@@ -143,6 +143,8 @@ export function installListening(setting: ListeningSetting) {
   /** When a ski or skate sound last played, and whether a hockey stop is under way. */
   let lastSkiCue = 0,
     wasStopping = false;
+  /** Arrivals against a zip line's brake block heard so far. */
+  let zipArrivals = game.zipArrivals.count;
   /** The message showing last frame: a new radio call plays its chatter (specs/10-sound.md#the-radio). */
   let lastNotice = '';
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
@@ -493,6 +495,12 @@ export function installListening(setting: ListeningSetting) {
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
       state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
+      state.zip = w.zip ? w.zip.ride.v : undefined;
+      // In against a zip line's spring block: a thunk, the harder you came in the louder.
+      if (game.zipArrivals.count !== zipArrivals) {
+        zipArrivals = game.zipArrivals.count;
+        audio.land(0.25 + Math.min(0.75, game.zipArrivals.speed / 12));
+      }
       // On horseback, hoofbeats instead of footsteps, quicker as it goes; at a gallop, a whole
       // stride's beats once a stride (about 6.5 m).
       const ridden = game.horses?.riding;

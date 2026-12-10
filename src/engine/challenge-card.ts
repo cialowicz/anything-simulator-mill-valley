@@ -1,46 +1,88 @@
 // A flight or speedboat challenge's results card, while it shows (specs/43-flight-challenges.md#scoring):
 // each part's points, the total and the medal, how it compares with your best, and R to go again.
-import type { Activities } from '../gameplay/activities';
+// A Canopy Line timed run's card too (specs/55-muir-woods.md#free-ride-and-the-timed-run).
+import { clockTime, type Activities } from '../gameplay/activities';
+import type { Medal } from '../gameplay/activities';
+import { ziplineRules } from '../gameplay/zipline';
+
+/** What a results card says: its title, a row per part (name, points), the total, the medal and the last line. */
+export interface CardView {
+  title: string;
+  rows: [string, string][];
+  total: string;
+  medal: Medal | null;
+  compare: string;
+}
+
+const medalName = (m: Medal | null) => (m ? m[0].toUpperCase() + m.slice(1) : 'No medal');
+
+/** The card for a finished Canopy Line run: arrivals out of 60 (how many smooth, bumpy, slammed), time out of 40. */
+export function canopyCard(r: NonNullable<Activities['canopyResult']>): CardView {
+  const count = (g: string) => r.grades.filter((x) => x === g).length;
+  const smooth = count('smooth'),
+    bumpy = count('bumpy'),
+    slam = count('slam');
+  const how = [`${smooth} smooth`, ...(bumpy ? [`${bumpy} bumpy`] : []), ...(slam ? [`${slam} slam${slam > 1 ? 's' : ''}`] : [])].join(', ');
+  const { arrivals, time } = ziplineRules.score;
+  return {
+    title: 'Canopy Line · Finished',
+    rows: [
+      [`Arrivals · ${how}`, `${r.score.arrivals} / ${arrivals}`],
+      [`Time · ${clockTime(r.time)}, par ${clockTime(r.par)}`, `${r.score.time} / ${time}`],
+    ],
+    total: `${r.score.total} points · ${medalName(r.score.medal)}`,
+    medal: r.score.medal,
+    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ride again`,
+  };
+}
+
+/** The card for a flight or speedboat challenge. */
+function challengeView(r: NonNullable<Activities['result']>): CardView {
+  const { ended, course } = r;
+  const reason = { landed: 'Landed', crashed: course.craft === 'speedboat' ? 'Capsized' : 'Crashed', climbed: 'Climbed', time: 'Out of time', finished: 'Finished', delivered: 'Delivered' }[ended.reason];
+  const rows: [string, number, number][] = [
+    [course.craft === 'speedboat' ? 'Gates' : 'Rings', ended.parts.rings, course.parts.rings],
+    ['Sugar', ended.parts.sugar, course.parts.sugar ?? 0],
+    ['Balloons', ended.parts.balloons, course.parts.balloons],
+    ['Climb', ended.parts.climb, course.parts.climb],
+    ['Time', ended.parts.time, course.parts.time],
+    ['Landing', ended.parts.landing, course.parts.landing],
+  ];
+  return {
+    title: `${course.name} · ${reason}`,
+    rows: rows.filter(([, , of]) => of > 0).map(([name, got, of]) => [name, `${got} / ${of}`]),
+    total: `${ended.total} points · ${medalName(ended.medal)}`,
+    medal: ended.medal,
+    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ${course.craft === 'speedboat' ? 'go' : 'fly'} again`,
+  };
+}
 
 /** Returns what shows the card for the latest result, called each frame. */
 export function challengeCard(activities: Activities) {
   const card = document.getElementById('challenge-card')!;
   let cardFor: object | null = null;
   const showCard = () => {
-    const r = activities.result;
+    const r: object | null = activities.result ?? activities.canopyResult;
     card.hidden = !r;
     if (!r || cardFor === r) return;
     cardFor = r;
-    const { ended, course } = r;
-    const medal = ended.medal ? ended.medal[0].toUpperCase() + ended.medal.slice(1) : 'No medal';
-    const reason = { landed: 'Landed', crashed: course.craft === 'speedboat' ? 'Capsized' : 'Crashed', climbed: 'Climbed', time: 'Out of time', finished: 'Finished', delivered: 'Delivered' }[ended.reason];
-    card.querySelector('.title')!.textContent = `${course.name} · ${reason}`;
-    const parts = card.querySelector('.parts')!;
-    const rows: [string, number, number][] = [
-      [course.craft === 'speedboat' ? 'Gates' : 'Rings', ended.parts.rings, course.parts.rings],
-      ['Sugar', ended.parts.sugar, course.parts.sugar ?? 0],
-      ['Balloons', ended.parts.balloons, course.parts.balloons],
-      ['Climb', ended.parts.climb, course.parts.climb],
-      ['Time', ended.parts.time, course.parts.time],
-      ['Landing', ended.parts.landing, course.parts.landing],
-    ];
-    parts.replaceChildren(
-      ...rows
-        .filter(([, , of]) => of > 0)
-        .map(([name, got, of]) => {
-          const li = document.createElement('li');
-          const a = document.createElement('span'),
-            b = document.createElement('span');
-          a.textContent = name;
-          b.textContent = `${got} / ${of}`;
-          li.append(a, b);
-          return li;
-        }),
+    const view = activities.result ? challengeView(activities.result) : canopyCard(activities.canopyResult!);
+    card.querySelector('.title')!.textContent = view.title;
+    card.querySelector('.parts')!.replaceChildren(
+      ...view.rows.map(([name, points]) => {
+        const li = document.createElement('li');
+        const a = document.createElement('span'),
+          b = document.createElement('span');
+        a.textContent = name;
+        b.textContent = points;
+        li.append(a, b);
+        return li;
+      }),
     );
     const total = card.querySelector('.total')!;
-    total.textContent = `${ended.total} points · ${medal}`;
-    total.className = `total ${ended.medal ?? ''}`;
-    card.querySelector('.compare')!.textContent = `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ${course.craft === 'speedboat' ? 'go' : 'fly'} again`;
+    total.textContent = view.total;
+    total.className = `total ${view.medal ?? ''}`;
+    card.querySelector('.compare')!.textContent = view.compare;
   };
   return showCard;
 }

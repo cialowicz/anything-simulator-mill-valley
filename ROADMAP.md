@@ -547,7 +547,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 [Muir Woods](specs/55-muir-woods.md): the redwood canyon becomes a place, with Ranger Ash at the entrance.
 
 1. ~~The place: entrance arch with its carved sign, ranger's kiosk, flagstone plaza, boardwalk to Bridge 2, tree slice, walk-in hollow redwood, ferns and fallen logs, Ranger Ash, fast travel, the location name, a monster safe area, an Activities tab section; the giants: the canyon's redwoods up to 1.5× taller (tallest 115 m) and about twice as many on its floor.~~ Done.
-2. The Canopy Line: eight zip lines between the real LiDAR redwoods from the Canopy View spur down across Redwood Creek; free ride and a timed run for medals.
+2. ~~The Canopy Line: eight zip lines on decks round the giants, from a launch deck on the Canopy View spur down across Redwood Creek, laid out from the map's trees as it loads (anchors' crowns trimmed over their decks, trees in the lines' way cleared); W tucks, S brakes, rope ladders down from every deck; Ranger Ash's free ride and timed run scored on arrivals and time, with a results card, saved bests and the journal; the trolley seen by other players; whir and thunk.~~ Done.
 3. Ranger jobs: a winter salmon count from the creek banks, and a lost hiker at dusk.
 4. The Last Clutch: after Tide Pools, an optional glowing egg cluster up Redwood Creek to smash at night.
 

@@ -7,9 +7,10 @@ import type { Fires } from './fires';
 import { distanceText } from './units';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
-import { ChallengeRun, challengeRules, loadChallenges, type ChallengeCraft, type Course, type Ended } from './challenges';
+import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
 import { saveKeys } from './saves';
+import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
 export const giverIds = ['maya', 'gio', 'lou', 'dana', 'mara', 'jo', 'ortiz', 'ruiz', 'wren', 'kestrel', 'swift', 'dot', 'ash'] as const;
@@ -32,6 +33,8 @@ export const activityRules = {
   talk: 3,
   /** `again`: how long after a run ends R still races it again, s; `level`: a split this close is level, s. */
   trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
+  /** The Canopy Line's timed run (specs/55-muir-woods.md#free-ride-and-the-timed-run): R rides again for `again` s after; wandering `away` m off ends it. */
+  canopy: { again: 30, away: 1500 },
   dog: { circle: 90, offset: 45, bark: 8, find: 3, follow: 8, behind: 2, home: 6 },
   pizza: { shift: 5, near: 400, far: 1800, speed: 9, extra: 25, reach: 10, stopSpeed: 2 },
   photo: { reach: 25, aim: (30 * Math.PI) / 180 },
@@ -73,6 +76,10 @@ export interface ActivityHost {
   air?: MovingAir | null;
   /** The aircraft you fly or boat you drive: its id, center, whether it's on the ground or crashed, its sink and ground speed, m/s, and a boat's velocity. */
   craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number; velocity?: { x: number; y: number; z: number } } | null;
+  /** What happened on the Canopy Line since the last step: the activities take (empty) it each step. */
+  zipEvents?: ZipEvent[];
+  /** Puts you on foot at a spot: Ash sends you up to the Canopy Line's launch deck. */
+  placeWalker?(at: { x: number; z: number; y?: number; yaw?: number }): void;
 }
 
 export interface ActivityProgress {
@@ -91,6 +98,8 @@ export interface ActivityProgress {
   photos: string[];
   /** Flight challenges: the best score (0–100) and its medal, per challenge. */
   challenges: Record<string, { best: number; medal: Medal | null }>;
+  /** The Canopy Line's timed run: the best score (0–100), its medal and its time, s. */
+  canopy?: { best: number; medal: Medal | null; time: number };
 }
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
@@ -168,7 +177,9 @@ type Running =
   | { kind: 'mission'; id: MissionId }
   /** A flight challenge, the course's index in the map, and where the aircraft was last step. */
   | { kind: 'challenge'; course: number; run: ChallengeRun; last: { x: number; y: number; z: number } | null }
-  | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number };
+  | { kind: 'fire'; at: { x: number; z: number; name: string }; left: number; limit: number; done: number; stars: number; orders: number }
+  /** The Canopy Line's timed run: waiting at the first post, or riding (the clock running), and each line's arrival so far. */
+  | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] };
 
 const freshProgress = (): ActivityProgress => ({
   trials: {},
@@ -225,6 +236,11 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   if (m && [...missionOrder, 'turn'].every((k) => isCount(m[k])))
     out.missions = { getaway: m.getaway as number, escort: m.escort as number, roadblock: m.roadblock as number, turn: m.turn as number };
   out.challenges = loadChallenges(raw.challenges, map ? map.courses.map((c) => c.id) : undefined);
+  const cl = raw.canopy as Record<string, unknown> | undefined;
+  if (cl && Number.isInteger(cl.best) && (cl.best as number) >= 0 && (cl.best as number) <= 100 && typeof cl.time === 'number' && cl.time > 0 && Number.isFinite(cl.time)) {
+    const medal = medalFor(cl.best as number);
+    if ((cl.medal ?? null) === medal) out.canopy = { best: cl.best as number, medal, time: cl.time };
+  }
   if (Array.isArray(raw.photos))
     out.photos = [...new Set(raw.photos.filter((id): id is string => typeof id === 'string' && (!map || map.photos.some((s) => s.id === id))))];
   return out;
@@ -353,8 +369,8 @@ export class Activities {
     if (id === 'jo') return r?.kind !== 'drop';
     if (id === 'ortiz') return r?.kind !== 'mission';
     if (id === 'ruiz') return r?.kind !== 'fire' && this.season !== 'winter';
-    // Ranger Ash has nothing to give yet: the Canopy Line and the ranger jobs come later (specs/55-muir-woods.md#phases).
-    if (id === 'ash') return false;
+    // Ranger Ash sends you up the Canopy Line (specs/55-muir-woods.md#free-ride-and-the-timed-run).
+    if (id === 'ash') return !!this.map.canopy && r?.kind !== 'canopy';
     if (isInstructor(id)) return this.coursesOf(id).length > 0 && r?.kind !== 'challenge';
     return !(r?.kind === 'fare' && r.job === (id === 'lou' ? 'taxi' : 'ambulance'));
   }
@@ -363,12 +379,7 @@ export class Activities {
     const r = this.running;
     if (id === 'dot' && this.season === 'winter' && !this.coursesOf('dot').length) return [{ text: `Oh, ${name}, the cove's iced in! No racing until the thaw. Come by for cookies anyway.` }];
     if (isInstructor(id)) return this.instructorLines(id, name);
-    if (id === 'ash')
-      return [
-        { text: `Welcome to Muir Woods, ${name}! I'm Ranger Ash.` },
-        { text: 'Some of these redwoods were already old when Columbus sailed. The tallest one here is taller than a 20-story building!' },
-        { text: "Take the boardwalk up to Founders Grove, and peek inside the hollow tree. Fire burned it out long ago, and it's still growing!" },
-      ];
+    if (id === 'ash') return this.ashLines(name);
     if (id === 'maya') {
       if (r?.kind === 'dog')
         return [{ text: r.found ? 'Biscuit! Come here, boy!' : `Biscuit is out there somewhere, ${name}. Listen for him barking!` }];
@@ -500,6 +511,50 @@ export class Activities {
     ];
   }
 
+  /**
+   * Ranger Ash's lines (specs/55-muir-woods.md#free-ride-and-the-timed-run): the free ride (line
+   * 1), the timed run (line 2) and a word about the woods (lines 3–5). Without the Canopy Line,
+   * just the welcome.
+   */
+  private ashLines(name: string): Line[] {
+    const woods: Line[] = [
+      { text: `Welcome to Muir Woods, ${name}! I'm Ranger Ash.` },
+      { text: 'Some of these redwoods were already old when Columbus sailed. The tallest one here is taller than a 20-story building!' },
+      { text: "Take the boardwalk up to Founders Grove, and peek inside the hollow tree. Fire burned it out long ago, and it's still growing!" },
+    ];
+    if (!this.map.canopy) return woods;
+    const rec = this.progress.canopy;
+    const best = rec ? ` · ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'}, ${clockTime(rec.time)}` : '';
+    const end = 6;
+    return [
+      {
+        text: this.running?.kind === 'canopy' ? `Back down already, ${name}? Want another go?` : `Hi, ${name}! I'm Ranger Ash. Want to see the redwoods from up where the owls live? The Canopy Line runs eight zip lines down through the giants.`,
+        choices: [
+          { label: 'Ride the Canopy Line', next: 1 },
+          { label: `Timed run${best}`, next: 2 },
+          { label: 'Tell me about the woods', next: 3 },
+          { label: 'Maybe later', next: end },
+        ],
+      },
+      {
+        text: "I'll send you up to the launch deck. Clip on at the post, then tuck in to go faster, or brake to slow down. Brake through the red flag at the end, or you'll hit the stop hard!",
+        choices: [
+          { label: "Let's go!", next: end },
+          { label: 'Something else', next: 0 },
+        ],
+      },
+      {
+        text: 'Eight lines, launch to landing, against the clock. Smooth arrivals score, and so does a quick time. Let go or climb down a ladder and the run is over.',
+        choices: [
+          { label: "Let's go!", next: end },
+          { label: 'Something else', next: 0 },
+        ],
+      },
+      ...woods.slice(1),
+      { text: 'The Canopy Line starts up the Canopy View Trail. Ask me anytime and I can send you right up.' },
+    ];
+  }
+
   /** An instructor's challenges, in the order they list them: the indexes into the map's courses. */
   private coursesOf(id: Instructor) {
     const craft = instructorCraft[id];
@@ -558,6 +613,11 @@ export class Activities {
       if (from >= 1 && from <= mine.length) this.startChallenge(mine[from - 1], host);
       return;
     }
+    if (id === 'ash') {
+      if (from === 1) this.toLaunch(host, 'Canopy Line · clip on at the post with E');
+      else if (from === 2) this.startCanopy(host);
+      return;
+    }
     if (!agreed) return;
     if (id === 'maya' && this.running?.kind !== 'dog') this.startDog(host);
     else if (id === 'gio' && this.running?.kind !== 'pizza') this.startPizza(host);
@@ -594,6 +654,8 @@ export class Activities {
         return 'the firefighting shift';
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
+      case 'canopy':
+        return 'the Canopy Line run';
     }
   }
 
@@ -613,6 +675,7 @@ export class Activities {
     }
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     if (r.kind === 'challenge') this.endChallenge(r, host);
+    if (r.kind === 'canopy') this.canopyAgain = activityRules.canopy.again;
     host.message(why, 3);
     this.onChange?.();
   }
@@ -629,6 +692,10 @@ export class Activities {
 
   step(dt: number, host: ActivityHost) {
     if (this.again && (this.again.left -= dt) <= 0) this.again = null;
+    // The Canopy Line's news, taken every step so none of it waits for a run.
+    const zips = host.zipEvents?.splice(0) ?? [];
+    if (this.canopyAgain > 0) this.canopyAgain = Math.max(0, this.canopyAgain - dt);
+    if (this.canopyResult && (this.canopyResult.shown -= dt) <= 0) this.canopyResult = null;
     if (this.flightAgain && (this.flightAgain.left -= dt) <= 0) this.flightAgain = null;
     if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
     const r = this.running;
@@ -641,8 +708,77 @@ export class Activities {
     else if (r.kind === 'mission') this.mission(dt, host, r);
     else if (r.kind === 'fire') this.burn(dt, host, r);
     else if (r.kind === 'challenge') this.challenge(dt, host, r);
+    else if (r.kind === 'canopy') this.canopyRun(dt, host, r, zips);
     if (this.crate) this.fallCrate(dt, host);
     if (this.dog) this.biscuit(dt, host);
+  }
+
+  // The Canopy Line ----------------------------------------------------------------------
+
+  /** How long R still rides the Canopy Line again after a run ends, s. */
+  private canopyAgain = 0;
+  /** The last timed run's results, for the HUD's card, and how long it shows, s. */
+  canopyResult: { score: CanopyScore; time: number; par: number; grades: ArrivalGrade[]; compare: string; shown: number } | null = null;
+
+  private canopyRetryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
+    if (!this.map.canopy || host.helpless || host.car || host.plane) return false;
+    return this.running?.kind === 'canopy' || (!this.running && this.canopyAgain > 0);
+  }
+
+  /** Puts you on the launch deck facing the first post; false if it can't. */
+  private toLaunch(host: ActivityHost, say: string) {
+    const c = this.map.canopy;
+    if (!c || !host.placeWalker || host.mode !== 'foot') return false;
+    host.placeWalker({ x: c.launch.x, z: c.launch.z, y: c.launch.y, yaw: c.launch.yaw });
+    host.message(say, 3);
+    return true;
+  }
+
+  /** The timed run: on the launch deck, the clock starting as you clip onto the first line. */
+  private startCanopy(host: ActivityHost) {
+    if (!this.map.canopy) return false;
+    // A restart, not an ending: the run before just stops.
+    if (this.running?.kind === 'canopy') this.running = null;
+    if (!this.toLaunch(host, 'Canopy Line timed run! Clip on to start the clock')) return false;
+    host.zipEvents?.splice(0);
+    this.begin({ kind: 'canopy', phase: 'ready', clock: 0, grades: [] }, host);
+    this.canopyAgain = 0;
+    this.canopyResult = null;
+    return true;
+  }
+
+  private canopyRun(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'canopy' }>, events: ZipEvent[]) {
+    const c = this.map.canopy!;
+    if (host.mode !== 'foot') return this.quit(host, 'Canopy Line run abandoned');
+    const a = host.active;
+    if (Math.hypot(a.x - c.landing.x, a.z - c.landing.z) > activityRules.canopy.away && Math.hypot(a.x - c.launch.x, a.z - c.launch.z) > activityRules.canopy.away) return this.quit(host, 'Canopy Line run abandoned');
+    if (r.phase === 'riding') r.clock += dt;
+    for (const e of events) {
+      if (e.kind === 'clip' && r.phase === 'ready' && e.line === 0) {
+        r.phase = 'riding';
+        host.message('Go!', 1);
+      } else if (e.kind === 'drop' || (e.kind === 'ladder' && r.phase === 'riding')) return this.quit(host, e.kind === 'drop' ? 'Let go! Canopy Line run over' : 'Climbed down · Canopy Line run over');
+      else if (e.kind === 'arrive' && r.phase === 'riding' && e.line === r.grades.length) {
+        r.grades.push(e.grade);
+        if (r.grades.length === c.posts.length) return this.finishCanopy(host, r);
+      }
+    }
+  }
+
+  private finishCanopy(host: ActivityHost, r: Extract<Running, { kind: 'canopy' }>) {
+    const par = this.map.canopy!.par();
+    const score = canopyScore(r.grades, r.clock, par);
+    this.running = null;
+    this.canopyAgain = activityRules.canopy.again;
+    const rec = this.progress.canopy;
+    // The higher score is the better run; level on points, the quicker one.
+    const better = !rec || score.total > rec.best || (score.total === rec.best && r.clock < rec.time);
+    const compare = !rec ? '' : better ? ` · New best${score.total > rec.best ? `, ${score.total - rec.best} points better` : ', quicker'}!` : score.total === rec.best ? ' · level with your best' : ` · ${rec.best - score.total} points off your best`;
+    if (better) this.progress.canopy = { best: score.total, medal: score.medal, time: Math.round(r.clock * 10) / 10 };
+    this.canopyResult = { score, time: r.clock, par, grades: [...r.grades], compare, shown: 12 };
+    host.message(`Canopy Line: ${score.total} points${score.medal ? ` · ${score.medal[0].toUpperCase() + score.medal.slice(1)}` : ''} · ${clockTime(r.clock)}${compare} · R to ride again`, 6);
+    this.save();
+    this.onChange?.();
   }
 
   // Time trials -------------------------------------------------------------------------
@@ -766,13 +902,14 @@ export class Activities {
     return this.flightAgain?.course ?? null;
   }
 
-  /** Whether R would race a time trial or fly a challenge again now. */
+  /** Whether R would race a time trial, fly a challenge or ride the Canopy Line again now. */
   canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
-    return this.retryable(host) !== null || this.retryableFlight(host) !== null;
+    return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.canopyRetryable(host);
   }
 
-  /** R: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start. */
+  /** R: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start; or the Canopy Line from its launch deck. */
   retry(host: ActivityHost) {
+    if (this.canopyRetryable(host)) return this.startCanopy(host);
     const flight = this.retryableFlight(host);
     if (flight !== null) return this.startChallenge(flight, host);
     const i = this.retryable(host);
@@ -1407,6 +1544,14 @@ export class Activities {
     }
     if (r.kind === 'mission') return this.missions?.objective() ?? null;
     if (r.kind === 'challenge') return this.challengeObjective(r, host);
+    if (r.kind === 'canopy') {
+      const c = this.map.canopy!;
+      const k = r.grades.length;
+      const post = c.posts[k];
+      if (r.phase === 'ready') return { text: 'Canopy Line · clip onto the first line to start the clock', target: { x: post.x, z: post.z, label: 'First line', top: post.y + 3 } };
+      const where = post ? { x: post.x, z: post.z, label: `Line ${k + 1}`, top: post.y + 3 } : { x: c.landing.x, z: c.landing.z, label: 'Landing', top: c.landing.y + 3 };
+      return { text: `Canopy Line · ${clockTime(r.clock)} · line ${Math.min(k + 1, c.posts.length)} / ${c.posts.length} · par ${clockTime(c.par())}`, target: where };
+    }
     if (r.kind === 'fire') {
       const F = activityRules.fire;
       const left = this.fires?.near(r.at.x, r.at.z, F.reach).length ?? 0;
@@ -1493,6 +1638,9 @@ export class Activities {
         const rec = p.challenges[c.id];
         return rec ? `${c.name}: ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'} · best ${rec.best} points` : `${c.name}: not flown yet`;
       }),
+      canopy: p.canopy
+        ? `Canopy Line: ${p.canopy.medal ? p.canopy.medal[0].toUpperCase() + p.canopy.medal.slice(1) : 'no medal'} · best ${p.canopy.best} points · ${clockTime(p.canopy.time)}`
+        : 'Canopy Line: not ridden against the clock yet',
     };
   }
 }

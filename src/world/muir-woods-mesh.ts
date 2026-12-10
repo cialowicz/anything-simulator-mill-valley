@@ -8,6 +8,7 @@ import { treeParts } from './models/nature';
 import { modelSize } from './trees';
 import { muirWoodsRules, type FallenLog, type HollowTree, type MuirWoods, type Spot } from './muir-woods';
 import { pixelText } from './pixel-font';
+import { canopyLineMesh } from './canopy-line-mesh';
 
 const log = 0x8a7258,
   logEnd = 0xb59c7a,
@@ -338,7 +339,7 @@ function logModel(m: MeshData, l: FallenLog) {
   }
 }
 
-/** Everything at Muir Woods but the ferns, in world coordinates. */
+/** Everything at Muir Woods but the ferns, the Canopy Line's decks and cables included, in world coordinates. */
 export function muirWoodsMesh(site: MuirWoods, world: MillValley): MeshData {
   const m = new MeshData();
   place(m, archModel(), site.arch);
@@ -348,6 +349,7 @@ export function muirWoodsMesh(site: MuirWoods, world: MillValley): MeshData {
   plaza(m, site, world);
   boardwalk(m, site, world);
   for (const l of site.logs) logModel(m, l);
+  if (site.course) m.append(canopyLineMesh(site.course, world));
   return m;
 }
 

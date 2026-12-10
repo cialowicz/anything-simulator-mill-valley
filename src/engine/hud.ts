@@ -387,6 +387,10 @@ export function createHud(
         return 'E · Launch';
       case 'suits':
         return 'E · Suit up';
+      case 'clip':
+        return 'E · Clip on';
+      case 'ladder':
+        return a.down ? 'E · Climb down the ladder' : 'E · Climb up the ladder';
       case 'gear':
         return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':
@@ -412,7 +416,9 @@ export function createHud(
     const jet = !c && game.jetpack?.worn ? game.jetpack : null;
     // On horseback (specs/44-horses.md#riding).
     const ride = !c && !game.walker.tumble ? (game.horses?.riding ?? null) : null;
-    const name = game.vehicle?.name ?? (sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
+    // On the Canopy Line (specs/55-muir-woods.md#riding).
+    const zip = !c ? (game.walker.zip ?? null) : null;
+    const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const boat = game.boat;
@@ -587,6 +593,10 @@ export function createHud(
         set('speed', speedText(Math.abs(ride.speed)));
         set('details', `${ride.name} · ${heightText(p.y)} above the sea`);
       }
+      if (zip) {
+        set('speed', speedText(Math.abs(zip.ride.v)));
+        set('details', zip.ride.stalled ? 'W · Pull yourself in' : self.touch() ? 'Stick: tuck, brake · Jump: let go' : 'W tuck · S brake · Space let go');
+      }
     }
     showDial(boat?.spec.drive === 'sail' && c ? windDial(game.water?.wind?.() ?? { x: 0, z: 0 }, boat.body.forward) : null);
     // Your health, and above it the condition of the vehicle you drive: each its own labeled bar
@@ -682,6 +692,10 @@ export function createHud(
           ? `W pedal · S brake · A/D steer · Space hop / trick (with WASD in air) · ${game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H bell') : 'H bell'} · Tab map · V view · Delete reset · Esc pause`
         : c
           ? `W gas · S brake/reverse · A/D steer · Space handbrake · ${c?.loadout?.weapon ? 'Click fire' : game.rider ? (game.armory.current ? 'Mouse aim · Click fire · R reload · 0 put away' : '2 pistol · H horn') : 'H horn'} · ${c?.spec.kind === 'car' && (c.spec.style === 'police' || c.spec.lightBar) ? 'L lights & siren · ' : ''}Tab map · V view · Delete reset · Esc pause`
+          : game.walker.zip
+            ? `${game.walker.zip.ride.stalled ? 'W pull yourself in' : 'W tuck · S brake'} · A/D twist · Mouse look · Space let go · Esc pause`
+          : game.walker.ladder
+            ? 'Climbing the rope ladder · Esc pause'
           : jet
             ? 'Space full thrust · Shift hover · WASD lean · Mouse turns · G take it off · X quit a challenge · Tab map · V view · Esc pause'
           : game.gear
