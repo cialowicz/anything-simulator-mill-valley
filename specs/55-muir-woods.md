@@ -46,6 +46,11 @@ Reference photos are in `docs/muir-woods-references/`. They're third-party photo
   - an opening in its base, 1.1 m wide and 2.6 m tall, with a dark, charred room inside, 2.2 m across, on a plank floor;
   - the trunk going on up from the hollow to a redwood's crown, sized as the scan measured the tree;
   - you can walk in and stand inside. The walls are solid.
+- **The giants.** The scan's redwoods are real but read small in the game, so the canyon is made grander than life, for the feel of the place rather than its numbers:
+  - **Taller.** Every redwood on the canyon floor is stretched up to 1.5 times its scanned height, capped at 115 m. The stretch is full within 800 m of the canyon's middle (−2420, 1080) and below 120 m elevation, and fades out over the next 450 m outward and toward 230 m up the slopes, so the ridges and the rest of the map are untouched. Their crowns stay as wide as scanned: the trees grow taller, not fatter, into the narrow columns redwoods are.
+  - **Denser.** Where the stretch is at least a third, more redwoods are planted in the gaps, on a 7 m grid, kept where a hash falls under 60% of the stretch: 38–70 m before the stretch, crowns 14% of that. Each new trunk stays clear of every other tree's trunk by 2.5 m, of roads and trails by 1.5 m, of the boardwalk by 1.5 m, of the creek by 2 m, of the logs and the plaza's things, of buildings and of bridge decks. In a tight spot beside a trail a planted tree is made slimmer to fit, down to a 1.6 m trunk, and so shorter (the model's trunk is never narrower than about 7% of its height's radius), so the giants crowd the boardwalk as they do in the real grove. The canyon floor ends up with at least 30 redwoods a hectare, from about 20.
+  - **No eucalyptus.** The scan calls some of the canyon's trees eucalyptus, which doesn't grow there: anywhere the outward fade is over a quarter, up the slopes too, they're redwoods.
+  - The same map always gives the same trees: everything comes from hashes of positions.
 - **The forest floor.**
   - Sword ferns carpet the ground within 400 m of Founders Grove, except on the boardwalk, trails, creek, roads and plaza. They're drawn as one instanced draw of clumps near the camera: within 45 m on Low, 75 m on Medium, 110 m on High and 120 m on Ultra, at most 6,000 at once. Where they grow is worked out once per 25 m square as you come near, at most 25 squares a frame, so moving through never hitches.
   - About 20 fallen logs lie off the trail along the slope, 6–20 m long and apart from each other, with moss along their tops. You can climb onto them.
@@ -59,7 +64,7 @@ Reference photos are in `docs/muir-woods-references/`. They're third-party photo
 
 ### The course
 
-Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs, at about 180 m, down to a **landing deck** by the entrance plaza, at about 45 m. That's about 1.1 km of cable. On the way, the trees grow from 40 m on the ridge to 70 m giants near the creek. The last line crosses Redwood Creek.
+Eight lines run from a **launch deck** on the spur the Canopy View Trail climbs, at about 180 m, down to a **landing deck** by the entrance plaza, at about 45 m. That's about 1.1 km of cable. On the way, the trees grow from 40 m on the ridge to giants of 100 m and more near the creek. The last line crosses Redwood Creek.
 
 - **Anchors.** The course follows planned waypoints down the spur, about every 140 m:
 
@@ -189,6 +194,7 @@ The user chose these on 2026-12-09:
 
 | Check | Pass condition |
 | --- | --- |
+| The giants (`muir-woods.test.ts`) | Within 300 m of Founders Grove, the redwoods' median height is at least 55 m, the tallest at least 100 m and none over 115 m, and there are at least 30 a hectare. No eucalyptus grows within 600 m. Every planted tree stands clear of the boardwalk, trails, creek, logs and other trunks by the margins above. The stretch is full at the grove and nothing downtown or on the ridge above 230 m. |
 | The place (`muir-woods.test.ts`) | On the real map, **Muir Woods** is in *Around Marin*. You arrive on the plaza within 25 m of the arch, on dry, level ground, facing it, and a car is parked within 80 m. Ash stands within 6 m of the kiosk, and walking straight up, **E** reaches Ash first. The arch's posts, the kiosk and the slice's frame are solid, and the way through the arch is open. The boardwalk runs from the arch to *Bridge 2*, never more than 25 cm over the ground beneath it. The hollow redwood's room can be walked into, and you can't walk through its walls. No fern grows on a trail, the boardwalk or the creek. Within 700 m of Founders Grove, off the road, the location panel says Muir Woods. No monster group appears within 600 m of the course's middle. |
 | The course (`canopy-line.test.ts`, real map) | There are 8 lines. Every anchor is a redwood of at least 40 m with no path within 6 m. Every deck is between 12 m and 65% of its tree's height. The launch deck is at least 120 m above the landing deck. Along each line, a rider's feet clear the ground by at least 1 m and every remaining trunk by 1.5 m. No line clears more than 12 trees, and no anchor is cleared. The same map gives the same course. |
 | Hands-off arrival (`canopy-line.test.ts`) | Ridden upright with no braking, every line reaches its far post at 5–11 m/s. |

@@ -30,6 +30,7 @@ import { readTerrain } from './map-files';
 // @ts-expect-error: a plain JavaScript build script
 import { watershedRia } from '../../scripts/coastline.mjs';
 import { heroHQRules } from '../../src/world/hero-hq-site';
+import { giantWeight, muirWoodsRules } from '../../src/world/muir-woods';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -1788,11 +1789,15 @@ describe('the real Mill Valley map', () => {
     const scan = world.trees!;
     expect(scan.count).toBeGreaterThan(50000);
     const counts: Record<string, number> = {};
-    let tallest = 0;
+    // Muir Woods' canyon is grown grander than life (specs/55-muir-woods.md#the-place, the giants).
+    let tallest = 0,
+      giant = 0;
     for (let i = 0; i < scan.count; i++) {
       counts[scan.kinds[scan.kind[i]]] = (counts[scan.kinds[scan.kind[i]]] ?? 0) + 1;
-      tallest = Math.max(tallest, scan.h[i]);
+      if (giantWeight(scan.x[i], scan.z[i], world.terrain.heightAt(scan.x[i], scan.z[i])) > 0) giant = Math.max(giant, scan.h[i]);
+      else tallest = Math.max(tallest, scan.h[i]);
     }
+    expect(giant).toBeLessThanOrEqual(muirWoodsRules.giants.tallest);
     const trees = scan.count - (counts.bush ?? 0);
     expect(trees).toBeGreaterThan(50000);
     expect(counts.redwood).toBeGreaterThan(trees * 0.1);

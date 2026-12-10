@@ -10,7 +10,7 @@ import { townSafeAreas } from '../../src/gameplay/story-map';
 import { activityMap } from '../../src/gameplay/activity-map';
 import { Activities, giverNames } from '../../src/gameplay/activities';
 import { obstacleContact, type Obstacle } from '../../src/physics/world';
-import { fernAt, inMuirWoods, muirWoodsObstacles, muirWoodsRules } from '../../src/world/muir-woods';
+import { fernAt, giantWeight, inMuirWoods, muirWoodsObstacles, muirWoodsRules, trunkGuess } from '../../src/world/muir-woods';
 import { readTerrain } from './map-files';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -30,6 +30,8 @@ const offAim = (from: { x: number; z: number; yaw: number }, to: { x: number; z:
   return Math.abs(Math.atan2(Math.sin(want - from.yaw), Math.cos(want - from.yaw)));
 };
 const trails = world.edges.filter((e) => e.kind >= Kind.Track && e.kind <= Kind.Footway && e.points.some((p) => dist(p, site.grove) < 800));
+/** The map's streams near the grove (the whole map's are many). */
+const streams = world.streams.filter((st) => st.some((p) => dist(p, site.grove) < 800));
 const nearTrail = (x: number, z: number) => Math.min(...trails.flatMap((e) => e.points.slice(1).map((b, i) => segmentDistance(x, z, e.points[i], b))));
 
 /** Saves kept in memory. */
@@ -150,7 +152,7 @@ describe('Muir Woods', () => {
         grown++;
         expect(world.roadAt(x, z), `${x}, ${z}`).toBeUndefined();
         expect(nearTrail(x, z)).toBeGreaterThan(1.2);
-        expect(world.streams.some((s) => s.slice(1).some((b, i) => segmentDistance(x, z, s[i], b) < 2))).toBe(false);
+        expect(streams.some((s) => s.slice(1).some((b, i) => segmentDistance(x, z, s[i], b) < 2))).toBe(false);
       }
     expect(grown).toBeGreaterThan(2000);
     expect(fernAt(site, world, site.grove.x + 900, site.grove.z)).toBe(false);
@@ -174,6 +176,57 @@ describe('Muir Woods', () => {
       // Its top is ground to stand on.
       const top = world.ground(mid.x, mid.z, 500).y;
       expect(top).toBeGreaterThan(world.terrain.heightAt(mid.x, mid.z) + log.radius);
+    }
+  });
+
+  it('grows the canyon floor grander than life: taller redwoods, more of them, and no eucalyptus', () => {
+    const t = world.trees!;
+    const near: number[] = [];
+    let eucalyptus = 0;
+    for (let i = 0; i < t.count; i++) {
+      const d = Math.hypot(t.x[i] - site.grove.x, t.z[i] - site.grove.z);
+      if (d < 600 && t.kinds[t.kind[i]] === 'eucalyptus') eucalyptus++;
+      if (d < 300 && t.kinds[t.kind[i]] === 'redwood') near.push(t.h[i]);
+    }
+    near.sort((a, b) => a - b);
+    expect(near[near.length >> 1], 'median').toBeGreaterThanOrEqual(55);
+    expect(near[near.length - 1], 'tallest').toBeGreaterThanOrEqual(100);
+    expect(near[near.length - 1]).toBeLessThanOrEqual(muirWoodsRules.giants.tallest + 0.01);
+    const hectares = (Math.PI * 300 * 300) / 10_000;
+    expect(near.length / hectares, 'redwoods a hectare').toBeGreaterThanOrEqual(30);
+    expect(eucalyptus).toBe(0);
+  });
+
+  it('stretches only the canyon: full at the grove, nothing downtown or high on the ridge', () => {
+    const at = (p: { x: number; z: number }) => giantWeight(p.x, p.z, world.terrain.heightAt(p.x, p.z));
+    expect(at(site.grove)).toBe(1);
+    expect(at({ x: 0, z: 0 }), 'downtown').toBe(0);
+    expect(giantWeight(site.grove.x, site.grove.z, 240)).toBe(0);
+  });
+
+  it('plants new redwoods clear of the boardwalk, trails, creek, logs, the plaza and every other trunk', () => {
+    const t = world.trees!;
+    const r = muirWoodsRules.giants;
+    expect(site.planted, 'trees planted').toBeGreaterThan(300);
+    const all = Array.from({ length: t.count }, (_, i) => i).filter((i) => Math.hypot(t.x[i] - site.grove.x, t.z[i] - site.grove.z) < 2200);
+    for (let i = t.count - site.planted; i < t.count; i++) {
+      const x = t.x[i],
+        z = t.z[i];
+      const trunk = trunkGuess(t.kinds[t.kind[i]], t.crown[i], t.h[i]);
+      expect(t.kinds[t.kind[i]]).toBe('redwood');
+      expect(giantWeight(x, z, world.terrain.heightAt(x, z))).toBeGreaterThanOrEqual(r.plantFrom);
+      expect(site.boardwalkClearance(x, z, 12), 'boardwalk').toBeGreaterThanOrEqual(trunk + r.clear.walk - 0.01);
+      expect(site.trailClearance(x, z, 12), 'trail').toBeGreaterThanOrEqual(trunk + r.clear.road - 0.01);
+      expect(world.roadAt(x, z), 'road').toBeUndefined();
+      expect(site.creekDistance(x, z, 12), 'creek').toBeGreaterThanOrEqual(trunk + r.clear.creek - 0.01);
+      expect(site.clear(x, z, trunk + 1), 'arch, kiosk, slice, hollow').toBe(true);
+      expect(dist({ x, z }, site.plaza)).toBeGreaterThan(site.plaza.radius + trunk);
+      for (const log of site.logs) expect(segmentDistance(x, z, log.a, log.b), 'log').toBeGreaterThan(log.radius + trunk);
+      for (const j of all) {
+        if (j === i || Math.abs(t.x[j] - x) > 40 || Math.abs(t.z[j] - z) > 40) continue;
+        const apart = Math.hypot(t.x[j] - x, t.z[j] - z);
+        expect(apart, 'trunks apart').toBeGreaterThanOrEqual(trunk + trunkGuess(t.kinds[t.kind[j]], t.crown[j], t.h[j]) + r.clear.trunk - 0.01);
+      }
     }
   });
 

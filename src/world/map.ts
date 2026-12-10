@@ -5,7 +5,7 @@ import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } fro
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, onIsland, type MesozoicPark } from './mesozoic';
 import { HeroHQ, type HQSite } from './hero-hq-place';
-import { muirWoods, type MuirWoods } from './muir-woods';
+import { muirWoods, stretchGiants, type MuirWoods } from './muir-woods';
 import { clearOfRoads, type RoadStretch } from './road-clearance';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
 import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
@@ -1095,9 +1095,11 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
     const hq = (world.hq = new HeroHQ(json.hq, (x, z) => terrain.heightAt(x, z)));
     if (world.trees) world.trees = withoutTrees(world.trees, (x, z) => hq.clears(x, z));
   }
-  // Muir Woods: the hollow giant is drawn by itself, and nothing grows on the arch, kiosk or slice.
-  const woods = (world.muirWoods = muirWoods(world));
-  if (woods && world.trees) world.trees = withoutTrees(world.trees, (x, z) => woods.clears(x, z));
+  // Muir Woods: the canyon's redwoods grown taller first, so the site sees them as they'll stand;
+  // then the hollow giant is drawn by itself, nothing grows on the arch, kiosk or slice, and more
+  // redwoods are planted in the gaps (specs/55-muir-woods.md#the-place).
+  const woods = (world.muirWoods = muirWoods(world, (trees) => stretchGiants(world, trees)));
+  if (woods && world.trees) world.trees = woods.plant(withoutTrees(world.trees, (x, z) => woods.clears(x, z)));
   return world;
 }
 
