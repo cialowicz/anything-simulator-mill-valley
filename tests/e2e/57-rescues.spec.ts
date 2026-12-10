@@ -1,7 +1,8 @@
 // Rescues (specs/57-rescues.md): the Activities tab's Hero rescues row takes you up to the Mission
 // Room's door, which stays shut for a Human; as Steelsuit it opens, Nova hands you Capsized in the
 // Bay, the launcher aims for it, and carrying the three sailors to the dock wins a medal that the
-// board and the Activities tab show.
+// board and the Activities tab show. As the Billionaire, Fire on the Roof holds the night, and a
+// grapple from the roof rigs the line the office workers slide down.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, openYou, skipDrawing, startPlaying, until } from './controls';
 import { heroHQLaunchSpot, heroHQMissionRoom, heroHQRules } from '../../src/world/hero-hq-site';
@@ -12,6 +13,7 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;
   rescues: import('../../src/gameplay/rescue-runner').Rescues;
+  clock: import('../../src/gameplay/sky').GameClock;
 };
 
 /** Where you are on the tower's site: x east, z south, y above the entry plaza. */
@@ -64,7 +66,7 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   await expect(panel.getByRole('heading', { name: 'Hero rescues' })).toBeVisible();
   const steelRow = panel.locator('li', { hasText: 'Steelsuit' });
   await expect(steelRow).toContainText('1 rescue · no medals yet');
-  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('Coming soon');
+  await expect(panel.locator('li', { hasText: 'Webshot' })).toContainText('1 rescue · no medals yet');
   await steelRow.getByRole('button', { name: 'Go: Steelsuit' }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await captureMouse(page, 'Resume');
@@ -175,4 +177,59 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   // The medal on the Activities tab.
   panel = await openActivities(page);
   await expect(panel.locator('li', { hasText: 'Steelsuit' })).toContainText(`1 of 1 won · 1 ${medal}`);
+});
+
+test('Fire on the Roof: night falls, and a grapple from the roof rigs the line they slide down', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&time=noon');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await openYou(page);
+  await page.locator('#play-as [data-mode="hero"]').click();
+  await page.locator('#hero-list [data-hero="billionaire"]').click();
+  await captureMouse(page, 'Resume');
+
+  // Started as Nova would, and on the scene already: on the roof by the edge nearest the street.
+  const lineTo = await page.evaluate(() => {
+    const { game, rescues } = (window as unknown as { simulator: Sim }).simulator;
+    rescues.start('roof', game);
+    const s = (rescues as unknown as { sites: () => import('../../src/gameplay/rescue-sites').RescueSites }).sites().roof;
+    const ring = s.roof.ring;
+    let edge = ring[0];
+    const d = (p: { x: number; z: number }) => Math.hypot(p.x - s.lineTo.x, p.z - s.lineTo.z);
+    for (let i = 0; i < ring.length; i++)
+      for (let k = 0; k <= 1; k += 0.05) {
+        const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+        const p = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+        if (d(p) < d(edge)) edge = p;
+      }
+    const n = Math.hypot(s.roof.x - edge.x, s.roof.z - edge.z);
+    const at = { x: edge.x + ((s.roof.x - edge.x) / n) * 0.7, z: edge.z + ((s.roof.z - edge.z) / n) * 0.7 };
+    game.placeWalker({ x: at.x, z: at.z, y: s.roof.y, yaw: Math.atan2(-(s.lineTo.x - at.x), -(s.lineTo.z - at.z)) });
+    return s.lineTo;
+  });
+  await until(page, () => (window as unknown as { simulator: Sim }).simulator.rescues.running?.phase === 'scene', 5, undefined, 200);
+
+  // The night comes down over noon.
+  await advanceTime(page, 8000);
+  const hour = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.hour);
+  expect(hour < 5 || hour > 20, `night held (hour ${hour.toFixed(1)})`).toBe(true);
+
+  // A grapple hooking the street (the shot itself is the unit tests'): the game hands it to the
+  // rescue, which rigs the line and leaves him on the roof; then they slide down it.
+  const rigged = await page.evaluate((to) => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const at = { x: to.x, y: world.ground(to.x, to.z, 1e4).y, z: to.z } as import('../../src/physics/math').V3;
+    return game.grappleHook?.(at) ?? false;
+  }, lineTo);
+  expect(rigged, 'the line is rigged').toBe(true);
+  await until(page, () => !(window as unknown as { simulator: Sim }).simulator.rescues.running, 60, undefined, 1000);
+  const best = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.rescues.progress.best.roof);
+  expect(best?.medal, 'all four down the line in good time').toBe('gold');
+
+  // The night lifts once it's over.
+  await advanceTime(page, 12000);
+  const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.hour);
+  expect(after > 8 && after < 18, `day again (hour ${after.toFixed(1)})`).toBe(true);
 });

@@ -26,7 +26,25 @@ const looks: Record<ScenePerson['look'], PersonLook[]> = {
     { skin: 0x8d5a3b, hair: 0x1f1410, shirt: 0xf4f1ea, pants: 0x3a3a40, shoes: 0xe8e8e8, height: 1.66, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0xf0782a },
     { skin: 0xd9a77e, hair: 0xb9b4ac, shirt: 0x2a5a8a, pants: 0x2b2b2b, shoes: 0x3a2618, height: 1.8, build: 0.7, hairStyle: 'cap', cap: 0xf4f4f0, beard: 'stubble', top: 'jacket', jacket: 0xf0782a, senior: true },
   ],
-  driver: [{ skin: 0xc68a62, hair: 0x3a2a20, shirt: 0x5a7a4a, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.74, build: 0.6, hairStyle: 'short' }],
+  driver: [
+    { skin: 0xc68a62, hair: 0x3a2a20, shirt: 0x5a7a4a, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.74, build: 0.6, hairStyle: 'short' },
+    { skin: 0xe8c3a0, hair: 0xb07a3a, shirt: 0xc94f6a, pants: 0x2f3e55, shoes: 0xe8e8e8, height: 1.66, build: 0.45, hairStyle: 'long' },
+    { skin: 0x6e452c, hair: 0x15100c, shirt: 0xe8e2d4, pants: 0x4a4f55, shoes: 0x2a2018, height: 1.8, build: 0.7, hairStyle: 'buzz', beard: 'stubble' },
+  ],
+  // Hikers in bright shells and sun hats, with packs.
+  hiker: [
+    { skin: 0xe6bc9c, hair: 0x6b3f22, shirt: 0x2f8f5a, pants: 0x6b5a45, shoes: 0x5a3a24, height: 1.72, build: 0.5, hairStyle: 'sunhat', bag: 'backpack', top: 'jacket', jacket: 0xd94a2a },
+    { skin: 0x8d5a3b, hair: 0x1f1410, shirt: 0xf2c230, pants: 0x3a3a40, shoes: 0x5a3a24, height: 1.64, build: 0.45, hairStyle: 'ponytail', bag: 'backpack', top: 'jacket', jacket: 0x3a7ad0 },
+    { skin: 0xd9a77e, hair: 0xb9b4ac, shirt: 0x8a2f24, pants: 0x4a4f55, shoes: 0x3a2618, height: 1.78, build: 0.6, hairStyle: 'cap', cap: 0x2f5a2a, bag: 'backpack', senior: true },
+    { skin: 0xc68a62, hair: 0x3a2a20, shirt: 0x6b4b8a, pants: 0x6b5a45, shoes: 0x5a3a24, height: 1.7, build: 0.5, hairStyle: 'beanie', bag: 'backpack', top: 'jacket', jacket: 0xf0782a },
+  ],
+  // Office workers, working late.
+  office: [
+    { skin: 0xe0b089, hair: 0x2a1a10, shirt: 0xf4f1ea, pants: 0x23262b, shoes: 0x111111, height: 1.76, build: 0.55, hairStyle: 'short', glasses: 'round' },
+    { skin: 0x5e3b27, hair: 0x15100c, shirt: 0x7aa6d0, pants: 0x3a3a40, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'curly' },
+    { skin: 0xd7a27a, hair: 0x7a4a26, shirt: 0xc94f6a, pants: 0x23262b, shoes: 0x3a2618, height: 1.64, build: 0.45, hairStyle: 'long' },
+    { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xe8e2d4, pants: 0x4a4f55, shoes: 0x111111, height: 1.82, build: 0.65, hairStyle: 'buzz', top: 'jacket', jacket: 0x2a3a5a },
+  ],
   // Students and a teacher at Tam High.
   student: [
     { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xd9532f, pants: 0x3b4048, shoes: 0xe8e8e8, height: 1.62, build: 0.4, hairStyle: 'ponytail', bag: 'backpack' },
@@ -62,6 +80,54 @@ function ambulanceModel() {
   m.box(0, spec.height + 0.08, 0, spec.width * 0.6, 0.16, 0.35, 0xd8302a);
   m.box(spec.width / 2 + 0.01, spec.height * 0.55, 0, 0.02, 0.18, spec.length * 0.8, 0xd8302a);
   m.box(-spec.width / 2 - 0.01, spec.height * 0.55, 0, 0.02, 0.18, spec.length * 0.8, 0xd8302a);
+  return m;
+}
+
+/** A delivery truck: a cab and a tall white box with a stripe, on six wheels; 7.5 m long, facing −z. */
+function truckModel() {
+  const m = new MeshData();
+  // The box behind, the cab in front (−z).
+  m.box(0, 2.0, 1.1, 2.45, 2.7, 5.1, 0xf2f2ee);
+  m.box(1.235, 1.6, 1.1, 0.02, 0.35, 5.1, 0x2f6fb8);
+  m.box(-1.235, 1.6, 1.1, 0.02, 0.35, 5.1, 0x2f6fb8);
+  m.box(0, 1.45, -2.45, 2.35, 1.9, 2.0, 0xd8d4c8);
+  m.box(0, 1.95, -3.46, 2.0, 0.8, 0.02, 0x2a3440);
+  m.box(0, 0.65, 0, 2.2, 0.35, 7.4, 0x2b2b2b);
+  for (const z of [-2.6, 1.6, 2.8])
+    for (const x of [-1.05, 1.05]) m.cylinder([x - 0.15, 0.5, z], [x + 0.15, 0.5, z], 0.5, 0.5, 10, 0x1d1d1d);
+  return m;
+}
+
+/** A boulder `r` m in radius, sitting on y = 0. */
+function boulderModel(r: number) {
+  const m = new MeshData();
+  m.blob(0, r * 0.8, 0, r, r * 0.85, r * 0.95, 0x8a847a, 5);
+  m.blob(r * 0.35, r * 1.2, r * 0.2, r * 0.55, r * 0.45, r * 0.5, 0x9a948a, 4);
+  return m;
+}
+
+/** What's left of a boulder: a scatter of stones. */
+function rubbleModel(r: number) {
+  const m = new MeshData();
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4;
+    m.blob(Math.cos(a) * r * 0.8, r * 0.18, Math.sin(a) * r * 0.8, r * 0.3, r * 0.2, r * 0.28, i % 2 ? 0x8a847a : 0x7a746a, 3);
+  }
+  return m;
+}
+
+/** A patch of fire `r` m across (radius): tongues of flame, drawn glowing. */
+function fireModel(r: number) {
+  const m = new MeshData();
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.1,
+      d = (i % 3) * r * 0.3;
+    const x = Math.cos(a) * d,
+      z = Math.sin(a) * d;
+    const h = r * (0.7 + (i % 3) * 0.3);
+    m.cone([x, 0, z], [x, h, z], r * 0.35, 5, i % 2 ? 0xff7a1a : 0xffc23a);
+    m.cone([x, 0, z], [x, h * 0.55, z], r * 0.22, 5, 0xfff0a0);
+  }
   return m;
 }
 
@@ -271,7 +337,7 @@ export class RescueRenderer {
       this.pose(a, p, look, dt, game);
     }
     const props = show ? scene!.props() : [];
-    const want = new Set(props.map((p) => p.key));
+    const want = new Set(props.map((p) => `${p.key}:${p.kind}`));
     for (const [k, e] of this.props) e.enabled = want.has(k);
     for (const p of props) this.prop(p, game);
   }
@@ -292,20 +358,57 @@ export class RescueRenderer {
       return;
     }
     const swimming = p.pose === 'swim';
-    a.apply(a.animator.update(dt, { forward: p.speed ?? 0, side: 0, airborne: false, vy: 0, swimming, height: look.height, yaw: p.yaw, ...(p.wave ? { gesture: 'wave' as const } : {}) }));
+    a.apply(a.animator.update(dt, { forward: p.speed ?? 0, side: 0, airborne: false, vy: 0, swimming, height: look.height, yaw: p.yaw, ...(p.wave || p.sliding ? { gesture: 'wave' as const } : {}) }));
     a.stand(p.x, p.y, p.z, p.yaw);
   }
 
   private prop(p: SceneProp, game: Simulation) {
-    let e = this.props.get(p.key);
+    // A prop that changed what it is (a boulder burst to rubble) is made again.
+    const key = `${p.key}:${p.kind}`;
+    let e = this.props.get(key);
     if (!e) {
-      const mesh = p.kind === 'ambulance' ? ambulanceModel() : capsizedModel();
-      e = meshEntity(this.app.graphicsDevice, `Rescue ${p.kind}`, mesh);
+      e = this.makeProp(p);
       this.app.root.addChild(e);
-      this.props.set(p.key, e);
+      this.props.set(key, e);
     }
-    const y = p.kind === 'capsized' ? game.world.waterLevel + Math.sin(this.time * 1.3) * 0.08 : this.heightAt(p.x, p.z);
+    e.enabled = true;
+    if (p.kind === 'line') return;
+    // Scenes set y for things off the ground (a fire on a roof, a rolling boulder); 0 means on the ground.
+    const y = p.kind === 'capsized' ? game.world.waterLevel + Math.sin(this.time * 1.3) * 0.08 : p.y || this.heightAt(p.x, p.z);
     e.setPosition(p.x, y, p.z);
-    e.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
+    if (p.kind === 'fire') {
+      // Flickering.
+      const f = 1 + Math.sin(this.time * 11 + p.x) * 0.12 + Math.sin(this.time * 17 + p.z) * 0.08;
+      e.setLocalScale(1, f, 1);
+      e.setEulerAngles(0, (this.time * 40) % 360, 0);
+    } else e.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
+  }
+
+  private makeProp(p: SceneProp): Entity {
+    const device = this.app.graphicsDevice;
+    const size = p.size ?? 1;
+    switch (p.kind) {
+      case 'ambulance':
+        return meshEntity(device, 'Rescue ambulance', ambulanceModel());
+      case 'capsized':
+        return meshEntity(device, 'Rescue capsized boat', capsizedModel());
+      case 'truck':
+        return meshEntity(device, 'Rescue truck', truckModel());
+      case 'boulder':
+        return meshEntity(device, 'Rescue boulder', boulderModel(size));
+      case 'rubble':
+        return meshEntity(device, 'Rescue rubble', rubbleModel(size), { castShadows: false });
+      case 'fire':
+        return meshEntity(device, 'Rescue fire', fireModel(size), { castShadows: false, material: glowMaterial() });
+      case 'line': {
+        // A taut line from (x, y, z) to `to`, in world space.
+        const m = new MeshData();
+        const to = p.to ?? p;
+        m.cylinder([p.x, p.y, p.z], [to.x, to.y, to.z], 0.03, 0.03, 4, 0x1a1a1a);
+        return meshEntity(device, 'Rescue line', m, { castShadows: false });
+      }
+      default:
+        return meshEntity(device, `Rescue ${p.kind}`, boulderModel(size));
+    }
   }
 }

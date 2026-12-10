@@ -26,7 +26,7 @@ export type RescueId =
   | 'crane'
   | 'horses'
   | 'pileup'
-  | 'barn'
+  | 'gym'
   | 'marina'
   | 'rockslide'
   | 'fog'
@@ -54,10 +54,10 @@ export const rescueList: readonly RescueInfo[] = [
   { id: 'bus', hero: 'hangreen', name: 'Bus on the Brink', where: 'Panoramic Highway', brief: 'A school bus has skidded off Panoramic Highway. It’s hanging over the edge.' },
   { id: 'trees', hero: 'hangreen', name: 'Trees Down on Bolinas Road', where: 'Fairfax-Bolinas Road', brief: 'The storm’s dropped trees across Bolinas Road, and an ambulance is stuck behind them.' },
   { id: 'truck', hero: 'webshot', name: 'Runaway Truck', where: 'Into Mill Valley', brief: 'A delivery truck’s brakes have failed at the top of the hill into town.' },
-  { id: 'crane', hero: 'webshot', name: 'Crane Collapse', where: 'Lytton Square, downtown', brief: 'A crane’s cable has snapped downtown. Steel beams are slipping off over the sidewalk.' },
+  { id: 'crane', hero: 'webshot', name: 'Crane Collapse', where: 'Downtown Larkspur', brief: 'A crane’s cable has snapped in downtown Larkspur. Steel beams are slipping off over the sidewalk.' },
   { id: 'horses', hero: 'webshot', name: 'Loose Horses', where: 'Horse Hill', brief: 'The fence is down at Horse Hill, and six horses are wandering toward the road.' },
   { id: 'pileup', hero: 'wolfclaw', name: 'Pile-up in the Smoke', where: 'Shoreline Highway', brief: 'A brush fire’s caused a pile-up on Shoreline Highway. Drivers are trapped in the smoke.' },
-  { id: 'barn', hero: 'wolfclaw', name: 'Barn Fire', where: 'Horse Hill', brief: 'The long barn at Horse Hill is burning, with horses shut in their stalls.' },
+  { id: 'gym', hero: 'wolfclaw', name: 'Fire at Redwood High', where: 'Redwood High School, Larkspur', brief: 'The gym at Redwood High is on fire, with students shut in behind jammed doors.' },
   { id: 'marina', hero: 'wolfclaw', name: 'Tangled at the Marina', where: 'Schoonmaker Point Marina', brief: 'Sea lions are tangled in a fishing net among the docks at Schoonmaker Point.' },
   { id: 'rockslide', hero: 'eyeblast', name: 'Rockslide on the Grade', where: 'Old Railroad Grade', brief: 'A rockslide’s cut off hikers on the Old Railroad Grade.' },
   { id: 'fog', hero: 'eyeblast', name: 'Lost in the Fog', where: 'Above Pantoll', brief: 'Hikers have lost the trail in thick fog above Pantoll, near the cliffs.' },
