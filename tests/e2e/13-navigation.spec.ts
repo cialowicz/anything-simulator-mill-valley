@@ -158,7 +158,7 @@ test('the place picker: groups with their counts, search by keyword, Enter to go
   await skipDrawing(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.keyboard.press('Escape');
-  const panel = page.getByRole('tabpanel', { name: 'Travel' });
+  const panel = page.getByRole('tabpanel', { name: 'Locations' });
   const rail = panel.getByRole('navigation', { name: 'Place groups' });
   const shown = panel.locator('#places .place-go:visible');
   await expect(rail.getByRole('button')).toHaveText([/^Mill Valley\s*6$/, /^Around Marin\s*11$/, /^Schools\s*12$/, /^Airfields\s*3$/, /^Marinas\s*8$/, /^Emergency & bases\s*6$/]);

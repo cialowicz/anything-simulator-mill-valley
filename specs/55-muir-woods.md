@@ -177,7 +177,8 @@ A new section, **Muir Woods**: *The redwood canyon under Mt. Tam: ride the Canop
 | Ride the Canopy Line | — | **Go** | The launch deck, facing the first post |
 | ❄ Salmon count · Ranger Ash (winter only) | "2 counts · 31 fish" | **Go** | Ash |
 | Lost hiker · Ranger Ash | Hikers found | **Go** | Ash |
-| The Last Clutch | "After Tide Pools", then "A glow up Redwood Creek, at night", then "Smashed" | — (finding it is the point) | — |
+
+**The Last Clutch** isn't a row here: it's a card on the menu's [Stories tab](41-menus.md#stories), saying "After Tide Pools", then "A glow up Redwood Creek, at night", then "Smashed", with no button (finding it is the point).
 
 The journal gets a **Muir Woods** section with the same totals.
 

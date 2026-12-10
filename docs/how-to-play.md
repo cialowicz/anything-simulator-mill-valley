@@ -32,10 +32,10 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 
 ## Getting started
 
-The start menu has five tabs: [**Activities**](#activities), **Play**, **You**, **Settings** and **Controls**.
+The menu has four tabs: **Stories**, [**Activities**](#activities), **Locations** and **You**. **Settings**, at the end of their line, opens the settings, your save and the **Controls**. The first time you play, the menu opens on **Stories**.
 
 1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
-2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play**, or one of the cards under it: **The story**, **Jobs** or **Just explore**. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play** to just explore, or **Start** on **The Night Things** in the **Stories** tab to begin the story. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
@@ -43,7 +43,7 @@ The box at the top right always tells you what to do next, and the arrow at the 
 
 | | |
 | --- | --- |
-| ![The start menu over the town: Play with Start at, Your car and the Season toggle beside it, three ways to play, and the Activities, Play, You, Settings and Controls tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
+| ![The start menu over the town: Play with Start at, Your car and the Season toggle beside it, and the Stories, Activities, Locations and You tabs](screenshots/start-menu.jpg) | ![The character creator, with rows for skin, height, build, hair, glasses and clothes](screenshots/character-creator.jpg) |
 | The start menu. | The character creator. |
 
 ### Army gear
@@ -94,7 +94,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 
 ## Horses
 
-**Horse Hill Stables** is at the foot of Horse Hill, by the path beside US 101: four open run-in barns round the yard and a red long barn. Fast travel there from the **Travel** tab. Ten horses wander the hill above in small groups, grazing as they go.
+**Horse Hill Stables** is at the foot of Horse Hill, by the path beside US 101: four open run-in barns round the yard and a red long barn. Fast travel there from the **Locations** tab. Ten horses wander the hill above in small groups, grazing as they go.
 
 - **Riding.** Walk up to a horse and press **E**. **W** trots, **Shift + W** gallops, **S** slows and backs up, **A/D** or the mouse steer, and **Space** jumps fences. **E** gets off once you slow down. **2** draws the pistol to [shoot from the saddle](#shooting-while-riding). Horses go up the hill, along the trails and through shallow water.
 - **The gentle ones** (Clover, Maple, Oatmeal, Juniper, Pepper, Domino and Sage) let you walk right up. They gallop at 21 to 25 mph.
@@ -332,7 +332,7 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 - **20 golden acorns**, 12 in the parks and 8 along the fire roads.
 - **Discoveries:** every named park, playground, viewpoint, museum and landmark counts when you get within 30 m. Ten discoveries unlock gold paint at the garages.
 
-**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, jobs and errands, and your photo album. The game saves your progress as you go. **New story** on the pause menu starts over.
+**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, jobs and errands, and your photo album. The game saves your progress as you go. The menu's **Stories** tab has a card for each story (The Night Things, The Tide Things, Blackout on Mesozoic Mountain, The Last Clutch in Muir Woods, and Santa's rescue in winter) with how far you've got and a button to carry on; **New story** there starts the main story over.
 
 ![The journal: the current mission, medals, errands, acorns, discoveries and photos](screenshots/journal.jpg)
 
@@ -353,7 +353,7 @@ Bikes can get repairs and paint, but no weapons or armor.
 
 ## Activities
 
-The menu's **Activities** tab lists everything there is to do, with how far you've got, and a button for each that takes you there: **Go** puts you a few steps from the person who gives it (or beside a car waiting at a time trial's start), **Continue** takes you to the next part of the story, and **Nearest new spot** to a photo you haven't taken. It quits whatever you were doing first.
+The menu's **Activities** tab lists everything else there is to do (the stories have their own tab), with how far you've got, and a button for each that takes you there: **Go** puts you a few steps from the person who gives it (or beside a car waiting at a time trial's start), and **Nearest new spot** to a photo you haven't taken. It quits whatever you were doing first.
 
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
@@ -479,7 +479,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - The wheels throw up whatever they're on: dust and pebbles off dry dirt, grass clippings, mud clods, and a mist of spray off wet roads. The wind blows the dust and spray along. Slide your tires and you'll leave skid marks.
 - Listen to the rain: you hear single drops, puddles and gutters around you, and from inside a car in first person it drums on the roof.
 - Fog (the marine layer) rolls in over the ridge after 1 am, is thick until morning, and burns off by 10 am, so afternoons and evenings are clear. Fly above 450 m and you're over the top of it. The weather changes too, with wind, rain and storms that whip up the waves.
-- In **Settings** you can pin the time (morning, noon, sunset or night) and the weather.
+- Beside **Play** (or **Resume**) you can pin the time (morning, noon, sunset or night) and the weather.
 
 ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)
 
@@ -509,7 +509,7 @@ The Activities tab lists everything winter has to do, marked with a snowflake.
 ## Getting around
 
 - **Tab** opens the big map. The minimap is at the bottom left.
-- The **pause menu** (Esc) has fast travel in its **Travel** tab: type in **Search places** (it knows what's there too: *lighthouse*, *dinosaurs*, *horses*, *boats*), or pick a group on the left and the list jumps to it. The six groups:
+- The **pause menu** (Esc) has fast travel in its **Locations** tab: type in **Search places** (it knows what's there too: *lighthouse*, *dinosaurs*, *horses*, *boats*), or pick a group on the left and the list jumps to it. The six groups:
   - **Mill Valley:** downtown, the Old Railroad Grade, the Community Center, Hawk Hill (a lookout over the valley), Mayor's Lookout and Horse Hill Stables.
   - **Around Marin:** Sausalito, Tiburon, Larkspur, Corte Madera, Bolinas, Stinson Beach, Muir Beach, Muir Woods, Mt. Tam Peak, Duxbury Point Light and [Mesozoic Mountain](#mesozoic-mountain) Landing.
   - **Schools:** every Mill Valley school, Redwood High and College of Marin.
@@ -533,7 +533,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
 ![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
 
-- **Graphics on an iPad** start on **Low**, since High can use more memory than Safari gives one page and closes the game. A newer iPad can pick Medium or High in Settings, and it keeps that pick.
+- **Graphics on an iPad** start on **Low**, since High can use more memory than Safari gives one page and closes the game. A newer iPad can pick Medium or High under Graphics, beside Play, and it keeps that pick.
 - **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
 - **Hearing and bumping into each other:** you hear other players' cars, planes and sirens, and riding along you hear the engine as the driver does. Their vehicles are solid: you can bump cars, and a fast one will knock you over on foot.
 - **"The game on the Mac was updated":** the Mac's game changed while your page was open. Tap **Reload** to play together again.
@@ -548,7 +548,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 ## All the keys
 
-The menu's **Controls** tab lists these too.
+**Controls**, under the menu's **Settings**, lists these too.
 
 | Where | Controls |
 | --- | --- |

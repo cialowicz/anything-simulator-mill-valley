@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, startPlaying, skipDrawing } from './controls';
+import { advanceTime, captureMouse, driveFor, openSettings, startPlaying, skipDrawing } from './controls';
 
 // Mesozoic Mountain (specs/45-mesozoic-mountain.md): the landing on Angel Island, its tour
 // cars, and the paddock fences.
@@ -122,7 +122,7 @@ test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without
   await advanceTime(page, 100);
   expect(await count(page, 'Blood')).toBeGreaterThan(10);
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Settings' }).click();
+  await openSettings(page);
   await page.getByLabel('Blood and gore (dinosaur bites)').uncheck();
   await captureMouse(page, 'Resume');
   await advanceTime(page, 25_000);

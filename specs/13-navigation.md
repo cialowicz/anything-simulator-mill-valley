@@ -16,10 +16,10 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 
 ## Where you start
 
-- Before you've played, the **Play** tab is [the place picker](#the-place-picker), titled **Where to start**, and **Start at** beside Play names the place you'll start at. Pressing it opens the Play tab with the picker in view. It starts at **Downtown Mill Valley**. Picking another place in the picker takes you there at once, so the town around it loads while you're still in the menu (Play waits until it has: [building in steps](35-graphics.md#memory)), and Play starts you there; its row is marked as where you start, and **Start at** names it. Loading builds the town around the saved place straight away.
+- Before you've played, the **Locations** tab is [the place picker](#the-place-picker), titled **Where to start**, and **Start at** beside Play names the place you'll start at. Pressing it opens the Locations tab with the picker in view. It starts at **Downtown Mill Valley**. Picking another place in the picker takes you there at once, so the town around it loads while you're still in the menu (Play waits until it has: [building in steps](35-graphics.md#memory)), and Play starts you there; its row is marked as where you start, and **Start at** names it. Loading builds the town around the saved place straight away.
 - The browser remembers the choice for next time. A saved place the map no longer has falls back to downtown.
 - **`?at=` in the address** starts you at a place for that visit, ahead of the saved one and without saving it: its name as the list shows it, with any case, and hyphens or `+` for spaces (`?at=richardson-bay-airfield`). A name the list doesn't have is ignored. Tests use it to begin somewhere without a trip from downtown.
-- Once you've played, **Start at** is gone, and the same picker, on the **Travel** tab and titled **Fast travel**, jumps you to a place instead.
+- Once you've played, **Start at** is gone, and the same picker, still on the **Locations** tab and titled **Fast travel**, jumps you to a place instead.
 - **Jump to from a vehicle.** Fast travel works from a vehicle or a friend's passenger seat too: you're popped out and land on foot at the place. The vehicle stays where you left it, parked (an aircraft in flight flies on empty, as after a [bail-out](05-flight.md)), and goes home once it's out of sight, like any vehicle left away from home. Fast travel still isn't allowed in a match, in jail or with the police after you.
 
 ## Jumping
@@ -56,7 +56,7 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 
 ## The place picker
 
-The **Play** tab (**Travel** once you've played) holds the places, laid out to find one quickly:
+The **Locations** tab holds the places, laid out to find one quickly:
 
 - **A title**: **Where to start** before you've played, **Fast travel** after.
 - **Search** under it, **Search places**. Typing narrows the list to the places where each word typed starts a word of the place's name, its group or one of its keywords. Case, apostrophes and accents don't count: `mayors` finds Mayor's Lookout, `mt tam` Mt. Tam Peak. The keywords say what's there: *lighthouse* finds Duxbury Point Light, *dinosaurs* Mesozoic Mountain Landing, *horses* Horse Hill Stables, *glider* Mayor's Lookout, *Meadow Club* Vindicators Viewtower, *boats* every marina, *helicopter* the places with an MD 500 (`placeKeywords` in `src/gameplay/travel.ts`).
@@ -67,7 +67,7 @@ The **Play** tab (**Travel** once you've played) holds the places, laid out to f
   - **An icon** starts each row, an emoji for what the place is: 🏫 a school, 🎓 the college, ⛰️ Mt. Tam Peak, 🚓 the police station, 🚒 a fire station, ✈️ the airfield, 🛩️ a seaplane base, ⛵ a marina, 🦖 Mesozoic Mountain, and so on (`placeIcon` in `src/gameplay/icons.ts`; a place it doesn't name gets its group's). It's only a picture: screen readers skip it, the button's name is still just the place's, and pressing it presses the row.
   - **A signpost** at the row's end shows the way there instead: [Directions](#choosing-where-to-go) picks the place, and the signpost stays lit while Directions has it. With a mouse a row's signpost shows while the pointer is over the row or it has the focus, and always while it's lit; on a touch screen every signpost shows.
 - **When fast travel isn't allowed** (in a match, in jail, with the police after you, knocked out or held), a line over the list says why, and the rows can't be pressed. Their signposts still work.
-- **Under the list**: **Directions**, and **New story**.
+- **Under the list**: **Directions** (**New story** is on [Stories](41-menus.md#stories)).
 - **Narrow** (the tab under 34rem wide, as on a phone held upright): the groups are a row of chips above the list, which scrolls sideways.
 - **Before you've played** the picker sits in the scrolling start menu, so the list is at most 26rem tall (60% of the screen on a short one). In [the pause menu](41-menus.md#the-pause-menu) the list fills what's left of the screen.
 
@@ -146,7 +146,7 @@ These checks are unit tests in `tests/unit/navigation.test.ts`, except where mar
 | Start choice (`start-place.test.ts`) | A saved start place is found by name; an unknown or unreadable one, or blocked storage, gives downtown. Saving and loading a choice gives it back. |
 | Renamed places (`start-place.test.ts`) | A saved start or `?at=` naming the Meadow Club or Hero Headquarters gives Vindicators Viewtower, and *Seaplane base* gives Manzanita Seaplane Base. |
 | Start at by address (`start-place.test.ts`) | `?at=Hawk%20Hill`, `?at=hawk-hill` and `?at=HAWK+HILL` all give Hawk Hill over a saved place, and save nothing; an unknown `?at=` gives the saved place, or downtown. |
-| Groups in the menu (e2e, `41-menus.spec.ts`) | **Directions** has an option group for each of the six groups, its three other choices first, and paused, the Travel tab has the six headings with their buttons. |
+| Groups in the menu (e2e, `41-menus.spec.ts`) | **Directions** has an option group for each of the six groups, its three other choices first, and paused, the Locations tab has the six headings with their buttons. |
 | Icons (`icons.test.ts`) | Every place the groups list has one emoji: the schools 🏫, College of Marin 🎓, Mt. Tam Peak ⛰️, the police station 🚓, the fire stations 🚒, Richardson Bay Airfield ✈️, the seaplane bases 🛩️, every marina ⛵. |
 | The picker (e2e, `13-navigation.spec.ts`) | Paused on Travel, the column lists the six groups with their counts. Pressing Marinas brings its heading to the top of the list and lights it; scrolling to the end of the list lights Emergency & bases. Typing *lighthouse* leaves Duxbury Point Light alone, under Around Marin, with the other groups gone; Enter jumps there. Typing a letter on the tab starts a search. A place's signpost sets Directions to it and stays lit. Mt. Tam Peak's row starts with ⛰️ and its button is named just Mt. Tam Peak. |
 | Start at (e2e) | Press **Start at**, pick **Hawk Hill** in the picker, then press Play: **Start at** said Hawk Hill, its row was marked, you're on foot within 30 m of the summit, and the browser has remembered Hawk Hill. |

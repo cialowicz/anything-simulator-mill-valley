@@ -32,19 +32,23 @@ test('the Activities tab lists what there is to do, and its buttons take you the
     await expect(panel).toBeVisible();
   };
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // Before playing it's there too, the first tab, with Play still the one open.
-    await expect(page.getByRole('tab')).toHaveText(['Activities', 'Play', 'You', 'Settings', 'Controls']);
-    await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+    // Before playing it's there too, the second tab, with Locations open (not a first visit).
+    await expect(page.getByRole('tab')).toHaveText(['Stories', 'Activities', 'Locations', 'You']);
+    await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
     await expect(panel).toBeHidden();
   });
   await skipDrawing(page);
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
-  // By the exact name: the second act's row says it comes after The Night Things.
-  await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Night Things', { exact: true }) })).toContainText('Mission 1 of 9 · Strange Things');
-  await expect(panel.getByRole('listitem').filter({ has: page.getByText('The Tide Things', { exact: true }) })).toContainText('After The Night Things');
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
+  // The stories are on their own tab, the second act's card saying it comes after The Night Things.
+  await expect(panel).not.toContainText('The Night Things');
+  const stories = page.getByRole('tabpanel', { name: 'Stories' });
+  await tab('Stories').click();
+  await expect(stories.getByRole('article', { name: 'The Night Things' })).toContainText('Mission 1 of 9 · Strange Things');
+  await expect(stories.getByRole('article', { name: 'The Tide Things' })).toContainText('After The Night Things');
+  await tab('Activities').click();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Jet pack · Swift' })).toContainText('0 of 3 medals');
   await expect(panel.getByRole('listitem').filter({ hasText: 'Miller Avenue Sprint' })).toContainText('Not raced');
   // Horses, acorns and discoveries say how far you've got; acorns and discoveries are to come across, with no button.
@@ -110,11 +114,12 @@ test('the Activities tab is laid out like the places: sections with their counts
   const panel = page.getByRole('tabpanel', { name: 'Activities' });
   const rail = panel.getByRole('navigation', { name: 'Activity sections' });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // How to play's Jobs card opens the tab at the jobs.
-    await page.locator('#start-choices').getByRole('button', { name: /Jobs/ }).click();
+    // Pressing Jobs in the column lights it.
+    await page.getByRole('tab', { name: 'Activities' }).click();
     await expect(panel).toBeVisible();
+    await rail.getByRole('button', { name: /^Jobs/ }).click();
     await expect(rail.getByRole('button')).toHaveText(
-      ['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
+      ['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
     );
     await expect(rail.getByRole('button', { name: /^Jobs/ })).toHaveAttribute('aria-current', 'true');
   });

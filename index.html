@@ -150,26 +150,29 @@
               </div>
             </div>
           </div>
-          <!-- How to play, on every start (specs/41-menus.md#how-to-play). -->
-          <div id="start-choices" class="start-choices">
-            <p id="start-prompt">How would you like to play?</p>
-            <div class="start-choices-row">
-              <button type="button" class="secondary" data-start="story">The story <small>Monsters are coming. Mayor Rosa needs you.</small></button>
-              <button type="button" class="secondary" data-start="jobs">Jobs <small>Pizza, taxis, fires, flying and more</small></button>
-              <button type="button" class="secondary" data-start="explore">Just explore <small>No missions, no directions</small></button>
-            </div>
-          </div>
           <p id="full-screen-tip" hidden>Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and start the game from its icon. It keeps its own save, apart from Safari's.</p>
-          <div class="menu-tabs" role="tablist" aria-label="Menu">
-            <button type="button" role="tab" id="tab-activities" data-tab="activities" aria-controls="panel-activities" aria-selected="false" tabindex="-1">Activities</button>
-            <button type="button" role="tab" id="tab-play" data-tab="play" aria-controls="panel-play" aria-selected="true">Play</button>
-            <button type="button" role="tab" id="tab-you" data-tab="you" aria-controls="panel-you" aria-selected="false" tabindex="-1">You</button>
-            <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false" tabindex="-1">Settings</button>
-            <button type="button" role="tab" id="tab-controls" data-tab="controls" aria-controls="panel-controls" aria-selected="false" tabindex="-1">Controls</button>
+          <div class="menu-tabbar">
+            <div class="menu-tabs" role="tablist" aria-label="Menu">
+              <button type="button" role="tab" id="tab-stories" data-tab="stories" aria-controls="panel-stories" aria-selected="false" tabindex="-1">Stories</button>
+              <button type="button" role="tab" id="tab-activities" data-tab="activities" aria-controls="panel-activities" aria-selected="false" tabindex="-1">Activities</button>
+              <button type="button" role="tab" id="tab-locations" data-tab="locations" aria-controls="panel-locations" aria-selected="true">Locations</button>
+              <button type="button" role="tab" id="tab-you" data-tab="you" aria-controls="panel-you" aria-selected="false" tabindex="-1">You</button>
+            </div>
+            <!-- Settings, Your save and Controls, in the tab's place (specs/41-menus.md#tabs). -->
+            <button type="button" id="open-settings" class="menu-settings" aria-expanded="false" aria-controls="settings-view">Settings</button>
           </div>
-          <!-- Activities and Play (Travel) hold pickers (src/engine/picker.ts), made as the game loads. -->
+          <!-- The stories, each on a card (src/engine/stories-menu.ts, specs/41-menus.md#stories). -->
+          <section class="menu-panel stories-panel" role="tabpanel" id="panel-stories" data-tab="stories" aria-labelledby="tab-stories" hidden>
+            <h2 class="picker-title">Stories</h2>
+            <p id="start-prompt" hidden>New here? Start <b>The Night Things</b>, or press Play to just explore.</p>
+            <div id="story-cards" class="story-cards"></div>
+            <div class="panel-footer">
+              <button id="new-story" type="button" class="secondary">New story</button>
+            </div>
+          </section>
+          <!-- Activities and Locations hold pickers (src/engine/picker.ts), made as the game loads. -->
           <section class="menu-panel picker-panel" role="tabpanel" id="panel-activities" data-tab="activities" aria-labelledby="tab-activities" hidden></section>
-          <section class="menu-panel picker-panel" role="tabpanel" id="panel-play" data-tab="play" aria-labelledby="tab-play">
+          <section class="menu-panel picker-panel" role="tabpanel" id="panel-locations" data-tab="locations" aria-labelledby="tab-locations">
             <div class="panel-footer">
               <label id="directions-label" class="directions">Directions
                 <select id="directions">
@@ -178,7 +181,6 @@
                   <option value="off">No directions</option>
                 </select>
               </label>
-              <button id="new-story" type="button" class="secondary">New story</button>
             </div>
           </section>
           <section class="menu-panel" role="tabpanel" id="panel-you" data-tab="you" aria-labelledby="tab-you" hidden>
@@ -194,7 +196,9 @@
               <button id="character" type="button" class="secondary">Character</button>
             </div>
           </section>
-          <section class="menu-panel" role="tabpanel" id="settings-panel" data-tab="settings" aria-labelledby="tab-settings" hidden>
+          <section class="menu-panel settings-view" id="settings-view" aria-labelledby="settings-title" hidden>
+            <h2 class="picker-title" id="settings-title">Settings</h2>
+            <div id="settings-panel">
             <form id="settings" class="settings">
               <label class="check"><input type="checkbox" name="traffic" /> Traffic</label>
               <label class="check"><input type="checkbox" name="gore" /> Blood and gore (dinosaur bites)</label>
@@ -223,42 +227,44 @@
               <input type="file" id="save-file" accept=".json,application/json" hidden />
             </div>
             <p id="save-note" class="save-note" aria-live="polite">Your progress is kept in this browser. Back it up to a file to keep it safe, or to carry it to another device.</p>
-          </section>
-          <section class="menu-panel" role="tabpanel" id="panel-controls" data-tab="controls" aria-labelledby="tab-controls" hidden>
-            <dl class="controls">
-              <dt>On foot</dt>
-              <dd>WASD walk, Shift run, Space jump, E get in a vehicle or take a slow car from traffic. 1 bat, 2 pistol, 3 shotgun, 4 rifle, 5 RPG, Q put it away. Click to swing or fire (or punch with nothing in hand), right-click to aim, R reload. B raises your binoculars; the mouse wheel zooms them. In the water, hold C to dive and Space to swim up.</dd>
-              <dt>Superheroes</dt>
-              <dd>1, 2… pick your hero's powers in place of the guns, and click uses them. Webshot looks up and holds click to swing, and F calls his Webcar. Steelsuit jumps, then presses Space again to fly (Space up, C down, Shift+W boost). Brooding Benevolent Billionaire jumps, then Space glides, and F calls the Nightcar. Mr. Hangreen holds Space to leap.</dd>
-              <dt>Driving</dt>
-              <dd>W gas, S brake and reverse, A/D steer, Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. E jumps out, even at speed (ouch!). In a tank or Humvee, the turret follows where you look.</dd>
-              <dt>Flying</dt>
-              <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up. On the ground, hold S past idle to brake (with A or D, just that side's wheel, to pivot); let go to coast. Space brakes fully, G gear, B the cargo ramp. Prefer pointing where you want to go? Choose Mouse aim in Settings. E bails out, and E again opens the parachute. Fighters fire with a click and F; the Apache's gun follows the crosshair. In the AC-130 a click fires the 105 mm howitzer out the left side, and K takes the gunner's seat: it circles on its own while you aim. Where a gun can't swing to the crosshair, it turns into a red X.</dd>
-              <dt>Hang glider</dt>
-              <dd>The mouse as for flying, but no engine and no rudder. On the ground hold W to run off the launch, A/D turn you, S stops you. Wren at Gardner Lookout has the challenges: R flies one again.</dd>
-              <dt>Jet pack</dt>
-              <dd>E at its rack at Richardson Bay Airfield straps it on. Space burns full, Shift holds your height, WASD lean you and the mouse turns you. Watch the fuel. G on the ground takes it off. Swift beside the rack has its challenges.</dd>
-              <dt>Skis and skates</dt>
-              <dd>In winter, E at a rack puts on skis, skates or snowshoes. On skis A/D steer, S snowplows, W poles along or climbs, and Space jumps. On skates W strides, A/D carve and S stops. G takes them off and sets them down where you stand (at their own rack it hangs them back up), and E there puts them back on. Birch at Gardner Lookout has the ski runs.</dd>
-              <dt>Gyrocopter</dt>
-              <dd>Flies like the airplanes. Let the rotor spin up on the ground first, then full throttle and pull back. It can't stall, so slow right down to turn tight and land short. Kestrel at Richardson Bay Airfield has its challenges.</dd>
-              <dt>Helicopters</dt>
-              <dd>Look down to fly forward and up to slow, the mouse turns, W/S collective, A/D sidestep, Space hover.</dd>
-              <dt>Boats</dt>
-              <dd>W ahead, S slow and astern, A/D steer. Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
-              <dt>Everywhere</dt>
-              <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, holding the right mouse button glances around wherever it doesn't aim (let go to look ahead again), P takes a photo at a camera on a tripod, N flips down night vision goggles if you're wearing them, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
-            </dl>
-            <!-- On a touch screen, the touch controls (specs/30-touch-controls.md#the-layout). -->
-            <dl class="controls touch-help" id="touch-help">
-              <dt>Moving</dt>
-              <dd>The stick at the bottom left walks (all the way forward runs), drives, steers and flies. Drag anywhere else on the screen to look around, or to aim a plane.</dd>
-              <dt>Doing things</dt>
-              <dd>Use talks to people, gets in and out, and opens shops; it glows when there's something to use. Jump jumps (and brakes in a car or plane). Fire swings, shoots or punches; Aim and Reload show with a gun; Weapon picks the next one.</dd>
-              <dt>More</dt>
-              <dd>⋯ opens the actions: view, reset, photo, binoculars, the lights and siren, gear, the ramp, ending an activity, and every weapon or power by name. ☰ Menu opens the map, your journal, chat and sound. ❚❚ pauses.</dd>
-            </dl>
-            <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
+            </div>
+            <section id="panel-controls" aria-labelledby="controls-title">
+              <h3 class="save-head" id="controls-title">Controls</h3>
+              <dl class="controls">
+                <dt>On foot</dt>
+                <dd>WASD walk, Shift run, Space jump, E get in a vehicle or take a slow car from traffic. 1 bat, 2 pistol, 3 shotgun, 4 rifle, 5 RPG, Q put it away. Click to swing or fire (or punch with nothing in hand), right-click to aim, R reload. B raises your binoculars; the mouse wheel zooms them. In the water, hold C to dive and Space to swim up.</dd>
+                <dt>Superheroes</dt>
+                <dd>1, 2… pick your hero's powers in place of the guns, and click uses them. Webshot looks up and holds click to swing, and F calls his Webcar. Steelsuit jumps, then presses Space again to fly (Space up, C down, Shift+W boost). Brooding Benevolent Billionaire jumps, then Space glides, and F calls the Nightcar. Mr. Hangreen holds Space to leap.</dd>
+                <dt>Driving</dt>
+                <dd>W gas, S brake and reverse, A/D steer, Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. E jumps out, even at speed (ouch!). In a tank or Humvee, the turret follows where you look.</dd>
+                <dt>Flying</dt>
+                <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up. On the ground, hold S past idle to brake (with A or D, just that side's wheel, to pivot); let go to coast. Space brakes fully, G gear, B the cargo ramp. Prefer pointing where you want to go? Choose Mouse aim in Settings. E bails out, and E again opens the parachute. Fighters fire with a click and F; the Apache's gun follows the crosshair. In the AC-130 a click fires the 105 mm howitzer out the left side, and K takes the gunner's seat: it circles on its own while you aim. Where a gun can't swing to the crosshair, it turns into a red X.</dd>
+                <dt>Hang glider</dt>
+                <dd>The mouse as for flying, but no engine and no rudder. On the ground hold W to run off the launch, A/D turn you, S stops you. Wren at Gardner Lookout has the challenges: R flies one again.</dd>
+                <dt>Jet pack</dt>
+                <dd>E at its rack at Richardson Bay Airfield straps it on. Space burns full, Shift holds your height, WASD lean you and the mouse turns you. Watch the fuel. G on the ground takes it off. Swift beside the rack has its challenges.</dd>
+                <dt>Skis and skates</dt>
+                <dd>In winter, E at a rack puts on skis, skates or snowshoes. On skis A/D steer, S snowplows, W poles along or climbs, and Space jumps. On skates W strides, A/D carve and S stops. G takes them off and sets them down where you stand (at their own rack it hangs them back up), and E there puts them back on. Birch at Gardner Lookout has the ski runs.</dd>
+                <dt>Gyrocopter</dt>
+                <dd>Flies like the airplanes. Let the rotor spin up on the ground first, then full throttle and pull back. It can't stall, so slow right down to turn tight and land short. Kestrel at Richardson Bay Airfield has its challenges.</dd>
+                <dt>Helicopters</dt>
+                <dd>Look down to fly forward and up to slow, the mouse turns, W/S collective, A/D sidestep, Space hover.</dd>
+                <dt>Boats</dt>
+                <dd>W ahead, S slow and astern, A/D steer. Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
+                <dt>Everywhere</dt>
+                <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, holding the right mouse button glances around wherever it doesn't aim (let go to look ahead again), P takes a photo at a camera on a tripod, N flips down night vision goggles if you're wearing them, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
+              </dl>
+              <!-- On a touch screen, the touch controls (specs/30-touch-controls.md#the-layout). -->
+              <dl class="controls touch-help" id="touch-help">
+                <dt>Moving</dt>
+                <dd>The stick at the bottom left walks (all the way forward runs), drives, steers and flies. Drag anywhere else on the screen to look around, or to aim a plane.</dd>
+                <dt>Doing things</dt>
+                <dd>Use talks to people, gets in and out, and opens shops; it glows when there's something to use. Jump jumps (and brakes in a car or plane). Fire swings, shoots or punches; Aim and Reload show with a gun; Weapon picks the next one.</dd>
+                <dt>More</dt>
+                <dd>⋯ opens the actions: view, reset, photo, binoculars, the lights and siren, gear, the ramp, ending an activity, and every weapon or power by name. ☰ Menu opens the map, your journal, chat and sound. ❚❚ pauses.</dd>
+              </dl>
+              <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
+            </section>
           </section>
         </div>
       </section>

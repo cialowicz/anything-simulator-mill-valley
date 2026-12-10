@@ -1,37 +1,27 @@
-// The menu's story buttons: how to play, asked on every start (specs/41-menus.md#how-to-play),
-// and starting the story over (the host's to do in co-op, for everyone).
-import { howToPlay, welcome } from '../gameplay/first-run';
+// The Stories tab's greeting and New story (specs/41-menus.md#stories): a first visit opens the
+// menu on Stories with New here?, and New story starts the main story over (the host's to do in
+// co-op, for everyone).
+import { firstVisit, welcome } from '../gameplay/first-run';
 import type { Simulation } from '../gameplay/simulation';
 import type { Story } from '../gameplay/story';
 import type { LobbyClient } from '../net/client';
+import { firstTab } from './menu-tabs';
 import type { browserStorage } from './settings-panel';
 
 export function bindStoryButtons(storage: ReturnType<typeof browserStorage>, story: Story, game: Simulation, client: () => LobbyClient | null) {
-  const choices = document.getElementById('start-choices')!;
-  const { prompt, story: storyCard } = howToPlay(storage, story.progress.step);
-  document.getElementById('start-prompt')!.textContent = prompt;
-  const storyButton = choices.querySelector<HTMLButtonElement>('[data-start="story"]')!;
-  storyButton.firstChild!.textContent = storyCard.label + ' ';
-  storyButton.querySelector('small')!.textContent = storyCard.note;
-  // Pressing Play or any choice: no longer greeted as new. The choices go with the start menu
-  // (the pause menu hides them, style.css).
-  document.getElementById('play')!.addEventListener('click', () => welcome(storage));
-  for (const button of choices.querySelectorAll<HTMLButtonElement>('[data-start]'))
-    button.addEventListener('click', () => {
-      const start = button.dataset.start;
-      welcome(storage);
-      if (start === 'jobs') {
-        // The Activities tab, its list at the jobs (specs/41-menus.md#how-to-play).
-        document.getElementById('tab-activities')!.click();
-        document.querySelector<HTMLButtonElement>('#panel-activities .picker-rail-item[data-section="jobs"]')?.click();
-        return;
-      }
-      // Exploring: no directions to the story's next step.
-      const directions = document.getElementById('directions') as HTMLSelectElement;
-      directions.value = start === 'explore' ? 'off' : 'auto';
-      directions.dispatchEvent(new Event('input'));
-      document.getElementById('play')!.click();
-    });
+  const fresh = firstVisit(storage, story.progress.step);
+  const greeting = document.getElementById('start-prompt')!;
+  greeting.hidden = !fresh;
+  // Pressing Play or a story's button: no longer greeted as new. The greeting is for starting.
+  const welcomed = () => {
+    welcome(storage);
+    greeting.hidden = true;
+  };
+  document.getElementById('play')!.addEventListener('click', welcomed);
+  // The cards are made later, with the menus: a press on any card's button counts.
+  document.getElementById('story-cards')!.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('.story-go')) welcomed();
+  });
   document.getElementById('new-story')!.addEventListener('click', () => {
     // In co-op the party's story is the host's to restart, for everyone.
     if (story.inParty) {
@@ -42,4 +32,6 @@ export function bindStoryButtons(storage: ReturnType<typeof browserStorage>, sto
     }
     if (confirm('Start the story over? Your missions and items start again; your discoveries and golden acorns stay.')) story.reset();
   });
+  /** Opens the menu on its first tab: call once the tabs are bound. */
+  return () => document.getElementById(`tab-${firstTab(fresh)}`)!.click();
 }

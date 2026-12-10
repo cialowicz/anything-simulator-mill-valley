@@ -19,7 +19,7 @@ test('a first visit picks a graphics level before playing; lowering it and turni
     await pickGraphics(page, 'High');
     await expect(toggle.getByRole('radio', { name: 'High' })).toBeChecked();
     await expect(note).toBeEmpty();
-  });
+  }, { firstVisit: true });
   await advanceTime(page, 300);
   const npcs = () =>
     page.evaluate(() => {

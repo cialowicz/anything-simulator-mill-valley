@@ -8,7 +8,7 @@ How Play (or Resume) is pressed decides:
 
 - **A tap with a finger or an Apple Pencil** plays with touch controls.
 - **A click with a mouse or trackpad** captures the mouse. So does an iPad with a Magic Keyboard when its trackpad presses Play.
-- **Buttons that press Play for you** (a place in the Travel tab, an activity's button) go by the press on them the same way: a tapped place keeps touch controls, on a laptop with a touch screen too.
+- **Buttons that press Play for you** (a place in the Locations tab, an activity's or a story's button) go by the press on them the same way: a tapped place keeps touch controls, on a laptop with a touch screen too.
 - **A press with no pointer**, such as Enter on a focused button, goes by the device's main pointer. A coarse main pointer (`(pointer: coarse)`) means touch; anything else means the mouse.
 
 The device's other pointers (`any-pointer`) don't count. iPads that support the Apple Pencil report a fine pointer even with no Pencil nearby. Going by that, the first build tried to capture a mouse the iPad didn't have, and Play did nothing.
@@ -20,7 +20,7 @@ The device's other pointers (`any-pointer`) don't count. iPads that support the 
 | Input | Expected result |
 | --- | --- |
 | Tap **Play** on a touch device | The game starts without capturing the mouse. The menu hides and the HUD shows. Sound starts, since the tap counts as a user gesture. |
-| On a laptop with a touch screen (fine main pointer), tap Play, pause, and tap a place in the Travel tab | The touch controls stay; the mouse isn't captured. |
+| On a laptop with a touch screen (fine main pointer), tap Play, pause, and tap a place in the Locations tab | The touch controls stay; the mouse isn't captured. |
 | Tap the **Pause** button (top center, as in Minecraft; touch devices only) | The game pauses and the menu returns, with Play reading **Resume**. |
 | Close a dialogue, the journal, the garage or the character creator | The game resumes the same way it started: with mouse capture on a mouse device, without it on a touch device. |
 | Switch apps or lock the screen | The game pauses, as it does with a mouse. |
@@ -201,7 +201,7 @@ The first time you play by touch on a device, a tip over the middle of the scree
 
 On a touch screen the menu's **Controls** tab shows the touch controls (the stick, looking, the buttons, **⋯**, **☰ Menu** and **❚❚**) instead of the keys.
 
-In the browser (e2e, `30-touch-controls.spec.ts`): playing by touch the first time, the tip shows; **Got it** hides it, the Controls tab shows the touch controls and not the keys, and resuming doesn't bring it back.
+In the browser (e2e, `30-touch-controls.spec.ts`): playing by touch the first time, the tip shows; **Got it** hides it, Controls, under Settings, shows the touch controls and not the keys, and resuming doesn't bring it back.
 
 ## Menus
 

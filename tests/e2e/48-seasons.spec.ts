@@ -159,14 +159,15 @@ test("in winter the Depot's fir lights up at dusk, Juniper starts Santa's rescue
   await choose(page, 'Time of day', 'sunset');
   expect(await lights()).toBe(true);
   await choose(page, 'Time of day', 'noon');
-  // Juniper, from the Activities tab.
+  // Juniper, from the Stories tab; the delivery round's on Activities.
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Activities' }).click();
   // The delivery round waits for the rescue: its row says so, with no Go.
   const presents = page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'Presents: Mill Valley' });
   await expect(presents).toContainText("After Santa's rescue");
   await expect(presents.getByRole('button')).toBeHidden();
-  await page.getByRole('tabpanel', { name: 'Activities' }).getByRole('button', { name: "Go: Santa's rescue · Juniper" }).click();
+  await page.getByRole('tab', { name: 'Stories' }).click();
+  await page.getByRole('tabpanel', { name: 'Stories' }).getByRole('button', { name: "Go: Santa's rescue · Juniper" }).click();
   await expect(page.locator('#menu')).toBeHidden();
   await advanceTime(page, 600);
   await page.keyboard.press('e');

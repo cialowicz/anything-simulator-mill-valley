@@ -30,7 +30,8 @@ export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trial
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
-  story: { title: 'Main story', about: 'The Night Things: monsters are creeping out of the hills, and Mill Valley needs help. Nine missions. Then The Tide Things: something from the sea.' },
+  // On the Stories tab, each its own card (specs/41-menus.md#stories), not on Activities.
+  story: { title: 'Stories', about: 'The stories, from the monsters in the hills to Santa down on Mt. Tam.' },
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
@@ -90,6 +91,8 @@ const placeRows = [
 export interface ActivityRow {
   id: string;
   name: string;
+  /** A sentence about it: the stories' cards say what each is about (specs/41-menus.md#stories). */
+  about?: string;
   /** How far you've got, or '' when there's nothing to say. */
   status(): string;
   /** The button's words, or null when there's nothing left to go to. */
@@ -296,11 +299,12 @@ export function activityList({ world, layout, activities, story, objective, plan
   const storyRow: ActivityRow = {
     id: 'story',
     name: 'The Night Things',
+    about: 'Monsters are creeping out of the hills, and Mayor Rosa is waiting downtown for someone to help. Nine missions.',
     status: () => {
       const step = story.progress.step;
       return actOneOver(step) ? 'Finished' : `Mission ${stepIds.indexOf(step) + 1} of ${actOneMissions} · ${missionTitles[step]}`;
     },
-    button: () => (actOneOver(story.progress.step) ? null : 'Continue'),
+    button: () => (actOneOver(story.progress.step) ? null : story.progress.step === stepIds[0] ? 'Start' : 'Continue'),
     go: () => (actOneOver(story.progress.step) ? null : continueTo()),
   };
 
@@ -310,6 +314,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const tideRow: ActivityRow = {
     id: 'tide',
     name: 'The Tide Things',
+    about: 'The second act, after The Night Things: something out past the Golden Gate sent the nest, and it’s still out there.',
     status: () => {
       if (story.progress.step === 'over') return 'Finished';
       const i = actTwoSteps.indexOf(story.progress.step as (typeof actTwoSteps)[number]);
@@ -433,25 +438,28 @@ export function activityList({ world, layout, activities, story, objective, plan
   // Mesozoic Mountain (specs/45-mesozoic-mountain.md): from the landing, where the ranger post stands.
   const landingPlace = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
   const parkRows: ActivityRow[] = [];
+  /** The stories after the main two, as the map has them: Blackout, The Last Clutch and Santa's rescue. */
+  const storyRows: ActivityRow[] = [];
   if (landingPlace) {
     // In front of the ranger post, within reach of it.
     const post = storySpots.ranger;
     const atPost = facing({ x: post.x - Math.sin(storyPost.yaw) * storyPost.front, z: post.z - Math.cos(storyPost.yaw) * storyPost.front }, post);
     const there = () => landingPlace;
-    parkRows.push(
-      {
-        id: 'blackout',
-        name: 'Blackout, the island story',
-        status: () => {
-          const s = park?.story();
-          if (!s) return '';
-          if (s.stage === 'done') return 'Finished · Apache earned';
-          if (s.stage === 'off') return s.apache ? 'Apache earned' : 'Not started';
-          return s.objective;
-        },
-        button: go,
-        go: () => atPost,
+    storyRows.push({
+      id: 'blackout',
+      name: 'Blackout, the island story',
+      about: 'Mesozoic Mountain on Angel Island: a storm puts the power out, and the T. rex gets loose. Start at the ranger post.',
+      status: () => {
+        const s = park?.story();
+        if (!s) return '';
+        if (s.stage === 'done') return 'Finished · Apache earned';
+        if (s.stage === 'off') return s.apache ? 'Apache earned' : 'Not started';
+        return s.objective;
       },
+      button: go,
+      go: () => atPost,
+    });
+    parkRows.push(
       { id: 'mesozoic', name: 'Explore the dinosaur park', status: () => '', button: go, go: there },
       {
         id: 'field-guide',
@@ -484,13 +492,15 @@ export function activityList({ world, layout, activities, story, objective, plan
       };
     });
 
-  // Santa's rescue, from Juniper at Pantoll.
+  // Santa's rescue, from Juniper at Pantoll: a story (its delivery rounds are activities).
+  const santaRows: ActivityRow[] = [];
   if (santa) {
     const j = santa.places.juniper;
     const stepText: Record<string, string> = { meet: 'Not started', santa: 'Find Santa', reindeer: `Reindeer: ${santa.progress.found.length} of 8`, runners: 'Meet Hal on the road below the crash', fix: 'Fit the runners', ready: 'Sleigh ready' };
-    gearRows.push({
+    santaRows.push({
       id: 'santa',
       name: "Santa's rescue · Juniper",
+      about: 'Santa’s sleigh is down on Mt. Tam: find him and his eight reindeer, and help Hal fit new runners. Winter only.',
       status: () => (santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
       button: go,
       go: () => facing({ x: j.x + 2, z: j.z }, j),
@@ -658,6 +668,7 @@ export function activityList({ world, layout, activities, story, objective, plan
         {
           id: 'last-clutch',
           name: 'The Last Clutch',
+          about: 'One clutch of the Tide Mother’s eggs got away, up Redwood Creek in Muir Woods. After Tide Pools, and seen only at night.',
           status: () => ({ later: 'After Tide Pools', out: 'A glow up Redwood Creek, at night', smashed: 'Smashed' })[clutchState(story.progress, story.map.clutch)],
           button: () => null,
           go: () => null,
@@ -716,9 +727,9 @@ export function activityList({ world, layout, activities, story, objective, plan
       : [];
 
   const rows: Record<SectionId, ActivityRow[]> = {
-    story: [storyRow, tideRow],
+    story: [storyRow, tideRow, ...storyRows, ...clutchRow, ...santaRows],
     park: parkRows,
-    woods: [...givers('woods'), ...rideRows, ...ashJobs, ...clutchRow],
+    woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,

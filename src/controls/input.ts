@@ -28,7 +28,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const hud = document.getElementById('hud')!;
   const pauseButton = document.getElementById('pause')!;
   // The menu's tabs, and its look as a pause menu once you've played (specs/41-menus.md).
-  const relabelTabs = bindMenuTabs(menu);
+  bindMenuTabs(menu);
   const touchTip = document.getElementById('touch-tip')!;
   const dismissTip = () => {
     if (touchTip.hidden) return;
@@ -69,7 +69,6 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     const paused = started && !playing;
     menu.classList.toggle('paused', paused);
     menuMode.textContent = paused ? 'Paused' : 'Free roam';
-    relabelTabs(started);
     pauseButton.hidden = !(touch && playing);
     // The touch controls show, and the HUD makes room for them (style.css).
     document.body.classList.toggle('touch-play', touch && playing);

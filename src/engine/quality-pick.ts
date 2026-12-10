@@ -1,9 +1,9 @@
 // The graphics level, picked before playing on the first visit ever
 // (specs/09-settings.md#picking-a-level-first): the toggle beside Play starts with nothing chosen,
-// and Play, the how-to-play cards and Join game wait until something is.
+// and Play, the stories' buttons and Join game wait until something is.
 
 /** What starts the game, or a lobby: every way in presses one of these (the rest press Play). */
-const starts = '#play, #join, [data-start]';
+const starts = '#play, #join, .story-go';
 const hint = 'High suits most computers, Medium phones and tablets.';
 
 /** Call after the settings form is bound, so the toggle's chosen level is cleared, not set again. */

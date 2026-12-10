@@ -65,7 +65,6 @@ test('put on army gear, and see the night through the goggles', async ({ page, b
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByLabel('Time of day').selectOption('night');
   await page.getByRole('tab', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Character' }).click();
@@ -96,7 +95,6 @@ test('put on army gear, and see the night through the goggles', async ({ page, b
   const brightness = async () => Number(/brightness\(([\d.]+)\)/.exec(await filter())![1]);
   const atNight = await brightness();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByLabel('Time of day').selectOption('noon');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 400);

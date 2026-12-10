@@ -28,11 +28,12 @@ import { type ModelId } from '../gameplay/vehicles';
 import { type Place } from '../world/map';
 import { graphics, needsQualityPick, type Season, type Settings, type WeatherSetting } from '../settings';
 import { Vec3 } from 'playcanvas';
-import { activityList } from '../gameplay/activity-list';
+import { activityList, type ActivityRow } from '../gameplay/activity-list';
 import { bindSettingsPanel } from './settings-panel';
 import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
+import { fillStoriesMenu } from './stories-menu';
 import { fillTravelMenus } from './travel-menu';
 import { BuildProgress, LatestBuild, LoadingBar } from './startup';
 import { headlightShadows } from './actors';
@@ -209,7 +210,8 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
   // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  const refreshActivities = fillActivitiesMenu(activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } }), (row, button) => {
+  const sections = activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
+  const goToRow = (row: ActivityRow, button: HTMLButtonElement) => {
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;
     void goTo(to, button).then((arrived) => {
@@ -218,7 +220,18 @@ export function installMenus(setting: MenusSetting) {
       row.onArrive?.();
       play.click();
     });
-  });
+  };
+  // The stories on their own tab (specs/41-menus.md#stories), everything else on Activities.
+  const storySection = sections.find((s) => s.id === 'story');
+  const refreshStories = storySection ? fillStoriesMenu(storySection, goToRow) : () => {};
+  const refreshOthers = fillActivitiesMenu(
+    sections.filter((s) => s !== storySection),
+    goToRow,
+  );
+  const refreshActivities = () => {
+    refreshStories();
+    refreshOthers();
+  };
   // The You tab's note on the Suit Station: Go takes you to Vindicators Viewtower (specs/56-suit-station.md#the-menus-note).
   const tower = layout.places.find((p) => p.name === 'Vindicators Viewtower');
   const suitGo = document.getElementById('suit-note-go') as HTMLButtonElement;
@@ -265,7 +278,7 @@ export function installMenus(setting: MenusSetting) {
   new MutationObserver(() => {
     if (!menu.hidden) syncTravel();
   }).observe(menu, { attributes: true, attributeFilter: ['hidden', 'class'] });
-  document.getElementById('tab-play')!.addEventListener('click', syncTravel);
+  document.getElementById('tab-locations')!.addEventListener('click', syncTravel);
   syncTravel();
   // Where you start, picked in the start menu (and remembered). Loading built the town around
   // it already (game.ts), so this only moves you there.
@@ -275,7 +288,7 @@ export function installMenus(setting: MenusSetting) {
   if (startIndex > 0) void goTo(layout.places[startIndex].place);
   // Start at opens the Play tab, the picker in view.
   startAt.addEventListener('click', () => {
-    document.getElementById('tab-play')!.click();
+    document.getElementById('tab-locations')!.click();
     travelMenu.picker.root.scrollIntoView({ block: 'start' });
     travelMenu.picker.focusSearch();
   });
