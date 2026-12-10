@@ -10,27 +10,37 @@ import type { MeshData } from '../../src/world/lowpoly';
 
 const look = (suit: HeroId, paint?: string): PersonLook => ({ ...defaultHero.look, suit, ...(paint ? { paint } : {}) });
 
-/** Each hero's model, parts and skinned body, as it was before suit colors (fingerprinted on 2026-12-09). */
+/**
+ * Each hero's model, parts and skinned body, as it was before suit colors (fingerprinted on
+ * 2026-12-09; rounded to 0.01 mm the same day, from models that still matched exactly).
+ */
 const before: Record<HeroId | 'wings', string> = {
-  webshot: '84c83e0a12aa2b0e',
-  wolfclaw: '6324aeffba574522',
-  eyeblast: '860f8cc243ac676c',
-  steelsuit: 'f726d613f99e09a5',
-  billionaire: 'ee45534ebd47bcd2',
-  hangreen: '525500226b00436e',
-  wings: 'e5996b0b213bfe8a',
+  webshot: 'f3ec2c6ea47e7b54',
+  wolfclaw: '55fa4d3461c081c5',
+  eyeblast: 'f6ff737d127346c3',
+  steelsuit: '08544f34ee588697',
+  billionaire: '4e21b8e5e69c5460',
+  hangreen: '0c7636c30f0f29c8',
+  wings: 'e26ab9452dfc5d62',
 };
+
+/**
+ * Coordinates to the hundredth of a millimeter. Math.sin, Math.hypot and the like can differ in
+ * the last bit between x64 (CI) and arm64 (a Mac), so exact doubles don't fingerprint the same
+ * everywhere; anything a suit change moves, moves far more than this.
+ */
+const at = (xs: ArrayLike<number>) => JSON.stringify(Array.from(xs, (x) => Math.round(x * 1e5)));
 
 function fingerprint(m: PersonModel) {
   const h = createHash('sha256');
-  for (const [k, p] of Object.entries(m.parts)) h.update(k + JSON.stringify(p.mesh.positions) + JSON.stringify(p.mesh.colors) + JSON.stringify(p.pivot));
-  h.update(JSON.stringify(m.shell.mesh.positions) + JSON.stringify(m.shell.mesh.colors));
+  for (const [k, p] of Object.entries(m.parts)) h.update(k + at(p.mesh.positions) + JSON.stringify(p.mesh.colors) + at(p.pivot));
+  h.update(at(m.shell.mesh.positions) + JSON.stringify(m.shell.mesh.colors));
   return h.digest('hex').slice(0, 16);
 }
 
 const meshFingerprint = (m: MeshData) =>
   createHash('sha256')
-    .update(JSON.stringify(m.positions) + JSON.stringify(m.colors))
+    .update(at(m.positions) + JSON.stringify(m.colors))
     .digest('hex')
     .slice(0, 16);
 
