@@ -114,6 +114,9 @@ test('a rescue: shut out as a Human, then Steelsuit takes Nova’s call, launche
   await expect(page.locator('#rescue-board')).toBeVisible();
   await expect(page.locator('#rescue-brief')).toContainText('Steelsuit');
   await expect(page.locator('#rescue-list')).toContainText('Needs Mr. Hangreen');
+  // The board stands alone, the pause menu hidden behind it, and his own card comes first.
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('.rescue-hero').first()).toHaveClass(/yours/);
   await page.getByRole('button', { name: 'Go: Capsized in the Bay' }).click();
   await expect(page.locator('#rescue-board')).toBeHidden();
   await captureMouse(page, 'Resume');

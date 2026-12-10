@@ -155,6 +155,12 @@ interface Blend {
   haze: number;
 }
 
+/** How near overhead (m) a roof keeps the rain, snow and hail off round the camera (specs/20-water.md#weather). */
+export const shelterRules = { reach: 30 };
+
+/** Whether an underside at `ceiling` (Infinity for none) roofs over an eye at `y`: nothing falls round it then. */
+export const sheltered = (ceiling: number, y: number) => ceiling - y <= shelterRules.reach;
+
 export class Weather {
   setting: WeatherSetting = 'changing';
   /** Which season's weather this is. */

@@ -18,6 +18,7 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 - The wind blows mostly from the west, swinging slowly through 60°.
 - Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).
 - Rain falls as streaks around the camera, patters on the water as ripples, and sounds like rain.
+- **Not under a roof.** With a ceiling within 30 m over the camera (Vindicators Viewtower's lobby, garage and lounge), no rain, snow or hail falls round it, and the rain sounds as it does from inside a car, on the roof.
 - **Wind drives it.** In a wind the rain drifts with it and the streaks slant along their path: none in still air, a slight angle in a breeze (about 10° off vertical at 7 m/s), and well over sideways in a storm (about 30° in a lull at 21 m/s to about 55° in a gust).
 - **It comes in waves with the gusts.** Past a fresh breeze (8 m/s), the rain thickens as each gust comes and thins in the lull after it, by up to 45% at a storm's 21 m/s: fewer streaks, and softer on the roof and the water. The gusts come on the shared clock, so everyone sees and hears the same waves.
 
@@ -115,6 +116,7 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Open water | On a test coast, water off the Pacific edge is fully open, a lagoon behind a spit and a bay opening off the non-Pacific edge are sheltered, and the shadow behind a headland softens. On the real map, open water off Stinson Beach and Muir Beach is above 0.8, and Bolinas Lagoon and Richardson Bay are below 0.1. |
 | Swell and surf | The swell's height matches the formula and grows with wind. It vanishes on sheltered water and at the waterline. Surf foams only on open water shallower than 6 m, the whitewater stays in the shallows, and the foam moves shoreward over time. The shader evaluates the same swell and surf as the game. |
 | Shoreline | The water shader's final alpha is multiplied by a fade that is 0 at the waterline and 1 at 15 cm deep, after foam. |
+| Under a roof (`rain-shelter.test.ts`) | Nothing falls in the Viewtower's lobby, garage, lounge or Mission Room. It falls on the forecourt and the helipad, open to the sky. |
 | Ripples | Entering the water adds one. They fade to nothing after 3 s, and a 17th replaces the oldest. |
 | Bay floor | The middle of the bay is at least 10 m deep. Water within 15 m of the shore is less than 2 m deep. The airfield pad is still level at 2.5 m. |
 | Swimming | A swimmer bobs on the waves. **C** dives to the floor and back up. Breath lasts 25 s and refills at the surface. Out of breath, damage follows, then a knockout. |

@@ -97,7 +97,7 @@ import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
-import { Weather } from '../gameplay/weather';
+import { sheltered, Weather } from '../gameplay/weather';
 import { aboardSailboat, sailingRules } from '../gameplay/sailing-wind';
 import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
@@ -1199,6 +1199,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const fog = (park && played) || rescueMist > 0.001 ? stormMist(mist, altitude, clearView) : clearView;
     // Under water it closes in to about 25 m, blue-green.
     const under = eye.y < game.surfaceAt(eye.x, eye.z) - 0.02;
+    // Under a roof (the Viewtower's lobby, garage, lounge) nothing falls round you, and the rain's heard on the roof.
+    const roofed = sheltered(world.ceiling(eye.x, eye.z, eye.y), eye.y);
     app.scene.fog.start = under ? 0 : fog.start;
     app.scene.fog.end = under ? 25 : fog.end;
     // The clouds fade into the haze toward the edge of what's drawn, not within a few kilometers,
@@ -1245,7 +1247,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     document.body.classList.toggle('underwater', under);
     // Rain in the wind: leaning with it, and in a high wind sweeping through in waves with the gusts (specs/20-water.md#weather).
     const rainy = rainInWind(weather.rain, weather.wind, weather.direction, weather.gust);
-    audio.surroundings(rainy.amount, under, rainWind(weather.wind), underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)), {
+    audio.surroundings(rainy.amount, under, rainWind(weather.wind), roofed || underRoof(game.firstPerson, game.current?.spec ?? (game.passenger ? specs[game.passenger.model] : undefined)), {
       hail: weather.hail,
       // Winter's wind is heard on its own (specs/48-seasons.md#sound): a breeze on a sunny day, a gale in a hailstorm.
       howl: weather.season === 'winter' ? 0.25 + 0.75 * rainWind(weather.wind) : 0,
@@ -1257,7 +1259,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ripples: ripples.active(game.time),
       wakes: wakes.uniforms(game.time, eye),
       wind: weather.wind,
-      rain: under ? 0 : weather.rain,
+      rain: under || roofed ? 0 : weather.rain,
       rainDrift: rainy.drift,
       rainShown: weather.rain > 0 ? rainy.amount / weather.rain : 1,
       sunDirection: sky.sunIntensity > 0.05 ? [sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z] : [0.3, 0.8, 0.2],
@@ -1271,8 +1273,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     sea.update(dt, eye, 150);
     snowfall.update({
       time: game.time,
-      snow: under ? 0 : weather.snow,
-      hail: under ? 0 : weather.hail,
+      snow: under || roofed ? 0 : weather.snow,
+      hail: under || roofed ? 0 : weather.hail,
       wind: windDrift(weather.wind, weather.direction),
       pixels: app.graphicsDevice.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360)),
       light: Math.max(sky.daylight, 0.15),

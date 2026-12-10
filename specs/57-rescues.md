@@ -40,8 +40,10 @@ Until a hero's rescues are built, Nova tells him "All quiet for you right now. C
   - with gold in all three, the one after the last you played, in turn.
 - **She briefs you** in two or three lines: what's happened, and the fastest way there ("Launcher's two floors down. Or grab an Apache off the helipad."). Then you can **Go** (the rescue starts and the clock runs) or **Not now**.
 - **The Rescue Board** lists all eighteen rescues under their heroes, with where each is and your best medal and time.
-  - Your own hero's rescues can be picked there to replay one in particular.
-  - The other heroes' rescues show who they need ("Needs Webshot").
+  - Each hero has a card. Your own hero's comes first, outlined in gold, and its rescues can be picked there to replay one in particular, with a small **Go** (or **Again**) beside each.
+  - Each other hero's card says once who its rescues need ("Needs Webshot").
+  - A best medal and time sit at the right of its rescue's row.
+  - The board stands alone: the pause menu behind it is hidden while it's open.
 
 ## The rescue launch
 
