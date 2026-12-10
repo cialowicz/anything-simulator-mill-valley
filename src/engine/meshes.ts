@@ -613,6 +613,24 @@ export function vehicleMaterial() {
   return vehicles;
 }
 
+let seat: StandardMaterial | undefined;
+/**
+ * The vehicle you're sitting in, seen from its seat (specs/58-seat-view.md#glass): the vehicles'
+ * material without its glass, which the vertex flag marks (`depthLayerVS` hands it on as
+ * `vSnowP.w`). Every pass drops it, so the depth prepass and the sun's shadow don't keep it.
+ */
+export function seatMaterial() {
+  if (!seat) {
+    seat = vehicleMaterial().clone() as StandardMaterial;
+    const chunks = seat.getShaderChunks('glsl');
+    // The forward pass declares it with the snow; the others don't run that code.
+    chunks.set('litUserDeclarationPS', '#ifndef FORWARD_PASS\nvarying vec4 vSnowP;\n#endif\n');
+    chunks.set('litUserMainStartPS', '  if (vSnowP.w > 0.5) discard;\n');
+    seat.update();
+  }
+  return seat;
+}
+
 let charred: StandardMaterial | undefined;
 /** A burnt-out vehicle: its own colors darkened to soot. */
 export function charredMaterial() {

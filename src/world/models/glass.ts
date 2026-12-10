@@ -18,10 +18,14 @@ export function keepSnowOff(mesh: MeshData, start: number, end: number) {
 }
 
 const channels = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-const [low, high] = typeof glass === 'number' ? [channels(glass), channels(glass)] : [channels(glass.bottom), channels(glass.top)];
+// Read when first needed: models that mark their own glass import this module while
+// vehicles.ts, which defines the shared glass, is still loading.
+let ends: number[][] | undefined;
 
 /** Whether an RGB color lies on the glass's gradient (as `paintedPolygon` paints it, to rounding). */
 export function isGlass(r: number, g: number, b: number) {
+  ends ??= typeof glass === 'number' ? [channels(glass), channels(glass)] : [channels(glass.bottom), channels(glass.top)];
+  const [low, high] = ends;
   const span = high[0] - low[0] || 1;
   const t = (r - low[0]) / span;
   if (t < -0.02 || t > 1.02) return false;

@@ -7,6 +7,7 @@ import type { PlaneSpec } from '../../gameplay/vehicles';
 import { MeshData, shade, turn, type Paint, type Vec3 } from '../lowpoly';
 import type { VehicleModel, WheelMount } from './types';
 import { wheelMesh } from './vehicles';
+import { keepSnowOff } from './glass';
 
 const steel = 0x9aa0a6;
 const dark = 0x2c2f33;
@@ -74,16 +75,21 @@ export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
   // A little panel and the stick.
   m.box(0, 1.0, -1.12, 0.7, 0.12, 0.18, dark);
   m.cylinder([0, 0.86, -0.82], [0, 1.18, -0.76], 0.02, 0.02, 4, 0x1a1c1e);
-  // The windscreen: raked back over the nose.
+  // The windscreen: a low deflector raked back over the nose, its top below the pilot's eye line
+  // so the view ahead goes over it (specs/58-seat-view.md).
   const screen: Vec3[] = [
     [-0.46, 1.1, -1.3],
     [0.46, 1.1, -1.3],
-    [0.3, 1.63, -0.9],
-    [-0.3, 1.63, -0.9],
+    [0.35, 1.46, -1.03],
+    [-0.35, 1.46, -1.03],
   ];
-  // Both faces, so it shows from the seat too.
-  m.paintedPolygon(screen, glass, 1.1, 1.63);
-  m.paintedPolygon(screen.slice().reverse(), glass, 1.1, 1.63);
+  // Both faces, so others see it from any side; marked as glass, so it keeps snow off and isn't
+  // drawn from the seat (specs/58-seat-view.md#glass), where its thin frame shows its edge.
+  const glassFrom = m.vertexCount;
+  m.paintedPolygon(screen, glass, 1.1, 1.46);
+  m.paintedPolygon(screen.slice().reverse(), glass, 1.1, 1.46);
+  keepSnowOff(m, glassFrom, m.vertexCount);
+  screen.forEach((a, i) => m.cylinder(a, screen[(i + 1) % screen.length], 0.014, 0.014, 4, dark));
   // The engine behind the seats, its cylinders out to each side, the exhaust and radiator.
   m.box(0, 1.3, 1.0, 0.44, 0.44, 0.34, { bottom: dark, top: 0x4a4f55 });
   for (const side of [-1, 1]) m.box(side * 0.27, 1.24, 0.98, 0.12, 0.22, 0.3, 0x5a5f65);

@@ -135,6 +135,25 @@ export interface TurretSpec {
    * and fires it, and the driver doesn't (specs/49-the-tide-things.md#dees-boat).
    */
   gunner?: number;
+  /**
+   * The commander's eye in the open hatch, in the turret's frame (from the ring): the driver's
+   * first-person view sits here and turns with the turret (specs/58-seat-view.md#where-the-eye-sits).
+   */
+  hatch?: Vec3;
+}
+
+/**
+ * The driver's eye in the model frame with the turret turned `turretYaw` (radians, positive
+ * left): the spec's eye, or with a commander's hatch, the hatch swung round the ring.
+ */
+export function seatEye(spec: VehicleSpec, turretYaw = 0): Vec3 {
+  const t = spec.kind === 'car' ? spec.turret : undefined;
+  if (!t?.hatch) return spec.eye;
+  const [hx, hy, hz] = t.hatch;
+  const c = Math.cos(turretYaw),
+    s = Math.sin(turretYaw);
+  // A turn about +y by `turretYaw`: x' = x cos + z sin, z' = −x sin + z cos.
+  return [t.ring[0] + hx * c + hz * s, t.ring[1] + hy, t.ring[2] - hx * s + hz * c];
 }
 
 export interface PlaneSpec {
@@ -413,6 +432,11 @@ function car(style: CarStyle, n: CarNumbers): CarSpec {
 /** The Webcar's seat: the top of its cushion, and how far behind the car's middle, m. */
 export const webcarSeat = { top: 0.74, behind: 0.22 };
 
+/** A car whose driver looks out of its turret's hatch: the eye there, at rest. */
+function inHatch(spec: CarSpec): CarSpec {
+  return { ...spec, eye: seatEye(spec, 0) };
+}
+
 /** An open car with one seat in the middle: the eye over the seat, its driver in view. */
 function openCar(style: CarStyle, n: CarNumbers): CarSpec {
   const spec = car(style, n);
@@ -423,6 +447,11 @@ type BikeNumbers = Omit<CarNumbers, 'track' | 'frontOverhang' | 'drive' | 'width
   bike: 'bicycle' | 'motorcycle';
   width?: number;
   steer?: number;
+  /**
+   * The rider's eye: about 0.6 m behind and 0.3–0.4 m over the grips' ends, so with the view tipped
+   * down by `bikeTilt` a little of the bars shows at the bottom (specs/58-seat-view.md#where-the-eye-sits).
+   */
+  eye: Vec3;
 };
 
 /** Bikes ride on an invisible 0.5 m-wide pair of wheels; the rider sits on the centerline. */
@@ -436,8 +465,7 @@ function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
     drive: 'rear',
     cgBehind: 0.05,
   });
-  const seatZ = spec.wheelbase * 0.12;
-  return { ...spec, eye: [0, spec.height - 0.12, seatZ - 0.1] };
+  return { ...spec, eye: n.eye };
 }
 
 /** How far out from the centerline you stand to get in: beside a car's body, a cockpit, or just past a float. */
@@ -452,6 +480,22 @@ export function postureOf(style: CarStyle | BoatStyle | 'gyro'): Posture {
   // Seated upright at the wheel, as at a boat's helm, or in a gyrocopter's open seat.
   if (style === 'webcar' || style === 'gyro') return 'cruiser';
   return style === 'scooter' ? 'scooter' : style === 'dirtBike' || style === 'snowmobile' ? 'dirt' : style === 'sportBike' ? 'sport' : style === 'cruiser' ? 'cruiser' : 'bicycle';
+}
+
+/**
+ * Whether you look out through glass from its seat, for the rain on it (specs/35-graphics.md#rain-on-the-windshield):
+ * not from a bike, a boat's helm, an open car or cockpit, or a tank's hatch (specs/58-seat-view.md).
+ */
+export function looksThroughGlass(spec: VehicleSpec) {
+  return !ridesInView(spec) && !(spec.kind === 'car' && spec.turret?.hatch);
+}
+
+/** How far a bike's first-person view tips down from level at rest, radians: enough to see the grips (specs/58-seat-view.md#where-the-eye-sits). */
+export const bikeTilt = (10 * Math.PI) / 180;
+
+/** The first-person view's tilt from level at rest in this vehicle, radians (negative down). */
+export function seatTilt(spec: VehicleSpec) {
+  return spec.kind === 'car' && spec.bike ? -bikeTilt : 0;
 }
 
 /**
@@ -978,33 +1022,36 @@ export const specs = withoutPrototype({
   }),
   // Brooding Benevolent Billionaire's car (specs/37-superheroes.md): long, low and armored, with a big V8 to the rear
   // wheels and grip like a race car. It only comes when Brooding Benevolent Billionaire calls it.
-  nightcar: car('nightcar', {
-    name: 'Nightcar',
-    paint: 0x1b1d22,
-    length: 5.6,
-    width: 2.25,
-    // To the tops of its tail fins.
-    height: 1.45,
-    wheelbase: 3.1,
-    track: 1.9,
-    wheelRadius: 0.36,
-    frontOverhang: 1.25,
-    clearance: 0.14,
-    mass: 1900,
-    power: 520000,
-    drive: 'rear',
-    cgHeight: 0.45,
-    cgBehind: 0.15,
-    springHz: 2.0,
-    travel: 0.14,
-    damping: 0.4,
-    grip: 1.65,
-    cornering: 1.15,
-    topSpeed: 90,
-    steer: 0.5,
-    seat: 0.85,
-    seats: 2,
-  }),
+  nightcar: {
+    ...car('nightcar', {
+      name: 'Nightcar',
+      paint: 0x1b1d22,
+      length: 5.6,
+      width: 2.25,
+      // To the tops of its tail fins.
+      height: 1.45,
+      wheelbase: 3.1,
+      track: 1.9,
+      wheelRadius: 0.36,
+      frontOverhang: 1.25,
+      clearance: 0.14,
+      mass: 1900,
+      power: 520000,
+      drive: 'rear',
+      cgHeight: 0.45,
+      cgBehind: 0.15,
+      springHz: 2.0,
+      travel: 0.14,
+      damping: 0.4,
+      grip: 1.65,
+      cornering: 1.15,
+      topSpeed: 90,
+      steer: 0.5,
+      seats: 2,
+    }),
+    // Inboard of the canopy's narrow pillars, under its glass and clear of the waist (specs/58-seat-view.md).
+    eye: [-0.32, 0.93, -0.15],
+  },
   // Webshot's car (specs/37-superheroes.md#the-webcar), after a chunky toy: short, wide
   // and open, on fat wheels, with one seat in the middle. Zippy rather than fast, with all four
   // wheels driven so it never spins out. It only comes when Webshot calls it.
@@ -1037,6 +1084,7 @@ export const specs = withoutPrototype({
     seats: 1,
   }),
   bmx: bike('bmx', {
+    eye: [0, 1.42, 0.26],
     bike: 'bicycle',
     name: 'BMX',
     paint: 0x2fa3d6,
@@ -1059,6 +1107,7 @@ export const specs = withoutPrototype({
     seats: 1,
   }),
   roadBike: bike('roadBike', {
+    eye: [0, 1.35, 0.05],
     bike: 'bicycle',
     name: 'Road bike',
     paint: 0xd8402f,
@@ -1082,6 +1131,7 @@ export const specs = withoutPrototype({
     seats: 1,
   }),
   mountainBike: bike('mountainBike', {
+    eye: [0, 1.44, 0.27],
     bike: 'bicycle',
     name: 'Mountain bike',
     paint: 0xe0a42c,
@@ -1106,6 +1156,7 @@ export const specs = withoutPrototype({
     seats: 1,
   }),
   scooter: bike('scooter', {
+    eye: [0, 1.45, 0.39],
     bike: 'motorcycle',
     name: 'Scooter',
     paint: 0x9fd8c8,
@@ -1127,6 +1178,7 @@ export const specs = withoutPrototype({
     seats: 2,
   }),
   dirtBike: bike('dirtBike', {
+    eye: [0, 1.69, 0.35],
     bike: 'motorcycle',
     name: 'Dirt bike',
     paint: 0xf07b1e,
@@ -1150,6 +1202,7 @@ export const specs = withoutPrototype({
     seats: 1,
   }),
   sportBike: bike('sportBike', {
+    eye: [0, 1.3, 0.28],
     bike: 'motorcycle',
     name: 'Sport bike',
     paint: 0x2a2f8f,
@@ -1179,6 +1232,8 @@ export const specs = withoutPrototype({
     seats: 2,
   }),
   cruiser: bike('cruiser', {
+    // Sitting low behind its high bars: 0.32 m over the grips and 0.55 m behind, the pillion's eye under its 1.45 m height.
+    eye: [0, 1.4, 0.3],
     bike: 'motorcycle',
     name: 'Cruiser',
     paint: 0x1d1d20,
@@ -1261,12 +1316,13 @@ export const specs = withoutPrototype({
     topSpeed: 31,
     steer: 0.6,
     offroadGrip: 1.35,
-    seat: 1.42,
+    // The eye in the windows' band (1.43–1.79 m), clear over the hood (specs/58-seat-view.md).
+    seat: 1.66,
     seats: 4,
     // Forward on the roof, as on its sheet.
     turret: { weapon: 'lmg', ring: [0, 1.9, -0.4], gun: [0, 0.42, -0.15], barrel: 1.05, slew: 3, elevation: [(-10 * Math.PI) / 180, (45 * Math.PI) / 180] },
   }),
-  tank: car('tank', {
+  tank: inHatch(car('tank', {
     name: 'M1 Abrams tank',
     paint: 0xb59b6a,
     length: 7.9,
@@ -1295,8 +1351,9 @@ export const specs = withoutPrototype({
     tracks: true,
     crushes: true,
     // The gun's trunnions at the turret's face, its muzzle 1.84 m ahead of the hull (specs/50-vehicle-silhouettes.md#closer-fit).
-    turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -2.8], barrel: 3.6, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180], motor: 'hydraulic' },
-  }),
+    // The commander stands in the hatch on the turret's right, head and shoulders out (specs/58-seat-view.md#where-the-eye-sits).
+    turret: { weapon: 'cannon', ring: [0, 1.55, 0.6], gun: [0, 0.45, -2.8], barrel: 3.6, slew: 0.7, elevation: [(-8 * Math.PI) / 180, (20 * Math.PI) / 180], motor: 'hydraulic', hatch: [0.55, 1.6, -0.35] },
+  })),
   // A pumper fire engine with a water cannon on the roof (specs/42-jobs.md#fires).
   fireEngine: {
     ...car('fireEngine', {
@@ -1363,7 +1420,8 @@ export const specs = withoutPrototype({
       seats: 2,
       lightBar: true,
     }),
-    eye: [-0.55, 2.55, -3.6],
+    // In the day cab (from 2 m ahead of the middle back to its middle), 0.8 m behind the windshield (specs/58-seat-view.md).
+    eye: [-0.55, 2.55, -1.2],
   },
   // Bolinas farm tractor towing a flatbed hay-wagon (specs/52-autumn.md): slow (~12 m/s),
   // high hill-climbing torque, with hay bales and pumpkin cargo slots on the deck. Autumn only.
@@ -1731,7 +1789,8 @@ export const specs = withoutPrototype({
     wheelRadius: 0.06,
     cgHeight: 1.6,
     rotor: { hub: [0, 3.75, -0.3], radius: 7.3, blades: 4, tail: { hub: [-0.45, 3.0, 7.95], radius: 1.4, blades: 4 } },
-    eye: [0, 2.55, -3.6],
+    // In the front cockpit, the gunner's, under its glass with the nose low ahead (specs/58-seat-view.md).
+    eye: [0, 2.3, -4.75],
     tandem: true,
     seats: 2,
     nav: { tip: [2.62, 1.6, -0.8], tail: [0, 2.7, 8.1], beacons: [[0, 3.42, 7.8]], strobeBehind: 0.15, reach: 2.5 },

@@ -13,6 +13,8 @@ export interface BikeModel extends VehicleModel {
   seat: Vec3;
   /** The middle of the handlebars, where the hands go. */
   bars: Vec3;
+  /** The right grip's outer end, where the rider's view looks down over it (specs/58-seat-view.md#where-the-eye-sits). */
+  grip: Vec3;
   /** Where the feet go: the cranks on a bicycle, the pegs or floor on a motorcycle. */
   feet: Vec3;
 }
@@ -275,7 +277,7 @@ function bicycle(body: MeshData, spec: CarSpec, paint: Color, zf: number, zr: nu
   body.cylinder([0.035, cog[1], cog[2]], [0.06, cog[1], cog[2]], spec.style === 'bmx' ? 0.03 : 0.045, spec.style === 'bmx' ? 0.03 : 0.045, 8, silver);
   for (const s of [-1, 1]) body.cylinder([0.056, bb[1] + s * g.ring, bb[2]], [0.056, cog[1] + s * 0.045, cog[2]], 0.004, 0.004, 3, black);
   if (spec.style !== 'bmx') body.box(0.055, cog[1] - 0.12, cog[2] + 0.015, 0.025, 0.12, 0.05, black);
-  return { seat: [0, tail[1] + 0.02, zf + lerp(nose, tail, 0.7)[0]] as Vec3, bars: at(g.stem), feet: bb };
+  return { seat: [0, tail[1] + 0.02, zf + lerp(nose, tail, 0.7)[0]] as Vec3, bars: at(g.stem), grip: at(g.bars === 'drop' ? [sz - 0.15, sy + 0.04] : g.bars === 'riser' ? [sz + 0.04, sy + 0.03] : [sz + 0.08, sy + 0.215], w), feet: bb };
 }
 
 /** A solid cut from a side outline (z from the front axle, y), `half` wide either side, its edges beveled in. */
@@ -360,7 +362,7 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     body.cylinder(at([0.99, 0.62]), at([1.02, 0.47]), 0.035, 0.035, 6, paint);
     body.cylinder(at([1.22, 0.69], 0.14), at([1.62, 0.93], 0.14), 0.06, 0.05, 8, chrome);
     pegs([0.89, 0.44], 0.2);
-    return { seat: at([1.0, 1.0]), bars: at([0.5, 1.27]), feet: at([0.89, 0.44]), lights: { head: at([0.25, 1.1]), tail: at([1.7, 0.99]) } };
+    return { seat: at([1.0, 1.0]), bars: at([0.5, 1.27]), grip: at([0.52, 1.27], 0.41), feet: at([0.89, 0.44]), lights: { head: at([0.25, 1.1]), tail: at([1.7, 0.99]) } };
   }
   if (style === 'sportBike') {
     // A sport bike: a nose fairing with twin lamps under a smoked screen, a fat tank, a stepped
@@ -383,7 +385,7 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     bar([0.28, 0.9], [0.42, 0.88], 0.34, black);
     mirrors([0.12, 0.92], [0.1, 1.0], 0.22, 0.36, black, dark);
     pegs([0.92, 0.45], 0.18);
-    return { seat: at([1.02, 0.88]), bars: at([0.42, 0.88]), feet: at([0.92, 0.45]), lights: { head: at([-0.1, 0.77]), tail: at([1.66, 1.0]) } };
+    return { seat: at([1.02, 0.88]), bars: at([0.42, 0.88]), grip: at([0.44, 0.88], 0.34), feet: at([0.92, 0.45]), lights: { head: at([-0.1, 0.77]), tail: at([1.66, 1.0]) } };
   }
   if (style === 'scooter') {
     // A step-through scooter: a domed fender, a leg shield up into the headset with its round
@@ -401,7 +403,7 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     tube(body, at([0.24, 0.92], -0.05), at([0.02, r], -0.05), 0.022, metal);
     bar([0.42, 1.03], [0.47, 1.03], 0.37, coat);
     mirrors([0.42, 1.1], [0.53, 1.25], 0.2, 0.36, chrome, 0x6a7480);
-    return { seat: at([0.95, 0.87]), bars: at([0.47, 1.03]), feet: at([0.6, 0.39]), lights: { head: at([0.19, 1.075]), tail: at([1.6, 0.56]) } };
+    return { seat: at([0.95, 0.87]), bars: at([0.47, 1.03]), grip: at([0.49, 1.03], 0.37), feet: at([0.6, 0.39]), lights: { head: at([0.19, 1.075]), tail: at([1.6, 0.56]) } };
   }
   // A cruiser: deep fenders round both wheels, a raked chrome fork and a lamp bucket, a teardrop
   // tank, a low stepped seat, a V-twin with its pipes swept back along the right.
@@ -440,7 +442,7 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     body.cylinder(at([0.27, 0.87], s * 0.15), at([0.23, 0.87], s * 0.17), 0.025, 0.025, 6, 0xf08a1c);
     body.cylinder(at([1.88, 0.63], s * 0.13), at([1.92, 0.63], s * 0.15), 0.025, 0.025, 6, 0xf08a1c);
   }
-  return { seat: at([1.15, 0.76]), bars: at([0.6, 1.12]), feet: at([0.62, 0.3]), lights: { head: at([0.19, 0.95]), tail: at([1.98, 0.68]) } };
+  return { seat: at([1.15, 0.76]), bars: at([0.6, 1.12]), grip: at([0.62, 1.08], 0.37), feet: at([0.62, 0.3]), lights: { head: at([0.19, 0.95]), tail: at([1.98, 0.68]) } };
 }
 
 export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
@@ -455,11 +457,12 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   const style = spec.style;
   let seat: Vec3,
     bars: Vec3,
+    grip: Vec3,
     feet: Vec3,
     lights: { head: Vec3; tail: Vec3 } | undefined;
 
-  if (!motorcycle) ({ seat, bars, feet } = bicycle(body, spec, paint, zf, zr));
-  else ({ seat, bars, feet, lights } = motorcycleBody(body, spec, paint, zf, zr));
+  if (!motorcycle) ({ seat, bars, grip, feet } = bicycle(body, spec, paint, zf, zr));
+  else ({ seat, bars, grip, feet, lights } = motorcycleBody(body, spec, paint, zf, zr));
 
   const spoked = !motorcycle || style === 'dirtBike';
   const rim = motorcycle ? (style === 'cruiser' ? 0x7a7f85 : style === 'scooter' ? 0x9aa0a4 : 0x2c2e31) : 0xb8bcc0;
@@ -502,6 +505,7 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
     beam: motorcycle ? headlightPool(frontOf(body), 0.15) : undefined,
     seat,
     bars,
+    grip,
     feet,
   };
 }

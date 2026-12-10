@@ -5,6 +5,8 @@
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
+//   &look=<deg>    with view=eye: look up (or down, negative) from level
+//   &seat=1        draw vehicles as from their own seat: without their glass (specs/58-seat-view.md)
 //   &zoom=<n>      move the camera n times closer (default 1)
 //   &rise=<m>      raise every wheel this far above rest, as if the suspension compressed
 //                  ("full" for the spec's whole travel); the drawn wheel still stops at its bump limit
@@ -23,14 +25,17 @@ import {
   Entity,
   FILLMODE_FILL_WINDOW,
   LightComponentSystem,
+  type RenderComponent,
   RenderComponentSystem,
   RESOLUTION_AUTO,
   SHADOW_PCF3_32F,
   Quat,
   Vec3,
 } from 'playcanvas';
-import { lowPolyMaterial, meshEntity as plainMeshEntity, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
-import { modelIds, specs, type VehicleSpec } from './gameplay/vehicles';
+import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
+import { keepSnowOffGlass } from './world/models/glass';
+import { seatInterior } from './world/models/interior';
+import { modelIds, seatTilt, specs, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
 import type { Angles, Pose } from './gameplay/animation';
 import { posedPerson } from './gameplay/skinning';
@@ -140,6 +145,7 @@ async function start() {
   const fixedAngle = params.get('angle');
   const pitch = (Number(params.get('pitch') ?? 22) * Math.PI) / 180;
   const eyeView = params.get('view') === 'eye';
+  const seatView = params.get('seat') === '1';
   const zoom = Number(params.get('zoom') ?? 1) || 1;
 
   const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGL2] });
@@ -218,6 +224,8 @@ async function start() {
   for (const id of modelIds) {
     const spec: VehicleSpec = specs[id];
     const model = vehicleModel(spec);
+    // &seat=1: drawn as from its own seat, without its glass (specs/58-seat-view.md#glass).
+    if (seatView) keepSnowOffGlass(model);
     const root = new Entity(id);
     root.addChild(meshEntity(device, id + ' body', model.body));
     const mounts = model.hiddenWheels ? [] : model.wheels;
@@ -258,6 +266,14 @@ async function start() {
     stats[id + ' body'] = model.body.triangleCount;
     stats[id + ' wheel'] = model.wheel.triangleCount;
     stats[id + ' total'] = tris;
+    if (seatView) {
+      for (const r of root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) mi.material = seatMaterial();
+      const inside = seatInterior(spec, model);
+      if (inside) {
+        root.addChild(meshEntity(device, id + ' interior', inside.body, { castShadows: false }));
+        if (inside.lit.vertexCount) root.addChild(meshEntity(device, id + ' interior glow', inside.lit, { castShadows: false, receiveShadows: false, material: glowMaterial() }));
+      }
+    }
     add(id, root, posed);
   }
 
@@ -552,8 +568,9 @@ async function start() {
       camera.lookAt(at[0], at[1], at[2]);
     } else if (eyeView && spec) {
       camera.camera!.fov = 60;
+      // Level, as from the seat at rest (tipped down on a bike), or `&look=<deg>` up or down from there.
       camera.setPosition(...spec.eye);
-      camera.setEulerAngles(-8, (Number(fixedAngle ?? 0) * 1) || 0, 0);
+      camera.setEulerAngles((seatTilt(spec) * 180) / Math.PI + Number(params.get('look') ?? 0), (Number(fixedAngle ?? 0) * 1) || 0, 0);
     } else {
       const distance = (only ? radius * 2.6 + 1.5 : radius) / zoom;
       camera.setPosition(

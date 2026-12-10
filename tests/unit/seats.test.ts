@@ -40,7 +40,8 @@ describe('seats', () => {
     for (const [x, y, z] of points) {
       expect(Math.abs(x)).toBeLessThan(half);
       expect(y).toBeGreaterThan(0.3);
-      expect(y).toBeLessThan(spec.height);
+      // A tank's commander stands head and shoulders out of the hatch (specs/58-seat-view.md#where-the-eye-sits).
+      expect(y).toBeLessThan(spec.height + (spec.kind === 'car' && spec.turret?.hatch ? 1 : 0));
       expect(Math.abs(z)).toBeLessThan(spec.length / 2 + 1);
     }
   });

@@ -310,8 +310,19 @@ export function tankModel(spec: CarSpec, paint: Color): VehicleModel {
     [-h, y1 - 0.2, at(z)],
   ];
   turret.tube([ring(-2.35, 0.08, 0.66, 1.15), ring(-1.0, 0.08, top - 0.04, 1.45), ring(2.0, 0.08, top, 1.45), ring(2.75, 0.36, top, 1.35)], paint);
+  // The commander's cupola, its hatch open (specs/58-seat-view.md#where-the-eye-sits): the dark
+  // opening, the lid folded back on its hinge, and vision blocks round the rim.
   turret.cylinder([0.55, top - 0.02, at(0.25)], [0.55, top + 0.32, at(0.25)], 0.36, 0.33, 8, shade(paint, -0.06));
-  turret.box(0.55, top + 0.38, at(0.25), 0.3, 0.1, 0.3, dark);
+  turret.cylinder([0.55, top + 0.32, at(0.25)], [0.55, top + 0.326, at(0.25)], 0.25, 0.25, 8, dark);
+  {
+    // Folded back 55° from upright, toward the roof behind.
+    const lean = (35 * Math.PI) / 180;
+    const c: Vec3 = [0.55, top + 0.33 - 0.27 * Math.sin(lean), at(0.25) + 0.33 + 0.27 * Math.cos(lean)];
+    const n: Vec3 = [0, Math.cos(lean) * 0.03, Math.sin(lean) * 0.03];
+    turret.cylinder([c[0], c[1] - n[1], c[2] - n[2]], [c[0], c[1] + n[1], c[2] + n[2]], 0.27, 0.27, 8, shade(paint, -0.1));
+  }
+  turret.box(0.55, top + 0.35, at(0.25) + 0.31, 0.2, 0.06, 0.06, dark);
+  for (const a of [-1.1, -0.4, 0.4, 1.1]) turret.box(0.55 + Math.sin(a) * 0.31, top + 0.28, at(0.25) - Math.cos(a) * 0.31, 0.1, 0.06, 0.06, dark);
   turret.cylinder([-0.55, top - 0.02, at(0.4)], [-0.55, top + 0.12, at(0.4)], 0.33, 0.33, 8, shade(paint, -0.1));
   turret.box(-0.75, top + 0.07, at(-1.0), 0.32, 0.16, 0.4, dark);
   turret.box(0.75, top + 0.1, at(-0.75), 0.28, 0.22, 0.28, shade(paint, -0.15));
@@ -347,9 +358,28 @@ function pane(m: MeshData, x: number, y0: number, y1: number, z0: number, z1: nu
   m.paintedPolygon(orientToward(points, [Math.sign(x) * 10, (y0 + y1) / 2, (z0 + z1) / 2]), paint, y0, y1);
 }
 
+/** A flat face across x from x0 to x1 and y from y0 to y1 at `z`, turned toward `toward` (−1 ahead, 1 behind). */
+function facing(m: MeshData, x0: number, x1: number, y0: number, y1: number, z: number, toward: number, paint: Paint) {
+  const points: Vec3[] = [
+    [x0, y0, z],
+    [x1, y0, z],
+    [x1, y1, z],
+    [x0, y1, z],
+  ];
+  m.paintedPolygon(orientToward(points, [(x0 + x1) / 2, (y0 + y1) / 2, z + toward * 10]), paint, y0, y1);
+}
+
 /** A thin panel over the outline `points`, `out` thick toward where it faces. */
 function slab(m: MeshData, points: Vec3[], out: Vec3, paint: Paint) {
   m.tube([points, points.map(([x, y, z]): Vec3 => [x + out[0], y + out[1], z + out[2]])], paint);
+}
+
+/** A window's frame: a thin rim between the outline `outer` and the glass's `inner` (the same corners, inset), `out` thick. */
+function rim(m: MeshData, outer: Vec3[], inner: Vec3[], out: Vec3, paint: Paint) {
+  outer.forEach((a, i) => {
+    const j = (i + 1) % outer.length;
+    slab(m, [a, outer[j], inner[j], inner[i]], out, paint);
+  });
 }
 
 /**
@@ -421,7 +451,9 @@ export function fireEngineModel(spec: CarSpec, paint: Color): VehicleModel {
     [-x, y1, faceAt(y1)],
   ];
   const ahead: Vec3 = [0, rake * 0.02, -(cabRoof - 1.7) * 0.02];
-  slab(body, shield(1.14, 1.75, 2.58), ahead, black);
+  // The frame is a rim round the glass, not a panel behind it, so the view from the seat is
+  // clear once the glass isn't drawn there (specs/58-seat-view.md#glass).
+  rim(body, shield(1.14, 1.75, 2.58), shield(1.1, 1.79, 2.54), ahead, black);
   slab(body, shield(1.1, 1.79, 2.54).map(([x, y, z]): Vec3 => [x, y, z - 0.012]), ahead, glass);
   slab(
     body,
@@ -622,8 +654,10 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
     // The emergency door's window between two others.
     for (const [x, w] of [[-0.79, 0.44], [0, 0.65], [0.79, 0.44]] as const) body.box(x, 2.22, rear + 0.012, w, 0.57, 0.03, glass);
   } else {
-    body.box(0, 2.56, front - 0.01, 2 * W - 0.06, 0.14, 0.03, black);
-    body.box(0, 1.29, front - 0.01, 2 * W - 0.06, 0.08, 0.03, black);
+    // Black bands over and under the windshield: faces turned out, so they don't stand in the
+    // view from the seat (specs/58-seat-view.md#glass).
+    facing(body, -(W - 0.03), W - 0.03, 2.49, 2.63, front - 0.025, -1, black);
+    facing(body, -(W - 0.03), W - 0.03, 1.25, 1.33, front - 0.025, -1, black);
     body.box(0, 1.9, front - 0.012, 2 * W - 0.1, 1.15, 0.03, glass);
     body.box(0, 1.9, front - 0.026, 0.05, 1.13, 0.02, black);
     body.box(0, 2.13, rear + 0.01, 2 * W - 0.12, 1.0, 0.03, black);
@@ -634,7 +668,7 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
     : [[0.055, 0.095], [0.1, 0.14], [0.163, 0.282], [0.3, 0.41], [0.427, 0.535], [0.552, 0.667], [0.685, 0.8], [0.82, 0.932]];
   for (const s of [-1, 1]) {
     // A black band round the city bus's windows; the school bus's sit in the paint under a black line.
-    if (!school) body.box(s * (W + 0.008), (1.48 + 2.62) / 2, (at(0.02) + at(0.985)) / 2, 0.02, 1.14, at(0.985) - at(0.02), black);
+    if (!school) pane(body, s * (W + 0.018), 1.48, 2.62, at(0.02), at(0.985), black);
     else body.box(s * (W + 0.008), 2.68, (at(0.2) + at(0.97)) / 2, 0.02, 0.04, at(0.97) - at(0.2), black);
     for (const [i, [u0, u1]] of panes.entries()) {
       // The door, at the front on the right, instead of the windows there.
