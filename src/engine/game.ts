@@ -129,6 +129,7 @@ import { flightMode, graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
 import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
 import { aircraftObjective } from '../gameplay/air-objective';
+import { bankOf } from '../gameplay/armor';
 import { touchScreen } from '../controls/input-mode';
 
 const horizon = new Color(0.83, 0.9, 0.92);
@@ -1146,7 +1147,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.claws = game.powers.current === 'claws';
     walker.web = game.mode === 'foot' ? (game.walker.swing?.anchor ?? null) : null;
     walker.webbed = game.webbed > 0;
-    walker.flying = game.mode === 'foot' && game.walker.flight ? game.walker.flight : null;
+    const flight = game.mode === 'foot' ? game.walker.flight : null;
+    // Boosting by the yoke, he's drawn at his own bank (specs/59-flight-controls.md#steelsuits-boost).
+    walker.flying = flight ? { velocity: flight.velocity, boost: flight.boost, ...(flight.yoke ? { bank: bankOf(flight.yoke) } : {}) } : null;
     const pack = game.mode === 'foot' && game.jetpack?.worn ? game.jetpack.pack : null;
     walker.jetpack = pack ? { thrust: pack.thrust / jetpackRules.full, pitch: pack.pitch, roll: pack.roll, flying: Boolean(game.walker.jet) } : null;
     walker.gliding = game.mode === 'foot' && Boolean(game.walker.glide);

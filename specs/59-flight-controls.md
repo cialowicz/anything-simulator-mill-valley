@@ -46,7 +46,7 @@ Each step was to end with a check-in to fly it; from step 2 on, the user asked f
 3. **Flaps you can see** (built), the overspeed warning and jamming, the flap motor, and other players' flaps ([flight](05-flight.md#flaps)). Tested in `tests/unit/flaps.test.ts`, the models' and sound tests, and `tests/e2e/05-flight.spec.ts`.
 4. **Pro and Arcade, on touch too** (built). See [Pro, Arcade and Mouse aim](#pro-arcade-and-mouse-aim).
 5. **Helicopters** (built). See [Helicopters, Pro and Arcade](#helicopters-pro-and-arcade).
-6. **Steelsuit's boost** flies by the same laws.
+6. **Steelsuit's boost** (built). See [Steelsuit's boost](#steelsuits-boost).
 
 ## Pro, Arcade and Mouse aim
 
@@ -82,6 +82,23 @@ Flown by mouse aim, the MD 500 and the Apache fly as they always have, by the lo
 - The HUD shows the cyclic's position in the yoke's square and the slip ball, and on touch the lever (its BRK zone does nothing in a helicopter: below idle the collective is down).
 - The hover autopilot, the rotor, the collective's lift, the flare and the landing rules are the same in every mode; bailing out, the empty helicopter's autopilot hovers it down as before.
 
+## Steelsuit's boost
+
+Boosting (Shift with W) with a mouse, flown Pro or Arcade, Steelsuit flies like an aircraft (`boostLaw` in the laws, `steerBoost` in `src/gameplay/armor.ts`): what he holds is the way he's flying and which way his back faces (his bank), and the mouse is a yoke.
+
+| Input | Pro | Arcade |
+| --- | --- | --- |
+| The mouse yoke, sideways | Rolls him, up to 2.2 rad/s at full travel; centered, he holds the bank, however far over | Rolls him; let go, he holds the bank, never past 67° |
+| The mouse yoke, back and forward | His pull: 1 g centered (so banked, he turns and sinks unless he pulls), up to 4 g full back, −1 g full forward | Climbs or dives his path, 0.6 rad/s at full travel, up to 80°; let go, he holds that path, pulling as hard as his bank needs |
+| `A` / `D` | A light rudder: his path swings 0.35 rad/s | Same |
+| Shift and W | Boost, as ever; let go of either and he slows to a hover, the mouse looking again | Same |
+| C | Centers the yoke | Same |
+
+- His path turns with the pull along his back, against gravity: banked 60° at 2 g he holds his height in a turn, as a plane would. He speeds up to 60 m/s along his path as before, and walls, hills and the ceiling stop him as before.
+- He's drawn flat out along his path, belly away from his back, rolled to his bank (upside down, if Pro has him there), and other players see the same bank.
+- The view follows behind him along his path. The mouse doesn't look around while he's boosting by the yoke.
+- On a touch screen the stick held full forward is the boost itself, so it can't be the yoke too: there he keeps flying the way you look, as by mouse aim.
+
 ## Acceptance checks
 
 | Check | Pass condition |
@@ -97,4 +114,5 @@ Flown by mouse aim, the MD 500 and the Apache fly as they always have, by the lo
 | Helicopters (`tests/unit/flight-controls.test.ts`) | `heliYokeLaw` gives the yoke as the cyclic (↓/↑ overriding its pitch), the pedals, the collective from W/S or the lever, and the hover autopilot only in the air. Arcade: pushed half forward it holds 30° nose down within 3° and speeds up; fully over it banks to 60° and no further; centered it levels within 3° in 3 s; slow and centered it settles to under 1 m/s of drift; rolled to 30° at 40 m/s and centered on the bank, it turns that way, slipping less than 5°, holding its height within 20 m with the collective trimmed. Pro: a full pull held loops it (the nose past straight up and over); centered after a tilt it holds the attitude within 2° for 2 s; at 1 m up it tilts past 10°. The pedals turn it at up to 1.2 rad/s either way. At 40 m/s, the fin turns the nose into a 15° slide, leaving under 5° within 3 s. |
 | Helicopters in the game (`tests/unit/flight-controls.test.ts`) | Pro and Arcade: aboard the MD 500 it's flown by the yoke (the mouse moves the cyclic, the HUD's square shows); the right button looks around without moving the cyclic, the view springing back after; on touch the stick is the cyclic and the lever the collective; by mouse aim it's the look as before. |
 | Helicopters in the browser (e2e, `59-flight-controls.spec.ts`) | Pro: the MD 500 lifts off on W, pushed forward on the mouse yoke it flies forward, and D turns it. In the Apache by the yoke, holding the right button and moving the mouse swings the gun without moving the cyclic. |
+| Steelsuit's boost (`tests/unit/steelsuit.test.ts`) | `steerBoost`: level, at 1 g and the yoke centered, his path stays level and straight; rolled at 1 rad/s for half a second he's banked 0.5 rad; banked 60° at 2 g he turns at g·tan 60°/v, holding his height within 1 m a second; rolled at full rate for 2 s he's past upside down. `boostLaw`: Pro's pull is 1 g centered, 4 g full back, −1 g full forward; Arcade holds the bank it's let go at, never past 67°, and the path it's let go at, banked or not. In the game, Pro or Arcade with a mouse: boosting, the mouse moves the yoke and not the look, a nudge right banks him and turns him right, and his heading and the view follow his path; by mouse aim or on touch, the look steers him as before; letting go of Shift ends it, the yoke centered. |
 | Unchanged | Every flight, helicopter, glider, touch, weapon and cargo test passes as before, unit and e2e; the touch taxiing tests and the helicopter's look tests run by mouse aim. |

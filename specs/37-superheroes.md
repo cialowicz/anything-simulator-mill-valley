@@ -106,7 +106,7 @@ The cowls (Wolfclaw's, Eyeblast's and the Billionaire's) fit over the whole back
 
 - **Jump, then press Space again in the air** to fly. In flight he hovers: gravity doesn't pull him down.
 - **W**/**S** fly forward and back and **A**/**D** sideways, at up to 14 m/s, toward where you face. **Space** climbs and **C** descends, at up to 9 m/s. Let go and he slows to a hover (in about half a second).
-- **Shift** with **W** boosts: he flies the way you look, up or down too, speeding up to 60 m/s.
+- **Shift** with **W** boosts, speeding up to 60 m/s. By mouse aim, and on a touch screen, he flies the way you look, up or down too. Flown Pro or Arcade with a mouse, he flies like an aircraft: the mouse is a yoke that banks him and pulls his nose round, and **A**/**D** are a light rudder ([flight controls](59-flight-controls.md#steelsuits-boost)).
 - He leans into the way he's moving, up to 25° when cruising. Boosting, he flies flat out, head first, along his path, belly down, and banks into a turn like a plane: his back tilts toward the inside of the turn by as much as the turn pulls him sideways against gravity, up to 70°. Flames burn under his boots, and under his palms when hovering.
 - **Sound.** His boots and palms roar like rockets ([thrusters](10-sound.md#your-vehicle)): softest coming down, steady hovering, harder cruising and climbing, and at full roar boosting, brighter the faster he goes, with the wind rising. Taking off and kicking into a boost light the burners with a deep whump. Other players hear him where he flies.
 - **Land** by coming down onto the ground without holding Space; he walks off. Coming down faster than his safe landing (30 m/s) hurts. Touching the water drops him in to swim.

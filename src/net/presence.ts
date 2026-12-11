@@ -77,6 +77,8 @@ export interface FootPose {
   wb?: 1;
   /** Flying in Steelsuit's armor: 1 hovering or cruising, 2 boosting. */
   fl?: 1 | 2;
+  /** Boosting by the yoke, his bank, radians, right positive (specs/59-flight-controls.md#steelsuits-boost). */
+  bk?: number;
   /** Eyeblast's beam, firing: where it ends. */
   bm?: [number, number, number];
   /** Brooding Benevolent Billionaire gliding on his cape, and where his grappling line is hooked. */
@@ -299,6 +301,7 @@ function parseKind(v: unknown): NetPose | null {
       ...(sw ? { sw } : {}),
       ...(o.wb === 1 ? { wb: 1 as const } : {}),
       ...(o.fl === 1 || o.fl === 2 ? { fl: o.fl } : {}),
+      ...(o.fl === 2 && within(o.bk, -Math.PI, Math.PI) ? { bk: o.bk as number } : {}),
       ...(o.gl === 1 ? { gl: 1 as const } : {}),
       ...(o.fall === 2 && Array.isArray(o.cw) && o.cw.length === 4 && within(o.cw[0], -1.5, 1.5) && within(o.cw[1], -1, 1) && within(o.cw[2], -1, 1) && within(o.cw[3], -1, 1)
         ? { cw: [o.cw[0], o.cw[1], o.cw[2], o.cw[3]] as [number, number, number, number] }
@@ -469,6 +472,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       ...(a.rd && b.rd ? { rd: a.rd.map((v, i) => lerp(v, b.rd![i], t)) } : (step as FootPose).rd ? { rd: (step as FootPose).rd } : {}),
       ...(a.rl !== undefined && b.rl !== undefined && b.rl >= a.rl ? { rl: lerp(a.rl, b.rl, t) } : {}),
       ...(a.cw && b.cw ? { cw: a.cw.map((v, i) => lerp(v, b.cw![i], t)) as [number, number, number, number] } : {}),
+      ...(a.bk !== undefined && b.bk !== undefined ? { bk: lerpAngle(a.bk, b.bk, t) } : {}),
     };
   }
   if (a.k === 'ride' && b.k === 'ride') {

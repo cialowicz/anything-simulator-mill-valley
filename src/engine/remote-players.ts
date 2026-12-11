@@ -35,6 +35,7 @@ import type { SwingMove } from '../net/outbox';
 import { punchTime, slashTime, type Punch, type Slash } from '../gameplay/animation';
 import { TeamGait } from './reindeer-actor';
 import { EarlyDents } from '../net/early-dents';
+import { bankOf } from '../gameplay/armor';
 
 /** Heading from a rotation: 0 faces north (-z), positive turns left. */
 function headingOf(q: Quat) {
@@ -129,6 +130,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(w.fall?.opened && w.fall.wing ? { cw: [r2(w.fall.wing.bank), r2(w.fall.wing.swing), r2(w.fall.wing.pull), r2(w.fall.wing.turn)] as [number, number, number, number] } : {}),
     ...(game.webbed > 0 ? { wb: 1 as const } : {}),
     ...(w.flight ? { fl: w.flight.boost ? (2 as const) : (1 as const) } : {}),
+    ...(w.flight?.boost && w.flight.yoke ? { bk: r2(bankOf(w.flight.yoke)) } : {}),
     ...(w.glide ? { gl: 1 as const } : {}),
     ...(game.mode === 'foot' && game.jetpack?.worn
       ? { jp: [r2(game.jetpack.pack.thrust / jetpackRules.full), r2(game.jetpack.pack.pitch), r2(game.jetpack.pack.roll), w.jet ? 1 : 0] as [number, number, number, 0 | 1] }
@@ -680,7 +682,7 @@ export class RemotePlayers implements Rides {
       // Flying: his velocity from the pose's speeds along and across his heading, and climb.
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
-      r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2 } : null;
+      r.walker.flying = p.fl ? { velocity: new V3(-s * p.fw + c * p.sd, p.vy, -c * p.fw - s * p.sd), boost: p.fl === 2, ...(p.bk !== undefined ? { bank: p.bk } : {}) } : null;
       r.walker.jetpack = p.jp ? { thrust: p.jp[0], pitch: p.jp[1], roll: p.jp[2], flying: p.jp[3] === 1 } : null;
       // On a zip line: the trolley along the cable where they hang (specs/55-muir-woods.md#riding).
       const zipLine = p.zl ? this.world.muirWoods?.course?.lines[p.zl[0]] : undefined;
