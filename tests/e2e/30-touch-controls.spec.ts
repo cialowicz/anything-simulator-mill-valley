@@ -323,9 +323,11 @@ test.describe('the touch controls', () => {
     await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
-    // specs/05-flight.md#the-hud-in-the-air: the stick is the throttle on a touch screen.
-    await expect(page.locator('#objective')).toContainText('to take off · stick forward for power');
+    // specs/59-flight-controls.md#steps: a touch screen flies Arcade at first, the stick the yoke
+    // and the lever the power.
+    await expect(page.locator('#objective')).toContainText('Pull the stick back to take off · throttle lever up');
     await expect(page.locator('#objective')).not.toContainText('W throttle');
+    await expect(page.getByRole('slider', { name: 'Throttle' })).toBeVisible();
   });
 });
 
@@ -539,8 +541,9 @@ test.describe('how far the stick is pushed', () => {
     expect(file.samples.some((s: Logged) => s.fx !== undefined)).toBe(true);
   });
 
+  // By mouse aim, the stick is the throttle and nose wheel (specs/05-flight.md#taxiing-by-touch).
   test('an airplane taxis at the speed the stick asks for, steers gently, and stops when let go', async ({ page }) => {
-    await page.goto('/?quality=low&input=touch&traffic=off');
+    await page.goto('/?quality=low&input=touch&traffic=off&flight=aim');
     await waitForPlay(page);
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
@@ -570,7 +573,7 @@ test.describe('how far the stick is pushed', () => {
   });
 
   test('an airplane turns right around with the stick pushed to the side alone, at a walking pace', async ({ page }) => {
-    await page.goto('/?quality=low&input=touch&traffic=off');
+    await page.goto('/?quality=low&input=touch&traffic=off&flight=aim');
     await waitForPlay(page);
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();

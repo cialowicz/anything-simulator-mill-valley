@@ -129,6 +129,7 @@ import { flightMode, graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
 import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
 import { aircraftObjective } from '../gameplay/air-objective';
+import { touchScreen } from '../controls/input-mode';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
@@ -139,7 +140,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const ticks = { elapsed: 0 };
   // A touch screen means a tablet or phone, which starts on Medium (specs/09-settings.md). Touch
   // points count too: an iPad that supports the Apple Pencil can report a fine pointer.
-  const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+  const touch = touchScreen(location.search, navigator.maxTouchPoints, (q) => matchMedia(q).matches);
   const settings = loadSettings(storage, location.search, { touch });
   /** The graphics level's numbers, changed from the Settings tab. */
   const gfx = { quality: graphics[settings.quality] };

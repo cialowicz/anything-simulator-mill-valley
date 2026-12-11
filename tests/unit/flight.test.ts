@@ -1039,7 +1039,7 @@ describe('the rudder', () => {
 
 // specs/05-flight.md#controls: S past idle works the wheel brakes on the ground.
 describe('braking with S', () => {
-  function rolling(flight: 'yoke' | 'aim') {
+  function rolling(flight: 'pro' | 'aim') {
     const game = testGame();
     game.flight = flight;
     game.resume();
@@ -1050,7 +1050,7 @@ describe('braking with S', () => {
     return { game, plane };
   }
 
-  it.each(['yoke', 'aim'] as const)('flying by the %s, eases the throttle to idle, then the brakes on, and coasts when let go', (flight) => {
+  it.each(['pro', 'aim'] as const)('flying by the %s, eases the throttle to idle, then the brakes on, and coasts when let go', (flight) => {
     const { game, plane } = rolling(flight);
     hold(game, ['KeyW'], 0.8);
     expect(plane.controls.throttle).toBeCloseTo(0.4, 1);
@@ -1074,7 +1074,7 @@ describe('braking with S', () => {
   });
 
   it('with A or D held, brakes only that side', () => {
-    const { game, plane } = rolling('yoke');
+    const { game, plane } = rolling('pro');
     hold(game, ['KeyS', 'KeyA'], 1.2);
     expect(plane.controls.brake).toBe(1);
     expect(plane.controls.brakeSide).toBe(-1);
@@ -1113,7 +1113,7 @@ describe('braking with S', () => {
   );
 
   it('only lowers the throttle in the air', () => {
-    const { game, plane } = rolling('yoke');
+    const { game, plane } = rolling('pro');
     plane.body.position = new V3(0, 500, 0);
     plane.body.velocity = new V3(0, 0, -45);
     plane.airborne = true;
@@ -1165,7 +1165,7 @@ describe('the yoke', () => {
   }
 
   it('is how the airplanes fly by default', () => {
-    expect(testGame().flight).toBe('yoke');
+    expect(testGame().flight).toBe('pro');
   });
 
   it('moves with the mouse and stays where it is left', () => {

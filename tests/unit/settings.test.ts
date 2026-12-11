@@ -26,7 +26,7 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'yoke', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'pro', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {
@@ -40,17 +40,30 @@ describe('settings', () => {
     expect(loadSettings(store, '')).toEqual(changed);
   });
 
-  it('flies by the yoke unless mouse aim is chosen, and always by mouse aim on touch', () => {
-    const load = (saved: object) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '');
-    expect(load({}).flight).toBe('yoke');
-    expect(load({ flight: 'joystick' }).flight).toBe('yoke');
+  it('flies Pro unless Arcade or mouse aim is chosen; the old yoke is Pro (specs/59-flight-controls.md#steps)', () => {
+    const load = (saved: object, touch = false) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch });
+    expect(load({}).flight).toBe('pro');
+    expect(load({ flight: 'joystick' }).flight).toBe('pro');
+    expect(load({ flight: 'yoke' }).flight).toBe('pro');
+    expect(load({ flight: 'arcade' }).flight).toBe('arcade');
     const stored = new Map<string, string>();
     const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
     saveSettings(storage, { ...defaultSettings, flight: 'aim' });
     expect(loadSettings(storage, '').flight).toBe('aim');
-    expect(flightMode('yoke', false)).toBe('yoke');
-    expect(flightMode('aim', false)).toBe('aim');
-    expect(flightMode('yoke', true)).toBe('aim');
+    // Every device flies as the setting says.
+    for (const mode of ['pro', 'arcade', 'aim'] as const) {
+      expect(flightMode(mode, false)).toBe(mode);
+      expect(flightMode(mode, true)).toBe(mode);
+    }
+  });
+
+  it('starts a touch screen on Arcade, unless Pro or mouse aim has been picked since', () => {
+    const load = (saved: object) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch: true });
+    expect(load({}).flight).toBe('arcade');
+    // Saved before there was a choice on touch: it flew by mouse aim whatever this said.
+    expect(load({ flight: 'yoke' }).flight).toBe('arcade');
+    expect(load({ flight: 'pro' }).flight).toBe('pro');
+    expect(load({ flight: 'aim' }).flight).toBe('aim');
   });
 
   it('lets the URL override graphics and traffic for one visit without saving', () => {
@@ -61,6 +74,15 @@ describe('settings', () => {
     expect(s.traffic).toBe(false);
     expect(loadSettings(store, '').quality).toBe('high');
     expect(loadSettings(store, '?quality=medium').quality).toBe('medium');
+  });
+
+  it('lets the URL pick how airplanes fly for one visit, ignoring unknown values', () => {
+    const store = memory();
+    saveSettings(store, { ...defaultSettings, flight: 'pro' });
+    expect(loadSettings(store, '?flight=aim').flight).toBe('aim');
+    expect(loadSettings(store, '?flight=arcade', { touch: true }).flight).toBe('arcade');
+    expect(loadSettings(store, '?flight=yoke').flight).toBe('pro');
+    expect(loadSettings(store, '').flight).toBe('pro');
   });
 
   it('lets the URL set the time of day, weather and season for one visit without saving, ignoring unknown values', () => {

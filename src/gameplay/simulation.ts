@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
-import { aimLaw, gliderLaw, heliLaw, readPilot, throttleLaw, yokeLaw, type PilotInput } from './flight-laws';
+import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -821,7 +821,7 @@ export class Simulation {
   /** Pull the mouse back (and press ↓) to climb. */
   yoke = true;
   /** How the mouse flies the airplanes: the yoke directly, or mouse aim's autopilot. */
-  flight: FlightMode = 'yoke';
+  flight: FlightMode = 'pro';
   /**
    * The touch stick's push while a finger is on it, or null: sideways and forward, each -1…1
    * (see stickPush in src/controls/touch-layout.ts). Aircraft steer, yaw and sidestep by how far
@@ -844,6 +844,17 @@ export class Simulation {
   private wheelBrake = 0;
   /** The airplane the yoke and trim were last set for; boarding another resets them. */
   private yokeFor: VehicleEntry | null = null;
+  /** What the Arcade law holds: the flight path, the bank and the rudder's trim. */
+  private arcadeHold: ArcadeHold = freshHold();
+  /**
+   * The touch throttle lever (Pro and Arcade on touch): -1 full brakes … 0 idle … 1 full power,
+   * where it's left; its sideways push is the rudder while a finger is on it.
+   */
+  lever: Lever = { power: 0, rudder: 0 };
+  /** The airplane the lever was last set for: each starts at its own throttle. */
+  private leverFor: VehicleEntry | null = null;
+  /** A finger dragging to look around on touch: the view turns, not the yoke, and springs back after. */
+  touchLooking = false;
   /** Holding the right button in the yoke looks around instead. */
   private freeLook = false;
   /**
@@ -1423,7 +1434,9 @@ export class Simulation {
   }
   /** Flying a fixed-wing airplane by the yoke (rather than by mouse aim, or a helicopter). */
   get yoking() {
-    return this.flight === 'yoke' && this.plane !== undefined && !(this.plane instanceof Helicopter);
+    const p = this.plane;
+    // On touch the hang glider runs on the stick, so it flies by mouse aim there.
+    return this.flight !== 'aim' && p !== undefined && !(p instanceof Helicopter) && !(this.touch && p.spec.feet);
   }
   centerYoke() {
     this.yokeRoll = 0;
@@ -1456,7 +1469,7 @@ export class Simulation {
       this.glancePitch = g.pitch;
       return;
     }
-    if (this.yoking && !this.freeLook) {
+    if (this.yoking && !this.freeLook && !this.touchLooking) {
       // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.yokeRoll = clamp(this.yokeRoll + dx / yokeRules.travel, -1, 1);
       this.yokePitch = clamp(this.yokePitch + (this.yoke ? dy : -dy) / yokeRules.travel, -1, 1);
@@ -6387,16 +6400,40 @@ export class Simulation {
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     if (e.orbit) return this.flyOrbit(e, p);
     if (p.spec.feet) return this.flyGlider(e, p, keys);
-    const input = this.pilotInput(keys);
+    // On touch by the yoke (Pro and Arcade), the stick is the yoke and the lever the throttle,
+    // brakes and rudder (specs/59-flight-controls.md#steps).
+    const touchYoke = this.touch && this.yoking;
+    if (touchYoke) {
+      const s = this.stick;
+      this.yokeRoll = s ? s.x : 0;
+      this.yokePitch = s ? (this.yoke ? -s.y : s.y) : 0;
+      if (this.leverFor !== e) {
+        this.leverFor = e;
+        this.lever = { power: p.controls.throttle, rudder: 0 };
+      }
+    }
+    const input = touchYoke
+      ? { ...readPilot({ keys, stick: null, yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: this.trim }, pullToClimb: this.yoke, lever: this.lever }), looking: held(keys, 'look') || this.touchLooking }
+      : this.pilotInput(keys);
     // A burning or burnt-out engine gives nothing.
-    const taxi = this.taxiHold(e, p, keys, dt);
-    const throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : throttleLaw(p.controls.throttle, input, dt);
-    // On the ground, S brings the throttle back to idle, then puts the brakes on gradually;
-    // letting go coasts. Space brakes fully, as the touch Brake button does.
-    const braking = input.power < 0 && p.onGround && throttle <= 0;
-    this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
-    const brake = input.brake ? 1 : this.wheelBrake;
-    if (this.flight === 'yoke') this.flyYoke(e, p, input, throttle, brake);
+    const taxi = touchYoke ? null : this.taxiHold(e, p, keys, dt);
+    let throttle: number, brake: number;
+    if (touchYoke) {
+      // W and S move the lever as they would the throttle.
+      if (input.power) this.lever = { ...this.lever, power: clamp(this.lever.power + input.power * 0.5 * dt, -1, 1) };
+      const set = leverLaw(this.lever.power, p.onGround);
+      throttle = e.condition <= 0 ? 0 : set.throttle;
+      brake = input.brake ? 1 : set.brake;
+      this.wheelBrake = 0;
+    } else {
+      throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : throttleLaw(p.controls.throttle, input, dt);
+      // On the ground, S brings the throttle back to idle, then puts the brakes on gradually;
+      // letting go coasts. Space brakes fully, as the touch Brake button does.
+      const braking = input.power < 0 && p.onGround && throttle <= 0;
+      this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
+      brake = input.brake ? 1 : this.wheelBrake;
+    }
+    if (this.flight !== 'aim') this.flyYoke(e, p, input, throttle, brake, dt);
     else this.flyAim(p, input, throttle, brake);
     if (taxi) p.controls.brake = Math.max(p.controls.brake, taxi.brake);
     // A or D (the stick to the side) while braking brakes that side's main wheel alone.
@@ -6459,7 +6496,7 @@ export class Simulation {
    */
   private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>) {
     const input = this.pilotInput(keys);
-    if (this.flight === 'yoke') this.flyYoke(e, p, input, 0);
+    if (this.flight !== 'aim') this.flyYoke(e, p, input, 0, 0, 1 / 120);
     // No rudder: the pedals turn you on your feet (below), and never move the aim in the air.
     else p.controls = { ...aimLaw(p, this.aim, { ...input, pedals: 0 }).controls, throttle: 0, brake: 0 };
     // Turned on your feet with A and D, the aim turns with you, so you don't bank back to the old
@@ -6472,11 +6509,12 @@ export class Simulation {
    * Flying by the yoke: the mouse's yoke and the trim move the elevator and ailerons directly,
    * A and D are the rudder (and the nose wheel on the ground), ↓/↑ pull or push fully.
    */
-  private flyYoke(e: VehicleEntry, p: Plane, input: PilotInput, throttle: number, brake = 0) {
+  private flyYoke(e: VehicleEntry, p: Plane, input: PilotInput, throttle: number, brake = 0, dt = 1 / 120) {
     if (this.yokeFor !== e) {
       this.yokeFor = e;
       this.centerYoke();
       this.trim = 0;
+      this.arcadeHold = freshHold();
     }
     if (input.center) this.centerYoke();
     if (this.freeLook && !input.looking) {
@@ -6485,7 +6523,13 @@ export class Simulation {
     }
     this.freeLook = input.looking;
     // Read again: boarding or centering just moved the yoke.
-    p.controls = { ...yokeLaw(this.pilotInputWith(input), p.onGround), throttle, brake };
+    const now = this.pilotInputWith(input);
+    if (this.flight === 'arcade') {
+      // Arcade: coordinated turns and an automatic trim (specs/59-flight-controls.md#steps).
+      const out = arcadeLaw(p, now, this.arcadeHold, dt);
+      this.arcadeHold = out.hold;
+      p.controls = { ...out.controls, throttle, brake };
+    } else p.controls = { ...yokeLaw(now, p.onGround), throttle, brake };
   }
 
   /** `input` with the yoke and trim as they are now. */

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { axisOf, bindings, held, keyLabel, keyOf, pressHandlers, type Action } from '../../src/controls/bindings';
-import { aimLaw, gliderLaw, heliAim, heliLaw, readPilot, throttleLaw, yokeLaw, type PilotInput } from '../../src/gameplay/flight-laws';
+import { aimLaw, arcadeLaw, arcadeRules, freshHold, gliderLaw, heliAim, heliLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type PilotInput } from '../../src/gameplay/flight-laws';
 import { touchActions, touchButtons, type TouchSituation } from '../../src/controls/touch-layout';
 import { Plane, mouseAim } from '../../src/physics/plane';
 import { Helicopter, heliRules } from '../../src/physics/helicopter';
 import { flatWorld } from '../../src/physics/world';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { V3 } from '../../src/physics/math';
 import { yokeToPitch } from '../../src/gameplay/simulation';
+import { hold, testGame } from './helpers';
+import { situationOf } from '../../src/controls/touch';
 
 // The layers between input and an aircraft (specs/59-flight-controls.md).
 
@@ -160,6 +162,239 @@ function cruising(speed = 50) {
   expect(plane.onGround).toBe(false);
   return plane;
 }
+
+describe('the arcade law', () => {
+  const deg = Math.PI / 180;
+  /** Flies the Cessna by the arcade law for `seconds`, the yoke as `yoke(t)` says; `each` sees it every step. */
+  function arcade(plane: Plane, seconds: number, yoke: (t: number) => { roll: number; pitch: number }, each?: (t: number) => void, start = 0) {
+    const world = flatWorld();
+    let hold: ArcadeHold = freshHold();
+    for (let t = start; t < start + seconds; t += 1 / 120) {
+      const out = arcadeLaw(plane, pilot(keysOf(), { yoke: { ...yoke(t), trim: 0 } }), hold, 1 / 120);
+      hold = out.hold;
+      plane.controls = { ...plane.controls, ...out.controls, throttle: 0.7, brake: 0 };
+      plane.engine = 0.7;
+      plane.step(1 / 120, world);
+      each?.(t);
+    }
+  }
+  const bank = (p: Plane) => -Math.asin(Math.max(-1, Math.min(1, p.body.right.y)));
+  const path = (p: Plane) => Math.asin(p.body.velocity.y / p.body.velocity.length());
+  const slip = (p: Plane) => {
+    const local = p.body.orientation.unrotate(p.body.velocity);
+    return Math.atan2(local.x, -local.z);
+  };
+
+  it('holds level flight hands off', () => {
+    const plane = cruising(50);
+    arcade(plane, 20, () => ({ roll: 0, pitch: 0 }));
+    expect(Math.abs(plane.body.position.y - 500)).toBeLessThan(10);
+    expect(Math.abs(bank(plane))).toBeLessThan(2 * deg);
+  });
+
+  it('holds the climb a pull leaves it in, the stick let go', () => {
+    const plane = cruising(50);
+    let settled = 0;
+    arcade(plane, 10, (t) => ({ roll: 0, pitch: t < 1 ? 0.5 : 0 }), (t) => {
+      if (Math.abs(t - 4) < 1 / 240) settled = path(plane);
+    });
+    expect(settled).toBeGreaterThan(3 * deg);
+    expect(Math.abs(path(plane) - settled)).toBeLessThan(1 * deg);
+  });
+
+  it('holds the bank it is rolled to, and its height, in a coordinated turn', () => {
+    const plane = cruising(50);
+    let rolled = 0,
+      worstSlip = 0;
+    arcade(plane, 12, (t) => ({ roll: t < 0.8 ? 0.6 : 0, pitch: 0 }), (t) => {
+      if (Math.abs(t - 2) < 1 / 240) rolled = bank(plane);
+      if (t > 1) worstSlip = Math.max(worstSlip, Math.abs(slip(plane)));
+    });
+    expect(rolled).toBeGreaterThan(15 * deg);
+    expect(Math.abs(bank(plane) - rolled)).toBeLessThan(3 * deg);
+    expect(Math.abs(plane.body.position.y - 500)).toBeLessThan(15);
+    expect(worstSlip).toBeLessThan(1.5 * deg);
+    // It turned right.
+    expect(plane.body.velocity.x).toBeGreaterThan(10);
+  });
+
+  it(`banks no further than ${Math.round(67)}°, the stick held over`, () => {
+    const plane = cruising(55);
+    let most = 0;
+    arcade(plane, 5, () => ({ roll: 1, pitch: 0 }), () => (most = Math.max(most, bank(plane))));
+    expect(arcadeRules.maxBank).toBeCloseTo(67 * deg, 6);
+    expect(most).toBeLessThan(70 * deg);
+    expect(most).toBeGreaterThan(60 * deg);
+  });
+
+  it.each([
+    ['jet', 90],
+    ['f16', 150],
+    ['spooky', 100],
+  ] as const)('the %s holds a turn and its height too', (id, speed) => {
+    const world = flatWorld();
+    const plane = new Plane(specs[id] as PlaneSpec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.step(1 / 120, world);
+    plane.body.position = new V3(0, 800, 0);
+    plane.body.velocity = new V3(0, 0, -speed);
+    plane.airborne = true;
+    plane.gear = 0;
+    let rolled = 0,
+      worstSlip = 0;
+    let hold: ArcadeHold = freshHold();
+    let rolling = true;
+    for (let t = 0; t < 12; t += 1 / 120) {
+      // Rolled in to 20° (the C-130 rolls slower than the jets), then let go.
+      rolling &&= bank(plane) < 20 * deg;
+      const out = arcadeLaw(plane, pilot(keysOf(), { yoke: { roll: rolling ? 0.6 : 0, pitch: 0, trim: 0 } }), hold, 1 / 120);
+      hold = out.hold;
+      plane.controls = { ...plane.controls, ...out.controls, throttle: 0.8, brake: 0 };
+      plane.engine = 0.8;
+      plane.step(1 / 120, world);
+      if (Math.abs(t - 3) < 1 / 240) rolled = bank(plane);
+      if (t > 1.5) worstSlip = Math.max(worstSlip, Math.abs(slip(plane)));
+    }
+    expect(rolled).toBeGreaterThan(10 * deg);
+    expect(Math.abs(bank(plane) - rolled)).toBeLessThan(4 * deg);
+    expect(Math.abs(plane.body.position.y - 800)).toBeLessThan(25);
+    expect(worstSlip).toBeLessThan(2 * deg);
+  });
+
+  it('never stalls, however hard it is pulled', () => {
+    const plane = cruising(30);
+    let stalled = false;
+    arcade(plane, 8, () => ({ roll: 0, pitch: 1 }), () => (stalled ||= plane.stalled));
+    expect(stalled).toBe(false);
+  });
+
+  it('is the yoke on the ground', () => {
+    const world = flatWorld();
+    const plane = new Plane(specs.plane);
+    plane.place(world, 0, 0, 0);
+    plane.step(1 / 120, world);
+    expect(plane.onGround).toBe(true);
+    const input = pilot(keysOf('KeyD'), { yoke: { roll: 0.3, pitch: 0.4, trim: 0 } });
+    expect(arcadeLaw(plane, input, freshHold(), 1 / 120).controls).toEqual(yokeLaw(input, true));
+  });
+});
+
+describe('the throttle lever (touch, Pro and Arcade)', () => {
+  it('sets the throttle above idle and the brakes below it, on the ground only', () => {
+    expect(leverLaw(0.6, true)).toEqual({ throttle: 0.6, brake: 0 });
+    expect(leverLaw(-0.5, true)).toEqual({ throttle: 0, brake: 0.5 });
+    expect(leverLaw(-0.5, false)).toEqual({ throttle: 0, brake: 0 });
+  });
+
+  it('is the pedals, pushed sideways, while a finger is on it', () => {
+    expect(pilot(keysOf('KeyA'), { lever: { power: 0.5, rudder: 0.4 } }).pedals).toBe(0.4);
+    expect(pilot(keysOf('KeyA'), { lever: { power: 0.5, rudder: 0 } }).pedals).toBe(-1);
+  });
+});
+
+describe('touch, Pro and Arcade (specs/59-flight-controls.md#steps)', () => {
+  /** The test town's Cessna, boarded by touch, flying as `flight` says. */
+  function aboard(flight: 'pro' | 'arcade' = 'pro') {
+    const game = testGame();
+    game.touch = true;
+    game.flight = flight;
+    game.resume();
+    const door = game.entryPoint('plane', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+    game.interact();
+    expect(game.mode).toBe('plane');
+    expect(game.yoking).toBe(true);
+    // Boarding centers the yoke and sets the lever at the airplane's throttle.
+    hold(game, [], 1 / 60);
+    return game;
+  }
+
+  it('the stick is the yoke, centered when let go', () => {
+    const game = aboard();
+    game.stick = { x: 0.5, y: -0.4 };
+    hold(game, [], 1 / 60);
+    expect(game.yokeRoll).toBeCloseTo(0.5, 6);
+    // Pulled toward you (down the screen), the nose comes up.
+    expect(game.yokePitch).toBeCloseTo(0.4, 6);
+    expect(game.plane!.controls.roll).toBeCloseTo(0.5, 6);
+    // Not the pedals or the throttle, as it is by mouse aim.
+    expect(game.plane!.controls.steer).toBe(0);
+    expect(game.plane!.controls.throttle).toBe(0);
+    game.stick = null;
+    hold(game, [], 1 / 60);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.yokePitch).toBe(0);
+  });
+
+  it('the lever sets the throttle above idle and brakes below, and pushed sideways steers', () => {
+    const game = aboard('arcade');
+    game.lever = { power: -0.5, rudder: 0 };
+    hold(game, [], 1 / 60);
+    expect(game.plane!.controls.throttle).toBe(0);
+    expect(game.plane!.controls.brake).toBeCloseTo(0.5, 6);
+    game.lever = { power: 0.6, rudder: 0.4 };
+    hold(game, [], 1 / 60);
+    expect(game.plane!.controls.throttle).toBeCloseTo(0.6, 6);
+    expect(game.plane!.controls.brake).toBeLessThan(0.05);
+    expect(game.plane!.controls.steer).toBeCloseTo(0.4, 6);
+    // W moves it too, as it does the throttle.
+    game.lever = { power: 0.6, rudder: 0 };
+    hold(game, ['KeyW'], 0.5);
+    expect(game.lever.power).toBeGreaterThan(0.8);
+  });
+
+  it('starts each airplane at its own throttle', () => {
+    const game = aboard();
+    game.lever = { power: 0.7, rudder: 0 };
+    hold(game, [], 1 / 60);
+    game.interact();
+    expect(game.mode).toBe('foot');
+    const again = game.entryPoint('jet', -1);
+    Object.assign(game.walker, { x: again.x, z: again.z });
+    game.interact();
+    hold(game, [], 1 / 60);
+    expect(game.lever.power).toBe(0);
+  });
+
+  it('a drag to look around turns the view, not the yoke, and lets it spring back', () => {
+    const game = aboard();
+    game.touchLooking = true;
+    hold(game, [], 1 / 60);
+    game.look(60, 0);
+    expect(game.yokeRoll).toBe(0);
+    game.touchLooking = false;
+    hold(game, [], 1 / 60);
+    expect(game.yokeRoll).toBe(0);
+  });
+
+  it('shows the throttle lever by the yoke, and not by mouse aim', () => {
+    const game = aboard('arcade');
+    expect(situationOf(game, false).lever).toBe(true);
+    // In any airplane, not just the one whose id is "plane".
+    game.interact();
+    const jet = game.entryPoint('jet', -1);
+    Object.assign(game.walker, { x: jet.x, z: jet.z });
+    game.interact();
+    expect(game.mode).toBe('jet');
+    expect(situationOf(game, false).lever).toBe(true);
+    game.flight = 'aim';
+    expect(situationOf(game, false).lever).toBe(false);
+  });
+
+  it('the hang glider still flies by mouse aim on touch, its run on the stick', () => {
+    const game = testGame({}, [{ id: 'glider', model: 'glider', x: 0, z: -20, yaw: 0 }]);
+    game.flight = 'pro';
+    game.resume();
+    const door = game.entryPoint('glider', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+    game.interact();
+    expect(game.mode).toBe('glider');
+    expect(game.yoking).toBe(true);
+    game.touch = true;
+    expect(game.yoking).toBe(false);
+  });
+});
 
 describe('the mouse-aim law', () => {
   const aim = new V3(0.3, 0.1, -1);

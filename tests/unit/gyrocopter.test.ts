@@ -299,7 +299,7 @@ describe('flying the gyrocopter in the game', () => {
     expect(p.engine).toBeGreaterThanOrEqual(0.6);
     expect(p.airborne).toBe(true);
     // The yoke is trimmed to hold that speed level: hands off, it neither balloons nor dives.
-    expect(game.flight).toBe('yoke');
+    expect(game.flight).toBe('pro');
     hold(game, [], 5);
     expect(p.crashed).toBe(false);
     expect(Math.abs(p.body.position.y - 150)).toBeLessThan(15);

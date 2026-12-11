@@ -605,7 +605,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 1. ~~Click is the primary action and Q the secondary in every aircraft (Sidewinders, rockets and drops to Q, retardant to click); F is left for the flaps; touch shows them in Fire's and Aim's places, named for what they do.~~ Done.
 2. ~~Flaps on F in notches (Cessna, Cub, Beaver, C-130, Iskra, F-16), lift early and drag late; gear-down drag raised to real levels with gear-up speeds kept; propellers dragging as the engine idles.~~ Done.
 3. ~~Flaps drawn moving on the Cessna, Cub, Beaver, C-130, Iskra and F-16; past a notch's limit speed a warning, and 20 kt past it they jam; the flap motor; other players' flaps.~~ Done.
-4. Pro, Arcade and Mouse aim on every device; on touch, a roll-and-pitch stick and a throttle slider that's the rudder sideways.
+4. ~~Pro, Arcade and Mouse aim on every device: Arcade holds the climb and bank you leave it in, coordinates the turns and never stalls; on touch (Arcade at first) the stick is the yoke and a throttle lever beside the buttons brakes below idle and is the rudder sideways.~~ Done.
 5. Helicopters on the cyclic and pedals, Pro with no tilt limit and Arcade capped high; the Apache's gun aimed with the right button held.
 6. Steelsuit's boost flown like an aircraft.
 
