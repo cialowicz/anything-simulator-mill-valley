@@ -725,17 +725,47 @@ export class PlayerVehicleActor {
   private spins: number[] = [];
 
   /** `camera` sizes the aircraft lights' night halos. */
+  /**
+   * What the body, wheels and gear were last drawn from. A vehicle at rest (asleep, its wheels
+   * not turning) drawn from the same isn't set again: setting even the same transform makes the
+   * engine work out the whole model's transforms and bounds again, every frame, for every
+   * parked vehicle on the map (specs/35-graphics.md#frame-rate).
+   */
+  private readonly posed: number[] = [];
+  /** The flaps, sails, turret, rotors and ramp as last drawn (NaN: not yet). */
+  private readonly drawn = { flaps: NaN, boom: NaN, yaw: NaN, pitch: NaN, rotor: NaN, ramp: NaN };
+
+  /** Whether the vehicle is at rest exactly as it was last drawn; if not, remembers it as it is now. */
+  private stillAsDrawn(flat: number) {
+    const p = this.entry.physics,
+      b = p.body;
+    const now = [b.position.x, b.position.y, b.position.z, b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w, flat, p instanceof Plane ? p.gear : 1];
+    let turning = false;
+    for (const w of p.wheels) {
+      now.push(w.rise, w.steer);
+      if (drawnSpinStep(w.rate, 1) !== 0) turning = true;
+    }
+    const same = b.sleeping && !turning && now.length === this.posed.length && now.every((v, i) => v === this.posed[i]);
+    if (!same) this.posed.splice(0, this.posed.length, ...now);
+    return same;
+  }
+
   update(dt: number, camera?: Vec3) {
     const p = this.entry.physics;
     const b = p.body;
-    const base = b.position.add(b.up.scale(-p.cgHeight));
-    this.rig.root.setPosition(base.x, base.y, base.z);
     // Driven over by a tank: flattened.
     const flat = this.entry.crushed ? crushRules.flat : 1;
-    this.rig.root.setLocalScale(1, flat, 1);
-    const q = bodyTurn.set(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
     const bike = this.entry.spec.kind === 'car' && this.entry.spec.bike;
-    if (bike) {
+    const still = !bike && this.stillAsDrawn(flat);
+    const base = b.position.add(b.up.scale(-p.cgHeight));
+    if (!still) {
+      this.rig.root.setPosition(base.x, base.y, base.z);
+      this.rig.root.setLocalScale(1, flat, 1);
+    }
+    const q = bodyTurn.set(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
+    if (still) {
+      // Drawn as it is already.
+    } else if (bike) {
       // Lean by how fast the path turns (the sideways acceleration), not where the nose points,
       // so the bike doesn't rock as its nose lines back up with the road after a turn.
       const target = leanAngle(p.speed, p instanceof Car ? p.pathRate : b.angular.y);
@@ -772,20 +802,23 @@ export class PlayerVehicleActor {
       });
     }
     if (p instanceof Plane) {
-      foldGear(this.rig, p.gear);
-      setFlaps(this.rig, p.flaps);
+      // The gear folds the wheels just set, so it's set again with them.
+      if (!still) foldGear(this.rig, p.gear);
+      if (p.flaps !== this.drawn.flaps) setFlaps(this.rig, (this.drawn.flaps = p.flaps));
     }
     if (p instanceof Boat) {
       this.sailTime += dt;
-      swingSails(this.rig, p.boom, p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0, this.sailTime);
+      const flap = p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0;
+      if (flap || p.boom !== this.drawn.boom) swingSails(this.rig, (this.drawn.boom = p.boom), flap, this.sailTime);
     }
-    if (this.entry.turret) aimTurret(this.rig, this.entry.turret.yaw, this.entry.turret.pitch);
+    const turret = this.entry.turret;
+    if (turret && (turret.yaw !== this.drawn.yaw || turret.pitch !== this.drawn.pitch)) aimTurret(this.rig, (this.drawn.yaw = turret.yaw), (this.drawn.pitch = turret.pitch));
     // Santa's team gallops out ahead, in the air or along the ground.
     if (this.rig.team) this.gait.update(dt, this.rig, b.velocity.length(), p instanceof Plane && p.airborne);
     // A helicopter's rotors, or a gyrocopter's free rotor, as fast as they turn.
-    if (p instanceof Helicopter || p instanceof Gyro) {
+    if ((p instanceof Helicopter || p instanceof Gyro) && (p.rotor || this.drawn.rotor !== this.rotorTurns)) {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
-      spinRotors(this.rig, this.rotorTurns);
+      spinRotors(this.rig, (this.drawn.rotor = this.rotorTurns));
     }
     if (this.rig.propeller && p instanceof Plane) {
       this.prop += drawnPropStep(8 + p.engine * 70, dt);
@@ -800,8 +833,8 @@ export class PlayerVehicleActor {
     if (this.rig.nav && p instanceof Plane)
       this.rig.nav.update(this.flash, !p.crashed && (p.driven || p.engine > 0.02 || Boolean(this.entry.autopilot)), p.airborne, camera);
     const ramp = this.rig.model.ramp;
-    if (this.rig.ramp && ramp) {
-      const open = this.entry.ramp ?? 0;
+    if (this.rig.ramp && ramp && (this.entry.ramp ?? 0) !== this.drawn.ramp) {
+      const open = (this.drawn.ramp = this.entry.ramp ?? 0);
       this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * open) * 180) / Math.PI, 0, 0);
     }
     // Brake lamps while the driver brakes (or backs off the gas into reverse), or stands.
