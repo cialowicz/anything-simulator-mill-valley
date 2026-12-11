@@ -1304,7 +1304,9 @@ describe('the real Mill Valley map', () => {
     expect(Math.hypot(lightTron.x - world.lighthouse!.x, lightTron.z - world.lighthouse!.z)).toBeLessThan(60);
     const light = lighthouseLayout(world.lighthouse!, (x, z) => world.terrain.heightAt(x, z));
     expect(lighthouseClear(light, lightTron.x, lightTron.z, 3.5)).toBe(true);
-    expect(layout.vehicles.filter((v) => v.model === 'rstron').map((v) => v.id)).toEqual(['rstron', 'duxbury-rstron']);
+    // And three on Porsche Marin's lot (specs/28-parked-cars.md#the-dealers-lot); nowhere else.
+    expect(layout.vehicles.filter((v) => v.model === 'rstron' && !v.id.startsWith('dealer-')).map((v) => v.id)).toEqual(['rstron', 'duxbury-rstron']);
+    expect(layout.vehicles.filter((v) => v.model === 'rstron')).toHaveLength(5);
     for (const id of ['suv', 'compact', 'rs6', 'rstron', 'duxbury-rstron']) {
       const c = layout.vehicles.find((v) => v.id === id)!;
       const y = world.ground(c.x, c.z, 1e4).y;
