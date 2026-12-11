@@ -638,6 +638,8 @@ describe('the flying hints name the stick and buttons on a touch screen', () => 
       'Pull the stick back to take off from the water · throttle lever up, sideways to steer',
     );
     expect(touchPrompt('Throttle back and settle to a stop · S', true)).toBe('Throttle back and settle to a stop · lever to idle');
+    // The helicopter's collective is the lever too.
+    expect(touchPrompt('Raise the collective to lift off · W', true)).toBe('Raise the collective to lift off · lever up');
     // The rest as by mouse aim.
     expect(touchPrompt('Brake to a stop · Space', true)).toBe('Brake to a stop · hold Brake');
   });

@@ -497,6 +497,7 @@ const leverWords: [RegExp, string][] = [
   [/ · W throttle$/, ' · throttle lever up'],
   [/, then W throttle$/, ', then throttle lever up'],
   [/settle to a stop · S$/, 'settle to a stop · lever to idle'],
+  [/^Raise the collective to lift off · W$/, 'Raise the collective to lift off · lever up'],
 ];
 
 /** The HUD's prompt with buttons named in place of keys; `lever`, flying an airplane by the yoke. */

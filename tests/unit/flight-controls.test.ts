@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { axisOf, bindings, held, keyLabel, keyOf, pressHandlers, type Action } from '../../src/controls/bindings';
-import { aimLaw, arcadeLaw, arcadeRules, freshHold, gliderLaw, heliAim, heliLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type PilotInput } from '../../src/gameplay/flight-laws';
+import { aimLaw, arcadeLaw, arcadeRules, freshHold, gliderLaw, heliAim, heliLaw, heliYokeLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type PilotInput } from '../../src/gameplay/flight-laws';
 import { touchActions, touchButtons, type TouchSituation } from '../../src/controls/touch-layout';
 import { Plane, mouseAim } from '../../src/physics/plane';
 import { Helicopter, heliRules } from '../../src/physics/helicopter';
 import { flatWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
-import { V3 } from '../../src/physics/math';
+import { Quat, V3 } from '../../src/physics/math';
 import { yokeToPitch } from '../../src/gameplay/simulation';
 import { hold, testGame } from './helpers';
 import { situationOf } from '../../src/controls/touch';
@@ -393,6 +393,222 @@ describe('touch, Pro and Arcade (specs/59-flight-controls.md#steps)', () => {
     expect(game.yoking).toBe(true);
     game.touch = true;
     expect(game.yoking).toBe(false);
+  });
+});
+
+describe('helicopters, Pro and Arcade (specs/59-flight-controls.md#helicopters-pro-and-arcade)', () => {
+  const deg = Math.PI / 180;
+  const md500 = specs.md500 as PlaneSpec;
+  /** The MD 500 hovering `height` m up, level, facing north, at `speed` m/s ahead. */
+  function hovering(height = 120, speed = 0) {
+    const world = flatWorld();
+    const h = new Helicopter(md500);
+    h.place(world, 0, 0, 0);
+    h.driven = true;
+    h.body.wake();
+    h.controls.throttle = 1;
+    h.rotor = 1;
+    h.body.position = new V3(0, height, 0);
+    h.body.velocity = new V3(0, 0, -speed);
+    h.airborne = true;
+    h.command = { collective: 1 / heliRules.maxThrust, pitch: 0, side: 0, heading: 0 };
+    return { h, world };
+  }
+  /** Flies it by `mode` for `seconds`, the yoke and keys as `at(t)` says. */
+  function fly(h: Helicopter, world: ReturnType<typeof flatWorld>, mode: 'pro' | 'arcade', seconds: number, at: (t: number) => { roll?: number; pitch?: number; keys?: string[] }, each?: (t: number) => void) {
+    for (let t = 0; t < seconds; t += 1 / 120) {
+      const a = at(t);
+      const input = pilot(keysOf(...(a.keys ?? [])), { yoke: { roll: a.roll ?? 0, pitch: a.pitch ?? 0, trim: 0 } });
+      h.command = heliYokeLaw(h, input, mode, 1 / 120);
+      h.step(1 / 120, world);
+      each?.(t);
+    }
+  }
+  const tilt = (h: Helicopter) => h.attitude;
+
+  it('reads the yoke as the cyclic, A and D as the pedals and W and S as the collective', () => {
+    const { h } = hovering();
+    const c = heliYokeLaw(h, pilot(keysOf('KeyW', 'KeyD'), { yoke: { roll: 0.3, pitch: -0.4, trim: 0 } }), 'arcade', 0.5);
+    expect(c.cyclic).toEqual({ mode: 'tilt', roll: 0.3, pitch: -0.4, pedals: 1 });
+    expect(c.collective).toBeCloseTo(1 / heliRules.maxThrust + 0.2, 6);
+    expect(c.hover).toBeUndefined();
+    expect(heliYokeLaw(h, pilot(keysOf()), 'pro', 0.1).cyclic?.mode).toBe('rate');
+    // ↓ pulls fully, over the yoke.
+    expect(heliYokeLaw(h, pilot(keysOf('ArrowDown'), { yoke: { roll: 0, pitch: -0.4, trim: 0 } }), 'pro', 0.1).cyclic?.pitch).toBe(1);
+    // The touch lever sets the collective directly above idle; at or below it, the collective is down.
+    expect(heliYokeLaw(h, pilot(keysOf(), { lever: { power: 0.7, rudder: 0.2 } }), 'pro', 0.1, 0.7).collective).toBe(0.7);
+    expect(heliYokeLaw(h, pilot(keysOf(), { lever: { power: -0.5, rudder: 0 } }), 'pro', 0.1, -0.5).collective).toBe(0);
+    // Space hovers in the air only.
+    expect(heliYokeLaw(h, pilot(keysOf('Space')), 'pro', 0.1).hover).toBe(0);
+    h.airborne = false;
+    expect(heliYokeLaw(h, pilot(keysOf('Space')), 'pro', 0.1).hover).toBeUndefined();
+  });
+
+  it('Arcade: pushed half forward it holds 30° nose down and speeds up', () => {
+    const { h, world } = hovering();
+    fly(h, world, 'arcade', 4, () => ({ pitch: -0.5 }));
+    expect(tilt(h).pitch).toBeGreaterThan(-33 * deg);
+    expect(tilt(h).pitch).toBeLessThan(-27 * deg);
+    expect(-h.body.velocity.z).toBeGreaterThan(15);
+  });
+
+  it(`Arcade: fully over it banks to ${60}° and no further, and centered it levels`, () => {
+    const { h, world } = hovering();
+    let most = 0;
+    fly(h, world, 'arcade', 3, () => ({ roll: 1, keys: ['KeyW'] }), () => (most = Math.max(most, tilt(h).bank)));
+    expect(most).toBeGreaterThan(55 * deg);
+    expect(most).toBeLessThan(63 * deg);
+    fly(h, world, 'arcade', 3, () => ({}));
+    expect(Math.abs(tilt(h).bank)).toBeLessThan(3 * deg);
+    expect(Math.abs(tilt(h).pitch)).toBeLessThan(3 * deg);
+  });
+
+  it('Arcade: slow and centered, it settles into a hover', () => {
+    const { h, world } = hovering(120, 4);
+    fly(h, world, 'arcade', 8, () => ({}));
+    expect(Math.hypot(h.body.velocity.x, h.body.velocity.z)).toBeLessThan(1);
+  });
+
+  it('Arcade: banked at speed it turns that way, coordinated, holding its height', () => {
+    const { h, world } = hovering(300, 40);
+    // Nose down for cruise, the collective up to hold the height.
+    h.command.collective = 0.8;
+    h.body.orientation = Quat.fromYawPitchRoll(0, -8 * deg);
+    let worst = 0;
+    const y0 = h.body.position.y;
+    fly(
+      h,
+      world,
+      'arcade',
+      6,
+      () => ({ roll: 0.5, pitch: -0.14 }),
+      (t) => {
+        if (t < 1.5) return;
+        const v = h.body.velocity,
+          f = h.body.forward;
+        const slip = Math.atan2(v.x * -f.z - v.z * -f.x, v.x * f.x + v.z * f.z);
+        worst = Math.max(worst, Math.abs(slip));
+      },
+    );
+    expect(h.body.yaw).toBeLessThan(-0.5);
+    expect(worst).toBeLessThan(5 * deg);
+    expect(Math.abs(h.body.position.y - y0)).toBeLessThan(40);
+  });
+
+  it('Pro: a full pull held loops it', () => {
+    const { h, world } = hovering(300, 40);
+    h.command.collective = 0.9;
+    let over = false;
+    fly(h, world, 'pro', 4, () => ({ pitch: 1 }), () => (over ||= h.body.up.y < -0.5));
+    expect(over).toBe(true);
+  });
+
+  it('Pro: centered after a tilt, it holds the attitude', () => {
+    const { h, world } = hovering();
+    fly(h, world, 'pro', 0.4, () => ({ pitch: -0.6, roll: 0.4 }));
+    // Let go, it stops turning within a moment.
+    fly(h, world, 'pro', 0.3, () => ({}));
+    expect(Math.hypot(h.body.angular.x, h.body.angular.z)).toBeLessThan(0.02);
+    const held = { ...tilt(h) };
+    expect(held.pitch).toBeLessThan(-10 * deg);
+    fly(h, world, 'pro', 2, () => ({}));
+    expect(Math.abs(tilt(h).pitch - held.pitch)).toBeLessThan(2 * deg);
+    expect(Math.abs(tilt(h).bank - held.bank)).toBeLessThan(2 * deg);
+  });
+
+  it('Pro: nothing keeps the blades clear near the ground; Arcade holds them level there', () => {
+    for (const [mode, past] of [
+      ['pro', true],
+      ['arcade', false],
+    ] as const) {
+      // 2 m up, a little more than a hover's collective: Arcade allows 10° there.
+      const { h, world } = hovering(2);
+      let most = 0;
+      fly(h, world, mode, 0.5, () => ({ roll: 0.6, keys: [] }), () => (most = Math.max(most, tilt(h).bank)));
+      expect(most > 12 * deg, `${mode}: ${most / deg}°`).toBe(past);
+    }
+  });
+
+  it('the pedals turn it at up to 1.2 rad/s either way', () => {
+    for (const [key, sign] of [
+      ['KeyA', 1],
+      ['KeyD', -1],
+    ] as const) {
+      const { h, world } = hovering();
+      fly(h, world, 'pro', 2, () => ({ keys: [key] }));
+      const rate = h.body.angular.y;
+      expect(Math.sign(rate)).toBe(sign);
+      expect(Math.abs(rate)).toBeGreaterThan(1);
+      expect(Math.abs(rate)).toBeLessThan(1.25);
+    }
+  });
+
+  it('at speed, the tail fin turns the nose into a slide', () => {
+    const { h, world } = hovering(300);
+    // 40 m/s, 15° off to the right of the nose.
+    h.body.velocity = new V3(Math.sin(15 * deg) * 40, 0, -Math.cos(15 * deg) * 40);
+    h.command.collective = 0.8;
+    fly(h, world, 'pro', 3, () => ({}));
+    const v = h.body.velocity,
+      f = h.body.forward;
+    const slip = Math.atan2(v.x * -f.z - v.z * -f.x, v.x * f.x + v.z * f.z);
+    expect(Math.abs(slip)).toBeLessThan(5 * deg);
+  });
+});
+
+describe('helicopters in the game, Pro and Arcade', () => {
+  function aboardHeli(flight: 'pro' | 'arcade' | 'aim', touch = false) {
+    const game = testGame({}, [{ id: 'heli', model: 'md500', x: 0, z: -30, yaw: 0 }]);
+    game.flight = flight;
+    game.touch = touch;
+    game.resume();
+    const door = game.entryPoint('heli', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z });
+    game.interact();
+    expect(game.mode).toBe('heli');
+    hold(game, [], 1 / 60);
+    return game;
+  }
+
+  it('flies by the yoke: the mouse moves the cyclic', () => {
+    const game = aboardHeli('pro');
+    expect(game.yoking).toBe(true);
+    game.look(100, 0);
+    hold(game, [], 1 / 60);
+    expect(game.yokeRoll).toBeGreaterThan(0.2);
+    const h = game.plane as Helicopter;
+    expect(h.command.cyclic).toMatchObject({ mode: 'rate' });
+    expect(h.command.cyclic!.roll).toBeCloseTo(game.yokeRoll, 6);
+  });
+
+  it('the right button looks around without moving the cyclic, the view springing back after', () => {
+    const game = aboardHeli('arcade');
+    hold(game, ['Mouse2'], 1 / 60);
+    game.look(100, 40);
+    hold(game, ['Mouse2'], 1 / 60);
+    expect(game.yokeRoll).toBe(0);
+    expect(game.lookYaw).not.toBe(0);
+    hold(game, [], 1 / 60);
+    expect(game.lookYaw).toBe(0);
+    expect(game.lookPitch).toBe(0);
+  });
+
+  it('on touch the stick is the cyclic and the lever the collective', () => {
+    const game = aboardHeli('arcade', true);
+    expect(situationOf(game, false).lever).toBe(true);
+    game.stick = { x: -0.5, y: 0.3 };
+    game.lever = { power: 0.6, rudder: 0.4 };
+    hold(game, [], 1 / 60);
+    const h = game.plane as Helicopter;
+    expect(h.command.cyclic).toMatchObject({ mode: 'tilt', roll: -0.5, pitch: -0.3, pedals: 0.4 });
+    expect(h.command.collective).toBeCloseTo(0.6, 6);
+  });
+
+  it('by mouse aim, the look flies it as before', () => {
+    const game = aboardHeli('aim');
+    expect(game.yoking).toBe(false);
+    hold(game, [], 1 / 60);
+    expect((game.plane as Helicopter).command.cyclic).toBeUndefined();
   });
 });
 

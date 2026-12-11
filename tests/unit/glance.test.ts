@@ -147,8 +147,9 @@ describe('glancing in the game', () => {
     expect(game.glanceYaw).toBeGreaterThan(0);
   });
 
-  it('in a helicopter, leaves the heading it holds', () => {
+  it('in a helicopter flown by mouse aim, leaves the heading it holds', () => {
     const game = testGame({}, [...testLayout().vehicles, { id: 'heli', model: 'md500', x: -100, z: -200, yaw: 0 }]);
+    game.flight = 'aim';
     game.resume();
     game.mode = 'heli';
     expect(game.plane).toBeInstanceOf(Helicopter);

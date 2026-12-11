@@ -193,7 +193,7 @@ An **MD 500** helicopter, dark blue with gold stripes, waits on the apron of eac
 
 Each gyrocopter faces along a lane at least 120 m long, as wide as its rotor, that is level, open and clear for its takeoff run: the first such heading round from north, or for Corte Madera's, the longest out to 300 m.
 
-You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts it to go. A flight computer keeps it upright and turns it to face the aim, and a hover autopilot can bring it to a stop.
+You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts it to go. Flown Pro or Arcade (Settings, **Flying**), the mouse yoke or the touch stick is the cyclic and A/D the pedals ([flight controls](59-flight-controls.md#helicopters-pro-and-arcade)). Flown by mouse aim, as below, a flight computer keeps it upright and turns it to face the aim, and a hover autopilot can bring it to a stop.
 
 | Input | What it does |
 | --- | --- |

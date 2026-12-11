@@ -529,7 +529,7 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
 test('helicopter: spool up the MD 500, lift off on the collective, fly forward looking down, hover and land', async ({ page, browserName }) => {
   // Long: spool-up, climb, cruise, hover and a slow descent, about 3 minutes on a busy machine.
   test.setTimeout(300_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -574,7 +574,7 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
 
 test('helicopter: pulled back at 150 mph it flares to a stop, and turned around it sheds its speed', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -642,7 +642,7 @@ test('helicopter: pulled back at 150 mph it flares to a stop, and turned around 
 
 test('helicopter: A and D swing the nose in forward flight, as the pedals do, and sidestep in a hover', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -702,7 +702,7 @@ test('helicopter: A and D swing the nose in forward flight, as the pedals do, an
 
 test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500 on the ball field', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');

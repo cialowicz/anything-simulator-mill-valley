@@ -45,7 +45,7 @@ Each step was to end with a check-in to fly it; from step 2 on, the user asked f
 2. **Drag** (built). Flaps' lift and drag on F, gear-down drag raised to real levels with gear-up top speeds kept, and a propeller's drag growing as its engine spools down ([flight](05-flight.md#flaps), [idle](05-flight.md#propellers-at-idle); unit tests in `tests/unit/flaps.test.ts`).
 3. **Flaps you can see** (built), the overspeed warning and jamming, the flap motor, and other players' flaps ([flight](05-flight.md#flaps)). Tested in `tests/unit/flaps.test.ts`, the models' and sound tests, and `tests/e2e/05-flight.spec.ts`.
 4. **Pro and Arcade, on touch too** (built). See [Pro, Arcade and Mouse aim](#pro-arcade-and-mouse-aim).
-5. **Helicopters.** The mouse and the stick are the cyclic, A/D and the slider the pedals. Pro has no tilt limit; Arcade caps it high. The Apache's gun aims where you look only while the right button is held, or on touch while dragging to look.
+5. **Helicopters** (built). See [Helicopters, Pro and Arcade](#helicopters-pro-and-arcade).
 6. **Steelsuit's boost** flies by the same laws.
 
 ## Pro, Arcade and Mouse aim
@@ -64,6 +64,24 @@ Flown Pro or Arcade, the stick is the yoke and nothing else: sideways rolls, dow
 
 The **throttle lever** (`leverPush`, `leverLaw`) stands left of the buttons (above them, held upright). Full power is at the top and idle at a dashed mark a quarter up; within 3% of the mark it's idle, so the brakes never drag by accident. Below the mark are the wheel brakes, on the ground, as far as it's pulled (the lever turns red and reads BRK). It stays where it's left. Pushed sideways, past a 15% dead band, it's the rudder and nose wheel, and springs back when let go. W and S move it as they move the throttle, and each airplane starts it at its own throttle. The take-off prompt names the stick and lever (**Pull the stick back to take off · throttle lever up**).
 
+## Helicopters, Pro and Arcade
+
+Flown by mouse aim, the MD 500 and the Apache fly as they always have, by the look ([flight](05-flight.md#the-helicopter)). Flown Pro or Arcade, they fly by the yoke as the airplanes do (`heliYokeLaw`):
+
+| Input | Pro | Arcade |
+| --- | --- | --- |
+| The mouse yoke (or the touch stick): the cyclic | Turns it: sideways rolls it and back pitches the nose up, at up to 1.6 and 1.2 rad/s at full travel. Centered, it holds the attitude it's in. No tilt limit: it will roll and loop, and near the ground nothing keeps the blades clear | Tilts it: sideways banks it and back pitches the nose up, as far as it's moved, up to 60° at full travel. Centered, it levels, and slower than 6 m/s it eases out its drift into a hover, as by mouse aim. Within 5 m of the ground the tilt is held to 4° plus 3° a meter, both ways |
+| `A` / `D` (or the touch lever pushed sideways): the pedals | Turn the nose, up to 1.2 rad/s | Same; at speed it also turns as it banks, as an airplane does, and never slides |
+| `W` / `S` (or the touch lever) | The collective, holding its setting, as by mouse aim; the lever sets it directly above idle | Same |
+| `Space` (held) | The hover autopilot, as by mouse aim; the pedals still turn it | Same |
+| `↓` / `↑` | Full nose up or down | Same |
+| Right button (on touch, dragging to look) | Looks around; let go, the view springs back | Same |
+
+- **The tail fin.** Faster than 8 m/s the nose swings toward where it's going, fully from 30 m/s, so a turn flown on the cyclic alone carries the nose round with it and a slide straightens out. In Arcade the bank's turn is added on top, coordinated.
+- **The Apache's gun** follows the crosshair, as it always has: by the yoke the view looks along the nose, so the gun points ahead, and while you look around (the right button, or a drag on touch) it follows the view.
+- The HUD shows the cyclic's position in the yoke's square and the slip ball, and on touch the lever (its BRK zone does nothing in a helicopter: below idle the collective is down).
+- The hover autopilot, the rotor, the collective's lift, the flare and the landing rules are the same in every mode; bailing out, the empty helicopter's autopilot hovers it down as before.
+
 ## Acceptance checks
 
 | Check | Pass condition |
@@ -76,4 +94,7 @@ The **throttle lever** (`leverPush`, `leverLaw`) stands left of the buttons (abo
 | Settings (`tests/unit/settings.test.ts`) | Pro is the default; a saved Yoke loads as Pro; a touch screen starts on Arcade unless Pro or Mouse aim was saved; `?flight=` picks the mode for one visit. |
 | Touch (`tests/unit/flight-controls.test.ts`, `touch-layout.test.ts`) | Flown Pro or Arcade, the stick sets the yoke (down raises the nose), centers when let go, and steers and powers nothing; the lever's power is the throttle above idle and the brakes below, on the ground only; its sideways push is the pedals; each airplane starts the lever at its own throttle; a drag to look doesn't move the yoke. `leverPush` reads full power at the top, idle at its mark (and near it), full brakes at the bottom, and `leverAt` puts the knob back; the lever shows by the yoke only, and not in the hang glider. Prompts name the stick and lever. |
 | Touch in the browser (e2e, `59-flight-controls.spec.ts`) | On touch the Cessna flies Arcade: the lever three quarters up is about two thirds power and reads it; pushed sideways it steers, springing back; at the bottom it brakes and reads BRK; the stick rolls and pitches only. Picking Mouse aim in Settings hides the lever. By the mouse on Arcade, a nudge banks it and the bank, height and coordination hold. |
-| Unchanged | Every flight, helicopter, glider, touch, weapon and cargo test passes as before, unit and e2e; the touch taxiing tests run by mouse aim. |
+| Helicopters (`tests/unit/flight-controls.test.ts`) | `heliYokeLaw` gives the yoke as the cyclic (↓/↑ overriding its pitch), the pedals, the collective from W/S or the lever, and the hover autopilot only in the air. Arcade: pushed half forward it holds 30° nose down within 3° and speeds up; fully over it banks to 60° and no further; centered it levels within 3° in 3 s; slow and centered it settles to under 1 m/s of drift; rolled to 30° at 40 m/s and centered on the bank, it turns that way, slipping less than 5°, holding its height within 20 m with the collective trimmed. Pro: a full pull held loops it (the nose past straight up and over); centered after a tilt it holds the attitude within 2° for 2 s; at 1 m up it tilts past 10°. The pedals turn it at up to 1.2 rad/s either way. At 40 m/s, the fin turns the nose into a 15° slide, leaving under 5° within 3 s. |
+| Helicopters in the game (`tests/unit/flight-controls.test.ts`) | Pro and Arcade: aboard the MD 500 it's flown by the yoke (the mouse moves the cyclic, the HUD's square shows); the right button looks around without moving the cyclic, the view springing back after; on touch the stick is the cyclic and the lever the collective; by mouse aim it's the look as before. |
+| Helicopters in the browser (e2e, `59-flight-controls.spec.ts`) | Pro: the MD 500 lifts off on W, pushed forward on the mouse yoke it flies forward, and D turns it. In the Apache by the yoke, holding the right button and moving the mouse swings the gun without moving the cyclic. |
+| Unchanged | Every flight, helicopter, glider, touch, weapon and cargo test passes as before, unit and e2e; the touch taxiing tests and the helicopter's look tests run by mouse aim. |

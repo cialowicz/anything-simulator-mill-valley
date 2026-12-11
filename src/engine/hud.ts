@@ -687,7 +687,7 @@ export function createHud(
       goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
-        ? `Look down to fly forward, up to slow · Mouse turns · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} sidestep, or turn at speed · ${keyLabel('hover')} hover · ${c?.spec.kind === 'plane' && c.spec.gun ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} rockets · ${keyLabel('look')} look · ` : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse cyclic (${game.flight === 'arcade' ? 'tilts it' : 'turns it'}) · ${keyLabel('center')} center · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} pedals · ${keyLabel('hover')} hover · ${keyLabel('look')} look · ` : `Look down to fly forward, up to slow · Mouse turns · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} sidestep, or turn at speed · ${keyLabel('hover')} hover · `}${c?.spec.kind === 'plane' && c.spec.gun ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} rockets · ${game.yoking ? '' : `${keyLabel('look')} look · `}` : ''}Tab map · V view · Delete reset · Esc pause`
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
