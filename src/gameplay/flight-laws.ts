@@ -254,3 +254,21 @@ export function heliLaw(heli: Helicopter, input: PilotInput, look: { yaw: number
     aimYaw,
   };
 }
+
+/**
+ * Helicopters flown Pro or Arcade (specs/59-flight-controls.md#helicopters-pro-and-arcade): the yoke
+ * is the cyclic (↓/↑ pulling or pushing it fully), the pedals turn it, and W/S move the collective,
+ * which holds its setting, or on touch the lever sets it above idle (`lever`, -1…1). Pro's cyclic
+ * turns it; Arcade's tilts it. Space asks the hover autopilot, in the air.
+ */
+export function heliYokeLaw(heli: Helicopter, input: PilotInput, mode: 'pro' | 'arcade', dt: number, lever?: number | null): HeliCommand {
+  const collective = lever !== undefined && lever !== null ? clamp(lever, 0, 1) : clamp(heli.command.collective + input.power * 0.4 * dt, 0, 1);
+  return {
+    collective,
+    pitch: 0,
+    side: 0,
+    heading: heli.body.yaw,
+    hover: input.hover && heli.airborne ? 0 : undefined,
+    cyclic: { mode: mode === 'pro' ? 'rate' : 'tilt', pitch: clamp(input.nose || input.yoke.pitch, -1, 1), roll: clamp(input.yoke.roll, -1, 1), pedals: clamp(input.pedals, -1, 1) },
+  };
+}

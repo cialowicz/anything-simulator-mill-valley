@@ -180,8 +180,10 @@ A wooden dock at **Manzanita Seaplane Base** (in the fast-travel list), on the b
 An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and others on Tam Valley Elementary's ball field, in Boyle Park, tucked into Old Mill Elementary's schoolyard, on the lawn by the community center and on Fort Baker's parade ground. The last two each have an Apache and a gyrocopter beside them too. Climb in and wait a few seconds while the rotor spools up.
 
 - **W/S** raise and lower the collective, and it stays where you leave it. Raise it past about 60% to lift off and climb. Lower it to come down.
-- **Look down to fly forward.** The nose tips down with your look and the helicopter goes. Tipping the nose spends some lift, so it sinks unless you raise the collective a little. **Look up to slow down**: the nose comes back, and at speed it climbs as it slows. Look level and slow, and it settles into a hover.
-- **The mouse turns it** left and right. **A/D** slide sideways.
+- **The mouse is the cyclic**, like an airplane's yoke: push it forward to tip the nose down and go, pull it back to slow, move it sideways to tip and slide that way. Tipping spends some lift, so it sinks unless you raise the collective a little. **A/D** are the pedals and turn the nose. **C** centers the cyclic, and holding the right button looks around (in the Apache, the gun follows your look).
+- On **Arcade** (Settings, **Flying**), the cyclic tips it only as far as you move it, up to 60°, and centered it levels out and settles into a hover. On **Pro** it keeps tipping as long as you hold it over and stays where you leave it, with nothing to stop you rolling over or looping. Faster than a jog, the tail fin swings the nose round to where you're going.
+- On **Mouse aim**, you fly it by looking instead: look down to fly forward and up to slow down, the mouse turns it, and **A/D** slide sideways.
+- On a touch screen, the stick is the cyclic and the lever beside the buttons is the collective; push the lever sideways for the pedals.
 - Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
 - Bail out with **E** and the empty helicopter sets itself down. As from any aircraft, you free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
@@ -560,7 +562,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
 | Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump, **2** pistol (the mouse then aims). **C** on foot creeps up quietly. Taming: **Space** again and again. |
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
-| Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
+| Helicopter | **W/S** raise and lower the collective, which holds its setting. The mouse is the cyclic: forward to fly forward, back to slow, sideways to slide. **A/D** turn it, and holding **Space** hovers. On Mouse aim, look down to fly forward and up to slow, the mouse turns it and **A/D** sidestep. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright, or starts a challenge again. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **Q** fires the Apache's rockets or the F-16's Sidewinder. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
@@ -570,7 +572,7 @@ Key by key:
 
 | Key | On foot | Driving | Flying |
 | --- | --- | --- | --- |
-| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: collective, sidestep) |
+| **W A S D** | Walk | Gas, brake/reverse, steer | Throttle, rudder (helicopter: collective, pedals) |
 | **Mouse** | Look | Look (aims a turret) | The yoke, or aim where to fly in Mouse aim (helicopter: look down to fly forward, up to slow) |
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake (sailboat: run the outboard) | Wheel brakes (helicopter: hover) |

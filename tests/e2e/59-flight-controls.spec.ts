@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, look, openSettings, startPlaying, skipDrawing } from './controls';
+import { advanceTime, captureMouse, driveFor, jumpTo, look, openSettings, startPlaying, skipDrawing } from './controls';
 
 // Flight controls (specs/59-flight-controls.md): the click is an aircraft's primary action and
 // Q its secondary, in every aircraft.
@@ -209,4 +209,100 @@ test('Arcade holds the bank and height it is left at', async ({ page, browserNam
   expect(Math.abs(later.bank - rolled.bank)).toBeLessThan(4);
   expect(Math.abs(later.height - rolled.height)).toBeLessThan(15);
   expect(Math.abs(later.slip)).toBeLessThan(2);
+});
+
+// specs/59-flight-controls.md#helicopters-pro-and-arcade: Pro, the mouse is the cyclic and A/D the pedals.
+test('Pro: the MD 500 lifts off on W, flies forward on the mouse cyclic, and D turns it', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('heli', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('MD 500 helicopter');
+  await expect(page.locator('#keys')).toContainText('Mouse cyclic (turns it) · C center · W/S collective · A/D pedals');
+  await advanceTime(page, 7000);
+  await driveFor(page, ['w'], 2600);
+  await advanceTime(page, 3000);
+  const heli = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const h = game.plane!;
+      const b = h.body;
+      return { y: b.position.y, ahead: -(b.velocity.x * Math.sin(b.yaw) + b.velocity.z * Math.cos(b.yaw)), yaw: b.yaw, pitch: Math.asin(b.forward.y), roll: game.yokeRoll, cyclic: game.yokePitch };
+    });
+  const up = await heli();
+  expect(up.y).toBeGreaterThan(10);
+  // Push the mouse forward a third of the way: the nose keeps tipping down while it's held there
+  // (at a third of Pro's 1.2 rad/s)...
+  await look(page, 0, -120);
+  await advanceTime(page, 400);
+  expect((await heli()).cyclic).toBeLessThan(-0.3);
+  // ...and C centers it, holding the tilt it got to.
+  await page.keyboard.press('c');
+  await advanceTime(page, 200);
+  const tipped = await heli();
+  expect(tipped.cyclic).toBe(0);
+  expect(tipped.pitch).toBeLessThan(-0.08);
+  // Tipped about 0.1 rad, it speeds up at about 1 m/s².
+  await advanceTime(page, 5000);
+  expect((await heli()).ahead).toBeGreaterThan(up.ahead + 3);
+  // D, the right pedal, turns the nose right.
+  const before = (await heli()).yaw;
+  await driveFor(page, ['d'], 1000);
+  const turned = Math.atan2(Math.sin((await heli()).yaw - before), Math.cos((await heli()).yaw - before));
+  expect(turned).toBeLessThan(-0.3);
+});
+
+// The Apache's gun follows the look while the right button is held, the cyclic staying put.
+test('Arcade: in the Apache, the right button looks around and the gun follows, the cyclic staying put', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=arcade');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-apache-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
+  const gun = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      return { yaw: game.current!.turret?.yaw ?? 0, roll: game.yokeRoll, look: game.lookYaw };
+    });
+  await advanceTime(page, 1000);
+  const ahead = await gun();
+  expect(Math.abs(ahead.yaw)).toBeLessThan(0.1);
+  // Held, the mouse turns the view and the gun with it, not the cyclic.
+  await page.mouse.down({ button: 'right' });
+  await advanceTime(page, 100);
+  await look(page, 300, 0);
+  await advanceTime(page, 1500);
+  const looking = await gun();
+  expect(looking.roll).toBe(0);
+  expect(looking.look).toBeLessThan(-0.3);
+  expect(Math.abs(looking.yaw)).toBeGreaterThan(0.3);
+  // Let go: the view looks ahead again, and the gun swings back.
+  await page.mouse.up({ button: 'right' });
+  await advanceTime(page, 1500);
+  const back = await gun();
+  expect(back.look).toBe(0);
+  expect(Math.abs(back.yaw)).toBeLessThan(0.1);
 });

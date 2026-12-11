@@ -1257,9 +1257,14 @@ describe('the yoke', () => {
     expect(plane.controls.pitch).toBe(1);
   });
 
-  it('leaves the helicopter flying by its aim', () => {
+  it('flies the helicopter by its cyclic, or by mouse aim its aim (specs/59-flight-controls.md#helicopters-pro-and-arcade)', () => {
     const { game } = seated('heli');
     const yaw = game.aimYaw;
+    game.look(100, 0);
+    expect(game.yokeRoll).toBeGreaterThan(0);
+    expect(game.aimYaw).toBe(yaw);
+    game.centerYoke();
+    game.flight = 'aim';
     game.look(100, 0);
     expect(game.yokeRoll).toBe(0);
     expect(game.aimYaw).not.toBe(yaw);

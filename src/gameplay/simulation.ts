@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
-import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
+import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -1432,11 +1432,14 @@ export class Simulation {
     if (this.plane instanceof Helicopter && this.plane.spec.gun) return false;
     return !((this.mode === 'foot' || this.rider) && (this.armory.current || this.aimingPower));
   }
-  /** Flying a fixed-wing airplane by the yoke (rather than by mouse aim, or a helicopter). */
+  /**
+   * Flying an aircraft by the yoke, Pro or Arcade, rather than by mouse aim: an airplane's yoke,
+   * or a helicopter's cyclic (specs/59-flight-controls.md#helicopters-pro-and-arcade).
+   */
   get yoking() {
     const p = this.plane;
     // On touch the hang glider runs on the stick, so it flies by mouse aim there.
-    return this.flight !== 'aim' && p !== undefined && !(p instanceof Helicopter) && !(this.touch && p.spec.feet);
+    return this.flight !== 'aim' && p !== undefined && !(this.touch && p.spec.feet);
   }
   centerYoke() {
     this.yokeRoll = 0;
@@ -1444,12 +1447,12 @@ export class Simulation {
   }
   /** A step of pitch trim: positive trims the nose up. */
   trimStep(step: number) {
-    if (this.paused || !this.yoking) return;
+    if (this.paused || !this.yoking || this.plane instanceof Helicopter) return;
     this.trim = clamp(Math.round((this.trim + Math.sign(step) * yokeRules.trimStep) * 1000) / 1000, -yokeRules.maxTrim, yokeRules.maxTrim);
   }
   /** The mouse wheel (positive toward you): trims the yoke nose up, else zooms binoculars or picks a weapon. */
   wheel(step: number) {
-    if (this.yoking) this.trimStep(step);
+    if (this.yoking && !(this.plane instanceof Helicopter)) this.trimStep(step);
     else this.cycleWeapon(step);
   }
   look(dx: number, dy: number) {
@@ -6544,6 +6547,7 @@ export class Simulation {
    * (src/physics/helicopter.ts).
    */
   private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
+    if (this.flight !== 'aim') return this.flyCyclic(p, keys, dt);
     const input = this.pilotInput(keys);
     // A gunship: the right button looks around without steering; letting go looks ahead again.
     const looking = input.looking && Boolean(p.spec.gun);
@@ -6556,6 +6560,47 @@ export class Simulation {
     const { command, aimYaw } = heliLaw(p, input, { yaw: this.aimYaw, pitch: this.aimPitch }, dt);
     this.aimYaw = aimYaw;
     p.command = command;
+    p.controls = { ...p.controls, throttle: 1 };
+  }
+
+  /**
+   * A helicopter flown Pro or Arcade (specs/59-flight-controls.md#helicopters-pro-and-arcade): the
+   * yoke (on touch, the stick) is the cyclic, A and D (the lever sideways) the pedals, W and S
+   * (the lever) the collective, and the right button (a drag) looks around.
+   */
+  private flyCyclic(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
+    const e = this.current!;
+    if (this.yokeFor !== e) {
+      this.yokeFor = e;
+      this.centerYoke();
+    }
+    let lever: number | null = null;
+    if (this.touch) {
+      const s = this.stick;
+      this.yokeRoll = s ? s.x : 0;
+      this.yokePitch = s ? (this.yoke ? -s.y : s.y) : 0;
+      if (this.leverFor !== e) {
+        this.leverFor = e;
+        this.lever = { power: p.command.collective, rudder: 0 };
+      }
+    }
+    const input = this.touch
+      ? { ...readPilot({ keys, stick: null, yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: 0 }, pullToClimb: this.yoke, lever: this.lever }), looking: held(keys, 'look') || this.touchLooking }
+      : this.pilotInput(keys);
+    if (this.touch) {
+      // W and S move the lever as they would the collective; the hover autopilot moves it too.
+      if (input.power) this.lever = { ...this.lever, power: clamp(this.lever.power + input.power * 0.4 * dt, -1, 1) };
+      if (p.command.hover !== undefined) this.lever = { ...this.lever, power: p.command.collective };
+      lever = this.lever.power;
+    }
+    if (input.center) this.centerYoke();
+    // Looking around: the view turns, the cyclic stays; let go, it looks ahead again.
+    if (this.freeLook && !input.looking) {
+      this.lookYaw = 0;
+      this.lookPitch = 0;
+    }
+    this.freeLook = input.looking;
+    p.command = heliYokeLaw(p, this.pilotInputWith(input), this.flight === 'arcade' ? 'arcade' : 'pro', dt, lever);
     p.controls = { ...p.controls, throttle: 1 };
   }
 

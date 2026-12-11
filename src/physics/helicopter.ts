@@ -77,6 +77,21 @@ export const heliRules = {
   sideArea: 12,
   discArea: 6,
   baseMass: 1100,
+  /**
+   * Flown Pro or Arcade (specs/59-flight-controls.md#helicopters-pro-and-arcade): Pro's cyclic at
+   * full travel turns the nose up or down at `cyclicPitchRate` and rolls at `cyclicRollRate`, rad/s;
+   * Arcade's tilts it as far as `arcadeTilt`.
+   */
+  cyclicPitchRate: 1.2,
+  cyclicRollRate: 1.6,
+  arcadeTilt: 60 * degrees,
+  /**
+   * The tail fin, Pro and Arcade: faster than `vaneFrom` m/s, fully from `vaneFull`, the nose turns
+   * toward where it's going at `vane` rad/s for each radian it's off.
+   */
+  vane: 1.5,
+  vaneFrom: 8,
+  vaneFull: 30,
 };
 
 /**
@@ -90,6 +105,12 @@ export interface HeliCommand {
   side: number;
   heading: number;
   hover?: number;
+  /**
+   * Flown Pro or Arcade, the cyclic and pedals themselves (-1…1; roll right, nose up and turn
+   * right positive), in place of `pitch`, `side` and `heading`: Pro's `rate` cyclic turns it,
+   * Arcade's `tilt` cyclic tilts it. The pedals turn it either way, the hover autopilot too.
+   */
+  cyclic?: { mode: 'rate' | 'tilt'; pitch: number; roll: number; pedals: number };
 }
 
 export class Helicopter extends Plane {
@@ -186,13 +207,21 @@ export class Helicopter extends Plane {
     const flaring = (u: number) => clamp((u - r.flareFrom) / (r.flareFull - r.flareFrom), 0, 1);
     const back = r.backTilt + (r.flareTilt - r.backTilt) * flaring(along);
     const forward = r.maxTilt + (r.flareTilt - r.maxTilt) * flaring(-along);
-    let pitchTarget = command.pitch > 0 ? (Math.min(command.pitch, r.backTilt) / r.backTilt) * back : (Math.max(command.pitch, -r.maxTilt) / r.maxTilt) * forward;
+    // Pro's or Arcade's cyclic, unless the hover autopilot has it.
+    const cyclic = command.hover === undefined ? command.cyclic : undefined;
+    const tilting = cyclic?.mode === 'tilt';
+    const centered = tilting ? cyclic.pitch === 0 && cyclic.roll === 0 : command.pitch === 0;
+    let pitchTarget = tilting
+      ? clamp(cyclic.pitch, -1, 1) * r.arcadeTilt
+      : command.pitch > 0
+        ? (Math.min(command.pitch, r.backTilt) / r.backTilt) * back
+        : (Math.max(command.pitch, -r.maxTilt) / r.maxTilt) * forward;
     if (command.hover !== undefined) pitchTarget = clamp(-Math.atan(stop / gravity), -r.maxTilt, r.backTilt);
-    else if (command.pitch === 0) {
+    else if (centered) {
       const fade = clamp((r.steady - Math.abs(along)) / 2, 0, 1);
       pitchTarget = fade * clamp(-Math.atan(stop / gravity), -r.steadyTilt, r.steadyTilt);
     }
-    // Near the ground, keep the blades clear of it.
+    // Near the ground, keep the blades clear of it (not flying Pro: nothing does that for you).
     const near = r.groundTilt + Math.max(0, this.clearance) * r.groundTiltRate;
     pitchTarget = clamp(pitchTarget, -near, near);
     // The collective: the pilot's, or the autopilot's to hold its rate of climb.
@@ -221,21 +250,49 @@ export class Helicopter extends Plane {
     const wantAcross = clamp((command.side - across) * 0.8, -r.slideBrake, r.slideBrake) + (holding ? drag(across, r.sideArea) : 0);
     const turning = rates.y;
     const coordinated = Math.atan((along * -turning) / gravity);
-    const bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxBank, r.maxBank);
+    let bankTarget = clamp(Math.atan(wantAcross / gravity) + clamp(coordinated, -0.5, 0.5), -r.maxBank, r.maxBank);
+    if (tilting) {
+      // Arcade's cyclic over: that bank, kept clear of the ground as the pitch is. Centered, level,
+      // easing out a slow sideways drift as the pitch eases out one ahead.
+      const fade = clamp((r.steady - Math.abs(across)) / 2, 0, 1);
+      bankTarget = cyclic.roll !== 0 ? clamp(cyclic.roll, -1, 1) * r.arcadeTilt : fade * clamp(Math.atan(wantAcross / gravity), -r.steadyTilt, r.steadyTilt);
+      bankTarget = clamp(bankTarget, -near, near);
+    }
     const kp = 16,
       kd = 7;
     // Positive x turns the nose up; positive z rolls left (right wing up).
     const authority = this.rotor;
-    body.applyLocalTorque(
-      new V3(
-        inertia.x * (kp * (pitchTarget - pitch) - kd * rates.x) * authority,
-        0,
-        inertia.z * (-kp * (bankTarget - bank) - kd * rates.z) * authority,
-      ),
-    );
-    // The pedals: turn toward the heading.
-    const off = Math.atan2(Math.sin(command.heading - yaw), Math.cos(command.heading - yaw));
-    const turnTarget = clamp(off * 1.6, -r.turnRate, r.turnRate);
+    if (cyclic?.mode === 'rate') {
+      // Pro: the cyclic turns it as far as it's moved, and centered holds it as it is. No limits.
+      const kr = 16;
+      body.applyLocalTorque(
+        new V3(
+          inertia.x * kr * (clamp(cyclic.pitch, -1, 1) * r.cyclicPitchRate - rates.x) * authority,
+          0,
+          inertia.z * kr * (-clamp(cyclic.roll, -1, 1) * r.cyclicRollRate - rates.z) * authority,
+        ),
+      );
+    } else
+      body.applyLocalTorque(
+        new V3(
+          inertia.x * (kp * (pitchTarget - pitch) - kd * rates.x) * authority,
+          0,
+          inertia.z * (-kp * (bankTarget - bank) - kd * rates.z) * authority,
+        ),
+      );
+    let turnTarget: number;
+    if (command.cyclic) {
+      // Pro and Arcade: the pedals turn it, and at speed the tail fin turns the nose toward
+      // where it's going; in Arcade it also turns as it banks, as an airplane does.
+      const flat = Math.hypot(along, across);
+      const vane = -r.vane * Math.atan2(across, along) * clamp((flat - r.vaneFrom) / (r.vaneFull - r.vaneFrom), 0, 1);
+      const banked = tilting ? (-gravity * Math.tan(clamp(bank, -1.3, 1.3)) / Math.max(along, 10)) * clamp((along - 10) / 10, 0, 1) : 0;
+      turnTarget = clamp(-clamp(command.cyclic.pedals, -1, 1) * r.turnRate + vane + banked, -r.turnRate, r.turnRate);
+    } else {
+      // The pedals: turn toward the heading.
+      const off = Math.atan2(Math.sin(command.heading - yaw), Math.cos(command.heading - yaw));
+      turnTarget = clamp(off * 1.6, -r.turnRate, r.turnRate);
+    }
     body.applyLocalTorque(new V3(0, inertia.y * (turnTarget - rates.y) * 4 * authority, 0));
     body.applyForce(up.scale(thrust));
   }

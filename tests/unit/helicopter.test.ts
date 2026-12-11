@@ -433,9 +433,11 @@ describe('at Tam Valley Elementary', () => {
   });
 });
 
+// By mouse aim: Pro and Arcade fly it by the cyclic (specs/59-flight-controls.md#helicopters-pro-and-arcade).
 describe('flying it in the game', () => {
   const inHeli = () => {
     const game = testGame({}, [{ id: 'heli', model: 'md500', x: 0, z: 0, yaw: 0 }]);
+    game.flight = 'aim';
     game.resume();
     const door = game.entryPoint('heli', -1);
     Object.assign(game.walker, { x: door.x, z: door.z });
