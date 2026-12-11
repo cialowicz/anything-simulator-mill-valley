@@ -92,7 +92,7 @@ export class DialoguePanel {
     const line = this.lines[index];
     this.speaker.textContent = line.who ? characterNames[line.who].full : this.name;
     // On a touch screen people name the buttons rather than keys and the mouse.
-    this.text.textContent = document.body.classList.contains('touch-input') ? touchSpeech(line.text, this.game.flight !== 'aim') : line.text;
+    this.text.textContent = document.body.classList.contains('touch-input') ? touchSpeech(line.text, this.game.flownBy !== 'aim') : line.text;
     this.choices.replaceChildren();
     const options = line.choices ?? [{ label: index === this.lines.length - 1 ? 'Bye!' : 'Next', next: index + 1 }];
     for (const c of options) {

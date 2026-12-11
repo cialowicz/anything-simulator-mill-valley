@@ -13,9 +13,9 @@ const sim = (page: import('@playwright/test').Page) =>
   });
 
 /** In the pause menu: picks how the airplanes fly in Settings. */
-async function chooseFlying(page: import('@playwright/test').Page, mode: 'Yoke' | 'Mouse aim') {
+async function chooseFlying(page: import('@playwright/test').Page, mode: 'Arcade' | 'Pro' | 'Mouse aim') {
   await openSettings(page);
-  await page.getByLabel('Flying').selectOption({ label: mode });
+  await page.getByLabel('Airplanes').selectOption({ label: mode });
 }
 
 /**
@@ -114,7 +114,7 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
   // The A-37B took 3.0–3.6 min of 4 here; the Iskra, slower round onto the runway on its long
   // wheelbase, takes up to 4.2.
   test.setTimeout(300_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -176,7 +176,7 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
 
 test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweeps round at its 9 g', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -234,7 +234,7 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
 
 test('yoke: held fully back at the stall edge, the stall warning stays on steadily instead of strobing', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -280,7 +280,7 @@ test('yoke: held fully back at the stall edge, the stall warning stays on steadi
 
 test('bail out of the Iskra in flight with E, then open the parachute with E', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -321,7 +321,7 @@ test('bail out of the Iskra in flight with E, then open the parachute with E', a
 
 test('retractable gear: G raises and lowers the Iskra gear in flight, and it stays down on the ground', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -359,7 +359,7 @@ test('retractable gear: G raises and lowers the Iskra gear in flight, and it sta
 
 test('flaps: F lowers the Cessna\'s a notch at a time to 30°, then brings them all the way up', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 300);
   await page.evaluate(() => {
@@ -401,7 +401,7 @@ test('flaps: F lowers the Cessna\'s a notch at a time to 30°, then brings them 
 
 test('flaps: too fast with them down, the HUD warns, and well past the limit they jam', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 300);
   await page.evaluate(() => {
@@ -437,7 +437,7 @@ test('flaps: too fast with them down, the HUD warns, and well past the limit the
 
 test('nav lights: dark when parked, steady with a flashing beacon aboard, halos at night', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');
@@ -737,7 +737,7 @@ test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting
       const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
       return { throttle: p.controls.throttle, brake: p.controls.brake, side: p.controls.brakeSide ?? 0, speed: Math.abs(p.speed) };
     });
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('Escape');

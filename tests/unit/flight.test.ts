@@ -711,7 +711,7 @@ describe('taxiing by touch', () => {
       { id: 'f16', model: 'f16', x: -300, z: -200, yaw: 0 },
       { id: 'cargo', model: 'spooky', x: -700, z: -200, yaw: 0 },
     ]);
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.touch = touch;
     game.resume();
     game.mode = id;
@@ -866,7 +866,7 @@ describe('the rudder', () => {
   /** The test town's Cessna, cruising north at 500 m with the player at the controls. */
   function airborne() {
     const game = testGame();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'plane';
     const e = game.entry('plane')!;
@@ -955,7 +955,7 @@ describe('the rudder', () => {
     ['spooky', 'spooky'],
   ] as const)('the %s also settles calmly after full rudder', (_, model) => {
     const game = testGame({}, [{ id: 'x', model, x: 0, z: 0, yaw: 0 }]);
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'x';
     const plane = game.entry('x')!.physics as Plane;
@@ -979,7 +979,7 @@ describe('the rudder', () => {
 
   it('steers the nose wheel and the rudder with A and D on the ground', () => {
     const game = testGame();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'plane';
     const plane = game.entry('plane')!.physics as Plane;
@@ -993,7 +993,7 @@ describe('the rudder', () => {
   // specs/30-touch-controls.md#how-far-you-push
   it("steers the nose wheel only as far as the touch stick is pushed, whatever keys it holds", () => {
     const game = testGame();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'plane';
     const plane = game.entry('plane')!.physics as Plane;
@@ -1041,7 +1041,7 @@ describe('the rudder', () => {
 describe('braking with S', () => {
   function rolling(flight: 'pro' | 'aim') {
     const game = testGame();
-    game.flight = flight;
+    game.flight = game.heliFlight = flight;
     game.resume();
     game.mode = 'plane';
     const plane = game.entry('plane')!.physics as Plane;
@@ -1264,7 +1264,7 @@ describe('the yoke', () => {
     expect(game.yokeRoll).toBeGreaterThan(0);
     expect(game.aimYaw).toBe(yaw);
     game.centerYoke();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.look(100, 0);
     expect(game.yokeRoll).toBe(0);
     expect(game.aimYaw).not.toBe(yaw);

@@ -54,7 +54,7 @@ export interface MenusSetting {
   settings: Settings;
   /** The graphics level's numbers and the flying setting, both changed here. */
   gfx: { quality: (typeof graphics)[keyof typeof graphics] };
-  flightPick: { setting: Settings['flight'] };
+  flightPick: { plane: Settings['planeFlight']; heli: Settings['heliFlight'] };
   clock: GameClock;
   weather: Weather;
   audio: SoundSystem;
@@ -329,7 +329,8 @@ export function installMenus(setting: MenusSetting) {
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'gore') game.gore = s.gore;
-    else if (changed === 'flight') flightPick.setting = s.flight;
+    else if (changed === 'planeFlight') flightPick.plane = s.planeFlight;
+    else if (changed === 'heliFlight') flightPick.heli = s.heliFlight;
     else if (changed === 'time' || changed === 'weather' || changed === 'season') {
       clock.season = s.season;
       clock.setting = s.time;
