@@ -602,7 +602,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 [Flight controls](specs/59-flight-controls.md): one scheme for every aircraft, flaps, and Pro and Arcade flying, in steps with a check-in after each:
 
 0. ~~The layers: one bindings table for every vehicle key, control laws for the yoke, mouse aim, the hang glider and the helicopter, and aircraft that take only roll, pitch, yaw and power; nothing flies differently.~~ Done.
-1. Click is the primary action and Q the secondary in every aircraft (Sidewinders, rockets and drops to Q, retardant to click); F flaps, G gear, B ramp; touch shows them in Fire's and Aim's places.
+1. ~~Click is the primary action and Q the secondary in every aircraft (Sidewinders, rockets and drops to Q, retardant to click); F is left for the flaps; touch shows them in Fire's and Aim's places, named for what they do.~~ Done.
 2. Flaps' lift and drag in notches, gear-down drag raised to real levels, and propellers dragging as the throttle closes.
 3. Flaps drawn moving on the Cessna, Cub, Beaver, C-130, Iskra and F-16, an overspeed warning and damage, the flap motor, and other players' flaps.
 4. Pro, Arcade and Mouse aim on every device; on touch, a roll-and-pitch stick and a throttle slider that's the rudder sideways.

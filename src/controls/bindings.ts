@@ -17,12 +17,13 @@ export const bindings = {
   look: ['Mouse2'],
   trimUp: ['BracketRight'],
   trimDown: ['BracketLeft'],
-  /** The main weapon or action. */
+  /** The main weapon or action: a gun, the AC-130's howitzer, the tanker's retardant. */
   primary: ['Mouse0'],
-  /** The second weapon or action. */
-  secondary: ['KeyF'],
-  retardant: ['KeyU'],
-  drop: ['KeyF'],
+  /** The second weapon or action: the F-16's Sidewinders, the Apache's rockets. */
+  secondary: ['KeyQ'],
+  /** A crate (or a pumpkin) out of the C-130's open ramp: its secondary action while one can go. */
+  drop: ['KeyQ'],
+  /** On foot, a hero calls his car. */
   heroCar: ['KeyF'],
   gear: ['KeyG'],
   ramp: ['KeyB'],
@@ -72,6 +73,9 @@ export function codeLabel(code: string) {
 
 /** The action's key as the HUD names it. */
 export const keyLabel = (action: Action) => codeLabel(keyOf(action));
+
+/** The action's key as a word inside a sentence: the mouse's in lower case ("hold click"), a key as it's labelled ("Q"). */
+export const keyWord = (action: Action) => (keyOf(action).startsWith('Mouse') ? keyLabel(action).toLowerCase() : keyLabel(action));
 
 /**
  * Key handlers for actions done by a press (the gear, the ramp): each key tries its actions in

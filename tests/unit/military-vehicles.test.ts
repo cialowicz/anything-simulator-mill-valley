@@ -371,20 +371,23 @@ describe('the Apache', () => {
     expect(target.down).toBeGreaterThan(0);
   });
 
-  it('fires rockets along the nose from the pods, left and right in turn', () => {
+  it('fires rockets along the nose from the pods on Q, left and right in turn', () => {
     const game = inApache();
     run(game, 0.5);
-    run(game, dt, new Set(['KeyF']));
+    // F is the flaps' key now, and fires nothing (specs/59-flight-controls.md#bindings).
+    run(game, 0.5, new Set(['KeyF']));
+    expect(game.rockets).toHaveLength(0);
+    run(game, dt, new Set(['KeyQ']));
     expect(game.rockets).toHaveLength(1);
     const first = game.rockets[0];
     expect(first.velocity.length()).toBeCloseTo(150, 0);
     expect(first.velocity.z).toBeLessThan(-145);
     const side = (r: { position: { x: number } }) => Math.sign(r.position.x - game.plane!.body.position.x);
-    run(game, 0.26, new Set(['KeyF']));
+    run(game, 0.26, new Set(['KeyQ']));
     expect(game.rockets.length).toBeGreaterThanOrEqual(2);
     expect(side(game.rockets[1])).toBe(-side(game.rockets[0]));
     game.rockets.length = 0;
-    run(game, 1, new Set(['KeyF']));
+    run(game, 1, new Set(['KeyQ']));
     expect(game.rockets.length).toBeGreaterThanOrEqual(3);
     expect(game.rockets.length).toBeLessThanOrEqual(5);
   });

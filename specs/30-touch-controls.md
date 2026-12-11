@@ -39,10 +39,10 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
 | Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. At the [chunkin' cannon](52-autumn.md) it's **Fire** whatever is in hand, and builds the pressure, with no Aim, Reload or Weapon. Shown on foot (not while swimming or falling), in a car with a mounted weapon, at the helm of a boat with a gun (the *Sea Pickle*), in a friend's gunner's seat, or [riding](18-weapons.md#while-riding) with the pistol out. |
 | Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand, riding too. |
+| Fire's and Aim's places | **An aircraft's actions** | Its primary action (the click) in Fire's place and its secondary (Q) in Aim's, named for what they do ([flight controls](59-flight-controls.md#steps)): **Fire** for a gun or the AC-130's howitzer, **Retardant** in the Cal Fire tanker ([cargo plane](27-cargo-plane.md#retardant)); **Rockets** in the Apache, **Missile** in the F-16, and **Drop** while a crate can go out the C-130's open ramp ([cargo drops](42-jobs.md#cargo-drops)). Fire's are held; Drop is a tap. |
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
 | Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun, rifle and RPG on foot. On a bike or horse it draws and puts away the pistol. Through binoculars it zooms in a step, and from 12× goes round to 3× ([binoculars](18-weapons.md)). |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
-| Bottom right | **Retardant** | U while held: drops fire retardant ([cargo plane](27-cargo-plane.md#retardant)). Shown flying the Cal Fire tanker. |
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
 | Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon, and on a bike without the pistol out. |

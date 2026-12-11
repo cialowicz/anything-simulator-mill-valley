@@ -4705,11 +4705,11 @@ export class Simulation {
   onRetardant?: (x: number, z: number, radius: number) => void;
 
   /**
-   * U in the Cal Fire tanker: a burst of retardant from the belly every `rate` s while held, as
+   * The Cal Fire tanker's primary action (the click): a burst of retardant from the belly every `rate` s while held, as
    * long as you like ([cargo plane](../../specs/27-cargo-plane.md#retardant)).
    */
   private dropRetardant(c: VehicleEntry, r: NonNullable<PlaneSpec['retardant']>, dt: number, keys: ReadonlySet<string>) {
-    const pouring = held(keys, 'retardant') && c.condition > 0;
+    const pouring = held(keys, 'primary') && c.condition > 0;
     c.dropping = Math.max(pouring ? -dt : 0, (c.dropping ?? 0) - dt);
     if (!pouring) return;
     const p = c.physics;
@@ -4760,7 +4760,7 @@ export class Simulation {
     this.retardant = this.retardant.filter((d) => d.left > 0);
   }
 
-  /** A gunship's rocket pods: one rocket along the nose while F is held, left and right in turn. */
+  /** A gunship's rocket pods: one rocket along the nose while its secondary action (Q) is held, left and right in turn. */
   private firePods(c: VehicleEntry, pods: readonly (readonly [number, number, number])[], dt: number, keys: ReadonlySet<string>) {
     const w = turretWeapons.hydra;
     const pod = (c.pods ??= { next: 0, side: 0 });
