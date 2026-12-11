@@ -267,6 +267,53 @@ test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bri
   expect(beyond).toBeLessThan(-1);
 });
 
+test("Greenbrae's Corte Elena: a car drives up from Corte Balboa to its loop on the hilltop", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  // The street from its junction with Corte Balboa up to its loop, 43 m and 10 m up: 73% at its
+  // steepest when the made-up coast left it, about 24% now. The car starts at the junction, along
+  // the street, and an autopilot steers it up, holding the throttle under 6 m/s.
+  const start = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const street = world.edges.find((e) => e.name === 'Corte Elena' && e.a !== e.b)!;
+    const ends = [street.points[0], street.points[street.points.length - 1]];
+    const up = world.terrain.heightAt(ends[0].x, ends[0].z) > world.terrain.heightAt(ends[1].x, ends[1].z);
+    const path = up ? [...street.points].reverse() : street.points;
+    const car = game.current!.physics;
+    car.place(game.world, path[0].x, path[0].z, Math.atan2(-(path[2].x - path[0].x), -(path[2].z - path[0].z)));
+    car.body.wake();
+    const step = car.step.bind(car);
+    car.step = (dt, w) => {
+      const pos = car.body.position;
+      let near = 0;
+      for (let i = 1; i < path.length; i++) if (Math.hypot(path[i].x - pos.x, path[i].z - pos.z) < Math.hypot(path[near].x - pos.x, path[near].z - pos.z)) near = i;
+      const aim = path[Math.min(path.length - 1, near + 2)];
+      const to = { x: aim.x - pos.x, z: aim.z - pos.z };
+      const r = car.body.right;
+      car.controls.steer = Math.max(-1, Math.min(1, (3 * (r.x * to.x + r.z * to.z)) / (Math.hypot(to.x, to.z) || 1)));
+      car.controls.throttle = car.body.velocity.length() < 6 ? 1 : 0;
+      step(dt, w);
+    };
+    const top = path[path.length - 1];
+    return { y: car.body.position.y, top: { x: top.x, z: top.z } };
+  });
+  await driveFor(page, ['w'], 12000);
+  const end = await page.evaluate((top) => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.current!.physics;
+    delete (car as { step?: unknown }).step;
+    const p = car.body.position;
+    return { y: p.y, off: Math.hypot(p.x - top.x, p.z - top.z) };
+  }, start.top);
+  // Up at the loop, or round into it.
+  expect(end.off).toBeLessThan(25);
+  expect(end.y - start.y).toBeGreaterThan(7);
+});
+
 test("the gorge bridge's railings: a car driven at one and someone walking into one both stay up on the deck", async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

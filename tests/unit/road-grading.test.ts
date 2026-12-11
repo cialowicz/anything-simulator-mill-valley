@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain JavaScript build script
-import { chainRoads, gradeChain, gradeRoads, gradedKinds, gradingState, heightAt, smoothCores, smoothProfile } from '../../scripts/road-grading.mjs';
+import { chainRoads, deadEndProfiles, gradeChain, gradeRoads, gradedKinds, gradingState, heightAt, smoothCores, smoothProfile } from '../../scripts/road-grading.mjs';
 
 interface P {
   x: number;
@@ -153,5 +153,44 @@ describe('grading roads into the ground', () => {
     expect(heightAt(grid, 200, 200)).toBeCloseTo(2, 2);
     expect(heightAt(grid, 300, 203)).toBeCloseTo(3, 2);
     expect(state.road[40 * 81 + 40]).toBe(1);
+  });
+});
+
+// specs/03-mill-valley-map.md#the-made-up-coast: streets the coast left too steep.
+describe('grading a dead-end cluster of streets no steeper than a grade', () => {
+  // A street from the junction (node 0, at x = 0) 40 m east to node 1, then a loop back to node 1
+  // round a hilltop; the ground jumps 12 m in the street's last 15 m, as where the made-up coast
+  // cut a hill away below a cul-de-sac.
+  const ground: Ground = (x) => (x < 25 ? 30 : x < 40 ? 30 + ((x - 25) / 15) * 12 : 42 + (x - 40) * 0.02);
+  const line = (x0: number, x1: number) => Array.from({ length: 11 }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / 10, z: 0 }));
+  const loop = [...Array.from({ length: 13 }, (_, i) => ({ x: 40 + 15 * Math.sin((i / 12) * Math.PI * 2), z: -15 + 15 * Math.cos((i / 12) * Math.PI * 2) }))];
+  loop[0] = loop[12] = { x: 40, z: 0 };
+  const street = { a: 0, b: 1, points: line(0, 40) };
+  const round = { a: 1, b: 1, points: loop };
+
+  it('rises from the junction no faster than the grade, keeping to the ground where that allows', () => {
+    const profiles = deadEndProfiles([round, street], 0, ground, 0.25) as Map<unknown, number[]>;
+    const y = profiles.get(street)!;
+    expect(y[0]).toBe(30);
+    for (let i = 1; i < y.length; i++) expect(Math.abs(y[i] - y[i - 1]) / 4, `${i}`).toBeLessThanOrEqual(0.25 + 1e-9);
+    // On the ground till the climb (its last point there at x = 24), then cut into the rise.
+    expect(y[5]).toBeCloseTo(30, 5);
+    expect(y[10]).toBeCloseTo(30 + 0.25 * 16, 5);
+  });
+
+  it('meets itself round a loop, its two ends at the height the street reached', () => {
+    const y = (deadEndProfiles([street, round], 0, ground, 0.25) as Map<unknown, number[]>).get(round)!;
+    expect(y[0]).toBeCloseTo(34, 5);
+    expect(y[y.length - 1]).toBeCloseTo(34, 5);
+    for (let i = 1; i < y.length; i++) {
+      const run = Math.hypot(loop[i].x - loop[i - 1].x, loop[i].z - loop[i - 1].z);
+      expect(Math.abs(y[i] - y[i - 1]) / run, `${i}`).toBeLessThanOrEqual(0.25 + 1e-9);
+    }
+  });
+
+  it("leaves a cluster that's gentle enough as the ground has it", () => {
+    const gentle: Ground = (x) => 30 + x * 0.1;
+    const y = (deadEndProfiles([street, round], 0, gentle, 0.25) as Map<unknown, number[]>).get(street)!;
+    street.points.forEach((p, i) => expect(y[i]).toBeCloseTo(gentle(p.x, p.z), 5));
   });
 });

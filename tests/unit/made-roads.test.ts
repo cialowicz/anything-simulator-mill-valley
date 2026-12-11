@@ -149,6 +149,57 @@ describe('routing a made-up road', () => {
   });
 });
 
+describe('a made-up road climbing a hillside of ravines', () => {
+  // Rising 20% to the south, cut by ravines running down it every 300 m, 40 m deep at the bottom
+  // of the grid and fading out at its top, with ridges between them.
+  const ravines: Ground = (x, z) => 50 + 0.2 * z - 40 * Math.max(0, 1 - z / 2000) * Math.exp(-(((x % 300) - 150) ** 2) / (2 * 35 ** 2));
+  const grid = gridOf(ravines);
+  const high = { x: 300, z: 1500 },
+    low = { x: 1500, z: 900 };
+  const climb = { grade: 0.08, margin: 150 };
+  /** Its heights at a 10% grade between the ground at its ends, and its bridges. */
+  const laidOut = (route: Point[]) => {
+    const g = (x: number, z: number) => ravines(x, z);
+    const y = profileRoad(route, g, { grade: 0.1, start: g(high.x, high.z), end: g(low.x, low.z) }) as number[];
+    const ground = route.map((p) => g(p.x, p.z));
+    const runs = bridgeRuns(route, y, ground, route.map(() => false), { over: 9 }) as { from: number; to: number; bridge: boolean }[];
+    const bridged = runs.filter((r) => r.bridge).reduce((sum, r) => sum + length(route.slice(r.from, r.to + 1)), 0);
+    return { y, ground, bridged };
+  };
+
+  it('winds down on the ground when found over its height too: no bridge, little cut or fill', () => {
+    const route = routeRoad(grid, high, low, { climb }) as Point[];
+    expect(route[0]).toEqual(high);
+    expect(route[route.length - 1]).toEqual(low);
+    const { y, ground, bridged } = laidOut(route);
+    expect(bridged).toBe(0);
+    for (let i = 0; i < route.length; i++) expect(Math.abs(y[i] - ground[i]), `${Math.round(route[i].x)}, ${Math.round(route[i].z)}`).toBeLessThan(9);
+    // As gently bending as any made road: points close together, no turn over 150° within 80 m.
+    for (let i = 1; i < route.length; i++) expect(Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z)).toBeLessThanOrEqual(12);
+    for (let i = 0; i < route.length; i++)
+      for (let j = i + 2, run = 0, turn = 0; j < route.length && run < 80; j++) {
+        run += Math.hypot(route[j].x - route[j - 1].x, route[j].z - route[j - 1].z);
+        const a = Math.atan2(route[j - 1].z - route[j - 2].z, route[j - 1].x - route[j - 2].x),
+          b = Math.atan2(route[j].z - route[j - 1].z, route[j].x - route[j - 1].x);
+        turn += ((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+        expect(Math.abs(turn), `${i}`).toBeLessThan((150 * Math.PI) / 180);
+      }
+  });
+
+  it('climbs only its last leg so: through its sketched points first, by the lattice', () => {
+    const via = [{ x: 700, z: 1600 }];
+    const route = routeRoad(grid, high, low, { via, climb }) as Point[];
+    expect(Math.min(...route.map((p) => Math.hypot(p.x - 700, p.z - 1600)))).toBeLessThan(15);
+    expect(laidOut(route).bridged).toBe(0);
+  });
+
+  it("says so if there's no way down on the ground at its grade", () => {
+    // A cliff across the whole grid: 100 m straight down at z = 1200, too deep to cut through.
+    const cliff = gridOf((_x, z) => (z > 1200 ? 300 : 200));
+    expect(() => routeRoad(cliff, { x: 1000, z: 1300 }, { x: 1000, z: 1100 }, { climb: { grade: 0.08, margin: 60 } })).toThrow(/No way/);
+  });
+});
+
 describe("a made-up road's heights", () => {
   const pts = Array.from({ length: 101 }, (_, i) => ({ x: i * 10, z: 0 }));
 
