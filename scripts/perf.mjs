@@ -7,6 +7,7 @@
 //   npm run perf -- --out results.json   save the numbers (and with --profile, each scene's profile
 //                                        as results.json.<scene>.cpuprofile, for Chrome's DevTools)
 //   npm run perf -- --census             also count what the mesh instances in the scene belong to
+//   npm run perf -- --hitches            also time the big pieces of each frame and break down the slow ones
 //   PERF_URL=http://127.0.0.1:4173/ npm run perf   against a build already served
 //
 // Builds the game unminified (so a profile names its functions) into a temporary folder, serves
@@ -36,6 +37,7 @@ const seconds = Number(option('seconds', '10'));
 const out = option('out', null);
 const profile = args.includes('--profile');
 const census = args.includes('--census');
+const hitches = args.includes('--hitches');
 const valued = new Set(['--quality', '--seconds', '--out']);
 const only = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
 
@@ -271,6 +273,51 @@ const record = (page, ms) =>
   );
 
 /**
+ * Wraps the game's biggest per-frame jobs to time them, and keeps the breakdown of every frame
+ * over 40 ms in `window.perfSlow`.
+ */
+const timePieces = (page) =>
+  sim(page, () => {
+    const s = window.simulator;
+    const parts = {};
+    const wrap = (name, obj, method) => {
+      const f = obj?.[method];
+      if (typeof f !== 'function') return;
+      obj[method] = function (...a) {
+        const t = performance.now();
+        try {
+          return f.apply(this, a);
+        } finally {
+          parts[name] = (parts[name] ?? 0) + performance.now() - t;
+        }
+      };
+    };
+    wrap('game.step', s.game, 'step');
+    wrap('traffic.step', s.traffic, 'step');
+    wrap('scenery.update', s.scenery, 'update');
+    wrap('scenery.updateFar', s.scenery, 'updateFar');
+    for (const m of ['buildHomes', 'buildDetail', 'buildTrees', 'buildParked', 'buildFurniture', 'setTerrain', 'joinBlock', 'splitBlock', 'updateCloseTrees', 'updateParked', 'updateFurniture', 'dropTrees', 'repackSnow', 'refellTrees'])
+      wrap(`scenery.${m}`, s.scenery, m);
+    wrap('scenery.lights.add', s.scenery.lights, 'add');
+    wrap('scenery.lights.part', s.scenery.lights, 'part');
+    wrap('npcs', s.npcs, 'update');
+    wrap('animals', s.animals, 'update');
+    wrap('forest', s.forest, 'update');
+    wrap('furniture', s.furniture, 'update');
+    wrap('render', s.app, 'render');
+    wrap('physics.step', s.game.physicsWorld ?? s.game.physics, 'step');
+    window.perfSlow = [];
+    let last = performance.now();
+    s.app.on('frameend', () => {
+      const now = performance.now(),
+        ms = now - last;
+      last = now;
+      if (ms > 40) window.perfSlow.push({ ms: Math.round(ms), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) });
+      for (const k of Object.keys(parts)) parts[k] = 0;
+    });
+  });
+
+/**
  * The mesh instances in the scene's layers, grouped by the entity they hang under two levels
  * below the root (or one, for those right under it): how many are drawn-enabled, and in all.
  */
@@ -288,6 +335,13 @@ const count = (page) =>
         version.set(mi, mi.node._aabbVer);
       }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // What the main camera drew last frame.
+    const drawn = new Set();
+    const cam = app.root.findByName('Camera').camera.camera;
+    for (const layer of app.scene.layers.layerList) {
+      const culled = layer.getCulledInstances?.(cam);
+      if (culled) for (const mi of [...culled.opaque, ...culled.transparent]) drawn.add(mi);
+    }
     for (const layer of app.scene.layers.layerList)
       for (const mi of layer.meshInstances ?? []) {
         if (seen.has(mi)) continue;
@@ -296,8 +350,10 @@ const count = (page) =>
         const chain = [];
         while (n && n !== app.root) chain.unshift(n), (n = n.parent);
         const name = (chain.length > 2 && chain[0].name !== 'Mill Valley' ? chain.slice(0, 1) : chain.slice(0, 2)).map((e) => (e.name || '?').replace(/[0-9]+/g, '#').replace(/-.*/, '')).join(' / ') || '(no node)';
-        const g = groups.get(name) ?? { name, on: 0, all: 0, moved: 0, synced: 0 };
+        const g = groups.get(name) ?? { name, on: 0, all: 0, moved: 0, synced: 0, drawn: 0, shadows: 0 };
         g.all++;
+        if (drawn.has(mi)) g.drawn++;
+        if (mi.castShadow) g.shadows++;
         // Its transform worked out again (so its bounds too), moved or not.
         if (version.has(mi) && mi.node._aabbVer !== version.get(mi)) g.synced++;
         const was = before.get(mi);
@@ -358,6 +414,7 @@ async function measure(browser, url, name) {
   await scenes[name](page);
   // Let the world around the scene load and settle.
   await page.waitForTimeout(8000);
+  if (hitches) await timePieces(page);
   let cdp = null;
   if (profile) {
     cdp = await page.context().newCDPSession(page);
@@ -370,6 +427,7 @@ async function measure(browser, url, name) {
   const cpu = raw ? rank(raw) : null;
   if (raw && out) writeFileSync(`${out}.${name}.cpuprofile`, JSON.stringify(raw));
   const counted = census ? await count(page) : null;
+  const slow = hitches ? await sim(page, () => window.perfSlow) : null;
   await page.context().close();
   const dts = r.dts.slice(1).sort((a, b) => a - b);
   const draws = [...r.draws].sort((a, b) => a - b);
@@ -387,12 +445,20 @@ async function measure(browser, url, name) {
     ...(counted ? { census: counted } : {}),
   };
   console.log(`${name}: ${result.fps} fps, frame p50 ${result.p50} / p95 ${result.p95} / p99 ${result.p99} / max ${result.max} ms, ${result.draws} draws, ${result.meshInstances} mesh instances`);
+  if (slow) {
+    console.log(`  Frames over 40 ms: ${slow.length}`);
+    for (const f of slow.slice(0, 12)) console.log(`    ${f.ms} ms: ` + Object.entries(f.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
+  }
   if (counted) {
     const sum = (k) => counted.reduce((n, c) => n + c[k], 0);
     console.log(`  Mesh instances by what they belong to (enabled, in all, moved in two frames): ${sum('on')} of ${sum('all')} different ones in ${counted.length} groups, ${sum('moved')} moved`);
     for (const c of counted.slice(0, 25)) console.log(`    ${String(c.on).padStart(6)} ${String(c.all).padStart(6)} ${String(c.moved).padStart(6)}  ${c.name}`);
     const movers = [...counted].sort((a, b) => b.moved - a.moved).filter((c) => c.moved);
     console.log('  Most moved: ' + movers.slice(0, 15).map((c) => `${c.name} ${c.moved}`).join(', '));
+    const seen = [...counted].sort((a, b) => b.drawn - a.drawn).filter((c) => c.drawn);
+    console.log(`  Drawn by the camera last frame: ${sum('drawn')}. Most: ` + seen.slice(0, 20).map((c) => `${c.name} ${c.drawn}`).join(', '));
+    const casters = [...counted].sort((a, b) => b.shadows - a.shadows).filter((c) => c.shadows);
+    console.log(`  Casting the sun's shadows: ${sum('shadows')}. Most: ` + casters.slice(0, 20).map((c) => `${c.name} ${c.shadows}`).join(', '));
     const synced = [...counted].sort((a, b) => b.synced - a.synced).filter((c) => c.synced);
     console.log(`  Transforms worked out again in two frames: ${sum('synced')}. Most: ` + synced.slice(0, 20).map((c) => `${c.name} ${c.synced}`).join(', '));
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeshData, decalLayer, gradient, insetPolygon, mix, orientToward, shade, turn, type Vec3 } from '../../src/world/lowpoly';
+import { MeshData, decalLayer, gradient, insetPolygon, mix, orientToward, packPlaced, shade, turn, type Vec3 } from '../../src/world/lowpoly';
 
 // Every triangle's stored normal must match its winding and point away from the center.
 function expectOutward(mesh: MeshData, center: Vec3) {
@@ -331,5 +331,42 @@ describe('soft and hard edges (specs/07-low-poly-look.md#form)', () => {
     expect(normals.every((n) => near(n, normals[0]))).toBe(true);
     expect(shared.map((i) => normalAt(hard, i)).some((n) => !near(n, normalAt(hard, shared[0])))).toBe(true);
     for (let i = 0; i < soft.vertexCount; i++) expect(Math.hypot(...normalAt(soft, i))).toBeCloseTo(1, 6);
+  });
+});
+
+describe('packPlaced', () => {
+  it('packs copies of meshes, each turned by its yaw and moved, as appending them placed one by one does', () => {
+    const car = new MeshData();
+    car.box(0.3, 0.5, -0.2, 1.8, 1, 4.2, 0xc03020);
+    car.box(0, 1.2, 0.4, 1.5, 0.5, 2, 0x203040);
+    const wheel = new MeshData();
+    wheel.box(0, 0.3, 0, 0.3, 0.6, 0.6, 0x111111);
+    const items = [
+      { mesh: car, x: 10, y: 2, z: -5, yaw: 0.7 },
+      { mesh: wheel, x: -3, y: 0.5, z: 8, yaw: -2.1 },
+      { mesh: car, x: 40, y: 7, z: 12, yaw: Math.PI },
+    ];
+    const expected = new MeshData();
+    for (const { mesh, x, y, z, yaw } of items) {
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      expected.append(
+        mesh,
+        ([px, py, pz]) => [x + px * c + pz * s, y + py, z - px * s + pz * c],
+        ([nx, ny, nz]) => [nx * c + nz * s, ny, -nx * s + nz * c],
+      );
+    }
+    const packed = packPlaced(items);
+    expect(packed.vertexCount).toBe(expected.vertexCount);
+    expect(packed.positions).toBeInstanceOf(Float32Array);
+    expect([...packed.positions].map((v) => +v.toFixed(4))).toEqual(expected.positions.map((v) => +Math.fround(v).toFixed(4)));
+    expect([...packed.normals].map((v) => +v.toFixed(4))).toEqual(expected.normals.map((v) => +Math.fround(v).toFixed(4)));
+    expect([...packed.colors]).toEqual(expected.colors);
+  });
+
+  it('packs nothing into an empty mesh', () => {
+    const packed = packPlaced([]);
+    expect(packed.vertexCount).toBe(0);
+    expect(packed.positions.length).toBe(0);
   });
 });

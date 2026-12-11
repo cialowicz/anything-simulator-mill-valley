@@ -705,8 +705,8 @@ export class Traffic implements Npcs {
   private parked: Blocker[] = [];
   /** Lanes with one of your empty vehicles in them, by edge: "forward:lane" keys. */
   private readonly parkedLanes = new Map<Edge, Set<string>>();
-  /** Where they were when their lanes were last found. */
-  private parkedKey = '';
+  /** Where they were when their lanes were last found, to the meter: x, z, x, z... */
+  private parkedAt: number[] = [];
   /**
    * Each car looks only at the blockers within reach of it, from a 30 m grid built each step,
    * rather than at every one in town (the players' whole fleet among them). Tests turn it off
@@ -2048,9 +2048,12 @@ export class Traffic implements Npcs {
       for (const c of v.circles) blockers.push({ ...c, kind: 'vehicle', parked });
     }
     this.parked = blockers.filter((b) => b.parked);
-    const key = this.parked.map((b) => `${b.x.toFixed(0)},${b.z.toFixed(0)}`).join(';');
-    if (key !== this.parkedKey) {
-      this.parkedKey = key;
+    // Moved a meter or more, come or gone: their lanes are found again. (Compared as numbers: a
+    // string of them all, built every step, cost more than the rest of this.)
+    let moved = this.parked.length * 2 !== this.parkedAt.length;
+    for (let i = 0; !moved && i < this.parked.length; i++) moved = Math.round(this.parked[i].x) !== this.parkedAt[2 * i] || Math.round(this.parked[i].z) !== this.parkedAt[2 * i + 1];
+    if (moved) {
+      this.parkedAt = this.parked.flatMap((b) => [Math.round(b.x), Math.round(b.z)]);
       this.findParkedLanes();
       // Plans made before: think again about turning into a street now blocked.
       for (const car of this.cars) if (car.next && !car.turn && this.parkedIn(car.next.edge, car.next.forward)) car.next = null;

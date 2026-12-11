@@ -134,13 +134,14 @@ The aim is a steady 60 frames a second on High on an M1 Mac, driving through dow
 
 | Scene | Before | Now |
 |---|---|---|
-| Driving downtown | 41 fps | 75 fps |
-| Standing downtown | 43 fps | 77 fps |
+| Driving downtown | 41 fps, slowest frame 133 ms | 82 fps, slowest frame 48 ms |
+| Standing downtown | 43 fps | 83 fps |
 | Flying low over town (Cessna) | 69 fps, 95th percentile 80 ms | 96 fps, 95th percentile 13 ms |
 | 120 m over the summit, looking down the valley | 86 fps | 119 fps |
 
 - **Traffic looks only near itself.** Each NPC car used to check every one of the players' vehicles (the whole fleet of about 180), every person and every animal in town, each step; now it checks only those within its look ahead or its swerve, from a 30 m grid built once a step (and the players on foot wherever they are). Drivers do exactly the same as before: a unit test drives a town both ways and compares every car's position, speed and swerve each step.
 - **Parked vehicles aren't set again.** Setting even the same position on a model makes the engine work out all its parts' transforms and bounds again, so every parked vehicle on the map cost that every frame. A vehicle at rest (asleep, its wheels not turning) drawn from the same position, turn, wheels and gear isn't set again; nor are flaps, sails, a turret, rotors or a ramp that haven't moved. On the street, about 1,200 mesh instances are worked out again each frame instead of 1,900.
+- **Houses come in a few at a time.** Building a downtown chunk's detailed houses took 60–100 ms in one frame, and its parked cars 30 ms or more: a hitch every few blocks driving through town. While playing, a chunk's houses are now built 10 at a time (or 4 ms' worth, whichever comes first), then their walls and each kind of light one a frame, and they show only once all of it is together; one chunk's are finished before the next's begin, and a chunk you've turned away from lets go of its part-built houses. Loading and fast travel still build each chunk whole, with Play held. A chunk's lights and parked cars are copied straight into arrays of the right size instead of a number at a time. Driving downtown, the slowest frame went from about 115 ms to under 50 ms, with none over 40 ms where there had been three or four every 15 s.
 - **The far ground is drawn in blocks.** Each of the map's 5,952 chunks of ground (320 m across) was its own mesh, so its own visibility check every frame and its own draw. Far out, where a chunk holds nothing but its coarsest ground (every 40 m), the chunks are joined 4 × 4 into one mesh a block: the same chunks' geometry, skirts and all, one after another, so it looks the same. A block splits back into its chunks 150 m past the reach of anything that changes with distance (before any chunk in it needs more), and joins up again 400 m past it, once none of its chunks holds anything else. Season changes, snow and graphics resets rebuild a joined block as they do a chunk, and on Ultra a block wears the far view's road picture it lies in (a block is 1.28 km; a picture 10.24 km, with the same corners). On the street that leaves about 6,400 mesh instances instead of 11,200, and 3,100 draws instead of 3,700.
 
 ## Camera shake

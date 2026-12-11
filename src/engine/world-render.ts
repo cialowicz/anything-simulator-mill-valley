@@ -30,7 +30,7 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
+import { MeshData, mix, packPlaced, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
@@ -69,6 +69,8 @@ const FAR_LOD = 8;
  * distance, and joins up again once this much farther still.
  */
 export const terrainBlocks = { size: 4, split: 150, join: 400 };
+/** Building a chunk's detailed houses while playing: at most this long (ms) or this many buildings a frame. */
+export const homesSlice = { ms: 4, buildings: 10 };
 
 interface TerrainBlock {
   bi: number;
@@ -361,6 +363,7 @@ export class WorldRenderer {
     this.order.invalidate();
     this.far.drop();
     this.dropCloseTrees();
+    this.dropHomesJob();
     for (const b of this.blocks) {
       b.joined?.destroy();
       b.joined = null;
@@ -508,6 +511,9 @@ export class WorldRenderer {
       left = 0;
     /** Whether a job that wants doing fits this call's budget; one that doesn't is counted as left. */
     const job = () => (work < budget ? (work++, true) : (left++, false));
+    // Houses part built go on being built first; another chunk's start once they're done.
+    const whole = budget > 2;
+    let homesWanted = false;
     // The far view's ground changed: fit every chunk to it once.
     if (this.far.groundVersion !== this.groundSeen) {
       this.groundSeen = this.far.groundVersion;
@@ -536,7 +542,14 @@ export class WorldRenderer {
       if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && job()) this.buildParked(c, fullCars);
       // Buildings close by in full detail; simple ones take over again a little farther out.
       if (d < q.close && c.detail && !c.homes && c.buildings.length) {
-        if (job()) this.buildHomes(c);
+        // While playing a chunk's houses are built a few at a time; loading builds them whole.
+        const mine = this.homesJob?.c === c;
+        homesWanted ||= mine;
+        if (!whole && this.homesJob && !mine) left++;
+        else if (job() && !this.buildHomes(c, whole)) {
+          homesWanted = true;
+          left++;
+        }
       } else if (d > q.close + 150 && c.homes) {
         c.homes.destroy();
         c.homes = null;
@@ -552,6 +565,8 @@ export class WorldRenderer {
       } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
       this.fitGround(c);
     }
+    // The chunk whose houses were being built doesn't want them any more (you went the other way).
+    if (this.homesJob && !homesWanted) this.dropHomesJob();
     this.left = left;
     return work;
   }
@@ -846,10 +861,9 @@ export class WorldRenderer {
     c.parkedFull = full;
     if (!c.detail) return;
     const live = this.parkedCars?.live;
-    const mesh = new MeshData();
-    for (const s of c.parked) if (!live?.has(s.id)) mesh.append(placed(this.parkedModel(s, full), s.x, this.world.terrain.heightAt(s.x, s.z), s.z, s.yaw));
+    const mesh = packPlaced(c.parked.filter((s) => !live?.has(s.id)).map((s) => ({ mesh: this.parkedModel(s, full), x: s.x, y: this.world.terrain.heightAt(s.x, s.z), z: s.z, yaw: s.yaw })));
     const entity = new Entity('Parked cars');
-    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', mesh, { letGo: true }));
+    if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', toMesh(this.app.graphicsDevice, mesh), { letGo: true }));
     c.detail.addChild(entity);
     c.parkedEntity = entity;
   }
@@ -898,19 +912,55 @@ export class WorldRenderer {
   }
 
   /** Builds the chunk's buildings in full detail, front doors toward the nearest street. */
-  private buildHomes(c: Chunk) {
+  /**
+   * A chunk's detailed buildings part built: a downtown chunk's took 60–100 ms in one frame, a
+   * hitch every few blocks driving through town (specs/35-graphics.md#frame-rate).
+   */
+  private homesJob: {
+    c: Chunk;
+    season: Season;
+    next: number;
+    meshes: Record<'siding' | 'stucco', MeshData>;
+    lights: LitWindows[];
+    /** Once every building is in: the entity being put together, and how many of its parts are (walls, then each kind of light). */
+    entity: Entity | null;
+    parts: number;
+  } | null = null;
+
+  /** Lets go of a part-built chunk of houses (its lights included). */
+  private dropHomesJob() {
+    this.homesJob?.entity?.destroy();
+    this.homesJob = null;
+  }
+
+  /**
+   * Builds a chunk's detailed buildings: `whole`, at once; otherwise a few more of them (for at most
+   * `homesSlice` ms, or so many buildings), finishing on a later call. True once they stand.
+   */
+  private buildHomes(c: Chunk, whole = true) {
     const w = this.world;
-    // Houses' walls are sided and the rest stuccoed (specs/35-graphics.md#surface-detail): one mesh for each.
-    const meshes = { siding: new MeshData(), stucco: new MeshData() };
-    const lit = new LitWindows(),
-      lamps = new LitWindows(),
-      pools = new LitWindows(),
-      spill = new LitWindows(),
-      holiday = new LitWindows(),
-      holidayGlow = new LitWindows(),
-      halloween = new LitWindows(),
-      halloweenGlow = new LitWindows();
-    for (const i of c.buildings) {
+    if (this.homesJob?.c !== c || this.homesJob.season !== this.season) {
+      this.dropHomesJob();
+      this.homesJob = {
+        c,
+        season: this.season,
+        next: 0,
+        // Houses' walls are sided and the rest stuccoed (specs/35-graphics.md#surface-detail): one mesh for each.
+        meshes: { siding: new MeshData(), stucco: new MeshData() },
+        lights: Array.from({ length: 8 }, () => new LitWindows()),
+        entity: null,
+        parts: 0,
+      };
+    }
+    const job = this.homesJob;
+    const { meshes } = job;
+    const [lit, lamps, pools, spill, holiday, holidayGlow, halloween, halloweenGlow] = job.lights;
+    const until = performance.now() + homesSlice.ms;
+    for (let n = 0; job.next < c.buildings.length; n++) {
+      if (!whole && n >= homesSlice.buildings) return false;
+      // The clock is checked now and then (it stands still in the browser tests: the count stops those).
+      if (!whole && n % 8 === 7 && performance.now() > until) return false;
+      const i = c.buildings[job.next++];
       const b = w.buildings[i];
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
@@ -918,21 +968,37 @@ export class WorldRenderer {
       addHolidayLights(holiday, b, i, holidayGlow, hasHolidayLights(b, i) && litsYard(i) ? this.yardTree(b) : null);
       addHalloweenLights(halloween, b, i, halloweenGlow);
     }
-    const entity = new Entity(`Homes ${c.ci},${c.cj}`);
-    for (const walls of ['siding', 'stucco'] as const)
-      if (meshes[walls].vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', meshes[walls], { letGo: true, material: buildingMaterial(walls) }));
-    this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
-    this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial());
-    this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null);
-    this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null);
-    // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
-    this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null);
-    this.lights.add(entity, 'Holiday glow', holidayGlow, 'holiday', bulbGlowMaterial(), null);
-    this.lights.add(entity, 'Halloween lights', halloween, 'halloween', glowMaterial(), null);
-    this.lights.add(entity, 'Halloween glow', halloweenGlow, 'halloween', bulbGlowMaterial(), null);
+    // Then the walls, and each kind of light, one a call while playing; the chunk's houses show
+    // only once all of it is together.
+    const finish: (() => void)[] = [
+      () => {
+        for (const walls of ['siding', 'stucco'] as const)
+          if (meshes[walls].vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', meshes[walls], { letGo: true, material: buildingMaterial(walls) }));
+      },
+      () => this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial()),
+      () => this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial()),
+      () => this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null),
+      () => this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null),
+      // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
+      () => this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null),
+      () => this.lights.add(entity, 'Holiday glow', holidayGlow, 'holiday', bulbGlowMaterial(), null),
+      () => this.lights.add(entity, 'Halloween lights', halloween, 'halloween', glowMaterial(), null),
+      () => this.lights.add(entity, 'Halloween glow', halloweenGlow, 'halloween', bulbGlowMaterial(), null),
+    ];
+    const entity = (job.entity ??= new Entity(`Homes ${c.ci},${c.cj}`));
+    // A kind with nothing in it costs nothing, so it doesn't use up the call.
+    const empty = [meshes.siding.vertexCount + meshes.stucco.vertexCount === 0, ...job.lights.map((l) => !l.count)];
+    let spent = false;
+    while (job.parts < finish.length) {
+      if (!whole && spent && !empty[job.parts]) return false;
+      if (!empty[job.parts]) spent = true;
+      finish[job.parts++]();
+    }
+    this.homesJob = null;
     this.root.addChild(entity);
     c.homes = entity;
     if (c.far) c.far.enabled = false;
+    return true;
   }
 
   /** The tree or bush nearest a house, within 8 m of its walls and not under its roof, for its holiday lights. */
