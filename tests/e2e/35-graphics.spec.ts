@@ -545,7 +545,7 @@ test('fast travel builds the town where you go in steps, with Resume held until 
       attributeFilter: ['aria-busy', 'style'],
     });
   });
-  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('tab', { name: 'Locations' }).click();
   await page.getByRole('button', { name: 'Bolinas', exact: true }).click();
   await captureMouse(page, 'Resume');
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);

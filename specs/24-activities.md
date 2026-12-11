@@ -18,7 +18,7 @@ Anything running can be ended on purpose, and is never ended by surprise. That c
 
 - **X** asks first: *Press X again to end the pizza shift* (on a touch screen, *Tap End again*, from the **End activity** button). A second press within 4 s ends it, and the HUD says *Ended the pizza shift*.
 - **The pause menu** shows an **End the pizza shift** button under Resume while something runs. It asks in a dialog (*End the pizza shift?*) before ending it.
-- **Fast travel** (the Travel tab, or a button on the [Activities tab](46-activities-tab.md#going-there)) while something runs asks first: *Fast travel ends the island story. End it and go?* Cancel keeps it running and stays in the menu; OK ends it and goes. Where fast travel isn't allowed, nothing is asked or ended, and you're told why.
+- **Fast travel** (the Locations tab, or a button on the [Activities tab](46-activities-tab.md#going-there)) while something runs asks first: *Fast travel ends the island story. End it and go?* Cancel keeps it running and stays in the menu; OK ends it and goes. Where fast travel isn't allowed, nothing is asked or ended, and you're told why.
 - Ending the island story this way puts the park back and leaves its people behind on the island.
 
 ## Time trials

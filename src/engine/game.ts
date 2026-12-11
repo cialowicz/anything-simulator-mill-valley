@@ -671,7 +671,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Photos: a small picture of the view, saved in the browser.
   const photos = photoAlbum(app, canvas, storage, activities);
   // The first visit's choices, and starting the story over.
-  bindStoryButtons(storage, story, game, () => lobby.client);
+  const openFirstTab = bindStoryButtons(storage, story, game, () => lobby.client);
   /** Seeing through night vision goggles, or not: the sky and the scenery change with it. */
   const seeNight = (seeing: boolean) => {
     if (seeing === seeingNight) return;
@@ -771,6 +771,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     emote(emotes[Number(n[1]) - 1]);
     return true;
   });
+  // The tabs are bound now: open the menu on Stories for a first visit, Locations after (specs/41-menus.md#tabs).
+  openFirstTab();
   const { keys, stepped } = controls;
   const projected = new Vec3();
   const hud = createHud(game, world, () => clock.hour, (x, y, z) => {

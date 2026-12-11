@@ -218,7 +218,7 @@ test('Phoenix Landing: its marina under Marinas and its seaplane base under Airf
   await advanceTime(page, 160);
   const arrive = async (name: string) => {
     await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('tab', { name: 'Locations' }).click();
     await page.getByRole('button', { name, exact: true }).click();
     await captureMouse(page, 'Resume');
     await advanceTime(page, 300);
@@ -235,7 +235,7 @@ test('Phoenix Landing: its marina under Marinas and its seaplane base under Airf
   };
   // Listed in their own groups.
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('tab', { name: 'Locations' }).click();
   await expect(page.getByRole('group', { name: 'Marinas' }).getByRole('button', { name: 'Phoenix Landing Marina', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Airfields' }).getByRole('button', { name: 'Phoenix Landing Seaplane Base', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');

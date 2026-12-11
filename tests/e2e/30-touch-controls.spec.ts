@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openYou } from './controls';
+import { openSettings, openYou } from './controls';
 
 // Chromium on macOS draws in software (SwiftShader), so a start and a pause can take 30 s.
 test.describe.configure({ timeout: 120_000 });
@@ -67,7 +67,7 @@ test.describe('on a laptop with a touch screen', () => {
     await page.getByRole('button', { name: 'Play' }).tap();
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).tap();
-    await page.getByRole('tab', { name: 'Travel' }).tap();
+    await page.getByRole('tab', { name: 'Locations' }).tap();
     await page.getByRole('button', { name: 'Richardson Bay Airfield' }).tap();
     await expect(page.locator('#hud')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
@@ -135,7 +135,9 @@ test.describe('the touch controls', () => {
     await tip.getByRole('button', { name: 'Got it' }).tap();
     await expect(tip).toBeHidden();
     await page.getByRole('button', { name: 'Pause' }).tap();
-    await page.getByRole('tab', { name: 'Controls' }).tap();
+    // Controls is under the Settings gear.
+    await openSettings(page, true);
+    await expect(page.getByRole('region', { name: 'Controls' })).toBeVisible();
     await expect(page.locator('#touch-help')).toBeVisible();
     await expect(page.locator('#touch-help')).toContainText('Drag anywhere else on the screen to look around');
     await expect(page.locator('#panel-controls dl.controls:not(.touch-help)')).toBeHidden();
@@ -479,7 +481,7 @@ test.describe('how far the stick is pushed', () => {
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).click();
-    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('tab', { name: 'Locations' }).click();
     await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
@@ -509,7 +511,7 @@ test.describe('how far the stick is pushed', () => {
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).click();
-    await page.getByRole('tab', { name: 'Travel' }).click();
+    await page.getByRole('tab', { name: 'Locations' }).click();
     await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
@@ -685,10 +687,10 @@ for (const [name, width, height] of [
 test.describe('full screen', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Headless Firefox has no full screen to enter');
 
-  test('the Settings tab fills the screen and leaves it', async ({ page }) => {
+  test('Settings fills the screen and leaves it', async ({ page }) => {
     await page.goto('/?quality=low&input=mouse');
     await waitForPlay(page);
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await openSettings(page);
     const button = page.locator('#full-screen');
     await expect(button).toHaveText('Full screen');
     await button.click();
@@ -748,7 +750,7 @@ test.describe('full screen', () => {
       await waitForPlay(page);
       await expect(page.locator('#full-screen-tip')).toContainText('Add to Home Screen');
       await expect(page.locator('#full-screen-corner')).toBeHidden();
-      await page.getByRole('tab', { name: 'Settings' }).tap();
+      await openSettings(page, true);
       await expect(page.locator('#full-screen')).toBeHidden();
     });
 

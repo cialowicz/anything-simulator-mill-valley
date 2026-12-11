@@ -103,7 +103,7 @@ describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
   it('lists eight sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Main story', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
+    expect(sections.map((s) => s.title)).toEqual(['Stories', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);
@@ -156,7 +156,7 @@ describe('the statuses', () => {
   it('say how far you have got, from the start', () => {
     const { row, story } = setUp();
     expect(row('story').status()).toBe('Mission 1 of 9 · Strange Things');
-    expect(row('story').button()).toBe('Continue');
+    expect(row('story').button()).toBe('Start');
     expect(row(`trial-${map.trials[0].id}`).status()).toBe('Not raced');
     for (const id of ['wren', 'kestrel', 'swift']) expect(row(id).status(), id).toBe('0 of 3 medals');
     for (const id of ['gio', 'lou', 'dana', 'ruiz', 'ortiz', 'mara', 'jo', 'maya', 'mesozoic', 'blackout', 'field-guide']) expect(row(id).status(), id).toBe('');
@@ -474,6 +474,23 @@ describe('winter rows (specs/48-seasons.md)', () => {
     expect(row('photos').shown).toBeUndefined();
   });
 
+  // The stories have their own tab (specs/41-menus.md#stories), so their own section and no other.
+  it('puts the five stories in their own section, in order, each with a sentence about it', () => {
+    const activities = new Activities(map, { storage: new Memory() });
+    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+    const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
+    const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa });
+    const stories = sections.find((s) => s.id === 'story')!;
+    expect(stories.rows.map((r) => r.name)).toEqual(['The Night Things', 'The Tide Things', 'Blackout, the island story', 'The Last Clutch', "Santa's rescue · Juniper"]);
+    for (const r of stories.rows) expect(r.about?.length ?? 0, r.id).toBeGreaterThan(30);
+    const ids = new Set(stories.rows.map((r) => r.id));
+    for (const s of sections) if (s.id !== 'story') for (const r of s.rows) expect(ids.has(r.id), r.id).toBe(false);
+    // Begun, The Night Things carries on.
+    expect(stories.rows[0].button()).toBe('Start');
+    story.progress.step = stepIds[1];
+    expect(stories.rows[0].button()).toBe('Continue');
+  });
+
   it('list the delivery round, opened by the rescue', () => {
     const activities = new Activities(map, { storage: new Memory() });
     const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
@@ -511,7 +528,7 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
   it('lists the timed run with Ash and the free ride, taking you to Ash and to the launch deck facing the first post', () => {
     const { sections, row, activities } = setUp();
     const woods = sections.find((s) => s.id === 'woods')!;
-    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line', 'Salmon count · Ranger Ash', 'Lost hiker · Ranger Ash', 'The Last Clutch']);
+    expect(woods.rows.map((r) => r.name)).toEqual(['Canopy Line (timed) · Ranger Ash', 'Ride the Canopy Line', 'Salmon count · Ranger Ash', 'Lost hiker · Ranger Ash']);
     expect(row('ash').status()).toBe('Not ridden');
     activities.progress.canopy = { best: 93, medal: 'gold', time: 161.3 };
     expect(row('ash').status()).toBe('Gold · 2:41.3');

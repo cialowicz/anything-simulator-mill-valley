@@ -495,7 +495,7 @@ With the shared town, the server runs the story's monsters too, so everyone figh
 
 ### Starting over
 
-- The host's **New story** (on the Play tab of the pause menu) restarts the party's story for everyone, after a confirmation. Others can't. Each restart begins a new run of the party's story: a device still on an earlier run takes the new one as it is, and what it sends from the old run is ignored, so the restart sticks.
+- The host's **New story** (on the Stories tab) restarts the party's story for everyone, after a confirmation. Others can't. Each restart begins a new run of the party's story: a device still on an earlier run takes the new one as it is, and what it sends from the old run is ignored, so the restart sticks.
 
 ### Checks
 

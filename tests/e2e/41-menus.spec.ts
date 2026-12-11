@@ -50,9 +50,10 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
   test.setTimeout(120_000);
   const tab = (name: string) => page.getByRole('tab', { name });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // Before playing: the Play tab, and beside Play where you start, your car, the season, the
-    // time of day and the weather, in that order.
-    await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+    // Before playing (not a first visit): the Locations tab, and beside Play where you start, your
+    // car, the season, the time of day and the weather, in that order.
+    await expect(page.getByRole('tablist', { name: 'Menu' }).getByRole('tab')).toHaveText(['Stories', 'Activities', 'Locations', 'You']);
+    await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByLabel('Start at')).toBeVisible();
     await expect(page.getByLabel('Your car')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
@@ -88,13 +89,13 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
       join.hidden = wasHidden;
       return result;
     });
-    // On a phone held upright (an iPhone 15), nothing runs past the menu's edge: the toggles, lists
-    // and how-to-play cards all end inside it, and each toggle shows every choice.
+    // On a phone held upright (an iPhone 15), nothing runs past the menu's edge: the toggles and
+    // lists all end inside it, and each toggle shows every choice.
     await page.setViewportSize({ width: 393, height: 852 });
     const upright = await page.evaluate(() => {
       const menu = document.querySelector('.menu-content')!;
       const edge = menu.getBoundingClientRect().right;
-      const past = [...document.querySelectorAll<HTMLElement>('.launch-options select, .season-toggle, .start-choices-row button')]
+      const past = [...document.querySelectorAll<HTMLElement>('.launch-options select, .season-toggle')]
         .filter((el) => el.getBoundingClientRect().right > edge - 10 + 0.5)
         .map((el) => el.id || el.className || el.textContent);
       const cut = [...document.querySelectorAll<HTMLElement>('.season-toggle')].map((t) => t.scrollWidth - t.clientWidth);
@@ -117,34 +118,46 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await tab('You').click();
     await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Character' })).toBeVisible();
+    // Settings opens, with Your save and Controls, in the tab's place, and lights.
+    const settingsButton = page.getByRole('button', { name: 'Settings', exact: true });
     await openSettings(page);
+    await expect(settingsButton).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Traffic')).toBeVisible();
-    // Whatever the tab, the start row stays beside Play.
+    await expect(page.getByRole('button', { name: 'Back up' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Controls' })).toContainText('Z then 1–4');
+    await expect(page.getByRole('group', { name: 'Play as' })).toBeHidden();
+    await expect(tab('You')).toHaveAttribute('aria-selected', 'false');
+    // Whatever shows, the start row stays beside Play.
     await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
     await expect(page.getByLabel('Start at')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
-    await tab('Controls').click();
-    await expect(page.getByRole('tabpanel', { name: 'Controls' })).toContainText('Z then 1–4');
-    await expect(page.getByLabel('Traffic')).toBeHidden();
-    await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
     await expect(page.getByLabel('Time of day')).toBeVisible();
     await expect(page.getByLabel('Weather')).toBeVisible();
-    // The arrow keys step through the tabs.
-    await tab('Controls').press('ArrowLeft');
-    await expect(tab('Settings')).toBeFocused();
-    await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
-    await tab('Settings').press('Home');
-    await expect(tab('Activities')).toHaveAttribute('aria-selected', 'true');
-    await tab('Activities').press('ArrowRight');
-    await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+    // A tab brings the tabs back; so does Settings again.
+    await tab('You').click();
+    await expect(page.getByLabel('Traffic')).toBeHidden();
+    await expect(settingsButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
+    await settingsButton.click();
+    await settingsButton.click();
+    await expect(page.getByLabel('Traffic')).toBeHidden();
+    await expect(tab('You')).toHaveAttribute('aria-selected', 'true');
+    // The arrow keys step through the tabs, wrapping around.
+    await tab('You').press('ArrowRight');
+    await expect(tab('Stories')).toBeFocused();
+    await expect(tab('Stories')).toHaveAttribute('aria-selected', 'true');
+    await tab('Stories').press('End');
+    await expect(tab('You')).toHaveAttribute('aria-selected', 'true');
+    await tab('You').press('ArrowLeft');
+    await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
   });
   await expect(page.locator('#menu')).toBeHidden();
-  // Paused: Resume, and the Travel tab with places to jump to, the title and intro gone.
+  // Paused: Resume, and the Locations tab with places to jump to, the title and intro gone.
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#menu h1')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
-  await expect(tab('Travel')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
   const travel = page.getByRole('navigation', { name: 'Fast travel' });
   await expect(travel.getByRole('heading')).toHaveText(['Mill Valley', 'Around Marin', 'Schools', 'Airfields', 'Marinas', 'Emergency & bases']);
   await expect(travel.getByRole('group', { name: 'Emergency & bases' }).getByRole('button', { name: 'Fort Baker' })).toBeVisible();
@@ -152,7 +165,6 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await expect(travel.getByRole('group', { name: 'Emergency & bases' }).getByRole('button', { name: station })).toBeVisible();
   await expect(travel.getByRole('group', { name: 'Around Marin' }).getByRole('button', { name: 'Mesozoic Mountain Landing' })).toBeVisible();
   await expect(page.getByLabel('Start at')).toBeHidden();
-  await expect(page.locator('#start-choices')).toBeHidden();
   await expect(page.getByLabel('Your car')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Season' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Graphics' })).toBeVisible();
@@ -184,7 +196,7 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
         resume = box('#play'),
         strip = box('.launch-options'),
         list = box('#places'),
-        rail = box('#panel-play .picker-rail');
+        rail = box('#panel-locations .picker-rail');
       const tabTops = [...document.querySelectorAll('.menu-tabs [role=tab]')].map((t) => Math.round(t.getBoundingClientRect().top));
       const lists = ['#your-car', '#time-of-day', '#weather'].map(box);
       const toggles = ['.season-toggle:not(.quality-toggle)', '#quality-toggle'].map(box);
@@ -322,7 +334,7 @@ test('your save: back it up to a file, start over, and restore it from the file'
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   // The horses moved to the game's own key.
   expect(await page.evaluate(() => [localStorage.getItem('tamed-horses'), localStorage.getItem('anything-simulator.horses.v1')])).toEqual([null, '["comet"]']);
-  await page.getByRole('tab', { name: 'Settings' }).click();
+  await openSettings(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up' }).click()]);
   const path = test.info().outputPath('save.json');
   await download.saveAs(path);
@@ -339,7 +351,7 @@ test('your save: back it up to a file, start over, and restore it from the file'
   const step = () => page.evaluate(() => (JSON.parse(localStorage.getItem('anything-simulator.story.v1') ?? '{"step":"meet"}') as { step: string }).step);
   expect(await step()).toBe('meet');
   // Restore it from the file.
-  await page.getByRole('tab', { name: 'Settings' }).click();
+  await openSettings(page);
   page.once('dialog', (d) => void d.accept());
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Restore' }).click()]);
   await Promise.all([page.waitForEvent('load'), chooser.setFiles(path)]);
@@ -348,25 +360,46 @@ test('your save: back it up to a file, start over, and restore it from the file'
 });
 
 // The menu said "Free roam" and never mentioned monsters or a story (finding 8.1); then the
-// choice showed only once (specs/41-menus.md#how-to-play).
-test('the start menu asks how to play: Just explore plays without directions, and it asks again next time', async ({ page }) => {
+// choice showed only once. Now the stories have their own tab (specs/41-menus.md#stories).
+test('a first visit opens on Stories with New here?, Start plays the story, and later visits open on Locations', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('#intro')).toContainText('Monsters');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anything Simulator');
   await expect(page.locator('.subtitle')).toHaveText('Mill Valley, CA');
-  const choice = page.locator('#start-choices');
-  await expect(choice).toBeVisible();
-  await expect(choice).toContainText('New here?');
-  await expect(choice.getByRole('button', { name: /The story/ })).toBeVisible();
-  await expect(choice.getByRole('button', { name: /Jobs/ })).toBeVisible();
-  await choice.getByRole('button', { name: /Just explore/ }).click();
-  expect(await page.locator('#directions').inputValue()).toBe('off');
+  const tab = (name: string) => page.getByRole('tab', { name });
+  const stories = page.getByRole('tabpanel', { name: 'Stories' });
+  await expect(tab('Stories')).toHaveAttribute('aria-selected', 'true');
+  await expect(stories).toContainText('New here? Start The Night Things, or press Play to just explore.');
+  // Summer: no Santa's rescue.
+  await expect(stories.getByRole('heading', { level: 3 })).toHaveText(['The Night Things', 'The Tide Things', 'Blackout, the island story', 'The Last Clutch']);
+  const night = stories.getByRole('article', { name: 'The Night Things' });
+  await expect(night).toContainText('Mayor Rosa');
+  await expect(night).toContainText('Mission 1 of 9');
+  await expect(stories.getByRole('article', { name: 'The Last Clutch' }).getByRole('button')).toHaveCount(0);
+  // Locations, made while hidden behind Stories, lights its first group, at the top.
+  await tab('Locations').click();
+  await expect(page.getByRole('navigation', { name: 'Place groups' }).getByRole('button', { name: /^Mill Valley/ })).toHaveAttribute('aria-current', 'true');
+  // Activities has no stories.
+  await tab('Activities').click();
+  await expect(page.getByRole('navigation', { name: 'Activity sections' })).not.toContainText('Stor');
+  await tab('Stories').click();
+  // Start goes beside Mayor Rosa, and the visit's no longer a first one.
+  await night.getByRole('button', { name: 'Start: The Night Things' }).click();
+  await expect(page.locator('#start-prompt')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('anything-simulator:welcomed'))).toBe('1');
+  const fromRosa = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: { game: { walker: { x: number; z: number } }; story: { placeOf(id: string): { x: number; z: number } } } }).simulator;
+    const rosa = story.placeOf('mayor');
+    return Math.hypot(game.walker.x - rosa.x, game.walker.z - rosa.z);
+  });
+  expect(fromRosa).toBeLessThan(6);
+  // Next time: Locations, and no New here?.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
-  await expect(choice).toBeVisible();
-  await expect(choice).toContainText('How would you like to play?');
-  await expect(choice).not.toContainText('New here?');
+  await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
+  await tab('Stories').click();
+  await expect(page.locator('#start-prompt')).toBeHidden();
+  await expect(stories.getByRole('button', { name: 'Start: The Night Things' })).toBeVisible();
 });

@@ -25,7 +25,7 @@ The graphics level is the one setting the game can't guess well: a fast computer
 
 - **Beside Play**, under Season, **Graphics** is a toggle of four: **Low | Medium | High | Ultra**, like the season's. It's the Graphics setting, saved and applied at once like the rest, and always in view, before playing and paused. It's no longer in the Settings tab.
 - **On the first visit ever** none of the four is chosen, and a line under them says **Pick one to start: High suits most computers, Medium phones and tablets.** Until you pick one, Play, the three how-to-play cards and Join game don't start anything: pressing one brings the toggle into view, highlights it and says **Pick a graphics level to start: …**, with the focus on it. Picking one lets them all work at once, and the line goes. Meanwhile the town behind the menu is drawn at the old default (High, Medium on a touch screen).
-- **A first visit** is one with no level picked here, never having pressed Play or a how-to-play card (the menu's [welcome](41-menus.md#how-to-play)), and no saved settings. Someone who has played before is never stopped: they keep the level they had. A backup restored onto a new browser counts as having played.
+- **A first visit** is one with no level picked here, never having pressed Play or a story's button (the menu's [first visit](41-menus.md#the-first-visit)), and no saved settings. Someone who has played before is never stopped: they keep the level they had. A backup restored onto a new browser counts as having played.
 - **`?quality=`** in the URL counts as a pick for that visit (tests and the screenshot script use it), without saving one.
 
 ## Graphics levels

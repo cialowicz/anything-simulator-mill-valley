@@ -163,7 +163,7 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 ## The journal and the Activities tab
 
 - The journal shows the act's missions as it does the first act's: the mission, its objective, and the missions finished so far.
-- The [Activities tab](46-activities-tab.md)'s Main story section lists the second act as its own row, **The Tide Things**: `After The Night Things` with no button until the first act is over; then `Mission 2 of 8 · Glow Watch` and so on, with **Continue** taking you to whoever you talk to next, or the nearest place to start from.
+- The menu's [Stories tab](41-menus.md#stories) has the second act as its own card, **The Tide Things**: `After The Night Things` with no button until the first act is over; then `Mission 2 of 8 · Glow Watch` and so on, with **Continue** taking you to whoever you talk to next, or the nearest place to start from.
 
 ## Acceptance checks
 

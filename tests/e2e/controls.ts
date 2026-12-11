@@ -136,9 +136,17 @@ export async function waitForPlay(page: Page) {
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: loadTimeout });
 }
 
-/** Opens the game and presses Play; `beforePlay` runs in the start menu once the world has loaded. */
-export async function startPlaying(page: Page, browserName: string, query = '?quality=low', beforePlay?: () => Promise<void>) {
+/**
+ * Opens the game and presses Play; `beforePlay` runs in the start menu once the world has loaded.
+ * The browser has played before, so the menu opens on Locations, unless `firstVisit`
+ * (specs/41-menus.md#the-first-visit): then it opens on Stories, and asks for a graphics level.
+ */
+export async function startPlaying(page: Page, browserName: string, query = '?quality=low', beforePlay?: () => Promise<void>, { firstVisit = false } = {}) {
   await page.setViewportSize({ width: 800, height: 480 });
+  if (!firstVisit)
+    await page.addInitScript(() => {
+      if (localStorage.getItem('anything-simulator:welcomed') === null) localStorage.setItem('anything-simulator:welcomed', '1');
+    });
   // Headless Chromium on macOS has no native window to own a captured pointer.
   // The OS cursor boundary is emulated here. Firefox and Linux CI use native capture.
   if (browserName === 'chromium' && process.platform === 'darwin') {
@@ -163,9 +171,11 @@ export async function startPlaying(page: Page, browserName: string, query = '?qu
   await captureMouse(page, 'Play');
 }
 
-/** Opens the menu's Settings tab (specs/41-menus.md#tabs); the menu must be showing. */
-export async function openSettings(page: Page) {
-  await page.getByRole('tab', { name: 'Settings' }).click();
+/** Opens Settings with its button at the end of the menu's tabs (specs/41-menus.md#tabs), unless it's open; the menu must be showing. */
+export async function openSettings(page: Page, tap = false) {
+  const button = page.getByRole('button', { name: 'Settings', exact: true });
+  if ((await button.getAttribute('aria-expanded')) === 'true') return;
+  await (tap ? button.tap() : button.click());
 }
 
 /** Picks a graphics level with the toggle beside Play or Resume (specs/09-settings.md#picking-a-level-first). */
@@ -179,9 +189,9 @@ export async function openYou(page: Page, tap = false) {
   await (tap ? tab.tap() : tab.click());
 }
 
-/** Jumps to a place from the pause menu's Travel tab (specs/41-menus.md#the-pause-menu). */
+/** Jumps to a place from the pause menu's Locations tab (specs/41-menus.md#the-pause-menu). */
 export async function jumpTo(page: Page, place: string) {
-  await page.getByRole('tab', { name: 'Travel' }).click();
+  await page.getByRole('tab', { name: 'Locations' }).click();
   // Exactly: one place's name can be part of another's, as 'Bolinas' is of 'Bolinas Mesa Air Base'.
   await page.getByRole('button', { name: place, exact: true }).click();
 }

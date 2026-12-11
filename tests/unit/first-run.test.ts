@@ -1,6 +1,6 @@
-// The first visit: how to start, and the touch controls tip (specs/41-menus.md#the-first-visit).
+// The first visit: the menu opens on Stories with New here? (specs/41-menus.md#the-first-visit), and the touch controls tip.
 import { describe, expect, it } from 'vitest';
-import { firstVisit, howToPlay, needsTouchTip, touchTipShown, welcome } from '../../src/gameplay/first-run';
+import { firstVisit, needsTouchTip, touchTipShown, welcome } from '../../src/gameplay/first-run';
 import { saveKeys } from '../../src/gameplay/saves';
 
 class Memory {
@@ -25,17 +25,6 @@ describe('the first visit', () => {
     expect(firstVisit(new Memory(), 'scout')).toBe(false);
     // With storage blocked, nobody is asked twice in a visit, and nothing throws.
     expect(firstVisit(undefined, 'meet')).toBe(true);
-  });
-
-  // The choice only showed once, so a returning player had to find the Activities tab (specs/41-menus.md#how-to-play).
-  it('asks how to play every time: new players are greeted, and the story card follows the story', () => {
-    const storage = new Memory();
-    expect(howToPlay(storage, 'meet')).toEqual({ prompt: 'New here? How would you like to start?', story: { label: 'The story', note: 'Monsters are coming. Mayor Rosa needs you.' } });
-    welcome(storage);
-    expect(howToPlay(storage, 'meet').prompt).toBe('How would you like to play?');
-    expect(howToPlay(storage, 'meet').story.label).toBe('The story');
-    // Into the story: carry on with it, chosen before or not.
-    expect(howToPlay(new Memory(), 'scout')).toEqual({ prompt: 'How would you like to play?', story: { label: 'Continue the story', note: 'Pick up where you left off.' } });
   });
 
   // Touch players got no help: the Controls tab lists keys and the mouse (finding 8.2).

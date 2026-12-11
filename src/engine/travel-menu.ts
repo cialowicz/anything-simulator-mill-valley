@@ -21,7 +21,7 @@ const signpost =
  * called with.
  */
 export function fillTravelMenus(places: readonly { name: string }[], marinas: readonly string[], actions: TravelActions) {
-  const panel = document.getElementById('panel-play')!;
+  const panel = document.getElementById('panel-locations')!;
   const directions = document.getElementById('directions') as HTMLSelectElement;
   const list = document.createElement('nav');
   list.id = 'places';

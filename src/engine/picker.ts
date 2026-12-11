@@ -93,6 +93,8 @@ export class Picker {
       }
     });
     list.addEventListener('scroll', () => this.spy(), { passive: true });
+    // Hidden (another tab open), the list has no layout to go by: look again once it's shown.
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.spy()).observe(list);
     // Typing on the tab, outside a field, starts a search with it.
     document.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return;
@@ -189,6 +191,8 @@ export class Picker {
   private spy() {
     const shown = this.sections.filter((s) => !s.element.hidden);
     if (shown.length === 0) return this.light(null);
+    // Hidden, every section is at 0: nothing to tell from that.
+    if (this.list.clientHeight === 0) return;
     const top = this.list.scrollTop;
     let at = shown[0];
     for (const s of shown) if (s.element.offsetTop <= top + 4) at = s;

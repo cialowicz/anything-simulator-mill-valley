@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { menuTabs, nextTab } from '../../src/engine/menu-tabs';
+import { firstTab, menuTabs, nextTab } from '../../src/engine/menu-tabs';
 
+// specs/41-menus.md#tabs
 describe('the menu tabs', () => {
-  it('start with Activities and Play, and turn Play into Travel when paused', () => {
-    expect(menuTabs(false).map((t) => t.label)).toEqual(['Activities', 'Play', 'You', 'Settings', 'Controls']);
-    expect(menuTabs(true).map((t) => t.label)).toEqual(['Activities', 'Travel', 'You', 'Settings', 'Controls']);
-    // The same panels either way.
-    expect(menuTabs(true).map((t) => t.id)).toEqual(menuTabs(false).map((t) => t.id));
+  it('are Stories, Activities, Locations and You, before playing and paused', () => {
+    expect(menuTabs.map((t) => t.label)).toEqual(['Stories', 'Activities', 'Locations', 'You']);
+  });
+
+  it('open on Stories for a first visit, and on Locations after', () => {
+    expect(firstTab(true)).toBe('stories');
+    expect(firstTab(false)).toBe('locations');
   });
 
   it('step with the arrow keys, wrapping around, and jump to the ends', () => {
-    const ids = menuTabs(false).map((t) => t.id);
-    expect(nextTab(ids, 'play', 'ArrowRight')).toBe('you');
-    expect(nextTab(ids, 'controls', 'ArrowRight')).toBe('activities');
-    expect(nextTab(ids, 'play', 'ArrowLeft')).toBe('activities');
-    expect(nextTab(ids, 'settings', 'Home')).toBe('activities');
-    expect(nextTab(ids, 'you', 'End')).toBe('controls');
+    const ids = menuTabs.map((t) => t.id);
+    expect(nextTab(ids, 'activities', 'ArrowRight')).toBe('locations');
+    expect(nextTab(ids, 'you', 'ArrowRight')).toBe('stories');
+    expect(nextTab(ids, 'stories', 'ArrowLeft')).toBe('you');
+    expect(nextTab(ids, 'locations', 'Home')).toBe('stories');
+    expect(nextTab(ids, 'activities', 'End')).toBe('you');
     expect(nextTab(ids, 'you', 'Enter')).toBeNull();
   });
 });
