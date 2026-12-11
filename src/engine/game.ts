@@ -3,10 +3,9 @@ import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
 import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
-import { fenceObstacles, onIsland } from '../world/mesozoic';
-import { seawallObstacles } from '../world/seawall';
-import { lighthouseLayout, lighthouseObstacles } from '../world/lighthouse';
-import { muirWoodsObstacles } from '../world/muir-woods';
+import { onIsland } from '../world/mesozoic';
+import { lighthouseLayout } from '../world/lighthouse';
+import { fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
 import { LighthouseLight } from './lighthouse-light';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
@@ -52,7 +51,6 @@ import { gunOf, looksThroughGlass, ridesInView, specs } from '../gameplay/vehicl
 import { townSystems } from '../gameplay/town-setup';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
-import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, stableProps, mesozoicProps } from '../world/solids';
 import { propColliders } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
@@ -166,11 +164,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     },
   );
   const forest = new Forest(world);
-  world.obstacles = (x, z, r) => forest.trunks(x, z, r);
+  // What stands solid besides the buildings, each source added as it's made (src/world/obstacle-sources.ts).
+  const obstacles = installWorldObstacles(world);
+  obstacles.add(listed((x, z, r) => forest.trunks(x, z, r)));
   // Pitches, playgrounds and park benches; their equipment is solid too.
   const parks = layOutParks(world);
   const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
-  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
+  obstacles.add(listed((x, z, r) => parkSolid.near(x, z, r)));
   const layout = millValleyLayout(world, forest);
   const game = new Simulation(world, layout);
   // Your car, as the browser remembers it, waits at the start.
@@ -209,24 +209,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     ],
     (x, z) => world.terrain.heightAt(x, z),
   );
-  // The airfields' buildings are solid too.
-  const fixedSolid = ObstacleGrid.ofProps([
-    ...allAirfieldProps(world),
-    ...(world.lookout ? lookoutProps(world.lookout, (x, z) => world.terrain.heightAt(x, z)) : []),
-    ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, (x, z) => world.terrain.heightAt(x, z)) : []),
-    ...(world.stable ? stableProps(world.stable, (x, z) => world.terrain.heightAt(x, z)) : []),
-    ...(world.mesozoic ? mesozoicProps(world.mesozoic, (x, z) => world.terrain.heightAt(x, z)) : []),
-  ]);
-  // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
-  for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, (x, z) => world.terrain.heightAt(x, z))) fixedSolid.add(o);
-  // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
-  for (const wall of world.seawalls) for (const o of seawallObstacles(wall)) fixedSolid.add(o);
-  // Duxbury Point Light's tower and keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
+  // The airfields' buildings and the rest built into the map, the same on the home network's server.
+  const fixedSolid = fixedObstacles(world);
   const lighthouse = world.lighthouse ? lighthouseLayout(world.lighthouse, (x, z) => world.terrain.heightAt(x, z)) : null;
-  if (lighthouse) for (const o of lighthouseObstacles(lighthouse)) fixedSolid.add(o);
-  // Muir Woods' arch, kiosk, tree slice and hollow redwood (specs/55-muir-woods.md#the-place).
-  if (world.muirWoods) for (const o of muirWoodsObstacles(world.muirWoods)) fixedSolid.add(o);
-  world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r), ...furniture.near(x, z, r), ...fixedSolid.near(x, z, r)];
+  obstacles.add(listed((x, z, r) => furniture.near(x, z, r)));
+  obstacles.add(listed((x, z, r) => fixedSolid.near(x, z, r)));
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).
   game.trees = forest;
@@ -498,13 +485,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   monsterActors.nestSwell = () => story.nestFx.swelling(story.clockTime);
   // The climb up the grade (specs/22-story.md#the-climb): the Wreck's barricade stands solid
   // until it's won, and the Goo's slicks are slippery.
-  const withBarricade = world.obstacles;
-  world.obstacles = (x, z, r) => {
-    const out = withBarricade(x, z, r);
+  obstacles.add((x, z, r, out) => {
     const w = story.map.climb[0];
-    if (story.progress.step === 'nest' && w && Math.hypot(w.x - x, w.z - z) < r + 12) out.push(...barricade(story.map, story.progress, (gx, gz) => world.ground(gx, gz, 1e4).y));
-    return out;
-  };
+    if (story.progress.step === 'nest' && w && Math.hypot(w.x - x, w.z - z) < r + 12) for (const o of barricade(story.map, story.progress, (gx, gz) => world.ground(gx, gz, 1e4).y)) out.push(o);
+  });
   world.gripAt = (x, z) => story.gripAt(x, z);
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activitySpots, { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
@@ -542,13 +526,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   // Time trial gates are solid while they stand (specs/24-activities.md).
   const gateSolid = propColliders('raceGate');
-  const withGates = world.obstacles;
-  world.obstacles = (x, z, r) => {
-    const out = withGates(x, z, r);
+  obstacles.add((x, z, r, out) => {
     for (const g of activities.shownGates(game))
-      if (Math.hypot(g.x - x, g.z - z) < r + 8) out.push(...placeColliders(gateSolid, g.x, g.z, Math.atan2(-g.dx, -g.dz), world.ground(g.x, g.z, 1e4).y));
-    return out;
-  };
+      if (Math.hypot(g.x - x, g.z - z) < r + 8) for (const o of placeColliders(gateSolid, g.x, g.z, Math.atan2(-g.dx, -g.dz), world.ground(g.x, g.z, 1e4).y)) out.push(o);
+  });
   // Mesozoic Mountain's story and storm (specs/45-mesozoic-mountain.md#the-story-blackout).
   /** The park's cast with you, for your next pose. */
   const parkOut: { cast: NetCast | null } = { cast: null };
@@ -587,8 +568,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     game.onFed = () => park.extras.fedOne();
     game.parkOffer = () => park.offer();
     game.parkAct = () => park.act();
-    const withPark = world.obstacles;
-    world.obstacles = (x, z, r) => [...withPark(x, z, r), ...park.obstacles(x, z, r)];
+    obstacles.add(listed((x, z, r) => park.obstacles(x, z, r)));
   }
   // The main story's held night, and whether it was dark last frame.
   const storyNight = new ParkNight();
@@ -945,7 +925,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The sugar left when it last puffed out of its sacks.
   let spilled = 1;
   // Winter (specs/48-seasons.md): installed once the sound, the lobby and the controls are up.
-  const winter = installWinter({ app, world, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys, client: () => lobby.client });
+  const winter = installWinter({ app, world, obstacles, game, forest, furniture, traffic, storage, settings, weather, clock, weatherClock, ticks, festiveNow, audio, water, roadLook, setSnow, camera, keys, client: () => lobby.client });
   const autumn = installAutumn({ app, world, game, forest, traffic, storage, settings, weather, clock, audio, camera, ticks, client: () => lobby.client });
   const { santa } = winter;
   // E at Ranger Ash's lost hiker helps them up (specs/55-muir-woods.md#lost-hiker), before the seasons' own.

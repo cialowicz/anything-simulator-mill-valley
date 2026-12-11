@@ -10,7 +10,8 @@ import { traceMtbRuns } from '../gameplay/mtb';
 import { HauntedHouse, installHauntedHouse } from '../gameplay/haunted-house';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
-import { crowdOpen } from '../gameplay/festive';
+import { crowdOpen, festiveFirObstacles } from '../gameplay/festive';
+import { fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
 import { dayOf, type Season } from '../gameplay/seasons';
 import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
 import { horseHerd, roadCreatures, townSystems } from '../gameplay/town-setup';
@@ -125,7 +126,15 @@ export class TownHost {
     const forest = (this.forest = new Forest(world));
     const parks = layOutParks(world);
     const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
-    world.obstacles = (x, z, r) => [...forest.trunks(x, z, r), ...parkSolid.near(x, z, r)];
+    // What stands solid as on every device: trunks, parks, what's built into the map and, in
+    // winter, the festive firs (src/world/obstacle-sources.ts). Street furniture that falls and
+    // stands up is each device's own, so it isn't here.
+    const obstacles = installWorldObstacles(world);
+    obstacles.add(listed((x, z, r) => forest.trunks(x, z, r)));
+    obstacles.add(listed((x, z, r) => parkSolid.near(x, z, r)));
+    const fixed = fixedObstacles(world);
+    obstacles.add(listed((x, z, r) => fixed.near(x, z, r)));
+    obstacles.add(festiveFirObstacles((x, z) => world.terrain.heightAt(x, z), () => this.season === 'winter'));
     // In autumn Mountain Home Inn is the haunted house, its walls and floors as on every device (specs/52-autumn.md#r5--the-haunted-house).
     installHauntedHouse(world, new HauntedHouse(world), () => this.season === 'autumn');
     this.systems = {
