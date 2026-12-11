@@ -151,6 +151,11 @@ Fix 1–13 together, with one spec and test pass per area. The touch items (4–
 
 ## P2: medium effort
 
+✅ **Performance, 11 December** (committed as it went; measured with the new `npm run perf`, High, headed Metal Chromium, 1440×900 at 2×; table in [spec 35](../../specs/35-graphics.md#frame-rate)): driving downtown 41 → 86 fps, with the slowest frame 133 → 34 ms; standing 43 → 84; flying low over town 69 → 103 (95th percentile 80 → 12 ms).
+- **P1 + A1:** blockers filed in a 30 m grid, each car looks only near itself (same driving, tested); the parked-car key string is replaced with a numeric check. `Traffic.step` 32% → about 10% of the main thread (half of what's left is the ground under cars and walkers). Not done: the vehicle grid for `collideVehicles` (1.5%), and pooling.
+- **P2:** a vehicle at rest isn't set again until it moves (synced instances 1,925 → 1,187 a frame); the far ground drawn in blocks of 16 chunks (mesh instances 11,200 → 6,400). Far trees are not merged yet (about 10 draws a chunk).
+- **Found on the way:** the hitch every few blocks (a chunk's houses, parked cars and street furniture built in one frame, 60–115 ms) now comes a few pieces a frame; only what's near casts the sun's shadows (casters 3,900 → 1,600).
+
 | ID | Problem at HEAD | Action | Effort |
 |---|---|---|---|
 | **P1 + A1** | Every frame `Traffic.step` rebuilds a flat `blockers[]` from every fleet vehicle, joins `parkedKey`, and each car scans every blocker. `nearbyCars` and `rebuildBoxes` allocate per car per frame. `collideVehicles` is O(N²) over awake vehicles. | **Measure first:** a CDP profile of `street-drive-high` (recipe in the perf-profiling memory). Then hash blockers into the existing 30 m grid, replace `parkedKey` with a dirty flag, skip parked or sleeping fleet vehicles beyond about 800 m, pool scratch arrays and boxes, and add a grid over awake vehicles. The audit's targets: `Traffic.step` under 5% of the main thread, driving on High at 60 fps or better. | M |

@@ -312,7 +312,7 @@ const timePieces = (page) =>
       const now = performance.now(),
         ms = now - last;
       last = now;
-      if (ms > 40) window.perfSlow.push({ ms: Math.round(ms), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) });
+      if (ms > (window.perfSlowMs ?? 40)) window.perfSlow.push({ ms: Math.round(ms), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) });
       for (const k of Object.keys(parts)) parts[k] = 0;
     });
   });

@@ -14,6 +14,7 @@ import {
   Mat4,
   Mesh,
   MeshInstance,
+  type RenderComponent,
   SEMANTIC_ATTR11,
   SEMANTIC_ATTR12,
   SEMANTIC_ATTR13,
@@ -874,6 +875,37 @@ export function letGoOfCopy(target: Mesh | VertexBuffer | IndexBuffer) {
 }
 
 /** Creates an entity that renders the given mesh data with the shared material. */
+/** Whether a mesh was made to cast shadows, from before `castShadowsUnder` first turned it off. */
+const castsByDesign = new WeakMap<RenderComponent, boolean>();
+
+/** Says whether a mesh is made to cast shadows (a graphics level's choice), and sets it so. */
+export function designCastShadows(r: RenderComponent, cast: boolean) {
+  castsByDesign.set(r, cast);
+  r.castShadows = cast;
+}
+
+/**
+ * Lets everything under `root` cast shadows as each part was made to, or none of it: something
+ * too far off for its shadow to be drawn costs the shadow pass a check against each of the sun's
+ * cascades, every frame, all the same (specs/35-graphics.md#frame-rate).
+ */
+export function castShadowsUnder(root: Entity | null, cast: boolean) {
+  for (const r of (root?.findComponents('render') ?? []) as RenderComponent[]) {
+    let designed = castsByDesign.get(r);
+    if (designed === undefined) castsByDesign.set(r, (designed = r.castShadows));
+    const want = cast && designed;
+    if (r.castShadows !== want) r.castShadows = want;
+  }
+}
+
+/** As `castShadowsUnder`, but only does the work when `cast` changes for `root`. */
+const castingNow = new WeakMap<Entity, boolean>();
+export function castShadowsIf(root: Entity, cast: boolean) {
+  if (castingNow.get(root) === cast) return;
+  castingNow.set(root, cast);
+  castShadowsUnder(root, cast);
+}
+
 export function meshEntity(
   device: GraphicsDevice,
   name: string,

@@ -418,6 +418,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     live: game.parkedLive,
     changed: game.parkedChanged,
   });
+  // Far scenery doesn't cast the sun's shadows: 250 m past where they're drawn (specs/35-graphics.md#frame-rate).
+  scenery.shadowReach = () => (sun.light!.castShadows ? sun.light!.shadowDistance + 250 : Infinity);
   const water = new WaterRenderer(app, world.terrain, gfx.quality.detail, ocean);
   water.setCreekThaw(world.muirWoods?.thaw ?? null);
   const snowfall = new Snowfall(app);
@@ -436,6 +438,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
   const animals = new AnimalRenderer(app, wildlife, traffic);
+  // People and animals throw short shadows: 50 m past where they're drawn.
+  const nearShadows = () => (sun.light!.castShadows ? sun.light!.shadowDistance + 50 : Infinity);
+  animals.shadowReach = nearShadows;
   // Each herd drawn by its own renderer: the park's and Bald Hill's.
   const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd)] : []));
   const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
@@ -706,6 +711,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   loading?.stage('people');
   await breathe();
   const npcs = new NpcRenderer(app, traffic, traffic.air);
+  npcs.shadowReach = nearShadows;
   const groundShadows = new GroundShadows(app, world);
   const noShadowCasters: ShadowCasters = { walker: null, people: [], cars: [], vehicles: [], animals: [], monsters: [], horses: [], standing: [] };
   // The story's people and the job givers stand still: their shadows' spots, found once.

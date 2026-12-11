@@ -32,7 +32,7 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
-import { charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
+import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { keepSnowOffGlass } from '../world/models/glass';
 import { seatInterior } from '../world/models/interior';
 import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
@@ -1723,6 +1723,8 @@ export class NpcRenderer {
     { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; look: TrafficLook }
   >();
   private people = new Map<number, PersonActor>();
+  /** How near a car or townsperson must be to cast the sun's shadows (specs/35-graphics.md#frame-rate). */
+  shadowReach: () => number = () => Infinity;
   /** Each townsperson's look name as drawn, so a costume put on or taken off redraws them. */
   private readonly keys = new Map<number, { look: number; key: string }>();
   /** Beyond `farAnimation`, people are posed every other frame: the time each has waited (specs/52-autumn.md#r4--halloween-night). */
@@ -1873,6 +1875,7 @@ export class NpcRenderer {
 
   update(dt: number, camera: Vec3, range: number, enabled = true) {
     this.flash += dt;
+    const reach = this.shadowReach();
     for (const rig of this.planes) rig.root.enabled = enabled;
     const seen = new Set<number>();
     for (const car of this.traffic.cars) {
@@ -1895,6 +1898,9 @@ export class NpcRenderer {
       seen.add(car.id);
       actor.rig.root.enabled = !far;
       if (far) continue;
+      const casts = Math.hypot(car.x - camera.x, car.z - camera.z) < reach;
+      castShadowsIf(actor.rig.root, casts);
+      if (actor.rider) castShadowsIf(actor.rider.root, casts);
       actor.rig.nightLights(true);
       // Brake lamps as it slows for a light or a car ahead, and while it waits.
       actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);
@@ -1983,6 +1989,8 @@ export class NpcRenderer {
       const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
       if (cycle) cycle.rig.root.enabled = !far;
       if (far) continue;
+      castShadowsIf(actor.root, distance < reach);
+      if (cycle) castShadowsIf(cycle.rig.root, distance < reach);
       if (cycle) actor.carry(null);
       if (cycle && p.doll && p.fallen) {
         // Knocked off: the bike lies on its side where they were hit.
