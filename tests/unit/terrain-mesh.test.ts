@@ -1,7 +1,7 @@
 // Dry autumn ground and minimap season switching (specs/52-autumn.md#the-dry-ground).
 import { describe, expect, it } from 'vitest';
 import { Cover, Terrain } from '../../src/world/map';
-import { groundColor, terrainChunk } from '../../src/world/terrain-mesh';
+import { groundColor, joinGeometry, terrainChunk } from '../../src/world/terrain-mesh';
 
 const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
 /** Green excess over red: lower means drier / straw-colored. */
@@ -52,5 +52,22 @@ describe('autumn dry ground (specs/52-autumn.md)', () => {
     expect(a.normals).toEqual(s.normals);
     expect(a.indices).toEqual(s.indices);
     expect(a.colors).not.toEqual(s.colors);
+  });
+});
+
+// specs/35-graphics.md#frame-rate: far out, blocks of chunks are drawn as one mesh each.
+describe('joined terrain', () => {
+  it('is every piece with its triangles as they were, one after another', () => {
+    const cols = 140,
+      rows = 140;
+    const heights = new Float32Array(cols * rows).map((_, i) => 30 + 10 * Math.sin(i * 0.37) + (i % cols) * 0.2);
+    const t = new Terrain(-100, -100, cols, rows, 5, heights, new Uint8Array(cols * rows).fill(Cover.grass));
+    const pieces = [terrainChunk(t, 0, 0, 8), terrainChunk(t, 1, 0, 8), terrainChunk(t, 0, 1, 8), terrainChunk(t, 1, 1, 8)];
+    const joined = joinGeometry(pieces);
+    const corners = (g: ReturnType<typeof terrainChunk>) =>
+      Array.from(g.indices, (v) => [g.positions[v * 3], g.positions[v * 3 + 1], g.positions[v * 3 + 2], g.normals[v * 3 + 1], g.colors[v * 4], g.colors[v * 4 + 3]]);
+    expect(corners(joined)).toEqual(pieces.flatMap(corners));
+    expect(joined.positions.length).toBe(pieces.reduce((n, g) => n + g.positions.length, 0));
+    expect(joined.colors.length / 4).toBe(joined.positions.length / 3);
   });
 });

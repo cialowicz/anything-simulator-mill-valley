@@ -36,7 +36,7 @@ import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool 
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { addHalloweenLights, addHolidayLights, hasHolidayLights, litsYard, type YardTree } from '../world/holiday-lights';
 import { halloweenRules, isMountainHomeInn } from '../gameplay/halloween';
-import { CHUNK_CELLS, chunkCount, terrainChunk } from '../world/terrain-mesh';
+import { CHUNK_CELLS, chunkCount, joinGeometry, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
@@ -62,6 +62,26 @@ import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/pa
 const NEAR_TREES = 420;
 /** The terrain's level of detail past the detail radius: one vertex every 8 cells (40 m). */
 const FAR_LOD = 8;
+/**
+ * Far out, the ground is drawn in blocks of this many chunks a side, each one mesh: 5,952
+ * chunks were each a draw and a visibility check every frame (specs/35-graphics.md#frame-rate).
+ * A block splits back into its chunks this far (m) past the reach of anything that changes with
+ * distance, and joins up again once this much farther still.
+ */
+export const terrainBlocks = { size: 4, split: 150, join: 400 };
+
+interface TerrainBlock {
+  bi: number;
+  bj: number;
+  chunks: Chunk[];
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+  center: Point;
+  /** Its chunks as one mesh, or null while they're drawn each on its own. */
+  joined: Entity | null;
+}
 
 interface Chunk {
   ci: number;
@@ -97,6 +117,8 @@ interface Chunk {
   /** Whether the chunk's trees are the far-away stand-ins. */
   farTrees: boolean;
   buffers: VertexBuffer[];
+  /** Drawn as part of its block's one mesh, not on its own (`terrain` is null meanwhile). */
+  joined: boolean;
 }
 
 /** The model for a pole of street furniture. */
@@ -218,7 +240,9 @@ export class WorldRenderer {
   /** The far view's ground version the terrain was last fitted to. */
   private groundSeen = -1;
   /** A chunk past every radius with nothing left to let go of (see `ChunkOrder`). */
-  private readonly settled = (c: Chunk) => !!c.terrain && c.lod === FAR_LOD && !c.detail && !c.homes && !c.trees;
+  private readonly settled = (c: Chunk) => (c.joined || (!!c.terrain && c.lod === FAR_LOD)) && !c.detail && !c.homes && !c.trees;
+  /** The far ground's blocks (see `terrainBlocks`). */
+  private blocks: TerrainBlock[] = [];
   private treeMeshes = new Map<string, Mesh>();
   /** The close trees' fuller crowns (specs/23-parks-and-trees.md#close-trees), and their instance buffers. */
   private closeSet = new CloseTreeSet();
@@ -308,6 +332,7 @@ export class WorldRenderer {
     if (beforeAutumn !== nextAutumn) {
       const mhi = halloweenRules.mountainHomeInn;
       const size = CHUNK_CELLS * this.world.terrain.cell;
+      for (const b of this.blocks) if (b.joined) this.joinBlock(b);
       for (const c of this.chunks) {
         if (c.terrain && c.lod > 0) this.setTerrain(c, c.lod);
         // Rebuild the chunk containing Mountain Home Inn so its OSM box swaps cleanly for the open walk-through haunted house.
@@ -336,10 +361,15 @@ export class WorldRenderer {
     this.order.invalidate();
     this.far.drop();
     this.dropCloseTrees();
+    for (const b of this.blocks) {
+      b.joined?.destroy();
+      b.joined = null;
+    }
     for (const c of this.chunks) {
       this.dropTrees(c);
       c.terrain?.destroy();
       c.terrain = null;
+      c.joined = false;
       c.lod = 0;
       c.homes?.destroy();
       c.homes = null;
@@ -385,7 +415,19 @@ export class WorldRenderer {
           trees: null,
           farTrees: false,
           buffers: [],
+          joined: false,
         });
+    const B = terrainBlocks.size;
+    for (let bj = 0; bj * B < down; bj++)
+      for (let bi = 0; bi * B < across; bi++) {
+        const chunks: Chunk[] = [];
+        for (let cj = bj * B; cj < Math.min(down, (bj + 1) * B); cj++) for (let ci = bi * B; ci < Math.min(across, (bi + 1) * B); ci++) chunks.push(this.chunks[cj * across + ci]);
+        const minX = t.minX + bi * B * size,
+          minZ = t.minZ + bj * B * size,
+          maxX = Math.min(t.maxX, minX + B * size),
+          maxZ = Math.min(t.maxZ, minZ + B * size);
+        this.blocks.push({ bi, bj, chunks, minX, minZ, maxX, maxZ, center: { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 }, joined: null });
+      }
     const at = (p: Point) => {
       const ci = Math.min(across - 1, Math.max(0, Math.floor((p.x - t.minX) / size)));
       const cj = Math.min(down - 1, Math.max(0, Math.floor((p.z - t.minZ) / size)));
@@ -460,6 +502,7 @@ export class WorldRenderer {
     // Past the farthest radius where anything is built or let go, a chunk only keeps its
     // 40 m terrain, so only the chunks within it (and any still to settle) are looked at.
     const reach = Math.max(q.fineTerrain, q.detail + detailMargin, q.close + 150, q.trees + 600) + half;
+    this.updateBlocks(camera, reach);
     const ranked = this.order.around(camera, reach, this.settled);
     let work = 0,
       left = 0;
@@ -469,6 +512,7 @@ export class WorldRenderer {
     if (this.far.groundVersion !== this.groundSeen) {
       this.groundSeen = this.far.groundVersion;
       for (const c of this.chunks) this.fitGround(c);
+      for (const b of this.blocks) this.fitBlock(b);
     }
     for (const c of ranked) {
       const d = Math.max(0, Math.hypot(c.center.x - camera.x, c.center.z - camera.z) - half);
@@ -518,6 +562,68 @@ export class WorldRenderer {
     if (!instance) return;
     const want = (!c.detail && this.far.groundFor(c.center)) || terrainMaterial();
     if (instance.material !== want) instance.material = want;
+  }
+
+  private fitBlock(b: TerrainBlock) {
+    const instance = b.joined?.render?.meshInstances[0];
+    if (!instance) return;
+    // A block lies within one of the far view's road pictures (10.24 km, 32 chunks across).
+    const want = this.far.groundFor(b.center) || terrainMaterial();
+    if (instance.material !== want) instance.material = want;
+  }
+
+  /**
+   * Joins the far ground's blocks into one mesh each once every chunk in one is far enough out
+   * to hold nothing but its coarsest ground, and splits a block back into its chunks as the
+   * camera nears it, before any of them needs more. The joined mesh is the chunks' own meshes,
+   * skirts and all, so it looks the same.
+   */
+  private updateBlocks(camera: Vec3, reach: number) {
+    let split = false;
+    for (const b of this.blocks) {
+      const dx = Math.max(b.minX - camera.x, 0, camera.x - b.maxX),
+        dz = Math.max(b.minZ - camera.z, 0, camera.z - b.maxZ);
+      const d = Math.hypot(dx, dz);
+      if (b.joined) {
+        if (d < reach + terrainBlocks.split) {
+          this.splitBlock(b);
+          split = true;
+        }
+      } else if (d > reach + terrainBlocks.join && b.chunks.every((c) => !c.detail && !c.homes && !c.trees)) this.joinBlock(b);
+    }
+    // Its chunks need to be looked at again.
+    if (split) this.order.invalidate();
+  }
+
+  private joinBlock(b: TerrainBlock) {
+    const t = this.world.terrain;
+    const g = joinGeometry(b.chunks.map((c) => terrainChunk(t, c.ci, c.cj, FAR_LOD, this.season)));
+    const entity = meshEntity(this.app.graphicsDevice, `Terrain block ${b.bi},${b.bj}`, terrainMesh(this.app, g), {
+      castShadows: false,
+      letGo: true,
+      material: terrainMaterial(),
+    });
+    this.root.addChild(entity);
+    b.joined?.destroy();
+    b.joined = entity;
+    this.fitBlock(b);
+    for (const c of b.chunks) {
+      c.terrain?.destroy();
+      c.terrain = null;
+      c.lod = FAR_LOD;
+      c.joined = true;
+    }
+  }
+
+  private splitBlock(b: TerrainBlock) {
+    // Each chunk drawn on its own before the block goes, so no frame shows a hole.
+    for (const c of b.chunks) {
+      c.joined = false;
+      this.setTerrain(c, FAR_LOD);
+      this.fitGround(c);
+    }
+    b.joined?.destroy();
+    b.joined = null;
   }
 
   /** Adds a prop that's built with the chunk it stands in (before the chunk is built). */
@@ -848,8 +954,11 @@ export class WorldRenderer {
     const changed = this.world.terrain.snowChanged;
     if (!changed.length) return;
     const size = CHUNK_CELLS * this.world.terrain.cell;
+    const cell = this.world.terrain.cell;
     for (const c of this.chunks)
-      if (c.terrain && changed.some((p) => Math.abs(p.x - c.center.x) <= size / 2 + this.world.terrain.cell && Math.abs(p.z - c.center.z) <= size / 2 + this.world.terrain.cell)) this.setTerrain(c, c.lod);
+      if (c.terrain && changed.some((p) => Math.abs(p.x - c.center.x) <= size / 2 + cell && Math.abs(p.z - c.center.z) <= size / 2 + cell)) this.setTerrain(c, c.lod);
+    for (const b of this.blocks)
+      if (b.joined && changed.some((p) => p.x >= b.minX - cell && p.x <= b.maxX + cell && p.z >= b.minZ - cell && p.z <= b.maxZ + cell)) this.joinBlock(b);
     changed.length = 0;
   }
 

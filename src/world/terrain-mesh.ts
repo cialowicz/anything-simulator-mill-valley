@@ -246,6 +246,30 @@ export function terrainChunk(t: Terrain, ci: number, cj: number, step = 1, seaso
   return { positions, normals, colors, indices: new Uint32Array(indices) };
 }
 
+/** Several pieces of terrain as one, each piece's triangles kept as they were (for one draw instead of several). */
+export function joinGeometry(pieces: readonly TerrainGeometry[]): TerrainGeometry {
+  let vertices = 0,
+    triangles = 0;
+  for (const g of pieces) (vertices += g.positions.length / 3), (triangles += g.indices.length);
+  const out: TerrainGeometry = {
+    positions: new Float32Array(vertices * 3),
+    normals: new Float32Array(vertices * 3),
+    colors: new Uint8Array(vertices * 4),
+    indices: new Uint32Array(triangles),
+  };
+  let v = 0,
+    k = 0;
+  for (const g of pieces) {
+    out.positions.set(g.positions, v * 3);
+    out.normals.set(g.normals, v * 3);
+    out.colors.set(g.colors, v * 4);
+    for (let i = 0; i < g.indices.length; i++) out.indices[k + i] = g.indices[i] + v;
+    v += g.positions.length / 3;
+    k += g.indices.length;
+  }
+  return out;
+}
+
 export function chunkCount(t: Terrain) {
   return {
     across: Math.ceil((t.cols - 1) / CHUNK_CELLS),
