@@ -628,7 +628,7 @@ describe("the bicycles' recordings (specs/52-autumn.md#sound)", () => {
     sound.update(riding);
     expect(last(v.crunch.gain)).toBeGreaterThan(0);
     expect(last(v.freewheel.gain.gain)).toBeGreaterThan(0);
-    const loop = () => ({ sources: [{ src: { playbackRate: new Param() }, detune: 1 }], gain: { gain: new Param() } });
+    const loop = () => ({ sources: [{ src: { playbackRate: new Param() }, detune: 1 }], gain: { gain: new Param() }, low: { frequency: new Param() }, high: { frequency: new Param() } });
     const roll = loop(),
       freewheel = loop();
     Object.assign((sound as unknown as { engineLoops: Record<string, unknown> }).engineLoops, { mtbRoll: roll, mtbFreewheel: freewheel });

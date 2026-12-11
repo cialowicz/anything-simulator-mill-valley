@@ -7,6 +7,7 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;
   app: import('playcanvas').AppBase;
+  audio: { state: { planeLoops: string[] } };
 };
 
 test('drive the Maluch into the Hercules (the Cal Fire tanker), fly it, drive out, then jump with the parachute', async ({ page, browserName }) => {
@@ -58,6 +59,8 @@ test('drive the Maluch into the Hercules (the Cal Fire tanker), fly it, drive ou
   });
   expect(flying.aboard).toBe('cargo');
   expect(flying.y).toBeGreaterThan(200);
+  // Its four turboprops drone with the T56's whine over them (specs/10-sound.md#your-vehicle).
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoops)).toEqual(['turboprop', 'jet']);
   // Back on the ground, stopped: ramp down, and drive out.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;

@@ -521,10 +521,13 @@ export interface EngineVoice {
   recorded?: number;
 }
 
-/** A recorded loop: its playback rate (1 = as recorded) and loudness. */
+/** A recorded loop: its playback rate (1 = as recorded) and loudness, and what it's filtered to (Hz), if anything. */
 export interface LoopVoice {
   rate: number;
   gain: number;
+  /** A low-pass's cutoff, and a high-pass's. */
+  cutoff?: number;
+  highpass?: number;
 }
 
 /**
@@ -907,12 +910,21 @@ export function mixFor(s: SoundState): Mix {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;
       mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle), gain: v * (0.2 + 0.24 * s.throttle) };
-      mix.jet = { freq: 1400 + 900 * s.throttle, gain: v * 0.03 * (0.5 + s.throttle) };
-      // Constant-speed propellers barely change pitch; the turbines spool up a little.
-      mix.loops.turboprop = { rate: 0.94 + 0.1 * s.throttle, gain: v * (0.16 + 0.14 * s.throttle) };
+      // Constant-speed propellers barely change pitch; the turbines spool up a little. The
+      // recording's six blades beat at 103 Hz, the C-130's four at 68 Hz: two-thirds as fast.
+      mix.loops.turboprop = { rate: 0.66 + 0.04 * s.throttle, gain: v * (0.3 + 0.25 * s.throttle) };
+      // The T56's whine over them: the recorded jet, slowed, between 800 Hz and 3.5 kHz.
+      mix.loops.jet = { rate: 0.75 + 0.15 * s.throttle, gain: v * 0.15 * (0.4 + 0.6 * s.throttle), cutoff: 3500, highpass: 800 };
     } else {
-      mix.jet = { freq: 2000 + 4000 * s.throttle, gain: v * (0.05 + 0.12 * s.throttle) };
-      mix.loops.jet = { rate: 0.8 + 0.4 * s.throttle, gain: v * (0.15 + 0.3 * s.throttle) };
+      // The Iskra's and the F-16's jet (the F-16 deeper and heavier), slowed, its whine and hiss
+      // low-passed out until the throttle opens it up; a rumble under it, and the F-16's
+      // afterburner lighting over the last 15% of the throttle.
+      const f16 = s.plane === 'f16';
+      const t = s.throttle;
+      mix.loops.jet = f16 ? { rate: 0.6 + 0.3 * t, gain: v * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: 0.7 + 0.3 * t, gain: v * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
+      const afterburner = f16 ? Math.max(0, (t - 0.85) / 0.15) : 0;
+      const burner = thrusterVoice(afterburner);
+      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * Math.max(burner.rumble, (f16 ? 0.12 : 0.08) + 0.15 * t) };
     }
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;
