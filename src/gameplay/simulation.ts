@@ -3,13 +3,15 @@
 // Physics lives in src/physics; this file decides what the player's keys and mouse do and
 // keeps score.
 import { stormRules } from './storm';
-import { steerEaseAt, touchRules, type StickPush } from '../controls/touch-layout';
+import { steerEaseAt, type StickPush } from '../controls/touch-layout';
+import { axisOf, held } from '../controls/bindings';
+import { aimLaw, gliderLaw, heliLaw, readPilot, throttleLaw, yokeLaw, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
-import { Helicopter, heliRules } from '../physics/helicopter';
+import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { jetpackRules, jetpackStep, newPack, type JetPack } from './jetpack';
 import { canopyLanding, canopyRules, canopyStep, newWing, type Wing } from './canopy';
@@ -94,22 +96,13 @@ const physicsStep = 1 / 120;
 /** Boats ride the waves within this many meters of you; farther off, flat water. */
 const boatWaves = 250;
 const lookSpeed = 0.0025;
-/** A helicopter's cyclic follows the look: within `dead` of level it's centered; `full` past that, it's at full tilt. */
-export const heliAim = { dead: 2 * degrees, full: 25 * degrees };
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
 export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
 
-/**
- * The pitch input for a yoke position (-1 to 1) and the trim: the trim sets where the yoke's
- * center sits, and its travel spans from there to the stops, so full back is full back however
- * it's trimmed (specs/05-flight.md#yoke-the-default-with-a-mouse).
- */
-export function yokeToPitch(yoke: number, trim: number) {
-  const y = clamp(yoke, -1, 1);
-  return trim + y * (y >= 0 ? 1 - trim : 1 + trim);
-}
+// The control laws (specs/59-flight-controls.md) own these now; exported here too for older imports.
+export { heliAim, yokeToPitch } from './flight-laws';
 /** A flight challenge started in the air with an engine flies on at this throttle (specs/43-flight-challenges.md#starting). */
 export const flightStartRules = { cruise: 0.7 };
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
@@ -4594,9 +4587,9 @@ export class Simulation {
     const want = aimOf(local);
     this.gunOutOfReach = !reaches(t, want);
     slewTurret(aim, want, t, dt);
-    const held = keys.has('Mouse0') && c.condition > 0;
-    c.reload = Math.max(held ? -dt : 0, (c.reload ?? 0) - dt);
-    if (!held) return;
+    const firing = held(keys, 'primary') && c.condition > 0;
+    c.reload = Math.max(firing ? -dt : 0, (c.reload ?? 0) - dt);
+    if (!firing) return;
     const fire = () => {
       const m = muzzleOf(t, aim);
       const from = p.toWorld(new V3(m.x, m.y, m.z));
@@ -4716,9 +4709,9 @@ export class Simulation {
    * long as you like ([cargo plane](../../specs/27-cargo-plane.md#retardant)).
    */
   private dropRetardant(c: VehicleEntry, r: NonNullable<PlaneSpec['retardant']>, dt: number, keys: ReadonlySet<string>) {
-    const held = keys.has('KeyU') && c.condition > 0;
-    c.dropping = Math.max(held ? -dt : 0, (c.dropping ?? 0) - dt);
-    if (!held) return;
+    const pouring = held(keys, 'retardant') && c.condition > 0;
+    c.dropping = Math.max(pouring ? -dt : 0, (c.dropping ?? 0) - dt);
+    if (!pouring) return;
     const p = c.physics;
     while (c.dropping <= 1e-9) {
       c.dropping += r.rate;
@@ -4771,9 +4764,9 @@ export class Simulation {
   private firePods(c: VehicleEntry, pods: readonly (readonly [number, number, number])[], dt: number, keys: ReadonlySet<string>) {
     const w = turretWeapons.hydra;
     const pod = (c.pods ??= { next: 0, side: 0 });
-    const held = keys.has('KeyF') && c.condition > 0;
-    pod.next = Math.max(held ? -dt : 0, pod.next - dt);
-    if (!held) return;
+    const firing = held(keys, 'secondary') && c.condition > 0;
+    pod.next = Math.max(firing ? -dt : 0, pod.next - dt);
+    if (!firing) return;
     const p = c.physics;
     while (pod.next <= 1e-9) {
       pod.next += w.rate;
@@ -4822,7 +4815,7 @@ export class Simulation {
     }
     // The Vulcan, along the nose.
     const gun = fighterWeapons.vulcan;
-    const firing = keys.has('Mouse0');
+    const firing = held(keys, 'primary');
     c.reload = Math.max(firing ? -dt : 0, (c.reload ?? 0) - dt);
     if (firing) {
       while (c.reload <= 1e-9) {
@@ -4839,7 +4832,7 @@ export class Simulation {
     // A Sidewinder from each wingtip in turn, guided if the seeker has a lock.
     const w = fighterWeapons.sidewinder;
     const rail = (c.pods ??= { next: 0, side: 0 });
-    const launching = keys.has('KeyF');
+    const launching = held(keys, 'secondary');
     rail.next = Math.max(0, rail.next - dt);
     if (launching && rail.next <= 0) {
       rail.next = w.reload;
@@ -6376,19 +6369,25 @@ export class Simulation {
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     if (e.orbit) return this.flyOrbit(e, p);
     if (p.spec.feet) return this.flyGlider(e, p, keys);
+    const input = this.pilotInput(keys);
     // A burning or burnt-out engine gives nothing.
     const taxi = this.taxiHold(e, p, keys, dt);
-    const throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : clamp(p.controls.throttle + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1);
+    const throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : throttleLaw(p.controls.throttle, input, dt);
     // On the ground, S brings the throttle back to idle, then puts the brakes on gradually;
     // letting go coasts. Space brakes fully, as the touch Brake button does.
-    const braking = keys.has('KeyS') && !keys.has('KeyW') && p.onGround && throttle <= 0;
+    const braking = input.power < 0 && p.onGround && throttle <= 0;
     this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
-    const brake = keys.has('Space') ? 1 : this.wheelBrake;
-    if (this.flight === 'yoke') this.flyYoke(e, p, keys, throttle, brake);
-    else this.flyAim(p, keys, throttle, brake);
+    const brake = input.brake ? 1 : this.wheelBrake;
+    if (this.flight === 'yoke') this.flyYoke(e, p, input, throttle, brake);
+    else this.flyAim(p, input, throttle, brake);
     if (taxi) p.controls.brake = Math.max(p.controls.brake, taxi.brake);
     // A or D (the stick to the side) while braking brakes that side's main wheel alone.
-    p.controls.brakeSide = p.onGround ? this.sideways(keys) : 0;
+    p.controls.brakeSide = p.onGround ? input.pedals : 0;
+  }
+
+  /** What the pilot is doing this step, whatever the device (specs/59-flight-controls.md#the-layers). */
+  private pilotInput(keys: ReadonlySet<string>): PilotInput {
+    return readPilot({ keys, stick: this.stick, yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: this.trim }, pullToClimb: this.yoke });
   }
 
   /**
@@ -6403,10 +6402,10 @@ export class Simulation {
       this.rimTime = 0;
       return null;
     }
-    const forward = this.stick ? this.stick.y : axis(keys, 'KeyW', 'KeyS');
+    const forward = this.stick ? this.stick.y : axisOf(keys, 'throttleUp', 'throttleDown');
     const side = Math.abs(this.sideways(keys));
     if (forward < 0) this.takeoffFor = null;
-    const rim = keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const rim = held(keys, 'throttleUp') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
     this.rimTime = rim ? this.rimTime + dt : 0;
     if (this.rimTime >= r.rim && this.takeoffFor !== e && e.condition > 0) {
       this.takeoffFor = e;
@@ -6428,33 +6427,11 @@ export class Simulation {
     return { throttle, brake: speed > ask + 0.5 ? clamp((speed - ask) * 0.3, 0, 1) : 0 };
   }
 
-  /** Flying by mouse aim: the autopilot flies toward the aim; A and D steer or yaw, ↓/↑ override the pitch. */
-  private flyAim(p: Plane, keys: ReadonlySet<string>, throttle: number, brake: number) {
-    const aim = mouseAim(p, this.aim);
-    const side = this.sideways(keys);
-    // Yoke convention: ↓ pulls the nose up, ↑ pushes it down.
-    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
-    if (side) {
-      if (p.onGround) {
-        // The nose wheel and the rudder, which takes over as it bites on the take-off roll, and the
-        // aim follows the nose, so the autopilot neither steers against the turn nor swings back
-        // to the old heading once you let go.
-        aim.steer = side;
-        aim.yaw = side;
-        this.aimYaw = p.body.yaw;
-      } else {
-        // The rudder: yaw the nose into a skid; the aim circle follows the flight path, so the
-        // autopilot neither fights the rudder nor rolls over chasing the nose once you let go.
-        // A touch stick held for the throttle a little off straight up (short of where it would
-        // press A or D) only skids a little, and leaves the heading the look drag set.
-        aim.yaw = side;
-        const v = p.body.velocity;
-        const meant = !this.stick || Math.abs(this.stick.side ?? this.stick.x) >= touchRules.diagonal;
-        if (meant && Math.hypot(v.x, v.z) > 5) this.aimYaw = Math.atan2(-v.x, -v.z);
-      }
-    }
-    if (nose) aim.pitch = nose;
-    p.controls = { ...aim, throttle, brake };
+  /** Flying by mouse aim: the autopilot flies toward the aim (`aimLaw`). */
+  private flyAim(p: Plane, input: PilotInput, throttle: number, brake: number) {
+    const { controls, aimYaw } = aimLaw(p, this.aim, input);
+    if (aimYaw !== undefined) this.aimYaw = aimYaw;
+    p.controls = { ...controls, throttle, brake };
   }
 
   /**
@@ -6463,48 +6440,39 @@ export class Simulation {
    * turn you, and S or Space stops you.
    */
   private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>) {
-    const side = this.sideways(keys);
-    if (this.flight === 'yoke') this.flyYoke(e, p, keys, 0);
-    else {
-      const aim = mouseAim(p, this.aim);
-      const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
-      p.controls = { ...aim, ...(nose ? { pitch: nose } : {}), throttle: 0, brake: 0 };
-    }
+    const input = this.pilotInput(keys);
+    if (this.flight === 'yoke') this.flyYoke(e, p, input, 0);
+    // No rudder: the pedals turn you on your feet (below), and never move the aim in the air.
+    else p.controls = { ...aimLaw(p, this.aim, { ...input, pedals: 0 }).controls, throttle: 0, brake: 0 };
     // Turned on your feet with A and D, the aim turns with you, so you don't bank back to the old
     // heading the moment you're off the ground.
-    if (p.onGround && side) this.aimYaw = p.body.yaw;
-    // Standing on your feet you hold your ground, unless you're running or already moving off.
-    const standing = p.onGround && !keys.has('KeyW') && Math.abs(p.speed) < 3;
-    p.controls = { ...p.controls, throttle: keys.has('KeyW') ? 1 : 0, yaw: 0, steer: p.onGround ? side : 0, brake: keys.has('KeyS') || keys.has('Space') || standing ? 1 : 0 };
+    if (p.onGround && input.pedals) this.aimYaw = p.body.yaw;
+    p.controls = gliderLaw(p.controls, input, p.onGround, p.speed);
   }
 
   /**
    * Flying by the yoke: the mouse's yoke and the trim move the elevator and ailerons directly,
    * A and D are the rudder (and the nose wheel on the ground), ↓/↑ pull or push fully.
    */
-  private flyYoke(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, throttle: number, brake = 0) {
+  private flyYoke(e: VehicleEntry, p: Plane, input: PilotInput, throttle: number, brake = 0) {
     if (this.yokeFor !== e) {
       this.yokeFor = e;
       this.centerYoke();
       this.trim = 0;
     }
-    if (keys.has('Mouse1') || keys.has('KeyC')) this.centerYoke();
-    const looking = keys.has('Mouse2');
-    if (this.freeLook && !looking) {
+    if (input.center) this.centerYoke();
+    if (this.freeLook && !input.looking) {
       this.lookYaw = 0;
       this.lookPitch = 0;
     }
-    this.freeLook = looking;
-    const side = this.sideways(keys);
-    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
-    p.controls = {
-      throttle,
-      pitch: nose || yokeToPitch(this.yokePitch, this.trim),
-      roll: this.yokeRoll,
-      yaw: side,
-      steer: p.onGround ? side : 0,
-      brake,
-    };
+    this.freeLook = input.looking;
+    // Read again: boarding or centering just moved the yoke.
+    p.controls = { ...yokeLaw(this.pilotInputWith(input), p.onGround), throttle, brake };
+  }
+
+  /** `input` with the yoke and trim as they are now. */
+  private pilotInputWith(input: PilotInput): PilotInput {
+    return { ...input, yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: this.trim } };
   }
 
   /**
@@ -6514,39 +6482,18 @@ export class Simulation {
    * (src/physics/helicopter.ts).
    */
   private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
-    const r = heliRules;
+    const input = this.pilotInput(keys);
     // A gunship: the right button looks around without steering; letting go looks ahead again.
-    const looking = keys.has('Mouse2') && Boolean(p.spec.gun);
+    const looking = input.looking && Boolean(p.spec.gun);
     if (this.freeLook && !looking) {
       this.lookYaw = 0;
       this.lookPitch = 0;
     }
     if (looking && !this.freeLook) this.lookPitch = this.aimPitch;
     this.freeLook = looking;
-    const collective = clamp(p.command.collective + axis(keys, 'KeyW', 'KeyS') * 0.4 * dt, 0, 1);
-    const look = this.aimPitch;
-    const tilt = clamp((Math.abs(look) - heliAim.dead) / (heliAim.full - heliAim.dead), 0, 1);
-    let pitch = Math.sign(look) * tilt * (look > 0 ? r.backTilt : r.maxTilt);
-    // Yoke convention, as in the airplanes: ↓ pulls the nose up, ↑ pushes it down.
-    const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
-    if (nose) pitch = nose > 0 ? r.backTilt : -r.maxTilt;
-    // A and D: sidestep in a hover; flying forward, the pedals, swinging the heading as the
-    // mouse does (D to the right).
-    const side = this.sideways(keys);
-    const v = p.body.velocity;
-    const f = p.body.forward;
-    const along = (v.x * f.x + v.z * f.z) / Math.max(Math.hypot(f.x, f.z), 1e-6);
-    const pedals = clamp((along - r.pedalsFrom) / (r.pedalsFull - r.pedalsFrom), 0, 1);
-    const rate = Math.min(r.pedalRate, (gravity * Math.tan(r.maxBank)) / Math.max(along, 1));
-    this.aimYaw -= side * pedals * rate * dt;
-    p.command = {
-      collective,
-      pitch,
-      side: side * (1 - pedals) * r.sidestep,
-      heading: this.aimYaw,
-      // The hover autopilot, once off the ground.
-      hover: keys.has('Space') && p.airborne ? 0 : undefined,
-    };
+    const { command, aimYaw } = heliLaw(p, input, { yaw: this.aimYaw, pitch: this.aimPitch }, dt);
+    this.aimYaw = aimYaw;
+    p.command = command;
     p.controls = { ...p.controls, throttle: 1 };
   }
 

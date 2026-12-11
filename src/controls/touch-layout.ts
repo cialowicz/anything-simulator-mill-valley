@@ -4,6 +4,7 @@
 import type { HeroId, PowerId } from '../gameplay/heroes';
 import type { WeaponId } from '../gameplay/weapons';
 import { emoteRules, emotes } from '../gameplay/emotes';
+import { keyOf } from './bindings';
 
 export const touchRules = {
   /** The stick's reach from its center, px: a phone's, and the old stick's everywhere. Elsewhere the drawn ring's radius. */
@@ -291,7 +292,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     else if (flying) list.push({ id: 'dive', label: 'Down', key: 'KeyC', press: 'hold' });
     // A hero never holds a gun, so his car's button takes Aim's place.
     if (s.heroCar && !s.swimming && !s.freeFall)
-      list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: 'KeyF', press: 'tap' });
+      list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: keyOf('heroCar'), press: 'tap' });
     list.push({ id: 'weapon', label: 'Power' });
   } else if (s.mode === 'foot' && s.cannon) {
     // At the chunkin' cannon, Fire builds its pressure and letting go fires; your own weapon stays put.
@@ -318,14 +319,14 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
     else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'plane' && s.armed) {
-    list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
-    list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: 'KeyF', press: 'hold' });
+    list.push({ id: 'fire', label: 'Fire', key: keyOf('primary'), press: 'hold' });
+    list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: keyOf('secondary'), press: 'hold' });
   } else if (s.mode === 'plane' && s.gunship) {
     // The AC-130's howitzer fires flying it or from the gunner's seat; Jo's drops fly in it too.
-    list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
-    if (s.drop && !s.gunner) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
-  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: 'KeyF', press: 'tap' });
-  if (s.mode === 'plane' && s.retardant) list.push({ id: 'retardant', label: 'Retardant', key: 'KeyU', press: 'hold' });
+    list.push({ id: 'fire', label: 'Fire', key: keyOf('primary'), press: 'hold' });
+    if (s.drop && !s.gunner) list.push({ id: 'drop', label: 'Drop', key: keyOf('drop'), press: 'tap' });
+  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: keyOf('drop'), press: 'tap' });
+  if (s.mode === 'plane' && s.retardant) list.push({ id: 'retardant', label: 'Retardant', key: keyOf('retardant'), press: 'hold' });
   // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
   if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });
@@ -351,12 +352,12 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   ];
   if (s.mode === 'car' && (s.mounted || (s.oneHanded && s.weapon))) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
-  if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: 'KeyG' });
-  if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: 'KeyG' });
-  if (s.mode === 'foot' && s.wearing) list.push({ id: 'gearOff', label: `Take off the ${s.wearing}`, key: 'KeyG' });
-  if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: 'KeyB' });
-  if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: 'KeyK' });
-  if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: 'KeyB' });
+  if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: keyOf('gear') });
+  if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: keyOf('gear') });
+  if (s.mode === 'foot' && s.wearing) list.push({ id: 'gearOff', label: `Take off the ${s.wearing}`, key: keyOf('gear') });
+  if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: keyOf('ramp') });
+  if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: keyOf('gunner') });
+  if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: keyOf('binoculars') });
   // Playing together: wave, point, cheer or put your hands up (specs/31-multiplayer.md#emotes).
   if (s.mode === 'foot' && s.lobby) for (const e of emotes) list.push({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e });
   list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
