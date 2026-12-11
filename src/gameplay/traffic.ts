@@ -2615,6 +2615,8 @@ export class Traffic implements Npcs {
     for (const b of this.blockersNear(car, reach, blockers)) {
       // Mid-turn the look along the path finds wrecks (and gets through them when stuck).
       if (b.wreck && (car.turn || car.ghost > 0)) continue;
+      // Getting through an empty vehicle of yours it was held behind mid-turn.
+      if (b.parked && car.turn && car.ghost > 0) continue;
       const rx = b.x - car.x,
         rz = b.z - car.z;
       const along = rx * fx + rz * fz;
@@ -2638,8 +2640,12 @@ export class Traffic implements Npcs {
           const need = clear - lateral;
           swerve = Math.min(swerve, car.avoid - need);
           target = Math.min(target, 4);
-          // Too close to get around safely yet: wait.
-          if (along > 0 && along < car.length / 2 + b.radius + 1.5 && Math.abs(lateral) < car.width / 2 + b.radius + 0.2) target = 0;
+          // Too close to get around safely yet: wait (behind an empty one of yours, that counts
+          // toward going elsewhere once you can't see it).
+          if (along > 0 && along < car.length / 2 + b.radius + 1.5 && Math.abs(lateral) < car.width / 2 + b.radius + 0.2) {
+            target = 0;
+            if (b.parked) heldByParked = true;
+          }
           if (b.kind !== 'person' && b.kind !== 'animal') annoyed = true;
           if (b.kind !== 'person' && b.kind !== 'animal' && !b.parked) rude = true;
           continue;
@@ -2702,9 +2708,13 @@ export class Traffic implements Npcs {
     else car.waiting = 0;
     // Held up for good by one of your empty vehicles where you can't see: back to traffic elsewhere.
     car.parkedWait = heldByParked && car.speed < 0.1 ? car.parkedWait + dt : 0;
-    if (car.parkedWait > 10 && farFromAll(town, car.x, car.z, 60)) car.stranded = true;
+    if (car.parkedWait > 10 && (town.unseen ? town.unseen(car.x, car.z) : farFromAll(town, car.x, car.z, 60))) car.stranded = true;
     // Stuck in a gridlock, or behind a wreck in a junction where there's no going round: through it.
-    if (car.waiting > 6 && (this.inCycle(car) || (car.turn && car.blockedBy?.disabled))) {
+    // Likewise mid-turn behind an empty vehicle of yours (it can't swerve in a turn), counting from
+    // when it stopped for it.
+    const heldInTurn = !!car.turn && car.parkedWait > 6;
+    if ((car.waiting > 6 && (this.inCycle(car) || (car.turn && car.blockedBy?.disabled))) || heldInTurn) {
+      car.parkedWait = 0;
       car.ghost = 4;
       car.waiting = 0;
     }

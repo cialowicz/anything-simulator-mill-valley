@@ -76,7 +76,7 @@ With so few cops about, most trouble goes unseen. Not for long: cause enough of 
 - **Making it worse.** What you do during a chase brings ★★ nearer, as if that much more time had passed: ramming a chasing cruiser, a roadblock or a patrol car, or hitting an officer, 15 s; hurting someone, taking another car or wrecking one where a cop sees it, 10 s. At most one counts every 3 s, so one long shove is one offense.
 
 - Before they start ramming, cruisers keep a safe distance behind you (6 m plus about 0.8 s of travel), slow down as they close, and pull up beside you when you stop.
-- More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s, and waiting as long before trying again when there's no way by road), slowing for the bends. Closer in, they drive straight at you.
+- More than 60 m from where they're headed, cruisers follow the roads there (re-planning every 3 s, and waiting as long before trying again when there's no way by road), slowing for the bends. Closer in, they drive straight at you, unless a building or hill stands in the straight line (looked at twice a second): then they keep to the roads round it, until they're within 15 m.
 - While a cop can see you, every cruiser heads for you. While none can, they search: each drives out from where they think you are along its own line, the first the way you were facing, the others fanned 40° and 80° to either side of it (a sixth goes back the other way), reaching farther the longer you've been gone. They don't all park where they lost you, so hiding works only somewhere a passing cruiser won't see you.
 - **The more stars, the harder they look.** Losing them takes longer, they search faster and farther, and from two stars they think ahead:
 
@@ -88,7 +88,7 @@ With so few cops about, most trouble goes unseen. Not for long: cause enough of 
 | ★★★★ | 60 s | 14 m/s | 450 m | As ★★★, with a tip-off every 10 s. |
 
 - Nobody can tip them off about you in the air.
-- A cruiser stuck for 2 s (barely moving with the throttle down) backs up and tries again. One more than 300 m from where it's headed (you, or the point on its search line), or stuck for 10 s, is moved to a road out of your sight near there. New cruisers arrive near where they're searching.
+- A cruiser stuck for 2 s (barely moving with the throttle down) backs up and tries again. One more than 300 m from where it's headed (you, or the point on its search line), or stuck for 10 s in all, is moved to a road out of your sight near there. The time stuck wears off again, a second a second, while it drives on faster than 3 m/s, so getting stuck now and then long ago doesn't count. New cruisers arrive near where they're searching.
 - The goal line reads **Wanted ★★ · Lose them** while a cop can see you, and **Wanted ★★ · Hidden: 14 s** while none can, counting down to an escape (from 12 s at ★ to 60 s at ★★★★). Hidden in a bush, it reads **Wanted ★ · In the bushes: 9 s**. While [the pass](#official-mayoral-business) would work, a cop seeing you, it reads **Wanted ★ · Honk: official business**.
 
 ## Hiding in the bushes

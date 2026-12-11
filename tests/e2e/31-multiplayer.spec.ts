@@ -504,7 +504,11 @@ test('one town for everyone: two players see the same townspeople, and one knock
   // Both mirror the server's town.
   for (const page of [una, vic])
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Town }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
-  // The townsperson nearest Una is the same one, in the same place, on Vic's screen.
+  // The townsperson nearest Una is the same one, in the same place, on Vic's screen (once the
+  // server's first snapshot has brought them: mirroring starts before it arrives).
+  await expect
+    .poll(() => una.evaluate(() => (window as unknown as { simulator: Town }).simulator.traffic.people.some((q) => !q.doll && !q.cycle && !q.bench)), { timeout: 30_000 })
+    .toBe(true);
   const person = await una.evaluate(() => {
     const { game, traffic } = (window as unknown as { simulator: Town }).simulator;
     const w = game.walker;

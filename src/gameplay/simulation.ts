@@ -1163,7 +1163,23 @@ export class Simulation {
       vehicles,
       onRunway: (x, z) => this.layout.onRunway(x, z),
       alarm: (x, z, r) => this.npcs?.alarm?.(x, z, r),
+      unseen: (x, z) => this.unseen(x, z),
     };
+  }
+
+  /**
+   * Whether you can't see a car-sized thing at (x, z): more than 60 m off, and out of your view or
+   * behind a hill or a building (vehicles of yours parked out of sight use a wider margin).
+   */
+  unseen(x: number, z: number) {
+    const eye = this.viewpoint();
+    const dx = x - eye.x,
+      dz = z - eye.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= 60) return false;
+    if (d >= homeRules.far) return true;
+    if ((dx * eye.dx + dz * eye.dz) / d < Math.cos(homeRules.angle)) return true;
+    return !this.canSee(eye, { x, y: this.world.ground(x, z, 1e4).y + 1, z });
   }
 
   /** Position, heading and speed of whatever the player controls. */

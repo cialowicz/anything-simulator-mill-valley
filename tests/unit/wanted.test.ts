@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Traffic, speedLimit, type NpcCar, type RoadNetwork } from '../../src/gameplay/traffic';
 import { PoliceForce } from '../../src/gameplay/police';
-import { followRoute, Wanted, roadsFrom, wantedRules, type Cell } from '../../src/gameplay/wanted';
+import { followRoute, unstick, Wanted, roadsFrom, wantedRules, type Cell } from '../../src/gameplay/wanted';
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
 import { Car } from '../../src/physics/car';
@@ -742,6 +742,43 @@ describe('chase upkeep', () => {
     const d = { stuck: 0, reverse: 0, lost: 0, route: null, routeTo: null, along: 0, replan: 0 };
     for (let s = 0; s < 1; s += dt) followRoute(car, d, { x: 500, z: 500 }, dt, { route: () => (asked++, null), direct: 30, replan: wantedRules.replan, mayPlan: () => true });
     expect(asked).toBe(1);
+  });
+
+  // Audit AI2: close in, cruisers drove straight at you, into the buildings between.
+  it('takes the roads even close in when a building stands in the straight line', () => {
+    const car = new Car(specs.police);
+    car.place(town().game.world, 0, 0, 0);
+    const fresh = () => ({ stuck: 0, reverse: 0, lost: 0, route: null, routeTo: null, along: 0, replan: 0 });
+    const to = { x: 0, z: -40 };
+    let asked = 0;
+    const route = () => (asked++, [{ x: 0, z: 0 }, { x: 30, z: -20 }, to]);
+    const options = (straight: boolean) => ({ route, direct: 60, replan: wantedRules.replan, mayPlan: () => true, straight: () => straight });
+    // A clear line: straight at you, no route.
+    expect(followRoute(car, fresh(), to, dt, options(true))).toBeNull();
+    expect(asked).toBe(0);
+    // A building in the way: round by the route.
+    expect(followRoute(car, fresh(), to, dt, options(false))).not.toBeNull();
+    expect(asked).toBe(1);
+  });
+
+  // Audit AI2: stuck time only ever added up, so a cruiser stuck now and then was moved away
+  // long after it had got going again.
+  it('forgets stuck time while it drives on freely', () => {
+    const car = new Car(specs.police);
+    car.place(town().game.world, 0, 0, 0);
+    const d = { stuck: 0, reverse: 0, lost: 8, route: null, routeTo: null, along: 0, replan: 0 };
+    const go = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+    // Barely moving with the throttle down: it counts.
+    const moving = (v: number) => (car.body.velocity = car.body.forward.scale(v));
+    moving(0.5);
+    for (let s = 0; s < 1; s += dt) unstick(d, car, go, dt);
+    expect(d.lost).toBeGreaterThan(8.9);
+    // Driving along: it wears off.
+    moving(12);
+    for (let s = 0; s < 5; s += dt) unstick(d, car, go, dt);
+    expect(d.lost).toBeLessThan(4.5);
+    for (let s = 0; s < 10; s += dt) unstick(d, car, go, dt);
+    expect(d.lost).toBe(0);
   });
 });
 

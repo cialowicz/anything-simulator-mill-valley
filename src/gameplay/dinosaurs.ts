@@ -695,8 +695,20 @@ export class Dinosaurs implements Herd {
     const facing = Math.cos(want - d.yaw);
     const v = speed * Math.max(0, facing);
     const f = forward(d.yaw);
-    const x = d.x + f.x * v * dt,
+    let x = d.x + f.x * v * dt,
       z = d.z + f.z * v * dt;
+    // Slides along a building rather than walking through it, as animals do (a herd loose in town).
+    const { height } = Dinosaurs.size(d);
+    const hit = v > 0 ? this.world.solid(x, z, radius, d.y + 0.2, d.y + Math.min(3, height)) : null;
+    if (hit) {
+      x += hit.nx * hit.depth;
+      z += hit.nz * hit.depth;
+    }
+    // Into a wall head on (within 6° or so), it's as blocked as by a fence.
+    if (hit && Math.hypot(x - d.x, z - d.z) < 0.1 * v * dt) {
+      d.speed = 0;
+      return !!this.plan.wild && facing < 0.9;
+    }
     // A live fence holds from both sides: none walks into a pen, unless a flare draws it home.
     const open = () => this.dry(x, z) && (!this.fenced || !!d.lured || this.penned(d.x, d.z) || !this.penned(x + f.x * radius, z + f.z * radius));
     if (v > 0 && !(this.held(d) && !d.lured ? this.inside(d.paddock, x, z, radius) : open())) {
@@ -770,6 +782,7 @@ export class Dinosaurs implements Herd {
         this.act(d, dt, town);
       } else this.prowl(d, dt, town);
     }
+    this.spread();
     // Its gait, kept here for every device to draw (docs/object-model-design.md): the metres it
     // walked this step counted in walking strides whatever its stride now (a T. rex's lengthens as
     // it runs), so its legs keep their place as it speeds up. It starts over every 8 strides.
@@ -778,6 +791,49 @@ export class Dinosaurs implements Herd {
       d.distance = walked[i] + gaitAdvance(model, d.speed, d.distance - walked[i]);
       d.distance = ((d.distance % (8 * model.stride)) + 8 * model.stride) % (8 * model.stride);
     });
+  }
+
+  /**
+   * Two on the ground closer than their sizes allow are each pushed half the overlap apart: but
+   * not through a fence, into water or into a building, and not one that's holding someone or
+   * asleep (the other moves the whole way).
+   */
+  private spread() {
+    const ground = this.dinos.filter((d) => d.species !== 'ptero' && d.species !== 'mosa' && !d.kill);
+    for (let i = 0; i < ground.length; i++)
+      for (let j = i + 1; j < ground.length; j++) {
+        const a = ground[i],
+          b = ground[j];
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const reach = Dinosaurs.size(a).radius + Dinosaurs.size(b).radius;
+        if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+        const l = Math.hypot(dx, dz);
+        if (l >= reach) continue;
+        // Exactly on top of each other: apart along a way of their own.
+        const nx = l > 1e-3 ? dx / l : Math.cos(i + j),
+          nz = l > 1e-3 ? dz / l : Math.sin(i + j);
+        const fixed = (d: Dino) => d.state === 'asleep' || !!d.holding;
+        const fa = fixed(a),
+          fb = fixed(b);
+        if (fa && fb) continue;
+        const push = Math.min(reach - l, 2);
+        this.shove(a, -nx * push * (fb ? 1 : fa ? 0 : 0.5), -nz * push * (fb ? 1 : fa ? 0 : 0.5));
+        this.shove(b, nx * push * (fa ? 1 : fb ? 0 : 0.5), nz * push * (fa ? 1 : fb ? 0 : 0.5));
+      }
+  }
+
+  /** Moves `d` by (dx, dz) if it can stand there: on dry land, its side of any fence, clear of buildings. */
+  private shove(d: Dino, dx: number, dz: number) {
+    if (!dx && !dz) return;
+    const x = d.x + dx,
+      z = d.z + dz;
+    const { radius, height } = Dinosaurs.size(d);
+    if (!this.dry(x, z) || (this.fenced && this.penned(x, z) !== this.penned(d.x, d.z))) return;
+    if (this.world.solid(x, z, radius, d.y + 0.2, d.y + Math.min(3, height))) return;
+    d.x = x;
+    d.z = z;
+    d.y = this.world.ground(x, z, d.y + 3).y;
   }
 
   /** Counts down how long the pteranodons leave each player on the island alone. */

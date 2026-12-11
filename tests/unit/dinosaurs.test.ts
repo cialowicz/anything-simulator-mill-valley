@@ -310,6 +310,49 @@ describe('dinosaurs on the home network', () => {
   });
 });
 
+// Audit AI3: dinosaurs never checked for buildings, so a herd loose in town walked through houses,
+// and nothing kept them out of each other.
+describe('dinosaurs among buildings and each other', () => {
+  it('slide along a building in their way instead of walking through it', () => {
+    // A house 20 m square between a triceratops and where it's going, out on open ground.
+    const box: [number, number, number, number, number] = [11990, 6990, 12010, 7010, 8];
+    const dinos = new Dinosaurs(park, flatWorld({ height: () => 0, boxes: [box] }), { seed: 45 });
+    const d = of(dinos, 'trike')[0];
+    place(d, 12000, 6960);
+    const { radius } = Dinosaurs.size(d);
+    // Aimed past the house's corner: it slides along the wall and round.
+    const to = { x: 12016, z: 7040 };
+    let worst = 0;
+    for (let i = 0; i < 30 * 60; i++) {
+      dinos.move(d, 1 / 30, to, dinoRules.species.trike.walk);
+      // How far it got into the house, past touching it.
+      const inX = Math.min(d.x + radius - box[0], box[2] - (d.x - radius));
+      const inZ = Math.min(d.z + radius - box[1], box[3] - (d.z - radius));
+      worst = Math.max(worst, Math.min(inX, inZ));
+    }
+    expect(worst).toBeLessThan(0.5);
+    // And it got round to the far side.
+    expect(d.z).toBeGreaterThan(box[3]);
+    // Head on into the wall it's blocked, as at a fence, so it can think again.
+    place(d, 12000, 6960);
+    let blocked = false;
+    for (let i = 0; i < 30 * 30 && !blocked; i++) blocked = !dinos.move(d, 1 / 30, { x: 12000, z: 7040 }, dinoRules.species.trike.walk);
+    expect(blocked).toBe(true);
+    expect(d.z).toBeLessThan(box[1]);
+  });
+
+  it('push apart when two of a herd stand in the same place', () => {
+    const dinos = make();
+    const [a, b] = of(dinos, 'trike');
+    // Both out of the pens, on the same spot, with nobody about to stir them.
+    place(a, 12000, 7000);
+    place(b, 12000.5, 7000);
+    const { radius } = Dinosaurs.size(a);
+    run(dinos, [visitor(park.gate.x, park.gate.z)], 3);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(radius * 2 * 0.9);
+  });
+});
+
 describe('a dinosaur’s walked distance (its gait)', () => {
   it('counts the ground it covers once, starting over every 8 strides', () => {
     const dinos = make();
