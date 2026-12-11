@@ -699,7 +699,7 @@ describe('touchdowns', () => {
   });
 });
 
-import { hold, testGame, testLayout } from './helpers';
+import { dt as gameStep, hold, testGame, testLayout } from './helpers';
 import { stickPush, type StickPush } from '../../src/controls/touch-layout';
 
 // specs/05-flight.md#taxiing-by-touch
@@ -1050,27 +1050,76 @@ describe('braking with S', () => {
     return { game, plane };
   }
 
-  it.each(['pro', 'aim'] as const)('flying by the %s, eases the throttle to idle, then the brakes on, and coasts when let go', (flight) => {
+  it.each(['pro', 'aim'] as const)('flying by the %s, cuts the throttle to idle at once, brings the brakes on in 0.4 s, and coasts when let go', (flight) => {
     const { game, plane } = rolling(flight);
     hold(game, ['KeyW'], 0.8);
     expect(plane.controls.throttle).toBeCloseTo(0.4, 1);
-    hold(game, ['KeyS'], 0.5);
-    expect(plane.controls.throttle).toBeGreaterThan(0.1);
-    expect(plane.controls.brake).toBe(0);
-    hold(game, ['KeyS'], 0.3);
+    hold(game, ['KeyS'], 0.05);
     expect(plane.controls.throttle).toBe(0);
-    hold(game, ['KeyS'], 0.5);
+    hold(game, ['KeyS'], 0.15);
     expect(plane.controls.brake).toBeGreaterThan(0.3);
     expect(plane.controls.brake).toBeLessThan(0.8);
-    hold(game, ['KeyS'], 0.6);
+    hold(game, ['KeyS'], 0.25);
     expect(plane.controls.brake).toBe(1);
     hold(game, [], 0.05);
     expect(plane.controls.brake).toBe(0);
     expect(plane.controls.throttle).toBe(0);
     // Pressed again at idle, the brakes come on gradually from nothing.
-    hold(game, ['KeyS'], 0.2);
+    hold(game, ['KeyS'], 0.1);
     expect(plane.controls.brake).toBeGreaterThan(0);
     expect(plane.controls.brake).toBeLessThan(0.4);
+  });
+
+  /** Seated in a `model` on pavement, at rest. */
+  function seated(model: 'plane' | 'gyro' | 'jet' | 'f16' | 'tanker', surface: 'pavement' | 'grass' = 'pavement') {
+    const game = testGame({ surface }, [{ id: 'p', model, x: 0, z: 0, yaw: 0 }]);
+    game.flight = 'pro';
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('p', -1));
+    game.interact();
+    hold(game, [], 1);
+    return { game, plane: game.plane! };
+  }
+  const groundModels = ['plane', 'gyro', 'jet', 'f16', 'tanker'] as const;
+
+  it.each(groundModels)('the %s stops from 15 m/s on S within 18 m', (model) => {
+    const { game, plane } = seated(model);
+    const b = plane.body;
+    b.velocity = b.forward.scale(15);
+    const from = b.position;
+    for (let t = 0; t < 6 && b.velocity.length() > 0.3; t += gameStep) hold(game, ['KeyS'], gameStep);
+    expect(b.velocity.length()).toBeLessThan(0.3);
+    expect(b.position.sub(from).length()).toBeLessThan(18);
+  });
+
+  // On grass too, where it takes more power to get moving and a jet's engine, slow to spool
+  // down, is still pushing once it is; all but the C-130, too heavy to swing round on grass.
+  const pivots = groundModels.flatMap((m) => [[m, 'pavement'] as const, ...(m === 'tanker' ? [] : [[m, 'grass'] as const])]);
+  it.each(pivots)('the %s pivots round its braked wheel on S with A, on %s, a quarter turn in 4 s (the C-130 7 s, on grass 7 s), at a walk, without tipping', (model, surface) => {
+    const { game, plane } = seated(model, surface);
+    const b = plane.body;
+    const within = model === 'tanker' || surface === 'grass' ? 7 : 4;
+    let turned = 0,
+      fastest = 0,
+      spin = 0,
+      tilt = 0;
+    for (let t = 0; t < within && turned < Math.PI / 2; t += gameStep) {
+      const yaw = b.yaw;
+      hold(game, ['KeyS', 'KeyA'], gameStep);
+      // Left is a rising heading.
+      turned += Math.atan2(Math.sin(b.yaw - yaw), Math.cos(b.yaw - yaw));
+      fastest = Math.max(fastest, b.velocity.length());
+      spin = Math.max(spin, Math.abs(b.angular.y));
+      tilt = Math.max(tilt, Math.abs(b.right.y));
+    }
+    expect(turned).toBeGreaterThan(Math.PI / 2);
+    expect(fastest).toBeLessThan(3);
+    expect(spin).toBeLessThan(1);
+    expect(tilt).toBeLessThan(0.1);
+    expect(plane.crashed).toBe(false);
+    // Let go of A, still on S: it stops there.
+    hold(game, ['KeyS'], 2);
+    expect(b.velocity.length()).toBeLessThan(0.2);
   });
 
   it('with A or D held, brakes only that side', () => {

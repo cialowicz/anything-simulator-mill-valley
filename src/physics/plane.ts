@@ -199,10 +199,11 @@ export const wreckRules = { keep: 0.3, drag: 0.08 };
 /**
  * The wheel brakes at full pedal, as shares of the weight: the two main wheels together, and the
  * nose wheel. The tires give the brakes only the grip that steering leaves (src/physics/vehicle.ts),
- * so the nose wheel's never costs steering. Before, only the mains braked, at 0.45: about 68 m
- * to stop from 25 m/s; now 42–55 m (specs/05-flight.md#model).
+ * so the nose wheel's never costs steering. Hard braking pitches the weight onto the nose wheel,
+ * so its share does much of the stopping: 33–42 m from 25 m/s (specs/05-flight.md#model). Before,
+ * the nose had 0.15 (47–55 m), and before that only the mains braked, at 0.45 (about 68 m).
  */
-export const wheelBrakes = { mains: 0.6, nose: 0.15 };
+export const wheelBrakes = { mains: 0.6, nose: 0.4 };
 
 export class Plane extends Vehicle {
   controls: PlaneControls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
@@ -394,11 +395,13 @@ export class Plane extends Vehicle {
     return !this.flapsJammed && this.airspeed * knotsPerMeterPerSecond > this.flapLimit;
   }
 
-  /** More than the margin past the limit for long enough, the flaps jam. */
+  /** More than the margin past the limit for long enough, the flaps jam; on their way up, they're being saved. */
   private strainFlaps(dt: number) {
-    if (this.flapsJammed || !this.spec.flaps) return;
+    const f = this.spec.flaps;
+    if (this.flapsJammed || !f) return;
     const over = this.airspeed * knotsPerMeterPerSecond - this.flapLimit;
-    this.flapStrain = over > flapRules.damageMargin ? this.flapStrain + dt : 0;
+    const raising = f.notches[this.flapNotch].share < this.flaps;
+    this.flapStrain = over <= flapRules.damageMargin ? 0 : raising ? this.flapStrain : this.flapStrain + dt;
     if (this.flapStrain >= flapRules.damageAfter) this.flapsJammed = true;
   }
 

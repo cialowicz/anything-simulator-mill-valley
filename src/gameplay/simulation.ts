@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
-import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
+import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -577,8 +577,8 @@ export interface Passenger {
 const axis = (keys: ReadonlySet<string>, positive: string, negative: string) =>
   Number(keys.has(positive)) - Number(keys.has(negative));
 
-/** S on the ground in an airplane (specs/05-flight.md#controls): past idle, the wheel brakes come on over `rise` seconds. */
-export const groundBrakeRules = { rise: 1 };
+/** S on the ground in an airplane (specs/05-flight.md#controls): the throttle to idle and the wheel brakes on over `rise` seconds. */
+export const groundBrakeRules = { rise: 0.4 };
 
 /** Taxiing by touch (specs/05-flight.md#taxiing-by-touch). */
 /** How near the elevator's doors (m) E calls it (specs/53-hero-headquarters.md#elevator). */
@@ -851,6 +851,9 @@ export class Simulation {
   trim = 0;
   /** How far S has pressed an airplane's wheel brakes on the ground, 0–1; let go and it coasts. */
   private wheelBrake = 0;
+  /** The power held to pivot round a braked wheel (specs/05-flight.md#controls). */
+  private pivotPower = 0;
+  private pivotSide = 1;
   /** The airplane the yoke and trim were last set for; boarding another resets them. */
   private yokeFor: VehicleEntry | null = null;
   /** What the Arcade law holds: the flight path, the bank and the rudder's trim. */
@@ -6455,17 +6458,25 @@ export class Simulation {
       this.wheelBrake = 0;
     } else {
       throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : throttleLaw(p.controls.throttle, input, dt);
-      // On the ground, S brings the throttle back to idle, then puts the brakes on gradually;
-      // letting go coasts. Space brakes fully, as the touch Brake button does.
-      const braking = input.power < 0 && p.onGround && throttle <= 0;
+      // On the ground, S cuts the throttle to idle and puts the brakes on, full in 0.4 s; letting
+      // go coasts. Space brakes fully, as the touch Brake button does.
+      const braking = input.power < 0 && p.onGround;
+      if (braking && !taxi) throttle = 0;
       this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
       brake = input.brake ? 1 : this.wheelBrake;
+      // With A or D too, slow, it keeps the power to pivot round the braked wheel.
+      const pivoting = braking && Math.abs(input.pedals) > 0.3 && e.condition > 0;
+      const pivot = pivoting ? pivotLaw(this.pivotPower, p.body.angular.y, p.body.velocity.length(), dt) : null;
+      this.pivotPower = pivot?.power ?? 0;
+      this.pivotSide = pivot?.side ?? 1;
+      if (pivot) throttle = pivot.power;
     }
     if (this.flight !== 'aim') this.flyYoke(e, p, input, throttle, brake, dt);
     else this.flyAim(p, input, throttle, brake);
     if (taxi) p.controls.brake = Math.max(p.controls.brake, taxi.brake);
-    // A or D (the stick to the side) while braking brakes that side's main wheel alone.
-    p.controls.brakeSide = p.onGround ? input.pedals : 0;
+    // A or D (the stick to the side) while braking brakes that side's main wheel alone; pivoting
+    // too fast, the other one too.
+    p.controls.brakeSide = p.onGround ? input.pedals * this.pivotSide : 0;
   }
 
   /** What the pilot is doing this step, whatever the device (specs/59-flight-controls.md#the-layers). */

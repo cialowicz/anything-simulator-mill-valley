@@ -426,7 +426,19 @@ test('flaps: too fast with them down, the HUD warns, and well past the limit the
   });
   await advanceTime(page, 100);
   await expect(page.locator('#prompt')).toHaveText(/^⚠ Too fast for flaps · 98 mph$/);
-  await advanceTime(page, 1500);
+  // 8 s to raise them, and then they jam. Held at 130 kt: the flaps' drag would slow it.
+  const hold130 = async (ms: number) => {
+    for (let t = 0; t < ms; t += 250) {
+      await page.evaluate(() => {
+        const p = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator.game.plane!;
+        p.body.velocity = p.body.forward.scale(130 / 1.94384);
+      });
+      await advanceTime(page, 250);
+    }
+  };
+  await hold130(6000);
+  await expect(page.locator('#prompt')).toHaveText(/^⚠ Too fast for flaps/);
+  await hold130(2500);
   await expect(page.locator('#details')).toContainText('Flaps jammed');
   await expect(page.locator('#prompt')).toHaveText('Flaps jammed: too fast with them down');
   await advanceTime(page, 3500);
@@ -778,4 +790,53 @@ test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting
   await page.keyboard.up('a');
   await page.keyboard.up('s');
   expect(errors).toEqual([]);
+});
+
+// specs/05-flight.md#controls: S brakes at once, and with A it pivots the F-16 round its left wheel, on the runway (its parking spot is too close to a hangar to swing its tail round).
+test('S with A pivots the F-16 round its braked wheel, at a walk', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('base-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim & { world: import('../../src/world/map').MillValley } }).simulator;
+    const p = game.plane!;
+    const [a, b] = world.edges.find((e) => e.name === 'Runway 15/33')!.points;
+    const x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2;
+    const up = p.body.position.y - world.ground(p.body.position.x, p.body.position.z, p.body.position.y).y;
+    p.body.position = new (p.body.position.constructor as new (x: number, y: number, z: number) => typeof p.body.position)(x, world.ground(x, z, 1e4).y + up, z);
+    p.body.velocity = p.body.velocity.scale(0);
+  });
+  await advanceTime(page, 1000);
+  const heading = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.body.yaw);
+  const before = await heading();
+  await page.keyboard.down('s');
+  await page.keyboard.down('a');
+  let fastest = 0;
+  for (let i = 0; i < 20; i++) {
+    await advanceTime(page, 200);
+    fastest = Math.max(fastest, await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.body.velocity.length()));
+  }
+  await page.keyboard.up('a');
+  const turned = Math.atan2(Math.sin((await heading()) - before), Math.cos((await heading()) - before));
+  // Left, a quarter turn and more in 4 s, never faster than a walk.
+  expect(turned).toBeGreaterThan(Math.PI / 2);
+  expect(fastest).toBeLessThan(3);
+  await advanceTime(page, 2000);
+  await page.keyboard.up('s');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.body.velocity.length())).toBeLessThan(0.3);
 });
