@@ -134,10 +134,11 @@ The aim is a steady 60 frames a second on High on an M1 Mac, driving through dow
 
 | Scene | Before | Now |
 |---|---|---|
-| Driving downtown | 41 fps | 60 fps |
-| Standing downtown | 43 fps | 57 fps |
+| Driving downtown | 41 fps | 68 fps |
+| Standing downtown | 43 fps | 70 fps |
 
 - **Traffic looks only near itself.** Each NPC car used to check every one of the players' vehicles (the whole fleet of about 180), every person and every animal in town, each step; now it checks only those within its look ahead or its swerve, from a 30 m grid built once a step (and the players on foot wherever they are). Drivers do exactly the same as before: a unit test drives a town both ways and compares every car's position, speed and swerve each step.
+- **Parked vehicles aren't set again.** Setting even the same position on a model makes the engine work out all its parts' transforms and bounds again, so every parked vehicle on the map cost that every frame. A vehicle at rest (asleep, its wheels not turning) drawn from the same position, turn, wheels and gear isn't set again; nor are flaps, sails, a turret, rotors or a ramp that haven't moved. On the street, about 1,200 mesh instances are worked out again each frame instead of 1,900.
 
 ## Camera shake
 

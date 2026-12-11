@@ -4,7 +4,9 @@
 //   npm run perf -- drive street         just these scenes
 //   npm run perf -- --quality medium     another graphics level
 //   npm run perf -- --profile            also take a CPU profile of each scene and list the costliest functions
-//   npm run perf -- --out results.json   save the numbers
+//   npm run perf -- --out results.json   save the numbers (and with --profile, each scene's profile
+//                                        as results.json.<scene>.cpuprofile, for Chrome's DevTools)
+//   npm run perf -- --census             also count what the mesh instances in the scene belong to
 //   PERF_URL=http://127.0.0.1:4173/ npm run perf   against a build already served
 //
 // Builds the game unminified (so a profile names its functions) into a temporary folder, serves
@@ -33,6 +35,7 @@ const quality = option('quality', 'high');
 const seconds = Number(option('seconds', '10'));
 const out = option('out', null);
 const profile = args.includes('--profile');
+const census = args.includes('--census');
 const valued = new Set(['--quality', '--seconds', '--out']);
 const only = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
 
@@ -245,6 +248,46 @@ const record = (page, ms) =>
     ms,
   );
 
+/**
+ * The mesh instances in the scene's layers, grouped by the entity they hang under two levels
+ * below the root (or one, for those right under it): how many are drawn-enabled, and in all.
+ */
+const count = (page) =>
+  sim(page, async () => {
+    const { app } = window.simulator;
+    const groups = new Map();
+    const seen = new Set();
+    // Where each one was two frames ago, to count those that moved since.
+    const before = new Map(),
+      version = new Map();
+    for (const layer of app.scene.layers.layerList)
+      for (const mi of layer.meshInstances ?? []) {
+        before.set(mi, Array.from(mi.node.getWorldTransform().data));
+        version.set(mi, mi.node._aabbVer);
+      }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const layer of app.scene.layers.layerList)
+      for (const mi of layer.meshInstances ?? []) {
+        if (seen.has(mi)) continue;
+        seen.add(mi);
+        let n = mi.node;
+        const chain = [];
+        while (n && n !== app.root) chain.unshift(n), (n = n.parent);
+        const name = (chain.length > 2 && chain[0].name !== 'Mill Valley' ? chain.slice(0, 1) : chain.slice(0, 2)).map((e) => (e.name || '?').replace(/[0-9]+/g, '#').replace(/-.*/, '')).join(' / ') || '(no node)';
+        const g = groups.get(name) ?? { name, on: 0, all: 0, moved: 0, synced: 0 };
+        g.all++;
+        // Its transform worked out again (so its bounds too), moved or not.
+        if (version.has(mi) && mi.node._aabbVer !== version.get(mi)) g.synced++;
+        const was = before.get(mi);
+        if (was && mi.node.getWorldTransform().data.some((v, i) => v !== was[i])) g.moved++;
+        let on = mi.visible !== false;
+        for (let e = mi.node; on && e && e !== app.root; e = e.parent) if (!e.enabled) on = false;
+        if (on) g.on++;
+        groups.set(name, g);
+      }
+    return [...groups.values()].sort((a, b) => b.on - a.on);
+  });
+
 /** Ranks a CDP CPU profile's functions by their own time and by time including what they call. */
 function rank(cpu) {
   const byId = new Map(cpu.nodes.map((n) => [n.id, n]));
@@ -301,7 +344,10 @@ async function measure(browser, url, name) {
     await cdp.send('Profiler.start');
   }
   const r = await record(page, seconds * 1000);
-  const cpu = cdp ? rank((await cdp.send('Profiler.stop')).profile) : null;
+  const raw = cdp ? (await cdp.send('Profiler.stop')).profile : null;
+  const cpu = raw ? rank(raw) : null;
+  if (raw && out) writeFileSync(`${out}.${name}.cpuprofile`, JSON.stringify(raw));
+  const counted = census ? await count(page) : null;
   await page.context().close();
   const dts = r.dts.slice(1).sort((a, b) => a - b);
   const draws = [...r.draws].sort((a, b) => a - b);
@@ -316,8 +362,18 @@ async function measure(browser, url, name) {
     meshInstances: r.meshInstances,
     heapMB: r.heapMB && round(r.heapMB, 0),
     ...(cpu ? { cpu } : {}),
+    ...(counted ? { census: counted } : {}),
   };
   console.log(`${name}: ${result.fps} fps, frame p50 ${result.p50} / p95 ${result.p95} / p99 ${result.p99} / max ${result.max} ms, ${result.draws} draws, ${result.meshInstances} mesh instances`);
+  if (counted) {
+    const sum = (k) => counted.reduce((n, c) => n + c[k], 0);
+    console.log(`  Mesh instances by what they belong to (enabled, in all, moved in two frames): ${sum('on')} of ${sum('all')} different ones in ${counted.length} groups, ${sum('moved')} moved`);
+    for (const c of counted.slice(0, 25)) console.log(`    ${String(c.on).padStart(6)} ${String(c.all).padStart(6)} ${String(c.moved).padStart(6)}  ${c.name}`);
+    const movers = [...counted].sort((a, b) => b.moved - a.moved).filter((c) => c.moved);
+    console.log('  Most moved: ' + movers.slice(0, 15).map((c) => `${c.name} ${c.moved}`).join(', '));
+    const synced = [...counted].sort((a, b) => b.synced - a.synced).filter((c) => c.synced);
+    console.log(`  Transforms worked out again in two frames: ${sum('synced')}. Most: ` + synced.slice(0, 20).map((c) => `${c.name} ${c.synced}`).join(', '));
+  }
   if (cpu) {
     console.log(`  main thread idle ${cpu.idlePct}%. Own time:`);
     for (const f of cpu.self.slice(0, 15)) console.log(`    ${String(f.pct).padStart(5)}%  ${f.fn}`);
