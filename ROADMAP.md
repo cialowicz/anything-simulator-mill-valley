@@ -477,6 +477,7 @@
   - [Multiplayer](specs/31-multiplayer.md): hits ride in each update, so hitting several players or cruisers at once no longer swamps the server and loses knockouts or story progress; two players grabbing the same car, the loser is put out beside it; reconnecting no longer piles up the plowed streets; big messages are compressed.
   - [The map](specs/03-mill-valley-map.md): the north fjords' sheer walls are softened (no more 225 m drops off Sky Oaks and Bolinas–Fairfax Roads) with the channels to Lagunitas and Phoenix kept open; Phoenix Ridge Road, Sky Oaks Road and Shore Drive lose their stair-step banks and tilts; the tennis and pickleball courts are off Shore Drive; footbridges no longer sink into hills, and bridge piers stand on the ground; Bald Hill slopes down to its shore; the water pits and the spire in the hills are gone, and no trees grow on cliff faces. The map checks itself for all of these.
   - [Ultra](specs/35-graphics.md) skips bloom by day and keeps it from dusk to dawn; inside-out faces on the bowrider, Sea Pickle, speedboat, jet ski and pterosaur are fixed; fast travel ends skiing and lowers the binoculars; restoring a malformed save can no longer wipe your progress.
+- [Porsche Marin's lot](specs/28-parked-cars.md#the-dealers-lot): nine sports cars in nine paints and three RS Trons stand in two rows on the lawn by the Strawberry dealer's showroom, nosed out so each drives straight off, fitted round the lawn's trees.
 
 ## In progress
 

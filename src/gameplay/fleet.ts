@@ -15,6 +15,7 @@ import { addDestinations } from './destinations';
 import { downtownFireStation, ridgeCrew, throckmortonStation } from './fire-stations';
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
+import { dealerLotSpots } from './dealer-lot';
 import { mesozoicRules, storySpots } from '../world/mesozoic';
 import { parkPaint } from '../world/models/liveries';
 import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
@@ -744,6 +745,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // A car by each time trial's gate (specs/46-activities-tab.md#where-you-land). Last, so
   // nothing else parks differently for it.
   for (const car of trialCars(world, (near, ok) => carSpot(world, near, vehicles, arrivals, plants, undefined, ok), vehicles, plants)) vehicles.push(car);
+  // Porsche Marin's sports cars and RS Trons, on the lawn by its showroom (specs/28-parked-cars.md#the-dealers-lot),
+  // clear of the garage pads.
+  vehicles.push(...dealerLotSpots(world, vehicles, plants, garageSpots(world)));
   return {
     start: p.start,
     vehicles,

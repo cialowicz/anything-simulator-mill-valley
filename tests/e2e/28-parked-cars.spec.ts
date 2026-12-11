@@ -111,3 +111,37 @@ test('a parked car 100 m off, shot with the rifle, becomes a real vehicle and ta
   expect(after!.condition).toBeLessThan(100);
   expect(after!.distance).toBeGreaterThan(80);
 });
+
+test("Porsche Marin's lot has sports cars and RS Trons; get in one and drive it off the lot", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 500);
+  // The lot's cars, and a walk over to the first sports car in it (specs/28-parked-cars.md#the-dealers-lot).
+  const lot = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const cars = game.layout.vehicles.filter((v) => v.id.startsWith('dealer-'));
+    const car = cars.find((v) => v.model === 'sport')!;
+    // Beside it, out of its row, on its door's side.
+    game.travel({ x: car.x - Math.sin(car.yaw) * 4, z: car.z - Math.cos(car.yaw) * 4 + 3, yaw: car.yaw });
+    return { sports: cars.filter((v) => v.model === 'sport').length, trons: cars.filter((v) => v.model === 'rstron').length, id: car.id };
+  });
+  expect(lot.sports).toBe(9);
+  expect(lot.trons).toBe(3);
+  await advanceTime(page, 800);
+  const name = await page.evaluate((id) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+    return game.entry(id)!.spec.name;
+  }, lot.id);
+  for (let i = 0; i < 20 && !(await page.locator('#prompt').textContent())?.includes('Enter'); i++) await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toContainText('E · Enter ' + name);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(page.locator('#mode')).toHaveText(name);
+  // Nosed out of the lot: straight ahead drives off it.
+  const before = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
+  await driveFor(page, ['w'], 2000);
+  const after = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(2);
+});
