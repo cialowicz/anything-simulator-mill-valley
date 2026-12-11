@@ -182,7 +182,7 @@ export async function openYou(page: Page, tap = false) {
 /** Jumps to a place from the pause menu's Travel tab (specs/41-menus.md#the-pause-menu). */
 export async function jumpTo(page: Page, place: string) {
   await page.getByRole('tab', { name: 'Travel' }).click();
-  // Exactly: 'Seaplane base' is also part of 'Phoenix Landing Seaplane Base'.
+  // Exactly: one place's name can be part of another's, as 'Bolinas' is of 'Bolinas Mesa Air Base'.
   await page.getByRole('button', { name: place, exact: true }).click();
 }
 

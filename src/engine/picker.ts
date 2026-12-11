@@ -192,9 +192,11 @@ export class Picker {
     const top = this.list.scrollTop;
     let at = shown[0];
     for (const s of shown) if (s.element.offsetTop <= top + 4) at = s;
-    // At the bottom, the section picked last stays lit if it's in view: the list can't bring it higher.
+    // At the bottom the last sections can't reach the top: the one picked last stays lit if its
+    // heading is in view, or else the last one is (unless the list doesn't scroll at all).
     const bottom = top + this.list.clientHeight >= this.list.scrollHeight - 2;
     if (bottom && this.chosen && !this.chosen.element.hidden && this.chosen.element.offsetTop >= top) at = this.chosen;
+    else if (bottom && top > 0) at = shown[shown.length - 1];
     else if (!bottom) this.chosen = null;
     this.light(at);
   }

@@ -94,7 +94,7 @@ describe('searching the places', () => {
 
   it('puts the group in the text to search', () => {
     const group: TravelGroup = 'Airfields';
-    expect(matchesSearch('airfields', placeSearchText('Seaplane base', group))).toBe(true);
+    expect(matchesSearch('airfields', placeSearchText('Manzanita Seaplane Base', group))).toBe(true);
   });
 });
 

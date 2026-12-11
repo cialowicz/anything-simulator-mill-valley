@@ -1,5 +1,6 @@
 // The places in the menu (specs/13-navigation.md#places): the place picker on the Play tab
 // (Travel when paused), and the Directions list under it, both in their groups.
+import { placeIcon } from '../gameplay/icons';
 import { groupPlaces, placeSearchText } from '../gameplay/travel';
 import { Picker } from './picker';
 
@@ -55,7 +56,13 @@ export function fillTravelMenus(places: readonly { name: string }[], marinas: re
       route.setAttribute('aria-pressed', 'false');
       route.title = `Show the way to ${name}`;
       route.addEventListener('click', () => actions.route(index));
-      row.append(go, route);
+      // The icon lies over the button's start, so pressing it presses the row, and it stays out
+      // of the button's name.
+      const icon = document.createElement('span');
+      icon.className = 'place-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = placeIcon(name, group);
+      row.append(icon, go, route);
       section.appendChild(row);
       picker.addRow(`group-${g}`, row, () => placeSearchText(name, group));
       rows.push({ index, go, route });

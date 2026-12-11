@@ -1070,7 +1070,7 @@ describe('the real Mill Valley map', () => {
       expect(water(lat, lon), name).toBeGreaterThan(0.5);
     // The seaplane dock stands in it, off the hangar.
     const layout = millValleyLayout(world);
-    const base = layout.places.find((p) => p.name === 'Seaplane base')!.place;
+    const base = layout.places.find((p) => p.name === 'Manzanita Seaplane Base')!.place;
     expect(Math.hypot(base.x - seaplaneAnchor.x, base.z - seaplaneAnchor.z)).toBeLessThan(150);
   });
 

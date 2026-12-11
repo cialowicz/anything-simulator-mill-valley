@@ -727,12 +727,29 @@ body.touch-play .wind-dial {
   padding: 1rem 0.9rem;
   opacity: 0.8;
 }
-/* A place's row: its name with an arrow, then its signpost. */
+/* A place's row: its icon and name with an arrow, then its signpost. */
 .place-row {
+  position: relative;
   display: flex;
   align-items: stretch;
 }
-.place-go {
+/* Over the button's start: a press there presses the button. */
+.place-icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.5rem;
+  text-align: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  pointer-events: none;
+}
+.place-row:has(.place-go:disabled) .place-icon {
+  opacity: 0.45;
+}
+/* `button` here outranks `button:hover`, whose background would take the arrow away and tile the check. */
+button.place-go {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-start;
@@ -741,7 +758,7 @@ body.touch-play .wind-dial {
   color: #f1eddf;
   font-size: 1.02rem;
   font-weight: 500;
-  padding: 0.8rem 2.5rem 0.8rem 0.9rem;
+  padding: 0.8rem 2.5rem 0.8rem 2.8rem;
   border-radius: 0;
   background: transparent
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 10h13M11 5l5 5-5 5' fill='none' stroke='%23e9e6d6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
@@ -792,7 +809,6 @@ body.touch-play .wind-dial {
   outline: 2px solid #c5e78a;
   outline-offset: -2px;
 }
-/* An activity's row: its name, how far you've got under it, and its button at the side. */
 .picker-about {
   margin: 0.55rem 0.9rem 0.35rem;
   font-size: 0.85rem;
@@ -804,20 +820,29 @@ body.touch-play .wind-dial {
   margin: 0;
   padding: 0;
 }
+/* An activity's row: its icon, its name and how far you've got under it, and its button at the side. */
 .activity-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.75rem;
   min-height: 3rem;
   padding: 0.55rem 0.9rem;
 }
+.activity-icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  text-align: center;
+  font-size: 1.1rem;
+  line-height: 1;
+}
 .activity-row .name {
+  grid-column: 2;
   font-size: 1rem;
   font-weight: 600;
 }
 .activity-row .status {
-  grid-column: 1;
+  grid-column: 2;
   font-size: 0.82rem;
   opacity: 0.8;
 }
@@ -825,7 +850,7 @@ body.touch-play .wind-dial {
   display: none;
 }
 .activity-row button {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / span 2;
   justify-content: center;
   min-width: 4.5rem;

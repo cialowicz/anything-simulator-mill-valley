@@ -116,6 +116,22 @@ test('start at Hawk Hill, picked in the start menu and remembered', async ({ pag
     await expect(page.getByLabel('Start at')).toHaveText('Hawk Hill');
     await expect(page.getByRole('button', { name: 'Hawk Hill', exact: true })).toHaveAttribute('aria-current', 'location');
     await expect(page.getByRole('button', { name: 'Downtown Mill Valley', exact: true })).not.toHaveAttribute('aria-current');
+    // Pointed at, the picked row has one check at its end, and any other row one arrow: neither tiles nor goes.
+    for (const name of ['Hawk Hill', 'Downtown Mill Valley']) {
+      const row = page.getByRole('button', { name, exact: true });
+      const markOf = () =>
+        row.evaluate((b) => {
+          const s = getComputedStyle(b);
+          return { image: s.backgroundImage, repeat: s.backgroundRepeat, position: s.backgroundPositionX };
+        });
+      const before = await markOf();
+      await row.hover();
+      const mark = await markOf();
+      expect(mark.image, name).toContain(name === 'Hawk Hill' ? 'M4 10.5' : 'M3 10h13');
+      expect(mark.repeat, name).toBe('no-repeat');
+      expect(mark.position, name).toBe(before.position);
+      expect(mark.position, name).toContain('100%');
+    }
   });
   await skipDrawing(page);
   await advanceTime(page, 200);
@@ -157,6 +173,15 @@ test('the place picker: groups with their counts, search by keyword, Enter to go
     return heading.getBoundingClientRect().top - list.getBoundingClientRect().top;
   });
   expect(Math.abs(below)).toBeLessThan(2);
+  // At the end of the list, where the last group can't reach the top, the last group is lit.
+  await page.locator('#places').evaluate((list) => list.scrollTo({ top: list.scrollHeight }));
+  await expect(rail.getByRole('button', { name: /^Emergency & bases/ })).toHaveAttribute('aria-current', 'true');
+  await expect(rail.getByRole('button', { name: /^Marinas/ })).not.toHaveAttribute('aria-current');
+  // Each row starts with an icon for what the place is, kept out of the button's name.
+  const peak = panel.locator('.place-row', { has: page.getByRole('button', { name: 'Mt. Tam Peak', exact: true }) });
+  await expect(peak.locator('.place-icon')).toHaveText('⛰️');
+  await expect(peak.locator('.place-icon')).toHaveAttribute('aria-hidden', 'true');
+  await expect(peak.locator('.place-go')).toHaveText('Mt. Tam Peak');
   // Searching by what's there: one place left, in its group.
   const search = panel.getByRole('searchbox', { name: 'Search places' });
   await search.fill('lighthouse');

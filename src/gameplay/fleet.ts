@@ -762,7 +762,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...(lookout ? [{ name: 'Mt. Tam Peak', place: lookout.arrival }] : []),
       ...p.towns.map((t) => ({ name: t.name, place: t })),
       ...p.airstrips.map((s) => ({ name: s.name, place: s.arrival })),
-      ...(sea ? [{ name: 'Seaplane base', place: sea.arrival }] : []),
+      ...(sea ? [{ name: 'Manzanita Seaplane Base', place: sea.arrival }] : []),
       ...(phoenix ? [{ name: 'Phoenix Landing Seaplane Base', place: phoenix.arrival }] : []),
       ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,

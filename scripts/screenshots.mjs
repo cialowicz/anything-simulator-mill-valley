@@ -962,7 +962,7 @@ const shots = {
   async seaplane(page) {
     await play(page);
     await setSky(page, 9.5);
-    await travel(page, 'Seaplane base');
+    await travel(page, 'Manzanita Seaplane Base');
     await getIn(page, 'beaver');
     // Full throttle across the water, up on the floats.
     await page.keyboard.down('w');
