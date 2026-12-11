@@ -2428,6 +2428,8 @@ export class SoundSystem {
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
+    // Round and round the noise: a burst starting late in it would otherwise stop at its end.
+    src.loop = true;
     const f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = frequency * this.shift(at);

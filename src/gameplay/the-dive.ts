@@ -54,6 +54,8 @@ export class TheDive {
 
   /** On The Dive. */
   step(players: readonly Diver[], progress: Progress, out: StoryWorldEvent[]) {
+    // Dee's briefing starts the dive: till then the pods aren't there to pop.
+    if (!progress.rallied) return this.end();
     const pods = this.map.pods;
     const done = new Set([...(progress.pods ?? []), ...this.popped]);
     for (let i = 0; i < pods.length; i++) {

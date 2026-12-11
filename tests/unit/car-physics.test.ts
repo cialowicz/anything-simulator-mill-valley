@@ -3,7 +3,7 @@ import { Car, powerSlides, ratingAt, reverse, speedGrip, type CarControls } from
 import { flatWorld, grip as surfaceGrip, type PhysicsWorld, type Surface } from '../../src/physics/world';
 import { leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { gravity } from '../../src/physics/rigid-body';
-import { V3 } from '../../src/physics/math';
+import { Quat, V3 } from '../../src/physics/math';
 import { vi } from 'vitest';
 import { testGame } from './helpers';
 
@@ -752,6 +752,20 @@ describe('hills, walls and other cars', () => {
     const world = flatWorld({ height: (_x, z) => (z < -20 ? -1.5 : 0), waterLevel: 0 });
     const car = launched(specs.compact, 10, world);
     drive(car, world, 6, { throttle: 1 });
+    expect(car.flooded).toBe(true);
+  });
+
+  it('floods sunk on its roof, no wheel on the bottom', () => {
+    const world = flatWorld({ height: () => -6, waterLevel: 0 });
+    const car = new Car(specs.compact);
+    car.place(world, 0, 0, 0);
+    // Upside down 4.5 m under, its wheels in the water above it.
+    car.body.position = new V3(0, -4.5, 0);
+    car.body.orientation = Quat.fromYawPitchRoll(0, 0, Math.PI);
+    car.body.velocity = new V3(0, 0, 0);
+    car.body.wake();
+    drive(car, world, 0.5, {});
+    expect(car.wheels.some((w) => w.contact)).toBe(false);
     expect(car.flooded).toBe(true);
   });
 });

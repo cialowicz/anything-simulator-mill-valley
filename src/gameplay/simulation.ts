@@ -3,7 +3,7 @@
 // Physics lives in src/physics; this file decides what the player's keys and mouse do and
 // keeps score.
 import { stormRules } from './storm';
-import { steerEaseAt, type StickPush } from '../controls/touch-layout';
+import { steerEaseAt, touchRules, type StickPush } from '../controls/touch-layout';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -55,6 +55,7 @@ import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
 import { arrivalGrade, newRide, rideStep, riderVelocity, ziplineRules, type Ride as ZipRide, type ZipEvent } from './zipline';
 import { canopyRules as canopyLineRules } from '../world/canopy-line';
+import { onBaldHill } from './bald-hill';
 import {
   MountTrigger,
   autoAim,
@@ -669,6 +670,8 @@ export class Simulation {
   /** The last bite cut you in half; and it was a dinosaur that knocked you out. */
   halved = false;
   private dinosaurGotYou = false;
+  /** Whether that was out on Bald Hill, far from the park: you come to at Phoenix Landing. */
+  private bitOnBaldHill = false;
   /** In a deathmatch or capture the flag: no offenses, and knockouts come back at a spawn. */
   inMatch = false;
   /** Where to come back after a knockout, if not downtown. */
@@ -5340,7 +5343,10 @@ export class Simulation {
       z = this.walker.z;
     this.hurt(amount, true);
     const out = this.health <= 0;
-    if (out) this.dinosaurGotYou = true;
+    if (out) {
+      this.dinosaurGotYou = true;
+      this.bitOnBaldHill = onBaldHill(x, z);
+    }
     if (!this.gore) return;
     this.halved = out && powerful && this.heroId !== 'hangreen';
     this.bites.push({ by, halved: this.halved, x, y, z, yaw: this.walker.yaw });
@@ -5362,6 +5368,10 @@ export class Simulation {
 
   /** Where a dinosaur's victim comes to, if there's a park landing. */
   private parkWake() {
+    if (this.bitOnBaldHill) {
+      const landing = this.layout.places.find((p) => p.name === 'Phoenix Landing Marina' || p.name === 'Phoenix Landing Seaplane Base')?.place;
+      if (landing) return { at: landing, text: 'You come to at Phoenix Landing.' };
+    }
     const hut = this.lastShelter !== null ? this.sheltersAt?.huts[this.lastShelter] : undefined;
     if (hut) return { at: this.hutDoor(hut), text: 'You come to in the ranger hut.' };
     const landing = this.layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
@@ -6390,9 +6400,12 @@ export class Simulation {
       } else {
         // The rudder: yaw the nose into a skid; the aim circle follows the flight path, so the
         // autopilot neither fights the rudder nor rolls over chasing the nose once you let go.
+        // A touch stick held for the throttle a little off straight up (short of where it would
+        // press A or D) only skids a little, and leaves the heading the look drag set.
         aim.yaw = side;
         const v = p.body.velocity;
-        if (Math.hypot(v.x, v.z) > 5) this.aimYaw = Math.atan2(-v.x, -v.z);
+        const meant = !this.stick || Math.abs(this.stick.side ?? this.stick.x) >= touchRules.diagonal;
+        if (meant && Math.hypot(v.x, v.z) > 5) this.aimYaw = Math.atan2(-v.x, -v.z);
       }
     }
     if (nose) aim.pitch = nose;
@@ -6412,6 +6425,9 @@ export class Simulation {
       const nose = axis(keys, 'ArrowDown', 'ArrowUp') * (this.yoke ? 1 : -1);
       p.controls = { ...aim, ...(nose ? { pitch: nose } : {}), throttle: 0, brake: 0 };
     }
+    // Turned on your feet with A and D, the aim turns with you, so you don't bank back to the old
+    // heading the moment you're off the ground.
+    if (p.onGround && side) this.aimYaw = p.body.yaw;
     // Standing on your feet you hold your ground, unless you're running or already moving off.
     const standing = p.onGround && !keys.has('KeyW') && Math.abs(p.speed) < 3;
     p.controls = { ...p.controls, throttle: keys.has('KeyW') ? 1 : 0, yaw: 0, steer: p.onGround ? side : 0, brake: keys.has('KeyS') || keys.has('Space') || standing ? 1 : 0 };

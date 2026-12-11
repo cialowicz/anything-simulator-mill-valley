@@ -134,7 +134,7 @@ test('feed a brachiosaurus, hide in a ranger hut, and be bitten with and without
 type Story = Sim & {
   weather: { storm: number };
   clock: { hour: number; base: number; override: number | null };
-  park: { lights: { on: string[] }; extras: { visitor: { x: number; z: number } }; objective(): { text: string; target: { x: number; z: number; label: string } | null } | null };
+  park: { lights: { on: string[] }; extras: { visitor: { x: number; z: number } }; offer(): string | null; objective(): { text: string; target: { x: number; z: number; label: string } | null } | null };
 };
 
 const lamps = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Story }).simulator.park.lights.on);
@@ -344,6 +344,16 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await page.keyboard.down('Space');
   await advanceTime(page, 5000);
   await expect(page.locator('#prompt')).toHaveText('E · Throw a flare out of the window');
+  // On fire, E would get you out, not throw a flare.
+  const onFire = await page.evaluate(() => {
+    const { game, park } = (window as unknown as { simulator: Story }).simulator;
+    const e = game.entry('park-tour-0')!;
+    e.burning = 0;
+    const offer = park.offer();
+    delete e.burning;
+    return { offer, after: park.offer() };
+  });
+  expect(onFire).toEqual({ offer: null, after: 'Throw a flare out of the window' });
   // And the objective says so, there at the lamp.
   await expect(page.locator('#objective')).toContainText('At the red lamp, press E');
   await page.keyboard.press('e');

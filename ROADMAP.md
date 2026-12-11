@@ -455,6 +455,16 @@
 - [Stories, Activities, Locations and You](specs/41-menus.md#tabs): the menu's tabs are now Stories (a card for each story: The Night Things, The Tide Things, Blackout, The Last Clutch and, in winter, Santa's rescue, with New story), Activities, Locations (the place picker, before and after playing) and You; Settings, Your save and Controls open from a Settings button at the end of the tabs' line; the how-to-play cards are gone, and a first visit opens on Stories with New here?.
 - [Steelsuit banks into a boosted turn](specs/37-superheroes.md#flying): boosting, he now faces along his path, belly down, and banks into a turn like a plane (his back toward the inside, as far as the turn pulls him, up to 70°) instead of rolling the wrong way, out of it; other players see the same.
 - [Naming places off the road](specs/03-mill-valley-map.md#naming-places): off a named road, the location panel and minimap name the town, neighborhood or open country you're in (Larkspur, Corte Madera, Kentfield, Greenbrae, Sausalito, Marin City, Strawberry, Tiburon, Belvedere, Tam and Homestead Valleys, Bolinas, Stinson, Muir Beach, the Headlands, Bolinas Ridge, Bald Hill and more), and just Marin in between, instead of Mill Valley everywhere.
+- Fixes from the [8 December audit](docs/review-2026-12-08/action-plan-2026-12-10.md) (P0):
+  - [Bald Hill's dinosaurs](specs/45-mesozoic-mountain.md#bald-hills-wild-dinosaurs) no longer crash the game when sent home (a T. rex giving up a chase did it), and one that knocks you out wakes you at Phoenix Landing, not at Mesozoic Mountain 17 km away.
+  - A wrecked floatplane afloat no longer vanishes into NaN when it's woken after settling.
+  - [The Dive](specs/49-the-tide-things.md#the-dive)'s pods appear only after Dee's briefing, so it can't be skipped.
+  - [Touch](specs/30-touch-controls.md#the-layout): **Fire** at the Sea Pickle's helm and in a friend's gunner's seat; the stick pushed all the way up no longer hovers the jet pack; a throttle held a little off straight up in flight no longer cancels the turn your look drag asked for; and the glider's aim turns with you as you turn on your feet. The desktop keys for an armed boat name its gun.
+  - In a burning car beside a paddock fence, E gets you out instead of throwing a flare.
+  - Police officers sent back from riding along stand on the ground at their post, not at the height of your ride; a bucking wild horse stays on the ground going downhill; a car sunk on its roof floods.
+  - [Police](specs/32-wanted.md#the-chase) cruisers joining at once come from apart instead of inside each other, and a roadblock stands clear of walls beside the road.
+  - Long noise bursts (the roar under shell and big explosions) loop their noise instead of cutting off partway through.
+  - [Escape in a story conversation](specs/22-story.md) closes it without finishing it: a briefing no longer counts as heard, nor slime samples handed over, unless you read to the end; E starts the talk over.
 
 ## In progress
 

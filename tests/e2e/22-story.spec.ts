@@ -31,6 +31,17 @@ test('talk to Mayor Rosa, open the journal, and find a place and an acorn', asyn
   for (let i = 0; i < 6; i++) await page.keyboard.down('e');
   await page.keyboard.up('e');
   await expect(page.locator('#dialogue-text')).toHaveText(first!);
+  // Escape closes the talk without finishing it: the story stays where it was, and E starts it over.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#dialogue')).toBeHidden();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('meet');
+  await expect(page.locator('#objective')).toHaveText(/Talk to Mayor Rosa/);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue')).toBeVisible();
+  await expect(page.locator('#dialogue-text')).toHaveText(first!);
   // Read to the end, answering the question on the way.
   for (let i = 0; i < 8 && (await page.locator('#dialogue').isVisible()); i++) await page.locator('#dialogue-choices button').first().click();
   await expect(page.locator('#dialogue')).toBeHidden();

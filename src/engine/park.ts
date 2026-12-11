@@ -259,6 +259,9 @@ export class ParkScene {
   private driving() {
     const sim = this.sim;
     if (!sim.current && !sim.passenger) return false;
+    // On fire or burnt out, E gets you out, not a flare.
+    const e = sim.current;
+    if (e && (e.burning !== undefined || e.burnt)) return false;
     const at = sim.active;
     return at.y - this.world.ground(at.x, at.z, at.y + 2).y < 2.5;
   }

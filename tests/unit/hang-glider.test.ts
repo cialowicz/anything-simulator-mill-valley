@@ -213,6 +213,14 @@ describe('flying the glider in the game', () => {
     expect(Math.abs(p.speed)).toBeLessThan(0.5);
   });
 
+  it('turns the aim with you as A or D turns you on your feet, so you fly off the way you face', () => {
+    const game = inGlider();
+    game.flight = 'aim';
+    const p = game.plane!;
+    hold(game, ['KeyW', 'KeyD'], 2);
+    expect(Math.abs(Math.atan2(Math.sin(game.aimYaw - p.body.yaw), Math.cos(game.aimYaw - p.body.yaw)))).toBeLessThan(0.05);
+  });
+
   it('has no rudder in the air: A and D do nothing there', () => {
     const fly = (keys: string[]) => {
       const game = inGlider();

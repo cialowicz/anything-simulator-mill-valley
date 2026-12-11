@@ -848,8 +848,8 @@ export class Wanted {
   /** A cruiser joins the chase from a road out of sight near where you were last seen. */
   private arrive(sim: Simulation, model: 'police' | 'humvee' = 'police') {
     const goal = (!this.seen && this.searching) || this.lastSeen || sim.active;
-    // Three Humvees come at once: not on top of each other.
-    const spot = this.spotNear(sim, goal, wantedRules.spawn, model === 'humvee' ? this.pursuers : []);
+    // Several come at once (three Humvees, or cruisers at a new star): not on top of each other.
+    const spot = this.spotNear(sim, goal, wantedRules.spawn, this.pursuers);
     if (!spot) return false;
     this.add(sim, spot, 10, undefined, 'chase', model);
     return true;
@@ -926,8 +926,24 @@ export class Wanted {
     if (!spot) return false;
     const rx = Math.cos(spot.yaw),
       rz = -Math.sin(spot.yaw);
-    for (const side of [-1, 1]) this.add(sim, { x: spot.x + rx * side * 2.6, z: spot.z + rz * side * 2.6, yaw: wrap(spot.yaw + (side * Math.PI) / 2) }, 0, undefined, 'parked');
-    return true;
+    const mid = spot;
+    const at = (side: number, shift: number): Place => ({ x: mid.x + rx * (side * 2.6 + shift), z: mid.z + rz * (side * 2.6 + shift), yaw: wrap(mid.yaw + (side * Math.PI) / 2) });
+    // Clear of walls and buildings beside the road: the pair slid across it as far as it takes,
+    // or, with no room for both, whichever fits.
+    const clear = (p: Place) => this.parkedClear(sim, p);
+    const shift = [0, -1, 1, -2, 2, -3, 3].find((d) => clear(at(-1, d)) && clear(at(1, d)));
+    const places = shift !== undefined ? [at(-1, shift), at(1, shift)] : [at(-1, 0), at(1, 0)].filter(clear);
+    for (const p of places) this.add(sim, p, 0, undefined, 'parked');
+    return places.length > 0;
+  }
+
+  /** Whether a cruiser parked at `p` would stand clear of anything solid. */
+  private parkedClear(sim: Simulation, p: Place) {
+    const spec = specs.police;
+    if (spec.kind !== 'car') return true;
+    const probe = new Car(spec);
+    probe.place(sim.world, p.x, p.z, p.yaw, 1e4);
+    return probe.footprint().every((c) => !sim.world.solid(c.x, c.z, c.radius, c.y0, c.y1));
   }
 
   /**

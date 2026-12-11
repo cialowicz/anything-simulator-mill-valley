@@ -362,7 +362,8 @@ export class Car extends Vehicle {
     const depth = world.waterLevel - Math.min(...this.wheels.map((w) => w.groundY));
     const wet = clamp((depth - 0.2) / 0.6, 0, 1);
     if (wet > 0) body.applyForce(v.scale(-spec.mass * 1.5 * wet));
-    if (depth > 0.7 && this.wheels.some((w) => w.contact)) this.flooded = true;
+    // On the bottom, or sunk whichever way up it lies (on its side or roof no wheel touches).
+    if ((depth > 0.7 && this.wheels.some((w) => w.contact)) || body.position.y < world.waterLevel - 0.7) this.flooded = true;
     // Snow deeper than the car is high drags on its belly (specs/48-seasons.md#grip): a low car bogs down.
     const snow = Math.max(0, ...this.wheels.map((w) => (w.contact && w.snow ? w.snow.depth : 0)));
     const flat = Math.hypot(v.x, v.z);

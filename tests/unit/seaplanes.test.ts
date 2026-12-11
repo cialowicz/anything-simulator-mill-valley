@@ -241,3 +241,26 @@ describe('the floats sliding sideways', () => {
     expect(Math.abs(plane.body.velocity.dot(right))).toBeLessThan(3);
   });
 });
+
+describe('a wrecked floatplane afloat', () => {
+  // Its keel's cap divided by the step's dt, which the wreck passed as 0: once the wreck fell
+  // asleep and was woken (by getting back in, a bump or a blast), 0/0 sent it to NaN.
+  it.each(seaplanes.map((s) => [s.name, s] as const))('%s stays put and finite when it sleeps and is woken', (_, spec) => {
+    const world = bay();
+    const plane = new Plane(spec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    for (let i = 0; i < 240; i++) plane.step(dt, world);
+    plane.body.velocity = plane.body.forward.scale(12);
+    plane.crash('test');
+    for (let i = 0; i < 120 * 60 && !plane.body.sleeping; i++) plane.step(dt, world);
+    expect(plane.body.sleeping).toBe(true);
+    plane.body.wake();
+    for (let i = 0; i < 120; i++) {
+      plane.step(dt, world);
+      const p = plane.body.position;
+      expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true);
+    }
+    expect(plane.body.velocity.length()).toBeLessThan(30);
+  });
+});

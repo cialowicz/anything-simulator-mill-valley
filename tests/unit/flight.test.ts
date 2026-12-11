@@ -605,6 +605,7 @@ describe('touchdowns', () => {
 });
 
 import { hold, testGame, testLayout } from './helpers';
+import { stickPush, type StickPush } from '../../src/controls/touch-layout';
 
 // specs/05-flight.md#taxiing-by-touch
 describe('taxiing by touch', () => {
@@ -920,6 +921,24 @@ describe('the rudder', () => {
     game.stick = { x: 0.3, y: 0 };
     hold(game, ['KeyD'], 0.2);
     expect(plane.controls.yaw).toBeCloseTo(0.3, 6);
+  });
+
+  it('keeps the turn the aim asks for while the thumb holds the throttle a little off straight up', () => {
+    /** How far it turns in 3 s toward an aim 45° to the right (positive yaw is to the left), with the stick so. */
+    const turned = (stick: StickPush) => {
+      const { game, plane } = airborne();
+      const start = plane.body.yaw;
+      game.aimYaw = start - 45 * rad;
+      game.stick = stick;
+      hold(game, ['KeyW'], 3);
+      return -turn(start, plane.body.yaw);
+    };
+    const straight = turned(stickPush(0, -50, 56));
+    // The throttle held up, 9° off vertical: no A or D, but a sliver of sideways push.
+    const off = stickPush(8, -50, 56);
+    expect(off.x).toBeGreaterThan(0);
+    expect(straight).toBeGreaterThan(20 * rad);
+    expect(turned(off)).toBeGreaterThan(straight * 0.8);
   });
 });
 

@@ -500,7 +500,7 @@ export class Plane extends Vehicle {
   }
 
   protected applyForces(dt: number, world: PhysicsWorld) {
-    if (this.crashed) return this.wreckForces(world);
+    if (this.crashed) return this.wreckForces(world, dt);
     const { spec, body, controls } = this;
     if (spec.floats) this.floatForces(world, dt);
     this.engine = approach(this.engine, controls.throttle, (spec.style === 'iskra' || spec.style === 'f16' ? 0.4 : 1.5) * dt);
@@ -712,9 +712,9 @@ export class Plane extends Vehicle {
   }
 
   /** A wreck's only forces: the air's drag on it, and floats still floating. */
-  protected wreckForces(world?: PhysicsWorld) {
+  protected wreckForces(world?: PhysicsWorld, dt = 1 / 120) {
     const b = this.body;
-    if (this.spec.floats && world) this.floatForces(world, 0);
+    if (this.spec.floats && world) this.floatForces(world, dt);
     const v = b.velocity;
     b.applyForce(v.scale(-wreckRules.drag * b.mass * Math.min(1, v.length() / 10)));
   }

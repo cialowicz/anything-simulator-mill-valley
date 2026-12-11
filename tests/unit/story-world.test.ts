@@ -651,7 +651,7 @@ describe('The Tide Mother (specs/49-the-tide-things.md#the-tide-mother)', () => 
 });
 
 describe('The Dive (specs/49-the-tide-things.md#the-dive)', () => {
-  const dive = (pods: number[] = []): Progress => ({ ...freshProgress(), step: 'dive', ...(pods.length ? { pods } : {}) });
+  const dive = (pods: number[] = []): Progress => ({ ...freshProgress(), step: 'dive', rallied: true, ...(pods.length ? { pods } : {}) });
   const [a, b, c] = map.dive.pods;
 
   it('pops a pod for whoever swims within 2 m of it, once and not from the surface, and the last moves the story on', () => {
@@ -665,6 +665,13 @@ describe('The Dive (specs/49-the-tide-things.md#the-dive)', () => {
     expect(world.step(0.1, 5, [{ x: a.x, y: a.y, z: a.z }], dive([0]))).toEqual([]);
     expect(world.step(0.1, 6, [{ x: c.x, y: c.y, z: c.z + diveRules.touch - 0.1 }], dive([0]))).toEqual([{ news: 'Pod popped · 2 / 3', popped: 2 }]);
     expect(world.step(0.1, 7, [{ ...b }], dive([0, 2]))).toEqual([{ news: 'All three pods popped! Far out past the Golden Gate, something huge is stirring…', popped: 1, advance: 'mother' }]);
+  });
+
+  it('pops nothing before Dee’s briefing starts the dive', () => {
+    const { world } = setup();
+    const unbriefed = { ...dive(), rallied: undefined };
+    expect(world.step(0.1, 1, [{ ...a }, { ...b }, { ...c }], unbriefed)).toEqual([]);
+    expect(world.step(0.1, 2, [{ ...a }], dive())).toEqual([{ news: 'Pod popped · 1 / 3', popped: 0 }]);
   });
 
   it('starts over after a reset, and pops nothing on another mission', () => {

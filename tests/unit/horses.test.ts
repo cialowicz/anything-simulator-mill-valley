@@ -402,6 +402,19 @@ describe('taming', () => {
     expect(comet.memory).toBeLessThan(calm * 0.6);
   });
 
+  it('keeps its feet on a hillside while it bucks, downhill as well as up', () => {
+    // A steep slope falling away to the east.
+    const { game, horses } = setup({ world: { height: (x) => -0.4 * x, waterLevel: -1000 } });
+    const comet = alone(horses, 'comet', 0, 40);
+    comet.y = game.world.ground(comet.x, comet.z, 1e4).y;
+    mount(game, comet);
+    let worst = 0;
+    run(game, 5, [], () => {
+      if (horses.struggle) worst = Math.max(worst, Math.abs(comet.y - game.world.ground(comet.x, comet.z, 1e4).y));
+    });
+    expect(worst).toBeLessThan(0.25);
+  });
+
   it('counts a held Space once', () => {
     const { game, horses } = setup();
     mount(game, alone(horses, 'comet', 0, 40));

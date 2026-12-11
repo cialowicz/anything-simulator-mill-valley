@@ -69,7 +69,7 @@ With so few cops about, most trouble goes unseen. Not for long: cause enough of 
 | --- | --- | --- |
 | The chase starts | ★ | One cruiser chases you. |
 | Seen for 45 s | ★★ | A second cruiser joins. |
-| A police takedown | ★★★ | Half as many again: a third cruiser joins. And a roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing (once you're on a road, if you weren't). |
+| A police takedown | ★★★ | Half as many again: a third cruiser joins. And a roadblock: two cruisers parked across your road 200–300 m ahead, lights flashing (once you're on a road, if you weren't), slid across the road clear of any wall or building beside it, or just the one that fits. Cruisers that join at once come from spots at least 20 m apart where the roads allow. |
 | A second takedown | ★★★★ | Twice as many: six cruisers chase you, and they all ram you instead of pulling up beside you. |
 | Ten more takedowns (twelve in the chase) | ★★★★★ | [The military](#five-stars-the-military): Humvees, two Apaches and Spooky, all shooting at you. |
 
@@ -171,6 +171,7 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | --- | --- |
 | Wrecked cruisers (`wanted.test.ts`) | A pursuer set burning leaves the chase and another comes; stopped beside the wreck with no other cop near, you aren't caught. |
 | Roadblock later (`wanted.test.ts`) | Off the road at 60 s, no roadblock; back on the road, it goes up within 2 s. |
+| Roadblock clear, cruisers apart (`wanted.test.ts`) | With a wall along the road, no roadblock cruiser stands in it. The three cruisers that join at four stars are more than 15 m apart. |
 | Route waits (`wanted.test.ts`) | A route that can't be found is asked for once a second's driving, not every step. |
 | Hovering (`wanted.test.ts`) | Steelsuit hovering 5 m up over a cruiser that pulls up under him for 12 s isn't busted. |
 | Speed limits | Just over twice each road's limit triggers a pull-over; 1.9 times doesn't. Off the road nothing does, and nor does an airplane at any speed. |

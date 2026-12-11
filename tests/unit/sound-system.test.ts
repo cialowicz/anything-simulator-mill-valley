@@ -754,3 +754,16 @@ describe("winter's recordings (specs/48-seasons.md#sound)", () => {
     expect(ctx.made.filter((n) => n.kind === 'oscillator').length).toBeGreaterThan(first);
   });
 });
+
+describe('a burst of noise', () => {
+  // It starts up to 1.5 s into the 2 s noise, so without looping a 1.6 s roar under an explosion
+  // ran off the end of the noise and stopped, most of the time, partway through its fade.
+  it('loops its noise, so a long burst runs to the end of its fade', () => {
+    const { sound, ctx } = system();
+    const noise = ctx.createBuffer(1, 2 * 44100);
+    Object.assign(sound as unknown as Record<string, unknown>, { noise });
+    (sound as unknown as { burst(level: number, frequency: number, duration: number): void }).burst(0.5, 400, 1.6);
+    const src = ctx.made.find((n) => n.kind === 'buffer' && (n as unknown as { buffer: unknown }).buffer === noise) as unknown as { loop?: boolean };
+    expect(src.loop).toBe(true);
+  });
+});

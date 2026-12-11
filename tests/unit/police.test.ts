@@ -345,6 +345,16 @@ describe('recruits', () => {
     expect(police.recruits().length).toBe(0);
   });
 
+  it('stand on the ground at their post when sent back from riding along, whatever the height of the ride', () => {
+    const police = new PoliceForce([{ x: 0, z: -10, yaw: 0 }], () => 3);
+    const o = police.officers[0];
+    expect(police.recruit(o.id)).toBe(true);
+    // Riding along in a helicopter, 120 m up, when you're busted.
+    Object.assign(o, { riding: true, x: 400, y: 126.3, z: 200 });
+    police.dismissAll();
+    expect(o).toMatchObject({ riding: false, x: 0, y: 3, z: -10 });
+  });
+
   it('come before someone to talk to who stands farther off', () => {
     const { game, police } = station(1);
     let talked = false;

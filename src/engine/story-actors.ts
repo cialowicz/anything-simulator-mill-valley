@@ -468,7 +468,8 @@ export class StoryRenderer {
   private dive(near: (q: { x: number; z: number }, range: number) => boolean, camera: { x: number; z: number }) {
     const p = this.story.progress;
     const pods = this.story.map.dive.pods;
-    const on = p.step === 'dive';
+    // Out after Dee's briefing, which starts the dive.
+    const on = p.step === 'dive' && p.rallied === true;
     pods.forEach((q, i) => {
       const show = on && !p.pods?.includes(i) && near(q, 600);
       let e = this.divePods[i] ?? null;
