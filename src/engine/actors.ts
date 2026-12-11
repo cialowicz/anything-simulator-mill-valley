@@ -1163,7 +1163,7 @@ export class WalkerActor {
   grapple: V3 | null = null;
   private wings: Entity | null = null;
   /** Flying in Steelsuit's armor: his velocity, and boosting. */
-  flying: { velocity: V3; boost: boolean } | null = null;
+  flying: { velocity: V3; boost: boolean; bank?: number } | null = null;
   private flames: Entity[] = [];
   /**
    * Wearing the jet pack (specs/43-flight-challenges.md#the-jet-pack): its thrust (share of the
@@ -1586,7 +1586,7 @@ export class WalkerActor {
     }
     if (this.flying) {
       // Leaning into the way he moves; boosting, flat out along his path, head first, banked into a turn.
-      const { q, up } = armorFlightPose(w.yaw, this.flying.velocity, this.flying.boost);
+      const { q, up } = armorFlightPose(w.yaw, this.flying.velocity, this.flying.boost, this.flying.bank);
       this.person.tumble(new Vec3(w.x + up.x * 0.95, w.y + up.y * 0.95, w.z + up.z * 0.95), q);
       return;
     }

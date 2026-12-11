@@ -607,7 +607,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 3. ~~Flaps drawn moving on the Cessna, Cub, Beaver, C-130, Iskra and F-16; past a notch's limit speed a warning, and 20 kt past it they jam; the flap motor; other players' flaps.~~ Done.
 4. ~~Pro, Arcade and Mouse aim on every device: Arcade holds the climb and bank you leave it in, coordinates the turns and never stalls; on touch (Arcade at first) the stick is the yoke and a throttle lever beside the buttons brakes below idle and is the rudder sideways.~~ Done.
 5. ~~Helicopters on the cyclic and pedals by Pro and Arcade (mouse aim flies them by the look as before): Pro's cyclic turns it with no tilt limit, Arcade's tilts it up to 60° and levels when centered; a tail fin swings the nose into the airflow; on touch the stick is the cyclic and the lever the collective; the Apache's gun looks ahead until the right button looks around.~~ Done.
-6. Steelsuit's boost flown like an aircraft.
+6. ~~Steelsuit's boost flown like an aircraft: Pro and Arcade with a mouse bank him with the yoke and pull his path round (Arcade holding bank and path when let go), A/D a light rudder, his bank drawn and sent to other players; mouse aim and touch steer by the look as before.~~ Done.
 
 ## Ideas for next time
 

@@ -1529,7 +1529,14 @@ function heroKeys(game: Simulation) {
   // Steelsuit flies: from a jump, or in the air already.
   if (game.hero === 'hangreen') return (powers ? powers + ' · ' : '') + click + ' · Hold Space to leap · ';
   if (game.hero === 'billionaire') return (powers ? powers + ' · ' : '') + click + ' · ' + (game.walker.glide ? 'Space fold the cape · W dive · S slow · ' : `Jump, then Space to glide · ${keyLabel('heroCar')} Nightcar · `);
-  const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
+  const fly =
+    game.hero !== 'steelsuit'
+      ? ''
+      : game.walker.flight?.yoke
+        ? `Mouse yoke (${game.flight === 'arcade' ? 'let go to hold' : 'pull to turn'}) · A/D rudder · C center · Let go of Shift to hover · `
+        : game.walker.flight
+          ? 'Space up · C down · Shift+W boost · Come down to land · '
+          : 'Jump, then Space again to fly · ';
   if (game.hero === 'webshot') return (powers ? powers + ' · ' : '') + click + ` · ${keyLabel('heroCar')} Webcar · `;
   return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, jumpTo, look, openSettings, startPlaying, skipDrawing } from './controls';
+import { advanceTime, captureMouse, driveFor, jumpTo, look, openSettings, openYou, startPlaying, skipDrawing } from './controls';
 
 // Flight controls (specs/59-flight-controls.md): the click is an aircraft's primary action and
 // Q its secondary, in every aircraft.
@@ -305,4 +305,61 @@ test('Arcade: in the Apache, the right button looks around and the gun follows, 
   const back = await gun();
   expect(back.look).toBe(0);
   expect(Math.abs(back.yaw)).toBeLessThan(0.1);
+});
+
+// specs/59-flight-controls.md#steelsuits-boost: boosting with a mouse, Pro or Arcade, he flies like an aircraft.
+test("Arcade: Steelsuit's boost banks on a nudge of the mouse yoke, holds it, and turns", async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=arcade', async () => {
+    await openYou(page);
+    await page.locator('#play-as [data-mode="hero"]').click();
+    await page.getByRole('button', { name: /Steelsuit/ }).click();
+  });
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  // Up and flying, then high.
+  await page.keyboard.press('Space');
+  await advanceTime(page, 150);
+  await page.keyboard.press('Space');
+  await advanceTime(page, 100);
+  // Well clear of the hills he'll cross.
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.walker.y += 500;
+  });
+  await advanceTime(page, 100);
+  const state = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const f = game.walker.flight;
+      const s = f?.yoke;
+      // How far his back tilts from straight up, degrees: his bank, his path near level.
+      const bank = s ? (Math.acos(Math.min(1, s.up.y)) * 180) / Math.PI : null;
+      return { boost: f?.boost ?? false, byYoke: Boolean(s), bank, y: game.walker.y, yaw: game.walker.yaw, look: game.lookPitch };
+    });
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  await advanceTime(page, 1500);
+  const straight = await state();
+  expect(straight.boost).toBe(true);
+  expect(straight.byYoke).toBe(true);
+  await expect(page.locator('#keys')).toContainText('Mouse yoke (let go to hold) · A/D rudder · C center');
+  // A nudge right on the mouse yoke, then back to the middle: banked right, held, and turning right.
+  await look(page, 160, 0);
+  await advanceTime(page, 500);
+  await look(page, -160, 0);
+  await advanceTime(page, 500);
+  const rolled = await state();
+  expect(rolled.bank!).toBeGreaterThan(15);
+  await advanceTime(page, 3000);
+  const later = await state();
+  expect(Math.abs(later.bank! - rolled.bank!)).toBeLessThan(4);
+  expect(later.yaw).toBeLessThan(rolled.yaw - 0.15);
+  expect(Math.abs(later.y - rolled.y)).toBeLessThan(15);
+  // Shift let go: he slows to a hover, flown by the look again.
+  await page.keyboard.up('ShiftLeft');
+  await advanceTime(page, 100);
+  const hover = await state();
+  expect(hover.boost).toBe(false);
+  expect(hover.byYoke).toBe(false);
+  await page.keyboard.up('KeyW');
 });

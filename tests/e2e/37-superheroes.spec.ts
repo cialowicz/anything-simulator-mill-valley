@@ -179,14 +179,15 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
   await page.keyboard.up('Space');
   const high = await walker();
   expect(high.y).toBeGreaterThan(up.y + 8);
-  // Boosting, then looking left: he banks into the turn, his left side dipping.
+  // Boosting, flown Pro (the default) by the mouse yoke: rolled left, he banks, his left side dipping
+  // (specs/59-flight-controls.md#steelsuits-boost).
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyW');
   await advanceTime(page, 2000);
   await page.evaluate(() => {
-    (window as unknown as { simulator: Sim }).simulator.game.walker.yaw += 0.4;
+    (window as unknown as { simulator: Sim }).simulator.game.yokeRoll = -0.5;
   });
-  await advanceTime(page, 200);
+  await advanceTime(page, 400);
   const leftSide = await page.evaluate(() => {
     const { game, walker } = (window as unknown as { simulator: Sim }).simulator;
     const q = walker.person.root.getRotation();
