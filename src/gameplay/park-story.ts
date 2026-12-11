@@ -116,7 +116,7 @@ export class ParkStory {
   private readonly sent = new Set<Dino>();
   private wave = 0;
   private prowling = 0;
-  /** Each driver's line on the escape, and how far they've driven, for the chase. */
+  /** Each player's line on the escape, driving or not, and how far they've gone, for the chase. */
   private readonly drives = new Map<string, { trail: Point[]; driven: number }>();
   /** How far each had driven when the lull began. */
   private readonly lulled = new Map<string, number>();
@@ -338,8 +338,8 @@ export class ParkStory {
   }
 
   /**
-   * The escape (specs/45-mesozoic-mountain.md#the-chase): the T. rex comes after a car driven
-   * away from the fort, stops at the fallen tree and hangs back, bursts out again further on,
+   * The escape (specs/45-mesozoic-mountain.md#the-chase): the T. rex comes after someone on the
+   * move away from the fort, whatever they're in or on, stops at the fallen tree and hangs back, bursts out again further on,
    * and turns back at the landing.
    */
   private escape(dt: number, players: StoryPlayer[]) {
@@ -357,10 +357,10 @@ export class ParkStory {
     const { ranger } = this.story.spots;
     const gate = this.park.gate;
     const home = (p: Point) => Math.hypot(p.x - ranger.x, p.z - ranger.z) < blackoutRules.home || Math.hypot(p.x - gate.x, p.z - gate.z) < parkStoryRules.gate.reach;
-    // Each driver's line, kept long enough to start a burst from, and how far they've driven.
+    // Each player's line, kept long enough to start a burst from, and how far they've gone.
     for (const p of players) {
       const id = p.id ?? 'me';
-      if (p.driving === undefined) continue;
+      if (p.driving === undefined && p.going === undefined) continue;
       let drive = this.drives.get(id);
       if (!drive) this.drives.set(id, (drive = { trail: [], driven: 0 }));
       const last = drive.trail[drive.trail.length - 1];
@@ -416,7 +416,8 @@ export class ParkStory {
       for (const p of players) {
         const id = p.id ?? 'me';
         const drive = this.drives.get(id);
-        if (p.driving === undefined || p.driving < r.speed || !drive || drive.trail.length * r.crumb < r.behind) continue;
+        const moving = (p.driving ?? -1) >= r.speed || (p.going ?? -1) >= r.foot;
+        if (!moving || p.sheltered || !drive || drive.trail.length * r.crumb < r.behind) continue;
         if (Math.hypot(p.x - fort.x, p.z - fort.z) < r.from) continue;
         if (state === 2 && drive.driven - (this.lulled.get(id) ?? 0) < r.again) continue;
         return this.dinos.chase(id, drive.trail, side);

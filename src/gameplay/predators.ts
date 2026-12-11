@@ -91,8 +91,12 @@ export const predatorRules = {
   /** Standing at the fork (#the-fork): it turns to watch anyone within `watch` m, roars at a car within `bluff`, hunts someone on foot within `foot`. */
   guard: { watch: 150, bluff: 20, foot: 15, again: 6 },
   chase: {
-    /** It comes for a car driven at least this fast (m/s), at least this far from the generator (m). */
+    /**
+     * It comes for a car driven at least `speed` fast, or anyone out of a vehicle going at least
+     * `foot` (m/s), at least `from` m from the generator.
+     */
     speed: 5,
+    foot: 1.5,
     from: 150,
     /** It appears this far back on your line, and tries to stay about this far behind, m. */
     behind: 35,
@@ -106,6 +110,8 @@ export const predatorRules = {
     ram: 6,
     recover: 4,
     pause: 1.5,
+    /** Out of a vehicle it closes in this much faster than you go, m/s, and catches you within `reach`. */
+    gain: 1.5,
     /** Left this far behind on your line it makes up the ground unseen, to this far, m. */
     unseen: 110,
     catchUp: 100,
@@ -257,7 +263,7 @@ export function rexStep(herd: Herd, d: Dino, dt: number, town: Town) {
   }
 }
 
-/** A chase: whose car, the line still to run, and how long it has gone on. */
+/** A chase: whose, the line still to run, and how long it has gone on. */
 export interface Chase {
   prey: string;
   trail: Point[];
@@ -296,9 +302,11 @@ function trailGap(d: Dino, p: Point) {
 }
 
 /**
- * After your car, along the line you drove: on your tail at speed, closing right up if you
- * dawdle and ramming you if you stop. Left far behind, it makes up the ground out of sight; in
- * the lull it hangs back, out in the mist, and leaves you be.
+ * After you, along the line you took, whatever you're in or on. In a car: on your tail at speed,
+ * closing right up if you dawdle and ramming you if you stop. Out of one: closing in faster than
+ * you go, and catching you in its jaws. Left far behind, it makes up the ground out of sight; in
+ * the lull it hangs back, out in the mist, and leaves you be. Hidden, or on or over the water,
+ * you've got away from this burst.
  */
 export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   const r = predatorRules.chase;
@@ -306,9 +314,8 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   c.time += dt;
   if (c.stand) return standStep(herd, d, dt);
   const p = town.players.find((p) => p.id === c.prey && !p.hidden);
-  // Out of the car, it hunts you as usual.
-  if (p && !p.vehicle) return endChase(herd, d, true);
-  if (!p) return endChase(herd, d);
+  if (!p || p.swimming || herd.world.ground(p.x, p.z, 1e4).y < herd.world.waterLevel) return endChase(herd, d);
+  const afoot = !p.vehicle;
   if (dist(c.trail[c.trail.length - 1] ?? d, p) >= r.crumb) c.trail.push({ x: p.x, z: p.z });
   let gap = trailGap(d, p);
   if (!c.lull && gap > r.unseen) {
@@ -332,7 +339,7 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   }
   c.rest -= dt;
   const keep = c.lull ? r.lull : r.gap;
-  let speed = Math.max(c.lull ? 0 : r.min, Math.min(r.max, Math.abs(p.speed) + (gap - keep) * 0.5));
+  let speed = Math.max(c.lull ? 0 : r.min, Math.min(r.max, Math.abs(p.speed) + (afoot && !c.lull ? Math.min(r.gain, gap * 0.5) : (gap - keep) * 0.5)));
   if (c.rest > r.recover - r.pause) speed = 0;
   let left = speed * dt;
   let ran = 0;
@@ -357,6 +364,10 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
   d.y = herd.world.ground(d.x, d.z, d.y + 3).y;
   d.speed = ran / Math.max(dt, 1e-6);
   d.distance += ran;
+  if (afoot) {
+    if (!c.lull && c.rest <= 0 && !p.helpless && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) catchUp(herd, d, p);
+    return;
+  }
   if (!c.lull && c.rest <= 0 && Math.abs(p.speed) < r.stopped && dist(d, p) < r.reach && inReach(p, d.y, predatorRules.up.rex)) {
     const dx = p.x - d.x,
       dz = p.z - d.z;
@@ -368,6 +379,27 @@ export function chaseStep(herd: Herd, d: Dino, dt: number, town: Town) {
     herd.call(d, 'roar');
     c.rest = r.recover;
   }
+}
+
+/**
+ * Caught out of a vehicle (specs/45-mesozoic-mountain.md#the-chase): picked up, shaken and bitten
+ * as when it hunts (`rexStep`'s hold), which ends this burst. Too heavy to pick up (Mr. Hangreen),
+ * bitten where they stand, and it drops back a moment before it bites again.
+ */
+function catchUp(herd: Herd, d: Dino, p: TownPlayer) {
+  d.yaw = yawTo(p.x - d.x, p.z - d.z);
+  d.speed = 0;
+  herd.call(d, 'roar');
+  if (p.heavy) {
+    p.bitten?.('rex', predatorRules.rex.bite);
+    d.chase!.rest = predatorRules.chase.recover;
+    return;
+  }
+  d.chase = null;
+  d.prey = p.id;
+  d.holding = p.id;
+  p.grab(herd.name, d.id);
+  herd.enter(d, 'hold', predatorRules.rex.hold + 1);
 }
 
 /**

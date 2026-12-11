@@ -494,9 +494,8 @@ test('a pteranodon circles you before it dives, and a shot scares it off', async
   expect(['flee', 'asleep']).toContain((await hunter(page))?.state);
 });
 
-test('the T. rex comes after your car on the escape, and stops at the gate', async ({ page, browserName }) => {
-  test.setTimeout(300_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+/** Through Blackout to the escape: the tour, the power cut, the generator, the power back on. */
+async function toTheEscape(page: Page) {
   await skipDrawing(page);
   await advanceTime(page, 300);
   await stand(page, 9983, 4308.2, Math.PI);
@@ -518,6 +517,12 @@ test('the T. rex comes after your car on the escape, and stops at the gate', asy
   await press(page, 6);
   await expect(page.locator('#objective')).toContainText('Drive back to the landing');
   await hush(page);
+}
+
+test('the T. rex comes after your car on the escape, and stops at the gate', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await toTheEscape(page);
   // Into the fort garrison's ranger truck, the T. rex awake, and away along the north shore.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
@@ -626,6 +631,52 @@ test('the T. rex comes after your car on the escape, and stops at the gate', asy
   const stage = () => page.evaluate(() => (window as unknown as { simulator: { park: { story: { story: { stage: string } } } } }).simulator.park.story.story.stage);
   for (let s = 0; s < 22 && (await stage()) === 'escape'; s++) await advanceTime(page, 1000);
   await expect(page.locator('#objective')).toContainText(/Lure the (T\. rex|raptors) home/);
+});
+
+test('on the escape on foot the T. rex runs you down, and a spare tour car waits by each ranger hut', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await toTheEscape(page);
+  // A spare by the huts out by the paddocks (specs/45-mesozoic-mountain.md#vehicles).
+  const spares = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    return world.mesozoic!.huts.slice(2, 7).map((h) => game.vehicles.some((v) => v.id.startsWith('park-spare') && Math.hypot(v.physics.body.position.x - h.x, v.physics.body.position.z - h.z) < 150));
+  });
+  expect(spares).toEqual([true, true, true, true, true]);
+  // On foot on the north shore, the T. rex awake, running east (specs/45-mesozoic-mountain.md#the-chase).
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, { x: 10050, z: 4120, y: game.world.ground(10050, 4120, 1e4).y, yaw: -Math.PI / 2 });
+    const rex = game.dinos!.dinos.find((d) => d.species === 'rex')!;
+    Object.assign(rex, { state: 'graze', timer: 1, stamina: 900, calm: 30 });
+  });
+  const now = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      return { chasing: game.dinos!.chasing(), mode: game.mode, held: game.grabbed !== null, out: game.knockedOut > 0 || game.health <= 0, speed: game.active.speed };
+    });
+  await page.keyboard.down('w');
+  await page.keyboard.down('Shift');
+  let n = await now();
+  for (let s = 0; s < 40 && !n.chasing; s++) {
+    await advanceTime(page, 300);
+    n = await now();
+  }
+  expect(n.mode).toBe('foot');
+  expect(n.chasing).toBe('me');
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText("The T. rex is behind you! Don't stop!");
+  // Stopping: it catches you in its jaws and bites.
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('w');
+  let held = false;
+  for (let s = 0; s < 40 && !n.out; s++) {
+    await advanceTime(page, 300);
+    n = await now();
+    held ||= n.held;
+  }
+  expect(held).toBe(true);
+  expect(n.out).toBe(true);
 });
 
 test('raptors cut you off with the fuel can, and on the escape the T. rex takes a parasaurolophus, then comes to the gate once you have talked it over', async ({ page, browserName }) => {

@@ -336,7 +336,9 @@ export class TownHost {
       town.players.map((p) => {
         const pose = this.seats.get(p.id)?.pose;
         const car = pose?.k === 'ride' && pose.model in specs && specs[pose.model as ModelId].kind === 'car';
-        return { id: p.id, x: p.x, z: p.z, sheltered: !!p.hidden, ...(car ? { driving: Math.abs(p.speed) } : {}) };
+        // Out of any vehicle the T. rex comes after them too (specs/45-mesozoic-mountain.md#the-chase).
+        const moving = car ? { driving: Math.abs(p.speed) } : pose?.k === 'foot' ? { going: Math.abs(p.speed) } : {};
+        return { id: p.id, x: p.x, z: p.z, sheltered: !!p.hidden, ...moving };
       }),
     );
     // A horse a player rides goes where their updates have it, bucking under them or not.

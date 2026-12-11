@@ -16,7 +16,7 @@ import { downtownFireStation, ridgeCrew, throckmortonStation } from './fire-stat
 import { flightCourses } from './challenges';
 import { trialCars } from './trial-cars';
 import { dealerLotSpots } from './dealer-lot';
-import { mesozoicRules, storySpots } from '../world/mesozoic';
+import { mesozoicRules, onIsland, storySpots } from '../world/mesozoic';
 import { parkPaint } from '../world/models/liveries';
 import { lighthouseClear, lighthouseLayout } from '../world/lighthouse';
 
@@ -103,6 +103,14 @@ function bikeSpots(
  * A clear spot for a car near a place: level, dry, off the road, bridges and runway, out of buildings,
  * 6–35 m from where the player arrives and at least 4.5 m from other vehicles.
  */
+/**
+ * Mesozoic Mountain's spare cars (specs/45-mesozoic-mountain.md#vehicles): one by each ranger hut
+ * with no park vehicle within `byHut` m, looked for from `door` m in front of it; along Perimeter
+ * Road, looked for every `step` m wherever there's none within `road`, no more than `off` m from
+ * it. Kept `paddock` m beyond a fence, `pieces` m from the story's set pieces and `hut` m from a hut.
+ */
+export const sparePlan = { byHut: 150, door: 10, road: 400, step: 100, off: 30, paddock: 6, pieces: 60, hut: 5 };
+
 function carSpot(
   world: MillValley,
   near: Place,
@@ -702,6 +710,39 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       wait(`park-ranger-${i + 1}`, 'offroad', { x: pad.x - 14, z: pad.z - 18 }, parkPaint.ranger, keep);
       wait(`park-rescue-${i}`, 'humvee', { x: pad.x, z: pad.z - 20 }, parkPaint.ranger, keep);
     });
+    // Spares, so a wrecked car is never far from another: a tour car outside each ranger hut with
+    // no park vehicle near, then a ranger truck pulled over beside Perimeter Road wherever there's
+    // none within `road`. Off the road, out of the paddocks, clear of the story's set pieces.
+    const spare = sparePlan;
+    const pieces = [storySpots.tree, storySpots.fork, storySpots.kill, storySpots.generator, park.gate];
+    const clear = (x: number, z: number) =>
+      park.paddocks.every((q) => Math.hypot(x - q.x, z - q.z) > q.radius * 1.08 + spare.paddock) &&
+      pieces.every((q) => Math.hypot(x - q.x, z - q.z) > spare.pieces) &&
+      park.huts.every((h) => Math.hypot(x - h.x, z - h.z) > spare.hut);
+    const parkCars = () => vehicles.filter((v) => specs[v.model].kind === 'car' && onIsland(v.x, v.z));
+    const near = (q: { x: number; z: number }, r: number) => parkCars().some((v) => Math.hypot(v.x - q.x, v.z - q.z) < r);
+    park.huts.forEach((h, i) => {
+      if (near(h, spare.byHut)) return;
+      // In front of its door, toward the road it faces.
+      const door = { x: h.x - Math.sin(h.yaw) * spare.door, z: h.z - Math.cos(h.yaw) * spare.door, yaw: 0 };
+      const spot = carSpot(world, door, vehicles, arrivals, plants, 'suv', clear);
+      if (spot && Math.hypot(spot.x - h.x, spot.z - h.z) < spare.byHut) vehicles.push({ id: `park-spare-hut-${i}`, model: 'suv', ...spot, paint: parkPaint.tour });
+    });
+    let k = 0;
+    for (const e of world.edges) {
+      if (e.name !== 'Perimeter Road') continue;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / spare.step);
+        for (let j = 0; j <= n; j++) {
+          const q = { x: a.x + ((b.x - a.x) * j) / n, z: a.z + ((b.z - a.z) * j) / n, yaw: 0 };
+          if (!onIsland(q.x, q.z) || near(q, spare.road)) continue;
+          const spot = carSpot(world, q, vehicles, arrivals, plants, 'offroad', clear);
+          if (spot && Math.hypot(spot.x - q.x, spot.z - q.z) < spare.off) vehicles.push({ id: `park-spare-road-${k++}`, model: 'offroad', ...spot, paint: parkPaint.ranger });
+        }
+      }
+    }
     // The island's one powerful vehicle, kept back until the story earns it.
     vehicles.push({ id: 'park-apache', model: 'apache', ...storySpots.apache, yaw: 0 });
   }

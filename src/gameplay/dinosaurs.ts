@@ -441,9 +441,9 @@ export class Dinosaurs implements Herd {
   }
 
   /**
-   * The T. rex comes after `prey`'s car along `trail`, the line they drove, from a way back on
-   * it, or from `side` m off to the side there (whichever side is higher), running onto it.
-   * False if it's asleep.
+   * The T. rex comes after `prey` along `trail`, the line they took, from a way back on it, or
+   * from `side` m off to the side there (whichever side is higher), running onto it. False if
+   * it's asleep, or that spot is in the water.
    */
   chase(prey: string, trail: Point[], side = 0) {
     const d = this.dinos.find((q) => q.species === 'rex' && q.state !== 'asleep');
@@ -458,6 +458,7 @@ export class Dinosaurs implements Herd {
       const [a, b] = [1, -1].map((s) => ({ x: at.x - ((next.z - at.z) / l) * side * s, z: at.z + ((next.x - at.x) / l) * side * s }));
       at = this.world.ground(a.x, a.z, 1e4).y >= this.world.ground(b.x, b.z, 1e4).y ? a : b;
     }
+    if (this.world.ground(at.x, at.z, 1e4).y < this.world.waterLevel) return false;
     if (d.holding) d.holding = null;
     Object.assign(d, { x: at.x, z: at.z, y: this.world.ground(at.x, at.z, 1e4).y, yaw: yawTo(next.x - at.x, next.z - at.z), lured: null, calm: 0 });
     this.enter(d, 'chase', 1e6);
