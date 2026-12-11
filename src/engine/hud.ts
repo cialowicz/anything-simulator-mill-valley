@@ -30,6 +30,7 @@ import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
 import { waterName } from '../gameplay/water';
+import { localityAt } from '../gameplay/localities';
 import { labelsThatFit } from '../gameplay/travel';
 import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
 import { quietFocus } from './quiet-focus';
@@ -342,9 +343,7 @@ export function createHud(
     if (onIsland(x, z)) return 'Mesozoic Mountain';
     if (Math.hypot(x, z) < 400) return 'Downtown Mill Valley';
     if (world.muirWoods && inMuirWoods(world.muirWoods, x, z)) return 'Muir Woods';
-    if (world.terrain.heightAt(x, z) > 350) return 'Mt. Tamalpais';
-    const town = world.places.towns.find((t) => Math.hypot(x - t.x, z - t.z) < 1200);
-    return town?.name ?? 'Mill Valley';
+    return localityAt(x, z, world.terrain.heightAt(x, z));
   }
 
   /** What the herd invites: climbing on, or minding your step round a wild one. */
@@ -688,7 +687,7 @@ export function createHud(
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
-            : 'W ahead · S slow/astern · A/D steer · Tab map · V view · Delete tow to the dock · Esc pause'
+            : `W ahead · S slow/astern · A/D steer · ${c && gunOf(c.spec) ? 'Mouse aims the gun · Click fire · ' : ''}Tab map · V view · Delete tow to the dock · Esc pause`
         : ride
           ? game.horses!.struggle
             ? 'Space again and again to calm · E jump off · Esc pause'
