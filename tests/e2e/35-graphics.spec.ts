@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, startPlaying, openSettings, pickGraphics, waitForPlay } from './controls';
+import { advanceTime, captureMouse, jumpTo, skipDrawing, startPlaying, openSettings, pickGraphics, until, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -700,6 +700,87 @@ test('the town looks only at the chunks within reach each frame, and the place y
   const back = await look();
   expect(back.once).toBe(true);
   expect(back.meshes).toBeLessThan(back.all / 4);
+});
+
+// A downtown chunk's detailed houses took 60–100 ms in one frame, a hitch every few blocks driving
+// through town (specs/35-graphics.md#frame-rate): while playing they're built a few at a time,
+// one chunk's after another's, and show only once all of a chunk's are in.
+test('while playing, a chunk’s houses are built a few at a time and show only once they’re all in', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 1000);
+  type Chunk = { center: { x: number; z: number }; buildings: number[]; homes: { parent: unknown } | null };
+  type Job = { c: Chunk; next: number } | null;
+  type Scenery = { chunks: Chunk[]; homesJob: Job; buildHomes: (c: Chunk, whole?: boolean) => boolean; quality: { close: number } };
+  // Away along the town, without fast travel (which builds what's around you before you go on): to
+  // the chunk with the most buildings 600–1,500 m off.
+  const went = await page.evaluate(() => {
+    const { scenery, game } = (window as unknown as { simulator: { scenery: unknown; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const s = scenery as Scenery;
+    const me = game.walker;
+    const away = s.chunks.filter((c) => {
+      const d = Math.hypot(c.center.x - me.x, c.center.z - me.z);
+      return d > 600 && d < 1500;
+    });
+    const best = away.reduce((a, b) => (b.buildings.length > a.buildings.length ? b : a));
+    const calls: { chunk: number; added: number; done: boolean; shown: boolean }[] = [];
+    (window as unknown as { homeCalls: typeof calls }).homeCalls = calls;
+    const build = s.buildHomes.bind(s);
+    s.buildHomes = (c, whole) => {
+      const before = s.homesJob?.c === c ? s.homesJob.next : 0;
+      const done = build(c, whole);
+      const after = done ? c.buildings.length : s.homesJob!.next;
+      calls.push({ chunk: s.chunks.indexOf(c), added: after - before, done, shown: !!c.homes });
+      return done;
+    };
+    return game.travel({ x: best.center.x, z: best.center.z, yaw: 0 });
+  });
+  expect(went).toBe(true);
+  // Every chunk near enough has its houses before long (the test's clock runs a frame each 80 ms).
+  await until(
+    page,
+    () => {
+      const { scenery, game } = (window as unknown as { simulator: { scenery: unknown; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const s = scenery as { chunks: { center: { x: number; z: number }; buildings: number[]; homes: unknown }[]; quality: { close: number } };
+      const eye = game.walker;
+      return s.chunks.every((c) => !c.buildings.length || c.homes || Math.max(0, Math.hypot(c.center.x - eye.x, c.center.z - eye.z) - 160) >= s.quality.close - 20);
+    },
+    120,
+  );
+  const seen = await page.evaluate(() => {
+    const { scenery, game } = (window as unknown as { simulator: { scenery: unknown; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const s = scenery as Scenery;
+    const calls = (window as unknown as { homeCalls: { chunk: number; added: number; done: boolean; shown: boolean }[] }).homeCalls;
+    const eye = game.walker;
+    const half = 160;
+    const wanting = s.chunks.filter((c) => c.buildings.length && Math.max(0, Math.hypot(c.center.x - eye.x, c.center.z - eye.z) - half) < s.quality.close - 20);
+    // Each chunk's calls run unbroken from its first to the one that finished it.
+    const runs = new Map<number, number>();
+    let last = -1;
+    for (const c of calls)
+      if (c.chunk !== last) {
+        runs.set(c.chunk, (runs.get(c.chunk) ?? 0) + 1);
+        last = c.chunk;
+      }
+    return {
+      calls: calls.length,
+      most: Math.max(...calls.map((c) => c.added)),
+      sliced: calls.filter((c) => !c.done).length,
+      shownUnfinished: calls.filter((c) => !c.done && c.shown).length,
+      finishedShown: calls.filter((c) => c.done).every((c) => c.shown),
+      broken: [...runs.values()].filter((n) => n > 1).length,
+      missing: wanting.filter((c) => !c.homes).length,
+      wanting: wanting.length,
+    };
+  });
+  expect(seen.wanting).toBeGreaterThan(0);
+  expect(seen.sliced).toBeGreaterThan(0);
+  expect(seen.most).toBeLessThanOrEqual(10);
+  expect(seen.shownUnfinished).toBe(0);
+  expect(seen.finishedShown).toBe(true);
+  expect(seen.broken).toBe(0);
+  expect(seen.missing).toBe(0);
 });
 
 test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {

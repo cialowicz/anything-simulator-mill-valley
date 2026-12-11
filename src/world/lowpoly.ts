@@ -131,6 +131,48 @@ export function decalLayer(offset: number) {
   return Math.max(0, Math.min(12, Math.round(offset * 200)));
 }
 
+/** A finished mesh in typed arrays, ready to upload: three numbers a vertex, and four color bytes. */
+export interface PackedMesh {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly colors: Uint8Array;
+  readonly vertexCount: number;
+}
+
+/**
+ * Copies of meshes, each turned by its yaw (radians, positive turns left) and moved, packed into
+ * one mesh in typed arrays sized up front: copying a chunk's parked cars a point at a time into
+ * growing arrays took 30 ms or more in one frame (specs/35-graphics.md#frame-rate).
+ */
+export function packPlaced(items: readonly { mesh: MeshData; x: number; y: number; z: number; yaw: number }[]): PackedMesh {
+  let count = 0;
+  for (const it of items) count += it.mesh.vertexCount;
+  const positions = new Float32Array(count * 3),
+    normals = new Float32Array(count * 3),
+    colors = new Uint8Array(count * 4);
+  let at = 0;
+  for (const { mesh, x, y, z, yaw } of items) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const p = mesh.positions,
+      n = mesh.normals;
+    for (let i = 0; i < p.length; i += 3, at += 3) {
+      positions[at] = x + p[i] * c + p[i + 2] * s;
+      positions[at + 1] = y + p[i + 1];
+      positions[at + 2] = z - p[i] * s + p[i + 2] * c;
+      normals[at] = n[i] * c + n[i + 2] * s;
+      normals[at + 1] = n[i + 1];
+      normals[at + 2] = -n[i] * s + n[i + 2] * c;
+    }
+  }
+  at = 0;
+  for (const { mesh } of items) {
+    colors.set(mesh.colors, at);
+    at += mesh.colors.length;
+  }
+  return { positions, normals, colors, vertexCount: count };
+}
+
 export class MeshData {
   readonly positions: number[] = [];
   readonly normals: number[] = [];

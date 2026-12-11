@@ -35,7 +35,7 @@ import {
   type VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import type { MeshData } from '../world/lowpoly';
+import type { MeshData, PackedMesh } from '../world/lowpoly';
 import { relativeViewProjection } from './relative-view';
 
 let shared: StandardMaterial | undefined;
@@ -819,7 +819,7 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   }
 }
 
-export function toMesh(device: GraphicsDevice, data: MeshData) {
+export function toMesh(device: GraphicsDevice, data: MeshData | PackedMesh) {
   const mesh = new Mesh(device);
   mesh.setPositions(data.positions);
   mesh.setNormals(data.normals);

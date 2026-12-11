@@ -5,7 +5,7 @@ import { type AppBase, Entity, type Material, type Mesh, MeshInstance } from 'pl
 import { halloweenShare, holidayShare, litRanges, porchShare, windowShares } from '../gameplay/night-lights';
 import type { Season } from '../gameplay/seasons';
 import type { LitWindows } from '../world/lit-windows';
-import type { MeshData } from '../world/lowpoly';
+import type { PackedMesh } from '../world/lowpoly';
 import { letGoOfCopy, toMesh } from './meshes';
 
 type Kind = 'window' | 'porch' | 'holiday' | 'halloween';
@@ -54,7 +54,7 @@ export class SwitchedLights {
   }
 
   /** Uploads the lights as one mesh under `parent`, keeping no copy of them. */
-  private part(parent: Entity, data: MeshData, material: Material, label: string, shaded: boolean) {
+  private part(parent: Entity, data: PackedMesh, material: Material, label: string, shaded: boolean) {
     const mesh = toMesh(this.app.graphicsDevice, data);
     // Switching only moves the drawn range, so the chunk's copy can go (it's rebuilt with the chunk).
     letGoOfCopy(mesh);
