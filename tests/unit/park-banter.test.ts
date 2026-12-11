@@ -9,6 +9,7 @@ const everyone = new Set<Speaker>(['founder', 'scientist', 'hiker', 'officer']);
 const context = (over: Partial<ParkContext> = {}): ParkContext => ({
   stage: 'off',
   tourSeen: 0,
+  tourMask: 0,
   chase: 0,
   power: true,
   sight: 0,
@@ -112,6 +113,30 @@ describe('the narrator', () => {
     listen(n, context({ stage: 'tour', riding: true, near: near({ exhibit: 'Ankylosaur Glen' }) }), 30);
     expect(text(listen(n, context({ stage: 'tour', riding: true, near: near({ exhibit: 'Iguanodon Grove' }) }), 30))).toMatch(/actually have dinosaurs\?/);
     for (const stop of [0, 1, 2]) expect(listen(n, context({ stage: 'tour', near: near({ stop }) }), 20).length, `stop ${stop}`).toBeGreaterThan(0);
+  });
+
+  it('names the next tour stop from those not yet seen, in whatever order you take them', () => {
+    // At stop `stop` with the stops in `seen` (a bit each) already visited: what Mr. Pemberton says.
+    const at = (stop: number, seen: number) => {
+      const n = new Narrator();
+      n.step(dt, context());
+      listen(n, context({ stage: 'tour' }), 60);
+      return text(listen(n, context({ stage: 'tour', tourMask: seen, near: near({ stop }) }), 30));
+    };
+    // In order: the Brachiosaurs next.
+    expect(at(0, 0)).toMatch(/Next stop: Brachiosaur Valley/);
+    // The Brachiosaurs first: Triceratops Flats is the next one not seen, and that's not the last.
+    expect(at(1, 0)).toMatch(/Next stop: Triceratops Flats/);
+    expect(at(1, 0)).not.toMatch(/Last stop/);
+    // Stegosaur Ridge first, then the Triceratops: the Brachiosaurs are last.
+    expect(at(2, 0)).toMatch(/Next stop: Triceratops Flats/);
+    expect(at(0, 0b100)).toMatch(/Last stop after this: Brachiosaur Valley/);
+    expect(at(0, 0b100)).not.toMatch(/Stegosaur Ridge/);
+    // The last one: no next stop.
+    expect(at(1, 0b101)).not.toMatch(/Next stop|Last stop/);
+    // The stops' own lines don't promise one.
+    for (const id of ['trikeStop', 'brachioStop', 'stegoStop', 'gather1', 'gather2'] as const)
+      for (const l of scenes[id].lines) expect(l.text, id).not.toMatch(/next stop|last stop|stegosaurs!/i);
   });
 
   it('keeps talking on a long quiet drive', () => {

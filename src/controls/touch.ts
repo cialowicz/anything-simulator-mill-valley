@@ -36,10 +36,12 @@ export interface TouchHooks {
   retry?: () => boolean;
   /** A crate can go out the C-130's open ramp. */
   drop?: () => boolean;
+  /** Manning the chunkin' cannon. */
+  cannon?: () => boolean;
 }
 
 /** What the player is doing, for the buttons. */
-export function situationOf(game: Simulation, lobby: boolean, retry = false, drop = false): TouchSituation {
+export function situationOf(game: Simulation, lobby: boolean, retry = false, drop = false, cannon = false): TouchSituation {
   const c = game.current;
   const spec = c?.spec;
   const fall = game.walker.fall;
@@ -67,6 +69,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     ...(spec?.kind === 'boat' ? { boat: spec.drive === 'sail' ? ('sail' as const) : ('power' as const), capsized: (game.boat?.body.up.y ?? 1) < 0.6 } : {}),
     ...(spec?.kind === 'car' && (game.car?.body.up.y ?? 1) < 0.6 ? { capsized: true } : {}),
     retry: retry && game.mode !== 'passenger',
+    cannon: cannon && game.mode === 'foot',
     goggles: game.goggles,
     drop,
     lobby,
@@ -184,7 +187,7 @@ export class TouchControls {
       this.reset();
       return;
     }
-    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false);
+    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
     this.situation = s;
     this.chat.hidden = !s.lobby;
     // A button is never swapped out from under a finger.
@@ -261,7 +264,8 @@ export class TouchControls {
 
   /** What a button does when pressed. */
   private run(b: TouchButton) {
-    if (b.id === 'weapon') this.game.cycleWeapon(1);
+    // Through binoculars it zooms, going round from 12× back to 3×.
+    if (b.id === 'weapon') this.game.cycleWeapon(1, true);
     else if (b.id === 'actions') this.toggle(this.actions);
     else if (b.press === 'hold') this.keys.press(b.key!);
     else if (b.press === 'tap') this.tap(b.key!);

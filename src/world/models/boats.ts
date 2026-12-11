@@ -134,21 +134,24 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
       return area > 0 === aft ? pts : pts.slice().reverse();
     };
     const t = rings[rings.length - 1];
-    m.polygon(facing([t[0], t[1], t[2], t[6], t[7]], true), o.bottom);
-    m.polygon(facing([t[2], t[3], t[4], t[5], t[6]], true), o.topsides);
-    m.polygon(facing(rings[0], false), o.topsides);
+    // Filled as outlines: the chine can dent them inward, and at a raked bow the keel stands
+    // above the chines (a fan from the first point turned those triangles inside out).
+    m.outline(facing([t[0], t[1], t[2], t[6], t[7]], true), o.bottom);
+    m.outline(facing([t[2], t[3], t[4], t[5], t[6]], true), o.topsides);
+    m.outline(facing(rings[0], false), o.topsides);
   }
   if (o.open) {
     // Close the narrow stem between the sides of the open hull.
     const bow = rings[0];
-    m.polygon([bow[10], bow[9], bow[8], bow[3], bow[2], bow[1], bow[0]], o.topsides);
+    m.outline([bow[10], bow[9], bow[8], bow[3], bow[2], bow[1], bow[0]], o.topsides);
     // The transom: the solid part below the cockpit floor, and the two walls above it.
     const r = rings[rings.length - 1];
-    // With a boot line, the bottom paint carries across the transom up to it.
-    if (o.boot === undefined) m.polygon([r[0], r[1], r[2], r[5], r[6], r[9], r[10]], o.topsides);
+    // With a boot line, the bottom paint carries across the transom up to it. Outlines, as the
+    // chine and a cockpit floor below the waterline dent them inward.
+    if (o.boot === undefined) m.outline([r[0], r[1], r[2], r[5], r[6], r[9], r[10]], o.topsides);
     else {
-      m.polygon([r[0], r[1], r[2], r[9], r[10]], o.bottom);
-      m.polygon([r[2], r[5], r[6], r[9]], o.topsides);
+      m.outline([r[0], r[1], r[2], r[9], r[10]], o.bottom);
+      m.outline([r[2], r[5], r[6], r[9]], o.topsides);
     }
     m.polygon([r[2], r[3], r[4], r[5]], o.topsides);
     m.polygon([r[6], r[7], r[8], r[9]], o.topsides);

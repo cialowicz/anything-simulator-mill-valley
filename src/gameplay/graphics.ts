@@ -21,15 +21,16 @@ export interface Post {
  */
 export const postPass = (level: QualityLevel) => level === 'high' || level === 'ultra';
 
-/** The finish for a graphics level, `night` 0 (day) to 1 (night): Ultra's bloom is stronger at night. */
+/** The finish for a graphics level, `night` 0 (day) to 1 (night): Ultra's bloom comes on with the dusk, strongest at night. */
 export function postFor(level: QualityLevel, night = 0): Post {
   if (!postPass(level))
     return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1 };
   const ultra = level === 'ultra';
   return {
     // Bloom costs 2–3 ms of the graphics card's frame at any hour, and by day is all but
-    // invisible (docs/performance-findings-2026-12-04.md): Ultra's alone.
-    bloom: ultra ? 0.012 + 0.028 * night : 0,
+    // invisible (docs/performance-findings-2026-12-04.md): Ultra's alone, and only as the light
+    // goes. At 0 the pass skips it, so by day Ultra doesn't pay for it either.
+    bloom: ultra ? 0.04 * night : 0,
     ssao: true,
     grading: { contrast: 1, saturation: 1.1 },
     shadows: { distance: 200, cascades: 3 },

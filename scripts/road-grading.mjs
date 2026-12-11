@@ -6,7 +6,7 @@
 // south-east corner, as in the game.
 
 /** Order roads are graded in, by kind: motorway, primary, secondary, tertiary, link, residential, service, track. */
-const rankOf = { 0: 0, 1: 1, 2: 2, 3: 3, 9: 3.5, 4: 4, 5: 5, 6: 6 };
+export const rankOf = { 0: 0, 1: 1, 2: 2, 3: 3, 9: 3.5, 4: 4, 5: 5, 6: 6 };
 export const gradedKinds = new Set(Object.keys(rankOf).map(Number));
 
 /** Spacing of profile samples along a road, in meters. */

@@ -39,6 +39,7 @@ class Host implements ActivityHost {
   helpless = false;
   car: object | undefined = undefined;
   plane: object | undefined = undefined;
+  reloads = false;
   active = { x: 0, z: 0, yaw: 0, speed: 0 };
   messages: string[] = [];
   message(text: string) {
@@ -1101,6 +1102,25 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     expect(a.canRetry(host)).toBe(true);
     run(a, host, 31);
     expect(a.canRetry(host)).toBe(false);
+  });
+
+  it('leaves R to reload, not fly again, with a gun in hand on foot', () => {
+    const a = new Activities(map, { storage: new Memory() });
+    const host = wrenAt();
+    a.finishTalk('wren', host, false, 3);
+    a.quit(host, 'Coast Run abandoned');
+    // Unclipped and on foot: R still flies it again, empty-handed or with the bat.
+    host.mode = 'foot';
+    host.plane = undefined;
+    expect(a.canRetry(host)).toBe(true);
+    // A gun out: R reloads it, and that's all.
+    host.reloads = true;
+    expect(a.canRetry(host)).toBe(false);
+    expect(a.retry(host)).toBe(false);
+    expect(host.starts).toHaveLength(1);
+    host.reloads = false;
+    expect(a.retry(host)).toBe(true);
+    expect(host.starts).toHaveLength(2);
   });
 
   it('puts Kestrel on Richardson Bay Airfield\'s apron by the gyrocopter, with only its three challenges', () => {

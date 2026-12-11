@@ -36,7 +36,7 @@ import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
 import { seasonDays } from '../net/town-clock';
 import { lastClutchTag } from '../gameplay/last-clutch';
-import { GroundShadows } from './ground-shadows';
+import { GroundShadows, type ShadowCasters } from './ground-shadows';
 import { breathe, type LoadingBar } from './startup';
 import { rushRules } from '../gameplay/rush';
 import { WindshieldView } from './windshield-view';
@@ -127,6 +127,7 @@ import { rainWind } from '../audio/rain-dsp';
 import { flightMode, graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
 import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
+import { aircraftObjective } from '../gameplay/air-objective';
 
 const horizon = new Color(0.83, 0.9, 0.92);
 
@@ -499,6 +500,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   world.gripAt = (x, z) => story.gripAt(x, z);
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
   const activities = new Activities(activitySpots, { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  // Read when asked, so set once rather than a new closure every frame.
+  activities.clutch = () => story.lastClutch;
+  activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
   // Fires for Chief Ruiz's engine to put out (specs/42-jobs.md#fires).
   const fires = new Fires();
   game.fires = fires;
@@ -700,6 +704,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   await breathe();
   const npcs = new NpcRenderer(app, traffic, traffic.air);
   const groundShadows = new GroundShadows(app, world);
+  const noShadowCasters: ShadowCasters = { walker: null, people: [], cars: [], vehicles: [], animals: [], monsters: [], horses: [], standing: [] };
   // The story's people and the job givers stand still: their shadows' spots, found once.
   const standingPeople = [...characterIds.map((id) => story.map.characters[id]), ...characterIds.map((id) => story.map.gathering[id]), ...giverIds.map((id) => activities.map[id])];
   animals.hands = (id) => npcs.handOf(id);
@@ -851,9 +856,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   const goal = () =>
     wanted.objective() ??
-    // In the air, a flying job's goal or a mission flown (Glow Watch) leads; otherwise the flying hints do.
     winter.santaObjective() ??
-    (game.plane && !activities.flying() && !(story.flown && game.plane.airborne) ? null : (winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? rescues.objective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game)));
+    // In an aircraft: a flying job's goal from the runway on; otherwise the take-off hints on the
+    // ground, and the story's or park's objective, with its beacon, once in the air (specs/05-flight.md#the-hud-in-the-air).
+    aircraftObjective(game.plane, activities.flying(), () => winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? rescues.objective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game));
   hud.motion = () => park?.motion() ?? [];
   hud.speech = () => park?.speech() ?? null;
   hud.objective = goal;
@@ -901,6 +907,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
     retry: () => activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
+    // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).
+    cannon: () => autumn.chunkinActive(),
   });
   hud.touch = () => document.body.classList.contains('touch-play');
   // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
@@ -1261,9 +1269,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.setSeason(clock.season);
     hud.setSeason(clock.season);
     activities.season = clock.season;
-    activities.clutch = () => story.lastClutch;
     npcs.setSeason(clock.season);
-    activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
     winter.frameSnow(dt);
     if (!game.paused) {
       wetness.step(dt, weather.rain);
@@ -1336,8 +1342,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     effects.update(dt);
     monsterActors.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 250);
     npcs.update(dt, eye, gfx.quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
-    // With no shadow map (Low), soft shadows on the ground under whatever stands near.
-    groundShadows.update(gfx.quality.shadows === 0, eye, {
+    // With no shadow map (Low), soft shadows on the ground under whatever stands near. Only then
+    // is the list of what casts them gathered: it was built every frame on every level.
+    const groundShadowsOn = gfx.quality.shadows === 0;
+    groundShadows.update(groundShadowsOn, eye, !groundShadowsOn ? noShadowCasters : {
       walker: game.mode === 'foot' && !game.walker.swimming ? game.walker : null,
       people: game.npcs ? traffic.people : [],
       cars: game.npcs ? traffic.cars : [],

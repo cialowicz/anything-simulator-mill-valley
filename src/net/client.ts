@@ -3,7 +3,7 @@
 // Only erasable TypeScript and .ts imports, so Node can run it too.
 import type { ChatLine, LobbyView } from './lobby.ts';
 import { PoseTrack, ServerClock, presenceRules, type NetPose, type RidePose } from './presence.ts';
-import { TownOutbox, fitPose, type NetCast, type NetFx, type NetRocket } from './outbox.ts';
+import { TownOutbox, fitPose, outboxRules, type NetCast, type NetFx, type NetHit, type NetRocket } from './outbox.ts';
 import type { ClientMessage, PlowStroke, ServerMessage } from './protocol.ts';
 import { seasons, skyNow, type LocalSky, type Season, type SkyState } from './town-clock.ts';
 import { TownFeed, type NetTakenCar, type TownEffect, type TownEvent } from './town-net.ts';
@@ -59,8 +59,13 @@ export class LobbyClient {
   onEffects?: (list: TownEffect[]) => void;
   /** The NPC car you asked to take, or null if it was gone. */
   onTook?: (id: number, car: NetTakenCar | null) => void;
-  /** Streets others plowed (specs/48-seasons.md#snow-on-the-roads): all so far, and as they come. */
+  /**
+   * Streets others plowed (specs/48-seasons.md#snow-on-the-roads): all so far, and as they come.
+   * Each welcome starts it over (the server sends every stroke again), and counts `plowedRound` on,
+   * so a reader going through it by index starts again too.
+   */
   readonly plowed: PlowStroke[] = [];
+  plowedRound = 0;
   onPlowed?: (list: PlowStroke[]) => void;
   /** Effects others set off (shots, blasts, horns), stamped with their pose's server time, oldest first; the game plays and removes them. */
   readonly fx: { id: string; time: number; fx: NetFx }[] = [];
@@ -129,7 +134,7 @@ export class LobbyClient {
   }
 
   /**
-   * A hit on another player in a match: it goes out with the next pose, summed with the others
+   * A hit on another player in a match: it goes out inside the next pose, summed with the others
    * on that player with that weapon (a fast gun sent each round past the server's limit).
    */
   pvp(to: string, n: number, push: [number, number], w: string) {
@@ -147,7 +152,7 @@ export class LobbyClient {
   }
 
   /** Hits on what other players' devices run, waiting for the next pose, summed by target. */
-  private hits = new Map<string, { to: string; on: 'player' | 'cruiser' | 'vehicle'; vid?: string; w?: string; n: number; push: [number, number] }>();
+  private hits = new Map<string, NetHit>();
 
   private hit(target: { to: string; on: 'player'; w: string } | { to: string; on: 'cruiser' | 'vehicle'; vid: string }, n: number, push: [number, number]) {
     const key = `${target.to}|${target.on}|${target.on === 'player' ? target.w : target.vid}`;
@@ -165,19 +170,21 @@ export class LobbyClient {
   }
 
   /**
-   * Where you are, with what you fired and set off since the last pose, your rockets in flight
-   * and the police chasing you (cut to fit); then the batch of town events waiting.
+   * Where you are, with what you fired and set off since the last pose, your rockets in flight,
+   * the police chasing you and what you hit of others' (cut to fit); then the batch of town
+   * events waiting. Hits that don't fit wait for the next pose.
    */
   sendPose(p: NetPose, extras: { fx?: NetFx[]; rockets?: Parameters<typeof fitPose>[2]; escorts?: RidePose[]; cast?: NetCast | null } = {}) {
     this.riding = p.k === 'seat' ? p.of : null;
-    this.send({ t: 'pose', ...fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? [], extras.cast ?? undefined) });
     const cut = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-    for (const h of this.hits.values()) {
+    const waiting = [...this.hits].slice(0, outboxRules.hits);
+    const hits = waiting.map(([, h]): NetHit => {
       const push: [number, number] = [cut(h.push[0], 50), cut(h.push[1], 50)];
-      if (h.on === 'player') this.send({ t: 'hit', to: h.to, on: 'player', n: Math.min(200, h.n), push, w: h.w! });
-      else this.send({ t: 'hit', to: h.to, on: h.on, vid: h.vid!, n: Math.min(1000, h.n), push });
-    }
-    this.hits.clear();
+      return h.on === 'player' ? { to: h.to, on: 'player', n: Math.min(200, h.n), push, w: h.w } : { to: h.to, on: h.on, vid: h.vid, n: Math.min(1000, h.n), push };
+    });
+    const m = fitPose(p, extras.fx ?? [], extras.rockets ?? [], extras.escorts ?? [], extras.cast ?? undefined, hits);
+    this.send({ t: 'pose', ...m });
+    for (const [key] of waiting.slice(0, m.ht?.length ?? 0)) this.hits.delete(key);
     const list = this.outbox.flush(this.local());
     if (list.length) this.send({ t: 'town', list });
     // Snapshots come one at a time, each after the last was taken in: with none for a second
@@ -240,6 +247,7 @@ export class LobbyClient {
     this.town = new TownFeed();
     this.state = {};
     this.outbox.clear();
+    this.hits.clear();
     this.fx.length = 0;
     this.rockets.clear();
     this.escorts.clear();
@@ -299,6 +307,9 @@ export class LobbyClient {
     switch (m.t) {
       case 'welcome':
         this.id = m.id;
+        // The server sends every plowed stroke after it, again on a reconnect.
+        this.plowed.length = 0;
+        this.plowedRound++;
         this.view = m.view;
         this.stale = staleBuild(this.build, m.build);
         this.chat.splice(0, this.chat.length, ...m.chat);

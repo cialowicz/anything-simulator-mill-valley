@@ -467,6 +467,16 @@
   - [Police](specs/32-wanted.md#the-chase) cruisers joining at once come from apart instead of inside each other, and a roadblock stands clear of walls beside the road.
   - Long noise bursts (the roar under shell and big explosions) loop their noise instead of cutting off partway through.
   - [Escape in a story conversation](specs/22-story.md) closes it without finishing it: a briefing no longer counts as heard, nor slime samples handed over, unless you read to the end; E starts the talk over.
+- Fixes from the [8 December audit](docs/review-2026-12-08/action-plan-2026-12-10.md) (P1):
+  - [In the air](specs/05-flight.md), the story's objective and beacon come back once you're up, and [monster sightings](specs/22-story.md) count only when you're down at them, not flying over.
+  - R with a gun out only reloads; it no longer also restarts the [flight challenge](specs/43-flight-challenges.md) you just left.
+  - [On iPad](specs/30-touch-controls.md), the binoculars zoom round from 12× back to 3×, the flying hints and Mesozoic captions name buttons rather than keys, and the pumpkin cannon's button says Fire.
+  - Superheroes aren't told to arm a car, and Mr. Pemberton names the [tour stop](specs/45-mesozoic-mountain.md) you haven't seen yet.
+  - The [stall warning](specs/05-flight.md) and the HUD's red nose cross stay on steadily at the stall edge; airplanes have a negative-g limit (about −3.6 g for the F-16, −1.5 g for the Cessna); mouse aim rolls the short way round.
+  - [Sounds](specs/10-sound.md): gunshots, footsteps and clanks start crisp instead of smeared in their first moment, and a hard limiter keeps a pile of explosions from crackling.
+  - [Multiplayer](specs/31-multiplayer.md): hits ride in each update, so hitting several players or cruisers at once no longer swamps the server and loses knockouts or story progress; two players grabbing the same car, the loser is put out beside it; reconnecting no longer piles up the plowed streets; big messages are compressed.
+  - [The map](specs/03-mill-valley-map.md): the north fjords' sheer walls are softened (no more 225 m drops off Sky Oaks and Bolinas–Fairfax Roads) with the channels to Lagunitas and Phoenix kept open; Phoenix Ridge Road, Sky Oaks Road and Shore Drive lose their stair-step banks and tilts; the tennis and pickleball courts are off Shore Drive; footbridges no longer sink into hills, and bridge piers stand on the ground; Bald Hill slopes down to its shore; the water pits and the spire in the hills are gone, and no trees grow on cliff faces. The map checks itself for all of these.
+  - [Ultra](specs/35-graphics.md) skips bloom by day and keeps it from dusk to dawn; inside-out faces on the bowrider, Sea Pickle, speedboat, jet ski and pterosaur are fixed; fast travel ends skiing and lowers the binoculars; restoring a malformed save can no longer wipe your progress.
 
 ## In progress
 

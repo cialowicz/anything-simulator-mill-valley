@@ -80,17 +80,22 @@ export const scenes = {
     lines: [
       founder('Triceratops Flats! Three horns and a frill. Don’t crowd them; they hate surprises.'),
       scientist('Look at the size of that frill. I’m not crying. It’s the wind.'),
-      founder('Next stop: Brachiosaur Valley! Just follow the arrows on the road.'),
     ],
   },
   brachioStop: {
     lines: [
       founder('Brachiosaur Valley, our gentle giants! At the fence, press E to offer them lunch.'),
       scientist('Twelve meters tall. They move like slow buildings.'),
-      founder('Last stop after this: Stegosaur Ridge, up the road!'),
     ],
   },
   stegoStop: { lines: [founder('Stegosaur Ridge! Those plates are for... well, they’re very handsome...')] },
+  // After a stop, where to next: one of those not yet seen, whatever order you take them in (park-banter.ts).
+  nextTrike: { lines: [founder('Next stop: Triceratops Flats! Just follow the arrows on the road.')] },
+  nextBrachio: { lines: [founder('Next stop: Brachiosaur Valley! Just follow the arrows on the road.')] },
+  nextStego: { lines: [founder('Next stop: Stegosaur Ridge! Just follow the arrows on the road.')] },
+  lastTrike: { lines: [founder('Last stop after this: Triceratops Flats! Follow the arrows!')] },
+  lastBrachio: { lines: [founder('Last stop after this: Brachiosaur Valley! Follow the arrows!')] },
+  lastStego: { lines: [founder('Last stop after this: Stegosaur Ridge! Follow the arrows!')] },
   brachio: { lines: [scientist('Hello, gorgeous. Don’t mind us.')] },
   pairSpot: {
     again: 90,
@@ -119,7 +124,7 @@ export const scenes = {
     lines: [
       scientist('Feel that? The pressure’s dropping. The animals feel it too. Listen to them.'),
       hiker('Can we go back? I vote we go back.'),
-      founder('Back? You haven’t seen the stegosaurs!'),
+      founder('Back? There’s still one more stop!'),
     ],
   },
   // The bolt takes the power, and the lamps die (specs/45-mesozoic-mountain.md#the-power-cut).

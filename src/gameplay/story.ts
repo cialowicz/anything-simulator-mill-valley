@@ -72,6 +72,8 @@ export const storyRules = {
   /** Reach to talk, see a sighting, discover a place, and pick things up (on foot, by car). */
   talk: 3,
   sighting: 15,
+  /** A sighting counts only this close above the ground or water below you, m: not flown over. */
+  sightingHeight: 10,
   discover: 30,
   pickup: { foot: 1.5, car: 3 },
   samples: 3,
@@ -780,8 +782,10 @@ export class Story {
     this.stepEnding(sim);
     const p = this.progress;
     if (p.step === 'scout') {
+      // Down at it, on foot or in something on the ground: flying over doesn't count.
+      const low = () => a.y - Math.max(sim.world.ground(a.x, a.z, a.y + 1).y, sim.world.waterLevel) < storyRules.sightingHeight;
       this.map.sightings.forEach((s, i) => {
-        if (p.sightings.includes(i) || Math.hypot(s.x - a.x, s.z - a.z) > storyRules.sighting) return;
+        if (p.sightings.includes(i) || Math.hypot(s.x - a.x, s.z - a.z) > storyRules.sighting || !low()) return;
         p.sightings.push(i);
         const clue = sightingClues[s.name];
         sim.message(`Found: ${s.name}.${clue ? ` ${clue}` : ''} · ${p.sightings.length} / 3`, 4);

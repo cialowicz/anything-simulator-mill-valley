@@ -3,6 +3,7 @@ import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec
 import { boatModel } from '../../src/world/models/boats';
 import { canopyModel } from '../../src/world/models/canopy';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
+import { expectWellFormed } from './well-formed';
 import { bindPerson, partSurface } from '../../src/gameplay/skinning';
 import { cabinLayout, carShape, shapeStyles, vehicleModel, wheelRoom } from '../../src/world/models/vehicles';
 import { seatPoints } from '../../src/gameplay/seats';
@@ -52,31 +53,6 @@ function seeded(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** Arrays line up, numbers are finite, and every stored normal agrees with its triangle's winding. */
-function expectWellFormed(mesh: MeshData) {
-  expect(mesh.vertexCount).toBeGreaterThan(0);
-  expect(mesh.vertexCount % 3).toBe(0);
-  expect(mesh.normals.length).toBe(mesh.positions.length);
-  expect(mesh.colors.length).toBe(mesh.vertexCount * 4);
-  const p = mesh.positions,
-    n = mesh.normals;
-  let bad = 0;
-  for (let i = 0; i < p.length; i += 9) {
-    const ab = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
-    const ac = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]];
-    const wind = [
-      ab[1] * ac[2] - ab[2] * ac[1],
-      ab[2] * ac[0] - ab[0] * ac[2],
-      ab[0] * ac[1] - ab[1] * ac[0],
-    ];
-    for (let k = 0; k < 9; k++) if (!Number.isFinite(p[i + k]) || !Number.isFinite(n[i + k])) bad++;
-    const area = Math.hypot(wind[0], wind[1], wind[2]);
-    // Quads split from slightly non-planar faces can leave hairline triangles; ignore those.
-    if (area > 1e-6 && wind[0] * n[i] + wind[1] * n[i + 1] + wind[2] * n[i + 2] <= 0) bad++;
-  }
-  expect(bad).toBe(0);
 }
 
 /** Signed volume of the triangle soup: positive when closed parts face outward. */
@@ -1527,6 +1503,8 @@ describe('the boats (specs/40-watercraft.md)', () => {
 
   it.each(boats.map((s) => [s.name, s] as const))('%s is as big as its spec, its keel below the hull, with a seat aboard', (_, spec) => {
     const model = boatModel(spec);
+    // No face inside out (the runabout, the Sea Pickle, the speedboat and the jet ski had some).
+    expectWellFormed(model.body, spec.name);
     const { min, max } = model.body.bounds();
     // Within the hull's length, give or take an outboard or a swim platform off the stern.
     expect(max[2] - min[2]).toBeGreaterThan(spec.length * 0.95);

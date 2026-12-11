@@ -27,6 +27,7 @@ import { hash01 } from '../../src/net/objects';
 import { calibrationFile, encoded, gainOf } from '../../src/audio/encoded';
 // @ts-expect-error: a plain script, without types
 import { loudness, median, mostGain } from '../../scripts/loudness.mjs';
+import { shotPads } from '../../src/audio/shot-pads';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
 const dir = join(__dirname, '../../public/audio');
@@ -157,7 +158,7 @@ describe('recorded sounds', () => {
       // An MPEG audio frame's sync word.
       expect(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, file).toBe(true);
       const samplesInMaster = wavSamples(readFileSync(master(file))).length;
-      expect(encoded[file], file).toMatchObject({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : 0 });
+      expect(encoded[file], file).toMatchObject({ length: samplesInMaster, pad: file.startsWith('loop-') ? Math.min(2048, samplesInMaster) : (shotPads[file.slice(0, -4)] ?? 1008) });
       // And how loud it is, as measured.
       expect(encoded[file].loudness, file).toEqual(expect.any(Number));
     }

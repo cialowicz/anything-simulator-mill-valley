@@ -34,6 +34,52 @@ describe('low-poly mesh builder', () => {
     expectOutward(new MeshData().blob(0, 1, 0, 1, 0.7, 1.2, 0x808080, 7), [0, 1, 0]);
   });
 
+  // `polygon` fans from the first point: across a dent, the fan's triangle came out inside out
+  // (the boats' transoms, the pterosaur's wings).
+  it('fills a concave outline with every triangle facing the front, covering just its area', () => {
+    // A transom: the keel, a chine dented in, the sheer, and back down the other side.
+    const transom: Vec3[] = [
+      [0, 0, 2],
+      [0.94, 0.5, 2],
+      [1.1, 0.55, 2],
+      [-1.1, 0.55, 2],
+      [-0.94, 0.5, 2],
+    ];
+    const fan = new MeshData().polygon(transom, 0x808080);
+    const area = (m: MeshData) => {
+      let t = 0;
+      for (let i = 0; i < m.positions.length; i += 9) {
+        const p = m.positions;
+        t += ((p[i + 3] - p[i]) * (p[i + 7] - p[i + 1]) - (p[i + 4] - p[i + 1]) * (p[i + 6] - p[i])) / 2;
+      }
+      return t;
+    };
+    const wound = (m: MeshData) => {
+      const out: number[] = [];
+      for (let i = 0; i < m.positions.length; i += 9) {
+        const p = m.positions;
+        if (((p[i + 3] - p[i]) * (p[i + 7] - p[i + 1]) - (p[i + 4] - p[i + 1]) * (p[i + 6] - p[i])) * m.normals[i + 2] <= 0) out.push(i / 9);
+      }
+      return out;
+    };
+    expect(wound(fan).length).toBeGreaterThan(0);
+    const filled = new MeshData().outline(transom, 0x808080);
+    expect(wound(filled)).toEqual([]);
+    expect(filled.triangleCount).toBe(3);
+    // The shoelace area of the outline.
+    const shoelace = transom.reduce((t, p, i) => t + (p[0] * transom[(i + 1) % 5][1] - transom[(i + 1) % 5][0] * p[1]) / 2, 0);
+    expect(area(filled)).toBeCloseTo(shoelace, 9);
+    // A convex outline fills as a fan does, triangle for triangle in area.
+    const square: Vec3[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+    ];
+    expect(area(new MeshData().outline(square, 0x808080))).toBeCloseTo(1, 9);
+    expect(wound(new MeshData().outline(square, 0x808080))).toEqual([]);
+  });
+
   // One mesh for every airfield's buildings spanned 26 km, and stretched the sun's shadow
   // depth over all of it: nothing near the ground cast a shadow anywhere on the map.
   it('splits into pieces by ground square, keeping every triangle, its normal and color', () => {

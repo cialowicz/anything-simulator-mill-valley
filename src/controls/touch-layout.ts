@@ -204,6 +204,8 @@ export interface TouchSituation {
   oneHanded?: boolean;
   /** A wild horse is near: offer Sneak to creep up on it. */
   sneak?: boolean;
+  /** Manning the chunkin' cannon: Fire builds its pressure (specs/52-autumn.md). */
+  cannon?: boolean;
 }
 
 /** `hold` presses the key while a finger is on the button, `tap` presses it once, `toggle`
@@ -291,6 +293,9 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.heroCar && !s.swimming && !s.freeFall)
       list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: 'KeyF', press: 'tap' });
     list.push({ id: 'weapon', label: 'Power' });
+  } else if (s.mode === 'foot' && s.cannon) {
+    // At the chunkin' cannon, Fire builds its pressure and letting go fires; your own weapon stays put.
+    list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
   } else if (s.mode === 'foot') {
     if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.swimming && !s.freeFall) list.push({ id: 'fire', label: 'Punch', key: 'Mouse0', press: 'hold' });
@@ -407,6 +412,16 @@ const promptWords: [RegExp, string][] = [
   // Mesozoic Mountain's instructions (specs/45-mesozoic-mountain.md#the-story-blackout).
   [/Get out \(E\)/, 'Get out (Use)'],
   [/\bpress E\b/, 'tap Use'],
+  // The flying hints (specs/05-flight.md#taxiing-by-touch): the stick is the throttle, collective or run.
+  [/ · W throttle · A\/D water rudders$/, ' · stick forward for power, sideways to steer'],
+  [/ · W throttle$/, ' · stick forward for power'],
+  [/, then W throttle$/, ', then stick forward for power'],
+  [/^Raise the collective to lift off · W$/, 'Raise the collective to lift off · stick forward'],
+  [/settle to a stop · S$/, 'settle to a stop · stick back'],
+  [/^Brake to a stop · Space$/, 'Brake to a stop · hold Brake'],
+  [/^Landed! · S to stop · E to unclip$/, 'Landed! · stick back to stop · Use to unclip'],
+  [/^Run off the launch · hold W$/, 'Run off the launch · hold the stick forward'],
+  [/ · Press Delete$/, ' · Reset in ⋯'],
 ];
 
 /**
@@ -441,6 +456,8 @@ const speechWords: [RegExp, string][] = [
   // Dee's briefing on The Dive (specs/49-the-tide-things.md#the-dive).
   [/\bhold C to dive\b/, 'hold Dive'],
   [/\bSpace burns full, Shift holds your height, and W, A, S and D lean you\./, 'Thrust burns full, Hover holds your height, and the stick leans you.'],
+  // Mesozoic Mountain's people (specs/45-mesozoic-mountain.md#the-people).
+  [/\bpress E\b/g, 'tap Use'],
 ];
 
 /** A line someone says, with buttons named in place of keys and the mouse (specs/30-touch-controls.md#what-people-say). */

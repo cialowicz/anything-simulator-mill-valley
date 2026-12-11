@@ -327,6 +327,23 @@ describe('roads and terrain', () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
+  it("stands a dry-land bridge's piers on the ground, not down to the sea's level through the hill", () => {
+    // The longest bridge that stands over dry land all along, well clear of it.
+    const dry = world.edges
+      .filter((e) => e.deck && e.points.every((p) => world.terrain.heightAt(p.x, p.z) > 5))
+      .filter((e) => e.points.some((p, i) => e.deck![i] - world.terrain.heightAt(p.x, p.z) > 10))
+      .sort((a, b) => b.length - a.length)[0];
+    expect(dry, 'a high bridge over dry land').toBeTruthy();
+    const mesh = new MeshData();
+    addRoad(mesh, world, dry);
+    let lowest = Infinity;
+    for (let i = 0; i < mesh.positions.length; i += 3) lowest = Math.min(lowest, mesh.positions[i + 1] - world.terrain.heightAt(mesh.positions[i], mesh.positions[i + 2]));
+    // Its piers reach half a meter into the ground under their middles (a little more at a
+    // corner on a slope), not tens of meters down to the sea's level.
+    expect(lowest, dry.name).toBeGreaterThan(-3);
+    expect(lowest, dry.name).toBeLessThan(0);
+  });
+
   it('paints white dashes between lanes going the same way, on the ground and on bridges', () => {
     const white = (mesh: MeshData) => {
       let n = 0;

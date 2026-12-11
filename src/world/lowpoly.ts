@@ -184,6 +184,31 @@ export class MeshData {
     return this;
   }
 
+  /**
+   * Adds a flat polygon that may be concave, by ear clipping, wound as given (counter-clockwise
+   * from the front). `polygon` fans from the first point, so a fan triangle across a dent in
+   * the outline (a hull's chine or low cockpit floor at the transom, a wing's notched trailing
+   * edge) came out inside out.
+   */
+  outline(points: Vec3[], color: Color) {
+    const normal = newell(points);
+    const turn = (a: Vec3, b: Vec3, c: Vec3) => dot(cross(sub(b, a), sub(c, a)), normal);
+    const left = points.slice();
+    while (left.length > 3) {
+      const k = left.length;
+      const ear = left.findIndex((b, i) => {
+        const a = left[(i + k - 1) % k],
+          c = left[(i + 1) % k];
+        if (turn(a, b, c) <= 1e-12) return false;
+        return !left.some((p) => p !== a && p !== b && p !== c && turn(a, b, p) > 0 && turn(b, c, p) > 0 && turn(c, a, p) > 0);
+      });
+      if (ear < 0) break;
+      this.polygon([left[(ear + k - 1) % k], left[ear], left[(ear + 1) % k]], color);
+      left.splice(ear, 1);
+    }
+    return this.polygon(left, color);
+  }
+
   /** A polygon colored by a gradient between the heights `y0` and `y1`. */
   paintedPolygon(points: Vec3[], paint: Paint, y0: number, y1: number) {
     const g = gradient(paint);

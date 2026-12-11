@@ -81,7 +81,7 @@ export function installWinter(setting: WinterSetting) {
   const plowOut: PlowStroke[] = [];
   let plowFrom: { x: number; z: number } | null = null,
     plowSent = 0,
-    plowHeard: { client: LobbyClient | null; read: number } = { client: null, read: 0 };
+    plowHeard: { client: LobbyClient | null; round: number; read: number } = { client: null, round: 0, read: 0 };
   /** Winter's cues: when a ski or skate sound last played, a hockey stop under way, the sleigh up, Santa's step, the trees' lights, presents so far. */
   /** When a reindeer next snorts or mews, if one's near. */
   let nextReindeer = 0;
@@ -428,7 +428,8 @@ export function installWinter(setting: WinterSetting) {
     }
     // Streets others plowed.
     const plowClient = lobby.client;
-    if (plowClient !== plowHeard.client) plowHeard = { client: plowClient, read: 0 };
+    // A new connection, or a reconnect's welcome starting the list over: read it from the top.
+    if (plowClient !== plowHeard.client || plowClient?.plowedRound !== plowHeard.round) plowHeard = { client: plowClient, round: plowClient?.plowedRound ?? 0, read: 0 };
     if (plowClient && world.snow > 0)
       for (; plowHeard.read < plowClient.plowed.length; plowHeard.read++) {
         const k = plowClient.plowed[plowHeard.read];

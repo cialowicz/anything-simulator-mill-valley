@@ -443,7 +443,7 @@ The scares are figures that appear on their trigger and fade. They and the skele
 - **Pumpkin chunkin'** (the farm's main goal):
   - A farm air cannon (a long barrel on a trailer, with an air tank) stands at the field's edge.
   - A round gives you six pumpkins from a crate at the breech; outside a round, E loads one you carry.
-  - You aim with the look (±40° of yaw, 15–60° of elevation) and hold fire to build pressure (20–75 m/s at the muzzle).
+  - You aim with the look (±40° of yaw, 15–60° of elevation) and hold fire to build pressure (20–75 m/s at the muzzle). On a touch screen the button reads **Fire** (not Punch) while you man the cannon.
   - The pumpkin flies with drag and smashes where it lands.
   - Each shot scores its distance from the cannon, plus a bonus for a target hit:
     - Hay-bale rings at 80, 150 and 220 m (+50, +100, +200).

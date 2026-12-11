@@ -134,6 +134,24 @@ export const loadLimits: Record<PlaneSpec['style'], number> = {
   apache: 3.5,
 };
 export const loadLimit = (spec: PlaneSpec) => loadLimits[spec.style];
+/**
+ * Pushed, the airframe carries this share of its g limit the other way: about -3.6 g for the
+ * F-16 and -1.5 g for the Cessna (specs/05-flight.md#g-limit).
+ */
+export const negativeLoadShare = 0.4;
+
+/** How the stall warning shows (specs/05-flight.md#stall-warning). */
+export const stallRules = {
+  /**
+   * The warning stays on this long, s, after the last stalled step. At the stall edge a held
+   * pull bobs the nose in and out of the stall about 13 times a second, by design, and the
+   * prompt and the HUD's colour strobed with it.
+   */
+  hold: 0.5,
+};
+
+/** The stall warning's hold left after a step: restarted by a stalled step, else counting down. */
+export const holdStallWarning = (left: number, stalled: boolean, dt: number) => (stalled ? stallRules.hold : Math.max(0, left - dt));
 
 /** Lateral feel: rates (rad/s) per unit of lift share × aileron, sideslip, and yaw rate. */
 export interface Handling {
@@ -192,6 +210,8 @@ export class Plane extends Vehicle {
   crashed = false;
   crashReason = '';
   stalled = false;
+  /** How long the stall warning stays on yet, s (`holdStallWarning`). */
+  stallHold = 0;
   angleOfAttack = 0;
   /**
    * How fast the air moves where the aircraft is, m/s: still unless a flight challenge sets
@@ -331,6 +351,11 @@ export class Plane extends Vehicle {
 
   get airspeed() {
     return this.body.velocity.sub(this.air).length();
+  }
+
+  /** The HUD's stall warning: on while stalled and for `stallRules.hold` after, so it doesn't strobe. */
+  get stallWarning() {
+    return this.stallHold > 0;
   }
 
   /** On its wheels, skids or floats, on the ground or the water. */
@@ -569,6 +594,9 @@ export class Plane extends Vehicle {
     if (!this.onGround && q > 0 && this.liftShare > 0) {
       const most = ((loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
       target = Math.min(target, (most - spec.liftZero) / spec.liftSlope);
+      // And pushed, never more than its share of that the other way.
+      const least = ((-negativeLoadShare * loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
+      target = Math.max(target, (least - spec.liftZero) / spec.liftSlope);
     }
     let pitchAccel =
       authority * pitchRules.stiffness * (target - alpha) -
@@ -664,6 +692,7 @@ export class Plane extends Vehicle {
     const wasAirborne = this.airborne;
     this.moveGear(dt);
     super.step(dt, world);
+    this.stallHold = holdStallWarning(this.stallHold, this.stalled, dt);
     const b = this.body;
     const ground = world.ground(b.position.x, b.position.z, b.position.y);
     const bank = Math.abs(Math.asin(clamp(b.right.y, -1, 1)));
@@ -702,6 +731,7 @@ export class Plane extends Vehicle {
 
   crash(reason: string) {
     this.crashed = true;
+    this.stallHold = 0;
     this.crashReason = reason;
     this.airborne = false;
     this.engine = 0;
@@ -725,6 +755,7 @@ export class Plane extends Vehicle {
     this.airborne = false;
     this.landed = false;
     this.stalled = false;
+    this.stallHold = 0;
     this.afloat = false;
     this.engine = 0;
     this.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
@@ -802,7 +833,8 @@ export function mouseAim(plane: Plane, aim: V3) {
   const bank = clamp(off * autopilotRules.bankPerDegree, -most, most);
   const banked = Math.atan2(-b.right.y, b.up.y);
   const rollRate = -b.orientation.unrotate(b.angular).z;
-  const roll = clamp((bank - banked) * 2.5 - rollRate * 0.4, -1, 1);
+  // The short way round: banked 170° one way, 45° the other is 145° on, not 215° back.
+  const roll = clamp(Math.atan2(Math.sin(bank - banked), Math.cos(bank - banked)) * 2.5 - rollRate * 0.4, -1, 1);
   // Rudder: keep the slip ball centered.
   const slip = Math.atan2(b.orientation.unrotate(v).x, -b.orientation.unrotate(v).z);
   return { pitch: plane.pitchFor(alpha), roll, yaw: clamp(slip * 4, -0.4, 0.4), steer: 0 };

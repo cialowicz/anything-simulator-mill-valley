@@ -81,6 +81,8 @@ export interface ActivityHost {
   mode: string;
   time: number;
   helpless: boolean;
+  /** R reloads a gun in your hand (on foot, or riding with the pistol out), so it doesn't fly a challenge again. */
+  reloads?: boolean;
   /** Set while driving a car, truck or bike. */
   car: unknown;
   plane: unknown;
@@ -1089,15 +1091,16 @@ export class Activities {
   }
 
   /** The challenge R would fly again: the one running, or the last one for a while after it ends. */
-  private retryableFlight(host: Pick<ActivityHost, 'helpless'>): number | null {
-    if (host.helpless) return null;
+  private retryableFlight(host: Pick<ActivityHost, 'helpless' | 'reloads'>): number | null {
+    // With a gun in hand R reloads it, and only that (specs/43-flight-challenges.md#starting).
+    if (host.helpless || host.reloads) return null;
     const r = this.running;
     if (r) return r.kind === 'challenge' ? r.course : null;
     return this.flightAgain?.course ?? null;
   }
 
   /** Whether R would race a time trial, fly a challenge or ride the Canopy Line again now. */
-  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>) {
+  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'reloads'>) {
     return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.canopyRetryable(host);
   }
 

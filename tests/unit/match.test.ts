@@ -14,14 +14,26 @@ describe('deathmatch', () => {
     // Nobody to credit.
     m.down('sam', null, team, 2);
     expect(m.view().score).toEqual({ sam: 1 });
-    for (let i = 0; i < 14; i++) m.down('leo', 'sam', team, 3 + i);
+    // Each time Leo is back up.
+    let t = 1;
+    for (let i = 0; i < 14; i++) m.down('leo', 'sam', team, (t += matchRules.respawn));
     expect(m.view().score.sam).toBe(15);
-    const end = m.tick(20);
+    const end = m.tick(t + 1);
     expect(end.over).toBe(true);
     expect(m.view().over?.text).toBe('sam wins with 15!');
     // The result shows for 10 s, then the match is done.
-    expect(m.tick(25).done).toBe(false);
-    expect(m.tick(20 + matchRules.showEnd).done).toBe(true);
+    expect(m.tick(t + 6).done).toBe(false);
+    expect(m.tick(t + 1 + matchRules.showEnd).done).toBe(true);
+  });
+
+  it('counts a knockout once: told again while still out, it does nothing', () => {
+    const m = new Match('deathmatch', 'downtown', 0);
+    expect(m.down('leo', 'sam', team, 1)).toEqual(['sam knocked out leo.']);
+    expect(m.down('leo', 'sam', team, 2)).toEqual([]);
+    expect(m.down('leo', 'sam', team, 1 + matchRules.respawn - 0.1)).toEqual([]);
+    expect(m.view().score).toEqual({ sam: 1 });
+    expect(m.down('leo', 'sam', team, 1 + matchRules.respawn)).toEqual(['sam knocked out leo.']);
+    expect(m.view().score).toEqual({ sam: 2 });
   });
 
   it('ends at 10 minutes with the most, or a tie', () => {
@@ -107,6 +119,9 @@ describe('hits between players', () => {
     m.down('leo', 'sam', team, 2);
     expect(m.hitOk('leo', 'sam', 20, 'pistol', near, near, team, 3)).toBe(false);
     expect(m.hitOk('leo', 'sam', 20, 'pistol', near, near, team, 2 + matchRules.respawn + 0.1)).toBe(true);
+    // Nor can he be hit while he's down.
+    expect(m.hitOk('sam', 'leo', 20, 'pistol', near, near, team, 3)).toBe(false);
+    expect(m.hitOk('sam', 'leo', 20, 'pistol', near, near, team, 2 + matchRules.respawn + 0.1)).toBe(true);
   });
 
   it('count between anyone in deathmatch, and not at all once it is over', () => {

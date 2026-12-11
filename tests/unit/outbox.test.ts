@@ -138,6 +138,13 @@ describe('sending effects', () => {
     expect(m.es!.length).toBe(outboxRules.escorts);
     expect(m.rk!.length).toBeLessThanOrEqual(outboxRules.rockets);
     expect(m.fx!.length).toBeGreaterThan(0);
+    // With the most hits a pose carries too, those stay whole: shots and rockets give way first.
+    const hits = Array.from({ length: outboxRules.hits }, (_, i) => ({ to: `p${i}`, on: 'cruiser' as const, vid: `police-chase-${i}`, n: 123.45, push: [-12.34, 23.45] as [number, number] }));
+    const box2 = new FxOutbox();
+    for (let i = 0; i < 6; i++) box2.shot({ weapon: 'vulcan', from: v(1234.567 + i, 89.123, -4567.891), to: v(2345.678, 12.345, -3456.789), hit: 'vehicle' });
+    const busy = fitPose(ride, box2.take(), rockets, escorts, undefined, hits);
+    expect(JSON.stringify({ t: 'pose', ...busy }).length).toBeLessThan(outboxRules.maxBytes);
+    expect(busy.ht).toEqual(hits);
   });
 
   it('sends nothing extra when nothing happened', () => {

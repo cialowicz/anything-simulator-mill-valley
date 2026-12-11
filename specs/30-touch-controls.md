@@ -37,10 +37,10 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane, it moves the aim circle like the mouse does. |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
-| Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. Shown on foot (not while swimming or falling), in a car with a mounted weapon, at the helm of a boat with a gun (the *Sea Pickle*), in a friend's gunner's seat, or [riding](18-weapons.md#while-riding) with the pistol out. |
+| Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. At the [chunkin' cannon](52-autumn.md) it's **Fire** whatever is in hand, and builds the pressure, with no Aim, Reload or Weapon. Shown on foot (not while swimming or falling), in a car with a mounted weapon, at the helm of a boat with a gun (the *Sea Pickle*), in a friend's gunner's seat, or [riding](18-weapons.md#while-riding) with the pistol out. |
 | Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand, riding too. |
 | Bottom right | **Reload** | R. Shown with a gun in hand. |
-| Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun, rifle and RPG on foot. On a bike or horse it draws and puts away the pistol. |
+| Bottom right | **Weapon** | Cycles holstered, bat, pistol, shotgun, rifle and RPG on foot. On a bike or horse it draws and puts away the pistol. Through binoculars it zooms in a step, and from 12× goes round to 3× ([binoculars](18-weapons.md)). |
 | Bottom right | **Dive** | C while held. Shown while swimming. |
 | Bottom right | **Retardant** | U while held: drops fire retardant ([cargo plane](27-cargo-plane.md#retardant)). Shown flying the Cal Fire tanker. |
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
@@ -232,9 +232,11 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 The center prompt names buttons rather than keys, such as "Use · Enter the Sedan" instead of "E · Enter the Sedan", "Reset · Tow the car back", "Use · Open the parachute" and "Retry · Race again". **Chute** (Space) opens it too.
 
+So does the objective panel's flying hints ([the HUD in the air](05-flight.md#the-hud-in-the-air)): "W throttle" reads "stick forward for power", "A/D water rudders" "sideways to steer", the collective's "W" "stick forward", "S" to stop "stick back", "Space" to brake "hold Brake", "E to unclip" "Use to unclip", "hold W" on a launch "hold the stick forward", and a crash's "Press Delete" "Reset in ⋯". A test runs every flying hint, as a touch screen shows it, for a key.
+
 ## What people say
 
-Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Air Boss Vega says to hold **Retardant** to drop; Frank Fontaine says to hold the stick all the way up for take-off power and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. A test reads every giver's lines, every course's briefing and every story line at every step, as a touch screen would show them, for a key or the mouse.
+Job givers, instructors and the story's people name the buttons too, where on a keyboard they'd name keys or the mouse: Chief Ruiz says the lights and siren are in **⋯** and to hold **Fire** to spray and drag to aim; Jo opens the ramp from **⋯** and **Drop** pushes the crate out; Air Boss Vega says to hold **Retardant** to drop; Frank Fontaine says to hold the stick all the way up for take-off power and drag up to climb; and the jet pack course says **Thrust** burns full, **Hover** holds your height and the stick leans you. Mesozoic Mountain's people, in their caption, say "tap Use" where they'd say "press E". A test reads every giver's lines, every course's briefing, every story line at every step and every line of Mesozoic Mountain's scenes, as a touch screen would show them, for a key or the mouse.
 
 ## The page
 

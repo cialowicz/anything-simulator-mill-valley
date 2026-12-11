@@ -12,7 +12,7 @@ import { presenceRules, type NetPose } from '../src/net/presence.ts';
 import { parseClientMessage, plowBatch, type ClientMessage, type PlowStroke, type ServerMessage } from '../src/net/protocol.ts';
 import { clockRules, type Season } from '../src/net/town-clock.ts';
 import { nightRules } from '../src/gameplay/park-night.ts';
-import { outboxRules, type NetCast, type NetFx, type NetRocket } from '../src/net/outbox.ts';
+import { outboxRules, type NetCast, type NetFx, type NetHit, type NetRocket } from '../src/net/outbox.ts';
 import type { RidePose } from '../src/net/presence.ts';
 import { townNetRules, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from '../src/net/town-net.ts';
 import type { SharedState } from '../src/net/shared-state.ts';
@@ -48,11 +48,17 @@ export const serverRules = {
   plowReach: 60,
   plowKept: 20000,
   /**
-   * Messages a connection may send per second; the rest are dropped, but for a "taken in". A
-   * flood guard against a runaway page: the game sends at most 15 poses, 15 batches of town
-   * events and 10 "taken in"s a second, leaving room for chat and the lobby.
+   * Messages a connection may send per second; the rest are dropped unread. A flood guard
+   * against a runaway page: the game sends at most 15 poses (carrying its hits) and 15 batches
+   * of town events a second, leaving plenty of room for chat, the lobby, a knockout or the
+   * story. A "taken in" (exactly `{"t":"want"}`) never counts, and is never dropped.
    */
-  perSecond: 60,
+  perSecond: 120,
+  /**
+   * Compression on the wire, for a page that asks for it (every browser does): only messages
+   * past 1 KB (snapshots, the lobby), at zlib's fastest level, cheap for a home server.
+   */
+  deflate: { threshold: 1024, zlibDeflateOptions: { level: 1 } },
   pingMs: 10_000,
   expireMs: 5_000,
   /**
@@ -61,6 +67,9 @@ export const serverRules = {
    */
   backlog: 256 * 1024,
 };
+
+/** A "taken in", as every device sends it (client.ts). */
+const wantMessage = JSON.stringify({ t: 'want' } satisfies ClientMessage);
 
 /** Whether others' poses may go to a connection: it isn't too far behind taking them in. */
 export const relayable = (socket: { bufferedAmount: number }) => socket.bufferedAmount <= serverRules.backlog;
@@ -157,7 +166,7 @@ export function attachLobby(server: Server, options: Options = {}) {
     }
   };
   const town = options.town;
-  const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: serverRules.maxMessage, perMessageDeflate: serverRules.deflate });
   const connections = new Set<Connection>();
   /** Every street plowed so far, stroke by stroke (specs/48-seasons.md#snow-on-the-roads). */
   const plowed: PlowStroke[] = [];
@@ -196,6 +205,32 @@ export function attachLobby(server: Server, options: Options = {}) {
     for (const c of only ? [only] : connections) if (c.id !== null) send(c, m);
   };
 
+  /**
+   * A hit by player `id` (at `a`) on something player `h.to`'s device runs, checked from where
+   * the server has them, and passed on to that player alone.
+   */
+  const hit = (id: string, a: NetPose, h: NetHit) => {
+    if (h.to === id) return;
+    const to = (effect: Extract<ServerMessage, { t: 'you' }>['list'][number]) => {
+      for (const other of connections) if (other.id === h.to) send(other, { t: 'you', list: [effect] });
+    };
+    if (h.on === 'player') {
+      // On them, in a match: only as the match rules allow.
+      const b = poses.get(h.to)?.p;
+      if (b && lobby.hitOk(id, h.to, h.n, h.w, a, b, now())) to({ k: 'shot', by: id, n: h.n, push: h.push, w: h.w });
+      return;
+    }
+    // On a car of theirs they left standing: only one the server has left, within sight of the shooter.
+    if (h.on === 'vehicle') {
+      const at = lobby.leftBy(h.to, h.vid)?.at;
+      if (at && Math.hypot(a.x - at[0], a.z - at[2]) <= townNetRules.sight) to({ k: 'wear', by: id, vid: h.vid, n: h.n, push: h.push });
+      return;
+    }
+    // On their chasing cruiser: only one in their latest update, within sight of the shooter.
+    const cruiser = poses.get(h.to)?.es?.find((e) => e.vid === h.vid);
+    if (cruiser && Math.hypot(a.x - cruiser.x, a.z - cruiser.z) <= townNetRules.sight) to({ k: 'cop', by: id, vid: h.vid, n: h.n, push: h.push });
+  };
+
   const handle = (c: Connection, m: ClientMessage) => {
     if (m.t === 'hello') {
       if (c.id !== null) return;
@@ -231,31 +266,8 @@ export function attachLobby(server: Server, options: Options = {}) {
       // flag, being near a flag takes, returns or captures it.
       const claimed = lobby.claim(id, m.p, now());
       if (lobby.matchPose(id, m.p, now()) || claimed) share();
-      return;
-    }
-    if (m.t === 'hit') {
-      // A hit on something another player's device runs, checked from where the server had
-      // them, and passed on to that player alone.
-      const a = poses.get(id)?.p;
-      if (!a || m.to === id) return;
-      if (m.on === 'player') {
-        // On them, in a match: only as the match rules allow.
-        const b = poses.get(m.to)?.p;
-        if (!b || !lobby.hitOk(id, m.to, m.n, m.w, a, b, now())) return;
-        for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'shot', by: id, n: m.n, push: m.push, w: m.w }] });
-        return;
-      }
-      // On a car of theirs they left standing: only one the server has left, within sight of the shooter.
-      if (m.on === 'vehicle') {
-        const at = lobby.leftBy(m.to, m.vid)?.at;
-        if (!at || Math.hypot(a.x - at[0], a.z - at[2]) > townNetRules.sight) return;
-        for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'wear', by: id, vid: m.vid, n: m.n, push: m.push }] });
-        return;
-      }
-      // On their chasing cruiser: only one in their latest update, within sight of the shooter.
-      const cruiser = poses.get(m.to)?.es?.find((e) => e.vid === m.vid);
-      if (!cruiser || Math.hypot(a.x - cruiser.x, a.z - cruiser.z) > townNetRules.sight) return;
-      for (const other of connections) if (other.id === m.to) send(other, { t: 'you', list: [{ k: 'cop', by: id, vid: m.vid, n: m.n, push: m.push }] });
+      // What it hit since its last pose, from where it is now.
+      for (const h of m.ht ?? []) hit(id, m.p, h);
       return;
     }
     if (m.t === 'wreck') {
@@ -402,15 +414,21 @@ export function attachLobby(server: Server, options: Options = {}) {
     socket.on('pong', () => (c.alive = true));
     socket.on('message', (data: Buffer, binary: boolean) => {
       if (binary) return;
+      const raw = data.toString();
+      // A "taken in" is never counted or dropped, or the device would wait for a snapshot that
+      // never comes and fall out of the shared town. Ten a second come from every device.
+      if (raw === wantMessage) {
+        c.want = true;
+        return;
+      }
       const t = Date.now();
       if (t - c.window >= 1000) {
         c.window = t;
         c.count = 0;
       }
-      const m = parseClientMessage(data.toString());
-      // Past the limit, the rest of the second is dropped; but never a "taken in", or the
-      // device would wait for a snapshot that never comes and fall out of the shared town.
-      if (++c.count > serverRules.perSecond && m?.t !== 'want') return;
+      // Past the limit, the rest of the second is dropped before it's even read.
+      if (++c.count > serverRules.perSecond) return;
+      const m = parseClientMessage(raw);
       if (m) guarded(`a ${m.t} message`, () => handle(c, m));
     });
     socket.on('close', () => {

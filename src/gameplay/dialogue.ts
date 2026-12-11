@@ -70,12 +70,23 @@ function storyLines(id: CharacterId, step: StepId, c: DialogueContext): Line[] |
           { text: 'Three samples! Let me look under the microscope...' },
           { text: 'Look at this! Redwood needles, and tiny bits of old railroad gravel, mixed right into the goo.' },
           { text: 'This goo came down the mountain, along the old railroad. Something up on Mt. Tamalpais is making these monsters.' },
-          { text: "Before you go near it, you'll need something stronger than a bat. Visit Dee at the garage and get a weapon on your car." },
+          c.hero
+            ? { text: "Before you go near it, talk to Dee at the garage. She knows how to fight these things." }
+            : { text: "Before you go near it, you'll need something stronger than a bat. Visit Dee at the garage and get a weapon on your car." },
         ];
       return say(`You have ${c.samples} of 3 samples so far.`, 'Slimes drop goo when they are defeated. The creek on your map has a bunch of them.', 'Remember: the bat works best on slime.');
     case 'scientist:gear':
+      if (c.hero) return say("Dee's at the garage. Go and talk to her before you take on the monsters.");
       return say('Dee at the garage can bolt machine guns or rockets onto your car. Just drive onto the pad and stop.');
     case 'mechanic:gear':
+      // A superhero's powers are weapon enough: no car to arm (specs/22-story.md#the-missions).
+      if (c.hero)
+        return [
+          { text: `Hey, ${n}! Dee Okafor. I fix cars, and these days I put guns on them.` },
+          { text: "But look at you! You don't need guns bolted onto anything. Those powers are better than anything in my shop." },
+          { text: 'One tip from a mechanic: brutes are the tough ones. Hit them with your biggest power.' },
+          { text: "I'll keep the garage open. If the monsters come for the town, you'll hear about it. Go get 'em!" },
+        ];
       return [
         { text: `Hey, ${n}! Dee Okafor. I fix cars, and these days I put guns on them.` },
         { text: 'Drive any car onto the garage pad by my sign and stop. I fix it up for free and you pick what goes on it.' },

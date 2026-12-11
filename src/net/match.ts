@@ -85,9 +85,12 @@ export class Match {
     return !this.over;
   }
 
-  /** Player `victim` was knocked out, by `by` if anyone. Returns what to announce. */
+  /**
+   * Player `victim` was knocked out, by `by` if anyone. Returns what to announce: nothing if
+   * they're still out from the last time (a knockout told twice counts once).
+   */
   down(victim: string, by: string | null, team: (id: string) => Team | null, now: number): string[] {
-    if (this.over) return [];
+    if (this.over || (this.out.get(victim) ?? -Infinity) > now) return [];
     this.out.set(victim, now + matchRules.respawn);
     const out: string[] = [];
     const credited = by && by !== victim && !(this.mode === 'ctf' && team(by) === team(victim)) ? by : null;
@@ -189,11 +192,11 @@ export class Match {
 
   /**
    * Does a hit of `damage` from player `from` (at `a`) on player `to` (at `b`) with `weapon`
-   * count? Only during the match, from someone not knocked out, on an enemy, within reach.
+   * count? Only during the match, between players neither knocked out, on an enemy, within reach.
    */
   hitOk(from: string, to: string, damage: number, weapon: string, a: { x: number; z: number }, b: { x: number; z: number }, team: (id: string) => Team | null, now: number) {
     if (this.over || from === to || now >= this.endsAt) return false;
-    if ((this.out.get(from) ?? -Infinity) > now) return false;
+    if ((this.out.get(from) ?? -Infinity) > now || (this.out.get(to) ?? -Infinity) > now) return false;
     if (!(damage > 0 && damage <= matchRules.maxDamage)) return false;
     if (this.mode === 'ctf' && team(from) === team(to)) return false;
     const range = matchRules.ranges[weapon];

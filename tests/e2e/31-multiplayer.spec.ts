@@ -402,6 +402,53 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   expect(Math.hypot(back.x - car.x, back.z - car.z)).toBeLessThan(4);
 });
 
+test('two players get into one car at once: the one the server didn’t give it to is put out beside it', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = {
+    game: Game & { shared?: unknown; enterVehicle(id: string): boolean; isElsewhere(id: string): boolean; entry(id: string): { physics: { body: { position: { x: number; z: number } } } } | undefined };
+    lobby: { client: { view: { vehicles: { id: string; by: string | null }[] } | null } };
+  };
+  const sim = <T,>(page: Page, f: () => T) => page.evaluate(f);
+  const lia = await joinAs(browser, 'Lia', 'touch');
+  const max = await joinAs(browser, 'Max', 'touch');
+  for (const page of [lia, max]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  for (const page of [lia, max]) await expect.poll(() => sim(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+
+  // Both get into the Audi at the wheel at the same moment, each on their own copy.
+  for (const page of [lia, max]) await standBy(page, 'rs6', -1);
+  const getIn = (page: Page) =>
+    sim(page, () => {
+      const g = (window as unknown as { simulator: Sim }).simulator.game;
+      return !g.isElsewhere('rs6') && g.enterVehicle('rs6');
+    });
+  expect(await Promise.all([getIn(lia), getIn(max)])).toEqual([true, true]);
+  // The server gives it to one of them; the other's next frames hear so, and they're out beside it,
+  // told who has it, and see the winner's.
+  const ids = await Promise.all([lia, max].map((page) => page.evaluate(() => (window as unknown as { simulator: { lobby: { client: { id: string } } } }).simulator.lobby.client.id)));
+  const holder = () => sim(lia, () => (window as unknown as { simulator: Sim }).simulator.lobby.client.view?.vehicles.find((v) => v.id === 'rs6')?.by ?? null);
+  await expect.poll(holder, { timeout: 30_000 }).not.toBeNull();
+  const won = ids.indexOf((await holder())!);
+  expect(won).toBeGreaterThanOrEqual(0);
+  const [winner, loser] = won === 0 ? [lia, max] : [max, lia];
+  await loser.bringToFront();
+  await expect.poll(async () => (await game(loser)).mode, { timeout: 30_000 }).toBe('foot');
+  expect((await game(loser)).notice).toBe(`${won === 0 ? 'Lia' : 'Max'} got in first`);
+  await expect.poll(() => sim(loser, () => (window as unknown as { simulator: Sim }).simulator.game.isElsewhere('rs6')), { timeout: 30_000 }).toBe(true);
+  // Out beside where the car stood, not somewhere else.
+  const walker = (await game(loser)).walker;
+  const car = await sim(winner, () => (window as unknown as { simulator: Sim }).simulator.game.entryPoint('rs6', -1));
+  expect(Math.hypot(walker.x - car.x, walker.z - car.z)).toBeLessThan(6);
+  // The winner drives on: still theirs, on their screen and at the server.
+  await winner.bringToFront();
+  expect((await game(winner)).mode).toBe('rs6');
+  expect(await holder()).toBe(ids[won]);
+});
+
 test('the host sets the time of day and the weather for everyone', async ({ browser }) => {
   type Sim = { clock: { hour: number }; sky: () => { hour: number; lightsOn: boolean }; weather: { setting: string } };
   const host = await joinAs(browser, 'Ada', 'touch');

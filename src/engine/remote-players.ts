@@ -320,6 +320,9 @@ export interface OwnVehicle {
   speed: number;
 }
 
+/** Scratch for `RemoteVehicle.update`, reused every frame rather than made per wheel. */
+const scratch = { body: new Quat(), roll: new Quat(), steer: new Quat(), wheel: new Quat(), eye: new Vec3(), engine: new Vec3(), at: new Vec3() };
+
 /** A vehicle someone else is driving: the model, with turning wheels and propellers. */
 export class RemoteVehicle {
   readonly rig: VehicleRig;
@@ -375,15 +378,15 @@ export class RemoteVehicle {
   update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }, now?: number) {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
-    this.rig.root.setRotation(new Quat(p.q[0], p.q[1], p.q[2], p.q[3]));
+    this.rig.root.setRotation(scratch.body.set(p.q[0], p.q[1], p.q[2], p.q[3]));
     const wheelRadius = spec.kind === 'boat' ? 1 : spec.wheelRadius;
     this.spin += (p.speed / wheelRadius) * dt;
     this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / wheelRadius, dt)) % (2 * Math.PI);
-    const roll = new Quat().setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
+    const roll = scratch.roll.setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
     this.rig.wheels.forEach((holder, i) => {
       // The front wheels (listed first) steer.
-      const steer = new Quat().setFromEulerAngles(0, (-(i < 2 ? p.steer : 0) * 180) / Math.PI, 0);
-      holder.setLocalRotation(new Quat().mul2(steer, roll));
+      const steer = scratch.steer.setFromEulerAngles(0, (-(i < 2 ? p.steer : 0) * 180) / Math.PI, 0);
+      holder.setLocalRotation(scratch.wheel.mul2(steer, roll));
       if (this.rig.model.gear) holder.setLocalPosition(...this.rig.model.wheels[i].position);
     });
     foldGear(this.rig, p.gr ?? 1);
@@ -412,15 +415,15 @@ export class RemoteVehicle {
       this.rig.beacons.blue.enabled = lit === 'blue';
     }
     // Their aircraft's lights: on while they fly it, strobing off the ground.
-    this.rig.nav?.update(this.flash, p.nv !== 0, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, new Vec3(eye.x, eye.y, eye.z));
+    this.rig.nav?.update(this.flash, p.nv !== 0, p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5, scratch.eye.set(eye.x, eye.y, eye.z));
     const ramp = this.rig.model.ramp;
     if (this.rig.ramp && ramp) this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * p.ramp) * 180) / Math.PI, 0, 0);
     // Its damage: fewer dents than shown means it was repaired; steam, smoke and fire from its engine; a sooty shell.
     if (this.damage && (p.dn ?? 0) < this.damage.count) this.damage.reset();
     const s = stage(p.cd ?? 100);
     const [ex, ey, ez] = engineAt(spec);
-    const at = new Vec3();
-    this.rig.root.getWorldTransform().transformPoint(new Vec3(ex, ey, ez), at);
+    const at = scratch.at;
+    this.rig.root.getWorldTransform().transformPoint(scratch.engine.set(ex, ey, ez), at);
     const going = new V3(-Math.sin(p.yaw) * p.speed, 0, -Math.cos(p.yaw) * p.speed);
     const isBicycle = spec.kind === 'car' && spec.bike === 'bicycle';
     this.smoke.update(dt, isBicycle ? null : p.bt ? 'soot' : s === 'fine' ? null : s === 'steam' ? 'steam' : 'smoke', new V3(at.x, at.y, at.z), going);

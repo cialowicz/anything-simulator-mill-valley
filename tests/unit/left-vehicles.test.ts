@@ -195,8 +195,11 @@ describe("hitting another player's left car", () => {
   });
 
   it('comes through the messages checked', () => {
-    expect(parseClientMessage(JSON.stringify({ t: 'hit', to: 'p2', on: 'vehicle', vid: 'taken-1', n: 12, push: [1, 0] }))).toEqual({ t: 'hit', to: 'p2', on: 'vehicle', vid: 'taken-1', n: 12, push: [1, 0] });
-    expect(parseClientMessage(JSON.stringify({ t: 'hit', to: 'p2', on: 'vehicle', vid: 'bad id!', n: 12, push: [1, 0] }))).toBeNull();
+    // Inside a pose (specs/31-multiplayer.md#staying-within-the-limit).
+    const p = { k: 'foot', x: 0, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };
+    const hit = { to: 'p2', on: 'vehicle', vid: 'taken-1', n: 12, push: [1, 0] };
+    expect(parseClientMessage(JSON.stringify({ t: 'pose', p, ht: [hit] }))).toMatchObject({ t: 'pose', ht: [hit] });
+    expect(parseClientMessage(JSON.stringify({ t: 'pose', p, ht: [{ ...hit, vid: 'bad id!' }] }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: 'wreck', vid: 'taken-1', cd: 30, ow: 1, at: [1, 2, 3, 0, 0, 0, 1] }))).toEqual({ t: 'wreck', vid: 'taken-1', cd: 30, ow: 1, at: [1, 2, 3, 0, 0, 0, 1] });
     expect(parseClientMessage(JSON.stringify({ t: 'wreck', vid: 'taken-1', cd: 30, ow: 1, at: [1, 2] }))).toEqual({ t: 'wreck', vid: 'taken-1', cd: 30, ow: 1 });
   });

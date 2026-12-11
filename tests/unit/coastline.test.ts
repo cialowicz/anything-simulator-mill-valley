@@ -470,6 +470,97 @@ describe('fjords carved from a mask of new water, beside the old sea', () => {
     }
   });
 
+  it("spreads a held road's wall over the water's edge, so no one step drops more than a sixth of it", () => {
+    // A road 15 m in from the water's east edge (x = 4050): its ground holds at the plateau's
+    // 150 m out to its shoulders, so without the band its slope stands over the water as one
+    // 150 m step.
+    const grid2 = gridOf(g);
+    const was2 = grid2.heights.slice();
+    const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
+    const k2 = (x: number, z: number) => Math.round(z / cell) * grid2.cols + Math.round(x / cell);
+    const keep = new Uint8Array(n);
+    for (let z = 500; z <= 1400; z += cell) keep[k2(4065, z)] = 1;
+    carveFjords(grid2, coast2, { water, sea, cliff: 20, slope: 1, keep, band: 25 });
+    const h2 = (x: number, z: number) => grid2.heights[k2(x, z)];
+    for (let z = 700; z <= 1200; z += 50) {
+      // (The wall, and the water's floor up to 10 m down.)
+      for (let x = 3990; x < 4100; x += cell) expect(Math.abs(h2(x + cell, z) - h2(x, z)), `${x}, ${z}`).toBeLessThanOrEqual((150 + 10) / 6 + 1);
+      // The road holds; the water's middle stays water; the wall is bare rock and never above the
+      // ground as it was.
+      expect(h2(4065, z)).toBe(was2[k2(4065, z)]);
+      expect(h2(4000, z)).toBeLessThan(-10);
+      expect(h2(4045, z)).toBeGreaterThan(50);
+      expect(coast2.face[k2(4045, z)]).toBe(1);
+      expect(coast2.inland[k2(4045, z)]).toBeLessThan(0);
+      for (let x = 3950; x <= 4100; x += cell) expect(h2(x, z)).toBeLessThanOrEqual(was2[k2(x, z)]);
+    }
+    // Without a held road beside it, the shore is as it was: the cliff from just above the water.
+    const plain = gridOf(g);
+    carveFjords(plain, { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) }, { water, sea, cliff: 20, slope: 1, band: 25 });
+    expect(plain.heights[k2(4045, 1000)]).toBeLessThan(0);
+    // A lake east of the strip, joined to it by a channel 30 m wide with a held road along its
+    // north bank: the band fills the channel under the road's wall, but opens a way through
+    // again, so the lake's water still reaches the sea's.
+    const narrow = gridOf(g);
+    const water3 = water.slice();
+    for (let x = 4050; x <= 4450; x += cell) for (let z = 990; z <= 1020; z += cell) water3[k2(x, z)] = 1;
+    for (let x = 4300; x <= 4450; x += cell) for (let z = 900; z <= 1100; z += cell) water3[k2(x, z)] = 1;
+    const keep3 = new Uint8Array(n);
+    for (let x = 4060; x <= 4280; x += cell) keep3[k2(x, 1040)] = 1;
+    carveFjords(narrow, { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) }, { water: water3, sea, cliff: 20, slope: 1, keep: keep3, band: 25 });
+    const wet3 = (k: number) => narrow.heights[k] < -0.5;
+    const reached = new Uint8Array(n);
+    const queue = [k2(4400, 1000)];
+    reached[queue[0]] = 1;
+    for (let i = 0; i < queue.length; i++)
+      for (const o of [queue[i] - 1, queue[i] + 1, queue[i] - narrow.cols, queue[i] + narrow.cols]) if (o >= 0 && o < n && !reached[o] && wet3(o)) (reached[o] = 1), queue.push(o);
+    expect(wet3(k2(4400, 1000))).toBe(true);
+    expect(reached[k2(4000, 400)]).toBe(1);
+    // The band's points fall to the way through evenly from the banks: here 150 m in the 15 m
+    // between the bank and the way, three steps of about 50 m, not one of 150 m.
+    let worst = 0;
+    for (let x = 4060; x <= 4290; x += cell)
+      for (let z = 960; z <= 1035; z += cell) worst = Math.max(worst, Math.abs(narrow.heights[k2(x + cell, z)] - narrow.heights[k2(x, z)]), Math.abs(narrow.heights[k2(x, z + cell)] - narrow.heights[k2(x, z)]));
+    expect(worst).toBeLessThan(60);
+    // A slot of water one point wide, under a held road's wall, filled leaves no groove down its
+    // middle.
+    const slot = gridOf(g);
+    const water4 = water.slice();
+    for (let z = 600; z <= 1400; z += cell) water4[k2(4200, z)] = 1;
+    const keep4 = new Uint8Array(n);
+    for (let z = 500; z <= 1400; z += cell) keep4[k2(4215, z)] = 1;
+    carveFjords(slot, { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) }, { water: water4, sea, cliff: 20, slope: 1, keep: keep4, band: 25 });
+    for (let z = 800; z <= 1200; z += 50) {
+      const hs = (x: number) => slot.heights[k2(x, z)];
+      expect(hs(4200), `${z}`).toBeGreaterThan(0);
+      expect(hs(4200), `${z}`).toBeGreaterThanOrEqual(Math.min(hs(4195), hs(4205)));
+    }
+    // (And the band did fill some of the channel.)
+    let filled = 0;
+    for (let x = 4100; x <= 4250; x += cell) for (let z = 990; z <= 1020; z += cell) if (narrow.heights[k2(x, z)] > 0) filled++;
+    expect(filled).toBeGreaterThan(0);
+  });
+
+  it('sinks a lone point left standing out of the water, and fills pockets of new water the sea never reaches', () => {
+    const grid2 = gridOf(g);
+    const was2 = grid2.heights.slice();
+    const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
+    const k2 = (x: number, z: number) => Math.round(z / cell) * grid2.cols + Math.round(x / cell);
+    const water2 = water.slice();
+    // A bay off the strip's east side with one point left dry in it, under a held road's slope.
+    for (let x = 4055; x <= 4065; x += cell) for (let z = 995; z <= 1005; z += cell) if (x !== 4060 || z !== 1000) water2[k2(x, z)] = 1;
+    const keep = new Uint8Array(n);
+    for (let z = 500; z <= 1400; z += cell) keep[k2(4090, z)] = 1;
+    // A pocket of 4 points up on the plateau, and a pond of 144, neither joined to the sea.
+    for (const [x, z] of [[4400, 1200], [4405, 1200], [4400, 1205], [4405, 1205]]) water2[k2(x, z)] = 1;
+    for (let x = 4600; x < 4660; x += cell) for (let z = 1200; z < 1260; z += cell) water2[k2(x, z)] = 1;
+    carveFjords(grid2, coast2, { water: water2, sea, cliff: 20, slope: 1, keep, pocket: 100 });
+    expect(grid2.heights[k2(4060, 1000)]).toBeLessThan(0);
+    expect(grid2.heights[k2(4400, 1200)]).toBe(was2[k2(4400, 1200)]);
+    expect(grid2.heights[k2(4405, 1205)]).toBe(was2[k2(4405, 1205)]);
+    expect(grid2.heights[k2(4630, 1230)]).toBeLessThan(-5);
+  });
+
   it('gives each stretch of shore one cliff height, not one per point: no jagged steps along it', () => {
     const grid2 = gridOf(g);
     const coast2 = { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) };
@@ -549,6 +640,34 @@ describe('an island standing in deep water', () => {
     expect(coast.inland[k(4000, 1500)]).toBeGreaterThan(90);
     expect(coast.inland[k(4000, 1500)]).toBeLessThan(110);
     expect(coast.inland[k(4095, 1500)]).toBeLessThan(15);
+  });
+
+  it('given a rim, eases its outer edge down to just above the water instead of standing on a wall', () => {
+    const grid2 = gridOf(g);
+    const island2 = Uint8Array.from(grid2.heights, (h) => (h > 0 ? 1 : 0));
+    shoreIsland(grid2, { inland: new Float32Array(n).fill(1e4), lowered: new Uint8Array(n), face: new Uint8Array(n) }, island2, { rim: 35 });
+    const h2 = (x: number, z: number) => grid2.heights[k(x, z)];
+    // Its last point is under a meter up, then the ground rises evenly to its own height 35 m in.
+    expect(h2(4095, 1500)).toBeGreaterThan(0);
+    expect(h2(4095, 1500)).toBeLessThan(1);
+    expect(h2(4080, 1500)).toBeGreaterThan(h2(4090, 1500));
+    expect(h2(4080, 1500)).toBeLessThan(10);
+    expect(h2(4060, 1500)).toBe(10);
+    expect(h2(4000, 1500)).toBe(10);
+    // From its shore to the first water, a step of under 5 m all the way round.
+    for (let a = 0; a < 32; a++) {
+      let d = 0;
+      while (h2(4000 + Math.cos((a * Math.PI) / 16) * d, 1500 + Math.sin((a * Math.PI) / 16) * d) > 0) d += 1;
+      const x = 4000 + Math.cos((a * Math.PI) / 16) * d,
+        z = 1500 + Math.sin((a * Math.PI) / 16) * d;
+      const c = Math.round(x / cell),
+        r = Math.round(z / cell);
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const p = grid2.heights[r * grid2.cols + c],
+          q = grid2.heights[(r + dr) * grid2.cols + c + dc];
+        if ((p > 0) !== (q > 0)) expect(Math.abs(p - q), `${a}`).toBeLessThan(5);
+      }
+    }
   });
 });
 
@@ -638,6 +757,20 @@ describe("the made-up coast's slopes below a held road", () => {
     holdFloor({ heights, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 0.4, box: { x0: 300, x1: 500, z0: -400, z1: 200 } });
     expect(at(heights, 100, -150)).toBe(-5);
     expect(at(heights, 350, -150)).toBeCloseTo(200, 0);
+  });
+
+  it('given a feather, fades out past its box instead of stopping at a straight cliff', () => {
+    const heights = lowered();
+    holdFloor({ heights, cols, rows, minX, minZ, cell }, natural, [[{ x: 0, z: -150 }, { x: 400, z: -150 }]], { shoulder: 8, drop: 0.4, box: { x0: 300, x1: 500, z0: -400, z1: 200 }, feather: 150 });
+    expect(at(heights, 350, -150)).toBeCloseTo(200, 0);
+    // Halfway through the feather, about halfway between; beyond it, as the coast left it.
+    expect(at(heights, 225, -150)).toBeGreaterThan(80);
+    expect(at(heights, 225, -150)).toBeLessThan(120);
+    expect(at(heights, 100, -150)).toBe(-5);
+    expect(at(heights, 140, -150)).toBe(-5);
+    // No step along the way of more than the rise spread over the feather.
+    for (let x = 100; x < 400; x += cell) expect(Math.abs(at(heights, x + cell, -150) - at(heights, x, -150)), `${x}`).toBeLessThan((205 * cell) / 150 + 0.5);
+    for (let k = 0; k < heights.length; k++) expect(heights[k]).toBeLessThanOrEqual(natural[k]);
   });
 });
 

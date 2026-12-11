@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Plane, groundSteerRules, loadLimit, mouseAim } from '../../src/physics/plane';
+import { Plane, groundSteerRules, holdStallWarning, loadLimit, mouseAim, negativeLoadShare, stallRules } from '../../src/physics/plane';
 import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
@@ -463,6 +463,101 @@ describe('flying by hand', () => {
     let stalled = false;
     hand(plane, world, 8, () => ({ pitch: 1 }), () => (stalled ||= plane.stalled));
     expect(stalled).toBe(true);
+  });
+
+  it('holds the stall warning at least half a second, so it stays on through the nose bob at the stall edge', () => {
+    expect(stallRules.hold).toBe(0.5);
+    // The pure hold: a stalled frame restarts it, then it counts down.
+    expect(holdStallWarning(0, true, dt)).toBe(stallRules.hold);
+    expect(holdStallWarning(0.3, false, 0.1)).toBeCloseTo(0.2, 9);
+    expect(holdStallWarning(0.05, false, 0.1)).toBe(0);
+    const { plane, world } = trimmed(specs.plane, 50);
+    let flips = 0,
+      warningFlips = 0,
+      wasStalled = false,
+      wasWarned = false,
+      on = 0,
+      shortest = Infinity,
+      sinceStalled = Infinity,
+      latest = 0;
+    hand(
+      plane,
+      world,
+      15,
+      () => ({ pitch: 1 }),
+      () => {
+        // Never stalled without the warning; never warned more than the hold after the last stalled frame.
+        if (plane.stalled) expect(plane.stallWarning).toBe(true);
+        sinceStalled = plane.stalled ? 0 : sinceStalled + dt;
+        if (plane.stallWarning) latest = Math.max(latest, sinceStalled);
+        if (plane.stalled !== wasStalled) flips++;
+        if (plane.stallWarning !== wasWarned) {
+          warningFlips++;
+          if (!plane.stallWarning) shortest = Math.min(shortest, on);
+          on = 0;
+        }
+        if (plane.stallWarning) on += dt;
+        wasStalled = plane.stalled;
+        wasWarned = plane.stallWarning;
+      },
+    );
+    // The wing itself toggles in and out of the stall many times (by design: the nose bobs).
+    expect(flips).toBeGreaterThan(20);
+    expect(warningFlips).toBeLessThan(flips / 4);
+    if (shortest !== Infinity) expect(shortest).toBeGreaterThanOrEqual(stallRules.hold - dt);
+    expect(latest).toBeLessThanOrEqual(stallRules.hold + dt);
+    // Lower the nose and fly out of it: the warning goes out once the hold runs down.
+    hand(plane, world, 6, () => ({ throttle: 1, pitch: 0 }));
+    expect(plane.stalled).toBe(false);
+    expect(plane.stallWarning).toBe(false);
+  });
+
+  it.each([
+    ['Cessna', specs.plane, 75],
+    ['F-16', specs.f16, 260],
+    ['Iskra', specs.jet, 150],
+  ] as const)('the %s, pushed fully forward at speed, pulls no more than its negative g limit', (_, spec, speed) => {
+    const least = -0.4 * loadLimit(spec as PlaneSpec);
+    const { plane, world, trim } = trimmed(spec as PlaneSpec, speed);
+    plane.engine = 1;
+    let fewest = Infinity,
+      last = plane.body.velocity;
+    hand(
+      plane,
+      world,
+      2.5,
+      () => ({ throttle: 1, pitch: yokeToPitch(-1, Math.max(-0.6, Math.min(0.6, trim))) }),
+      () => {
+        const v = plane.body.velocity;
+        fewest = Math.min(fewest, v.sub(last).scale(1 / dt).add(new V3(0, 9.81, 0)).dot(plane.body.up) / 9.81);
+        last = v;
+      },
+    );
+    expect(fewest).toBeGreaterThan(least * 1.08);
+    // It still pushes most of the way to that limit. The pitch-rate damping keeps the wing a
+    // little short of the angle it's trimmed to, more so pushing over from level flight, where
+    // the path curves by the push and the weight together (the Cessna about -1.1 g, the F-16 -3.2 g).
+    expect(fewest).toBeLessThan(least * 0.65);
+    expect(negativeLoadShare).toBe(0.4);
+  });
+
+  it('rolls the mouse-aim autopilot the short way round to the bank it wants', () => {
+    for (const side of [1, -1]) {
+      // Banked 170° one way, the aim off to the other side asks for 45° of bank that way: on
+      // through the inverted (145°), not back across the top (215°).
+      const { plane } = trimmed(specs.plane, 50, 170 * side);
+      plane.body.angular = new V3(0, 0, 0);
+      // Placed on the ground first: off its wheels before a step clears them.
+      for (const w of plane.wheels) w.contact = false;
+      expect(bankOf(plane)).toBeCloseTo(170 * side, 3);
+      const roll = mouseAim(plane, direction(30 * rad * side, 0)).roll;
+      expect(Math.sign(roll)).toBe(side);
+      // Shallow banks are as before: toward the aim's side.
+      const shallow = trimmed(specs.plane, 50, 20 * side).plane;
+      shallow.body.angular = new V3(0, 0, 0);
+      for (const w of shallow.wheels) w.contact = false;
+      expect(Math.sign(mouseAim(shallow, direction(30 * rad * side, 0)).roll)).toBe(-side);
+    }
   });
 
   it('sinks in a bank with the yoke neutral, and holds height with a little back-pressure', () => {

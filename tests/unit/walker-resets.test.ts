@@ -8,7 +8,7 @@ import { Quat, V3 } from '../../src/physics/math';
 import { dt, hold, testGame } from './helpers';
 
 /** The walker's passing states: each one something you're doing on foot that a move must end. */
-const passing = ['tumble', 'lying', 'lyingDoll', 'fall', 'swing', 'fling', 'flight', 'jet', 'glide', 'grapple', 'slide', 'deck', 'launch'] as const;
+const passing = ['tumble', 'lying', 'lyingDoll', 'fall', 'swing', 'fling', 'flight', 'jet', 'glide', 'grapple', 'slide', 'deck', 'launch', 'stance'] as const;
 
 /** Caught in the middle of everything at once. */
 function dirty(game: Simulation) {
@@ -34,6 +34,7 @@ function dirty(game: Simulation) {
     crouch: 0.6,
     slide: { vx: 2, vz: 0 },
     deck: { id: 'nowhere', x: 0, z: 0, h: 0, vy: 0, yaw: 0, wx: 0, wz: 0 },
+    stance: { gear: 'skis', turn: 0, brake: false, push: 0, scrub: 0 },
     help: 0.5,
     helpedUp: true,
   } as unknown as Partial<Walker>);
@@ -60,8 +61,10 @@ describe('putting the walker somewhere', () => {
     const game = testGame();
     game.resume();
     dirty(game);
+    game.binoculars = 6;
     game.place({ x: 50, z: 20, yaw: 1 });
     expectAtRest(game.walker, 'place');
+    expect(game.binoculars).toBe(0);
     expect(game.walker).toMatchObject({ x: 50, z: 20, yaw: 1, swimming: false });
   });
 

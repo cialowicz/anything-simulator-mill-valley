@@ -110,8 +110,9 @@ export function ptero(): DinoModel {
       [s * 1.9, -0.02, 0.35],
       [s * 0.2, -0.05, 0.65],
     ];
-    m.polygon(orientToward(membrane, [0, 50, 0]), skin);
-    m.polygon(orientToward(membrane.slice().reverse(), [0, -50, 0]), 0x9c6a4c);
+    // Its trailing edge is notched: filled as an outline, or one fan triangle faced inward.
+    m.outline(orientToward(membrane, [0, 50, 0]), skin);
+    m.outline(orientToward(membrane.slice().reverse(), [0, -50, 0]), 0x9c6a4c);
     m.cylinder([0, 0, -0.35], [s * 1.7, 0.1, -0.65], 0.09, 0.06, 5, skin);
     m.cylinder([s * 1.7, 0.1, -0.65], [s * 4.4, 0.03, 0.1], 0.06, 0.02, 5, skin);
     return m;

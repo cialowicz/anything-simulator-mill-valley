@@ -15,6 +15,7 @@ import { Mp3Encoder } from '@breezystack/lamejs';
 import { readWav } from './wav.mjs';
 import { loudness } from './loudness.mjs';
 import { calibrationFile, calibrationSamples } from '../src/audio/chirp.ts';
+import { shotPad, shotPads } from '../src/audio/shot-pads.ts';
 
 const masters = new URL('../sound-masters/', import.meta.url);
 const out = new URL('../public/audio/', import.meta.url);
@@ -58,10 +59,11 @@ for (const name of names) {
   }
   if (measureOnly || (only.length && !only.some((o) => name.startsWith(o)))) continue;
   // A loop is encoded with a little of its own end in front and its start after, so its seam
-  // sits inside continuous sound rather than against the silence the codec starts from.
+  // sits inside continuous sound rather than against the silence the codec starts from. A
+  // one-shot, behind a little silence, so its attack doesn't land in the codec's first frame.
   const loop = name.startsWith('loop-');
-  const pad = loop ? Math.min(loopPad, samples.length) : 0;
-  const body = loop ? Float32Array.from([...samples.subarray(samples.length - pad), ...samples, ...samples.subarray(0, pad)]) : samples;
+  const pad = loop ? Math.min(loopPad, samples.length) : (shotPads[name] ?? shotPad);
+  const body = loop ? Float32Array.from([...samples.subarray(samples.length - pad), ...samples, ...samples.subarray(0, pad)]) : Float32Array.from([...new Float32Array(pad), ...samples]);
   const bytes = mp3(body, rate);
   writeFileSync(new URL(`${name}.mp3`, out), bytes);
   manifest.files[`${name}.mp3`] = { length: samples.length, pad, loudness: level };

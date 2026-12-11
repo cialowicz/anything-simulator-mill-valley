@@ -232,6 +232,19 @@ describe('talking to people', () => {
     expect(linesFor('pilot', 'samples', context).some(tip)).toBe(true);
   });
 
+  it("doesn't tell a superhero, who has no car to arm, to get one armed", () => {
+    const hero = { name: 'Alex', samples: 3, acorns: 3, found: 5, hero: true };
+    const arm = (l: { text: string }) => /\b(your car|onto the garage pad|drive any car|on (?:your|a) car)\b/i.test(l.text);
+    for (const [id, step] of [
+      ['mechanic', 'gear'],
+      ['scientist', 'samples'],
+      ['scientist', 'gear'],
+    ] as const) {
+      expect(linesFor(id, step, { ...hero, hero: false }).some(arm), `${id}:${step} without powers`).toBe(true);
+      expect(linesFor(id, step, hero).some(arm), `${id}:${step} as a hero: ${linesFor(id, step, hero).map((l) => l.text).join(' | ')}`).toBe(false);
+    }
+  });
+
   it('names buttons, not keys or the mouse, on a touch screen', () => {
     for (const id of characterIds)
       for (const step of stepIds)
@@ -333,6 +346,19 @@ describe('the missions', () => {
     expect(story.objective(game).target).toMatchObject({ x: 30, z: 10 });
     story.finishTalk('scientist', game);
     expect(story.progress.step).toBe('samples');
+  });
+
+  it("doesn't count a sighting flown over: you have to be down at it", () => {
+    const { game, story } = setup('scout');
+    const s = map.sightings[0];
+    // 300 m up, right over it: not seen.
+    Object.assign(game.walker, { x: s.x, z: s.z, y: game.world.ground(s.x, s.z, 1e4).y + 300 });
+    run(game, 0.1);
+    expect(story.progress.sightings).toEqual([]);
+    // On the ground beside it: seen.
+    Object.assign(game.walker, { x: s.x + 5, z: s.z, y: game.world.ground(s.x + 5, s.z, 1e4).y });
+    run(game, 0.1);
+    expect(story.progress.sightings).toEqual([0]);
   });
 
   it('collects slime samples from defeated slimes, waiting by the creek, and hands them in', () => {

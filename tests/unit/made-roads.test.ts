@@ -215,6 +215,18 @@ describe("a made-up road's bridges", () => {
       [11, 20, false],
     ]);
   });
+  it('fills a short hollow rather than bridging it: no bridge under 40 m over dry land', () => {
+    // A hollow 12 m deep at one point: a 20 m bridge whose ends' grading would fill under it.
+    const ground = pts.map((p) => (p.x === 80 ? 38 : 49));
+    const runs = bridgeRuns(pts, y, ground, pts.map(() => false), { over: 9 }) as { from: number; to: number; bridge: boolean }[];
+    expect(runs.every((r) => !r.bridge)).toBe(true);
+    expect(runs[0].from).toBe(0);
+    expect(runs[runs.length - 1].to).toBe(20);
+    // Over water it's still a bridge, however short.
+    const wet = pts.map((p) => p.x === 80);
+    expect((bridgeRuns(pts, y, ground, wet, { over: 9 }) as { bridge: boolean }[]).some((r) => r.bridge)).toBe(true);
+  });
+
   it('makes one bridge of two with a short stretch of ground between', () => {
     const ground = pts.map((p) => (p.x === 80 ? 49 : p.x >= 60 && p.x <= 100 ? 20 : 49));
     const runs = bridgeRuns(pts, y, ground, pts.map(() => false), { over: 9 }) as { bridge: boolean }[];

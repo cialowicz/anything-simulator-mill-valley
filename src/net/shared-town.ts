@@ -225,6 +225,11 @@ export class SharedTown implements Npcs, SharedTownLink {
       }
   }
 
-  /** The server's answer to a take: nothing to do if it agreed; if someone else got it, it's theirs. */
-  took(_id: number, _car: NetTakenCar | null) {}
+  /**
+   * The server's answer to a take: nothing to do if it agreed. If someone else got it first,
+   * it's theirs: this device's copy goes, with you out of it if you were driving it.
+   */
+  took(id: number, car: NetTakenCar | null) {
+    if (!car) this.sim.lostCar(id, 'Someone else took that car first');
+  }
 }

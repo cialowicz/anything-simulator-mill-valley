@@ -80,6 +80,14 @@ Fix 1–13 together, with one spec and test pass per area. The touch items (4–
 
 ## P1: next (small, some need a quick decision)
 
+✅ **Done on 10 December** (uncommitted at the time), in five batches, each with a unit test that failed before its fix and an e2e test where it shows in the UI:
+- **Story and controls:** S3b (the objective comes back in the air, `air-objective.ts`), S3c (sightings within 10 m of the ground), C2 (R with a gun out only reloads), C4 (touch binoculars wrap, flying hints and park captions name buttons, the pumpkin cannon's button reads Fire), S5 (superhero gear lines, Pemberton names the stop you haven't seen). Not done: on a bike with the pistol out, R still reloads *and* restarts a time trial (same bug as C2, outside it).
+- **Flight:** F4 (the stall warning holds 0.5 s), F5 (a negative-g limit at 0.4 × the positive one), F3 (mouse aim wraps its bank error only). The F3 unloading and the F6 trim range are unchanged.
+- **Sound:** AU1 used a 1008-sample lead-in, not 1152 (median onset 6.9 → 19.8 dB over 264 one-shots), with its own lead-in for four late hits (`src/audio/shot-pads.ts`). AU2 adds a hard limiter as the last step.
+- **Multiplayer:** N2 (hits ride in the pose, `want` isn't counted, cap 120, deflate on), N3 (losing a take or a claim puts you out), N5 (plowed strokes cleared on welcome), plus the cheap parts of N1/N4 (limit before parse; no knockout of someone already out). Not done: the server stripping `vid` from unclaimed poses.
+- **Map (three rebuilds):** T-B3 checks in `mill-valley.test.ts`; T-A2 pitches and playgrounds off roads (benches, tables and fountains kept: the game already moves them); T-A5b piers; T-A5c 9 trail bridges folded into ground and 2 given deck points; T-A5e pits; T-A1 spire and trees on cliffs (now rock); the walls softened over a 25 m band with channels kept open; T-A3 a 150 m feather and Bald Hill's 35 m rim; rough roads (Phoenix Ridge 94% → 10% cross-slope, Sky Oaks 392% → 43% at its end, Shore Drive 33% → 3%). Worst step north of z −2000 225 → 123 m (a channel wall below Bolinas–Fairfax Road that has to stay open). Left: 7 buried decks beside water (allowlisted), Bolinas–Fairfax Road's 36% cross-slope at (−9361, −3516).
+- **Small fixes:** A3 (per-frame allocations), P3b (Ultra bloom only from dusk to dawn), M1/M2 (inside-out faces on four boats and the pterosaur; `expectWellFormed` now runs on boats and dinosaurs), B6 rest (fast travel lowers binoculars and ends skiing; a malformed save import is rejected).
+
 ### Story and controls
 
 | ID | Problem at HEAD | Action | Decision? |

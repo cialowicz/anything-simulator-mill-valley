@@ -296,6 +296,34 @@ test.describe('the touch controls', () => {
     await page.locator('#dialogue-choices button').first().tap();
     await expect(page.locator('#dialogue-text')).toContainText('Lights & siren are in ⋯; hold Fire to spray, and drag to aim.');
   });
+
+  test('Weapon zooms the binoculars round from 12× back to 3×, and the take-off hint names the stick, not W', async ({ page }) => {
+    test.setTimeout(240_000);
+    type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+    await playWithTouch(page, 'tap', '&traffic=off');
+    const zoom = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.binoculars);
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    await page.getByRole('menu', { name: 'Actions' }).getByRole('menuitem', { name: 'Binoculars' }).tap();
+    await expect.poll(zoom).toBe(6);
+    // The button only steps one way: in to 12×, then round to 3× (specs/18-weapons.md).
+    const seen: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.getByRole('button', { name: 'Weapon' }).tap();
+      seen.push(await zoom());
+    }
+    expect(seen).toContain(12);
+    expect(seen[seen.indexOf(12) + 1]).toBe(3);
+
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    // Clicked, as in the taxiing test below: the place list's buttons can be slow to settle for a tap.
+    await page.getByRole('tab', { name: 'Locations' }).click();
+    await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await boardByTouch(page, 'jet');
+    // specs/05-flight.md#the-hud-in-the-air: the stick is the throttle on a touch screen.
+    await expect(page.locator('#objective')).toContainText('to take off · stick forward for power');
+    await expect(page.locator('#objective')).not.toContainText('W throttle');
+  });
 });
 
 // Firefox's touch emulation sends no pointer events for mouse drags, so the drags run without it;

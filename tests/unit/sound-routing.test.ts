@@ -375,3 +375,25 @@ describe('an iPad with its mute switch on (specs/10-sound.md#silence)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('the way out to the speakers (specs/10-sound.md#recorded-sounds)', () => {
+  // The master compressor (from −10 dB, 6:1, soft knee) isn't a wall: a few explosions at once
+  // went past full scale. A hard limiter after it is the last thing before the speakers.
+  it('ends in a hard limiter, after the gentle compressor, that everything heard goes through', async () => {
+    const { ctx } = await built();
+    const last = ctx.made.filter((n) => n.edges.includes(ctx.destination));
+    expect(last.map((n) => n.kind)).toEqual(['compressor']);
+    const limiter = last[0] as Node & Record<'threshold' | 'ratio' | 'knee' | 'attack' | 'release', Param>;
+    expect(limiter.threshold.value).toBe(-1);
+    expect(limiter.ratio.value).toBe(20);
+    expect(limiter.knee.value).toBe(0);
+    expect(limiter.attack.value).toBe(0.001);
+    expect(limiter.release.value).toBeCloseTo(0.1, 5);
+    const before = ctx.made.filter((n) => n.edges.includes(limiter)) as (Node & Record<'threshold' | 'ratio', Param>)[];
+    expect(before.map((n) => n.kind)).toEqual(['compressor']);
+    expect(before[0].threshold.value).toBe(-10);
+    expect(before[0].ratio.value).toBe(6);
+    // Nothing reaches the speakers around either.
+    for (const n of ctx.made) if (n !== limiter && n !== before[0] && n !== ctx.destination) expect(heard(n, before[0]), n.kind).toBe(false);
+  });
+});

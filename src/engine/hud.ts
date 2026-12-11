@@ -25,7 +25,7 @@ import { turretWeapons } from '../gameplay/turrets';
 import { fighterWeapons } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
-import { mapTitle, touchPrompt } from '../controls/touch-layout';
+import { mapTitle, touchPrompt, touchSpeech } from '../controls/touch-layout';
 import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
@@ -656,8 +656,8 @@ export function createHud(
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane && self.retry()) prompt = 'R · Fly again';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
-      else if (plane?.stalled && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
-      else if (plane?.stalled) prompt = '⚠ Stall! Lower the nose and add throttle';
+      else if (plane?.stallWarning && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
+      else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = '⚠ Gear up! · G';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
       else if (plane?.airborne) prompt = 'E · Bail out';
@@ -670,7 +670,9 @@ export function createHud(
     }
     if (self.dropReady()) prompt = 'F · Drop the crate';
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
-    caption(self.speech());
+    // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
+    const said = self.speech();
+    caption(said && self.touch() ? { ...said, text: touchSpeech(said.text) } : said);
     roster(self.aboard());
     // Wearing night vision goggles, every set of keys names theirs.
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
@@ -1401,7 +1403,7 @@ export function createHud(
       octx.fill();
     }
     if (n && n.z > 0) {
-      octx.strokeStyle = plane.stalled ? 'rgba(255,120,90,0.95)' : 'rgba(197,231,138,0.95)';
+      octx.strokeStyle = plane.stallWarning ? 'rgba(255,120,90,0.95)' : 'rgba(197,231,138,0.95)';
       octx.beginPath();
       octx.moveTo(n.x - 9, n.y);
       octx.lineTo(n.x + 9, n.y);

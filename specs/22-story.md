@@ -28,10 +28,10 @@ The HUD shows the current objective, with directions and a gold beacon over wher
 | # | Mission | Objective | Done when |
 | --- | --- | --- | --- |
 | 1 | Strange Things | Talk to Mayor Rosa | The conversation ends |
-| 2 | Sightings | Check the three monster sightings at the edge of town | You've been within 15 m of all three |
+| 2 | Sightings | Check the three monster sightings at the edge of town | You've been within 15 m of all three, down at them: less than 10 m above the ground or water (on foot or in something on the ground). Flying over doesn't count. |
 | 3 | Report | Tell Dr. Patel what you saw | You talk to her |
 | 4 | Samples | Collect 3 slime samples, then bring them to Dr. Patel | You talk to her with 3 samples. She keeps them. |
-| 5 | Gear Up | Get a weapon fitted at a garage (Dee can help); as a superhero, talk to Dee | You're driving something you can fight from: a car with a weapon fitted, or one with its own (a tank's or Humvee's turret, a fighter's missiles, a helicopter's rockets). As a superhero, your powers will do: the talk with Dee ends it. |
+| 5 | Gear Up | Get a weapon fitted at a garage (Dee can help); as a superhero, talk to Dee | You're driving something you can fight from: a car with a weapon fitted, or one with its own (a tank's or Humvee's turret, a fighter's missiles, a helicopter's rockets). As a superhero, your powers will do: the talk with Dee ends it. Nobody tells a superhero to arm a car: Dr. Patel sends him to talk to Dee, and Dee says his powers beat anything in her shop. |
 | 6 | Hold the Line | Talk to Coach Sam at Tam Valley Elementary, then stop the monsters attacking it | All 12 of the wave are defeated |
 | 7 | The Source | Talk to Ranger Kai | The conversation ends |
 | 8 | The Nest | Fight up the Old Railroad Grade with Ranger Kai, and destroy the nest at the top | The nest is defeated |
@@ -152,7 +152,7 @@ These checks are unit tests in `tests/unit/story.test.ts` and `tests/unit/mill-v
 | Check | Pass condition |
 | --- | --- |
 | Places | On the real map, every person stands on dry, open ground within 40 m of their place. The sightings are outside downtown's safe area, within 1.2 km of the start and at least 300 m apart. The nest is outside every safe area. The slime creek is outside every safe area. There are at least 30 discoveries with unique names, and 20 acorns on dry ground clear of buildings. |
-| Missions | Played on a flat test map, each mission's objective points at the right place, and doing it moves the story on: talking, visiting the sightings, collecting slime samples from defeated slimes, fitting a weapon, defeating the wave, and destroying the nest. Gear Up waits for you to be in the armed car (one parked elsewhere doesn't count), counts a tank, and lets a superhero through on talking to Dee. |
+| Missions | Played on a flat test map, each mission's objective points at the right place, and doing it moves the story on: talking, visiting the sightings, collecting slime samples from defeated slimes, fitting a weapon, defeating the wave, and destroying the nest. Gear Up waits for you to be in the armed car (one parked elsewhere doesn't count), counts a tank, and lets a superhero through on talking to Dee. A sighting flown over 300 m up doesn't count; on the ground beside it, it does. A superhero's talks with Dee and Dr. Patel don't mention arming a car. |
 | Checkpoints (`story.test.ts`) | Knocked out at the school, you wake at the door of the car you came in; with no car near, in front of Coach Sam, or Ranger Kai during The Nest; between the fights, at the start. |
 | Saves (`story.test.ts`) | A save with an unknown step, a sighting out of range, too many kits, and a bad acorn or discovery keeps the rest, kits cut to the most you can carry. **New story** keeps acorns and discoveries. During Hold the Line a defeated slime leaves no sample. |
 | Calling the wave and bringing your car (`story.test.ts`, `story-world.test.ts`, `party.test.ts`) | Near the school the wave waits until Coach Sam's talk ends, and the objective says to talk to him; in co-op either device's call counts, on Hold the Line only. Fast-traveling during Hold the Line or The Nest brings your armed Maluch within 6 m of you; during Sightings, or unarmed, it stays put. |
