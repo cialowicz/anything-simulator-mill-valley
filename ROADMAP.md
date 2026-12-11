@@ -479,6 +479,7 @@
   - [Ultra](specs/35-graphics.md) skips bloom by day and keeps it from dusk to dawn; inside-out faces on the bowrider, Sea Pickle, speedboat, jet ski and pterosaur are fixed; fast travel ends skiing and lowers the binoculars; restoring a malformed save can no longer wipe your progress.
 - [Mesozoic Mountain's escape, whatever you're in or on](specs/45-mesozoic-mountain.md#the-chase): the T. rex now comes after you on foot, on a horse or as a hero too, not only in a car. Out of a vehicle it closes in faster than you run and catches you in its jaws (you wake in a ranger hut), so a wrecked car means a dash for a hut or [another car](specs/45-mesozoic-mountain.md#vehicles): eight spare park cars now wait, a tour car by each ranger hut out by the paddocks and three ranger trucks pulled over along Perimeter Road. The HUD says "Don't stop!".
 - [Porsche Marin's lot](specs/28-parked-cars.md#the-dealers-lot): nine sports cars in nine paints and three RS Trons stand in two rows on the lawn by the Strawberry dealer's showroom, nosed out so each drives straight off, fitted round the lawn's trees.
+- [Faster driving downtown](specs/35-graphics.md#frame-rate): driving through downtown on High runs at about 60 fps instead of 41, as each NPC car now checks only what's near it rather than every vehicle, person and animal in town; `npm run perf` measures the frame rate in fixed scenes.
 
 ## In progress
 

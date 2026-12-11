@@ -19,6 +19,7 @@
     "test:e2e": "npm run build && playwright test",
     "screenshots": "node scripts/screenshots.mjs",
     "memory": "node scripts/memory-peak.mjs",
+    "perf": "node scripts/perf.mjs",
     "map:fetch": "node scripts/fetch-map.mjs",
     "map:build": "node scripts/build-map.mjs"
   },

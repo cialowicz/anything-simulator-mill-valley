@@ -46,6 +46,40 @@ function traffic(network: RoadNetwork, cars: number, people = 0, seed = 7) {
 }
 
 describe('NPC cars', () => {
+  it('drive exactly the same looking only at the blockers near them as at every one in town', () => {
+    // Empty cars of yours in the lanes and at the curbs all over a grid, and people about: what
+    // each driver stops for, swerves round and honks at has to come out the same.
+    const spots = Array.from({ length: 60 }, (_, i) => {
+      const j = i % 6,
+        along = ((i * 37) % 560) - 280;
+      const across = j * 120 - 300 + (i % 3 === 0 ? 1.8 : i % 3 === 1 ? -1.8 : 4.2);
+      return i % 2 ? { id: `v${i}`, model: 'sedan' as const, x: along, z: across, yaw: Math.PI / 2 } : { id: `v${i}`, model: 'suv' as const, x: across, z: along, yaw: 0 };
+    });
+    const run = (near: boolean) => {
+      const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 2.5, z: 0, yaw: 0 }, ...spots]);
+      game.resume();
+      const t = new Traffic(grid(6, 120), game.world, { cars: 40, people: 30, seed: 11 });
+      t.blockerGrid = near;
+      game.npcs = t;
+      t.spawnAll(game.active, 0, 900);
+      const trace: number[] = [];
+      for (let s = 0; s < 40; s += dt) {
+        game.step(dt, new Set());
+        for (const car of t.cars) trace.push(car.x, car.z, car.speed, car.avoid);
+      }
+      return { trace, honks: t.honks.length, stopped: t.cars.filter((c) => c.speed < 0.1).length };
+    };
+    const everyone = run(false),
+      near = run(true);
+    // Something has to be in the way for the check to mean anything.
+    expect(everyone.stopped).toBeGreaterThan(0);
+    // The first number that differs, if any (a whole trace in a failure message takes minutes to print).
+    const differs = everyone.trace.findIndex((v, i) => v !== near.trace[i]);
+    expect(differs).toBe(-1);
+    expect(near.trace.length).toBe(everyone.trace.length);
+    expect(near.honks).toBe(everyone.honks);
+  });
+
   it('drive the grid, enter one-way streets only forward, keep to their lane and the limit', () => {
     const { game, t } = traffic(
       grid(6, 120, ({ row, j }) => row && j === 2),
