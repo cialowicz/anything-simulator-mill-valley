@@ -150,7 +150,7 @@ export const watershedRia = {
    * roads excepted): it would be a piece of a town with nothing to reach it.
    */
   northOfTheClub: {
-    hold: { roads: ['Fairfax-Bolinas Road', 'Sky Oaks Road'], box: { x0: -7600, x1: -3500, z0: -9500, z1: -6800 }, shoulder: 8, drop: 0.4 },
+    hold: { roads: ['Fairfax-Bolinas Road', 'Sky Oaks Road'], box: { x0: -7600, x1: -3500, z0: -9500, z1: -6800 }, shoulder: 8, drop: 0.4, feather: 150 },
     clear: [
       [-7600, -9500],
       [-7600, -7650],
@@ -169,7 +169,8 @@ export const watershedRia = {
       [-3400, -9500],
     ],
   },
-  island: { name: 'Bald Hill', x: -2840, z: -6780, above: 170, sink: 165, reach: 2500 },
+  /** Its outer `rim` m eases down to just above the water (see `shoreIsland`). */
+  island: { name: 'Bald Hill', x: -2840, z: -6780, above: 170, sink: 165, reach: 2500, rim: 35 },
 };
 
 /** How the sea comes into the valleys (see `riaWater`), in meters. */
@@ -201,6 +202,10 @@ export const riaRules = {
   slope: 1,
   /** Where the cliff is under `below` m, a beach comes first, `perMeter` m wide for each meter lower. */
   beach: { below: 10, perMeter: 4 },
+  /** A held road's wall over the water spreads over the water's first this many meters (see `carveFjords`). */
+  band: 25,
+  /** Pockets of new water under this many grid points that the sea never reaches are dry ground. */
+  pocket: 100,
 };
 
 // Layered noise: wavelengths (m) and their shares of the wiggle.
@@ -598,10 +603,16 @@ export const fjordRules = {
  * higher where two are near), so a road above the water runs along a hillside instead of being
  * cut away. Below `beach.below` m of cliff, a beach comes
  * first, `beach.perMeter` m wide for each meter lower, rising 1 in 20. The slope keeps its cover
- * and trees, so it isn't marked lowered. Updates the coast's `inland` (negative under the water), `lowered` and `face` (rock
- * walls) to match.
+ * and trees, so it isn't marked lowered. Given a `band` (m), where a kept road's slope stands
+ * over the water as a wall (the ground at the water's edge higher than a cliff's first step),
+ * the water's first `band` m falls from the wall's top evenly to the water's floor `band` + one
+ * grid step out, bare rock, so the wall drops a step every grid point rather than all at once.
+ * Given a `pocket` (grid points), a pocket of the new water smaller than that, joined to no
+ * old sea, is dry ground; and a dry point (not a kept road's) with the new water on three or
+ * four sides goes under, so no lone point stands up out of it. Updates the coast's `inland`
+ * (negative under the water), `lowered` and `face` (rock walls) to match.
  */
-export function carveFjords(grid, coast, { lakes = [], channels = [], water: mask = null, sea = null, cliff = null, slope = 1, beach = null, keep = null, shoulder = 8, cliffSpread = 60 }) {
+export function carveFjords(grid, coast, { lakes = [], channels = [], water: mask = null, sea = null, cliff = null, slope = 1, beach = null, keep = null, shoulder = 8, cliffSpread = 60, band = 0, pocket = 0 }) {
   const { heights, cols, rows, minX, minZ, cell } = grid;
   const r = fjordRules;
   // Walls meet the old ground within 400 m. A sea coast's slope may run much further: as far as
@@ -634,6 +645,7 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
     r1 = Math.min(rows - 1, Math.ceil((Math.max(...zs) + reach - minZ) / cell));
   const w = c1 - c0 + 1,
     h = r1 - r0 + 1;
+  const K = (j) => (r0 + Math.floor(j / w)) * cols + c0 + (j % w);
   const water = new Uint8Array(w * h);
   // 2 where the sea already was.
   if (mask)
@@ -682,6 +694,47 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
           }
       }
     }
+  if (pocket > 0) {
+    // Pockets of new water the old sea never reaches, under `pocket` points, are dry again. Water
+    // already there (a fjord carved before, a pond) or the edge of the reach counts as the sea:
+    // a short channel joining this water to that is no pocket.
+    const seen = new Uint8Array(w * h),
+      stack = new Int32Array(w * h),
+      cells = [];
+    for (let j0 = 0; j0 < w * h; j0++) {
+      if (!water[j0] || seen[j0]) continue;
+      let top = 0,
+        joined = false;
+      cells.length = 0;
+      stack[top++] = j0;
+      seen[j0] = 1;
+      while (top) {
+        const j = stack[--top];
+        if (cells.length < pocket) cells.push(j);
+        if (water[j] === 2) joined = true;
+        const x = j % w;
+        if (x === 0 || x === w - 1 || j < w || j >= w * (h - 1)) joined = true;
+        for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+          if (o < 0 || o >= w * h) continue;
+          if (!water[o] && heights[K(o)] < 0) joined = true;
+          if (water[o] && !seen[o]) (seen[o] = 1), (stack[top++] = o);
+        }
+      }
+      if (!joined && cells.length < pocket) for (const j of cells) water[j] = 0;
+    }
+    // A dry point with new water on three or four sides goes under, until none is left.
+    for (let pass = 0, changed = true; changed && pass < 8; pass++) {
+      changed = false;
+      for (let y = 1; y < h - 1; y++)
+        for (let x = 1; x < w - 1; x++) {
+          const j = y * w + x;
+          if (water[j] || keep?.[K(j)]) continue;
+          let n = 0;
+          for (const o of [j - 1, j + 1, j - w, j + w]) if (water[o] === 1 || water[o] === 3) n++;
+          if (n >= 3) (water[j] = lakeWater), (changed = true);
+        }
+    }
+  }
   // Distance from each point to the nearest `from` point: two chamfer passes.
   const toEdge = (from) => {
     const d = new Float32Array(w * h).fill(Infinity);
@@ -754,7 +807,6 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
       }
     return { d, v };
   };
-  const K = (j) => (r0 + Math.floor(j / w)) * cols + c0 + (j % w);
   // Each point of the shore takes the cliff of the nearest water, its heights smoothed over
   // `cliffSpread` m first: so a stretch of coast has one cliff, rising and falling along it,
   // and never jumps from beach to cliff between neighbours.
@@ -823,6 +875,8 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
     return floor;
   };
   const held = kept ? floorAt(slope) : null;
+  // The ground as it was under the new water, for the band below.
+  const under = band > 0 && held ? new Float32Array(w * h) : null;
   let carved = 0;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -831,6 +885,7 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
       const old = heights[k];
       if (water[j] === 2) continue;
       if (water[j]) {
+        if (under) under[j] = old;
         const floor = -Math.min(r.deepest, r.shallow + deep[j] * r.deepen);
         if (old > floor) (heights[k] = floor), carved++;
         coast.inland[k] = -deep[j] - cell / 2;
@@ -858,6 +913,146 @@ export function carveFjords(grid, coast, { lakes = [], channels = [], water: mas
       coast.lowered[k] = 1;
       if (old - top > 2) coast.face[k] = 1;
     }
+  if (under) {
+    // A kept road's wall over the water: the ground at the water's edge stands higher than a
+    // cliff's first step, held there by the road's slope. The water's first `band` m falls from
+    // it evenly to the water's floor, a step at each grid point, bare rock, never above the
+    // ground as it was. It stays under the coast's reach (`inland` negative): nothing is built
+    // or grown on it.
+    const edge = nearest((j) => (water[j] ? undefined : heights[K(j)])).v;
+    const step = r.lip + r.wall * cell;
+    // Which water the sea reaches (from the old sea, or the edge of the reach) before the band.
+    const wet = (j) => heights[K(j)] < -0.5;
+    const queue = new Int32Array(w * h);
+    const flood = (reached, from) => {
+      let n = 0;
+      for (const j of from) if (!reached[j] && wet(j)) (reached[j] = 1), (queue[n++] = j);
+      for (let i = 0; i < n; i++) {
+        const j = queue[i],
+          x = j % w;
+        for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (o >= 0 && o < w * h && !reached[o] && wet(o)) (reached[o] = 1), (queue[n++] = o);
+      }
+      return n;
+    };
+    const seaward = [];
+    for (let j = 0; j < w * h; j++) if (water[j] === 2 || j % w === 0 || j % w === w - 1 || j < w || j >= w * (h - 1)) seaward.push(j);
+    const before = new Uint8Array(w * h);
+    flood(before, seaward);
+    const was = new Float32Array(w * h),
+      raised = new Uint8Array(w * h);
+    for (let j = 0; j < w * h; j++) {
+      if ((water[j] !== 1 && water[j] !== 3) || deep[j] > band) continue;
+      const top = edge[j];
+      if (!(top > step) || held[j] + deep[j] * slope < top - 2) continue;
+      const k = K(j);
+      const y = Math.min(under[j], top + (heights[k] - top) * (deep[j] / (band + cell)));
+      if (y <= heights[k]) continue;
+      if (heights[k] < 0 && y >= 0) carved--;
+      was[j] = heights[k];
+      raised[j] = 1;
+      heights[k] = y;
+      coast.face[k] = 1;
+    }
+    // A slot of water narrower than the band, filled, would leave a groove down its middle (its
+    // points nearer the banks than the band's foot): any dry point of it with higher ground on
+    // both sides, across or along, within 3 points, rises to the lower side (never above the
+    // ground as it was), until none is left. Then the whole band is eased between the ground
+    // above it and the water below (each point the mean of its four neighbours, a few dozen
+    // times over, never above the ground as it was), so a slot between two held floors at
+    // different heights becomes a slope from one to the other, not a ledge, and no notch is
+    // left in a wall.
+    const H = (o) => heights[K(o)];
+    const side = (j, d) => Math.max(H(j + d), H(j + 2 * d), H(j + 3 * d));
+    for (let pass = 0, changed = true; changed && pass < 12; pass++) {
+      changed = false;
+      for (let y = 3; y < h - 3; y++)
+        for (let x = 3; x < w - 3; x++) {
+          const j = y * w + x;
+          if (!raised[j]) continue;
+          const k = K(j);
+          if (heights[k] < 0) continue;
+          const fill = Math.min(under[j], Math.max(Math.min(side(j, -1), side(j, 1)), Math.min(side(j, -w), side(j, w))));
+          if (fill > heights[k] + 0.01) (heights[k] = fill), (changed = true);
+        }
+    }
+    for (let pass = 0; pass < 40; pass++)
+      for (let y = 1; y < h - 1; y++)
+        for (let x = 1; x < w - 1; x++) {
+          const j = y * w + x;
+          if (raised[j]) heights[K(j)] = Math.min(under[j], (H(j - 1) + H(j + 1) + H(j - w) + H(j + w)) / 4);
+        }
+    // The band never cuts water off from the sea: where it closed a channel, the shortest way
+    // back through it opens again, three points wide, down to the water's floor.
+    const after = new Uint8Array(w * h);
+    flood(after, seaward);
+    const from = new Int32Array(w * h).fill(-1),
+      stamp = new Int32Array(w * h),
+      corridor = new Uint8Array(w * h);
+    let round = 0;
+    const lower = (j) => {
+      if (!raised[j]) return;
+      const k = K(j);
+      if (heights[k] >= 0 && was[j] < 0) carved++;
+      heights[k] = was[j];
+      raised[j] = 0;
+      corridor[j] = 1;
+    };
+    for (let j0 = 0; j0 < w * h; j0++) {
+      if (!before[j0] || after[j0] || !wet(j0)) continue;
+      // The water cut off, then a search out through the band's points to the sea's water.
+      round++;
+      const comp = [];
+      {
+        const tmp = new Uint8Array(w * h);
+        const n = flood(tmp, [j0]);
+        for (let i = 0; i < n; i++) comp.push(queue[i]);
+      }
+      for (const j of comp) after[j] = 2;
+      const open = [];
+      for (const j of comp) {
+        const x = j % w;
+        for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (o >= 0 && o < w * h && raised[o] && stamp[o] !== round) (stamp[o] = round), (from[o] = -1), open.push(o);
+      }
+      let goal = -1;
+      for (let i = 0; i < open.length && goal < 0; i++) {
+        const j = open[i],
+          x = j % w;
+        for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+          if (o < 0 || o >= w * h) continue;
+          if (after[o] === 1) {
+            goal = j;
+            break;
+          }
+          if (raised[o] && stamp[o] !== round) (stamp[o] = round), (from[o] = j), open.push(o);
+        }
+      }
+      if (goal < 0) continue;
+      const path = [];
+      for (let j = goal; j >= 0; j = from[j]) path.push(j);
+      for (const j of path) {
+        const x = j % w;
+        lower(j);
+        for (const o of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (o >= 0 && o < w * h) lower(o);
+      }
+      // It and the way through are the sea's again.
+      const back = new Uint8Array(w * h);
+      const n = flood(back, path);
+      for (let i = 0; i < n; i++) after[queue[i]] = 1;
+    }
+    // Beside a way through, the band's points fall evenly from the bank to it, a step a point,
+    // not the band's whole height at once.
+    if (corridor.some((v) => v)) {
+      const near = nearest((j) => (corridor[j] ? 0 : undefined)).d;
+      for (let j = 0; j < w * h; j++) {
+        if (!raised[j] || near[j] >= band + cell) continue;
+        const k = K(j);
+        const y = was[j] + (edge[j] - was[j]) * (near[j] / (near[j] + deep[j]));
+        if (y >= heights[k]) continue;
+        if (heights[k] >= 0 && y < 0 && was[j] < 0) carved++;
+        heights[k] = y;
+      }
+    }
+  }
   return carved;
 }
 
@@ -1084,9 +1279,10 @@ export function riaWater(grid, natural, { guide, sea, keepClear = [], keepRings 
  * Settles an island (`island`, a mask over the grid) into the water round it (in place): the
  * floor within `shelf` m of it rises to a shelf, 1.5 m deep at its shore and 0.25 m deeper for
  * each meter out, so it doesn't stand on a wall; and each of its points gets how far it is from
- * the water as the coast's `inland`.
+ * the water as the coast's `inland`. Given a `rim` (m), its own ground within that of the water
+ * eases down evenly from its height there to just above the water (the fjords' lip) at its shore.
  */
-export function shoreIsland(grid, coast, island, { shelf = 120 } = {}) {
+export function shoreIsland(grid, coast, island, { shelf = 120, rim = 0 } = {}) {
   const { heights, cols, rows, cell } = grid;
   let c0 = Infinity,
     c1 = -Infinity,
@@ -1144,7 +1340,13 @@ export function shoreIsland(grid, coast, island, { shelf = 120 } = {}) {
   const fromWater = chamfer((k) => !island[k] && heights[k] < 0);
   for (let j = 0; j < w * h; j++) {
     const k = K(j);
-    if (island[k]) coast.inland[k] = Math.min(1e4, fromWater[j] + cell / 2);
+    if (!island[k]) continue;
+    coast.inland[k] = Math.min(1e4, fromWater[j] + cell / 2);
+    if (fromWater[j] < rim) {
+      const lip = fjordRules.lip;
+      const t = Math.max(0, fromWater[j] - cell) / (rim - cell);
+      heights[k] = Math.min(heights[k], lip + (heights[k] - lip) * t);
+    }
   }
 }
 
@@ -1187,15 +1389,17 @@ export function spanWater(points, isWet, { step = 5, maxSpan = 300 } = {}) {
  * each a list of {x, z}), raises it back: the road keeps the height of the ground as it was
  * (`natural`) out to `shoulder` m either side, and beyond that the ground falls away no faster
  * than `drop` m for each meter, a hillside down to the coast's own slopes. Never above the
- * ground as it was, and only within `box` ({x0, x1, z0, z1}) when given. Returns how many grid
- * points it raised.
+ * ground as it was, and only within `box` ({x0, x1, z0, z1}) when given; given a `feather` (m)
+ * too, it fades out evenly over that far past the box's edges rather than stopping at them.
+ * Returns how many grid points it raised.
  */
-export function holdFloor(grid, natural, lines, { shoulder = 8, drop = 0.4, box = null } = {}) {
+export function holdFloor(grid, natural, lines, { shoulder = 8, drop = 0.4, box = null, feather = 0 } = {}) {
   const { heights, cols, rows, minX, minZ, cell } = grid;
-  const c0 = box ? Math.max(0, Math.floor((box.x0 - minX) / cell)) : 0,
-    c1 = box ? Math.min(cols - 1, Math.ceil((box.x1 - minX) / cell)) : cols - 1;
-  const r0 = box ? Math.max(0, Math.floor((box.z0 - minZ) / cell)) : 0,
-    r1 = box ? Math.min(rows - 1, Math.ceil((box.z1 - minZ) / cell)) : rows - 1;
+  const f = box ? feather : 0;
+  const c0 = box ? Math.max(0, Math.floor((box.x0 - f - minX) / cell)) : 0,
+    c1 = box ? Math.min(cols - 1, Math.ceil((box.x1 + f - minX) / cell)) : cols - 1;
+  const r0 = box ? Math.max(0, Math.floor((box.z0 - f - minZ) / cell)) : 0,
+    r1 = box ? Math.min(rows - 1, Math.ceil((box.z1 + f - minZ) / cell)) : rows - 1;
   const w = c1 - c0 + 1,
     h = r1 - r0 + 1;
   const floor = new Float32Array(w * h).fill(-Infinity);
@@ -1261,7 +1465,18 @@ export function holdFloor(grid, natural, lines, { shoulder = 8, drop = 0.4, box 
     for (let x = 0; x < w; x++) {
       const k = (r0 + y) * cols + (c0 + x);
       const want = Math.min(natural[k], floor[y * w + x]);
-      if (heights[k] < want) (heights[k] = want), raised++;
+      if (heights[k] >= want) continue;
+      // Past the box, fading out over the feather.
+      let fade = 1;
+      if (f > 0) {
+        const px = minX + (c0 + x) * cell,
+          pz = minZ + (r0 + y) * cell;
+        const out = Math.hypot(Math.max(0, box.x0 - px, px - box.x1), Math.max(0, box.z0 - pz, pz - box.z1));
+        fade = Math.max(0, 1 - out / f);
+      }
+      if (fade <= 0) continue;
+      heights[k] += (want - heights[k]) * fade;
+      raised++;
     }
   return raised;
 }

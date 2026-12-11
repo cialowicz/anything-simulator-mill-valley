@@ -507,8 +507,13 @@ export function hugShore(along, heightAt, { inland, every, seaward = 300 }) {
   return out;
 }
 
-/** Splits a road along `pts` with heights `y` over ground `ground` into runs on the ground and on bridges (over water, or over more than `over` m of fill), each at least `min` m long. */
-export function bridgeRuns(pts, y, ground, wet, { over, min = 20 }) {
+/**
+ * Splits a road along `pts` with heights `y` over ground `ground` into runs on the ground and on
+ * bridges (over water, or over more than `over` m of fill), each at least `min` m long. A bridge
+ * over dry land shorter than `dry` m is graded as fill instead: the grading either side would
+ * fill under it anyway.
+ */
+export function bridgeRuns(pts, y, ground, wet, { over, min = 20, dry = 40 }) {
   const n = pts.length;
   const high = pts.map((p, i) => wet[i] || y[i] - ground[i] > over);
   const runs = [];
@@ -531,5 +536,13 @@ export function bridgeRuns(pts, y, ground, wet, { over, min = 20 }) {
       runs.splice(k, 2);
       k--;
     }
-  return runs;
+  // A short bridge over dry land is fill, joined to the ground either side.
+  for (const r of runs) if (r.bridge && length(r) < dry && !wet.slice(r.from, r.to + 1).some(Boolean)) r.bridge = false;
+  const out = [];
+  for (const r of runs) {
+    const last = out[out.length - 1];
+    if (last && !last.bridge && !r.bridge) last.to = r.to;
+    else out.push({ ...r });
+  }
+  return out;
 }

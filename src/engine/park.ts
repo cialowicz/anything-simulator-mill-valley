@@ -592,6 +592,7 @@ export class ParkScene {
     return {
       stage,
       tourSeen: story.spots.tour.filter((_, i) => mask & (1 << i)).length,
+      tourMask: mask,
       chase,
       power: this.get('park:power') as boolean,
       sight: this.get('bo:sight') as number,

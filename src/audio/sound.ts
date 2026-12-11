@@ -456,15 +456,23 @@ export class SoundSystem {
     this.ctx = ctx;
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    // Gentle limiting so stacked sounds don't clip.
+    // Gentle compression evens out stacked sounds (specs/10-sound.md#recorded-sounds)...
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -10;
+    compressor.ratio.value = 6;
+    // ...but isn't a wall: a few explosions at once still went past full scale. A hard limiter,
+    // the very last step, holds them just under it.
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -10;
-    limiter.ratio.value = 6;
+    limiter.threshold.value = -1;
+    limiter.ratio.value = 20;
+    limiter.knee.value = 0;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.1;
     // Under water everything sounds muffled, echoes too.
     this.muffle = ctx.createBiquadFilter();
     this.muffle.type = 'lowpass';
     this.muffle.frequency.value = 20000;
-    this.out.connect(this.muffle).connect(limiter).connect(ctx.destination);
+    this.out.connect(this.muffle).connect(compressor).connect(limiter).connect(ctx.destination);
     const body = () => {
       const tone = ctx.createBiquadFilter();
       tone.type = 'lowpass';

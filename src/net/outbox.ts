@@ -23,6 +23,8 @@ export const outboxRules = {
   rockets: 12,
   /** Police cars chasing you in one update. */
   escorts: 4,
+  /** Hits on what other players' devices run, in one update; the rest wait for the next. */
+  hits: 16,
   /** Effects the server holds for one player between relays. */
   held: 48,
   /** An update must stay under this, bytes (the server's limit is 4096). */
@@ -189,6 +191,37 @@ export interface NetCast {
   d?: [number, number, number, number, number, number, 0 | 1, number][];
 }
 
+/**
+ * A hit on something of player `to`'s, which their device runs: `on` them in a match (with
+ * weapon `w`), on their chasing cruiser `vid`, or on a car of their own they left standing
+ * (`vid` as their device names it); `n` points, shoving it by `push` (m/s). Sent inside the
+ * pose; the server checks each and passes it on to `to` alone.
+ */
+export type NetHit =
+  | { to: string; on: 'player'; n: number; push: [number, number]; w: string }
+  | { to: string; on: 'cruiser' | 'vehicle'; vid: string; n: number; push: [number, number] };
+
+/** The hits in `v` with only their known fields, or null if it isn't a short list of them. */
+export function parseHits(v: unknown): NetHit[] | null {
+  if (!Array.isArray(v) || v.length > outboxRules.hits) return null;
+  const out: NetHit[] = [];
+  for (const o of v as Record<string, unknown>[]) {
+    if (typeof o !== 'object' || o === null) return null;
+    const push = o.push;
+    if (typeof o.to !== 'string' || o.to.length > 16 || (o.on !== 'player' && o.on !== 'cruiser' && o.on !== 'vehicle')) return null;
+    if (!within(o.n, 0, 1000) || o.n === 0) return null;
+    if (!Array.isArray(push) || push.length !== 2 || !push.every((n) => within(n, -50, 50))) return null;
+    if (o.on === 'player') {
+      if (typeof o.w !== 'string' || o.w.length > 16) return null;
+      out.push({ to: o.to, on: 'player', n: o.n as number, push: [push[0], push[1]], w: o.w });
+      continue;
+    }
+    if (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid)) return null;
+    out.push({ to: o.to, on: o.on, vid: o.vid, n: o.n as number, push: [push[0], push[1]] });
+  }
+  return out;
+}
+
 export interface PoseExtras {
   fx?: NetFx[];
   rk?: NetRocket[];
@@ -218,15 +251,20 @@ export function parseCast(v: unknown): NetCast | null {
   return { c, d };
 }
 
-/** The pose with what goes with it, cut to fit under the server's limit: shots first, then rockets. */
+/**
+ * The pose with what goes with it, cut to fit under the server's limit: shots first, then
+ * rockets, the other effects and chase cars, and hits last (`ht`: the caller keeps those cut).
+ */
 export function fitPose(
   p: NetPose,
   fx: NetFx[],
   rockets: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number } }[],
   escorts: RidePose[],
   cast?: NetCast,
-): { p: NetPose } & PoseExtras {
-  const m: { p: NetPose } & PoseExtras = { p };
+  hits: readonly NetHit[] = [],
+): { p: NetPose; ht?: NetHit[] } & PoseExtras {
+  const m: { p: NetPose; ht?: NetHit[] } & PoseExtras = { p };
+  if (hits.length) m.ht = hits.slice(0, outboxRules.hits);
   if (cast) m.cs = cast;
   if (fx.length) m.fx = fx.slice();
   if (rockets.length) m.rk = rockets.slice(0, outboxRules.rockets).map((r) => [r2(r.position.x), r2(r.position.y), r2(r.position.z), r2(r.velocity.x), r2(r.velocity.y), r2(r.velocity.z)]);
@@ -238,8 +276,10 @@ export function fitPose(
     else if (m.rk?.length) m.rk.pop();
     else if (m.fx?.length) m.fx.shift();
     else if (m.es?.length) m.es.pop();
+    else if (m.ht?.length) m.ht.pop();
     else break;
   }
+  if (m.ht && !m.ht.length) delete m.ht;
   if (m.fx && !m.fx.length) delete m.fx;
   if (m.rk && !m.rk.length) delete m.rk;
   if (m.es && !m.es.length) delete m.es;

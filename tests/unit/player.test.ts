@@ -7,6 +7,9 @@ import { specs } from '../../src/gameplay/vehicles';
 import { Car } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
 import { dt, hold, testGame } from './helpers';
+import { SharedTown, type TownSystems } from '../../src/net/shared-town';
+import type { LobbyClient } from '../../src/net/client';
+import type { NetTakenCar } from '../../src/net/town-net';
 
 function inMaluch(game: Simulation, speed: number) {
   game.resume();
@@ -442,6 +445,72 @@ describe('carjacking', () => {
     const door = traffic.driverDoor(car);
     Object.assign(game.walker, { x: door.x, z: door.z });
     expect(game.nearby()).toBeUndefined();
+  });
+
+  // Two players taking one car at once: the server gives it to the first, and the second's copy
+  // stayed on their screen, a duplicate of the car the first drives (specs/31-multiplayer.md#one-town-for-everyone).
+  it('in the shared town, gives the car up when the server says someone else got it first', () => {
+    const { game, traffic } = withTraffic();
+    const sent: { k: string }[] = [];
+    // No snapshots: the device's own traffic stands in for the server's.
+    const client = { town: { at: () => null }, serverNow: () => 0, townEvent: (e: { k: string }) => sent.push(e) } as unknown as LobbyClient;
+    const shared = new SharedTown({ traffic } as unknown as TownSystems, () => client, game);
+    game.npcs = shared;
+    const take = () => {
+      const car = traffic.addCar(traffic.network.edges[0], true, 100, 'cautious');
+      // The server runs traffic: stopped here by hand.
+      car.speed = 0;
+      game.step(dt, new Set());
+      const door = traffic.driverDoor(car);
+      Object.assign(game.walker, { x: door.x, z: door.z });
+      game.interact();
+      return { car, taken: game.current! };
+    };
+    // One the server agrees to: nothing changes.
+    const first = take();
+    expect(sent).toContainEqual({ k: 'take', id: first.car.id, why: 'carjack' });
+    shared.took(first.car.id, { i: first.car.id } as unknown as NetTakenCar);
+    expect(game.current).toBe(first.taken);
+    first.taken.physics.body.velocity = new V3();
+    game.interact();
+    expect(game.mode).toBe('foot');
+    // One someone else got first: out beside it, and it goes.
+    const second = take();
+    expect(game.mode).toBe(second.taken.id);
+    const at = second.taken.physics.body.position;
+    shared.took(second.car.id, null);
+    expect(game.mode).toBe('foot');
+    expect(game.vehicles).not.toContain(second.taken);
+    expect(Math.hypot(game.walker.x - at.x, game.walker.z - at.z)).toBeLessThan(4);
+    expect(game.notice).toMatch(/first/);
+    // A taken car you've already left goes too; the first, the server's answer for it given, stays.
+    const third = take();
+    third.taken.physics.body.velocity = new V3();
+    game.interact();
+    shared.took(third.car.id, null);
+    expect(game.vehicles).not.toContain(third.taken);
+    expect(game.vehicles).toContain(first.taken);
+  });
+});
+
+// Two players claiming one town vehicle at once (specs/31-multiplayer.md#vehicles-everyone-shares).
+describe('a town vehicle someone else claimed first', () => {
+  it('puts you out beside it with word of who has it, and leaves it to go elsewhere', () => {
+    const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 0, z: 0, yaw: 0 }]);
+    game.resume();
+    expect(game.putOut('maluch', 'Sam got in first')).toBe(false);
+    game.enterVehicle('maluch');
+    hold(game, [], 0.2);
+    const car = game.current!;
+    // Its copy here can't go while you drive it.
+    expect(game.driveElsewhere('maluch')).toBe(false);
+    expect(game.putOut('maluch', 'Sam got in first')).toBe(true);
+    expect(game.mode).toBe('foot');
+    expect(game.notice).toBe('Sam got in first');
+    const p = car.physics.body.position;
+    expect(Math.hypot(game.walker.x - p.x, game.walker.z - p.z)).toBeLessThan(3.5);
+    expect(game.driveElsewhere('maluch')).toBe(true);
+    expect(game.vehicles).not.toContain(car);
   });
 });
 

@@ -12,7 +12,7 @@ import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mj
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
-import { gradeChain, gradeRoads, gradedKinds } from './road-grading.mjs';
+import { gradeChain, gradeRoads, gradedKinds, rankOf } from './road-grading.mjs';
 import { bridgeRuns, hugShore, lighthousePad, madeDirt, madePads, madeRoads, madeRules, madeSplits, profileRoad, routeRoad } from './made-roads.mjs';
 import { heroHQLegs, heroHQRules } from '../src/world/hero-hq-site.ts';
 import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
@@ -226,9 +226,9 @@ const riaShaped = new Uint8Array(cols * rows);
   const grid = { heights, cols, rows, minX, minZ, cell: CELL };
   // North of the Meadow Club the made-up coast doesn't cut the hills away under the roads.
   {
-    const { roads, box, shoulder, drop } = watershedRia.northOfTheClub.hold;
+    const { roads, box, shoulder, drop, feather } = watershedRia.northOfTheClub.hold;
     const lines = ways.filter((w) => w.tags?.highway && roads.includes(w.tags.name)).map((w) => toPoints(w.geometry));
-    const raised = holdFloor(grid, natural, lines, { box, shoulder, drop });
+    const raised = holdFloor(grid, natural, lines, { box, shoulder, drop, feather });
     console.log(`North of the Meadow Club: ${((raised * CELL * CELL) / 1e6).toFixed(2)} km² of hillside kept under ${roads.join(' and ')}`);
   }
   const sea = Uint8Array.from(coast.inland, (u) => (u < 0 ? 1 : 0));
@@ -259,8 +259,8 @@ const riaShaped = new Uint8Array(cols * rows);
     console.log(`Channel ${fjordLakes.chain[i - 1]} to ${fjordLakes.chain[i]}: ${Math.round(length)} m down its valley (${Math.round(best.d)} m straight)`);
   }
   const newWater = Uint8Array.from(ria.water, (v, k) => (v || lakeWater[k] ? 1 : 0));
-  const carved = carveFjords(grid, coast, { channels, water: newWater, sea, cliff: ria.cliff, slope: riaRules.slope, beach: riaRules.beach, keep: hold });
-  shoreIsland(grid, coast, ria.island);
+  const carved = carveFjords(grid, coast, { channels, water: newWater, sea, cliff: ria.cliff, slope: riaRules.slope, beach: riaRules.beach, keep: hold, band: riaRules.band, pocket: riaRules.pocket });
+  shoreIsland(grid, coast, ria.island, { rim: watershedRia.island.rim });
   for (let k = 0; k < heights.length; k++) if (heights[k] !== before[k] || ria.island[k]) riaShaped[k] = 1;
   console.log(`Fjords: ${[...rings.keys()].join(', ')} drowned, ${((carved * CELL * CELL) / 1e6).toFixed(2)} km² below the sea; ${watershedRia.island.name} an island of ${((isle * CELL * CELL) / 1e6).toFixed(2)} km²`);
 }
@@ -937,7 +937,7 @@ for (const f of carved) {
 }
 
 // Whole roads, bigger ones first (see road-grading.mjs). Runways and taxiways sit on their pads.
-const { state: graded } = gradeRoads(
+const { state: graded, chains: gradedChains } = gradeRoads(
   terrainGrid,
   edges.filter((e) => !e.bridge && !e.made && gradedKinds.has(e.kind)),
 );
@@ -1144,19 +1144,28 @@ for (const road of madeRoads) {
     }
     return best;
   };
-  // It crosses the trails and drives it meets, so their graded beds give way under it, all but
-  // the first 15 m from each end, where it meets its streets as they are.
-  for (const p of resample(pts, 2)) {
-    if (Math.hypot(p.x - from.x, p.z - from.z) < 15 || Math.hypot(p.x - to.x, p.z - to.z) < 15) continue;
-    const reach = road.width / 2 + 1;
-    for (let r = Math.floor((p.z - reach - minZ) / CELL); r <= Math.ceil((p.z + reach - minZ) / CELL); r++)
-      for (let c = Math.floor((p.x - reach - minX) / CELL); c <= Math.ceil((p.x + reach - minX) / CELL); c++) {
-        if (Math.hypot(minX + c * CELL - p.x, minZ + r * CELL - p.z) > reach) continue;
-        const k = r * cols + c;
-        graded.core[k] = 0;
-        graded.shoulder[k] = 0;
-        graded.owner[k] = -1;
-      }
+  // It crosses the trails and drives it meets, so their graded beds give way under it, and any
+  // smaller road's across its whole slope either side (a fire road beside it would otherwise
+  // keep its own bed in the middle of the slope, a step of meters); all but the first 15 m from
+  // each end, where it meets its streets as they are. A bigger road's bed, and the shoulder
+  // beside it, stay.
+  {
+    const under = road.width / 2 + 1,
+      reach = under + madeRules.blend;
+    const bigger = (k) => graded.core[k] && (graded.owner[k] < 0 || rankOf[gradedChains[graded.owner[k]].kind] <= rankOf[road.kind]);
+    for (const p of resample(pts, 2)) {
+      if (Math.hypot(p.x - from.x, p.z - from.z) < 15 || Math.hypot(p.x - to.x, p.z - to.z) < 15) continue;
+      for (let r = Math.floor((p.z - reach - minZ) / CELL); r <= Math.ceil((p.z + reach - minZ) / CELL); r++)
+        for (let c = Math.floor((p.x - reach - minX) / CELL); c <= Math.ceil((p.x + reach - minX) / CELL); c++) {
+          const d = Math.hypot(minX + c * CELL - p.x, minZ + r * CELL - p.z);
+          if (d > reach) continue;
+          const k = r * cols + c;
+          if (d > under && (bigger(k) || (graded.shoulder[k] && [k - 1, k + 1, k - cols, k + cols].some(bigger)))) continue;
+          graded.core[k] = 0;
+          graded.shoulder[k] = 0;
+          graded.owner[k] = -1;
+        }
+    }
   }
   for (const run of runs) if (!run.bridge) gradeMade(pts.slice(run.from, run.to + 1), road.width / 2 + 1, madeRules.blend, yAt);
   // The graph: a node between each run, the ends joined to their streets.
@@ -1917,6 +1926,8 @@ const waterAt = (x, z) => {
 const roadLift = [0.16, 0.15, 0.145, 0.14, 0.135, 0.12, 0.11, 0.1, 0.105, 0.15, 0.2];
 const decks = [];
 const liftedDecks = [];
+let unbridged = 0,
+  redecked = 0;
 {
   const bridges = edges.filter((e) => e.bridge);
   const byNode = new Map();
@@ -1953,98 +1964,141 @@ const liftedDecks = [];
       const all = byNode.get(n);
       return all.some((o) => !o.bridge) || all.length === 1;
     });
-    const heightOf = (n, e) => heightAt(nodes2[n].x, nodes2[n].z) + roadLift[e.kind];
-    const nodes2 = nodes;
-    // Distances along the bridge from each abutment to every node (Dijkstra).
-    const lengths = new Map(group.map((e) => [e, lengthOf(e)]));
-    const distances = abutments.map((start) => {
-      const dist = new Map([[start, 0]]);
-      const open = [start];
-      while (open.length) {
-        open.sort((a, b) => dist.get(a) - dist.get(b));
-        const n = open.shift();
-        for (const e of group) {
-          if (e.a !== n && e.b !== n) continue;
-          const m = e.a === n ? e.b : e.a;
-          const d = dist.get(n) + lengths.get(e);
-          if (d < (dist.get(m) ?? Infinity)) {
-            dist.set(m, d);
-            open.push(m);
+    const deckGroup = () => {
+      const heightOf = (n, e) => heightAt(nodes2[n].x, nodes2[n].z) + roadLift[e.kind];
+      const nodes2 = nodes;
+      // Distances along the bridge from each abutment to every node (Dijkstra).
+      const lengths = new Map(group.map((e) => [e, lengthOf(e)]));
+      const distances = abutments.map((start) => {
+        const dist = new Map([[start, 0]]);
+        const open = [start];
+        while (open.length) {
+          open.sort((a, b) => dist.get(a) - dist.get(b));
+          const n = open.shift();
+          for (const e of group) {
+            if (e.a !== n && e.b !== n) continue;
+            const m = e.a === n ? e.b : e.a;
+            const d = dist.get(n) + lengths.get(e);
+            if (d < (dist.get(m) ?? Infinity)) {
+              dist.set(m, d);
+              open.push(m);
+            }
           }
         }
-      }
-      return dist;
-    });
-    const abutmentY = abutments.map((n) => {
-      const e = group.find((g) => g.a === n || g.b === n);
-      const p = e.a === n ? e.points[0] : e.points[e.points.length - 1];
-      return heightAt(p.x, p.z) + roadLift[e.kind];
-    });
-    for (const e of group) {
-      const p = e.points;
-      const L = lengths.get(e);
-      let run = 0;
-      e.deck = p.map((q, i) => {
-        if (i) run += Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z);
-        const h = heightAt(q.x, q.z);
-        if (!abutments.length) return Math.max(h, 0) + 1.2;
-        // Inverse-distance blend of the abutments (linear between two of them).
-        let weight = 0,
-          sum = 0,
-          nearest = Infinity;
-        abutments.forEach((_, k) => {
-          const d = Math.min((distances[k].get(e.a) ?? Infinity) + run, (distances[k].get(e.b) ?? Infinity) + L - run);
-          nearest = Math.min(nearest, d);
-          if (d < 1e-3) {
-            weight += 1e9;
-            sum += abutmentY[k] * 1e9;
-          } else if (Number.isFinite(d)) {
-            weight += 1 / d;
-            sum += abutmentY[k] / d;
-          }
-        });
-        const y = weight ? sum / weight : Math.max(h, 0) + 1.2;
-        // Clearance over the ground, or over the water once out over it, grows from
-        // nothing at an abutment to full a little way out.
-        const full = e.kind >= 7 ? 0.4 : 1.2,
-          ramp = e.kind >= 7 ? 6 : 15;
-        const k = Math.min(1, nearest / ramp);
-        const below = h + (Math.max(h, 0) - h) * k;
-        return Math.max(y, below + full * k);
+        return dist;
       });
-      // Over a pond or the sea, the deck clears the water: a short bridge low over a canal
-      // humps up over it on steep ramps (see liftOverWater). Sampled every 2 m, and the deck
-      // keeps those points only where it had to rise.
-      const trail = e.kind === 7 || e.kind === 8;
-      const samples = [];
-      let s0 = 0;
-      for (let i = 0; i < p.length; i++) {
-        if (i) {
-          const a = p[i - 1],
-            b = p[i];
-          const len = Math.hypot(b.x - a.x, b.z - a.z);
-          const n = Math.max(1, Math.ceil(len / 2));
-          for (let j = 1; j <= n; j++) {
-            const f = j / n;
-            const q = j === n ? b : { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
-            samples.push({ q, s: s0 + len * f, base: e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * f, original: j === n });
+      const abutmentY = abutments.map((n) => {
+        const e = group.find((g) => g.a === n || g.b === n);
+        const p = e.a === n ? e.points[0] : e.points[e.points.length - 1];
+        return heightAt(p.x, p.z) + roadLift[e.kind];
+      });
+      for (const e of group) {
+        const p = e.points;
+        const L = lengths.get(e);
+        let run = 0;
+        e.deck = p.map((q, i) => {
+          if (i) run += Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z);
+          const h = heightAt(q.x, q.z);
+          if (!abutments.length) return Math.max(h, 0) + 1.2;
+          // Inverse-distance blend of the abutments (linear between two of them).
+          let weight = 0,
+            sum = 0,
+            nearest = Infinity;
+          abutments.forEach((_, k) => {
+            const d = Math.min((distances[k].get(e.a) ?? Infinity) + run, (distances[k].get(e.b) ?? Infinity) + L - run);
+            nearest = Math.min(nearest, d);
+            if (d < 1e-3) {
+              weight += 1e9;
+              sum += abutmentY[k] * 1e9;
+            } else if (Number.isFinite(d)) {
+              weight += 1 / d;
+              sum += abutmentY[k] / d;
+            }
+          });
+          const y = weight ? sum / weight : Math.max(h, 0) + 1.2;
+          // Clearance over the ground, or over the water once out over it, grows from
+          // nothing at an abutment to full a little way out.
+          const full = e.kind >= 7 ? 0.4 : 1.2,
+            ramp = e.kind >= 7 ? 6 : 15;
+          const k = Math.min(1, nearest / ramp);
+          const below = h + (Math.max(h, 0) - h) * k;
+          return Math.max(y, below + full * k);
+        });
+        // Over a pond or the sea, the deck clears the water: a short bridge low over a canal
+        // humps up over it on steep ramps (see liftOverWater). Sampled every 2 m, and the deck
+        // keeps those points only where it had to rise.
+        const trail = e.kind === 7 || e.kind === 8;
+        const samples = [];
+        let s0 = 0;
+        for (let i = 0; i < p.length; i++) {
+          if (i) {
+            const a = p[i - 1],
+              b = p[i];
+            const len = Math.hypot(b.x - a.x, b.z - a.z);
+            const n = Math.max(1, Math.ceil(len / 2));
+            for (let j = 1; j <= n; j++) {
+              const f = j / n;
+              const q = j === n ? b : { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+              samples.push({ q, s: s0 + len * f, base: e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * f, original: j === n });
+            }
+            s0 += len;
+          } else samples.push({ q: p[0], s: 0, base: e.deck[0], original: true });
+        }
+        for (const sample of samples) sample.water = waterAt(sample.q.x, sample.q.z);
+        const lifted = liftOverWater(samples, { full: trail ? 0.4 : 2.2, grade: trail ? 0.2 : 0.12 });
+        if (lifted.some((y, i) => y > samples[i].base + 0.01)) {
+          const keep = samples.map((sample, i) => sample.original || lifted[i] > sample.base + 0.01 || lifted[i - 1] > samples[i - 1]?.base + 0.01 || lifted[i + 1] > samples[i + 1]?.base + 0.01);
+          e.points = samples.filter((_, i) => keep[i]).map((sample) => sample.q);
+          e.deck = lifted.filter((_, i) => keep[i]);
+          liftedDecks.push(e);
+        }
+        decks.push(e);
+      }
+    };
+    deckGroup();
+    // A track, trail or footway bridge over dry land whose deck passes under the ground somewhere
+    // along it (a footbridge mapped across a bump, with no points between its ends) isn't a
+    // bridge: up to 40 m it runs on the ground; longer, its deck gets a point every 4 m, each
+    // clearing the ground as any deck point does.
+    if (group.every((e) => e.kind >= 6 && e.kind <= 8)) {
+      let buried = false,
+        dry = true,
+        total = 0;
+      for (const e of group) {
+        const p = e.points;
+        const L = lengthOf(e);
+        let run = 0;
+        for (let i = 1; i < p.length; i++) {
+          const len = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+          for (let d = 0; d <= len; d += 1) {
+            const f = len ? d / len : 0;
+            const x = p[i - 1].x + (p[i].x - p[i - 1].x) * f,
+              z = p[i - 1].z + (p[i].z - p[i - 1].z) * f;
+            if (waterAt(x, z) > -Infinity || heightAt(x, z) < 0) dry = false;
+            // Not within 2 m of where it meets the ground.
+            if ((abutments.includes(e.a) && run + d < 2) || (abutments.includes(e.b) && L - run - d < 2)) continue;
+            if (e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * f < heightAt(x, z) - 0.05) buried = true;
           }
-          s0 += len;
-        } else samples.push({ q: p[0], s: 0, base: e.deck[0], original: true });
+          run += len;
+        }
+        total += L;
       }
-      for (const sample of samples) sample.water = waterAt(sample.q.x, sample.q.z);
-      const lifted = liftOverWater(samples, { full: trail ? 0.4 : 2.2, grade: trail ? 0.2 : 0.12 });
-      if (lifted.some((y, i) => y > samples[i].base + 0.01)) {
-        const keep = samples.map((sample, i) => sample.original || lifted[i] > sample.base + 0.01 || lifted[i - 1] > samples[i - 1]?.base + 0.01 || lifted[i + 1] > samples[i + 1]?.base + 0.01);
-        e.points = samples.filter((_, i) => keep[i]).map((sample) => sample.q);
-        e.deck = lifted.filter((_, i) => keep[i]);
-        liftedDecks.push(e);
+      if (buried && dry) {
+        decks.length -= group.length;
+        if (total <= 40) {
+          for (const e of group) (e.bridge = false), delete e.deck;
+          unbridged++;
+        } else {
+          for (const e of group) e.points = resample(e.points, 4).map(({ x, z }) => ({ x, z }));
+          deckGroup();
+          redecked++;
+        }
       }
-      decks.push(e);
     }
   }
 }
 
+console.log(`Bridges under the ground: ${unbridged} short ones now run on it, ${redecked} longer ones with a deck point every 4 m`);
 if (liftedDecks.length) console.log(`Bridge decks lifted clear of the water: ${liftedDecks.length} (${[...new Set(liftedDecks.map((e) => e.name || 'unnamed'))].join(', ')})`);
 
 // ---------------------------------------------------------------------------------------
@@ -2241,6 +2295,30 @@ const places = {
 };
 
 // ---------------------------------------------------------------------------------------
+// Anywhere the finished ground steps more than 20 m from one grid point to the next (a fjord's
+// wall under a held road), both points are bare rock, and no tree stands in a cell touching them.
+const sheer = new Uint8Array(cols * rows);
+{
+  let rock = 0;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = r * cols + c;
+      for (const o of [c + 1 < cols ? k + 1 : -1, r + 1 < rows ? k + cols : -1])
+        if (o >= 0 && Math.max(heights[k], heights[o]) >= 0 && Math.abs(heights[k] - heights[o]) > 20) sheer[k] = sheer[o] = 1;
+    }
+  for (let k = 0; k < sheer.length; k++)
+    if (sheer[k] && heights[k] > 0 && !(cover[k] & (ROAD_BIT | BUILDING_BIT)) && (cover[k] & 15) !== COVER.rock) (cover[k] = (cover[k] & 0xf0) | COVER.rock), rock++;
+  console.log(`Sheer ground: ${rock} more grid points bare rock beside steps of over 20 m`);
+}
+// (Half a meter either way: the scan's trees stand on whole meters, so many on a cell's edge,
+// and their positions are stored to an eighth of a meter.)
+const bySheer = (x, z) => {
+  for (let r = Math.floor((z - 0.5 - minZ) / CELL); r <= Math.floor((z + 0.5 - minZ) / CELL) + 1; r++)
+    for (let c = Math.floor((x - 0.5 - minX) / CELL); c <= Math.floor((x + 0.5 - minX) / CELL) + 1; c++) if (sheer[r * cols + c]) return true;
+  return false;
+};
+
+// ---------------------------------------------------------------------------------------
 // Trees: off roads and out of buildings, plus mapped street trees the 2010 scan predates.
 const treeKinds = ['redwood', 'oak', 'bay', 'eucalyptus', 'bush'];
 const parkData = await readFile(new URL('parks.json', rawDir), 'utf8')
@@ -2300,6 +2378,7 @@ const placedTrees = [];
     !carvedCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
     !madeCells[Math.round((z - minZ) / CELL) * cols + Math.round((x - minX) / CELL)] &&
     !hqSite.clears(x, z) &&
+    !bySheer(x, z) &&
     !onRoad(x, z, 2.5) &&
     !inBuilding(x, z, 2);
   const offsets = [[0, 0]];
@@ -2377,7 +2456,53 @@ for (const el of parkData) {
   const p = project(el.lat, el.lon);
   if (inside(p)) parks.items.push({ k: kind, x: p.x, z: p.z });
 }
-console.log(`Parks: ${parks.pitches.length} pitches, ${parks.playgrounds.length} playgrounds, ${parks.areas.length} park areas, ${parks.items.length} mapped benches, tables and equipment`);
+// No pitch or playground on a driveable road or within 2 m of its edge: its fences would stand
+// across the road (Kentfield's tennis and pickleball courts across Shore Drive).
+let offRoads = 0;
+{
+  const G = 50;
+  const cells = new Map();
+  for (const e of edges) {
+    if (!(e.kind <= 6 || e.kind === 9)) continue;
+    const m = e.width / 2 + 2;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      for (let gx = Math.floor((Math.min(a.x, b.x) - m) / G); gx <= Math.floor((Math.max(a.x, b.x) + m) / G); gx++)
+        for (let gz = Math.floor((Math.min(a.z, b.z) - m) / G); gz <= Math.floor((Math.max(a.z, b.z) + m) / G); gz++) {
+          const key = gx * 100000 + gz;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push({ a, b, m });
+        }
+    }
+  }
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+  };
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));
+  const crosses = (a, b, c, d) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+  const onRoad = (ring) => {
+    const xs = ring.map((p) => p.x),
+      zs = ring.map((p) => p.z);
+    for (let gx = Math.floor(Math.min(...xs) / G); gx <= Math.floor(Math.max(...xs) / G); gx++)
+      for (let gz = Math.floor(Math.min(...zs) / G); gz <= Math.floor(Math.max(...zs) / G); gz++)
+        for (const { a, b, m } of cells.get(gx * 100000 + gz) ?? []) {
+          if (insideRing(ring, a.x, a.z) || insideRing(ring, b.x, b.z)) return true;
+          for (let j = 0; j < ring.length; j++) {
+            const p = ring[j],
+              q = ring[(j + 1) % ring.length];
+            if (crosses(p, q, a, b) || segDist(p, a, b) < m || segDist(a, p, q) < m || segDist(b, p, q) < m) return true;
+          }
+        }
+    return false;
+  };
+  for (const list of [parks.pitches, parks.playgrounds])
+    for (let i = list.length - 1; i >= 0; i--) if (onRoad(list[i].p)) list.splice(i, 1), offRoads++;
+}
+console.log(`Parks: ${parks.pitches.length} pitches, ${parks.playgrounds.length} playgrounds, ${parks.areas.length} park areas, ${parks.items.length} mapped benches, tables and equipment; ${offRoads} pitches and playgrounds on roads left out`);
 
 // Sorted into rows for locality when loading.
 placedTrees.sort((a, b) => Math.floor(a.z / 64) - Math.floor(b.z / 64) || a.x - b.x);

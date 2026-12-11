@@ -282,6 +282,32 @@ describe('binoculars', () => {
     expect(game.shots.length).toBeGreaterThan(0);
   });
 
+  it('R reloads a gun in hand on foot, and says so for a flight challenge to leave R alone', () => {
+    const { game } = town();
+    expect(game.reloads).toBe(false);
+    game.selectWeapon('bat');
+    expect(game.reloads).toBe(false);
+    game.selectWeapon('pistol');
+    expect(game.reloads).toBe(true);
+  });
+
+  it("zoom round by touch: the Weapon button's one way wraps from 12× back to 3×", () => {
+    const { game } = town();
+    game.toggleBinoculars();
+    const seen: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      game.cycleWeapon(1, true);
+      seen.push(game.binoculars);
+    }
+    expect(Math.max(...seen)).toBe(12);
+    expect(seen).toContain(3);
+    // Straight from 12× to 3×.
+    expect(seen[seen.indexOf(12) + 1]).toBe(3);
+    // The wheel still stops at the ends.
+    for (let i = 0; i < 20; i++) game.cycleWeapon(1);
+    expect(game.binoculars).toBe(12);
+  });
+
   it('go down when the game pauses', () => {
     const { game } = town();
     game.toggleBinoculars();

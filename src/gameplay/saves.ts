@@ -89,7 +89,17 @@ export function importSave(storage: SaveStorage | undefined, text: string): { ok
     return { ok: false, reason: "That file isn't a saved game" };
   }
   const p = parsed as { game?: unknown; version?: unknown; keys?: unknown } | null;
-  if (!p || typeof p !== 'object' || p.game !== file.game || typeof p.version !== 'number' || !p.keys || typeof p.keys !== 'object')
+  // An array of keys would read as none at all and clear every bit of progress.
+  if (
+    !p ||
+    typeof p !== 'object' ||
+    p.game !== file.game ||
+    typeof p.version !== 'number' ||
+    !(p.version >= 1) ||
+    !p.keys ||
+    typeof p.keys !== 'object' ||
+    Array.isArray(p.keys)
+  )
     return { ok: false, reason: "That file isn't a saved game" };
   if (p.version > file.version) return { ok: false, reason: 'That save is from a newer version of the game' };
   const entries = Object.entries(p.keys as Record<string, unknown>);

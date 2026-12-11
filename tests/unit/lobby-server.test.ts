@@ -186,6 +186,51 @@ describe('the lobby server', () => {
     expect(dad.view!.mode).toBe('coop');
   });
 
+  // Two hits a tick took a device past 60 a second, "taken in"s counted too, and the server
+  // dropped the rest of the second whatever it was: a knockout, the story, a carjack.
+  it("never counts a \"taken in\" against the limit, and lets 120 others a second through", async () => {
+    expect(serverRules.perSecond).toBe(120);
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    const raw = new WebSocket(url);
+    await new Promise((r) => raw.addEventListener('open', r));
+    const pose = JSON.stringify({ t: 'pose', p: { k: 'foot', x: 5, y: 0, z: 5, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null } });
+    // Within one second: seated, 300 "taken in"s, 100 poses, then a line in the chat.
+    raw.send(JSON.stringify({ t: 'hello', token: 'token-raw-1', name: 'Raw' }));
+    for (let i = 0; i < 300; i++) raw.send('{"t":"want"}');
+    for (let i = 0; i < 100; i++) raw.send(pose);
+    raw.send(JSON.stringify({ t: 'chat', text: 'made it' }));
+    await until(() => dad.chat.some((l) => l.text === 'made it'));
+    // Far past it, the rest of the second is dropped before it's even read.
+    for (let i = 0; i < 150; i++) raw.send(pose);
+    raw.send(JSON.stringify({ t: 'chat', text: 'too many' }));
+    raw.send(JSON.stringify({ t: 'chat', text: 'too many' }));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(dad.chat.some((l) => l.text === 'too many')).toBe(false);
+    raw.close();
+  });
+
+  // Snapshots go out ten times a second as JSON: compressed on the wire, past 1 KB.
+  it('offers compression to a connection that asks for it', async () => {
+    const { WebSocket: Ws } = await import('ws');
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    for (let i = 0; i < 5; i++) dad.send({ t: 'chat', text: `line ${i} `.repeat(25) });
+    await until(() => dad.chat.length >= 5);
+    const ws = new Ws(url, { perMessageDeflate: true });
+    await new Promise((r) => ws.once('open', r));
+    expect(ws.extensions).toContain('permessage-deflate');
+    // A large message still arrives whole: the welcome, with the chat so far.
+    const got = new Promise<string>((r) => ws.on('message', (d) => r(d.toString())));
+    ws.send(JSON.stringify({ t: 'hello', token: 'token-zip-1', name: 'Zip' }));
+    const welcome = await got;
+    expect(welcome.length).toBeGreaterThan(1024);
+    expect(JSON.parse(welcome).chat.length).toBeGreaterThanOrEqual(5);
+    ws.close();
+  });
+
   it('refuses a connection from a page on another site', async () => {
     const url = await start();
     const { WebSocket: Ws } = await import('ws');
@@ -370,6 +415,11 @@ describe('shared state', () => {
     const leo = client(url, 'token-leo-1', 'Leo');
     leo.onPlowed = (list) => heard[2].push(...list);
     await until(() => heard[2].length === 1);
+    // Sam's iPad sleeps and wakes: the server sends every stroke again, and Sam has each once.
+    const round = sam.plowedRound;
+    lobby.drop(sam.id!);
+    await until(() => sam.plowedRound > round && sam.status === 'open' && heard[1].length === 2);
+    expect(sam.plowed).toEqual([[standing.x, standing.z, standing.x + 4, standing.z, 100]]);
   });
 
   it('ignores a player who has not said where they are', async () => {
@@ -511,8 +561,8 @@ describe('staying in the shared town', () => {
       count++;
       add(t, s);
     };
-    // An old page aiming every frame and more: 100 messages a second, single events unbatched.
-    const flood = setInterval(() => leo.send({ t: 'town', e: { k: 'menace', o: [5, 1.5, 5], d: [0, 0, -1], r: 20 } } as never), 10);
+    // An old page aiming every frame and more: 200 messages a second, single events unbatched.
+    const flood = setInterval(() => leo.send({ t: 'town', e: { k: 'menace', o: [5, 1.5, 5], d: [0, 0, -1], r: 20 } } as never), 5);
     const poses = setInterval(() => leo.sendPose(standing), 66);
     await new Promise((r) => setTimeout(r, 3000));
     clearInterval(flood);
@@ -571,11 +621,14 @@ describe('matches on the server', () => {
     leo.onEffects = (list) => hits.push(...list);
     // Give the poses a moment to land, then shoot.
     await new Promise((r) => setTimeout(r, 100));
-    sam.send({ t: 'hit', to: leo.id!, on: 'player', n: 20, push: [3, 0], w: 'pistol' });
+    // Hits go out inside the next pose.
+    sam.pvp(leo.id!, 20, [3, 0], 'pistol');
+    sam.sendPose(pose(0));
     await until(() => hits.length > 0);
     expect(hits[0]).toEqual({ k: 'shot', by: sam.id, n: 20, push: [3, 0], w: 'pistol' });
     // A bat can't reach 30 m.
-    sam.send({ t: 'hit', to: leo.id!, on: 'player', n: 34, push: [3, 0], w: 'bat' });
+    sam.pvp(leo.id!, 34, [3, 0], 'bat');
+    sam.sendPose(pose(0));
     leo.send({ t: 'down', by: sam.id });
     await until(() => sam.view?.match?.score[sam.id!] === 1);
     expect(sam.chat.at(-1)!.text).toBe('Sam knocked out Leo.');

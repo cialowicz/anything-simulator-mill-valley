@@ -5,7 +5,7 @@ import { parseLook, parsePose, type NetPose } from './presence.ts';
 import { seasons, timeSettings, weatherSettings, type LocalSky, type SkyState } from './town-clock.ts';
 import { isStateName, isStateValue, type StateValue } from './shared-state.ts';
 import { parseParty, parseSanta, type PartyProgress, type PartySanta } from './party.ts';
-import { parseCast, parseEscorts, parseFx, parseRockets, outboxRules, type PoseExtras } from './outbox.ts';
+import { parseCast, parseEscorts, parseFx, parseHits, parseRockets, outboxRules, type NetHit, type PoseExtras } from './outbox.ts';
 import { parseTownEvent, type NetTakenCar, type TownEffect, type TownEvent, type TownSnapshot } from './town-net.ts';
 
 export type ClientMessage =
@@ -20,8 +20,12 @@ export type ClientMessage =
   | { t: 'end' }
   | { t: 'leave' }
   | { t: 'chat'; text: string }
-  /** Where I am, 15 times a second, with what I fired and set off since, my rockets in flight and the police chasing me. */
-  | ({ t: 'pose'; p: NetPose } & PoseExtras)
+  /**
+   * Where I am, 15 times a second, with what I fired and set off since, my rockets in flight
+   * and the police chasing me; and (`ht`) what I hit since of what other players' devices run,
+   * summed for each target (outbox.ts NetHit), which the server checks and passes on.
+   */
+  | ({ t: 'pose'; p: NetPose; ht?: NetHit[] } & PoseExtras)
   /** My character's look, on joining and when it changes. */
   | { t: 'look'; look: Record<string, string | number | boolean> }
   /** I just went to player `to`. */
@@ -34,15 +38,6 @@ export type ClientMessage =
   | { t: 'town'; list: TownEvent[] }
   /** I've taken in the last town snapshot: send the next. */
   | { t: 'want' }
-  /**
-   * I hit something of player `to`'s, which their device runs: `on` them in a match (with weapon
-   * `w`), or their chasing cruiser `vid` in the shared town (`n` points of wear); shoving it by
-   * `push` (m/s). The server checks it and passes it on to them.
-   */
-  | { t: 'hit'; to: string; on: 'player'; n: number; push: [number, number]; w: string }
-  | { t: 'hit'; to: string; on: 'cruiser'; vid: string; n: number; push: [number, number] }
-  /** A hit on a car of `to`'s own that they left standing (`vid` as their device names it). */
-  | { t: 'hit'; to: string; on: 'vehicle'; vid: string; n: number; push: [number, number] }
   /** In the shared town, one of the town's vehicles (`vid`), standing idle, was damaged here to condition `cd`, maybe burning or burnt out. */
   | { t: 'wreck'; vid: string; cd: number; fi?: 1; bt?: 1; ow?: 1; at?: [number, number, number, number, number, number, number] }
   /** In a match, I was knocked out, by player `by` if anyone. */
@@ -146,6 +141,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         if (!cs) return null;
         m.cs = cs;
       }
+      if (o.ht !== undefined) {
+        const ht = parseHits(o.ht);
+        if (!ht) return null;
+        if (ht.length) m.ht = ht;
+      }
       return m;
     }
     case 'look': {
@@ -191,15 +191,6 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ...(o.bt ? { bt: 1 as const } : {}),
         ...(o.ow === 1 ? { ow: 1 as const, ...(at ? { at: [at[0], at[1], at[2], at[3], at[4], at[5], at[6]] as [number, number, number, number, number, number, number] } : {}) } : {}),
       };
-    }
-    case 'hit': {
-      const push = o.push;
-      if (!text(o.to, 16) || (o.on !== 'player' && o.on !== 'cruiser' && o.on !== 'vehicle')) return null;
-      if (!(typeof o.n === 'number' && Number.isFinite(o.n) && o.n > 0 && o.n <= 1000)) return null;
-      if (!Array.isArray(push) || push.length !== 2 || !push.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 50)) return null;
-      if (o.on === 'player') return text(o.w, 16) ? { t: 'hit', to: o.to as string, on: 'player', n: o.n, push: [push[0], push[1]], w: o.w as string } : null;
-      if (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid)) return null;
-      return { t: 'hit', to: o.to as string, on: o.on, vid: o.vid, n: o.n, push: [push[0], push[1]] };
     }
     case 'ask':
       return isStateName(o.name) && isStateValue(o.value) ? { t: 'ask', name: o.name, value: o.value } : null;

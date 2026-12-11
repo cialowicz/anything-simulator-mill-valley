@@ -593,3 +593,47 @@ describe('tapping the minimap (specs/30-touch-controls.md#menus)', () => {
     expect(isMapTap({ left: 0, top: 0, right: 0, bottom: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 0)).toBe(false);
   });
 });
+
+describe('the flying hints name the stick and buttons on a touch screen', () => {
+  // The HUD's objective in an aircraft, as src/engine/hud.ts words it with a finger's gesture for the nose.
+  const hints = [
+    'Drag up to take off · W throttle',
+    'Drag down to take off from the water · W throttle · A/D water rudders',
+    'Raise the collective to lift off · W',
+    'Rotor 40% · let it spin up, then W throttle',
+    'Throttle back and settle to a stop · S',
+    'Brake to a stop · Space',
+    'Landed! · S to stop · E to unclip',
+    'Run off the launch · hold W',
+    'Crashed into a tree · Press Delete',
+    'Fly anywhere · land on a runway',
+    'Rotor spooling up…',
+  ];
+  it.each(hints)('%s', (text) => {
+    const shown = touchPrompt(text);
+    expect(namesKeys(shown), shown).toBe(false);
+    expect(shown).not.toMatch(/\b[WSAD]\b|\bA\/D\b|\bDelete\b/);
+  });
+
+  it('says to push the stick for take-off power', () => {
+    expect(touchPrompt('Drag up to take off · W throttle')).toBe('Drag up to take off · stick forward for power');
+  });
+});
+
+describe("Mesozoic Mountain's people name buttons, not keys, on a touch screen", () => {
+  it('in every line of every scene', async () => {
+    const { scenes } = await import('../../src/gameplay/park-script');
+    for (const [id, scene] of Object.entries(scenes)) for (const line of scene.lines) expect(namesKeys(touchSpeech(line.text)), `${id}: ${line.text}`).toBe(false);
+    expect(touchSpeech('At the fence, press E to offer them lunch.')).toBe('At the fence, tap Use to offer them lunch.');
+  });
+});
+
+describe("the chunkin' cannon", () => {
+  it('fires with Fire, not Punch, while you man it', () => {
+    const at = touchButtons({ ...onFoot, cannon: true });
+    expect(label(at, 'fire')).toBe('Fire');
+    expect(ids(at)).not.toContain('reload');
+    expect(label(touchButtons({ ...onFoot, cannon: true, weapon: 'pistol' }), 'fire')).toBe('Fire');
+    expect(ids(touchButtons({ ...onFoot, cannon: true, weapon: 'pistol' }))).not.toContain('reload');
+  });
+});

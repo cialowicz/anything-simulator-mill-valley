@@ -118,6 +118,8 @@ export function installMultiplayer(setting: MultiplayerSetting) {
       if (!v.by && (v.at || v.dm)) game.recorded.add(v.id);
       if (!v.by && v.dm) game.applyRecord(v.id, v.dm);
       if (v.by && v.by !== me) {
+        // Two got in at once, and the server gave it to the other: out of this copy, beside it.
+        if (game.current?.id === v.id) game.putOut(v.id, `${client!.view?.players.find((p) => p.id === v.by)?.name ?? 'Someone'} got in first`);
         if (!game.isElsewhere(v.id)) game.driveElsewhere(v.id);
         leftAt.delete(v.id);
       } else if (!v.by) {
@@ -361,7 +363,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
       if (ticks.elapsed - (runOver.get(o.id) ?? -Infinity) < 1) continue;
       if (!circles.some((c) => Math.hypot(c.x - o.x, c.z - o.z) < c.radius + 0.4 && o.y < c.y1 && o.y + 1.8 > c.y0)) continue;
       runOver.set(o.id, ticks.elapsed);
-      client.send({ t: 'hit', to: o.id, on: 'player', n: Math.min(200, Math.round(12 * (speed - 4))), push: [clamp(v.x, -50, 50), clamp(v.z, -50, 50)], w: 'runover' });
+      client.pvp(o.id, Math.min(200, Math.round(12 * (speed - 4))), [clamp(v.x, -50, 50), clamp(v.z, -50, 50)], 'runover');
     }
   };
   // Riding along in others' vehicles, and others riding in yours.

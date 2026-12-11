@@ -12,11 +12,15 @@ describe('graphics levels', () => {
   });
 
   // Bloom cost 2–3 ms of the graphics card's frame even by day, when it was all but invisible
-  // (docs/performance-findings-2026-12-04.md, finding 2): Ultra alone keeps it.
-  it('blooms on Ultra only, stronger at night', () => {
-    for (const level of ['low', 'medium', 'high'] as const) for (const night of [0, 1]) expect(postFor(level, night).bloom).toBe(0);
-    expect(postFor('ultra', 0).bloom).toBeGreaterThan(0);
-    expect(postFor('ultra', 1).bloom).toBeGreaterThan(postFor('ultra', 0).bloom);
+  // (docs/performance-findings-2026-12-04.md, finding 2): Ultra alone keeps it, and only as the
+  // light goes, so by day the pass skips it there too.
+  it('blooms on Ultra only, and only from dusk to dawn, strongest at night', () => {
+    for (const level of ['low', 'medium', 'high'] as const) for (const night of [0, 0.5, 1]) expect(postFor(level, night).bloom).toBe(0);
+    expect(postFor('ultra', 0).bloom).toBe(0);
+    expect(postFor('ultra', 0.5).bloom).toBeGreaterThan(0);
+    expect(postFor('ultra', 1).bloom).toBeGreaterThan(postFor('ultra', 0.5).bloom);
+    // As strong at night as it always was.
+    expect(postFor('ultra', 1).bloom).toBeCloseTo(0.04, 9);
   });
 
   // Any multisampling, 2× too, makes ambient occlusion draw the whole scene twice: about 2,400

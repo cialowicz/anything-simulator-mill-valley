@@ -68,7 +68,12 @@ describe('the save', () => {
   it('refuses a file that isn’t a save, and changes nothing', () => {
     const storage = new Memory();
     storage.setItem(saveKeys.story.key, '{"step":"scout"}');
-    for (const bad of ['', 'nonsense', '{}', '{"game":"other","keys":{}}', JSON.stringify({ game: 'anything-simulator', version: 1, keys: { 'tamed-horses': '[]' } }), JSON.stringify({ game: 'anything-simulator', version: 1, keys: { [saveKeys.story.key]: 5 } })]) {
+    for (const bad of ['', 'nonsense', '{}', '{"game":"other","keys":{}}', JSON.stringify({ game: 'anything-simulator', version: 1, keys: { 'tamed-horses': '[]' } }), JSON.stringify({ game: 'anything-simulator', version: 1, keys: { [saveKeys.story.key]: 5 } }),
+      // An array of keys would have cleared every bit of progress; a version below 1 was never written.
+      JSON.stringify({ game: 'anything-simulator', version: 1, keys: [] }),
+      JSON.stringify({ game: 'anything-simulator', version: -1, keys: {} }),
+      JSON.stringify({ game: 'anything-simulator', version: 0, keys: {} }),
+    ]) {
       expect(importSave(storage, bad).ok, bad).toBe(false);
       expect(storage.getItem(saveKeys.story.key)).toBe('{"step":"scout"}');
     }

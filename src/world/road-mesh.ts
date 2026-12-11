@@ -476,12 +476,13 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
       );
     }
   }
-  // Piers every 30 m down to the ground or the bay floor, from 15 m in to 10 m short of the end.
+  // Piers every 30 m down to the ground or the bay floor (half a meter into it), from 15 m in to
+  // 10 m short of the end; none under a deck that stands lower than 1.5 m over it.
   for (let along = 15; along <= edge.length - 10; along += 30) {
     if (along < from || along >= to) continue;
     const p = pointAlong(points, runs, along);
     const top = deckHeight(edge, along) - 0.6;
-    const ground = Math.min(world.terrain.heightAt(p.x, p.z), 0) - 0.5;
+    const ground = world.terrain.heightAt(p.x, p.z) - 0.5;
     if (top - ground < 1.5) continue;
     mesh.box(p.x, (top + ground) / 2, p.z, Math.min(edge.width * 0.6, 4), top - ground, 1.2, pier);
   }

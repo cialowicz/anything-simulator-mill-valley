@@ -70,9 +70,11 @@ test('taxi the Iskra onto the runway, take off with the mouse, turn, then reset'
   await driveFor(page, ['w'], 2000);
   for (let i = 0; i < 60; i++) {
     await advanceTime(page, 500);
-    if ((await page.locator('#objective').textContent())?.includes('Fly anywhere')) break;
+    if ((await page.locator('#activity').textContent()) === 'Flying') break;
   }
-  await expect(page.locator('#objective')).toContainText('Fly anywhere');
+  await expect(page.locator('#activity')).toHaveText('Flying');
+  // In the air the story's objective takes the panel back from the take-off hints (specs/05-flight.md#the-hud-in-the-air).
+  await expect(page.locator('#objective')).toContainText('Talk to Mayor Rosa');
   await advanceTime(page, 6000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(40);
@@ -140,9 +142,9 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
   await page.keyboard.up('w');
   for (let i = 0; i < 120; i++) {
     await steerToward(page, runway, 250);
-    if ((await page.locator('#objective').textContent())?.includes('Fly anywhere')) break;
+    if ((await page.locator('#activity').textContent()) === 'Flying') break;
   }
-  await expect(page.locator('#objective')).toContainText('Fly anywhere');
+  await expect(page.locator('#activity')).toHaveText('Flying');
   await advanceTime(page, 3000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(30);
@@ -226,6 +228,52 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
     return (game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane).stalled;
   });
   expect(stalled).toBe(false);
+});
+
+test('yoke: held fully back at the stall edge, the stall warning stays on steadily instead of strobing', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    Object.assign(game.walker, game.entryPoint('rb-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
+  // 1500 m up, slow, at idle: a full pull stalls the wing, and the nose bobs in and out of it.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+    p.body.position = p.body.position.add(p.body.up.scale(1500));
+    p.body.velocity = p.body.forward.scale(80);
+    p.airborne = true;
+    p.engine = 0;
+    game.center();
+  });
+  await look(page, 0, 350);
+  const prompt = page.locator('#prompt');
+  for (let i = 0; i < 60 && !(await prompt.textContent())?.includes('Stall!'); i++) await advanceTime(page, 100);
+  await expect(prompt).toContainText('Stall!');
+  // Sampled every 30 ms for 3 s: the wing leaves the stall now and then, the warning never.
+  let unstalled = 0;
+  for (let i = 0; i < 100; i++) {
+    await advanceTime(page, 30);
+    const now = await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+      const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+      return { stalled: p.stalled, prompt: document.getElementById('prompt')!.textContent ?? '' };
+    });
+    if (!now.stalled) unstalled++;
+    expect(now.prompt).toContain('Stall!');
+  }
+  expect(unstalled).toBeGreaterThan(0);
 });
 
 test('bail out of the Iskra in flight with E, then open the parachute with E', async ({ page, browserName }) => {
@@ -389,9 +437,9 @@ test('seaplane: walk the dock to the Super Cub and take off from the water', asy
   await driveFor(page, ['w'], 2000);
   for (let i = 0; i < 60; i++) {
     await advanceTime(page, 500);
-    if ((await page.locator('#objective').textContent())?.includes('land on the water')) break;
+    if ((await page.locator('#activity').textContent()) === 'Flying') break;
   }
-  await expect(page.locator('#objective')).toContainText('Fly anywhere · land on the water');
+  await expect(page.locator('#activity')).toHaveText('Flying');
   // Climbing away, gently: the nose holds the aim, 8° up.
   await advanceTime(page, 10000);
   expect((await state(page)).y).toBeGreaterThan(12);
@@ -426,7 +474,7 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   await driveFor(page, ['w'], 2600);
   await expect(page.locator('#details')).toContainText('100% collective');
   await advanceTime(page, 3000);
-  await expect(page.locator('#objective')).toContainText('Fly anywhere · land anywhere');
+  await expect(page.locator('#activity')).toHaveText('Flying');
   expect((await state(page)).y).toBeGreaterThan(10);
   // Look down toward the ground: the nose goes down and it flies forward.
   await look(page, 0, (-30 * Math.PI) / 180 / aimSpeed);
@@ -463,7 +511,7 @@ test('helicopter: pulled back at 150 mph it flares to a stop, and turned around 
   await advanceTime(page, 7000);
   await driveFor(page, ['w'], 2600);
   await advanceTime(page, 3000);
-  await expect(page.locator('#objective')).toContainText('Fly anywhere · land anywhere');
+  await expect(page.locator('#activity')).toHaveText('Flying');
   type Flight = { y: number; level: number; ahead: number; across: number };
   /** Puts the helicopter 500 m higher, flying the way it faces at 66 m/s (about 150 mph), at `collective`. */
   const cruise = (collective: number) =>

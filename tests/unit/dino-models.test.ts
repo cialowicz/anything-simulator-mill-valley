@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { dinoModel, dinoSpecies, type DinoModel } from '../../src/world/models/dinosaurs';
 import { dinoPose, footAt, footfalls, gaitAdvance, gaitStride, stepsPerMinute } from '../../src/gameplay/dino-motion';
 import { V3, Quat } from '../../src/physics/math';
-import { MeshData } from '../../src/world/lowpoly';
+import type { MeshData } from '../../src/world/lowpoly';
+import { expectWellFormed } from './well-formed';
 
 /** Each species' full length and standing height, m (specs/45-mesozoic-mountain.md#dinosaurs). */
 const sizes: Record<string, [length: number, height: number]> = {
@@ -38,9 +39,8 @@ describe('dinosaur models', () => {
     const seen = new Set<string>();
     for (const part of model.parts) {
       const m: MeshData = part.mesh;
-      expect(m.vertexCount % 3).toBe(0);
-      expect(m.colors.length).toBe(m.vertexCount * 4);
-      expect(m.positions.every(Number.isFinite)).toBe(true);
+      // No face inside out (the pterosaur had two).
+      expectWellFormed(m, `${species} ${part.name}`);
       triangles += m.triangleCount;
       // Each part's parent comes before it.
       if (part.parent) expect(seen.has(part.parent), `${part.name} under ${part.parent}`).toBe(true);

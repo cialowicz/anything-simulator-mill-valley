@@ -46,6 +46,7 @@ On High and Ultra, trees and bushes within 150 m of the camera are drawn with fu
 
 ## Parks
 
+- **Off the roads.** `npm run map:build` keeps no pitch or playground that touches a driveable road (motorway to fire road, and slip roads) or comes within 2 m of its edge: its fences would stand across the road, as the Kentfield tennis and pickleball courts did across Shore Drive ([made-up roads](03-mill-valley-map.md#made-up-roads)). Mapped benches, tables and fountains are kept, and stand beside any road they're mapped in (below).
 - **Pitches.** Each `leisure=pitch` gets a minimum-area rectangle, which sets the direction of its lines and equipment. It is drawn on the ground in its sport's colors:
   - Tennis and pickleball: a green court with a red-clay border, white lines and a net.
   - Basketball: an asphalt court with lines, a center circle, keys and two hoops.

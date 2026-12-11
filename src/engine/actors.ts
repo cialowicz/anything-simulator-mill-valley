@@ -527,6 +527,13 @@ export class BodyDamage {
 /** Your headlight beam's shadow map size for the graphics level, 0 for none (see `postFor`). */
 export const headlightShadows = { size: 0 };
 
+/** Scratch rotations for drawing vehicles and their wheels, reused every frame rather than made per wheel. */
+const bodyTurn = new Quat(),
+  leanTurn = new Quat(),
+  wheelSteer = new Quat(),
+  wheelRoll = new Quat(),
+  turned = new Quat();
+
 export class PlayerVehicleActor {
   /** The model as drawn, for what rides on it (the sacks of sugar). */
   get root() {
@@ -703,7 +710,7 @@ export class PlayerVehicleActor {
     // Driven over by a tank: flattened.
     const flat = this.entry.crushed ? crushRules.flat : 1;
     this.rig.root.setLocalScale(1, flat, 1);
-    const q = new Quat(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
+    const q = bodyTurn.set(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w);
     const bike = this.entry.spec.kind === 'car' && this.entry.spec.bike;
     if (bike) {
       // Lean by how fast the path turns (the sideways acceleration), not where the nose points,
@@ -712,9 +719,7 @@ export class PlayerVehicleActor {
       this.lean += (target - this.lean) * (1 - Math.exp(-dt * 6));
       const tr = p instanceof Car && p.tricks ? p.tricks.pose() : undefined;
       const deg = 180 / Math.PI;
-      this.rig.root.setRotation(
-        new Quat().mul2(q, new Quat().setFromEulerAngles((tr?.[1] ?? 0) * deg, (tr?.[2] ?? 0) * deg, (this.lean + (tr?.[0] ?? 0)) * deg)),
-      );
+      this.rig.root.setRotation(turned.mul2(q, leanTurn.setFromEulerAngles((tr?.[1] ?? 0) * deg, (tr?.[2] ?? 0) * deg, (this.lean + (tr?.[0] ?? 0)) * deg)));
       // Two drawn wheels from the physics' front and rear pairs, in the leaned frame.
       [0, 2].forEach((first, i) => {
         const holder = this.rig.wheels[i];
@@ -723,9 +728,9 @@ export class PlayerVehicleActor {
         const mount = this.rig.model.wheels[i].position;
         holder.setLocalPosition(mount[0], p.cgHeight + (a.rest.y + a.rise + c.rest.y + c.rise) / 2, mount[2]);
         const spin = (this.spins[i] = ((this.spins[i] ?? 0) + drawnSpinStep(a.rate, dt)) % (2 * Math.PI));
-        const steer = new Quat().setFromEulerAngles(0, (-a.steer * 180) / Math.PI, 0);
-        const roll = new Quat().setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
-        holder.setLocalRotation(new Quat().mul2(steer, roll));
+        const steer = wheelSteer.setFromEulerAngles(0, (-a.steer * 180) / Math.PI, 0);
+        const roll = wheelRoll.setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
+        holder.setLocalRotation(turned.mul2(steer, roll));
       });
     } else {
       this.rig.root.setRotation(q);
@@ -738,9 +743,9 @@ export class PlayerVehicleActor {
         holder.setLocalPosition(w.rest.x, p.cgHeight + w.rest.y + rise, w.rest.z);
         // Steer about the body's up, then roll about the axle.
         const spin = (this.spins[i] = ((this.spins[i] ?? 0) + drawnSpinStep(w.rate, dt)) % (2 * Math.PI));
-        const steer = new Quat().setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);
-        const roll = new Quat().setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
-        holder.setLocalRotation(new Quat().mul2(steer, roll));
+        const steer = wheelSteer.setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);
+        const roll = wheelRoll.setFromEulerAngles((-spin * 180) / Math.PI, 0, 0);
+        holder.setLocalRotation(turned.mul2(steer, roll));
       });
     }
     if (p instanceof Plane) foldGear(this.rig, p.gear);

@@ -79,6 +79,8 @@ export interface ParkContext {
   stage: string;
   /** Tour stops visited. */
   tourSeen: number;
+  /** Which tour stops are visited, a bit each (`bo:tour`): they can be taken in any order. */
+  tourMask: number;
   /** The chase: 0 not yet, 1 its first burst, 2 the lull, 3 its second burst, 4 over, 5 stopping short at the gate, 6 at its kill. */
   chase: number;
   /** The park's power is on. */
@@ -128,6 +130,9 @@ const exhibitScenes: Record<string, SceneId> = {
   'Raptor Pen': 'paddockRaptor',
 };
 const stopScenes: SceneId[] = ['trikeStop', 'brachioStop', 'stegoStop'];
+/** Where to next after a stop, by stop: with two to go, and with one. */
+const nextScenes: SceneId[] = ['nextTrike', 'nextBrachio', 'nextStego'];
+const lastScenes: SceneId[] = ['lastTrike', 'lastBrachio', 'lastStego'];
 const tourChat: SceneId[] = ['chat1', 'chat2', 'chat3', 'chat4', 'chat5', 'chat6', 'chat7', 'chat8'];
 const crossingChat: SceneId[] = ['crossing1', 'crossing2', 'crossing3', 'crossing4'];
 const idleChat: SceneId[] = ['idle1', 'idle2', 'idle3', 'idle4', 'idle5', 'idle6'];
@@ -228,7 +233,12 @@ export class Narrator {
     if (ctx.near.gate) say('gate');
     const exhibit = ctx.near.exhibit && exhibitScenes[ctx.near.exhibit];
     if (exhibit) say(exhibit);
-    if (ctx.near.stop !== null) say(stopScenes[ctx.near.stop]);
+    const at = ctx.near.stop;
+    if (at !== null && say(stopScenes[at])) {
+      // Then the next stop not yet seen (the one the objective points to), or none after the last.
+      const left = stopScenes.map((_, i) => i).filter((i) => i !== at && !(ctx.tourMask & (1 << i)));
+      if (left.length) say((left.length === 1 ? lastScenes : nextScenes)[left[0]]);
+    }
     if (was && ctx.tourSeen > was.tourSeen) {
       if (ctx.tourSeen === 1) say('gather1');
       if (ctx.tourSeen === 2) say('gather2');

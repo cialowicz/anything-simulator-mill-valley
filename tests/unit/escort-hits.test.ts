@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { attachLobby } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import { parseClientMessage } from '../../src/net/protocol';
+import { outboxRules } from '../../src/net/outbox';
 import type { FootPose } from '../../src/net/presence';
 import type { TownEffect } from '../../src/net/town-net';
 import { escortBlast, escortHitRules, escortObstacles, escortTargets, type DrawnEscort } from '../../src/gameplay/escort-hits';
@@ -150,20 +151,26 @@ describe('a town vehicle’s damage on the wire', () => {
 });
 
 describe('the message', () => {
-  const ok = { t: 'hit', to: 'p2', on: 'cruiser', vid: 'police-chase-1', n: 30, push: [2, -1] };
+  // Hits ride inside the pose (specs/31-multiplayer.md#staying-within-the-limit).
+  const pose = (ht: unknown) => parseClientMessage(JSON.stringify({ t: 'pose', p: standing(0), ht }));
+  const hits = (ht: unknown) => {
+    const m = pose(ht);
+    return m?.t === 'pose' ? (m.ht ?? null) : null;
+  };
+  const ok = { to: 'p2', on: 'cruiser', vid: 'police-chase-1', n: 30, push: [2, -1] };
   it('carries a hit on a cruiser to its owner, its numbers in bounds', () => {
-    expect(parseClientMessage(JSON.stringify({ ...ok, extra: 1 }))).toEqual(ok);
-    expect(parseClientMessage(JSON.stringify({ ...ok, n: 0 }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, n: 1e6 }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, vid: 'no spaces!' }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, push: [0, 99] }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, to: 7 }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, vid: undefined }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ ...ok, on: 'house' }))).toBeNull();
+    expect(hits([{ ...ok, extra: 1 }])).toEqual([ok]);
+    for (const bad of [{ n: 0 }, { n: 1e6 }, { vid: 'no spaces!' }, { push: [0, 99] }, { to: 7 }, { vid: undefined }, { on: 'house' }]) expect(pose([ok, { ...ok, ...bad }])).toBeNull();
     // On a player (in a match): with the weapon, no cruiser.
-    const pvp = { t: 'hit', to: 'p2', on: 'player', n: 20, push: [1, 0], w: 'pistol' };
-    expect(parseClientMessage(JSON.stringify(pvp))).toEqual(pvp);
-    expect(parseClientMessage(JSON.stringify({ ...pvp, w: undefined }))).toBeNull();
+    const pvp = { to: 'p2', on: 'player', n: 20, push: [1, 0], w: 'pistol' };
+    expect(hits([pvp, ok])).toEqual([pvp, ok]);
+    expect(pose([{ ...pvp, w: undefined }])).toBeNull();
+    // Not too many in one pose, and a list; none at all leaves it out.
+    expect(pose(Array(outboxRules.hits + 1).fill(ok))).toBeNull();
+    expect(pose(ok)).toBeNull();
+    expect(pose([])).toEqual({ t: 'pose', p: standing(0) });
+    // Hits no longer travel on their own.
+    expect(parseClientMessage(JSON.stringify({ t: 'hit', ...ok }))).toBeNull();
   });
 });
 

@@ -305,6 +305,7 @@ export const walkerAtRest = () =>
     grapple: null,
     crouch: 0,
     slide: null,
+    stance: null,
     deck: null,
     zip: null,
     ladder: null,
@@ -338,6 +339,8 @@ export interface VehicleEntry {
   paint?: number;
   /** Taken from an NPC driver. */
   taken: boolean;
+  /** Taken: the traffic car's id, for the shared town's answer to the take. */
+  npc?: number;
   /** The pilot has already been hurt by this crash. */
   crashHurt?: boolean;
   /** 0–100%: the share of its toughness (specs/36-explosions.md) left. */
@@ -1925,6 +1928,7 @@ export class Simulation {
       complete: false,
       paint: pose.paint,
       taken: true,
+      npc: id,
       condition: 100,
       dents: [],
     };
@@ -1957,6 +1961,32 @@ export class Simulation {
     const i = this.vehicles.indexOf(e);
     if (i >= 0) this.vehicles.splice(i, 1);
     this.byId.delete(e.id);
+  }
+
+  /**
+   * Out of vehicle `id` at once, beside it, with `notice`: someone else got it first in the
+   * shared town (specs/31-multiplayer.md#vehicles-everyone-shares). False if you aren't driving it.
+   */
+  putOut(id: string, notice: string): boolean {
+    const e = this.current;
+    if (!e || e.id !== id) return false;
+    const door = this.entryPoint(e.id, -1);
+    this.place({ x: door.x, z: door.z, yaw: e.physics.body.yaw });
+    // On the ground by the door, not on a bridge or roof above it.
+    this.walker.y = this.world.ground(door.x, door.z, door.y + 1).y;
+    this.message(notice);
+    return true;
+  }
+
+  /**
+   * The shared town gave the traffic car `npc` you took to someone else first: out of your copy
+   * of it if you're in it, and it goes (specs/31-multiplayer.md#one-town-for-everyone).
+   */
+  lostCar(npc: number, notice: string) {
+    const e = this.vehicles.find((v) => v.taken && v.npc === npc);
+    if (!e) return;
+    this.putOut(e.id, notice);
+    if (!this.riding(e)) this.removeVehicle(e);
   }
 
   /** Town vehicles another player is driving: set aside here until they leave them. */
@@ -2853,9 +2883,18 @@ export class Simulation {
     this.selectWeapon(slot === null ? null : (weaponIds[slot - 1] ?? this.armory.current));
   }
 
-  /** Cycles through holstered, bat, pistol, shotgun and rifle; through binoculars, zooms them. */
-  cycleWeapon(step: number) {
+  /**
+   * Cycles through holstered, bat, pistol, shotgun and rifle; through binoculars, zooms them.
+   * `wrap`: the touch Weapon button only steps one way, so its zoom goes round from the far end
+   * back to the widest.
+   */
+  cycleWeapon(step: number, wrap = false) {
     if (this.binoculars) {
+      const end = step > 0 ? binocularRules.max : binocularRules.min;
+      if (wrap && this.binoculars === end) {
+        this.binoculars = step > 0 ? binocularRules.min : binocularRules.max;
+        return;
+      }
       this.binoculars = clamp(this.binoculars * (step > 0 ? 1.25 : 0.8), binocularRules.min, binocularRules.max);
       // Land exactly on the ends.
       for (const z of [binocularRules.min, binocularRules.max]) if (Math.abs(this.binoculars - z) < 0.05) this.binoculars = z;
@@ -2871,7 +2910,12 @@ export class Simulation {
   }
 
   reloadWeapon() {
-    if (this.mode === 'foot' || this.rider) this.armory.reload();
+    if (this.reloads) this.armory.reload();
+  }
+
+  /** R reloads a gun in your hand: on foot, or riding with the pistol out. */
+  get reloads() {
+    return (this.mode === 'foot' || this.rider !== null) && Boolean(this.armory.stats?.magazine);
   }
 
   /**
@@ -5214,6 +5258,7 @@ export class Simulation {
     this.liftPanel = null;
     this.halved = false;
     this.horses?.release();
+    this.binoculars = 0;
     if (this.mode === 'passenger') this.leaveRide('');
     const e = this.current;
     if (e) {

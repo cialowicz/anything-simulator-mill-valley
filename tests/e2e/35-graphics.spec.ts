@@ -747,7 +747,8 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
     const { post, scenery } = (window as unknown as { simulator: Ultra }).simulator;
     return { bloom: post.frame.bloom.intensity, samples: post.frame.rendering.samples, detail: scenery.quality.detail, trees: scenery.quality.trees };
   });
-  expect(finish.bloom).toBeGreaterThan(0);
+  // No bloom by day: invisible, and its blur cost 2–3 ms of the graphics card's frame.
+  expect(finish.bloom).toBe(0);
   expect(finish.samples).toBe(4);
   expect(finish.detail).toBeGreaterThan(highRadii.detail);
   expect(finish.trees).toBeGreaterThan(highRadii.trees);
@@ -763,6 +764,16 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   });
   expect(dome).toEqual({ layers: ['Skybox'], depthWrite: false });
   await page.screenshot({ path: info.outputPath('ultra-from-mt-tam.png') });
+  // At night the bloom comes on: lamps, windows and headlights spill light. Set as a frame at
+  // night sets it, without drawing one (the whole map with bloom is slow to draw in software).
+  const atNight = await page.evaluate(() => {
+    const { post } = (window as unknown as { simulator: { post: Ultra['post'] & { update(night: number): void } } }).simulator;
+    post.update(1);
+    const bloom = post.frame.bloom.intensity;
+    post.update(0);
+    return bloom;
+  });
+  expect(atNight).toBeGreaterThan(0.03);
   expect(errors).toEqual([]);
 
   // High lets the far view go.
