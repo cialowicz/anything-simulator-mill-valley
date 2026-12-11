@@ -12,6 +12,7 @@ export const saveKeys = {
   activities: { key: 'anything-simulator.activities.v1', kind: 'progress', what: 'Jobs, time trials, challenges and medals' },
   horses: { key: 'anything-simulator.horses.v1', kind: 'progress', what: 'The horses you have tamed' },
   park: { key: 'anything-simulator.park.v1', kind: 'progress', what: "Mesozoic Mountain's story and extras" },
+  blackout: { key: 'anything-simulator.blackout.v1', kind: 'progress', what: "How far you are through Mesozoic Mountain's island story, playing alone" },
   islandApache: { key: 'anything-simulator:island-apache', kind: 'progress', what: "The Apache on the island, once you've earned it" },
   photos: { key: 'anything-simulator.photos.v1', kind: 'progress', what: 'The photos you have taken' },
   santa: { key: 'anything-simulator.santa.v1', kind: 'progress', what: "Santa's rescue and the presents delivered" },

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, driveFor, openSettings, startPlaying, skipDrawing } from './controls';
+import { advanceTime, captureMouse, driveFor, openSettings, startPlaying, skipDrawing, waitForPlay } from './controls';
 
 // Mesozoic Mountain (specs/45-mesozoic-mountain.md): the landing on Angel Island, its tour
 // cars, and the paddock fences.
@@ -158,6 +158,73 @@ const press = async (page: Page, times = 1) => {
     await advanceTime(page, 200);
   }
 };
+
+/** Reloads the page and plays on, paused as `startPlaying` leaves it. */
+async function reloadAndPlay(page: Page) {
+  await page.reload();
+  await waitForPlay(page);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(now + 60_000));
+  await captureMouse(page, 'Play');
+  await skipDrawing(page);
+  await advanceTime(page, 500);
+}
+
+test('Blackout picks up where you were after a reload, and ending it clears that (specs/45-mesozoic-mountain.md#saving-your-place)', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await stand(page, 9983, 4308.2, Math.PI);
+  await press(page);
+  await expect(page.locator('#objective')).toContainText('Opening night');
+  // The first stop, then a reload: the tour goes on from the second.
+  const first = await page.evaluate(() => {
+    const h = (window as unknown as { simulator: Sim }).simulator.world.mesozoic!.huts[3];
+    return { x: h.x, z: h.z };
+  });
+  await stand(page, first.x + 4, first.z);
+  await advanceTime(page, 500);
+  type Park = { park: { story: { state: { set(name: string, value: unknown): boolean; get(name: string): unknown } } } };
+  const shared = (names: string[]) => page.evaluate((names) => names.map((n) => (window as unknown as { simulator: Park }).simulator.park.story.state.get(n)), names);
+  expect(await shared(['bo:stage', 'bo:tour'])).toEqual(['tour', 1]);
+  await reloadAndPlay(page);
+  expect(await shared(['bo:stage', 'bo:tour'])).toEqual(['tour', 1]);
+  // (Jamie and Officer Brooks still wait to be picked up there, before the next stop.)
+  await expect(page.locator('#objective')).toContainText('Pick up Jamie and Officer Brooks');
+
+  // At the generator with the can filled and primed once: a reload keeps all that, with the
+  // storm on, the power out and the dinosaurs out of their pens.
+  await page.evaluate(() => {
+    const { state } = (window as unknown as { simulator: Park }).simulator.park.story;
+    for (const [name, value] of [['bo:tour', 7], ['park:storm', true], ['park:power', false], ['bo:fuel', true], ['bo:fill', true], ['bo:prime', 1], ['bo:stage', 'generator']] as const) state.set(name, value);
+  });
+  await advanceTime(page, 500);
+  await reloadAndPlay(page);
+  await expect(page.locator('#objective')).toContainText('Prime the generator');
+  await expect(page.locator('#objective')).toContainText('(1 / 2)');
+  const after = await page.evaluate(() => {
+    const { game, world, park } = (window as unknown as { simulator: Sim & Park }).simulator;
+    const middles = world.mesozoic!.paddocks;
+    const penned = game.dinos!.dinos.filter((d) => d.paddock >= 0);
+    return {
+      power: park.story.state.get('park:power'),
+      storm: park.story.state.get('park:storm'),
+      stillIn: penned.filter((d) => Math.hypot(d.x - middles[d.paddock].x, d.z - middles[d.paddock].z) < middles[d.paddock].radius * 0.9).length,
+      penned: penned.length,
+    };
+  });
+  expect(after).toEqual({ power: false, storm: true, stillIn: 0, penned: after.penned });
+  expect(after.penned).toBeGreaterThan(0);
+  expect(await lamps(page)).toEqual([]);
+
+  // Ended from the menu's Activities, it's gone for good: a reload starts fresh.
+  await page.evaluate(() => (window as unknown as { simulator: { park: { running(): { end(): void } | null } } }).simulator.park.running()!.end());
+  await advanceTime(page, 500);
+  await reloadAndPlay(page);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Park }).simulator.park.story.state.get('bo:stage'))).toBe('off');
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator.blackout.v1'))).toBeNull();
+});
 
 test('Blackout, from the ranger post to the Apache', async ({ page, browserName }) => {
   test.setTimeout(720_000);

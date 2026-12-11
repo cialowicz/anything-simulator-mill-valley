@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Blackout, blackoutRules, blackoutState, type BlackoutSpots, type StoryWorldView } from '../../src/gameplay/blackout';
+import { Blackout, blackoutRules, blackoutSave, blackoutState, readBlackoutSave, type BlackoutSave, type BlackoutSpots, type StoryWorldView } from '../../src/gameplay/blackout';
 import { SharedState } from '../../src/net/shared-state';
 
 const spots: BlackoutSpots = {
@@ -237,5 +237,111 @@ describe('the story’s directions (specs/45-mesozoic-mountain.md#directions)', 
     expect(story.objective().label).toBe('Fuel can');
     state.set('bo:fuel', true);
     expect(story.objective().label).toBe('Generator');
+  });
+});
+
+describe('saving your place (specs/45-mesozoic-mountain.md#saving-your-place)', () => {
+  /** Through the tour and the power cut to the crossing. */
+  const toCrossing = (story: Blackout) => {
+    story.act('start', spots.ranger);
+    step(story, [at(100)], 0.2);
+    step(story, [at(200)], 0.2);
+    step(story, [at(300)], blackoutRules.outage.cut + blackoutRules.outage.talk + 0.5);
+  };
+
+  it('saves nothing before the story or once it is done', () => {
+    const { state } = make();
+    expect(blackoutSave(state)).toBeNull();
+    state.set('bo:stage', 'done');
+    expect(blackoutSave(state)).toBeNull();
+  });
+
+  it('saves the tour stops visited, and the power cut as the crossing', () => {
+    const { state, story } = make();
+    story.act('start', spots.ranger);
+    step(story, [at(200)], 0.2);
+    expect(blackoutSave(state)).toEqual({ stage: 'tour', tour: 2, fuel: false, fill: false, prime: 0, breakers: 0 });
+    step(story, [at(100)], 0.2);
+    step(story, [at(300)], 0.2);
+    expect(state.get('bo:stage')).toBe('outage');
+    expect(blackoutSave(state)?.stage).toBe('crossing');
+  });
+
+  it('keeps the generator’s tasks, and only at the generator', () => {
+    const { state, story } = make();
+    toCrossing(story);
+    step(story, [at(420)], 0.2);
+    story.act('fuel', spots.fuel);
+    story.act('fill', spots.generator);
+    story.act('prime', spots.generator);
+    expect(blackoutSave(state)).toEqual({ stage: 'generator', tour: 7, fuel: true, fill: true, prime: 1, breakers: 0 });
+    story.act('prime', spots.generator);
+    for (let i = 0; i < blackoutRules.breakers; i++) story.act('breaker', spots.generator);
+    expect(blackoutSave(state)).toEqual({ stage: 'escape', tour: 7, fuel: false, fill: false, prime: 0, breakers: 0 });
+  });
+
+  it('picks each step up with the storm and the power as that step has them', () => {
+    const cases: [BlackoutSave['stage'], boolean, boolean][] = [
+      ['tour', false, true],
+      ['crossing', true, false],
+      ['generator', true, false],
+      ['escape', true, true],
+      ['roundup', true, true],
+      ['radio', true, true],
+      ['camp', true, true],
+    ];
+    for (const [stage, storm, power] of cases) {
+      const { state, story } = make();
+      story.resume({ stage, tour: stage === 'tour' ? 1 : 7, fuel: false, fill: false, prime: 0, breakers: 0 });
+      expect(story.stage, stage).toBe(stage);
+      expect(state.get('park:storm'), stage).toBe(storm);
+      expect(state.get('park:power'), stage).toBe(power);
+      expect(state.get('bo:tour'), stage).toBe(stage === 'tour' ? 1 : 7);
+      // The chase is over once past the escape, and the sightings once past the crossing.
+      expect(state.get('bo:chase'), stage).toBe(['roundup', 'radio', 'camp'].includes(stage) ? 4 : 0);
+      expect(state.get('bo:sight'), stage).toBe(['tour', 'crossing', 'generator'].includes(stage) ? 0 : 3);
+    }
+  });
+
+  it('picks the generator up with its tasks done, and goes on from there', () => {
+    const { state, story } = make();
+    story.resume({ stage: 'generator', tour: 7, fuel: true, fill: true, prime: 2, breakers: 1 });
+    expect(story.objective().text).toContain('breakers');
+    story.act('breaker', spots.generator);
+    story.act('breaker', spots.generator);
+    expect(story.stage).toBe('escape');
+    expect(state.get('park:power')).toBe(true);
+  });
+
+  it('keeps an Apache already earned', () => {
+    const { state, story } = make();
+    state.set('park:apache', true);
+    story.resume({ stage: 'radio', tour: 7, fuel: false, fill: false, prime: 0, breakers: 0 });
+    expect(state.get('park:apache')).toBe(true);
+  });
+
+  it('reads back what it saved, and refuses anything unreadable or out of range', () => {
+    const { state, story } = make();
+    toCrossing(story);
+    const saved = blackoutSave(state)!;
+    expect(readBlackoutSave(JSON.stringify(saved))).toEqual(saved);
+    const good = { stage: 'generator', tour: 7, fuel: true, fill: false, prime: 0, breakers: 0 };
+    expect(readBlackoutSave(JSON.stringify(good))).toEqual(good);
+    for (const bad of [
+      null,
+      '',
+      'not json',
+      '[]',
+      JSON.stringify({ ...good, stage: 'outage' }),
+      JSON.stringify({ ...good, stage: 'done' }),
+      JSON.stringify({ ...good, stage: 'off' }),
+      JSON.stringify({ ...good, tour: 8 }),
+      JSON.stringify({ ...good, tour: -1 }),
+      JSON.stringify({ ...good, tour: 1.5 }),
+      JSON.stringify({ ...good, prime: blackoutRules.primes + 1 }),
+      JSON.stringify({ ...good, breakers: blackoutRules.breakers }),
+      JSON.stringify({ ...good, fuel: 'yes' }),
+    ])
+      expect(readBlackoutSave(bad), String(bad)).toBeNull();
   });
 });
