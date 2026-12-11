@@ -29,6 +29,7 @@ import {
   Vec3,
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
+import { pressHandlers } from '../controls/bindings';
 import { installLiftPanel, liftKey } from './lift-panel';
 import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
@@ -842,15 +843,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       heroes: rescueJournal(rescues.rescues.progress),
     };
   };
-  // B: a pilot's ramp, or on foot the binoculars.
-  extraKeys.KeyB = () => (game.current ? game.toggleRamp() : game.toggleBinoculars());
   extraKeys.KeyL = () => game.toggleSiren();
   extraKeys.KeyN = () => {
     game.toggleNightVision();
     dress();
   };
-  extraKeys.KeyG = () => game.toggleGear();
-  extraKeys.KeyK = () => game.toggleGunner();
   extraKeys.KeyJ = () => {
     if (!game.paused) pauseFor(() => journal.show());
   };
@@ -911,13 +908,24 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     cannon: () => autumn.chunkinActive(),
   });
   hud.touch = () => document.body.classList.contains('touch-play');
-  // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
-  extraKeys.KeyF = () => {
-    // A crate out of the C-130's open ramp on a cargo drop (specs/42-jobs.md#cargo-drops).
-    if (activities.drop(game)) return;
-    if (autumn.dropC130Pumpkin()) return;
-    if (game.callCar()) audio.honk();
-  };
+  // Actions done by a press, on the keys the bindings give them (specs/59-flight-controls.md#bindings).
+  Object.assign(
+    extraKeys,
+    pressHandlers({
+      // A pilot's ramp, or on foot the binoculars.
+      ramp: () => (game.current ? (game.toggleRamp(), true) : false),
+      binoculars: () => (game.toggleBinoculars(), true),
+      gear: () => (game.toggleGear(), true),
+      gunner: () => (game.toggleGunner(), true),
+      // A crate out of the C-130's open ramp on a cargo drop (specs/42-jobs.md#cargo-drops), or a pumpkin.
+      drop: () => activities.drop(game) || autumn.dropC130Pumpkin(),
+      // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
+      heroCar: () => {
+        if (game.callCar()) audio.honk();
+        return true;
+      },
+    }),
+  );
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
   };

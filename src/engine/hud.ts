@@ -26,6 +26,7 @@ import { fighterWeapons } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { mapTitle, touchPrompt, touchSpeech } from '../controls/touch-layout';
+import { keyLabel } from '../controls/bindings';
 import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
@@ -450,7 +451,7 @@ export function createHud(
           ? `${lift} to take off from the water · W throttle · A/D water rudders`
           : `${lift} to take off · W throttle`;
       if (plane.airborne) objective = heli ? 'Fly anywhere · land anywhere' : floats ? 'Fly anywhere · land on the water' : 'Fly anywhere · land on a runway';
-      if (plane.landed && !plane.airborne) objective = floats ? 'Throttle back and settle to a stop · S' : 'Brake to a stop · Space';
+      if (plane.landed && !plane.airborne) objective = floats ? `Throttle back and settle to a stop · ${keyLabel('throttleDown')}` : `Brake to a stop · ${keyLabel('brake')}`;
       // The hang glider: run off a launch, glide, and land on your feet (specs/43-flight-challenges.md).
       const glider = Boolean(plane.spec.feet);
       if (glider) objective = plane.airborne ? 'Glide anywhere · land on your feet' : plane.landed ? 'Landed! · S to stop · E to unclip' : 'Run off the launch · hold W';
@@ -658,7 +659,7 @@ export function createHud(
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       else if (plane?.stallWarning && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
       else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
-      else if (game.gearWarning) prompt = '⚠ Gear up! · G';
+      else if (game.gearWarning) prompt = `⚠ Gear up! · ${keyLabel('gear')}`;
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
       else if (plane?.airborne) prompt = 'E · Bail out';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)
@@ -668,7 +669,7 @@ export function createHud(
       else if (game.car && c.condition <= 0) prompt = c.spec.kind === 'car' && c.spec.bike === 'bicycle' ? 'Bike wrecked · Delete to reset' : 'Engine wrecked · Delete to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = `E · ${boardVerbs(c.spec).off} ${name}`;
     }
-    if (self.dropReady()) prompt = 'F · Drop the crate';
+    if (self.dropReady()) prompt = `${keyLabel('drop')} · Drop the crate`;
     set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
@@ -681,11 +682,11 @@ export function createHud(
       goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
-        ? `Look down to fly forward, up to slow · Mouse turns · W/S collective · A/D sidestep, or turn at speed · Space hover · ${c?.spec.kind === 'plane' && c.spec.gun ? 'Click gun · F rockets · Right button look · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `Look down to fly forward, up to slow · Mouse turns · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} sidestep, or turn at speed · ${keyLabel('hover')} hover · ${c?.spec.kind === 'plane' && c.spec.gun ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} rockets · ${keyLabel('look')} look · ` : ''}Tab map · V view · Delete reset · Esc pause`
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or [ ] trim · C center · Right button look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W/S throttle (S brakes past idle on the ground) · A/D rudder · ↓/↑ pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? 'G gear · ' : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? 'B ramp · ' : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? 'U drops retardant · ' : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? 'Click gun · F missile · ' : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? 'Click howitzer · K gunner · ' : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes past idle on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('retardant')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
@@ -705,14 +706,14 @@ export function createHud(
           : game.walker.ladder
             ? 'Climbing the rope ladder · Esc pause'
           : jet
-            ? 'Space full thrust · Shift hover · WASD lean · Mouse turns · G take it off · X quit a challenge · Tab map · V view · Esc pause'
+            ? `Space full thrust · Shift hover · WASD lean · Mouse turns · ${keyLabel('gear')} take it off · X quit a challenge · Tab map · V view · Esc pause`
           : game.gear
-            ? `${gearKeys[game.gear.kind]} · G take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
+            ? `${gearKeys[game.gear.kind]} · ${keyLabel('gear')} take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero
-              ? `WASD walk · Shift run · Space jump · E enter or take a car · ${heroKeys(game)}B binoculars · Tab map · Esc pause`
-              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · B binoculars · Tab map · Esc pause`),
+              ? `WASD walk · Shift run · Space jump · E enter or take a car · ${heroKeys(game)}${keyLabel('binoculars')} binoculars · Tab map · Esc pause`
+              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · ${keyLabel('binoculars')} binoculars · Tab map · Esc pause`),
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
@@ -736,10 +737,10 @@ export function createHud(
     } else if (fighter) {
       // The F-16 (specs/39-military-vehicles.md#the-f-16): its gun, and its seeker's lock.
       const lock = game.seeker.state === 'locked' ? ' · LOCK' : game.seeker.state === 'locking' ? ' · Locking…' : '';
-      ammo = `${fighterWeapons.vulcan.name} · F ${fighterWeapons.sidewinder.name}${lock}`;
+      ammo = `${fighterWeapons.vulcan.name} · ${keyLabel('secondary')} ${fighterWeapons.sidewinder.name}${lock}`;
     } else if (turret) {
       const s = turretWeapons[turret.weapon];
-      ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : c?.spec.kind === 'plane' && c.spec.rocketPods ? `${s.name} · F rockets` : s.name;
+      ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : c?.spec.kind === 'plane' && c.spec.rocketPods ? `${s.name} · ${keyLabel('secondary')} rockets` : s.name;
     }
     const el = document.getElementById('ammo')!;
     if (ammo && el.textContent !== ammo) el.textContent = ammo;
@@ -1522,9 +1523,9 @@ function heroKeys(game: Simulation) {
           : 'Click punch';
   // Steelsuit flies: from a jump, or in the air already.
   if (game.hero === 'hangreen') return (powers ? powers + ' · ' : '') + click + ' · Hold Space to leap · ';
-  if (game.hero === 'billionaire') return (powers ? powers + ' · ' : '') + click + ' · ' + (game.walker.glide ? 'Space fold the cape · W dive · S slow · ' : 'Jump, then Space to glide · F Nightcar · ');
+  if (game.hero === 'billionaire') return (powers ? powers + ' · ' : '') + click + ' · ' + (game.walker.glide ? 'Space fold the cape · W dive · S slow · ' : `Jump, then Space to glide · ${keyLabel('heroCar')} Nightcar · `);
   const fly = game.hero !== 'steelsuit' ? '' : game.walker.flight ? 'Space up · C down · Shift+W boost · Come down to land · ' : 'Jump, then Space again to fly · ';
-  if (game.hero === 'webshot') return (powers ? powers + ' · ' : '') + click + ' · F Webcar · ';
+  if (game.hero === 'webshot') return (powers ? powers + ' · ' : '') + click + ` · ${keyLabel('heroCar')} Webcar · `;
   return (powers ? powers + ' · ' : '') + click + ' · ' + fly;
 }
 
