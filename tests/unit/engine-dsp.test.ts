@@ -207,4 +207,38 @@ describe('engine model', () => {
     };
     expect(firings(0.015)).toBeGreaterThan(firings(0.06));
   });
+  // The pulses' DC was blocked before the shaping, which then made some of its own (an outboard
+  // flat out sat at 0.07, -23 dBFS, of offset).
+  it('leaves no steady offset for any engine', { timeout: 120_000 }, () => {
+    for (const engine of Object.values(engines)) {
+      if (engine.cylinders === 0) continue;
+      for (const [rpm, load] of [[engine.idle, 0], [(engine.idle + engine.redline) / 2, 1]]) {
+        const synth = make(engine);
+        run(synth, 0.6, { rpm, load, gain: 1 });
+        const out = run(synth, 4, { rpm, load, gain: 1 });
+        const mean = out.reduce((s, v) => s + v, 0) / out.length;
+        // Under -60 dBFS.
+        expect(Math.abs(mean), `${engine.name} at ${rpm}`).toBeLessThan(1e-3);
+      }
+    }
+  });
+
+  // Swapping the engine (another car) rebuilt it at once, mid-wave: a click.
+  it('changes to another engine without a click', () => {
+    const input = { rpm: 2500, load: 0.6, gain: 1 };
+    /** The biggest jump from one sample to the next. */
+    const jump = (x: Float32Array) => x.reduce((m, v, i) => (i ? Math.max(m, Math.abs(v - x[i - 1])) : m), 0);
+    for (const [from, to] of [[engines.v8, engines.four], [engines.four, engines.v8], [engines.twin, engines.v8]] as const) {
+      const synth = make(from);
+      run(synth, 0.5, input);
+      const before = run(synth, 0.2, input);
+      synth.setProfile(to);
+      const after = run(synth, 0.3, input);
+      const across = new Float32Array(before.length + after.length);
+      across.set(before);
+      across.set(after, before.length);
+      const steady = Math.max(jump(before), jump(after.subarray(Math.round(0.1 * rate))));
+      expect(jump(across), `${from.name} to ${to.name}`).toBeLessThanOrEqual(steady * 1.05);
+    }
+  });
 });

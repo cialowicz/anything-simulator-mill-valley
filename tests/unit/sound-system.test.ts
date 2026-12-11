@@ -374,6 +374,87 @@ describe('the voice limit', () => {
   });
 });
 
+describe('lasting and placed sounds (specs/10-sound.md#distance)', () => {
+  /** Every node made from `before` on, each remembering whether it was let go. */
+  const watch = (ctx: FakeContext) => {
+    const before = ctx.made.length;
+    const gone = new Set<unknown>();
+    return {
+      made: () => ctx.made.slice(before),
+      gone,
+      hook: () => {
+        for (const n of ctx.made.slice(before)) (n as unknown as { disconnect: () => void }).disconnect = () => void gone.add(n);
+      },
+    };
+  };
+
+  it('lets go of every node of a made-up sound once it’s done', () => {
+    const at = { x: 20, y: 0, z: 0 };
+    const sounds: [string, (sound: SoundSystem) => void][] = [
+      ['horn', (s) => s.honk(false)],
+      ['bell', (s) => s.honk(true)],
+      ['roar', (s) => s.dino('roar', at)],
+      ['honk', (s) => s.dino('honk', at)],
+      ['screech', (s) => s.dino('screech', at, undefined, 'raptor')],
+      ['doorbell', (s) => s.halloweenCue('doorbell', at)],
+      ['organ chord', (s) => s.halloweenCue('organShort', at)],
+      ['door creak', (s) => s.halloweenCue('doorCreak', at)],
+      ['knock', (s) => s.halloweenCue('knock', at)],
+      ['gear', (s) => s.gearMotor(2)],
+    ];
+    const sources = ['oscillator', 'buffer', 'constant'];
+    for (const [name, make] of sounds) {
+      const { sound, ctx } = system();
+      const w = watch(ctx);
+      make(sound);
+      w.hook();
+      // Everything ends, and anything set off as it does (the gear's thunk) ends too.
+      const ended = new Set<unknown>();
+      for (let round = 0; round < 3; round++) {
+        w.hook();
+        for (const n of w.made())
+          if (sources.includes(n.kind) && !ended.has(n)) {
+            ended.add(n);
+            n.onended?.();
+          }
+      }
+      const left = w.made().filter((n) => !sources.includes(n.kind) && !w.gone.has(n));
+      expect(left.map((n) => n.kind), name).toEqual([]);
+    }
+  });
+
+  it('places another player’s swing and a clang where they happen', () => {
+    const { sound, ctx } = system();
+    const at = { x: 30, y: 0, z: 0 };
+    let w = watch(ctx);
+    sound.swingAt(false, at);
+    expect(w.made().some((n) => n.kind === 'panner')).toBe(true);
+    w = watch(ctx);
+    sound.clang(at, 10);
+    expect(w.made().filter((n) => n.kind === 'panner').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('fades the haunted house’s organ with distance, following you as you move', () => {
+    const { sound, ctx } = system();
+    Object.assign(sound as unknown as Record<string, unknown>, { organSong: { duration: 120 } });
+    const at = { x: 0, y: 1.6, z: -10 };
+    sound.listen({ x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: -1 });
+    const w = watch(ctx);
+    expect(sound.organ(at)).toBe(true);
+    const gain = w.made().find((n) => n.kind === 'gain')!;
+    const near = gain.gain.value;
+    expect(near).toBeGreaterThan(0.3);
+    expect(w.made().some((n) => n.kind === 'panner')).toBe(true);
+    // Walking out of the house and away: it fades to nothing.
+    sound.listen({ x: 0, y: 1.6, z: 200 }, { x: 0, y: 0, z: -1 });
+    const target = gain.gain.calls.filter((c) => c[0] === 'target').at(-1)!;
+    expect(target[1]).toBe(0);
+    // Back in: as loud as before.
+    sound.listen({ x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: -1 });
+    expect(gain.gain.calls.filter((c) => c[0] === 'target').at(-1)![1]).toBeCloseTo(near, 5);
+  });
+});
+
 describe('the horse you ride', () => {
   it('snorts and whinnies with recordings of its own', () => {
     const { sound, played } = withRecordings();

@@ -103,6 +103,16 @@ export class EngineSynth {
   private tick = 0;
   private dcIn = 0;
   private dcOut = 0;
+  /**
+   * The offset the shaping leaves of its own from the uneven pulses (up to 0.07 flat out), tracked
+   * slowly (2 Hz) and taken off, so the wave keeps its shape.
+   */
+  private offset = 0;
+  /** Another engine to change to, and how loud the sound is through the change: down to nothing, then back. */
+  private next: EngineProfile | null = null;
+  private swap = 1;
+  /** Samples the new engine runs unheard after a change, past its first firings into empty pipes. */
+  private hold = 0;
 
   constructor(
     readonly rate: number,
@@ -113,7 +123,21 @@ export class EngineSynth {
     this.setProfile(profile);
   }
 
+  /**
+   * Changes to another engine: straight away before it has sounded, otherwise once it has faded
+   * out (10 ms), then running unheard for 50 ms (its first firings, into empty pipes, are
+   * louder than it runs) and fading back in over 10 ms, so the change doesn't click.
+   */
   setProfile(profile: EngineProfile) {
+    if (this.rpm >= 0 && this.gain > 1e-5 && this.profile?.cylinders) {
+      this.next = profile;
+      return;
+    }
+    this.next = null;
+    this.build(profile);
+  }
+
+  private build(profile: EngineProfile) {
     this.profile = profile;
     const count = profile.bank.length ? Math.max(...profile.bank) + 1 : 0;
     this.banks = Array.from({ length: count }, (_, b) => {
@@ -140,6 +164,11 @@ export class EngineSynth {
 
   /** Fills `out` with the next samples of engine sound. */
   render(out: Float32Array, input: EngineInput) {
+    if (this.next && this.swap <= 0) {
+      this.build(this.next);
+      this.next = null;
+      this.hold = Math.round(0.05 * this.rate);
+    }
     const p = this.profile;
     // No engine, or faded right out: skip the work.
     if (p.cylinders === 0 || this.banks.length === 0 || (input.gain === 0 && this.gain < 1e-5)) {
@@ -157,6 +186,8 @@ export class EngineSynth {
     const kTick = Math.exp(-1 / (0.0015 * rate));
     const kLoad = 1 - Math.exp(-1 / (0.02 * rate));
     const kGain = 1 - Math.exp(-1 / (0.03 * rate));
+    const kSwap = 1 / (0.01 * rate);
+    const kOffset = 1 - Math.exp((-2 * Math.PI * 2) / rate);
     // The muffler opens with the gas and the revs; the intake roar rises with the revs.
     const revs = Math.min(1, this.rpm / p.redline);
     this.muffler.set('lowpass', p.muffler * (0.45 + 0.55 * this.load) * (0.75 + 0.5 * revs), 0.8, rate);
@@ -231,7 +262,13 @@ export class EngineSynth {
       const dc = s - this.dcIn + 0.995 * this.dcOut;
       this.dcIn = s;
       this.dcOut = dc;
-      out[i] = Math.tanh(dc * 2.2) * 0.98 * this.gain;
+      // (0.91 rather than 0.98: with the offset off, the peaks stay below 1, even as it follows a sudden change of gas.)
+      const shaped = Math.tanh(dc * 2.2) * 0.91;
+      this.offset += (shaped - this.offset) * kOffset;
+      const level = shaped - this.offset;
+      if (this.hold > 0) this.hold--;
+      this.swap = this.next || this.hold > 0 ? Math.max(0, this.swap - kSwap) : Math.min(1, this.swap + kSwap);
+      out[i] = level * this.gain * this.swap;
       this.sample++;
     }
   }
