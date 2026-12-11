@@ -143,6 +143,28 @@ const scenes = {
   async drive(page) {
     await driveRoute(page, 13);
   },
+  /** 120 m over the summit of Mt. Tamalpais, the highest ground, looking down the valley to the town and the bay. */
+  async summit(page) {
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const t = world.terrain;
+      let best = { x: 0, z: 0, y: -Infinity };
+      for (let z = t.minZ; z < t.maxZ; z += 25)
+        for (let x = t.minX; x < t.maxX; x += 25) {
+          const y = t.heightAt(x, z);
+          if (y > best.y) best = { x, z, y };
+        }
+      game.travel({ x: best.x, z: best.z, yaw: -Math.PI / 2 });
+      // A fixed camera 120 m over the summit looking down the valley toward town and the bay.
+      const { app } = window.simulator;
+      const cam = app.root.findByName('Camera');
+      const start = world.places.start;
+      app.on('postupdate', () => {
+        cam.setPosition(best.x, best.y + 120, best.z);
+        cam.lookAt(start.x, 0, start.z);
+      });
+    });
+  },
   /** Flying the Cessna 172 low over the town at 55 m/s. */
   async flight(page) {
     await sim(page, () => {

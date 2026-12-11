@@ -647,27 +647,39 @@ test('the town looks only at the chunks within reach each frame, and the place y
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await advanceTime(page, 1000);
-  type Chunk = { center: { x: number; z: number }; detail: unknown; homes: unknown; trees: unknown; terrain: unknown; lod: number };
+  type Chunk = { center: { x: number; z: number }; detail: unknown; homes: unknown; trees: unknown; terrain: { enabled: boolean } | null; joined: boolean; lod: number };
+  type Block = { chunks: Chunk[]; joined: { enabled: boolean } | null };
   const look = () =>
     page.evaluate(() => {
       const { app, scenery } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; scenery: unknown } }).simulator;
-      const s = scenery as { chunks: Chunk[]; order: { order: Chunk[] } };
+      const s = scenery as { chunks: Chunk[]; blocks: Block[]; order: { order: Chunk[] } };
       const eye = app.root.findByName('Camera')!.getPosition();
       const dist = (c: Chunk) => Math.hypot(c.center.x - eye.x, c.center.z - eye.z);
       const holding = s.chunks.filter((c) => c.detail || c.homes || c.trees);
+      // Each chunk's ground drawn once: on its own, or in its block's one mesh (specs/35-graphics.md#frame-rate).
+      const once = s.blocks.every((b) => b.chunks.every((c) => Number(!!c.terrain) + Number(c.joined && !!b.joined) === 1 && c.joined === !!b.joined));
       return {
         all: s.chunks.length,
         looked: s.order.order.length,
         holding: holding.length,
         farthest: Math.max(...holding.map(dist)),
-        terrain: s.chunks.filter((c) => c.terrain).length,
+        once,
+        // Chunks drawn in blocks, and meshes drawing the ground.
+        joined: s.chunks.filter((c) => c.joined).length,
+        meshes: s.chunks.filter((c) => c.terrain).length + s.blocks.filter((b) => b.joined).length,
+        // Nearest chunk joined into a block.
+        nearestJoined: Math.min(...s.chunks.filter((c) => c.joined).map(dist)),
       };
     });
   const home = await look();
   expect(home.holding).toBeGreaterThan(5);
   expect(home.looked).toBeLessThan(home.all / 5);
-  // Every chunk keeps its terrain, so the ground reaches the edge of the view.
-  expect(home.terrain).toBe(home.all);
+  // The ground reaches the edge of the view, every chunk of it drawn once, most in blocks of 16
+  // as one mesh each, none of them near enough to want more than its coarsest ground.
+  expect(home.once).toBe(true);
+  expect(home.joined).toBeGreaterThan(home.all * 0.75);
+  expect(home.meshes).toBeLessThan(home.all / 4);
+  expect(home.nearestJoined).toBeGreaterThan(home.farthest);
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Bolinas Mesa Air Base');
   await captureMouse(page, 'Resume');
@@ -677,7 +689,17 @@ test('the town looks only at the chunks within reach each frame, and the place y
   // Low lets detail go 1 km out (700 m + 300 m), measured to a chunk's nearest corner.
   expect(away.farthest).toBeLessThan(1000 + 230 + 40);
   expect(away.looked).toBeLessThan(away.all / 5);
-  expect(away.terrain).toBe(away.all);
+  expect(away.once).toBe(true);
+  expect(away.joined).toBeGreaterThan(away.all * 0.75);
+  expect(away.nearestJoined).toBeGreaterThan(away.farthest);
+  // And back: the blocks around the start split again, and those around the base join up.
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Downtown Mill Valley');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 3000);
+  const back = await look();
+  expect(back.once).toBe(true);
+  expect(back.meshes).toBeLessThan(back.all / 4);
 });
 
 test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {
