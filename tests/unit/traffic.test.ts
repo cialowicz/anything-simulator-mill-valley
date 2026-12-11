@@ -171,6 +171,67 @@ describe('NPC cars', () => {
     }
   });
 
+  // Audit AI1: a car held up for good by your empty vehicle was moved away once it was 60 m from
+  // you, in plain view (67 m off, it vanished before your eyes).
+  it('held up for good by your empty car, goes elsewhere only once you can’t see it', () => {
+    for (const looking of [true, false]) {
+      // Empty sedans across the street and its sides, blocking both lanes.
+      const game = testGame(
+        {},
+        [-7.5, -2.5, 2.5, 7.5].map((x, i) => ({ id: `s${i}`, model: 'sedan' as const, x, z: -150, yaw: Math.PI / 2 })),
+      );
+      game.resume();
+      const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+      game.npcs = t;
+      // 80 m back down the street, facing it or turned away.
+      Object.assign(game.walker, { x: 4, z: -60, yaw: looking ? 0 : Math.PI });
+      const car = t.addCar(t.network.edges[0], true, 100, 'cautious');
+      let gone = false,
+        held = false;
+      for (let s = 0; s < 30 && !gone; s += dt) {
+        const was = { x: car.x, z: car.z };
+        game.step(dt, new Set());
+        held ||= car.speed < 0.1 && car.z < -130;
+        // Off to go elsewhere (this one street may have no spot for it, far enough from you), or
+        // moved there: a jump no driving does in a step.
+        gone = car.stranded || Math.hypot(car.x - was.x, car.z - was.z) > 5;
+      }
+      expect(held).toBe(true);
+      expect(gone, looking ? 'watched' : 'unwatched').toBe(!looking);
+    }
+  });
+
+  // Audit AI1: the downtown bus stopped mid-turn by the start fleet waited there for good, while
+  // you watched (it can't go round in a turn, and you could see it, so it wasn't moved).
+  it('caught mid-turn by your empty car, gets through it after a while', () => {
+    const nodes = [
+      { x: -200, z: 0 },
+      { x: 0, z: 0 },
+      { x: 0, z: -200 },
+    ];
+    const network: RoadNetwork = {
+      nodes,
+      edges: [buildEdge(0, 0, 1, [nodes[0], nodes[1]], Kind.Residential, 7), buildEdge(1, 1, 2, [nodes[1], nodes[2]], Kind.Residential, 7)],
+    };
+    // An empty sedan parked across the corner, in the way of the turn north.
+    const game = testGame({}, [{ id: 'sedan', model: 'sedan', x: 1.5, z: -5, yaw: Math.PI / 4 }]);
+    game.resume();
+    const t = new Traffic(network, game.world, { cars: 0, people: 0, seed: 1 });
+    game.npcs = t;
+    // Watching from 80 m down the first street.
+    Object.assign(game.walker, { x: -80, z: 4, yaw: -Math.PI / 2 });
+    const car = t.addCar(network.edges[0], true, 150, 'cautious');
+    let held = 0;
+    for (let s = 0; s < 40 && !(car.edge === network.edges[1] && car.s > 30); s += dt) {
+      game.step(dt, new Set());
+      if (car.speed < 0.1 && car.turn) held += dt;
+    }
+    expect(held).toBeGreaterThan(2);
+    expect(car.edge).toBe(network.edges[1]);
+    expect(car.s).toBeGreaterThan(30);
+    expect(car.stranded).toBe(false);
+  });
+
   it('breaks a gridlock between two NPC cars within ten seconds, whatever the cars and drivers', () => {
     // Two streets meeting at a corner; each car's turn crosses the other's path. Each seed
     // draws different cars (long and short) and drivers (cautious, bold, reckless).

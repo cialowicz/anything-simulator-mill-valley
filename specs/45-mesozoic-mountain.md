@@ -67,6 +67,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 - **They stay in their paddocks** while the fences are live, and never walk through one, in either direction.
 - **With the power out, they all get out.** Every penned dinosaur breaks out just outside its fence, never within 40 m of a player, and roams there. When the power returns, the plant eaters walk home by themselves; the T. rex and raptors have to be lured.
 - **They're solid.** Cars and people bump into them; you can walk under a brachiosaurus between its legs.
+- **Buildings stop them, and so do the others.** One that meets a building slides along its wall, as animals do; head on into it (within about 6°), it's blocked as at a fence and thinks again. Two on the ground closer than their sizes allow are each pushed half the overlap apart, unless that would take one through a fence, into water or into a building; one that's asleep or holding someone stays put and the other moves the whole way. Pteranodons and mosasaurs aren't pushed.
 - **Putting one to sleep.** Every weapon and superpower takes its toll, and a dinosaur that has taken enough lies down asleep for 30 seconds, then gets up as good as new. Big ones take far more. A dinosaur that's hit is annoyed: a gentle one moves away, a triceratops charges.
 - **Motion** is made in code: each walks with a gait that keeps pace with its speed.
 - **Calls are [recorded](10-sound.md#recorded-sounds):** see [calls](#calls). A triceratops' stamp is synthesized, as are all of them until the recordings load.

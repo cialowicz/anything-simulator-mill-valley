@@ -93,6 +93,11 @@ export interface Town {
   onRunway?(x: number, z: number): boolean;
   /** People near (x, z) run from a fight. */
   alarm?(x: number, z: number, radius: number): void;
+  /**
+   * Whether no player can see (x, z) (audit AI1: a car moved away 67 m off, in plain view). Without
+   * it, more than 60 m from every player counts as unseen.
+   */
+  unseen?(x: number, z: number): boolean;
 }
 
 /**

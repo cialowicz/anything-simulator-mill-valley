@@ -97,6 +97,10 @@ export const wantedRules = {
   stuck: 2,
   /** Seconds stuck in all before being moved to a road nearby. */
   lost: 10,
+  /** Faster than this, m/s, the time stuck wears off again, a second a second. */
+  freely: 3,
+  /** Seconds between looks down the straight line to you, close in, for a building in the way. */
+  probe: 0.5,
   /** Farther than this from where it's headed, m, a cruiser follows the roads there. */
   direct: 60,
   /** Seconds between plans of a cruiser's route. */
@@ -409,15 +413,47 @@ export function pursue(car: Car, goal: { x: number; z: number }, goalSpeed: numb
  * way along its route, slowing for the bends ahead. Null when it should drive straight at the
  * target (within `direct` m, or without a route). `mayPlan` says whether it may plan a route now.
  */
+/**
+ * A chasing cruiser stuck (barely moving with the throttle down) for a while backs up a moment,
+ * then tries again. Its time stuck adds up toward being moved to a road out of sight, and wears
+ * off as it drives on freely, so being stuck now and then long ago doesn't count.
+ */
+export function unstick(d: Driver, car: Car, controls: CarControls, dt: number): CarControls {
+  if (d.reverse > 0) {
+    d.reverse -= dt;
+    return { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
+  }
+  if (controls.throttle > 0.3 && Math.abs(car.speed) < 1) {
+    d.stuck += dt;
+    d.lost += dt;
+    if (d.stuck > wantedRules.stuck) {
+      d.stuck = 0;
+      d.reverse = 1.5;
+    }
+  } else {
+    d.stuck = 0;
+    if (Math.abs(car.speed) > wantedRules.freely) d.lost = Math.max(0, d.lost - dt);
+  }
+  return controls;
+}
+
 export function followRoute(
   car: Car,
   d: Driver,
   target: Point,
   dt: number,
-  o: { route?: (from: Point, to: Point) => Point[] | null; direct: number; replan: number; mayPlan: () => boolean },
+  o: {
+    route?: (from: Point, to: Point) => Point[] | null;
+    direct: number;
+    replan: number;
+    mayPlan: () => boolean;
+    /** Whether nothing stands in the straight line to the target: close in, it goes straight only then. */
+    straight?: () => boolean;
+  },
 ): CarControls | null {
   const pos = car.body.position;
-  if (!o.route || Math.hypot(target.x - pos.x, target.z - pos.z) <= o.direct) return null;
+  const far = Math.hypot(target.x - pos.x, target.z - pos.z);
+  if (!o.route || (far <= o.direct && (o.straight?.() ?? true))) return null;
   d.replan -= dt;
   const moved = !d.routeTo || Math.hypot(d.routeTo.x - target.x, d.routeTo.z - target.z) > 40;
   // A route that couldn't be found waits like any other before it's asked for again.
@@ -742,7 +778,7 @@ export class Wanted {
       controls.throttle = 0;
       if (car.speed > R.pace + 3) controls.brake = Math.max(controls.brake, 0.5);
     }
-    car.controls = this.unstick(d, car, controls, dt);
+    car.controls = unstick(d, car, controls, dt);
   }
 
   /**
@@ -1217,7 +1253,7 @@ export class Wanted {
     car.driven = true;
     car.body.wake();
     let controls: CarControls;
-    const routed = this.followRoute(car, d, target, dt);
+    const routed = this.followRoute(car, d, target, dt, sim);
     if (routed) controls = routed;
     else if (e.model === 'humvee' && live) controls = pursue(car, me, Math.abs(me.speed), strikeRules.humveeGap + wantedRules.headway * Math.abs(car.speed));
     else if (this.ramming && live) {
@@ -1229,24 +1265,7 @@ export class Wanted {
     // At ★ the police go easy: part throttle, and short of their top speed.
     const { throttle, top } = this.hunt;
     if (e.model === 'police' && controls.throttle > 0) controls.throttle = car.speed > car.spec.topSpeed * top ? 0 : Math.min(controls.throttle, throttle);
-    car.controls = this.unstick(d, car, controls, dt);
-  }
-
-  /** Stuck (barely moving with the throttle down) for a while: back up a moment, then try again. */
-  private unstick(d: Driver, car: Car, controls: CarControls, dt: number): CarControls {
-    if (d.reverse > 0) {
-      d.reverse -= dt;
-      return { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
-    }
-    if (controls.throttle > 0.3 && Math.abs(car.speed) < 1) {
-      d.stuck += dt;
-      d.lost += dt;
-      if (d.stuck > wantedRules.stuck) {
-        d.stuck = 0;
-        d.reverse = 1.5;
-      }
-    } else d.stuck = 0;
-    return controls;
+    car.controls = unstick(d, car, controls, dt);
   }
 
   /**
@@ -1265,7 +1284,7 @@ export class Wanted {
   }
 
   /** A chasing cruiser follows the roads when it's far from where it's headed. */
-  private followRoute(car: Car, d: Driver, target: Point, dt: number): CarControls | null {
+  private followRoute(car: Car, d: Driver, target: Point, dt: number, sim?: Simulation): CarControls | null {
     return followRoute(car, d, target, dt, {
       route: this.roads.route,
       direct: wantedRules.direct,
@@ -1276,7 +1295,30 @@ export class Wanted {
         this.planned = true;
         return true;
       },
+      straight: sim && (() => this.straightTo(car, d, target, dt, sim)),
     });
+  }
+
+  /** What each chasing cruiser last saw down the straight line to its target, and when it looks again. */
+  private probes = new WeakMap<Driver, { next: number; clear: boolean }>();
+
+  /**
+   * Whether no building or hill stands in the straight line from a cruiser to its target, looked
+   * at every `probe` seconds (audit AI2: close in, they drove straight into the buildings between).
+   * Right up close it goes straight whatever.
+   */
+  private straightTo(car: Car, d: Driver, target: Point, dt: number, sim: Simulation) {
+    const pos = car.body.position;
+    if (Math.hypot(target.x - pos.x, target.z - pos.z) < 15) return true;
+    let p = this.probes.get(d);
+    if (!p) this.probes.set(d, (p = { next: 0, clear: true }));
+    p.next -= dt;
+    if (p.next <= 0) {
+      p.next = wantedRules.probe;
+      const to = { x: target.x, y: sim.world.ground(target.x, target.z, 1e4).y + 1, z: target.z };
+      p.clear = sim.canSee({ x: pos.x, y: pos.y + 0.5, z: pos.z }, to, 3);
+    }
+    return p.clear;
   }
 
   /** Caught: off to the cell, your vehicle home, the chase over. */
