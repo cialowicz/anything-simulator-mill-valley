@@ -112,7 +112,7 @@ The Iskra, the F-16 and the C-130 raise and lower their landing gear with **G**,
 - **On the ground the gear stays down.** A switch on the gear legs senses the airplane's weight, so **G** shows **Gear stays down on the ground**. In a fixed-gear aircraft **G** shows **Fixed gear**.
 - **Drag.** Hanging out in the airflow, the gear adds 70% to an airplane's parasitic drag with its gear up (`gearRules.down`): real legs, wheels and open doors add about half to four-fifths. Part-way, it adds in proportion. With it up, each flies exactly as before (its `dragZero` is tuned gear down, and raised gear cuts 20% of that), so top speeds are unchanged. Gear down used to add only 25% to the gear-up drag; leaving it out now costs clearly more on the climb-out. ([flight controls](59-flight-controls.md#steps), step 2)
 - **Wheels only carry the airplane down and locked.** While the gear is up or moving, the wheels don't touch anything. Touching the ground then is a **belly landing**, a crash with the reason **Belly-landed with the gear up**.
-- **Gear warning.** In the air, with the gear not down, below 60 m above the ground and sinking faster than 1 m/s, the HUD flashes **Gear up! · G** and a warning horn beeps.
+- **Gear warning.** In the air with the gear not down, either below 60 m above the ground and sinking faster than 1 m/s, or with the flaps at their landing notch (the last), the HUD flashes **Gear up! · G**, a buzzer sounds and a voice says "gear up" twice ([cockpit warnings](#cockpit-warnings)).
 - The HUD's flight panel reads **Gear down**, **Gear up**, or **Gear moving** in airplanes with retractable gear.
 - The gear is down whenever an airplane is parked, reset with **Delete**, or towed back. A bail-out leaves the gear as it was.
 - **Touch screens:** **Gear** in the ⋯ actions menu, in airplanes with retractable gear.
@@ -144,6 +144,22 @@ The notches and limit speeds are approximations, from the real airplanes where w
 - **Too fast with them down.** Each notch has its limit speed (the table's VFE). Once the flaps have left a notch, the next one's limit holds. Faster than the limit, the HUD shows **⚠ Too fast for flaps · 98 mph** (the limit) and a soft caution beeps every second. More than **20 kt** past it for **8 s**, the time to raise them, the flaps **jam** where they are (while they're on their way up the 8 s stop counting, and dropping back within 20 kt starts them over): the HUD's flight panel reads **Flaps jammed**, **F** shows **Flaps jammed**, and you land with what you have (they still give their lift and drag). Reset, park or tow the airplane to mend them.
 - **Sound.** Electric flaps (the Cessna, the Iskra and the F-16) whine as they travel, quieter than the gear, and the C-130's hydraulics hum lower. The Cub's lever and the Beaver's hand pump make no motor sound. Sent somewhere else mid-travel, the first whine fades out at once.
 - **Multiplayer:** other players see your flaps move (`fl` in the ride pose, sent while they're down at all, 0–1).
+
+## Cockpit warnings
+
+What each aircraft says or sounds when something's wrong, in the cockpit only (other players don't hear it). The light airplanes, with no warning voice, sound as real ones do: the **Cessna 172, Super Cub, Beaver and gyrocopter**. Every other airplane (the **Iskra, F-16, C-130, AC-130 and Cal Fire tanker**) speaks its warnings. Helicopters, the hang glider and the sleigh have none.
+
+| Warning | When | Light airplanes | The others |
+| --- | --- | --- | --- |
+| **Stall** | The HUD's stall warning is on ([stall warning](#stall-warning)). The gyrocopter's rotor never stalls: its warning sounds flying past the rotor's best angle, where it only sinks and drags more (**⚠ Too slow!**). | The **stall horn**: a reedy wail, on for as long as the warning is | **"Stall, stall"**, again for as long as it lasts |
+| **Overspeed** | Faster than the airplane's never-exceed speed (its VNE, below), and the HUD shows **⚠ Overspeed** | A rapid clacker | **"Overspeed"**, again for as long as it lasts |
+| **Gear up** | [Gear warning](#retractable-gear): retractable gear not down, low and sinking or with landing flaps. Only the Iskra, F-16 and C-130s have retractable gear | (none has retractable gear) | A buzzer, then **"Gear up, gear up"**, again every few seconds |
+| **Flaps** | Too fast for the flaps ([flaps](#flaps)) | **"Flap overspeed"**, the recorded call, every few seconds (in place of the old beep) | the same |
+| **Pull up** | In the air, the flight path drawn straight ahead at the airplane's velocity meets the terrain or the water (within 3 m) within its look-ahead: 4 s at 100 m/s and slower, rising to 8 s at 200 m/s. Not with the gear down and flaps out and descending at 8° or less, as on an approach; not below 10 m/s | — | **"Terrain, terrain, pull up, pull up"**, and the HUD's **⚠ Pull up!** |
+
+- **One voice at a time.** A call plays through before the next starts. When several are on, the most urgent goes first: pull up, stall, gear up, overspeed, then flaps. The stall horn and clacker are tones, and sound alongside a voice.
+- **Never-exceed speeds**, knots indicated: Cessna 172 163, Super Cub 133, Beaver 157, gyrocopter 100, Iskra 405, C-130s 250, F-16 800.
+- **The recordings** are the user's (`callout-*` in `public/audio/`, [credits](../public/ASSET_CREDITS.md)): the stall call one cycle of the two in its recording, the gear-up call trimmed to the words.
 
 ## Propellers at idle
 

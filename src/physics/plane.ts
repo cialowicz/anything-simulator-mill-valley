@@ -214,6 +214,8 @@ export class Plane extends Vehicle {
   crashed = false;
   crashReason = '';
   stalled = false;
+  /** A gyrocopter past its rotor's best angle: no stall, but its warning sounds. */
+  tooSlow = false;
   /** How long the stall warning stays on yet, s (`holdStallWarning`). */
   stallHold = 0;
   angleOfAttack = 0;
@@ -688,8 +690,11 @@ export class Plane extends Vehicle {
       if (rein > 0) body.applyForce(v.scale((-rein * spec.mass) / speed));
     }
     this.angleOfAttack = alpha;
-    // A gyrocopter's rotor never stalls.
-    this.stalled = !spec.gyro && speed > 3 && !this.onGround && alpha > this.stallAngle;
+    // A gyrocopter's rotor never stalls: past its best angle it only sinks and drags more, and
+    // its warning sounds there (specs/05-flight.md#cockpit-warnings).
+    const pastBest = speed > 3 && !this.onGround && alpha > this.stallAngle;
+    this.stalled = !spec.gyro && pastBest;
+    this.tooSlow = Boolean(spec.gyro) && pastBest;
     const cl = speed > 1 ? this.liftCoefficient(alpha) * this.liftShare : 0;
     // Control and stability moments, written as the rotation rates they settle toward. Their
     // authority grows with dynamic pressure, so the controls are soft slow and crisp at cruise.
@@ -817,7 +822,7 @@ export class Plane extends Vehicle {
     this.moveFlaps(dt);
     super.step(dt, world);
     this.strainFlaps(dt);
-    this.stallHold = holdStallWarning(this.stallHold, this.stalled, dt);
+    this.stallHold = holdStallWarning(this.stallHold, this.stalled || this.tooSlow, dt);
     const b = this.body;
     const ground = world.ground(b.position.x, b.position.z, b.position.y);
     const bank = Math.abs(Math.asin(clamp(b.right.y, -1, 1)));
@@ -880,6 +885,7 @@ export class Plane extends Vehicle {
     this.airborne = false;
     this.landed = false;
     this.stalled = false;
+    this.tooSlow = false;
     this.stallHold = 0;
     this.afloat = false;
     this.engine = 0;

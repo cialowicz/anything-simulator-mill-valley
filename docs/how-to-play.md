@@ -148,6 +148,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - That's **Pro** flying (Settings, **Airplanes**). You start on **Arcade**: the plane holds whatever climb and bank you leave it in, works the rudder for you, and won't stall. Rather just point where you want to go? **Mouse aim** banks and turns toward the circle on screen.
 - On a touch screen (Arcade at first), the stick is the yoke and springs back to the middle. The **lever** left of the buttons is the throttle: slide it up for power. Below its dashed line it brakes on the ground, and pushing it sideways works the rudder.
 - Fly too slowly and the wing stalls! Keep your speed up in turns.
+- Listen to the cockpit. In the small planes and the gyrocopter a horn wails when you're too slow and a clacker rattles when you're too fast. The Iskra, the F-16 and the C-130s talk: "stall", "overspeed", "flap overspeed", "gear up" (lower it before you land) and "terrain, pull up" when you're headed into the ground.
 - The HUD always points to the nearest runway.
 
 **Landing**

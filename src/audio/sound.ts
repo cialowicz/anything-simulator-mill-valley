@@ -2,6 +2,7 @@
 // traffic are synthesized live, following the targets from mix.ts so the logic stays testable.
 // Gunshots, bursts, bat hits, crashes and footsteps are CC0 recordings (samples.ts), with
 // synthesized stand-ins until they load.
+import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
 import { mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
@@ -438,6 +439,8 @@ export class SoundSystem {
       radios: [...this.radios],
       recent: [...this.recent],
       horn: this.ctx ? this.ctx.currentTime < this.hornUntil : false,
+      /** The stall horn's and clacker's levels (specs/05-flight.md#cockpit-warnings). */
+      tones: { stallHorn: this.tones?.horn.gain.value ?? 0, clacker: this.tones?.clacker.gain.value ?? 0 },
       echo: this.echoLevels,
       rain: { model: this.rainModel ? 'modeled' : this.ctx ? 'simple' : 'none', ...this.rainLevel },
       fire: { loaded: this.fire !== null, gain: this.last?.fire.gain ?? 0 },
@@ -1956,15 +1959,99 @@ export class SoundSystem {
   /** The flaps' whine while it plays, cut short if they're sent somewhere else. */
   private flapWhine?: { osc: OscillatorNode; gain: GainNode };
 
-  /** Too fast for the flaps: a lower, softer beep than the gear horn. */
-  flapCaution() {
-    if (this.ctx) this.beep(0.12, 0.4, 'cockpit', 1.4);
+  /**
+   * A spoken cockpit warning (specs/05-flight.md#cockpit-warnings), in the cockpit only. The gear
+   * call is a buzzer, then "gear up" twice back to back.
+   */
+  callout(c: Callout) {
+    if (!this.ctx) return;
+    const level = 0.8;
+    if (c === 'gearUp') {
+      this.buzzer(0.55);
+      const words = this.recordings.get('calloutGearUp')?.[0]?.duration ?? 1;
+      this.play('calloutGearUp', level, 'cockpit', 1, 0.6, undefined, true);
+      this.play('calloutGearUp', level, 'cockpit', 1, 0.6 + words, undefined, true);
+      return;
+    }
+    const name = ({ pullUp: 'calloutPullUp', stall: 'calloutStall', overspeed: 'calloutOverspeed', flaps: 'calloutFlaps' } as const)[c];
+    this.play(name, level, 'cockpit', 1, 0, undefined, true);
   }
 
-  /** The gear warning horn: one short, high beep in the cockpit. */
-  gearHorn() {
-    if (this.ctx) this.beep(0.18, 0.6, 'cockpit', 2);
+  /** The gear warning's buzzer: a harsh, low rasp in the cockpit, `duration` s. */
+  private buzzer(duration: number) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.07, t + 0.01);
+    gain.gain.setValueAtTime(0.07, t + duration);
+    gain.gain.linearRampToValueAtTime(0, t + duration + 0.03);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'bandpass';
+    tone.frequency.value = 900;
+    tone.Q.value = 0.8;
+    const out = this.at('cockpit');
+    tone.connect(gain).connect(out);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 220;
+    o.connect(tone);
+    o.start(t);
+    o.stop(t + duration + 0.05);
+    o.onended = () => this.release(o, tone, gain, out);
   }
+
+  /**
+   * The light airplanes' warning tones, held while on (specs/05-flight.md#cockpit-warnings): the
+   * stall horn, a reedy wail, and the overspeed clacker, a rapid rattle.
+   */
+  warningTones(horn: boolean, clacker: boolean) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!this.tones) {
+      const out = this.at('cockpit');
+      // The horn: a reed's buzz, wavering a little.
+      const reed = ctx.createOscillator();
+      reed.type = 'sawtooth';
+      reed.frequency.value = 1550;
+      const waver = ctx.createOscillator();
+      waver.frequency.value = 5.5;
+      const depth = ctx.createGain();
+      depth.gain.value = 25;
+      waver.connect(depth).connect(reed.frequency);
+      const body = ctx.createBiquadFilter();
+      body.type = 'bandpass';
+      body.frequency.value = 1700;
+      body.Q.value = 2;
+      const hornGain = ctx.createGain();
+      hornGain.gain.value = 0;
+      reed.connect(body).connect(hornGain).connect(out);
+      // The clacker: a high click train, about 14 a second.
+      const click = ctx.createOscillator();
+      click.type = 'square';
+      click.frequency.value = 2600;
+      // Opened and shut by the rate's square wave: 0.5 ± 0.5.
+      const gate = ctx.createGain();
+      gate.gain.value = 0.5;
+      const rate = ctx.createOscillator();
+      rate.type = 'square';
+      rate.frequency.value = 14;
+      const swing = ctx.createGain();
+      swing.gain.value = 0.5;
+      rate.connect(swing).connect(gate.gain);
+      const clackGain = ctx.createGain();
+      clackGain.gain.value = 0;
+      click.connect(gate).connect(clackGain).connect(out);
+      for (const o of [reed, waver, click, rate]) o.start(t);
+      this.tones = { horn: hornGain, clacker: clackGain };
+    }
+    this.tones.horn.gain.setTargetAtTime(horn ? 0.05 : 0, t, 0.02);
+    this.tones.clacker.gain.setTargetAtTime(clacker ? 0.025 : 0, t, 0.01);
+  }
+
+  /** The stall horn's and clacker's levels, once made. */
+  private tones?: { horn: GainNode; clacker: GainNode };
 
   /** A bicycle bell: two quick dings of a struck metal dome, its partials out of tune with each other. */
   private ring() {
