@@ -217,7 +217,7 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 Angel Island is a dinosaur park.
 
 - **Get there** by fast travel to **Mesozoic Mountain Landing** at Ayala Cove (or by boat, or fly). The park gate stands on the road up from the cove.
-- **Tour cars** (yellow and green) and **ranger trucks** (tan with a red hood) wait at the landing. Look for the claw marks.
+- **Tour cars** (yellow and green) and **ranger trucks** (tan with a red hood) wait at the landing, and spares stand by the ranger huts out by the paddocks and along Perimeter Road. Look for the claw marks.
 - **Garrisons** at **Fort McDowell** and **Camp Reynolds** have a helicopter on a helipad, a watchtower, a ranger truck and a rescue Humvee.
 - **Five paddocks** are fenced with tall electric fences. You can't drive or walk through them, and they stand clear of every road and trail, so you can travel the whole island past them while the power is on.
 - There's no town traffic, nobody parks there, and the monsters stay away.
@@ -237,7 +237,7 @@ Angel Island is a dinosaur park.
 
 ### Blackout, the island story
 
-Start it at the **ranger post** by the landing. Tour the park, then the storm hits: the power fails, the fences drop and every dinosaur gets out. Get to Fort McDowell, fuel and start the generator, send the strays home (at their paddock's fence, **E** throws a flare over it), fix the radio on the summit and wait out the night at Camp Reynolds. Your reward is an **Apache** above Point Blunt, the one thing that can put a big dinosaur down for good. While the storm blows nothing can take off and boats can't cross. Honking scares raptors away. **X** twice gives up.
+Start it at the **ranger post** by the landing. Tour the park, then the storm hits: the power fails, the fences drop and every dinosaur gets out. Get to Fort McDowell, fuel and start the generator, and race the T. rex back to the landing. It comes after you however you go, and out of a car it will catch you, so if your car is wrecked, make for a hut or another car. Then send the strays home (at their paddock's fence, **E** throws a flare over it), fix the radio on the summit and wait out the night at Camp Reynolds. Your reward is an **Apache** above Point Blunt, the one thing that can put a big dinosaur down for good. While the storm blows nothing can take off and boats can't cross. Honking scares raptors away. **X** twice gives up.
 
 ### For junior rangers
 

@@ -98,9 +98,10 @@ const within = (a: Point, b: Point, r: number) => Math.hypot(a.x - b.x, a.z - b.
 
 export interface StoryPlayer extends Point {
   sheltered: boolean;
-  /** Which player, and how fast they're driving a car, if they are (m/s). */
+  /** Which player; how fast they're driving a car (or bike), if they are; or, out of any vehicle on land (on foot, a horse, a hero), how fast they're going (m/s). */
   id?: string;
   driving?: number;
+  going?: number;
 }
 
 export interface StoryWorldView {
@@ -302,7 +303,7 @@ export class Blackout {
       }
       case 'escape': {
         const chase = s.get('bo:chase');
-        const text = chasing(chase) ? 'The T. rex is behind you! Keep driving!' : chase === 2 || chase === 6 ? 'Keep going! Get to the landing' : 'Drive back to the landing at Ayala Cove';
+        const text = chasing(chase) ? "The T. rex is behind you! Don't stop!" : chase === 2 || chase === 6 ? 'Keep going! Get to the landing' : 'Drive back to the landing at Ayala Cove';
         return { text, target: spots.ranger, label: 'Ayala Cove landing' };
       }
       case 'roundup':

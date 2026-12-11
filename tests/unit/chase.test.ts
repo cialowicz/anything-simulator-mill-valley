@@ -20,10 +20,11 @@ const plain = flatWorld({ height: () => 2 });
 /** On the island, where the dinosaurs are awake. */
 const base = { x: 10000, z: 4900 };
 
-/** A car driving a route: east, then south, at a set speed. */
-function car() {
+/** A car driving a route: east, then south, at a set speed; or, `foot`, someone running it. */
+function car(foot = false) {
   const vehicle: TownVehicle = { circles: [], position: new V3(), forward: new V3(1, 0, 0), right: new V3(0, 0, 1), velocity: new V3(), speed: 0, sleeping: false, width: 2, body: null, driver: null };
-  const { player, log } = otherPlayer('sam', 0, 0, vehicle);
+  const { player, log } = otherPlayer('sam', 0, 0, foot ? null : vehicle);
+  player.bitten = (by, n) => log.push(`bitten ${by} ${n}`);
   return { p: player, log, vehicle };
 }
 const leg = 400;
@@ -43,21 +44,24 @@ const trailGap = (rex: { x: number; z: number; chase?: { trail: Point[] } | null
 
 type Run = { dinos: Dinosaurs; rex: Dinosaurs['dinos'][number]; p: TownPlayer };
 
-function chase(speed: (t: number) => number, seconds: number, each?: (gap: number, t: number, run: Run) => void) {
-  const dinos = new Dinosaurs(testPark, plain, { seed: 45 });
+function chase(speed: (t: number) => number, seconds: number, each?: (gap: number, t: number, run: Run) => void, how: { foot?: boolean; heavy?: boolean; world?: typeof plain } = {}) {
+  const world = how.world ?? plain;
+  const dinos = new Dinosaurs(testPark, world, { seed: 45 });
   for (const d of dinos.dinos) if (d.species !== 'rex') Object.assign(d, { state: 'asleep', timer: 1e9 });
   const rex = dinos.dinos.find((d) => d.species === 'rex')!;
-  const { p, log } = car();
+  const { p, log } = car(how.foot);
+  if (how.heavy) p.heavy = true;
   let along = 60;
   const trail = Array.from({ length: 31 }, (_, i) => onRoute(i * 2));
   Object.assign(p, onRoute(along));
   dinos.chase(p.id, trail);
-  const town: Town = { time: 0, world: plain, players: [p], vehicles: [] };
+  const town: Town = { time: 0, world, players: [p], vehicles: [] };
   const path: Point[] = [];
   let t = 0;
   for (; t < seconds && dinos.chasing(); t += 1 / 30) {
     along += speed(t) / 30;
     Object.assign(p, onRoute(along));
+    if (p.foot) p.foot = { x: p.x, y: p.y, z: p.z };
     p.speed = speed(t);
     town.time = t;
     dinos.step(1 / 30, town);
@@ -200,14 +204,58 @@ describe('the chase', () => {
     expect(rex.x).toBeLessThan(base.x + 60 - r.behind + 3);
   });
 
-  it('ends when you get out, and it hunts you as usual', () => {
+  it('keeps after you when you get out of the car', () => {
     const out = chase(() => 10, 5);
     out.p.vehicle = null;
     out.p.foot = { x: out.p.x, y: 2, z: out.p.z };
+    out.p.speed = 6;
     out.dinos.step(1 / 30, { time: 9, world: plain, players: [out.p], vehicles: [] });
-    expect(out.dinos.chasing()).toBeNull();
-    // On foot, it's still about.
-    expect(out.rex.lured).toBeFalsy();
+    expect(out.dinos.chasing()).toBe('sam');
+  });
+
+  it('closes in on someone running, faster than they run, and catches them in its jaws', () => {
+    const gaps: number[] = [];
+    const run = chase(() => 6, 60, (gap) => gaps.push(gap), { foot: true });
+    // About 20 seconds from 35 m back: time to reach a car or a hut.
+    expect(run.ended).toBeGreaterThan(12);
+    expect(run.ended).toBeLessThan(30);
+    expect(gaps.at(-1)!).toBeLessThan(r.reach);
+    expect(run.log.filter((l) => l.startsWith('grab'))).toHaveLength(1);
+    expect(rams(run.log)).toBe(0);
+    expect(run.dinos.chasing()).toBeNull();
+    expect(run.rex.state).toBe('hold');
+    // Shaken, then bitten, as when it hunts.
+    for (let t = 0; t < predatorRules.rex.hold + 0.5; t += 1 / 30) run.dinos.step(1 / 30, { time: 60, world: plain, players: [run.p], vehicles: [] });
+    expect(run.log).toContain(`bitten rex ${predatorRules.rex.bite}`);
+  });
+
+  it('catches someone walking or standing much sooner, and never outruns its top speed doing it', () => {
+    const walk = chase(() => 1.5, 30, undefined, { foot: true });
+    expect(walk.ended).toBeLessThan(10);
+    expect(walk.log.some((l) => l.startsWith('grab'))).toBe(true);
+    const stand = chase(() => 0, 30, undefined, { foot: true });
+    expect(stand.ended).toBeLessThan(walk.ended + 1);
+  });
+
+  it('can’t catch a hero faster than it, but doesn’t give up either', () => {
+    const fast = chase(() => 25, 30, undefined, { foot: true });
+    expect(fast.log.some((l) => l.startsWith('grab'))).toBe(false);
+    expect(fast.dinos.chasing()).toBe('sam');
+  });
+
+  it('bites Mr. Hangreen where he stands, too heavy to pick up', () => {
+    const run = chase(() => 3, 30, undefined, { foot: true, heavy: true });
+    expect(run.log.some((l) => l.startsWith('grab'))).toBe(false);
+    expect(run.log).toContain(`bitten rex ${predatorRules.rex.bite}`);
+  });
+
+  it('gives up the burst at the water', () => {
+    // Dry land, then the bay 200 m along the route.
+    const shore = flatWorld({ height: (x) => (x > base.x + 200 ? -4 : 2), waterLevel: 0 });
+    const boat = chase(() => 12, 60, undefined, { world: shore });
+    expect(boat.dinos.chasing()).toBeNull();
+    expect(boat.ended).toBeLessThan((200 - 60) / 12 + 2);
+    expect(boat.rex.x).toBeLessThan(base.x + 200);
   });
 
   it('ends if the T. rex is put to sleep', () => {
@@ -244,24 +292,25 @@ describe('the chase in the story', () => {
     const rex = dinos.dinos.find((d) => d.species === 'rex')!;
     // Only the T. rex about, chasing the car as it would.
     for (const q of dinos.dinos) if (q !== rex) Object.assign(q, { state: 'asleep', timer: 1e9 });
-    const { p: me, vehicle } = car();
+    const { p: me, vehicle, log } = car();
     me.id = 'me';
     const town: Town = { time: 0, world: plain, players: [me], vehicles: [] };
     let d = 0;
-    /** Drives on along the way at `speed` for `seconds`; a speed of 0 is on foot. */
-    const drive = (speed: number, seconds: number, until?: () => boolean) => {
+    /** Drives on along the way at `speed` for `seconds`; a speed of 0, or `foot`, is on foot; `hidden`, in a hut. */
+    const drive = (speed: number, seconds: number, until?: () => boolean, how: { foot?: boolean; hidden?: boolean } = {}) => {
+      const afoot = how.foot || !speed;
       for (let t = 0; t < seconds && !until?.(); t += 1 / 10) {
         d += speed / 10;
         const p = along(d);
-        Object.assign(me, { x: p.x, z: p.z, speed, vehicle: speed ? vehicle : null, foot: speed ? null : { x: p.x, y: 2, z: p.z } });
+        Object.assign(me, { x: p.x, z: p.z, speed, vehicle: afoot ? null : vehicle, foot: afoot ? { x: p.x, y: 2, z: p.z } : null, hidden: !!how.hidden });
         town.time += 1 / 10;
         dinos.step(1 / 10, town);
-        park.step(1 / 10, [{ id: 'me', x: p.x, z: p.z, sheltered: false, ...(speed ? { driving: speed } : {}) }]);
+        park.step(1 / 10, [{ id: 'me', x: p.x, z: p.z, sheltered: !!how.hidden, ...(afoot ? { going: speed } : { driving: speed }) }]);
       }
       return along(d);
     };
     const travelled = () => d;
-    return { dinos, state, park, rex, drive, travelled, me };
+    return { dinos, state, park, rex, drive, travelled, me, log };
   }
 
   it('never comes on the crossing', () => {
@@ -290,11 +339,30 @@ describe('the chase in the story', () => {
     expect(Math.hypot(s.rex.x - now.x, s.rex.z - now.z)).toBeLessThan(r.behind + 5);
   });
 
-  it('doesn’t come for someone on foot', () => {
+  it('comes for someone running away on foot too, but not for someone standing about', () => {
     const s = story();
-    s.drive(0, 5);
-    s.drive(3, 80);
+    s.drive(0, 20);
+    s.drive(1, 20, undefined, { foot: true });
     expect(s.dinos.chasing()).toBeNull();
+    s.drive(6, 60, () => s.dinos.chasing() !== null, { foot: true });
+    expect(s.dinos.chasing()).toBe('me');
+    expect(s.state.get('bo:chase')).toBe(1);
+    expect(s.park.story.objective().text).toBe("The T. rex is behind you! Don't stop!");
+  });
+
+  it('catches you on foot if you can’t get away, and the next burst waits until you’ve gone 500 m more', () => {
+    const s = story();
+    s.drive(12, 30, () => s.dinos.chasing() !== null);
+    expect(s.state.get('bo:chase')).toBe(1);
+    // Out of the car and off on foot, slowly.
+    s.drive(3, 30, () => s.log.some((l) => l.startsWith('grab')), { foot: true });
+    expect(s.log.some((l) => l.startsWith('grab'))).toBe(true);
+    s.drive(0, 1);
+    expect(s.state.get('bo:chase')).toBe(2);
+    s.drive(12, (r.again - 30) / 12);
+    expect(s.state.get('bo:chase')).toBe(2);
+    s.drive(12, 6, () => s.state.get('bo:chase') !== 2);
+    expect(s.state.get('bo:chase')).toBe(3);
   });
 
   it('stops at the tree and hangs back, then bursts out again 500 m on', () => {
@@ -317,16 +385,17 @@ describe('the chase in the story', () => {
     expect(Math.hypot(s.rex.x - now.x, s.rex.z - now.z)).toBeLessThan(r.behind + r.side + 5);
   });
 
-  it('waits while you’re out of the car, and bursts out when you’ve driven on', () => {
+  it('keeps after you out of the car; a hut makes it wait until you’ve gone on 500 m', () => {
     const s = story();
     s.drive(12, 30, () => s.dinos.chasing() !== null);
     expect(s.state.get('bo:chase')).toBe(1);
-    // Out of the car: it hunts as usual.
-    const p = along(s.travelled());
-    const { player } = otherPlayer('me', p.x, p.z);
-    s.dinos.step(1 / 30, { time: 1, world: plain, players: [player], vehicles: [] });
+    // Out of the car and running: still after you.
+    s.drive(6, 2, undefined, { foot: true });
+    expect(s.dinos.chasing()).toBe('me');
+    expect(s.state.get('bo:chase')).toBe(1);
+    // Into a hut: the burst is off.
+    s.drive(0, 2, undefined, { hidden: true });
     expect(s.dinos.chasing()).toBeNull();
-    s.drive(0, 2);
     expect(s.state.get('bo:chase')).toBe(2);
     s.drive(12, (r.again - 30) / 12);
     expect(s.state.get('bo:chase')).toBe(2);

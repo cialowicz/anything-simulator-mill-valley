@@ -650,7 +650,9 @@ export class ParkScene {
       if (!this.sim.paused) {
         const at = this.sim.active;
         const car = this.sim.current?.spec.kind === 'car';
-        this.story.step(dt, [{ id: 'me', x: at.x, z: at.z, sheltered: this.sim.shelter?.kind === 'hut', ...(car ? { driving: Math.abs(at.speed) } : {}) }]);
+        // Out of any vehicle (on foot, a horse, a hero) the T. rex comes after you too (#the-chase).
+        const moving = car ? { driving: Math.abs(at.speed) } : this.sim.mode === 'foot' ? { going: Math.abs(at.speed) } : {};
+        this.story.step(dt, [{ id: 'me', x: at.x, z: at.z, sheltered: this.sim.shelter?.kind === 'hut', ...moving }]);
       }
     }
     const stage = this.get('bo:stage') as string;

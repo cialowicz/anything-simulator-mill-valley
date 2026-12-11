@@ -383,6 +383,50 @@ describe('the gate and garrisons', () => {
   });
 });
 
+describe('spare cars (specs/45-mesozoic-mountain.md#vehicles)', () => {
+  const cars = onTheIsland.filter((v) => specs[v.model].kind === 'car');
+  const spares = cars.filter((v) => v.id.startsWith('park-spare'));
+  const nearest = (q: Point) => Math.min(...cars.map((v) => dist(v, q)));
+
+  it('waits a park vehicle within 150 m of every ranger hut', () => {
+    for (const h of park.huts) expect(nearest(h), `hut at ${h.x}, ${h.z}`).toBeLessThan(150);
+  });
+
+  it('pulls one over beside Perimeter Road wherever none is within 400 m', () => {
+    const road = world.edges.filter((e) => e.name === 'Perimeter Road' && e.points.some((q) => onIsland(q.x, q.z)));
+    expect(road.length).toBeGreaterThan(0);
+    let checked = 0;
+    for (const e of road)
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const n = Math.ceil(dist(a, b) / 20);
+        for (let k = 0; k <= n; k++) {
+          const q = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
+          if (!onIsland(q.x, q.z)) continue;
+          checked++;
+          expect(nearest(q), `Perimeter Road at ${q.x.toFixed(0)}, ${q.z.toFixed(0)}`).toBeLessThan(500);
+        }
+      }
+    expect(checked).toBeGreaterThan(100);
+    expect(spares.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps them off the road, out of the paddocks and clear of the story’s set pieces', () => {
+    const story = parkStorySpots(park);
+    const pieces = [storySpots.tree, storySpots.fork, storySpots.kill, park.gate, story.generator, story.fuel];
+    for (const v of spares) {
+      expect(v.paint === parkPaint.tour || v.paint === parkPaint.ranger, v.id).toBe(true);
+      expect(world.roadAt(v.x, v.z), v.id).toBeFalsy();
+      expect(ground(v.x, v.z), v.id).toBeGreaterThan(world.waterLevel + 0.5);
+      for (const q of park.paddocks) expect(dist(v, q), `${v.id} in ${q.name}`).toBeGreaterThan(q.radius * 1.08 + 6);
+      for (const q of pieces) expect(dist(v, q), v.id).toBeGreaterThan(60);
+      for (const h of park.huts) expect(dist(v, h), v.id).toBeGreaterThan(5);
+      for (const o of onTheIsland) if (o !== v) expect(dist(v, o), `${v.id} and ${o.id}`).toBeGreaterThan(4.4);
+    }
+  });
+});
+
 describe('paddocks and fences', () => {
   it('has six, dry and apart, clear of roads, buildings and the things you visit', () => {
     expect(park.paddocks.map((p) => p.name)).toEqual(['Brachiosaur Valley', 'Triceratops Flats', 'Stegosaur Ridge', 'Rex Paddock', 'Raptor Pen', 'Parasaur Hollow']);
