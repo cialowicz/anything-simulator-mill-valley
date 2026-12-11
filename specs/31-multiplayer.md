@@ -11,7 +11,7 @@ Up to 12 players on the home network play in one game, served from the Mac by `n
   - A message over 4 KB closes the connection.
   - A player sends at most 120 messages a second, and the rest of that second is dropped before it's even read. A "taken in" (below) never counts and is never dropped. The game itself keeps well under that (see [Staying within the limit](#staying-within-the-limit)).
   - Messages over 1 KB (the shared town's snapshots, the lobby) go compressed, at zlib's fastest level, to every browser (they all ask for it).
-- **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping is treated as disconnected.
+- **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping, and hasn't sent anything since, is treated as disconnected. Anything a device sends counts as an answer: a browser reads a ping only as fast as its page takes in what came before it, so a page busy drawing (a slow iPad) could miss two pings while still sending its updates 15 times a second, and was dropped mid-game.
 - **One bad message doesn't stop the server.** A message, a town step or a send of snapshots that throws is logged and skipped; the lobby, the match and the party carry on.
 - **A page that stops taking messages in** (frozen, its socket still open) gets no more of others' poses once 256 KB are waiting for it, rather than piling them up in the server's memory.
 - **Vehicle models are looked up only among the game's own.** A model named after something every object has ("constructor", "toString") matches nothing.
@@ -312,6 +312,7 @@ Each update a device sends carries what its player did since the last one. The s
 | Status (`presence.test.ts`) | Jail shows over knocked out, over wanted, over an activity, over typing; each has an icon. Any kind of update carries it, an unknown one is left out (not the whole update), and a blend keeps the nearer update's. |
 | Hands (`presence.test.ts`) | A reload's progress, aiming down the sights and binoculars are carried; out of range or the wrong type they're left out, not the whole update. A reload blends along; aiming and binoculars switch halfway. |
 | Messages (`lobby-protocol.test.ts`) | A batch of up to 20 valid town events is accepted and a bad one is dropped from it. An update with shots, blasts, a horn, rockets and chase cars is accepted with only their known fields. Unknown weapons, bad numbers, over 4 chase cars or a chase car that isn't a vehicle pose are refused. |
+| Busy, not gone (`lobby-server.test.ts`) | With pings every 40 ms and neither answering, a device that keeps sending stays connected, and one that has gone quiet is dropped. |
 | Staying in the town (`lobby-server.test.ts`) | A device aiming and firing every frame for 3 s still gets its snapshots, and its shared town stays on. A device sending 200 messages a second, far past the limit, still gets its snapshots, and its shared town stays on. |
 | The limit (`lobby-server.test.ts`) | In one second, 300 "taken in"s and 100 poses still let a chat line through; past 120, the rest of the second is dropped. |
 | Compression (`lobby-server.test.ts`) | A connection that asks for compression gets it, and a welcome over 1 KB arrives whole. |

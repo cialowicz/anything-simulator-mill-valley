@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openSettings, openYou } from './controls';
+import { openSettings, openYou, skipDrawing } from './controls';
 
 // Chromium on macOS draws in software (SwiftShader), so a start and a pause can take 30 s.
 test.describe.configure({ timeout: 120_000 });
@@ -209,6 +209,9 @@ test.describe('the touch controls', () => {
 
   test('the actions menu changes the view, and the options menu opens the map', async ({ page }) => {
     await playWithTouch(page);
+    // Menus and the big map only: drawn in software, the game took 10–20 s to take each tap, and
+    // a dozen of them ran out the test's time.
+    await skipDrawing(page);
     const view = await firstPerson(page);
     await page.getByRole('button', { name: 'Actions' }).tap();
     const actions = page.getByRole('menu', { name: 'Actions' });
