@@ -35,7 +35,8 @@ import { loadSkiBests, skiMedal, type SkiRun, skiRunRules, SkiTry, traceRuns } f
 import type { Running } from '../gameplay/mission-end';
 import { V3 } from '../physics/math';
 import { WinterGearRenderer } from './winter-gear-actors';
-import { crowdOpen, festiveLights, festiveRules } from '../gameplay/festive';
+import { crowdOpen, festiveFirObstacles, festiveLights, festiveRules } from '../gameplay/festive';
+import type { ObstacleSources } from '../world/obstacle-sources';
 import { hasHolidayLights } from '../world/holiday-lights';
 import { hash01 } from '../net/objects';
 import { marinas } from '../gameplay/marinas';
@@ -47,6 +48,8 @@ import { windDrift } from '../gameplay/graphics';
 export interface WinterSetting {
   app: AppBase;
   world: MillValley;
+  /** What `world.obstacles` asks, to add the festive firs to. */
+  obstacles: ObstacleSources;
   game: Simulation;
   forest: Forest;
   furniture: Furniture;
@@ -172,14 +175,7 @@ export function installWinter(setting: WinterSetting) {
   const winterGear = new WinterGearRenderer(app, game);
   const festive = new FestiveRenderer(app, world, furniture.poles);
   // The festive firs are solid while they stand (winter): their lowest boughs, round the trunk.
-  const withFirs = world.obstacles;
-  world.obstacles = (x, z, r) => {
-    const out = withFirs(x, z, r);
-    if (clock.season === 'winter')
-      for (const t of festiveRules.trees)
-        if (Math.hypot(t.at.x - x, t.at.z - z) < r + t.height) out.push({ x: t.at.x, z: t.at.z, radius: t.height * festiveRules.solid, height: world.terrain.heightAt(t.at.x, t.at.z) + t.height });
-    return out;
-  };
+  setting.obstacles.add(festiveFirObstacles((x, z) => world.terrain.heightAt(x, z), () => clock.season === 'winter'));
   // Santa's rescue and the delivery rounds (specs/48-seasons.md#santa).
   const santaDry = (x: number, z: number) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z);
   // The sleigh lies in the open, with no trees within 20 m and a 40 m run clear ahead of it.

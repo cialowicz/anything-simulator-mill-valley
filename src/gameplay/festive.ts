@@ -2,6 +2,7 @@
 // their lights shine. Mill Valley's fir in the Depot plaza, Tiburon's on Shoreline Park's green,
 // and lights wound up Lytton Square's redwoods.
 import type { Point } from '../world/map';
+import type { ObstacleSource } from '../world/obstacle-sources';
 import { landmarkTrees } from '../world/map';
 import { holidayShare } from './night-lights';
 import type { Season } from './seasons';
@@ -97,4 +98,16 @@ export function festiveSpots(world: CrowdWorld): { spots: CrowdSpot[]; places: P
     spots.push(...mine);
   });
   return { spots, places: festiveRules.trees.map((t) => ({ ...t.at })) };
+}
+
+/**
+ * The festive firs are solid while they stand, in winter: their lowest boughs, round the trunk.
+ * On every device and the home network's server alike.
+ */
+export function festiveFirObstacles(height: (x: number, z: number) => number, winter: () => boolean): ObstacleSource {
+  return (x, z, r, out) => {
+    if (!winter()) return;
+    for (const t of festiveRules.trees)
+      if (Math.hypot(t.at.x - x, t.at.z - z) < r + t.height) out.push({ x: t.at.x, z: t.at.z, radius: t.height * festiveRules.solid, height: height(t.at.x, t.at.z) + t.height });
+  };
 }

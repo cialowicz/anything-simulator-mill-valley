@@ -1,0 +1,70 @@
+// What stands solid in the world, besides the buildings: one list of sources that
+// `world.obstacles` asks in turn, shared by every device and the home network's server
+// (audit A2, docs/review-2026-12-08). It was wrapped seven times over, each wrapper copying
+// every list into a new one on every query, and the server had only the trunks and the parks.
+import type { Obstacle } from '../physics/world';
+import { lighthouseLayout, lighthouseObstacles } from './lighthouse';
+import type { MillValley } from './map';
+import { fenceObstacles } from './mesozoic';
+import { muirWoodsObstacles } from './muir-woods';
+import { seawallObstacles } from './seawall';
+import { ObstacleGrid, allAirfieldProps, launchProps, lookoutProps, mesozoicProps, stableProps } from './solids';
+
+/** Adds what a source has within `r` of (x, z) to `out`. */
+export type ObstacleSource = (x: number, z: number, r: number, out: Obstacle[]) => void;
+
+/** The sources `world.obstacles` asks, in the order they were added. */
+export class ObstacleSources {
+  private sources: ObstacleSource[] = [];
+
+  add(source: ObstacleSource) {
+    this.sources.push(source);
+  }
+
+  /** Every source's obstacles near (x, z), in one new list. */
+  readonly near = (x: number, z: number, r: number): Obstacle[] => {
+    const out: Obstacle[] = [];
+    for (const source of this.sources) source(x, z, r, out);
+    return out;
+  };
+}
+
+/** `world.obstacles` from now on: the sources' (none yet). */
+export function installWorldObstacles(world: { obstacles: (x: number, z: number, r: number) => Obstacle[] }) {
+  const sources = new ObstacleSources();
+  world.obstacles = sources.near;
+  return sources;
+}
+
+/** A source from a query that returns its own list. */
+export const listed =
+  (query: (x: number, z: number, r: number) => readonly Obstacle[]): ObstacleSource =>
+  (x, z, r, out) => {
+    for (const o of query(x, z, r)) out.push(o);
+  };
+
+/**
+ * Everything built into the map that stands solid: the airfields' buildings, the lookout, the
+ * mayor's launch, the stable, Mesozoic Mountain's buildings and fences, Shore Drive's seawall,
+ * Duxbury Point Light, and Muir Woods' arch, kiosk, tree slice and hollow redwood.
+ */
+export function fixedObstacles(world: MillValley): ObstacleGrid {
+  const height = (x: number, z: number) => world.terrain.heightAt(x, z);
+  const fixed = ObstacleGrid.ofProps([
+    ...allAirfieldProps(world),
+    ...(world.lookout ? lookoutProps(world.lookout, height) : []),
+    ...(world.mayorsLaunch ? launchProps(world.mayorsLaunch, height) : []),
+    ...(world.stable ? stableProps(world.stable, height) : []),
+    ...(world.mesozoic ? mesozoicProps(world.mesozoic, height) : []),
+  ]);
+  // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
+  for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, height)) fixed.add(o);
+  // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
+  for (const wall of world.seawalls) for (const o of seawallObstacles(wall)) fixed.add(o);
+  // Duxbury Point Light's tower and keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
+  const lighthouse = world.lighthouse ? lighthouseLayout(world.lighthouse, height) : null;
+  if (lighthouse) for (const o of lighthouseObstacles(lighthouse)) fixed.add(o);
+  // Muir Woods' arch, kiosk, tree slice and hollow redwood (specs/55-muir-woods.md#the-place).
+  if (world.muirWoods) for (const o of muirWoodsObstacles(world.muirWoods)) fixed.add(o);
+  return fixed;
+}
