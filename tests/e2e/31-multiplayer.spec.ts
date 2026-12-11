@@ -234,8 +234,10 @@ test('players see each other in the town, chat in the game, and go to each other
   await mom.keyboard.type('come here ben');
   await mom.keyboard.press('Enter');
   await expect(mom.locator('#chat-bar')).toBeHidden();
-  await expect(mom.locator('#chat-feed')).toContainText('Mom: come here ben');
-  await expect(ben.getByRole('log', { name: 'Chat' })).toContainText('Mom: come here ben');
+  // Drawn in software, Mom's page takes the Enter and sends late (3.6 s to reach the server in
+  // one run), and the line comes back as late: give it the time the other network checks get.
+  await expect(mom.locator('#chat-feed')).toContainText('Mom: come here ben', { timeout: 30_000 });
+  await expect(ben.getByRole('log', { name: 'Chat' })).toContainText('Mom: come here ben', { timeout: 30_000 });
   // Typing didn't move Mom (W, A, S, D in the text went to the chat line).
   const after = await where(mom);
   expect(Math.hypot(after.x - walked.x, after.z - walked.z)).toBeLessThan(0.5);

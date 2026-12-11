@@ -413,6 +413,9 @@ export function attachLobby(server: Server, options: Options = {}) {
     connections.add(c);
     socket.on('pong', () => (c.alive = true));
     socket.on('message', (data: Buffer, binary: boolean) => {
+      // Anything it sends shows it's there. A browser reads a ping only as fast as its page takes
+      // in what came before it, so a page busy drawing can miss two pings while still sending.
+      c.alive = true;
       if (binary) return;
       const raw = data.toString();
       // A "taken in" is never counted or dropped, or the device would wait for a snapshot that

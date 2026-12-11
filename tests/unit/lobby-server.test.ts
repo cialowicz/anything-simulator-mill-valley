@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket as WsClient } from 'ws';
 import { attachLobby, relayable, serverRules } from '../../server/lobby-server';
 import { LobbyClient } from '../../src/net/client';
 import { SharedState } from '../../src/net/shared-state';
@@ -169,6 +170,34 @@ describe('the lobby server', () => {
     sam.leave();
     await until(() => dad.view?.players.length === 1);
     expect(dad.chat.at(-1)?.text).toBe('Sam left.');
+  });
+
+  // A browser reads a ping only as fast as its page takes in what came before it: a page busy
+  // drawing (an iPad, or two pages drawn in software in the e2e) let the town's updates pile up,
+  // missed two pings, and was dropped while still sending its poses 15 times a second.
+  it('keeps a player who goes on sending, though their pings go unanswered, and drops one gone quiet', async () => {
+    const url = await start({ pingMs: 40 });
+    const seat = (name: string) => {
+      const raw = new WsClient(url, { autoPong: false });
+      raw.on('open', () => raw.send(JSON.stringify({ t: 'hello', token: `token-${name}-1`, name })));
+      return raw;
+    };
+    const busy = seat('Busy'),
+      quiet = seat('Quiet');
+    let busyClosed = false,
+      quietClosed = false;
+    busy.on('close', () => (busyClosed = true));
+    quiet.on('close', () => (quietClosed = true));
+    const chatting = setInterval(() => busy.readyState === WsClient.OPEN && busy.send(JSON.stringify({ t: 'chat', text: 'still here' })), 15);
+    try {
+      await until(() => quietClosed, 2000);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(busyClosed).toBe(false);
+    } finally {
+      clearInterval(chatting);
+      busy.close();
+      quiet.terminate();
+    }
   });
 
   it('ignores malformed messages and closes oversized ones', async () => {
@@ -630,8 +659,8 @@ describe('matches on the server', () => {
     sam.pvp(leo.id!, 34, [3, 0], 'bat');
     sam.sendPose(pose(0));
     leo.send({ t: 'down', by: sam.id });
-    await until(() => sam.view?.match?.score[sam.id!] === 1);
-    expect(sam.chat.at(-1)!.text).toBe('Sam knocked out Leo.');
+    // The score comes with the lobby and the line in the chat apart: under load, one lands first.
+    await until(() => sam.view?.match?.score[sam.id!] === 1 && sam.chat.at(-1)?.text === 'Sam knocked out Leo.');
     expect(hits).toHaveLength(1);
   });
 });
