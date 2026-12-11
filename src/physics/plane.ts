@@ -1,11 +1,14 @@
 import type { PlaneSpec } from '../gameplay/vehicles';
 import { gearRules } from '../gameplay/gear';
+import { flapGain, flapRules } from '../gameplay/flaps';
 import { Quat, V3, approach, clamp, degrees } from './math';
 import { gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
 import { grip, type PhysicsWorld } from './world';
 
 const air = 1.225;
+/** Knots in a meter a second. */
+const knotsPerMeterPerSecond = 1.94384;
 const water = 1000;
 
 /** How seaplane floats behave in the water. */
@@ -229,11 +232,25 @@ export class Plane extends Vehicle {
   gear = 1;
   /** Whether the gear is going (or gone) down. */
   gearDown = true;
+  /** How far down the flaps are, 0 up to 1 full (specs/05-flight.md#flaps). */
+  flaps = 0;
+  /** The flap notch they're at or going to. */
+  flapNotch = 0;
+  /** Flown too fast with them down, the flaps are stuck where they are (specs/05-flight.md#flaps). */
+  flapsJammed = false;
+  /** Whether the game has told the pilot they jammed. */
+  flapJamTold = false;
+  /** How long it's been flying more than the margin past the flaps' limit speed, s. */
+  private flapStrain = 0;
+  /** The wing's lift at zero angle of attack and at the stall, with the flaps as they are. */
+  private liftZeroNow: number;
+  private maxLiftNow: number;
   /** Why it crashes when the hull (not the gear) touches down in the air. */
   protected strikeReason = 'Hit the ground with a wing or the tail';
   /** Where a floatplane floats at rest: how deep its keels sit. */
   readonly draft: number;
-  protected readonly stallAngle: number;
+  /** The angle of attack where the wing stalls, with the flaps as they are. */
+  protected stallAngle: number;
   /**
    * How much of its lift the wing gives: 1, except a gyrocopter's rotor, which lifts with the
    * square of how fast it's turning (src/physics/gyro.ts).
@@ -317,6 +334,8 @@ export class Plane extends Vehicle {
     }
     this.bottom = 0.3;
     this.top = spec.height;
+    this.liftZeroNow = spec.liftZero;
+    this.maxLiftNow = spec.maxLift;
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
     this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
     this.controlSpeed = spec.gyro?.magic ? magicRules.slowest : this.stallSpeed;
@@ -337,6 +356,101 @@ export class Plane extends Vehicle {
     if (this.gearDown && this.onGround) return 'ground';
     this.gearDown = !this.gearDown;
     return this.gearDown ? 'down' : 'up';
+  }
+
+  /**
+   * F: lower the flaps a notch, or from the last notch bring them all the way up. They travel
+   * there at their own pace. Gives the notch they're going to, or 'none' without flaps.
+   */
+  cycleFlaps(): number | 'none' | 'jammed' {
+    const f = this.spec.flaps;
+    if (!f) return 'none';
+    if (this.flapsJammed) return 'jammed';
+    this.flapNotch = (this.flapNotch + 1) % f.notches.length;
+    return this.flapNotch;
+  }
+
+  /** Flaps at a notch at once: parked, reset, or a test. */
+  setFlaps(notch: number) {
+    const f = this.spec.flaps;
+    this.flapNotch = f ? clamp(Math.round(notch), 0, f.notches.length - 1) : 0;
+    this.flaps = f ? f.notches[this.flapNotch].share : 0;
+    this.shapeWing();
+  }
+
+  /**
+   * The fastest the flaps may fly as they are, knots (the airspeed indicator's): the limit of the
+   * notch they're at, or of the next one down once they've left a notch. None with them up.
+   */
+  get flapLimit() {
+    const f = this.spec.flaps;
+    if (!f || this.flaps <= 1e-6) return Infinity;
+    const notch = f.notches.find((n) => n.share > 0 && n.share >= this.flaps - 1e-6) ?? f.notches[f.notches.length - 1];
+    return notch.limit ?? Infinity;
+  }
+
+  /** Flying faster than the flaps' limit speed: the HUD's warning. */
+  get flapOverspeed() {
+    return !this.flapsJammed && this.airspeed * knotsPerMeterPerSecond > this.flapLimit;
+  }
+
+  /** More than the margin past the limit for long enough, the flaps jam. */
+  private strainFlaps(dt: number) {
+    if (this.flapsJammed || !this.spec.flaps) return;
+    const over = this.airspeed * knotsPerMeterPerSecond - this.flapLimit;
+    this.flapStrain = over > flapRules.damageMargin ? this.flapStrain + dt : 0;
+    if (this.flapStrain >= flapRules.damageAfter) this.flapsJammed = true;
+  }
+
+  /** Moves the flaps toward their notch, at a full travel's pace. */
+  private moveFlaps(dt: number) {
+    const f = this.spec.flaps;
+    if (!f || this.flapsJammed) return;
+    const target = f.notches[this.flapNotch].share;
+    if (this.flaps === target) return;
+    this.flaps = approach(this.flaps, target, dt / f.time);
+    this.shapeWing();
+  }
+
+  /**
+   * The wing's lift with the flaps as they are: they add to its most lift, early in their travel,
+   * and a little more at every angle of attack, so it stalls a little sooner.
+   */
+  private shapeWing() {
+    const { spec } = this;
+    const added = (spec.flaps?.lift ?? 0) * flapGain(this.flaps).lift;
+    this.maxLiftNow = spec.maxLift + added;
+    this.liftZeroNow = spec.liftZero + added * flapRules.zeroShare;
+    this.stallAngle = (this.maxLiftNow - this.liftZeroNow) / spec.liftSlope;
+  }
+
+  /** The angle of attack where the wing stalls, with the flaps as they are. */
+  get criticalAngle() {
+    return this.stallAngle;
+  }
+
+  /** The stall speed with the flaps as they are (`stallSpeed` is the clean wing's). */
+  get flapStallSpeed() {
+    return Math.sqrt((2 * this.spec.mass * gravity) / (air * this.spec.wingArea * this.maxLiftNow));
+  }
+
+  /** The angle of attack where the wing gives a lift coefficient, below the stall. */
+  angleFor(lift: number) {
+    return (lift - this.liftZeroNow) / this.spec.liftSlope;
+  }
+
+  /**
+   * The parasitic drag coefficient now: the airframe's, the gear's while it hangs out
+   * (specs/05-flight.md#retractable-gear), the flaps' late in their travel
+   * (specs/05-flight.md#flaps), and a propeller windmilling as its engine spools down
+   * (specs/05-flight.md#propellers-at-idle).
+   */
+  parasiticDrag() {
+    const { spec } = this;
+    let drag = spec.retract ? spec.dragZero * (1 - gearRules.dragCut) * (1 + gearRules.down * this.gear) : spec.dragZero;
+    if (spec.flaps) drag += spec.flaps.drag * flapGain(this.flaps).drag;
+    if (spec.idleDrag) drag += spec.idleDrag * (1 - clamp(this.engine, 0, 1));
+    return drag;
   }
 
   /** Moves the gear toward where it's going; only gear down and locked touches the ground. */
@@ -447,7 +561,9 @@ export class Plane extends Vehicle {
 
   /** Lift coefficient for an angle of attack, with a stall past the critical angle. */
   liftCoefficient(alpha: number) {
-    const { liftZero, liftSlope, maxLift } = this.spec;
+    const { liftSlope } = this.spec;
+    const liftZero = this.liftZeroNow,
+      maxLift = this.maxLiftNow;
     const negativeStall = -(maxLift * 0.8 + liftZero) / liftSlope;
     if (alpha > this.stallAngle) return Math.max(maxLift * 0.45, maxLift - (alpha - this.stallAngle) * 3);
     if (alpha < negativeStall) return Math.min(-maxLift * 0.35, -maxLift * 0.8 + (negativeStall - alpha) * 3);
@@ -553,7 +669,7 @@ export class Plane extends Vehicle {
       const liftDir = body.right.cross(flow).normalize();
       // Past the critical angle a wing's drag jumps as it stalls; a rotor's grows steadily instead.
       const past = alpha > this.stallAngle ? (spec.gyro ? 0.8 * (alpha - this.stallAngle) : 0.15) : 0;
-      const drag = spec.dragZero * (1 - gearRules.dragCut * (1 - this.gear)) + spec.induced * lift * lift + past;
+      const drag = this.parasiticDrag() + spec.induced * lift * lift + past;
       body.applyForce(
         liftDir
           .scale(q * spec.wingArea * lift)
@@ -593,10 +709,10 @@ export class Plane extends Vehicle {
     // The airframe's g limit: never trimmed to more lift than it's built to carry.
     if (!this.onGround && q > 0 && this.liftShare > 0) {
       const most = ((loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
-      target = Math.min(target, (most - spec.liftZero) / spec.liftSlope);
+      target = Math.min(target, this.angleFor(most));
       // And pushed, never more than its share of that the other way.
       const least = ((-negativeLoadShare * loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
-      target = Math.max(target, (least - spec.liftZero) / spec.liftSlope);
+      target = Math.max(target, this.angleFor(least));
     }
     let pitchAccel =
       authority * pitchRules.stiffness * (target - alpha) -
@@ -666,7 +782,9 @@ export class Plane extends Vehicle {
 
   /** The angle of attack the elevator trims the wing to, for a pitch input from -1 to 1. */
   pitchTarget(input: number) {
-    const { liftZero, liftSlope, maxLift } = this.spec;
+    const { liftSlope } = this.spec;
+    const liftZero = this.liftZeroNow,
+      maxLift = this.maxLiftNow;
     const u = clamp(input, -1, 1);
     const neutral = (pitchRules.neutralLift * maxLift - liftZero) / liftSlope;
     if (u >= 0) return neutral + u * (this.stallAngle + pitchRules.pastStall - neutral);
@@ -675,7 +793,9 @@ export class Plane extends Vehicle {
 
   /** The pitch input that trims the wing to an angle of attack (the inverse of `pitchTarget`). */
   pitchFor(alpha: number) {
-    const { liftZero, liftSlope, maxLift } = this.spec;
+    const { liftSlope } = this.spec;
+    const liftZero = this.liftZeroNow,
+      maxLift = this.maxLiftNow;
     const neutral = (pitchRules.neutralLift * maxLift - liftZero) / liftSlope;
     const u =
       alpha >= neutral
@@ -691,7 +811,9 @@ export class Plane extends Vehicle {
     const sink = -this.body.velocity.y;
     const wasAirborne = this.airborne;
     this.moveGear(dt);
+    this.moveFlaps(dt);
     super.step(dt, world);
+    this.strainFlaps(dt);
     this.stallHold = holdStallWarning(this.stallHold, this.stalled, dt);
     const b = this.body;
     const ground = world.ground(b.position.x, b.position.z, b.position.y);
@@ -760,6 +882,10 @@ export class Plane extends Vehicle {
     this.engine = 0;
     this.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
     this.lowerGear();
+    this.flapsJammed = false;
+    this.flapJamTold = false;
+    this.flapStrain = 0;
+    this.setFlaps(0);
   }
 
   /** Gear down and locked at once: parked, reset or towed back. */

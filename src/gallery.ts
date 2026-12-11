@@ -13,6 +13,7 @@
 //   &bump=off      ignore the bump limit, to see where the tire would poke through the body
 //   &steer=<deg>   turn the steered wheels (positive is left)
 //   &gear=<0–1>    retractable gear: 1 down (default), 0 up
+//   &flaps=<0–1>   flaps: 0 up (default), 1 full
 //   &trees=close   draw trees with the fuller crowns close trees get on High
 //   &eye=x,y,z&at=x,y,z[&fov=<deg>]   place the camera exactly (with only=heroHQ, for its interiors)
 import {
@@ -250,13 +251,21 @@ async function start() {
         root.addChild(l);
       }
     });
+    // Flaps, lowered as far as &flaps says (specs/05-flight.md#flaps).
+    const lowered = Math.min(1, Math.max(0, Number(params.get('flaps') ?? 0)));
+    for (const flap of model.flaps ?? []) {
+      const e = meshEntity(device, 'flap', flap.mesh);
+      e.setLocalPosition(flap.hinge[0] + flap.slide[0] * lowered, flap.hinge[1] + flap.slide[1] * lowered, flap.hinge[2] + flap.slide[2] * lowered);
+      e.setLocalRotation(new Quat().setFromAxisAngle(new Vec3(...flap.axis), (flap.angle * lowered * 180) / Math.PI));
+      root.addChild(e);
+    }
     const posed = new MeshData();
     let tris = 0;
     for (const part of assemble(model)) {
       if (part.name === 'effect') continue;
       tris += part.mesh.triangleCount;
       for (const point of vertices(part)) posed.positions.push(...point);
-      if (['body', 'wheel', 'gear'].includes(part.name)) continue;
+      if (['body', 'wheel', 'gear', 'flap'].includes(part.name)) continue;
       const e = meshEntity(device, part.name, part.mesh);
       e.setLocalPosition(...part.at);
       const pitch = part.name === 'ramp' && params.get('ramp') === 'open' ? model.ramp!.open : part.pitch;

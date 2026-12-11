@@ -207,9 +207,12 @@ export function blades(m: VehicleModel) {
   return out;
 }
 
-/** What an aircraft is drawn with for scoring: no blades (they stand at any angle), but its lamp lenses, as on the sheets. */
+/**
+ * What an aircraft is drawn with for scoring: no blades (they stand at any angle) and no flaps
+ * (stowed, the real ones are flush in the wing the sheets show), but its lamp lenses, as on the sheets.
+ */
 export function airParts(m: VehicleModel): Part[] {
-  const parts = assemble(m).filter((p) => !['effect', 'beam', 'halo', 'deer', 'blade'].includes(p.name));
+  const parts = assemble(m).filter((p) => !['effect', 'beam', 'halo', 'deer', 'blade', 'flap'].includes(p.name));
   for (const mesh of [m.navLights?.position, m.navLights?.beacon, m.navLights?.strobe])
     if (mesh?.triangleCount) parts.push({ name: 'nav', mesh, at: [0, 0, 0], pitch: 0 });
   return parts;
@@ -443,7 +446,7 @@ function thingLabel(color: number[]) {
 
 function drawThing(m: VehicleModel, id: string, view: View, width: number, ceiling: number, span: number, pitch = 0, frameTop?: number): Grid {
   const parts = assemble(m);
-  const chosen = id === 'reindeer' ? parts.filter((p) => p.name === 'deer').slice(0, 5) : parts.filter((p) => !['deer', 'effect', 'beam', 'halo'].includes(p.name));
+  const chosen = id === 'reindeer' ? parts.filter((p) => p.name === 'deer').slice(0, 5) : parts.filter((p) => !['deer', 'effect', 'beam', 'halo', 'flap'].includes(p.name));
   const tris: { p: number[][]; k: number }[] = [];
   for (const part of chosen) {
     const v = vertices(part),

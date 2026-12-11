@@ -187,6 +187,21 @@ export function foldGear(rig: VehicleRig, down: number) {
 }
 
 /**
+ * Lowers an airplane's flaps `f` of the way (0 up, 1 full; specs/05-flight.md#flaps): each panel
+ * turns down about its hinge line and, Fowler flaps, runs back on its tracks.
+ */
+export function setFlaps(rig: VehicleRig, f: number) {
+  const flaps = rig.model.flaps;
+  if (!flaps) return;
+  flaps.forEach((flap, i) => {
+    const e = rig.flaps[i];
+    if (!e) return;
+    e.setLocalPosition(flap.hinge[0] + flap.slide[0] * f, flap.hinge[1] + flap.slide[1] * f, flap.hinge[2] + flap.slide[2] * f);
+    e.setLocalRotation(new Quat().setFromAxisAngle(new Vec3(...flap.axis), (flap.angle * f * 180) / Math.PI));
+  });
+}
+
+/**
  * Swings a sailboat's boom out by `boom` radians (positive to the right), the jib following
  * it; luffing in a `flap` m/s wind, they flutter about it.
  */
@@ -242,6 +257,8 @@ export class VehicleRig {
   readonly tailRotor?: Entity;
   /** Retractable gear's legs, each at its pivot, folded about its axis. */
   readonly legs: Entity[] = [];
+  /** Flap panels, each at its hinge (specs/05-flight.md#flaps). */
+  readonly flaps: Entity[] = [];
   /** A turret, turned about its ring, and its gun, pitched in it. */
   readonly turret?: { yaw: Entity; gun: Entity };
   /** A sailboat's mainsail and jib, each swung about y. */
@@ -409,6 +426,12 @@ export class VehicleRig {
       e.setLocalPosition(...leg.pivot);
       this.root.addChild(e);
       this.legs.push(e);
+    });
+    model.flaps?.forEach((flap, i) => {
+      const e = meshEntity(app.graphicsDevice, 'Flap', cached(app, `${key}:flap${i}`, () => flap.mesh));
+      e.setLocalPosition(...flap.hinge);
+      this.root.addChild(e);
+      this.flaps.push(e);
     });
     if (model.ramp) {
       const hinge = new Entity('Ramp');
@@ -748,7 +771,10 @@ export class PlayerVehicleActor {
         holder.setLocalRotation(turned.mul2(steer, roll));
       });
     }
-    if (p instanceof Plane) foldGear(this.rig, p.gear);
+    if (p instanceof Plane) {
+      foldGear(this.rig, p.gear);
+      setFlaps(this.rig, p.flaps);
+    }
     if (p instanceof Boat) {
       this.sailTime += dt;
       swingSails(this.rig, p.boom, p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0, this.sailTime);

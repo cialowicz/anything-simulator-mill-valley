@@ -599,12 +599,12 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 4. ~~The Last Clutch: after Tide Pools, an optional egg cluster glows up Redwood Creek past Bridge 2, with a column of green light at night; Ash mentions it, the salmon won't pass it, and smashing it (no fight, it's in the safe area) is kept in the story save and the party's, with thanks from Ash, a journal line and an Activities row.~~ Done.
 5. ~~The Canopy Line moved over the grove, after playtesting: twelve lines from a deck up a redwood on the ridge 410 m from the arch, zigzagging over the boardwalk and the creek down to the ground by the entrance, its last decks low; the Canopy Line Trail switchbacking back up to the launch ladder, with two mountain bikes at its foot; look around freely while riding, and W draws your knees up in a tuck.~~ Done.
 
-[Flight controls](specs/59-flight-controls.md): one scheme for every aircraft, flaps, and Pro and Arcade flying, in steps with a check-in after each:
+[Flight controls](specs/59-flight-controls.md): one scheme for every aircraft, flaps, and Pro and Arcade flying, in steps:
 
 0. ~~The layers: one bindings table for every vehicle key, control laws for the yoke, mouse aim, the hang glider and the helicopter, and aircraft that take only roll, pitch, yaw and power; nothing flies differently.~~ Done.
 1. ~~Click is the primary action and Q the secondary in every aircraft (Sidewinders, rockets and drops to Q, retardant to click); F is left for the flaps; touch shows them in Fire's and Aim's places, named for what they do.~~ Done.
-2. Flaps' lift and drag in notches, gear-down drag raised to real levels, and propellers dragging as the throttle closes.
-3. Flaps drawn moving on the Cessna, Cub, Beaver, C-130, Iskra and F-16, an overspeed warning and damage, the flap motor, and other players' flaps.
+2. ~~Flaps on F in notches (Cessna, Cub, Beaver, C-130, Iskra, F-16), lift early and drag late; gear-down drag raised to real levels with gear-up speeds kept; propellers dragging as the engine idles.~~ Done.
+3. ~~Flaps drawn moving on the Cessna, Cub, Beaver, C-130, Iskra and F-16; past a notch's limit speed a warning, and 20 kt past it they jam; the flap motor; other players' flaps.~~ Done.
 4. Pro, Arcade and Mouse aim on every device; on touch, a roll-and-pitch stick and a throttle slider that's the rudder sideways.
 5. Helicopters on the cyclic and pedals, Pro with no tilt limit and Arcade capped high; the Apache's gun aimed with the right button held.
 6. Steelsuit's boost flown like an aircraft.

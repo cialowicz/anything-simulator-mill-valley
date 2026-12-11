@@ -162,6 +162,8 @@ export interface TouchSituation {
   ramp: boolean;
   /** In an airplane with retractable gear. */
   gear?: boolean;
+  /** In an airplane with flaps (specs/05-flight.md#flaps). */
+  flaps?: boolean;
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
   /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
@@ -360,6 +362,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'car' && (s.mounted || (s.oneHanded && s.weapon))) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
   if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: keyOf('gear') });
+  if (s.mode === 'plane' && s.flaps) list.push({ id: 'flaps', label: 'Flaps', key: keyOf('flaps') });
   if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: keyOf('gear') });
   if (s.mode === 'foot' && s.wearing) list.push({ id: 'gearOff', label: `Take off the ${s.wearing}`, key: keyOf('gear') });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: keyOf('ramp') });

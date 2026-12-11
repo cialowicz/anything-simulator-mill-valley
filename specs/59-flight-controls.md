@@ -1,6 +1,6 @@
 # Flight controls
 
-**Status** — Building in steps (planned 2026-12-10). Steps 0 (the layers) and 1 (click and Q) are built (2026-12-10).
+**Status** — Building in steps (planned 2026-12-10). Steps 0 (the layers), 1 (click and Q), 2 (drag and flaps) and 3 (flaps drawn, overspeed, sound, multiplayer) are built (2026-12-10).
 
 Every aircraft should be flown the same way, and changing how (a key, a touch button, how the mouse flies) should mean changing one place. This spec covers how input becomes an aircraft's controls: which keys and buttons do what, how each way of flying turns them into roll, pitch, yaw and power, and the steps that bring in flaps, Pro and Arcade flying and the helicopter's rework. The flight model itself is [flight](05-flight.md); the touch layout is [touch controls](30-touch-controls.md).
 
@@ -29,6 +29,7 @@ As of step 1:
 | `primary` | Click | The main weapon or action: the F-16's gun, the turret guns, the AC-130's howitzer, the Cal Fire tanker's retardant |
 | `secondary` | Q | The second weapon: the F-16's Sidewinders, the Apache's rockets |
 | `drop` | Q | A crate on a cargo drop, a pumpkin from the C-130, while one can go |
+| `flaps` | F | Flaps down a notch, or from full all the way up ([flight](05-flight.md#flaps)). In an aircraft, it takes the press before the hero's car |
 | `heroCar` | F | On foot, a hero calls his car |
 | `gear` | G | Retractable gear (and on foot, taking off the jet pack, skis or skates) |
 | `ramp` | B | The C-130's ramp (in a vehicle) |
@@ -37,12 +38,12 @@ As of step 1:
 
 ## Steps
 
-Each step ends with a check-in to fly it.
+Each step was to end with a check-in to fly it; from step 2 on, the user asked for them built and committed one after another (2026-12-10).
 
-0. **The layers** (this): bindings, control laws and pilot input, with every aircraft flying, firing and taxiing exactly as before.
+0. **The layers** (built): bindings, control laws and pilot input, with every aircraft flying, firing and taxiing exactly as before.
 1. **Click and Q** (built). Click is the primary action everywhere and Q the secondary: the F-16's Sidewinders and the Apache's rockets move to Q, the tanker's retardant to click, and the crate and pumpkin drops to Q while one is live. F is left free in an aircraft for the flaps (step 2); G is the gear and B the ramp, as before. Touch shows the primary in Fire's place and the secondary in Aim's, named for what they do.
-2. **Drag.** Flaps' lift and drag, gear-down drag raised to real levels with gear-up top speeds kept, and a propeller's drag growing as its throttle closes.
-3. **Flaps you can see**, the overspeed warning and damage, the flap motor, and other players' flaps.
+2. **Drag** (built). Flaps' lift and drag on F, gear-down drag raised to real levels with gear-up top speeds kept, and a propeller's drag growing as its engine spools down ([flight](05-flight.md#flaps), [idle](05-flight.md#propellers-at-idle); unit tests in `tests/unit/flaps.test.ts`).
+3. **Flaps you can see** (built), the overspeed warning and jamming, the flap motor, and other players' flaps ([flight](05-flight.md#flaps)). Tested in `tests/unit/flaps.test.ts`, the models' and sound tests, and `tests/e2e/05-flight.spec.ts`.
 4. **Pro and Arcade on touch.** **Flying** becomes Pro, Arcade or Mouse aim on every device. Pro: the stick rolls and pitches and springs back, a throttle slider holds its setting and brakes below zero, and dragging its knob sideways is the rudder; no trim yet. Arcade: the stick's roll yaws with it to keep the turn coordinated, and it trims itself. The yoke's square and the slip ball show on touch.
 5. **Helicopters.** The mouse and the stick are the cyclic, A/D and the slider the pedals. Pro has no tilt limit; Arcade caps it high. The Apache's gun aims where you look only while the right button is held, or on touch while dragging to look.
 6. **Steelsuit's boost** flies by the same laws.

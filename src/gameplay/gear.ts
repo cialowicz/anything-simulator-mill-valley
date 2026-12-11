@@ -3,8 +3,16 @@
 import type { Vec3 } from '../world/lowpoly';
 
 export const gearRules = {
-  /** Fully raised gear cuts this share of an airplane's parasitic drag (tuned gear down). */
+  /**
+   * Fully raised gear cuts this share of an airplane's parasitic drag (`dragZero` is tuned
+   * gear down): the gear-up airplane, which flies exactly as it always has.
+   */
   dragCut: 0.2,
+  /**
+   * The gear down adds this share to the gear-up parasitic drag, about real legs, wheels and
+   * open doors; part-way, in proportion (specs/05-flight.md#retractable-gear).
+   */
+  down: 0.7,
   /** The gear warning: below this height above the ground (m)… */
   warnHeight: 60,
   /** …sinking faster than this (m/s), with the gear not down. */

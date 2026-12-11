@@ -1025,6 +1025,11 @@ export class Simulation {
   groundAt(x: number, z: number) {
     return this.world.ground(x, z, 1e4).y;
   }
+  /** Flying faster than the flaps' limit speed (specs/05-flight.md#flaps). */
+  get flapWarning() {
+    const p = this.plane;
+    return Boolean(p && !p.crashed && p.flapOverspeed);
+  }
   /** In the air, low and sinking, with the gear not down. */
   get gearWarning() {
     const p = this.plane;
@@ -2158,7 +2163,7 @@ export class Simulation {
       const lift = (p.spec.mass * gravity) / (0.5 * 1.225 * speed * speed * p.spec.wingArea);
       this.yokeFor = e;
       this.centerYoke();
-      this.trim = clamp(p.pitchFor((lift - p.spec.liftZero) / p.spec.liftSlope), -yokeRules.maxTrim, yokeRules.maxTrim);
+      this.trim = clamp(p.pitchFor(p.angleFor(lift)), -yokeRules.maxTrim, yokeRules.maxTrim);
     }
     e.autopilot = undefined;
     e.orbit = undefined;
@@ -2461,6 +2466,19 @@ export class Simulation {
     if (this.paused || !c || c.spec.kind !== 'plane' || !c.spec.ramp) return;
     c.rampDown = !c.rampDown;
     this.message(c.rampDown ? 'Lowering the ramp' : 'Raising the ramp', 1.5);
+  }
+
+  /**
+   * F in an aircraft: lower the flaps a notch, or from full bring them up (specs/05-flight.md#flaps).
+   * True when it took the key: flying anything, flaps or not; on foot F calls a hero's car.
+   */
+  cycleFlaps() {
+    const p = this.plane;
+    if (this.paused || !p || this.mode === 'passenger' || this.gunnerSeat !== null) return false;
+    if (p.crashed) return true;
+    const notch = p.cycleFlaps();
+    this.message(notch === 'none' ? 'No flaps' : notch === 'jammed' ? 'Flaps jammed' : `Flaps ${p.spec.flaps!.notches[notch].name}`, 1.5);
+    return true;
   }
 
   /** G in an airplane: raise or lower retractable gear (specs/05-flight.md#retractable-gear). */
@@ -6757,6 +6775,10 @@ export class Simulation {
       return;
     }
     if (p.airborne) e.complete = false;
+    if (p.flapsJammed && !p.flapJamTold) {
+      p.flapJamTold = true;
+      if (e === this.current) this.message('Flaps jammed: too fast with them down', 3);
+    }
     const a = this.active;
     // On a runway; a floatplane anywhere on the water; a helicopter anywhere.
     if (p.landed && !p.airborne && (this.layout.onRunway(a.x, a.z) || p.afloat || p instanceof Helicopter) && Math.abs(p.speed) <= 0.5) e.complete = true;

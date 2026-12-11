@@ -35,6 +35,7 @@ describe('bindings', () => {
       primary: ['Mouse0'],
       secondary: ['KeyQ'],
       drop: ['KeyQ'],
+      flaps: ['KeyF'],
       heroCar: ['KeyF'],
       gear: ['KeyG'],
       ramp: ['KeyB'],
@@ -287,6 +288,7 @@ describe('wired through', () => {
     const flyingText = html.slice(start, html.indexOf('<dt>Boats</dt>', start)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const named: [Action, RegExp][] = [
       ['gear', new RegExp(`${keyLabel('gear')} gear`)],
+      ['flaps', new RegExp(`${keyLabel('flaps')} flaps`)],
       ['ramp', new RegExp(`${keyLabel('ramp')} the cargo ramp`)],
       ['gunner', new RegExp(`${keyLabel('gunner')} takes the gunner's seat`)],
       ['primary', new RegExp(`${keyLabel('primary')}[^.]*retardant`, 'i')],

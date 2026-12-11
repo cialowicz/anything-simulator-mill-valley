@@ -106,13 +106,52 @@ The Iskra, the F-16 and the C-130 raise and lower their landing gear with **G**,
 
 - **G** starts the gear moving up or down, and pressing it again while the gear is moving turns it around. The gear takes its full time from one end to the other. You see the legs fold into the airplane, and hear the motor whine and the gear thunk into place at the end. Turned around mid-swing, the first whine fades out at once and a new one starts for the way back.
 - **On the ground the gear stays down.** A switch on the gear legs senses the airplane's weight, so **G** shows **Gear stays down on the ground**. In a fixed-gear aircraft **G** shows **Fixed gear**.
-- **Drag.** Each airplane's drag is tuned with its gear down. Fully raised gear cuts its parasitic drag by 20%. Part-way, it cuts in proportion.
+- **Drag.** Hanging out in the airflow, the gear adds 70% to an airplane's parasitic drag with its gear up (`gearRules.down`): real legs, wheels and open doors add about half to four-fifths. Part-way, it adds in proportion. With it up, each flies exactly as before (its `dragZero` is tuned gear down, and raised gear cuts 20% of that), so top speeds are unchanged. Gear down used to add only 25% to the gear-up drag; leaving it out now costs clearly more on the climb-out. ([flight controls](59-flight-controls.md#steps), step 2)
 - **Wheels only carry the airplane down and locked.** While the gear is up or moving, the wheels don't touch anything. Touching the ground then is a **belly landing**, a crash with the reason **Belly-landed with the gear up**.
 - **Gear warning.** In the air, with the gear not down, below 60 m above the ground and sinking faster than 1 m/s, the HUD flashes **Gear up! · G** and a warning horn beeps.
 - The HUD's flight panel reads **Gear down**, **Gear up**, or **Gear moving** in airplanes with retractable gear.
 - The gear is down whenever an airplane is parked, reset with **Delete**, or towed back. A bail-out leaves the gear as it was.
 - **Touch screens:** **Gear** in the ⋯ actions menu, in airplanes with retractable gear.
 - **Multiplayer:** other players see your gear up, down or moving.
+
+## Flaps
+
+The airplanes with flaps lower them a notch at a time with **F** ([flight controls](59-flight-controls.md#bindings)). Each press lowers them one notch; at the last, the next press brings them all the way up. They move at their own pace, so going from up to full takes the whole travel time, and turning them around mid-way just sets them off toward the new notch.
+
+| Aircraft | Notches | Full travel | Stall speed, flaps up → full | Flap limit speed (VFE) |
+| --- | --- | --- | --- | --- |
+| Cessna 172 | up, 10°, 20°, 30° | 7 s, electric | 48 → 40 kt | 110 kt at 10°, 85 kt at 20° and 30° |
+| Piper Super Cub | up, half, full | 3 s, by hand | 40 → 36 kt | 65 kt |
+| de Havilland Beaver | cruise, climb, take-off, landing | 6 s, hand pump | 55 → 46 kt | 95, 87 and 78 kt |
+| C-130 (Spooky and the tanker) | up, 50%, 100% | 12 s, hydraulic | 91 → 76 kt | 170 kt at 50%, 150 kt at 100% |
+| TS-11 Iskra | up, take-off, landing | 5 s | 89 → 76 kt | 160 kt at take-off, 130 kt at landing |
+| F-16 Fighting Falcon | up, 10°, 20° (flaperons) | 2 s | 117 → 109 kt | 300 kt at 10°, 240 kt at 20° |
+
+The notches and limit speeds are approximations, from the real airplanes where we know them. The hang glider, gyrocopter, sleigh and helicopters have no flaps: **F** there shows **No flaps**.
+
+- **Lift early, drag late.** A flap deflected a share *f* of the way adds `lift × (1 − (1 − f)²)` to the wing's most lift and `drag × f²` to its parasitic drag (`flapGain`). So the first notch is mostly lift and the last mostly drag, as on a real wing: the Cessna's stall speed falls to 43 kt at 10° (its book says 43 KCAS) and 40 kt at 30°, while 30° adds nine times the drag of 10°. Measured: at idle and 58 kt the Cessna glides 9.0:1 clean, 8.8:1 at 10° and 6.8:1 at 30°, and with 10° and the yoke at 0.6 it lifts off after about 185 m instead of 235 m.
+- **The wing stalls a little sooner.** Flaps add a little more lift at every angle than they add at the stall (`flapRules.zeroShare`, 1.15 times as much), so a flapped wing stalls 1–2° lower, and the nose sits lower on the approach.
+- **Ballooning and trim.** The yoke trims the wing to an angle of attack across the flapped wing's range, so full back still stalls it. Lowering flaps at a held yoke adds lift at once: it balloons and slows, and you trim it down.
+- **What reads the stall speed.** The HUD and the tests read the stall speed for the flaps as they are (`flapStallSpeed`). The controls' authority, the floats' and the reindeer's numbers keep the clean wing's stall speed, so flaps don't change how the controls feel.
+- **The HUD** reads **Flaps up**, **Flaps 20°**, **Flaps take-off** and so on, and **Flaps → 20°** while they move. **F** shows **Flaps 20°** as they set off. The key hints add **F flaps**.
+- **Touch screens:** **Flaps** in the ⋯ actions menu.
+- **Parked, reset or towed**, the flaps are up and mended. A bail-out leaves them as they were.
+- **You see them move.** Each flapped airplane has a panel under each wing's trailing edge, inboard of the ailerons, that turns down about its hinge as the flaps lower: 30° on the Cessna, 40° on the Cub and Beaver, 35° on the C-130, 45° on the Iskra, 20° on the F-16's flaperons. The Cessna's and C-130's are Fowler flaps, which also run back on their tracks (0.3 m and 0.9 m at full). Stowed, a panel tucks just under the wing, 1.5 cm clear of it, so it never flickers against it. The high wings' flaps show from the cockpit too. The model gallery takes `&flaps=0–1`.
+- **Too fast with them down.** Each notch has its limit speed (the table's VFE). Once the flaps have left a notch, the next one's limit holds. Faster than the limit, the HUD shows **⚠ Too fast for flaps · 98 mph** (the limit) and a soft caution beeps every second. More than **20 kt** past it for a second, the flaps **jam** where they are: the HUD's flight panel reads **Flaps jammed**, **F** shows **Flaps jammed**, and you land with what you have (they still give their lift and drag). Reset, park or tow the airplane to mend them.
+- **Sound.** Electric flaps (the Cessna, the Iskra and the F-16) whine as they travel, quieter than the gear, and the C-130's hydraulics hum lower. The Cub's lever and the Beaver's hand pump make no motor sound. Sent somewhere else mid-travel, the first whine fades out at once.
+- **Multiplayer:** other players see your flaps move (`fl` in the ride pose, sent while they're down at all, 0–1).
+
+## Propellers at idle
+
+A propeller turning at idle drags: windmilling in the airflow, it takes energy out instead of putting it in. A propeller airplane's parasitic drag grows by `idleDrag × (1 − engine)` as its engine spools down (the engine, not the throttle: it follows the throttle with a lag). At full power there's none, so climbs and top speeds are unchanged.
+
+| Aircraft | Idle drag | Best glide at idle, flaps and gear up |
+| --- | --- | --- |
+| Cessna 172 | 0.030 | about 9:1 (12.5:1 before) |
+| Piper Super Cub, de Havilland Beaver | 0.025, 0.030 | about 8:1 each on their floats |
+| C-130 | 0.085 | about 7:1: four big turboprops at flight idle, which is why it comes down so steeply |
+
+Jets keep the drag they had: at idle their engines still push a little. The gyrocopter's small pusher is left out (its rotor's drag dwarfs it), as are the hang glider and the sleigh.
 
 ## Seaplanes
 

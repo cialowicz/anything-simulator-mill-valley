@@ -17,7 +17,7 @@ import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, spinRotors, swingSails, type Hold } from './actors';
+import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
 import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -188,6 +188,8 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     siren: Boolean(e.siren),
     ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
     ...(physics instanceof Plane && physics.spec.retract ? { gr: physics.gear } : {}),
+    // Flaps, while they're down at all (specs/05-flight.md#flaps).
+    ...(physics instanceof Plane && physics.flaps > 0 ? { fl: Math.round(physics.flaps * 100) / 100 } : {}),
     ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
     ...(physics instanceof Boat && physics.spec.sail ? { sl: [Math.round(physics.boom * 100) / 100, physics.luffing ? 1 : 0] as [number, 0 | 1] } : {}),
     ...(physics instanceof Car && physics.tricks?.pose() ? { tr: physics.tricks.pose()!.map((v) => Math.round(v * 100) / 100) as [number, number, number] } : {}),
@@ -390,6 +392,7 @@ export class RemoteVehicle {
       if (this.rig.model.gear) holder.setLocalPosition(...this.rig.model.wheels[i].position);
     });
     foldGear(this.rig, p.gr ?? 1);
+    setFlaps(this.rig, p.fl ?? 0);
     if (p.tu) aimTurret(this.rig, p.tu[0], p.tu[1]);
     if (p.sl) {
       this.sailTime += dt;

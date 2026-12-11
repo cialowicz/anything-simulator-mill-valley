@@ -591,6 +591,22 @@ describe('no flickering faces', () => {
     expect(zFighting(proud)).toEqual([]);
   });
 
+  it.each((['plane', 'cub', 'beaver', 'spooky', 'jet', 'f16'] as const).map((id) => [specs[id].name, specs[id] as PlaneSpec] as const))(
+    "%s's stowed flaps don't flicker against its wing (specs/05-flight.md#flaps)",
+    (_, spec) => {
+      const model = vehicleModel(spec);
+      const both = new MeshData().append(model.body);
+      for (const f of model.flaps ?? []) {
+        expectWellFormed(f.mesh);
+        both.append(f.mesh, (p) => [p[0] + f.hinge[0], p[1] + f.hinge[1], p[2] + f.hinge[2]]);
+      }
+      expect(model.flaps).toHaveLength(2);
+      // Only what the flaps add: a few hidden seams in the bodies themselves are another matter.
+      const body = new Set(zFighting(model.body));
+      expect([...new Set(zFighting(both))].filter((pair) => !body.has(pair))).toEqual([]);
+    },
+  );
+
   it.each(Object.values(specs).filter((s): s is CarSpec => s.kind === 'car').map((s) => [s.name, s] as const))(
     "%s's body has no trim lying flush in another color",
     (_, spec) => {

@@ -157,6 +157,8 @@ export interface RidePose {
   ramp: number;
   /** Retractable gear: 1 down, 0 up (down when missing). */
   gr?: number;
+  /** Flaps: 0 up, 1 full (up when missing; specs/05-flight.md#flaps). */
+  fl?: number;
   /** A turret's yaw from the hull and its gun's pitch, radians. */
   tu?: [number, number];
   /** Riding a bike with the pistol out: the aim turned from its heading, and pitched, rad. */
@@ -353,6 +355,7 @@ function parseKind(v: unknown): NetPose | null {
     if (o.vid !== undefined && (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid))) return null;
     if (o.th !== undefined && !within(o.th, -10, 10)) return null;
     if (o.gr !== undefined && !within(o.gr, 0, 1)) return null;
+    if (o.fl !== undefined && !within(o.fl, 0, 1)) return null;
     if (o.tu !== undefined && !(Array.isArray(o.tu) && o.tu.length === 2 && within(o.tu[0], -7, 7) && within(o.tu[1], -2, 2))) return null;
     if (o.sl !== undefined && !(Array.isArray(o.sl) && o.sl.length === 2 && within(o.sl[0], -2, 2) && (o.sl[1] === 0 || o.sl[1] === 1))) return null;
     return {
@@ -372,6 +375,7 @@ function parseKind(v: unknown): NetPose | null {
       siren: o.siren,
       ramp: o.ramp,
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
+      ...(o.fl !== undefined ? { fl: o.fl as number } : {}),
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
       ...gunAim(o.ga),
       ...(o.sl !== undefined ? { sl: [o.sl[0], o.sl[1]] as [number, 0 | 1] } : {}),
@@ -480,6 +484,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       steer: lerp(a.steer, b.steer, t),
       ramp: lerp(a.ramp, b.ramp, t),
       ...(a.gr !== undefined || b.gr !== undefined ? { gr: lerp(a.gr ?? 1, b.gr ?? 1, t) } : {}),
+      ...(a.fl !== undefined || b.fl !== undefined ? { fl: lerp(a.fl ?? 0, b.fl ?? 0, t) } : {}),
       ...(a.tu && b.tu ? { tu: [lerpAngle(a.tu[0], b.tu[0], t), lerp(a.tu[1], b.tu[1], t)] as [number, number] } : {}),
       ...(a.sl && b.sl ? { sl: [lerp(a.sl[0], b.sl[0], t), b.sl[1]] as [number, 0 | 1] } : {}),
     };

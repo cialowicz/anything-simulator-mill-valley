@@ -7,6 +7,7 @@
 import type { Color, Vec3 } from '../world/lowpoly';
 import type { Posture } from './animation';
 import type { Handling } from '../physics/plane';
+import type { FlapSpec } from './flaps';
 
 export type CarStyle =
   | 'maluch'
@@ -240,6 +241,13 @@ export interface PlaneSpec {
   exhausts?: Vec3[];
   /** Retractable gear: seconds to raise or lower it ([flight spec](../../specs/05-flight.md#retractable-gear)). */
   retract?: number;
+  /** Flaps, lowered a notch at a time with F ([flight spec](../../specs/05-flight.md#flaps)). */
+  flaps?: FlapSpec;
+  /**
+   * A propeller windmilling at idle: parasitic drag added as the engine spools down, all of it
+   * at idle and none at full power ([flight spec](../../specs/05-flight.md#propellers-at-idle)).
+   */
+  idleDrag?: number;
   /** A gunship's gun in a turret that swings to where you look ([military vehicles](../../specs/39-military-vehicles.md)). */
   gun?: TurretSpec;
   /** Rocket pods that fire straight along the nose, in turn, model frame. */
@@ -567,6 +575,10 @@ const hercules = plane({
   maxLift: 1.8,
   dragZero: 0.03,
   induced: 0.045,
+  // Fowler flaps at 50% and 100%, hydraulic (specs/05-flight.md#flaps).
+  flaps: { notches: [{ name: 'up', share: 0 }, { name: '50%', share: 0.5, limit: 170 }, { name: '100%', share: 1, limit: 150 }], time: 12, lift: 0.79, drag: 0.035 },
+  // Four big turboprops at flight idle (specs/05-flight.md#propellers-at-idle).
+  idleDrag: 0.085,
   wingHeight: 5.6,
   gear: [
     [0, 0, -9.8],
@@ -1581,6 +1593,14 @@ export const specs = withoutPrototype({
     liftZero: 0.35,
     maxLift: 1.6,
     dragZero: 0.032,
+    // Electric flaps, 10°, 20° and 30° (specs/05-flight.md#flaps).
+    flaps: {
+      notches: [{ name: 'up', share: 0 }, { name: '10°', share: 1 / 3, limit: 110 }, { name: '20°', share: 2 / 3, limit: 85 }, { name: '30°', share: 1, limit: 85 }],
+      time: 7,
+      lift: 0.73,
+      drag: 0.045,
+    },
+    idleDrag: 0.03,
     induced: 0.05,
     wingHeight: 2.05,
     gear: [
@@ -1612,6 +1632,9 @@ export const specs = withoutPrototype({
     liftZero: 0.4,
     maxLift: 1.8,
     dragZero: 0.05,
+    // Half and full, by a lever overhead (specs/05-flight.md#flaps).
+    flaps: { notches: [{ name: 'up', share: 0 }, { name: 'half', share: 0.5, limit: 65 }, { name: 'full', share: 1, limit: 65 }], time: 3, lift: 0.46, drag: 0.03 },
+    idleDrag: 0.025,
     induced: 0.055,
     wingHeight: 2.75,
     floats: { x: 1.05, front: -3.05, back: 2.55, width: 0.5, depth: 0.5 },
@@ -1639,6 +1662,14 @@ export const specs = withoutPrototype({
     liftZero: 0.45,
     maxLift: 2.0,
     dragZero: 0.05,
+    // Cruise, climb, take-off and landing, by hand pump (specs/05-flight.md#flaps).
+    flaps: {
+      notches: [{ name: 'cruise', share: 0 }, { name: 'climb', share: 0.25, limit: 95 }, { name: 'take-off', share: 0.5, limit: 87 }, { name: 'landing', share: 1, limit: 78 }],
+      time: 6,
+      lift: 0.84,
+      drag: 0.04,
+    },
+    idleDrag: 0.03,
     induced: 0.05,
     wingHeight: 3.35,
     floats: { x: 1.45, front: -4.35, back: 3.55, width: 0.75, depth: 0.75 },
@@ -1879,6 +1910,8 @@ export const specs = withoutPrototype({
     liftZero: 0.2,
     maxLift: 1.9,
     dragZero: 0.024,
+    // The flaperons lowered as flaps (specs/05-flight.md#flaps).
+    flaps: { notches: [{ name: 'up', share: 0 }, { name: '10°', share: 0.5, limit: 300 }, { name: '20°', share: 1, limit: 240 }], time: 2, lift: 0.29, drag: 0.015 },
     // A short, broad wing: aspect ratio 3.2.
     induced: 0.12,
     wingHeight: 1.95,
@@ -1926,6 +1959,8 @@ export const specs = withoutPrototype({
     liftZero: 0.4,
     maxLift: 1.7,
     dragZero: 0.025,
+    // Slotted flaps: take-off and landing (specs/05-flight.md#flaps).
+    flaps: { notches: [{ name: 'up', share: 0 }, { name: 'take-off', share: 0.45, limit: 160 }, { name: 'landing', share: 1, limit: 130 }], time: 5, lift: 0.63, drag: 0.035 },
     induced: 0.06,
     wingHeight: 1.2,
     gear: [

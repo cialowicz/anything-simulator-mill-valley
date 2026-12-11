@@ -4,6 +4,7 @@ import type { Pane } from '../../gameplay/damage';
 import type { MeshData, Vec3 } from '../lowpoly';
 import type { NavLight } from '../../gameplay/nav-lights';
 import type { Fold } from '../../gameplay/gear';
+import type { FlapHinge } from '../../gameplay/flaps';
 import type { Cockpit } from './interior';
 
 export interface WheelMount {
@@ -62,6 +63,11 @@ export interface VehicleModel {
    * pivot at the origin, and the leg and its wheel fold about `axis` by `angle` when up.
    */
   gear?: (Fold & { mesh: MeshData })[];
+  /**
+   * Flaps (specs/05-flight.md#flaps): a panel under each wing's trailing edge, modeled about its
+   * hinge, left then right; it turns down and slides as `FlapHinge` says, with the flaps.
+   */
+  flaps?: (FlapHinge & { mesh: MeshData })[];
   /**
    * A turret, modeled about its ring (it turns about y there), and its gun, modeled about its
    * pivot in the turret's frame (it pitches about x there), the barrel along -z.

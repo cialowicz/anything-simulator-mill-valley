@@ -16,6 +16,7 @@ export function assemble(m: VehicleModel) {
   for (const p of [m.propeller, m.rotor, m.tailRotor]) if (p) put('blade', p.mesh, p.hub);
   for (const h of m.propellers?.hubs ?? []) put('blade', m.propellers!.mesh, h);
   for (const g of m.gear ?? []) put('gear', g.mesh, g.pivot);
+  for (const f of m.flaps ?? []) put('flap', f.mesh, f.hinge);
   if (m.ramp) put('ramp', m.ramp.mesh, m.ramp.hinge, m.ramp.closed);
   if (m.turret) {
     put('turret', m.turret.mesh, m.turret.ring);
