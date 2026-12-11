@@ -2492,6 +2492,54 @@ body.touch-play {
 #touch .stick.down .knob {
   background: rgba(255, 255, 255, 0.8);
 }
+/* The throttle lever (specs/59-flight-controls.md#steps): left of the buttons, idle a quarter up, the brakes below. */
+#touch .lever {
+  position: absolute;
+  right: calc(var(--right) + 16.4rem);
+  bottom: var(--bottom);
+  width: 3.2rem;
+  height: 11rem;
+  border-radius: 1rem;
+  border: 2px solid #fff5;
+  background: linear-gradient(to top, rgba(170, 52, 40, 0.45) 22%, rgba(21, 34, 30, 0.35) 22%);
+}
+#touch .lever[hidden] {
+  display: none;
+}
+#touch .lever-idle {
+  position: absolute;
+  left: 0.3rem;
+  right: 0.3rem;
+  bottom: 25%;
+  border-top: 2px dashed #fff8;
+  pointer-events: none;
+}
+#touch .lever-knob {
+  position: absolute;
+  left: -0.3rem;
+  right: -0.3rem;
+  bottom: 25%;
+  height: 1.9rem;
+  translate: 0 50%;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.6);
+  border: 2px solid #fffa;
+  box-shadow: 0 2px 6px #0004;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#touch .lever.down .lever-knob {
+  background: rgba(255, 255, 255, 0.85);
+}
+#touch .lever.braking .lever-knob {
+  background: rgba(240, 140, 120, 0.85);
+}
+#touch .lever-text {
+  color: #18291d;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
 #touch .tb {
   position: absolute;
   width: 4.2rem;
@@ -2999,6 +3047,11 @@ body.touch-play #scoreboard {
     height: 2.8rem;
     font-size: 1.1rem;
   }
+  #touch .lever {
+    right: calc(var(--right) + 13rem);
+    width: 2.8rem;
+    height: 8.6rem;
+  }
   #touch .touch-actions {
     right: calc(var(--right) + 3.3rem);
     bottom: calc(var(--bottom) + 5rem);
@@ -3009,6 +3062,12 @@ body.touch-play #scoreboard {
 /* Held upright (specs/30-touch-controls.md#held-upright): two narrow columns of panels at the
    top, the middle left clear. */
 @media (max-width: 520px) and (orientation: portrait) {
+  /* The throttle lever above the buttons, at the right edge: beside them, it would sit on the stick's half. */
+  #touch .lever {
+    right: var(--right);
+    bottom: calc(var(--bottom) + 12.8rem);
+    height: 8rem;
+  }
   /* ❚❚, ☰ and Chat in the top right corner, out of the minimap's way. */
   body.touch-play #pause {
     top: var(--top);

@@ -15,6 +15,14 @@ export function inputMode(search: string, matches: (query: string) => boolean): 
   return asked(search) ?? (matches('(pointer: coarse)') ? 'touch' : 'mouse');
 }
 
+/**
+ * Whether to start on a touch screen's settings: touch points count (an iPad that supports the
+ * Apple Pencil can report a fine pointer), and so does `?input=touch` in the address.
+ */
+export function touchScreen(search: string, touchPoints: number, matches: (query: string) => boolean): boolean {
+  return asked(search) === 'touch' || touchPoints > 0 || matches('(pointer: coarse)');
+}
+
 /** The controls for a press of Play, from the press's `pointerType` ('' or undefined for none). */
 export function playMode(search: string, pointerType: string | undefined, matches: (query: string) => boolean): InputMode {
   const forced = asked(search);

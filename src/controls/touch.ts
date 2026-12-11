@@ -7,6 +7,8 @@ import type { Simulation } from '../gameplay/simulation';
 import {
   isMapTap,
   knobOffset,
+  leverAt,
+  leverPush,
   menuItems,
   stickKeys,
   stickPush,
@@ -58,6 +60,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
     gear: spec?.kind === 'plane' && Boolean(spec.retract),
     flaps: spec?.kind === 'plane' && Boolean(spec.flaps),
+    lever: spec?.kind === 'plane' && game.mode !== 'passenger' && game.yoking,
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     sleigh: spec?.kind === 'plane' && spec.style === 'sleigh' ? (game.plane?.airborne ? 'flying' : 'ground') : undefined,
     armed: spec?.kind === 'plane' ? (spec.fighter ? 'missiles' : spec.rocketPods ? 'rockets' : undefined) : undefined,
@@ -104,6 +107,12 @@ export class TouchControls {
   readonly layer: HTMLElement;
   private readonly stick: HTMLElement;
   private readonly knob: HTMLElement;
+  /** The throttle lever (Pro and Arcade, specs/59-flight-controls.md#steps), its knob and label. */
+  private readonly lever: HTMLElement;
+  private readonly leverKnob: HTMLElement;
+  private readonly leverText: HTMLElement;
+  /** The finger on the lever and where it landed. */
+  private leverFinger: { id: number; x: number } | null = null;
   private readonly buttons: HTMLElement;
   private readonly actions: HTMLElement;
   private readonly options: HTMLElement;
@@ -148,6 +157,13 @@ export class TouchControls {
     this.stick.setAttribute('aria-label', 'Movement stick');
     this.stick.setAttribute('role', 'group');
     this.knob = element('div', 'knob', this.stick);
+    this.lever = element('div', 'lever', this.layer);
+    this.lever.setAttribute('aria-label', 'Throttle');
+    this.lever.setAttribute('role', 'slider');
+    this.lever.hidden = true;
+    element('div', 'lever-idle', this.lever);
+    this.leverKnob = element('div', 'lever-knob', this.lever);
+    this.leverText = element('span', 'lever-text', this.leverKnob);
     this.buttons = element('div', 'touch-buttons', this.layer);
     const top = element('div', 'touch-top', this.layer);
     const menu = element('button', 'touch-menu', top);
@@ -191,6 +207,7 @@ export class TouchControls {
     const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
     this.situation = s;
     this.chat.hidden = !s.lobby;
+    this.showLever(Boolean(s.lever));
     // A button is never swapped out from under a finger.
     if (!this.held.size) this.showButtons(touchButtons(s));
     this.buttons.querySelector('.tb-use')?.classList.toggle('ready', this.hooks.usable());
@@ -201,7 +218,10 @@ export class TouchControls {
   /** Lets go of everything: play stopped. */
   private reset() {
     if (this.stickFinger) this.endStick();
+    this.leverFinger = null;
+    this.game.lever = { ...this.game.lever, rudder: 0 };
     this.lookers.clear();
+    this.game.touchLooking = false;
     for (const [button, key] of this.held) {
       button.classList.remove('down');
       if (key) this.keys.lift(key);
@@ -351,6 +371,12 @@ export class TouchControls {
     // The minimap's panel is under this layer; a tap on it opens the big map (specs/30-touch-controls.md#menus).
     if (isMapTap(this.minimapBox(), { x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY }, 0))
       this.mapFinger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+    if (!this.lever.hidden && !this.leverFinger && target.closest('.lever')) {
+      this.leverFinger = { id: e.pointerId, x: e.clientX };
+      this.lever.classList.add('down');
+      this.moveLever(e.clientX, e.clientY);
+      return;
+    }
     const inStickZone = e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4;
     if (inStickZone && !this.stickFinger) {
       const box = this.stick.getBoundingClientRect();
@@ -366,9 +392,14 @@ export class TouchControls {
       return;
     }
     this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.game.touchLooking = true;
   }
 
   private move(e: PointerEvent) {
+    if (this.leverFinger?.id === e.pointerId) {
+      this.moveLever(e.clientX, e.clientY);
+      return;
+    }
     if (this.stickFinger?.id === e.pointerId) {
       this.moveStick(e.clientX, e.clientY);
       return;
@@ -382,7 +413,14 @@ export class TouchControls {
 
   private up(e: PointerEvent) {
     if (this.stickFinger?.id === e.pointerId) this.endStick();
+    if (this.leverFinger?.id === e.pointerId) {
+      // The power stays where it's left; the rudder springs back.
+      this.leverFinger = null;
+      this.lever.classList.remove('down');
+      this.game.lever = { ...this.game.lever, rudder: 0 };
+    }
     this.lookers.delete(e.pointerId);
+    this.game.touchLooking = this.lookers.size > 0;
     const f = this.mapFinger;
     if (f?.id !== e.pointerId) return;
     this.mapFinger = null;
@@ -402,8 +440,41 @@ export class TouchControls {
     this.finger = { x: dx, y: dy };
     const knob = knobOffset(dx, dy, this.reach);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
-    this.holdStick(stickKeys(dx, dy, this.reach, !this.situation?.jetpack));
+    // Flying by the yoke, the stick is the yoke alone: the lever is the throttle and rudder.
+    this.holdStick(this.situation?.lever ? [] : stickKeys(dx, dy, this.reach, !this.situation?.jetpack));
     this.game.stick = stickPush(dx, dy, this.reach, this.scheme);
+  }
+
+  /** Sets the lever's power from how far up its track the finger is, and the rudder from how far sideways. */
+  private moveLever(x: number, y: number) {
+    const f = this.leverFinger!;
+    const box = this.lever.getBoundingClientRect();
+    const push = leverPush((box.bottom - y) / Math.max(1, box.height), x - f.x, box.width * 1.5);
+    this.game.lever = push;
+    this.drawLever();
+  }
+
+  /** Shows or hides the lever, and keeps its knob where the power is (W and S move it too). */
+  private showLever(on: boolean) {
+    if (this.lever.hidden === !on) {
+      if (on) this.drawLever();
+      return;
+    }
+    this.lever.hidden = !on;
+    if (!on) {
+      this.leverFinger = null;
+      this.lever.classList.remove('down');
+    } else this.drawLever();
+  }
+
+  private drawLever() {
+    const { power, rudder } = this.game.lever;
+    this.leverKnob.style.bottom = `${leverAt(power) * 100}%`;
+    this.leverKnob.style.translate = `${rudder * 0.6}rem 50%`;
+    this.lever.classList.toggle('braking', power < 0);
+    this.lever.setAttribute('aria-valuenow', String(Math.round(power * 100)));
+    const text = power < 0 ? 'BRK' : power > 0 ? `${Math.round(power * 100)}` : 'IDLE';
+    if (this.leverText.textContent !== text) this.leverText.textContent = text;
   }
 
   private endStick() {

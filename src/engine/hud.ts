@@ -519,7 +519,7 @@ export function createHud(
         }
       }
     }
-    set('objective', self.touch() ? touchPrompt(objective) : objective);
+    set('objective', self.touch() ? touchPrompt(objective, game.yoking) : objective);
     nav.setAvoid(avoid);
     directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
     if (target) {
@@ -675,10 +675,10 @@ export function createHud(
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = `E · ${boardVerbs(c.spec).off} ${name}`;
     }
     if (self.dropReady()) prompt = `${keyLabel('drop')} · Drop the crate`;
-    set('prompt', self.touch() ? touchPrompt(prompt) : prompt);
+    set('prompt', self.touch() ? touchPrompt(prompt, game.yoking) : prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
-    caption(said && self.touch() ? { ...said, text: touchSpeech(said.text) } : said);
+    caption(said && self.touch() ? { ...said, text: touchSpeech(said.text, game.flight !== 'aim') } : said);
     roster(self.aboard());
     // Wearing night vision goggles, every set of keys names theirs.
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
@@ -691,7 +691,7 @@ export function createHud(
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes past idle on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.flaps ? `${keyLabel('flaps')} flaps · ` : ''}${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? (game.flight === 'arcade' ? `Arcade yoke (${game.yoke ? 'pull back' : 'push up'} to climb, let go to hold) · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look`) : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes past idle on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.flaps ? `${keyLabel('flaps')} flaps · ` : ''}${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'

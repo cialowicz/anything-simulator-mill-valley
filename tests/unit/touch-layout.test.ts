@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   isMapTap,
+  leverAt,
+  leverPush,
+  leverRules,
   mapTitle,
   knobOffset,
   menuItems,
@@ -499,6 +502,14 @@ describe('what people say names buttons, not keys', () => {
     expect(namesKeys(shown)).toBe(false);
   });
 
+  it('has Frank name the lever and stick when airplanes fly Pro or Arcade (specs/59-flight-controls.md#on-touch)', () => {
+    const shown = touchSpeech("Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, throttle up and pull back on the mouse!", true);
+    expect(shown).toBe("Hi, I'm Frank Fontaine. Want to fly, Alex? Hop in a plane, push the throttle lever all the way up, and pull the stick back to climb!");
+    expect(namesKeys(shown)).toBe(false);
+    // The rest as by mouse aim.
+    expect(touchSpeech('Ramp open with B, then Q to push the crate out.', true)).toBe('Ramp open from ⋯, then Drop pushes the crate out.');
+  });
+
   it('spots a key or the mouse named in a line', () => {
     for (const text of ['Press E to open it.', 'L for the lights', 'click to spray', 'aim with the mouse', 'Open the ramp with B', 'Space burns full']) expect(namesKeys(text), text).toBe(true);
     for (const text of ["I'm Jo.", 'A brush fire!', 'The T. rex is loose', 'Fly the C-130']) expect(namesKeys(text), text).toBe(false);
@@ -619,6 +630,17 @@ describe('the flying hints name the stick and buttons on a touch screen', () => 
   it('says to push the stick for take-off power', () => {
     expect(touchPrompt('Drag up to take off · W throttle')).toBe('Drag up to take off · stick forward for power');
   });
+
+  it('names the stick as the yoke and the lever for power, flying by the yoke (specs/59-flight-controls.md#steps)', () => {
+    expect(touchPrompt('Drag down to take off · W throttle', true)).toBe('Pull the stick back to take off · throttle lever up');
+    expect(touchPrompt('Drag up to take off · W throttle', true)).toBe('Push the stick forward to take off · throttle lever up');
+    expect(touchPrompt('Drag down to take off from the water · W throttle · A/D water rudders', true)).toBe(
+      'Pull the stick back to take off from the water · throttle lever up, sideways to steer',
+    );
+    expect(touchPrompt('Throttle back and settle to a stop · S', true)).toBe('Throttle back and settle to a stop · lever to idle');
+    // The rest as by mouse aim.
+    expect(touchPrompt('Brake to a stop · Space', true)).toBe('Brake to a stop · hold Brake');
+  });
 });
 
 describe("Mesozoic Mountain's people name buttons, not keys, on a touch screen", () => {
@@ -636,5 +658,37 @@ describe("the chunkin' cannon", () => {
     expect(ids(at)).not.toContain('reload');
     expect(label(touchButtons({ ...onFoot, cannon: true, weapon: 'pistol' }), 'fire')).toBe('Fire');
     expect(ids(touchButtons({ ...onFoot, cannon: true, weapon: 'pistol' }))).not.toContain('reload');
+  });
+});
+
+describe('the throttle lever (specs/59-flight-controls.md#steps)', () => {
+  it('reads full power at the top, idle at its mark and full brakes at the bottom', () => {
+    expect(leverPush(1, 0, 100).power).toBe(1);
+    expect(leverPush(leverRules.idle, 0, 100).power).toBe(0);
+    expect(leverPush(0, 0, 100).power).toBe(-1);
+    // Half way from idle's band to the top is half power.
+    const band = leverRules.idle + leverRules.snap;
+    expect(leverPush(band + (1 - band) / 2, 0, 100).power).toBeCloseTo(0.5, 6);
+    // Past either end, it stops there.
+    expect(leverPush(1.4, 0, 100).power).toBe(1);
+    expect(leverPush(-0.2, 0, 100).power).toBe(-1);
+  });
+
+  it('snaps to idle close by, so the brakes never drag by accident', () => {
+    expect(leverPush(leverRules.idle + 0.02, 0, 100).power).toBe(0);
+    expect(leverPush(leverRules.idle - 0.02, 0, 100).power).toBe(0);
+  });
+
+  it('puts its knob back where the power says', () => {
+    for (const power of [-1, -0.5, 0, 0.3, 1]) expect(leverPush(leverAt(power), 0, 100).power).toBeCloseTo(power, 6);
+  });
+
+  it('is the rudder pushed sideways, past a dead band, as far as its reach', () => {
+    expect(leverPush(0.5, 5, 100).rudder).toBe(0);
+    expect(leverPush(0.5, 100, 100).rudder).toBe(1);
+    expect(leverPush(0.5, -300, 100).rudder).toBe(-1);
+    const half = leverPush(0.5, 50 + leverRules.dead * 50, 100).rudder;
+    expect(half).toBeGreaterThan(0.4);
+    expect(half).toBeLessThan(0.6);
   });
 });

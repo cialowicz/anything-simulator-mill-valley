@@ -14,7 +14,10 @@ export interface PilotInput {
   power: number;
   /** Each of them held, whatever the other. */
   powerKeys: { up: boolean; down: boolean };
-  /** The pedals, -1…1 (right positive): how far the touch stick is pushed sideways while a finger is on it, else A and D. */
+  /**
+   * The pedals, -1…1 (right positive): how far the touch throttle lever is pushed sideways while
+   * a finger is on it (Pro and Arcade on touch), else the touch stick's sideways push, else A and D.
+   */
   pedals: number;
   /** The touch stick's push while a finger is on it. */
   stick: StickPush | null;
@@ -30,13 +33,19 @@ export interface PilotInput {
   yoke: { roll: number; pitch: number; trim: number };
 }
 
-/** Reads the pilot's input from the keys held, the touch stick, and the yoke and trim. */
-export function readPilot(at: { keys: KeysDown; stick: StickPush | null; yoke: PilotInput['yoke']; pullToClimb: boolean }): PilotInput {
+/** The touch throttle lever (Pro and Arcade on touch): -1 full brakes … 0 idle … 1 full power, and its sideways push. */
+export interface Lever {
+  power: number;
+  rudder: number;
+}
+
+/** Reads the pilot's input from the keys held, the touch stick or lever, and the yoke and trim. */
+export function readPilot(at: { keys: KeysDown; stick: StickPush | null; yoke: PilotInput['yoke']; pullToClimb: boolean; lever?: Lever | null }): PilotInput {
   const { keys, stick } = at;
   return {
     power: axisOf(keys, 'throttleUp', 'throttleDown'),
     powerKeys: { up: held(keys, 'throttleUp'), down: held(keys, 'throttleDown') },
-    pedals: stick?.x || axisOf(keys, 'pedalRight', 'pedalLeft'),
+    pedals: at.lever?.rudder || stick?.x || axisOf(keys, 'pedalRight', 'pedalLeft'),
     stick,
     nose: axisOf(keys, 'pull', 'push') * (at.pullToClimb ? 1 : -1),
     brake: held(keys, 'brake'),
@@ -45,6 +54,15 @@ export function readPilot(at: { keys: KeysDown; stick: StickPush | null; yoke: P
     looking: held(keys, 'look'),
     yoke: at.yoke,
   };
+}
+
+/**
+ * The touch throttle lever (Pro and Arcade on touch, specs/59-flight-controls.md#steps): above
+ * idle it's the throttle; below, the wheel brakes, on the ground.
+ */
+export function leverLaw(power: number, onGround: boolean) {
+  const p = clamp(power, -1, 1);
+  return { throttle: Math.max(0, p), brake: onGround ? Math.max(0, -p) : 0 };
 }
 
 /** The throttle: the power keys move it `rate` of its range a second, and it holds where it's left. */
@@ -73,6 +91,88 @@ export function yokeLaw(input: PilotInput, onGround: boolean): Surfaces {
     yaw: input.pedals,
     steer: onGround ? input.pedals : 0,
   };
+}
+
+/**
+ * Arcade (specs/59-flight-controls.md#steps): the yoke flies like a fly-by-wire airliner's. Let
+ * go, it holds the flight path and the bank (trimming for both by itself, and pulling for a turn);
+ * pulled, the path climbs or dives steadily; rolled, it banks, never past `maxBank`; the rudder
+ * keeps every turn coordinated; and however hard it's pulled, the wing never stalls.
+ */
+export const arcadeRules = {
+  /** How fast a full pull or push turns the flight path, rad/s. */
+  pathRate: 0.35,
+  /** How far the held path may run ahead of the real one, rad: no winding up. */
+  pathLead: 0.12,
+  /** The steepest climb or dive it holds, rad. */
+  maxPath: 1.0,
+  /** How fast the path closes on the held one, per second. */
+  pathGain: 1.2,
+  /** The steepest bank. */
+  maxBank: 67 * degrees,
+  /** The aileron for each radian of bank off the held one, and the roll it's let go at. */
+  bankGain: 2.5,
+  /** How far ahead it looks along the roll, s: it eases off the stops before reaching them, and damps the hold. */
+  bankLead: 0.35,
+  deadZone: 0.05,
+  /** The rudder for a radian of sideslip, and how fast the trim for a lasting one builds. */
+  slipGain: 7,
+  slipBuild: 10,
+  /** How far below the stall it keeps the wing. */
+  stallMargin: 2 * degrees,
+};
+
+/** What the arcade law remembers between steps: the path and bank it holds, and the rudder's trim. */
+export interface ArcadeHold {
+  path: number | null;
+  bank: number | null;
+  slip: number;
+  /** The bank last step, for how fast it's rolling. */
+  last: number | null;
+}
+
+export const freshHold = (): ArcadeHold => ({ path: null, bank: null, slip: 0, last: null });
+
+export function arcadeLaw(plane: Plane, input: PilotInput, hold: ArcadeHold, dt: number): { controls: Surfaces; hold: ArcadeHold } {
+  if (plane.onGround) return { controls: yokeLaw(input, true), hold: freshHold() };
+  const r = arcadeRules;
+  const b = plane.body;
+  const v = b.velocity.sub(plane.air);
+  const speed = Math.max(v.length(), 1);
+  const gamma = Math.asin(clamp(v.y / speed, -1, 1));
+  const bank = -Math.asin(clamp(b.right.y, -1, 1));
+  // Pitch: the pull turns the held path; the wing is trimmed for the lift that flies it, banked.
+  const pull = clamp(input.nose || input.yoke.pitch, -1, 1);
+  let path = hold.path ?? gamma;
+  path = clamp(path + pull * r.pathRate * dt, gamma - r.pathLead, gamma + r.pathLead);
+  path = clamp(path, -r.maxPath, r.maxPath);
+  const turning = speed * r.pathGain * (path - gamma);
+  const lift = (plane.spec.mass * (gravity * Math.cos(gamma) + turning)) / Math.max(0.3, Math.cos(bank));
+  const q = 0.5 * 1.225 * speed * speed;
+  const alpha = Math.min(plane.angleFor(lift / (q * plane.spec.wingArea)), plane.criticalAngle - r.stallMargin);
+  const pitch = plane.pitchFor(alpha);
+  // Roll: the yoke rolls it; let go, it holds the bank it was left at, up to the limit.
+  const stick = clamp(input.yoke.roll, -1, 1);
+  const rate = hold.last === null ? 0 : (bank - hold.last) / dt;
+  const ahead = bank + rate * r.bankLead;
+  let held = hold.bank;
+  let roll: number;
+  if (Math.abs(stick) > r.deadZone) {
+    held = null;
+    roll = stick;
+    // Held over toward the limit, it eases off to stop there.
+    const limit = Math.sign(stick) * r.maxBank;
+    if (Math.abs(ahead) > r.maxBank && Math.sign(ahead) === Math.sign(stick)) roll = clamp(r.bankGain * (limit - ahead), -1, 1);
+  } else {
+    held = clamp(held ?? bank, -r.maxBank, r.maxBank);
+    roll = clamp(r.bankGain * (held - ahead), -1, 1);
+  }
+  // The rudder: into the slip, and a trim that builds while it lasts.
+  const local = b.orientation.unrotate(v);
+  const beta = Math.atan2(local.x, -local.z);
+  const slip = clamp(hold.slip + r.slipBuild * beta * dt, -0.6, 0.6);
+  const yaw = clamp(r.slipGain * beta + slip + input.pedals, -1, 1);
+  return { controls: { pitch, roll, yaw, steer: 0 }, hold: { path, bank: held, slip, last: bank } };
 }
 
 /**

@@ -68,19 +68,24 @@ export const detailMargin = 300;
 
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
-export type FlightMode = 'yoke' | 'aim';
-export const flightModes: readonly FlightMode[] = ['yoke', 'aim'];
+/**
+ * How the airplanes fly (specs/59-flight-controls.md#steps): Pro, the yoke (the mouse, or on touch
+ * the stick and the throttle lever); Arcade, the same with the turns coordinated and the trim
+ * automatic; or Mouse aim, where an autopilot flies toward where you point.
+ */
+export type FlightMode = 'pro' | 'arcade' | 'aim';
+export const flightModes: readonly FlightMode[] = ['pro', 'arcade', 'aim'];
 
-/** How the airplanes actually fly: touch screens have no yoke to move, so they always aim. */
-export function flightMode(setting: FlightMode, touch: boolean): FlightMode {
-  return touch ? 'aim' : setting;
+/** How the airplanes actually fly: as the setting says, on every device. */
+export function flightMode(setting: FlightMode, _touch: boolean): FlightMode {
+  return setting;
 }
 
 export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',
   traffic: true,
   mouse: 1,
-  flight: 'yoke',
+  flight: 'pro',
   yoke: true,
   volume: 0.7,
   time: 'cycle',
@@ -113,7 +118,8 @@ export function sanitize(raw: unknown): Settings {
     quality: choice(r.quality, qualityLevels, d.quality),
     traffic: flag(r.traffic, d.traffic),
     mouse: number(r.mouse, d.mouse, 0.25, 2.5),
-    flight: choice(r.flight, flightModes, d.flight),
+    // Saved before Pro and Arcade, the yoke was Pro.
+    flight: r.flight === 'yoke' ? 'pro' : choice(r.flight, flightModes, d.flight),
     yoke: flag(r.yoke, d.yoke),
     volume: number(r.volume, d.volume, 0, 1),
     time: choice(r.time, timeSettings, d.time),
@@ -140,10 +146,16 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
   }
   const settings = sanitize(saved);
   if (device.touch && !picked) settings.quality = 'medium';
+  // A touch screen starts on Arcade, unless Pro or Mouse aim was picked since there was a choice:
+  // before, it always flew by mouse aim, whatever was saved.
+  const flight = (saved && typeof saved === 'object' ? (saved as Record<string, unknown>).flight : undefined) as unknown;
+  if (device.touch && (flight === undefined || flight === 'yoke')) settings.flight = 'arcade';
   const params = new URLSearchParams(search);
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;
   if (params.get('traffic') === 'off') settings.traffic = false;
+  const flying = params.get('flight');
+  if (flightModes.includes(flying as FlightMode)) settings.flight = flying as FlightMode;
   const time = params.get('time'),
     weather = params.get('weather'),
     season = params.get('season');

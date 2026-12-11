@@ -25,6 +25,40 @@ export const touchRules = {
   band: 0.15,
 };
 
+/**
+ * The throttle lever (Pro and Arcade on touch, specs/59-flight-controls.md#steps): a slider at
+ * the right, full power at the top, idle at its mark, and the wheel brakes below that.
+ */
+export const leverRules = {
+  /** Idle's mark, as a share of the way up. */
+  idle: 0.25,
+  /** Within this share of the mark, it's idle. */
+  snap: 0.03,
+  /** Sideways, a push within this share of the reach says nothing. */
+  dead: 0.15,
+};
+
+/**
+ * The lever as a finger at `up` (0 at the bottom of its track, 1 at the top) has it, and pushed
+ * `dx` px sideways from where it landed, out of `reach`: power -1 (full brakes) … 0 (idle) … 1, and
+ * the rudder -1…1.
+ */
+export function leverPush(up: number, dx: number, reach: number) {
+  const { idle, snap, dead } = leverRules;
+  const u = Math.min(1, Math.max(0, up));
+  const power = Math.abs(u - idle) <= snap ? 0 : u > idle ? (u - idle - snap) / (1 - idle - snap) : -(idle - snap - u) / (idle - snap);
+  const side = Math.min(1, Math.abs(dx) / reach);
+  const rudder = side <= dead ? 0 : (Math.sign(dx) * (side - dead)) / (1 - dead);
+  return { power: Math.min(1, Math.max(-1, power)), rudder: rudder || 0 };
+}
+
+/** Where the lever's knob sits, as a share of the way up, for a power. */
+export function leverAt(power: number) {
+  const { idle, snap } = leverRules;
+  const p = Math.min(1, Math.max(-1, power));
+  return p > 0 ? idle + snap + p * (1 - idle - snap) : p < 0 ? idle - snap + p * (idle - snap) : idle;
+}
+
 /** The stick as it is, or as it was before steering by speed, for comparing in playtests (?steer=old). */
 export type StickScheme = 'new' | 'old';
 
@@ -164,6 +198,8 @@ export interface TouchSituation {
   gear?: boolean;
   /** In an airplane with flaps (specs/05-flight.md#flaps). */
   flaps?: boolean;
+  /** Flying an airplane by the yoke (Pro or Arcade): the stick is the yoke, and the throttle lever shows. */
+  lever?: boolean;
   /** Flying a helicopter: Space comes to a hover. */
   helicopter?: boolean;
   /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
@@ -453,8 +489,19 @@ export function mapTitle(touch: boolean) {
   return touch ? 'MAP · Drag to move · Pinch to zoom' : 'MAP · Drag to move · Scroll to zoom · Tab to close';
 }
 
-/** The HUD's prompt with buttons named in place of keys. */
-export function touchPrompt(text: string) {
+/** Flying by the yoke (Pro and Arcade), the stick is the yoke and the lever the power (specs/59-flight-controls.md#steps). */
+const leverWords: [RegExp, string][] = [
+  [/^Drag down to take off/, 'Pull the stick back to take off'],
+  [/^Drag up to take off/, 'Push the stick forward to take off'],
+  [/ · W throttle · A\/D water rudders$/, ' · throttle lever up, sideways to steer'],
+  [/ · W throttle$/, ' · throttle lever up'],
+  [/, then W throttle$/, ', then throttle lever up'],
+  [/settle to a stop · S$/, 'settle to a stop · lever to idle'],
+];
+
+/** The HUD's prompt with buttons named in place of keys; `lever`, flying an airplane by the yoke. */
+export function touchPrompt(text: string, lever = false) {
+  if (lever) for (const [pattern, words] of leverWords) text = text.replace(pattern, words);
   for (const [pattern, words] of promptWords) text = text.replace(pattern, words);
   return text;
 }
@@ -474,8 +521,15 @@ const speechWords: [RegExp, string][] = [
   [/\bpress E\b/g, 'tap Use'],
 ];
 
-/** A line someone says, with buttons named in place of keys and the mouse (specs/30-touch-controls.md#what-people-say). */
-export function touchSpeech(text: string) {
+/** Flying airplanes by the yoke (Pro or Arcade), Frank names the lever and the stick (specs/59-flight-controls.md#on-touch). */
+const yokeSpeech: [RegExp, string][] = [[/\bthrottle up and pull back on the mouse!/, 'push the throttle lever all the way up, and pull the stick back to climb!']];
+
+/**
+ * A line someone says, with buttons named in place of keys and the mouse
+ * (specs/30-touch-controls.md#what-people-say); `yoke`, airplanes fly Pro or Arcade.
+ */
+export function touchSpeech(text: string, yoke = false) {
+  if (yoke) for (const [pattern, words] of yokeSpeech) text = text.replace(pattern, words);
   for (const [pattern, words] of speechWords) text = text.replace(pattern, words);
   return text;
 }
