@@ -783,6 +783,33 @@ test('while playing, a chunk’s houses are built a few at a time and show only 
   expect(seen.missing).toBe(0);
 });
 
+// Every tree, house and prop in town cast the sun's shadows, so the shadow pass checked ~4,000 of
+// them against each cascade every frame, though the shadows reach 200 m (specs/35-graphics.md#frame-rate).
+test('only scenery near enough to throw a shadow into view casts the sun’s shadows', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 1000);
+  const seen = await page.evaluate(() => {
+    const { scenery, app } = (window as unknown as { simulator: { scenery: unknown; app: import('playcanvas').AppBase } }).simulator;
+    type Chunk = { center: { x: number; z: number }; detail: import('playcanvas').Entity | null; homes: import('playcanvas').Entity | null; trees: import('playcanvas').Entity | null };
+    const s = scenery as { chunks: Chunk[]; shadowReach: () => number };
+    const sun = (app.root.findByName('Sun') as import('playcanvas').Entity).light!;
+    const eye = app.root.findByName('Camera')!.getPosition();
+    const half = 160 * Math.SQRT2;
+    const casting = (c: Chunk) =>
+      [c.detail, c.homes, c.trees].flatMap((e) => (e?.findComponents('render') ?? []) as import('playcanvas').RenderComponent[]).filter((r) => r.castShadows).length;
+    const near = s.chunks.filter((c) => Math.max(0, Math.hypot(c.center.x - eye.x, c.center.z - eye.z) - half) < sun.shadowDistance);
+    const far = s.chunks.filter((c) => (c.detail || c.trees) && Math.max(0, Math.hypot(c.center.x - eye.x, c.center.z - eye.z) - half) > s.shadowReach() + 50);
+    return { reach: s.shadowReach(), distance: sun.shadowDistance, near: near.reduce((n, c) => n + casting(c), 0), far: far.length, farCasting: far.reduce((n, c) => n + casting(c), 0) };
+  });
+  // 250 m past the shadows' reach: a tall tree's shadow at sunrise.
+  expect(seen.reach).toBe(seen.distance + 250);
+  expect(seen.near).toBeGreaterThan(10);
+  expect(seen.far).toBeGreaterThan(10);
+  expect(seen.farCasting).toBe(0);
+});
+
 test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, with no shader errors, and High lets the far view go', async ({ page, browserName }, info) => {
   test.setTimeout(240_000);
   const errors: string[] = [];

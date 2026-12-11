@@ -8,7 +8,7 @@ import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, typ
 import { animalModel, dogKinds, type AnimalKind, type AnimalModel, type AnimalPart } from '../world/models';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
-import { meshEntity, toMesh } from './meshes';
+import { castShadowsIf, meshEntity, toMesh } from './meshes';
 
 const models = new Map<AnimalKind, { model: AnimalModel; rig: AnimalRig }>();
 const meshes = new Map<string, Mesh>();
@@ -112,6 +112,8 @@ export class AnimalRenderer {
   private leashMesh: Mesh;
   /** Where townsperson `id`'s right palm is drawn, if it is. */
   hands: (id: number) => V3 | null = () => null;
+  /** How near an animal must be to cast the sun's shadows (specs/35-graphics.md#frame-rate). */
+  shadowReach: () => number = () => Infinity;
 
   constructor(
     private readonly app: AppBase,
@@ -135,6 +137,8 @@ export class AnimalRenderer {
   update(dt: number, camera: { x: number; z: number }, range: number, traffic: boolean) {
     const near = (a: { x: number; z: number }) => Math.hypot(a.x - camera.x, a.z - camera.z) < range;
     const seen = new Set<number>();
+    const reach = this.shadowReach();
+    const casts = (actor: AnimalActor, x: number, z: number) => castShadowsIf(actor.root, Math.hypot(x - camera.x, z - camera.z) < reach);
     for (const a of this.wildlife.animals) {
       if (!near(a)) continue;
       seen.add(a.id);
@@ -152,6 +156,7 @@ export class AnimalRenderer {
         fade: a.state === 'defeated' ? Math.max(0, a.timer / 2) : 1,
         gait: a.gait,
       });
+      casts(actor, a.x, a.z);
     }
     for (const [id, actor] of this.wild)
       if (!seen.has(id)) {
@@ -178,6 +183,7 @@ export class AnimalRenderer {
         d.still = p.speed < 0.1 ? d.still + dt : 0;
         const sit = d.still > 2 && dog.speed < 0.2;
         d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4, gait: dog.gait });
+        casts(d.actor, dog.x, dog.z);
         // From the owner's right hand to the dog's collar, sagging when slack.
         const c = Math.cos(p.yaw),
           s = Math.sin(p.yaw);

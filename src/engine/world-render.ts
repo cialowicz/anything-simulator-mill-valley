@@ -30,7 +30,7 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import { MeshData, mix, packPlaced, type Vec3 as V } from '../world/lowpoly';
+import { MeshData, mix, packPlaced, type PackedMesh, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
@@ -44,7 +44,7 @@ import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import type { Season } from '../net/town-clock';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
 import { CloseTreeSet, closeTreeRules } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
@@ -102,6 +102,10 @@ interface Chunk {
   poles: Pole[];
   /** The standing poles' mesh, inside `detail`, rebuilt when one falls or stands up. */
   furniture: Entity | null;
+  /** Its detail is built, its furniture still to come (on a later frame while playing). */
+  furnitureDue: boolean;
+  /** Whether what it holds casts the sun's shadows, as last set; null once something new is built in it. */
+  cast: boolean | null;
   /** Parked cars in the chunk, drawn as scenery unless they're real vehicles right now. */
   parked: ParkedSpot[];
   parkedEntity: Entity | null;
@@ -149,6 +153,13 @@ function terrainMesh(app: AppBase, g: ReturnType<typeof terrainChunk>) {
   mesh.update();
   return mesh;
 }
+
+/** A streetlight's lens, lit at night, in the pole's frame. */
+const lens = new MeshData();
+lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
+
+/** A parked car's model, by style and paint, in full or as simple shapes. */
+const parkedModelKey = (s: ParkedSpot, full: boolean) => `${s.style}-${s.paint}-${full ? 1 : 0}`;
 
 /** Transforms a prop mesh by a yaw (radians, positive turns left) and offset. */
 function placed(mesh: MeshData, x: number, y: number, z: number, yaw: number, scale = 1) {
@@ -407,6 +418,8 @@ export class WorldRenderer {
           streams: [],
           poles: [],
           furniture: null,
+          furnitureDue: false,
+          cast: null,
           parked: [],
           parkedEntity: null,
           parkedFull: false,
@@ -514,6 +527,7 @@ export class WorldRenderer {
     // Houses part built go on being built first; another chunk's start once they're done.
     const whole = budget > 2;
     let homesWanted = false;
+    const shadowReach = this.shadowReach();
     // The far view's ground changed: fit every chunk to it once.
     if (this.far.groundVersion !== this.groundSeen) {
       this.groundSeen = this.far.groundVersion;
@@ -526,8 +540,9 @@ export class WorldRenderer {
       c.wanted = terrainLevel(d, c.lod, q, FAR_LOD);
       // A chunk without terrain gets it whatever the budget, so the ground reaches the view's edge.
       if (c.lod !== c.wanted && (!c.terrain ? (work++, true) : job())) this.setTerrain(c, c.wanted);
+      const furnitureDue = c.furnitureDue;
       if (d < q.detail && !c.detail) {
-        if (job()) this.buildDetail(c);
+        if (job()) this.buildDetail(c, whole);
         // Its parked cars and buildings come after it.
         else left += (c.parked.length ? 1 : 0) + (d < q.close && c.buildings.length ? 1 : 0);
       } else if (d > q.detail + detailMargin && c.detail) {
@@ -535,11 +550,18 @@ export class WorldRenderer {
         c.detail = null;
         c.far = null;
         c.furniture = null;
+        c.furnitureDue = false;
         c.parkedEntity = null;
       }
+      // Its streetlights and signs a frame after the rest (their lamps' pools took 10 ms or more).
+      if (c.detail && furnitureDue && job()) this.buildFurniture(c);
       // Parked cars: in full close by, as simple shapes farther out, within the detail radius.
       const fullCars = fullParked(d, c.parkedEntity ? c.parkedFull : null, q.close);
-      if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && job()) this.buildParked(c, fullCars);
+      if (c.detail && c.parked.length && (!c.parkedEntity || c.parkedFull !== fullCars) && job()) {
+        // While playing, the cars' models are made one a frame first (a new one took 20 ms).
+        if (whole || this.parkedModelsReady(c, fullCars)) this.buildParked(c, fullCars);
+        else left++;
+      }
       // Buildings close by in full detail; simple ones take over again a little farther out.
       if (d < q.close && c.detail && !c.homes && c.buildings.length) {
         // While playing a chunk's houses are built a few at a time; loading builds them whole.
@@ -563,12 +585,20 @@ export class WorldRenderer {
           this.buildTrees(c, far);
         }
       } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
+      this.fitShadows(c, d < shadowReach);
       this.fitGround(c);
     }
     // The chunk whose houses were being built doesn't want them any more (you went the other way).
     if (this.homesJob && !homesWanted) this.dropHomesJob();
     this.left = left;
     return work;
+  }
+
+  /** Lets what a chunk holds cast shadows (as each was made to) or not. */
+  private fitShadows(c: Chunk, cast: boolean) {
+    if (c.cast === cast) return;
+    c.cast = cast;
+    for (const e of [c.detail, c.homes, c.trees]) castShadowsUnder(e, cast);
   }
 
   /** Past the roads built around you, the far view's ground has them painted on. */
@@ -688,7 +718,11 @@ export class WorldRenderer {
   setQuality(quality: Graphics) {
     this.quality = quality;
     if (this.ferns) this.ferns.reach = fernReach(quality.close);
-    for (const c of this.chunks) if (c.trees?.render) c.trees.render.castShadows = quality.shadows > 0;
+    for (const c of this.chunks)
+      if (c.trees?.render) {
+        designCastShadows(c.trees.render, quality.shadows > 0);
+        c.cast = null;
+      }
     setCloseTrees(this.app.graphicsDevice, quality.closeTrees);
     if (!quality.closeTrees) this.dropCloseTrees();
     this.far.setEnabled(quality.far, { buildings: quality.detail, trees: quality.trees });
@@ -727,7 +761,7 @@ export class WorldRenderer {
     c.lod = lod;
   }
 
-  private buildDetail(c: Chunk) {
+  private buildDetail(c: Chunk, furnitureNow = true) {
     const w = this.world;
     const roads = new MeshData();
     for (const { edge, range } of c.edges) addRoad(roads, w, edge, range);
@@ -746,7 +780,6 @@ export class WorldRenderer {
         roads.polygon(up > 0 ? pts : pts.reverse(), [0x4fb7c9, 0x6cc9d8, 0x4fb7c9]);
       }
     }
-    const solid = new MeshData();
     // Simple buildings for the distance, in their own entity so detailed ones can replace them.
     const simple = new MeshData();
     const lit = new LitWindows(),
@@ -756,13 +789,16 @@ export class WorldRenderer {
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       addBuilding(simple, b, i, lit, spill);
     }
-    // Reefs, kelp and the wreck on the bay floor, under the winter ice.
-    for (const p of c.props) solid.append(placed(propModel(p.kind), p.x, propGround(w, p.kind, p.x, p.z), p.z, p.yaw));
-    // Pitches and playgrounds on the ground, and the parks' equipment, benches and tables.
+    // Reefs, kelp and the wreck on the bay floor, under the winter ice; then the parks' equipment,
+    // benches and tables (packed straight into arrays: specs/35-graphics.md#frame-rate).
+    const solid = packPlaced([
+      ...c.props.map((p) => ({ mesh: propModel(p.kind), x: p.x, y: propGround(w, p.kind, p.x, p.z), z: p.z, yaw: p.yaw })),
+      ...c.pieces.map((p) => ({ mesh: pieceModel(p), x: p.x, y: w.terrain.heightAt(p.x, p.z), z: p.z, yaw: p.yaw })),
+    ]);
+    // Pitches and playgrounds on the ground.
     const size = CHUNK_CELLS * w.terrain.cell;
     const inChunk = (p: Point) => Math.abs(p.x - c.center.x) <= size / 2 && Math.abs(p.z - c.center.z) <= size / 2;
     roads.append(parkGround(w, this.parks, inChunk));
-    for (const p of c.pieces) solid.append(placed(pieceModel(p), p.x, w.terrain.heightAt(p.x, p.z), p.z, p.yaw));
     const entity = new Entity(`Detail ${c.ci},${c.cj}`);
     if (roads.vertexCount) {
       const mesh = toMesh(this.app.graphicsDevice, roads);
@@ -772,7 +808,7 @@ export class WorldRenderer {
         castShadows: false,
       });
     }
-    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', solid, { letGo: true }));
+    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', toMesh(this.app.graphicsDevice, solid), { letGo: true }));
     const far = new Entity('Far buildings');
     if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple, { letGo: true }));
     this.lights.add(far, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
@@ -792,36 +828,37 @@ export class WorldRenderer {
     }
     this.root.addChild(entity);
     c.detail = entity;
-    this.buildFurniture(c);
+    c.cast = null;
+    if (furnitureNow) this.buildFurniture(c);
+    else c.furnitureDue = true;
   }
 
   /** The chunk's standing streetlights and signs, with the lamps' glow for night. */
   private buildFurniture(c: Chunk) {
     c.furniture?.destroy();
     c.furniture = null;
+    c.furnitureDue = false;
     if (!c.detail) return;
     const standing = c.poles.filter((p) => p.state === 'up');
     if (!standing.length) return;
     const entity = new Entity('Street furniture');
-    const solid = new MeshData();
-    const glow = new MeshData();
+    // Packed straight into arrays (specs/35-graphics.md#frame-rate).
+    const solid = packPlaced(standing.map((p) => ({ mesh: poleModel(p.kind), x: p.x, y: p.y, z: p.z, yaw: p.yaw })));
+    const glow = packPlaced(standing.filter((p) => p.kind === 'streetlight').map((p) => ({ mesh: lens, x: p.x, y: p.y, z: p.z, yaw: p.yaw })));
     // The light it throws: a halo round the lens and a pool on the ground beneath.
     const light = new MeshData();
-    const lens = new MeshData();
-    lens.box(0, 5.725, -1.25, 0.3, 0.03, 0.46, 0xfff0c8);
     const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
     for (const p of standing) {
-      solid.append(placed(poleModel(p.kind), p.x, p.y, p.z, p.yaw));
       if (p.kind !== 'streetlight') continue;
-      glow.append(placed(lens, p.x, p.y, p.z, p.yaw));
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
       lampHalo(light, p.x - 1.25 * s, p.y + 5.6, p.z - 1.25 * c, 1.3, 0x9a8a6c);
       lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground);
     }
-    entity.addChild(meshEntity(this.app.graphicsDevice, 'Poles', solid, { letGo: true }));
-    const nightOnly = (name: string, mesh: MeshData, material: StandardMaterial) => {
-      const e = meshEntity(this.app.graphicsDevice, name, mesh, { castShadows: false, receiveShadows: false, material, letGo: true });
+    const device = this.app.graphicsDevice;
+    entity.addChild(meshEntity(device, 'Poles', toMesh(device, solid), { letGo: true }));
+    const nightOnly = (name: string, mesh: MeshData | PackedMesh, material: StandardMaterial) => {
+      const e = meshEntity(device, name, toMesh(device, mesh), { castShadows: false, receiveShadows: false, material, letGo: true });
       e.enabled = night.on;
       this.glows.add(e);
       e.on('destroy', () => this.glows.delete(e));
@@ -831,11 +868,12 @@ export class WorldRenderer {
     if (light.vertexCount) nightOnly('Streetlight light', light, poolMaterial());
     c.detail.addChild(entity);
     c.furniture = entity;
+    c.cast = null;
   }
 
   /** A parked car's look: in full, or a simple painted shape for the distance. */
   private parkedModel(s: ParkedSpot, full: boolean) {
-    const key = `${s.style}-${s.paint}-${full ? 1 : 0}`;
+    const key = parkedModelKey(s, full);
     let m = this.parkedModels.get(key);
     if (!m) {
       const spec = specs[s.style] as CarSpec;
@@ -854,6 +892,20 @@ export class WorldRenderer {
     return m;
   }
 
+  /**
+   * Whether every model the chunk's parked cars need is made; if not, makes one more of them
+   * (specs/35-graphics.md#frame-rate).
+   */
+  private parkedModelsReady(c: Chunk, full: boolean) {
+    const live = this.parkedCars?.live;
+    for (const s of c.parked)
+      if (!live?.has(s.id) && !this.parkedModels.has(parkedModelKey(s, full))) {
+        this.parkedModel(s, full);
+        return false;
+      }
+    return true;
+  }
+
   /** The chunk's parked cars that aren't real vehicles right now, as one mesh. */
   private buildParked(c: Chunk, full: boolean) {
     c.parkedEntity?.destroy();
@@ -866,6 +918,7 @@ export class WorldRenderer {
     if (mesh.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Parked', toMesh(this.app.graphicsDevice, mesh), { letGo: true }));
     c.detail.addChild(entity);
     c.parkedEntity = entity;
+    c.cast = null;
   }
 
   /** Parked cars that became real vehicles or went back to scenery: redraw their chunks. */
@@ -916,6 +969,13 @@ export class WorldRenderer {
    * A chunk's detailed buildings part built: a downtown chunk's took 60–100 ms in one frame, a
    * hitch every few blocks driving through town (specs/35-graphics.md#frame-rate).
    */
+  /**
+   * How near a chunk must be for what it holds to cast the sun's shadows: the shadows reach 200 m
+   * on High, and a tall tree's falls 250 m or so at sunrise. Farther ones only cost the shadow
+   * pass time checking them against each cascade, every frame (specs/35-graphics.md#frame-rate).
+   */
+  shadowReach: () => number = () => Infinity;
+
   private homesJob: {
     c: Chunk;
     season: Season;
@@ -997,6 +1057,7 @@ export class WorldRenderer {
     this.homesJob = null;
     this.root.addChild(entity);
     c.homes = entity;
+    c.cast = null;
     if (c.far) c.far.enabled = false;
     return true;
   }
@@ -1148,6 +1209,7 @@ export class WorldRenderer {
     );
     c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, far ? 'far' : 'usual', aabb, c.buffers);
     c.farTrees = far;
+    c.cast = null;
   }
 
   /**
