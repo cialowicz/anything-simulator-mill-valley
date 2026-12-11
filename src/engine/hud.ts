@@ -27,6 +27,7 @@ import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { mapTitle, touchPrompt, touchSpeech } from '../controls/touch-layout';
 import { keyLabel } from '../controls/bindings';
+import { flapText } from '../gameplay/flaps';
 import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { surfaceLabel } from '../physics/world';
@@ -532,9 +533,11 @@ export function createHud(
         plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : plane.spec.feet ? (plane.airborne ? 'no engine' : 'on your feet') : `${Math.round(plane.controls.throttle * 100)}% throttle`;
       // Retractable gear (specs/05-flight.md#retractable-gear).
       const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
+      // Flaps (specs/05-flight.md#flaps).
+      const flaps = plane.spec.flaps ? ` · ${flapText(plane)}` : '';
       // A gyrocopter's rotor, while it isn't up to speed on the ground.
       const rotor = plane instanceof Gyro && plane.onGround && plane.rotor < 0.95 ? ` · rotor ${Math.round(plane.rotor * 100)}%` : '';
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}`);
+      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}${flaps}`);
     } else if (boat && c) {
       set('speed', speedText(p.speed));
       const wind = game.water?.wind?.() ?? { x: 0, z: 0 };
@@ -660,6 +663,8 @@ export function createHud(
       else if (plane?.stallWarning && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
       else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = `⚠ Gear up! · ${keyLabel('gear')}`;
+      // Past the flaps' limit speed (specs/05-flight.md#flaps).
+      else if (game.flapWarning && plane) prompt = `⚠ Too fast for flaps · ${speedText(plane.flapLimit / 1.94384)}`;
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
       else if (plane?.airborne) prompt = 'E · Bail out';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)
@@ -686,7 +691,7 @@ export function createHud(
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes past idle on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes past idle on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.flaps ? `${keyLabel('flaps')} flaps · ` : ''}${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'

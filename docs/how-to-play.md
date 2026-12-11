@@ -554,7 +554,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | --- | --- |
 | On foot | **WASD** walk, **Shift** run, **Space** jump, mouse to look. **E** gets in a vehicle, talks to people, or takes a slow car from traffic. **1** bat, **2** pistol, **3** shotgun, **4** rifle, **5** RPG, **Q** put it away. Click to swing or fire (or punch, with nothing in hand), right-click to aim (the rifle zooms), **R** to reload. **B** binoculars, and the wheel zooms them. **N** flips your night vision goggles down. **C** dives in water. |
 | Driving | **W** gas, **S** brake then reverse, **A/D** steer, **Space** handbrake, **H** horn, click to fire car weapons. On a bike, **2** draws the pistol. **L** runs a police cruiser's or fire engine's lights and siren. **E** gets out at any speed. **Delete** tows the car back, good as new. |
-| Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **G** raises the gear (Iskra, C-130, F-16). In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
+| Flying | The mouse is the yoke: sideways rolls into a bank that stays, back (down) raises the nose. The wheel or **[ ]** trims, **C** centers the yoke, and the right button looks around. **W/S** set the throttle, **A/D** the rudder, **↓/↑** full nose up or down, **Space** brakes the wheels. **F** lowers the flaps a notch at a time, and from full brings them all the way up: they let you fly slower and land shorter, but drag. Don't fly fast with them down: the HUD warns you, and well past the limit they jam until you reset. **G** raises the gear (Iskra, C-130, F-16), which drags a lot left down. In the C-130, **B** opens the ramp; in the AC-130, **K** takes the gunner's seat. In the air, **E** bails out and **E** again opens the parachute. |
 | Hang glider | The mouse as for flying (no rudder). On the ground **W** runs, **A/D** turn you and **S** or **Space** stops you. **R** flies a challenge again. |
 | Gyrocopter | As for flying. Wait for the rotor to spin up before the takeoff run. **R** flies a challenge again. |
 | Horses | **E** gets on and off. **W** trot, **Shift + W** gallop, **S** slow and back, **A/D** or mouse steer, **Space** jump, **2** pistol (the mouse then aims). **C** on foot creeps up quietly. Taming: **Space** again and again. |
@@ -584,7 +584,7 @@ Key by key:
 | **L** | | Lights and siren (police cruiser, fire engine) | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
 | **G** | | | Raise or lower the gear (Iskra, C-130, F-16) |
-| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | |
+| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Flaps down a notch; from full, all the way up (Cessna, Cub, Beaver, C-130, Iskra, F-16) |
 | **K** | | | The AC-130's gunner's seat, and back |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |

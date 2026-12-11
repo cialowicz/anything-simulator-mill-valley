@@ -2677,6 +2677,55 @@ function airfoil(x: number, le: number, te: number, y: number, t: number): Vec3[
   ];
 }
 
+/** A wing's shape at span position x, as `airfoil` takes it: leading and trailing edges, height and thickness. */
+type WingShape = (x: number) => { le: number; te: number; y: number; t: number };
+
+/**
+ * A flap under each wing's trailing edge (specs/05-flight.md#flaps), from span `from` out to
+ * `to` (meters from the centerline), `chord` deep. Stowed, it tucks just under the airfoil's
+ * lower surface (`airfoil` makes that straight over the rear 40% of the chord), so the wing's
+ * outline is unchanged and nothing lies flush. It hinges at its leading edge, turning its
+ * trailing edge down by `angle` at full flaps, and a Fowler flap also runs back by `slide`.
+ */
+function flapPanels(wing: WingShape, from: number, to: number, chord: number, paint: Color, angle: number, slide = 0): NonNullable<VehicleModel['flaps']> {
+  const gap = 0.015;
+  /** The airfoil's lower surface at z, over its rear 40%. */
+  const lower = (s: ReturnType<WingShape>, z: number) => {
+    const c = s.te - s.le;
+    return s.y - 0.32 * s.t + ((z - (s.le + 0.6 * c)) / (0.4 * c)) * 0.36 * s.t;
+  };
+  return [-1, 1].map((side) => {
+    const xs = [side * from, side * to];
+    const shapes = xs.map(wing);
+    // The hinge line runs along the flaps' leading edge; it's the panel's middle that's the pivot.
+    const hingeAt = (x: number, s: ReturnType<WingShape>): Vec3 => [x, lower(s, s.te - chord) - gap, s.te - chord];
+    const ends = xs.map((x, i) => hingeAt(x, shapes[i]));
+    const mid = (side * (from + to)) / 2;
+    const hinge = hingeAt(mid, wing(mid));
+    const sections = xs.map((x, i) => {
+      const s = shapes[i];
+      const front = lower(s, s.te - chord) - gap,
+        back = lower(s, s.te) - gap;
+      const deep = Math.max(0.025, 0.25 * s.t);
+      const z0 = s.te - chord;
+      const ring: Vec3[] = [
+        [x, front - deep * 0.5, z0],
+        [x, front - deep, z0 + 0.2 * chord],
+        [x, back - 0.006, s.te],
+        [x, front + (back - front) * 0.2 - 0.002, z0 + 0.2 * chord],
+      ];
+      return ring.map(([px, py, pz]): Vec3 => [px - hinge[0], py - hinge[1], pz - hinge[2]]);
+    });
+    const mesh = new MeshData();
+    mesh.tube(sections, paint);
+    // The axis runs outward to the right, so a positive turn lowers the trailing edge on both sides.
+    const [a, b] = side > 0 ? ends : [ends[1], ends[0]];
+    const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const n = Math.hypot(...d);
+    return { mesh, hinge, axis: [d[0] / n, d[1] / n, d[2] / n] as Vec3, angle, slide: [0, -0.15 * slide, slide] as Vec3 };
+  });
+}
+
 /** A symmetric fin section in the (z, x) plane at height y. */
 function finSection(y: number, le: number, te: number, t: number): Vec3[] {
   const mid = le + (te - le) * 0.3;
@@ -2729,10 +2778,14 @@ function cessna(spec: PlaneSpec): VehicleModel {
   ], 1.3, 2.0);
   sideWindows(m, stations[5], stations[6], [[0.5, 0.8]], 1.3, 2.0);
   // High wing with a little dihedral, tapered outboard.
-  const wingAt = (x: number) => {
+  const wingShape: WingShape = (x) => {
     const ax = Math.abs(x);
     const t = Math.max(0, (ax - 2.6) / 2.9);
-    return airfoil(x, -1.12 + 0.17 * t, 0.5 - 0.33 * t, spec.wingHeight + 0.025 * Math.max(0, ax - 0.6), 0.2 - 0.08 * t);
+    return { le: -1.12 + 0.17 * t, te: 0.5 - 0.33 * t, y: spec.wingHeight + 0.025 * Math.max(0, ax - 0.6), t: 0.2 - 0.08 * t };
+  };
+  const wingAt = (x: number) => {
+    const w = wingShape(x);
+    return airfoil(x, w.le, w.te, w.y, w.t);
   };
   const half = spec.wingspan / 2;
   m.tube([wingAt(-half), wingAt(-2.6), wingAt(2.6), wingAt(half)], (segment, side) =>
@@ -2740,8 +2793,9 @@ function cessna(spec: PlaneSpec): VehicleModel {
   { y0, y1 });
   // Wingtip nav lights: red left, green right.
   const tipY = spec.wingHeight + 0.025 * (half - 0.6);
-  m.box(-half + 0.04, tipY, -0.85, 0.08, 0.06, 0.12, 0xd8342c);
-  m.box(half - 0.04, tipY, -0.85, 0.08, 0.06, 0.12, 0x2fae55);
+  // Standing a few millimeters proud of the tip, so they don't flicker against it.
+  m.box(-half + 0.035, tipY, -0.85, 0.08, 0.06, 0.12, 0xd8342c);
+  m.box(half - 0.035, tipY, -0.85, 0.08, 0.06, 0.12, 0x2fae55);
   // Trim stripe near each tip.
   for (const sign of [-1, 1]) m.box(sign * (half - 0.6), tipY + 0.035, -0.4, 0.3, 0.12, 1.1, trimColor);
   // Wing struts.
@@ -2800,6 +2854,8 @@ function cessna(spec: PlaneSpec): VehicleModel {
     wheel: wheelMesh(r, 0.13, 0xe6e6e2),
     wheels: gearMounts(spec),
     propeller: { mesh: props, hub: spec.propeller! },
+    // Electric Fowler flaps from the cabin out to the ailerons, running back as they lower.
+    flaps: flapPanels(wingShape, 0.62, 2.55, 0.42, paint, (30 * Math.PI) / 180, 0.3),
   };
 }
 
@@ -2884,9 +2940,13 @@ function iskra(spec: PlaneSpec): VehicleModel {
   m.box(0, 1.86, -1.85, 0.6, 0.22, 0.1, interior);
   // The straight wing, its root chord running back to the nozzle's fairing, tapering to a plain tip.
   const half = spec.wingspan / 2;
-  const wingAt = (x: number) => {
+  const wingShape: WingShape = (x) => {
     const t = Math.max(0, (Math.abs(x) - 1.45) / (half - 1.45));
-    return airfoil(x, -0.95 + 0.62 * t, 1.85 - 0.97 * t, spec.wingHeight - 0.03 + 0.16 * t, 0.32 - 0.2 * t);
+    return { le: -0.95 + 0.62 * t, te: 1.85 - 0.97 * t, y: spec.wingHeight - 0.03 + 0.16 * t, t: 0.32 - 0.2 * t };
+  };
+  const wingAt = (x: number) => {
+    const w = wingShape(x);
+    return airfoil(x, w.le, w.te, w.y, w.t);
   };
   m.tube([wingAt(-half), wingAt(-1.45), wingAt(-0.6), wingAt(0.6), wingAt(1.45), wingAt(half)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
   // The intakes in the wing roots: a duct each side of the cockpit, dark mouths forward.
@@ -2988,7 +3048,9 @@ function iskra(spec: PlaneSpec): VehicleModel {
   }
   // Pitot probe under the nose.
   m.cylinder([0, 1.0, -4.7], [0, 1.0, -4.95], 0.015, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.16, 0x4f7a45), wheels: gearMounts(spec), gear, cockpit: inside };
+  // Slotted flaps from the wing root out to the ailerons.
+  const flaps = flapPanels(wingShape, 1.5, 3.1, 0.5, belly, (45 * Math.PI) / 180, 0.1);
+  return { body: m, wheel: wheelMesh(r, 0.16, 0x4f7a45), wheels: gearMounts(spec), gear, cockpit: inside, flaps };
 }
 
 /**
@@ -3060,9 +3122,13 @@ function f16(spec: PlaneSpec): VehicleModel {
   m.tube([lex(-1.4), lex(-0.6), lex(0.6), lex(1.4)], paint, { y0, y1 });
   // The cropped-delta wing at the spec height: swept leading edge, straight trailing edge.
   const tipX = 4.6;
-  const wingAt = (x: number) => {
+  const wingShape: WingShape = (x) => {
     const t = Math.max(0, (Math.abs(x) - 0.9) / (tipX - 0.9));
-    return airfoil(x, -1.0 + 3.0 * t, 3.0 + 0.2 * t, spec.wingHeight - 0.04 * t, 0.2 - 0.12 * t);
+    return { le: -1.0 + 3.0 * t, te: 3.0 + 0.2 * t, y: spec.wingHeight - 0.04 * t, t: 0.2 - 0.12 * t };
+  };
+  const wingAt = (x: number) => {
+    const w = wingShape(x);
+    return airfoil(x, w.le, w.te, w.y, w.t);
   };
   m.tube([wingAt(-tipX), wingAt(-0.9), wingAt(0.9), wingAt(tipX)], (_, side) => (side >= 4 ? paint : shade(paint, 0.05)), { y0, y1 });
   // Wingtip rails, each with a Sidewinder: a slim body, a dark seeker, fins at its tail.
@@ -3116,7 +3182,9 @@ function f16(spec: PlaneSpec): VehicleModel {
   stick(inside, [ex + 0.24, ey - 0.62, ez - 0.12], [ex + 0.24, ey - 0.48, ez - 0.16], drabSeat);
   // Pitot boom on the nose.
   m.cylinder([0, 2.04, nose], [0, 2.04, -spec.length / 2], 0.02, 0.01, 4, steel);
-  return { body: m, wheel: wheelMesh(r, 0.2, 0xd0d3cc), wheels: gearMounts(spec), gear, cockpit: inside };
+  // The flaperons along the inboard trailing edge, lowered together as flaps.
+  const flaps = flapPanels(wingShape, 1.05, 3.4, 0.55, shade(paint, 0.05), (20 * Math.PI) / 180);
+  return { body: m, wheel: wheelMesh(r, 0.2, 0xd0d3cc), wheels: gearMounts(spec), gear, cockpit: inside, flaps };
 }
 
 function gearMounts(spec: PlaneSpec): WheelMount[] {
@@ -3244,9 +3312,13 @@ function hercules(spec: PlaneSpec): VehicleModel {
   for (const x of [-w + 0.3, w - 0.3]) m.box(x, f + 0.03, (hold.front + hold.back) / 2, 0.08, 0.06, hold.back - hold.front, 0x8a9094);
   // Wing: straight, with a little taper toward the tips.
   const half = spec.wingspan / 2;
-  const wingAt = (x: number) => {
+  const wingShape: WingShape = (x) => {
     const t = Math.abs(x) / half;
-    return airfoil(x, -3.2 + 0.9 * t, 1.1 - 0.6 * t, spec.wingHeight + 0.15 * t, 0.55 - 0.25 * t);
+    return { le: -3.2 + 0.9 * t, te: 1.1 - 0.6 * t, y: spec.wingHeight + 0.15 * t, t: 0.55 - 0.25 * t };
+  };
+  const wingAt = (x: number) => {
+    const w = wingShape(x);
+    return airfoil(x, w.le, w.te, w.y, w.t);
   };
   m.tube([wingAt(-half), wingAt(-2), wingAt(2), wingAt(half)], (_segment, side) => (side >= 4 ? { bottom: paint, top: shade(paint, 1.08) } : paint), {
     y0,
@@ -3320,6 +3392,8 @@ function hercules(spec: PlaneSpec): VehicleModel {
     propellers: { mesh: props, hubs: spec.propellers! },
     ramp: { mesh: ramp, hinge: [0, hold.floor, hold.back], closed, open },
     gear,
+    // Fowler flaps from the fuselage out past the outer engines, running well back as they lower.
+    flaps: flapPanels(wingShape, 2.6, 11, 1.0, paint, (35 * Math.PI) / 180, 0.9),
     ...(spec.gun ? { turret: gunshipGun(spec.gun) } : {}),
   };
 }
@@ -3459,7 +3533,11 @@ function floatplane(spec: PlaneSpec): VehicleModel {
   }
   // The high wing, straight and with a little dihedral.
   const half = spec.wingspan / 2;
-  const wingAt = (x: number) => airfoil(x, shape.wing.le, shape.wing.te, spec.wingHeight + 0.02 * Math.max(0, Math.abs(x) - 0.6), 0.18);
+  const wingShape: WingShape = (x) => ({ le: shape.wing.le, te: shape.wing.te, y: spec.wingHeight + 0.02 * Math.max(0, Math.abs(x) - 0.6), t: 0.18 });
+  const wingAt = (x: number) => {
+    const w = wingShape(x);
+    return airfoil(x, w.le, w.te, w.y, w.t);
+  };
   m.tube([wingAt(-half), wingAt(-0.6), wingAt(0.6), wingAt(half)], (segment, side) => (segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: shade(paint, 1.06) } : paint), { y0, y1 });
   // Trim on the tips, and the dark lens housings for the lights.
   const tipY = spec.wingHeight + 0.02 * (half - 0.6);
@@ -3527,6 +3605,8 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
     propeller: { mesh: props, hub: spec.propeller! },
+    // Plain flaps from the cabin out to the ailerons: the Cub's by a lever overhead, the Beaver's by a hand pump.
+    flaps: flapPanels(wingShape, 0.62, spec.style === 'beaver' ? 3.6 : 2.4, spec.style === 'beaver' ? 0.45 : 0.38, paint, (40 * Math.PI) / 180, 0.08),
   };
 }
 

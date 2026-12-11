@@ -98,6 +98,8 @@ export function installListening(setting: ListeningSetting) {
     }
     return false;
   };
+  let lastFlapNotch: number | undefined,
+    lastFlapCaution = -Infinity;
   let lastGear: boolean | undefined,
     lastGearHorn = -Infinity;
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
@@ -571,6 +573,17 @@ export function installListening(setting: ListeningSetting) {
     if (game.gearWarning && game.time - lastGearHorn > 0.5) {
       lastGearHorn = game.time;
       audio.gearHorn();
+    }
+    // Flaps: the motor when they're sent to a new notch, if it isn't a hand lever or pump, and the
+    // caution while too fast for them (specs/05-flight.md#flaps).
+    const flaps = flying?.spec.flaps;
+    const flapNotch = flaps ? flying.flapNotch : undefined;
+    if (flaps && flying && flapNotch !== undefined && lastFlapNotch !== undefined && flapNotch !== lastFlapNotch && flying.spec.style !== 'cub' && flying.spec.style !== 'beaver')
+      audio.flapMotor(flaps.time * Math.abs(flaps.notches[flapNotch].share - flying.flaps), flying.spec.style === 'cargo');
+    lastFlapNotch = flapNotch;
+    if (game.flapWarning && game.time - lastFlapCaution > 1) {
+      lastFlapCaution = game.time;
+      audio.flapCaution();
     }
     // As loud as the crash was; a jolt as hard as you felt it (a fire engine barely feels a car).
     if (game.crashSpeed > 5 && game.time - lastThump > 0.3) {

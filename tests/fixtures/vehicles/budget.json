@@ -162,22 +162,22 @@
   "plane": {
     "body": 778,
     "total": 1524,
-    "passes": 8
+    "passes": 10
   },
   "cub": {
     "body": 1020,
     "total": 1178,
-    "passes": 5
+    "passes": 7
   },
   "beaver": {
     "body": 1104,
     "total": 1286,
-    "passes": 5
+    "passes": 7
   },
   "spooky": {
     "body": 782,
     "total": 2158,
-    "passes": 17
+    "passes": 19
   },
   "glider": {
     "body": 276,
@@ -207,12 +207,12 @@
   "f16": {
     "body": 998,
     "total": 1814,
-    "passes": 10
+    "passes": 12
   },
   "jet": {
     "body": 1132,
     "total": 1960,
-    "passes": 10
+    "passes": 12
   },
   "runabout": {
     "body": 683,
@@ -247,6 +247,6 @@
   "tanker": {
     "body": 1958,
     "total": 3230,
-    "passes": 15
+    "passes": 17
   }
 }

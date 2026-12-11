@@ -1916,6 +1916,51 @@ export class SoundSystem {
   /** The gear's whine while it plays, cut short if the gear is turned around. */
   private gearWhine?: { osc: OscillatorNode; gain: GainNode };
 
+  /**
+   * Flaps moving under power for `seconds` (specs/05-flight.md#flaps): the Cessna's and the jets'
+   * electric motor, a thin steady whine, or the C-130's hydraulics, lower; quieter than the gear's.
+   */
+  flapMotor(seconds: number, hydraulic: boolean) {
+    const ctx = this.ctx;
+    if (!ctx || seconds <= 0.05) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = hydraulic ? 'sawtooth' : 'triangle';
+    o.frequency.setValueAtTime(hydraulic ? 120 : 420, t);
+    o.frequency.linearRampToValueAtTime(hydraulic ? 150 : 440, t + seconds);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = hydraulic ? 700 : 1600;
+    const g = ctx.createGain();
+    const level = 0.025;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + Math.min(0.2, seconds / 3));
+    g.gain.setValueAtTime(level, t + Math.max(0.2, seconds - 0.15));
+    g.gain.linearRampToValueAtTime(0, t + seconds);
+    o.connect(tone).connect(g).connect(this.own);
+    o.start(t);
+    o.stop(t + seconds + 0.05);
+    // Set off somewhere else mid-travel: the first whine fades out rather than running on under this one.
+    const last = this.flapWhine;
+    if (last) {
+      last.gain.gain.cancelScheduledValues(t);
+      last.gain.gain.setTargetAtTime(0, t, 0.03);
+      last.osc.stop(t + 0.15);
+    }
+    this.flapWhine = { osc: o, gain: g };
+    o.onended = () => {
+      if (this.flapWhine?.osc === o) this.flapWhine = undefined;
+    };
+  }
+
+  /** The flaps' whine while it plays, cut short if they're sent somewhere else. */
+  private flapWhine?: { osc: OscillatorNode; gain: GainNode };
+
+  /** Too fast for the flaps: a lower, softer beep than the gear horn. */
+  flapCaution() {
+    if (this.ctx) this.beep(0.12, 0.4, 'cockpit', 1.4);
+  }
+
   /** The gear warning horn: one short, high beep in the cockpit. */
   gearHorn() {
     if (this.ctx) this.beep(0.18, 0.6, 'cockpit', 2);

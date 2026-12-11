@@ -23,6 +23,8 @@ export const bindings = {
   secondary: ['KeyQ'],
   /** A crate (or a pumpkin) out of the C-130's open ramp: its secondary action while one can go. */
   drop: ['KeyQ'],
+  /** Flaps down a notch, or from full all the way up (specs/05-flight.md#flaps). Tried before the hero's car. */
+  flaps: ['KeyF'],
   /** On foot, a hero calls his car. */
   heroCar: ['KeyF'],
   gear: ['KeyG'],

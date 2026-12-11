@@ -145,7 +145,9 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
     if ((await page.locator('#activity').textContent()) === 'Flying') break;
   }
   await expect(page.locator('#activity')).toHaveText('Flying');
-  await advanceTime(page, 3000);
+  // Its gear still down, it climbs a little slower than it did before the gear dragged as much
+  // as a real one (specs/05-flight.md#retractable-gear): 29 m after 3 s.
+  await advanceTime(page, 4000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(30);
   // Ease the pull, then roll right with the mouse and back to neutral: the bank stays.
@@ -353,6 +355,84 @@ test('retractable gear: G raises and lowers the Iskra gear in flight, and it sta
   await page.keyboard.press('g');
   await advanceTime(page, 5500);
   await expect(page.locator('#details')).toContainText('Gear down');
+});
+
+test('flaps: F lowers the Cessna\'s a notch at a time to 30°, then brings them all the way up', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Cessna 172');
+  await expect(page.locator('#keys')).toContainText('F flaps');
+  await expect(page.locator('#details')).toContainText('Flaps up');
+  // Each notch takes a third of the 7 s travel.
+  await page.keyboard.press('f');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Flaps 10°');
+  await expect(page.locator('#details')).toContainText('Flaps → 10°');
+  await advanceTime(page, 2500);
+  await expect(page.locator('#details')).toContainText('Flaps 10°');
+  await page.keyboard.press('f');
+  await advanceTime(page, 100);
+  await page.keyboard.press('f');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Flaps 30°');
+  await advanceTime(page, 5000);
+  await expect(page.locator('#details')).toContainText('Flaps 30°');
+  const flaps = () =>
+    page.evaluate(() => ((window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator.game.plane?.flaps ?? -1));
+  expect(await flaps()).toBe(1);
+  // From full, all the way up in one go.
+  await page.keyboard.press('f');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Flaps up');
+  await expect(page.locator('#details')).toContainText('Flaps → up');
+  await advanceTime(page, 7500);
+  await expect(page.locator('#details')).toContainText('Flaps up');
+  expect(await flaps()).toBe(0);
+});
+
+test('flaps: too fast with them down, the HUD warns, and well past the limit they jam', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Cessna 172');
+  // 400 m up at 130 kt, full throttle and a little nose down, with 20° of flaps (limit 85 kt).
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const p = game.plane!;
+    p.body.position = p.body.position.add(p.body.up.scale(400));
+    p.body.velocity = p.body.forward.scale(130 / 1.94384);
+    p.airborne = true;
+    p.engine = 1;
+    p.controls = { ...p.controls, throttle: 1 };
+    p.setFlaps(2);
+    game.center();
+  });
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText(/^⚠ Too fast for flaps · 98 mph$/);
+  await advanceTime(page, 1500);
+  await expect(page.locator('#details')).toContainText('Flaps jammed');
+  await expect(page.locator('#prompt')).toHaveText('Flaps jammed: too fast with them down');
+  await advanceTime(page, 3500);
+  await page.keyboard.press('f');
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText('Flaps jammed');
 });
 
 test('nav lights: dark when parked, steady with a flashing beacon aboard, halos at night', async ({ page, browserName }) => {

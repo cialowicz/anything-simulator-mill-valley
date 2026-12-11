@@ -112,6 +112,21 @@ describe('the landing gear motor', () => {
     expect(whines).toHaveLength(2);
     expect(Math.min(...whines[1].stopped)).toBeGreaterThan(11.9);
   });
+
+  it('whines for the flaps as long as they travel, cut short when sent somewhere else (specs/05-flight.md#flaps)', () => {
+    const { sound, ctx } = system();
+    sound.flapMotor(2.3, false);
+    const first = ctx.made.find((n) => n.kind === 'oscillator')!;
+    expect(Math.max(...first.stopped)).toBeGreaterThan(ctx.currentTime + 2.3);
+    const at = ctx.currentTime;
+    ctx.currentTime = at + 1;
+    sound.flapMotor(3, true);
+    expect(Math.min(...first.stopped)).toBeLessThanOrEqual(at + 1.2);
+    // Nothing to move, nothing to hear.
+    const count = ctx.made.length;
+    sound.flapMotor(0, false);
+    expect(ctx.made.length).toBe(count);
+  });
 });
 
 describe('the radio (specs/10-sound.md#the-radio)', () => {

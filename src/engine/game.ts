@@ -916,6 +916,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ramp: () => (game.current ? (game.toggleRamp(), true) : false),
       binoculars: () => (game.toggleBinoculars(), true),
       gear: () => (game.toggleGear(), true),
+      flaps: () => game.cycleFlaps(),
       gunner: () => (game.toggleGunner(), true),
       // A crate out of the C-130's open ramp on a cargo drop (specs/42-jobs.md#cargo-drops), or a pumpkin.
       drop: () => activities.drop(game) || autumn.dropC130Pumpkin(),
