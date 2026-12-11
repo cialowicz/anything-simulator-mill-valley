@@ -707,6 +707,20 @@ export class Traffic implements Npcs {
   private readonly parkedLanes = new Map<Edge, Set<string>>();
   /** Where they were when their lanes were last found. */
   private parkedKey = '';
+  /**
+   * Each car looks only at the blockers within reach of it, from a 30 m grid built each step,
+   * rather than at every one in town (the players' whole fleet among them). Tests turn it off
+   * to check drivers do exactly the same either way.
+   */
+  blockerGrid = true;
+  private readonly blockerCells = new Map<number, number[]>();
+  /** Blockers looked at wherever they are: players on foot (a reckless driver calms down when one is down anywhere). */
+  private readonly everywhere: number[] = [];
+  /** The widest blocker this step, m. */
+  private blockerReach = 0;
+  /** The blockers one car looks at, reused. */
+  private readonly candidates: Blocker[] = [];
+  private readonly candidateIndex: number[] = [];
   /** Car edges by 50 m grid cell. */
   private readonly edgeGrid = new Map<string, Edge[]>();
   /** Meters of road to drive and to walk in each 25 m grid cell, for the town's numbers. */
@@ -2052,6 +2066,7 @@ export class Traffic implements Npcs {
     for (const v of town.vehicles) if (v.siren) this.sirens.push({ x: v.position.x, z: v.position.z, fx: v.forward.x, fz: v.forward.z });
     for (const c of this.cars) if (c.siren && !c.disabled) this.sirens.push({ x: c.x, z: c.z, fx: -Math.sin(c.yaw), fz: -Math.cos(c.yaw) });
     this.rebuildHash();
+    this.gridBlockers(blockers);
     // (A blockade's cruiser stays parked across the lane.)
     for (const car of this.cars) if (!waiting.has(car) && car.blockade === undefined) this.drive(car, dt, blockers, town);
     this.rebuildBoxes();
@@ -2187,6 +2202,53 @@ export class Traffic implements Npcs {
       if (!list) this.hash.set(k, (list = []));
       list.push(car);
     }
+  }
+
+  /** Files this step's blockers by 30 m cell, for {@link blockersNear}. */
+  private gridBlockers(blockers: Blocker[]) {
+    for (const list of this.blockerCells.values()) list.length = 0;
+    this.everywhere.length = 0;
+    this.blockerReach = 0;
+    for (let i = 0; i < blockers.length; i++) {
+      const b = blockers[i];
+      if (b.kind === 'walker') {
+        this.everywhere.push(i);
+        continue;
+      }
+      this.blockerReach = Math.max(this.blockerReach, b.radius);
+      const k = Math.floor(b.x / 30) * 65536 + Math.floor(b.z / 30);
+      let list = this.blockerCells.get(k);
+      if (!list) this.blockerCells.set(k, (list = []));
+      list.push(i);
+    }
+    // Cells left empty for a while are dropped, so the map doesn't grow along a long drive.
+    if (this.blockerCells.size > 4096) for (const [k, list] of this.blockerCells) if (!list.length) this.blockerCells.delete(k);
+  }
+
+  /**
+   * The blockers that can matter to `car`, in the order they came: any within `reach` of it,
+   * and the players on foot. Reused between calls.
+   */
+  private blockersNear(car: NpcCar, reach: number, blockers: Blocker[]): Blocker[] {
+    if (!this.blockerGrid) return blockers;
+    const index = this.candidateIndex;
+    index.length = 0;
+    for (const i of this.everywhere) index.push(i);
+    const r = reach + this.blockerReach;
+    const x0 = Math.floor((car.x - r) / 30),
+      x1 = Math.floor((car.x + r) / 30),
+      z0 = Math.floor((car.z - r) / 30),
+      z1 = Math.floor((car.z + r) / 30);
+    for (let cx = x0; cx <= x1; cx++)
+      for (let cz = z0; cz <= z1; cz++) {
+        const list = this.blockerCells.get(cx * 65536 + cz);
+        if (list) for (const i of list) index.push(i);
+      }
+    index.sort((a, b) => a - b);
+    const out = this.candidates;
+    out.length = 0;
+    for (const i of index) out.push(blockers[i]);
+    return out;
   }
 
   private nearbyCars(x: number, z: number) {
@@ -2544,7 +2606,10 @@ export class Traffic implements Npcs {
     let rude = false;
     let heldByParked = false;
     let room: boolean | undefined;
-    for (const b of blockers) {
+    // Nothing further off than this can be in the lane ahead or in the way of a swerve: the look
+    // ahead or the 25 m swerve, whichever is longer, plus the width either side.
+    const reach = Math.max(look, 25, car.length / 2 + 1) + car.width / 2 + 1.6;
+    for (const b of this.blockersNear(car, reach, blockers)) {
       // Mid-turn the look along the path finds wrecks (and gets through them when stuck).
       if (b.wreck && (car.turn || car.ghost > 0)) continue;
       const rx = b.x - car.x,

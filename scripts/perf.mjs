@@ -1,0 +1,355 @@
+// Measures the frame rate in a few fixed scenes, on the real GPU, and profiles the main thread.
+//
+//   npm run perf                         every scene, at High
+//   npm run perf -- drive street         just these scenes
+//   npm run perf -- --quality medium     another graphics level
+//   npm run perf -- --profile            also take a CPU profile of each scene and list the costliest functions
+//   npm run perf -- --out results.json   save the numbers
+//   PERF_URL=http://127.0.0.1:4173/ npm run perf   against a build already served
+//
+// Builds the game unminified (so a profile names its functions) into a temporary folder, serves
+// it with `vite preview`, and opens each scene in a fresh headed Chromium page on Metal with the
+// frame-rate limit off, at 1440×900 on a 2× screen. Each scene sets noon and clear weather, holds
+// still or moves the player along a fixed path, waits for the world to load around it, then
+// records every frame's time for `--seconds` (10 by default). Numbers swing with whatever else
+// the machine is doing: check `uptime` first, and compare runs taken back to back.
+// Run `npx playwright install chromium` first if Playwright's browsers aren't installed.
+import { chromium } from '@playwright/test';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const vite = join(root, 'node_modules', '.bin', 'vite');
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : fallback;
+};
+const quality = option('quality', 'high');
+const seconds = Number(option('seconds', '10'));
+const out = option('out', null);
+const profile = args.includes('--profile');
+const valued = new Set(['--quality', '--seconds', '--out']);
+const only = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
+
+const sim = (page, fn, arg) => page.evaluate(fn, arg);
+
+/** Sets noon in clear weather, so light and shadows are the same each run. */
+const noon = (page) =>
+  sim(page, () => {
+    const { clock, weather } = window.simulator;
+    clock.setting = 'noon';
+    clock.time = 12.5;
+    weather.setting = 'clear';
+  });
+
+/**
+ * Moves the player's own car (`mine`, on Miller Avenue) along a fixed 3 km route through
+ * downtown at `speed` m/s, there and back, every frame: the traffic, streaming and drawing of
+ * driving, without the steering varying from run to run.
+ */
+async function driveRoute(page, speed) {
+  await sim(
+    page,
+    (speed) => {
+      const { game, world, app } = window.simulator;
+      const car = game.entry('mine').physics;
+      const start = car.body.position;
+      game.travel({ x: start.x + 4, z: start.z + 4, yaw: 0 });
+      Object.assign(game.walker, game.entryPoint('mine', -1));
+      game.interact();
+      // The route: from the edge nearest the car, at each junction the road that turns least.
+      const drivable = (e) => e.kind <= 4 && !e.deck;
+      const byNode = new Map();
+      for (const e of world.edges) {
+        if (!drivable(e)) continue;
+        for (const n of [e.a, e.b]) byNode.set(n, [...(byNode.get(n) ?? []), e]);
+      }
+      let best = null;
+      for (const e of world.edges) {
+        if (!drivable(e)) continue;
+        for (const p of e.points) {
+          const d = Math.hypot(p.x - start.x, p.z - start.z);
+          if (!best || d < best.d) best = { d, e };
+        }
+      }
+      const path = [];
+      const used = new Set();
+      let edge = best.e,
+        from = edge.a,
+        length = 0;
+      while (edge && length < 3000) {
+        used.add(edge.index);
+        const pts = from === edge.a ? edge.points : [...edge.points].reverse();
+        for (const p of pts) path.push(p);
+        length += edge.length;
+        const at = from === edge.a ? edge.b : edge.a;
+        const n = pts.length;
+        const hx = pts[n - 1].x - pts[n - 2].x,
+          hz = pts[n - 1].z - pts[n - 2].z;
+        let next = null;
+        for (const e of byNode.get(at) ?? []) {
+          if (used.has(e.index)) continue;
+          const q = at === e.a ? e.points : [...e.points].reverse();
+          const turn = Math.abs(Math.atan2(hx * (q[1].z - q[0].z) - hz * (q[1].x - q[0].x), hx * (q[1].x - q[0].x) + hz * (q[1].z - q[0].z)));
+          if (!next || turn < next.turn) next = { turn, e };
+        }
+        edge = next?.e;
+        from = at;
+      }
+      const along = [0];
+      for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+      const total = along[along.length - 1];
+      let s = 0,
+        i = 1,
+        dir = 1,
+        last = performance.now();
+      window.perfRoute = { total, points: path.length };
+      app.on('update', () => {
+        const now = performance.now();
+        s += dir * speed * Math.min(0.1, (now - last) / 1000);
+        last = now;
+        if (s > total) (s = total), (dir = -1);
+        if (s < 0) (s = 0), (dir = 1);
+        while (i < path.length - 1 && along[i] < s) i++;
+        while (i > 1 && along[i - 1] > s) i--;
+        const a = path[i - 1],
+          b = path[i],
+          t = (s - along[i - 1]) / (along[i] - along[i - 1] || 1);
+        const x = a.x + (b.x - a.x) * t,
+          z = a.z + (b.z - a.z) * t;
+        const yaw = Math.atan2(-(b.x - a.x) * dir, -(b.z - a.z) * dir);
+        car.place(world, x, z, yaw);
+        car.body.sleeping = false;
+        car.body.velocity = car.body.forward.scale(speed);
+      });
+    },
+    speed,
+  );
+}
+
+/** Each scene: staged on a fresh page with Play pressed. */
+const scenes = {
+  /** Standing at the start on Miller Avenue, downtown. */
+  async street() {},
+  /** Driving through downtown at 13 m/s (about 30 mph). */
+  async drive(page) {
+    await driveRoute(page, 13);
+  },
+  /** Flying the Cessna 172 low over the town at 55 m/s. */
+  async flight(page) {
+    await sim(page, () => {
+      const { game, world } = window.simulator;
+      const p = game.entry('plane').physics;
+      const start = world.places.start;
+      game.travel({ x: p.body.position.x + 4, z: p.body.position.z + 4, yaw: 0 });
+      Object.assign(game.walker, game.entryPoint('plane', -1));
+      game.interact();
+      p.place(world, start.x - 3000, start.z, -Math.PI / 2);
+      p.body.position = p.body.position.add(p.body.up.scale(300));
+      p.body.velocity = p.body.forward.scale(55);
+      p.airborne = true;
+      p.engine = 0.8;
+      p.controls = { ...p.controls, throttle: 0.8 };
+      game.center();
+    });
+  },
+};
+
+function freePort() {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.on('error', fail);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => done(port));
+    });
+  });
+}
+
+async function preview(dist) {
+  const port = await freePort();
+  const server = spawn(vite, ['preview', '--outDir', dist, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; i < 100; i++) {
+    if (server.exitCode !== null) throw new Error('vite preview stopped');
+    try {
+      if ((await fetch(url)).ok) return { server, url };
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  server.kill();
+  throw new Error('vite preview did not start');
+}
+
+async function open(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => console.log(`  page error: ${e.message}`));
+  page.on('crash', () => console.log('  the page crashed'));
+  // Stand in for pointer lock, so Play works without a real mouse capture.
+  await page.addInitScript(() => {
+    let captured = null;
+    Object.defineProperty(document, 'pointerLockElement', { get: () => captured });
+    Element.prototype.requestPointerLock = async function () {
+      captured = this;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    };
+    document.exitPointerLock = () => {
+      captured = null;
+      document.dispatchEvent(new Event('pointerlockchange'));
+    };
+  });
+  await page.goto(`${url}?quality=${quality}`);
+  await page.waitForFunction(() => document.querySelector('#play') && !document.querySelector('#play').disabled, null, { timeout: 180_000 });
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.locator('#hud').waitFor({ state: 'visible' });
+  return page;
+}
+
+const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+
+/** Records every frame's time and the draw calls for `ms`, in the page. */
+const record = (page, ms) =>
+  sim(
+    page,
+    (ms) =>
+      new Promise((done) => {
+        const { app } = window.simulator;
+        const dts = [],
+          draws = [],
+          tris = [];
+        let last = performance.now();
+        const end = last + ms;
+        const frame = (now) => {
+          dts.push(now - last);
+          last = now;
+          draws.push(app.stats.drawCalls?.total ?? 0);
+          tris.push(app.stats.frame?.triangles ?? 0);
+          if (now < end) requestAnimationFrame(frame);
+          else {
+            let meshInstances = 0;
+            for (const layer of app.scene.layers.layerList) meshInstances += layer.meshInstances?.length ?? 0;
+            done({ dts, draws, tris, meshInstances, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : null });
+          }
+        };
+        requestAnimationFrame(frame);
+      }),
+    ms,
+  );
+
+/** Ranks a CDP CPU profile's functions by their own time and by time including what they call. */
+function rank(cpu) {
+  const byId = new Map(cpu.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of cpu.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const name = (n) => {
+    const f = n.callFrame;
+    const file = f.url.split('/').pop().split('?')[0];
+    return `${f.functionName || '(anonymous)'} ${file}:${f.lineNumber + 1}`;
+  };
+  const self = new Map(),
+    total = new Map();
+  let all = 0,
+    idle = 0;
+  const dt = cpu.timeDeltas;
+  for (let i = 0; i < cpu.samples.length; i++) {
+    const ms = (dt[i + 1] ?? dt[i] ?? 0) / 1000;
+    let n = byId.get(cpu.samples[i]);
+    all += ms;
+    if (n.callFrame.functionName === '(idle)') {
+      idle += ms;
+      continue;
+    }
+    const key = name(n);
+    self.set(key, (self.get(key) ?? 0) + ms);
+    const seen = new Set();
+    for (let id = n.id; id !== undefined; id = parent.get(id)) {
+      const k = name(byId.get(id));
+      if (seen.has(k)) continue;
+      seen.add(k);
+      total.set(k, (total.get(k) ?? 0) + ms);
+    }
+  }
+  const busy = all - idle;
+  const top = (m) =>
+    [...m]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 30)
+      .map(([k, v]) => ({ fn: k, ms: round(v), pct: round((100 * v) / busy) }));
+  return { ms: round(all), idlePct: round((100 * idle) / all), self: top(self), total: top(total) };
+}
+
+async function measure(browser, url, name) {
+  const page = await open(browser, url);
+  await noon(page);
+  await scenes[name](page);
+  // Let the world around the scene load and settle.
+  await page.waitForTimeout(8000);
+  let cdp = null;
+  if (profile) {
+    cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+  }
+  const r = await record(page, seconds * 1000);
+  const cpu = cdp ? rank((await cdp.send('Profiler.stop')).profile) : null;
+  await page.context().close();
+  const dts = r.dts.slice(1).sort((a, b) => a - b);
+  const draws = [...r.draws].sort((a, b) => a - b);
+  const result = {
+    frames: dts.length,
+    fps: round(1000 / quantile(dts, 0.5)),
+    p50: round(quantile(dts, 0.5)),
+    p95: round(quantile(dts, 0.95)),
+    p99: round(quantile(dts, 0.99)),
+    max: round(dts[dts.length - 1]),
+    draws: quantile(draws, 0.5),
+    meshInstances: r.meshInstances,
+    heapMB: r.heapMB && round(r.heapMB, 0),
+    ...(cpu ? { cpu } : {}),
+  };
+  console.log(`${name}: ${result.fps} fps, frame p50 ${result.p50} / p95 ${result.p95} / p99 ${result.p99} / max ${result.max} ms, ${result.draws} draws, ${result.meshInstances} mesh instances`);
+  if (cpu) {
+    console.log(`  main thread idle ${cpu.idlePct}%. Own time:`);
+    for (const f of cpu.self.slice(0, 15)) console.log(`    ${String(f.pct).padStart(5)}%  ${f.fn}`);
+    console.log('  Including what they call:');
+    for (const f of cpu.total.slice(0, 25)) console.log(`    ${String(f.pct).padStart(5)}%  ${f.fn}`);
+  }
+  return result;
+}
+
+const load = spawnSync('uptime', { encoding: 'utf8' }).stdout.trim();
+console.log(`Load: ${load.replace(/.*load averages?: /, '')}`);
+let dist = null,
+  server = null,
+  browser = null;
+try {
+  let url = process.env.PERF_URL;
+  if (!url) {
+    dist = mkdtempSync(join(tmpdir(), 'anything-simulator-perf-'));
+    console.log('Building the game, unminified...');
+    const build = spawnSync(vite, ['build', '--outDir', dist, '--emptyOutDir', '--minify', 'false', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+    if (build.status !== 0) throw new Error('vite build failed');
+    ({ server, url } = await preview(dist));
+  }
+  browser = await chromium.launch({ headless: false, args: ['--use-angle=metal', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--enable-precise-memory-info'] });
+  const results = { meta: { time: new Date().toISOString(), quality, seconds, load }, scenes: {} };
+  for (const name of only.length ? only : Object.keys(scenes)) {
+    if (!scenes[name]) throw new Error(`No scene "${name}"; scenes: ${Object.keys(scenes).join(', ')}`);
+    results.scenes[name] = await measure(browser, url, name);
+  }
+  if (out) writeFileSync(out, JSON.stringify(results, null, 1));
+} finally {
+  await browser?.close();
+  server?.kill();
+  if (dist) rmSync(dist, { recursive: true, force: true });
+}

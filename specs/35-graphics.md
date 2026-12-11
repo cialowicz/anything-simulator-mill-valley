@@ -125,6 +125,20 @@ The iPads and iPhones set the budget. An iPad mini 6 has 4 GB, and Safari closes
 - **Little work each frame for things that don't change.** The town's chunks are looked at nearest first, so each frame's bit of building goes where it shows most, but that order is sorted again only once the camera has moved 40 m, not every frame (each chunk's own distance, for its level of detail, is still worked out every frame). Each frame looks only at the chunks within reach of anything that changes with distance: the farthest point where detail, homes or trees are built or let go (3.9 km on High), plus a chunk's half-diagonal and the 40 m the camera may move between sorts. That is a few hundred chunks rather than all ~5,950. Every chunk gets its terrain once, at 40 m detail, so the ground still reaches the edge of the view. A chunk left outside the reach still holding anything finer (after fast travel, a graphics reset or a change of graphics level) keeps being looked at until it has let go of it. The far view's painted ground is fitted to a chunk whenever that chunk is looked at, and to every chunk when the far view's ground changes. The overlay over the game (the hurt flash, binoculars, crosshairs and flight aim) is cleared only when something was drawn on it the frame before.
 - **Terrain stays as stored.** Heights stay in the map file's 16-bit steps (1.25 cm), half the memory of 32-bit floats, and are read as `base + step × value`. See [the map](03-mill-valley-map.md).
 
+## Frame rate
+
+The aim is a steady 60 frames a second on High on an M1 Mac, driving through downtown included, without making anything look worse. On High the M1's graphics card has time to spare: what holds the frame rate back is the main thread (the game's own work each step, and deciding what to draw).
+
+- **Measured with `npm run perf`.** It builds the game unminified, serves it, and opens fixed scenes in a headed Chromium on Metal with the frame-rate limit off, at 1440 × 900 on a 2× screen, at noon in clear weather: **street** (standing at the start on Miller Avenue), **drive** (your car moved along a fixed 3 km route through downtown at 13 m/s, there and back) and **flight** (the Cessna low over town). After 8 s to load, it records every frame for 10 s and gives the median frame rate, the 95th and 99th percentile frame times, and draw calls. `--profile` also takes a CPU profile and lists the costliest functions, `--quality` picks another level, and `--out` saves the numbers. Busy machines skew it: compare runs taken back to back.
+- **Where it stands** (High, 11 December 2026):
+
+| Scene | Before | Now |
+|---|---|---|
+| Driving downtown | 41 fps | 60 fps |
+| Standing downtown | 43 fps | 57 fps |
+
+- **Traffic looks only near itself.** Each NPC car used to check every one of the players' vehicles (the whole fleet of about 180), every person and every animal in town, each step; now it checks only those within its look ahead or its swerve, from a 30 m grid built once a step (and the players on foot wherever they are). Drivers do exactly the same as before: a unit test drives a town both ways and compares every car's position, speed and swerve each step.
+
 ## Camera shake
 
 - **What shakes the view.** A blast nearby: a vehicle blowing up or a tank shell reaches 90 m, a rocket's burst or Mr. Hangreen's pound 40 m, harder the nearer it is. Firing the tank's cannon. Landing on foot after a fall faster than 8 m/s (full at 20 m/s). The vehicle you're in hitting something at over 5 m/s (full at 30 m/s). Other players' blasts shake it too. A T. rex's [footfalls](45-mesozoic-mountain.md#footfalls) within 50 m.
