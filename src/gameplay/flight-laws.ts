@@ -6,7 +6,6 @@ import { touchRules, type StickPush } from '../controls/touch-layout';
 import { V3, clamp, degrees } from '../physics/math';
 import { mouseAim, type Plane, type PlaneControls } from '../physics/plane';
 import { heliRules, type HeliCommand, type Helicopter } from '../physics/helicopter';
-import { armorRules, bankOf, boostYokeRules, type BoostYoke } from './armor';
 import { gravity } from '../physics/rigid-body';
 
 /** What the pilot is doing this step. */
@@ -272,39 +271,4 @@ export function heliYokeLaw(heli: Helicopter, input: PilotInput, mode: 'pro' | '
     hover: input.hover && heli.airborne ? 0 : undefined,
     cyclic: { mode: mode === 'pro' ? 'rate' : 'tilt', pitch: clamp(input.nose || input.yoke.pitch, -1, 1), roll: clamp(input.yoke.roll, -1, 1), pedals: clamp(input.pedals, -1, 1) },
   };
-}
-
-/** What Arcade's boost holds: the bank and the path's climb, once let go. */
-export type BoostHold = { bank: number | null; path: number | null } | null;
-
-/**
- * Steelsuit's boost by the yoke (specs/59-flight-controls.md#steelsuits-boost): Pro's yoke rolls
- * him and sets his pull (1 g centered); Arcade's rolls him to a bank it holds, never past 67°, and
- * climbs or dives a path it holds, pulling what the bank needs. A/D are a light rudder.
- */
-export function boostLaw(s: BoostYoke, input: PilotInput, mode: 'pro' | 'arcade', hold: BoostHold, dt: number): { command: { roll: number; pull: number; yaw: number }; hold: BoostHold } {
-  const r = boostYokeRules;
-  const yaw = -clamp(input.pedals, -1, 1) * r.pedalRate;
-  const stick = clamp(input.yoke.roll, -1, 1);
-  const pitch = clamp(input.nose || input.yoke.pitch, -1, 1);
-  if (mode === 'pro') return { command: { roll: stick * r.rollRate, pull: pitch >= 0 ? 1 + pitch * (r.maxPull - 1) : 1 + pitch * (1 - r.minPull), yaw }, hold: null };
-  const bank = bankOf(s);
-  const gamma = Math.asin(clamp(s.path.y, -1, 1));
-  // Roll: the yoke rolls him; let go, he holds the bank he's at, up to the limit.
-  let heldBank = hold?.bank ?? null;
-  let roll: number;
-  if (Math.abs(stick) > arcadeRules.deadZone) {
-    heldBank = null;
-    roll = stick * r.rollRate;
-    if (Math.abs(bank) >= r.arcadeBank && Math.sign(stick) === Math.sign(bank)) roll = 3 * (Math.sign(bank) * r.arcadeBank - bank);
-  } else {
-    heldBank = clamp(heldBank ?? bank, -r.arcadeBank, r.arcadeBank);
-    roll = clamp(3 * (heldBank - bank), -r.rollRate, r.rollRate);
-  }
-  // Pitch: the yoke turns the path he holds; the pull flies it, as much as the bank needs.
-  let path = hold?.path ?? gamma;
-  path = clamp(path + pitch * r.pathRate * dt, gamma - 0.12, gamma + 0.12);
-  path = clamp(path, -r.maxPath, r.maxPath);
-  const pull = clamp((Math.cos(gamma) + (armorRules.boost * 2.5 * (path - gamma)) / gravity) / Math.max(0.35, Math.cos(bank)), r.minPull, r.maxPull);
-  return { command: { roll, pull, yaw }, hold: { bank: heldBank, path } };
 }

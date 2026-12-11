@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
 import { Vec3 } from 'playcanvas';
-import { armorRules, bankOf, boostBank, boostYokeRules, steerBoost, type BoostYoke } from '../../src/gameplay/armor';
-import { boostLaw, readPilot } from '../../src/gameplay/flight-laws';
+import { armorRules, boostBank } from '../../src/gameplay/armor';
 import { armorFlightPose } from '../../src/engine/flight-pose';
 import { V3 } from '../../src/physics/math';
 import { heroStats, powerStats } from '../../src/gameplay/heroes';
@@ -32,8 +31,6 @@ function town(options: Parameters<typeof testGame>[0] = {}) {
   game.npcs = traffic;
   Object.assign(game.walker, { x: 0, z: 0, yaw: 0 });
   game.hero = 'steelsuit';
-  // Boosting the way he looks (by mouse aim); Pro and Arcade fly the boost by the yoke, below.
-  game.flight = 'aim';
   return { game, traffic, edge: network.edges[0] };
 }
 
@@ -240,175 +237,6 @@ describe('banking while boosting', () => {
     game.walker.yaw += 0.4; // the mouse swings his look left
     run(game, 0.2, ['KeyW', 'ShiftLeft']);
     expect(boostBank(game.walker.yaw, game.walker.flight!.velocity)).toBeGreaterThan(0.2);
-  });
-});
-
-describe('boosting by the yoke (specs/59-flight-controls.md#steelsuits-boost)', () => {
-  const g = 9.81;
-  const deg = Math.PI / 180;
-  const level = (): BoostYoke => ({ path: new V3(0, 0, -1), up: new V3(0, 1, 0) });
-  /** Steers `s` by `cmd` for `seconds` at `speed`, adding up how far he climbed. */
-  function steer(s: BoostYoke, cmd: { roll: number; pull: number; yaw: number }, seconds: number, speed = 60) {
-    let climbed = 0;
-    for (let t = 0; t < seconds; t += dt) {
-      s = steerBoost(s, cmd, speed, dt);
-      climbed += s.path.y * speed * dt;
-    }
-    return { s, climbed };
-  }
-  const heading = (s: BoostYoke) => Math.atan2(-s.path.x, -s.path.z);
-  const still = { roll: 0, pitch: 0, trim: 0 };
-  const input = (yoke: { roll: number; pitch: number }, keys: string[] = []) => readPilot({ keys: new Set(keys), stick: null, yoke: { ...still, ...yoke }, pullToClimb: true });
-
-  it('level at 1 g with the yoke centered, he flies on level and straight', () => {
-    const { s, climbed } = steer(level(), { roll: 0, pull: 1, yaw: 0 }, 5);
-    expect(Math.abs(climbed)).toBeLessThan(0.01);
-    expect(heading(s)).toBeCloseTo(0, 6);
-    expect(bankOf(s)).toBeCloseTo(0, 6);
-  });
-
-  it('rolls as fast as the command says', () => {
-    const { s } = steer(level(), { roll: 1, pull: 1, yaw: 0 }, 0.5);
-    expect(bankOf(s)).toBeCloseTo(0.5, 1);
-  });
-
-  it('banked 60° at 2 g, he turns at g·tan 60°/v and holds his height', () => {
-    let s = level();
-    // Banked right 60°.
-    s = steer(s, { roll: 1, pull: 1, yaw: 0 }, (60 * deg) / 1).s;
-    s = { path: new V3(0, 0, -1), up: s.up };
-    expect(bankOf(s)).toBeCloseTo(60 * deg, 1);
-    const before = heading(s);
-    const turned = steer(s, { roll: 0, pull: 2, yaw: 0 }, 1);
-    const rate = Math.atan2(Math.sin(heading(turned.s) - before), Math.cos(heading(turned.s) - before));
-    // Right is a falling heading.
-    expect(rate).toBeCloseTo(-(g * Math.tan(60 * deg)) / 60, 1);
-    expect(Math.abs(turned.climbed)).toBeLessThan(1);
-  });
-
-  it('rolls right over, however far, at full rate', () => {
-    let s = level();
-    let over = false;
-    for (let t = 0; t < 2; t += dt) {
-      s = steerBoost(s, { roll: boostYokeRules.rollRate, pull: 1, yaw: 0 }, 60, dt);
-      over ||= s.up.y < -0.9;
-    }
-    expect(over).toBe(true);
-  });
-
-  it("Pro's pull: 1 g centered, 4 g full back and -1 g full forward", () => {
-    expect(boostLaw(level(), input({ roll: 0, pitch: 0 }), 'pro', null, dt).command.pull).toBe(1);
-    expect(boostLaw(level(), input({ roll: 0, pitch: 1 }), 'pro', null, dt).command.pull).toBe(4);
-    expect(boostLaw(level(), input({ roll: 0, pitch: -1 }), 'pro', null, dt).command.pull).toBe(-1);
-    expect(boostLaw(level(), input({ roll: 0.5, pitch: 0 }), 'pro', null, dt).command.roll).toBeCloseTo(0.5 * boostYokeRules.rollRate, 6);
-    // D swings his path right, A left.
-    expect(boostLaw(level(), input({ roll: 0, pitch: 0 }, ['KeyD']), 'pro', null, dt).command.yaw).toBeLessThan(0);
-  });
-
-  /** Flies by the arcade law for `seconds`, the yoke as `yoke(t)` says. */
-  function arcade(s: BoostYoke, seconds: number, yoke: (t: number) => { roll: number; pitch: number }, each?: (s: BoostYoke) => void) {
-    let hold = null as ReturnType<typeof boostLaw>['hold'];
-    let climbed = 0;
-    for (let t = 0; t < seconds; t += dt) {
-      const out = boostLaw(s, input(yoke(t)), 'arcade', hold, dt);
-      hold = out.hold;
-      s = steerBoost(s, out.command, 60, dt);
-      climbed += s.path.y * 60 * dt;
-      each?.(s);
-    }
-    return { s, climbed };
-  }
-
-  it('Arcade holds the bank he is let go at, and his height, turning', () => {
-    const { s, climbed } = arcade(level(), 6, (t) => ({ roll: t < 0.3 ? 1 : 0, pitch: 0 }));
-    const bank = bankOf(s);
-    expect(bank).toBeGreaterThan(20 * deg);
-    const later = arcade(s, 4, () => ({ roll: 0, pitch: 0 }));
-    expect(Math.abs(bankOf(later.s) - bank)).toBeLessThan(2 * deg);
-    expect(Math.abs(climbed)).toBeLessThan(10);
-    expect(Math.abs(later.climbed)).toBeLessThan(10);
-  });
-
-  it(`Arcade never banks past ${67}°`, () => {
-    let most = 0;
-    arcade(level(), 4, () => ({ roll: 1, pitch: 0 }), (s) => (most = Math.max(most, bankOf(s))));
-    expect(boostYokeRules.arcadeBank).toBeCloseTo(67 * deg, 6);
-    expect(most).toBeLessThan(70 * deg);
-    expect(most).toBeGreaterThan(60 * deg);
-  });
-
-  it('Arcade holds the climb he is let go in', () => {
-    const { s } = arcade(level(), 1, () => ({ roll: 0, pitch: 0.5 }));
-    const path = Math.asin(s.path.y);
-    expect(path).toBeGreaterThan(10 * deg);
-    const later = arcade(s, 4, () => ({ roll: 0, pitch: 0 }));
-    expect(Math.abs(Math.asin(later.s.path.y) - path)).toBeLessThan(2 * deg);
-  });
-
-  /** Steelsuit boosting north 200 m up, flown `flight`. */
-  function boosting(flight: 'pro' | 'arcade' | 'aim', touch = false) {
-    const { game } = town();
-    game.flight = flight;
-    game.touch = touch;
-    takeOff(game);
-    game.walker.y = 200;
-    run(game, 0.5, ['KeyW', 'ShiftLeft']);
-    expect(game.walker.flight!.boost).toBe(true);
-    return game;
-  }
-
-  it('Pro with a mouse: the mouse is the yoke, a nudge right banks him and turns him right, and his heading and the view follow', () => {
-    const game = boosting('pro');
-    expect(game.walker.flight!.yoke).toBeDefined();
-    const pitch = game.lookPitch;
-    game.look(80, 0);
-    expect(game.yokeRoll).toBeGreaterThan(0.1);
-    expect(game.lookPitch).toBe(pitch);
-    run(game, 0.4, ['KeyW', 'ShiftLeft']);
-    game.centerYoke();
-    run(game, 0.1, ['KeyW', 'ShiftLeft']);
-    // Banked right; and pulled, he turns right.
-    expect(bankOf(game.walker.flight!.yoke!)).toBeGreaterThan(0.2);
-    game.look(0, 120);
-    run(game, 2, ['KeyW', 'ShiftLeft']);
-    const f = game.walker.flight!;
-    expect(f.velocity.x).toBeGreaterThan(5);
-    expect(game.walker.yaw).toBeCloseTo(heading(f.yoke!), 3);
-    expect(game.lookPitch).toBeCloseTo(Math.asin(f.yoke!.path.y), 3);
-  });
-
-  it('by mouse aim, or on a touch screen, the look steers him as before', () => {
-    for (const game of [boosting('aim'), boosting('arcade', true)]) {
-      expect(game.walker.flight!.yoke).toBeUndefined();
-      const yaw = game.walker.yaw;
-      game.look(80, 0);
-      expect(game.walker.yaw).not.toBe(yaw);
-      expect(game.yokeRoll).toBe(0);
-    }
-  });
-
-  it('letting go of Shift ends it, the yoke centered, the mouse looking again', () => {
-    const game = boosting('arcade');
-    game.look(80, 40);
-    run(game, 0.2, ['KeyW', 'ShiftLeft']);
-    run(game, 0.2, ['KeyW']);
-    expect(game.walker.flight!.boost).toBe(false);
-    expect(game.walker.flight!.yoke).toBeUndefined();
-    expect([game.yokeRoll, game.yokePitch]).toEqual([0, 0]);
-    const yaw = game.walker.yaw;
-    game.look(80, 0);
-    expect(game.walker.yaw).not.toBe(yaw);
-  });
-
-  it('is drawn rolled to his bank, and sends it to other players', () => {
-    const v = new V3(0, 0, -60);
-    const { q } = armorFlightPose(0, v, true, 60 * deg);
-    const left = q.transformVector(new Vec3(-1, 0, 0));
-    // Banked right: his left side up.
-    expect(left.y).toBeGreaterThan(0.8);
-    const pose: FootPose = { k: 'foot', x: 1, y: 40, z: 2, yaw: 0, fw: 10, sd: 0, vy: 2, air: true, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null, fl: 2, bk: 1.2 };
-    expect(parsePose(pose)).toMatchObject({ bk: 1.2 });
-    expect(parsePose({ ...pose, bk: 9 })).not.toHaveProperty('bk');
   });
 });
 

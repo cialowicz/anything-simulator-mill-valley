@@ -5,7 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
-import { aimLaw, arcadeLaw, boostLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type BoostHold, type Lever, type PilotInput } from './flight-laws';
+import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles } from '../physics/car';
@@ -46,7 +46,7 @@ import { aimOf, gunDirection, gunnerPitch, muzzleOf, reaches, slewTurret, turret
 import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
 import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
-import { armorRules, boostYokeFrom, flightTarget, steerBoost, type Flight } from './armor';
+import { armorRules, flightTarget, type Flight } from './armor';
 import { capeRules, type Wingblade, type Grapple } from './cape';
 import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
@@ -844,8 +844,6 @@ export class Simulation {
   private wheelBrake = 0;
   /** The airplane the yoke and trim were last set for; boarding another resets them. */
   private yokeFor: VehicleEntry | null = null;
-  /** What Arcade holds for Steelsuit's boost by the yoke. */
-  private boostHold: BoostHold = null;
   /** What the Arcade law holds: the flight path, the bank and the rudder's trim. */
   private arcadeHold: ArcadeHold = freshHold();
   /**
@@ -1490,7 +1488,7 @@ export class Simulation {
       this.glancePitch = g.pitch;
       return;
     }
-    if ((this.yoking && !this.freeLook && !this.touchLooking) || this.walker.flight?.yoke) {
+    if (this.yoking && !this.freeLook && !this.touchLooking) {
       // Like a yoke: pull back (move the mouse down) to raise the nose, unless turned off.
       this.yokeRoll = clamp(this.yokeRoll + dx / yokeRules.travel, -1, 1);
       this.yokePitch = clamp(this.yokePitch + (this.yoke ? dy : -dy) / yokeRules.travel, -1, 1);
@@ -3563,37 +3561,9 @@ export class Simulation {
     const w = this.walker,
       f = w.flight!;
     f.boost = !this.carriesSomeone && keys.has('KeyW') && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-    // Boosting with a mouse, Pro or Arcade: flown like an aircraft, the mouse a yoke
-    // (specs/59-flight-controls.md#steelsuits-boost). On touch the stick is the boost itself.
-    const byYoke = f.boost && this.flight !== 'aim' && !this.touch;
-    if (byYoke && !f.yoke) {
-      f.yoke = boostYokeFrom(new V3(-Math.sin(w.yaw) * Math.cos(this.lookPitch), Math.sin(this.lookPitch), -Math.cos(w.yaw) * Math.cos(this.lookPitch)));
-      this.boostHold = null;
-      this.centerYoke();
-    } else if (!byYoke && f.yoke) {
-      f.yoke = undefined;
-      this.centerYoke();
-    }
-    let v: V3;
-    if (f.yoke) {
-      if (held(keys, 'center')) this.centerYoke();
-      const input = this.pilotInput(keys);
-      const out = boostLaw(f.yoke, input, this.flight === 'arcade' ? 'arcade' : 'pro', this.boostHold, dt);
-      this.boostHold = out.hold;
-      // Speeding up to the boost's speed as before, along his path.
-      const now = f.velocity.length();
-      const speed = now + (armorRules.boost - now) * (1 - Math.exp(-armorRules.boostRespond * dt));
-      f.yoke = steerBoost(f.yoke, out.command, speed, dt);
-      v = f.yoke.path.scale(speed);
-      // His heading and the view follow his path.
-      const d = f.yoke.path;
-      if (Math.hypot(d.x, d.z) > 1e-3) w.yaw = Math.atan2(-d.x, -d.z);
-      this.lookPitch = Math.asin(clamp(d.y, -1, 1));
-    } else {
-      const target = flightTarget(w.yaw, this.lookPitch, f.boost, axis(keys, 'KeyW', 'KeyS'), axis(keys, 'KeyD', 'KeyA'), axis(keys, 'Space', 'KeyC'));
-      const k = 1 - Math.exp(-(f.boost ? armorRules.boostRespond : armorRules.respond) * dt);
-      v = f.velocity.add(target.sub(f.velocity).scale(k));
-    }
+    const target = flightTarget(w.yaw, this.lookPitch, f.boost, axis(keys, 'KeyW', 'KeyS'), axis(keys, 'KeyD', 'KeyA'), axis(keys, 'Space', 'KeyC'));
+    const k = 1 - Math.exp(-(f.boost ? armorRules.boostRespond : armorRules.respond) * dt);
+    const v = f.velocity.add(target.sub(f.velocity).scale(k));
     const from = new V3(w.x, w.y, w.z);
     let { x, y, z } = from.add(v.scale(dt));
     y = Math.min(y, armorRules.ceiling, this.headroom(x, z, w.y));
