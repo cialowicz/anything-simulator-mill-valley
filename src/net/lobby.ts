@@ -204,6 +204,8 @@ export class Lobby {
     const seat = this.seat(id);
     if (!seat || !this.coop) return false;
     const before = this.party;
+    // Only the host's restart, here, moves the run on: a later one from a device is refused.
+    if ((progress.run ?? 0) > (before.run ?? 0)) return false;
     const merged = mergeProgress(before, progress);
     if (JSON.stringify(merged) === JSON.stringify(before)) return false;
     const acorns = merged.acorns.length - before.acorns.length;

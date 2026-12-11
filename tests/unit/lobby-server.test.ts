@@ -200,6 +200,72 @@ describe('the lobby server', () => {
     }
   });
 
+  it('closes a connection that never says hello', async () => {
+    expect(serverRules.helloMs).toBe(5000);
+    const url = await start({ helloMs: 60 });
+    const raw = new WsClient(url);
+    let closed = false;
+    raw.on('close', () => (closed = true));
+    await new Promise((r) => raw.once('open', r));
+    await until(() => closed, 2000);
+    // One that does stays.
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(dad.status).toBe('open');
+  });
+
+  it('refuses connections past its limit, and takes them again once some go', async () => {
+    expect(serverRules.connections).toBe(32);
+    const url = await start({ connections: 3 });
+    const open = (raw: WsClient) => new Promise<boolean>((r) => {
+      raw.once('open', () => r(true));
+      raw.once('error', () => r(false));
+    });
+    const three = [new WsClient(url), new WsClient(url), new WsClient(url)];
+    expect(await Promise.all(three.map(open))).toEqual([true, true, true]);
+    const fourth = new WsClient(url);
+    expect(await open(fourth)).toBe(false);
+    three[0].close();
+    await new Promise((r) => setTimeout(r, 100));
+    const fifth = new WsClient(url);
+    expect(await open(fifth)).toBe(true);
+    for (const raw of [...three, fifth]) raw.close();
+  });
+
+  // Toggling ready 50 times a second sent the whole lobby to everyone each time.
+  it('sends the lobby at most 15 times a second, and only when it changed', async () => {
+    const url = await start();
+    const dad = client(url, 'token-dad-1', 'Dad');
+    await until(() => dad.id !== null);
+    const raw = new WsClient(url);
+    let views = 0;
+    raw.on('message', (d) => {
+      if (JSON.parse(d.toString()).t === 'view') views++;
+    });
+    await new Promise((r) => raw.once('open', r));
+    raw.send(JSON.stringify({ t: 'hello', token: 'token-raw-1', name: 'Raw' }));
+    await until(() => dad.view?.players.length === 2);
+    await new Promise((r) => setTimeout(r, 150));
+    views = 0;
+    // 100 toggles in half a second, ending ready.
+    for (let i = 0; i < 100; i++) {
+      dad.send({ t: 'ready', ready: i % 2 === 0 });
+      if (i % 10 === 9) await new Promise((r) => setTimeout(r, 50));
+    }
+    dad.send({ t: 'ready', ready: true });
+    await until(() => dad.view?.players.find((p) => p.id === dad.id)?.ready === true);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(views).toBeGreaterThan(0);
+    expect(views).toBeLessThanOrEqual(12);
+    // Nothing changing: nothing more sent.
+    views = 0;
+    for (let i = 0; i < 10; i++) dad.send({ t: 'ready', ready: true });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(views).toBe(0);
+    raw.close();
+  });
+
   it('ignores malformed messages and closes oversized ones', async () => {
     const url = await start();
     const dad = client(url, 'token-dad-1', 'Dad');
@@ -760,6 +826,25 @@ describe('a server that keeps going', () => {
     sam.sendPose(walking(42));
     await until(() => heard.length === 1, 4000);
     expect(heard).toEqual([{ id: 'parked-3', model: 'sedan', at: [40, 1, 7, 0, 0, 0, 1] }]);
+  });
+
+  it("records damage only to the town's own vehicles", async () => {
+    const town = {
+      hour: 12,
+      pose() {},
+      leave() {},
+      step() {},
+      snapshot: () => null,
+      effects: () => [],
+      event() {},
+      townVehicle: (vid: string) => vid === 'pickup' || /^parked-\d+$/.test(vid),
+    };
+    const url = await start({ town, townStepMs: 10 });
+    const sam = client(url, 'token-sam-10', 'Sam');
+    await until(() => sam.id !== null);
+    for (const vid of ['fake-1', 'fake-2', 'pickup', 'parked-7']) sam.send({ t: 'wreck', vid, cd: 40 });
+    await until(() => sam.view?.vehicles.some((v) => v.id === 'parked-7') ?? false);
+    expect(sam.view!.vehicles.map((v) => v.id).sort()).toEqual(['parked-7', 'pickup']);
   });
 
   // Ctrl+C within a second of a mission lost it: the save waited a second, and closing threw it away.

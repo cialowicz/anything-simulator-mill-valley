@@ -111,6 +111,8 @@ export class TownHost {
   readonly state: SharedState;
   /** Mesozoic Mountain's story (specs/45-mesozoic-mountain.md#the-story-blackout). */
   readonly parkStory: ParkStory | null;
+  /** The fleet's vehicles, by id, as every device lays them out. */
+  private readonly fleet: Set<string>;
   /** Who the lobby's host is, who may end the island story; and whether a match is on, when it can't start. */
   hostId: string | null = null;
   matching = false;
@@ -155,7 +157,16 @@ export class TownHost {
     const park = world.mesozoic;
     this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
     const layout = millValleyLayout(world, forest);
+    this.fleet = new Set(layout.vehicles.map((v) => v.id));
     this.story = new StoryWorld(storyMap(world, layout, garageSpots(world), this.systems.monsters.options.safe), this.systems.monsters);
+  }
+
+  /**
+   * Whether `vid` names one of the town's own vehicles, as a device counts them
+   * (Simulation.isTownVehicle): the fleet's, or a parked car ('parked-N').
+   */
+  townVehicle(vid: string) {
+    return this.fleet.has(vid) || /^parked-\d{1,6}$/.test(vid);
   }
 
   /** The story's monsters for the party at `progress`, for the players in the town now. */

@@ -84,3 +84,35 @@ describe('sky season sanitization (specs/52-autumn.md)', () => {
     expect(c.sky?.season).toBe('summer');
   });
 });
+
+describe('a message it cannot make sense of', () => {
+  // One the page threw on (from a newer or broken server) stopped it taking in the rest.
+  it('is passed over, and what comes after it still arrives', async () => {
+    const { WebSocketServer } = await import('ws');
+    const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    await new Promise((r) => wss.once('listening', r));
+    const port = (wss.address() as { port: number }).port;
+    const view = { players: [], host: null, mode: 'coop', arena: 'downtown', playing: false, vehicles: [] };
+    wss.on('connection', (ws) =>
+      ws.on('message', () => {
+        ws.send(JSON.stringify({ t: 'welcome', id: 'p1', view, chat: [], build: null }));
+        ws.send(JSON.stringify({ t: 'sky', sky: null }));
+        ws.send(JSON.stringify({ t: 'chat', line: { from: 'Dad', text: 'still here', time: 1 } }));
+      }),
+    );
+    const c = new LobbyClient(`ws://127.0.0.1:${port}/ws`, 'token-test', () => 'Sam', { retryMs: 50 });
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      c.connect();
+      const end = Date.now() + 3000;
+      while (!c.chat.some((l) => l.text === 'still here') && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
+      expect(c.chat.map((l) => l.text)).toContain('still here');
+      expect(c.status).toBe('open');
+    } finally {
+      console.warn = warn;
+      c.close();
+      wss.close();
+    }
+  });
+});

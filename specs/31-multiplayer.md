@@ -11,8 +11,11 @@ Up to 12 players on the home network play in one game, served from the Mac by `n
   - A message over 4 KB closes the connection.
   - A player sends at most 120 messages a second, and the rest of that second is dropped before it's even read. A "taken in" (below) never counts and is never dropped. The game itself keeps well under that (see [Staying within the limit](#staying-within-the-limit)).
   - Messages over 1 KB (the shared town's snapshots, the lobby) go compressed, at zlib's fastest level, to every browser (they all ask for it).
+- **At most 32 connections at once,** seated or not (twelve seats, with room for reloads); past that a new one is turned away until some go. A connection that hasn't said hello within 5 seconds is closed.
+- **The lobby goes out at most 15 times a second, and only when it changed.** The first change goes straight away; changes within the next 1/15 s go together once it's up, with any new chat lines. Toggling ready 50 times a second had sent the whole lobby to everyone each time.
+- **Damage is kept only for the town's own vehicles:** the fleet, as every device lays it out, and the parked cars. Made-up names had filled the lobby's list of vehicles and pushed out real ones.
 - **Every 10 seconds the server pings each connection.** One that hasn't answered the previous ping, and hasn't sent anything since, is treated as disconnected. Anything a device sends counts as an answer: a browser reads a ping only as fast as its page takes in what came before it, so a page busy drawing (a slow iPad) could miss two pings while still sending its updates 15 times a second, and was dropped mid-game.
-- **One bad message doesn't stop the server.** A message, a town step or a send of snapshots that throws is logged and skipped; the lobby, the match and the party carry on.
+- **One bad message doesn't stop the server, or a page.** A message, a town step or a send of snapshots that throws is logged and skipped; the lobby, the match and the party carry on. A page passes over a message it throws on (from a newer or broken server) and takes in the rest.
 - **A page that stops taking messages in** (frozen, its socket still open) gets no more of others' poses once 256 KB are waiting for it, rather than piling them up in the server's memory.
 - **Vehicle models are looked up only among the game's own.** A model named after something every object has ("constructor", "toString") matches nothing.
 
@@ -316,6 +319,10 @@ Each update a device sends carries what its player did since the last one. The s
 | Busy, not gone (`lobby-server.test.ts`) | With pings every 40 ms and neither answering, a device that keeps sending stays connected, and one that has gone quiet is dropped. |
 | Staying in the town (`lobby-server.test.ts`) | A device aiming and firing every frame for 3 s still gets its snapshots, and its shared town stays on. A device sending 200 messages a second, far past the limit, still gets its snapshots, and its shared town stays on. |
 | The limit (`lobby-server.test.ts`) | In one second, 300 "taken in"s and 100 poses still let a chat line through; past 120, the rest of the second is dropped. |
+| Connections (`lobby-server.test.ts`) | A connection that never says hello is closed (5 s; quicker in the test), one that does stays. Past the limit (32; three in the test) a new connection is turned away, and taken again once one goes. |
+| The lobby, batched (`lobby-server.test.ts`) | 100 ready toggles in half a second send the lobby at most 12 times, ending as it ended; sending the same again sends nothing. |
+| Town vehicles only (`lobby-server.test.ts`, `town-host.test.ts`) | Damage told of made-up vehicles isn't kept; the fleet's and parked cars' is. The server's town knows the fleet's ids and parked cars ('parked-N'), and nothing made up. |
+| A message a page can't take (`lobby-client.test.ts`) | One that throws is passed over, and a chat line after it still arrives. |
 | Compression (`lobby-server.test.ts`) | A connection that asks for compression gets it, and a welcome over 1 KB arrives whole. |
 | Hitting someone else's police (`lobby-server.test.ts`, `escort-hits.test.ts`) | A round on another player's chasing cruiser, as drawn here, sends 30% of its damage for that cruiser with the next update, summed with the other hits on it, and makes you wanted; a blast beside one sends its full force there and a shove away from it. The server passes a hit on to the cruiser's owner only if the cruiser is in their latest update and within 950 m of the shooter. Driving into one at 12 m/s sends the wear of that crash and a shove away from you, and makes you wanted; a nudge sends nothing. The owner's cruiser takes it: wears down, and blows up once it's had enough. A wrecked cruiser beside its owner stays in their updates and can still be hit. |
 | Passed on (`lobby-server.test.ts`) | One player's shot, blast, rocket and chase car reach the other with their update, and no effect is passed on twice. |
@@ -504,13 +511,13 @@ With the shared town, the server runs the story's monsters too, so everyone figh
 
 ### Starting over
 
-- The host's **New story** (on the Stories tab) restarts the party's story for everyone, after a confirmation. Others can't. Each restart begins a new run of the party's story: a device still on an earlier run takes the new one as it is, and what it sends from the old run is ignored, so the restart sticks.
+- The host's **New story** (on the Stories tab) restarts the party's story for everyone, after a confirmation. Others can't. Each restart begins a new run of the party's story: a device still on an earlier run takes the new one as it is, and what it sends from the old run is ignored, so the restart sticks. Only the host's restart, on the server, starts a new run: progress a device sends from a later run than the party's is refused (a made-up one had wiped the party's progress, and a huge one broke its save).
 
 ### Checks
 
 | Check | Pass condition |
 | --- | --- |
-| Starting over sticks (`party.test.ts`, `lobby.test.ts`, `story.test.ts`) | A later run replaces an earlier one, whichever is merged into which. After the host's restart, a device's progress from the old run changes nothing on the server, and a device further on in the old run takes the new one. |
+| Starting over sticks (`party.test.ts`, `lobby.test.ts`, `story.test.ts`) | A later run replaces an earlier one, whichever is merged into which. After the host's restart, a device's progress from the old run changes nothing on the server, and a device further on in the old run takes the new one. A device's progress from a later run than the party's is refused; from its own run it merges. |
 | Merging (`party.test.ts`) | The later mission wins, with its slime count; on the same mission the higher count wins. Sightings, acorns and discoveries are joined, each once. A party save reads back; a broken one starts fresh. The party's mission list is the story's. |
 | The party on the server (`lobby.test.ts`) | Co-op starts from the party save; a player's progress merges in and everyone's view carries it; outside co-op it's ignored; the host's restart resets it, anyone else's is refused. |
 | Keeps going (`lobby-server.test.ts`) | A town step that throws every time is logged, and chat still goes round. Closing the server with a save waiting writes it, through a temporary file that's gone afterwards. |
