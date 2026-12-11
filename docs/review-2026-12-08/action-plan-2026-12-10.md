@@ -189,7 +189,7 @@ Fix 1–13 together, with one spec and test pass per area. The touch items (4–
 | **S5** (pacing) | Act 2 repeats "three glowing targets + waves" four times, and the dialogue choices are cosmetic. | Your design call. Worth a family playtest. |
 | **F5** (trim) / **F7** | The F-16 is just out of trim at sea-level top speed (needs -0.614 against a 0.6 limit). Mach 1.22 on a small map. Instant keyboard pitch. | Raising `maxTrim` to 0.65 is cheap. Speed-scheduled neutral lift and a keyboard ramp change the feel: playtest first. |
 | **F3** (inverted) | Mouse aim asks for lift toward the ground when you're upside down. | Unloading while inverted changes recovery feel. Playtest. |
-| **G1** | High has no anti-aliasing. | Try CameraFrame TAA (watch for ghosting at speed) or an FXAA pass, on High only. Leave Medium on canvas MSAA. For Medium, prefer baked corner darkening over SSAO. |
+| **G1** | High has no anti-aliasing. | **Done 2026-12-11:** SMAA (PlayCanvas's `SmaaEffect`) in High's pass, not TAA, so nothing ghosts at speed; about 0.15 ms of the graphics card's frame. Medium stays on canvas MSAA. For Medium, prefer baked corner darkening over SSAO. |
 | **G2** | Ground colour varies only at about 9 m scale. | Add low-frequency (hundreds of metres) colour and roughness variation to the terrain material. Check night sidewalks in the game first. |
 | **P3** (heap) | The audit's heap growth across fast travels. | Re-measure with a forced `gc()` before calling it a leak. Freeing FarView's CPU copy is a small Ultra-only win. |
 | **M1** (shape) / **M4** | Blocky dinosaur limbs, boxy heroes and people, slab-sided buses. | Fold into the graphics detail plan's remaining animals and dinosaurs pass. Skinned dinosaurs are L. |

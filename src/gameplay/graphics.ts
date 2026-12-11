@@ -1,5 +1,5 @@
 // What each graphics level draws on top of the scene (ambient occlusion, grading, shadow reach,
-// and on Ultra bloom and smoothed edges), and the blue haze over the far hills. See specs/35-graphics.md.
+// smoothed edges, and on Ultra bloom), and the blue haze over the far hills. See specs/35-graphics.md.
 import type { QualityLevel } from '../settings';
 import type { Rgb, Sky } from './sky';
 
@@ -13,6 +13,8 @@ export interface Post {
   headlightShadows: number;
   /** Multisamples in the pass (Ultra's); 1 on High, and where the canvas's own smoothing is used. */
   samples: number;
+  /** Whether the pass smooths the finished picture's edges with SMAA (High's smoothing). */
+  smaa: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export const postPass = (level: QualityLevel) => level === 'high' || level === '
 /** The finish for a graphics level, `night` 0 (day) to 1 (night): Ultra's bloom comes on with the dusk, strongest at night. */
 export function postFor(level: QualityLevel, night = 0): Post {
   if (!postPass(level))
-    return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1 };
+    return { bloom: 0, ssao: false, grading: null, shadows: { distance: 75, cascades: 2 }, headlightShadows: level === 'medium' ? 512 : 0, samples: 1, smaa: false };
   const ultra = level === 'ultra';
   return {
     // Bloom costs 2–3 ms of the graphics card's frame at any hour, and by day is all but
@@ -39,6 +41,9 @@ export function postFor(level: QualityLevel, night = 0): Post {
     // depth, so ambient occlusion draws the whole scene twice: on High ~2,400 more draw calls
     // and 4 ms of the processor's frame, while 2× saved under 1 ms of the graphics card's.
     samples: ultra ? 4 : 1,
+    // High smooths the finished picture instead: no extra draw calls, and nothing trails behind
+    // a fast car as with temporal smoothing. Ultra's multisampling already does it.
+    smaa: !ultra,
   };
 }
 

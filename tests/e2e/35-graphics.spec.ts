@@ -5,7 +5,7 @@ test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = {
   clock: { follow: (hour: number, time: string) => void };
-  post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number } } | null };
+  post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number }; effects: { id: string; active: boolean }[] } | null };
   surfaceEffects: {
     marks: { segments: unknown[] };
     roadSpray: { list: unknown[] };
@@ -41,8 +41,12 @@ const sceneryCopies = (page: import('@playwright/test').Page) =>
 const sim = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.active);
 
 // Bloom cost 2–3 ms of the graphics card's frame at any hour (docs/performance-findings-2026-12-04.md).
-test('High graphics draws through its pass at night with no bloom, and Low draws without the extra pass', async ({ page, browserName }) => {
+test('High graphics draws through its pass at night with no bloom, its edges smoothed by SMAA, and Low draws without the extra pass', async ({ page, browserName }) => {
   test.setTimeout(120_000);
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) shaderErrors.push(m.text());
+  });
   await startPlaying(page, browserName, '?quality=high');
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(23, 'cycle'));
   await advanceTime(page, 600);
@@ -51,6 +55,9 @@ test('High graphics draws through its pass at night with no bloom, and Low draws
   expect(bloom).toBe(0);
   // Not multisampled: any multisampling makes ambient occlusion draw the whole scene twice.
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.rendering.samples)).toBe(1);
+  // Smoothed by SMAA instead, on the finished picture: no extra draw calls (specs/35-graphics.md#by-graphics-level).
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.effects.filter((e) => e.active).map((e) => e.id))).toContain('smaa');
+  expect(shaderErrors).toEqual([]);
   await page.goto('/?quality=low');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
   expect(await sim(page)).toBe(false);
@@ -825,7 +832,7 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
     game: import('../../src/gameplay/simulation').Simulation;
     app: import('playcanvas').AppBase;
     scenery: { far: Far; quality: { detail: number; trees: number }; updateFar: (eye: { x: number; y: number; z: number }, budget: number, steps: number) => void };
-    post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number } } };
+    post: { active: boolean; frame: { bloom: { intensity: number }; rendering: { samples: number }; effects: { id: string; active: boolean }[] } };
   };
   const farParts = () =>
     page.evaluate(() => {
@@ -875,11 +882,13 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   expect(ultra.post).toBe(true);
   const finish = await page.evaluate(() => {
     const { post, scenery } = (window as unknown as { simulator: Ultra }).simulator;
-    return { bloom: post.frame.bloom.intensity, samples: post.frame.rendering.samples, detail: scenery.quality.detail, trees: scenery.quality.trees };
+    return { bloom: post.frame.bloom.intensity, samples: post.frame.rendering.samples, smaa: post.frame.effects.some((e) => e.id === 'smaa' && e.active), detail: scenery.quality.detail, trees: scenery.quality.trees };
   });
   // No bloom by day: invisible, and its blur cost 2–3 ms of the graphics card's frame.
   expect(finish.bloom).toBe(0);
   expect(finish.samples).toBe(4);
+  // Its multisampling smooths the edges; SMAA on top would only soften them further.
+  expect(finish.smaa).toBe(false);
   expect(finish.detail).toBeGreaterThan(highRadii.detail);
   expect(finish.trees).toBeGreaterThan(highRadii.trees);
   expect(ultra.painted).toBeGreaterThan(100);
