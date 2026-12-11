@@ -153,7 +153,8 @@ type Inside = Record<string, unknown> & {
   aircraft: { panner: Node };
   engineLoops: Record<string, { gain: Node }>;
   ambienceLoops: Record<string, Node>;
-  otherJet: { gain: Node } | null;
+  thruster: Thruster | null;
+  otherThruster: Thruster | null;
   muffle: Node;
   turretMotor: { gain: Node };
   worldBody: { tone: Node & { frequency: Param }; level: Node };
@@ -165,6 +166,8 @@ type Inside = Record<string, unknown> & {
   crashAt(at: Heard, impact: number): void;
   thump(impact: number): void;
 };
+
+type Thruster = { roar: { gain: Node; src: Node | null }; rush: { gain: Node; src: Node | null }; rumble: Node };
 
 async function built() {
   const sound = new SoundSystem();
@@ -197,6 +200,9 @@ describe('what echoes (specs/10-sound.md#echo)', () => {
       roar: inside.jet.roar,
       vario: inside.varioTone.gain,
       seeker: inside.seekerTone.gain,
+      'your burners’ roar': inside.thruster!.roar.src,
+      'your burners’ rush': inside.thruster!.rush.src,
+      'your burners’ rumble': inside.thruster!.rumble,
       ...Object.fromEntries(Object.entries(inside.engineLoops).map(([k, v]) => [`loop ${k}`, v.gain])),
       ...Object.fromEntries(Object.entries(inside.ambienceLoops).map(([k, v]) => [`ambience ${k}`, v])),
     };
@@ -221,7 +227,9 @@ describe('what echoes (specs/10-sound.md#echo)', () => {
       siren: inside.sirens[0].gain,
       traffic: inside.traffic.panner,
       'pattern airplanes': inside.aircraft.panner,
-      'a friend’s jet pack': inside.otherJet!.gain,
+      'a friend’s burners’ roar': inside.otherThruster!.roar.src!,
+      'a friend’s burners’ rush': inside.otherThruster!.rush.src!,
+      'a friend’s burners’ rumble': inside.otherThruster!.rumble,
     };
     for (const [name, node] of Object.entries(wet)) {
       expect(heard(node), `${name} is heard`).toBe(true);

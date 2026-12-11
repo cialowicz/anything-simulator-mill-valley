@@ -318,6 +318,8 @@ export interface SoundState {
   vario?: number;
   /** On foot wearing the jet pack: how hard it burns, 0–1 of full thrust (specs/43-flight-challenges.md#the-jet-pack). */
   jetpack?: number;
+  /** Flying in Steelsuit's armor (specs/37-superheroes.md#flying): how fast (m/s), how fast he climbs (m/s, down negative), and boosting. */
+  armor?: { speed: number; climb: number; boost: boolean };
   /** Riding a Canopy Line zip line: how fast, m/s (specs/55-muir-woods.md#riding). */
   zip?: number;
   /** Your F-16's Vulcan is firing, and what its Sidewinders' seeker is doing. */
@@ -525,6 +527,43 @@ export interface LoopVoice {
   gain: number;
 }
 
+/**
+ * A rocket burning on your back or under your boots: the jet pack, Steelsuit's armor
+ * (specs/10-sound.md#your-vehicle). The recorded fire's deep roar is its body and the recorded
+ * jet, slowed, its rush, both through one low-pass (`cutoff`, Hz) that keeps the jet's whine and
+ * hiss out; under them, a fluttering rumble.
+ */
+export interface Thruster {
+  roar: LoopVoice;
+  rush: LoopVoice;
+  cutoff: number;
+  rumble: number;
+}
+
+/** A thruster burning at `burn` (0–1), at full level; `boost` (0–1) brightens it as it opens up. */
+export function thrusterVoice(burn: number, boost = 0): Thruster {
+  const b = Math.max(0, Math.min(1, burn));
+  if (b <= 0) return { roar: { rate: 0.75, gain: 0 }, rush: { rate: 0.6, gain: 0 }, cutoff: 1200, rumble: 0 };
+  // Measured rendered (A-weighted) as loud as the airplane jet it replaced at the same thrust,
+  // its energy centered near 350 Hz at a quarter burn and 950 Hz at full, not 1.8–2.3 kHz.
+  return {
+    roar: { rate: 0.75 + 0.25 * b, gain: 0.8 * b ** 0.7 },
+    rush: { rate: 0.6 + 0.3 * b, gain: 0.42 * b },
+    cutoff: 1200 + 2800 * b ** 1.5 + 1500 * Math.max(0, Math.min(1, boost)),
+    rumble: 0.35 * b,
+  };
+}
+
+/**
+ * How hard Steelsuit's burners burn (specs/37-superheroes.md#flying), 0–1: softest coming down,
+ * then hovering, cruising and climbing; boosting, near full and full by top speed.
+ */
+export function armorBurn(a: { speed: number; climb: number; boost: boolean }) {
+  if (a.boost) return 0.8 + 0.2 * Math.min(1, a.speed / 60);
+  const climb = Math.max(-1, Math.min(1, a.climb / 9));
+  return Math.max(0.15, Math.min(0.85, 0.4 + 0.12 * Math.min(1, a.speed / 14) + (climb > 0 ? 0.3 : 0.2) * climb));
+}
+
 export interface Mix {
   engine: EngineVoice;
   squeal: number;
@@ -536,6 +575,8 @@ export interface Mix {
   jet: { freq: number; gain: number };
   /** Recorded airplane engines; the synthesized prop and jet stand in until they load. */
   loops: Record<LoopName, LoopVoice>;
+  /** Your jet pack's or armor's burners. */
+  thruster: Thruster;
   ambience: Record<AmbienceName, number>;
   /** The ambience's low-pass (Hz), through a vehicle's body and the air below you. */
   ambienceCutoff: number;
@@ -741,6 +782,7 @@ export function mixFor(s: SoundState): Mix {
     world: s.surroundings?.cabin.world ?? unmuffled,
     own: s.surroundings?.cabin.own ?? unmuffled,
     fire: { gain: 0, at: { x: 0, y: 0, z: 0 } },
+    thruster: thrusterVoice(0),
   };
   if (v === 0) return mix;
   // A fire roars and crackles where it burns, hotter louder, out to 90 m.
@@ -874,11 +916,14 @@ export function mixFor(s: SoundState): Mix {
     }
     mix.wind = v * wind;
   } else if (s.fall > 3) mix.wind = v * wind;
-  // The jet pack: a rushing roar rising with its thrust, silent when it doesn't burn.
-  if (s.mode === 'foot' && s.jetpack && s.jetpack > 0.02) {
-    const burn = Math.min(1, s.jetpack);
-    mix.jet = { freq: 900 + 1600 * burn, gain: v * 0.1 * burn };
-    mix.loops.jet = { rate: 0.75 + 0.35 * burn, gain: v * 0.45 * burn };
+  // The jet pack and Steelsuit's armor: a rocket's roar and rumble rising and brightening with the
+  // burn, silent when it doesn't burn; Steelsuit flying, the wind of his speed too.
+  const scaled = (t: Thruster): Thruster => ({ ...t, roar: { ...t.roar, gain: v * t.roar.gain }, rush: { ...t.rush, gain: v * t.rush.gain }, rumble: v * t.rumble });
+  if (s.mode === 'foot' && s.jetpack && s.jetpack > 0.02) mix.thruster = scaled(thrusterVoice(s.jetpack));
+  else if (s.mode === 'foot' && s.armor) {
+    const a = s.armor;
+    mix.thruster = scaled(thrusterVoice(armorBurn(a), a.boost ? Math.min(1, a.speed / 60) : 0));
+    mix.wind = Math.max(mix.wind, v * Math.min(0.7, 0.8 * (a.speed / 50) ** 2));
   }
   // A zip line: the trolley's sheaves whirring on the cable, higher and louder the faster, and the wind.
   if (s.mode === 'foot' && s.zip !== undefined) {

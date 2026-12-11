@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, type Mix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -142,16 +142,6 @@ describe('voices', () => {
     expect(slow.gain).toBeGreaterThan(0);
     expect(fast.rate).toBeGreaterThan(slow.rate);
     expect(fast.freq).toBeGreaterThan(slow.freq);
-  });
-
-  it('roars with the jet pack, rising with its thrust, and is silent when it does not burn', () => {
-    const foot: SoundState = { ...silentState, mode: 'foot' };
-    const off = mixFor({ ...foot, jetpack: 0 }),
-      half = mixFor({ ...foot, jetpack: 0.5 }),
-      full = mixFor({ ...foot, jetpack: 1 });
-    expect(off.loops.jet.gain + off.jet.gain).toBe(0);
-    expect(full.loops.jet.gain).toBeGreaterThan(half.loops.jet.gain);
-    expect(full.jet.freq).toBeGreaterThan(half.jet.freq);
   });
 
   it('gives each new aircraft its own engine', () => {
@@ -865,5 +855,48 @@ describe("winter's reindeer bells", () => {
     const one = winterMix({ ...foot, winter: { reindeer: 0.3 } }).bellsTrot!;
     const all = winterMix({ ...foot, winter: { reindeer: 1 } }).bellsTrot!;
     expect(all.gain).toBeGreaterThan(one.gain);
+  });
+});
+
+describe('thrusters (specs/10-sound.md#your-vehicle)', () => {
+  const pack = (thrust: number, more: Partial<SoundState> = {}) => mixFor({ ...silentState, mode: 'foot', jetpack: thrust, ...more });
+  const armor = (a: { speed?: number; climb?: number; boost?: boolean }) => mixFor({ ...silentState, mode: 'foot', armor: { speed: 0, climb: 0, boost: false, ...a } });
+  const loud = (m: Mix) => m.thruster.roar.gain + m.thruster.rush.gain + m.thruster.rumble;
+
+  it("burns a jet pack louder, with a faster roar, and brighter at full thrust than at a quarter, and is silent when it doesn't burn", () => {
+    const full = pack(1),
+      quarter = pack(0.25);
+    expect(loud(full)).toBeGreaterThan(1.5 * loud(quarter));
+    expect(full.thruster.roar.rate).toBeGreaterThan(quarter.thruster.roar.rate);
+    expect(full.thruster.roar.rate).toBeLessThanOrEqual(1);
+    expect(full.thruster.cutoff).toBeGreaterThan(quarter.thruster.cutoff);
+    // The jet's whine and hiss kept out: slowed, and low-passed hard at a low burn.
+    expect(quarter.thruster.cutoff).toBeLessThan(1700);
+    expect(full.thruster.cutoff).toBeLessThanOrEqual(4000);
+    expect(full.thruster.rush.rate).toBeLessThanOrEqual(0.9);
+    expect(full.thruster.rush.gain).toBeGreaterThan(quarter.thruster.rush.gain);
+    expect(loud(pack(0))).toBe(0);
+    expect(loud(pack(1, { paused: true }))).toBe(0);
+  });
+
+  it("plays no airplane jet and no sine whine for a jet pack", () => {
+    expect(pack(1).loops.jet.gain).toBe(0);
+    expect(pack(1).jet.gain).toBe(0);
+  });
+
+  it('burns Steelsuit harder the harder he works: descending, hovering, cruising, climbing, boosting', () => {
+    const order = [armor({ climb: -9 }), armor({}), armor({ speed: 14 }), armor({ climb: 9 }), armor({ speed: 30, boost: true })];
+    for (let i = 1; i < order.length; i++) expect(loud(order[i]), `step ${i}`).toBeGreaterThan(loud(order[i - 1]));
+    expect(loud(order[0])).toBeGreaterThan(0);
+    // Boosting is brighter, the more so the faster, and the wind rises with his speed.
+    expect(order[4].thruster.cutoff).toBeGreaterThan(order[3].thruster.cutoff);
+    expect(armor({ speed: 60, boost: true }).thruster.cutoff).toBeGreaterThan(order[4].thruster.cutoff);
+    expect(armor({ speed: 60, boost: true }).wind).toBeGreaterThan(2 * armor({ speed: 30, boost: true }).wind);
+    expect(armor({ speed: 30, boost: true }).wind).toBeGreaterThan(0);
+    expect(armor({ speed: 30, boost: true }).loops.jet.gain).toBe(0);
+  });
+
+  it('burns nothing walking, or as another hero', () => {
+    expect(loud(mixFor({ ...silentState, mode: 'foot', speed: 5 }))).toBe(0);
   });
 });

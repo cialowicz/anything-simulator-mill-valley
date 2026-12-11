@@ -8,7 +8,9 @@ type Sim = {
   traffic: import('../../src/gameplay/traffic').Traffic;
   hero: () => import('../../src/gameplay/character').Hero;
   walker: import('../../src/engine/actors').WalkerActor;
+  audio: { state: { context: string; planeLoop: string | null; recent: string[]; burners: { loaded: boolean; gain: number; cutoff: number } } };
 };
+const burners = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
 const heroOf = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.hero());
 const playingAs = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.hero);
 
@@ -165,6 +167,13 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
   const up = await walker();
   expect(up.flying).toBe(true);
   await expect(page.locator('#speed')).toContainText('Flying');
+  // His burners roar on the recordings, lit with a whump, and no airplane plays (specs/10-sound.md#your-vehicle).
+  await expect.poll(async () => (await burners(page)).burners.loaded).toBe(true);
+  await advanceTime(page, 100);
+  const hovering = await burners(page);
+  expect(hovering.recent).toContain('launch');
+  expect(hovering.burners.gain).toBeGreaterThan(0);
+  expect(hovering.planeLoop).toBeNull();
   await page.keyboard.down('Space');
   await advanceTime(page, 1500);
   await page.keyboard.up('Space');
@@ -186,6 +195,11 @@ test('play as Steelsuit: take off from a jump, climb, land, and knock someone ov
     const y = 2 * (q.x * q.y + q.w * q.z) * x;
     return { boost: game.walker.flight?.boost, y };
   });
+  // Boosting, they burn harder and brighter than hovering, still on no airplane.
+  const boosting = await burners(page);
+  expect(boosting.burners.gain).toBeGreaterThan(hovering.burners.gain);
+  expect(boosting.burners.cutoff).toBeGreaterThan(hovering.burners.cutoff);
+  expect(boosting.planeLoop).toBeNull();
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ShiftLeft');
   expect(leftSide.boost).toBe(true);

@@ -105,7 +105,7 @@ A jet pack you wear on your back: two silver fuel tanks on a frame with shoulder
   - **Water.** Down into the water, you swim. The pack won't burn in the water, and starts again once you're out.
   - Buildings stop you and you slide along them, as when walking. You fly no higher than 1,500 m above the sea.
 - **Seen by you and others.** The pack is drawn on your back. While it burns, a flickering flame comes from each nozzle, longer the harder it burns, and you lean into the way the thrust tilts, legs hanging. Other players see your pack, its flames and your lean.
-- **Sound.** A rushing roar that rises with the thrust, and silence when it doesn't burn.
+- **Sound.** A rocket's deep, ragged roar and rumble that rises and brightens with the thrust, and silence when it doesn't burn ([thrusters](10-sound.md#your-vehicle)).
 - **The HUD** shows "Jet pack" as the mode, with the height, the climb rate, the thrust, and the fuel left. Under 15% fuel it warns "⚠ Fuel low". The keys line reads "Space full thrust · Shift hover · WASD lean · G take it off". On a touch screen the **Jump** button burns full, a **Hover** button burns hover, and the movement stick leans you.
 
 ## Air that moves

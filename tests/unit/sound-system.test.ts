@@ -767,3 +767,18 @@ describe('a burst of noise', () => {
     expect(src.loop).toBe(true);
   });
 });
+
+describe('thrusters lighting (specs/10-sound.md#your-vehicle)', () => {
+  it('whump deep on taking off and on kicking into a boost, once each', () => {
+    const { sound, played } = withRecordings();
+    sound.burners(false, false);
+    sound.burners(true, false);
+    sound.burners(true, false);
+    sound.burners(true, true);
+    sound.burners(true, true);
+    sound.burners(true, false);
+    sound.burners(false, false);
+    expect(played.map((p) => p.name)).toEqual(['launch', 'launch']);
+    for (const p of played) expect(p.rate).toBeLessThan(0.8);
+  });
+});

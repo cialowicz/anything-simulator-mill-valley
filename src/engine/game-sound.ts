@@ -365,15 +365,18 @@ export function installListening(setting: ListeningSetting) {
     for (const f of fires.burning) burning(f.x, f.y, f.z, f.heat / 100);
     // Other players' vehicles on fire, driven or left.
     for (const p of remotes.burning()) burning(p.x, p.y, p.z, 1);
-    // The nearest other player's jet pack, roaring where they fly (specs/31-multiplayer.md#hearing-each-other).
+    // The nearest other player's jet pack or Steelsuit's armor, roaring where they fly
+    // (specs/31-multiplayer.md#hearing-each-other): the armor hovering at half burn, boosting at full.
     let jet: { at: Heard; burn: number; d: number } | null = null;
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
-      if (pose?.k !== 'foot' || !pose.jp || pose.jp[0] <= 0.02) continue;
+      if (pose?.k !== 'foot') continue;
+      const burn = pose.fl ? (pose.fl === 2 ? 1 : 0.5) : (pose.jp?.[0] ?? 0);
+      if (burn <= 0.02) continue;
       const d = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z);
-      if (!jet || d < jet.d) jet = { at: { x: pose.x, y: pose.y + 1.2, z: pose.z, v: motion.velocity(`jet ${m.id}`, pose, game.time) }, burn: pose.jp[0], d };
+      if (!jet || d < jet.d) jet = { at: { x: pose.x, y: pose.y + 1.2, z: pose.z, v: motion.velocity(`jet ${m.id}`, pose, game.time) }, burn, d };
     }
-    audio.jetpackAt(jet?.at ?? null, jet?.burn ?? 0);
+    audio.thrusterAt(jet?.at ?? null, jet?.burn ?? 0);
     state.fire = fire;
     // Winter (specs/48-seasons.md#sound): skis and skates gliding, tires in snow, the plow's blade,
     // and the crowds murmuring round the trees; the carolers' handbells by Mill Valley's.
@@ -498,6 +501,10 @@ export function installListening(setting: ListeningSetting) {
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
       state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
+      // Steelsuit's burners, by how hard he works, and lit with a whump taking off and boosting.
+      const flight = w.flight;
+      state.armor = flight ? { speed: flight.velocity.length(), climb: flight.velocity.y, boost: flight.boost } : undefined;
+      if (!game.paused) audio.burners(Boolean(flight), flight?.boost ?? false);
       state.zip = w.zip ? w.zip.ride.v : undefined;
       // In against a zip line's spring block: a thunk, the harder you came in the louder.
       if (game.zipArrivals.count !== zipArrivals) {
