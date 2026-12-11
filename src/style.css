@@ -2529,8 +2529,7 @@ body.touch-play {
   bottom: var(--bottom);
 }
 #touch .tb-fire,
-#touch .tb-horn,
-#touch .tb-drop {
+#touch .tb-horn {
   right: var(--right);
   bottom: calc(var(--bottom) + 6.4rem);
   width: 4.8rem;
@@ -2973,7 +2972,7 @@ body.touch-play #scoreboard {
   #touch .tb-use {
     right: calc(var(--right) + 5.05rem);
   }
-  #touch :is(.tb-fire, .tb-horn, .tb-drop) {
+  #touch :is(.tb-fire, .tb-horn) {
     bottom: calc(var(--bottom) + 5.05rem);
     width: 3.9rem;
     height: 3.9rem;

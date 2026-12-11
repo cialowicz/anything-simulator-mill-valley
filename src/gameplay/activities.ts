@@ -18,6 +18,7 @@ const jobVehicles: Partial<Record<Running['kind'], readonly string[]>> = {
 /** The air attack's fire: a 3 × 3 start, awake from 2 km, quicker to spread, more ground for its stars (specs/42-jobs.md#air-attack). */
 export const airAttackFire: WildfireOptions = { start: 9, wake: 2000, chance: 0.15, stars: [30, 50] };
 import { distanceText } from './units';
+import { keyLabel, keyWord } from '../controls/bindings';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
@@ -576,7 +577,7 @@ export class Activities {
       ];
     }
     if (id === 'vega') {
-      if (r?.kind === 'airAttack') return [{ text: `Tanker 122's fueled and loaded, ${name}. Get her up, line up on the head of the fire, and hold U to drop.` }];
+      if (r?.kind === 'airAttack') return [{ text: `Tanker 122's fueled and loaded, ${name}. Get her up, line up on the head of the fire, and hold ${keyWord('primary')} to drop.` }];
       // Only in fire weather, as Hollis's (specs/42-jobs.md#air-attack).
       if (!this.burnDay())
         return [
@@ -595,7 +596,7 @@ export class Activities {
             : `I'm Vega, air attack. That white and red C-130 is Tanker 122, Cal Fire's, and on a dry day like this she flies.`,
         },
         {
-          text: 'A fire just started on the side of Mt. Tam. Take the tanker, hold U over the fire to drop retardant, and lay it on the flames and the grass ahead of them. You never run dry.',
+          text: `A fire just started on the side of Mt. Tam. Take the tanker, hold ${keyWord('primary')} over the fire to drop retardant, and lay it on the flames and the grass ahead of them. You never run dry.`,
           choices: [
             { label: "Let's fly!", next: 2 },
             { label: 'Not now', next: 3 },
@@ -626,12 +627,12 @@ export class Activities {
       ];
     }
     if (id === 'jo') {
-      if (r?.kind === 'drop') return [{ text: 'Ramp open with B, then F to push the crate out. Aim for the middle of the zone!' }];
+      if (r?.kind === 'drop') return [{ text: `Ramp open with ${keyLabel('ramp')}, then ${keyLabel('drop')} to push the crate out. Aim for the middle of the zone!` }];
       const t = this.progress.drops;
       return [
         { text: t.runs ? `${name}! ${t.runs} crate${t.runs > 1 ? 's' : ''} dropped so far, ${t.stars} star${t.stars === 1 ? '' : 's'} on target. Nice flying.` : `Hey, I'm Jo, the loadmaster. The rangers need supplies at camps all over the hills.` },
         {
-          text: `Fly the C-130 to ${activityRules.drop.shift} drop zones. Open the ramp with B, and F pushes a crate out on its parachute. Ready?`,
+          text: `Fly the C-130 to ${activityRules.drop.shift} drop zones. Open the ramp with ${keyLabel('ramp')}, and ${keyLabel('drop')} pushes a crate out on its parachute. Ready?`,
           choices: [
             { label: 'Load it up!', next: 2 },
             { label: 'Maybe later', next: 3 },
@@ -2113,7 +2114,7 @@ export class Activities {
       const { radius } = f.extent();
       const counts = `${f.burning.length} burning · ${f.burned} / ${wildfireRules.limit} burned`;
       return {
-        text: r.kind === 'airAttack' ? `Air attack · ${counts} · Hold U to drop retardant` : `Contain the wildfire · ${counts}`,
+        text: r.kind === 'airAttack' ? `Air attack · ${counts} · Hold ${keyWord('primary')} to drop retardant` : `Contain the wildfire · ${counts}`,
         target: { x: hot.x, z: hot.z, label: 'Wildfire', radius },
       };
     }

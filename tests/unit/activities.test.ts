@@ -822,7 +822,7 @@ describe('the air attack (specs/42-jobs.md#air-attack)', () => {
     // Aboard: the fire, a flying job, so it leads the way in the air.
     expect(a.flying()).toBe(true);
     host.fly('cargo', herc, 0);
-    expect(a.objective(host)!.text).toMatch(/Air attack · 9 burning · 0 \/ 60 burned · Hold U to drop retardant/);
+    expect(a.objective(host)!.text).toMatch(/Air attack · 9 burning · 0 \/ 60 burned · Hold click to drop retardant/);
     expect(dist(a.objective(host)!.target!, fire.origin)).toBeLessThan(30);
     // A pass of retardant over every patch.
     host.fly('cargo', fire.origin, 60);

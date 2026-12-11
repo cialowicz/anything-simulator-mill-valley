@@ -71,7 +71,7 @@ test('board an Apache on a helipad: the panel shows its chain gun and rockets, a
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
-  await expect(page.locator('#ammo')).toHaveText('M230 chain gun · F rockets');
+  await expect(page.locator('#ammo')).toHaveText('M230 chain gun · Q rockets');
   // Its rotor spools up booming like a Huey, not the MD 500's JetRanger.
   await advanceTime(page, 1000);
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('rotor');
@@ -96,9 +96,9 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
-  await expect(page.locator('#ammo')).toHaveText(/^M61 Vulcan · F Sidewinder/);
+  await expect(page.locator('#ammo')).toHaveText(/^M61 Vulcan · Q Sidewinder/);
   // Its long list of keys wraps onto a second line rather than running off the screen (finding 2.17).
-  await expect(page.locator('#keys')).toContainText('F missile');
+  await expect(page.locator('#keys')).toContainText('Q missile');
   const keys = (await page.locator('#keys').boundingBox())!;
   const width = page.viewportSize()!.width;
   expect(keys.x).toBeGreaterThanOrEqual(0);

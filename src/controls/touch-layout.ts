@@ -4,7 +4,7 @@
 import type { HeroId, PowerId } from '../gameplay/heroes';
 import type { WeaponId } from '../gameplay/weapons';
 import { emoteRules, emotes } from '../gameplay/emotes';
-import { keyOf } from './bindings';
+import { keyLabel, keyOf, keyWord } from './bindings';
 
 export const touchRules = {
   /** The stick's reach from its center, px: a phone's, and the old stick's everywhere. Elsewhere the drawn ring's radius. */
@@ -166,7 +166,7 @@ export interface TouchSituation {
   helicopter?: boolean;
   /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
   sleigh?: 'flying' | 'ground';
-  /** Flying an armed aircraft: a gun, and F fires its rockets (the Apache) or missiles (the F-16). */
+  /** Flying an armed aircraft: a gun, and its secondary action fires rockets (the Apache) or missiles (the F-16). */
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
   /** Riding a mountain bike (Space hops grounded, triggers tricks airborne; specs/52-autumn.md). */
@@ -178,7 +178,7 @@ export interface TouchSituation {
   capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
-  /** Flying the Cal Fire tanker: U drops retardant (specs/27-cargo-plane.md#retardant). */
+  /** Flying the Cal Fire tanker: its primary action drops retardant (specs/27-cargo-plane.md#retardant). */
   retardant?: boolean;
   /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
   drop?: boolean;
@@ -215,10 +215,25 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'drop' | 'retardant' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'actions';
   label: string;
   key?: string;
   press?: Press;
+}
+
+/**
+ * An aircraft's primary action in Fire's place and its secondary in Aim's, named for what they do
+ * (specs/59-flight-controls.md#steps): a gun or the AC-130's howitzer, or the tanker's retardant;
+ * rockets, missiles, or a crate out of the open ramp. The AC-130's howitzer fires from the gunner's
+ * seat too, but drops only go flying it.
+ */
+function aircraftActions(s: TouchSituation): TouchButton[] {
+  const list: TouchButton[] = [];
+  const primary = s.armed || s.gunship ? 'Fire' : s.retardant ? 'Retardant' : null;
+  if (primary) list.push({ id: 'fire', label: primary, key: keyOf('primary'), press: 'hold' });
+  if (s.armed) list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: keyOf('secondary'), press: 'hold' });
+  else if (s.drop && !s.gunner) list.push({ id: 'aim', label: 'Drop', key: keyOf('drop'), press: 'tap' });
+  return list;
 }
 
 export function touchButtons(s: TouchSituation): TouchButton[] {
@@ -318,15 +333,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     // On its side or roof, R turns it back onto its wheels (specs/04-driving-physics.md).
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
     else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
-  } else if (s.mode === 'plane' && s.armed) {
-    list.push({ id: 'fire', label: 'Fire', key: keyOf('primary'), press: 'hold' });
-    list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: keyOf('secondary'), press: 'hold' });
-  } else if (s.mode === 'plane' && s.gunship) {
-    // The AC-130's howitzer fires flying it or from the gunner's seat; Jo's drops fly in it too.
-    list.push({ id: 'fire', label: 'Fire', key: keyOf('primary'), press: 'hold' });
-    if (s.drop && !s.gunner) list.push({ id: 'drop', label: 'Drop', key: keyOf('drop'), press: 'tap' });
-  } else if (s.mode === 'plane' && s.drop) list.push({ id: 'drop', label: 'Drop', key: keyOf('drop'), press: 'tap' });
-  if (s.mode === 'plane' && s.retardant) list.push({ id: 'retardant', label: 'Retardant', key: keyOf('retardant'), press: 'hold' });
+  } else if (s.mode === 'plane') list.push(...aircraftActions(s));
   // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
   if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });
@@ -389,14 +396,17 @@ export function menuItems(s: TouchSituation): MenuItem[] {
   return list;
 }
 
+/** Text as a regular expression that matches it literally. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const promptWords: [RegExp, string][] = [
   [/^E · /, 'Use · '],
   [/^Delete · /, 'Reset · '],
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
   // The air attack's objective (specs/42-jobs.md#air-attack).
-  [/ Hold U to drop retardant$/, ' Hold Retardant to drop'],
-  [/^⚠ Gear up! · G$/, '⚠ Gear up! · Gear in ⋯'],
+  [new RegExp(` Hold ${literal(keyWord('primary'))} to drop retardant$`), ' Hold Retardant to drop'],
+  [new RegExp(`^⚠ Gear up! · ${literal(keyLabel('gear'))}$`), '⚠ Gear up! · Gear in ⋯'],
   [/^A\/D turn · W dive · S flare$/, 'Stick: turn, dive, flare'],
   [/^R · Race again$/, 'Retry · Race again'],
   [/ R to race again$/, ' Retry to race again'],
@@ -408,7 +418,7 @@ const promptWords: [RegExp, string][] = [
   [/Press Space again and again/, 'Tap Soothe again and again'],
   [/hold C to creep up$/, 'hold Sneak to creep up'],
   [/stand still or hold C$/, 'stand still or hold Sneak'],
-  [/^F · Drop the crate$/, 'Drop · Drop the crate'],
+  [new RegExp(`^${literal(keyLabel('drop'))} · Drop the crate$`), 'Drop · Drop the crate'],
   [/^Press N for night vision$/, 'Night vision is in ⋯'],
   // Mesozoic Mountain's instructions (specs/45-mesozoic-mountain.md#the-story-blackout).
   [/Get out \(E\)/, 'Get out (Use)'],
@@ -449,10 +459,10 @@ export function touchPrompt(text: string) {
 /** What the job givers and the story's people say about keys, said for a touch screen. */
 const speechWords: [RegExp, string][] = [
   [/\bL for the lights and siren; click to spray, and aim with the mouse\./, 'Lights & siren are in ⋯; hold Fire to spray, and drag to aim.'],
-  [/\bRamp open with B, then F to push the crate out\./, 'Ramp open from ⋯, then Drop pushes the crate out.'],
-  [/\bOpen the ramp with B, and F pushes\b/, 'Open the ramp from ⋯, and Drop pushes'],
+  [new RegExp(`\\bRamp open with ${literal(keyLabel('ramp'))}, then ${literal(keyLabel('drop'))} to push the crate out\\.`), 'Ramp open from ⋯, then Drop pushes the crate out.'],
+  [new RegExp(`\\bOpen the ramp with ${literal(keyLabel('ramp'))}, and ${literal(keyLabel('drop'))} pushes\\b`), 'Open the ramp from ⋯, and Drop pushes'],
   // Air Boss Vega (specs/42-jobs.md#air-attack).
-  [/\bhold U\b/, 'hold Retardant'],
+  [new RegExp(`\\bhold ${literal(keyWord('primary'))} (to drop|over the fire)\\b`), 'hold Retardant $1'],
   [/\bthrottle up and pull back on the mouse!/, 'hold the stick all the way up for take-off power, and drag up to climb!'],
   // Dee's briefing on The Dive (specs/49-the-tide-things.md#the-dive).
   [/\bhold C to dive\b/, 'hold Dive'],

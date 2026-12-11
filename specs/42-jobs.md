@@ -45,7 +45,7 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 ## Cargo drops
 
 - Talking to Jo starts a shift of **3 drops**, flown in the C-130. Each drop zone is a park, playground or meadow 2–8 km from the airfield, on dry land, shown as a 150 m circle.
-- **Dropping.** With the cargo ramp open (**B**) and in the air, **F** pushes a crate out the back ("F · Drop the crate" in the prompt). On a touch screen a **Drop** button shows then ([touch controls](30-touch-controls.md)). It leaves with the airplane's speed, its parachute opens 2 s later, and under the canopy it slows to the wind's drift and comes down at 7 m/s.
+- **Dropping.** With the cargo ramp open (**B**) and in the air, **Q** pushes a crate out the back ("Q · Drop the crate" in the prompt), the C-130's secondary action ([flight controls](59-flight-controls.md#bindings)). On a touch screen a **Drop** button shows then, in Aim's place ([touch controls](30-touch-controls.md)). It leaves with the airplane's speed, its parachute opens 2 s later, and under the canopy it slows to the wind's drift and comes down at 7 m/s.
 - **Too low.** Dropped under 120 m above the ground, the parachute can't open in time: the crate smashes and earns nothing.
 - **Stars** by where it lands: within 40 m of the zone's middle 3, within 80 m 2, within 150 m 1, and farther a miss. Each drop counts, hit or miss, and the next zone comes up right away. The clock for each is the flight there ÷ 80 m/s plus 120 s.
 
@@ -87,7 +87,7 @@ From the air, the tanker fights the mountain's bigger fires. Air Boss Vega stand
 
 - **Only in fire weather,** as for [wildfires](#wildfires): out of it, Vega has no **?** and says there's nothing burning today. Rain or a storm mid-run puts the fire out and ends the run, not counted.
 - **The fire.** A wildfire, burning and spreading exactly as Hollis's does, except that it starts as 9 patches (a 3 × 3 block, all on ground that burns), on Mt. Tam's slopes: on grass, scrub or wild land at least 250 m up, 3–9 km from the field, at least 150 m from any building, with no need for a road. It spreads at a 15% chance a tick (the air attack's fire has had a head start), and smolders until you're within 2000 m of it.
-- **Board, fly, drop.** Until you're in the tanker the objective reads **Board Tanker 122** and points at it. Then it reads **Air attack · N burning · M / 60 burned · Hold U to drop retardant**, pointing at the hottest part of the fire with a ring round it. Retardant that lands on burning patches puts them out; on the ground around the fire it makes a firebreak the fire can't cross. The water of the wildland engine works on it too, and the tanker's retardant on Hollis's fires.
+- **Board, fly, drop.** Until you're in the tanker the objective reads **Board Tanker 122** and points at it. Then it reads **Air attack · N burning · M / 60 burned · Hold click to drop retardant**, pointing at the hottest part of the fire with a ring round it. Retardant that lands on burning patches puts them out; on the ground around the fire it makes a firebreak the fire can't cross. The water of the wildland engine works on it too, and the tanker's retardant on Hollis's fires.
 - **Winning.** Once no patch burns, it's contained: 3 stars with 30 or fewer patches caught (the 9 it started with included), 2 with 50 or fewer, 1 otherwise. "Air attack contained! N stars: M patches caught. Bring her home."
 - **Losing.** At 60 patches burned: "It's past what one tanker can hold. The hotshot crews have it from here." Quitting (**X**) does the same.
 

@@ -588,11 +588,11 @@ describe('retardant (specs/27-cargo-plane.md#retardant)', () => {
     return game;
   }
 
-  it('pours from the belly every 0.1 s while U is held, landing 50–110 m beyond where each left within 5 s', () => {
+  it('pours from the belly every 0.1 s while the click is held, landing 50–110 m beyond where each left within 5 s', () => {
     const game = flying();
     const shots: { from: V3; to: V3; time?: number }[] = [];
     for (let t = 0; t < 1; t += 1 / 60) {
-      game.step(1 / 60, new Set(['KeyU']));
+      game.step(1 / 60, new Set(['Mouse0']));
       shots.push(...game.shots.filter((s) => s.weapon === 'retardant'));
       game.shots.length = 0;
     }
@@ -625,7 +625,7 @@ describe('retardant (specs/27-cargo-plane.md#retardant)', () => {
     car.burning = 20;
     const coated: { x: number; z: number; r: number }[] = [];
     game.onRetardant = (x, z, r) => coated.push({ x, z, r });
-    hold(game, ['KeyU'], 1);
+    hold(game, ['Mouse0'], 1);
     hold(game, [], 6);
     expect(fires.burning.map((p) => p.id)).toEqual([far.id]);
     expect(car.burning).toBeUndefined();
@@ -633,9 +633,9 @@ describe('retardant (specs/27-cargo-plane.md#retardant)', () => {
     for (const c of coated) expect(c.r).toBe(12);
   });
 
-  it('is only the tanker’s: U in Spooky drops nothing', () => {
+  it('is only the tanker’s: a click in Spooky drops none', () => {
     const game = flying('spooky');
-    hold(game, ['KeyU'], 1);
+    hold(game, ['Mouse0'], 1);
     expect(game.shots.some((s) => s.weapon === 'retardant')).toBe(false);
   });
 });

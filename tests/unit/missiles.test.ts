@@ -85,7 +85,7 @@ describe('in the F-16', () => {
     expect(game.seeker.state).toBe('locked');
     sedan.physics.body.wake();
     sedan.physics.body.velocity = new V3(15, 0, 0);
-    run(game, dt, new Set(['KeyF']));
+    run(game, dt, new Set(['KeyQ']));
     expect(game.rockets).toHaveLength(1);
     expect(game.rockets[0].seek).toBeDefined();
     expect(game.shots.some((s) => s.weapon === 'sidewinder')).toBe(true);
@@ -105,15 +105,15 @@ describe('in the F-16', () => {
     const game = armed(5000);
     run(game, 0.5);
     expect(game.seeker.state).toBe('search');
-    run(game, dt, new Set(['KeyF']));
+    run(game, dt, new Set(['KeyQ']));
     expect(game.rockets).toHaveLength(1);
     const first = game.rockets[0];
     const x0 = first.position.x;
     run(game, 0.5);
     expect(Math.abs(first.velocity.normalize().dot(game.plane!.body.forward))).toBeGreaterThan(0.999);
-    run(game, 0.5, new Set(['KeyF']));
+    run(game, 0.5, new Set(['KeyQ']));
     expect(game.rockets).toHaveLength(1);
-    run(game, 0.6, new Set(['KeyF']));
+    run(game, 0.6, new Set(['KeyQ']));
     expect(game.rockets).toHaveLength(2);
     expect(Math.sign(game.rockets[1].position.x - game.plane!.body.position.x)).toBe(-Math.sign(x0 - game.plane!.body.position.x));
   });

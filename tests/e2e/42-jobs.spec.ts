@@ -79,7 +79,7 @@ test('drive a taxi fare for Lou: pick them up at the curb and drop them off for 
   await expect(page.locator('#journal-errands')).toContainText('1 fare driven');
 });
 
-test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it out under its parachute', async ({ page, browserName }) => {
+test('drop a crate for Jo: the C-130 over the zone, ramp open, and Q pushes it out under its parachute', async ({ page, browserName }) => {
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -114,9 +114,9 @@ test('drop a crate for Jo: the C-130 over the zone, ramp open, and F pushes it o
   });
   // B lowers the ramp.
   await page.keyboard.press('b');
-  for (let i = 0; i < 20 && (await page.locator('#prompt').textContent()) !== 'F · Drop the crate'; i++) await advanceTime(page, 300);
-  await expect(page.locator('#prompt')).toHaveText('F · Drop the crate');
-  await page.keyboard.press('f');
+  for (let i = 0; i < 20 && (await page.locator('#prompt').textContent()) !== 'Q · Drop the crate'; i++) await advanceTime(page, 300);
+  await expect(page.locator('#prompt')).toHaveText('Q · Drop the crate');
+  await page.keyboard.press('q');
   await advanceTime(page, 200);
   expect(await page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.activities.crate)).toBe(true);
   await advanceTime(page, 4000);
@@ -294,7 +294,7 @@ test("Captain Hollis's wildfire on a clear day: the wildland engine's cannon kno
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.wildfires?.contained)).toBe(1);
 });
 
-test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant held on U puts the fire out and coats the ground", async ({ page, browserName }) => {
+test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant held on the click puts the fire out and coats the ground", async ({ page, browserName }) => {
   test.setTimeout(200_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
   await skipDrawing(page);
@@ -372,9 +372,10 @@ test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant
     });
     await advanceTime(page, 200);
     await check?.();
-    await page.keyboard.down('u');
+    // Retardant is the tanker's primary action: hold the click (specs/59-flight-controls.md#bindings).
+    await page.mouse.down();
     await advanceTime(page, 1200);
-    await page.keyboard.up('u');
+    await page.mouse.up();
     // Pull up and away, clear of the mountain, while it comes down.
     await page.evaluate(() => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
@@ -385,7 +386,7 @@ test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant
   };
   const before = await burning();
   // In the air, the objective is the fire.
-  await pass(() => expect(page.locator('#objective')).toHaveText(/Air attack · \d+ burning · 0 \/ 60 burned · Hold U to drop retardant/));
+  await pass(() => expect(page.locator('#objective')).toHaveText(/Air attack · \d+ burning · 0 \/ 60 burned · Hold click to drop retardant/));
   expect(await coated()).toBeGreaterThan(0);
   const running = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.running?.kind === 'airAttack');
   if (await running()) expect(await burning()).toBeLessThan(before + 3);

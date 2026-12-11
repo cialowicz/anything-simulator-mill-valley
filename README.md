@@ -107,7 +107,7 @@ Out west past Bolinas, on the mesa above the Pacific, is a made-up air base with
 | ![Behind an M1 Abrams tank at the air base as its 120 mm shell bursts into a fireball on a Humvee down the row](docs/screenshots/tank-firing.jpg) | ![An F-16 with its gear up, seen from above its wing, high over the Bolinas mesa](docs/screenshots/f-16-over-bolinas.jpg) |
 | **Tanks and Humvees.** The tank's 120 mm cannon wrecks a Humvee in one shot. | **F-16s.** Raise the gear, fire the Vulcan, or lock on and send a Sidewinder. |
 | ![An AH-64 Apache seen from high off its side, flying over the air base's runway](docs/screenshots/apache-over-the-mesa.jpg) | ![The dark gray AC-130 Spooky gunship in flight high over the Pacific, its howitzer on the left side](docs/screenshots/ac-130-spooky.jpg) |
-| **Apaches.** The chin gun follows your aim, and **F** fires rockets. | **The AC-130 Spooky** circles by itself while you man its 105 mm howitzer. |
+| **Apaches.** The chin gun follows your aim, and **Q** fires rockets. | **The AC-130 Spooky** circles by itself while you man its 105 mm howitzer. |
 
 ## Be a superhero
 

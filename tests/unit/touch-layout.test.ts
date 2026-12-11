@@ -319,14 +319,14 @@ describe('the buttons', () => {
     expect(label(touchButtons({ ...onFoot, mode: 'plane', sleigh: 'ground' }), 'jump')).toBe('Brake');
   });
 
-  it('in an armed aircraft: Fire holds the click, and a second button holds F for rockets or missiles', () => {
+  it('in an armed aircraft: Fire holds the click, and Aim’s place holds Q for rockets or missiles', () => {
     for (const [armed, second] of [
       ['rockets', 'Rockets'],
       ['missiles', 'Missile'],
     ] as const) {
       const b = touchButtons({ ...onFoot, mode: 'plane', helicopter: armed === 'rockets', armed });
       expect(b.find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
-      expect(b.find((x) => x.id === 'aim')).toMatchObject({ label: second, key: 'KeyF', press: 'hold' });
+      expect(b.find((x) => x.id === 'aim')).toMatchObject({ label: second, key: 'KeyQ', press: 'hold' });
     }
     expect(ids(touchButtons({ ...onFoot, mode: 'plane' }))).not.toContain('fire');
   });
@@ -347,21 +347,21 @@ describe('the buttons', () => {
 });
 
 describe('a cargo drop', () => {
-  it('gives the C-130 a Drop button while a crate can go out the open ramp', () => {
+  it('gives the C-130 a Drop button in Aim’s place while a crate can go out the open ramp', () => {
     const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', ramp: true };
-    expect(touchButtons(plane).find((x) => x.id === 'drop')).toBeUndefined();
-    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'drop')).toMatchObject({ label: 'Drop', key: 'KeyF', press: 'tap' });
+    expect(touchButtons(plane).find((x) => x.id === 'aim')).toBeUndefined();
+    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'aim')).toMatchObject({ label: 'Drop', key: 'KeyQ', press: 'tap' });
   });
 });
 
 describe('the Cal Fire tanker', () => {
-  it('holds U on a Retardant button while flying it, beside the cargo drop', () => {
+  it('holds the click on a Retardant button in Fire’s place, beside the cargo drop in Aim’s', () => {
     const plane: Parameters<typeof touchButtons>[0] = { ...onFoot, mode: 'plane', ramp: true };
-    expect(touchButtons(plane).find((x) => x.id === 'retardant')).toBeUndefined();
-    expect(touchButtons({ ...plane, retardant: true }).find((x) => x.id === 'retardant')).toMatchObject({ label: 'Retardant', key: 'KeyU', press: 'hold' });
+    expect(touchButtons(plane).find((x) => x.id === 'fire')).toBeUndefined();
+    expect(touchButtons({ ...plane, retardant: true }).find((x) => x.id === 'fire')).toMatchObject({ label: 'Retardant', key: 'Mouse0', press: 'hold' });
     const both = touchButtons({ ...plane, retardant: true, drop: true });
-    expect(both.find((x) => x.id === 'drop')).toMatchObject({ key: 'KeyF' });
-    expect(both.find((x) => x.id === 'retardant')).toBeDefined();
+    expect(both.find((x) => x.id === 'aim')).toMatchObject({ label: 'Drop', key: 'KeyQ' });
+    expect(both.find((x) => x.id === 'fire')).toMatchObject({ label: 'Retardant' });
   });
 });
 
@@ -394,8 +394,9 @@ describe('the AC-130', () => {
     const seated = { ...plane, gunner: true };
     expect(touchActions(seated).find((x) => x.id === 'gunner')).toMatchObject({ label: 'Fly', key: 'KeyK' });
     expect(touchButtons(seated).find((x) => x.id === 'fire')).toMatchObject({ key: 'Mouse0', press: 'hold' });
-    // Jo's cargo drops fly in it too: Drop shows beside Fire while flying.
-    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'drop')).toMatchObject({ key: 'KeyF' });
+    // Jo's cargo drops fly in it too: Drop shows in Aim's place beside Fire while flying, not at the gun.
+    expect(touchButtons({ ...plane, drop: true }).find((x) => x.id === 'aim')).toMatchObject({ label: 'Drop', key: 'KeyQ' });
+    expect(touchButtons({ ...seated, drop: true }).find((x) => x.id === 'aim')).toBeUndefined();
   });
 });
 
@@ -463,7 +464,7 @@ describe('prompts name buttons, not keys', () => {
     ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
     ['A/D turn · W dive · S flare', 'Stick: turn, dive, flare'],
     ['R · Race again', 'Retry · Race again'],
-    ['Air attack · 9 burning · 0 / 60 burned · Hold U to drop retardant', 'Air attack · 9 burning · 0 / 60 burned · Hold Retardant to drop'],
+    ['Air attack · 9 burning · 0 / 60 burned · Hold click to drop retardant', 'Air attack · 9 burning · 0 / 60 burned · Hold Retardant to drop'],
     ['Space · Climb out', 'Jump · Climb out'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
@@ -479,9 +480,9 @@ describe('what people say names buttons, not keys', () => {
       'Take the fire engine and put out 3 fires for me? L for the lights and siren; click to spray, and aim with the mouse.',
       'Take the fire engine and put out 3 fires for me? Lights & siren are in ⋯; hold Fire to spray, and drag to aim.',
     ],
-    ['Ramp open with B, then F to push the crate out. Aim for the middle of the zone!', 'Ramp open from ⋯, then Drop pushes the crate out. Aim for the middle of the zone!'],
+    ['Ramp open with B, then Q to push the crate out. Aim for the middle of the zone!', 'Ramp open from ⋯, then Drop pushes the crate out. Aim for the middle of the zone!'],
     [
-      'Fly the C-130 to 3 drop zones. Open the ramp with B, and F pushes a crate out on its parachute. Ready?',
+      'Fly the C-130 to 3 drop zones. Open the ramp with B, and Q pushes a crate out on its parachute. Ready?',
       'Fly the C-130 to 3 drop zones. Open the ramp from ⋯, and Drop pushes a crate out on its parachute. Ready?',
     ],
     [

@@ -119,11 +119,11 @@ Out on the Bolinas mesa, west of the little town of Bolinas, is **Bolinas Mesa A
 
 ![Behind an M1 Abrams tank at the air base as its 120 mm shell bursts into a fireball on a Humvee down the row](screenshots/tank-firing.jpg)
 
-Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **F** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
+Three **AH-64 Apache** helicopters stand on the helipads at the east end of the flight line. Fly one like the MD 500. Its 30 mm chain gun under the chin swings to the crosshair: click (or hold) to fire rounds that burst where they land. **Q** fires Hydra rockets straight ahead from the pods on its stub wings. Hold the **right mouse button** to look around without steering, and the gun follows your look.
 
 ![An AH-64 Apache flying low over the air base and the mesa](screenshots/apache-over-the-mesa.jpg)
 
-Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **F** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
+Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **Q** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
 
 ![An F-16 with its gear up, low over the golden hills of the Bolinas mesa](screenshots/f-16-over-bolinas.jpg)
 
@@ -386,7 +386,7 @@ People around town have work for you, any time and as often as you like. Someone
 | **Ambulance** | Dana, at the fire station downtown | Three calls. Reach a hurt hiker at a park or trail, stop beside them, and drive them back to Dana. |
 | **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. The stream reaches about 100 m: aim higher to reach farther. |
 | **Seaplane tours** | Captain Mara, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
-| **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **F** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
+| **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **Q** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
 | **The sergeant's missions** | Sergeant Ogden, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |
 
 | | |
@@ -561,7 +561,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. Look down to fly forward and up to slow down. The mouse turns it, **A/D** sidestep, and holding **Space** hovers. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright, or starts a challenge again. |
-| Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **F** fires the Apache's rockets or the F-16's Sidewinder. |
+| Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **Q** fires the Apache's rockets or the F-16's Sidewinder. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
 | Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **N** night vision goggles (if you're wearing them), **Enter** or **T** chat with friends, **Esc** pause. |
 
@@ -574,17 +574,17 @@ Key by key:
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake (sailboat: run the outboard) | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
-| **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | Fire the gun (Apache, F-16) |
+| **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | The main weapon or action: the gun (Apache, F-16), the howitzer (AC-130), retardant (the Cal Fire tanker) |
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
-| **Q** or **0** | Put the weapon away | | |
+| **Q** or **0** | Put the weapon away | | The second weapon or action: Apache rockets, F-16 Sidewinder, drop a crate from the C-130 |
 | **R** | Reload | Race the time trial again (a boat: turn it upright, or run a challenge again) | Fly a flight challenge again |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |
 | **L** | | Lights and siren (police cruiser, fire engine) | |
 | **B** | Binoculars (wheel zooms) | | C-130 ramp |
 | **G** | | | Raise or lower the gear (Iskra, C-130, F-16) |
-| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Apache rockets, F-16 Sidewinder, drop a crate from the C-130 |
+| **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | |
 | **K** | | | The AC-130's gunner's seat, and back |
 | **↓ ↑** | | | Pitch (helicopter: climb, descend) |
 | **V** | First or third person | First or third person | First or third person |

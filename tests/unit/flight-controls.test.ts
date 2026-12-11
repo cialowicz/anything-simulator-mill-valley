@@ -33,9 +33,8 @@ describe('bindings', () => {
       trimUp: ['BracketRight'],
       trimDown: ['BracketLeft'],
       primary: ['Mouse0'],
-      secondary: ['KeyF'],
-      retardant: ['KeyU'],
-      drop: ['KeyF'],
+      secondary: ['KeyQ'],
+      drop: ['KeyQ'],
       heroCar: ['KeyF'],
       gear: ['KeyG'],
       ramp: ['KeyB'],
@@ -58,12 +57,13 @@ describe('bindings', () => {
   });
 
   it('name keys as the HUD does', () => {
-    expect(keyOf('secondary')).toBe('KeyF');
+    expect(keyOf('secondary')).toBe('KeyQ');
     const labels: [Action, string][] = [
       ['primary', 'Click'],
       ['look', 'Right button'],
       ['brake', 'Space'],
-      ['secondary', 'F'],
+      ['secondary', 'Q'],
+      ['heroCar', 'F'],
       ['gear', 'G'],
       ['pull', '↓'],
       ['push', '↑'],
@@ -81,11 +81,13 @@ describe('bindings', () => {
       heroCar: () => (calls.push('heroCar'), true),
       gear: () => (calls.push('gear'), true),
     });
-    keys.KeyF();
+    keys.KeyQ();
     expect(calls).toEqual(['drop']);
-    dropping = false;
     keys.KeyF();
-    expect(calls).toEqual(['drop', 'drop', 'heroCar']);
+    expect(calls).toEqual(['drop', 'heroCar']);
+    dropping = false;
+    keys.KeyQ();
+    expect(calls).toEqual(['drop', 'heroCar', 'drop']);
     keys.KeyG();
     expect(calls.at(-1)).toBe('gear');
     // Keys with no press action get no handler.
@@ -269,8 +271,10 @@ describe('wired through', () => {
     const armed = touchButtons({ ...flying, armed: 'missiles' });
     expect(armed.find((b) => b.id === 'fire')?.key).toBe(keyOf('primary'));
     expect(armed.find((b) => b.id === 'aim')?.key).toBe(keyOf('secondary'));
-    expect(touchButtons({ ...flying, retardant: true }).find((b) => b.id === 'retardant')?.key).toBe(keyOf('retardant'));
-    expect(touchButtons({ ...flying, drop: true }).find((b) => b.id === 'drop')?.key).toBe(keyOf('drop'));
+    // The primary always in Fire's place, the secondary in Aim's, named for what they do.
+    expect(touchButtons({ ...flying, retardant: true }).find((b) => b.id === 'fire')).toMatchObject({ label: 'Retardant', key: keyOf('primary') });
+    expect(touchButtons({ ...flying, drop: true }).find((b) => b.id === 'aim')).toMatchObject({ label: 'Drop', key: keyOf('drop') });
+    expect(touchButtons({ ...flying, gunship: true, drop: true }).map((b) => b.id)).toEqual(expect.arrayContaining(['fire', 'aim']));
     const menu = touchActions({ ...flying, gear: true, ramp: true, gunship: true });
     expect(menu.find((m) => m.id === 'gear')?.key).toBe(keyOf('gear'));
     expect(menu.find((m) => m.id === 'ramp')?.key).toBe(keyOf('ramp'));
@@ -285,7 +289,8 @@ describe('wired through', () => {
       ['gear', new RegExp(`${keyLabel('gear')} gear`)],
       ['ramp', new RegExp(`${keyLabel('ramp')} the cargo ramp`)],
       ['gunner', new RegExp(`${keyLabel('gunner')} takes the gunner's seat`)],
-      ['retardant', new RegExp(`${keyLabel('retardant')}[^.]*retardant`)],
+      ['primary', new RegExp(`${keyLabel('primary')}[^.]*retardant`, 'i')],
+      ['drop', new RegExp(`${keyLabel('drop')} drops? a crate`)],
       ['secondary', new RegExp(`${keyLabel('secondary')}[^.]*(missile|Sidewinder|rocket)`, 'i')],
     ];
     for (const [action, pattern] of named) expect(flyingText, action).toMatch(pattern);

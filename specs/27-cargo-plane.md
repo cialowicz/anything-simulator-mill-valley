@@ -53,11 +53,11 @@ A four-propeller C-130 Hercules waits on the Richardson Bay apron: Tanker 122, a
 
 The tanker carries fire retardant, as much as you like: it never runs out.
 
-- Hold **U** to drop it: a stream of red retardant pours from the belly, a burst every 0.1 s while U is held. On a touch screen, **Retardant** is a held button beside the flying controls. **B** is still the ramp.
+- Hold the **click** to drop it, the tanker's primary action ([flight controls](59-flight-controls.md#bindings)): a stream of red retardant pours from the belly, a burst every 0.1 s while it's held. On a touch screen, **Retardant** is a held button in Fire's place. **B** is still the ramp. (Until 10 December it was held on **U**.)
 - Each burst leaves the belly at the airplane's speed, slows as it falls (it's a heavy liquid, not a bomb) and lands well behind the release point. From 60 m up at 60 m/s it lands within about 2.5 s, 40–120 m ahead of where it left.
 - Where a burst lands, it coats the ground for 12 m around: any fire there goes out (patches of a fire, and burning vehicles), and a wildfire can't spread onto coated ground for the rest of that fire ([air attack](42-jobs.md#air-attack)). Coated wildfire ground shows red.
-- It works on the ground too (it lands at once, around the airplane). Other aircraft have no retardant: U does nothing in them.
-- The HUD's flying line adds **U drops retardant** in the tanker.
+- It works on the ground too (it lands at once, around the airplane). Other aircraft have no retardant: a click fires their gun, if they have one.
+- The HUD's flying line adds **Click drops retardant** in the tanker.
 
 ## Acceptance checks
 
@@ -77,7 +77,7 @@ These are unit tests in `tests/unit/cargo-plane.test.ts`, except where marked.
 | Rooftops | Under the parachute over a 12 m building, braking with S, you land on its roof, on your feet, and can walk on it; walking off its edge, you fall to the ground. Falling past its wall, you're pushed out and land on the ground outside it, never inside. A knockdown on the roof stays on the roof. |
 | Empty plane | The plane holds its height within 30 m and its heading within 10° for 20 s after you jump. |
 | The tanker at Richardson Bay (`fleet-aircraft.test.ts`) | The Hercules on the apron (id `cargo`) is the Cal Fire tanker, with the ramp and hold and no gun; Spooky is only at the air base. |
-| Retardant | Holding U in the tanker at 60 m and 60 m/s drops bursts every 0.1 s that land within 5 s, 50–110 m beyond where each left; one landing on a fire puts out its patches within 12 m and a burning car there; a wildfire's ground there is coated. Releasing U stops it. Spooky drops nothing. |
+| Retardant | Holding the click in the tanker at 60 m and 60 m/s drops bursts every 0.1 s that land within 5 s, 50–110 m beyond where each left; one landing on a fire puts out its patches within 12 m and a burning car there; a wildfire's ground there is coated. Letting go stops it. A click in Spooky drops none. |
 | Every hold works (`bolinas.test.ts`) | Pumpkins load into the tanker's hold as into Spooky's. |
 | Chase camera (`chase-camera.test.ts`) | For every airplane in level flight, the chase camera is outside the airframe's bounding box grown by 2 m, at least 2 m behind the tail, and the middle of the view passes over the top of the tail fin. The C-130's sits farther back than the airplane is long. |
 | In the browser | `tests/e2e/27-cargo-plane.spec.ts`: drive the Maluch into the tanker, fly it, land, and drive out; then jump with the parachute and land. Parachute onto a downtown roof: you're standing on top of the building. |
