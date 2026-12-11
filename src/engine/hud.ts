@@ -14,7 +14,7 @@ import { inMuirWoods } from '../world/muir-woods';
 import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
-import { clearBelow, gaugeRules, gaugeTop } from '../gameplay/hud-layout';
+import { clearBelow, gaugeRules, gaugeTop, powerGauge } from '../gameplay/hud-layout';
 import { closestOnSegment, type Edge, type MillValley } from '../world/map';
 import { MapEdgeTags } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
@@ -317,6 +317,24 @@ export function createHud(
   const telemetry = dial.parentElement!;
   const [shaft, head] = [dial.querySelector('.arrow line')!, dial.querySelector('.arrow path')!];
   let dialShown = '';
+  // The throttle gauge beside an aircraft's speed, flying with the keys (specs/05-flight.md#the-hud-in-the-air).
+  const gauge = document.getElementById('power-gauge')!;
+  const [gaugeLabel, gaugeFill, gaugeReading] = [gauge.querySelector('.label')!, gauge.querySelector<HTMLElement>('.bar i')!, gauge.querySelector('.reading')!];
+  let gaugeShown = '';
+  const showGauge = (g: ReturnType<typeof powerGauge>) => {
+    const key = g ? `${g.label}:${g.text}:${g.share.toFixed(2)}` : '';
+    if (key === gaugeShown) return;
+    gaugeShown = key;
+    gauge.hidden = !g;
+    telemetry.classList.toggle('powered', !!g);
+    if (!g) return;
+    if (gaugeLabel.textContent !== g.label) gaugeLabel.textContent = g.label;
+    gauge.setAttribute('aria-label', g.label);
+    gauge.setAttribute('aria-valuenow', String(Math.round(g.share * 100)));
+    gaugeFill.style.height = `${g.share * 100}%`;
+    gaugeReading.textContent = g.text;
+    gauge.classList.toggle('braking', g.braking);
+  };
   const showDial = (d: { angle: number; length: number } | null) => {
     const key = d ? `${Math.round(d.angle)}:${d.length.toFixed(2)}` : '';
     if (key === dialShown) return;
@@ -530,15 +548,32 @@ export function createHud(
     if (plane) {
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
-      const power =
-        plane instanceof Helicopter ? `${Math.round(plane.command.collective * 100)}% collective` : plane.spec.feet ? (plane.airborne ? 'no engine' : 'on your feet') : `${Math.round(plane.controls.throttle * 100)}% throttle`;
+      // The gauge shows the power, unless the touch lever does, or you're a passenger.
+      const g =
+        game.mode === 'passenger' || (self.touch() && game.yoking)
+          ? null
+          : powerGauge({
+              throttle: plane.controls.throttle,
+              collective: plane instanceof Helicopter ? plane.command.collective : undefined,
+              brake: plane.controls.brake,
+              onGround: plane.onGround,
+              feet: Boolean(plane.spec.feet),
+            });
+      showGauge(g);
+      const power = g
+        ? ''
+        : plane instanceof Helicopter
+          ? ` · ${Math.round(plane.command.collective * 100)}% collective`
+          : plane.spec.feet
+            ? ` · ${plane.airborne ? 'no engine' : 'on your feet'}`
+            : ` · ${Math.round(plane.controls.throttle * 100)}% throttle`;
       // Retractable gear (specs/05-flight.md#retractable-gear).
       const gear = plane.spec.retract ? ` · ${plane.gear >= 1 ? 'Gear down' : plane.gear <= 0 ? 'Gear up' : 'Gear moving'}` : '';
       // Flaps (specs/05-flight.md#flaps).
       const flaps = plane.spec.flaps ? ` · ${flapText(plane)}` : '';
       // A gyrocopter's rotor, while it isn't up to speed on the ground.
       const rotor = plane instanceof Gyro && plane.onGround && plane.rotor < 0.95 ? ` · rotor ${Math.round(plane.rotor * 100)}%` : '';
-      set('details', `${heightText(p.y)} up · ${climbText(climb)} · ${power}${rotor}${gear}${flaps}`);
+      set('details', `${heightText(p.y)} up · ${climbText(climb)}${power}${rotor}${gear}${flaps}`);
     } else if (boat && c) {
       set('speed', speedText(p.speed));
       const wind = game.water?.wind?.() ?? { x: 0, z: 0 };

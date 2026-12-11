@@ -1,6 +1,6 @@
 // The flight HUD's layout (specs/05-flight.md): the yoke gauge keeps clear of the prompt and the keys.
 import { describe, expect, it } from 'vitest';
-import { clearBelow, gaugeTop, gaugeRules, panelGap } from '../../src/gameplay/hud-layout';
+import { clearBelow, gaugeTop, gaugeRules, panelGap, powerGauge } from '../../src/gameplay/hud-layout';
 
 describe('the yoke gauge', () => {
   it('sits at its usual place with nothing below it, and rises above a prompt or a tall key list', () => {
@@ -33,5 +33,34 @@ describe('the panel under the status panel', () => {
 
   it("doesn't move a panel in another column", () => {
     expect(clearBelow(box(10, 100, 170, 300), box(400, 170, 560, 220), 0)).toBe(0);
+  });
+});
+
+// The throttle gauge beside the speed, flying with the keys (specs/05-flight.md#the-hud-in-the-air).
+describe('the throttle gauge', () => {
+  const plane = { throttle: 0.42, brake: 0, onGround: false };
+
+  it("reads the throttle's percentage, rounded, and fills that far", () => {
+    expect(powerGauge(plane)).toEqual({ label: 'Throttle', share: 0.42, text: '42%', braking: false });
+    expect(powerGauge({ ...plane, throttle: 1 })?.text).toBe('100%');
+  });
+
+  it('reads IDLE at no power', () => {
+    expect(powerGauge({ ...plane, throttle: 0 })).toMatchObject({ share: 0, text: 'IDLE', braking: false });
+  });
+
+  it('reads BRK with the wheel brakes on, on the ground only', () => {
+    expect(powerGauge({ ...plane, throttle: 0, brake: 0.3, onGround: true })).toMatchObject({ text: 'BRK', braking: true, share: 0 });
+    // Pivoting: the power on, one wheel braked, still braking.
+    expect(powerGauge({ ...plane, throttle: 0.3, brake: 1, onGround: true })).toMatchObject({ text: 'BRK', braking: true, share: 0.3 });
+    expect(powerGauge({ ...plane, throttle: 0, brake: 1, onGround: false })).toMatchObject({ text: 'IDLE', braking: false });
+  });
+
+  it("reads a helicopter's collective, labeled so", () => {
+    expect(powerGauge({ ...plane, collective: 0.6 })).toEqual({ label: 'Collective', share: 0.6, text: '60%', braking: false });
+  });
+
+  it('is not there without an engine', () => {
+    expect(powerGauge({ ...plane, feet: true })).toBeNull();
   });
 });

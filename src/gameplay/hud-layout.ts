@@ -32,3 +32,16 @@ export function clearBelow(above: Box, below: Box, pushed: number) {
   if (top < above.top) return 0;
   return Math.max(0, Math.ceil(above.bottom + panelGap - top));
 }
+
+/**
+ * The throttle gauge beside the speed, flying with the keys (specs/05-flight.md#the-hud-in-the-air):
+ * the throttle's share (or a helicopter's collective), and BRK in place of the reading while the
+ * wheel brakes are on, on the ground. Nothing for a hang glider or a canopy, which have no engine.
+ */
+export function powerGauge(p: { throttle: number; collective?: number; brake: number; onGround: boolean; feet?: boolean }) {
+  if (p.feet) return null;
+  const share = Math.min(1, Math.max(0, p.collective ?? p.throttle));
+  const braking = p.collective === undefined && p.onGround && p.brake > 0;
+  const text = braking ? 'BRK' : share > 0 ? `${Math.round(share * 100)}%` : 'IDLE';
+  return { label: p.collective === undefined ? 'Throttle' : 'Collective', share, text, braking };
+}
