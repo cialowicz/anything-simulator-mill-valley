@@ -269,6 +269,29 @@ describe('the arcade law', () => {
     expect(stalled).toBe(false);
   });
 
+  // Run out of speed in a climb, it sank, and Arcade took the sinking path as the one to hold: it
+  // dived ever faster, hands off.
+  it.each(['plane', 'cub'] as const)('let go in a climb with the engine idle, the %s settles into a glide, not a dive', (id) => {
+    const world = flatWorld();
+    const plane = new Plane(specs[id] as PlaneSpec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.step(1 / 120, world);
+    plane.body.position = new V3(0, 1500, 0);
+    plane.body.velocity = new V3(0, 0, -plane.stallSpeed * 1.8);
+    plane.airborne = true;
+    let hold: ArcadeHold = freshHold();
+    for (let t = 0; t < 40; t += 1 / 120) {
+      const out = arcadeLaw(plane, pilot(keysOf(), { yoke: { roll: 0, pitch: t < 3 ? 1 : 0, trim: 0 } }), hold, 1 / 120);
+      hold = out.hold;
+      plane.controls = { ...plane.controls, ...out.controls, throttle: 0, brake: 0 };
+      plane.step(1 / 120, world);
+    }
+    expect(plane.crashed).toBe(false);
+    expect(plane.body.velocity.length()).toBeLessThan(plane.stallSpeed * 1.8);
+    expect(-plane.body.velocity.y).toBeLessThan(8);
+  });
+
   it('is the yoke on the ground', () => {
     const world = flatWorld();
     const plane = new Plane(specs.plane);
@@ -277,6 +300,50 @@ describe('the arcade law', () => {
     expect(plane.onGround).toBe(true);
     const input = pilot(keysOf('KeyD'), { yoke: { roll: 0.3, pitch: 0.4, trim: 0 } });
     expect(arcadeLaw(plane, input, freshHold(), 1 / 120).controls).toEqual(yokeLaw(input, true));
+  });
+});
+
+describe('what Arcade holds, in the game', () => {
+  const start = { x: 0, z: 0, yaw: 0, y: 400, speed: 45 };
+  /** Off in the Cessna from a challenge's start in the air, then left climbing in a bank. */
+  function climbingAway() {
+    const game = testGame();
+    game.flight = game.heliFlight = 'arcade';
+    game.resume();
+    game.startFlight('plane', start);
+    const fly = (seconds: number) => hold(game, [], seconds);
+    game.yokePitch = 0.8;
+    game.yokeRoll = 0.5;
+    fly(1);
+    game.centerYoke();
+    fly(1);
+    const p = game.plane!;
+    expect(Math.abs(p.body.right.y)).toBeGreaterThan(0.15);
+    expect(p.body.velocity.y).toBeGreaterThan(2);
+    return { game, p, fly };
+  }
+
+  it('is forgotten when a challenge starts again: it flies off level', () => {
+    const { game, p, fly } = climbingAway();
+    game.startFlight('plane', start);
+    fly(4);
+    expect(Math.abs(p.body.right.y)).toBeLessThan(0.05);
+    expect(Math.abs(p.body.position.y - 400)).toBeLessThan(8);
+  });
+
+  it('is forgotten flying Pro for a while: back on Arcade, it holds what it finds', () => {
+    const { game, p, fly } = climbingAway();
+    game.flight = 'pro';
+    fly(0.1);
+    // Leveled off by hand.
+    p.body.orientation = Quat.fromYawPitchRoll(0);
+    p.body.velocity = new V3(0, 0, -45);
+    p.body.angular = new V3();
+    game.flight = 'arcade';
+    const y = p.body.position.y;
+    fly(4);
+    expect(Math.abs(p.body.right.y)).toBeLessThan(0.05);
+    expect(Math.abs(p.body.position.y - y)).toBeLessThan(8);
   });
 });
 

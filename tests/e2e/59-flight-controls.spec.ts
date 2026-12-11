@@ -125,10 +125,10 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
   s = await seat();
   expect(s.steer).toBe(0);
   expect(s.throttle).toBeGreaterThan(0.6);
-  // Below idle, the brakes.
+  // Below idle, the brakes: full at the very bottom, whichever way Firefox rounds to whole pixels.
   await page.mouse.move(mid, at(0.75));
   await page.mouse.down();
-  await page.mouse.move(mid, at(0.02), { steps: 6 });
+  await page.mouse.move(mid, at(0), { steps: 6 });
   await advanceTime(page, 100);
   s = await seat();
   expect(s.throttle).toBe(0);
