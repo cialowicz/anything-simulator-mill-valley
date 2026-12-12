@@ -446,6 +446,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // (specs/13-navigation.md#where-you-start), so it isn't built around downtown first.
   const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
   const startPoint = startIndex > 0 ? layout.places[startIndex].place : layout.start;
+  // In its season from the start, so nothing's built for summer and then again (specs/35-graphics.md#memory).
+  scenery.setSeason(clock.season);
   await scenery.primeInSteps(new Vec3(startPoint.x, 0, startPoint.z));
   // Player vehicles come and go as cars are taken from traffic.
   const vehicles = new Map<string, PlayerVehicleActor>();

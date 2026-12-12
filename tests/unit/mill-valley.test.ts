@@ -1195,7 +1195,8 @@ describe('the real Mill Valley map', () => {
       expect(lightest, `at ${Math.round(1 / dt)} Hz`).toBeGreaterThan(500);
       expect(car.speed).toBeGreaterThan(12);
     }
-  });
+    // About 14 s alone, but past the usual 30 s beside the rest of the tests on a busy machine.
+  }, 90_000);
 
   it('leaves every parked vehicle at home while nobody has touched it', () => {
     const game = new Simulation(world, millValleyLayout(world));

@@ -607,6 +607,62 @@ test('after loading at Medium, the game keeps under 400 MB of JavaScript', async
   expect(usedSize / 1048576).toBeLessThan(400);
 });
 
+// specs/35-graphics.md#memory: both seasons' lights were built in every season, 156 MB of graphics
+// memory at Medium that was never drawn in summer.
+test("only the season's own lights are built, and they change with the season", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  /** How many chunks have each kind of seasonal light, how many have houses, and the houses tagged before. */
+  const lights = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      const homes = app.root.findByName('Mill Valley')!.children.filter((e) => e.name.startsWith('Homes ')) as (import('playcanvas').Entity & { stood?: boolean })[];
+      const having = (kind: string) => homes.filter((h) => h.findByName(`${kind} lights`) && h.findByName(`${kind} glow`)).length;
+      const out = { holiday: having('Holiday'), halloween: having('Halloween'), homes: homes.length, stood: homes.filter((h) => h.stood).length };
+      for (const h of homes) h.stood = true;
+      return out;
+    });
+  const season = async (name: RegExp) => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#menu')).toBeVisible();
+    await page.getByRole('radiogroup', { name: 'Season' }).getByText(name).click();
+    await page.getByRole('button', { name: /Resume/ }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await advanceTime(page, 6000);
+  };
+  await startPlaying(page, browserName, '?quality=medium&traffic=off&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 400);
+  const summer = await lights();
+  expect(summer.homes).toBeGreaterThan(5);
+  expect(summer).toMatchObject({ holiday: 0, halloween: 0 });
+
+  await season(/Winter/i);
+  const winter = await lights();
+  expect(winter.holiday).toBeGreaterThan(5);
+  expect(winter.halloween).toBe(0);
+  // The houses themselves weren't built again.
+  expect(winter.stood).toBe(summer.homes);
+
+  await season(/Autumn/i);
+  const autumn = await lights();
+  expect(autumn.holiday).toBe(0);
+  expect(autumn.halloween).toBeGreaterThan(0);
+  expect(autumn.stood).toBeGreaterThan(summer.homes / 2);
+
+  await season(/Summer/i);
+  expect(await lights()).toMatchObject({ holiday: 0, halloween: 0 });
+
+  // Loaded straight into winter, they're up before Play.
+  await page.goto('/?quality=medium&traffic=off&season=winter');
+  await waitForPlay(page);
+  const loaded = await lights();
+  expect(loaded.holiday).toBeGreaterThan(5);
+  expect(loaded.halloween).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('the town keeps no copy of its scenery in memory, and rebuilds it after a graphics reset', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];

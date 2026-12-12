@@ -2,6 +2,7 @@
 // houses, more of them down in the towns and fewer up the hills, string bulbs along their eaves,
 // all warm white or all multicolored. They're a lit kind of their own beside the porch lamps,
 // switched by draw range, so switching costs nothing.
+import type { Season } from '../net/town-clock';
 import type { Building } from './map';
 import { hash } from './trees';
 import type { LitWindows } from './lit-windows';
@@ -155,6 +156,16 @@ export function addHolidayLights(into: LitWindows, b: Building, seed: number, gl
       }
     }
   });
+}
+
+/**
+ * Adds the lights a house wears in `season`: holiday lights in winter, Halloween lights in autumn,
+ * none in summer. Only the season's own are built: they're the most geometry in town
+ * (specs/35-graphics.md#memory). `yard` finds the tree or bush a few also wind a string round.
+ */
+export function addSeasonLights(season: Season, into: LitWindows, b: Building, seed: number, glows?: LitWindows, yard?: () => YardTree | null) {
+  if (season === 'winter') addHolidayLights(into, b, seed, glows, yard && hasHolidayLights(b, seed) && litsYard(seed) ? yard() : null);
+  else if (season === 'autumn') addHalloweenLights(into, b, seed, glows);
 }
 
 const halloweenColors = [0xff7a18, 0xff9422, 0xa840ff];
