@@ -623,6 +623,7 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
     game: {
       trim: number;
       centerYoke(): void;
+      arcadeHold: object;
       plane: {
         engine: number;
         controls: { throttle: number };
@@ -636,7 +637,9 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
       const v = p.body.velocity as { x: number; y: number; z: number };
       return { y: p.body.position.y, speed: Math.hypot(v.x, v.y, v.z) };
     });
-  await page.evaluate(() => {
+  // Set level by hand below, so what Arcade holds is too, not the climb it was left in.
+  const level = { path: 0, bank: 0, slip: 0, last: null };
+  await page.evaluate((level) => {
     const { game } = (window as unknown as { simulator: Slow }).simulator;
     const b = game.plane.body;
     const yaw = b.yaw;
@@ -648,7 +651,8 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
     game.plane.controls.throttle = game.plane.engine = 0.12;
     game.trim = 0;
     game.centerYoke();
-  });
+    game.arcadeHold = level;
+  }, level);
   await advanceTime(page, 1000);
   const before = await slow();
   await advanceTime(page, 6000);
@@ -656,7 +660,7 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
   expect(Math.abs(after.y - before.y)).toBeLessThan(8);
   expect(after.speed).toBeLessThan(11);
   // Back at 30 m/s, S closes the throttle and the yoke comes back: the reindeer rein in.
-  await page.evaluate(() => {
+  await page.evaluate((level) => {
     const { game } = (window as unknown as { simulator: Slow }).simulator;
     const b = game.plane.body;
     const V = (b.velocity as object).constructor as new (x: number, y: number, z: number) => unknown;
@@ -666,7 +670,8 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
     game.plane.controls.throttle = game.plane.engine = 1;
     game.trim = 0;
     game.centerYoke();
-  });
+    game.arcadeHold = level;
+  }, level);
   await look(page, 0, 175);
   await page.keyboard.down('s');
   await advanceTime(page, 2500);

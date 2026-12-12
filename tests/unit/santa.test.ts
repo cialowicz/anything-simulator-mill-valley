@@ -9,6 +9,7 @@ import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { V3, clamp } from '../../src/physics/math';
 import { mouseAim } from '../../src/physics/plane';
+import { arcadeLaw, freshHold, readPilot } from '../../src/gameplay/flight-laws';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -356,8 +357,19 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     expect(-plane.body.velocity.y).toBeLessThan(4);
   });
 
-  /** Flies level by mouse aim (or the yoke `pitch`) at `speed` m/s, the throttle holding it; the height lost or gained and the speeds seen after the first 10 s. */
-  const holdLevel = (speed: number, pitch?: number) => {
+  /** Arcade's controls for each step, the yoke held at a pitch: it remembers the path and bank it holds. */
+  const arcadePilot = () => {
+    let hold = freshHold();
+    return (plane: Gyro, pitch: number) => {
+      const input = readPilot({ keys: { has: () => false }, stick: null, yoke: { roll: 0, pitch, trim: 0 }, pullToClimb: true });
+      const out = arcadeLaw(plane, input, hold, dt);
+      hold = out.hold;
+      return out.controls;
+    };
+  };
+
+  /** Flies level by mouse aim (or the yoke `pitch`, or Arcade hands off) at `speed` m/s, the throttle holding it; the height lost or gained and the speeds seen after the first 10 s. */
+  const holdLevel = (speed: number, pitch?: number | 'arcade') => {
     const world = flatWorld();
     const plane = new Gyro(sleighSpec);
     plane.place(world, 0, 0, 0);
@@ -366,6 +378,7 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     plane.body.position = new V3(0, 300, 0);
     plane.body.velocity = new V3(0, 0, -speed);
     plane.airborne = true;
+    const arcade = arcadePilot();
     let low = Infinity,
       high = -Infinity,
       slowest = Infinity,
@@ -373,8 +386,8 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     for (let t = 0; t < 30; t += dt) {
       const v = plane.body.velocity.length();
       const throttle = clamp(0.3 + (speed - v) * 0.5, 0, 1);
-      const aim = mouseAim(plane, new V3(0, 0, -1));
-      plane.controls = { ...plane.controls, ...aim, ...(pitch === undefined ? {} : { pitch, roll: 0, yaw: 0 }), throttle };
+      const steer = pitch === undefined ? mouseAim(plane, new V3(0, 0, -1)) : pitch === 'arcade' ? arcade(plane, 0) : { pitch, roll: 0, yaw: 0 };
+      plane.controls = { ...plane.controls, ...steer, throttle };
       plane.engine = throttle;
       plane.step(dt, world);
       if (t < 10) continue;
@@ -404,6 +417,37 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     }
   });
 
+  // Arcade, the default, trimmed the wing for the whole weight on top of the magic's share, so let
+  // go at 15 mph the sleigh climbed away.
+  it('holds its height flown by Arcade, hands off, from 15 mph up', () => {
+    for (const speed of [6.7, 8, 12, 16, 25]) {
+      const f = holdLevel(speed, 'arcade');
+      expect(f.crashed).toBe(false);
+      expect(f.high - f.low, `${speed} m/s`).toBeLessThan(5);
+    }
+  });
+
+  it('settles gently by Arcade, hands off with the reindeer resting, instead of diving away', () => {
+    const world = flatWorld();
+    const plane = new Gyro(sleighSpec);
+    plane.place(world, 0, 0, 0);
+    plane.driven = true;
+    plane.body.wake();
+    plane.body.position = new V3(0, 400, 0);
+    plane.body.velocity = new V3(0, 0, -30);
+    plane.airborne = true;
+    plane.engine = 1;
+    const arcade = arcadePilot();
+    let sink = 0;
+    for (let t = 0; t < 40; t += dt) {
+      plane.controls = { ...plane.controls, ...arcade(plane, 0), throttle: Math.max(0, 1 - t * 0.5) };
+      plane.step(dt, world);
+      sink = Math.max(sink, -plane.body.velocity.y);
+    }
+    expect(plane.crashed).toBe(false);
+    expect(sink).toBeLessThan(6);
+  });
+
   it('cruises as before: the magic is gone by cruising speed, and full throttle still passes 35 m/s', () => {
     const g = new Gyro(sleighSpec);
     expect(g.magicShare(25, false, 1)).toBe(0);
@@ -424,8 +468,8 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     expect(Math.abs(g.body.position.y - 300)).toBeLessThan(30);
   });
 
-  /** From `start` m/s level at 500 m, the throttle closed over 2 s as S does, the yoke at `pitch` (or mouse aim held level): the speeds each second for 12 s. */
-  const idle = (start: number, pitch: number | 'aim') => {
+  /** From `start` m/s level at 500 m, the throttle closed over 2 s as S does, the yoke at `pitch` (or mouse aim held level, or Arcade hands off): the speeds each second for 12 s. */
+  const idle = (start: number, pitch: number | 'aim' | 'arcade') => {
     const world = flatWorld();
     const plane = new Gyro(sleighSpec);
     plane.place(world, 0, 0, 0);
@@ -435,9 +479,10 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     plane.body.velocity = new V3(0, 0, -start);
     plane.airborne = true;
     plane.engine = 1;
+    const arcade = arcadePilot();
     const speeds: number[] = [];
     for (let t = 0; t < 12; t += dt) {
-      const steer = pitch === 'aim' ? mouseAim(plane, new V3(0, 0, -1)) : { pitch, roll: 0, yaw: 0 };
+      const steer = pitch === 'aim' ? mouseAim(plane, new V3(0, 0, -1)) : pitch === 'arcade' ? arcade(plane, 0) : { pitch, roll: 0, yaw: 0 };
       plane.controls = { ...plane.controls, ...steer, throttle: Math.max(0, 1 - t * 0.5) };
       plane.step(dt, world);
       if (Math.abs(t - Math.round(t)) < dt / 2) speeds[Math.round(t)] = plane.body.velocity.length();
@@ -445,8 +490,8 @@ describe('the sleigh in flight (specs/48-seasons.md#the-sleigh)', () => {
     return { speeds, crashed: plane.crashed };
   };
 
-  it('reins in with the throttle closed: from 35 m/s it slows below 15 m/s within 8 s, and stays slow, the yoke back or held level by mouse aim', () => {
-    for (const pitch of [0.5, 1, 'aim'] as const) {
+  it('reins in with the throttle closed: from 35 m/s it slows below 15 m/s within 8 s, and stays slow, the yoke back, or held level by mouse aim or Arcade', () => {
+    for (const pitch of [0.5, 1, 'aim', 'arcade'] as const) {
       const { speeds, crashed } = idle(35, pitch);
       expect(crashed).toBe(false);
       expect(Math.min(...speeds.slice(0, 9)), `yoke ${pitch}`).toBeLessThan(15);

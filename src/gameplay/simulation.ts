@@ -6611,7 +6611,10 @@ export class Simulation {
       const out = arcadeLaw(p, now, this.arcadeHold, dt);
       this.arcadeHold = out.hold;
       p.controls = { ...out.controls, throttle, brake };
-    } else p.controls = { ...yokeLaw(now, p.onGround), throttle, brake };
+    } else {
+      this.arcadeHold = freshHold();
+      p.controls = { ...yokeLaw(now, p.onGround), throttle, brake };
+    }
   }
 
   /** `input` with the yoke and trim as they are now. */

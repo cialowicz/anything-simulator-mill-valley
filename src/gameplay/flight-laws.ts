@@ -144,10 +144,13 @@ export function arcadeLaw(plane: Plane, input: PilotInput, hold: ArcadeHold, dt:
   // Pitch: the pull turns the held path; the wing is trimmed for the lift that flies it, banked.
   const pull = clamp(input.nose || input.yoke.pitch, -1, 1);
   let path = hold.path ?? gamma;
-  path = clamp(path + pull * r.pathRate * dt, gamma - r.pathLead, gamma + r.pathLead);
+  // Let go, it's still the path to hold when the airplane can't fly it just now: too slow, it sinks.
+  if (pull) path = clamp(path + pull * r.pathRate * dt, gamma - r.pathLead, gamma + r.pathLead);
   path = clamp(path, -r.maxPath, r.maxPath);
-  const turning = speed * r.pathGain * (path - gamma);
-  const lift = (plane.spec.mass * (gravity * Math.cos(gamma) + turning)) / Math.max(0.3, Math.cos(bank));
+  const turning = speed * r.pathGain * clamp(path - gamma, -r.pathLead, r.pathLead);
+  // What the sleigh's magic doesn't carry, the wing has to.
+  const load = (gravity * Math.cos(gamma) + turning) / Math.max(0.3, Math.cos(bank));
+  const lift = plane.spec.mass * (load - plane.magicShare(speed) * gravity);
   const q = 0.5 * 1.225 * speed * speed;
   const alpha = Math.min(plane.angleFor(lift / (q * plane.spec.wingArea)), plane.criticalAngle - r.stallMargin);
   const pitch = plane.pitchFor(alpha);
