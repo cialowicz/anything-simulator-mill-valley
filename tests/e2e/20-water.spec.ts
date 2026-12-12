@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { seaModel } from '../../src/world/models/sealife';
 import { advanceTime, captureMouse, startPlaying, openSettings, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -248,4 +249,34 @@ test('a thunderstorm rolls in with lightning and thunder, and is thundersnow in 
   expect(now.rain).toBe(0);
   expect(now.snowing).toBe(true);
   expect(now.hailing).toBe(true);
+});
+
+test('the shark and ray each draw as one continuous model in the bay', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const boat = game.entry('anchored-0')!.physics.body.position;
+    game.travel({ x: boat.x + 12, z: boat.z, yaw: 0 });
+  });
+  await advanceTime(page, 3000);
+  type Sea = Sim & { sealife: import('../../src/gameplay/sealife').SeaLife };
+  for (const kind of ['shark', 'ray'] as const) {
+    const id = await page.evaluate((kind) => {
+      const { game, sealife } = (window as unknown as { simulator: Sea }).simulator;
+      const c = sealife.creatures.find((a) => a.kind === kind)!;
+      Object.assign(game.walker, { x: c.x - 6, z: c.z, y: c.y });
+      return c.id;
+    }, kind);
+    await advanceTime(page, 160);
+    const triangles = await page.evaluate((id) => {
+      const { app, sealife } = (window as unknown as { simulator: Sea }).simulator;
+      const c = sealife.creatures.find((a) => a.id === id)!;
+      const actor = app.root.find((e) => e.name === 'Sea creature').find((e) => Math.hypot(e.getPosition().x - c.x, e.getPosition().z - c.z) < 0.2);
+      return (actor as import('playcanvas').Entity).render!.meshInstances.map((mi) => mi.mesh!.primitive[0].count / 3);
+    }, id);
+    expect(triangles).toEqual([seaModel(kind).triangleCount]);
+  }
 });

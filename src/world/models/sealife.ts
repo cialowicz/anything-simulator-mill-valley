@@ -1,6 +1,6 @@
 // Low-poly sea life, facing -z and centered on the body: little fish, leopard sharks, bat
 // rays, harbor seals and crabs.
-import { MeshData, shade, type Color } from '../lowpoly';
+import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import type { SeaKind } from '../../gameplay/sealife';
 
 const fishColors: Color[] = [0xd9c35a, 0x8fb4c9, 0xe07b4a, 0xb7c7c9];
@@ -16,34 +16,35 @@ export function seaModel(kind: SeaKind, variant = 0): MeshData {
   if (kind === 'shark') {
     // A leopard shark: slim, gray-brown with dark saddle spots.
     m.blob(0, 0, 0, 0.22, 0.2, 0.85, { bottom: 0xd8d2c2, top: 0x8a7e6a }, 7);
+    // Inset a dark marking in each upward-facing facet. Its depth layer holds it
+    // on the skin, even where the back slopes down toward the nose and tail.
+    const p = m.positions, end = p.length;
+    for (let i = 0; i < end; i += 9) {
+      if (m.normals[i + 1] < 0.65) continue;
+      const spot: Vec3[] = [];
+      for (const j of [0, 3, 6]) {
+        const inset = (k: number) => (p[i + j + k] * 2 + p[i + k] + p[i + k + 3] + p[i + k + 6]) / 5;
+        spot.push([inset(0), inset(1), inset(2)]);
+      }
+      m.polygon(spot, 0x3a332a, 1);
+    }
+    m.cylinder([0, 0, 0.55], [0, 0, 1], 0.11, 0.045, 6, 0x7a6e5d);
     m.box(0, 0.28, -0.1, 0.03, 0.3, 0.3, 0x6e6353, [1, 0.3]);
     m.box(0, 0.05, 1.0, 0.03, 0.45, 0.35, 0x7a6e5d, [1, 0.4]);
     for (const s of [-1, 1]) m.box(s * 0.32, -0.08, -0.2, 0.35, 0.03, 0.2, 0x7a6e5d, [0.4, 1]);
-    for (let i = 0; i < 6; i++) m.box(((i % 2) - 0.5) * 0.18, 0.19, -0.6 + i * 0.25, 0.08, 0.02, 0.07, 0x3a332a);
     return m;
   }
   if (kind === 'ray') {
     // A bat ray: a flat diamond with a whip tail.
     const top = 0x3e3a38,
       under = 0xe9e4da;
-    m.polygon(
-      [
-        [0, 0.06, -0.5],
-        [-0.85, 0, 0.1],
-        [0, 0.08, 0.35],
-        [0.85, 0, 0.1],
-      ],
-      top,
-    );
-    m.polygon(
-      [
-        [0, -0.04, -0.5],
-        [0.85, 0, 0.1],
-        [0, -0.04, 0.35],
-        [-0.85, 0, 0.1],
-      ],
-      under,
-    );
+    // Both surfaces end at the same rim, including where the tail joins it.
+    const rim: Vec3[] = [[0, 0.03, -0.5], [-0.85, 0, 0.1], [0, 0, 0.35], [0.85, 0, 0.1]];
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length];
+      m.polygon([a, b, [0, 0.08, 0]], top);
+      m.polygon([b, a, [0, -0.04, 0]], under);
+    });
     m.cylinder([0, 0, 0.35], [0, 0, 1.3], 0.025, 0.006, 4, top);
     return m;
   }
