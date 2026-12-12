@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   isMapTap,
   leverAt,
+  leverHit,
   leverPush,
+  leverReach,
   leverRules,
   mapTitle,
   knobOffset,
@@ -696,5 +698,30 @@ describe('the throttle lever (specs/59-flight-controls.md#steps)', () => {
     const half = leverPush(0.5, 50 + leverRules.dead * 50, 100).rudder;
     expect(half).toBeGreaterThan(0.4);
     expect(half).toBeLessThan(0.6);
+  });
+
+  it('gives full rudder both ways, wherever on the screen it stands', () => {
+    const pad = 86;
+    // In the open, the same reach each way.
+    expect(leverReach(400, 1, pad, 800)).toBeCloseTo(pad * leverRules.reach, 6);
+    expect(leverReach(400, -1, pad, 800)).toBeCloseTo(pad * leverRules.reach, 6);
+    // Near an edge, full rudder comes before the finger runs out of screen; the other way is as ever.
+    const x = 393 - 45;
+    const right = leverReach(x, 1, pad, 393);
+    expect(x + right).toBeLessThanOrEqual(393 - leverRules.edge);
+    expect(leverPush(0.5, right, right).rudder).toBe(1);
+    expect(leverReach(x, -1, pad, 393)).toBeCloseTo(pad * leverRules.reach, 6);
+    expect(leverReach(45, -1, pad, 393)).toBeLessThanOrEqual(45 - leverRules.edge);
+    // Right at the edge it's never a hair trigger.
+    expect(leverReach(390, 1, pad, 393)).toBe(leverRules.least);
+  });
+
+  it('takes a finger that lands just beside it', () => {
+    const box = { left: 100, right: 186, top: 50, bottom: 190 };
+    expect(leverHit(box, { x: 143, y: 120 })).toBe(true);
+    for (const at of [{ x: 86, y: 120 }, { x: 200, y: 120 }, { x: 143, y: 36 }, { x: 143, y: 204 }]) expect(leverHit(box, at)).toBe(true);
+    for (const at of [{ x: 70, y: 120 }, { x: 216, y: 120 }, { x: 143, y: 20 }, { x: 143, y: 220 }]) expect(leverHit(box, at)).toBe(false);
+    // Hidden, it has no box.
+    expect(leverHit({ left: 0, right: 0, top: 0, bottom: 0 }, { x: 5, y: 5 })).toBe(false);
   });
 });

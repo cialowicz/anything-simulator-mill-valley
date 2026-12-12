@@ -8,7 +8,9 @@ import {
   isMapTap,
   knobOffset,
   leverAt,
+  leverHit,
   leverPush,
+  leverReach,
   menuItems,
   stickKeys,
   stickPush,
@@ -107,8 +109,13 @@ export class TouchControls {
   readonly layer: HTMLElement;
   private readonly stick: HTMLElement;
   private readonly knob: HTMLElement;
-  /** The throttle lever (Pro and Arcade, specs/59-flight-controls.md#steps), its knob and label. */
+  /**
+   * The throttle and rudder lever (Pro and Arcade, specs/59-flight-controls.md#on-touch): the rail
+   * that rides up and down with the knob, the knob, its reading, and the word over the rail.
+   */
   private readonly lever: HTMLElement;
+  private readonly leverRail: HTMLElement;
+  private readonly leverWord: HTMLElement;
   private readonly leverKnob: HTMLElement;
   private readonly leverText: HTMLElement;
   /** The finger on the lever and where it landed. */
@@ -158,11 +165,17 @@ export class TouchControls {
     this.stick.setAttribute('role', 'group');
     this.knob = element('div', 'knob', this.stick);
     this.lever = element('div', 'lever', this.layer);
-    this.lever.setAttribute('aria-label', 'Throttle');
+    this.lever.setAttribute('aria-label', 'Throttle and rudder');
     this.lever.setAttribute('role', 'slider');
+    this.lever.setAttribute('aria-valuemin', '-100');
+    this.lever.setAttribute('aria-valuemax', '100');
     this.lever.hidden = true;
-    element('div', 'lever-idle', this.lever);
-    this.leverKnob = element('div', 'lever-knob', this.lever);
+    element('div', 'lever-idle', element('div', 'lever-track', this.lever));
+    this.leverRail = element('div', 'lever-rail', this.lever);
+    this.leverWord = element('span', 'lever-word', this.leverRail);
+    element('span', 'lever-arrow left', this.leverRail);
+    element('span', 'lever-arrow right', this.leverRail);
+    this.leverKnob = element('div', 'lever-knob', this.leverRail);
     this.leverText = element('span', 'lever-text', this.leverKnob);
     this.buttons = element('div', 'touch-buttons', this.layer);
     const top = element('div', 'touch-top', this.layer);
@@ -207,7 +220,7 @@ export class TouchControls {
     const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
     this.situation = s;
     this.chat.hidden = !s.lobby;
-    this.showLever(Boolean(s.lever));
+    this.showLever(Boolean(s.lever), Boolean(s.helicopter));
     // A button is never swapped out from under a finger.
     if (!this.held.size) this.showButtons(touchButtons(s));
     this.buttons.querySelector('.tb-use')?.classList.toggle('ready', this.hooks.usable());
@@ -219,6 +232,7 @@ export class TouchControls {
   private reset() {
     if (this.stickFinger) this.endStick();
     this.leverFinger = null;
+    this.lever.classList.remove('down');
     this.game.lever = { ...this.game.lever, rudder: 0 };
     this.lookers.clear();
     this.game.touchLooking = false;
@@ -371,7 +385,7 @@ export class TouchControls {
     // The minimap's panel is under this layer; a tap on it opens the big map (specs/30-touch-controls.md#menus).
     if (isMapTap(this.minimapBox(), { x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY }, 0))
       this.mapFinger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
-    if (!this.lever.hidden && !this.leverFinger && target.closest('.lever')) {
+    if (!this.lever.hidden && !this.leverFinger && leverHit(this.lever.getBoundingClientRect(), { x: e.clientX, y: e.clientY })) {
       this.leverFinger = { id: e.pointerId, x: e.clientX };
       this.lever.classList.add('down');
       this.moveLever(e.clientX, e.clientY);
@@ -449,18 +463,22 @@ export class TouchControls {
   private moveLever(x: number, y: number) {
     const f = this.leverFinger!;
     const box = this.lever.getBoundingClientRect();
-    const push = leverPush((box.bottom - y) / Math.max(1, box.height), x - f.x, box.width * 1.5);
-    this.game.lever = push;
+    const dx = x - f.x;
+    this.game.lever = leverPush((box.bottom - y) / Math.max(1, box.height), dx, leverReach(f.x, dx, box.width, innerWidth));
     this.drawLever();
   }
 
   /** Shows or hides the lever, and keeps its knob where the power is (W and S move it too). */
-  private showLever(on: boolean) {
+  private showLever(on: boolean, helicopter: boolean) {
+    const word = helicopter ? 'Pedals' : 'Rudder';
+    if (this.leverWord.textContent !== word) this.leverWord.textContent = word;
     if (this.lever.hidden === !on) {
       if (on) this.drawLever();
       return;
     }
     this.lever.hidden = !on;
+    // The prompt makes room for it (style.css).
+    document.body.classList.toggle('touch-lever', on);
     if (!on) {
       this.leverFinger = null;
       this.lever.classList.remove('down');
@@ -469,8 +487,10 @@ export class TouchControls {
 
   private drawLever() {
     const { power, rudder } = this.game.lever;
-    this.leverKnob.style.bottom = `${leverAt(power) * 100}%`;
-    this.leverKnob.style.translate = `${rudder * 0.6}rem 50%`;
+    this.leverRail.style.bottom = `${leverAt(power) * 100}%`;
+    this.leverKnob.style.setProperty('--push', String(rudder));
+    this.lever.classList.toggle('steer-left', rudder < 0);
+    this.lever.classList.toggle('steer-right', rudder > 0);
     this.lever.classList.toggle('braking', power < 0);
     this.lever.setAttribute('aria-valuenow', String(Math.round(power * 100)));
     const text = power < 0 ? 'BRK' : power > 0 ? `${Math.round(power * 100)}` : 'IDLE';

@@ -35,7 +35,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | --- | --- | --- |
 | Bottom left | **Movement stick** | Touch anywhere in its corner and drag: the stick centers where your thumb lands ([how far you push](#how-far-you-push)). On foot it walks in 8 directions, and pushing it all the way forward runs (Shift), except wearing the jet pack, where Shift is **Hover** and has its own button. In a car it's gas, brake or reverse, and steering, each as far as it's pushed. In an airplane flown Pro or Arcade (Settings, **Flying**; Arcade at first) it's the yoke alone, rolling and pitching and centering when let go ([flight controls](59-flight-controls.md#on-touch)). By mouse aim it asks for a taxi speed on the ground ([taxiing by touch](05-flight.md#taxiing-by-touch)) and is the throttle in the air, and it steers on the ground and is the rudder in the air, as much as you push it sideways ([how far you push](#how-far-you-push)). Under a parachute it dives forward, brakes and flares back, and turns sideways, each as far as it's pushed ([spec 54](54-steerable-canopy.md)). The knob springs back when you let go. |
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane flown by mouse aim, it moves the aim circle like the mouse does; flown Pro or Arcade, it looks around and the view springs back after. |
-| Left of the buttons (above them, held upright) | **Throttle** lever | Flying an airplane Pro or Arcade only: the throttle, up from idle's dashed mark a quarter up; below it, the wheel brakes on the ground (it turns red and reads BRK); pushed sideways, the rudder, springing back. It stays where it's left ([flight controls](59-flight-controls.md#on-touch)). |
+| Left of the buttons (above them, held upright) | **Throttle and rudder** lever | Flying an aircraft Pro or Arcade only: the throttle, up from idle's dashed mark a quarter up; below it, the wheel brakes on the ground (it turns red and reads BRK); pushed sideways, toward the arrows either side of its knob, the rudder, springing back. The power stays where it's left ([flight controls](59-flight-controls.md#on-touch)). |
 | Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
 | Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. At the [chunkin' cannon](52-autumn.md) it's **Fire** whatever is in hand, and builds the pressure, with no Aim, Reload or Weapon. Shown on foot (not while swimming or falling), in a car with a mounted weapon, at the helm of a boat with a gun (the *Sea Pickle*), in a friend's gunner's seat, or [riding](18-weapons.md#while-riding) with the pistol out. |
@@ -163,6 +163,7 @@ The status panel grows in a vehicle, with the labeled **Vehicle** bar above **He
 | Top left | A narrow minimap, the place and time wrapping under it, then the status panel and the ammo |
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
 | Above the stick | The prompt, on the left, wrapping to stay clear of the buttons, so the middle of the view stays clear |
+| Above the buttons, in from the right edge | Flying by the yoke, the throttle and rudder lever, with room for a thumb on both sides of it ([flight controls](59-flight-controls.md#on-touch)) |
 | Above the controls | What someone is saying |
 
 The view opens up on a screen taller than it's wide. The camera's lens is set by its angle up and down (60°), which held upright left only about 37° across, like a telephoto lens. There it opens up to see as far across as a square screen would, up to 80° up and down (about 52° across on a phone), and a zoom (binoculars, a rifle's scope, a gunner's sight) stays the same zoom across.
@@ -180,7 +181,8 @@ A phone held sideways in Safari has less than 300 px of height left under the ad
 | Top center | **☰** and **❚❚**, and the directions under them |
 | Top right | The mission, kept to two lines' worth of width |
 | Bottom right | The buttons in three columns, **⋯** above **Fire** |
-| Bottom center | The prompt, between the stick and the buttons, and what someone is saying above it |
+| Left of the buttons | Flying by the yoke, the throttle and rudder lever, right beside **Use**, where the thumb reaches it. **Retry** moves up beside **⋯** to make room |
+| Bottom center | The prompt, between the stick and the buttons (or the lever), and what someone is saying above it |
 
 The menus that open from **☰** and **⋯** scroll if they're taller than the screen. The game menu is compact too, with the title on one line, smaller words, and **Play** level with the top of the choices beside it, so **Play** is in view without scrolling.
 

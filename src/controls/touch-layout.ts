@@ -36,6 +36,14 @@ export const leverRules = {
   snap: 0.03,
   /** Sideways, a push within this share of the reach says nothing. */
   dead: 0.15,
+  /** Full rudder's push, as a share of the control's width, where the screen has room for it. */
+  reach: 0.6,
+  /** Full rudder comes this far short of the screen's edge, px. */
+  edge: 10,
+  /** The least push for full rudder, px, however near the edge. */
+  least: 24,
+  /** A finger landing this near the control, px, has it. */
+  slop: 20,
 };
 
 /**
@@ -50,6 +58,22 @@ export function leverPush(up: number, dx: number, reach: number) {
   const side = Math.min(1, Math.abs(dx) / reach);
   const rudder = side <= dead ? 0 : (Math.sign(dx) * (side - dead)) / (1 - dead);
   return { power: Math.min(1, Math.max(-1, power)), rudder: rudder || 0 };
+}
+
+/**
+ * How far, px, a finger that landed at `x` pushes for full rudder toward `dx`'s side: a share of the
+ * control's `width`, or what the screen (`view` px wide) has room for before its edge.
+ */
+export function leverReach(x: number, dx: number, width: number, view: number) {
+  const { reach, edge, least } = leverRules;
+  return Math.max(least, Math.min(width * reach, (dx > 0 ? view - x : x) - edge));
+}
+
+/** Whether a finger landing at `at` has the lever: on its box on the screen, or just beside it. */
+export function leverHit(box: { left: number; top: number; right: number; bottom: number }, at: { x: number; y: number }) {
+  if (box.right <= box.left || box.bottom <= box.top) return false;
+  const { slop } = leverRules;
+  return at.x >= box.left - slop && at.x <= box.right + slop && at.y >= box.top - slop && at.y <= box.bottom + slop;
 }
 
 /** Where the lever's knob sits, as a share of the way up, for a power. */
