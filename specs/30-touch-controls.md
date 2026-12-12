@@ -121,7 +121,7 @@ A tool for playtesting the driving controls, by touch or on the keys: `?drivelog
 | `touch` | Driving by touch (else the keys) |
 | `fx`, `fy` | Where the finger on the stick is from where the push starts, px (right and down positive), or none |
 | `px`, `py` | The stick's push, each way -1…1, as the car reads it ([how far you push](#how-far-you-push)), or none |
-| `keys` | The driving keys held: `W`, `A`, `S`, `D`, `R` for Shift (run), `H` for Space (handbrake) |
+| `keys` | The driving keys held: `W`, `A`, `S`, `D`, `R` for Shift (run), `H` for Space (handbrake). An arrow key counts as the letter it stands in for |
 | `steer`, `gas`, `brake` | What the car is asked for: steering -1…1, gas -1…1 (negative is reverse), brake 0…1 |
 | `wheel` | The steering as the car eases it in and out, -1…1 |
 | `speed` | m/s, negative backing up |

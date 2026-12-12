@@ -22,6 +22,44 @@ describe('reversing', () => {
   });
 });
 
+describe('driving on the arrow keys', () => {
+  const driving = () => {
+    const g = testGame({}, [twins[0]]);
+    g.resume();
+    Object.assign(g.walker, g.entryPoint('first', -1));
+    g.interact();
+    return g;
+  };
+  const controls = (...keys: string[]) => {
+    const g = driving();
+    hold(g, keys, 0.5);
+    return g.car!.controls;
+  };
+
+  it('does what WASD does, one for one', () => {
+    for (const [arrow, letter] of [['ArrowUp', 'KeyW'], ['ArrowDown', 'KeyS'], ['ArrowLeft', 'KeyA'], ['ArrowRight', 'KeyD']])
+      expect(controls(arrow), arrow).toEqual(controls(letter));
+    expect(controls('ArrowUp', 'ArrowLeft')).toMatchObject({ throttle: 1, steer: -1 });
+    expect(controls('ArrowUp', 'ArrowRight')).toMatchObject({ throttle: 1, steer: 1 });
+  });
+
+  it('mixes with WASD: both keys for one thing count once, and opposites cancel', () => {
+    expect(controls('KeyW', 'ArrowUp', 'KeyA', 'ArrowLeft')).toMatchObject({ throttle: 1, steer: -1 });
+    expect(controls('KeyW', 'ArrowRight')).toMatchObject({ throttle: 1, steer: 1 });
+    expect(controls('KeyW', 'ArrowDown', 'KeyA', 'ArrowRight')).toMatchObject({ throttle: 0, steer: 0 });
+  });
+
+  it('brakes on the down arrow, then reverses', () => {
+    const g = driving();
+    hold(g, ['ArrowUp'], 3);
+    expect(g.car!.speed).toBeGreaterThan(5);
+    hold(g, ['ArrowDown'], 0.1);
+    expect(g.car!.controls).toMatchObject({ throttle: 0, brake: 1 });
+    hold(g, ['ArrowDown'], 5);
+    expect(g.car!.speed).toBeLessThan(-5);
+  });
+});
+
 describe('parked vehicle handoffs', () => {
   it('places thirteen unique instances and makes each reachable from its entry point', () => {
     const g = testGame();

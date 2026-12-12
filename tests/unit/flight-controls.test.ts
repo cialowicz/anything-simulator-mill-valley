@@ -22,6 +22,10 @@ const pilot = (keys: Set<string>, over: Partial<Parameters<typeof readPilot>[0]>
 describe('bindings', () => {
   it('match the table in the spec', () => {
     expect(bindings).toEqual({
+      driveAhead: ['KeyW', 'ArrowUp'],
+      driveBack: ['KeyS', 'ArrowDown'],
+      steerRight: ['KeyD', 'ArrowRight'],
+      steerLeft: ['KeyA', 'ArrowLeft'],
       throttleUp: ['KeyW'],
       throttleDown: ['KeyS'],
       pedalRight: ['KeyD'],

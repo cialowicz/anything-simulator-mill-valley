@@ -18,6 +18,8 @@ As of step 1:
 
 | Action | Keys | What it does |
 | --- | --- | --- |
+| `driveAhead` / `driveBack` | W, ↑ / S, ↓ | Driving, at the helm and riding: gas, then brake and reverse ([driving](04-driving-physics.md#controls)) |
+| `steerRight` / `steerLeft` | D, → / A, ← | Steering, in all of those |
 | `throttleUp` / `throttleDown` | W / S | Throttle or collective up and down; on the ground S past idle brakes |
 | `pedalRight` / `pedalLeft` | D / A | Rudder and nose wheel; the helicopter's pedals and sidestep |
 | `pull` / `push` | ↓ / ↑ | Full nose up or down, overriding the yoke or aim (swapped with **Pull back to climb** off) |

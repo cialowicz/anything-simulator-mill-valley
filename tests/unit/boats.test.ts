@@ -521,6 +521,27 @@ describe('at the helm', () => {
     expect(game.walker.swimming).toBe(true);
   });
 
+  it('drives and steers on the arrow keys as on WASD, and hauls the sail', () => {
+    const aboard = (model: 'runabout' | 'sloop') => {
+      const game = moored(model);
+      const door = game.entryPoint(model, -1);
+      Object.assign(game.walker, { x: door.x, z: door.z, y: -1.25, swimming: true });
+      game.interact();
+      return game;
+    };
+    const powered = aboard('runabout');
+    hold(powered, ['ArrowUp', 'ArrowRight'], 0.2);
+    expect(powered.boat!.controls).toMatchObject({ throttle: 1, steer: 1 });
+    hold(powered, ['ArrowDown', 'ArrowLeft'], 0.2);
+    expect(powered.boat!.controls).toMatchObject({ throttle: -1, steer: -1 });
+    const sailing = aboard('sloop');
+    hold(sailing, ['ArrowUp'], 1);
+    const sail = sailing.boat!.controls.sail;
+    expect(sail).toBeGreaterThan(0.4);
+    hold(sailing, ['ArrowDown'], 0.5);
+    expect(sailing.boat!.controls.sail).toBeLessThan(sail - 0.2);
+  });
+
   it('leaves a wake behind it as it drives off', () => {
     const game = moored('runabout');
     const wakes = new Wakes();

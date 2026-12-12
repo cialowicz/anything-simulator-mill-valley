@@ -1,6 +1,7 @@
 // Horse Hill's herd (specs/44-horses.md): ten named horses wandering the hill in small groups,
 // grazing as they go; the three wild ones that shy from anyone moving fast and have to be crept
 // up on and calmed; riding them; and which ones you've tamed, kept by the browser.
+import { axisOf } from '../controls/bindings';
 import { V3 } from '../physics/math';
 import { gravity } from '../physics/rigid-body';
 import type { PhysicsWorld } from '../physics/world';
@@ -177,7 +178,6 @@ export function loadTamed(storage?: HorseStorage | null): string[] {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const yawToward = (dx: number, dz: number) => Math.atan2(-dx, -dz);
-const axis = (keys: ReadonlySet<string>, plus: string, minus: string) => (keys.has(plus) ? 1 : 0) - (keys.has(minus) ? 1 : 0);
 /** A horse's body for bumping: two circles, at the shoulders and the quarters. */
 const ends = [0.85, -0.6];
 const bodyRadius = 0.45;
@@ -697,7 +697,7 @@ export class Horses {
     const r = horseRules;
     const w = env.walker;
     h.state = 'ridden';
-    const go = axis(keys, 'KeyW', 'KeyS');
+    const go = axisOf(keys, 'driveAhead', 'driveBack');
     const gallop = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if (go > 0) {
       const target = gallop ? h.top : r.trot;
@@ -709,7 +709,7 @@ export class Horses {
     } else h.speed -= clamp(h.speed, -3 * dt, 3 * dt);
     // A and D turn the way you're headed, as the mouse does; the horse comes round to it.
     const turn = r.turn[0] + (r.turn[1] - r.turn[0]) * clamp(Math.abs(h.speed) / h.top, 0, 1);
-    w.yaw += axis(keys, 'KeyA', 'KeyD') * turn * dt;
+    w.yaw += axisOf(keys, 'steerLeft', 'steerRight') * turn * dt;
     h.yaw = wrap(h.yaw + clamp(wrap(w.yaw - h.yaw), -turn * dt, turn * dt));
     // Jumping, and falling where the ground drops away.
     const floor = this.world.ground(h.x, h.z, h.y + 0.5).y;

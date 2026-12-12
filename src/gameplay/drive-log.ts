@@ -2,6 +2,7 @@
 // or bike, sampled 30 times a second of game time, cut into time-trial runs with measures of how
 // well each was driven, and saved as a file from the pause menu. For playtesting the controls.
 // Pure, so it's tested without a page; game.ts feeds it and drive-log-button.ts saves it.
+import { bindings } from '../controls/bindings';
 
 export const driveLogRules = {
   /** Samples a second of game time. */
@@ -104,11 +105,12 @@ export interface DriveMeasures {
   reversals: number;
 }
 
-const keyLetters: [string, string[]][] = [
-  ['W', ['KeyW']],
-  ['A', ['KeyA']],
-  ['S', ['KeyS']],
-  ['D', ['KeyD']],
+/** The driving keys by letter; an arrow key goes down as the letter it stands in for. */
+const keyLetters: [string, readonly string[]][] = [
+  ['W', bindings.driveAhead],
+  ['A', bindings.steerLeft],
+  ['S', bindings.driveBack],
+  ['D', bindings.steerRight],
   ['R', ['ShiftLeft', 'ShiftRight']],
   ['H', ['Space']],
 ];

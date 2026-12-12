@@ -80,6 +80,9 @@ describe('recording', () => {
     expect(keys.fx).toBeUndefined();
     expect(keys.px).toBeUndefined();
     expect(keys.keys).toBe('WA');
+    // The arrow keys drive too, and go down as the letters they stand in for.
+    log.step(1 / 30, frame({ keys: new Set(['ArrowUp', 'KeyW', 'ArrowRight']) }));
+    expect(log.samples[2].keys).toBe('WD');
   });
 
   it('keeps the newest 20 minutes', () => {

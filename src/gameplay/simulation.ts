@@ -6418,16 +6418,16 @@ export class Simulation {
   }
 
   /**
-   * A and D as one axis, -1…1: how far the touch stick is pushed sideways while a finger is on
+   * A and D (or ← and →) as one axis, -1…1: how far the touch stick is pushed sideways while a finger is on
    * it, else the keys, all or nothing (specs/30-touch-controls.md#how-far-you-push).
    */
   private sideways(keys: ReadonlySet<string>) {
-    return this.stick?.x || axis(keys, 'KeyD', 'KeyA');
+    return this.stick?.x || axisOf(keys, 'steerRight', 'steerLeft');
   }
 
-  /** W and S as one axis, -1…1: the touch stick's push forward or back, as `sideways`. */
+  /** W and S (or ↑ and ↓) as one axis, -1…1: the touch stick's push forward or back, as `sideways`. */
   private ahead(keys: ReadonlySet<string>) {
-    return this.stick?.y || axis(keys, 'KeyW', 'KeyS');
+    return this.stick?.y || axisOf(keys, 'driveAhead', 'driveBack');
   }
 
   private control(e: VehicleEntry, dt: number, keys: ReadonlySet<string>) {
@@ -6450,7 +6450,7 @@ export class Simulation {
       }
       // By the stick the sideways push is eased less the faster the car goes (specs/30-touch-controls.md#how-far-you-push).
       const byStick = this.stick !== null && this.stickScheme === 'new';
-      const side = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) || axis(keys, 'KeyD', 'KeyA') : this.sideways(keys);
+      const side = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) || axisOf(keys, 'steerRight', 'steerLeft') : this.sideways(keys);
       const isMtb = p.spec.style === 'mountainBike';
       const grounded = p.wheels.some((w) => w.contact);
       let handbrake = keys.has('Space');
@@ -6715,11 +6715,11 @@ export class Simulation {
     p.power = enginePower(e.condition);
     const steer = this.sideways(keys);
     if (p.spec.drive === 'sail') {
-      p.controls = { ...p.controls, steer, sail: clamp(p.controls.sail + axis(keys, 'KeyW', 'KeyS') * 0.5 * dt, 0, 1), motor: keys.has('Space'), throttle: 0 };
+      p.controls = { ...p.controls, steer, sail: clamp(p.controls.sail + axisOf(keys, 'driveAhead', 'driveBack') * 0.5 * dt, 0, 1), motor: keys.has('Space'), throttle: 0 };
       return;
     }
     // Ahead or astern as far as the touch stick is pushed; W wins over S on the keys, as before.
-    const throttle = this.stick?.y || (keys.has('KeyW') ? 1 : keys.has('KeyS') ? -1 : 0);
+    const throttle = this.stick?.y || (held(keys, 'driveAhead') ? 1 : held(keys, 'driveBack') ? -1 : 0);
     p.controls = { ...p.controls, throttle, steer };
     if (throttle && e.condition <= 0 && !this.notice)
       this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);

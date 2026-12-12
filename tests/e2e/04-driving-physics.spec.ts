@@ -31,6 +31,25 @@ test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenu
   expect(upright).toBeGreaterThan(0.9);
 });
 
+test('the arrow keys drive, steer, brake and reverse', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await driveFor(page, ['ArrowUp'], 2000);
+  expect((await state(page)).speed).toBeGreaterThan(5);
+  const steer = () =>
+    page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.current!.physics as import('../../src/physics/car').Car).steerInput);
+  await driveFor(page, ['ArrowLeft'], 100);
+  expect(await steer()).toBeLessThan(-0.1);
+  await driveFor(page, ['ArrowRight'], 400);
+  expect(await steer()).toBeGreaterThan(0.1);
+  await driveFor(page, ['ArrowDown'], 4000);
+  expect((await state(page)).speed).toBeLessThan(-0.5);
+});
+
 type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;

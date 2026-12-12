@@ -4,6 +4,11 @@
 
 /** Every vehicle action and its keys and mouse buttons (`KeyboardEvent.code`, or `Mouse` and the button). */
 export const bindings = {
+  /** Cars, bikes, boats and horses: gas, then brake and reverse, and the steering. */
+  driveAhead: ['KeyW', 'ArrowUp'],
+  driveBack: ['KeyS', 'ArrowDown'],
+  steerRight: ['KeyD', 'ArrowRight'],
+  steerLeft: ['KeyA', 'ArrowLeft'],
   throttleUp: ['KeyW'],
   throttleDown: ['KeyS'],
   pedalRight: ['KeyD'],

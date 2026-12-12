@@ -32,7 +32,7 @@ Boats wait at docks in the real marinas around Richardson Bay, Horseshoe Cove, T
 
 The bowrider, speedboat, jet ski and cruiser all drive the same way:
 
-- **W** opens the throttle, **S** reverses at 40% power, and **A/D** steer. Let go and the engine idles, and the boat coasts to a stop.
+- **W** opens the throttle, **S** reverses at 40% power, and **A/D** steer, or the arrow keys do the same. Let go and the engine idles, and the boat coasts to a stop.
 - **Thrust** is the engine's power over the boat's speed, held at full speed's worth below 40% of top speed: `η·P / max(v, 0.4·vtop)`, with a propulsive efficiency `η` of 0.6 (0.45 for the jet ski's water jet). The speedboat's sterndrives drive like an outboard: the propellers and the steering are on the drive legs under the transom. The cruiser's thrust holds below 60% of its top speed, so it's slow to get going. Water resistance balances the thrust at top speed. The boat starts with resistance that rises to a **hump**, at about half the square root of gravity times its length (3.8 m/s for the bowrider). Its bow rises as it climbs over the hump. Past the hump, the hull rises **on plane**: up to half its weight is carried by the water's lift rather than buoyancy, it sits higher, and the resistance eases. The resistance that grows in step with the speed stops growing past 8 m/s, so a fast hull's top speed is set by its skin friction and spray, which grow with the square of the speed.
 - **Running trim.** On the plane a planing hull tips back and runs bow up, its stern squatting, in step with how far onto the plane it is: its running trim is 4° for the bowrider, 5° for the speedboat and 3° for the jet ski and cruiser. The water holds it there the way it holds a hull level at rest: each point under the hull feels the water as deep as it would be with the hull tipped back to its trim. So waves still pitch it about that trim, nothing pushes it while it's in the air, and slowing off the plane, it settles level again.
 - **Skipping over chop.** While its propeller or jet is in the water, a hull feels the water's full resistance even as it skips from crest to crest, so it's no faster in waves than on calm water.
@@ -54,7 +54,7 @@ The bowrider, speedboat, jet ski and cruiser all drive the same way:
 
 The sailboat sails on the wind ([weather](20-water.md#weather)). It trims its own sails; you choose how much sail to use and where to steer.
 
-- **W/S** haul the sail in or let it out: the sail power, 0 to 100%, holds where you leave it, like an airplane's throttle. It starts at 0% with the sails luffing. **A/D** steer with the rudder, which needs the boat moving through the water.
+- **W/S** haul the sail in or let it out: the sail power, 0 to 100%, holds where you leave it, like an airplane's throttle. It starts at 0% with the sails luffing. **A/D** steer with the rudder, which needs the boat moving through the water. The arrow keys work here too.
 - **Hold Space** to run the outboard: up to about 2.5 m/s (6 mph), for light air and getting in and out of the marina.
 - **The wind** blows over the boat as the true wind less the boat's own motion: the apparent wind. It drives the boat by how far off the bow it comes from:
 

@@ -233,6 +233,18 @@ describe('riding', () => {
     expect(clover.yaw).toBeGreaterThan(1);
   });
 
+  it('rides on the arrow keys as on WASD', () => {
+    const ride = (keys: string[]) => {
+      const { game, horses } = setup();
+      const clover = alone(horses, 'clover', 0, 40);
+      mount(game, clover);
+      run(game, 0.8, keys);
+      return { yaw: clover.yaw, speed: clover.speed };
+    };
+    expect(ride(['ArrowUp', 'ArrowLeft'])).toEqual(ride(['KeyW', 'KeyA']));
+    expect(ride(['ArrowDown', 'ArrowRight'])).toEqual(ride(['KeyS', 'KeyD']));
+  });
+
   it('gallops faster on a wild horse once tamed', () => {
     const storage = memory();
     storage.setItem(saveKeys.horses.key, JSON.stringify(['comet']));

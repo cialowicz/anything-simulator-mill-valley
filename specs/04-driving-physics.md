@@ -64,12 +64,14 @@ Every car and truck is a real rigid body. It has mass, a center of gravity, rota
 
 | Input | Result |
 | --- | --- |
-| `W` | Throttle. Stays effective uphill on the steepest Mill Valley streets in every vehicle. |
-| `S` | Brake while rolling forward, then reverse once nearly stopped, up to 20 mph. |
-| `A` / `D` | Steer. Steering eases in and out and narrows with speed so the car stays stable on the highway. |
+| `W` or `↑` | Throttle. Stays effective uphill on the steepest Mill Valley streets in every vehicle. |
+| `S` or `↓` | Brake while rolling forward, then reverse once nearly stopped, up to 20 mph. |
+| `A` / `D` or `←` / `→` | Steer. Steering eases in and out and narrows with speed so the car stays stable on the highway. |
 | `Space` | Handbrake. This locks the rear wheels: the car slides and the back steps out in a turn. |
 | Mouse | Look around. In third person, the chase camera follows the car's heading. |
 | `R` | Return the vehicle upright to its parking spot. |
+
+The arrow keys and WASD do the same and mix freely: both keys for one thing count once, and opposites cancel. [Boats](40-watercraft.md#driving-a-powerboat), [horses](44-horses.md#riding), the parachute and the zip lines take the arrows too. In an aircraft `↑` and `↓` stay the [pitch keys](59-flight-controls.md#bindings), and walking is on WASD alone.
 
 ## Acceptance checks
 
@@ -85,6 +87,7 @@ These checks are unit tests in `tests/unit/car-physics.test.ts`, except where ma
 | Braking in a turn (`car-physics.test.ts`) | The sedan turning at 18 m/s, on pavement or grass, braking fully while still steering, keeps its path turning at over 60% of the rate before, loses more than 3 m/s in 0.8 s, and slides sideways less than 8°. |
 | Grip limit and skids | Steering hard at 25 m/s produces lateral acceleration between 0.8 and 1.3 × the sedan's rating. A handbrake turn at 15 m/s rotates the car more than the same turn without the handbrake. At full steering and full throttle with the handbrake, the police cruiser skids. |
 | Cornering ratings | Every car and bike at full steering, its speed held steady, corners within 0.07 g of its rating at that speed ([grip at speed](#grip-at-speed)) at 10, 18, 26 and 34 m/s (bikes 6, 12, 20 and 30), up to 85% of its top speed, without skidding. Every rating is under 95% of the vehicle's tire grip. The rating at speed is the rating up to 12 m/s, 12% more from 30 m/s, and never past 85% of the grip. The sedan turns faster at 30 m/s than it did at a fixed rating (over 18.5°/s). |
+| Arrow keys (`vehicle-switching.test.ts`, e2e) | Each arrow gives a car the same controls as its WASD letter, alone, together and mixed with WASD. Holding both keys for one thing is no more than one; opposites cancel. `↓` brakes a rolling car, then reverses it. |
 | Steering keys | From pressing D to 90% of the way to full steering in a car: under 0.2 s at 3 m/s, 0.29–0.36 s at 30 m/s; letting go at 30 m/s is at least 20% quicker. |
 | Composed off the pavement | The sedan, pickup, dirt bike, sport bike and mountain bike at full steering and full throttle on dirt and on grass, from 12 and 25 m/s: under 0.1 wheel-seconds of skidding, and still cornering at over 0.3 × the surface's grip g. |
 | A little skidding (`car-physics.test.ts`) | Turning in hard at 20 m/s, the sedan, sports car and SUV squeal their front tires within 1.2 s, then go quiet, with no rear skidding and under 10° sideways. On dirt and grass, the sedan, SUV, Fiat 126p and sports car slide at full lock (over 0.2 wheel-seconds of skidding, 4–40° sideways) and are going straight again within 2 s of straightening. Flooring it at full lock from 10 m/s, only the sports car, coupe and police cruiser kick the tail out (over 0.2 s of rear skidding, over 10° sideways), and lifting catches them within 2 s. |

@@ -77,7 +77,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 | Helicopters | MD 500, AH-64 Apache (at the air base, Richardson Bay Airfield, the community center and Fort Baker) |
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
-- **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around!
+- **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around! The arrow keys drive too, if you'd rather.
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
 - **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
 - **Reverse** tops out at about 20 mph.
@@ -206,7 +206,7 @@ Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonm
 | Sailboat | A 24 ft sloop that sails on the wind, with a little outboard for calm days. |
 | Flybridge cruiser | A 41 ft motor yacht for 8, steered from up on its flybridge. Heavy: it takes a while to get going and to stop. |
 
-- **Powerboats:** **W** for ahead, **S** for astern, **A/D** to steer. Let go and it idles and coasts. At speed the hull climbs "on the plane": the bow lifts, then levels out and it really goes. The HUD says **On the plane**.
+- **Powerboats:** **W** for ahead, **S** for astern, **A/D** to steer (or the arrow keys). Let go and it idles and coasts. At speed the hull climbs "on the plane": the bow lifts, then levels out and it really goes. The HUD says **On the plane**.
 - **The sailboat:** **W** hauls the sail in and **S** lets it out; the sail stays where you leave it, and the HUD shows it as **Sail 60%**. The boat trims its own sails, so you just steer. You can't sail straight into the wind: closer than about 35° the sails flap ("in irons") and you stop. Fastest is with the wind coming from the side (a beam reach). The HUD shows your point of sail and where the wind is from. On a calm day, hold **Space** to run the outboard.
 - **Waves:** boats ride the waves and the Pacific swell. Go flat out over the swell off Stinson Beach and you'll catch air!
 - **Running aground:** a boat stops on a beach and can't drive on land. **Delete** tows it back to its dock.
@@ -601,7 +601,7 @@ Key by key:
 | **G** | | | Raise or lower the gear (Iskra, C-130, F-16) |
 | **F** | Call the Nightcar (Brooding Benevolent Billionaire) or the Webcar (Webshot) | | Flaps down a notch; from full, all the way up (Cessna, Cub, Beaver, C-130, Iskra, F-16) |
 | **K** | | | The AC-130's gunner's seat, and back |
-| **↓ ↑** | | | Pitch (helicopter: climb, descend) |
+| **↑ ↓ ← →** | | The same as WASD | **↓ ↑** pitch |
 | **V** | First or third person | First or third person | First or third person |
 | **Delete** | Reset | Tow the car back | Reset the plane |
 | **P** | Take a photo | | |
