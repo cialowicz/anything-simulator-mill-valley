@@ -273,10 +273,13 @@ describe('the buttons', () => {
     expect(ids(b)).not.toContain('horn');
   });
 
-  it('in a car with a time trial to race again: Retry', () => {
+  it('with a time trial or challenge to go again: Retry, which presses Delete, in a car or on foot', () => {
     const b = touchButtons({ ...onFoot, mode: 'car', retry: true });
-    expect(b.find((x) => x.id === 'retry')).toMatchObject({ label: 'Retry', key: 'KeyR', press: 'tap' });
-    expect(ids(touchButtons({ ...onFoot, retry: true }))).not.toContain('retry');
+    expect(b.find((x) => x.id === 'retry')).toMatchObject({ label: 'Retry', key: 'Backspace', press: 'tap' });
+    // On foot too (unclipped from the glider, or on the Canopy Line), a gun out or not: R only reloads.
+    for (const weapon of [null, 'pistol'] as const)
+      expect(touchButtons({ ...onFoot, weapon, retry: true }).filter((x) => x.id === 'retry')).toMatchObject([{ label: 'Retry', key: 'Backspace' }]);
+    expect(ids(touchButtons(onFoot))).not.toContain('retry');
   });
 
   it('in a plane: Brake, Use and Actions', () => {
@@ -375,7 +378,7 @@ describe('the jet pack', () => {
     expect(buttons.find((x) => x.id === 'jump')).toMatchObject({ label: 'Thrust', key: 'Space', press: 'hold' });
     expect(buttons.find((x) => x.id === 'dive')).toMatchObject({ label: 'Hover', key: 'ShiftLeft', press: 'hold' });
     expect(buttons.find((x) => x.id === 'fire')).toBeUndefined();
-    expect(touchButtons({ ...worn, retry: true }).find((x) => x.id === 'retry')).toMatchObject({ key: 'KeyR' });
+    expect(touchButtons({ ...worn, retry: true }).filter((x) => x.id === 'retry')).toMatchObject([{ key: 'Backspace' }]);
     expect(touchActions(worn).find((x) => x.id === 'pack')).toMatchObject({ key: 'KeyG' });
     expect(touchActions({ ...worn, jetpack: { flying: true } }).find((x) => x.id === 'pack')).toBeUndefined();
   });
@@ -466,10 +469,11 @@ describe('prompts name buttons, not keys', () => {
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
     ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
     ['A/D turn · W dive · S flare', 'Stick: turn, dive, flare'],
-    ['R · Race again', 'Retry · Race again'],
+    ['Delete · Race again', 'Retry · Race again'],
     ['Air attack · 9 burning · 0 / 60 burned · Hold click to drop retardant', 'Air attack · 9 burning · 0 / 60 burned · Hold Retardant to drop'],
     ['Space · Climb out', 'Jump · Climb out'],
-    ['Miller Avenue Sprint: 1:42.3 · Gold medal! · R to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
+    ['Miller Avenue Sprint: 1:42.3 · Gold medal! · Delete to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
+    ['Canopy Line: 82 points · Silver · 3:10.4 · Delete to ride again', 'Canopy Line: 82 points · Silver · 3:10.4 · Retry to ride again'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
     ['', ''],
   ])('%s', (text, shown) => {
@@ -569,8 +573,8 @@ describe('speedboat challenges', () => {
     expect(touchButtons({ ...boat, retry: true }).map((b) => b.id)).toContain('retry');
     // Capsized, the button rights it first.
     expect(touchButtons({ ...boat, retry: true, capsized: true }).filter((b) => b.id === 'retry')).toMatchObject([{ label: 'Upright' }]);
-    expect(touchPrompt('R · Go again')).toBe('Retry · Go again');
-    expect(touchPrompt('Finished! Dot’s Slalom: 80 points · R to go again')).toBe('Finished! Dot’s Slalom: 80 points · Retry to go again');
+    expect(touchPrompt('Delete · Go again')).toBe('Retry · Go again');
+    expect(touchPrompt('Finished! Dot’s Slalom: 80 points · Delete to go again')).toBe('Finished! Dot’s Slalom: 80 points · Retry to go again');
   });
 });
 

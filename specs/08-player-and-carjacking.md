@@ -32,14 +32,14 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 - No hand, foot or head sinks into the ground during a tumble or while getting up. The drawn body is raised just enough that every limb end clears the ground under it.
 - **Stepping out sets the parking brake.** Leave a car below 4 m/s (stopped, or still rolling slowly) and you put the brakes on as you go: it stops within a couple of meters and stays put, even on a 40% hill. Only a slope too slippery for its tires to hold (ice) lets it slide. A car parked with its brakes on that's barely creeping counts as stopped, because the tires' friction eases off near a standstill and would otherwise let it creep down a steep hill for good.
 - Bail out faster than that and nobody is driving the abandoned car. It coasts and slows gently, and rolls downhill if it's on a slope.
-- Airplanes still need to be stopped on the ground before you get out. A crashed airplane always lets you climb out of the wreck. To reset it, climb back in and press **R**.
+- Airplanes still need to be stopped on the ground before you get out. A crashed airplane always lets you climb out of the wreck. To reset it, climb back in and press **Delete**.
 
 ## Carjacking
 
 - On foot, come within 3 m of the driver's door of an NPC car going 3 m/s or slower. The prompt shows **E · Take the Sedan**, or whatever the car is.
 - Pressing **E** puts you in the driver's seat at the car's current speed and in its own color. The driver jumps out, shouts "Hey, that's my car!", and walks off along the sidewalk. Traffic soon replaces the car somewhere else.
-- A taken car is set down on the road it was driving on, even beside a bridge overhead. **R** puts it back there the same way.
-- A taken car becomes one of your vehicles. It stays where you leave it, you can get in and out like any other, and **R** returns it to where you took it. Up to eight taken cars stick around, counting cars [thrown out of traffic](06-living-town.md#traffic) in crashes. One more clears out the farthest one you aren't in.
+- A taken car is set down on the road it was driving on, even beside a bridge overhead. **Delete** puts it back there the same way.
+- A taken car becomes one of your vehicles. It stays where you leave it, you can get in and out like any other, and **Delete** returns it to where you took it. Up to eight taken cars stick around, counting cars [thrown out of traffic](06-living-town.md#traffic) in crashes. One more clears out the farthest one you aren't in.
 
 ## How drivers react to you
 
@@ -89,7 +89,7 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | Limbs clear the ground | The posed skeleton puts a standing body's soles at its feet and head at its height. A thigh raised 90° puts the foot in front. A body lying sunk into flat or sloped ground is raised until every contact point is above the ground beneath it. |
 | Players aboard (`seats.test.ts`) | Driving, the Aboard list names every player seated in your vehicle, front seat first. Riding along, it names the driver first as *(driving)*, then the other passengers, never you. On foot, or with no one else aboard, it's empty; a driver who left still leaves the passengers listed. |
 | Labeled bars (e2e, `14-car-damage.spec.ts`) | In the Maluch the **Vehicle** bar reads 100%; after the wall it reads the car's condition and turns amber or red, the speed panel doesn't mention condition, and after **Delete** it's back to 100%. |
-| Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **R** resets it. |
+| Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **Delete** resets it. |
 | What E does (`horses.test.ts`) | On horseback beside a barber's, E's action is getting off, and E gets you off without visiting the shop; off the horse beside it, E's action is the visit, and E visits. |
 | Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |
 | Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |

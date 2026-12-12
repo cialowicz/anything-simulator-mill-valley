@@ -487,6 +487,7 @@
 - [Cleaner engine and placed sounds](specs/10-sound.md#your-vehicle): no steady offset in any engine's note, no click changing engine, the haunted house's organ fading with distance and following you, swings, clangs and dinosaur breath heard where they happen, and every made-up sound letting go of its audio nodes when done.
 - [Corte Elena drivable, quicker map rebuilds](specs/03-mill-valley-map.md#the-made-up-coast): Greenbrae's Corte Elena, left 73% by the made-up coast, climbs at 24%; a rebuild after a road or shaping tweak takes about 3 minutes instead of 12, with `--fast` and `--out` for trying changes out. Phoenix Ridge Road keeps its viaduct.
 - [Only the season's own lights](specs/35-graphics.md#memory): the houses near you were built with both winter's holiday lights and autumn's Halloween lights in every season, 156 MB of graphics memory at Medium for lights summer never draws. Each set is now built only in its season and swapped when it changes, without building the houses again: 472 to 315 MB of graphics in summer, to keep an iPhone further under Safari's 2 GiB a page.
+- [Delete starts a challenge again](specs/24-activities.md#time-trials): time trials, flight and speedboat challenges and the Canopy Line restart on Delete, the game's reset key, and R only reloads (a bike rider with the pistol out restarted the trial reloading); steadier lobby and multiplayer tests on a busy machine.
 
 ## In progress
 

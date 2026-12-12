@@ -45,9 +45,9 @@ export type FareJob = 'taxi' | 'ambulance';
 export const activityRules = {
   storageKey: saveKeys.activities.key,
   talk: 3,
-  /** `again`: how long after a run ends R still races it again, s; `level`: a split this close is level, s. */
+  /** `again`: how long after a run ends Delete still races it again, s; `level`: a split this close is level, s. */
   trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
-  /** The Canopy Line's timed run (specs/55-muir-woods.md#free-ride-and-the-timed-run): R rides again for `again` s after; wandering `away` m off ends it. */
+  /** The Canopy Line's timed run (specs/55-muir-woods.md#free-ride-and-the-timed-run): Delete rides again for `again` s after; wandering `away` m off ends it. */
   canopy: { again: 30, away: 1500 },
   /**
    * Ranger Ash's salmon count, in winter (specs/55-muir-woods.md#salmon-count-winter-only): `redds`
@@ -82,8 +82,8 @@ export interface ActivityHost {
   mode: string;
   time: number;
   helpless: boolean;
-  /** R reloads a gun in your hand (on foot, or riding with the pistol out), so it doesn't fly a challenge again. */
-  reloads?: boolean;
+  /** The vehicle you drive is wrecked or flooded: Delete tows it home rather than racing a time trial again. */
+  needsTow?: boolean;
   /** Set while driving a car, truck or bike. */
   car: unknown;
   plane: unknown;
@@ -396,7 +396,7 @@ export class Activities {
   private stopped = new Map<number, number>();
   private primed = new Set<number>();
   private countdownShown = 0;
-  /** The trial R races again, and for how much longer once it's over. */
+  /** The trial Delete races again, and for how much longer once it's over. */
   private again: { trial: number; left: number } | null = null;
 
   constructor(
@@ -912,7 +912,7 @@ export class Activities {
 
   // The Canopy Line ----------------------------------------------------------------------
 
-  /** How long R still rides the Canopy Line again after a run ends, s. */
+  /** How long Delete still rides the Canopy Line again after a run ends, s. */
   private canopyAgain = 0;
   /** The last timed run's results, for the HUD's card, and how long it shows, s. */
   canopyResult: { score: CanopyScore; time: number; par: number; grades: ArrivalGrade[]; compare: string; shown: number } | null = null;
@@ -973,7 +973,7 @@ export class Activities {
     const compare = !rec ? '' : better ? ` · New best${score.total > rec.best ? `, ${score.total - rec.best} points better` : ', quicker'}!` : score.total === rec.best ? ' · level with your best' : ` · ${rec.best - score.total} points off your best`;
     if (better) this.progress.canopy = { best: score.total, medal: score.medal, time: Math.round(r.clock * 10) / 10 };
     this.canopyResult = { score, time: r.clock, par, grades: [...r.grades], compare, shown: 12 };
-    host.message(`Canopy Line: ${score.total} points${score.medal ? ` · ${score.medal[0].toUpperCase() + score.medal.slice(1)}` : ''} · ${clockTime(r.clock)}${compare} · R to ride again`, 6);
+    host.message(`Canopy Line: ${score.total} points${score.medal ? ` · ${score.medal[0].toUpperCase() + score.medal.slice(1)}` : ''} · ${clockTime(r.clock)}${compare} · Delete to ride again`, 6);
     this.save();
     this.onChange?.();
   }
@@ -1065,47 +1065,46 @@ export class Activities {
     const boat = c.craft === 'speedboat';
     const why = { landed: 'Landed', crashed: boat ? 'Capsized!' : 'Crashed!', climbed: 'Climbed!', time: 'Out of time', finished: 'Finished!', delivered: 'Delivered!' }[ended.reason];
     const verdict = ended.reason === 'delivered' && ended.sugar !== undefined ? ` Grandma: "${grandmaSays(ended.sugar)}"` : '';
-    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare}${verdict} · R to ${boat ? 'go' : 'fly'} again`, verdict ? 9 : 6);
+    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare}${verdict} · Delete to ${boat ? 'go' : 'fly'} again`, verdict ? 9 : 6);
     this.save();
   }
 
   /** The sugar left at the last warning. */
   private warned = 1;
 
-  /** A challenge stops: the air is still again, and R flies it again for a while. */
+  /** A challenge stops: the air is still again, and Delete flies it again for a while. */
   private endChallenge(r: Extract<Running, { kind: 'challenge' }>, host: ActivityHost) {
     host.air = null;
     this.flightAgain = { course: r.course, left: challengeRules.again };
   }
 
-  /** The challenge R would fly again, and for how much longer once it's over. */
+  /** The challenge Delete would fly again, and for how much longer once it's over. */
   private flightAgain: { course: number; left: number } | null = null;
   /** The last challenge's results, for the HUD's card, and how long it shows, s. */
   result: { course: Course; ended: Ended; compare: string; shown: number } | null = null;
 
-  /** The trial R would race again: the one running, or the last one for a while after it ends. */
-  private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless'>): number | null {
-    if (!host.car || host.plane || host.helpless) return null;
+  /** The trial Delete would race again: the one running, or the last one for a while after it ends. Not in a wreck, which Delete tows home. */
+  private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>): number | null {
+    if (!host.car || host.plane || host.helpless || host.needsTow) return null;
     const r = this.running;
     if (r) return r.kind === 'trial' ? r.trial : null;
     return this.again?.trial ?? null;
   }
 
-  /** The challenge R would fly again: the one running, or the last one for a while after it ends. */
-  private retryableFlight(host: Pick<ActivityHost, 'helpless' | 'reloads'>): number | null {
-    // With a gun in hand R reloads it, and only that (specs/43-flight-challenges.md#starting).
-    if (host.helpless || host.reloads) return null;
+  /** The challenge Delete would fly again: the one running, or the last one for a while after it ends. */
+  private retryableFlight(host: Pick<ActivityHost, 'helpless'>): number | null {
+    if (host.helpless) return null;
     const r = this.running;
     if (r) return r.kind === 'challenge' ? r.course : null;
     return this.flightAgain?.course ?? null;
   }
 
-  /** Whether R would race a time trial, fly a challenge or ride the Canopy Line again now. */
-  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'reloads'>) {
+  /** Whether Delete would race a time trial, fly a challenge or ride the Canopy Line again now (specs/24-activities.md#time-trials). */
+  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>) {
     return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.canopyRetryable(host);
   }
 
-  /** R: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start; or the Canopy Line from its launch deck. */
+  /** Delete: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start; or the Canopy Line from its launch deck. */
   retry(host: ActivityHost) {
     if (this.canopyRetryable(host)) return this.startCanopy(host);
     const flight = this.retryableFlight(host);
@@ -1164,7 +1163,7 @@ export class Activities {
     this.again = { trial: r.trial, left: activityRules.trial.again };
     const won = medal ? `${medal[0].toUpperCase()}${medal.slice(1)} medal!` : 'No medal this time.';
     const versus = !record ? '' : better ? ` New record, ${(record.best - time).toFixed(1)} s faster!` : ` ${(time - record.best).toFixed(1)} s off your best.`;
-    host.message(`${t.name}: ${clockTime(time)} · ${won}${versus} · R to race again`, 5);
+    host.message(`${t.name}: ${clockTime(time)} · ${won}${versus} · Delete to race again`, 5);
     this.save();
   }
 

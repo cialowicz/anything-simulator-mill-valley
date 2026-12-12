@@ -187,8 +187,8 @@ test('ride the Canopy Line: a timed run from Ranger Ash, clip on, brake in throu
   expect(landed.off, 'on the next deck').toBeLessThan(landed.outer);
   await expect(page.locator('#objective')).toContainText('line 2 / 12');
 
-  // R starts the run over from the launch deck.
-  await page.keyboard.press('r');
+  // Delete starts the run over from the launch deck.
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 400);
   await expect(page.locator('#objective')).toContainText('clip onto the first line');
   const back = await page.evaluate(() => {

@@ -78,11 +78,15 @@ describe('racing a time trial again', () => {
     expect(b.yaw).toBeCloseTo(Math.PI / 2, 2);
     expect(b.velocity.length()).toBeLessThan(0.01);
     expect(e.condition).toBe(60);
+    expect(game.needsTow).toBe(false);
     e.condition = 0;
+    // Wrecked: Delete tows it home rather than racing again.
+    expect(game.needsTow).toBe(true);
     expect(game.placeVehicle(0, -60, 0)).toBe(false);
     expect(b.position.z).toBeCloseTo(-40, 1);
     game.interact();
     expect(game.mode).toBe('foot');
+    expect(game.needsTow).toBe(false);
     expect(game.placeVehicle(0, -60, 0)).toBe(false);
   });
 });

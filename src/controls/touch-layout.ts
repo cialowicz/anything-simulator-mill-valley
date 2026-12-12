@@ -259,6 +259,9 @@ export interface TouchButton {
   press?: Press;
 }
 
+/** Racing, flying or riding again: Delete, the same key as Reset (specs/24-activities.md#time-trials). */
+const retry: TouchButton = { id: 'retry', label: 'Retry', key: 'Backspace', press: 'tap' };
+
 /**
  * An aircraft's primary action in Fire's place and its secondary in Aim's, named for what they do
  * (specs/59-flight-controls.md#steps): a gun or the AC-130's howitzer, or the tanker's retardant;
@@ -334,7 +337,6 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     // The jet pack: Jump burns full, Hover holds your height, and the stick leans you.
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
     else list.push({ id: 'dive', label: 'Hover', key: 'ShiftLeft', press: 'hold' });
-    if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
   } else if (s.mode === 'foot' && s.hero) {
     const { power, carrying, flying } = s.hero;
     if (!s.swimming && !s.freeFall) {
@@ -362,18 +364,19 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
   } else if (s.mode === 'car' && s.boat) {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
-    // A speedboat challenge R would race again (specs/47-speedboat-challenges.md).
-    else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+    // A speedboat challenge to race again (specs/47-speedboat-challenges.md).
+    else if (s.retry) list.push(retry);
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.oneHanded || !s.weapon) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
     list.push(...gun);
     // On its side or roof, R turns it back onto its wheels (specs/04-driving-physics.md).
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
-    else if (s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+    else if (s.retry) list.push(retry);
   } else if (s.mode === 'plane') list.push(...aircraftActions(s));
-  // A flight challenge R would fly again (specs/43-flight-challenges.md#starting).
-  if (s.mode === 'plane' && s.retry) list.push({ id: 'retry', label: 'Retry', key: 'KeyR', press: 'tap' });
+  // A flight challenge to fly again (specs/43-flight-challenges.md#starting), also on foot: unclipped
+  // from the glider, wearing the jet pack, or on the Canopy Line. Retry presses Delete, as Reset does.
+  if ((s.mode === 'plane' || s.mode === 'foot') && s.retry) list.push(retry);
   if (s.mode === 'foot' && s.sneak && !s.swimming && !list.some((b) => b.id === 'dive')) list.push({ id: 'dive', label: 'Sneak', key: 'KeyC', press: 'hold' });
   list.push({ id: 'actions', label: '⋯' });
   return list;
@@ -440,6 +443,9 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const promptWords: [RegExp, string][] = [
   [/^E · /, 'Use · '],
+  // Racing again has its own Retry button, which presses Delete; before Delete's Reset.
+  [/^Delete · (Race|Go|Fly) again$/, 'Retry · $1 again'],
+  [/ Delete to (race|go|fly|ride) again$/, ' Retry to $1 again'],
   [/^Delete · /, 'Reset · '],
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
@@ -447,10 +453,6 @@ const promptWords: [RegExp, string][] = [
   [new RegExp(` Hold ${literal(keyWord('primary'))} to drop retardant$`), ' Hold Retardant to drop'],
   [new RegExp(`^⚠ Gear up! · ${literal(keyLabel('gear'))}$`), '⚠ Gear up! · Gear in ⋯'],
   [/^A\/D turn · W dive · S flare$/, 'Stick: turn, dive, flare'],
-  [/^R · Race again$/, 'Retry · Race again'],
-  [/ R to race again$/, ' Retry to race again'],
-  [/^R · Go again$/, 'Retry · Go again'],
-  [/ R to (go|fly) again$/, ' Retry to $1 again'],
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],
   [/^Space · Soothe (.+)! · E jump off$/, 'Soothe · tap again and again to calm $1'],
