@@ -8,6 +8,7 @@
 //                                        as results.json.<scene>.cpuprofile, for Chrome's DevTools)
 //   npm run perf -- --census             also count what the mesh instances in the scene belong to
 //   npm run perf -- --hitches            also time the big pieces of each frame and break down the slow ones
+//   npm run perf -- --setup '<js>'       run this in the page once playing, to compare a setting on and off
 //   PERF_URL=http://127.0.0.1:4173/ npm run perf   against a build already served
 //
 // Builds the game unminified (so a profile names its functions) into a temporary folder, serves
@@ -38,7 +39,8 @@ const out = option('out', null);
 const profile = args.includes('--profile');
 const census = args.includes('--census');
 const hitches = args.includes('--hitches');
-const valued = new Set(['--quality', '--seconds', '--out']);
+const setup = option('setup', null);
+const valued = new Set(['--quality', '--seconds', '--out', '--setup']);
 const only = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
 
 const sim = (page, fn, arg) => page.evaluate(fn, arg);
@@ -237,6 +239,7 @@ async function open(browser, url) {
   await page.waitForFunction(() => document.querySelector('#play') && !document.querySelector('#play').disabled, null, { timeout: 180_000 });
   await page.getByRole('button', { name: 'Play' }).click();
   await page.locator('#hud').waitFor({ state: 'visible' });
+  if (setup) await page.evaluate(setup);
   return page;
 }
 

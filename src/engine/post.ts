@@ -1,8 +1,8 @@
 // The finish on the rendered frame for each graphics level: on High a post-processing pass
-// with ambient occlusion and a touch of grading, and on Ultra the same with bloom (from dusk to
-// dawn, none by day) and smoothed edges. Both work surface detail into the ground, roads and buildings.
+// with ambient occlusion, a touch of grading and edges smoothed by SMAA, and on Ultra the same
+// with bloom (from dusk to dawn, none by day), smoothed by multisampling instead. Both work surface detail into the ground, roads and buildings.
 // See specs/35-graphics.md.
-import { type AppBase, CameraFrame, type Entity, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
+import { type AppBase, CameraFrame, type Entity, SmaaEffect, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
 import { postFor, postPass } from '../gameplay/graphics';
 import { detailOn } from '../gameplay/surface-detail';
 import { useSurfaceDetail } from './meshes';
@@ -10,6 +10,8 @@ import type { QualityLevel } from '../settings';
 
 export class PostEffects {
   private frame: CameraFrame | null = null;
+  /** High's edge smoothing, made the first time it's wanted (its lookup textures cost a little). */
+  private smaa: SmaaEffect | null = null;
   private level: QualityLevel = 'low';
   private bloom = -1;
 
@@ -36,6 +38,11 @@ export class PostEffects {
       // No film curve: its toe crushes the dark night to black.
       f.rendering.toneMapping = TONEMAP_LINEAR;
       f.rendering.samples = post.samples;
+      if (post.smaa && !this.smaa) {
+        this.smaa = new SmaaEffect(this.app.graphicsDevice);
+        f.addEffect(this.smaa);
+      }
+      if (this.smaa) this.smaa.enabled = post.smaa;
       f.ssao.type = post.ssao ? SSAOTYPE_COMBINE : SSAOTYPE_NONE;
       f.ssao.intensity = 0.45;
       f.ssao.radius = 0.9;

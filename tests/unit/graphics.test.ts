@@ -32,8 +32,15 @@ describe('graphics levels', () => {
     expect(postFor('medium').samples).toBe(1);
   });
 
+  it('smooths High with SMAA instead, which adds no draw calls (specs/35-graphics.md#by-graphics-level)', () => {
+    expect(postFor('high').smaa).toBe(true);
+    expect(postFor('ultra').smaa).toBe(false);
+    expect(postFor('low').smaa).toBe(false);
+    expect(postFor('medium').smaa).toBe(false);
+  });
+
   it('finishes Ultra as High, with bloom and smoothed edges', () => {
-    for (const night of [0, 1]) expect({ ...postFor('ultra', night), bloom: 0, samples: 1 }).toEqual(postFor('high', night));
+    for (const night of [0, 1]) expect({ ...postFor('ultra', night), bloom: 0, samples: 1, smaa: true }).toEqual(postFor('high', night));
     // Through the same pass: Ultra had none, so it looked flatter than High.
     expect(qualityLevels.filter(postPass)).toEqual(['high', 'ultra']);
   });
