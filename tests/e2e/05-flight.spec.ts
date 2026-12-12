@@ -739,7 +739,7 @@ test('helicopter: fast-travel to Tam Valley Elementary and climb into the MD 500
 });
 
 // specs/05-flight.md#controls: S past idle brakes on the ground; with A or D, one side.
-test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting go coasts, and S with A brakes the left wheel', async ({ page, browserName }) => {
+test('braking with S: the Iskra rolls, S cuts the power and brakes it to a stop, letting go coasts, and S with A brakes the left wheel', async ({ page, browserName }) => {
   test.setTimeout(360_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -764,13 +764,14 @@ test('braking with S: the Iskra rolls, S idles then brakes it to a stop, letting
   const rolling = await wheels();
   expect(rolling.speed).toBeGreaterThan(1);
   expect(rolling.brake).toBe(0);
-  // S: the throttle comes back first, with the brakes still off.
+  // S: the throttle to idle at once, the brakes coming on over 0.4 s.
   await page.keyboard.down('s');
-  await advanceTime(page, 400);
+  await advanceTime(page, 160);
   const idling = await wheels();
-  expect(idling.throttle).toBeGreaterThan(0);
-  expect(idling.brake).toBe(0);
-  await advanceTime(page, 2600);
+  expect(idling.throttle).toBe(0);
+  expect(idling.brake).toBeGreaterThan(0);
+  expect(idling.brake).toBeLessThan(1);
+  await advanceTime(page, 400);
   const braked = await wheels();
   expect(braked.throttle).toBe(0);
   expect(braked.brake).toBe(1);
