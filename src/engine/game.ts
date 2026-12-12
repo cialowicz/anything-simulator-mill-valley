@@ -966,6 +966,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       dress();
     },
     detail: () => gfx.quality.detail,
+    people: standingPeople,
+    cheer: (at, level = 0.5) => void (at ? audio.cue('crowdCheer', level, at) : audio.loadCheer()),
   });
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
@@ -1194,6 +1196,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     liftPanel.update();
     emoting.update(dt, { free: game.mode === 'foot' && !game.helpless && !w0.swimming && !w0.airborne && !game.binoculars && !game.armory.current, moving: Math.hypot(w0.forward, w0.side) > 0.6 });
     walker.gesture = emoting.shown;
+    walker.climbing = dipsea.day.race?.you.walking ?? false;
     // Landing hard on foot jolts the view.
     if (game.mode === 'foot' && wasAirborne && !game.walker.airborne && !game.walker.swimming) {
       rig.shake.landing(-lastVy);

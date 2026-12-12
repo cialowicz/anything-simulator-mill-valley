@@ -3,7 +3,8 @@
 // porch lights near you, each kind of prop one instanced draw however many houses have it, and
 // the Depot Plaza display. From dusk the lanterns' faces and the string lights glow, the candles
 // flicker in their halos and pools of light, and the inflatables sway in the wind.
-import { BoundingBox, BUFFER_DYNAMIC, type AppBase, Entity, type Material, Mat4, type Mesh, MeshInstance, Quat, Vec3, VertexBuffer, VertexFormat } from 'playcanvas';
+import { BoundingBox, type AppBase, Entity, type Material, Mat4, type Mesh, MeshInstance, Quat, Vec3 } from 'playcanvas';
+import { Instances } from './instances';
 import { bulbGlowMaterial, glowMaterial, lowPolyMaterial, poolMaterial, toMesh } from './meshes';
 import { depotHarvestModel, halloweenPropMeshes } from '../world/models/halloween-props';
 import { housePropPlacements, type PropPlacement } from '../gameplay/halloween-decor';
@@ -13,60 +14,6 @@ import type { MeshData } from '../world/lowpoly';
 
 /** How far away each kind of prop is drawn, m: small ones go first. */
 const reach: Record<string, number> = { jack: 150, inflatable: 150, lights: 150, skeleton: 95, grave: 85, web: 50 };
-
-/** One instanced mesh: a buffer of matrices that grows as it needs to. */
-class Instances {
-  readonly instance: MeshInstance;
-  private buffer: VertexBuffer;
-  private data: Float32Array;
-  private capacity = 16;
-  count = 0;
-
-  constructor(
-    private readonly app: AppBase,
-    mesh: Mesh,
-    material: Material,
-  ) {
-    this.instance = new MeshInstance(mesh, material);
-    this.data = new Float32Array(this.capacity * 16);
-    this.buffer = this.makeBuffer();
-    this.instance.setInstancing(this.buffer, true);
-    this.instance.instancingCount = 0;
-  }
-
-  private makeBuffer() {
-    return new VertexBuffer(this.app.graphicsDevice, VertexFormat.getDefaultInstancingFormat(this.app.graphicsDevice), this.capacity, { usage: BUFFER_DYNAMIC });
-  }
-
-  push(m: Mat4) {
-    if (this.count >= this.capacity) {
-      this.capacity *= 2;
-      const grown = new Float32Array(this.capacity * 16);
-      grown.set(this.data);
-      this.data = grown;
-      this.buffer.destroy();
-      this.buffer = this.makeBuffer();
-      this.instance.setInstancing(this.buffer, true);
-    }
-    this.data.set(m.data, this.count * 16);
-    this.count++;
-  }
-
-  /** Uploads what was pushed since the last `clear`. */
-  flush() {
-    if (this.count) this.buffer.setData(this.data);
-    this.instance.instancingCount = this.count;
-    this.instance.visible = this.count > 0;
-  }
-
-  clear() {
-    this.count = 0;
-  }
-
-  destroy() {
-    this.buffer.destroy();
-  }
-}
 
 /** A kind of prop: its body, and its lit parts (a glow, candle halos, a pool of light). */
 interface Kind {

@@ -1178,6 +1178,8 @@ export class WalkerActor {
   private canopy: { root: Entity; flaps: { hinge: Entity; flap: CanopyFlap }[] } | null = null;
   /** A gesture standing (binoculars up, or a player's emote), unless something else moves the arms. */
   gesture: Gesture | null = null;
+  /** Walking up something steep in a race (specs/60-dipsea.md#fast-feet). */
+  climbing = false;
   /** Wolfclaw's claws are out (specs/37-superheroes.md). */
   claws = false;
   /** Swinging on a web line anchored here, and stuck in a web (specs/37-superheroes.md). */
@@ -1574,6 +1576,7 @@ export class WalkerActor {
       canopy: w.fall?.opened && !t ? wingBrakes(w.fall.wing ?? newWing()) : this.zipline && !t ? { left: 0.08, right: 0.08 } : undefined,
       tuck: this.zipline && !t ? this.zipline.tuck : undefined,
       crouch: this.crouch,
+      climb: this.climbing && !w.airborne ? 1 : 0,
       gesture: t ? undefined : this.lifting ? 'handsUp' : (this.gesture ?? undefined),
       visor: this.visor,
       lookAt: this.gaze ?? undefined,

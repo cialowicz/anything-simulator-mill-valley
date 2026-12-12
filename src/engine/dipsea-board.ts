@@ -5,6 +5,8 @@ import { dipseaRunners, headStart, ordinal, type RunnerId } from '../gameplay/di
 import type { DipseaDay, DipseaView } from '../gameplay/dipsea-day';
 import { clockTime } from '../gameplay/activities';
 
+const welcome = '“Morning! Seven miles, over the mountain to Stinson Beach. The oldest and youngest start first, the quickest last, and the first one over the line wins. Who’s running?”';
+
 export class DipseaBoard {
   private readonly panel = document.getElementById('dipsea-board')!;
   open = false;
@@ -25,6 +27,7 @@ export class DipseaBoard {
   }
 
   show() {
+    this.panel.querySelector('h2 + p')!.textContent = welcome;
     const text = (tag: string, className: string, words: string) => Object.assign(document.createElement(tag), { className, textContent: words });
     document.getElementById('dipsea-runners')!.replaceChildren(
       ...dipseaRunners.map((r) => {
@@ -33,7 +36,7 @@ export class DipseaBoard {
         card.className = 'dipsea-runner';
         card.dataset.runner = r.id;
         const start = headStart(r.sex, r.age);
-        const best = this.day.bests.sea?.[r.id];
+        const best = this.day.bests[r.id];
         card.append(
           text('strong', '', `${r.name}, ${r.age}`),
           text('span', 'dipsea-start', start ? `${start} minute head start` : 'Scratch · no head start'),
@@ -47,8 +50,8 @@ export class DipseaBoard {
       }),
     );
     document.getElementById('dipsea-how')!.textContent = document.body.classList.contains('touch-input')
-      ? 'Push goes harder, and tires your legs · sit in a pack to rest them · Use calls “On your left!”'
-      : 'Shift pushes, and tires your legs · sit in a pack to rest them · E calls “On your left!”';
+      ? 'Push goes harder, and tires your legs · sit in a pack or walk the steep climbs to rest them · Use calls “On your left!”'
+      : 'Shift pushes, and tires your legs · sit in a pack or walk the steep climbs to rest them · E calls “On your left!”';
     this.panel.hidden = false;
     this.open = true;
     this.panel.querySelector<HTMLButtonElement>('.dipsea-runner')?.focus({ preventScroll: true });
@@ -77,7 +80,7 @@ export function dipseaStrip() {
     set(place, v.place);
     set(of, `of ${v.of}`);
     set(ahead, v.ahead);
-    set(state, v.wobble > 0.45 ? 'Wobbling!' : v.spent ? 'Spent' : v.pack ? 'In a pack' : 'Legs');
+    set(state, v.wobble > 0.45 ? 'Wobbling!' : v.spent ? 'Spent' : v.pack ? 'In a pack' : v.walking ? 'Walking' : 'Legs');
     const width = `${Math.round(v.legs * 100)}%`;
     if (bar.style.width !== width) bar.style.width = width;
     meter.setAttribute('aria-valuenow', String(Math.round(v.legs * 100)));

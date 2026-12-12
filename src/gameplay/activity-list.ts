@@ -145,7 +145,7 @@ interface Sources {
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
-  /** The Dipsea (specs/60-dipsea.md): where Marshal June is met, and your best place. */
+  /** The Dipsea (specs/60-dipsea.md): where Marshal June is met by the start, and your best place. */
   dipsea?: { beside(): Place | null; status(): string };
   /** The heroes' rescues (specs/57-rescues.md): each one's best medal, and those built so far. */
   rescues?: { best(id: RescueId): Medal | null; built: readonly RescueId[]; arrive?: () => void };
@@ -562,11 +562,11 @@ export function activityList({ world, layout, activities, story, objective, plan
     });
   }
 
-  // The Dipsea's descent, from beside Marshal June on Cardiac Hill (summer only, specs/60-dipsea.md).
+  // The Dipsea, from beside Marshal June at Lytton Square (summer only, specs/60-dipsea.md).
   if (dipsea)
     gearRows.push({
       id: 'dipsea',
-      name: 'The Dipsea · Cardiac to the Sea',
+      name: 'The Dipsea',
       status: () => dipsea.status(),
       button: go,
       go: () => dipsea.beside(),

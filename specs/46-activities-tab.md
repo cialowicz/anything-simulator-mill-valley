@@ -41,7 +41,7 @@ Statuses are up to date whenever the menu opens.
 
 **Winter's rows only in winter.** The skate and snowshoe racks, Santa's rescue and its delivery round, the snowplow routes and the ski runs aren't there in summer, so in summer their rows aren't listed at all. In winter they're marked with a ❄ before the name. Switching the season with the toggle beside Play shows or hides them at once.
 
-**The Dipsea only in summer.** Its row under Around town ([spec 60](60-dipsea.md#the-activities-tab)) is listed in summer alone, with no mark, since summer is the everyday season.
+**The Dipsea only in summer.** Its one row under Around town ([spec 60](60-dipsea.md#the-activities-tab)) is listed in summer alone, with no mark, since summer is the everyday season.
 
 **No button where there's nothing to do yet.** A row that's locked keeps its status, which says why, and has no button until it opens: the delivery round before Santa's rescue is done.
 

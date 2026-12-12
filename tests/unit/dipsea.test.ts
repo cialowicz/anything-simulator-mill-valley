@@ -2,11 +2,10 @@
 // and the field racing itself and a scripted runner.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMap, type MapJson } from '../../src/world/map';
+import { parseMap, type MapJson, type Point } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
 import {
   DipseaRace,
-  dipseaLegs,
   dipseaMedal,
   dipseaRules,
   dipseaRunners,
@@ -24,8 +23,14 @@ const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as
 const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
-const leg = dipseaLegs[0];
 const dt = 1 / 60;
+
+const course = traceDipsea(world, (x, z, r) => {
+  const y = world.ground(x, z, 1e4).y;
+  return Boolean(world.solid(x, z, r, y + 0.3, y + 1.7)) || forest.clutter(x, z, r);
+})!;
+/** The last leg, from Cardiac: long enough to race in, and quicker to run than the whole thing. */
+const top = course.cardiac;
 
 /** Whether something solid (a tree, a wall, a bush) stands at (x, z). */
 const blocked = (x: number, z: number) => {
@@ -33,10 +38,14 @@ const blocked = (x: number, z: number) => {
   return Boolean(world.solid(x, z, 0.35, y + 0.3, y + 1.7)) || forest.clutter(x, z, 0.35);
 };
 
-const course = traceDipsea(world, (x, z, r) => {
-  const y = world.ground(x, z, 1e4).y;
-  return Boolean(world.solid(x, z, r, y + 0.3, y + 1.7)) || forest.clutter(x, z, r);
-})!;
+
+/** How far `p` is from the line from `a` to `b`. */
+const distance = (p: Point, a: Point, b: Point) => {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+};
 
 type Style = 'steady' | 'good' | 'pushes';
 
@@ -44,14 +53,14 @@ type Style = 'steady' | 'good' | 'pushes';
  * A scripted runner: keeps to the trail, calls to whoever is in the way and goes round them, and
  * takes the Swoop. `good` sits in a pack while its legs come back, then pushes; `pushes` never eases.
  */
-function run(runner: RunnerId, style: Style, seed = 1, until = 900) {
-  const race = new DipseaRace(course, leg, runner, seed);
+function run(runner: RunnerId, style: Style, seed = 1, from = course.start, until = 1500, dt = 1 / 60) {
+  const race = new DipseaRace(course, runner, seed, from);
   race.go();
   const you = race.you;
   let pushing = false,
     lane = 0.3,
     worst = 0;
-  const seen = { stumbles: 0, through: 0, packed: 0, samples: 0, calls: 0 };
+  const seen = { stumbles: 0, through: 0, packed: 0, samples: 0, calls: 0, seconds: 0, company: 0 };
   for (let t = 0; t < until && !race.result; t += dt) {
     const line = race.lineOf(you);
     const at = race.along(you);
@@ -65,7 +74,8 @@ function run(runner: RunnerId, style: Style, seed = 1, until = 900) {
       if (you.legs < 0.12) pushing = false;
       else if (you.legs > 0.75) pushing = true;
     } else pushing = style === 'pushes';
-    const steep = line.grade(at) < -0.2;
+    // Down somewhere steep you'd fall, and up it you walk.
+    const steep = line.grade(at) < -0.2 || line.grade(at) > 0.16;
     const push = pushing && (style === 'pushes' || !steep);
     const p0 = line.at(at, you.off),
       p1 = line.at(at + 1.5, you.off + Math.max(-0.5, Math.min(0.5, lane - you.off)));
@@ -89,6 +99,8 @@ function run(runner: RunnerId, style: Style, seed = 1, until = 900) {
     for (const e of race.events.splice(0)) if (e.kind === 'stumble') seen.stumbles++;
     worst = Math.max(worst, Math.abs(you.off));
     if (Math.round(t / dt) % 60 === 0) {
+      seen.seconds++;
+      if (race.field.some((r) => r.finished === null && Math.abs(r.s - you.s) < 45)) seen.company++;
       const going = race.field.filter((r) => r.finished === null && r.s > race.from && r.s < race.course.length - 5);
       for (const r of going) {
         const near = going.filter((o) => o !== r && race.sameLine(o, r) && race.gap(r, o) >= 0 && race.gap(r, o) < 5);
@@ -102,21 +114,41 @@ function run(runner: RunnerId, style: Style, seed = 1, until = 900) {
 }
 
 describe('the course', () => {
-  it('runs from the Depot over Cardiac Hill to Stinson Beach', () => {
+  it('runs from Lytton Square over Cardiac Hill to Stinson Beach', () => {
     expect(course).toBeTruthy();
     expect(course.length).toBeGreaterThan(11000);
     expect(course.length).toBeLessThan(13000);
     const p = course.main.points;
-    expect(Math.hypot(p[0].x, p[0].z - 35), 'starts by the Depot').toBeLessThan(40);
+    // The line's on the street, between the redwoods and the Depot, with room behind it for the crowd.
+    const line = course.main.at(course.gate, 0);
+    expect(Math.hypot(line.x - 2.5, line.z - 9.4), 'starts by the redwoods').toBeLessThan(4);
+    expect(world.roadAt(line.x, line.z)?.name).toBe('Throckmorton Avenue');
+    expect(course.start).toBe(course.gate - dipseaRules.lineUp);
+    expect(course.start).toBeGreaterThan(30);
     const passes = (x: number, z: number) => Math.min(...p.map((q) => Math.hypot(q.x - x, q.z - z)));
     expect(passes(-467, 159), 'Old Mill Park').toBeLessThan(60);
     expect(passes(-4711, 1009), 'Cardiac Hill').toBeLessThan(40);
     const end = p[p.length - 1];
-    expect(Math.hypot(end.x + 8073, end.z - 950), 'ends at the beach').toBeLessThan(40);
+    expect(Math.hypot(end.x + 8046, end.z - 965), 'ends a block from the beach').toBeLessThan(5);
+    // On a straight, so its gate is in sight from 100 m off.
+    const last = course.main.way(course.length),
+      before = course.main.way(course.length - 100);
+    expect(last.dx * before.dx + last.dz * before.dz).toBeGreaterThan(0.99);
     for (let i = 1; i < p.length; i++) expect(Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)).toBeLessThan(2);
     const top = Math.max(...p.map((q) => world.terrain.heightAt(q.x, q.z)));
     expect(top).toBeGreaterThan(410);
     expect(top).toBeLessThan(425);
+  });
+
+  it('keeps to the middle of Throckmorton Avenue as far as Old Mill Park', () => {
+    expect(course.park - course.start).toBeGreaterThan(350);
+    for (let s = 0; s < course.park - 2; s += 2) {
+      const p = course.main.at(s, 0);
+      // (At its corner with Miller and Bernard, all three are there.)
+      expect(Math.min(...world.edges.filter((e) => e.name === 'Throckmorton Avenue').map((e) => Math.min(...e.points.slice(1).map((b, i) => distance(p, e.points[i], b))))), `${Math.round(s)} m`).toBeLessThan(0.8);
+    }
+    const past = course.main.at(course.park + 120, 0);
+    expect(world.roadAt(past.x, past.z)?.name ?? '').not.toBe('Throckmorton Avenue');
   });
 
   it('has a descent from Cardiac clear of anything solid down its middle', () => {
@@ -135,10 +167,10 @@ describe('the course', () => {
     expect(shut).toBe(0);
   });
 
-  it('has the Swoop cutting the zigzag', () => {
-    const w = course.swoop!;
-    expect(w).toBeTruthy();
-    expect(w.to - w.from - w.line.length).toBeGreaterThan(100);
+  it.each([[0, 'the Plunge', 120], [1, 'the Swoop', 100]] as const)('has shortcut %i, %s, saving over %i m with nothing solid in it', (i, _name, saves) => {
+    expect(course.cuts.map((c) => c.id)).toEqual(['plunge', 'swoop']);
+    const w = course.cuts[i];
+    expect(w.to - w.from - w.line.length).toBeGreaterThan(saves);
     const a = course.main.at(w.from, 0),
       b = course.main.at(w.to, 0);
     expect(Math.hypot(w.line.points[0].x - a.x, w.line.points[0].z - a.z)).toBeLessThan(1.5);
@@ -149,6 +181,113 @@ describe('the course', () => {
         const q = w.line.at(s, o);
         expect(blocked(q.x, q.z), `at ${s} m`).toBe(false);
       }
+  });
+});
+
+describe('the climb', () => {
+  it('has the three flights of stairs, steep, between Cascade Way and Edgewood Avenue', () => {
+    expect(course.flights).toHaveLength(3);
+    for (const f of course.flights) {
+      expect(f.to - f.from).toBeGreaterThan(60);
+      const rise = course.height(course.main.at(f.to, 0).x, course.main.at(f.to, 0).z) - course.height(course.main.at(f.from, 0).x, course.main.at(f.from, 0).z);
+      expect(rise / (f.to - f.from)).toBeGreaterThan(0.28);
+    }
+  });
+
+  it('has a way through all the way from the square to Cardiac', () => {
+    const shut: number[] = [];
+    for (let s = course.start - 40; s < course.cardiac; s += 1) {
+      const open = [-1.4, -0.8, -0.2, 0, 0.2, 0.5, 0.8].some((o) => {
+        const q = course.main.at(s, o);
+        return !blocked(q.x, q.z);
+      });
+      if (!open) shut.push(s);
+    }
+    expect(shut).toEqual([]);
+  });
+
+  it('keeps everybody to the middle where there are rails on both sides', () => {
+    let narrow = 0;
+    for (let s = course.start; s < course.length; s += 1) {
+      const [l, r] = [-0.8, 0.8].map((o) => course.main.at(s, o));
+      const y = (p: { x: number; z: number }) => world.ground(p.x, p.z, 1e4).y;
+      const wall = (p: { x: number; z: number }) => Boolean(world.solid(p.x, p.z, 0.35, y(p) + 0.3, y(p) + 1.7));
+      if (!wall(l) || !wall(r)) continue;
+      narrow++;
+      expect(course.main.use(s), `at ${s} m`).toBeLessThanOrEqual(0.5);
+    }
+    expect(narrow).toBeGreaterThan(20);
+  });
+
+  it('is walked where it’s steep: slower, and easier on your legs, than running it', () => {
+    const race = new DipseaRace(course, 'nora', 3);
+    expect(race.effort(dipseaRules.push.you, 0.3) / race.effort(1, 0.3)).toBeGreaterThan(1.25);
+    expect(race.effort(dipseaRules.push.you, 0.08) / race.effort(1, 0.08)).toBeLessThan(1.2);
+    race.you.legs = 0.3;
+    for (let t = 0; t < 10; t += dt) race.tire(dt, false, 0.3, false);
+    expect(race.you.legs).toBeGreaterThan(0.36);
+    race.you.legs = 1;
+    let t = 0;
+    for (; race.you.legs > 0 && t < 60; t += dt) race.tire(dt, true, 0.3, false);
+    expect(t).toBeGreaterThan(8);
+    expect(t).toBeLessThan(13);
+  });
+
+  it('names its places, in order', () => {
+    const names = course.marks.map((m) => m.text);
+    for (const name of ['The stairs', 'Windy Gap', 'Dynamite', 'The Hogsback', 'Cardiac Hill']) expect(names.some((n) => n.startsWith(name)), name).toBe(true);
+    for (let i = 1; i < course.marks.length; i++) expect(course.marks[i].s).toBeGreaterThan(course.marks[i - 1].s);
+  });
+});
+
+describe('the start', () => {
+  it('lets each group go on its own time, those with more minutes already away', () => {
+    const race = new DipseaRace(course, 'lena', 4);
+    for (const r of race.field) {
+      if (r.minutes > race.you.minutes) expect(r.waiting, `${r.minutes} minutes`).toBe(false);
+      else expect(r.waiting).toBe(true);
+      if (r.waiting) expect(r.s).toBeLessThanOrEqual(race.you.s);
+    }
+    // On the street, each with a place of their own, and nobody in yours.
+    const pen = race.waitingRunners;
+    expect(pen.length).toBeGreaterThan(20);
+    expect(Math.min(...pen.map((r) => r.s))).toBeCloseTo(race.penBack, 5);
+    for (const r of pen) {
+      const p = course.main.at(r.s, r.off);
+      expect(world.roadAt(p.x, p.z)?.name).toBe('Throckmorton Avenue');
+      for (const o of [race.you, ...pen]) if (o !== r) expect(Math.hypot(o.s - r.s, o.off - r.off)).toBeGreaterThan(0.9);
+    }
+    race.go();
+    const gone = new Map<number, number>();
+    const still = race.field.filter((r) => r.waiting);
+    for (let t = 0; t < 100; t += dt) {
+      race.step(dt, race.at);
+      for (const r of still) if (!r.waiting && !gone.has(r.bib)) gone.set(r.bib, race.time);
+    }
+    expect(gone.size).toBe(still.length);
+    for (const r of still) expect(gone.get(r.bib)!).toBeCloseTo((race.you.minutes - r.minutes) * dipseaRules.minute, 0);
+  });
+
+  it('has nobody ahead of Winnie, who starts first, and everybody ahead of Cole', () => {
+    expect(new DipseaRace(course, 'winnie', 2).standing).toBeLessThan(12);
+    expect(new DipseaRace(course, 'cole', 2).standing).toBeGreaterThan(120);
+  });
+});
+
+describe('the place you’re on course for', () => {
+  it('starts in the thirties with any runner', () => {
+    for (const r of dipseaRunners) {
+      const at = [1, 2, 3].map((seed) => new DipseaRace(course, r.id, seed).onCourseFor);
+      const mean = at.reduce((a, b) => a + b, 0) / 3;
+      expect(mean, `${r.id}: ${at.join(' ')}`).toBeGreaterThanOrEqual(22);
+      expect(mean, `${r.id}: ${at.join(' ')}`).toBeLessThanOrEqual(48);
+    }
+  });
+
+  it('is close to the place you take, run steadily', () => {
+    const { race } = run('lena', 'steady', 2, top);
+    expect(race.result!.place).toBe(race.standing);
+    expect(race.onCourseFor).toBe(race.result!.place);
   });
 });
 
@@ -175,7 +314,7 @@ describe('race day', () => {
 describe('your legs', () => {
   /** A race with nobody else in it, on the flat. */
   const alone = () => {
-    const race = new DipseaRace(course, leg, 'nora', 3);
+    const race = new DipseaRace(course, 'nora', 3);
     race.field.length = 0;
     race.go();
     return race;
@@ -220,19 +359,26 @@ describe('your legs', () => {
   });
 });
 
-describe('the field', () => {
-  const steady = run('nora', 'steady');
+describe('the whole race', () => {
+  const runs = [1, 2].map((seed) => run('nora', 'steady', seed));
+  const steady = runs[0];
 
   it('is 150 runners with their own bibs, converging from many head starts', () => {
-    const race = new DipseaRace(course, leg, 'cole', 5);
+    const race = new DipseaRace(course, 'cole', 5);
     expect(race.field.length).toBe(dipseaRules.field);
     expect(new Set(race.field.map((r) => r.bib)).size).toBe(dipseaRules.field);
-    race.go();
-    const home = { x: race.at.x, z: race.at.z };
-    for (let t = 0; t < 900 && race.field.filter((r) => r.finished !== null).length < 20; t += dt) race.step(dt, home);
-    const first = race.field.filter((r) => r.finished !== null).sort((a, b) => a.finished! - b.finished!).slice(0, 20);
-    expect(first.length).toBe(20);
-    expect(new Set(first.map((r) => r.minutes)).size).toBeGreaterThanOrEqual(6);
+    // The first 20 home, over a few races, come from many different starts.
+    let starts = 0;
+    for (const seed of [5, 6, 7, 8]) {
+      const one = new DipseaRace(course, 'cole', seed, top);
+      one.go();
+      const home = { x: one.at.x, z: one.at.z };
+      for (let t = 0; t < 900 && one.field.filter((r) => r.finished !== null).length < 20; t += dt) one.step(dt, home);
+      const first = one.field.filter((r) => r.finished !== null).sort((a, b) => a.finished! - b.finished!).slice(0, 20);
+      expect(first.length).toBe(20);
+      starts += new Set(first.map((r) => r.minutes)).size / 4;
+    }
+    expect(starts).toBeGreaterThanOrEqual(6);
   });
 
   it('runs in packs, and nobody runs through anybody', () => {
@@ -241,37 +387,47 @@ describe('the field', () => {
   });
 
   it('passes you and is passed', () => {
-    expect(steady.race.result).toBeTruthy();
-    expect(steady.race.passed).toBeGreaterThanOrEqual(8);
-    expect(steady.race.passedBy).toBeGreaterThanOrEqual(3);
+    for (const { race } of runs) {
+      expect(race.passed).toBeGreaterThanOrEqual(20);
+      expect(race.passedBy).toBeGreaterThanOrEqual(8);
+    }
   });
 
-  it('takes 5 to 7.5 minutes to the sea, on the trail', () => {
-    expect(steady.race.result!.time).toBeGreaterThan(300);
-    expect(steady.race.result!.time).toBeLessThan(450);
-    expect(steady.worst).toBeLessThan(6);
+  it('takes 13 to 17 minutes to the sea, on the trail', () => {
+    for (const { race, worst, seen } of runs) {
+      expect(race.result!.time).toBeGreaterThan(780);
+      expect(race.result!.time).toBeLessThan(1020);
+      expect(worst).toBeLessThan(6);
+      expect(seen.stumbles).toBe(0);
+    }
   });
 
-  it('matches the six runners evenly, and rewards running well', () => {
-    const places = (style: Style) => dipseaRunners.map((r) => [1, 2, 3].map((seed) => run(r.id, style, seed).race.result!.place).reduce((a, b) => a + b, 0) / 3);
+  it('matches the six runners evenly, rewards running well, and is never lonely for long', () => {
+    const places = (style: Style) => {
+      // (Two races each, and at 30 steps a second: a whole field's race is slow to run.)
+      const all = dipseaRunners.map((r) => [1, 2].map((seed) => run(r.id, style, seed, course.start, 1500, 1 / 30)));
+      if (style === 'good')
+        all.forEach((one, i) => expect(one.reduce((n, r) => n + r.seen.company / r.seen.seconds, 0) / 2, dipseaRunners[i].id).toBeGreaterThan(0.8));
+      return all.map((one) => one.reduce((n, r) => n + r.race.result!.place, 0) / 2);
+    };
     const plain = places('steady'),
       good = places('good');
-    expect(Math.max(...plain) - Math.min(...plain), `steady: ${plain.map(Math.round).join(' ')}`).toBeLessThanOrEqual(25);
-    expect(Math.min(...plain)).toBeGreaterThan(1);
+    expect(Math.max(...plain) - Math.min(...plain), `steady: ${plain.map(Math.round).join(' ')}`).toBeLessThanOrEqual(30);
+    expect(Math.max(...good) - Math.min(...good), `good: ${good.map(Math.round).join(' ')}`).toBeLessThanOrEqual(20);
     const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-    expect(mean(plain) - mean(good), `good: ${good.map(Math.round).join(' ')}`).toBeGreaterThanOrEqual(5);
-  }, 120_000);
+    expect(mean(plain) - mean(good), `steady ${plain.map(Math.round).join(' ')}, good: ${good.map(Math.round).join(' ')}`).toBeGreaterThanOrEqual(15);
+  }, 300_000);
 });
 
 describe('passing', () => {
   /** You, with one slower runner `gap` m ahead in your way. */
   const behind = (gap: number, headphones = false) => {
-    const race = new DipseaRace(course, leg, 'lena', 2);
+    const race = new DipseaRace(course, 'lena', 2);
     race.go();
     const r = race.field[0];
     race.field.length = 0;
     race.field.push(r);
-    Object.assign(r, { s: race.you.s + gap, off: 0, lane: 0, home: 0, ability: 8, v: 8, headphones, finished: null, yieldTime: 0, skittish: false, swoop: false });
+    Object.assign(r, { s: race.you.s + gap, off: 0, lane: 0, home: 0, ability: 8, v: 8, headphones, finished: null, yieldTime: 0, skittish: false, bold: false, waiting: false });
     race.resort();
     return { race, r };
   };
@@ -315,13 +471,13 @@ describe('medals and saving', () => {
     const data = new Map<string, string>();
     const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
     const bests = loadDipseaBests(storage);
-    expect(recordDipsea(bests, 'sea', 'nora', { place: 20, time: 350 })).toBe(true);
-    expect(recordDipsea(bests, 'sea', 'nora', { place: 22, time: 340 })).toBe(false);
-    expect(recordDipsea(bests, 'sea', 'nora', { place: 20, time: 345 })).toBe(true);
+    expect(recordDipsea(bests, 'nora', { place: 20, time: 350 })).toBe(true);
+    expect(recordDipsea(bests, 'nora', { place: 22, time: 340 })).toBe(false);
+    expect(recordDipsea(bests, 'nora', { place: 20, time: 345 })).toBe(true);
     saveDipseaBests(storage, bests);
-    expect(loadDipseaBests(storage)).toEqual({ sea: { nora: { place: 20, time: 345 } } });
-    data.set(dipseaRules.storageKey, JSON.stringify({ sea: { nora: { place: -1, time: 5 }, nobody: { place: 1, time: 5 }, gus: { place: 4, time: 360 }, cole: 7 }, moon: {} }));
-    expect(loadDipseaBests(storage)).toEqual({ sea: { gus: { place: 4, time: 360 } } });
+    expect(loadDipseaBests(storage)).toEqual({ nora: { place: 20, time: 345 } });
+    data.set(dipseaRules.storageKey, JSON.stringify({ nora: { place: -1, time: 5 }, nobody: { place: 1, time: 5 }, gus: { place: 4, time: 360 }, cole: 7, sea: { nora: { place: 2, time: 300 } } }));
+    expect(loadDipseaBests(storage)).toEqual({ gus: { place: 4, time: 360 } });
     data.set(dipseaRules.storageKey, '{oops');
     expect(loadDipseaBests(storage)).toEqual({});
   });

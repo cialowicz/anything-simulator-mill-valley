@@ -477,6 +477,14 @@ export function pointInRing(ring: Point[], x: number, z: number) {
   return inside;
 }
 
+/**
+ * Playgrounds OpenStreetMap names but doesn't outline, with our own outline
+ * (specs/23-parks-and-trees.md#parks): Old Mill Park's, in the clearing beside the path the Dipsea takes.
+ */
+const drawnPlaygrounds: { name: string; ring: Point[] }[] = [
+  { name: 'Old Mill Park Playground', ring: [{ x: -428.5, z: 149.5 }, { x: -424, z: 148.5 }, { x: -411, z: 149 }, { x: -406, z: 151 }, { x: -405.5, z: 161 }, { x: -417, z: 160.6 }, { x: -428, z: 160.2 }] },
+];
+
 export class MillValley implements PhysicsWorld {
   readonly waterLevel = 0;
   /** The town's snow in winter, cm at a snow share of 1 (0 in summer): the game sets it from the weather (specs/48-seasons.md#how-deep-it-is). */
@@ -631,7 +639,7 @@ export class MillValley implements PhysicsWorld {
     const parks = json.parks;
     this.parks = {
       pitches: (parks?.pitches ?? []).map((p) => ({ sport: p.s, ring: decode(p.p) })),
-      playgrounds: (parks?.playgrounds ?? []).map((p) => ({ name: p.n, ring: decode(p.p) })),
+      playgrounds: [...(parks?.playgrounds ?? []).map((p) => ({ name: p.n, ring: decode(p.p) })), ...drawnPlaygrounds.filter((g) => json.pois?.some((p) => p.n === g.name))],
       areas: (parks?.areas ?? []).map((p) => ({ name: p.n, ring: decode(p.p) })),
       items: (parks?.items ?? []).map((i) => ({ kind: i.k, x: i.x / 10, z: i.z / 10 })),
     };

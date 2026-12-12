@@ -1,5 +1,5 @@
-// The Dipsea's things (specs/60-dipsea.md): ribboned stakes along the course, the Swoop's sign,
-// the finish banner, the runners' numbers, and how the runners look. All invented: the race's own
+// The Dipsea's things (specs/60-dipsea.md): ribboned stakes along the course, the shortcuts' signs,
+// the gates at the start and the finish, the crowd's signs, the runners' numbers, and how they look. All invented: the race's own
 // logo and shirts aren't used.
 import { MeshData } from '../lowpoly';
 import { pixelText, textWidth } from '../pixel-font';
@@ -21,30 +21,129 @@ export function ribbonStakeModel(): MeshData {
   return m;
 }
 
-/** The shortcut's sign: a board on a post, read from −z, its arrow pointing down the drop. */
-export function swoopSignModel(): MeshData {
+/** A shortcut's sign: a board on a post with its name, read from −z. */
+export function cutSignModel(name: string): MeshData {
+  const words = name.toUpperCase();
   const m = new MeshData();
   m.box(0, 0.75, 0.04, 0.09, 1.5, 0.07, wood);
   m.box(0, 1.35, 0, 1.06, 0.5, 0.05, 0x7a4a26);
-  pixelText(m, 'THE SWOOP', 0, 1.45, -0.026, 0.92 / textWidth('THE SWOOP'), 0xffe08a);
+  pixelText(m, words, 0, 1.45, -0.026, 0.92 / textWidth(words), 0xffe08a);
   pixelText(m, 'STEEP', 0, 1.23, -0.026, 0.026, white);
   return m;
 }
 
-/** The finish: two posts `width` m apart with a banner between, read by whoever runs in from +z. */
-export function finishModel(width: number): MeshData {
-  const m = new MeshData();
+/** The gates' colors: the start's, and the finish's. */
+export const gateStyles = {
+  start: { words: 'START', face: 0x1f5fae, trim: 0xf2c14e, letters: white, balloons: [0x2d6fb8, white, 0xf2c14e] },
+  finish: { words: 'FINISH', face: 0xe0a21b, trim: 0x1f5fae, letters: ink, balloons: [0xf2c14e, white, 0xe04f3a] },
+};
+export type GateKind = keyof typeof gateStyles;
+
+/** How high the gate's header starts, and how high it stands without its flags, m. */
+export const gateSize = { clear: 3.9, tall: 6.5, tower: 0.55 };
+
+/**
+ * A race's gate (specs/60-dipsea.md#the-start): two truss towers `width` m apart wound with
+ * balloons, a header with the race's name and the words, a checkered band, pennants and flags.
+ * The same from both sides. `lights` are its bulbs, lit day and night.
+ */
+export function gateModel(kind: GateKind, width: number): { body: MeshData; lights: MeshData } {
+  const { words, face, trim, letters, balloons } = gateStyles[kind];
+  const body = new MeshData(),
+    lights = new MeshData();
+  const { clear, tall, tower } = gateSize;
+  const steel = 0xc9ced4,
+    half = width / 2,
+    t = tower / 2;
   for (const s of [-1, 1]) {
-    m.cylinder([(s * width) / 2, 0, 0], [(s * width) / 2, 3.7, 0], 0.07, 0.06, 6, white);
-    m.box((s * width) / 2, 0.08, 0, 0.5, 0.16, 0.5, ink);
+    const x = s * half;
+    // A plate and sandbags hold each tower down.
+    body.box(x, 0.06, 0, 1.15, 0.12, 1.15, ink);
+    for (const z of [-0.45, 0.45]) body.blob(x, 0.2, z, 0.34, 0.13, 0.2, 0xc7b48a, 6);
+    for (const [dx, dz] of [[-t, -t], [t, -t], [-t, t], [t, t]]) body.cylinder([x + dx, 0.1, dz], [x + dx, tall - 0.1, dz], 0.035, 0.035, 5, steel);
+    const step = 0.69;
+    for (let y = 0.2, k = 0; y < tall - 0.6; y += step, k++) {
+      const flip = k % 2 ? 1 : -1;
+      for (const z of [-t, t]) body.cylinder([x - flip * t, y, z], [x + flip * t, y + step, z], 0.018, 0.018, 4, steel);
+      for (const dx of [-t, t]) body.cylinder([x + dx, y, -flip * t], [x + dx, y + step, flip * t], 0.018, 0.018, 4, steel);
+    }
+    // Balloons wound up it to the header.
+    for (let y = 0.45, k = 0; y < clear - 0.15; y += 0.36, k++)
+      for (let n = 0; n < 4; n++) {
+        const a = (n * Math.PI) / 2 + k * 0.45;
+        body.blob(x + Math.cos(a) * 0.4, y, Math.sin(a) * 0.4, 0.23, 0.25, 0.23, balloons[(n + (k >> 1)) % balloons.length], 6);
+      }
+    // A bunch on top.
+    for (let n = 0; n < 5; n++) {
+      const a = (n * 2 * Math.PI) / 5;
+      body.blob(x + Math.cos(a) * 0.32, tall + 0.25, Math.sin(a) * 0.32, 0.3, 0.34, 0.3, balloons[n % balloons.length], 6);
+    }
+    body.blob(x, tall + 0.65, 0, 0.36, 0.42, 0.36, balloons[0], 7);
   }
-  m.box(0, 3.2, 0, width, 0.85, 0.05, blue);
-  for (const side of [-1, 1]) {
-    const face = new MeshData();
-    pixelText(face, 'FINISH', 0, 3.2, -0.027, 0.105, white, 0.01);
-    if (side < 0) m.append(face, ([x, y, z]) => [-x, y, -z], ([x, y, z]) => [-x, y, -z]);
-    else m.append(face);
+  // The header: a board between the towers, trimmed, with a checkered band along its foot.
+  const inner = width - tower,
+    y0 = clear + 0.5,
+    deep = 0.34;
+  body.box(0, (y0 + tall) / 2, 0, inner, tall - y0, deep, face);
+  for (const y of [y0 + 0.04, tall - 0.04]) body.box(0, y, 0, inner + 0.04, 0.1, deep + 0.06, trim);
+  const squares = 2 * Math.round(inner / 0.5 / 1),
+    w = inner / squares;
+  for (let i = 0; i < squares; i++) for (let j = 0; j < 2; j++) body.box(-inner / 2 + (i + 0.5) * w, clear + 0.125 + j * 0.25, 0, w, 0.25, deep - 0.04, (i + j) % 2 ? ink : white);
+  // Pennants below it.
+  const flags = Math.round(inner / 0.62);
+  for (let i = 0; i < flags; i++) {
+    const x = -inner / 2 + ((i + 0.5) * inner) / flags,
+      color = [face, trim, 0xe04f3a, white][i % 4];
+    const tri: [number, number, number][] = [[x - 0.2, clear, 0], [x + 0.2, clear, 0], [x, clear - 0.42, 0]];
+    body.polygon(tri, color);
+    body.polygon([...tri].reverse(), color);
   }
+  // Flags along the top, flying to +x.
+  for (let i = 0; i < 5; i++) {
+    const x = ((i - 2) * (inner - 1.6)) / 4;
+    body.cylinder([x, tall, 0], [x, tall + 1.35, 0], 0.025, 0.02, 5, steel);
+    body.box(x + 0.36, tall + 1.1, 0, 0.7, 0.42, 0.02, [0xe04f3a, trim, white, face, 0x2f9e6b][i]);
+  }
+  const front = new MeshData(),
+    bulbs = new MeshData();
+  pixelText(front, 'THE DIPSEA', 0, tall - 0.5, -deep / 2 - 0.002, 0.092, trim, 0.02);
+  pixelText(front, words, 0, y0 + 0.69, -deep / 2 - 0.002, Math.min(0.19, (inner - 2.2) / textWidth(words)), letters, 0.03);
+  // Bulbs round the board's edge.
+  const row = Math.round(inner / 0.45);
+  for (let i = 0; i <= row; i++) for (const y of [y0 + 0.04, tall - 0.04]) bulbs.blob(-inner / 2 + (i * inner) / row, y, -deep / 2 - 0.05, 0.05, 0.05, 0.04, 0xfff0b8, 4);
+  for (const [to, from] of [[body, front], [lights, bulbs]] as const) {
+    to.append(from);
+    to.append(from, ([x, y, z]) => [-x, y, -z], ([x, y, z]) => [-x, y, -z]);
+  }
+  return { body, lights };
+}
+
+/** The line itself: three rows of checks painted `width` m across the street, laid on the ground by `height`, in the gate's own frame. */
+export function lineModel(width: number, height: (x: number, z: number) => number): MeshData {
+  const m = new MeshData();
+  const size = 0.4,
+    across = Math.round(width / size);
+  for (let i = 0; i < across; i++)
+    for (let j = -1; j <= 1; j++) {
+      const x0 = -width / 2 + i * size,
+        z0 = (j - 0.5) * size;
+      const at = (x: number, z: number): [number, number, number] => [x, height(x, z), z];
+      m.polygon([at(x0, z0), at(x0, z0 + size), at(x0 + size, z0 + size), at(x0 + size, z0)], (i + j + 1) % 2 ? ink : white);
+    }
+  return m;
+}
+
+/** A sign held up overhead on a stick, its middle 2.35 m up, read from −z and from behind. */
+export function fanSignModel(words: readonly string[], color: number): MeshData {
+  const m = new MeshData();
+  const wide = 0.92,
+    tall = words.length > 1 ? 0.56 : 0.4;
+  m.box(0, 2.0, 0.02, 0.035, 0.7, 0.025, wood);
+  m.box(0, 2.35, 0, wide, tall, 0.02, white);
+  const face = new MeshData();
+  words.forEach((w, i) => pixelText(face, w, 0, 2.35 + (words.length > 1 ? (i ? -0.13 : 0.13) : 0), -0.011, Math.min(0.042, (wide - 0.1) / textWidth(w)), i ? ink : color, 0.004));
+  m.append(face);
+  m.append(face, ([x, y, z]) => [-x, y, -z], ([x, y, z]) => [-x, y, -z]);
   return m;
 }
 
@@ -111,3 +210,30 @@ export const dipseaLooks: Record<RunnerId, PersonLook> = {
 export const juneLook: PersonLook = {
   skin: 0xa66c43, hair: 0xc9c9c6, shirt: 0xf4f1ea, pants: 0x41536b, shoes: 0x8b5a2b, height: 1.63, build: 0.5, hairStyle: 'cap', cap: 0x2d6fb8, top: 'jacket', jacket: 0xf2d13a, bottom: 'pants', glasses: 'round',
 };
+
+/** How many looks the crowd has (each a few still meshes, drawn many times over). */
+export const fanLooks = 10;
+
+/** A spectator's look: summer clothes, hats against the sun, a few kids. */
+export function fanLook(i: number): PersonLook {
+  const woman = i % 2 === 0,
+    kid = i % 5 === 4,
+    old = i % 5 === 3;
+  const of = <T>(list: readonly T[], step: number, from = 0) => list[(i * step + from) % list.length];
+  return {
+    skin: of(skins, 3, 2),
+    hair: old ? of(gray, 1) : of(hairs, 4),
+    shirt: of(shirts, 7, 3),
+    pants: of([0x41536b, 0xc9b48a, 0x2e4a3a, 0x7a8794, 0x22262d], 2),
+    shoes: of([0xf4f1ea, 0x8b5a2b, 0x22262d], 1),
+    height: kid ? 1.2 + (i % 3) * 0.06 : (woman ? 1.62 : 1.76) + (i % 3) * 0.03,
+    build: 0.25 + (i % 4) * 0.15,
+    hairStyle: (woman ? ['ponytail', 'sunhat', 'long', 'curly', 'cap'] : ['cap', 'short', 'bald', 'buzz', 'short'])[(i >> 1) % 5] as PersonLook['hairStyle'],
+    cap: of(shirts, 9, 1),
+    beard: woman || kid ? 'none' : i % 3 === 0 ? 'full' : 'none',
+    glasses: i % 3 === 1 && !kid ? 'sunglasses' : 'none',
+    top: i % 4 === 3 ? 'tank' : 'tee',
+    bottom: i % 3 === 2 ? 'pants' : 'shorts',
+    senior: old,
+  };
+}

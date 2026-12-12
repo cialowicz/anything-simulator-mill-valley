@@ -1,11 +1,11 @@
-// The Dipsea on screen (specs/60-dipsea.md): Marshal June at Cardiac Hill, the runners near you
-// with their numbers on, the ribbons along the course, the Swoop's sign and the finish.
+// The Dipsea on screen (specs/60-dipsea.md): Marshal June by the start, the runners near you
+// with their numbers on, the ribbons along the course and the shortcuts' signs.
 import { Entity, MeshInstance, type AppBase } from 'playcanvas';
 import type { DipseaDay } from '../gameplay/dipsea-day';
-import { dipseaRules, type DipseaCourse, type DipseaRace, type Leg, type Racer } from '../gameplay/dipsea';
+import { dipseaRules, type DipseaCourse, type DipseaRace, type Racer } from '../gameplay/dipsea';
 import type { MillValley } from '../world/map';
 import { MeshData } from '../world/lowpoly';
-import { bibModel, finishModel, juneLook, racerLook, racerLookKey, ribbonStakeModel, swoopSignModel } from '../world/models/dipsea';
+import { bibModel, cutSignModel, juneLook, racerLook, racerLookKey, ribbonStakeModel } from '../world/models/dipsea';
 import type { PersonModel } from '../world/models/types';
 import { cached, PersonActor } from './actors';
 import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
@@ -66,6 +66,11 @@ export class DipseaRenderer {
     return this.runners.size;
   }
 
+  /** Whether `r` is drawn. */
+  shows(r: Racer) {
+    return this.runners.has(r);
+  }
+
   /** Draws it all; `most` runners at once, and `talking` whether June's in the middle of saying something. */
   update(dt: number, eye: Eye, most: number, talking: boolean) {
     this.marshal(dt, eye, talking);
@@ -80,14 +85,12 @@ export class DipseaRenderer {
       this.builtFor = race;
     }
     if (!race) return;
-    this.course ??= this.dress(race.course, race.leg);
+    this.course ??= this.dress(race.course);
     this.field(dt, eye, race, most);
   }
 
   private marshal(dt: number, eye: Eye, talking: boolean) {
-    const day = this.day;
-    // Where she stands is only worked out once you're near the mountain's top.
-    const at = day.here ? day.june : null;
+    const at = this.day.june();
     const near = at !== null && Math.hypot(at.x - eye.x, at.z - eye.z) < juneSeen;
     if (!near) {
       if (this.june) this.june.visible = false;
@@ -135,6 +138,7 @@ export class DipseaRenderer {
           swimming: false,
           height: one.height,
           yaw: r.yaw,
+          climb: r.walking ? 1 : 0,
           gesture: home && r.bib % 3 === 0 ? 'cheer' : undefined,
         }),
       );
@@ -149,14 +153,12 @@ export class DipseaRenderer {
     this.runners.delete(r);
   }
 
-  /** Ribbons, the Swoop's sign and the finish. The stakes are merged by the stretch, so what's out of view costs nothing. */
-  private dress(course: DipseaCourse, leg: Leg) {
+  /** Ribbons from the park to the sea, and the shortcuts' signs. The stakes are merged by the stretch, so what's out of view costs nothing. */
+  private dress(course: DipseaCourse) {
     const root = new Entity('Dipsea course');
     const device = this.app.graphicsDevice;
     const height = (x: number, z: number) => this.world.terrain.heightAt(x, z);
-    const from = leg.from(course),
-      to = leg.to(course);
-    const { main, swoop } = course;
+    const { main, cuts } = course;
     const stake = ribbonStakeModel();
     const stretch = 10;
     let mesh = new MeshData(),
@@ -172,33 +174,27 @@ export class DipseaRenderer {
       const y = height(x, z);
       mesh.append(stake, ([a, b, c]) => [a + x, b + y, c + z]);
     };
-    for (let s = from + 15; s < to - 5; s += dipseaRules.ribbons) {
+    for (let s = course.park + 15; s < course.length - 170; s += dipseaRules.ribbons) {
       const side = n % 2 ? 1 : -1;
       const p = main.at(s, side * (main.half(s) + 0.75));
       put(p.x, p.z);
       if (++n % stretch === 0) flush();
     }
-    if (swoop) {
-      // Down both sides of the Swoop, closer together, and a sign where it leaves.
-      for (let s = 4; s < swoop.line.length - 2; s += 9) for (const side of [-1, 1]) {
-        const p = swoop.line.at(s, side * 1.6);
+    for (const { line, name, from: top } of cuts) {
+      // Down both sides of the shortcut, closer together, and a sign where it leaves.
+      for (let s = 4; s < line.length - 2; s += 9) for (const side of [-1, 1]) {
+        const p = line.at(s, side * 1.6);
         put(p.x, p.z);
       }
-      const at = swoop.line.at(1.5, 2.1),
-        way = main.way(swoop.from);
-      const sign = meshEntity(device, 'Swoop sign', swoopSignModel());
+      const at = line.at(1.5, 2.1),
+        way = main.way(top);
+      const sign = meshEntity(device, `${name} sign`, cutSignModel(name));
       sign.setPosition(at.x, height(at.x, at.z), at.z);
       // Its face (−z) back toward whoever comes down the trail.
       sign.setEulerAngles(0, (Math.atan2(way.dx, way.dz) * 180) / Math.PI, 0);
       root.addChild(sign);
     }
     flush();
-    const end = main.at(to, 0),
-      way = main.way(to);
-    const finish = meshEntity(device, 'Dipsea finish', finishModel(Math.max(5, main.half(to) * 2 + 1.2)));
-    finish.setPosition(end.x, height(end.x, end.z), end.z);
-    finish.setEulerAngles(0, (Math.atan2(way.dx, way.dz) * 180) / Math.PI, 0);
-    root.addChild(finish);
     this.app.root.addChild(root);
     return root;
   }

@@ -490,12 +490,14 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
 ## The Dipsea
 
-On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old trail race, from the top of Cardiac Hill down to Stinson Beach. **Marshal June** stands by the trail; the Activities tab's **The Dipsea** takes you to her. (Set the time to Morning beside **Play** if it's later.) The oldest and youngest get a head start and the first over the line wins, so you're hunting the runners ahead while faster ones hunt you.
+On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old trail race over Mt. Tam to Stinson Beach: seven miles in about 15 minutes, all in one go. It starts at Lytton Square, by the big redwoods, where the gate's up and the crowd's out, and goes down the middle of Throckmorton Avenue (closed to cars), past Old Mill Park's playground, up the stairs, over to Muir Woods, up to Cardiac Hill and down to the sea. **Marshal June** stands by the start; the Activities tab's **The Dipsea** takes you to her. (Set the time to Morning beside **Play** if it's later.) The oldest and youngest get a head start and the first over the line wins, so you're hunting the runners ahead while faster ones hunt you.
 
 - **Pick a runner.** Winnie, 72, starts near the front with legs that last. Cole, 23, has no head start and everybody to catch. Each of the six has a knack.
 - **Your legs.** **W** runs and **Shift** pushes, which tires your legs. Run right behind somebody and they come back fast (the bar turns blue): rest in a pack, then go by.
 - **Passing.** The trail is narrow. Press **E** to call "On your left!" and most people step right. Call too late and they may jump the wrong way; run into somebody's heels and you both stumble.
-- **Steep bits.** Push down one and you'll wobble, then fall. Ease off. **The Swoop**, a signed shortcut about a third of the way down, is the steepest.
+- **Steep climbs.** On the stairs, Dynamite and Cardiac Hill you walk unless you push. Walking rests your legs a little; pushing is much quicker and empties them in ten seconds. Save it for getting past a pack.
+- **Steep drops.** Push down one and you'll wobble, then fall. Ease off. Two signed shortcuts, **the Plunge** into Muir Woods and **the Swoop** past Cardiac, are the steepest, and save you the zigzags.
+- **On course for.** For most of the race your place mostly says who started first. The place you're **on course for**, in the corner, is the one to watch: it's where you'd finish if everybody ran on steadily from here. Medals go by your place at the finish.
 - The top 3 win gold, the top 10 silver, the top 25 bronze. **Delete** starts again and **X** twice quits.
 
 ## Winter

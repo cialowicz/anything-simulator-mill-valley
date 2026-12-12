@@ -342,15 +342,20 @@ function edgeRails(e: Edge, at: Map<number, Edge[]>): Rail[] {
       });
     }
   }
-  // Open where another road or path at a junction at either end runs onto the deck.
+  // Open where another road or path at a junction at either end runs onto the deck, also where the
+  // bridge runs on (the Dipsea Trail crosses Muir Woods Road at such a joint).
   let clipped = out;
   for (const [node, on] of [
     [e.a, startOn],
     [e.b, endOn],
   ] as const) {
-    if (on) continue;
-    const others = (at.get(node) ?? []).filter((o) => o !== e);
+    const others = (at.get(node) ?? []).filter((o) => o !== e && o !== on);
     if (!others.length) continue;
+    // A path in short pieces goes on past the railing as another: open for that too.
+    for (const o of [...others]) {
+      if (o.deck || o.length > R + 1) continue;
+      for (const next of at.get(o.a === node ? o.b : o.a) ?? []) if (next !== e && next !== on && !next.deck && !others.includes(next)) others.push(next);
+    }
     const c = (node === e.a ? e.points[0] : e.points[e.points.length - 1]) as Point;
     const reach = R + Math.max(...others.map(surfaceHalf)) + 2;
     const covered = (x: number, z: number) => others.some((o) => distanceToEdge(o, x, z) < surfaceHalf(o) - 0.05);

@@ -1,6 +1,6 @@
 # The Dipsea
 
-**Status** — Approved (2026-12-11). Phase 1 built; phases 2–4 not started.
+**Status** — Approved (2026-12-11). Phases 1 and 2 built; phase 3 in progress; phase 4 not started.
 
 On summer mornings you can run the Dipsea, the old trail race from downtown Mill Valley over Mt. Tam to Stinson Beach. The oldest and youngest start first, the fastest start last, and the first over the line wins. So the whole way you're hunting the runners ahead and being hunted by the ones behind.
 
@@ -10,22 +10,26 @@ The race is the point, not the clock: you run in packs, work past slower people 
 
 A check-in after each:
 
-1. **Cardiac to the Sea:** the descent as a race of its own, with the six runners, the field and its packs, the legs meter, passing and calling, the Swoop, results and saving.
-2. **The stairs and the climb:** the three stair flights drawn as stairs, walking the steep parts, Muir Woods, Dynamite and the climb to Cardiac, each a leg to race, and the second shortcut.
-3. **The whole race:** Depot to Stinson Beach, with the start in groups, the numbered black shirt for the top 35, the trophy, winners losing head start, roads held for the runners, crowds and water tables.
+1. **Cardiac to the Sea:** the descent, with the six runners, the field and its packs, the legs meter, passing and calling, the Swoop, results and saving.
+2. **The whole race:** the start at Lytton Square with its gate, crowd and closed street, the field let go in groups, the stairs, walking the steep parts, the Plunge, Dynamite and the climb to Cardiac, and the finish gate. One race from the square to the sea: nothing shorter.
+3. **The honors:** the numbered black shirt for the top 35, the trophy, winners losing head start, and water tables.
 4. **Together:** racing each other in the shared town, each with their own runner's head start.
 
 ## When
 
-- **Summer only,** and it only starts **in the morning, from 6 to 11 am**. Race Marshal June stands by the trail at Cardiac Hill all summer. Outside those hours she says when to come back, and that Time of day can be set to Morning.
+- **Summer only,** and it only starts **in the morning, from 6 to 11 am**. Race Marshal June stands by the start at Lytton Square all summer. Outside those hours she says when to come back, and that Time of day can be set to Morning.
 - **The race keeps its own morning.** While you run, the sky goes on from the hour you started at 4 minutes of day to a minute of running, rather than the usual hour, so it doesn't get dark on the way. Summer's fog stays. Afterwards a cycling clock carries on from the race's hour.
 - **Alone only** until phase 4. In the shared town June says so.
 
 ## The course
 
-Traced from the map as it loads the first time it's needed: the Depot, Old Mill Park, the three stair flights, Walsh Drive, Bayview Drive, the Dipsea Trail, Cardiac Hill, then the Dipsea Trail to Shoreline Highway, and Arenal Avenue to the beach. It's 11.8 km with about 650 m of climbing. Cardiac Hill, the top, is at 416 m; the descent from it is 4.9 km.
+Traced from the map as it loads the first time it's needed: Lytton Square, Throckmorton Avenue, Old Mill Park and its playground, the three stair flights, Walsh Drive, Bayview Drive, the Dipsea Trail, Cardiac Hill, then the Dipsea Trail to Shoreline Highway, and Arenal Avenue to the beach. It's 11.7 km with about 650 m of climbing, run in one go. Cardiac Hill, the top, is at 416 m; the descent from it is 4.9 km.
 
-- **Ribbons.** Blue and white ribbons on stakes mark the course beside the trail every 40 m, on alternate sides, while the race is on, with a FINISH banner over the line at the end of Calle del Mar.
+- **Ribbons.** Blue and white ribbons on stakes mark the course beside the trail every 40 m, on alternate sides, while the race is on.
+- **The stairs.** The three flights between Cascade Way and Edgewood Avenue (Mill Valley's own steps, lanes and paths 26, 27 and 28) are drawn as stairs, in every season and for everybody: timber risers and concrete treads, about 670 steps in all, stopping short of the streets between them, each 15–16 cm high and as deep as the hill leaves it and tipped with its cross slope, with a handrail up one side. They lie on the ground the hill has, so anyone walking or riding there goes up them as up the hill.
+- **Footbridges.** Where rails leave only a meter or so, everybody goes over in single file: nobody passes there.
+- **Places along the way** are called as you reach them: each flight of stairs, Windy Gap, the Plunge, Dynamite, the Hogsback, Cardiac Hill and the Swoop.
+- **The Plunge.** Past Muir Woods Road the trail zigzags down through the redwoods. The Plunge drops between the trees instead, 40 m in 125 m, saving about 155 m of trail. Signed, ribboned and taken like the Swoop.
 - **The Swoop.** About 1.35 km past Cardiac the trail zigzags for 180 m. The Swoop drops straight down between, 43 m at nearly 40%. It leaves by a sign, with ribbons down both sides and its line on the minimap, and is only marked during the race. About six runners in seven take it. Push all the way down it and you'll fall.
 - **The beacon** runs 60 m ahead of you along the course, and is only 5 m tall so that it doesn't hide the pack.
 - **Off the trail** (more than 1.5 m outside its edge) you run at 70%. More than 12 m off, you're told to get back to the ribbons; more than 60 m off for 8 s ends your race.
@@ -35,6 +39,7 @@ Traced from the map as it loads the first time it's needed: the Depot, Old Mill 
 Everyone in the race runs far faster than usual, you too, so that the whole course takes about 15 minutes rather than 30. The descent takes about 6.
 
 - **Pace.** Each runner has their own pace on the flat, from 11.5 m/s (the oldest) to 14.5 m/s (the scratch runners). Uphill slows it, a gentle downhill helps by up to 12%, and steeper than 25% down slows it again.
+- **Walking the steep parts.** Uphill steeper than about 18%, steady running is walking: hands on thighs, leaning in. It's slower than running, but your legs come back a little as you go. Push to run it instead: nearly a third faster, and your legs empty in about 10 s. Nearly everyone else walks too, so a steep climb is where a short push passes a lot of people, and where a long one leaves you spent.
 - **Bends.** Nobody holds full speed round a tight one: turning costs speed.
 - **Hero powers, weapons and vehicles** are out: you run as the runner you picked, dressed as them, and get yourself back at the end. Getting into a vehicle or being knocked out ends your race.
 
@@ -42,7 +47,7 @@ Everyone in the race runs far faster than usual, you too, so that the whole cour
 
 A meter from fresh to spent.
 
-- **Run** (forward) at your steady pace. **Push** (Shift) for 16% more, which empties fresh legs in about 22 s on the flat and faster uphill.
+- **Run** (forward) at your steady pace. **Push** (Shift) for 16% more, which empties fresh legs in about 22 s on the flat and faster uphill: about twice as fast on the stairs.
 - **Steady running brings them back,** in about 45 s. **Sitting in a pack** (1–5 m behind somebody going your pace) brings them back in under 20 s. So the way to pass a lot of people is to sit in, recover, and go.
 - **Spent,** you run at 84% until they're a quarter back.
 - **Footing.** Pushing down anything steeper than 22% builds a wobble, sooner the steeper it is. Ignore it for about 3 s and you stumble: down to 45% speed for a second and a bit. Easing off settles it.
@@ -55,6 +60,8 @@ A meter from fresh to spent.
 - **The field converges.** Everyone is paced to finish within a few minutes of each other, the good ones closest, so it gets more crowded the nearer you are to the sea.
 - **They race each other,** not a script. Each has legs like yours and spends them: pushing to get by somebody, answering when passed, kicking for the line.
 - **Packs form by themselves.** A runner who catches someone only a little slower tucks in behind and sits there, sometimes for a minute, then goes. On narrow trail a slow runner gathers a queue. Packs catch packs, merge, and break up on the hills.
+- **Your own group** has three rivals in it who race you in particular: they go up to 5% quicker than their own pace to get back to you, and ease as much when they're clear, until the last 500 m before the sea, which is run straight. So even Winnie, out in front from the gun, has somebody to race.
+- **Good at different hills.** Some are strong walkers on the steep parts and slower on the runnable climbs, others the other way about. So on a climb the same people pass you, and you them, more than once.
 - **They notice you.** Pass someone your own speed and they may go with you. Runners faster than you come up from behind, call, and go by.
 - **Only those near you are drawn:** the nearest 24 on High and Ultra, 18 on Medium and 12 on Low, within 130 m, each with their number on their chest and back. Someone right in front of the camera isn't drawn. The rest show as dots on the minimap.
 
@@ -80,13 +87,31 @@ June's board shows six, each with their age, head start and what they're like. T
 
 All six are evenly matched over the course.
 
-## Cardiac to the Sea
+## The start
 
-You join the race as it comes over Cardiac Hill: the field is placed where it would be by then, you're put in it where your runner would be, and after a 3-2-1 everybody goes.
+At Lytton Square, on Throckmorton Avenue's south side beside the tall redwoods, running southwest.
 
-- **The HUD** has a strip at the top with your place out of 151, your legs (blue in a pack, red when spent, *Wobbling!* before a stumble), and the next pack: how many, and how far. The objective says how far to the sea, your time, and how many you've passed and been passed by. The directions' sign is hidden.
+- **The gate.** A truss arch over the whole street, 6.5 m tall and 8 with its flags: THE DIPSEA and START in lights-bright letters on both faces, a checkered band, flags on top, pennants, and columns of balloons up both legs. It stands on race mornings whether or not you run. A checkered line is painted under it. Your group lines up 15 m behind, facing it, and runs out through it. Confetti goes up from it as your group goes.
+- **The crowd.** Some 280 people fill the street behind the start, back to Corte Madera Avenue, and the sidewalks beside it: cheering, waving, hopping, some with signs. They leave room for the runners still waiting. That's on High and Ultra; 60% of them come on Medium and 30% on Low, as along the rest of the course. They're there from the countdown until the race is over, and solid, but not for knocking about: you've no weapons then.
+- **Throckmorton is closed** to cars from the square to Old Mill Park while the race is on, both sides of the redwoods, with ROAD CLOSED barricades across it and across every street that joins it. Cars there as you pick your runner are gone when the countdown starts, and a car of yours left there is put aside until the race is over.
+- **Down the middle.** Everybody runs on the street, not the sidewalk, spread over its width. Spectators line both sidewalks, thick near the start and thinner toward the park.
+- **In groups.** Those with bigger head starts have gone, your group goes with you, and everyone with less waits behind the line, six across, and is let go when their time comes.
+- **Old Mill Park** has its playground beside the path through it, with play equipment, for everybody all year. The map only names the spot, so its outline is ours.
+
+## The finish
+
+- **The gate** near the foot of Arenal Avenue, a block from the beach and in sight for the last 100 m, is the same arch with FINISH, gold where the start's is blue, over a checkered line.
+- **Spectators** line the last 150 m and crowd round the line. They cheer you in, and confetti goes up as you cross it.
+
+## On course for
+
+Your place says mostly who started first until late in the race: Winnie leads them all up the stairs, and Cole starts last. So the objective also shows the place you're **on course for**: where you'd finish if everybody, you too, ran on from here at their own steady pace. Everyone starts on course for somewhere in the thirties, which is about what running steadily the whole way gets you. Pushing at the right times, sitting in packs and taking the shortcuts well is worth some 30 places, so it's up to you to win it. Medals go by your place over the line.
+
+## To the sea
+
+- **The HUD** has a strip at the top with your place out of 151, your legs (blue in a pack, red when spent, *Wobbling!* before a stumble), and the next pack: how many, and how far. The objective says how far to the sea, your time, the place you're on course for, and how many you've passed and been passed by. The directions' sign is hidden.
 - **Medals by finishing place:** gold for the top 3, silver for the top 10, bronze for the top 25.
-- **The results card** shows your place, time, how many you passed and how many passed you, and your best with that runner. **Delete to race again**, during a race or within 30 s of its end, as with [every challenge](24-activities.md#time-trials). **X** twice ends it. The rest of the field comes in behind you while the card is up.
+- **The results card** shows your place, time, how many you passed and how many passed you, and your best with that runner. **Delete to race again**, during a race or within 30 s of its end, as with [every challenge](24-activities.md#time-trials). More than a minute into a race it asks you to press Delete again first, so that a slip doesn't cost you the mountain. **X** twice ends it. The rest of the field comes in behind you while the card is up.
 
 ## On a touch screen
 
@@ -98,34 +123,48 @@ Monsters (except a mission's), coyotes and mountain lions stay away from you dur
 
 ## Saving
 
-Best place and time for each leg with each runner, under `anything-simulator.dipsea.v1`. Anything unreadable is dropped.
+Best place and time with each runner, under `anything-simulator.dipsea.v1`. Anything unreadable is dropped.
 
 ## The Activities tab
 
-A row under **Around town**, in summer only: **The Dipsea · Cardiac to the Sea**, with the best place so far or "Summer mornings, 6 to 11 am", and **Go** to Marshal June.
+One row under **Around town**, in summer only: **The Dipsea**, with the best place so far or "Summer mornings, 6 to 11 am", and **Go** to Marshal June at Lytton Square.
 
 ## Decisions
 
 - 2026-12-11: the full-length handicap chase (not a time trial or a shorter course), everyone running faster so it takes about 15 minutes, a choice of runners rather than any age, packs and passing first, and summer mornings only.
 - The runners, June and the field are invented. The race's name and trail are real; its logo and shirts' design aren't used.
 
+- 2026-12-11, phase 2: the shortcut into Muir Woods is called the Plunge here, not its nickname.
+- 2026-12-12: one race, the whole way, rather than three legs to pick from. It starts at Lytton Square by the redwoods, with a large crowd behind, runs down a closed Throckmorton Avenue lined with spectators, and has big gates at both ends.
+
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
-| Course (`dipsea.test.ts`) | On the real map the course starts by the Depot, passes Old Mill Park and Cardiac Hill, ends at Stinson Beach, is 11–13 km with no gap over 2 m, and tops out at 410–425 m. The descent is 4.5–5.2 km and clear of anything solid down its middle. |
+| Course (`dipsea.test.ts`) | On the real map the course starts at Lytton Square, keeps to Throckmorton Avenue as far as Old Mill Park, passes Old Mill Park and Cardiac Hill, ends at Stinson Beach, is 11–13 km with no gap over 2 m, and tops out at 410–425 m. The descent is 4.5–5.2 km and clear of anything solid down its middle. |
 | The Swoop | Leaves and rejoins the trail, saves 100 m or more, and nothing solid stands in it. |
 | Head starts | Match the 2026 table for men and women at its edges: 74 and 66 get 25, a man of 23 none, a woman of 30 gets 9. |
 | When | Offered at 6 and 10:59 in summer; not at 5:59, 11, in autumn or winter, or in the shared town. |
 | Legs | Pushing empties them in 18–26 s on the flat. A pack brings them back at least twice as fast as running alone. Spent legs slow you. |
 | Footing | Pushing down a 30% slope for 5 s stumbles; running it steady doesn't. |
-| The field | 150 runners with different bibs. Run by themselves, the fastest of each age group are mixed at the front: the top 20 come from at least 6 head starts. |
+| The field | 150 runners with different bibs. Run by themselves, the fastest of each age group are mixed at the front: the top 20 come from at least 6 head starts, averaged over a few races. |
 | Packs | In the middle of the descent at least a third of the field has somebody within 5 m ahead. |
-| It's dynamic | A scripted runner holding a steady pace passes at least 8 people and is passed by at least 3. |
-| Evenly matched | The same scripted run with each of the six finishes within 25 places of each other, none winning. One that sits in, pushes and calls well finishes at least 5 places better on average. |
+| It's dynamic | A scripted runner holding a steady pace passes at least 20 people and is passed by at least 8. |
+| Evenly matched | The same scripted run with each of the six finishes within 30 places of each other. One that sits in, pushes and calls well finishes at least 15 places better on average, and within 20 places whichever runner it is. |
 | Passing | A call moves a runner right within 1 s. Running into a back stumbles both. Nobody in the field runs through anybody. |
-| Time | The scripted descent takes 5–7.5 minutes. |
+| Time | The scripted whole race takes 13–17 minutes. |
+| The stairs (`dipsea-stairs.test.ts`) | 650–730 steps on the three flights and none elsewhere; each 14–18 cm high; every tread within 12 cm of the ground you walk on; landings where the hill levels off. |
+| Footbridges | Where there's a rail on both sides, runners keep to the middle. |
+| The Plunge | Saves 120 m or more, and nothing solid stands in it. |
+| Walking | Steady up a 30% slope is slower than pushing by a quarter or more, and brings legs back; pushing empties them in 8–13 s. |
+| The start | Everyone with a bigger head start is ahead, nobody with a smaller one has left, and each group leaves on its time. The line is on the street between the redwoods and the Depot, and those waiting stand on the street. |
+| The crowd (`dipsea-crowd.test.ts`) | At least 150 behind and beside the start and 80 along Throckmorton on both sides, none in the runners' way, in a wall, tree or each other, or where June stands; and 60 at the finish. |
+| Throckmorton closed | Barricades across every street that joins it between the start and the park, none across the runners' way. Its cars are gone at the countdown. |
+| Old Mill Park's playground | Drawn with equipment in the clear, within 15 m of the course and off the path. |
+| On course for | Starts between 22nd and 48th with every runner. At the line it's the same as your place. |
+| Company | Running well, each of the six has somebody within 45 m for at least 80% of the race. |
+| On foot the whole way | In the real simulation the runner gets from Lytton Square to Stinson Beach without getting stuck. |
 | Saving | Saved bests load back; bad ones are dropped. |
-| On your feet (`dipsea-day.test.ts`) | In the real simulation the runner finishes the descent with no tumble; the Swoop saves over 4 s at a steady pace and fells you if you push all the way down. Powers and weapons are away during it and back after. Knocked out, in a vehicle, out of summer or in the shared town, the race ends. |
+| On your feet (`dipsea-day.test.ts`) | In the real simulation the runner finishes with no tumble; the Swoop saves over 4 s at a steady pace and fells you if you push all the way down. Powers and weapons are away during it and back after. Knocked out, in a vehicle, out of summer or in the shared town, the race ends. |
 | The roads | With the roads held, no car is on one, or has any part over the course, within a minute; traffic comes back after. |
-| In the browser (`60-dipsea.spec.ts`) | Go takes you to June. In the afternoon she only says when to come. In the morning the board opens, picking a runner starts the race, the place and legs show, E calls to a runner ahead, X twice ends it, and you're yourself again. |
+| In the browser (`60-dipsea.spec.ts`) | Go takes you to June. In the afternoon she only says when to come. In the morning the board opens, picking a runner starts the race, the place and legs show, E calls to a runner ahead, X twice ends it, and you're yourself again. The field waits its turn behind the gate with a crowd round it; on the stairs you walk until you push. |

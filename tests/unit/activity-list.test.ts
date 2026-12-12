@@ -455,13 +455,14 @@ describe('fast travel', () => {
 });
 
 describe('the Dipsea’s row (specs/60-dipsea.md)', () => {
-  it('is listed in summer only, with your best place, and goes to Marshal June', () => {
+  it('is one, listed in summer only, with your best place, and goes to Marshal June', () => {
     const activities = new Activities(map, { storage: new Memory() });
     const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
-    const june = { x: -4717, z: 1015, yaw: 1 };
+    const june = { x: 3, z: 18, yaw: 1 };
     const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, dipsea: { beside: () => june, status: () => 'Best 12th · Nora Quinn' } });
-    const row = sections.find((s) => s.id === 'town')!.rows.find((r) => r.id === 'dipsea')!;
-    expect(row.name).toBe('The Dipsea · Cardiac to the Sea');
+    const rows = sections.find((s) => s.id === 'town')!.rows.filter((r) => r.id.startsWith('dipsea'));
+    expect(rows.map((r) => r.name)).toEqual(['The Dipsea']);
+    const row = rows[0];
     activities.season = 'summer';
     expect(row.shown!()).toBe(true);
     expect(row.status()).toContain('12th');

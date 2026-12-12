@@ -100,6 +100,8 @@ export interface Motion {
   tuck?: number;
   /** Mr. Hangreen crouching to leap, 0 (standing) to 1 (deep). */
   crouch?: number;
+  /** Walking up something steep, 0–1: bent into the hill, a hand on each thigh (specs/60-dipsea.md#fast-feet). */
+  climb?: number;
   /** On skis or skates (specs/48-seasons.md#skiing): posed on them, not striding. */
   stance?: GearStance;
   /** Helping a friend up: 0–1 through bending down, taking their hands and pulling them up. */
@@ -421,6 +423,8 @@ export class Animator {
   private lastYaw: number | undefined;
   private turn = 0;
   private random: number;
+  /** How far bent into a hill, eased. */
+  private bent = 0;
   private glance = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, next: 0 };
   /** Where the head is turned to watch something, eased, and how much (0–1). */
   private watch = { yaw: 0, pitch: 0, weight: 0 };
@@ -637,7 +641,28 @@ export class Animator {
     pose.joints.torso[0] -= stoop * 0.45;
     pose.joints.chest[0] -= stoop * 0.55;
     pose.joints.head[0] += stoop * 0.8;
+    this.bent += ((m.climb ?? 0) * a - this.bent) * (1 - Math.exp(-dt * 5));
+    if (this.bent > 0.01) this.bend(pose, this.bent);
     return pose;
+  }
+
+  /** Bent `k` (0–1) into a steep hill, head up, each hand pushing down on its own thigh. */
+  private bend(pose: Pose, k: number) {
+    const rig = this.rig,
+      j = pose.joints;
+    // The hips stay over the feet: it's the back that bends.
+    j.chest[0] -= 30 * k;
+    j.head[0] += 20 * k;
+    const frames = jointFrames(rig.bones, pose);
+    for (const [side, sign] of [['left', -1], ['right', 1]] as const) {
+      const thigh = frames[`${side}Thigh`];
+      const hand = thigh.origin.add(thigh.rotation.rotate(new V3(sign * 0.02, -0.14 * rig.height, -0.06 * rig.height)));
+      const s = solveArm(rig.bones[`${side}UpperArm`].pivot, frames.chest.rotation.unrotate(hand.sub(frames.chest.origin)), new V3(sign, 0, 0.6), rig.upper, rig.lower);
+      const upper = nearestAngles(s.upperArm, j[`${side}UpperArm`]),
+        fore = s.forearm;
+      j[`${side}UpperArm`] = j[`${side}UpperArm`].map((v, i) => v + (upper[i] - v) * k) as Angles;
+      j[`${side}Forearm`] = j[`${side}Forearm`].map((v, i) => v + (fore[i] - v) * k) as Angles;
+    }
   }
 
   /** Two fingers of the right hand to the side of the visor, the elbow out. */

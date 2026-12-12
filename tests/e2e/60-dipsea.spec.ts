@@ -2,7 +2,8 @@
 // when to come back in the afternoon. In the morning her board opens; picking a runner dresses you
 // as them and, after the countdown, the race is on: your place and legs in the strip, runners
 // drawn round you, E calling to whoever's in the way, Shift tiring your legs. Delete starts again,
-// X twice ends it and you're yourself. Over the line, the card shows your place and it's kept.
+// X twice ends it and you're yourself. The gates are up and the crowd's out at Lytton Square, those
+// with less head start wait behind the line, and you walk up the stairs unless you push. Over the line, the card shows your place and it's kept.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, drawNow, skipDrawing, startPlaying, until } from './controls';
 
@@ -13,6 +14,8 @@ type Sim = {
   clock: import('../../src/gameplay/sky').GameClock;
   dipsea: ReturnType<typeof import('../../src/engine/game-dipsea').installDipsea>;
   walker: import('../../src/engine/actors').WalkerActor;
+  traffic: import('../../src/gameplay/traffic').Traffic;
+  world: import('../../src/world/map').MillValley;
 };
 
 const state = (page: Page) =>
@@ -44,7 +47,8 @@ test('the Dipsea: June in the afternoon and the morning, a runner picked, the ra
   await page.keyboard.press('Escape');
   await advanceTime(page, 100);
   await page.getByRole('tab', { name: 'Activities' }).click();
-  const row = page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'The Dipsea · Cardiac to the Sea' });
+  const row = page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'The Dipsea' });
+  await expect(row).toHaveCount(1);
   await expect(row).toContainText('Summer mornings, 6 to 11 am');
   await row.getByRole('button', { name: 'Go' }).click();
   await expect(page.locator('#hud')).toBeVisible();
@@ -162,5 +166,91 @@ test('the Dipsea: June in the afternoon and the morning, a runner picked, the ra
   await advanceTime(page, 100);
   await page.getByRole('tab', { name: 'Activities' }).click();
   await expect(row).toContainText('Best 1st · Nora Quinn');
+  expect(errors).toEqual([]);
+});
+
+test('the Dipsea’s start: gates, crowd, a closed street, the field waiting its turn, and the stairs walked', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startPlaying(page, browserName, '?quality=low&weather=clear&hour=8');
+  await skipDrawing(page);
+  await page.keyboard.press('Escape');
+  await advanceTime(page, 100);
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  await page.getByRole('tabpanel', { name: 'Activities' }).getByRole('listitem').filter({ hasText: 'The Dipsea' }).getByRole('button', { name: 'Go' }).click();
+  await advanceTime(page, 1000);
+  expect((await state(page)).e).toBe('Talk to Marshal June');
+  await page.keyboard.press('KeyE');
+  const board = page.getByRole('region', { name: 'The Dipsea' });
+  await expect(board).toContainText('over the mountain to Stinson Beach');
+  await board.getByRole('button', { name: /Nora Quinn/ }).click();
+  await expect(board).toBeHidden();
+  await advanceTime(page, 300);
+  const waiting = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.dipsea.day.race!.field.filter((r) => r.waiting).length);
+  const behind = await waiting();
+  expect(behind).toBeGreaterThan(40);
+  await expect(page.locator('#record')).toContainText('On course for');
+  await expect(page.locator('#objective')).toContainText('to the sea');
+  await drawNow(page);
+
+  // The square's the runners' and the crowd's: gates up, people out and drawn, no cars on the course.
+  const square = await page.evaluate(() => {
+    const { dipsea, game, traffic, world } = (window as unknown as { simulator: Sim }).simulator;
+    const { course } = dipsea.day.race!;
+    const near = (p: { x: number; z: number }) => course.main.nearest(p.x, p.z, 0, course.park).away;
+    return {
+      gates: dipsea.crowd.gatesUp,
+      fans: dipsea.day.fans.length,
+      cars: traffic.cars.filter((c) => near(c) < 5).length + game.vehicles.filter((v) => near(v.physics.body.position) < 4).length,
+      street: world.roadAt(game.walker.x, game.walker.z)?.name,
+    };
+  });
+  expect(square.gates).toBe(2);
+  expect(square.fans).toBeGreaterThan(100);
+  expect(square.cars).toBe(0);
+  expect(square.street).toBe('Throckmorton Avenue');
+  await expect.poll(async () => {
+    await drawNow(page);
+    return page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.dipsea.crowd.drawn);
+  }).toBeGreaterThan(50);
+
+  // Your group goes with you; the next ones a few seconds later.
+  await until(page, () => (window as unknown as { simulator: Sim }).simulator.dipsea.day.phase === 'run', 5);
+  await advanceTime(page, 200);
+  const left = await waiting();
+  expect(left).toBeLessThan(behind);
+  await until(page, (n) => (window as unknown as { simulator: Sim }).simulator.dipsea.day.race!.field.filter((r) => r.waiting).length < n, 20, left);
+
+  // On the first flight: walked, with your legs coming back, until you push.
+  await page.evaluate(() => {
+    const { game, dipsea } = (window as unknown as { simulator: Sim }).simulator;
+    const race = dipsea.day.race!,
+      { main, flights } = race.course;
+    race.you.s = flights[0].from + 25;
+    race.you.legs = 0.5;
+    race.resort();
+    const way = main.way(race.you.s);
+    game.placeWalker({ ...main.at(race.you.s, 0), yaw: Math.atan2(-way.dx, -way.dz) });
+  });
+  await page.keyboard.down('KeyW');
+  await advanceTime(page, 800);
+  const read = () =>
+    page.evaluate(() => {
+      const { you } = (window as unknown as { simulator: Sim }).simulator.dipsea.day.race!;
+      return { v: you.v, legs: you.legs, walking: you.walking };
+    });
+  const walk = await read();
+  expect(walk.walking).toBe(true);
+  expect(walk.legs).toBeGreaterThan(0.5);
+  await expect(page.locator('#dipsea .state')).toHaveText(/Walking|In a pack/);
+  await page.keyboard.down('ShiftLeft');
+  await advanceTime(page, 800);
+  const push = await read();
+  expect(push.walking).toBe(false);
+  expect(push.legs).toBeLessThan(walk.legs);
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  await drawNow(page);
   expect(errors).toEqual([]);
 });

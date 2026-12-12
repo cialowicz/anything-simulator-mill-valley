@@ -489,11 +489,12 @@
 - [Only the season's own lights](specs/35-graphics.md#memory): the houses near you were built with both winter's holiday lights and autumn's Halloween lights in every season, 156 MB of graphics memory at Medium for lights summer never draws. Each set is now built only in its season and swapped when it changes, without building the houses again: 472 to 315 MB of graphics in summer, to keep an iPhone further under Safari's 2 GiB a page.
 - [Delete starts a challenge again](specs/24-activities.md#time-trials): time trials, flight and speedboat challenges and the Canopy Line restart on Delete, the game's reset key, and R only reloads (a bike rider with the pistol out restarted the trial reloading); steadier lobby and multiplayer tests on a busy machine.
 - [The Dipsea, phase 1: Cardiac to the Sea](specs/60-dipsea.md): on summer mornings Marshal June starts the old trail race's descent to Stinson Beach: pick one of six runners, join 150 others by the real 2026 head starts, sit in packs to rest your legs, push, call "On your left!", brave the Swoop, and finish in the top 3, 10 or 25 for a medal. Also fixed: a time of 9.97 s read 0:010.0.
+- [The Dipsea, phase 2: the whole race](specs/60-dipsea.md#the-start): one race of about 15 minutes, Lytton Square to Stinson Beach, with the field let go in groups. The start by the redwoods has a big gate, a crowd of hundreds with signs, confetti and a Throckmorton Avenue closed by barricades and lined with spectators; there's a gate and a crowd at the finish too. Old Mill Park has its playground, beside the course. The three flights between Cascade Way and Edgewood Avenue are drawn as 672 steps in every season, steep climbs are walked unless you push, the Plunge is a second shortcut, and three rivals from your own group race you all the way. Also fixed: a bridge rail on Muir Woods Road stood across the Dipsea Trail.
 - [Arrow keys drive too](specs/04-driving-physics.md#controls): cars, bikes, boats and horses take the arrow keys as well as WASD, mixed freely; flying keeps ↑ and ↓ for pitch.
 
 ## In progress
 
-- [The Dipsea](specs/60-dipsea.md#phases): phase 2 (the stairs and the climb), 3 (the whole race, with black shirts) and 4 (together in the shared town) are still to come.
+- [The Dipsea](specs/60-dipsea.md#phases): phases 3 (black shirts, the trophy, water tables) and 4 (together in the shared town) are still to come.
 
 Building in phases, with a check-in after each:
 

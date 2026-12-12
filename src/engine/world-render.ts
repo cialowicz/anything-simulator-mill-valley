@@ -5,6 +5,7 @@ import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
 import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
 import { muirWoodsMesh } from '../world/muir-woods-mesh';
+import { isStairs, stairsMesh } from '../world/stairs';
 import { FernBed, fernReach } from './ferns';
 import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
@@ -775,7 +776,8 @@ export class WorldRenderer {
   private buildDetail(c: Chunk, furnitureNow = true) {
     const w = this.world;
     const roads = new MeshData();
-    for (const { edge, range } of c.edges) addRoad(roads, w, edge, range);
+    // The Dipsea's stairs are drawn as stairs, with the props.
+    for (const { edge, range } of c.edges) if (!isStairs(edge)) addRoad(roads, w, edge, range);
     for (const n of c.nodes) {
       const edges = (this.junctions.get(n) ?? []).filter((e) => e.kind <= Kind.Service || e.kind === Kind.Link);
       if (edges.length >= 2) addJunction(roads, w, w.nodes[n], edges);
@@ -1474,6 +1476,8 @@ export class WorldRenderer {
     if (light) this.props.append(lighthouseMesh(lighthouseLayout(light, (x, z) => this.world.terrain.heightAt(x, z))));
     // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
     if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));
+    // The Dipsea's stairs up from Cascade Way (specs/60-dipsea.md#the-course).
+    this.props.append(stairsMesh(this.world));
   }
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */

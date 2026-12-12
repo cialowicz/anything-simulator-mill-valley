@@ -110,6 +110,32 @@ describe('walk and run cycles', () => {
     expect(lean(true)).toBeLessThan(lean(false) - 4);
   });
 
+  it('bends into a steep climb, with a hand on each thigh', () => {
+    const rig = bodyRig(personModel(heroLook));
+    const walk = (climb: number) => {
+      const a = new Animator(rig, 4);
+      const poses: Pose[] = [];
+      for (let t = 0; t < 3; t += dt) poses.push(a.update(dt, { ...still, forward: 3, climb }));
+      return poses.slice(90);
+    };
+    const lean = (p: Pose) => p.joints.torso[0] + p.joints.chest[0];
+    const up = walk(1),
+      flat = walk(0);
+    const mean = (v: number[]) => v.reduce((s, a) => s + a, 0) / v.length;
+    expect(mean(up.map(lean))).toBeLessThan(mean(flat.map(lean)) - 20);
+    for (const p of up) {
+      const f = jointFrames(rig.bones, p);
+      for (const side of ['left', 'right'] as const) {
+        const palm = f[`${side}Forearm`].origin.add(f[`${side}Forearm`].rotation.rotate(new V3(0, -rig.lower, 0)));
+        const thigh = f[`${side}Thigh`].rotation.unrotate(palm.sub(f[`${side}Thigh`].origin));
+        // Along the thigh, above the knee, on the front of it.
+        expect(thigh.y).toBeLessThan(-0.1);
+        expect(thigh.y).toBeGreaterThan(-0.45);
+        expect(Math.abs(thigh.x)).toBeLessThan(0.15);
+      }
+    }
+  });
+
   it('steps sideways when strafing', () => {
     const strafe = cycle({ ...still, side: 1.4 }).slice(60);
     const z = strafe.map((p) => p.joints.leftThigh[2]);

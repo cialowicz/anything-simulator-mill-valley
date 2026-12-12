@@ -364,6 +364,8 @@ export class SoundSystem {
   /** The thunder alone, for a thunderstorm in town (specs/20-water.md#thunderstorms): loading now, and loads come back short. */
   private thunderLoading: Promise<void> | null = null;
   private thunderFailed = 0;
+  private cheerLoading: Promise<void> | null = null;
+  private cheerFailed = 0;
   private autumnLoading: Promise<void> | null = null;
   private halloweenLoading: Promise<void> | null = null;
   private autumnRound = 0;
@@ -881,6 +883,16 @@ export class SoundSystem {
     ]).then(() => {
       if (!has()) this.parkFailed++;
       this.parkLoading = null;
+    });
+  }
+
+  /** Loads the crowd's cheer alone, for the Dipsea on a summer morning (specs/60-dipsea.md#the-start). Cheap to call often. */
+  loadCheer() {
+    const ctx = this.ctx;
+    if (!ctx || this.cheerLoading || this.recordings.has('crowdCheer') || this.cheerFailed >= 3) return;
+    this.cheerLoading = this.loadSets(ctx, { crowdCheer: winterSamples.crowdCheer }, () => true).then(() => {
+      if (!this.recordings.has('crowdCheer')) this.cheerFailed++;
+      this.cheerLoading = null;
     });
   }
 

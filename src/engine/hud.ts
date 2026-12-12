@@ -621,7 +621,7 @@ export function createHud(
                   ? 'Jumping'
                   : w.stance
                   ? stanceLabel(w.stance, p.speed)
-                  : p.speed > 5
+                  : !game.footRace?.walking && p.speed > 5
                     ? 'Running'
                     : p.speed > 0.3
                       ? 'Walking'

@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { Forest } from '../../src/world/trees';
-import { courseRoads, dipseaLegs, traceDipsea, type DipseaRace } from '../../src/gameplay/dipsea';
+import { courseRoads, traceDipsea, type DipseaRace } from '../../src/gameplay/dipsea';
 import { DipseaDay, dayRules } from '../../src/gameplay/dipsea-day';
+import { onStreet } from '../../src/world/stairs';
 import { Simulation } from '../../src/gameplay/simulation';
 import { Traffic } from '../../src/gameplay/traffic';
 import { Monsters } from '../../src/gameplay/monsters';
@@ -25,7 +26,7 @@ const dt = 1 / 60;
 
 function setup(day: Partial<{ season: Season; hour: number; shared: boolean; busy: string | null }> = {}) {
   const now = { season: 'summer' as Season, hour: 8, shared: false, busy: null as string | null, ...day };
-  const game = new Simulation(world, { ...testLayout([{ id: 'maluch', model: 'maluch', x: -4690, z: 1012, yaw: 0 }]), start: { x: -4700, z: 1010, yaw: 0 }, bounds: { minX: -9000, maxX: 9000, minZ: -9000, maxZ: 9000 } });
+  const game = new Simulation(world, { ...testLayout([{ id: 'maluch', model: 'maluch', x: 12, z: 22, yaw: 0 }]), start: { x: 6, z: 26, yaw: 0 }, bounds: { minX: -9000, maxX: 9000, minZ: -9000, maxZ: 9000 } });
   game.resume();
   const stored = new Map<string, string>();
   const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
@@ -50,7 +51,7 @@ function setup(day: Partial<{ season: Season; hour: number; shared: boolean; bus
 }
 
 /** Runs the race on the walker's feet, steering along the trail and round people, to the end or `until` m along. */
-function runOn(t: ReturnType<typeof setup>, race: DipseaRace, until = Infinity, seconds = 600) {
+function runOn(t: ReturnType<typeof setup>, race: DipseaRace, until = Infinity, seconds = 1300) {
   const { game, dipsea } = t;
   for (let s = 0; s < seconds && dipsea.phase === 'run' && race.you.s < until; s += dt) {
     const line = race.lineOf(race.you),
@@ -65,16 +66,19 @@ function runOn(t: ReturnType<typeof setup>, race: DipseaRace, until = Infinity, 
 }
 
 describe('Marshal June', () => {
-  it('stands beside the trail at Cardiac Hill, in the clear and out of the runners’ way', () => {
-    const { june } = setup().dipsea;
-    expect(june).not.toBeNull();
-    const on = course.main.nearest(june!.x, june!.z);
-    expect(Math.abs(on.s - course.cardiac)).toBeLessThan(15);
-    expect(on.away).toBeGreaterThan(2);
-    expect(on.away).toBeLessThan(6);
-    const y = world.ground(june!.x, june!.z, 1e4).y;
-    expect(world.solid(june!.x, june!.z, 0.4, y + 0.3, y + 1.7)).toBeFalsy();
-    expect(forest.clutter(june!.x, june!.z, 0.4)).toBe(false);
+  it('stands by the start, in the clear and out of the street, with room for you in front of her', () => {
+    const t = setup();
+    const june = t.dipsea.june()!;
+    const on = course.main.nearest(june.x, june.z, 0, 200);
+    expect(Math.abs(on.s - course.gate)).toBeLessThan(20);
+    expect(on.away).toBeGreaterThan(4);
+    expect(on.away).toBeLessThan(10);
+    for (const p of [june, t.dipsea.beside()!]) {
+      const y = world.ground(p.x, p.z, 1e4).y;
+      expect(world.solid(p.x, p.z, 0.4, y + 0.3, y + 1.7)).toBeFalsy();
+      expect(forest.clutter(p.x, p.z, 0.4)).toBe(false);
+      expect(world.edges.filter((e) => e.kind < 6 && onStreet(p, e)).map((e) => e.name)).toEqual([]);
+    }
   });
 
   it('is there only in summer, and talks to you within reach on foot', () => {
@@ -83,7 +87,7 @@ describe('Marshal June', () => {
     t.game.placeWalker(go);
     expect(t.dipsea.action(t.game)?.label).toContain('June');
     t.now.season = 'winter';
-    expect(t.dipsea.here).toBe(false);
+    expect(t.dipsea.june()).toBeNull();
     expect(t.dipsea.action(t.game)).toBeNull();
     t.now.season = 'summer';
     t.game.placeWalker({ x: go.x + 30, z: go.z });
@@ -126,7 +130,7 @@ describe('a race', () => {
     expect(t.dipsea.phase).toBe('run');
     const race = t.dipsea.race!;
     runOn(t, race, race.from + 100, 20);
-    expect(race.time).toBeLessThan(12);
+    expect(race.time).toBeLessThan(13);
     expect(race.you.s).toBeGreaterThan(race.from + 95);
   });
 
@@ -159,18 +163,28 @@ describe('a race', () => {
 
   it('is finished on foot in the real town: a place, a time, saved, with the morning moved on', () => {
     const t = setup();
+    const said: string[] = [];
+    const message = t.game.message.bind(t.game);
+    t.game.message = (text: string, ...rest: never[]) => {
+      said.push(text);
+      return message(text, ...rest);
+    };
     t.dipsea.start('lena', t.game);
     t.step(dayRules.countdown + 0.1);
     const race = t.dipsea.race!;
     runOn(t, race);
-    expect(t.dipsea.phase).toBe('over');
+    expect(t.dipsea.phase, `got to ${Math.round(race.you.s)} m of ${Math.round(race.to)}`).toBe('over');
     expect(race.result!.place).toBeGreaterThanOrEqual(1);
-    expect(race.result!.time).toBeGreaterThan(270);
-    expect(race.result!.time).toBeLessThan(450);
-    expect(t.dipsea.card()!.title).toContain('Cardiac to the Sea');
-    expect(JSON.parse(t.stored.get('anything-simulator.dipsea.v1')!).sea.lena.place).toBe(race.result!.place);
-    expect(t.ended[0]).toBeGreaterThan(8.3);
-    expect(t.ended[0]).toBeLessThan(8.6);
+    expect(race.result!.time).toBeGreaterThan(780);
+    expect(race.result!.time).toBeLessThan(1020);
+    expect(t.dipsea.card()!.title).toBe('The Dipsea');
+    expect(t.dipsea.status()).toContain('Lena Ortiz');
+    // On the way: the splits, at Muir Woods and at the top.
+    for (const name of ['The stairs', 'Muir Woods · on course for', 'Cardiac! Downhill to the sea · on course for']) expect(said.some((line) => line.startsWith(name)), name).toBe(true);
+    expect(JSON.parse(t.stored.get('anything-simulator.dipsea.v1')!).lena.place).toBe(race.result!.place);
+    // Four minutes of morning to each of racing.
+    expect(t.ended[0]).toBeGreaterThan(8.85);
+    expect(t.ended[0]).toBeLessThan(9.15);
     // You slow to a walk, the rest come in behind, and then you're yourself again.
     t.step(3, ['KeyW']);
     expect(t.game.footRace).toBeNull();
@@ -179,7 +193,7 @@ describe('a race', () => {
     expect(t.dipsea.phase).toBe('off');
     expect(t.dipsea.card()).toBeNull();
     expect(t.changes.at(-1)).toBe('you');
-  }, 60000);
+  }, 240_000);
 
   it('starts again with the same runner at the same hour, during it or just after', () => {
     const t = setup();
@@ -197,6 +211,55 @@ describe('a race', () => {
     expect(t.changes.filter((c) => c === 'you')).toHaveLength(0);
     t.dipsea.quit(t.game);
     expect(t.dipsea.canRetry()).toBe(false);
+  });
+
+  it('asks before Delete throws away a race well under way', () => {
+    const t = setup();
+    t.dipsea.start('cole', t.game);
+    t.step(dayRules.countdown + 0.1);
+    const race = t.dipsea.race!;
+    race.time = dayRules.sure.after + 1;
+    expect(t.dipsea.retry(t.game)).toBe(false);
+    expect(t.dipsea.race).toBe(race);
+    // Too late: it asks again.
+    t.step(dayRules.sure.again + 0.5);
+    expect(t.dipsea.retry(t.game)).toBe(false);
+    t.step(1);
+    expect(t.dipsea.retry(t.game)).toBe(true);
+    expect(t.dipsea.race).not.toBe(race);
+    expect(t.dipsea.phase).toBe('countdown');
+  });
+
+  it('has the crowd out for as long as it lasts, solid, and clear of you, June and those waiting', () => {
+    const t = setup();
+    expect(t.dipsea.fans).toEqual([]);
+    t.dipsea.start('winnie', t.game);
+    const fans = t.dipsea.fans;
+    expect(fans.length).toBeGreaterThan(300);
+    const june = t.dipsea.june()!;
+    const race = t.dipsea.race!;
+    const others = [june, race.start, ...race.waitingRunners.map((r) => course.main.at(r.s, r.off))];
+    for (const f of fans) for (const p of others) expect(Math.hypot(f.x - p.x, f.z - p.z)).toBeGreaterThan(0.6);
+    const f = fans[0];
+    expect(t.game.footRace!.bodies(f.x, f.z).some((b) => Math.hypot(b.x - f.x, b.z - f.z) < 0.01)).toBe(true);
+    t.dipsea.quit(t.game);
+    expect(t.dipsea.fans).toEqual([]);
+  });
+
+  it('has its gates up on summer mornings and through a race', () => {
+    const t = setup();
+    expect(t.dipsea.gateUp()).toBe(true);
+    t.now.hour = 14;
+    expect(t.dipsea.gateUp()).toBe(false);
+    t.now.hour = 10.9;
+    t.dipsea.start('gus', t.game);
+    t.now.hour = 11.2;
+    expect(t.dipsea.gateUp()).toBe(true);
+    t.dipsea.quit(t.game);
+    expect(t.dipsea.gateUp()).toBe(false);
+    t.now.hour = 8;
+    t.now.season = 'winter';
+    expect(t.dipsea.gateUp()).toBe(false);
   });
 
   it('ends when you’re knocked out, get in a vehicle, or the season or town changes', () => {
@@ -219,7 +282,7 @@ describe('a race', () => {
   });
 
   it('can be run down the Swoop: shorter than the trail, and a fall if you push all the way', () => {
-    const swoop = course.swoop!;
+    const swoop = course.cuts[1];
     const down = (push: boolean, by: 'swoop' | 'trail') => {
       const t = setup();
       t.dipsea.start('cole', t.game);
@@ -257,6 +320,8 @@ describe('a race', () => {
     t.step(dayRules.countdown + 0.1);
     const race = t.dipsea.race!;
     const r = race.field.find((q) => q.s > race.you.s)!;
+    // Nobody else near.
+    for (const q of race.field) if (q !== r) q.s = -1000;
     r.s = race.you.s + 6;
     r.off = race.you.off;
     r.headphones = false;
@@ -285,7 +350,7 @@ describe('a race', () => {
     const o = t.dipsea.objective()!;
     expect(o.text).toMatch(/to the sea/);
     const way = o.way!;
-    expect(way.length).toBeGreaterThan(4500);
+    expect(way.length).toBeGreaterThan(11000);
     expect(way.points.at(-1)!.x).toBeCloseTo(course.main.at(course.length, 0).x, 0);
     const d = Math.hypot(o.target!.x - t.game.walker.x, o.target!.z - t.game.walker.z);
     expect(d).toBeGreaterThan(30);
@@ -307,15 +372,35 @@ describe('monsters on race day', () => {
 });
 
 describe('the roads on race day', () => {
-  const leg = dipseaLegs[0];
-  const roads = courseRoads(world, course, leg);
+  const roads = courseRoads(world, course);
 
-  it('are the streets the descent crosses and runs along', () => {
+  it('are the streets the course crosses and runs along, both sides of the redwoods', () => {
     const names = new Set([...roads].map((e) => e.name));
     expect(names).toContain('Panoramic Highway');
     expect(names).toContain('Shoreline Highway');
     expect(names).toContain('Arenal Avenue');
-    expect(roads.size).toBeLessThan(80);
+    expect(names).toContain('Throckmorton Avenue');
+    const shut = (x: number, z: number) => [...roads].some((e) => onStreet({ x, z }, e));
+    // Behind the start, the line, beside the redwoods, and down by the park.
+    for (const [x, z] of [[33, -17], [3, 9], [-5, 3], [-120, 111], [-300, 171]]) expect(shut(x, z), `${x}, ${z}`).toBe(true);
+    expect(roads.size).toBeLessThan(140);
+  });
+
+  it('are cleared round the square at once, with whoever was walking where the crowd stands', () => {
+    const at = course.main.at(course.gate, 0);
+    const traffic = new Traffic(world, world, { cars: 40, people: 60, seed: 4 });
+    traffic.spawnAll(at, 0, 300);
+    const on = () => traffic.cars.filter((c) => roads.has(c.edge)).length;
+    expect(on()).toBeGreaterThan(0);
+    const all = traffic.cars.length;
+    traffic.held = roads;
+    const stands = (x: number, z: number) => course.main.nearest(x, z, 0, course.park).away < 9;
+    traffic.clearHeld(at, 400, stands);
+    expect(on()).toBe(0);
+    expect(traffic.cars.length).toBeGreaterThan(0);
+    expect(traffic.cars.length).toBeLessThan(all);
+    expect(traffic.people.filter((p) => stands(p.x, p.z)).length).toBe(0);
+    expect(traffic.people.length).toBeGreaterThan(0);
   });
 
   it('have no cars by the time you could get there, and get them back afterwards', () => {

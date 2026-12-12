@@ -3332,7 +3332,7 @@ export class Simulation {
    * you're moving, pushing, and which way (rad), and the other runners round you, solid. E only
    * does what the race offers.
    */
-  footRace: { /** Over the line, easing to a stop. */ readonly over: boolean; pace(dt: number, moving: boolean, push: boolean, heading: number): number; bodies(x: number, z: number): { x: number; z: number; radius: number }[] } | null = null;
+  footRace: { /** Over the line, easing to a stop. */ readonly over: boolean; /** Walking up something steep. */ readonly walking: boolean; pace(dt: number, moving: boolean, push: boolean, heading: number): number; bodies(x: number, z: number): { x: number; z: number; radius: number }[] } | null = null;
   /**
    * Where the launcher aims while a rescue is under way: its landing spot and name; null with
    * none, for the usual launch to the meadow (specs/57-rescues.md#the-rescue-launch).

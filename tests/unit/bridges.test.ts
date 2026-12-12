@@ -230,6 +230,33 @@ describe('on the real map', () => {
   const bin = readTerrain();
   const w = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
 
+  it('lets the Dipsea Trail across Muir Woods Road, where two pieces of its bridge meet', () => {
+    const trails = w.edges.filter((e) => e.name === 'Dipsea Trail' && !e.deck);
+    const road = w.edges.find((e) => e.name === 'Muir Woods Road' && e.deck && trails.some((t) => [e.a, e.b].includes(t.a) && [e.a, e.b].some((n) => trails.filter((o) => o.a === n || o.b === n).length > 1)))!;
+    expect(road).toBeTruthy();
+    const node = [road.a, road.b].find((n) => trails.filter((t) => t.a === n || t.b === n).length > 1)!;
+    for (const t of trails.filter((o) => o.a === node || o.b === node)) {
+      let out = t.a === node ? t.points : [...t.points].reverse(),
+        length = t.length;
+      // Mapped in short pieces: on along the next.
+      const far = t.a === node ? t.b : t.a;
+      const next = trails.find((o) => o !== t && (o.a === far || o.b === far));
+      if (next && length < 9) {
+        out = [...out, ...(next.a === far ? next.points : [...next.points].reverse()).slice(1)];
+        length += next.length;
+      }
+      for (let d = 0; d < Math.min(9, length); d += 0.25) {
+        let left = d,
+          i = 1;
+        while (i < out.length - 1 && left > Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z)) left -= Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z), i++;
+        const l = Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z);
+        const x = out[i - 1].x + ((out[i].x - out[i - 1].x) * left) / l,
+          z = out[i - 1].z + ((out[i].z - out[i - 1].z) * left) / l;
+        expect(walker(w, x, z, w.ground(x, z, 1e4).y), `${d} m out`).toBeNull();
+      }
+    }
+  });
+
   it('gives the gorge bridge and the Phoenix Ridge viaducts shoulders', () => {
     const named = (name: string) => w.edges.filter((e) => e.deck && e.name === name && e.length > 100);
     expect(named('Fairfax-Bolinas Road').length).toBeGreaterThan(0);

@@ -1421,6 +1421,19 @@ export class Traffic implements Npcs {
     return { style: car.style, paint: car.paint, x: car.x, y: car.y, z: car.z, yaw: car.yaw, speed: car.speed };
   }
 
+  /**
+   * Clears the held streets for a race within `radius` m of `p`: the cars on them are gone, and
+   * whoever's walking where `stands` says the crowd is (specs/60-dipsea.md#the-start).
+   */
+  clearHeld(p: Point, radius: number, stands: (x: number, z: number) => boolean) {
+    const near = (q: Point) => Math.hypot(q.x - p.x, q.z - p.z) < radius;
+    for (const car of [...this.cars]) if (car.blockade === undefined && this.held?.has(car.edge) && near(car)) this.removeCar(car.id);
+    for (let i = this.people.length - 1; i >= 0; i--) {
+      const q = this.people[i];
+      if (!q.crowd && !q.carried && near(q) && stands(q.x, q.z)) this.people.splice(i, 1);
+    }
+  }
+
   /** Takes a car out of traffic with its driver still inside (a patrol car joining a chase). */
   removeCar(id: number) {
     const index = this.cars.findIndex((c) => c.id === id);
