@@ -612,6 +612,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 5. ~~Helicopters on the cyclic and pedals by Pro and Arcade (mouse aim flies them by the look as before): Pro's cyclic turns it with no tilt limit, Arcade's tilts it up to 60° and levels when centered; a tail fin swings the nose into the airflow; on touch the stick is the cyclic and the lever the collective; the Apache's gun looks ahead until the right button looks around.~~ Done.
 6. ~~Steelsuit's boost flown like an aircraft.~~ Dropped (2026-12-11): built, then undone after playtesting; Steelsuit always flies by mouse aim, boosting the way you look, whatever the Flying setting.
 7. ~~After playtesting (2026-12-11): Airplanes and Helicopters picked apart in Settings, Arcade by default.~~ Done.
+8. ~~S brakes harder and at once (the throttle to idle, full brakes in 0.4 s, the nose wheel braking 0.4 of the weight), and S with A or D pivots round the braked wheel under its own power; flaps past their limit get 8 s to be raised before they jam.~~ Done.
 
 ## Ideas for next time
 

@@ -24,8 +24,11 @@ export interface FlapSpec {
 export const flapRules = {
   /** Past a notch's limit speed the HUD warns; this many knots past it, the flaps take damage… */
   damageMargin: 20,
-  /** …if it lasts this long, s: they jam where they are until the airplane is reset or towed. */
-  damageAfter: 1,
+  /**
+   * …if it lasts this long, s, the time to raise them: they jam where they are until the airplane
+   * is reset or towed. While they're on their way up it stops counting.
+   */
+  damageAfter: 8,
   /**
    * Flaps add this much more lift at every angle of attack than they add at the stall, so the
    * flapped wing stalls a little sooner (1–2°) and flies the approach nose-lower.

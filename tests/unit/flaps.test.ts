@@ -477,10 +477,11 @@ describe('too fast with the flaps down', () => {
     expect(slow.flapOverspeed).toBe(false);
   });
 
-  it('jams them where they are after a second more than 20 kt over, until it is reset', () => {
-    const plane = fast(2, 110, 0.9);
+  it('jams them where they are after 8 s more than 20 kt over, until it is reset', () => {
+    expect(flapRules.damageAfter).toBe(8);
+    const plane = fast(2, 110, 7.8);
     expect(plane.flapsJammed).toBe(false);
-    const jammed = fast(2, 110, 1.2);
+    const jammed = fast(2, 110, 8.2);
     expect(jammed.flapsJammed).toBe(true);
     expect(jammed.flapOverspeed).toBe(false);
     expect(jammed.cycleFlaps()).toBe('jammed');
@@ -493,6 +494,24 @@ describe('too fast with the flaps down', () => {
     jammed.resetState();
     expect(jammed.flapsJammed).toBe(false);
     expect(jammed.flaps).toBe(0);
+  });
+
+  it('raising them in time saves them: while they go up, the 8 s stop counting', () => {
+    const { plane, world } = flying(specs.plane, 110 / knots, 0.5);
+    plane.setFlaps(3);
+    const at110 = () => {
+      plane.body.velocity = new V3(0, 0, -110 / knots);
+      plane.body.orientation = Quat.fromYawPitchRoll(0, 0, 0);
+      plane.body.angular = new V3();
+    };
+    step(plane, world, 1, at110);
+    // Full flaps at 110 kt, 25 kt past their 85: 7 s in, then up.
+    step(plane, world, 6, at110);
+    expect(plane.flapsJammed).toBe(false);
+    plane.flapNotch = 0;
+    step(plane, world, 8, at110);
+    expect(plane.flapsJammed).toBe(false);
+    expect(plane.flaps).toBe(0);
   });
 
   it('a quick spike over the margin does no harm', () => {
@@ -522,7 +541,13 @@ describe('too fast with the flaps down', () => {
     hold110();
     hold(game, [], 1 / 60);
     expect(game.flapWarning).toBe(true);
-    for (let t = 0; t < 1.5; t += 1 / 60) {
+    for (let t = 0; t < 7.5; t += 1 / 60) {
+      hold110();
+      hold(game, [], 1 / 60);
+    }
+    expect(p.flapsJammed).toBe(false);
+    expect(game.flapWarning).toBe(true);
+    for (let t = 0; t < 1; t += 1 / 60) {
       hold110();
       hold(game, [], 1 / 60);
     }

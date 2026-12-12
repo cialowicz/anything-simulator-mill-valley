@@ -272,3 +272,22 @@ export function heliYokeLaw(heli: Helicopter, input: PilotInput, mode: 'pro' | '
     cyclic: { mode: mode === 'pro' ? 'rate' : 'tilt', pitch: clamp(input.nose || input.yoke.pitch, -1, 1), roll: clamp(input.yoke.roll, -1, 1), pedals: clamp(input.pedals, -1, 1) },
   };
 }
+
+/**
+ * Pivoting on the ground (specs/05-flight.md#controls): braking with A or D held, below a walk,
+ * the engine keeps just enough power to swing the airplane round its braked wheel, as a pilot
+ * would, eased toward `rate` rad/s of turn and cut past `speed` m/s. Turning faster than that, or
+ * rolling faster (a jet's engine still spooling down, or a slope), the other main wheel brakes
+ * too, by as much as it's over. Returns the power for this step from last step's `power`, given
+ * how fast it turns (`turning`, rad/s) and goes (`speed`, m/s), and how far to brake that side
+ * alone (`side`, 0 both mains … 1 the pedal's side only).
+ */
+export const pivotRules = { rate: 0.6, speed: 2, gain: 3, most: 1, over: 0.3, slow: 1 };
+
+export function pivotLaw(power: number, turning: number, speed: number, dt: number) {
+  const r = pivotRules;
+  const over = Math.abs(turning) - r.rate;
+  const side = Math.min(clamp(1 - over / r.over, 0, 1), clamp(1 - (speed - r.speed) / r.slow, 0, 1));
+  if (speed > r.speed) return { power: Math.max(0, power - 2 * dt), side };
+  return { power: clamp(power - over * r.gain * dt - (over > 0 ? 2 * dt : 0), 0, r.most), side };
+}
