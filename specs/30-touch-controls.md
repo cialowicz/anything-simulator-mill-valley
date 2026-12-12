@@ -47,7 +47,7 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Nightcar** / **Webcar** | F: calls the hero's car to his side (specs/37-superheroes.md). Shown on foot as Brooding Benevolent Billionaire or Webshot, not while swimming or falling. It takes Aim's place, which heroes never need. |
 | Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon, and on a bike without the pistol out. |
-| Bottom right | **Retry** | R. Shown in a car, truck or bike while a time trial can be raced again (specs/24-activities.md). With the vehicle on its side or roof it reads **Upright** instead, and turns it back onto its wheels (specs/04-driving-physics.md). |
+| Bottom right | **Retry** | Delete, as ⋯'s Reset. Shown while a time trial or challenge can be started again ([racing again](24-activities.md#time-trials)): driving, in a boat or aircraft, and on foot (unclipped from the glider, wearing the jet pack, on the Canopy Line). With a car or boat on its side or roof it reads **Upright** instead, presses R, and turns it back onto its wheels (specs/04-driving-physics.md). |
 | Bottom right | **⋯ Actions** | Opens the actions menu. |
 | Top center | **❚❚ Pause** | Pauses, as Esc does. |
 | Left of Pause | **☰ Menu** | Opens the options menu. |

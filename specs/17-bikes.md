@@ -21,7 +21,7 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 - Beside the starting sidewalk downtown: the BMX, the road bike and the scooter.
 - At the bottom of the Old Railroad Grade, next to the race pickup: the mountain bike and the dirt bike.
 - Outside Quality Motorcycles near Tam Junction: the sport bike and the cruiser.
-- Each one is parked upright on a clear spot, and **R** returns it there.
+- Each one is parked upright on a clear spot, and **Delete** returns it there.
 
 ## Riding
 

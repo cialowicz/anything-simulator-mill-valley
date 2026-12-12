@@ -16,7 +16,7 @@ Grandma Dot is out of powdered sugar, and she needs it for her famous cookies. Y
 As for flight challenges ([starting](43-flight-challenges.md#starting)):
 
 - **Let's go!** puts you at the helm of the speedboat moored at Richardson Bay Marina, repaired, stopped on the water off the marina and facing down the course. Not during a match, while wanted, knocked out or held. A running activity ends first.
-- Getting out of the boat abandons the run, and **X** quits it. **R** races it again while it runs, and for 30 s after it ends. (A capsized boat rights itself on **R** first.) Touch screens show **Retry**.
+- Getting out of the boat abandons the run, and **X** quits it. **Delete** races it again while it runs, and for 30 s after it ends ([racing again](24-activities.md#time-trials)). A capsized boat rights itself on **R**. Touch screens show **Retry** (Upright while capsized).
 - The weather is whatever it is: a rough day makes a harder run.
 
 ## Buoy gates
@@ -62,7 +62,7 @@ These are unit tests in `tests/unit/speedboat-challenges.test.ts`, except where 
 | Sugar | Steady speed and gentle turns spill nothing. A hard turn spills more the longer it lasts, and a knock spills some at once. Capsizing spills it all and ends the run. |
 | Handling it | A speedboat driven straight at full throttle on calm water spills under 1%; weaving at full rudder for 10 s spills over 20%. |
 | Driveable | An autopilot steering for each gate finishes every course on the real map; taking its turns gently it earns at least silver on the sugar run. |
-| In the game | Talking to Grandma and going puts you in the speedboat at the start. Getting out abandons it. R starts it over. Finishing saves the best. |
+| In the game | Talking to Grandma and going puts you in the speedboat at the start. Getting out abandons it. Delete starts it over. Finishing saves the best. |
 | Saving | Saved bests load back. |
 | Activities tab (`activity-list.test.ts`) | A Speedboat challenges section lists Grandma with your medals, and Go puts you beside her. |
 | Touch (`touch-layout.test.ts`) | In a boat during or just after a challenge, there's a Retry button. |

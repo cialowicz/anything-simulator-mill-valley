@@ -32,7 +32,7 @@ On a bicycle, a motorcycle (the scooter too) or a horse you can shoot with one h
 - **Only the pistol** is one-handed. **2** draws it, **0** or **Q** puts it away, and the mouse wheel switches between the two. Picking the bat, shotgun, rifle or RPG says only the pistol works one-handed. A pistol already in hand stays there as you get on; anything else is put away.
 - **Riding is unchanged**, one hand on the bars or reins. The one difference is on horseback: with the pistol out the mouse aims instead of steering, so **A** and **D** steer. Put it away and the mouse steers again.
 - **Aiming.** The view moves over your shoulder with a crosshair and looks wherever you aim, starting straight ahead when you draw: up to 150° to either side of the way you're heading, and about 34° up or down. It turns with the bike or horse. Holding the right button moves in closer. Shots go where the crosshair points, and never into your own bike or horse. In first person you aim from the rider's eyes.
-- **Shooting** is as on foot: the same rate, magazine and reload (**R**; on a time trial R also races again). Hits count the same, the police's included.
+- **Shooting** is as on foot: the same rate, magazine and reload (**R**; a time trial races again on Delete, so R never does both). Hits count the same, the police's included.
 - **You see it.** Your rider holds the pistol out toward the aim, turning their shoulders into it, the other hand still on the bars or reins. Friends see the same.
 - **Put away** when you're knocked off, bail out or get into anything else, and while a wild horse is being [tamed](44-horses.md#taming), which takes both hands.
 - **Not for** heroes, who have their [powers](37-superheroes.md) instead of guns, or passengers.

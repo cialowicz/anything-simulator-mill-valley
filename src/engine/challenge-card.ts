@@ -1,5 +1,5 @@
 // A flight or speedboat challenge's results card, while it shows (specs/43-flight-challenges.md#scoring):
-// each part's points, the total and the medal, how it compares with your best, and R to go again.
+// each part's points, the total and the medal, how it compares with your best, and Delete to go again.
 // A Canopy Line timed run's card too (specs/55-muir-woods.md#free-ride-and-the-timed-run).
 import { clockTime, type Activities } from '../gameplay/activities';
 import type { Medal } from '../gameplay/activities';
@@ -32,7 +32,7 @@ export function canopyCard(r: NonNullable<Activities['canopyResult']>): CardView
     ],
     total: `${r.score.total} points · ${medalName(r.score.medal)}`,
     medal: r.score.medal,
-    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ride again`,
+    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}Delete to ride again`,
   };
 }
 
@@ -53,7 +53,7 @@ function challengeView(r: NonNullable<Activities['result']>): CardView {
     rows: rows.filter(([, , of]) => of > 0).map(([name, got, of]) => [name, `${got} / ${of}`]),
     total: `${ended.total} points · ${medalName(ended.medal)}`,
     medal: ended.medal,
-    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}R to ${course.craft === 'speedboat' ? 'go' : 'fly'} again`,
+    compare: `${r.compare.replace(/^ · /, '')}${r.compare ? ' · ' : ''}Delete to ${course.craft === 'speedboat' ? 'go' : 'fly'} again`,
   };
 }
 

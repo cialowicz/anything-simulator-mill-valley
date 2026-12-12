@@ -68,8 +68,8 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   await place(trial.gate.x, trial.gate.z, yaw);
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toHaveText(new RegExp(`checkpoint 2 / ${trial.gates}`));
-  // R races it again from the start gate.
-  await page.keyboard.press('r');
+  // Delete races it again from the start gate (R is only the gun's reload).
+  await page.keyboard.press('Backspace');
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
   const back = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
@@ -158,4 +158,56 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   await expect(page.locator('#journal-errands')).toContainText('1 pizza delivered');
   await expect(page.locator('#journal-album figure')).toHaveCount(1);
   await expect(page.locator('#journal-album img')).toHaveCount(1);
+});
+
+test('on a BMX with the pistol out, R only reloads and Delete races the time trial again', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const door = game.entryPoint('bmx', -1);
+    Object.assign(game.walker, { x: door.x, z: door.z, y: door.y });
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  await expect(page.locator('#mode')).toHaveText('BMX');
+  // Into the Miller Avenue Sprint's start gate, as in a car.
+  const trial = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.map.trials[0].start);
+  const yaw = Math.atan2(-trial.dx, -trial.dz);
+  const place = (x: number, z: number) =>
+    page.evaluate(
+      ([x, z, yaw]) => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        game.car!.place(world, x, z, yaw);
+      },
+      [x, z, yaw],
+    );
+  await place(trial.x - trial.dx * 40, trial.z - trial.dz * 40);
+  await advanceTime(page, 300);
+  await place(trial.x, trial.z);
+  await advanceTime(page, 1800);
+  await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
+  await advanceTime(page, 3500);
+  await expect(page.locator('#objective')).toHaveText(/checkpoint 1 \//);
+  // The pistol out, one shot fired.
+  await page.keyboard.press('2');
+  await advanceTime(page, 300);
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 200);
+  await expect(page.locator('#ammo')).toHaveText('Pistol · 11 / 12');
+  // R reloads it, and the run goes on.
+  await page.keyboard.press('r');
+  await advanceTime(page, 2500);
+  await expect(page.locator('#ammo')).toHaveText('Pistol · 12 / 12');
+  await expect(page.locator('#objective')).toHaveText(/checkpoint 1 \//);
+  // Delete puts the bike back in the start gate and counts down again.
+  await page.keyboard.press('Backspace');
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
+  const back = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
+  expect(Math.hypot(back.x - trial.x, back.z - trial.z)).toBeLessThan(2);
 });

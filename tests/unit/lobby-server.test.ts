@@ -30,6 +30,8 @@ function client(url: string, token: string, name: string, sky?: LocalSky) {
   return c;
 }
 
+// Waits here are for something to happen, with room for a busy machine (other test files, or a
+// browser drawing in software alongside); a fixed sleep is only for checking nothing more happens.
 async function until(check: () => boolean, ms = 3000) {
   const end = Date.now() + ms;
   while (!check()) {
@@ -168,7 +170,8 @@ describe('the lobby server', () => {
     const sam = client(url, 'token-sam-1', 'Sam');
     await until(() => dad.view?.players.length === 2);
     sam.leave();
-    await until(() => dad.view?.players.length === 1);
+    // The lobby goes out before the chat line that says why; on a busy machine they come apart.
+    await until(() => dad.view?.players.length === 1 && dad.chat.at(-1)?.text === 'Sam left.');
     expect(dad.chat.at(-1)?.text).toBe('Sam left.');
   });
 
@@ -176,7 +179,8 @@ describe('the lobby server', () => {
   // drawing (an iPad, or two pages drawn in software in the e2e) let the town's updates pile up,
   // missed two pings, and was dropped while still sending its poses 15 times a second.
   it('keeps a player who goes on sending, though their pings go unanswered, and drops one gone quiet', async () => {
-    const url = await start({ pingMs: 40 });
+    // Pings 150 ms apart and a chat line every 15 ms: a stall would have to swallow ten lines in a row.
+    const url = await start({ pingMs: 150 });
     const seat = (name: string) => {
       const raw = new WsClient(url, { autoPong: false });
       raw.on('open', () => raw.send(JSON.stringify({ t: 'hello', token: `token-${name}-1`, name })));
@@ -190,8 +194,8 @@ describe('the lobby server', () => {
     quiet.on('close', () => (quietClosed = true));
     const chatting = setInterval(() => busy.readyState === WsClient.OPEN && busy.send(JSON.stringify({ t: 'chat', text: 'still here' })), 15);
     try {
-      await until(() => quietClosed, 2000);
-      await new Promise((r) => setTimeout(r, 300));
+      await until(() => quietClosed, 5000);
+      await new Promise((r) => setTimeout(r, 600));
       expect(busyClosed).toBe(false);
     } finally {
       clearInterval(chatting);
@@ -202,16 +206,17 @@ describe('the lobby server', () => {
 
   it('closes a connection that never says hello', async () => {
     expect(serverRules.helloMs).toBe(5000);
-    const url = await start({ helloMs: 60 });
+    // Long enough for a client's hello to arrive on a busy machine.
+    const url = await start({ helloMs: 400 });
     const raw = new WsClient(url);
     let closed = false;
     raw.on('close', () => (closed = true));
     await new Promise((r) => raw.once('open', r));
-    await until(() => closed, 2000);
+    await until(() => closed, 5000);
     // One that does stays.
     const dad = client(url, 'token-dad-1', 'Dad');
     await until(() => dad.id !== null);
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 600));
     expect(dad.status).toBe('open');
   });
 
@@ -227,9 +232,14 @@ describe('the lobby server', () => {
     const fourth = new WsClient(url);
     expect(await open(fourth)).toBe(false);
     three[0].close();
-    await new Promise((r) => setTimeout(r, 100));
-    const fifth = new WsClient(url);
-    expect(await open(fifth)).toBe(true);
+    // Taken again once the server has seen it go: try until it is.
+    let fifth = new WsClient(url);
+    const end = Date.now() + 5000;
+    while (!(await open(fifth)) && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 50));
+      fifth = new WsClient(url);
+    }
+    expect(fifth.readyState).toBe(WsClient.OPEN);
     for (const raw of [...three, fifth]) raw.close();
   });
 
@@ -248,6 +258,7 @@ describe('the lobby server', () => {
     await until(() => dad.view?.players.length === 2);
     await new Promise((r) => setTimeout(r, 150));
     views = 0;
+    const began = Date.now();
     // 100 toggles in half a second, ending ready.
     for (let i = 0; i < 100; i++) {
       dad.send({ t: 'ready', ready: i % 2 === 0 });
@@ -257,7 +268,9 @@ describe('the lobby server', () => {
     await until(() => dad.view?.players.find((p) => p.id === dad.id)?.ready === true);
     await new Promise((r) => setTimeout(r, 200));
     expect(views).toBeGreaterThan(0);
-    expect(views).toBeLessThanOrEqual(12);
+    // At most one each 1/15 s of the time it took (about 12 in the 0.75 s it takes when not slowed).
+    expect(views).toBeLessThanOrEqual(Math.ceil((Date.now() - began) / serverRules.shareMs) + 1);
+    expect(views).toBeLessThan(50);
     // Nothing changing: nothing more sent.
     views = 0;
     for (let i = 0; i < 10; i++) dad.send({ t: 'ready', ready: true });
@@ -638,10 +651,13 @@ describe('staying in the shared town', () => {
       add(t, s);
     };
     const poses = setInterval(() => leo.sendPose(standing), 66);
-    await new Promise((r) => setTimeout(r, 2500));
-    clearInterval(poses);
-    expect(count).toBeGreaterThan(5);
-  });
+    // About 2.5 s when not slowed; had they stopped for good, it would never get there.
+    try {
+      await until(() => count > 5, 15_000);
+    } finally {
+      clearInterval(poses);
+    }
+  }, 30_000);
 
   it('keeps sending snapshots to a device far past the message limit', async () => {
     const { town } = emptyTown();
@@ -659,11 +675,14 @@ describe('staying in the shared town', () => {
     // An old page aiming every frame and more: 200 messages a second, single events unbatched.
     const flood = setInterval(() => leo.send({ t: 'town', e: { k: 'menace', o: [5, 1.5, 5], d: [0, 0, -1], r: 20 } } as never), 5);
     const poses = setInterval(() => leo.sendPose(standing), 66);
-    await new Promise((r) => setTimeout(r, 3000));
-    clearInterval(flood);
-    clearInterval(poses);
-    expect(leo.sharedTown).toBe(true);
-    expect(count).toBeGreaterThan(15);
+    // About 3 s when not slowed, flooding all the while.
+    try {
+      await until(() => count > 15, 30_000);
+      expect(leo.sharedTown).toBe(true);
+    } finally {
+      clearInterval(flood);
+      clearInterval(poses);
+    }
   }, 120_000);
 
   it("passes one player's shots, blasts, rockets and chase cars to the other, each once", async () => {

@@ -84,7 +84,7 @@ export const challengeRules = {
   medals: { bronze: 50, silver: 70, gold: 90 },
   /** The glide's par speed, m/s. */
   parSpeed: 13,
-  /** R starts it again for this long after a run ends, s. */
+  /** Delete starts it again for this long after a run ends, s. */
   again: 30,
   /** A buoy gate's half width, m, the finish's radius off a dock, and stopped there means under this, m/s. */
   gate: 14,

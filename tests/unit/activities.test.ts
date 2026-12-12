@@ -39,7 +39,7 @@ class Host implements ActivityHost {
   helpless = false;
   car: object | undefined = undefined;
   plane: object | undefined = undefined;
-  reloads = false;
+  needsTow = false;
   active = { x: 0, z: 0, yaw: 0, speed: 0 };
   messages: string[] = [];
   message(text: string) {
@@ -270,7 +270,7 @@ describe('splits against your best run', () => {
     // Finish slower overall: the old best and its splits stay.
     for (let i = 2; i < n; i++) gateAt(a, host, i, 42.3 + (i - 1) * 20);
     expect(a.running).toBeNull();
-    expect(host.messages.at(-1)).toMatch(/ 2\.3 s off your best\. · R to race again$/);
+    expect(host.messages.at(-1)).toMatch(/ 2\.3 s off your best\. · Delete to race again$/);
     expect(loadActivityProgress(storage, map).trials[trial.id]).toEqual(first);
 
     // A faster run replaces both.
@@ -279,7 +279,7 @@ describe('splits against your best run', () => {
     host.messages = [];
     race(a, host, 19);
     expect(host.messages.filter((m) => /ahead of your best/.test(m))).toHaveLength(n - 1);
-    expect(host.messages.at(-1)).toMatch(new RegExp(`New record, ${(n * 1).toFixed(1)} s faster! · R to race again$`));
+    expect(host.messages.at(-1)).toMatch(new RegExp(`New record, ${(n * 1).toFixed(1)} s faster! · Delete to race again$`));
     const second = loadActivityProgress(storage, map).trials[trial.id];
     expect(second.best).toBeCloseTo(first.best - n, 1);
     expect(second.splits![0]).toBeCloseTo(19, 1);
@@ -303,7 +303,7 @@ describe('racing again', () => {
   const trial = map.trials[0];
   const yaw = Math.atan2(-trial.start.dx, -trial.start.dz);
 
-  it('after a finish, R puts you stopped in the start gate facing the route and counts down', () => {
+  it('after a finish, Delete puts you stopped in the start gate facing the route and counts down', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });
     startTrial(a, host);
@@ -332,6 +332,18 @@ describe('racing again', () => {
     expect(a.running).toMatchObject({ kind: 'trial', phase: 'countdown', next: 0, clock: 0 });
     expect(host.messages.some((m) => /abandoned/i.test(m))).toBe(false);
     expect(host.active).toMatchObject({ x: trial.start.x, z: trial.start.z, speed: 0 });
+  });
+
+  it('leaves Delete to tow a wrecked or flooded car home, and offers the race again once it is', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    startTrial(a, host);
+    gateAt(a, host, 0, 20);
+    host.needsTow = true;
+    expect(a.canRetry(host)).toBe(false);
+    expect(a.retry(host)).toBe(false);
+    host.needsTow = false;
+    expect(a.canRetry(host)).toBe(true);
   });
 
   it('is offered after an abandoned run too, but not on foot, after 30 s, or once something else starts', () => {
@@ -1104,21 +1116,15 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     expect(a.canRetry(host)).toBe(false);
   });
 
-  it('leaves R to reload, not fly again, with a gun in hand on foot', () => {
+  it('flies it again on Delete with a gun in hand on foot too: R only reloads', () => {
     const a = new Activities(map, { storage: new Memory() });
     const host = wrenAt();
     a.finishTalk('wren', host, false, 3);
     a.quit(host, 'Coast Run abandoned');
-    // Unclipped and on foot: R still flies it again, empty-handed or with the bat.
+    // Unclipped and on foot, a pistol out or not: Delete flies it again.
     host.mode = 'foot';
     host.plane = undefined;
     expect(a.canRetry(host)).toBe(true);
-    // A gun out: R reloads it, and that's all.
-    host.reloads = true;
-    expect(a.canRetry(host)).toBe(false);
-    expect(a.retry(host)).toBe(false);
-    expect(host.starts).toHaveLength(1);
-    host.reloads = false;
     expect(a.retry(host)).toBe(true);
     expect(host.starts).toHaveLength(2);
   });
@@ -1154,7 +1160,7 @@ describe('flight challenges with Wren (specs/43-flight-challenges.md)', () => {
     expect(a.objective(host)!.text).toContain('0 / 10 balloons');
     a.finishTalk('kestrel', host, false, 3);
     expect((a.running as { course: number }).course).toBe(index('fortBakerRun'));
-    // And R flies it again, in the gyrocopter.
+    // And Delete flies it again, in the gyrocopter.
     expect(a.retry(host)).toBe(true);
     expect(host.starts.at(-1)!.id).toBe('gyro');
     expect(a.journal().challenges).toHaveLength(12);
@@ -1262,7 +1268,7 @@ describe('the Canopy Line with Ranger Ash (specs/55-muir-woods.md#free-ride-and-
     expect(a.canopyResult!.score.total).toBe(100);
     expect(a.progress.canopy).toMatchObject({ best: 100, medal: 'gold' });
     expect(host.messages.at(-1)).toMatch(/100 points · Gold/);
-    // R rides again for a while after.
+    // Delete rides again for a while after.
     expect(a.canRetry(host)).toBe(true);
     expect(a.retry(host)).toBe(true);
     expect(a.running).toMatchObject({ kind: 'canopy', phase: 'ready' });

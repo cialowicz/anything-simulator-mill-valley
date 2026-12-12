@@ -282,7 +282,7 @@ describe('binoculars', () => {
     expect(game.shots.length).toBeGreaterThan(0);
   });
 
-  it('R reloads a gun in hand on foot, and says so for a flight challenge to leave R alone', () => {
+  it('R reloads a gun in hand on foot, and only with one out', () => {
     const { game } = town();
     expect(game.reloads).toBe(false);
     game.selectWeapon('bat');

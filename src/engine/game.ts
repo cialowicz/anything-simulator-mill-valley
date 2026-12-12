@@ -755,6 +755,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   for (const e of emotes) extraKeys['Emote:' + e] = () => emote(e);
   const controls = bindControls(canvas, game, extraKeys, (code) => {
+    // Delete starts a time trial or challenge again while one can be (specs/24-activities.md#time-trials);
+    // otherwise it resets, in input.ts. Even when the start is blocked: it says so, and doesn't tow you home.
+    if ((code === 'Backspace' || code === 'Delete') && !game.paused && activities.canRetry(game)) {
+      activities.retry(game);
+      return true;
+    }
     // Hero Headquarters' elevator panel, while it's open, takes 1–3 for its stops.
     const stop = game.liftPanel ? liftKey(code) : null;
     if (stop !== null) {
@@ -814,11 +820,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const r = running();
     if (endKey.press(game.time, r && { name: r.name, end: () => endRunning(r) }) === 'asked') game.message(askAgain(r!.name, document.body.classList.contains('touch-input')), endRules.again);
   };
-  // R in a car races the time trial again (on foot it reloads, in input.ts).
+  // R turns a capsized boat back upright (specs/40-watercraft.md#riding), and a car on its side
+  // or roof (specs/04-driving-physics.md). With a gun in hand it reloads, in input.ts; racing again is Delete's.
   extraKeys.KeyR = () => {
-    // A capsized boat turns back upright (specs/40-watercraft.md#riding).
-    // So does a car on its side or roof (specs/04-driving-physics.md).
-    if (!game.paused && !game.rightBoat() && !game.rightCar()) activities.retry(game);
+    if (!game.paused && !game.rightBoat()) game.rightCar();
   };
   hud.retry = () => !activities.running && activities.canRetry(game);
   // A flight challenge's results card, while it shows (specs/43-flight-challenges.md#scoring).

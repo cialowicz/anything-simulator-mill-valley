@@ -14,11 +14,11 @@ Every vehicle has a home: its parking spot. A vehicle that's away from home goes
 | Out of sight | At least 150 m from you and from where you're looking from (the camera), and either 400 m or more away, more than 70° off the direction you're looking, or hidden behind a hill or a building. |
 | When it goes home | Both the vehicle and its home spot must be out of sight. The game checks once a second. |
 | What it's like at home | Repaired to 100% with no dents, its ammunition full, parked with the brakes on. Its paint, weapon, ram plate and armor stay. |
-| Spot taken | It parks at the nearest clear place within 16 m, the same as **R**. If there's no room, it waits and tries again later. |
+| Spot taken | It parks at the nearest clear place within 16 m, the same as **Delete**. If there's no room, it waits and tries again later. |
 | Never sent home | The vehicle you're in, and the race pickup while a timed run is under way. |
 
 - A car you took from traffic has no home. Once it's out of sight, it's gone, back into traffic.
-- **R** works as before: it takes the vehicle you're in home at once.
+- **Delete** works as before: it takes the vehicle you're in home at once.
 
 ## Your car
 

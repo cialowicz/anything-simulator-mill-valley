@@ -3011,6 +3011,13 @@ export class Simulation {
     if (this.reloads) this.armory.reload();
   }
 
+  /** The vehicle you drive is wrecked or flooded, so Delete tows it home rather than racing a time trial again. */
+  get needsTow() {
+    const e = this.current;
+    if (!e || this.mode === 'passenger') return false;
+    return Boolean(this.car?.flooded) || e.condition <= 0;
+  }
+
   /** R reloads a gun in your hand: on foot, or riding with the pistol out. */
   get reloads() {
     return (this.mode === 'foot' || this.rider !== null) && Boolean(this.armory.stats?.magazine);

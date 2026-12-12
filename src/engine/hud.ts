@@ -303,7 +303,7 @@ export function createHud(
     arena: (): { x: number; z: number; radius: number; flags: { x: number; z: number; color: string }[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
-    /** A finished or abandoned time trial that R races again. */
+    /** A time trial or challenge, running or just over, that Delete starts again (specs/24-activities.md#time-trials). */
     retry: () => false,
     /** The big map closed: back into the game. */
     mapClosed: () => {},
@@ -682,19 +682,19 @@ export function createHud(
       else if (!c && horseHint()) prompt = horseHint();
       else if (!c && game.canClimb) prompt = 'Space · Climb out';
       else if (jet && jet.pack.fuel < 0.999 && game.rackNear() !== null) prompt = 'G · Hang it on the rack';
-      else if (jet && !game.walker.jet && self.retry()) prompt = 'R · Fly again';
+      else if (jet && !game.walker.jet && self.retry()) prompt = 'Delete · Fly again';
       else if (jet && jet.pack.fuel < jetpackRules.low) prompt = jet.pack.fuel > 0 ? '⚠ Fuel low' : '⚠ Out of fuel';
       else if (!c) prompt = '';
       // Driving through Mesozoic Mountain: a flare out of the window.
       else if (game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
-      else if (game.car && self.retry()) prompt = 'R · Race again';
+      else if (game.car && self.retry()) prompt = 'Delete · Race again';
       else if (game.boat && game.boat.body.up.y < 0.6) prompt = 'R · Turn the boat upright';
-      else if (game.boat && self.retry()) prompt = 'R · Go again';
+      else if (game.boat && self.retry()) prompt = 'Delete · Go again';
       else if (game.boat && Math.abs(p.speed) > 4) prompt = 'E · Jump in the water';
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
-      else if (plane && self.retry()) prompt = 'R · Fly again';
+      else if (plane && self.retry()) prompt = 'Delete · Fly again';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
       // The cockpit warnings, most urgent first (specs/05-flight.md#cockpit-warnings).
       else if (game.pullUpWarning) prompt = '⚠ Pull up!';

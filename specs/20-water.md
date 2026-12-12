@@ -117,7 +117,7 @@ Every boat and floatplane moving on the water leaves a V-shaped wake behind it. 
 
 - A car, bike or airplane in water deeper than its body floats for a moment, then sinks at no more than 0.6 m/s. Its engine floods (on the bottom, or 0.7 m under whichever way up it came to rest, on its side or roof too), and the water drags it to a stop.
 - Hitting the water faster than 20 m/s in an airplane is a crash.
-- Once the water is over your head inside a vehicle, your breath starts running out, and the HUD warns **Sinking! E to get out**. **E** gets you out at any depth, swimming. **R** tows the vehicle back, dry.
+- Once the water is over your head inside a vehicle, your breath starts running out, and the HUD warns **Sinking! E to get out**. **E** gets you out at any depth, swimming. **Delete** tows the vehicle back, dry.
 
 ## Under the bay
 

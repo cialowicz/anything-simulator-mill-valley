@@ -2,13 +2,16 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // These tests run the real LAN server (npm run lan's script) on spare ports, serving the
 // built game from LAN_OUT_DIR (dist by default), and seat players from separate browser
 // contexts, as separate iPads would be.
 // Chromium on macOS draws each page in software, so two players at once take minutes.
 test.describe.configure({ mode: 'serial', timeout: 360_000 });
+// Under load (another session's browsers, or CI's few cores) a page drawn in software can go
+// several seconds without answering, so a check waits up to 30 s here, not the usual 5.
+const expect = baseExpect.configure({ timeout: 30_000 });
 
 let base = '';
 let server: ChildProcess;
