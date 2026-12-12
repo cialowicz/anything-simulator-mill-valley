@@ -298,7 +298,7 @@ describe('touch, Pro and Arcade (specs/59-flight-controls.md#steps)', () => {
   function aboard(flight: 'pro' | 'arcade' = 'pro') {
     const game = testGame();
     game.touch = true;
-    game.flight = flight;
+    game.flight = game.heliFlight = flight;
     game.resume();
     const door = game.entryPoint('plane', -1);
     Object.assign(game.walker, { x: door.x, z: door.z });
@@ -378,13 +378,13 @@ describe('touch, Pro and Arcade (specs/59-flight-controls.md#steps)', () => {
     game.interact();
     expect(game.mode).toBe('jet');
     expect(situationOf(game, false).lever).toBe(true);
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     expect(situationOf(game, false).lever).toBe(false);
   });
 
   it('the hang glider still flies by mouse aim on touch, its run on the stick', () => {
     const game = testGame({}, [{ id: 'glider', model: 'glider', x: 0, z: -20, yaw: 0 }]);
-    game.flight = 'pro';
+    game.flight = game.heliFlight = 'pro';
     game.resume();
     const door = game.entryPoint('glider', -1);
     Object.assign(game.walker, { x: door.x, z: door.z });
@@ -559,7 +559,7 @@ describe('helicopters, Pro and Arcade (specs/59-flight-controls.md#helicopters-p
 describe('helicopters in the game, Pro and Arcade', () => {
   function aboardHeli(flight: 'pro' | 'arcade' | 'aim', touch = false) {
     const game = testGame({}, [{ id: 'heli', model: 'md500', x: 0, z: -30, yaw: 0 }]);
-    game.flight = flight;
+    game.flight = game.heliFlight = flight;
     game.touch = touch;
     game.resume();
     const door = game.entryPoint('heli', -1);

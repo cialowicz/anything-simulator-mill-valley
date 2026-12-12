@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, detailMargin, flightMode, graphics, loadSettings, markQualityPicked, needsQualityPick, saveSettings, type Settings } from '../../src/settings';
+import { defaultSettings, detailMargin, graphics, loadSettings, markQualityPicked, needsQualityPick, saveSettings, type Settings } from '../../src/settings';
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -26,7 +26,7 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, flight: 'pro', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, planeFlight: 'arcade', heliFlight: 'arcade', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {
@@ -40,30 +40,26 @@ describe('settings', () => {
     expect(loadSettings(store, '')).toEqual(changed);
   });
 
-  it('flies Pro unless Arcade or mouse aim is chosen; the old yoke is Pro (specs/59-flight-controls.md#steps)', () => {
+  it('flies airplanes and helicopters each as picked, Arcade unless picked otherwise (specs/59-flight-controls.md#steps)', () => {
     const load = (saved: object, touch = false) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch });
-    expect(load({}).flight).toBe('pro');
-    expect(load({ flight: 'joystick' }).flight).toBe('pro');
-    expect(load({ flight: 'yoke' }).flight).toBe('pro');
-    expect(load({ flight: 'arcade' }).flight).toBe('arcade');
+    for (const touch of [false, true]) expect(load({}, touch)).toMatchObject({ planeFlight: 'arcade', heliFlight: 'arcade' });
+    expect(load({ planeFlight: 'joystick' }).planeFlight).toBe('arcade');
+    expect(load({ planeFlight: 'pro', heliFlight: 'arcade' })).toMatchObject({ planeFlight: 'pro', heliFlight: 'arcade' });
+    expect(load({ planeFlight: 'aim', heliFlight: 'pro' })).toMatchObject({ planeFlight: 'aim', heliFlight: 'pro' });
     const stored = new Map<string, string>();
     const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
-    saveSettings(storage, { ...defaultSettings, flight: 'aim' });
-    expect(loadSettings(storage, '').flight).toBe('aim');
-    // Every device flies as the setting says.
-    for (const mode of ['pro', 'arcade', 'aim'] as const) {
-      expect(flightMode(mode, false)).toBe(mode);
-      expect(flightMode(mode, true)).toBe(mode);
-    }
+    saveSettings(storage, { ...defaultSettings, planeFlight: 'pro', heliFlight: 'aim' });
+    expect(loadSettings(storage, '')).toMatchObject({ planeFlight: 'pro', heliFlight: 'aim' });
   });
 
-  it('starts a touch screen on Arcade, unless Pro or mouse aim has been picked since', () => {
-    const load = (saved: object) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch: true });
-    expect(load({}).flight).toBe('arcade');
-    // Saved before there was a choice on touch: it flew by mouse aim whatever this said.
-    expect(load({ flight: 'yoke' }).flight).toBe('arcade');
-    expect(load({ flight: 'pro' }).flight).toBe('pro');
-    expect(load({ flight: 'aim' }).flight).toBe('aim');
+  it('from the one Flying setting before: mouse aim carries into both, and the rest start on Arcade', () => {
+    const load = (saved: object, touch = false) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch });
+    expect(load({ flight: 'aim' })).toMatchObject({ planeFlight: 'aim', heliFlight: 'aim' });
+    // Pro was the default for a day, so a saved Pro wasn't necessarily picked.
+    for (const flight of ['pro', 'arcade', 'yoke']) expect(load({ flight }, flight === 'yoke')).toMatchObject({ planeFlight: 'arcade', heliFlight: 'arcade' });
+    // Once saved split, the old one doesn't count.
+    expect(load({ flight: 'aim', planeFlight: 'pro', heliFlight: 'arcade' })).toMatchObject({ planeFlight: 'pro', heliFlight: 'arcade' });
+    expect(load({ flight: 'aim' })).not.toHaveProperty('flight');
   });
 
   it('lets the URL override graphics and traffic for one visit without saving', () => {
@@ -76,13 +72,15 @@ describe('settings', () => {
     expect(loadSettings(store, '?quality=medium').quality).toBe('medium');
   });
 
-  it('lets the URL pick how airplanes fly for one visit, ignoring unknown values', () => {
+  it('lets the URL pick how aircraft fly for one visit, ignoring unknown values', () => {
     const store = memory();
-    saveSettings(store, { ...defaultSettings, flight: 'pro' });
-    expect(loadSettings(store, '?flight=aim').flight).toBe('aim');
-    expect(loadSettings(store, '?flight=arcade', { touch: true }).flight).toBe('arcade');
-    expect(loadSettings(store, '?flight=yoke').flight).toBe('pro');
-    expect(loadSettings(store, '').flight).toBe('pro');
+    saveSettings(store, { ...defaultSettings, planeFlight: 'pro', heliFlight: 'pro' });
+    // ?flight= sets both, ?heli= helicopters alone.
+    expect(loadSettings(store, '?flight=aim')).toMatchObject({ planeFlight: 'aim', heliFlight: 'aim' });
+    expect(loadSettings(store, '?flight=arcade', { touch: true })).toMatchObject({ planeFlight: 'arcade', heliFlight: 'arcade' });
+    expect(loadSettings(store, '?flight=aim&heli=arcade')).toMatchObject({ planeFlight: 'aim', heliFlight: 'arcade' });
+    expect(loadSettings(store, '?flight=yoke&heli=x')).toMatchObject({ planeFlight: 'pro', heliFlight: 'pro' });
+    expect(loadSettings(store, '')).toMatchObject({ planeFlight: 'pro', heliFlight: 'pro' });
   });
 
   it('lets the URL set the time of day, weather and season for one visit without saving, ignoring unknown values', () => {

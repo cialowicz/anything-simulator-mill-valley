@@ -123,7 +123,7 @@ import { SeaLifeRenderer } from './sealife';
 import { V3 } from '../physics/math';
 import { underRoof } from '../audio/mix';
 import { rainWind } from '../audio/rain-dsp';
-import { flightMode, graphics, loadSettings } from '../settings';
+import { graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
 import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
 import { aircraftObjective } from '../gameplay/air-objective';
@@ -238,7 +238,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.sensitivity = settings.mouse;
   game.yoke = settings.yoke;
   // Flying by the yoke or by mouse aim: touch screens always aim (applied each frame below).
-  const flightPick = { setting: settings.flight };
+  const flightPick = { plane: settings.planeFlight, heli: settings.heliFlight };
 
   app.scene.fog.type = 'linear';
   app.scene.fog.color = horizon;
@@ -969,7 +969,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     skyTime = 0;
   function frame(dt: number) {
     touchControls.update();
-    game.flight = flightMode(flightPick.setting, controls.touch);
+    game.flight = flightPick.plane;
+    game.heliFlight = flightPick.heli;
     game.touch = controls.touch;
     multiplayer.sync();
     // Standing on an elevator stop's square as another player's ride leaves it, you go too.

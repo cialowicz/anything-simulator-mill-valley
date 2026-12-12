@@ -13,8 +13,9 @@ export interface Settings {
   traffic: boolean;
   /** Mouse sensitivity multiplier, 0.25–2.5. */
   mouse: number;
-  /** How the mouse flies the airplanes: the yoke directly, or by pointing (mouse aim). */
-  flight: FlightMode;
+  /** How the airplanes fly, and the helicopters (specs/59-flight-controls.md#steps). */
+  planeFlight: FlightMode;
+  heliFlight: FlightMode;
   /** Pull the mouse back (down) to climb. */
   yoke: boolean;
   /** Master volume, 0–1. */
@@ -69,23 +70,20 @@ export const detailMargin = 300;
 export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 
 /**
- * How the airplanes fly (specs/59-flight-controls.md#steps): Pro, the yoke (the mouse, or on touch
- * the stick and the throttle lever); Arcade, the same with the turns coordinated and the trim
- * automatic; or Mouse aim, where an autopilot flies toward where you point.
+ * How an aircraft flies (specs/59-flight-controls.md#steps), picked for airplanes and for
+ * helicopters apart: Pro, the yoke or cyclic (the mouse, or on touch the stick and the throttle
+ * lever); Arcade, the same with the turns coordinated and the trim automatic; or Mouse aim, where
+ * an autopilot flies toward where you point.
  */
 export type FlightMode = 'pro' | 'arcade' | 'aim';
 export const flightModes: readonly FlightMode[] = ['pro', 'arcade', 'aim'];
-
-/** How the airplanes actually fly: as the setting says, on every device. */
-export function flightMode(setting: FlightMode, _touch: boolean): FlightMode {
-  return setting;
-}
 
 export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',
   traffic: true,
   mouse: 1,
-  flight: 'pro',
+  planeFlight: 'arcade',
+  heliFlight: 'arcade',
   yoke: true,
   volume: 0.7,
   time: 'cycle',
@@ -118,8 +116,10 @@ export function sanitize(raw: unknown): Settings {
     quality: choice(r.quality, qualityLevels, d.quality),
     traffic: flag(r.traffic, d.traffic),
     mouse: number(r.mouse, d.mouse, 0.25, 2.5),
-    // Saved before Pro and Arcade, the yoke was Pro.
-    flight: r.flight === 'yoke' ? 'pro' : choice(r.flight, flightModes, d.flight),
+    // Saved as one Flying setting, before airplanes and helicopters were apart: mouse aim
+    // carries into both; Pro was the default then, not necessarily picked, so the rest start Arcade.
+    planeFlight: choice(r.planeFlight ?? (r.flight === 'aim' ? 'aim' : undefined), flightModes, d.planeFlight),
+    heliFlight: choice(r.heliFlight ?? (r.flight === 'aim' ? 'aim' : undefined), flightModes, d.heliFlight),
     yoke: flag(r.yoke, d.yoke),
     volume: number(r.volume, d.volume, 0, 1),
     time: choice(r.time, timeSettings, d.time),
@@ -146,16 +146,15 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
   }
   const settings = sanitize(saved);
   if (device.touch && !picked) settings.quality = 'medium';
-  // A touch screen starts on Arcade, unless Pro or Mouse aim was picked since there was a choice:
-  // before, it always flew by mouse aim, whatever was saved.
-  const flight = (saved && typeof saved === 'object' ? (saved as Record<string, unknown>).flight : undefined) as unknown;
-  if (device.touch && (flight === undefined || flight === 'yoke')) settings.flight = 'arcade';
   const params = new URLSearchParams(search);
   const quality = params.get('quality');
   if (qualityLevels.includes(quality as QualityLevel)) settings.quality = quality as QualityLevel;
   if (params.get('traffic') === 'off') settings.traffic = false;
-  const flying = params.get('flight');
-  if (flightModes.includes(flying as FlightMode)) settings.flight = flying as FlightMode;
+  // ?flight= picks how both fly, ?heli= the helicopters alone.
+  const flying = params.get('flight'),
+    heli = params.get('heli');
+  if (flightModes.includes(flying as FlightMode)) settings.planeFlight = settings.heliFlight = flying as FlightMode;
+  if (flightModes.includes(heli as FlightMode)) settings.heliFlight = heli as FlightMode;
   const time = params.get('time'),
     weather = params.get('weather'),
     season = params.get('season');

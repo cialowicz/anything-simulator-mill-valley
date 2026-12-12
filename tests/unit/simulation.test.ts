@@ -99,7 +99,7 @@ describe('flying', () => {
 
   it('steers the aim with the mouse instead of the camera', () => {
     const game = inPlane();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.look(-200, 100);
     expect(game.aimYaw).toBeGreaterThan(0.3);
     expect(game.aimPitch).toBeGreaterThan(0.1);
@@ -108,7 +108,7 @@ describe('flying', () => {
 
   it('scales the mouse by the sensitivity setting and can turn the yoke off', () => {
     const game = inPlane();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.center();
     const before = game.aimYaw;
     game.look(-100, 0);

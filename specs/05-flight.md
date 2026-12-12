@@ -6,7 +6,7 @@ Every airplane flies with real aerodynamics: lift, drag, stalls, and thrust. You
 
 ## Controls
 
-Settings' **Flying** picks Pro (the yoke below), Arcade (the same yoke, with the path and bank held and the turns coordinated for you) or Mouse aim, on every device; a touch screen starts on Arcade. Arcade and flying by touch are in [flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim).
+Settings' **Airplanes** picks Arcade (the default: the yoke below, with the path and bank held and the turns coordinated for you), Pro (the yoke below) or Mouse aim, on every device; **Helicopters** picks apart for those. Arcade and flying by touch are in [flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim).
 
 ### Yoke (the default with a mouse)
 
@@ -193,7 +193,7 @@ An **MD 500** helicopter, dark blue with gold stripes, waits on the apron of eac
 
 Each gyrocopter faces along a lane at least 120 m long, as wide as its rotor, that is level, open and clear for its takeoff run: the first such heading round from north, or for Corte Madera's, the longest out to 300 m.
 
-You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts it to go. Flown Pro or Arcade (Settings, **Flying**), the mouse yoke or the touch stick is the cyclic and A/D the pedals ([flight controls](59-flight-controls.md#helicopters-pro-and-arcade)). Flown by mouse aim, as below, a flight computer keeps it upright and turns it to face the aim, and a hover autopilot can bring it to a stop.
+You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts it to go. Flown Pro or Arcade (Settings, **Helicopters**), the mouse yoke or the touch stick is the cyclic and A/D the pedals ([flight controls](59-flight-controls.md#helicopters-pro-and-arcade)). Flown by mouse aim, as below, a flight computer keeps it upright and turns it to face the aim, and a hover autopilot can bring it to a stop.
 
 | Input | What it does |
 | --- | --- |
@@ -247,7 +247,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Adverse yaw | From level flight at 35 m/s, a second of full right aileron with no rudder slips the Cessna more than 6° with the nose left of the flight path; the Iskra at 110 m/s slips less than 3°. Holding full rudder into the roll (D with right aileron), the Cessna slips less than half as much. |
 | Yoke in the game | Moving the mouse right rolls right and stays deflected; back raises the nose (forward with the yoke style off). 350 px is full deflection. The wheel and `[`/`]` trim by 0.02 per step up to ±0.6, and boarding resets yoke and trim. Middle click or `C` centers the yoke. Holding the right button turns the view without moving the yoke. A full-throttle take-off with the yoke pulled halfway back lifts the Cessna off between 22 and 30 m/s within 600 m. |
 | Braking with S (`flight.test.ts`) | On the ground, by the yoke or mouse aim, S takes the throttle from 0.4 to idle in 0.8 s with the brakes off, then brings them on, about halfway after 0.5 s and full after 1 s; letting go releases them at once and leaves the throttle at idle. In the air S only lowers the throttle. Space still brakes fully at once. S with A brakes the left main wheel alone, and with D the right. On full brakes from 25 m/s the Cessna, Iskra, F-16 and C-130 each stop within 56 m, nose down less than 6°. Rolling at 4 m/s on full steering, the Cessna, Iskra and F-16 each turn at least 1.3 times as far in 2 s on the inside brake as on the nose wheel alone, without tipping. |
-| Flying on touch | On a touch screen the airplanes fly as **Flying** says, Arcade at first ([flight controls](59-flight-controls.md#on-touch)). |
+| Flying on touch | On a touch screen the airplanes fly as **Airplanes** says, Arcade at first ([flight controls](59-flight-controls.md#on-touch)). |
 | Aim steering on the ground | Taxiing at 3 or 8 m/s, with the aim swung 20° or 90° to one side, the Cessna, the Iskra, the F-16 and the C-130 come onto the new heading without the nose swinging more than 4° past it (before, up to 11° in the Cessna), and settle within 2° of it within 8 s (14 s for the C-130, which turns slowly at any speed). |
 | Steering on the take-off roll | At 70% of the stall speed, full steering and rudder for 3 s turn the Cessna at least 18°, the Iskra 15°, the C-130 10° and the sleigh 28°, without tipping (the Cessna and the Iskra turned 9° and 6° before). In mouse aim, `A`/`D` on the ground work the rudder as well as the nose wheel. |
 | Turning around on the ground | At 1.5 m/s with full steering, each turns 180° within: the Cessna 6 s and 2.5 m of its turn's center, the Iskra 6 s and 3 m, the F-16 7 s and 3.5 m, the C-130 18 s and 8 m, the gyrocopter 5 s and 2 m, the sleigh 6 s and 2.5 m. At 8 m/s, full steering and rudder turn the Cessna no wider than 17 m, the F-16 25 m, the C-130 26 m and the sleigh 23 m. |

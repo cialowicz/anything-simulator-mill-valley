@@ -820,8 +820,17 @@ export class Simulation {
   sensitivity = 1;
   /** Pull the mouse back (and press ↓) to climb. */
   yoke = true;
-  /** How the mouse flies the airplanes: the yoke directly, or mouse aim's autopilot. */
+  /**
+   * How the airplanes fly, and the helicopters: Pro, Arcade or mouse aim's autopilot, set apart
+   * (specs/59-flight-controls.md#steps). The game sets them from Settings (Arcade unless picked);
+   * a bare simulation, as in the tests, flies Pro.
+   */
   flight: FlightMode = 'pro';
+  heliFlight: FlightMode = 'pro';
+  /** How the aircraft you fly is flown: the helicopters' setting in one, else the airplanes'. */
+  get flownBy(): FlightMode {
+    return this.plane instanceof Helicopter ? this.heliFlight : this.flight;
+  }
   /**
    * The touch stick's push while a finger is on it, or null: sideways and forward, each -1…1
    * (see stickPush in src/controls/touch-layout.ts). Aircraft steer, yaw and sidestep by how far
@@ -1455,7 +1464,7 @@ export class Simulation {
   get yoking() {
     const p = this.plane;
     // On touch the hang glider runs on the stick, so it flies by mouse aim there.
-    return this.flight !== 'aim' && p !== undefined && !(this.touch && p.spec.feet);
+    return this.flownBy !== 'aim' && p !== undefined && !(this.touch && p.spec.feet);
   }
   centerYoke() {
     this.yokeRoll = 0;
@@ -6563,7 +6572,7 @@ export class Simulation {
    * (src/physics/helicopter.ts).
    */
   private flyHelicopter(p: Helicopter, keys: ReadonlySet<string>, dt: number) {
-    if (this.flight !== 'aim') return this.flyCyclic(p, keys, dt);
+    if (this.heliFlight !== 'aim') return this.flyCyclic(p, keys, dt);
     const input = this.pilotInput(keys);
     // A gunship: the right button looks around without steering; letting go looks ahead again.
     const looking = input.looking && Boolean(p.spec.gun);
@@ -6616,7 +6625,7 @@ export class Simulation {
       this.lookPitch = 0;
     }
     this.freeLook = input.looking;
-    p.command = heliYokeLaw(p, this.pilotInputWith(input), this.flight === 'arcade' ? 'arcade' : 'pro', dt, lever);
+    p.command = heliYokeLaw(p, this.pilotInputWith(input), this.heliFlight === 'arcade' ? 'arcade' : 'pro', dt, lever);
     p.controls = { ...p.controls, throttle: 1 };
   }
 

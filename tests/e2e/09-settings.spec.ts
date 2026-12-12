@@ -37,7 +37,17 @@ test('a first visit picks a graphics level before playing; lowering it and turni
   await openSettings(page);
   await page.getByLabel('Traffic').uncheck();
   await expect(page.locator('#settings output').first()).toHaveText('100%');
+  // Airplanes and helicopters fly Arcade at first, each picked apart (specs/09-settings.md).
+  await expect(page.getByLabel('Airplanes')).toHaveValue('arcade');
+  await expect(page.getByLabel('Helicopters')).toHaveValue('arcade');
+  await page.getByLabel('Airplanes').selectOption({ label: 'Pro' });
+  const modes = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: { game: { flight: string; heliFlight: string } } }).simulator;
+      return { planes: game.flight, helis: game.heliFlight };
+    });
   await advanceTime(page, 200);
+  expect(await modes()).toEqual({ planes: 'pro', helis: 'arcade' });
   expect(await npcs()).toEqual({ cars: 0, people: 0, shadows: false });
 
   await page.reload();
@@ -46,6 +56,8 @@ test('a first visit picks a graphics level before playing; lowering it and turni
   await expect(note).toBeEmpty();
   await openSettings(page);
   await expect(page.getByLabel('Traffic')).not.toBeChecked();
+  await expect(page.getByLabel('Airplanes')).toHaveValue('pro');
+  await expect(page.getByLabel('Helicopters')).toHaveValue('arcade');
 });
 
 type Sky = { simulator: { clock: { hour: number; season: string; setting: string }; weather: { setting: string } } };

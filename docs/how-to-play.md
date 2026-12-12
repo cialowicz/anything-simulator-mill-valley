@@ -145,7 +145,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - The mouse wheel (or **[** and **]**) trims the nose, so you don't have to hold the mouse back. **C** or a middle click centers the yoke, and holding the right button lets you look around.
 - The square on the HUD shows where the yoke is. The ball under it rolls off center when the plane slips sideways: press **A** or **D** on the side it rolled to.
 - **W/S** set the throttle. **A/D** work the rudder, and **↓/↑** pull the nose fully up or push it down.
-- That's **Pro** flying. Want help? Choose **Arcade** under **Flying** in Settings: the plane holds whatever climb and bank you leave it in, works the rudder for you, and won't stall. Rather just point where you want to go? **Mouse aim** banks and turns toward the circle on screen.
+- That's **Pro** flying (Settings, **Airplanes**). You start on **Arcade**: the plane holds whatever climb and bank you leave it in, works the rudder for you, and won't stall. Rather just point where you want to go? **Mouse aim** banks and turns toward the circle on screen.
 - On a touch screen (Arcade at first), the stick is the yoke and springs back to the middle. The **lever** left of the buttons is the throttle: slide it up for power. Below its dashed line it brakes on the ground, and pushing it sideways works the rudder.
 - Fly too slowly and the wing stalls! Keep your speed up in turns.
 - The HUD always points to the nearest runway.
@@ -181,7 +181,7 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and othe
 
 - **W/S** raise and lower the collective, and it stays where you leave it. Raise it past about 60% to lift off and climb. Lower it to come down.
 - **The mouse is the cyclic**, like an airplane's yoke: push it forward to tip the nose down and go, pull it back to slow, move it sideways to tip and slide that way. Tipping spends some lift, so it sinks unless you raise the collective a little. **A/D** are the pedals and turn the nose. **C** centers the cyclic, and holding the right button looks around (in the Apache, the gun follows your look).
-- On **Arcade** (Settings, **Flying**), the cyclic tips it only as far as you move it, up to 60°, and centered it levels out and settles into a hover. On **Pro** it keeps tipping as long as you hold it over and stays where you leave it, with nothing to stop you rolling over or looping. Faster than a jog, the tail fin swings the nose round to where you're going.
+- On **Arcade** (Settings, **Helicopters**; the default), the cyclic tips it only as far as you move it, up to 60°, and centered it levels out and settles into a hover. On **Pro** it keeps tipping as long as you hold it over and stays where you leave it, with nothing to stop you rolling over or looping. Faster than a jog, the tail fin swings the nose round to where you're going.
 - On **Mouse aim**, you fly it by looking instead: look down to fly forward and up to slow down, the mouse turns it, and **A/D** slide sideways.
 - On a touch screen, the stick is the cyclic and the lever beside the buttons is the collective; push the lever sideways for the pedals.
 - Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.

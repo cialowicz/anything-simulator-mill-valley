@@ -155,7 +155,7 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
   // Mouse aim, picked in Settings: the lever goes, the stick the throttle again.
   await page.getByRole('button', { name: 'Pause' }).click();
   await openSettings(page);
-  await page.getByRole('combobox', { name: 'Flying' }).selectOption('Mouse aim');
+  await page.getByRole('combobox', { name: 'Airplanes' }).selectOption('Mouse aim');
   await page.getByRole('button', { name: 'Resume' }).click();
   await advanceTime(page, 100);
   expect((await seat()).flight).toBe('aim');

@@ -135,7 +135,7 @@ describe('glancing in the game', () => {
 
   it("in a plane flown by mouse aim, leaves the aim it flies to", () => {
     const game = testGame();
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'plane';
     game.center();
@@ -149,7 +149,7 @@ describe('glancing in the game', () => {
 
   it('in a helicopter flown by mouse aim, leaves the heading it holds', () => {
     const game = testGame({}, [...testLayout().vehicles, { id: 'heli', model: 'md500', x: -100, z: -200, yaw: 0 }]);
-    game.flight = 'aim';
+    game.flight = game.heliFlight = 'aim';
     game.resume();
     game.mode = 'heli';
     expect(game.plane).toBeInstanceOf(Helicopter);

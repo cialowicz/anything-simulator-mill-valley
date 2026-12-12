@@ -11,7 +11,8 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Graphics | Low, Medium, High, Ultra (a toggle beside Play) | None: [picked on the first visit](#picking-a-level-first). For players from before that: High; Medium on touch screens until they pick one |
 | Traffic | On, Off | On |
 | Mouse sensitivity | 25% to 250% | 100% |
-| Flying | Yoke, Mouse aim | Yoke |
+| Airplanes | Arcade, Pro, Mouse aim | Arcade |
+| Helicopters | Arcade, Pro, Mouse aim | Arcade |
 | Pull back to climb (yoke) | On, Off | On |
 | Volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
@@ -51,7 +52,7 @@ The graphics level is the one setting the game can't guess well: a fast computer
 - **Blood and gore** (on by default) shows blood when [Mesozoic Mountain](45-mesozoic-mountain.md#being-attacked)'s predators bite; off, they only toss and knock you out.
 - **Traffic off** removes every NPC car, pedestrian and airplane. Turning traffic back on fills the town around you again.
 - **Mouse sensitivity** scales looking around, mouse-aim flying, and how far the mouse moves the yoke.
-- **Flying** picks how the mouse flies the airplanes ([flight](05-flight.md)): **Yoke** moves the control surfaces directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Touch screens always use mouse aim. The helicopter flies the same either way.
+- **Airplanes** and **Helicopters** each pick how those fly, on every device ([flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim)): **Arcade** (the default) holds the bank and climb you leave it in and coordinates the turns; **Pro** moves the control surfaces (or tips the rotor) directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Saved from before they were apart (one **Flying** setting), Mouse aim carries into both and anything else starts on Arcade, since Pro was the default for a day and not necessarily picked.
 - **Pull back to climb** is the yoke style from [flight](05-flight.md): moving the mouse down raises the nose. Turning it off makes moving the mouse up raise the nose. The ↑ and ↓ keys follow the same choice.
 - **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing.
 - **Time of day** either runs the [day and night](12-day-and-night.md) cycle or pins the clock to one time.
@@ -78,7 +79,7 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. So do `?time=noon&weather=stormy&season=winter`; unknown values (`?weather=foggy`) leave the saved choice. |
 | Start hour (`url-options.test.ts`) | `?hour=11` and `?hour=19.5` start the clock there; `?hour=0` and `?hour=24` are midnight; a missing, empty, negative, over-24 or non-numeric hour is none. |
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
-| Flying | Flying defaults to Yoke; saved settings without it load as Yoke, an unknown value falls back to Yoke, and Mouse aim saves and loads back. |
+| Flying | Airplanes and Helicopters default to Arcade, each saved and loaded apart; an unknown value falls back to Arcade; the old one Flying setting: Mouse aim carries into both, anything else loads as Arcade; `?flight=` sets both for one visit and `?heli=` the helicopters alone. |
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
 | URL options in the browser (e2e) | `?time=noon&weather=stormy&season=winter` shows Noon, Stormy and Winter in Settings and the town has them, and a reload without them brings back what was saved. `?hour=11` shows 11:00 am on a running clock. |
 | In the browser (e2e) | On a first visit no level is chosen and Play doesn't start the game: the line asks for a pick. Picking High lets Play start, with shadows. Pausing, picking Low beside Resume and turning traffic off in Settings: the town has no NPCs and shadows are off. After a reload, Low is still chosen, traffic still off, and nothing asks for a pick. On a touch screen all four are offered with none chosen; a pick of Ultra is kept. |
