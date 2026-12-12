@@ -214,6 +214,52 @@ test('Arcade holds the bank and height it is left at', async ({ page, browserNam
   expect(Math.abs(later.slip)).toBeLessThan(2);
 });
 
+// specs/05-flight.md#lift-off: at flying speed, a slight pull takes it off the pavement, well
+// before the runway's end, rather than sticking to it.
+test('Arcade: rolling at flying speed, a slight pull lifts the Cessna off the runway', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=arcade');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  // Rolling down the runway at 1.3 times its stall speed, on the power that about keeps it there.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const p = game.plane!;
+    const world = game.world as import('../../src/world/map').MillValley;
+    const [a, b] = world.airfield.centerline;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const ux = (b.x - a.x) / length,
+      uz = (b.z - a.z) / length;
+    p.place(world, a.x + ux * 100, a.z + uz * 100, Math.atan2(-ux, -uz));
+    p.body.wake();
+    p.body.velocity = p.body.forward.scale(1.3 * p.stallSpeed);
+    p.engine = 0.4;
+    p.controls = { ...p.controls, throttle: 0.4 };
+  });
+  const rolling = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const p = game.plane!;
+      const { x, z } = p.body.position;
+      return { airborne: p.airborne, crashed: p.crashed, clearance: p.clearance, over: (game.world as import('../../src/world/map').MillValley).onRunway(x, z) };
+    });
+  await advanceTime(page, 500);
+  expect((await rolling()).airborne).toBe(false);
+  // The mouse a seventh of the way back.
+  await look(page, 0, 50);
+  await advanceTime(page, 4500);
+  const up = await rolling();
+  expect(up).toMatchObject({ airborne: true, crashed: false, over: true });
+  expect(up.clearance).toBeGreaterThan(1);
+});
+
 // specs/59-flight-controls.md#helicopters-pro-and-arcade: Pro, the mouse is the cyclic and A/D the pedals.
 test('Pro: the MD 500 lifts off on W, flies forward on the mouse cyclic, and D turns it', async ({ page, browserName }) => {
   test.setTimeout(180_000);
