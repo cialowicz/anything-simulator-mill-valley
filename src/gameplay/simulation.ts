@@ -5,6 +5,7 @@
 import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
+import { cockpitKind, neverExceed, pullUpWanted, type Callout } from './cockpit-warnings';
 import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
@@ -1053,11 +1054,53 @@ export class Simulation {
     const p = this.plane;
     return Boolean(p && !p.crashed && p.flapOverspeed);
   }
-  /** In the air, low and sinking, with the gear not down. */
+  /** In the air with the gear not down: low and sinking, or with the flaps at their landing notch. */
   get gearWarning() {
     const p = this.plane;
     if (!p || !p.spec.retract || p.gear >= 1 || !p.airborne || p.crashed) return false;
-    return p.clearance < gearRules.warnHeight && p.body.velocity.y < -gearRules.warnSink;
+    const flaps = p.spec.flaps;
+    const landingFlaps = flaps !== undefined && p.flapNotch === flaps.notches.length - 1 && p.flapNotch > 0;
+    return landingFlaps || (p.clearance < gearRules.warnHeight && p.body.velocity.y < -gearRules.warnSink);
+  }
+  /** Faster than the airplane's never-exceed speed (specs/05-flight.md#cockpit-warnings). */
+  get overspeedWarning() {
+    const p = this.plane;
+    return Boolean(p && !p.crashed && p.airborne && p.airspeed * 1.94384 > neverExceed(p.spec));
+  }
+  /**
+   * The path drawn straight ahead meets the ground within its look-ahead, not on an approach:
+   * "pull up" (specs/05-flight.md#cockpit-warnings). Only for airplanes that speak their warnings.
+   */
+  get pullUpWarning() {
+    const p = this.plane;
+    if (!p || p.crashed || cockpitKind(p.spec) !== 'voiced') return false;
+    const b = p.body;
+    const flaps = p.spec.flaps;
+    const landing = (!p.spec.retract || p.gear >= 1) && (flaps === undefined || p.flaps > 0);
+    const water = this.world.waterLevel;
+    const top = b.position.y + 10;
+    return pullUpWanted({ position: b.position.add(new V3(0, -p.cgHeight, 0)), velocity: b.velocity, airborne: p.airborne, landing, heightAt: (x, z) => Math.max(this.world.ground(x, z, top).y, water) });
+  }
+  /** The spoken warnings on now, for the airplane you fly (specs/05-flight.md#cockpit-warnings). */
+  get cockpitCalls(): ReadonlySet<Callout> {
+    const p = this.plane;
+    const calls = new Set<Callout>();
+    const kind = p && this.mode !== 'passenger' && !p.crashed ? cockpitKind(p.spec) : null;
+    if (!p || !kind) return calls;
+    if (this.flapWarning) calls.add('flaps');
+    if (kind === 'voiced') {
+      if (p.stallWarning) calls.add('stall');
+      if (this.overspeedWarning) calls.add('overspeed');
+      if (this.gearWarning) calls.add('gearUp');
+      if (this.pullUpWarning) calls.add('pullUp');
+    }
+    return calls;
+  }
+  /** The light airplanes' warning tones: the stall horn and the overspeed clacker. */
+  get cockpitTones() {
+    const p = this.plane;
+    const light = p !== undefined && this.mode !== 'passenger' && !p.crashed && cockpitKind(p.spec) === 'light';
+    return { horn: light && p.stallWarning, clacker: light && this.overspeedWarning };
   }
   /** Passenger seats free in the car you drive, for a fare or a hiker (specs/42-jobs.md): not on a bike, and not ones your recruits sit in. */
   get seats() {

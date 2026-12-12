@@ -84,8 +84,9 @@ describe('recorded sounds', () => {
       // A dinosaur's call, or a call on the radio, runs longer than a gunshot or a crash.
       // An airplane's engine starting up or shutting down runs longer still, as do a doorbell's
       // chime, a witch's laugh, an owl's hoots and a ghost's wail.
-      // Thunder rolls on longest of all (specs/45-mesozoic-mountain.md#thunder).
-      const cap = file.startsWith('thunder-') ? 7.5 : file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') || long.some((l) => file.startsWith(l)) ? 5 : 2;
+      // Thunder rolls on longest of all (specs/45-mesozoic-mountain.md#thunder), and the cockpit's
+      // "terrain, terrain, pull up, pull up" nearly as long (specs/05-flight.md#cockpit-warnings).
+      const cap = file.startsWith('thunder-') || file.startsWith('callout-') ? 7.5 : file.startsWith('dino-') ? 3.5 : file.startsWith('radio-') ? 3 : file.startsWith('prop-') || long.some((l) => file.startsWith(l)) ? 5 : 2;
       expect(info.seconds, file).toBeLessThan(cap);
     }
     const kept = readdirSync(masters).filter((f) => f.endsWith('.wav'));
@@ -226,12 +227,13 @@ describe('recorded sounds', () => {
   });
 
   // Raised from 3 MB and 10 MB for winter's sounds, the masters to 18 MB for the carols
-  // (specs/48-seasons.md#sound), and to 5 MB and 22 MB for autumn's (specs/52-autumn.md#sound).
-  it('ships under 5 MB altogether, from masters under 22 MB', () => {
+  // (specs/48-seasons.md#sound), to 5 MB and 22 MB for autumn's (specs/52-autumn.md#sound), and
+  // the masters to 23 MB for the cockpit's spoken warnings (specs/05-flight.md#cockpit-warnings).
+  it('ships under 5 MB altogether, from masters under 23 MB', () => {
     const shipped = readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
     expect(shipped).toBeLessThan(5 * 1024 * 1024);
     const kept = readdirSync(masters).reduce((sum, f) => sum + statSync(join(masters, f)).size, 0);
-    expect(kept).toBeLessThan(22 * 1024 * 1024);
+    expect(kept).toBeLessThan(23 * 1024 * 1024);
   });
 
   it("keeps winter's sounds apart from summer's, so they can load and unload on their own", () => {

@@ -105,6 +105,31 @@
       "pad": 1008,
       "loudness": -14.6
     },
+    "callout-flaps-1.mp3": {
+      "length": 49940,
+      "pad": 1008,
+      "loudness": -15.2
+    },
+    "callout-gear-up-1.mp3": {
+      "length": 22491,
+      "pad": 1008,
+      "loudness": -12.4
+    },
+    "callout-overspeed-1.mp3": {
+      "length": 38060,
+      "pad": 1008,
+      "loudness": -15
+    },
+    "callout-pull-up-1.mp3": {
+      "length": 159720,
+      "pad": 1008,
+      "loudness": -6.9
+    },
+    "callout-stall-1.mp3": {
+      "length": 55880,
+      "pad": 1008,
+      "loudness": -9.4
+    },
     "cannon-1.mp3": {
       "length": 33813,
       "pad": 1008,

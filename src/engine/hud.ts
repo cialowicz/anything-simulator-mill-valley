@@ -1,4 +1,5 @@
 import { horseRules } from '../gameplay/horses';
+import { neverExceed } from '../gameplay/cockpit-warnings';
 import { gearNames, type GearKind } from '../gameplay/winter-gear';
 import type { Season } from '../net/town-clock';
 
@@ -660,9 +661,13 @@ export function createHud(
       else if (game.car && Math.abs(p.speed) > 4) prompt = 'E · Jump out (ouch!)';
       else if (plane && self.retry()) prompt = 'R · Fly again';
       else if (plane?.crashed) prompt = 'Delete · Reset aircraft';
+      // The cockpit warnings, most urgent first (specs/05-flight.md#cockpit-warnings).
+      else if (game.pullUpWarning) prompt = '⚠ Pull up!';
       else if (plane?.stallWarning && plane.spec.feet) prompt = '⚠ Too slow! Pull the bar in to lower the nose';
+      else if (plane?.stallWarning && plane.spec.gyro) prompt = '⚠ Too slow! Lower the nose and add throttle';
       else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = `⚠ Gear up! · ${keyLabel('gear')}`;
+      else if (game.overspeedWarning && plane) prompt = `⚠ Overspeed · ${speedText(neverExceed(plane.spec) / 1.94384)}`;
       // Past the flaps' limit speed (specs/05-flight.md#flaps).
       else if (game.flapWarning && plane) prompt = `⚠ Too fast for flaps · ${speedText(plane.flapLimit / 1.94384)}`;
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';

@@ -841,3 +841,80 @@ test('S with A pivots the F-16 round its braked wheel, at a walk', async ({ page
   await page.keyboard.up('s');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.body.velocity.length())).toBeLessThan(0.3);
 });
+
+// specs/05-flight.md#cockpit-warnings: the 172 clacks past its VNE, the F-16 calls "gear up" with landing flaps and "pull up" diving at the ground.
+test('cockpit warnings: the overspeed clacker, "gear up" and "pull up", with the HUD', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: { recent: string[]; tones: { stallHorn: number; clacker: number } } } };
+  /** Into `id`, then `up` m higher, level at `kt`, gear up. */
+  const fly = async (id: string, kt: number, up = 300) => {
+    await page.evaluate((id) => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      Object.assign(game.walker, game.entryPoint(id, -1));
+    }, id);
+    await advanceTime(page, 300);
+    await page.keyboard.press('e');
+    await advanceTime(page, 300);
+    await page.evaluate(
+      ([kt, up]) => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        const p = game.plane!;
+        p.body.position = p.body.position.add(p.body.up.scale(up));
+        p.body.velocity = p.body.forward.scale(kt / 1.94384);
+        p.airborne = true;
+        p.engine = 1;
+        p.controls = { ...p.controls, throttle: 1 };
+        if (p.spec.retract) {
+          p.gearDown = false;
+          p.gear = 0;
+        }
+        game.center();
+      },
+      [kt, up],
+    );
+  };
+  const heard = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
+  /** Runs the game on, 200 ms at a time for up to `ms`, until `name` has been played. */
+  const until = async (name: string, ms: number) => {
+    for (let t = 0; t < ms && !(await heard()).recent.includes(name); t += 200) await advanceTime(page, 200);
+    return (await heard()).recent;
+  };
+
+  // The 172 past its 163 kt: the HUD and the clacker.
+  await fly('plane', 180);
+  await advanceTime(page, 100);
+  await expect(page.locator('#prompt')).toHaveText(/^⚠ Overspeed · 188 mph$/);
+  await expect.poll(async () => (await heard()).tones.clacker).toBeGreaterThan(0.01);
+
+  // The F-16, landing flaps out and the gear up: the buzzer and "gear up".
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Bolinas Mesa Air Base' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await fly('base-f16-0', 200);
+  await page.evaluate(() => {
+    const p = (window as unknown as { simulator: Sim }).simulator.game.plane!;
+    p.setFlaps(p.spec.flaps!.notches.length - 1);
+  });
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('⚠ Gear up!');
+  expect(await until('calloutGearUp', 8000)).toContain('calloutGearUp');
+  // Gear down and flaps up, 1,000 m up and diving at the ground: "pull up".
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const p = game.plane!;
+    p.gearDown = true;
+    p.gear = 1;
+    p.setFlaps(0);
+    p.flaps = 0;
+    p.body.position = p.body.position.add(p.body.up.scale(400));
+    p.body.velocity = p.body.forward.scale(60).add(p.body.up.scale(-220));
+  });
+  await advanceTime(page, 50);
+  await expect(page.locator('#prompt')).toHaveText('⚠ Pull up!');
+  // After the gear call ends, if it's still playing.
+  expect(await until('calloutPullUp', 6000)).toContain('calloutPullUp');
+});

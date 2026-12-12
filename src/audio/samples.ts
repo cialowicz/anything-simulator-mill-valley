@@ -40,6 +40,12 @@ export const samples = {
   boom: { rate: other, files: variants('boom', 2), loudness: -9.8 },
   /** A call on the radio: squelch, chatter too fuzzy to make out, squelch (specs/10-sound.md#the-radio). */
   radio: { rate: other, files: variants('radio', 5), loudness: -5.9 },
+  // The cockpit's spoken warnings (specs/05-flight.md#cockpit-warnings), the user's recordings.
+  calloutStall: { rate: other, files: variants('callout-stall', 1), loudness: -14 },
+  calloutGearUp: { rate: other, files: variants('callout-gear-up', 1), loudness: -14 },
+  calloutOverspeed: { rate: other, files: variants('callout-overspeed', 1), loudness: -14 },
+  calloutFlaps: { rate: other, files: variants('callout-flaps', 1), loudness: -14 },
+  calloutPullUp: { rate: other, files: variants('callout-pull-up', 1), loudness: -14 },
   /** A vehicle blowing up: a big blast with a rolling tail. */
   blast: { rate: other, files: variants('blast', 2), loudness: -11.4 },
   /** A rocket or missile leaving its rail. */

@@ -3,6 +3,7 @@
 // fires, the echo, the ambience, winter's sounds, your own vehicle's engine or your footsteps,
 // strokes and landings, and crashes. Installed by `startGame` (src/engine/game.ts), which calls
 // `listen` once a frame.
+import { Callouts } from '../gameplay/cockpit-warnings';
 import { radioSpeaker } from '../audio/radio';
 import type { Entity, Vec3 } from 'playcanvas';
 import type { SoundSystem } from '../audio/sound';
@@ -98,10 +99,9 @@ export function installListening(setting: ListeningSetting) {
     }
     return false;
   };
-  let lastFlapNotch: number | undefined,
-    lastFlapCaution = -Infinity;
-  let lastGear: boolean | undefined,
-    lastGearHorn = -Infinity;
+  let lastFlapNotch: number | undefined;
+  let lastGear: boolean | undefined;
+  const callouts = new Callouts();
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
   let gearbox: { entry: object; box: Gearbox } | null = null,
     trafficBox: { key: string; box: Gearbox } | null = null,
@@ -570,10 +570,12 @@ export function installListening(setting: ListeningSetting) {
     if (gearGoing !== undefined && lastGear !== undefined && gearGoing !== lastGear && flying)
       audio.gearMotor(flying.spec.retract! * Math.abs((gearGoing ? 1 : 0) - flying.gear));
     lastGear = gearGoing;
-    if (game.gearWarning && game.time - lastGearHorn > 0.5) {
-      lastGearHorn = game.time;
-      audio.gearHorn();
-    }
+    // The cockpit warnings (specs/05-flight.md#cockpit-warnings): one spoken call at a time, and
+    // the light airplanes' horn and clacker.
+    const call = callouts.step(game.paused ? new Set() : game.cockpitCalls, game.time);
+    if (call) audio.callout(call);
+    const tones = game.paused ? { horn: false, clacker: false } : game.cockpitTones;
+    audio.warningTones(tones.horn, tones.clacker);
     // Flaps: the motor when they're sent to a new notch, if it isn't a hand lever or pump, and the
     // caution while too fast for them (specs/05-flight.md#flaps).
     const flaps = flying?.spec.flaps;
@@ -581,10 +583,6 @@ export function installListening(setting: ListeningSetting) {
     if (flaps && flying && flapNotch !== undefined && lastFlapNotch !== undefined && flapNotch !== lastFlapNotch && flying.spec.style !== 'cub' && flying.spec.style !== 'beaver')
       audio.flapMotor(flaps.time * Math.abs(flaps.notches[flapNotch].share - flying.flaps), flying.spec.style === 'cargo');
     lastFlapNotch = flapNotch;
-    if (game.flapWarning && game.time - lastFlapCaution > 1) {
-      lastFlapCaution = game.time;
-      audio.flapCaution();
-    }
     // As loud as the crash was; a jolt as hard as you felt it (a fire engine barely feels a car).
     if (game.crashSpeed > 5 && game.time - lastThump > 0.3) {
       lastThump = game.time;
