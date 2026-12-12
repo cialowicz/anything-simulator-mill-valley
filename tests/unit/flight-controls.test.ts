@@ -303,6 +303,80 @@ describe('the arcade law', () => {
   });
 });
 
+describe('lifting off (specs/05-flight.md#lift-off)', () => {
+  const deg = Math.PI / 180;
+  /** On the pavement at `pace` times its stall speed, rolling. */
+  function rolling(spec: PlaneSpec, pace: number, engine = 0.5) {
+    const world = flatWorld();
+    const plane = new Plane(spec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.body.velocity = new V3(0, 0, -pace * plane.stallSpeed);
+    plane.engine = engine;
+    return { plane, world };
+  }
+  const pulled = (pitch: number) => pilot(keysOf(), { yoke: { roll: 0, pitch, trim: 0 } });
+  const aimed = (up: number) => new V3(0, Math.sin(up), -Math.cos(up));
+
+  it.each(
+    ([['plane', 1.35], ['jet', 1.35], ['spooky', 1.35], ['f16', 1.45]] as const).flatMap(([key, pace]) => (['arcade', 'aim'] as const).map((law) => [key, pace, law] as const)),
+  )('the %s at %f times its stall speed comes off the pavement on a slight pull (%s)', (key, pace, law) => {
+    const { plane, world } = rolling(specs[key] as PlaneSpec, pace);
+    const speed = pace * plane.stallSpeed;
+    let arc = freshHold(),
+      off = Infinity,
+      power = 0.4,
+      climb = 0,
+      nose = 0,
+      back = false;
+    for (let t = 0; t < 8; t += 1 / 120) {
+      const out = law === 'arcade' ? arcadeLaw(plane, pulled(t > 1 ? 0.1 : 0), arc, 1 / 120) : null;
+      if (out) arc = out.hold;
+      const error = speed - plane.airspeed;
+      power = Math.min(1, Math.max(0, power + error * 0.15 * (1 / 120)));
+      const c = out?.controls ?? mouseAim(plane, aimed(t > 1 ? 3 * deg : 0));
+      plane.controls = { ...plane.controls, ...c, throttle: Math.min(1, Math.max(0.2, power + error * 0.4)), brake: 0 };
+      plane.step(1 / 120, world);
+      if (plane.airborne && off === Infinity) off = t - 1;
+      if (t - 1 < off + 1) climb = Math.max(climb, plane.body.velocity.y);
+      if (plane.clearance < 2) nose = Math.max(nose, Math.asin(plane.body.forward.y));
+      back ||= plane.onGround && off < Infinity;
+    }
+    expect(off).toBeGreaterThan(0);
+    expect(off).toBeLessThan(3.5);
+    expect(climb).toBeLessThan(5);
+    expect(nose).toBeLessThan(12.5 * deg);
+    expect(back).toBe(false);
+    expect(plane.crashed).toBe(false);
+  });
+
+  it.each([
+    ['slow', 0.8, 0.5, 0.1],
+    ['the yoke centered', 1.35, 0.5, 0],
+    ['the engine idle', 1.35, 0, 0.1],
+  ] as const)('leaves the yoke law alone: %s', (_, pace, engine, pull) => {
+    for (const key of ['plane', 'jet', 'f16', 'spooky'] as const) {
+      const { plane } = rolling(specs[key] as PlaneSpec, pace, engine);
+      expect(arcadeLaw(plane, pulled(pull), freshHold(), 1 / 120).controls).toEqual(yokeLaw(pulled(pull), true));
+      const aim = aimed(pull * 30 * deg);
+      expect(mouseAim(plane, aim).pitch).toBeCloseTo(plane.pitchFor(pull * 30 * deg), 9);
+    }
+  });
+
+  it('a harder pull never asks for less', () => {
+    for (const key of ['plane', 'jet', 'f16', 'spooky'] as const)
+      for (const pace of [0.9, 1.1, 1.2, 1.3, 1.5, 2]) {
+        const { plane } = rolling(specs[key] as PlaneSpec, pace);
+        let last = -1;
+        for (let pull = 0; pull <= 1; pull += 0.05) {
+          const { pitch } = arcadeLaw(plane, pulled(pull), freshHold(), 1 / 120).controls;
+          expect(pitch, `${key} at ${pace}, pulled ${pull}`).toBeGreaterThanOrEqual(last - 1e-9);
+          last = pitch;
+        }
+      }
+  });
+});
+
 describe('what Arcade holds, in the game', () => {
   const start = { x: 0, z: 0, yaw: 0, y: 400, speed: 45 };
   /** Off in the Cessna from a challenge's start in the air, then left climbing in a bank. */

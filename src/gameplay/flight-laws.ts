@@ -134,8 +134,15 @@ export interface ArcadeHold {
 export const freshHold = (): ArcadeHold => ({ path: null, bank: null, slip: 0, last: null });
 
 export function arcadeLaw(plane: Plane, input: PilotInput, hold: ArcadeHold, dt: number): { controls: Surfaces; hold: ArcadeHold } {
-  if (plane.onGround) return { controls: yokeLaw(input, true), hold: freshHold() };
   const r = arcadeRules;
+  if (plane.onGround) {
+    // On the ground it's the yoke, but a pull means climb, as it does in the air: fast enough,
+    // it lifts off (specs/05-flight.md#lift-off).
+    const controls = yokeLaw(input, true);
+    const pull = clamp(input.nose || input.yoke.pitch, -1, 1);
+    if (pull > r.deadZone) controls.pitch = plane.liftOffPitch(controls.pitch, 1 + (plane.airspeed * r.pathRate * pull) / gravity);
+    return { controls, hold: freshHold() };
+  }
   const b = plane.body;
   const v = b.velocity.sub(plane.air);
   const speed = Math.max(v.length(), 1);

@@ -72,6 +72,18 @@ export function tipAcceleration(spec: PlaneSpec) {
 /** Near the ground, the elevator never raises the nose more than this above the horizon. */
 const maxGroundAttitude = 10 * degrees;
 
+/** How a pull on the ground lifts the airplane off (specs/05-flight.md#lift-off). */
+export const liftOffRules = {
+  /** It asks for the lift-off once the angle that carries the weight is under the most the ground allows, easing in over this much. */
+  ease: 1.5 * degrees,
+  /** How far short of the stall it keeps the wing. */
+  stallMargin: 2 * degrees,
+  /** The engine's output it eases in over: none at idle, so a flare held through the landing doesn't lift it off again. */
+  power: [0.05, 0.2] as [number, number],
+  /** Mouse aim: an aim this far above the horizon begins to mean "climb", and fully does by the second. */
+  aim: [1 * degrees, 2 * degrees] as [number, number],
+};
+
 /** How the elevator and the airframe's pitch stability behave. */
 export const pitchRules = {
   /** Pitch stiffness toward the trimmed angle of attack, rad/s² per radian at full authority. */
@@ -812,6 +824,25 @@ export class Plane extends Vehicle {
     return clamp(u, -1, 1);
   }
 
+  /**
+   * The pitch input on the ground for a pilot asking to climb with `load` times the weight, over
+   * `pitch`, what the yoke or the aim asks by itself (specs/05-flight.md#lift-off): once the wing
+   * can carry the weight within the tail-strike limit, the angle that climbs, up to that limit. `meant` (0–1) fades it out.
+   */
+  liftOffPitch(pitch: number, load: number, meant = 1) {
+    const speed = this.airspeed;
+    if (!this.onGround || this.spec.feet || speed < 3 || this.liftShare < 0.1) return pitch;
+    const r = liftOffRules;
+    const q = 0.5 * air * speed * speed;
+    const magic = this.magicShare(speed);
+    const angle = (g: number) => this.angleFor(((g - magic) * this.spec.mass * gravity) / (q * this.spec.wingArea * this.liftShare));
+    const most = Math.min(maxGroundAttitude, this.stallAngle - r.stallMargin);
+    const [idle, full] = r.power;
+    const ready = clamp((most - angle(1)) / r.ease, 0, 1) * clamp((this.engine - idle) / (full - idle), 0, 1) * meant;
+    const alpha = Math.min(angle(load), most);
+    return pitch + Math.max(0, this.pitchFor(alpha) - pitch) * ready;
+  }
+
   override step(dt: number, world: PhysicsWorld) {
     // A wreck: no engine or wings, but still a body that falls, tumbles, scrapes to a stop and
     // can be pushed (specs/05-flight.md#take-off-landing-and-crashes).
@@ -912,6 +943,8 @@ export const autopilotRules = {
   bankPerDegree: 2,
   /** The steepest bank it rolls to, by style; 45° unless listed. */
   maxBank: { cargo: 40 * degrees, iskra: 60 * degrees } as Partial<Record<PlaneSpec['style'], number>>,
+  /** How fast the flight path turns toward the aim's height, per second. */
+  climbGain: 0.6,
   /** The most lift it pulls, as a load factor. */
   maxLoad: 2,
   /** It never trims the wing past this share of the stall angle. */
@@ -943,7 +976,12 @@ export function mouseAim(plane: Plane, aim: V3) {
   if (plane.onGround) {
     // Turning right, the yaw rate is negative and the aim's angle to the right shrinks.
     const ahead = sideways + b.angular.y * autopilotRules.groundLead;
-    return { pitch: plane.pitchFor(Math.asin(clamp(dir.y, -1, 1))), roll: level, yaw: clamp(ahead * 2, -1, 1) * 0.4, steer: clamp(ahead * 2.5, -1, 1) };
+    // An aim above the horizon asks for the climb it would in the air.
+    const up = Math.asin(clamp(dir.y, -1, 1));
+    const [from, by] = liftOffRules.aim;
+    const load = Math.min(1 + (Math.max(0, up) * autopilotRules.climbGain * plane.airspeed) / gravity, autopilotRules.maxLoad);
+    const pitch = plane.liftOffPitch(plane.pitchFor(up), load, clamp((up - from) / (by - from), 0, 1));
+    return { pitch, roll: level, yaw: clamp(ahead * 2, -1, 1) * 0.4, steer: clamp(ahead * 2.5, -1, 1) };
   }
   const spec = plane.spec;
   // Through the air, which a flight challenge's wind and thermals can move.
@@ -955,7 +993,7 @@ export function mouseAim(plane: Plane, aim: V3) {
   const climb = Math.asin(clamp(path.y, -1, 1));
   const want = Math.asin(clamp(dir.y, -1, 1));
   const upright = Math.max(b.up.y, 1 / autopilotRules.maxLoad);
-  const load = clamp((Math.cos(climb) + ((want - climb) * 0.6 * speed) / gravity) / upright, -1, autopilotRules.maxLoad);
+  const load = clamp((Math.cos(climb) + ((want - climb) * autopilotRules.climbGain * speed) / gravity) / upright, -1, autopilotRules.maxLoad);
   const q = 0.5 * air * speed * speed;
   // What the sleigh's magic doesn't carry, the wing has to.
   const lift = ((load - plane.magicShare(speed)) * spec.mass * gravity) / (q * spec.wingArea);
