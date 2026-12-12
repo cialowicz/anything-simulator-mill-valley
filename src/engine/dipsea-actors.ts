@@ -5,7 +5,7 @@ import type { DipseaDay } from '../gameplay/dipsea-day';
 import { dipseaRules, type DipseaCourse, type DipseaRace, type Racer } from '../gameplay/dipsea';
 import type { MillValley } from '../world/map';
 import { MeshData } from '../world/lowpoly';
-import { bibModel, cutSignModel, juneLook, racerLook, racerLookKey, ribbonStakeModel } from '../world/models/dipsea';
+import { bibModel, cutSignModel, juneLook, racerLook, racerLookKey, ribbonStakeModel, shirtNumberModel, trophyModel, trophyTable, trophyTableModel } from '../world/models/dipsea';
 import type { PersonModel } from '../world/models/types';
 import { cached, PersonActor } from './actors';
 import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
@@ -24,9 +24,9 @@ const slack = 12;
 /** Nobody this near the camera is drawn, m. */
 const inFace = 1.3;
 
-/** Pins number `bib` on the front and the back of a person's chest: it's backs you see in a race. */
-function pin(app: AppBase, actor: PersonActor, model: PersonModel, bib: number) {
-  const size = model.height < 1.45 ? 0.17 : 0.21;
+/** Puts number `n` on the front and the back of a person's chest, where it's backs you see in a race: pinned on, or a black shirt's own. */
+export function pin(app: AppBase, actor: PersonActor, model: PersonModel, n: number, black = false) {
+  const size = (model.height < 1.45 ? 0.17 : 0.21) * (black ? 1.15 : 1);
   // The shirt's front and back at mid chest, in the chest's own frame.
   const { positions } = model.shell.mesh;
   const [, waist] = model.parts.chest.pivot,
@@ -42,7 +42,7 @@ function pin(app: AppBase, actor: PersonActor, model: PersonModel, bib: number) 
     rear = Math.max(rear, pz);
   }
   for (const back of [false, true]) {
-    const e = meshEntity(app.graphicsDevice, 'Bib', cached(app, `dipsea-bib-${bib}-${size}`, () => bibModel(bib, size)), { castShadows: false });
+    const e = meshEntity(app.graphicsDevice, 'Bib', cached(app, `dipsea-${black ? 'shirt' : 'bib'}-${n}-${size}`, () => (black ? shirtNumberModel(n, size) : bibModel(n, size))), { castShadows: false });
     e.setLocalPosition(0, mid, back ? rear + 0.01 : front - 0.01);
     e.setLocalEulerAngles(0, back ? 180 : 0, 0);
     actor.part('chest').addChild(e);
@@ -51,6 +51,8 @@ function pin(app: AppBase, actor: PersonActor, model: PersonModel, bib: number) 
 
 export class DipseaRenderer {
   private june: PersonActor | null = null;
+  private stand: Entity | null = null;
+  private trophy: Entity | null = null;
   private course: Entity | null = null;
   private builtFor: DipseaRace | null = null;
   private readonly runners = new Map<Racer, { actor: PersonActor; height: number; y: number }>();
@@ -59,6 +61,8 @@ export class DipseaRenderer {
     private readonly app: AppBase,
     private readonly world: MillValley,
     private readonly day: DipseaDay,
+    /** You, as you're drawn. */
+    private readonly player: () => PersonActor,
   ) {}
 
   /** How many runners are drawn now, for checks in the browser. */
@@ -74,6 +78,7 @@ export class DipseaRenderer {
   /** Draws it all; `most` runners at once, and `talking` whether June's in the middle of saying something. */
   update(dt: number, eye: Eye, most: number, talking: boolean) {
     this.marshal(dt, eye, talking);
+    this.prize(eye);
     const race = this.day.race;
     if (race !== this.builtFor) {
       for (const r of [...this.runners.keys()]) this.drop(r);
@@ -102,6 +107,35 @@ export class DipseaRenderer {
     this.june.visible = true;
     this.june.apply(this.june.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: juneLook.height, yaw, gesture: talking ? 'talk' : this.day.phase === 'countdown' ? 'point' : undefined }));
     this.june.stand(at.x, this.world.terrain.heightAt(at.x, at.z), at.z, yaw);
+  }
+
+  /** The trophy: on June's table beside her, or over your head. */
+  private prize(eye: Eye) {
+    const { day, app, world } = this;
+    const at = day.june() && day.table();
+    const near = Boolean(at) && Math.hypot(at!.x - eye.x, at!.z - eye.z) < juneSeen;
+    if (near && !this.stand) {
+      this.stand = meshEntity(app.graphicsDevice, 'Dipsea trophy table', trophyTableModel());
+      this.stand.setPosition(at!.x, world.ground(at!.x, at!.z, 1e4).y, at!.z);
+      this.stand.setEulerAngles(0, (at!.yaw * 180) / Math.PI, 0);
+      app.root.addChild(this.stand);
+    }
+    if (this.stand) this.stand.enabled = near;
+    const held = day.trophy === 'you';
+    const shown = held || (near && day.trophy === 'june');
+    if (shown && !this.trophy) app.root.addChild((this.trophy = meshEntity(app.graphicsDevice, 'Dipsea trophy', trophyModel())));
+    if (!this.trophy) return;
+    this.trophy.enabled = shown;
+    if (held) {
+      // Between your raised hands.
+      const you = this.player(),
+        p = you.root.getPosition();
+      this.trophy.setPosition(p.x, you.palm().y - 0.06, p.z);
+      this.trophy.setRotation(you.root.getRotation());
+    } else if (shown) {
+      this.trophy.setPosition(at!.x, this.stand!.getPosition().y + trophyTable, at!.z);
+      this.trophy.setEulerAngles(0, (at!.yaw * 180) / Math.PI, 0);
+    }
   }
 
   /** The nearest `most` runners, each with their own number. */

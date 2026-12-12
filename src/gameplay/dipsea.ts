@@ -72,6 +72,10 @@ export const dipseaRules = {
   /** Shoulders, m. */
   radius: 0.28,
   medals: { gold: 3, silver: 10, bronze: 25 },
+  /** A cup of water gives back this share of your legs, and this much of somebody else's; you must pass within `reach` m of the trail's edge on the table's side; and it's called from `warn` m off. */
+  water: { gives: 0.3, field: 0.15, reach: 2, warn: 60 },
+  /** How many home win a black shirt, and for how many races a win costs a minute of head start. */
+  honors: { shirts: 35, races: 3 },
 };
 
 // ---- The course ----
@@ -236,6 +240,15 @@ export interface Cut {
   stretch: number;
 }
 
+/** A table of water beside the course: where, how far along, and to which side (1 right). */
+export interface WaterTable extends Point {
+  name: string;
+  /** Turns its length along the trail and its front (−z) to it. */
+  yaw: number;
+  s: number;
+  side: 1 | -1;
+}
+
 export interface DipseaCourse {
   main: TrailLine;
   length: number;
@@ -251,6 +264,8 @@ export interface DipseaCourse {
   flights: { from: number; to: number }[];
   /** Places called out as you reach them, in order; at a `split`, with the place you're on course for. */
   marks: { s: number; text: string; split?: boolean }[];
+  /** Where there's water, in order. */
+  tables: WaterTable[];
   /** The ground's height, m. */
   height: (x: number, z: number) => number;
   /** Whether something stands within `radius` m of a place. */
@@ -438,7 +453,42 @@ export function traceDipsea(world: Pick<MillValley, 'edges' | 'terrain'>, blocke
     ...spots.marks.map(({ text, split, ...at }) => ({ s: along(at), text, split })),
     ...cuts.map((c) => ({ s: c.from - 35, text: `${c.name}: steep!` })),
   ].sort((a, b) => a.s - b.s);
-  return { main, length: main.length, start: gate - dipseaRules.lineUp, gate, park: along(spots.park), woods: along(spots.woods), cardiac: top, cuts, flights, marks, height, blocked, streets: (p, radius) => world.edges.filter((e) => e.kind < Kind.Track && onStreet(p, e, radius)), worth };
+  const streets = (p: Point, radius: number) => world.edges.filter((e) => e.kind < Kind.Track && onStreet(p, e, radius));
+  const woods = along(spots.woods);
+  const tables = [
+    ...(flights.length ? [{ name: 'Sequoia Valley Road', s: flights[flights.length - 1].to + 40 }] : []),
+    { name: 'Muir Woods', s: woods + 30 },
+    { name: 'Cardiac', s: top - 34 },
+  ].flatMap(({ name, s }) => waterTable(main, name, s, height, blocked, streets) ?? []);
+  return { main, length: main.length, start: gate - dipseaRules.lineUp, gate, park: along(spots.park), woods, cardiac: top, cuts, flights, marks, tables, height, blocked, streets, worth };
+}
+
+/** How far past the trail's edge a water table's middle stands, m: room for a runner between. */
+const tableOff = 0.95;
+
+/** The nearest place to `wanted` m along where a table, its crew and a few people fit beside the course, on the level; the right side first. */
+function waterTable(main: TrailLine, name: string, wanted: number, height: DipseaCourse['height'], blocked: DipseaCourse['blocked'], streets: DipseaCourse['streets']): WaterTable | null {
+  for (let i = 0; i < 70; i++) {
+    const s = wanted + (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+    for (const side of [1, -1] as const) {
+      const half = main.half(s),
+        p = main.at(s, side * (half + tableOff));
+      const near = streets(p, 10);
+      const heights: number[] = [];
+      const clear = [-1.6, -0.8, 0, 0.8, 1.6].every((d) =>
+        [half + 0.6, half + tableOff + 0.5, half + tableOff + 1.2].every((off) => {
+          const q = main.at(s + d, side * off);
+          heights.push(height(q.x, q.z));
+          return !blocked(q.x, q.z, 0.4) && main.nearest(q.x, q.z).away > half + 0.42 && !near.some((e) => onStreet(q, e, 0.1));
+        }),
+      );
+      if (clear && Math.max(...heights) - Math.min(...heights) < 0.55) {
+        const q = main.at(s, 0);
+        return { ...p, yaw: Math.atan2(p.x - q.x, p.z - q.z), name, s, side };
+      }
+    }
+  }
+  return null;
 }
 
 /** Ends a way where it passes nearest `p`, on its last 200 m. */
@@ -633,6 +683,7 @@ export type RaceEvent =
   | { kind: 'passed' | 'passedBy' | 'theirCall' | 'yield' | 'unheard' | 'startled' | 'heels'; racer: Racer }
   | { kind: 'stumble' | 'spent' | 'offCourse' | 'wobble' }
   | { kind: 'mark'; text: string; split: boolean }
+  | { kind: 'water'; table: WaterTable }
   | { kind: 'out'; why: string };
 
 const firstNames: Record<'m' | 'w', string[]> = {
@@ -696,6 +747,8 @@ export class DipseaRace {
     seed = 1,
     /** Joining it on the way, as your runner gets to here, m along. */
     from = course.start,
+    /** Minutes of head start lost for winning lately (`minutesLost`). */
+    lost = 0,
   ) {
     let n = (seed * 2654435761) >>> 0 || 1;
     this.rand = () => {
@@ -712,8 +765,10 @@ export class DipseaRace {
     /** The pace on the flat that finishes `behind` s after the winner, with this head start. */
     const ability = (minutes: number, behind: number) => whole / (r.average * (begins(0) + r.winner + behind - begins(minutes)));
     const runner = (this.runner = runnerById.get(id)!);
-    const yours = headStart(runner.sex, runner.age);
-    const pace = ability(yours, r.par - (runner.even ?? 0));
+    // Winning costs you head start, not pace.
+    const fair = headStart(runner.sex, runner.age),
+      yours = fair - lost;
+    const pace = ability(fair, r.par - (runner.even ?? 0));
     this.you = { ...fresh(), bib: 0, name: runner.name, sex: runner.sex, age: runner.age, minutes: yours, ability: pace, s: from, off: r.pen.across[r.pen.yours] };
     // As your runner starts, or gets to here, where everybody else would be by then.
     this.clock = begins(yours) + (course.worth[Math.round(this.from)] - gone) / (pace * r.average);
@@ -736,18 +791,22 @@ export class DipseaRace {
     while (this.field.length < r.field) {
       const begun = this.field.length;
       const mine = begun === 0;
-      const lead = mine ? { sex: runner.sex, age: runner.age, minutes: yours } : anyone();
+      const lead = mine ? { sex: runner.sex, age: runner.age, minutes: fair } : anyone();
       const many = mine ? round : rand() < alone ? 1 : size[0] + Math.floor(rand() * (size[1] - size[0] + 1));
       // Closest together at the front.
       const behind = mine ? r.par - 1.5 : r.spread * (begun / (r.field - 1)) ** 0.8;
       for (let k = 0; k < many && this.field.length < r.field; k++) {
         let who = k === 0 && !mine ? lead : anyone();
         for (let tries = 0; tries < 200 && Math.abs(who.minutes - lead.minutes) > 1; tries++) who = anyone();
+        // Those who start with you have won lately too.
+        const pays = mine ? lost : 0;
+        const minutes = who.minutes - pays;
         const names = firstNames[who.sex];
         const home = 0.1 + rand() * 0.6;
         const racer: Racer = {
           ...fresh(),
           ...who,
+          minutes,
           bib: bibs[this.field.length],
           name: `${names[Math.floor(rand() * names.length)]} ${lastNames[Math.floor(rand() * lastNames.length)]}`,
           ability: ability(who.minutes, mine && k < rivals ? quick[0] + rand() * (quick[1] - quick[0]) : Math.max(0, behind + (rand() - 0.5) * apart * (mine ? 2.5 : 1))),
@@ -765,7 +824,7 @@ export class DipseaRace {
           strong: rand() * 2 - 1,
           rest: { on: 5 + rand() * 12, off: (rand() - 0.5) * 6 },
         };
-        const done = (this.clock - begins(who.minutes)) * racer.ability * r.average;
+        const done = (this.clock - begins(minutes)) * racer.ability * r.average;
         racer.waiting = done <= 0.01;
         racer.s = racer.waiting ? 0 : this.place(gone + done);
         if (racer.s >= this.to) racer.s = this.to - 5 - rand() * 60;
@@ -886,6 +945,8 @@ export class DipseaRace {
    * (specs/60-dipsea.md#on-course-for).
    */
   get onCourseFor() {
+    // Home: that's your place, whoever was a step from the line.
+    if (this.result) return this.result.place;
     const { worth, length } = this.course;
     const end = worth[worth.length - 1];
     const left = (r: Racer) => {
@@ -899,6 +960,19 @@ export class DipseaRace {
     let n = 1;
     for (const r of this.field) if (left(r) < yours) n++;
     return n;
+  }
+
+  /** The water table coming up, within `warn` m; null with none. */
+  nextTable(): WaterTable | null {
+    const s = this.you.s;
+    return this.course.tables.find((t) => t.s > s && t.s - s < dipseaRules.water.warn) ?? null;
+  }
+
+  /** Whether somebody `off` m to the right is near enough to take a cup. */
+  private reaches(t: WaterTable, off: number) {
+    const half = this.course.main.half(t.s),
+      out = off * t.side;
+    return out > Math.max(0.05, half - dipseaRules.water.reach) && out < half + 1.5;
   }
 
   /** The next runners ahead: how many run together there, and how far off, m. Null with nobody within 300 m. */
@@ -1083,6 +1157,12 @@ export class DipseaRace {
       this.marked++;
       if (mark.s < this.to - 30) this.events.push({ kind: 'mark', text: mark.text, split: mark.split ?? false });
     }
+    for (const t of this.course.tables) {
+      if (t.s <= before || t.s > s || !this.reaches(t, off)) continue;
+      you.legs = Math.min(1, you.legs + r.water.gives);
+      if (you.legs >= r.spent.until) you.spent = false;
+      this.events.push({ kind: 'water', table: t });
+    }
     if (away > r.off.warn && this.time - this.warned > 6) {
       this.warned = this.time;
       this.events.push({ kind: 'offCourse' });
@@ -1216,7 +1296,9 @@ export class DipseaRace {
     r.lane = clamp(lane, -reach, reach);
     r.off += clamp(r.lane - r.off, -1.9 * dt, 1.9 * dt);
     r.v += clamp(want - r.v, -R.lose * dt, R.gain * dt);
+    const before = r.s;
     r.s += r.v * dt * scale;
+    for (const t of this.course.tables) if (t.s > before && t.s <= r.s && this.reaches(t, r.off)) r.legs = Math.min(1, r.legs + R.water.field);
     if (r.s >= this.course.length) r.finished = this.clock;
   }
 
@@ -1290,6 +1372,9 @@ export class DipseaRace {
 export interface DipseaBest {
   place: number;
   time: number;
+  /** How many times they've won, and their places in their last few races, the latest first. */
+  wins: number;
+  last: number[];
 }
 export type DipseaBests = Partial<Record<RunnerId, DipseaBest>>;
 
@@ -1308,20 +1393,31 @@ export function loadDipseaBests(storage: StorageLike | undefined): DipseaBests {
   }
   if (!raw || typeof raw !== 'object') return out;
   for (const { id } of dipseaRunners) {
-    const b = (raw as Record<string, { place?: unknown; time?: unknown } | undefined>)[id];
+    const b = (raw as Record<string, { place?: unknown; time?: unknown; wins?: unknown; last?: unknown } | undefined>)[id];
     if (!b || typeof b.place !== 'number' || typeof b.time !== 'number') continue;
     if (!Number.isInteger(b.place) || b.place < 1 || b.place > dipseaRules.field + 1 || !(b.time > 0) || !Number.isFinite(b.time)) continue;
-    out[id] = { place: b.place, time: b.time };
+    const { wins, last } = b;
+    // Saves from before wins were counted: a best of 1st is one.
+    const won = typeof wins === 'number' && Number.isInteger(wins) && wins >= 0 ? wins : wins === undefined && b.place === 1 ? 1 : 0;
+    const places = Array.isArray(last) ? last.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= dipseaRules.field + 1).slice(0, dipseaRules.honors.races) : [b.place];
+    out[id] = { place: b.place, time: b.time, wins: won, last: places };
   }
   return out;
 }
 
-/** Keeps a result if it's the runner's best: a better place, or the same one faster. */
-export function recordDipsea(bests: DipseaBests, runner: RunnerId, r: DipseaBest) {
+/** Minutes of head start a runner's wins cost in the next race: one for each in their last three. */
+export const minutesLost = (b: DipseaBest | undefined) => b?.last.filter((p) => p === 1).length ?? 0;
+
+/** The number on a runner's black shirt: the best place they've taken of the first 35, or null. */
+export const blackShirt = (b: DipseaBest | undefined) => (b && b.place <= dipseaRules.honors.shirts ? b.place : null);
+
+/** Counts a race: the win, the last three places, and the result itself if it's the runner's best, a better place or the same one faster. Says whether it was. */
+export function recordDipsea(bests: DipseaBests, runner: RunnerId, r: { place: number; time: number }) {
   const old = bests[runner];
-  if (old && (old.place < r.place || (old.place === r.place && old.time <= r.time))) return false;
-  bests[runner] = { place: r.place, time: r.time };
-  return true;
+  const better = !old || r.place < old.place || (r.place === old.place && r.time < old.time);
+  const { place, time } = better ? r : old;
+  bests[runner] = { place, time, wins: (old?.wins ?? 0) + (r.place === 1 ? 1 : 0), last: [r.place, ...(old?.last ?? [])].slice(0, dipseaRules.honors.races) };
+  return better;
 }
 
 export function saveDipseaBests(storage: StorageLike | undefined, bests: DipseaBests) {

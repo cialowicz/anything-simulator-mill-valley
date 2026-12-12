@@ -4,11 +4,11 @@
 // by src/engine/dipsea-crowd.ts.
 import type { Edge, Point } from '../world/map';
 import { onStreet } from '../world/stairs';
-import type { DipseaCourse } from './dipsea';
+import type { DipseaCourse, WaterTable } from './dipsea';
 
 export const crowdRules = {
-  /** The most that come, on High: round the start, along the street, and at the finish. */
-  most: { start: 280, street: 170, finish: 90 },
+  /** The most that come, on High: round the start, along the street, at the finish, and in each knot out on the course. */
+  most: { start: 280, street: 170, finish: 90, trail: 22 },
   /** Elbow room, m: about this far apart, and no nearer than `least`. */
   room: 0.95,
   least: 0.6,
@@ -41,7 +41,7 @@ export function gateTowers(course: DipseaCourse): KeptClear[] {
 
 export interface Fan extends Point {
   yaw: number;
-  part: 'start' | 'street' | 'finish';
+  part: 'start' | 'street' | 'finish' | 'trail';
   /** Settles their look, and how they jump about. */
   seed: number;
 }
@@ -55,6 +55,13 @@ const hash = (n: number) => {
   return (h ^ (h >>> 16)) >>> 0;
 };
 const rand = (n: number) => hash(n) / 4294967296;
+
+/** The two who hold out cups, behind a water table, facing the runners. */
+export function waterCrew(t: WaterTable): (Point & { yaw: number })[] {
+  // The table's `yaw` turns its length along the trail and its front (−z) to it.
+  const [c, n] = [Math.cos(t.yaw), Math.sin(t.yaw)];
+  return [-0.5, 0.5].map((d) => ({ x: t.x + d * c + 0.6 * n, z: t.z - d * n + 0.6 * c, yaw: t.yaw }));
+}
 
 /** A place `s` m along and `off` m to the right, on past either end in a straight line. */
 export function beyond(course: DipseaCourse, s: number, off: number): Point {
@@ -78,7 +85,7 @@ export function dipseaFans(course: DipseaCourse, penBack: number, clear: readonl
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of taken.get(`${cell(p.x) + i},${cell(p.z) + j}`) ?? []) if (Math.hypot(q.x - p.x, q.z - p.z) < r.least) return true;
     return false;
   };
-  const near = course.streets(main.at(park / 2, 0), park * 0.75);
+  let near = course.streets(main.at(park / 2, 0), park * 0.75);
   const fits = (p: Point, street: boolean) =>
     !crowded(p) && !clear.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.radius + r.radius) && !course.blocked(p.x, p.z, 0.4) && (street || !near.some((e) => onStreet(p, e, 0.2)));
   const out: Fan[] = [];
@@ -144,6 +151,25 @@ export function dipseaFans(course: DipseaCourse, penBack: number, clear: readonl
         sea.push({ s: at, off, street: false, want: Math.abs(length - s) / 30 + row * 0.6 + rand(seed++) * 2, look: s > length ? length - 2 : at - 5 });
       }
   gather('finish', sea);
+
+  // In knots out on the course: at the foot of the stairs, and by each water table.
+  const knots = [...(course.flights.length ? [{ s: course.flights[0].from - 16, table: null }] : []), ...course.tables.map((t) => ({ s: t.s, table: t }))];
+  for (const { s: at0, table } of knots) {
+    near = course.streets(main.at(at0, 0), 45);
+    const crew = table ? [...waterCrew(table), table] : [];
+    const round: typeof square = [];
+    for (let s = at0 - 13; s < at0 + 13; s += 0.9)
+      for (const side of [-1, 1])
+        for (const row of [0, 1]) {
+          const at = s + jitter(),
+            off = side * (main.half(s) + r.curb[0] + 0.45 + row * 0.85 + rand(seed++) * 0.3);
+          const p = main.at(at, off);
+          // Not where the trail comes back past, nor in front of the table.
+          if (main.nearest(p.x, p.z, at - 150, at + 150).away < Math.abs(off) - 0.25 || crew.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 1.5)) continue;
+          round.push({ s: at, off, street: false, want: Math.abs(s - at0) / 8 + row * 0.5 + rand(seed++), look: at - 4 });
+        }
+    gather('trail', round);
+  }
   return out;
 }
 

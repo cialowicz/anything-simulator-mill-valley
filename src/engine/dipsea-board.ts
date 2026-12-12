@@ -35,14 +35,24 @@ export class DipseaBoard {
         card.type = 'button';
         card.className = 'dipsea-runner';
         card.dataset.runner = r.id;
-        const start = headStart(r.sex, r.age);
-        const best = this.day.bests[r.id];
+        const lost = this.day.lost(r.id),
+          start = headStart(r.sex, r.age) - lost;
+        const best = this.day.bests[r.id],
+          number = this.day.shirt(r.id);
+        const minutes = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
+        const won = !best?.wins ? '' : best.wins === 1 ? ' · won once' : best.wins === 2 ? ' · won twice' : ` · won ${best.wins} times`;
         card.append(
           text('strong', '', `${r.name}, ${r.age}`),
-          text('span', 'dipsea-start', start ? `${start} minute head start` : 'Scratch · no head start'),
+          text('span', 'dipsea-start', (start > 0 ? `${start} minute head start` : start < 0 ? `Starts ${minutes(-start)} after scratch` : lost ? 'No head start' : 'Scratch · no head start') + (lost ? ` · ${minutes(lost)} lost for winning` : '')),
           text('span', 'dipsea-about', r.about),
-          text('span', 'dipsea-best', best ? `Best ${ordinal(best.place)} · ${clockTime(best.time)}` : 'Not run yet'),
+          text('span', 'dipsea-best', best ? `Best ${ordinal(best.place)} · ${clockTime(best.time)}${won}` : 'Not run yet'),
         );
+        if (number) {
+          const shirt = text('span', 'dipsea-shirt', String(number));
+          shirt.title = `Black shirt No. ${number}`;
+          shirt.setAttribute('aria-label', shirt.title);
+          card.append(shirt);
+        }
         card.addEventListener('click', () => {
           if (this.go(r.id)) this.close();
         });

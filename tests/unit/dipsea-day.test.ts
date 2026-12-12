@@ -195,6 +195,42 @@ describe('a race', () => {
     expect(t.changes.at(-1)).toBe('you');
   }, 240_000);
 
+  it('gives the winner the trophy and a black shirt, and a later start next time', () => {
+    const t = setup();
+    t.dipsea.start('gus', t.game);
+    t.step(dayRules.countdown + 0.1);
+    let race = t.dipsea.race!;
+    expect(race.you.minutes).toBe(17);
+    // Everybody else a long way back, and you by the line.
+    const home = () => {
+      race.field.forEach((r, i) => ((r.waiting = false), (r.s = 100 + i)));
+      race.you.s = race.to - 6;
+      race.resort();
+      t.game.placeWalker({ ...race.course.main.at(race.to - 6, 0), yaw: race.start.yaw });
+      runOn(t, race, Infinity, 10);
+    };
+    expect(t.dipsea.trophy).toBeNull();
+    home();
+    expect(race.result!.place).toBe(1);
+    const rows = Object.fromEntries(t.dipsea.card()!.rows);
+    expect(rows['Black shirt']).toBe('No. 1');
+    expect(rows['Next start']).toBe('1 minute later');
+    expect(t.dipsea.trophy).toBe('you');
+    expect(t.dipsea.lost('gus')).toBe(1);
+    expect(t.dipsea.lost('nora')).toBe(0);
+    expect(t.dipsea.shirt('gus')).toBe(1);
+    // Again at once: a minute less.
+    t.dipsea.retry(t.game);
+    race = t.dipsea.race!;
+    expect(race.you.minutes).toBe(16);
+    expect(t.dipsea.trophy).toBeNull();
+    t.dipsea.quit(t.game);
+    // June has it the rest of the time, all summer.
+    expect(t.dipsea.trophy).toBe('june');
+    t.now.season = 'autumn';
+    expect(t.dipsea.trophy).toBeNull();
+  }, 60_000);
+
   it('starts again with the same runner at the same hour, during it or just after', () => {
     const t = setup();
     expect(t.dipsea.canRetry()).toBe(false);

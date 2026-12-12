@@ -516,6 +516,8 @@ On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old t
 - **Steep climbs.** On the stairs, Dynamite and Cardiac Hill you walk unless you push. Walking rests your legs a little; pushing is much quicker and empties them in ten seconds. Save it for getting past a pack.
 - **Steep drops.** Push down one and you'll wobble, then fall. Ease off. Two signed shortcuts, **the Plunge** into Muir Woods and **the Swoop** past Cardiac, are the steepest, and save you the zigzags.
 - **On course for.** For most of the race your place mostly says who started first. The place you're **on course for**, in the corner, is the one to watch: it's where you'd finish if everybody ran on steadily from here. Medals go by your place at the finish.
+- **Water.** Three tables, after the stairs, at Muir Woods and by Cardiac. Run past on the table's side and you grab a cup, which brings your legs back by a third or so. The strip at the top says which side.
+- **Honors.** The first 35 home win a numbered **black shirt**, which that runner wears from then on. Win and you lift **the trophy**; but as in the real race, each win costs that runner a minute of head start in their next three races.
 - The top 3 win gold, the top 10 silver, the top 25 bronze. **Delete** starts again and **X** twice quits.
 
 ## Winter

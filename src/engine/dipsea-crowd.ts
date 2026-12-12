@@ -4,14 +4,15 @@
 // looks, each baked into a few still poses drawn many times over, and hop about between them.
 import { BoundingBox, Entity, Mat4, Quat, Vec3, type AppBase, type Mesh } from 'playcanvas';
 import { Animator, type Gesture } from '../gameplay/animation';
-import { bodyRig } from '../gameplay/ik';
+import { bodyRig, jointFrames } from '../gameplay/ik';
+import { V3 } from '../physics/math';
 import { posedPerson } from '../gameplay/skinning';
 import type { DipseaDay } from '../gameplay/dipsea-day';
 import type { DipseaCourse, Racer } from '../gameplay/dipsea';
-import { dipseaBarricades, gateWidth, type Fan } from '../gameplay/dipsea-crowd';
+import { dipseaBarricades, gateWidth, waterCrew, type Fan } from '../gameplay/dipsea-crowd';
 import type { MillValley, Point } from '../world/map';
 import { MeshData } from '../world/lowpoly';
-import { fanLook, fanLooks, fanSignModel, gateModel, gateSize, lineModel, racerLook, racerLookKey, type GateKind } from '../world/models/dipsea';
+import { crewLook, crewLooks, fanLook, fanLooks, fanSignModel, gateModel, gateSize, lineModel, racerLook, racerLookKey, waterTableModel, type GateKind } from '../world/models/dipsea';
 import type { PersonLook } from '../world/models/types';
 import { sawhorseMesh } from './halloween-street-actors';
 import { Instances } from './instances';
@@ -23,6 +24,8 @@ const rules = {
   reach: 170,
   short: 110,
   gates: 900,
+  /** The water tables are drawn this near, m. */
+  tables: 260,
   /** The barricades are drawn until you're this far past the park. */
   barricades: 220,
   /** Somebody this near the camera isn't drawn, m. */
@@ -66,6 +69,22 @@ function baked(key: string, look: PersonLook, pose: (typeof poses)[number]): Mes
   return posedPerson(model, p);
 }
 
+/** A volunteer holding a cup out to the runners. */
+function crewMesh(i: number): MeshData {
+  const look = crewLook(i),
+    model = personModelFor(`dipsea-crew-${i}`, look),
+    rig = bodyRig(model);
+  const animator = new Animator(rig, 1);
+  const still = { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: model.height, yaw: 0, gesture: 'point' as const };
+  let p = animator.update(0, still);
+  for (let t = 0; t < 1.5; t += 0.05) p = animator.update(0.05, still);
+  const mesh = posedPerson(model, p);
+  const arm = jointFrames(rig.bones, p).rightForearm;
+  const hand = arm.origin.add(arm.rotation.rotate(new V3(0, -rig.lower - 0.03, 0)));
+  mesh.cylinder([hand.x, hand.y - 0.03, hand.z], [hand.x, hand.y + 0.07, hand.z], 0.03, 0.04, 8, 0xf4f1ea);
+  return mesh;
+}
+
 /** A scrap of confetti. */
 function scrap(color: number): MeshData {
   const m = new MeshData();
@@ -85,6 +104,7 @@ export class DipseaCrowd {
   private queue: { key: string; make: () => MeshData }[] = [];
   private gates: { entity: Entity; at: Point }[] | null = null;
   private barricades: Entity | null = null;
+  private tables: { entity: Entity; at: Point }[] | null = null;
   private signsFor = '';
   private lastPhase: DipseaDay['phase'] = 'off';
   private confetti: { age: number; kind: GateKind; pieces: { at: Vec3; v: Vec3; spin: number; color: number }[] } | null = null;
@@ -145,6 +165,7 @@ export class DipseaCrowd {
     if (!this.batches.has('fan-0-0') && !this.queue.length) {
       for (let p = 0; p < poses.length; p++) for (let i = 0; i < fanLooks; i++) add(`fan-${i}-${p}`, () => baked(`dipsea-fan-${i}`, fanLook(i), poses[p]));
       confettiColors.forEach((c, i) => add(`confetti-${i}`, () => scrap(c)));
+      for (let i = 0; i < crewLooks; i++) add(`crew-${i}`, () => crewMesh(i));
     }
     const race = this.day.race;
     if (!race) return;
@@ -202,6 +223,15 @@ export class DipseaCrowd {
         const d = Math.hypot(f.x - eye.x, f.z - eye.z);
         if (d > reach || d < rules.inFace) continue;
         if (this.fan(f, sendOff && f.part === 'start' ? true : Math.hypot(f.x - you.x, f.z - you.z) < rules.wild, put)) this.drawn++;
+      }
+      for (const t of race.course.tables) {
+        if (Math.hypot(t.x - eye.x, t.z - eye.z) > reach) continue;
+        waterCrew(t).forEach((p, i) => {
+          // Turned to whoever's next, and leaning in as they come.
+          const off = Math.atan2(-(you.x - p.x), -(you.z - p.z)) - p.yaw;
+          const turn = Math.atan2(Math.sin(off), Math.cos(off));
+          put(`crew-${i % crewLooks}`, p.x, this.world.ground(p.x, p.z, 1e4).y, p.z, p.yaw + Math.max(-0.9, Math.min(0.9, turn)));
+        });
       }
       for (const r of race.waitingRunners) {
         if (animated(r) || Math.hypot(r.x - eye.x, r.z - eye.z) > reach) continue;
@@ -292,6 +322,19 @@ export class DipseaCrowd {
       this.barricades.destroy();
       this.barricades = null;
     }
+    if (closed && !this.tables)
+      this.tables = course.tables.map((t) => {
+        const entity = meshEntity(device, `Water at ${t.name}`, waterTableModel());
+        entity.setPosition(t.x, this.world.ground(t.x, t.z, 1e4).y, t.z);
+        entity.setEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
+        this.root.addChild(entity);
+        return { entity, at: t };
+      });
+    else if (!closed && this.tables) {
+      for (const t of this.tables) t.entity.destroy();
+      this.tables = null;
+    }
+    for (const t of this.tables ?? []) t.entity.enabled = Math.hypot(t.at.x - eye.x, t.at.z - eye.z) < rules.tables;
     if (this.barricades) this.barricades.enabled = this.day.race!.you.s < course.park + rules.barricades;
   }
 

@@ -15,10 +15,12 @@ import type { SettingsStorage } from '../settings';
 import { courseRoads, dipseaRules, traceDipsea, type DipseaCourse } from '../gameplay/dipsea';
 import { dipseaBarricades, type KeptClear } from '../gameplay/dipsea-crowd';
 import { DipseaDay } from '../gameplay/dipsea-day';
-import { dipseaLooks } from '../world/models/dipsea';
+import { dipseaLooks, inBlackShirt } from '../world/models/dipsea';
 import { DipseaBoard, dipseaStrip } from './dipsea-board';
-import { DipseaRenderer, runnersDrawn } from './dipsea-actors';
+import type { PersonActor } from './actors';
+import { DipseaRenderer, pin, runnersDrawn } from './dipsea-actors';
 import { DipseaCrowd } from './dipsea-crowd';
+import { personModelFor } from './person-models';
 
 export interface DipseaSetting {
   app: AppBase;
@@ -37,6 +39,8 @@ export interface DipseaSetting {
   busy: () => string | null;
   /** Wears `look` over your own, or (null) your own again, with your own powers. */
   wear: (look: PersonLook | null) => void;
+  /** You, as you're drawn. */
+  player: () => PersonActor;
   /** How much detail this graphics level draws. */
   detail: () => number;
   /** Who else stands about town. */
@@ -46,7 +50,7 @@ export interface DipseaSetting {
 }
 
 export function installDipsea(setting: DipseaSetting) {
-  const { app, world, game, forest, traffic, wildlife, monsters, storage, clock, pauseFor, backToGame, busy, wear, detail, people, cheer } = setting;
+  const { app, world, game, forest, traffic, wildlife, monsters, storage, clock, pauseFor, backToGame, busy, wear, player, detail, people, cheer } = setting;
   let traced: DipseaCourse | null | undefined;
   let roads: ReturnType<typeof courseRoads> | null = null;
   let barricades: KeptClear[] | null = null;
@@ -83,7 +87,9 @@ export function installDipsea(setting: DipseaSetting) {
     wildlife,
     monsters,
     changed: (runner) => {
-      wear(runner && dipseaLooks[runner.id]);
+      const number = runner && day.shirt(runner.id);
+      wear(runner && (number ? inBlackShirt(dipseaLooks[runner.id]) : dipseaLooks[runner.id]));
+      if (runner && number) pin(app, player(), personModelFor(`dipsea-black-${runner.id}`, inBlackShirt(dipseaLooks[runner.id])), number, true);
       // The roads are the runners' until the last of them you'll see is in.
       traffic.held = runner ? (roads ??= courseRoads(world, course()!)) : null;
       if (!runner) {
@@ -108,7 +114,7 @@ export function installDipsea(setting: DipseaSetting) {
   });
   const board = new DipseaBoard(day, (id) => day.start(id, game), backToGame);
   day.openBoard = () => pauseFor(() => board.show());
-  const actors = new DipseaRenderer(app, world, day);
+  const actors = new DipseaRenderer(app, world, day, player);
   const crowd = new DipseaCrowd(app, world, day, course);
   const strip = dipseaStrip();
 

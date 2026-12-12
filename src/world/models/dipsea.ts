@@ -10,6 +10,7 @@ const wood = 0xb08a58;
 const blue = 0x2d6fb8;
 const white = 0xf4f1ea;
 const ink = 0x1d2a3a;
+const gold = 0xf2c14e;
 
 /** A stake a meter tall with a blue and white ribbon tied at the top, its tails off to +x. */
 export function ribbonStakeModel(): MeshData {
@@ -155,6 +156,73 @@ export function bibModel(bib: number, size: number): MeshData {
   pixelText(m, String(bib), 0, -size * 0.06, -0.005, (size * 0.8) / Math.max(11, textWidth(String(bib))), ink, 0.004);
   return m;
 }
+
+/** The number on a black shirt: gold digits alone, `size` m wide at most, read from −z. */
+export function shirtNumberModel(place: number, size: number): MeshData {
+  const m = new MeshData();
+  pixelText(m, String(place), 0, 0, -0.002, (size * 0.8) / Math.max(9, textWidth(String(place))), gold, 0.005);
+  return m;
+}
+
+/** The black shirt over a runner's own kit (specs/60-dipsea.md#the-honors). */
+export const inBlackShirt = (look: PersonLook): PersonLook => ({ ...look, shirt: 0x17181b });
+
+/** The trophy: a silver cup with two handles on a wooden base with a gold band, 0.62 m tall, its foot at the origin. */
+export function trophyModel(): MeshData {
+  const m = new MeshData();
+  const silver = 0xd9dee4,
+    shade = 0xb4bcc6;
+  m.cylinder([0, 0, 0], [0, 0.1, 0], 0.13, 0.12, 12, 0x5b3a22);
+  m.cylinder([0, 0.04, 0], [0, 0.07, 0], 0.131, 0.129, 12, gold);
+  m.cylinder([0, 0.1, 0], [0, 0.13, 0], 0.085, 0.05, 10, silver);
+  m.cylinder([0, 0.13, 0], [0, 0.23, 0], 0.024, 0.03, 8, shade);
+  // The bowl, wider toward its lip.
+  for (const [y0, y1, r0, r1] of [[0.23, 0.29, 0.03, 0.095], [0.29, 0.4, 0.095, 0.13], [0.4, 0.56, 0.13, 0.15], [0.56, 0.59, 0.162, 0.162]]) m.cylinder([0, y0, 0], [0, y1, 0], r0, r1, 14, y0 === 0.56 ? gold : silver);
+  m.cylinder([0, 0.585, 0], [0, 0.592, 0], 0.14, 0.14, 14, shade);
+  // Handles: up, out and back in.
+  for (const s of [-1, 1]) {
+    const bend: [number, number, number][] = [[0.1, 0.31, 0], [0.2, 0.34, 0], [0.235, 0.43, 0], [0.2, 0.52, 0], [0.145, 0.53, 0]].map(([x, y, z]) => [s * x, y, z]);
+    for (let i = 1; i < bend.length; i++) m.cylinder(bend[i - 1], bend[i], 0.014, 0.014, 6, silver);
+  }
+  return m;
+}
+
+/** June's little table with a blue cloth for the trophy: its top 0.78 m up, its front toward −z. */
+export const trophyTable = 0.78;
+export function trophyTableModel(): MeshData {
+  const m = new MeshData();
+  m.box(0, trophyTable - 0.02, 0, 0.62, 0.04, 0.62, blue);
+  m.box(0, trophyTable / 2, 0, 0.58, trophyTable - 0.06, 0.58, 0x28619f);
+  m.box(0, 0.6, -0.295, 0.44, 0.14, 0.01, gold);
+  pixelText(m, 'DIPSEA', 0, 0.6, -0.302, 0.4 / textWidth('DIPSEA'), ink, 0.004);
+  return m;
+}
+
+/** A water table (specs/60-dipsea.md#water-tables): paper cups in rows, a cooler, and a WATER sign at each end for those coming. Its length along x, its front toward −z. */
+export function waterTableModel(): MeshData {
+  const m = new MeshData();
+  m.box(0, 0.74, 0, 1.75, 0.04, 0.62, white);
+  m.box(0, 0.66, -0.3, 1.75, 0.16, 0.015, blue);
+  for (const x of [-0.78, 0.78]) for (const z of [-0.24, 0.24]) m.cylinder([x, 0, z], [x, 0.73, z], 0.018, 0.018, 5, 0x9aa3ad);
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) if ((i * 5 + j * 3) % 7) m.cylinder([-0.72 + i * 0.13, 0.76, -0.2 + j * 0.13], [-0.72 + i * 0.13, 0.85, -0.2 + j * 0.13], 0.028, 0.037, 7, j % 2 ? 0xdcecf7 : 0xf4f1ea);
+  // The cooler.
+  m.cylinder([0.64, 0.76, 0.08], [0.64, 1.16, 0.08], 0.16, 0.17, 12, 0xf08a2c);
+  m.cylinder([0.64, 1.16, 0.08], [0.64, 1.23, 0.08], 0.175, 0.16, 12, white);
+  // A sign on a pole, read from both ways along the trail.
+  m.cylinder([0, 0, 0.36], [0, 2.74, 0.36], 0.025, 0.025, 6, 0x9aa3ad);
+  m.box(0, 2.95, 0.36, 0.04, 0.46, 1.1, blue);
+  const words = new MeshData();
+  pixelText(words, 'WATER', 0, 2.95, -0.022, 0.94 / textWidth('WATER'), white, 0.01);
+  m.append(words, ([x, y, z]) => [z, y, 0.36 - x], ([x, y, z]) => [z, y, -x]);
+  m.append(words, ([x, y, z]) => [-z, y, 0.36 + x], ([x, y, z]) => [-z, y, x]);
+  return m;
+}
+
+/** A volunteer at a water table: a yellow shirt and a blue cap. */
+export const crewLooks = 2;
+export const crewLook = (i: number): PersonLook => ({
+  skin: i ? 0x7d4e2f : 0xefc39c, hair: i ? 0x1b1b1d : 0xa8743d, shirt: 0xf2d13a, pants: i ? 0x22262d : 0x41536b, shoes: 0xf4f1ea, height: i ? 1.78 : 1.64, build: 0.35, hairStyle: i ? 'cap' : 'ponytail', cap: blue, top: 'tee', bottom: 'shorts', glasses: i ? 'sunglasses' : 'none',
+});
 
 const shirts = [0xe04f3a, 0x2f9e6b, 0xf2c14e, 0x3a86c8, 0xe07bb0, 0x7b5ea7, 0xf08a2c, 0x32b0b0, 0xd7e84a, 0xf4f1ea];
 const shorts = [0x22262d, 0x23324d, 0x5b2333, 0x2e4a3a];

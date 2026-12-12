@@ -6,7 +6,7 @@ import type { Point } from '../world/map';
 import { onStreet } from '../world/stairs';
 import { clockTime, type Medal } from './activities';
 import type { Wildlife } from './animals';
-import { crowdRules, dipseaFans, gateTowers, type Fan, type KeptClear } from './dipsea-crowd';
+import { crowdRules, dipseaFans, gateTowers, waterCrew, type Fan, type KeptClear } from './dipsea-crowd';
 import type { HeroId } from './heroes';
 import type { Running } from './mission-end';
 import type { Monsters } from './monsters';
@@ -15,10 +15,12 @@ import type { Simulation } from './simulation';
 import { distanceText } from './units';
 import {
   bestPlace,
+  blackShirt,
   DipseaRace,
   dipseaMedal,
   dipseaRules,
   loadDipseaBests,
+  minutesLost,
   ordinal,
   raceDay,
   recordDipsea,
@@ -103,6 +105,8 @@ export interface DipseaCard {
   total: string;
   medal: Medal | null;
   compare: string;
+  /** Off to the side, so you can be seen with the trophy. */
+  aside: boolean;
 }
 
 /** What the strip at the top of the screen shows during a race. */
@@ -183,6 +187,37 @@ export class DipseaDay {
     return this.o.day().season === 'summer' ? this.place() : null;
   }
 
+  private prize: June | null | undefined;
+  /** June's little table with the trophy on it, beside her; null with no room for it. */
+  table(): June | null {
+    if (this.prize !== undefined) return this.prize;
+    const j = this.place(),
+      c = this.o.course();
+    if (!j || !c) return (this.prize = null);
+    const streets = c.streets(j, 12);
+    for (const far of [1.15, 1.5, 0.95])
+      for (const side of [1, -1]) {
+        const p = { x: j.x + Math.cos(j.yaw) * far * side, z: j.z - Math.sin(j.yaw) * far * side };
+        if (!c.blocked(p.x, p.z, 0.4) && !streets.some((e) => onStreet(p, e, 0.35))) return (this.prize = { ...p, yaw: j.yaw });
+      }
+    return (this.prize = null);
+  }
+
+  /** Where the trophy is: in your hands having won, on June's table, or (null) away, at the finish or till summer. */
+  get trophy(): 'you' | 'june' | null {
+    if (this.phase === 'over') return this.race?.result?.place === 1 ? 'you' : null;
+    return this.phase === 'off' && this.june() ? 'june' : null;
+  }
+
+  /** Minutes of head start `id` has lost for winning lately. */
+  lost(id: RunnerId) {
+    return minutesLost(this.bests[id]);
+  }
+  /** The number on `id`'s black shirt, or null. */
+  shirt(id: RunnerId) {
+    return blackShirt(this.bests[id]);
+  }
+
   /** Whether the start gate stands: on race mornings, and as long as a race lasts. */
   gateUp() {
     const d = this.o.day();
@@ -239,7 +274,7 @@ export class DipseaDay {
   private begin(id: RunnerId, game: Simulation) {
     const course = this.o.course()!;
     const fresh = this.phase === 'off';
-    const race = (this.race = new DipseaRace(course, id, ++this.runs + Math.floor(this.from * 60)));
+    const race = (this.race = new DipseaRace(course, id, ++this.runs + Math.floor(this.from * 60), course.start, this.lost(id)));
     if (game.jetpack?.worn) game.setPackDown();
     if (fresh) this.hero = game.hero;
     game.hero = null;
@@ -268,10 +303,13 @@ export class DipseaDay {
       towers = gateTowers(course);
     const kept = [...clear, ...towers];
     if (june) kept.push({ ...june, radius: 1 });
+    const prize = this.table();
+    if (prize) kept.push({ ...prize, radius: 0.5 });
     if (you) kept.push({ ...you, radius: 0.7 });
     this.fans = dipseaFans(course, race.penBack, kept, share);
     this.solids = new Map();
-    for (const b of [...this.fans.map((f) => ({ x: f.x, z: f.z, radius: crowdRules.radius })), ...towers]) {
+    const water = course.tables.flatMap((t) => [...[-0.6, 0, 0.6].map((d) => ({ x: t.x + d * Math.cos(t.yaw), z: t.z - d * Math.sin(t.yaw), radius: 0.35 })), ...waterCrew(t).map((p) => ({ x: p.x, z: p.z, radius: crowdRules.radius }))]);
+    for (const b of [...this.fans.map((f) => ({ x: f.x, z: f.z, radius: crowdRules.radius })), ...towers, ...water]) {
       const key = `${Math.floor(b.x / 4)},${Math.floor(b.z / 4)}`;
       const list = this.solids.get(key);
       if (list) list.push(b);
@@ -444,7 +482,9 @@ export class DipseaDay {
       r = race.result!;
     const hour = this.hour()!;
     const before = this.bests[race.runner.id];
-    if (recordDipsea(this.bests, race.runner.id, { place: r.place, time: r.time })) saveDipseaBests(this.o.storage, this.bests);
+    recordDipsea(this.bests, race.runner.id, { place: r.place, time: r.time });
+    saveDipseaBests(this.o.storage, this.bests);
+    const later = this.lost(race.runner.id);
     const medal = dipseaMedal(r.place);
     const first = race.runner.name.split(' ')[0];
     const compare = !before ? '' : r.place < before.place || (r.place === before.place && r.time < before.time) ? `Your best with ${first} yet · ` : `Best with ${first}: ${ordinal(before.place)} · `;
@@ -455,15 +495,18 @@ export class DipseaDay {
         ['Time', clockTime(r.time)],
         ['You passed', String(r.passed)],
         ['Passed you', String(r.passedBy)],
+        ...(r.place <= dipseaRules.honors.shirts ? [['Black shirt', `No. ${r.place}`] as [string, string]] : []),
+        ...(r.place === 1 ? [['Next start', `${later} minute${later > 1 ? 's' : ''} later`] as [string, string]] : []),
       ],
       total: `${ordinal(r.place)} of ${dipseaRules.field + 1}${medal ? ` · ${medal[0].toUpperCase()}${medal.slice(1)}` : ''}`,
       medal,
       compare: `${compare}Delete to race again`,
+      aside: r.place === 1,
     };
     this.phase = 'over';
     this.left = dayRules.over;
     this.o.ended(hour);
-    game.message(r.place === 1 ? 'You won the Dipsea!' : `${ordinal(r.place)} over the line!`, 4);
+    game.message(r.place === 1 ? 'You won the Dipsea!' : `${ordinal(r.place)} over the line${r.place <= dipseaRules.honors.shirts ? ': a black shirt' : ''}!`, 4);
   }
 
   /** News of your place as you reach each medal's. */
@@ -517,6 +560,8 @@ export class DipseaDay {
         return game.message('Your legs are gone: sit in a pack', 2.5);
       case 'offCourse':
         return game.message('Off the course: back to the ribbons!', 3);
+      case 'water':
+        return this.say(voices.them, 'Volunteer', ['Water! Good job!', 'Here you go!', 'Drink up, keep moving!'][course.tables.indexOf(e.table) % 3]);
       case 'mark':
         return game.message(e.split ? `${e.text} · on course for ${ordinal(this.race!.onCourseFor)}` : e.text, e.split ? 4 : 2.5);
       case 'out':
@@ -539,7 +584,8 @@ export class DipseaDay {
     const race = this.race;
     if (!race || (this.phase !== 'countdown' && this.phase !== 'run')) return null;
     const next = race.nextPack(),
-      behind = next ? null : race.chaser();
+      behind = next ? null : race.chaser(),
+      water = race.nextTable();
     return {
       place: ordinal(race.standing),
       of: dipseaRules.field + 1,
@@ -548,7 +594,7 @@ export class DipseaDay {
       wobble: race.wobble,
       pack: race.drafting,
       walking: race.you.walking,
-      ahead: !next ? (behind ? `${behind.racer.name} · ${distanceText(behind.gap)} behind` : 'Nobody close by') : `${next.size > 1 ? `Pack of ${next.size}` : next.racer.name} · ${distanceText(next.gap)}`,
+      ahead: water ? `Water ahead: keep ${water.side > 0 ? 'right' : 'left'}` : !next ? (behind ? `${behind.racer.name} · ${distanceText(behind.gap)} behind` : 'Nobody close by') : `${next.size > 1 ? `Pack of ${next.size}` : next.racer.name} · ${distanceText(next.gap)}`,
     };
   }
 

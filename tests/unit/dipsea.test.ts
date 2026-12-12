@@ -53,8 +53,8 @@ type Style = 'steady' | 'good' | 'pushes';
  * A scripted runner: keeps to the trail, calls to whoever is in the way and goes round them, and
  * takes the Swoop. `good` sits in a pack while its legs come back, then pushes; `pushes` never eases.
  */
-function run(runner: RunnerId, style: Style, seed = 1, from = course.start, until = 1500, dt = 1 / 60) {
-  const race = new DipseaRace(course, runner, seed, from);
+function run(runner: RunnerId, style: Style, seed = 1, from = course.start, until = 1500, dt = 1 / 60, lost = 0) {
+  const race = new DipseaRace(course, runner, seed, from, lost);
   race.go();
   const you = race.you;
   let pushing = false,
@@ -419,6 +419,18 @@ describe('the whole race', () => {
   }, 300_000);
 });
 
+describe('three wins running', () => {
+  it('make it harder, not hopeless: run well, still among the first 45', () => {
+    for (const id of ['nora', 'cole'] as const) {
+      const place = (lost: number) => [1, 2].reduce((n, seed) => n + run(id, 'good', seed, course.start, 1500, 1 / 30, lost).race.result!.place, 0) / 2;
+      const fair = place(0),
+        late = place(3);
+      expect(late, `${id}: ${fair}, then ${late}`).toBeGreaterThan(fair);
+      expect(late, `${id}: ${fair}, then ${late}`).toBeLessThanOrEqual(45);
+    }
+  }, 200_000);
+});
+
 describe('passing', () => {
   /** You, with one slower runner `gap` m ahead in your way. */
   const behind = (gap: number, headphones = false) => {
@@ -475,9 +487,9 @@ describe('medals and saving', () => {
     expect(recordDipsea(bests, 'nora', { place: 22, time: 340 })).toBe(false);
     expect(recordDipsea(bests, 'nora', { place: 20, time: 345 })).toBe(true);
     saveDipseaBests(storage, bests);
-    expect(loadDipseaBests(storage)).toEqual({ nora: { place: 20, time: 345 } });
+    expect(loadDipseaBests(storage)).toEqual({ nora: { place: 20, time: 345, wins: 0, last: [20, 22, 20] } });
     data.set(dipseaRules.storageKey, JSON.stringify({ nora: { place: -1, time: 5 }, nobody: { place: 1, time: 5 }, gus: { place: 4, time: 360 }, cole: 7, sea: { nora: { place: 2, time: 300 } } }));
-    expect(loadDipseaBests(storage)).toEqual({ gus: { place: 4, time: 360 } });
+    expect(loadDipseaBests(storage)).toEqual({ gus: { place: 4, time: 360, wins: 0, last: [4] } });
     data.set(dipseaRules.storageKey, '{oops');
     expect(loadDipseaBests(storage)).toEqual({});
   });

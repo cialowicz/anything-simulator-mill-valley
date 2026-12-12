@@ -13,6 +13,8 @@ export interface CardView {
   total: string;
   medal: Medal | null;
   compare: string;
+  /** Off to the side rather than over you. */
+  aside?: boolean;
 }
 
 const medalName = (m: Medal | null) => (m ? m[0].toUpperCase() + m.slice(1) : 'No medal');
@@ -69,6 +71,7 @@ export function challengeCard(activities: Activities, other: () => CardView | nu
     if (!r || cardFor === r) return;
     cardFor = r;
     const view = raced ?? (activities.result ? challengeView(activities.result) : canopyCard(activities.canopyResult!));
+    card.classList.toggle('aside', view.aside ?? false);
     card.querySelector('.title')!.textContent = view.title;
     card.querySelector('.parts')!.replaceChildren(
       ...view.rows.map(([name, points]) => {

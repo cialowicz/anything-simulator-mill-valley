@@ -970,6 +970,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       dress();
     },
     detail: () => gfx.quality.detail,
+    player: () => walker.person,
     people: standingPeople,
     cheer: (at, level = 0.5) => void (at ? audio.cue('crowdCheer', level, at) : audio.loadCheer()),
   });
@@ -1179,7 +1180,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     walker.feet = game.mode === 'foot' ? (game.gear?.kind ?? null) : null;
     walker.crouch = game.mode === 'foot' ? (game.walker.sneaking ? 0.6 : Math.min(1, game.walker.crouch ?? 0)) : 0;
     const mount = game.mode === 'foot' && game.horses?.riding ? (horseActors?.saddle(game.horses.riding.id) ?? null) : null;
-    walker.lifting = game.held !== null || game.carrying !== null || autumn.carryingPumpkin();
+    walker.lifting = game.held !== null || game.carrying !== null || autumn.carryingPumpkin() || dipsea.day.trophy === 'you';
     walker.grapple = game.mode === 'foot' ? (game.walker.grapple?.hook ?? null) : null;
     // Eyeblast's eye beam: fingers to his visor, head turned along the beam, a crackle and sparks.
     weapons.pose();

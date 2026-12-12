@@ -3,7 +3,8 @@
 // as them and, after the countdown, the race is on: your place and legs in the strip, runners
 // drawn round you, E calling to whoever's in the way, Shift tiring your legs. Delete starts again,
 // X twice ends it and you're yourself. The gates are up and the crowd's out at Lytton Square, those
-// with less head start wait behind the line, and you walk up the stairs unless you push. Over the line, the card shows your place and it's kept.
+// with less head start wait behind the line, and you walk up the stairs unless you push. Over the line, the card shows your place and it's kept;
+// winning gives you the trophy, a black shirt and a later start next time.
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, drawNow, skipDrawing, startPlaying, until } from './controls';
 
@@ -161,11 +162,35 @@ test('the Dipsea: June in the afternoon and the morning, a runner picked, the ra
   await expect(card).toBeVisible();
   await expect(card).toContainText('1st of 151 · Gold');
   await expect(card).toContainText('Delete to race again');
+  // The winner's: a black shirt and the trophy, overhead.
+  await expect(card).toContainText('No. 1');
+  await expect(card).toContainText('1 minute later');
+  const honors = () =>
+    page.evaluate(() => {
+      const { dipsea, walker } = (window as unknown as { simulator: Sim }).simulator;
+      return { trophy: dipsea.day.trophy, lifting: walker.lifting, minutes: dipsea.day.race?.you.minutes ?? null };
+    });
+  await drawNow(page);
+  expect(await honors()).toMatchObject({ trophy: 'you', lifting: true });
   await expect(page.locator('#activity')).toHaveText('Free roam');
   await page.keyboard.press('Escape');
   await advanceTime(page, 100);
   await page.getByRole('tab', { name: 'Activities' }).click();
   await expect(row).toContainText('Best 1st · Nora Quinn');
+
+  // Next time: a minute less head start, in the black shirt, and the trophy back with June.
+  await row.getByRole('button', { name: 'Go' }).click();
+  await advanceTime(page, 1000);
+  await drawNow(page);
+  expect(await honors()).toMatchObject({ trophy: 'june', lifting: false });
+  await page.keyboard.press('KeyE');
+  const nora = board.getByRole('button', { name: /Nora Quinn/ });
+  await expect(nora).toContainText('13 minute head start · 1 minute lost for winning');
+  await expect(nora).toContainText('won once');
+  await expect(nora.getByLabel('Black shirt No. 1')).toBeVisible();
+  await nora.click();
+  await advanceTime(page, 300);
+  expect((await honors()).minutes).toBe(13);
   expect(errors).toEqual([]);
 });
 

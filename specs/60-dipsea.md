@@ -1,6 +1,6 @@
 # The Dipsea
 
-**Status** — Approved (2026-12-11). Phases 1 and 2 built; phase 3 in progress; phase 4 not started.
+**Status** — Approved (2026-12-11). Phases 1–3 built; phase 4 not started.
 
 On summer mornings you can run the Dipsea, the old trail race from downtown Mill Valley over Mt. Tam to Stinson Beach. The oldest and youngest start first, the fastest start last, and the first over the line wins. So the whole way you're hunting the runners ahead and being hunted by the ones behind.
 
@@ -103,6 +103,20 @@ At Lytton Square, on Throckmorton Avenue's south side beside the tall redwoods, 
 - **The gate** near the foot of Arenal Avenue, a block from the beach and in sight for the last 100 m, is the same arch with FINISH, gold where the start's is blue, over a checkered line.
 - **Spectators** line the last 150 m and crowd round the line. They cheer you in, and confetti goes up as you cross it.
 
+## Water tables
+
+Three along the way, each a folding table of paper cups beside the course, with two volunteers holding cups out, a WATER sign and a knot of people cheering: after the stairs, at Muir Woods and on top of Cardiac.
+
+- **Take one** by running past on the table's side, within reach of it. No button: it's in your hand and gone, and gives you back 30% of your legs. One cup a table.
+- **You have to be on that side.** Out wide going round a pack, you miss it. Whoever in the field passes on that side gets theirs too, worth half as much to them.
+- The strip says **Water ahead: keep right** (or left) from 60 m off.
+
+## The honors
+
+- **The black shirt.** The first 35 home win one, with a gold number front and back: the place they finished in. That runner wears their lowest number in every race after, instead of their own shirt, and June's board shows it. The design is ours.
+- **The trophy** is a silver cup on a wooden base, on a small table by June all summer. Win, and it's at the finish: you lift it over your head. June's board counts each runner's wins.
+- **Winners start later.** As in the race's own rules, a win costs a minute of head start (7.2 s here) in each of that runner's next three races, so three wins running cost three minutes. Cole, with no head start to lose, starts after everybody. June's board shows the head start that's left, and why.
+
 ## On course for
 
 Your place says mostly who started first until late in the race: Winnie leads them all up the stairs, and Cole starts last. So the objective also shows the place you're **on course for**: where you'd finish if everybody, you too, ran on from here at their own steady pace. Everyone starts on course for somewhere in the thirties, which is about what running steadily the whole way gets you. Pushing at the right times, sitting in packs and taking the shortcuts well is worth some 30 places, so it's up to you to win it. Medals go by your place over the line.
@@ -123,7 +137,7 @@ Monsters (except a mission's), coyotes and mountain lions stay away from you dur
 
 ## Saving
 
-Best place and time with each runner, under `anything-simulator.dipsea.v1`. Anything unreadable is dropped.
+Best place and time with each runner, how many times they've won, and their places in their last three races, under `anything-simulator.dipsea.v1`. Anything unreadable is dropped. Saves from before the honors still load: a best of 1st counts as one win.
 
 ## The Activities tab
 
@@ -135,6 +149,7 @@ One row under **Around town**, in summer only: **The Dipsea**, with the best pla
 - The runners, June and the field are invented. The race's name and trail are real; its logo and shirts' design aren't used.
 
 - 2026-12-11, phase 2: the shortcut into Muir Woods is called the Plunge here, not its nickname.
+- 2026-12-12, phase 3: winners lose a minute in each of their next three races, which is the race's real rule (2026), rather than one we'd tune.
 - 2026-12-12: one race, the whole way, rather than three legs to pick from. It starts at Lytton Square by the redwoods, with a large crowd behind, runs down a closed Throckmorton Avenue lined with spectators, and has big gates at both ends.
 
 ## Acceptance checks
@@ -164,7 +179,10 @@ One row under **Around town**, in summer only: **The Dipsea**, with the best pla
 | On course for | Starts between 22nd and 48th with every runner. At the line it's the same as your place. |
 | Company | Running well, each of the six has somebody within 45 m for at least 80% of the race. |
 | On foot the whole way | In the real simulation the runner gets from Lytton Square to Stinson Beach without getting stuck. |
-| Saving | Saved bests load back; bad ones are dropped. |
+| Saving | Saved bests, wins and last three places load back; bad ones are dropped, and older saves still load. |
+| Winners start later | A win takes a minute off each of that runner's next three races and no more. Their pace is unchanged, so steady running finishes lower. With every runner, up to three minutes down, the race still starts with company, and the scripted run that does well still finishes in the first 45, 10 or so places lower than with none lost. |
+| Black shirts | 35th gets one and 36th doesn't; the lowest number is kept and worn. |
+| Water tables | Three, each within reach of the course and clear of it, of streets and of anything solid, after the stairs, at Muir Woods and by Cardiac. Passing on its side gives legs back once; passing on the other doesn't. |
 | On your feet (`dipsea-day.test.ts`) | In the real simulation the runner finishes with no tumble; the Swoop saves over 4 s at a steady pace and fells you if you push all the way down. Powers and weapons are away during it and back after. Knocked out, in a vehicle, out of summer or in the shared town, the race ends. |
 | The roads | With the roads held, no car is on one, or has any part over the course, within a minute; traffic comes back after. |
-| In the browser (`60-dipsea.spec.ts`) | Go takes you to June. In the afternoon she only says when to come. In the morning the board opens, picking a runner starts the race, the place and legs show, E calls to a runner ahead, X twice ends it, and you're yourself again. The field waits its turn behind the gate with a crowd round it; on the stairs you walk until you push. |
+| In the browser (`60-dipsea.spec.ts`) | Go takes you to June. In the afternoon she only says when to come. In the morning the board opens, picking a runner starts the race, the place and legs show, E calls to a runner ahead, X twice ends it, and you're yourself again. The field waits its turn behind the gate with a crowd round it; on the stairs you walk until you push. Winning lifts the trophy, and the next race is in the black shirt with a minute less. |
