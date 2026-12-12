@@ -24,6 +24,7 @@ export const saveKeys = {
   pumpkinChunkin: { key: 'anything-simulator.pumpkin-chunkin.v1', kind: 'progress', what: "Your best round of pumpkin chunkin' at the Bolinas farm" },
   plow: { key: 'anything-simulator.plow.v1', kind: 'progress', what: "Your best runs at Hal's snowplow routes" },
   rescues: { key: 'anything-simulator.rescues.v1', kind: 'progress', what: "Your hero rescues from Vindicators Viewtower: each one's best medal and time" },
+  dipsea: { key: 'anything-simulator.dipsea.v1', kind: 'progress', what: 'Your best places in the Dipsea, with each runner' },
   hero: { key: 'anything-simulator:hero', kind: 'yours', what: 'Your character' },
   car: { key: 'anything-simulator.car.v1', kind: 'yours', what: 'Your car and what it carries' },
   start: { key: 'anything-simulator:start', kind: 'yours', what: 'Where you start' },

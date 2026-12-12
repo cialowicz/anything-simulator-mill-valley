@@ -329,8 +329,10 @@ export function splitText(delta: number, short = false) {
 }
 
 export function clockTime(seconds: number) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds - m * 60;
+  // Rounded to the tenth shown first, or 9.97 s reads 0:010.0 and 59.97 s 0:60.0.
+  const tenths = Math.round(seconds * 10);
+  const m = Math.floor(tenths / 600);
+  const s = (tenths - m * 600) / 10;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
 }
 

@@ -40,6 +40,7 @@ import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
 import { postFor } from '../gameplay/graphics';
 import { weatherLabels } from '../gameplay/weather';
+import type { DipseaDay } from '../gameplay/dipsea-day';
 import type { Rescues } from '../gameplay/rescue-runner';
 import { endQuestion, travelQuestion, type Running } from '../gameplay/mission-end';
 
@@ -76,6 +77,8 @@ export interface MenusSetting {
   horses: ReturnType<typeof horseHerd>;
   /** The heroes' rescues (specs/57-rescues.md), for their rows on the Activities tab. */
   rescues: Rescues;
+  /** The Dipsea, for its row on the Activities tab (specs/60-dipsea.md). */
+  dipsea: DipseaDay;
   /** Puts you at the Mission Room's door, up in the lounge. */
   toMissionRoom: () => void;
   /** Saves your car as chosen. */
@@ -210,7 +213,7 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
   // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  const sections = activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
+  const sections = activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
   const goToRow = (row: ActivityRow, button: HTMLButtonElement) => {
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;

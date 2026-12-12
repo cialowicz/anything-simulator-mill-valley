@@ -48,6 +48,7 @@ describe('activity icons', () => {
       ['lost-hiker', 'woods', '🥾'],
       ['ski', 'town', '⛷️'],
       ['mtb', 'town', '🚵'],
+      ['dipsea', 'town', '🏃'],
       ['skates-richardson-bay', 'town', '⛸️'],
       ['lou', 'jobs', '🚕'],
       ['gio', 'jobs', '🍕'],

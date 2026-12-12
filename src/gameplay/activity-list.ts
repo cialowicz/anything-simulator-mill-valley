@@ -145,6 +145,8 @@ interface Sources {
   plow?: { hal: Point; bests: Record<string, number> };
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
+  /** The Dipsea (specs/60-dipsea.md): where Marshal June is met, and your best place. */
+  dipsea?: { beside(): Place | null; status(): string };
   /** The heroes' rescues (specs/57-rescues.md): each one's best medal, and those built so far. */
   rescues?: { best(id: RescueId): Medal | null; built: readonly RescueId[]; arrive?: () => void };
 }
@@ -166,7 +168,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow, rescues }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow, dipsea, rescues }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -559,6 +561,18 @@ export function activityList({ world, layout, activities, story, objective, plan
       ...winterRow,
     });
   }
+
+  // The Dipsea's descent, from beside Marshal June on Cardiac Hill (summer only, specs/60-dipsea.md).
+  if (dipsea)
+    gearRows.push({
+      id: 'dipsea',
+      name: 'The Dipsea · Cardiac to the Sea',
+      status: () => dipsea.status(),
+      button: go,
+      go: () => dipsea.beside(),
+      season: 'summer',
+      shown: () => activities.season === 'summer',
+    });
 
   // Birch's downhill mountain bike runs, from Gardner Lookout (autumn only).
   const autumnRow = { season: 'autumn' as const, shown: () => activities.season === 'autumn' };

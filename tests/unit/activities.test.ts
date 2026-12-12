@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
 import { challengeRules } from '../../src/gameplay/challenges';
-import { Activities, activityRules, giverIds, loadActivityProgress, type ActivityHost, type GiverId } from '../../src/gameplay/activities';
+import { Activities, activityRules, clockTime, giverIds, loadActivityProgress, type ActivityHost, type GiverId } from '../../src/gameplay/activities';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { Fires } from '../../src/gameplay/fires';
@@ -144,6 +144,12 @@ describe('medal times', () => {
       expect(t.length / t.bronze, t.name).toBeLessThan(20);
       expect(t.length / t.gold, t.name).toBeGreaterThan(5);
     }
+  });
+});
+
+describe('a time on the clock', () => {
+  it('rounds to the tenth it shows, carrying into the seconds and minutes', () => {
+    expect([0, 9.94, 9.97, 59.97, 61.25, 600].map(clockTime)).toEqual(['0:00.0', '0:09.9', '0:10.0', '1:00.0', '1:01.3', '10:00.0']);
   });
 });
 

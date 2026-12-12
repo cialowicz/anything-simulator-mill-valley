@@ -5,6 +5,7 @@ import type { Simulation } from '../gameplay/simulation';
 import type { Story } from '../gameplay/story';
 import type { millValleyLayout } from '../gameplay/fleet';
 import type { MillValley } from '../world/map';
+import type { PersonLook } from '../world/models/types';
 import type { WalkerActor } from './actors';
 import type { browserStorage } from './settings-panel';
 import type { bindControls } from '../controls/input';
@@ -29,6 +30,8 @@ export interface CharacterSetting {
   setHero: (changed: Hero) => void;
   /** Whether your look has night vision goggles (a suit replaces them). */
   goggled: () => boolean;
+  /** Worn over your own look, hero's suit and all: your runner's kit in the Dipsea (specs/60-dipsea.md). */
+  costume: () => PersonLook | null;
   /** Seeing through the goggles, or not. */
   seeNight: (seeing: boolean) => void;
   rememberCar: () => void;
@@ -47,7 +50,7 @@ export function installCharacter(setting: CharacterSetting) {
   const dress = () => {
     const hero = setting.hero();
     const { suit: _suit, paint: _paint, ...plain } = hero.look;
-    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : plain) : game.nightVision ? { ...hero.look, nvgDown: true } : hero.look);
+    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : plain) : (setting.costume() ?? (game.nightVision ? { ...hero.look, nvgDown: true } : hero.look)));
     setting.seeNight(game.nightVision && !creator.open);
   };
   /** Your character changed: kept, shown, saved and shared. */

@@ -454,6 +454,26 @@ describe('fast travel', () => {
   });
 });
 
+describe('the Dipsea’s row (specs/60-dipsea.md)', () => {
+  it('is listed in summer only, with your best place, and goes to Marshal June', () => {
+    const activities = new Activities(map, { storage: new Memory() });
+    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
+    const june = { x: -4717, z: 1015, yaw: 1 };
+    const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, dipsea: { beside: () => june, status: () => 'Best 12th · Nora Quinn' } });
+    const row = sections.find((s) => s.id === 'town')!.rows.find((r) => r.id === 'dipsea')!;
+    expect(row.name).toBe('The Dipsea · Cardiac to the Sea');
+    activities.season = 'summer';
+    expect(row.shown!()).toBe(true);
+    expect(row.status()).toContain('12th');
+    expect(row.button()).toBe('Go');
+    expect(row.go({ x: 0, z: 0 })).toEqual(june);
+    for (const season of ['autumn', 'winter'] as const) {
+      activities.season = season;
+      expect(row.shown!()).toBe(false);
+    }
+  });
+});
+
 describe('winter rows (specs/48-seasons.md)', () => {
   it('list the skate and snowshoe racks, marked as winter\'s and shown only in winter', () => {
     const { activities, row } = setUp();

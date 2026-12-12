@@ -1765,6 +1765,97 @@ main:has(#rescue-board:not([hidden])) #menu {
 #rescue-board[hidden] {
   display: none;
 }
+/* June's board: a card to press for each runner (specs/60-dipsea.md#pick-a-runner). */
+#dipsea-board {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(880px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 1.1rem 1.3rem;
+  background: rgba(14, 24, 40, 0.97);
+  border: 1px solid #ffd23a66;
+  border-radius: 10px;
+}
+#dipsea-board[hidden] {
+  display: none;
+}
+main:has(#dipsea-board:not([hidden])) #menu {
+  visibility: hidden;
+}
+#dipsea-board h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  color: #ffd23a;
+}
+#dipsea-board > p {
+  margin: 0 0 0.8rem;
+  line-height: 1.4;
+}
+#dipsea-runners {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+#dipsea-board .dipsea-runner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  background: #ffffff0a;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+}
+#dipsea-board .dipsea-runner:is(:hover, :focus-visible) {
+  background: #ffd23a1f;
+  border-color: #ffd23a;
+}
+.dipsea-start {
+  color: #ffd23a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.dipsea-about {
+  flex: 1;
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.dipsea-best {
+  font-size: 0.78rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+#dipsea-board .dipsea-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+#dipsea-how {
+  flex: 1 1 16rem;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+#dipsea-board .dipsea-foot button {
+  min-width: 0;
+  padding: 0.6rem 1.1rem;
+  font-size: 1rem;
+}
 #journal {
   position: fixed;
   left: 50%;
@@ -2865,6 +2956,81 @@ body.touch-play #speech {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The Dipsea: your place, the next pack and your legs (specs/60-dipsea.md). */
+#dipsea {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.9rem 0.6rem;
+  background: rgba(21, 34, 30, 0.9);
+  border: 1px solid #f9fde333;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#dipsea[hidden] {
+  display: none;
+}
+/* The trail and its ribbons say which way: the directions' sign would be under the strip. */
+#hud:has(#dipsea:not([hidden])) #direction {
+  visibility: hidden;
+}
+#dipsea .place {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+#dipsea .of {
+  color: #f9fde3bb;
+  font-size: 0.85em;
+}
+#dipsea .ahead {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  color: #c5e78a;
+  font-size: 0.9em;
+}
+#dipsea .state {
+  grid-column: 1 / 2;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+#dipsea .legs {
+  grid-column: 2 / 4;
+  align-self: center;
+  height: 8px;
+  overflow: hidden;
+  background: #ffffff26;
+  border-radius: 4px;
+}
+#dipsea .legs span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #9ed755;
+  transition: width 0.1s linear;
+}
+#dipsea.pack .legs span {
+  background: #8fe8ff;
+}
+#dipsea.pack .state {
+  color: #8fe8ff;
+}
+#dipsea.spent .legs span {
+  background: #ff8a80;
+}
+#dipsea.wobble {
+  border-color: #ffb347;
+}
+#dipsea.wobble .state {
+  color: #ffb347;
+}
 /* A flight challenge's results (specs/43-flight-challenges.md#scoring). */
 #challenge-card {
   position: absolute;
@@ -2938,7 +3104,7 @@ body.in-match #direction {
   display: none;
 }
 /* Below the touch screen's menu and chat buttons along the top. */
-body.touch-play #scoreboard {
+body.touch-play :is(#scoreboard, #dipsea) {
   top: 3.9rem;
 }
 
@@ -3277,7 +3443,7 @@ body.touch-play #scoreboard {
     max-width: calc(100vw - var(--map-panel) - 1.5rem);
   }
   /* Across the middle, now and then. */
-  body.touch-play #scoreboard {
+  body.touch-play :is(#scoreboard, #dipsea) {
     top: calc(var(--top) + 13.5rem);
   }
   body.touch-play #threat {
@@ -3367,9 +3533,15 @@ body.touch-play #scoreboard {
     top: calc(var(--top) + 2.9rem);
     max-width: min(30vw, 100vw - 33rem);
   }
-  body.touch-play :is(#scoreboard, #challenge-card) {
+  body.touch-play :is(#scoreboard, #challenge-card, #dipsea) {
     top: calc(var(--top) + 2.9rem);
     max-width: min(40vw, 100vw - 33rem);
+  }
+  /* A bar, not words: it may be narrower, to keep clear of the panels either side. */
+  body.touch-play #dipsea {
+    max-width: min(40vw, 100vw - 37rem);
+    padding: 0.35rem 0.6rem 0.45rem;
+    font-size: 0.8rem;
   }
   body.touch-play #threat {
     top: calc(var(--top) + 5.2rem);

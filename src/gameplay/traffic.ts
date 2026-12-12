@@ -681,6 +681,8 @@ export class Traffic implements Npcs {
   creatures: (() => Iterable<{ x: number; z: number; radius: number }>)[] = [];
   /** Halloween night's closed streets and crowd, once autumn has come (specs/52-autumn.md#r4--halloween-night). */
   evening: TrafficEvening | null = null;
+  /** Streets held for a race, which cars keep off as they do a closed one (specs/60-dipsea.md#the-mountain-on-race-day); null with none. */
+  held: ReadonlySet<Edge> | null = null;
   /**
    * The players' vehicles this step, for right of way and lane changes: where each is, which way
    * it's going (its heading, or its motion when that's faster than 0.5 m/s), how fast and how long.
@@ -846,8 +848,8 @@ export class Traffic implements Npcs {
       const edge = candidates[Math.floor(this.rand() * candidates.length)];
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
       if (cars && this.parkedIn(edge, forward)) continue;
-      // Never on a street closed for Halloween night (specs/52-autumn.md#r4--halloween-night).
-      if (cars && this.evening?.closed(edge)) continue;
+      // Never on a street closed for Halloween night (specs/52-autumn.md#r4--halloween-night), or for a race.
+      if (cars && this.shut(edge)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
       const p = this.pointAt(edge, forward, s, 0);
       const d = Math.hypot(p.x - center.x, p.z - center.z);
@@ -1344,21 +1346,25 @@ export class Traffic implements Npcs {
     return s?.slick ? s.braking : dryBraking;
   }
 
+  /** Whether cars keep off `edge` now: closed for Halloween night, or held for a race. */
+  private shut(edge: Edge) {
+    return Boolean(this.held?.has(edge) || this.evening?.closed(edge));
+  }
+
   private chooseNext(car: NpcCar): Step | null {
     const node = car.forward ? car.edge.b : car.edge.a;
     let options = this.exits(node, car.edge, carKinds, true);
     if (!options.length) return null;
-    // Never onto a street closed for Halloween night: another way, or back the way it came if
+    // Never onto a street closed for Halloween night or a race: another way, or back the way it came if
     // there's no other (specs/52-autumn.md#r4--halloween-night).
-    const evening = this.evening;
-    if (evening) {
+    if (this.evening || this.held) {
       const unclosed = this.adjacency[node].filter(
-        (o) => carKinds.has(o.edge.kind) && (!o.edge.oneway || o.forward) && o.edge.length > 1 && this.allowed(o.edge) && !evening.closed(o.edge),
+        (o) => carKinds.has(o.edge.kind) && (!o.edge.oneway || o.forward) && o.edge.length > 1 && this.allowed(o.edge) && !this.shut(o.edge),
       );
       const onward = unclosed.filter((o) => o.edge !== car.edge);
       if (onward.length || unclosed.length) options = onward.length ? onward : unclosed;
       // Only closed streets ahead of a one-way street: it goes back to traffic elsewhere.
-      else if (!evening.closed(car.edge)) return null;
+      else if (!this.shut(car.edge)) return null;
     }
     // Not into a street with your empty vehicles standing in every lane its way, when there's another way.
     const open = options.filter((o) => !this.parkedIn(o.edge, o.forward));
@@ -1991,9 +1997,9 @@ export class Traffic implements Npcs {
     for (const car of [...this.cars]) {
       if (car.blockade !== undefined) continue;
       // Planned a turn into a street just closed for Halloween night: thinks again.
-      if (evening && car.next && !car.turn && evening.closed(car.next.edge) && !evening.closed(car.edge)) car.next = null;
+      if (car.next && !car.turn && this.shut(car.next.edge) && !this.shut(car.edge)) car.next = null;
       // Still on a closed street with nobody near enough to see it: gone, to come round elsewhere.
-      const closedOn = evening !== null && evening.closed(car.edge) && farFromAll(town, car.x, car.z, 80);
+      const closedOn = this.shut(car.edge) && farFromAll(town, car.x, car.z, 80);
       if (car.stranded || closedOn || farFromAll(town, car.x, car.z, this.despawn.cars)) {
         // More than the players' roads call for: it goes rather than coming round again.
         if (this.options.fullAt && this.cars.length - blockades > wanted.cars) {

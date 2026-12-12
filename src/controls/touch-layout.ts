@@ -267,6 +267,8 @@ export interface TouchSituation {
   oneHanded?: boolean;
   /** A wild horse is near: offer Sneak to creep up on it. */
   sneak?: boolean;
+  /** Running the Dipsea: Push in place of the weapons (specs/60-dipsea.md#on-a-touch-screen). */
+  racing?: boolean;
   /** Manning the chunkin' cannon: Fire builds its pressure (specs/52-autumn.md). */
   cannon?: boolean;
 }
@@ -373,6 +375,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.heroCar && !s.swimming && !s.freeFall)
       list.push({ id: 'car', label: s.heroCar === 'nightcar' ? 'Nightcar' : 'Webcar', key: keyOf('heroCar'), press: 'tap' });
     list.push({ id: 'weapon', label: 'Power' });
+  } else if (s.mode === 'foot' && s.racing) {
+    list.push({ id: 'dive', label: 'Push', key: 'ShiftLeft', press: 'hold' });
   } else if (s.mode === 'foot' && s.cannon) {
     // At the chunkin' cannon, Fire builds its pressure and letting go fires; your own weapon stays put.
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
@@ -469,7 +473,8 @@ const promptWords: [RegExp, string][] = [
   [/^E · /, 'Use · '],
   // Racing again has its own Retry button, which presses Delete; before Delete's Reset.
   [/^Delete · (Race|Go|Fly) again$/, 'Retry · $1 again'],
-  [/ Delete to (race|go|fly|ride) again$/, ' Retry to $1 again'],
+  [/(^| )Delete to (race|go|fly|ride) again$/, '$1Retry to $2 again'],
+  [/^Go! Hold Shift to push$/, 'Go! Hold Push to go harder'],
   [/^Delete · /, 'Reset · '],
   [/ Delete to tow$/, ' Reset to tow'],
   [/ B raises it$/, ' Ramp in ⋯ raises it'],

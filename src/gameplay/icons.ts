@@ -96,6 +96,7 @@ const activityIcons: Record<string, string> = {
   'pumpkin-haul': '🎃',
   'corn-maze': '🌽',
   'pumpkin-chunkin': '🎯',
+  dipsea: '🏃',
   wren: '🪂',
   kestrel: '🚁',
   swift: '🚀',

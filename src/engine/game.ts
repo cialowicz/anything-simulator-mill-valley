@@ -51,7 +51,7 @@ import { gunOf, looksThroughGlass, ridesInView, specs } from '../gameplay/vehicl
 import { townSystems } from '../gameplay/town-setup';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
-import { propColliders } from '../world/models';
+import { propColliders, type PersonLook } from '../world/models';
 import { placeColliders } from '../physics/world';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { createHud } from './hud';
@@ -106,6 +106,7 @@ import { skyHazeStrength } from '../gameplay/graphics';
 import { installWinter } from './game-winter';
 import { installAutumn } from './game-autumn';
 import { installRescues } from './game-rescues';
+import { installDipsea } from './game-dipsea';
 import { rescueJournal, rewardPaints } from '../gameplay/rescues';
 import { installListening } from './game-sound';
 import { installWeapons } from './game-weapons';
@@ -674,6 +675,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.setSky(sky);
   };
   // Your character: the creator, the shops, the hero picker and the garage.
+  /** What you're wearing over your own look: your runner's kit in the Dipsea (specs/60-dipsea.md). */
+  let costume: PersonLook | null = null;
   const { creator, dress } = installCharacter({
     game,
     world,
@@ -684,6 +687,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     hero: () => hero,
     setHero: (changed) => (hero = changed),
     goggled,
+    costume: () => costume,
     seeNight,
     rememberCar,
     controls: () => controls,
@@ -757,6 +761,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const controls = bindControls(canvas, game, extraKeys, (code) => {
     // Delete starts a time trial or challenge again while one can be (specs/24-activities.md#time-trials);
     // otherwise it resets, in input.ts. Even when the start is blocked: it says so, and doesn't tow you home.
+    if ((code === 'Backspace' || code === 'Delete') && !game.paused && dipsea.day.canRetry()) {
+      dipsea.day.retry(game);
+      return true;
+    }
     if ((code === 'Backspace' || code === 'Delete') && !game.paused && activities.canRetry(game)) {
       activities.retry(game);
       return true;
@@ -807,7 +815,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
    */
   const running = (): Running | null => {
     const name = activities.runningName();
-    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running()]);
+    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running(), dipsea.day.running(game)]);
   };
   /** Ends it, saying so. */
   const endRunning = (r: Running) => {
@@ -827,7 +835,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   hud.retry = () => !activities.running && activities.canRetry(game);
   // A flight challenge's results card, while it shows (specs/43-flight-challenges.md#scoring).
-  const showCard = challengeCard(activities);
+  const showCard = challengeCard(activities, () => dipsea.day.card());
   journal.extras = () => {
     const album = photos.load();
     return {
@@ -850,9 +858,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     winter.santaObjective() ??
     // In an aircraft: a flying job's goal from the runway on; otherwise the take-off hints on the
     // ground, and the story's or park's objective, with its beacon, once in the air (specs/05-flight.md#the-hud-in-the-air).
-    aircraftObjective(game.plane, activities.flying(), () => winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? rescues.objective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game));
-  hud.motion = () => park?.motion() ?? [];
-  hud.speech = () => park?.speech() ?? null;
+    aircraftObjective(game.plane, activities.flying(), () => dipsea.day.objective() ?? winter.skiObjective() ?? autumn.mtbObjective() ?? autumn.halloweenObjective() ?? autumn.bolinasObjective() ?? rescues.objective() ?? activities.objective(game) ?? park?.objective() ?? santa.objective(clock.season) ?? story.objective(game));
+  // The motion tracker's blips, or the runners round you in the Dipsea (specs/60-dipsea.md).
+  hud.motion = () => dipsea.day.race?.field.filter((r) => r.near) ?? park?.motion() ?? [];
+  hud.speech = () => dipsea.day.speech() ?? park?.speech() ?? null;
   hud.objective = goal;
   hud.dropReady = () => activities.canDrop(game) || autumn.canDropC130Pumpkin();
   // The police station on the maps, beside the activities.
@@ -896,7 +905,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
-    retry: () => activities.canRetry(game),
+    retry: () => dipsea.day.canRetry() || activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).
     cannon: () => autumn.chunkinActive(),
@@ -946,6 +955,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const rescues = installRescues({ app, world, game, storage, pauseFor, backToGame, shake: (s) => rig.shake.quake(s) });
   // Chrome and Neon at the Suit Station for a hero with gold in all his rescues (specs/57-rescues.md#rewards).
   creator.rewards = (id) => rewardPaints(rescues.rescues.progress, id);
+  // The Dipsea, on summer mornings (specs/60-dipsea.md). Last, so a race has E to itself.
+  const dipsea = installDipsea({
+    app, world, game, forest, traffic, wildlife, monsters, storage, clock, pauseFor, backToGame,
+    busy: () => running()?.name ?? null,
+    wear: (look) => {
+      costume = look;
+      // Yourself again: the hero you've picked, who may have changed meanwhile.
+      if (!look) game.hero = hero.look.suit ?? null;
+      dress();
+    },
+    detail: () => gfx.quality.detail,
+  });
   /**
    * The shared clock things are drawn and heard by (docs/object-model-design.md): in the shared
    * town, the server's, as late as the town is drawn; alone, the game's own.
@@ -954,7 +975,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
+  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.
@@ -1059,7 +1080,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const halloweenHour = autumn.duskOverride();
       const rescueDark = rescues.rescues.night();
       const rescueHour = rescueNight.hold(game.paused ? 0 : dt, clock.base, rescueDark, false);
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : halloweenHour;
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : (dipsea.day.hour() ?? halloweenHour);
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);
@@ -1213,15 +1234,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
-    // No marine layer through the island story's night and dawn, but its storm brings a mist.
+    // No marine layer through the island story's night and dawn, but its storm brings a mist. The Dipsea runs in summer's.
+    const marine = clock.override === null || dipsea.day.hour() !== null;
     const seen = fogDistance(
-      played && clock.override === null ? sky.fog : 0,
+      played && marine ? sky.fog : 0,
       altitude,
       {
         start: 700 + reach * 2200,
         end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
       },
-      { fog: played && clock.override === null ? sky.canyonFog : 0, elevation: eye.y },
+      { fog: played && marine ? sky.canyonFog : 0, elevation: eye.y },
     );
     // Storms close the fog in, and falling rain or snow caps the view on every level, Ultra too.
     const visibility = rainVisibility(falling(), reach);
@@ -1333,6 +1355,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     winter.frameWinter(dt);
     autumn.frameAutumn(dt, sky.daylight, under);
     rescues.frameRescues(dt, eye);
+    dipsea.frameDipsea(dt, eye);
     showCard();
     fireActors.update(dt, eye);
     scorch.update();
@@ -1395,5 +1418,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

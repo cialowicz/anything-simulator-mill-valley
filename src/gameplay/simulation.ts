@@ -1603,6 +1603,10 @@ export class Simulation {
     if (w.fall || w.launch) return { kind: 'chute' };
     if (this.helpless || this.helpUp?.helping) return null;
     if (this.horses?.riding) return { kind: 'getOff' };
+    if (this.footRace) {
+      const offer = this.extraAction?.();
+      return offer ? { kind: 'extra', label: offer.label } : null;
+    }
     // Out of a shelter, or into one.
     if (this.shelter) return { kind: 'leaveShelter', hut: this.shelter.kind === 'hut' };
     if (this.lift || w.zip || w.ladder) return null;
@@ -2952,6 +2956,7 @@ export class Simulation {
   /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
     if (id && this.horses?.struggle) return this.message('Hang on with both hands!', 1.5);
+    if (id && this.footRace) return this.message('Not in a race!', 1.5);
     // On a bike or a horse, only a one-handed weapon (specs/18-weapons.md#while-riding).
     const riding = this.rider;
     if (id && this.horses?.riding && !riding) return this.message('Hands on the reins', 1.5);
@@ -3089,6 +3094,8 @@ export class Simulation {
   private useWeapon(dt: number, keys: ReadonlySet<string>) {
     // Looking through binoculars: no firing, and running lowers them.
     const w = this.walker;
+    // Running a race, your hands are only for running (specs/60-dipsea.md#fast-feet).
+    if (this.footRace) return void this.armory.update(dt, false);
     if (this.binoculars && (w.swimming || (w.speed > this.body.walk + 0.5 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))))) this.binoculars = 0;
     if (this.binoculars) {
       this.armory.aiming = false;
@@ -3320,6 +3327,12 @@ export class Simulation {
 
   /** Something to do with E on foot that the game adds (Santa's rescue): what the prompt says, and what it does. */
   extraAction?: () => { label: string; run: () => void } | null;
+  /**
+   * Running the Dipsea (specs/60-dipsea.md): your pace on foot (m/s) as it says, given whether
+   * you're moving, pushing, and which way (rad), and the other runners round you, solid. E only
+   * does what the race offers.
+   */
+  footRace: { /** Over the line, easing to a stop. */ readonly over: boolean; pace(dt: number, moving: boolean, push: boolean, heading: number): number; bodies(x: number, z: number): { x: number; z: number; radius: number }[] } | null = null;
   /**
    * Where the launcher aims while a rescue is under way: its landing spot and name; null with
    * none, for the usual launch to the meadow (specs/57-rescues.md#the-rescue-launch).
@@ -6985,6 +6998,8 @@ export class Simulation {
     }
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
     if (this.horses) out.push(...this.horses.bodies(x, z));
+    // Other runners only keep you out of them: the race says what a bump does.
+    if (this.footRace) for (const b of this.footRace.bodies(x, z)) out.push({ ...b, y0: this.walker.y, y1: this.walker.y + 1.7, velocity: new V3() });
     if (this.monsters) for (const o of this.monsters.bodies(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     for (const h of this.herds()) for (const o of h.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
     if (this.others) for (const o of this.others.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity });
@@ -7231,8 +7246,13 @@ export class Simulation {
     const length = Math.max(1, Math.hypot(forward, right));
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
     w.sneaking = keys.has('KeyC') && !w.swimming && !w.airborne;
-    const pace =
-      ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) * this.footing(w);
+    const racing = this.footRace && !w.swimming ? this.footRace : null;
+    if (racing) w.sneaking = false;
+    const ws = Math.sin(w.yaw),
+      wc = Math.cos(w.yaw);
+    const pace = racing
+      ? racing.pace(dt, forward !== 0 || right !== 0, shift, Math.atan2(right * wc - forward * ws, -right * ws - forward * wc)) / length
+      : ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) * this.footing(w);
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;

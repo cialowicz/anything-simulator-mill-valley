@@ -76,6 +76,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     ...(spec?.kind === 'car' && (game.car?.body.up.y ?? 1) < 0.6 ? { capsized: true } : {}),
     retry: retry && game.mode !== 'passenger',
     cannon: cannon && game.mode === 'foot',
+    racing: game.footRace !== null,
     goggles: game.goggles,
     drop,
     lobby,

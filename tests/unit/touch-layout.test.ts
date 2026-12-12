@@ -455,6 +455,12 @@ describe('the menus', () => {
     expect(ids(menuItems({ ...onFoot, lobby: true }))).toEqual(['map', 'journal', 'chat', 'sound', 'pause']);
   });
 
+  it('offers Push, and no weapons, while you run the Dipsea (specs/60-dipsea.md)', () => {
+    const list = touchButtons({ ...onFoot, racing: true, retry: true });
+    expect(list.map((b) => b.label)).toEqual(['Jump', 'Use', 'Push', 'Retry', '⋯']);
+    expect(list.find((b) => b.label === 'Push')).toMatchObject({ key: 'ShiftLeft', press: 'hold' });
+  });
+
   it('every action and item presses a key', () => {
     for (const s of [onFoot, hero('billionaire', 'grapple'), { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
       for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
@@ -476,6 +482,8 @@ describe('prompts name buttons, not keys', () => {
     ['Space · Climb out', 'Jump · Climb out'],
     ['Miller Avenue Sprint: 1:42.3 · Gold medal! · Delete to race again', 'Miller Avenue Sprint: 1:42.3 · Gold medal! · Retry to race again'],
     ['Canopy Line: 82 points · Silver · 3:10.4 · Delete to ride again', 'Canopy Line: 82 points · Silver · 3:10.4 · Retry to ride again'],
+    ['Delete to race again', 'Retry to race again'],
+    ['Go! Hold Shift to push', 'Go! Hold Push to go harder'],
     ['⚠ Stall! Lower the nose and add throttle', '⚠ Stall! Lower the nose and add throttle'],
     ['', ''],
   ])('%s', (text, shown) => {

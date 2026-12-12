@@ -286,6 +286,8 @@ export function createHud(
       trace?: { x: number; z: number }[];
       arrows?: boolean;
       avoid?: ReadonlySet<Edge>;
+      /** Said under the objective in place of how far off its target is (the Dipsea's passing). */
+      note?: string;
     } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
@@ -449,10 +451,11 @@ export function createHud(
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const boat = game.boat;
-    set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : 'Free roam');
+    set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : game.footRace && !game.footRace.over ? 'Racing' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
     let target: { x: number; z: number; label: string } | null = null;
+    let note: string | null = null;
     goalWay = goalTrace = null;
     goalArrows = false;
     let avoid: ReadonlySet<Edge> | null = null;
@@ -500,6 +503,7 @@ export function createHud(
       goalWay = o.way ?? null;
       goalTrace = o.trace ?? null;
       goalArrows = Boolean(o.arrows && target);
+      note = o.note ?? null;
       avoid = o.avoid ?? null;
       if (!target) {
         // Free roam after the story: point at the nearest vehicle when on foot.
@@ -541,7 +545,8 @@ export function createHud(
     set('objective', self.touch() ? touchPrompt(objective, game.yoking) : objective);
     nav.setAvoid(avoid);
     directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
-    if (target) {
+    if (note !== null) set('record', note);
+    else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
     } else set('record', '');
@@ -755,6 +760,8 @@ export function createHud(
             ? `Space full thrust · Shift hover · WASD lean · Mouse turns · ${keyLabel('gear')} take it off · X quit a challenge · Tab map · V view · Esc pause`
           : game.gear
             ? `${gearKeys[game.gear.kind]} · ${keyLabel('gear')} take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
+          : game.footRace
+            ? 'W run · Mouse steer · Shift push · E “On your left!” · Delete start again · X quit · Tab map · Esc pause'
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero

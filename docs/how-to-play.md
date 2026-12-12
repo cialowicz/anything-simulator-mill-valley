@@ -25,6 +25,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
 - [Day, night and weather](#day-night-and-weather)
+- [The Dipsea](#the-dipsea)
 - [Winter](#winter)
 - [Getting around](#getting-around)
 - [Playing on an iPad, and with friends](#playing-on-an-ipad-and-with-friends)
@@ -486,6 +487,16 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - Beside **Play** (or **Resume**) you can pin the time (morning, noon, sunset or night) and the weather.
 
 ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)
+
+## The Dipsea
+
+On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old trail race, from the top of Cardiac Hill down to Stinson Beach. **Marshal June** stands by the trail; the Activities tab's **The Dipsea** takes you to her. (Set the time to Morning beside **Play** if it's later.) The oldest and youngest get a head start and the first over the line wins, so you're hunting the runners ahead while faster ones hunt you.
+
+- **Pick a runner.** Winnie, 72, starts near the front with legs that last. Cole, 23, has no head start and everybody to catch. Each of the six has a knack.
+- **Your legs.** **W** runs and **Shift** pushes, which tires your legs. Run right behind somebody and they come back fast (the bar turns blue): rest in a pack, then go by.
+- **Passing.** The trail is narrow. Press **E** to call "On your left!" and most people step right. Call too late and they may jump the wrong way; run into somebody's heels and you both stumble.
+- **Steep bits.** Push down one and you'll wobble, then fall. Ease off. **The Swoop**, a signed shortcut about a third of the way down, is the steepest.
+- The top 3 win gold, the top 10 silver, the top 25 bronze. **Delete** starts again and **X** twice quits.
 
 ## Winter
 

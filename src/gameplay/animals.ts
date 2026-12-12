@@ -137,6 +137,8 @@ export class Wildlife {
   readonly groups: Group[] = [];
   /** Calls since the audio last collected them. */
   readonly calls: Call[] = [];
+  /** Coyotes and lions keep away from you: there's a race on (specs/60-dipsea.md). */
+  shy = false;
   private rand: () => number;
   private nextId = 0;
   private refill = 0;
@@ -420,7 +422,7 @@ export class Wildlife {
           g.state = 'calm';
           g.home = centroid(g.members);
         }
-      } else if (!overhead && (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60))) g.state = 'hunting';
+      } else if (!overhead && !this.shy && (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60))) g.state = 'hunting';
       else if (g.state === 'hunting') {
         g.state = 'calm';
         g.home = centroid(g.members);
@@ -534,7 +536,7 @@ export class Wildlife {
       if (a.timer <= 0) return this.retreat(a, g, player);
       return this.move(a, a.heading, r.lionPounce, dt);
     }
-    if (onFoot && toPlayer < r.lionSense && !aloft(player, a.y)) {
+    if (onFoot && !this.shy && toPlayer < r.lionSense && !aloft(player, a.y)) {
       if (toPlayer <= r.lionPounceFrom) {
         a.state = 'pounce';
         this.call(a, 'attack');

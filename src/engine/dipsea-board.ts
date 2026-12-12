@@ -1,0 +1,88 @@
+// June's board (specs/60-dipsea.md#pick-a-runner): the six runners to race as, each with their
+// age, head start, what they're like and your best place; and the strip that shows your place,
+// legs and the next pack while you run.
+import { dipseaRunners, headStart, ordinal, type RunnerId } from '../gameplay/dipsea';
+import type { DipseaDay, DipseaView } from '../gameplay/dipsea-day';
+import { clockTime } from '../gameplay/activities';
+
+export class DipseaBoard {
+  private readonly panel = document.getElementById('dipsea-board')!;
+  open = false;
+
+  constructor(
+    private readonly day: DipseaDay,
+    /** Starts the race as the runner picked; false if it couldn't. */
+    private readonly go: (id: RunnerId) => boolean,
+    private readonly closed: () => void,
+  ) {
+    document.addEventListener('keydown', (e) => {
+      if (this.open && e.code === 'Escape') {
+        e.stopPropagation();
+        this.close();
+      }
+    });
+    document.getElementById('dipsea-close')!.addEventListener('click', () => this.close());
+  }
+
+  show() {
+    const text = (tag: string, className: string, words: string) => Object.assign(document.createElement(tag), { className, textContent: words });
+    document.getElementById('dipsea-runners')!.replaceChildren(
+      ...dipseaRunners.map((r) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'dipsea-runner';
+        card.dataset.runner = r.id;
+        const start = headStart(r.sex, r.age);
+        const best = this.day.bests.sea?.[r.id];
+        card.append(
+          text('strong', '', `${r.name}, ${r.age}`),
+          text('span', 'dipsea-start', start ? `${start} minute head start` : 'Scratch · no head start'),
+          text('span', 'dipsea-about', r.about),
+          text('span', 'dipsea-best', best ? `Best ${ordinal(best.place)} · ${clockTime(best.time)}` : 'Not run yet'),
+        );
+        card.addEventListener('click', () => {
+          if (this.go(r.id)) this.close();
+        });
+        return card;
+      }),
+    );
+    document.getElementById('dipsea-how')!.textContent = document.body.classList.contains('touch-input')
+      ? 'Push goes harder, and tires your legs · sit in a pack to rest them · Use calls “On your left!”'
+      : 'Shift pushes, and tires your legs · sit in a pack to rest them · E calls “On your left!”';
+    this.panel.hidden = false;
+    this.open = true;
+    this.panel.querySelector<HTMLButtonElement>('.dipsea-runner')?.focus({ preventScroll: true });
+  }
+
+  close() {
+    if (!this.open) return;
+    this.panel.hidden = true;
+    this.open = false;
+    this.closed();
+  }
+}
+
+/** Returns what keeps the strip up to date, called each frame with the race's view (null: none). */
+export function dipseaStrip() {
+  const strip = document.getElementById('dipsea')!;
+  const part = (name: string) => strip.querySelector<HTMLElement>(`.${name}`)!;
+  const [place, of, ahead, state, meter] = ['place', 'of', 'ahead', 'state', 'legs'].map(part);
+  const bar = meter.firstElementChild as HTMLElement;
+  const set = (e: HTMLElement, words: string) => {
+    if (e.textContent !== words) e.textContent = words;
+  };
+  return (v: DipseaView | null) => {
+    if (strip.hidden === Boolean(v)) strip.hidden = !v;
+    if (!v) return;
+    set(place, v.place);
+    set(of, `of ${v.of}`);
+    set(ahead, v.ahead);
+    set(state, v.wobble > 0.45 ? 'Wobbling!' : v.spent ? 'Spent' : v.pack ? 'In a pack' : 'Legs');
+    const width = `${Math.round(v.legs * 100)}%`;
+    if (bar.style.width !== width) bar.style.width = width;
+    meter.setAttribute('aria-valuenow', String(Math.round(v.legs * 100)));
+    strip.classList.toggle('spent', v.spent);
+    strip.classList.toggle('pack', v.pack && !v.spent);
+    strip.classList.toggle('wobble', v.wobble > 0.45);
+  };
+}

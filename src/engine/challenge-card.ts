@@ -3,6 +3,7 @@
 // A Canopy Line timed run's card too (specs/55-muir-woods.md#free-ride-and-the-timed-run).
 import { clockTime, type Activities } from '../gameplay/activities';
 import type { Medal } from '../gameplay/activities';
+import { touchPrompt } from '../controls/touch-layout';
 import { ziplineRules } from '../gameplay/zipline';
 
 /** What a results card says: its title, a row per part (name, points), the total, the medal and the last line. */
@@ -57,16 +58,17 @@ function challengeView(r: NonNullable<Activities['result']>): CardView {
   };
 }
 
-/** Returns what shows the card for the latest result, called each frame. */
-export function challengeCard(activities: Activities) {
+/** Returns what shows the card for the latest result, called each frame. `other` gives the Dipsea's (specs/60-dipsea.md). */
+export function challengeCard(activities: Activities, other: () => CardView | null = () => null) {
   const card = document.getElementById('challenge-card')!;
   let cardFor: object | null = null;
   const showCard = () => {
-    const r: object | null = activities.result ?? activities.canopyResult;
+    const raced = other();
+    const r: object | null = raced ?? activities.result ?? activities.canopyResult;
     card.hidden = !r;
     if (!r || cardFor === r) return;
     cardFor = r;
-    const view = activities.result ? challengeView(activities.result) : canopyCard(activities.canopyResult!);
+    const view = raced ?? (activities.result ? challengeView(activities.result) : canopyCard(activities.canopyResult!));
     card.querySelector('.title')!.textContent = view.title;
     card.querySelector('.parts')!.replaceChildren(
       ...view.rows.map(([name, points]) => {
@@ -82,7 +84,7 @@ export function challengeCard(activities: Activities) {
     const total = card.querySelector('.total')!;
     total.textContent = view.total;
     total.className = `total ${view.medal ?? ''}`;
-    card.querySelector('.compare')!.textContent = view.compare;
+    card.querySelector('.compare')!.textContent = document.body.classList.contains('touch-play') ? touchPrompt(view.compare) : view.compare;
   };
   return showCard;
 }

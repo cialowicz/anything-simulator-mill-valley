@@ -521,6 +521,11 @@ export class Monsters {
     if (!g.members.length) this.groups.splice(this.groups.indexOf(g), 1);
   }
 
+  /** Sends off every group with one of its own in `where` (never a mission's): the Dipsea's course on race day. */
+  clear(where: (x: number, z: number) => boolean) {
+    for (const g of [...this.groups]) if (!g.members.some((m) => m.tag) && g.members.some((m) => where(m.x, m.z))) this.removeGroup(g);
+  }
+
   private removeGroup(g: MonsterGroup) {
     this.groups.splice(this.groups.indexOf(g), 1);
     for (const m of g.members) this.monsters.splice(this.monsters.indexOf(m), 1);
