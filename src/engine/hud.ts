@@ -11,7 +11,7 @@ const gearKeys: Record<GearKind, string> = {
 };
 import { onIsland } from '../world/mesozoic';
 import { inMuirWoods } from '../world/muir-woods';
-import { climbText, distanceText, feetPerMeter, heightText, speedText } from '../gameplay/units';
+import { airspeedText, climbText, distanceText, feetPerMeter, heightText, knotsText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
 import { clearBelow, gaugeRules, gaugeTop, powerGauge } from '../gameplay/hud-layout';
@@ -550,9 +550,11 @@ export function createHud(
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
     } else set('record', '');
+    // Out of an aircraft the throttle gauge goes, rather than staying at its last reading.
+    if (!plane) showGauge(null);
     if (plane) {
       const climb = plane.body.velocity.y;
-      set('speed', speedText(plane.airspeed));
+      set('speed', airspeedText(plane.airspeed));
       // The gauge shows the power, unless the touch lever does, or you're a passenger.
       const lever = game.mode !== 'passenger' && self.touch() && game.yoking;
       const g =
@@ -708,9 +710,9 @@ export function createHud(
       else if (plane?.stallWarning && plane.spec.gyro) prompt = '⚠ Too slow! Lower the nose and add throttle';
       else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = `⚠ Gear up! · ${keyLabel('gear')}`;
-      else if (game.overspeedWarning && plane) prompt = `⚠ Overspeed · ${speedText(neverExceed(plane.spec) / 1.94384)}`;
+      else if (game.overspeedWarning && plane) prompt = `⚠ Overspeed · ${knotsText(neverExceed(plane.spec))}`;
       // Past the flaps' limit speed (specs/05-flight.md#flaps).
-      else if (game.flapWarning && plane) prompt = `⚠ Too fast for flaps · ${speedText(plane.flapLimit / 1.94384)}`;
+      else if (game.flapWarning && plane) prompt = `⚠ Too fast for flaps · ${knotsText(plane.flapLimit)}`;
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';
       else if (plane?.airborne) prompt = 'E · Bail out';
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && c.cargo && Math.abs(p.speed) <= 0.5)

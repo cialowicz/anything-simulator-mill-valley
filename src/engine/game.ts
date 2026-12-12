@@ -100,6 +100,7 @@ import { ChallengeRenderer } from './challenge-actors';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { sheltered, Weather } from '../gameplay/weather';
+import { ForecastStrip } from './forecast-strip';
 import { aboardSailboat, sailingRules } from '../gameplay/sailing-wind';
 import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
@@ -797,6 +798,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     return { x: projected.x, y: projected.y, z: 1 };
   });
 
+  const forecastStrip = new ForecastStrip(document.getElementById('forecast')!);
+  const showForecast = () => forecastStrip.update(weather, weatherClock.hours, { hour: clock.hour, held: clock.override !== null || clock.setting !== 'cycle' });
+
   // The big map pauses the game while it's open (specs/13-navigation.md#the-big-map).
   hud.mapClosed = backToGame;
   extraKeys.Tab = () => {
@@ -1429,12 +1433,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     hudTime += dt;
     if (hudTime >= 0.07) {
       hud.text();
+      showForecast();
       showStoryArrows();
       hudTime = 0;
     }
   }
   frame(0);
   hud.text();
+  showForecast();
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();

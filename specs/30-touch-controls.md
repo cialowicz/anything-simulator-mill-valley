@@ -160,7 +160,7 @@ The status panel grows in a vehicle, with the labeled **Vehicle** bar above **He
 | Where | What |
 | --- | --- |
 | Top right | **❚❚**, **☰** and **Chat**, then the mission, the speed panel and the directions under them |
-| Top left | A narrow minimap, the place and time wrapping under it, then the status panel and the ammo |
+| Top left | A narrow minimap, the [forecast](20-water.md#the-forecast) and the place and time under it, then the status panel and the ammo |
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
 | Above the stick | The prompt, on the left, wrapping to stay clear of the buttons, so the middle of the view stays clear |
 | Above the buttons, in from the right edge | Flying by the yoke, the throttle and rudder lever, with room for a thumb on both sides of it ([flight controls](59-flight-controls.md#on-touch)) |

@@ -25,6 +25,17 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 - **Wind drives it.** In a wind the rain drifts with it and the streaks slant along their path: none in still air, a slight angle in a breeze (about 10° off vertical at 7 m/s), and well over sideways in a storm (about 30° in a lull at 21 m/s to about 55° in a gust).
 - **It comes in waves with the gusts.** Past a fresh breeze (8 m/s), the rain thickens as each gust comes and thins in the lull after it, by up to 45% at a storm's 21 m/s: fewer streaks, and softer on the roof and the water. The gusts come on the shared clock, so everyone sees and hears the same waves.
 
+### The forecast
+
+A row of small pictures under the minimap shows the weather to come, in the manner of *Breath of the Wild*: what it's doing **now** in a lit box on the left, then the next **14 game hours** (14 real minutes) beside it, soonest first.
+
+- **Each picture is 2 game hours.** It shows the kind that takes up most of those hours. Every kind lasts at least 2 hours, so it fills at least half of some picture's hours: no coming change is ever left out, and it's always in the row before it starts. The picture next to the box counts only what's left of its hours.
+- **The row steps left** a picture every 2 hours, with a quick slide (none with reduced motion), and stands still in between, so every picture is whole: none is cut off at the box or the row's end. On a phone, where the minimap is narrower, it shows 12 hours.
+- **The pictures:** a sun for Clear and Sunny, a sun with a gust across it for Breezy, gusts alone for Windy, a cloud with a few drops for Showers, a dark cloud with heavy rain for Stormy (with hailstones in winter), a cloud with flakes for Snowy, and a cloud with a bolt for a Thunderstorm (and a flake for Thundersnow). Hours after sunset show a **moon** in place of the sun, so the row also tells when night falls.
+- **It's always right.** It reads the weather's own seeded [schedule](#weather), the same on every device in a shared town. With the Weather setting pinned, every picture is that weather. With the time of day pinned, or held by a story, every picture is day or night alike.
+- **What it doesn't foresee:** the island story's storm, a snowplow run's snowstorm and the sailor's squalls are the story's or yours alone, not the town's weather. While one is on, only the **now** box shows it.
+- **Screen readers** get it in words: "Forecast: clear now, breezy in 3 hours, thunderstorm in 7 hours".
+
 ### Thunderstorms
 
 A rare kind in every season: a **Thunderstorm** in summer and autumn, **Thundersnow** in winter ([winter weather](48-seasons.md#winter-weather), [autumn weather](52-autumn.md#autumn-weather)). It is a Stormy day with lightning and thunder that roll in, build to a height and roll away again.
@@ -135,6 +146,8 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Check | Pass condition |
 | --- | --- |
 | Weather | The schedule repeats for the same seed and changes kind every 2–5 hours. Pinned settings hold. Wind, rain and haze match the table and blend smoothly. |
+| Forecast (`forecast.test.ts`) | Looking ahead doesn't change the schedule. Over 10 days in every season, every kind that comes is in the row before it starts, and each picture is the kind most of its hours have. Pinned weather fills the row. Night hours show a moon, by the season's sunset. The words list each change once. |
+| Forecast in the browser (e2e, `20-water.spec.ts`) | The row is under the minimap, no wider than it, with a picture now and at least 12 hours of others, all whole and clear of the box, at any minute of the hour. The panel is no wider than the minimap needs, with a long place name too. Pinning Stormy fills it with rain. |
 | Wave height | Never more than the summed amplitudes, which match the formula for the wind. A storm's are at least 5 times a clear day's. Shrinks in water under 2 m deep. The shader's coefficients are the ones the game uses. |
 | Sharp crests | Steepness matches the formula and grows with the wind. The whole sea's fold stays under 1 in every weather. In a storm, the longest wave's top half (above half its height) is at least 10% narrower than its bottom half. The game's height at a spot is within 2 cm of the drawn surface there, for 400 points in a storm with swell. The shader displaces the water by the same formula. |
 | Wakes | A source's ring spreads at a third of the hull's speed, rises over 0.6 s and is gone after 8 s. Sources dropped along a straight path form arms 19.5° ± 3° off it. The wake crests match the table within 40%. A hull ignores its own sources under 1.5 s old but feels older ones. The newest 256 are kept. Wakes shrink in the shallows. The shader's wake formula on the packed uniforms gives the game's wake height, and it gets the 48 sources nearest the camera. The prop wash runs from each source to the next one the hull dropped, and from the newest to its stern, and fades within 2 s. |

@@ -322,13 +322,34 @@ export class Weather {
     return this.feltWind;
   }
 
+  /** The kind the Weather setting pins in this season, or null while it changes. */
+  private pinned(): WeatherKind | null {
+    if (this.setting === 'changing') return null;
+    return this.season === 'winter' ? winterPinned[this.setting] : this.season === 'autumn' ? autumnPinned[this.setting] : this.setting;
+  }
+
+  /** The kind that takes up most of game hours `from` to `to`, the earlier on a tie: what the forecast shows (specs/20-water.md#the-forecast). */
+  mostly(from: number, to: number): WeatherKind {
+    const pinned = this.pinned();
+    if (pinned) return pinned;
+    const schedule = this.schedules[this.season];
+    const share = new Map<WeatherKind, number>();
+    for (let t = from; t < to; ) {
+      const { now } = schedule.at(t);
+      const end = Math.min(now.end, to);
+      share.set(now.kind, (share.get(now.kind) ?? 0) + end - t);
+      t = end;
+    }
+    let most = schedule.at(from).now.kind;
+    for (const [kind, hours] of share) if (hours > share.get(most)!) most = kind;
+    return most;
+  }
+
   /** The weather the schedule (or the setting) gives at `hours`, in this season. */
   private blendAt(hours: number): Blend {
     const season = this.season;
-    if (this.setting !== 'changing') {
-      const kind = season === 'winter' ? winterPinned[this.setting] : season === 'autumn' ? autumnPinned[this.setting] : this.setting;
-      return { kind, ...kindRules(kind, season), thunder: kind === 'thunder' ? 1 : 0 };
-    }
+    const pinned = this.pinned();
+    if (pinned) return { kind: pinned, ...kindRules(pinned, season), thunder: pinned === 'thunder' ? 1 : 0 };
     const { i, now, before, after } = this.schedules[season].at(hours);
     const r = thunderRules;
     const t = i === 0 ? 1 : smooth((hours - now.start) / blend);

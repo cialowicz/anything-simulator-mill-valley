@@ -367,8 +367,55 @@ button.travelling::after {
   width: 180px;
   height: auto;
 }
+/* As wide as the map above it, whatever the place is called: a long one wraps. */
 .map small {
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
   padding: 0.12rem 0.3rem;
+  text-wrap: balance;
+}
+/* The forecast (specs/20-water.md#the-forecast): the weather now in a lit box, and the hours to
+   come beside it. As wide as the minimap: the box, a gap and a whole number of pictures. */
+#forecast {
+  --now: 26px;
+  --picture: 21px;
+  --gap: 7px;
+  display: flex;
+  box-sizing: border-box;
+  width: 180px;
+  height: var(--now);
+}
+#forecast svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#forecast .now {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--now);
+  padding: 2px;
+  border: 1px solid #c5e78a;
+  border-radius: 5px;
+  background: #c5e78a2e;
+}
+#forecast .ahead {
+  flex: 1;
+  margin-left: var(--gap);
+  overflow: hidden;
+}
+#forecast .row {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+#forecast .row [data-icon] {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--picture);
+  height: var(--picture);
+  padding: 1.5px;
 }
 .telemetry {
   right: 1.4rem;
@@ -570,6 +617,19 @@ body.touch-play .wind-dial {
   .map canvas {
     width: 112px;
     height: auto;
+  }
+  #forecast {
+    --now: 16px;
+    --picture: 15px;
+    --gap: 6px;
+    width: 112px;
+  }
+  .map small {
+    font-size: 0.55rem;
+    letter-spacing: 0.05em;
+  }
+  #forecast .row [data-icon] {
+    padding: 1px;
   }
   .mode,
   .map {
@@ -2544,7 +2604,7 @@ body.in-lobby #hud {
 #chat-feed {
   position: fixed;
   left: 1.4rem;
-  bottom: calc(3.5rem + 190px);
+  bottom: calc(3.5rem + 235px);
   z-index: 4;
   margin: 0;
   padding: 0;
@@ -2914,7 +2974,7 @@ body.touch-play .map {
   bottom: auto;
 }
 body.touch-play .mode {
-  top: calc(3rem + 160px);
+  top: calc(3rem + 197px);
 }
 body.touch-play .telemetry {
   bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 16rem);
@@ -3219,6 +3279,19 @@ body.touch-play :is(#scoreboard, #dipsea) {
     width: var(--map);
     height: auto;
   }
+  body.touch-play #forecast {
+    --now: 16px;
+    --picture: 13px;
+    --gap: 6px;
+    width: var(--map);
+  }
+  body.touch-play #forecast .now {
+    padding: 1px;
+    border-radius: 4px;
+  }
+  body.touch-play #forecast .row [data-icon] {
+    padding: 1px;
+  }
   body.touch-play .map small {
     font-size: 0.5rem;
     letter-spacing: 0.04em;
@@ -3432,10 +3505,10 @@ body.touch-play :is(#scoreboard, #dipsea) {
     width: var(--map-panel);
   }
   body.touch-play .mode {
-    top: calc(var(--top) + 7.1rem);
+    top: calc(var(--top) + 8.2rem);
   }
   body.touch-play .weapon {
-    top: calc(var(--top) + 10.9rem);
+    top: calc(var(--top) + 12rem);
   }
   /* Right column, under the buttons: the mission, the speed panel, the directions. */
   body.touch-play :is(.mission, .telemetry, #direction) {

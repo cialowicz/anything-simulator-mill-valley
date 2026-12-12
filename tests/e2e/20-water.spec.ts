@@ -33,6 +33,25 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   expect(storm.wind).toBeGreaterThan(15);
   expect(storm.rain).toBeGreaterThan(0.9);
   expect(storm.falling).toBe(true);
+  // The forecast under the minimap: rain now and in every picture to come (specs/20-water.md#the-forecast).
+  const forecast = page.locator('#forecast');
+  await expect(forecast).toHaveAttribute('aria-label', 'Forecast: stormy now');
+  expect(await forecast.locator('[data-icon]').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.icon))).toEqual(Array(8).fill('storm'));
+  const boxes = await page.evaluate(() => {
+    // The longest of names, measured before the next frame rewrites it.
+    document.querySelector('#location')!.textContent = 'Corte Madera Avenue · 12:39 PM';
+    const of = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const [map, row, place, picture] = [of('#map'), of('#forecast'), of('#location'), of('#forecast .row [data-icon]')];
+    const [now, ahead, panel] = [of('#forecast .now'), of('#forecast .ahead'), of('.map')];
+    // Every picture whole and clear of the box, or wholly past the row's end.
+    const cut = [...document.querySelectorAll('#forecast .row [data-icon]')].map((e) => e.getBoundingClientRect()).filter((b) => b.left < now.right + 2 || (b.left < ahead.right - 0.5 && b.right > ahead.right + 0.5)).length;
+    return { under: row.top >= map.bottom && row.bottom <= place.top, over: row.width - map.width, hours: (2 * ahead.width) / picture.width, cut, spare: panel.right - map.right - (map.left - panel.left) };
+  });
+  expect(boxes.under).toBe(true);
+  expect(Math.abs(boxes.over)).toBeLessThan(1);
+  expect(boxes.hours).toBeGreaterThanOrEqual(12);
+  expect(boxes.cut).toBe(0);
+  expect(Math.abs(boxes.spare)).toBeLessThan(1);
 
   // Into deep water out in the bay.
   await page.evaluate(() => {

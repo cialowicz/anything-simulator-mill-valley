@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { climbText, distanceText, heightText, mph, speedText } from '../../src/gameplay/units';
+import { airspeedText, climbText, distanceText, heightText, knotsText, mph, speedText } from '../../src/gameplay/units';
 
 describe('miles, feet and mph', () => {
   it('shows speeds in mph', () => {
@@ -7,6 +7,13 @@ describe('miles, feet and mph', () => {
     expect(speedText(0)).toBe('0 mph');
     expect(speedText(13.4112)).toBe('30 mph');
     expect(speedText(-13.4112)).toBe('30 mph');
+  });
+
+  it('shows airspeed in knots', () => {
+    expect(airspeedText(0)).toBe('0 kt');
+    expect(airspeedText(51.4444)).toBe('100 kt');
+    expect(airspeedText(-51.4444)).toBe('100 kt');
+    expect(knotsText(85)).toBe('85 kt');
   });
 
   it('shows short distances in feet (to 10 ft) and longer ones in miles', () => {

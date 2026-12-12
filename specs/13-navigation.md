@@ -84,6 +84,7 @@ The **Locations** tab holds the places, laid out to find one quickly:
 
 - The minimap draws the route as a bright line over the streets.
 - **The minimap is sharp on any screen.** It's drawn in the units of its 180 × 130 canvas onto as many pixels as it covers on the screen, up to 2 per point, so on a Retina screen or an iPad its dots, arrow and **N** are crisp, not blown up. Checked in the browser at 2×: the canvas is twice as wide as it shows.
+- **Its panel is as wide as the map,** whatever the place is called: a long name and the time wrap onto a second line under it, rather than stretching the panel past the map.
 - **The minimap turns with you.** The way you're heading is always up: your vehicle's nose, or the way you face on foot. Your arrow points straight up. A white **N** in a dark circle rides the minimap's rim, inside its edge, where north is. The big map stays north up.
 - A sign at the top center of the screen shows the next maneuver and how far away it is, for example **↰ Turn left onto Miller Avenue · 120 m**.
   - A bend of 30° or more counts as a turn. Gentler bends count as continuing along the road.
@@ -120,12 +121,12 @@ The minimap and the big map are drawn over pictures of the land, water, roads an
 
 Everything the player reads is in US units. The game itself still measures in meters and m/s.
 
-- **Speed** in mph, rounded to a whole number.
+- **Speed** in mph, rounded to a whole number. In an aircraft (airplanes, helicopters, the gyrocopter, the hang glider and the sleigh) it is the **airspeed in knots**, "85 kt", and so are its speed warnings. The jet pack, a parachute and free fall stay in mph.
 - **Distance** in feet under a tenth of a mile, rounded to 10 ft (for example "330 ft"), and in miles to a tenth beyond (for example "5.3 mi"). This covers directions, objectives and messages.
 - **Height** in feet: an airplane's altitude, "above the sea" on foot, and depth under water.
 - **Climb and descent** in feet per minute, rounded to 10.
 - The minimap's screen-reader label gives your position east and north in feet.
-- `tests/unit/units.test.ts` checks the conversions and roundings. The browser tests read the speedometer in mph.
+- `tests/unit/units.test.ts` checks the conversions and roundings. The browser tests read the speedometer in mph, and in knots in the Cessna.
 
 ## Acceptance checks
 

@@ -489,7 +489,9 @@ test('flaps: too fast with them down, the HUD warns, and well past the limit the
     game.center();
   });
   await advanceTime(page, 100);
-  await expect(page.locator('#prompt')).toHaveText(/^⚠ Too fast for flaps · 98 mph$/);
+  await expect(page.locator('#prompt')).toHaveText(/^⚠ Too fast for flaps · 85 kt$/);
+  // The speed beside it is the airspeed, in knots too (specs/13-navigation.md#units-on-screen).
+  await expect(page.locator('#speed')).toHaveText(/^1[23]\d kt$/);
   // 8 s to raise them, and then they jam. Held at 130 kt: the flaps' drag would slow it.
   const hold130 = async (ms: number) => {
     for (let t = 0; t < ms; t += 250) {
@@ -951,7 +953,7 @@ test('cockpit warnings: the overspeed clacker, "gear up" and "pull up", with the
   // The 172 past its 163 kt: the HUD and the clacker.
   await fly('plane', 180);
   await advanceTime(page, 100);
-  await expect(page.locator('#prompt')).toHaveText(/^⚠ Overspeed · 188 mph$/);
+  await expect(page.locator('#prompt')).toHaveText(/^⚠ Overspeed · 163 kt$/);
   await expect.poll(async () => (await heard()).tones.clacker).toBeGreaterThan(0.01);
 
   // The F-16, landing flaps out and the gear up: the buzzer and "gear up".
@@ -1021,4 +1023,11 @@ test('the throttle gauge shows the power beside the speed: IDLE, rising with W, 
   await page.keyboard.up('s');
   await advanceTime(page, 100);
   await expect(gauge.locator('.reading')).toHaveText('IDLE');
+  // Out of the airplane it goes, rather than staying on at its last reading.
+  await driveFor(page, ['s'], 1500);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('On foot');
+  await expect(gauge).toBeHidden();
+  await expect(page.locator('.telemetry')).not.toHaveClass(/powered/);
 });
