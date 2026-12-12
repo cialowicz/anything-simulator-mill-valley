@@ -79,6 +79,26 @@ export async function lidarNodes(cells, depth, fetchJson) {
  */
 export const lidarShift = { x: -1.5, z: -1 };
 
+/** The ground an octree node ("d-x-y-z") covers, in local map meters: { minX, maxX, minZ, maxZ }. */
+export function nodeBox(key) {
+  const [d, x, y] = key.split('-').map(Number);
+  const size = span / 2 ** d;
+  const xs = [],
+    zs = [];
+  for (const [mx, my] of [
+    [x, y],
+    [x + 1, y],
+    [x, y + 1],
+    [x + 1, y + 1],
+  ]) {
+    const { lat, lon } = fromMercator(cube[0] + mx * size, cube[1] + my * size);
+    const local = project(lat, lon);
+    xs.push(local.x + lidarShift.x), zs.push(local.z + lidarShift.z);
+  }
+  // Mercator's lines of latitude bow a little against the map's grid: a meter's slack covers it.
+  return { minX: Math.min(...xs) - 1, maxX: Math.max(...xs) + 1, minZ: Math.min(...zs) - 1, maxZ: Math.max(...zs) + 1 };
+}
+
 let lazPerf = null;
 async function laz() {
   if (!lazPerf) {

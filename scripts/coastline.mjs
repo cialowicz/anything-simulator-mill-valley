@@ -62,6 +62,16 @@ export const mapEdges = {
 };
 
 /**
+ * Dead-end streets the made-up coast left too steep to drive: the ground under them graded no
+ * steeper than `grade` from where they leave `from` (see `deadEndProfiles` in road-grading.mjs)
+ * before the roads are graded over it. On Greenbrae's hilltop the coast's slope cut the hill away
+ * below Corte Elena's loop, leaving it 73% down to Corte Balboa on ground that was 18%. (Corte
+ * Balboa itself, about 35% up from Vista Grande, is as steep as the real street: grading it too
+ * would cut 7–10 m in under both loops' houses.)
+ */
+export const coastStreets = [{ streets: ['Corte Elena'], from: 'Corte Balboa', grade: 0.25 }];
+
+/**
  * The Mt. Tamalpais watershed's reservoirs, open to the sea now the land north of them is gone:
  * drowned into fjords (see `carveFjords`), joined in a chain down Lagunitas Creek to Kent Lake,
  * which lies in Kent Sound, and Phoenix Lake at the head of Phoenix Inlet (see `watershedRia`).

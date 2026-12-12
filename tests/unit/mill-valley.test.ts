@@ -2062,6 +2062,56 @@ describe('the map checks itself', () => {
     expect(flat, flat.join('; ')).toEqual([]);
   });
 
+  it("keeps Phoenix Ridge Road's viaduct down the hillside east of the ridge: about 1 km long, high over the ravines", () => {
+    const t = world.terrain;
+    const decks = world.edges.filter((e) => e.name === 'Phoenix Ridge Road' && e.deck);
+    // The ravine below the shelf, and the viaduct (989 m, up to 40 m up).
+    expect(decks.length).toBe(2);
+    const viaduct = decks.find((e) => e.length > 600)!;
+    expect(viaduct, decks.map((e) => `${Math.round(e.length)} m`).join('; ')).toBeDefined();
+    expect(viaduct.length).toBeGreaterThan(900);
+    let highest = 0;
+    for (let d = 0; d <= viaduct.length; d += 5) {
+      const i = Math.max(1, viaduct.lengths.findIndex((l) => l >= d));
+      const f = Math.max(0, Math.min(1, (d - viaduct.lengths[i - 1]) / (viaduct.lengths[i] - viaduct.lengths[i - 1] || 1)));
+      const x = viaduct.points[i - 1].x + (viaduct.points[i].x - viaduct.points[i - 1].x) * f,
+        z = viaduct.points[i - 1].z + (viaduct.points[i].z - viaduct.points[i - 1].z) * f;
+      highest = Math.max(highest, deckHeight(viaduct, d) - t.heightAt(x, z));
+    }
+    expect(highest).toBeGreaterThan(30);
+  });
+
+  it("grades the dead-end streets the made-up coast steepened: Greenbrae's Corte Elena, about 25%, and Corte Balboa left as steep as it is", () => {
+    const t = world.terrain;
+    for (const [name, most] of [
+      ['Corte Elena', 0.3],
+      ['Corte Balboa', 0.4],
+    ] as const) {
+      let worst = 0,
+        at = '';
+      const theirs = world.edges.filter((e) => e.name === name);
+      const ends = new Set(theirs.flatMap((e) => [e.a, e.b]));
+      const other = world.edges.filter((e) => e.name !== name && (ends.has(e.a) || ends.has(e.b))).flatMap((e) => [e.points[0], e.points[e.points.length - 1]]).filter((q) => theirs.some((e) => e.points.some((r) => r.x === q.x && r.z === q.z)));
+      for (const e of theirs)
+        for (let s = 10; s <= e.length; s += 2) {
+          const p = (d: number) => {
+            const i = Math.max(1, e.lengths.findIndex((l) => l >= d));
+            const f = Math.max(0, Math.min(1, (d - e.lengths[i - 1]) / (e.lengths[i] - e.lengths[i - 1] || 1)));
+            return { x: e.points[i - 1].x + (e.points[i].x - e.points[i - 1].x) * f, z: e.points[i - 1].z + (e.points[i].z - e.points[i - 1].z) * f };
+          };
+          const a = p(s - 10),
+            b = p(s);
+          // Not where it meets the other street, whose own grade its bed and slopes carry across.
+          if (other.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 15)) continue;
+          const g = Math.abs(t.heightAt(b.x, b.z) - t.heightAt(a.x, a.z)) / 10;
+          if (g > worst) (worst = g), (at = `${Math.round(b.x)}, ${Math.round(b.z)}`);
+        }
+      // Corte Elena was 73% (1357, -5093). Corte Balboa is 37% (1382, -5085), about as the real
+      // street climbs. The roads' own grading over the graded ground can steepen a 10 m stretch.
+      expect(worst, `${name} at ${at}`).toBeLessThan(most);
+    }
+  });
+
   it('lays the made-up and held roads level across: no cross-slope a car would slide on', () => {
     const uses = new Map<number, number>();
     for (const e of world.edges) for (const n of [e.a, e.b]) uses.set(n, (uses.get(n) ?? 0) + 1);
@@ -2101,8 +2151,9 @@ describe('the map checks itself', () => {
     const report = [...worst].map(([n, w]) => `${n} ${(w.slope * 100).toFixed(0)}% at ${w.at}`).join('; ');
     // There were 94% on Phoenix Ridge Road beside Lakeview Fire Road, 392% on Sky Oaks Road on the
     // brink of its wall and 33% on Shore Drive; now 10%, 43% (its very end, by the car park's
-    // edge) and 3%. Bolinas-Fairfax Road's 36% (-9361, -3516) is as it was,
-    // not yet looked into.
+    // edge) and 3%. Bolinas-Fairfax Road's 36% (-9361, -3516) is on a hairpin of the real road:
+    // its legs run 14 m apart and 7 m apart in height, so the 5 m grid can't hold a level 6.5 m
+    // road beside the bank between them.
     for (const [name, w] of worst) expect(w.slope, report).toBeLessThan(name === 'Sky Oaks Road' ? 0.45 : name === 'Fairfax-Bolinas Road' ? 0.37 : 0.2);
   });
 });

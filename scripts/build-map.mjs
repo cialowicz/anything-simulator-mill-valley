@@ -2,28 +2,43 @@
 // game loads: public/data/mill-valley.json (roads, buildings, water, places) and
 // public/data/mill-valley.pack.bin (terrain heights, land cover and trees, packed and gzipped).
 //
-// Usage: node scripts/build-map.mjs [--preview path.png]
+// Usage: node scripts/build-map.mjs [--preview path.png] [--fast] [--out dir] [--no-cache]
+//   --fast      gzip the terrain file at level 1, not 9 (bigger, for trying changes out)
+//   --out dir   write the two files to dir instead of public/data/
+//   --no-cache  work everything out from the raw sources, and cache it again
+// What comes from the raw sources alone is cached in .cache/map/stages/ (see scripts/map-stages.mjs
+// and specs/03-mill-valley-map.md#rebuilding-quickly).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { packTerrain } from '../src/world/map-pack.ts';
-import { decodeLaz } from './lidar.mjs';
+import { decodeLaz, lidarShift, nodeBox } from './lidar.mjs';
 import { fitRoof } from './roofs.mjs';
 import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mjs';
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
-import { gradeChain, gradeRoads, gradedKinds, rankOf } from './road-grading.mjs';
+import { deadEndProfiles, gradeChain, gradeRoads, gradedKinds, gradingState, rankOf } from './road-grading.mjs';
 import { bridgeRuns, hugShore, lighthousePad, madeDirt, madePads, madeRoads, madeRules, madeSplits, profileRoad, routeRoad } from './made-roads.mjs';
 import { heroHQLegs, heroHQRules } from '../src/world/hero-hq-site.ts';
-import { carveFjords, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
+import { carveFjords, coastStreets, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
+import { readStage, ringKey, stageKey, writeStage } from './map-stages.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
 const CELL = 5;
 const previewIndex = process.argv.indexOf('--preview');
 const previewPath = previewIndex > 0 ? process.argv[previewIndex + 1] : null;
+const fast = process.argv.includes('--fast');
+const outIndex = process.argv.indexOf('--out');
+const outDir = outIndex > 0 ? pathToFileURL(`${resolve(process.argv[outIndex + 1])}/`) : new URL('../public/data/', import.meta.url);
+const stagesDir = process.argv.includes('--no-cache') ? null : new URL('stages/', rawDir);
+const started = Date.now();
+/** Seconds since the build started, for the stages' timings. */
+const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
 
 // ---------------------------------------------------------------------------------------
 // Terrain grid
@@ -41,8 +56,13 @@ const unproject = (x, z) => ({
   lon: area.origin.lon + x / (earth * Math.cos(area.origin.lat * rad)) / rad,
 });
 
-{
-  const { zoom, tiles } = JSON.parse(await readFile(new URL('terrain/tiles.json', rawDir)));
+// The elevation tiles, resampled to the grid and smoothed: a cached stage.
+const demText = await readFile(new URL('terrain/tiles.json', rawDir), 'utf8');
+const demKey = stageKey('dem', 1, demText, { minX, minZ, cols, rows, CELL }, area.origin);
+const demStage = stagesDir && (await readStage(stagesDir, 'dem', demKey));
+if (demStage) heights.set(demStage.arrays.heights);
+else {
+  const { zoom, tiles } = JSON.parse(demText);
   const xs = tiles.map((t) => t[0]),
     ys = tiles.map((t) => t[1]);
   const tx0 = Math.min(...xs),
@@ -75,17 +95,19 @@ const unproject = (x, z) => ({
         (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
         (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
     }
+  // Smooth out pixel-level noise in the elevation data: two passes of a small blur.
+  for (let pass = 0; pass < 2; pass++) {
+    const src = heights.slice();
+    for (let r = 1; r < rows - 1; r++)
+      for (let c = 1; c < cols - 1; c++) {
+        const k = r * cols + c;
+        heights[k] =
+          (src[k] * 4 + (src[k - 1] + src[k + 1] + src[k - cols] + src[k + cols]) * 2 + src[k - cols - 1] + src[k - cols + 1] + src[k + cols - 1] + src[k + cols + 1]) / 16;
+      }
+  }
+  if (stagesDir) await writeStage(stagesDir, 'dem', demKey, {}, { heights });
 }
-// Smooth out pixel-level noise in the elevation data: two passes of a small blur.
-for (let pass = 0; pass < 2; pass++) {
-  const src = heights.slice();
-  for (let r = 1; r < rows - 1; r++)
-    for (let c = 1; c < cols - 1; c++) {
-      const k = r * cols + c;
-      heights[k] =
-        (src[k] * 4 + (src[k - 1] + src[k + 1] + src[k - cols] + src[k + cols]) * 2 + src[k - cols - 1] + src[k - cols + 1] + src[k + cols - 1] + src[k + cols + 1]) / 16;
-    }
-}
+console.log(`Elevation ${demStage ? 'from the cache' : 'from the tiles'}: ${elapsed()}`);
 // The ground as it was, for the drowned valleys to follow (see coastline.mjs).
 const natural = heights.slice();
 // The island: a made-up coast where the real land runs off the map (see coastline.mjs).
@@ -112,6 +134,7 @@ function heightAt(x, z, grid = heights) {
 // ---------------------------------------------------------------------------------------
 // OpenStreetMap features
 const osm = JSON.parse(await readFile(new URL('osm.json', rawDir)));
+console.log(`OpenStreetMap read: ${elapsed()}`);
 const ways = osm.elements.filter((e) => e.type === 'way' && e.geometry);
 const toPoints = (geometry) => geometry.map(({ lat, lon }) => project(lat, lon));
 
@@ -936,6 +959,43 @@ for (const f of carved) {
   runway.causewayJoin = { node: best, distance: Math.round(bestD) };
 }
 
+// Dead-end streets the made-up coast left too steep (coastStreets in coastline.mjs): the ground
+// under them graded no steeper than their grade first, so the roads graded over it keep to it.
+// (Grading them again after the rest steepens a small loop's inside instead: its two sides'
+// slopes meet.)
+for (const { streets, from, grade } of coastStreets) {
+  const cluster = edges.filter((e) => streets.includes(e.name));
+  const ours = new Set(cluster.flatMap((e) => [e.a, e.b]));
+  const root = edges.find((e) => e.name === from && (ours.has(e.a) || ours.has(e.b)));
+  if (!cluster.length || !root) throw new Error(`${streets.join(' and ')} don't leave ${from}`);
+  const rootNode = ours.has(root.a) ? root.a : root.b;
+  for (const e of edges)
+    if (!cluster.includes(e) && e !== root && ((ours.has(e.a) && e.a !== rootNode) || (ours.has(e.b) && e.b !== rootNode)))
+      throw new Error(`${streets.join(' and ')} aren't a dead end: ${e.name || e.kind} meets them`);
+  const profiles = deadEndProfiles(cluster, rootNode, (x, z) => heightAt(x, z), grade);
+  let most = 0;
+  for (const e of cluster) {
+    const y = profiles.get(e);
+    e.points.forEach((p, i) => (most = Math.max(most, Math.abs(y[i] - heightAt(p.x, p.z)))));
+    const yAt = (q) => {
+      let best = 0,
+        near = Infinity;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const d = (q.x - a.x - dx * t) ** 2 + (q.z - a.z - dz * t) ** 2;
+        if (d < near) (near = d), (best = y[i - 1] + (y[i] - y[i - 1]) * t);
+      }
+      return best;
+    };
+    gradeChain(terrainGrid, { points: e.points, halfWidths: e.points.slice(1).map(() => e.width / 2 + 2) }, gradingState(terrainGrid), { profileOf: yAt });
+  }
+  console.log(`${streets.join(' and ')}: the ground under them graded at most ${Math.round(grade * 100)}% from ${from}, moved by up to ${most.toFixed(1)} m`);
+}
+
 // Whole roads, bigger ones first (see road-grading.mjs). Runways and taxiways sit on their pads.
 const { state: graded, chains: gradedChains } = gradeRoads(
   terrainGrid,
@@ -1112,7 +1172,7 @@ for (const road of madeRoads) {
   }
   const via = [...(road.hug ? hugShore(road.hug.along, (x, z) => heightAt(x, z), road.hug) : []), ...(road.via ?? []).map(([x, z]) => ({ x, z }))];
   const start = (road.start ?? []).map(([x, z]) => ({ x, z }));
-  const pts = routeRoad(terrainGrid, from, to, { via, line: road.line?.map(([x, z]) => ({ x, z })) ?? null, start });
+  const pts = routeRoad(terrainGrid, from, to, { via, line: road.line?.map(([x, z]) => ({ x, z })) ?? null, start, climb: road.climb ?? null });
   const wet = pts.map((p) => heightAt(p.x, p.z) < 0.5);
   const ground = pts.map((p) => heightAt(p.x, p.z));
   const y = profileRoad(pts, (x, z) => heightAt(x, z), {
@@ -1587,21 +1647,6 @@ let nearWallOf = null;
   }
   if (nodes.length) {
     const margin = 12;
-    const grid = new Map();
-    const boxes = buildings.map((b, i) => {
-      const xs = b.ring.map((p) => p.x),
-        zs = b.ring.map((p) => p.z);
-      const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
-      for (let gx = Math.floor((box.minX - margin) / 20); gx <= Math.floor((box.maxX + margin) / 20); gx++)
-        for (let gz = Math.floor((box.minZ - margin) / 20); gz <= Math.floor((box.maxZ + margin) / 20); gz++) {
-          const key = gx * 100000 + gz;
-          if (!grid.has(key)) grid.set(key, []);
-          grid.get(key).push(i);
-        }
-      return box;
-    });
-    const roofPoints = buildings.map(() => []);
-    const groundPoints = buildings.map(() => []);
     const nearWall = (ring, x, z, d) => {
       for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
         const a = ring[j],
@@ -1613,19 +1658,61 @@ let nearWallOf = null;
       }
       return false;
     };
-    for (const key of nodes) {
+    // What the scan gives, cached (specs/03-mill-valley-map.md#rebuilding-quickly): the canopy,
+    // and each footprint's roof and ground points, by its exact corners. Bump the 1 when what's
+    // taken from the points changes.
+    const lidarKey = stageKey('lidar', 1, nodes, { minX, minZ, vCols, vRows, VC, margin, wall: 0.5 }, lidarShift, area.origin);
+    const cached = stagesDir && (await readStage(stagesDir, 'lidar', lidarKey));
+    const keys = buildings.map((b) => ringKey(b.ring));
+    const roofPoints = buildings.map(() => []);
+    const groundPoints = buildings.map(() => []);
+    const missing = [];
+    keys.forEach((key, i) => {
+      const at = cached?.meta.rings[key];
+      if (!at) return missing.push(i);
+      const [offset, roof, ground] = at;
+      roofPoints[i] = Array.from(cached.arrays.points.subarray(offset, offset + roof));
+      groundPoints[i] = Array.from(cached.arrays.points.subarray(offset + roof, offset + roof + ground));
+    });
+    if (cached) canopyTop.set(cached.arrays.top), canopyGround.set(cached.arrays.ground), scanned.set(cached.arrays.scanned);
+    const grid = new Map();
+    const boxes = buildings.map((b) => {
+      const xs = b.ring.map((p) => p.x),
+        zs = b.ring.map((p) => p.z);
+      return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+    });
+    // Only the footprints the cache hasn't got take points.
+    for (const i of missing) {
+      const box = boxes[i];
+      for (let gx = Math.floor((box.minX - margin) / 20); gx <= Math.floor((box.maxX + margin) / 20); gx++)
+        for (let gz = Math.floor((box.minZ - margin) / 20); gz <= Math.floor((box.maxZ + margin) / 20); gz++) {
+          const key = gx * 100000 + gz;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(i);
+        }
+    }
+    // With the canopy cached, only the nodes under a footprint it hasn't got.
+    const decode = cached
+      ? nodes.filter((key) => {
+          const n = nodeBox(key);
+          return missing.some((i) => boxes[i].maxX + margin >= n.minX && boxes[i].minX - margin <= n.maxX && boxes[i].maxZ + margin >= n.minZ && boxes[i].minZ - margin <= n.maxZ);
+        })
+      : nodes;
+    for (const key of decode) {
       const bytes = new Uint8Array(await readFile(new URL(`${key}.laz`, lidarDir)));
       await decodeLaz(
         bytes,
         () => true,
         (x, z, e, cls) => {
           if (cls === 7 || cls === 18) return;
-          const v = vIndex(x, z);
-          if (v >= 0) {
-            scanned[v] = 1;
-            if (cls === 2) {
-              if (e < canopyGround[v]) canopyGround[v] = e;
-            } else if (e > canopyTop[v]) canopyTop[v] = e;
+          if (!cached) {
+            const v = vIndex(x, z);
+            if (v >= 0) {
+              scanned[v] = 1;
+              if (cls === 2) {
+                if (e < canopyGround[v]) canopyGround[v] = e;
+              } else if (e > canopyTop[v]) canopyTop[v] = e;
+            }
           }
           const near = grid.get(Math.floor(x / 20) * 100000 + Math.floor(z / 20));
           if (!near) return;
@@ -1640,6 +1727,26 @@ let nearWallOf = null;
           }
         },
       );
+    }
+    console.log(
+      `LiDAR: ${cached ? `canopy and ${buildings.length - missing.length} footprints from the cache, ` : ''}${decode.length} of ${nodes.length} nodes decoded for ${missing.length} footprints: ${elapsed()}`,
+    );
+    if (stagesDir && (!cached || missing.length)) {
+      // Every footprint's points, the cached ones still wanted kept too.
+      const rings = {};
+      let size = 0;
+      keys.forEach((key, i) => {
+        if (rings[key]) return;
+        rings[key] = [size, roofPoints[i].length, groundPoints[i].length];
+        size += roofPoints[i].length + groundPoints[i].length;
+      });
+      const points = new Float64Array(size);
+      keys.forEach((key, i) => {
+        const [offset, roof] = rings[key];
+        points.set(roofPoints[i], offset);
+        points.set(groundPoints[i], offset + roof);
+      });
+      await writeStage(stagesDir, 'lidar', lidarKey, { rings }, { top: canopyTop, ground: canopyGround, scanned, points });
     }
     buildings.forEach((b, i) => {
       if (b.type === 5) return; // Houseboats float; the 2010 scan doesn't know where they are now.
@@ -1693,10 +1800,10 @@ let nearWallOf = null;
 let scanTrees = [];
 if (scannedNodes) {
   const n = vCols * vRows;
-  // Ground: the scan's, with holes under dense crowns filled from around them, else the DEM.
-  let ground = canopyGround;
-  for (let pass = 0; pass < 8; pass++) {
-    const next = ground.slice();
+  // The loops over the canopy's 2 m grid are small functions of their own: V8 never optimizes
+  // this script's top level (it's too big), so loops there run many times slower.
+  /** One pass filling holes in the scan's ground from around them; how many are left. */
+  const fillPass = (ground, next) => {
     let missing = 0;
     for (let r = 0; r < vRows; r++)
       for (let c = 0; c < vCols; c++) {
@@ -1711,24 +1818,35 @@ if (scannedNodes) {
         if (count >= 2) next[k] = sum / count;
         else missing++;
       }
+    return missing;
+  };
+  // Ground: the scan's, with holes under dense crowns filled from around them, else the DEM.
+  let ground = canopyGround;
+  for (let pass = 0; pass < 8; pass++) {
+    const next = ground.slice();
+    const missing = fillPass(ground, next);
     ground = next;
     if (!missing) break;
   }
-  const chm = new Float32Array(n);
-  for (let r = 0; r < vRows; r++)
-    for (let c = 0; c < vCols; c++) {
-      const k = r * vCols + c;
-      const x = minX + c * VC,
-        z = minZ + r * VC;
-      if (!scanned[k]) {
-        chm[k] = NaN;
-        continue;
+  /** The canopy's height over the ground, NaN where the scan didn't reach. */
+  const canopyHeights = (chm) => {
+    for (let r = 0; r < vRows; r++)
+      for (let c = 0; c < vCols; c++) {
+        const k = r * vCols + c;
+        const x = minX + c * VC,
+          z = minZ + r * VC;
+        if (!scanned[k]) {
+          chm[k] = NaN;
+          continue;
+        }
+        const dem = heightAt(x, z, original);
+        if (dem < 0.3) continue;
+        const g = ground[k] === Infinity ? heightAt(x, z, asWas) : ground[k];
+        chm[k] = canopyTop[k] === -Infinity ? 0 : Math.min(90, Math.max(0, canopyTop[k] - g));
       }
-      const dem = heightAt(x, z, original);
-      if (dem < 0.3) continue;
-      const g = ground[k] === Infinity ? heightAt(x, z, asWas) : ground[k];
-      chm[k] = canopyTop[k] === -Infinity ? 0 : Math.min(90, Math.max(0, canopyTop[k] - g));
-    }
+  };
+  const chm = new Float32Array(n);
+  canopyHeights(chm);
   // Not inside buildings (or within 1 m of their walls): those points are roofs.
   for (const b of buildings) {
     const xs = b.ring.map((p) => p.x),
@@ -1745,14 +1863,17 @@ if (scannedNodes) {
       }
   }
   // Lone unscanned cells take their neighbors' average.
-  for (let k = 0; k < n; k++) {
-    if (!Number.isNaN(chm[k])) continue;
-    let sum = 0,
-      count = 0;
-    for (const o of [k - 1, k + 1, k - vCols, k + vCols])
-      if (o >= 0 && o < n && !Number.isNaN(chm[o])) (sum += chm[o]), count++;
-    chm[k] = count ? sum / count : 0;
-  }
+  const fillLone = () => {
+    for (let k = 0; k < n; k++) {
+      if (!Number.isNaN(chm[k])) continue;
+      let sum = 0,
+        count = 0;
+      for (const o of [k - 1, k + 1, k - vCols, k + vCols])
+        if (o >= 0 && o < n && !Number.isNaN(chm[o])) (sum += chm[o]), count++;
+      chm[k] = count ? sum / count : 0;
+    }
+  };
+  fillLone();
   const { trees, bushes } = findTrees(chm, vCols, vRows, VC);
   const hash = (x, z) => {
     let h = Math.imul(Math.round(x * 8), 374761393) ^ Math.imul(Math.round(z * 8), 668265263);
@@ -1781,31 +1902,35 @@ if (scannedNodes) {
     scanTrees.push({ x, z, h: t.h, crown: t.crown, kind: treeKind({ h: t.h, crown: t.crown, y, north, steep, canyon, roll: hash(x, z) }) });
   }
   // The scan's coverage, and woods and scrub where the canopy shows them on open land.
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      const k = r * cols + c;
-      const vc = Math.round((c * CELL) / VC),
-        vr = Math.round((r * CELL) / VC);
-      if (!scanned[vr * vCols + vc]) continue;
-      cover[k] |= LIDAR_BIT;
-      const cls = cover[k] & 15;
-      if (cls !== COVER.wild && cls !== COVER.grass && cls !== COVER.scrub) continue;
-      let tall = 0,
-        low = 0,
-        all = 0;
-      for (let dr = -2; dr <= 2; dr++)
-        for (let dc = -2; dc <= 2; dc++) {
-          const rr = vr + dr,
-            cc = vc + dc;
-          if (rr < 0 || cc < 0 || rr >= vRows || cc >= vCols) continue;
-          const h = chm[rr * vCols + cc];
-          all++;
-          if (h > 4) tall++;
-          else if (h > 0.8) low++;
-        }
-      if (tall >= all * 0.5) cover[k] = (cover[k] & 0xf0) | COVER.wood;
-      else if (tall + low >= all * 0.5 && cls !== COVER.grass) cover[k] = (cover[k] & 0xf0) | COVER.scrub;
-    }
+  const coverFromCanopy = () => {
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const k = r * cols + c;
+        const vc = Math.round((c * CELL) / VC),
+          vr = Math.round((r * CELL) / VC);
+        if (!scanned[vr * vCols + vc]) continue;
+        cover[k] |= LIDAR_BIT;
+        const cls = cover[k] & 15;
+        if (cls !== COVER.wild && cls !== COVER.grass && cls !== COVER.scrub) continue;
+        let tall = 0,
+          low = 0,
+          all = 0;
+        for (let dr = -2; dr <= 2; dr++)
+          for (let dc = -2; dc <= 2; dc++) {
+            const rr = vr + dr,
+              cc = vc + dc;
+            if (rr < 0 || cc < 0 || rr >= vRows || cc >= vCols) continue;
+            const h = chm[rr * vCols + cc];
+            all++;
+            if (h > 4) tall++;
+            else if (h > 0.8) low++;
+          }
+        if (tall >= all * 0.5) cover[k] = (cover[k] & 0xf0) | COVER.wood;
+        else if (tall + low >= all * 0.5 && cls !== COVER.grass) cover[k] = (cover[k] & 0xf0) | COVER.scrub;
+      }
+  };
+  coverFromCanopy();
+  console.log(`Trees from the canopy: ${scanTrees.length}: ${elapsed()}`);
 }
 
 // Small water bodies such as ponds and swimming pools.
@@ -2598,11 +2723,13 @@ placedTrees.forEach((t, i) => {
   binary[o + 5] = Math.min(255, Math.round(t.crown * 10));
   binary[o + 6] = treeKinds.indexOf(t.kind);
 });
-await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
-await writeFile(new URL('../public/data/mill-valley.json', import.meta.url), JSON.stringify(json));
+await mkdir(outDir, { recursive: true });
+await writeFile(new URL('mill-valley.json', outDir), JSON.stringify(json));
 // Rearranged and gzipped (specs/03-mill-valley-map.md#the-terrain-file): a fifth of the size.
+// --fast trades a third more bytes for seconds less, for trying a change out.
 const layout = { cols, rows, treeOffset, treeCount: placedTrees.length };
-await writeFile(new URL('../public/data/mill-valley.pack.bin', import.meta.url), gzipSync(packTerrain(binary, layout), { level: 9 }));
+await writeFile(new URL('mill-valley.pack.bin', outDir), gzipSync(packTerrain(binary, layout), { level: fast ? 1 : 9 }));
+console.log(`Written to ${outDir.pathname}${fast ? ' (--fast: not for committing)' : ''}: ${elapsed()}`);
 console.log(
   `Terrain ${cols}×${rows} @ ${CELL} m (x ${minX}…${minX + (cols - 1) * CELL}, z ${minZ}…${minZ + (rows - 1) * CELL}), ` +
     `heights ${heights.reduce((a, b) => Math.min(a, b)).toFixed(1)}…${heights.reduce((a, b) => Math.max(a, b)).toFixed(1)} m`,

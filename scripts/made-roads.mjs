@@ -153,6 +153,123 @@ function cheapest(grid, a, b, { step, margin, grade, steep, water, bounds }) {
 }
 
 /**
+ * The way from `a` to `b` (A*) over the lattice and the road's height together: each step keeps
+ * within `grade`, and costs its length, more the further the road stands from the ground (in
+ * cut or fill, `fit` per meter of it) and far more for a cut deeper than `cutFree` m, and more
+ * the more it turns. It never stands more than `over` m above the ground, nor cuts more than
+ * `cutMax` m into it, nor crosses water: so
+ * where a road the lattice would lay straight down a hillside stands on a long bridge over its
+ * ravines, this one winds down the hillside on the ground, crossing ravines where they're
+ * shallow. From the ground's height at `a` to the ground's at `b`, in heights `level` m apart.
+ */
+function climbing(grid, a, b, { step, margin, grade, bounds, over = 9, cutFree = 5, cutMax = 15, fit = 0.5, turn = 2, level = 0.25 }) {
+  const x0 = Math.max(bounds.x0, Math.min(a.x, b.x) - margin),
+    z0 = Math.max(bounds.z0, Math.min(a.z, b.z) - margin);
+  const x1 = Math.min(bounds.x1, Math.max(a.x, b.x) + margin),
+    z1 = Math.min(bounds.z1, Math.max(a.z, b.z) + margin);
+  const w = Math.floor((x1 - x0) / step) + 1,
+    h = Math.floor((z1 - z0) / step) + 1;
+  // Heights in steps of `level`; a point's are counted from its ground's, from `cutMax` below
+  // it to `over` above, the only heights the road may stand at there.
+  const ground = new Float32Array(w * h),
+    floor = new Int32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    ground[i] = sample(grid, x0 + (i % w) * step, z0 + Math.floor(i / w) * step);
+    floor[i] = Math.round((ground[i] - cutMax) / level);
+  }
+  const K = Math.round((cutMax + over) / level) + 1;
+  const cellOf = (p) => Math.round((p.z - z0) / step) * w + Math.round((p.x - x0) / step);
+  const goalCell = cellOf(b),
+    goalLevel = Math.round(sample(grid, b.x, b.z) / level);
+  const gx = goalCell % w,
+    gz = Math.floor(goalCell / w);
+  // It may arrive within `reach` m of `b`, up to `slack` m off the ground there: the road's
+  // profile meets the street (forced onto `b`'s lattice point, it would hook round to it).
+  const slack = 6,
+    reach = 15;
+  const arrived = (cell) => Math.hypot(x0 + (cell % w) * step - b.x, z0 + Math.floor(cell / w) * step - b.z) <= reach;
+  // Never less than the way left, nor than the climb left at the grade.
+  const guess = (cell, at) => Math.max(Math.max(0, Math.hypot((cell % w) - gx, Math.floor(cell / w) - gz) * step - reach), Math.max(0, Math.abs(at - goalLevel) * level - slack) / grade);
+  const steps = moves.map(([dx, dz]) => {
+    const len = Math.hypot(dx, dz) * step;
+    return { dx, dz, len, rise: Math.floor((grade * len) / level + 1e-9) };
+  });
+  const n = w * h * K;
+  const cost = new Float32Array(n).fill(Infinity);
+  const from = new Int32Array(n).fill(-1);
+  const done = new Uint8Array(n);
+  const heap = new Heap();
+  const first = cellOf(a),
+    start = first * K + Math.max(0, Math.min(K - 1, Math.round(sample(grid, a.x, a.z) / level) - floor[first]));
+  let goal = -1;
+  cost[start] = 0;
+  heap.push(start, guess(first, floor[first] + (start % K)));
+  while (heap.size) {
+    const s = heap.pop();
+    if (done[s]) continue;
+    done[s] = 1;
+    const k = s % K,
+      cell = (s - k) / K,
+      at = floor[cell] + k;
+    if (arrived(cell) && Math.abs(at - goalLevel) * level <= slack) {
+      goal = s;
+      break;
+    }
+    const x = cell % w,
+      z = (cell - x) / w;
+    const y = at * level;
+    // The way it came, for what turning costs (from the step before, so a guide, not exact).
+    let px = 0,
+      pz = 0;
+    if (from[s] >= 0) {
+      const before = (from[s] - (from[s] % K)) / K;
+      px = x - (before % w);
+      pz = z - Math.floor(before / w);
+    }
+    for (const m of steps) {
+      const X = x + m.dx,
+        Z = z + m.dz;
+      if (X < 0 || Z < 0 || X >= w || Z >= h) continue;
+      const next = Z * w + X;
+      const g0 = ground[cell],
+        g1 = ground[next],
+        gm = sample(grid, x0 + (x + m.dx / 2) * step, z0 + (z + m.dz / 2) * step);
+      if (g0 < 0.5 || g1 < 0.5 || gm < 0.5) continue;
+      let bend = 0;
+      if (px || pz) {
+        const c = (px * m.dx + pz * m.dz) / (Math.hypot(px, pz) * Math.hypot(m.dx, m.dz));
+        bend = m.len * turn * (Math.acos(Math.max(-1, Math.min(1, c))) / (Math.PI / 4)) ** 2;
+      }
+      for (let to = Math.max(at - m.rise, floor[next]); to <= Math.min(at + m.rise, floor[next] + K - 1); to++) {
+        const y2 = to * level;
+        const offs = [y - g0, (y + y2) / 2 - gm, y2 - g1];
+        if (offs.some((o) => o > over || o < -cutMax)) continue;
+        let off = 0,
+          deep = 0;
+        for (const o of offs) (off += Math.abs(o)), (deep += Math.max(0, -o - cutFree));
+        const s2 = next * K + (to - floor[next]);
+        const total = cost[s] + m.len * (1 + (fit * off) / 3 + (40 * deep) / 3) + bend;
+        if (total < cost[s2]) {
+          cost[s2] = total;
+          from[s2] = s;
+          heap.push(s2, total + guess(next, to));
+        }
+      }
+    }
+  }
+  if (goal < 0) throw new Error(`No way at a ${grade * 100}% grade on the ground from ${a.x}, ${a.z} to ${b.x}, ${b.z}`);
+  const path = [];
+  for (let s = goal; s >= 0; s = from[s]) {
+    const cell = (s - (s % K)) / K;
+    path.push({ x: x0 + (cell % w) * step, z: z0 + Math.floor(cell / w) * step });
+  }
+  path.reverse();
+  path[0] = { x: a.x, z: a.z };
+  path.push({ x: b.x, z: b.z });
+  return path;
+}
+
+/**
  * `path` with its switchbacks cut short: wherever it comes back within `gap` m of an earlier
  * point, by a way along it more than 1 / `ratio` times as long, it runs straight between the two.
  * Smoothing would otherwise pull a switchback's legs together into a knot.
@@ -214,30 +331,46 @@ function even(pts, step) {
  * exactly `to`. Given a `line` of its own instead (points from `from` to `to`, drawn to bend no
  * tighter than 20 m round), it follows that, only eased at its corners. Given a `start` (points
  * from `from`), it sets off along that, so it can leave its street as the street runs, and finds
- * its way on from its last point.
+ * its way on from its last point. Given `climb` ({ grade, margin }), its last leg (from its last
+ * `via`, or its start, to `to`) is found over its height as well, keeping on the ground at that
+ * grade: a road down a hillside of ravines that would otherwise bridge them (see `climbing`).
  */
-export function routeRoad(grid, from, to, { via = [], line = null, start = [], step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
+export function routeRoad(grid, from, to, { via = [], line = null, start = [], climb = null, step = 10, margin = 500, grade = 0.08, steep = 0.3, water = 8 } = {}) {
   const bounds = { x0: grid.minX, z0: grid.minZ, x1: grid.minX + (grid.cols - 1) * grid.cell, z1: grid.minZ + (grid.rows - 1) * grid.cell };
   // A start of its own (leaving its street as the street runs, say), then the lattice's way on.
   const stops = [start.length ? start[start.length - 1] : from, ...via, to];
   let path = start.length ? [from, ...start.slice(0, -1)] : [];
+  // A climbing last leg found over its height too: kept as found but for easing, as a line of
+  // its own is, since cutting its corners would leave it short of the length it needs to climb.
+  let climbed = [];
   if (line) path = [from, ...line, to];
   else
     for (let i = 1; i < stops.length; i++) {
+      if (climb && i === stops.length - 1) {
+        climbed = climbing(grid, stops[i - 1], stops[i], { step, margin: climb.margin ?? 400, grade: climb.grade, bounds });
+        if (i === 1) path.push(climbed[0]);
+        break;
+      }
       const leg = cheapest(grid, stops[i - 1], stops[i], { step, margin, grade, steep, water, bounds });
       path = path.concat(i > 1 ? leg.slice(1) : leg);
     }
-  // Round off the corners: smooth points 5 m apart, the ends held. A line of its own was drawn
-  // to bend as it should (a hairpin the lattice would cut short), so it's only eased.
-  let pts = even(line ? path : untangle(path), 5);
-  for (let pass = 0; pass < (line ? 8 : 80); pass++) {
-    const next = pts.map((p) => ({ ...p }));
-    for (let i = 1; i < pts.length - 1; i++) {
-      next[i].x = (pts[i - 1].x + 2 * pts[i].x + pts[i + 1].x) / 4;
-      next[i].z = (pts[i - 1].z + 2 * pts[i].z + pts[i + 1].z) / 4;
+  /** `pts` 5 m apart, smoothed `passes` times, the ends held. */
+  const round = (pts, passes) => {
+    pts = even(pts, 5);
+    for (let pass = 0; pass < passes; pass++) {
+      const next = pts.map((p) => ({ ...p }));
+      for (let i = 1; i < pts.length - 1; i++) {
+        next[i].x = (pts[i - 1].x + 2 * pts[i].x + pts[i + 1].x) / 4;
+        next[i].z = (pts[i - 1].z + 2 * pts[i].z + pts[i + 1].z) / 4;
+      }
+      pts = next;
     }
-    pts = next;
-  }
+    return pts;
+  };
+  // Round off the corners. A line of its own was drawn to bend as it should (a hairpin the
+  // lattice would cut short), so it's only eased; so is a climbing leg, after the rest is rounded.
+  let pts = path.length > 1 ? round(line ? path : untangle(path), line ? 8 : 80) : path;
+  if (climbed.length) pts = round([...pts.slice(0, -1), ...climbed], 8);
   pts = even(pts, 10);
   pts[0] = { x: from.x, z: from.z };
   pts[pts.length - 1] = { x: to.x, z: to.z };
@@ -333,7 +466,8 @@ export function profileRoad(pts, heightAt, { grade = 0.1, start, end, wet = () =
  * from a node of one street to a node of another (`{ street, near }`: the end of `street` nearest
  * `near`) or to a pad of `madePads` (`{ pad }`, by its name). `hug`: points it keeps to, `inland`
  * m in from the shore across a line along the coast (`along`), every `every` m. `via`: points it
- * keeps to as well. `line`: a line of its own to follow instead of the lattice's route. `start`:
+ * keeps to as well. `climb`: its last leg found over its height too, at that grade (see
+ * `routeRoad`). `line`: a line of its own to follow instead of the lattice's route. `start`:
  * points to set off along, from its first end (leaving its street the way the street runs), the
  * lattice's route going on from the last, where it has a node of its own.
  * `seawall`: a low wall along its seaward side ('left' of the way it runs). Where a road would
@@ -406,6 +540,9 @@ export const madeRoads = [
     // South of Lakeview Fire Road over the ridge, not along it: a made road can't regrade a real
     // one's ground, so running on it would leave it stepping between the two grades.
     via: [[-3235, -4445]],
+    // Then down to Phoenix Road, 85 m lower, falling faster than its grade, so it crosses the
+    // hillside's ravines on a viaduct about 1 km long and up to 40 m up: kept, it's fun to drive.
+    // (`climb: { grade: 0.08 }` would wind it down the hillside on the ground instead.)
   },
   {
     name: 'Phoenix Landing Road',

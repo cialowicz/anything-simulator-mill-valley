@@ -391,3 +391,46 @@ export function gradeChain(grid, chain, state, { blend = 7, profileOf = null } =
     if (weight[k] >= 1 - SHOULDER / blend) shoulder[k] = 1;
   }
 }
+
+/**
+ * Heights for a dead-end cluster of streets (`edges`, each { a, b, points }, hanging off the
+ * rest of the network at node `root`) that climb no faster than `grade` anywhere: from the
+ * ground at `root` outward, each point as near the ground (`ground(x, z)`) as the grade from
+ * the points before it allows. A street that comes back to a node already reached (round a
+ * loop, say) meets it at that node's height. Returns a Map from each edge to its heights, one
+ * per point.
+ */
+export function deadEndProfiles(edges, root, ground, grade) {
+  const at = new Map([[root, ground(...xz(edges, root))]]);
+  const out = new Map();
+  const left = new Set(edges);
+  while (left.size) {
+    const e = [...left].find((e) => at.has(e.a) || at.has(e.b));
+    if (!e) throw new Error(`Streets not joined to node ${root}`);
+    left.delete(e);
+    const forward = at.has(e.a);
+    const pts = forward ? e.points : [...e.points].reverse();
+    const start = at.get(forward ? e.a : e.b),
+      endNode = forward ? e.b : e.a;
+    const run = pts.map((p, i) => (i ? Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) : 0));
+    const y = pts.map((p) => ground(p.x, p.z));
+    y[0] = start;
+    for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i - 1] - grade * run[i], Math.min(y[i - 1] + grade * run[i], y[i]));
+    // Back from a node already reached, so it meets it.
+    if (at.has(endNode)) {
+      y[y.length - 1] = at.get(endNode);
+      for (let i = y.length - 2; i > 0; i--) y[i] = Math.max(y[i + 1] - grade * run[i + 1], Math.min(y[i + 1] + grade * run[i + 1], y[i]));
+    } else at.set(endNode, y[y.length - 1]);
+    out.set(e, forward ? y : y.reverse());
+  }
+  return out;
+}
+
+/** Where `node` is, from the end of an edge that has it. */
+function xz(edges, node) {
+  for (const e of edges) {
+    if (e.a === node) return [e.points[0].x, e.points[0].z];
+    if (e.b === node) return [e.points[e.points.length - 1].x, e.points[e.points.length - 1].z];
+  }
+  throw new Error(`No street ends at node ${node}`);
+}
