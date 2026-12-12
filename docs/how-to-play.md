@@ -194,6 +194,22 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and othe
 
 Every aircraft has a red light on its left wingtip, green on the right and white on the tail, plus a flashing red beacon whenever someone's aboard. White strobes flash in the air. At night you can spot airplanes from across town by their lights.
 
+**Landing by the lights**
+
+Beside each end of both airport runways is a row of four lights, a **PAPI**, lit day and night. Each is white from above its angle and red from below it, so the row tells you whether you're coming in right:
+
+| You see | You are |
+| --- | --- |
+| ⚪⚪⚪⚪ | Too high |
+| ⚪⚪⚪🔴 | A little high |
+| ⚪⚪🔴🔴 | Just right |
+| ⚪🔴🔴🔴 | A little low |
+| 🔴🔴🔴🔴 | Too low: climb! |
+
+Keep two white and two red all the way down (at the air base the row is on the right of the runway, so it reads the other way round, red first). Most approaches are about 3°. Landing south-east at Richardson Bay is steeper, 5°, to clear the trees and houses on the hill.
+
+From sunset to early morning the runway is lit too: white edges turning yellow toward the far end, green lights across the end you land over and red across the other, and blue along the taxiways. To find a field from far off, look for its beacon: **white-green** is Richardson Bay Airfield, **white-white-green** the air base, and **white-yellow** a seaplane base.
+
 ## Boats
 
 Boats wait at docks in the real marinas, each one a fast-travel place: **Schoonmaker Point Marina**, **Clipper Yacht Harbor**, **Richardson Bay Marina** and the **Sausalito Yacht Club** in Sausalito, **Travis Marina** in Horseshoe Cove under the Golden Gate Bridge, the **Corinthian Yacht Club** in Tiburon, and **Bolinas Lagoon**. [Mesozoic Mountain](#mesozoic-mountain) has its own dock at Ayala Cove, with a speedboat, a bowrider and a jet ski. Walk out along the dock, or swim up to a boat, and press **E**.

@@ -3,6 +3,7 @@
 // (audit A2, docs/review-2026-12-08). It was wrapped seven times over, each wrapper copying
 // every list into a new one on every query, and the server had only the trunks and the parks.
 import type { Obstacle } from '../physics/world';
+import { seaplaneBeaconPoles } from './airfield-lights';
 import { lighthouseLayout, lighthouseObstacles } from './lighthouse';
 import type { MillValley } from './map';
 import { fenceObstacles } from './mesozoic';
@@ -68,3 +69,6 @@ export function fixedObstacles(world: MillValley): ObstacleGrid {
   if (world.muirWoods) for (const o of muirWoodsObstacles(world.muirWoods)) fixed.add(o);
   return fixed;
 }
+
+/** What stands solid beside the docks, known once the layout has placed them: the seaplane bases' beacon poles. */
+export const dockObstacles = (world: MillValley) => ObstacleGrid.ofProps(seaplaneBeaconPoles(world));

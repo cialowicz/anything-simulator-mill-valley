@@ -240,6 +240,7 @@ You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts
 
 Every aircraft carries position lights, as real ones do: **red** on the left wingtip, **green** on the right, and **white** on the tail. A **red anti-collision beacon** on top of the fin (the C-130 has a second under its belly) flashes once a second, and **white strobes** beside the tip lights double-flash every 1.2 s.
 
+- The runways' own lights, the PAPIs and the fields' beacons are [airfield lights](61-airfield-lights.md).
 - The position lights and beacon are on whenever someone is at the controls or the engine is running (an empty airplane flying on after a bail-out keeps them). A parked, empty aircraft is dark. The strobes flash only in the air.
 - The lenses glow in their own color by day and night. At night each lit light also gets a soft halo that keeps about the same size on screen far away (0.003 × the distance, between 0.12 m and 9 m), so airplanes show as moving lights from across town. A strobe's flash shows by day too.
 - The pattern and sightseeing airplanes always show their lights and strobes. So do other players' aircraft in [multiplayer](31-multiplayer.md), strobing once they're off the ground.

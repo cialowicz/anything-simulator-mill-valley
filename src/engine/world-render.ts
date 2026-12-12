@@ -3,6 +3,7 @@
 // airfield, race and harbor props.
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
+import { airfieldFixtures, seaplaneBeaconPoles } from '../world/airfield-lights';
 import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
 import { muirWoodsMesh } from '../world/muir-woods-mesh';
 import { isStairs, stairsMesh } from '../world/stairs';
@@ -1469,6 +1470,9 @@ export class WorldRenderer {
       const floorAt = (along: number) => this.world.terrain.heightAt(dock.a.x + (u.x / length) * along, dock.a.z + (u.z / length) * along) - dock.y;
       this.props.append(placed(dockModel(dock, floorAt), dock.a.x, dock.y, dock.a.z, Math.atan2(-u.x, -u.z)));
     }
+    // The runway lights' and PAPIs' fixtures and the beacons' poles; they're lit in airfield-lights.ts (specs/61-airfield-lights.md).
+    this.props.append(airfieldFixtures(this.world));
+    for (const p of seaplaneBeaconPoles(this.world)) this.props.append(placed(propModel(p.kind), p.x, p.y, p.z, p.yaw));
     // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).
     if (this.world.seawalls.length) this.props.append(seawallMesh(this.world.seawalls));
     // Duxbury Point Light and its keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).

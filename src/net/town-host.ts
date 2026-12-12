@@ -11,7 +11,7 @@ import { HauntedHouse, installHauntedHouse } from '../gameplay/haunted-house';
 import { ParkObstacles, layOutParks } from '../world/parks';
 import { skyAt } from '../gameplay/sky';
 import { crowdOpen, festiveFirObstacles } from '../gameplay/festive';
-import { fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
+import { dockObstacles, fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
 import { dayOf, type Season } from '../gameplay/seasons';
 import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
 import { horseHerd, roadCreatures, townSystems } from '../gameplay/town-setup';
@@ -157,6 +157,8 @@ export class TownHost {
     const park = world.mesozoic;
     this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
     const layout = millValleyLayout(world, forest);
+    const docks = dockObstacles(world);
+    obstacles.add(listed((x, z, r) => docks.near(x, z, r)));
     this.fleet = new Set(layout.vehicles.map((v) => v.id));
     this.story = new StoryWorld(storyMap(world, layout, garageSpots(world), this.systems.monsters.options.safe), this.systems.monsters);
   }

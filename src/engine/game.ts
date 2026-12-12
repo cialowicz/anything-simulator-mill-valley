@@ -5,8 +5,9 @@ import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
 import { onIsland } from '../world/mesozoic';
 import { lighthouseLayout } from '../world/lighthouse';
-import { fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
+import { dockObstacles, fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
 import { LighthouseLight } from './lighthouse-light';
+import { AirfieldLights } from './airfield-lights';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
@@ -47,7 +48,7 @@ import { discovering, startHour } from '../url-options';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
-import { gunOf, looksThroughGlass, ridesInView, specs } from '../gameplay/vehicles';
+import { gunOf, looksThroughGlass, ridesInView, seatEye, specs } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
@@ -214,6 +215,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const lighthouse = world.lighthouse ? lighthouseLayout(world.lighthouse, (x, z) => world.terrain.heightAt(x, z)) : null;
   obstacles.add(listed((x, z, r) => furniture.near(x, z, r)));
   obstacles.add(listed((x, z, r) => fixedSolid.near(x, z, r)));
+  const dockSolid = dockObstacles(world);
+  obstacles.add(listed((x, z, r) => dockSolid.near(x, z, r)));
   game.furniture = furniture;
   // Trees Mr. Hangreen can fell (specs/37-superheroes.md).
   game.trees = forest;
@@ -431,6 +434,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Each herd drawn by its own renderer: the park's and Bald Hill's.
   const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd)] : []));
   const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
+  const airfieldLights = new AirfieldLights(app, world);
   const gore = new Gore(app, world);
   const horseActors = horses ? new HorseRenderer(app, horses) : null;
   const monsterActors = new MonsterRenderer(app, monsters);
@@ -1403,6 +1407,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     for (const actors of dinoActors) actors.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
     lighthouseLight?.update(sharedClock());
+    // The PAPIs show what the pilot sees, in every camera view (specs/61-airfield-lights.md#whose-eye).
+    const flown = game.current?.spec.kind === 'plane' ? game.current : null;
+    airfieldLights.update({
+      eye,
+      pilot: flown ? flown.physics.toWorld(new V3(...seatEye(flown.spec))) : null,
+      time: sharedClock(),
+      on: sky.lightsOn,
+      glow: sky.glow,
+      pixels: app.graphicsDevice.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360)),
+      haze: app.scene.fog.end,
+      linear: post.active,
+    });
     for (const b of game.bites.splice(0)) gore.bite(b, b.halved ? hero.look : null);
     gore.update(game.paused ? 0 : dt);
     officers.update(dt, eye, 250);
@@ -1421,5 +1437,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
-  Object.assign(window, { simulator: { dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

@@ -408,6 +408,8 @@ export interface Dock {
    * since the airplanes moored at it reach in over its deck.
    */
   solid?: boolean;
+  /** A seaplane base's main dock, from the shore to its fork: its beacon stands beside it (specs/61-airfield-lights.md#beacons). */
+  seaplane?: boolean;
 }
 
 /**

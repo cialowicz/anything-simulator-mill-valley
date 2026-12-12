@@ -1144,6 +1144,8 @@ describe('props', () => {
     // Seabed things settle partly into the floor; the fallen tree's root plate reaches down the slope beside the road.
     else if (kind === 'reef' || kind === 'wreck') expect(min[1]).toBeLessThan(0.05);
     else if (kind === 'fallenTree') expect(min[1]).toBeCloseTo(-1.4, 1);
+    // Its piling goes down past the dock's deck into the bank or the bed.
+    else if (kind === 'beaconPole') expect(min[1]).toBeCloseTo(-2.5, 1);
     else expect(Math.abs(min[1])).toBeLessThan(0.05);
     sameArrays(mesh, propModel(kind));
   });

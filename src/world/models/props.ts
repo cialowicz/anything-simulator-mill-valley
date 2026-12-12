@@ -24,6 +24,8 @@ export const propKinds = [
   'hangar',
   'controlTower',
   'windsock',
+  // The seaplane bases' beacon pole (../airfield-lights.ts).
+  'beaconPole',
   'raceGate',
   'fuelPump',
   'picnicTable',
@@ -445,6 +447,19 @@ function hangar() {
 }
 type ZY = [number, number];
 
+/** How far below the dock's deck the beacon's pole is driven, m: past the bank and the bed. */
+const beaconPoleDepth = 2.5;
+
+/** A seaplane base's beacon pole, from the dock's deck (y = 0): a piling, a ladder's rungs and the beacon's little platform. */
+function beaconPole() {
+  const m = new MeshData();
+  m.cylinder([0, -beaconPoleDepth, 0], [0, 1.2, 0], 0.16, 0.15, 7, 0x5a4a3a);
+  m.cylinder([0, 1.2, 0], [0, 5.95, 0], 0.09, 0.07, 7, 0xe9e7df);
+  for (let y = 1.5; y < 5.8; y += 0.4) m.box(0, y, 0, 0.36, 0.035, 0.035, 0x9aa0a4);
+  m.box(0, 6, 0, 0.6, 0.08, 0.6, 0x9aa0a4);
+  return m;
+}
+
 function controlTower() {
   const m = new MeshData();
   const cream = 0xe9dfc6;
@@ -662,6 +677,8 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return controlTower();
     case 'windsock':
       return windsock();
+    case 'beaconPole':
+      return beaconPole();
     case 'raceGate':
       return raceGate(paint ?? 0xe8452c);
     case 'fuelPump':
@@ -731,6 +748,8 @@ export function propColliders(kind: PropKind): Collider[] {
       return [boxCollider(0.09, 0, 0.94, 0.5, 1.85), ...[-1, 1].map((s) => ({ x: s * 0.7, z: -0.38, radius: 0.07, height: 1.0 }))];
     case 'picnicTable':
       return [boxCollider(0, 0, 1.9, 1.72, 0.8)];
+    case 'beaconPole':
+      return [{ x: 0, z: 0, radius: 0.16, height: 6.1, bottom: -beaconPoleDepth }];
     case 'windsock':
       // The pole, and the sock streaming out at the top.
       return [{ x: 0, z: 0, radius: 0.25, height: 5.3 }, boxCollider(0, 1.67, 0.86, 2.54, 5.4, 0, 4.2)];

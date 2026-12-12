@@ -495,6 +495,7 @@
 - [Arrow keys drive too](specs/04-driving-physics.md#controls): cars, bikes, boats and horses take the arrow keys as well as WASD, mixed freely; flying keeps ↑ and ↓ for pitch.
 - [No chases in police cruisers and fire engines](specs/32-wanted.md#police-fire-and-military-vehicles): hitting someone in the police cruiser on one of Sergeant Ogden's missions got you chased, and being busted ended the mission. Nothing you do in a cruiser or a fire engine now starts a chase, a pull-over or a call to the police; military vehicles are let off speeding only. A chase already on carries on.
 - [Five stars within a tank's reach](specs/32-wanted.md#offenses-that-start-a-chase-at-once): chasing cruisers blown up by shells and rockets, or driven over by the tank, never counted toward ★★★★★, and one wrecked by a shot counted twice. Each now counts once, however you wreck it, and cars the tank drives over count as wrecked.
+- [Airfield lights](specs/61-airfield-lights.md): a four-light PAPI at each end of both airport runways, its glide slope set from what's really under each approach (3° over the bay, 5° over the Tiburon hillside, 3.5° and 3° at the air base) and read from the pilot's seat in every view; runway, threshold and taxiway lights from sunset to early morning; and rotating beacons, white-green at Richardson Bay, white-white-green at the air base and white-yellow at both seaplane bases.
 
 ## In progress
 

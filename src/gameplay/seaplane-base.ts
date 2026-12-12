@@ -165,7 +165,7 @@ function layOut(world: PhysicsWorld, end: Point, depth: (x: number, z: number) =
   const deck = world.waterLevel + r.deckHeight;
   // From 4 m up the bank out to the end.
   const a = { x: shore.x - u.x * 4, z: shore.z - u.z * 4 };
-  const dock: Dock = { a, b: { ...end }, width: r.dockWidth, y: deck };
+  const dock: Dock = { a, b: { ...end }, width: r.dockWidth, y: deck, seaplane: true };
   const [beaver, cub] = moorings;
   const finger = (m: (typeof moorings)[number]): Dock => ({ a: { ...end }, b: m.tip, width: r.dockWidth, y: deck });
   return {
