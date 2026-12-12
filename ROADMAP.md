@@ -10,6 +10,7 @@
 - [Flight](specs/05-flight.md) — Lift, drag, stalls, and thrust, with mouse-aim steering, tail-strike protection, and landing and crash rules.
 - [A living town](specs/06-living-town.md) — NPC traffic that follows lanes and yields, pedestrians who dodge, pattern and sightseeing airplanes, and sailboats.
 - [Low-poly look](specs/07-low-poly-look.md) — Every model generated in code, flat-shaded with gradients and no textures, plus a dev model gallery.
+- [Model review fixes](specs/07-low-poly-look.md) — The gallery separates its entries, [stop signs](specs/11-traffic-control.md) spell STOP, and the [young brachiosaur and mosasaur](specs/45-mesozoic-mountain.md#dinosaurs) keep moving smoothly as their gait loops.
 - [Health, bailing out, and carjacking](specs/08-player-and-carjacking.md) — Health and knockouts, tuck-and-roll and ragdoll bail-outs, taking cars from traffic, cautious, bold, and reckless drivers, jointed walk, run, and jump animation, and yoke-style, gentler mouse flying.
 
 - [Settings](specs/09-settings.md) — Low, Medium and High graphics, traffic on or off, mouse sensitivity, yoke-style flying, volume and time of day, applied at once and remembered by the browser.

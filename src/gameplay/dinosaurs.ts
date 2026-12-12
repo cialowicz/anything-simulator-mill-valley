@@ -788,7 +788,9 @@ export class Dinosaurs implements Herd {
     // it runs), so its legs keep their place as it speeds up. It starts over every 8 strides.
     this.dinos.forEach((d, i) => {
       const model = dinoModel(d.species);
-      d.distance = walked[i] + gaitAdvance(model, d.speed, d.distance - walked[i]);
+      // Count shorter steps before wrapping. Scaling afterward skipped a third of a stride at the seam.
+      const metres = (d.distance - walked[i]) / (d.young ? youngSize : 1);
+      d.distance = walked[i] + gaitAdvance(model, d.speed, metres);
       d.distance = ((d.distance % (8 * model.stride)) + 8 * model.stride) % (8 * model.stride);
     });
   }

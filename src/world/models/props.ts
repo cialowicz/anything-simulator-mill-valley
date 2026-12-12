@@ -82,8 +82,26 @@ function stopSign() {
   m.polygon(disc(0, cy, -0.045, 0.4, 8, off), white);
   m.paintedPolygon(disc(0, cy, -0.05, 0.36, 8, off), { bottom: 0xa82a22, top: 0xd8392d }, cy - 0.4, cy + 0.4);
   m.polygon(orientToward(disc(0, cy, -0.035, 0.4, 8, off), [0, cy, 10]), 0x8d9296);
-  // Four blocky white letters read as STOP from across the street.
-  for (let i = 0; i < 4; i++) m.box(-0.21 + i * 0.14, cy, -0.055, 0.1, 0.15, 0.01, white);
+  // Flat strokes on a 15 by 5 grid. From the approaching car (-Z), right is -X.
+  const stroke = (col: number, row: number, width: number, height: number) => {
+    const point = (x: number, y: number): Vec3 => [(7.5 - x) * 0.036, cy + (2.5 - y) * 0.036, -0.06];
+    m.polygon([point(col, row), point(col, row + height), point(col + width, row + height), point(col + width, row)], white, 1);
+  };
+  // S
+  for (const row of [0, 2, 4]) stroke(0, row, 3, 1);
+  stroke(0, 1, 1, 1);
+  stroke(2, 3, 1, 1);
+  // T
+  stroke(4, 0, 3, 1);
+  stroke(5, 1, 1, 4);
+  // O and P
+  for (const col of [8, 12]) {
+    const bottom = col === 8 ? 4 : 2;
+    stroke(col, 0, 1, 5);
+    stroke(col + 1, 0, 2, 1);
+    stroke(col + 2, 1, 1, bottom - 1);
+    stroke(col + 1, bottom, 2, 1);
+  }
   return m;
 }
 

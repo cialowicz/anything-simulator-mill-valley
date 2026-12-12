@@ -990,3 +990,28 @@ test('Bald Hill: a hungry T. rex runs down a parasaurolophus and feeds at it', a
   expect(seen).toEqual({ fed: true, down: true });
   expect(await count(page, 'Dinosaur')).toBeGreaterThan(0);
 });
+
+test('a young brachiosaur keeps walking as its stride counter wraps', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await atPaddock(page);
+  const sample = (reset: boolean) => page.evaluate((reset) => {
+    const { game, app, world } = (window as unknown as { simulator: Sim }).simulator;
+    const d = game.dinos!.dinos.find((q) => q.young && q.species === 'brachio')!;
+    if (reset) {
+      const { x, z } = world.mesozoic!.paddocks[0];
+      Object.assign(d, { x: x + 20, z, yaw: 0, state: 'walk', timer: 10, target: { x: x + 20, z: z - 20 }, distance: 8 * 3.6 - 0.14 });
+    }
+    const calf = app.root.find((e) => e.name === 'Dinosaur' && e.getLocalScale().x < 1)[0];
+    return { distance: d.distance, angle: calf.findByName('blu')!.getLocalEulerAngles().x };
+  }, reset);
+  await sample(true);
+  await advanceTime(page, 32);
+  const before = await sample(false);
+  await advanceTime(page, 64);
+  const after = await sample(false);
+  expect(before.distance).toBeGreaterThan(28);
+  expect(after.distance).toBeLessThan(0.3);
+  expect(Math.abs(after.angle - before.angle)).toBeLessThan(6);
+});

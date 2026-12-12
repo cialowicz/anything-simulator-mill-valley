@@ -7,8 +7,8 @@ import type { LobbyClient } from '../../src/net/client';
 import type { FootPose } from '../../src/net/presence';
 import { townSystems } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
-import { Dinosaurs, dinoRules, type Dino } from '../../src/gameplay/dinosaurs';
-import { dinoModel } from '../../src/world/models/dinosaurs';
+import { Dinosaurs, dinoRules, youngSize, type Dino } from '../../src/gameplay/dinosaurs';
+import { dinoModel, dinoPose, dinoPoseInputs } from '../../src/gameplay/dino-motion';
 import { fenceSegments, type MesozoicPark, type Paddock } from '../../src/world/mesozoic';
 import { pointInRing, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
 import { flatWorld } from '../../src/physics/world';
@@ -354,6 +354,20 @@ describe('dinosaurs among buildings and each other', () => {
 });
 
 describe('a dinosaur’s walked distance (its gait)', () => {
+  it('keeps the young brachiosaur in step across the eight-stride wrap', () => {
+    const herd = make();
+    const d = herd.dinos.find((q) => q.young)!;
+    const model = dinoModel(d.species);
+    const { x, z } = paddocks[0];
+    Object.assign(d, { x, z, yaw: 0, state: 'walk', speed: dinoRules.species.brachio.walk, timer: 10, target: { x, z: z - 20 }, distance: 8 * model.stride - 0.01 });
+    const before = dinoPose(model, dinoPoseInputs(d, 0));
+    herd.step(1 / 30, town([visitor(park.gate.x, park.gate.z)]));
+    const after = dinoPose(model, dinoPoseInputs(d, 1 / 30));
+    expect(d.distance).toBeLessThan(0.2);
+    expect(d.distance + 0.01).toBeCloseTo(d.speed / 30 / youngSize, 5);
+    for (const leg of model.legs) expect(Math.abs(after.joints[leg.upper][0] - before.joints[leg.upper][0])).toBeLessThan(3);
+  });
+
   it('counts the ground it covers once, starting over every 8 strides', () => {
     const dinos = make();
     const d = dinos.dinos.find((q) => !q.young && q.species !== 'ptero' && q.species !== 'mosa')!;

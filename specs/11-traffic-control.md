@@ -13,6 +13,8 @@ Mill Valley's real traffic signals and stop signs now stand at their junctions, 
 - The built map has 76 signalized junctions and 437 stop-sign approaches, saved under `controls` in `public/data/mill-valley.json`.
 - **Filling the gaps**: when a residential street, service road or link meets a tertiary or bigger road at a junction OSM leaves unmarked, the smaller street gets a stop sign.
 
+Each stop sign faces approaching traffic and spells STOP in white on red. Fifteen flat strokes replace four solid blocks, reducing the sign from 86 triangles to 68 in the same mesh.
+
 ## Traffic lights
 
 - Signal junctions within 40 m of each other, like the two halves of a divided road, form one intersection that shares a cycle.

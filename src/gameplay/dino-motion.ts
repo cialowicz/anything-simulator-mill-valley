@@ -4,7 +4,6 @@
 // takes them: a positive turn about x lifts what's ahead (−z).
 import { dinoModel, type DinoLeg, type DinoModel } from '../world/models/dinosaurs';
 import { hash01 } from '../net/objects';
-import { youngSize } from './dinosaurs';
 
 export { dinoModel };
 
@@ -13,9 +12,8 @@ export { dinoModel };
  * its walked distance and seconds in its state as its owner keeps them, and its breathing on
  * the shared clock `now`, set apart from the others by its id.
  */
-export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number; young?: boolean }, now: number): DinoMotion {
-  // A young one's shorter legs step more often.
-  return { state: d.state, speed: d.speed, distance: d.distance / (d.young ? youngSize : 1), time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
+export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number }, now: number): DinoMotion {
+  return { state: d.state, speed: d.speed, distance: d.distance, time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
 }
 
 export interface DinoMotion {
@@ -181,10 +179,13 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     }
     if (model.species === 'mosa') {
       // Swimming: the tail sweeping side to side, paddles stroking.
-      const stroke = m.distance * 1.3 + t;
+      // Whole cycles per eight-stride wrap, so neither the tail nor the paddles snap back.
+      const cycle = (m.distance / (8 * model.stride)) * 2 * Math.PI;
+      const stroke = cycle * 7 + t;
+      const paddle = Math.sin(cycle * 5 + t * 0.8) * 18;
       set('tail1', 0, Math.sin(stroke) * 16);
       set('tail2', 0, Math.sin(stroke - 1.1) * 26);
-      for (const [fin, side] of [['finfl', -1], ['finfr', 1], ['finbl', -1], ['finbr', 1]] as const) set(fin, 0, 0, side * Math.sin(stroke * 0.8) * 18);
+      for (const [fin, side] of [['finfl', -1], ['finfr', 1], ['finbl', -1], ['finbr', 1]] as const) set(fin, 0, 0, side * paddle);
       const biting = m.state === 'hold' || m.state === 'hunt';
       set('head', biting ? 10 : 0, m.state === 'hold' ? Math.sin(t * 12) * 18 : 0);
       set('jaw', biting ? -24 - Math.sin(t * 6) * 8 : -2);

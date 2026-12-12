@@ -36,7 +36,7 @@ Every model in the game is generated in code in one consistent style: low poly, 
   - **Roads.** Junction patches stay at layer 0. Road ribbons run from layer 4 at their edges to 12 along their middle, the same way their color runs from darker to lighter. Where two ribbons overlap at a junction or a bend, the one nearer its own middle always wins. When the two are equally near, their colors match, so nothing can show. Painted lines run from 14 to 22 the same way, above every road.
   - **Park ground.** Pitch and playground surfaces get 2, colored patches 4 and painted lines 6.
 - **Camera near plane.** The near clip is 0.12 m in first-person views (on foot, in a cockpit, or through a scope), so nothing close clips. In every third-person view it is 0.3 m, which gives the depth buffer 2.5× the precision everywhere.
-- **Gallery.** In development, `/gallery.html` shows every vehicle, person, tree, and prop on a turntable. `&rise=<m>` (or `full`) raises the wheels as if the suspension compressed, `&steer=<deg>` turns the front wheels, and `&bump=off` ignores the bump limit to show where a tire would poke through.
+- **Gallery.** In development, `/gallery.html` shows every vehicle, person, tree, and prop on a turntable. The overview packs all registered entries in rows by footprint, hiding overlapping labels as the camera turns. Use `?only=<name>` for an individual entry. The gallery initializes snow and cloud shadows to zero. `&rise=<m>` (or `full`) raises the wheels as if the suspension compressed, `&steer=<deg>` turns the front wheels, and `&bump=off` ignores the bump limit to show where a tire would poke through.
 
 ## Form
 

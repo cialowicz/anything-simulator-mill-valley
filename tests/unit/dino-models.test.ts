@@ -194,6 +194,15 @@ describe('dinosaur models', () => {
     expect(Math.abs(heard - expected)).toBeLessThan(3);
   });
 
+  it('keeps the mosasaur’s tail and paddles in phase as its distance wraps', () => {
+    const model = dinoModel('mosa');
+    const swim = (distance: number) => dinoPose(model, { state: 'fly', speed: 4, distance, time: 2 }).joints;
+    const before = swim(8 * model.stride - 0.001), after = swim(0);
+    for (const name of ['tail1', 'tail2', 'finfl', 'finfr', 'finbl', 'finbr']) {
+      before[name].forEach((angle, i) => expect(Math.abs(angle - after[name][i]), name).toBeLessThan(0.1));
+    }
+  });
+
   it('lies down asleep, lowering its head, and stands up again', () => {
     for (const species of dinoSpecies.filter((s) => s !== 'mosa' && s !== 'ptero')) {
       const model = dinoModel(species);

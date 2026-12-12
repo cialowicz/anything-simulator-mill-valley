@@ -270,3 +270,37 @@ test('cars are drawn with their windshields leaning back and their forms shaded 
   const raked = town.filter((c) => c.rake !== null && c.rake > 21 && c.rake < 46);
   expect(raked.length / town.filter((c) => c.rake !== null).length).toBeGreaterThan(0.6);
 });
+
+test('the development gallery separates the fleet and shows a single stop sign on request', async ({ page }) => {
+  test.setTimeout(90_000);
+  // The gallery is deliberately absent from the production preview.
+  const { createServer } = await import('vite');
+  const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+  try {
+    await server.listen();
+    const unbound: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('requires uniform')) unbound.push(message.text());
+    });
+    const gallery = server.resolvedUrls!.local[0] + 'gallery.html';
+    await page.goto(gallery + '?angle=0');
+    await page.waitForFunction(() => (window as unknown as { galleryFrames: number }).galleryFrames > 2);
+    const labels = await page.locator('#labels span').evaluateAll((tags) =>
+      tags.map((tag) => ({ name: tag.textContent, x: parseFloat((tag as HTMLElement).style.left), box: tag.getBoundingClientRect().toJSON() })),
+    );
+    // These wide aircraft used to occupy the same spot at the origin.
+    const x = (name: string) => labels.find((tag) => tag.name === name)!.x;
+    expect(Math.abs(x('spooky') - x('tanker'))).toBeGreaterThan(30);
+    const shown = labels.filter(({ box }) => box.width > 0);
+    expect(shown.length).toBeGreaterThan(10);
+    for (const [i, { box: a }] of shown.entries()) {
+      expect(shown.slice(i + 1).some(({ box: b }) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).toBe(false);
+    }
+    await page.goto(gallery + '?only=stopSign&angle=0');
+    await expect(page.locator('#labels span')).toHaveText(['stopSign'], { timeout: 30_000 });
+    expect(unbound).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { galleryStats: { stopSign: number } }).galleryStats.stopSign)).toBeLessThan(86);
+  } finally {
+    await server.close();
+  }
+});

@@ -1,7 +1,7 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
-//                  "costumes" ("costumes1", "costumes2" for the other colorways), "halloween" or "depot")
+//                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch" or "depot")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -33,7 +33,7 @@ import {
   Quat,
   Vec3,
 } from 'playcanvas';
-import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useSurfaceDetail } from './engine/meshes';
+import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useCloudShadows, useSnow, useSurfaceDetail } from './engine/meshes';
 import { keepSnowOffGlass } from './world/models/glass';
 import { seatInterior } from './world/models/interior';
 import { modelIds, seatTilt, specs, type VehicleSpec } from './gameplay/vehicles';
@@ -41,6 +41,7 @@ import { heroIds } from './gameplay/heroes';
 import type { Angles, Pose } from './gameplay/animation';
 import { posedPerson } from './gameplay/skinning';
 import { personJoints } from './world/models/types';
+import { galleryLayout, overlapsLabel, type GalleryLabel } from './gallery-layout';
 import { assemble, vertices } from './gallery-parts';
 import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
@@ -128,6 +129,8 @@ interface Item {
   center: V3;
   radius: number;
   top: number;
+  width: number;
+  depth: number;
 }
 
 function seeded(seed: number) {
@@ -163,7 +166,9 @@ async function start() {
   const material = lowPolyMaterial();
   material.vertexColorGamma = true;
   material.update();
-  // The shared material reads the noise texture for its snow: bind it, with no surface detail.
+  // The shared shaders still need the town's weather uniforms on a clear gallery day.
+  useSnow(app);
+  useCloudShadows(app);
   useSurfaceDetail(device, false);
   const sky = new Color(0.72, 0.84, 0.86);
   app.scene.ambientLight = new Color(0.62, 0.66, 0.68);
@@ -217,7 +222,7 @@ async function start() {
     }
     const center: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     const radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2;
-    items.push({ name, entity, center, radius, top: max[1] });
+    items.push({ name, entity, center, radius, top: max[1], width: max[0] - min[0], depth: max[2] - min[2] });
     app.root.addChild(entity);
   };
 
@@ -514,15 +519,6 @@ async function start() {
   // Lay everything out in rows, or show one item at the origin.
   const shown = only ? items.filter((i) => i.name === only) : items;
   for (const item of items) item.entity.enabled = shown.includes(item);
-  const rows: string[][] = [
-    ['maluch', 'compact', 'hatchback', 'sedan', 'coupe', 'sport', 'wagon', 'rs6', 'nightcar', 'webcar', 'minivan', 'suv', 'offroad', 'pickup', 'rstron'],
-    ['plane', 'jet', 'cub', 'beaver', 'md500', 'people', 'streetlight', 'stopSign', 'bench', 'hydrant', 'mailbox', 'trashCan', 'fuelPump', 'picnicTable', 'windsock', 'raceGate'],
-    ['bush', 'oak', 'bay', 'eucalyptus', 'redwood'],
-    ['sailboat', 'controlTower', 'hangar'],
-    ['swings', 'playStructure', 'slide', 'seesaw', 'springRider', 'climbingDome', 'sandbox', 'merryGoRound', 'fitnessBars'],
-    ['basketballHoop', 'soccerGoal', 'tennisNet', 'backstop', 'bleachers'],
-  ];
-  let z = 0;
   const focus = new Vec3();
   let radius = 1;
   if (only && shown[0]) {
@@ -530,29 +526,15 @@ async function start() {
     focus.set(...it.center);
     radius = it.radius;
   } else {
-    for (const row of rows) {
-      const list = row.map((n) => items.find((i) => i.name === n)!).filter(Boolean);
-      const depth = Math.max(...list.map((i) => i.radius));
-      let x = 0;
-      const widths = list.map((i) => i.radius * 1.4 + 1);
-      const total = widths.reduce((a, b) => a + b, 0);
-      x = -total / 2;
-      list.forEach((item, k) => {
-        x += widths[k] / 2;
-        item.entity.setPosition(x - item.center[0], 0, z + depth - item.center[2]);
-        item.center = [x, item.center[1], z + depth];
-        x += widths[k] / 2;
-      });
-      z += depth * 2 + 2;
-    }
-    let x0 = Infinity,
-      x1 = -Infinity;
-    for (const item of items) {
-      x0 = Math.min(x0, item.center[0] - item.radius);
-      x1 = Math.max(x1, item.center[0] + item.radius);
-    }
-    focus.set((x0 + x1) / 2, 2, z / 2);
-    radius = Math.max(x1 - x0, z) * 0.95;
+    const { centers, width, depth } = galleryLayout(items, 180);
+    items.forEach((item, i) => {
+      const { x, z } = centers[i];
+      item.entity.setPosition(x - item.center[0], 0, z - item.center[2]);
+      item.center = [x, item.center[1], z];
+    });
+    focus.set(0, 2, depth / 2);
+    // Leave room for the near corners when the camera looks along a diagonal.
+    radius = Math.hypot(width, depth);
   }
 
   const labels = document.querySelector<HTMLDivElement>('#labels')!;
@@ -563,6 +545,8 @@ async function start() {
     return span;
   });
 
+  const boxes = tags.map((tag) => ({ x: 0, y: 0, width: tag.offsetWidth, height: tag.offsetHeight }));
+  const placed: GalleryLabel[] = [];
   Object.assign(window, { galleryStats: stats });
   let time = 0;
   const screen = new Vec3();
@@ -589,10 +573,15 @@ async function start() {
       );
       camera.lookAt(focus);
     }
+    placed.length = 0;
     shown.forEach((item, i) => {
       const top = new Vec3(item.center[0], item.top + 0.4, item.center[2]);
       camera.camera!.worldToScreen(top, screen);
-      const visible = screen.z > 0 && !eyeView;
+      const box = boxes[i];
+      box.x = screen.x;
+      box.y = screen.y;
+      const visible = screen.z > 0 && !eyeView && !placed.some((other) => overlapsLabel(box, other));
+      if (visible) placed.push(box);
       tags[i].style.display = visible ? '' : 'none';
       tags[i].style.left = screen.x + 'px';
       tags[i].style.top = screen.y + 'px';
