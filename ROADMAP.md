@@ -614,6 +614,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 7. ~~After playtesting (2026-12-11): Airplanes and Helicopters picked apart in Settings, Arcade by default.~~ Done.
 8. ~~S brakes harder and at once (the throttle to idle, full brakes in 0.4 s, the nose wheel braking 0.4 of the weight), and S with A or D pivots round the braked wheel under its own power; flaps past their limit get 8 s to be raised before they jam.~~ Done.
 9. ~~Cockpit warnings: the light airplanes' stall horn (the gyrocopter's past its rotor's best angle) and overspeed clacker; the others speak "stall", "overspeed", "gear up" (with landing flaps too, after a buzzer) and "terrain, terrain, pull up" from the path drawn 4–8 s ahead; every airplane with flaps calls "flap overspeed"; never-exceed speeds for each.~~ Done.
+10. ~~A throttle gauge beside the speed when flying with the keys (no touch lever): a bar and a large reading, IDLE, a percentage or BRK; a helicopter's collective.~~ Done.
 
 ## Ideas for next time
 

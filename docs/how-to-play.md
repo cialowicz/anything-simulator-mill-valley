@@ -144,7 +144,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - In a turn, pull back a little, or the nose drops and you lose height. Bank very steeply and the bank keeps getting steeper unless you hold it.
 - The mouse wheel (or **[** and **]**) trims the nose, so you don't have to hold the mouse back. **C** or a middle click centers the yoke, and holding the right button lets you look around.
 - The square on the HUD shows where the yoke is. The ball under it rolls off center when the plane slips sideways: press **A** or **D** on the side it rolled to.
-- **W/S** set the throttle. **A/D** work the rudder, and **↓/↑** pull the nose fully up or push it down.
+- **W/S** set the throttle; the gauge beside your speed shows it (**BRK** while you brake on the ground). **A/D** work the rudder, and **↓/↑** pull the nose fully up or push it down.
 - That's **Pro** flying (Settings, **Airplanes**). You start on **Arcade**: the plane holds whatever climb and bank you leave it in, works the rudder for you, and won't stall. Rather just point where you want to go? **Mouse aim** banks and turns toward the circle on screen.
 - On a touch screen (Arcade at first), the stick is the yoke and springs back to the middle. The **lever** left of the buttons is the throttle: slide it up for power. Below its dashed line it brakes on the ground, and pushing it sideways works the rudder.
 - Fly too slowly and the wing stalls! Keep your speed up in turns.

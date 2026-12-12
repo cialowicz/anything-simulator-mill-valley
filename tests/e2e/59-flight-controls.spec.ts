@@ -103,6 +103,8 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
   // The lever: about three quarters up is about two thirds power.
   const lever = page.getByRole('slider', { name: 'Throttle' });
   await expect(lever).toBeVisible();
+  // The lever shows the power, so the panel's throttle gauge doesn't (specs/05-flight.md#the-hud-in-the-air).
+  await expect(page.locator('#power-gauge')).toBeHidden();
   const box = (await lever.boundingBox())!;
   const at = (up: number) => box.y + box.height * (1 - up);
   const mid = box.x + box.width / 2;
@@ -160,6 +162,7 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
   await advanceTime(page, 100);
   expect((await seat()).flight).toBe('aim');
   await expect(lever).toBeHidden();
+  await expect(page.locator('#power-gauge')).toBeVisible();
   await expect(page.locator('#objective')).toContainText('stick forward for power');
 });
 

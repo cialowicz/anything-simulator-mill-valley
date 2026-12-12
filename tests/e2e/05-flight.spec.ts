@@ -564,7 +564,8 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
   await expect(page.locator('#objective')).toContainText('lift off');
   // Raise the collective with W: it lifts off and climbs.
   await driveFor(page, ['w'], 2600);
-  await expect(page.locator('#details')).toContainText('100% collective');
+  await expect(page.locator('#power-gauge .label')).toHaveText('Collective');
+  await expect(page.locator('#power-gauge .reading')).toHaveText('100%');
   await advanceTime(page, 3000);
   await expect(page.locator('#activity')).toHaveText('Flying');
   expect((await state(page)).y).toBeGreaterThan(10);
@@ -917,4 +918,43 @@ test('cockpit warnings: the overspeed clacker, "gear up" and "pull up", with the
   await expect(page.locator('#prompt')).toHaveText('⚠ Pull up!');
   // After the gear call ends, if it's still playing.
   expect(await until('calloutPullUp', 6000)).toContain('calloutPullUp');
+});
+
+// specs/05-flight.md#the-hud-in-the-air: flying with the keys, the throttle gauge beside the speed.
+test('the throttle gauge shows the power beside the speed: IDLE, rising with W, BRK on S', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  const gauge = page.locator('#power-gauge');
+  // On foot, no gauge.
+  await expect(gauge).toBeHidden();
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    Object.assign(game.walker, game.entryPoint('plane', -1));
+  });
+  await advanceTime(page, 160);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Cessna 172');
+  await expect(gauge).toBeVisible();
+  await expect(gauge.locator('.label')).toHaveText('Throttle');
+  await expect(gauge.locator('.reading')).toHaveText('IDLE');
+  // W: the reading rises, and the details line doesn't repeat it.
+  await driveFor(page, ['w'], 600);
+  await expect(gauge.locator('.reading')).toHaveText(/^\d+%$/);
+  expect(Number(await gauge.getAttribute('aria-valuenow'))).toBeGreaterThan(10);
+  await expect(page.locator('#details')).not.toContainText('throttle');
+  // S on the ground: the power off and the brakes on.
+  await page.keyboard.down('s');
+  await advanceTime(page, 200);
+  await expect(gauge.locator('.reading')).toHaveText('BRK');
+  await expect(gauge).toHaveClass(/braking/);
+  await page.keyboard.up('s');
+  await advanceTime(page, 100);
+  await expect(gauge.locator('.reading')).toHaveText('IDLE');
 });
