@@ -622,6 +622,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 9. ~~Cockpit warnings: the light airplanes' stall horn (the gyrocopter's past its rotor's best angle) and overspeed clacker; the others speak "stall", "overspeed", "gear up" (with landing flaps too, after a buzzer) and "terrain, terrain, pull up" from the path drawn 4–8 s ahead; every airplane with flaps calls "flap overspeed"; never-exceed speeds for each.~~ Done.
 10. ~~A throttle gauge beside the speed when flying with the keys (no touch lever): a bar and a large reading, IDLE, a percentage or BRK; a helicopter's collective.~~ Done.
 11. ~~Lift-off: in Arcade and mouse aim, a slight pull at flying speed takes the airplane off the pavement, where it used to stick until the runway's end and then leap ([spec](specs/05-flight.md#lift-off)).~~ Done.
+12. ~~The touch lever reaches full rudder both ways on a phone held upright (the screen's edge stopped it a third of the way right), shows its rudder with arrows and the word, and takes a thumb that lands beside it, closer to the buttons held sideways ([spec](specs/59-flight-controls.md#on-touch)).~~ Done.
 
 ## Ideas for next time
 

@@ -2558,16 +2558,72 @@ body.touch-play {
 #touch .stick.down .knob {
   background: rgba(255, 255, 255, 0.8);
 }
-/* The throttle lever (specs/59-flight-controls.md#steps): left of the buttons, idle a quarter up, the brakes below. */
+/* The throttle and rudder lever (specs/59-flight-controls.md#on-touch): left of the buttons, its track
+   up the middle, idle a quarter up and the brakes below. The rail across it, with the rudder's arrows,
+   rides up and down with the knob; the rail's whole width takes the thumb. */
 #touch .lever {
+  --knob: 3.2rem;
+  /* How far the knob slides for full rudder: short of the arrow there, which lights up. */
+  --slide: 0.9rem;
   position: absolute;
-  right: calc(var(--right) + 16.4rem);
+  right: calc(var(--right) + 15.8rem);
   bottom: var(--bottom);
-  width: 3.2rem;
+  width: 6.8rem;
   height: 11rem;
+}
+#touch .lever-track {
+  position: absolute;
+  inset: 0 calc(50% - var(--knob) / 2);
   border-radius: 1rem;
   border: 2px solid #fff5;
   background: linear-gradient(to top, rgba(170, 52, 40, 0.45) 22%, rgba(21, 34, 30, 0.35) 22%);
+  pointer-events: none;
+}
+#touch .lever-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 25%;
+  height: 2.1rem;
+  translate: 0 50%;
+  box-sizing: border-box;
+  border-radius: 1.05rem;
+  border: 2px solid #fff5;
+  background: rgba(21, 34, 30, 0.45);
+  pointer-events: none;
+}
+#touch .lever-word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.2rem);
+  text-align: center;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000a, 0 0 3px #0008;
+}
+#touch .lever-arrow {
+  position: absolute;
+  top: 50%;
+  width: 0.6rem;
+  height: 0.85rem;
+  translate: 0 -50%;
+  background: #fffc;
+}
+#touch .lever-arrow.left {
+  left: 0.2rem;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+#touch .lever-arrow.right {
+  right: 0.2rem;
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+}
+#touch .lever.steer-left .lever-arrow.left,
+#touch .lever.steer-right .lever-arrow.right {
+  background: #c5e78a;
 }
 #touch .lever[hidden] {
   display: none;
@@ -2582,11 +2638,8 @@ body.touch-play {
 }
 #touch .lever-knob {
   position: absolute;
-  left: -0.3rem;
-  right: -0.3rem;
-  bottom: 25%;
-  height: 1.9rem;
-  translate: 0 50%;
+  inset: 0 calc(50% - var(--knob) / 2);
+  translate: calc(var(--push, 0) * var(--slide)) 0;
   border-radius: 0.6rem;
   background: rgba(255, 255, 255, 0.6);
   border: 2px solid #fffa;
@@ -2778,6 +2831,19 @@ body.touch-play #speech {
   bottom: 5.4rem;
   max-width: 40vw;
   font-size: 0.82rem;
+}
+
+/* A tablet held upright: between the stick and the lever, which reaches past the middle. */
+@media (min-width: 521px) and (orientation: portrait) {
+  body.touch-play.touch-lever :is(#prompt, #speech) {
+    left: calc(2.25rem + 140px);
+    transform: none;
+    box-sizing: border-box;
+    max-width: calc(100vw - 140px - 27rem);
+  }
+  body.touch-play.touch-lever #speech {
+    bottom: 7.5rem;
+  }
 }
 
 /* A match's scoreboard: time left, the score, the flags, and the result at the end. */
@@ -3114,9 +3180,15 @@ body.touch-play #scoreboard {
     font-size: 1.1rem;
   }
   #touch .lever {
-    right: calc(var(--right) + 13rem);
-    width: 2.8rem;
+    --knob: 2.8rem;
+    --slide: 0.4rem;
+    right: calc(var(--right) + 9rem);
+    bottom: calc(var(--bottom) + 0.8rem);
+    width: 5.4rem;
     height: 8.6rem;
+  }
+  #touch .lever-word {
+    font-size: 0.56rem;
   }
   #touch .touch-actions {
     right: calc(var(--right) + 3.3rem);
@@ -3128,10 +3200,11 @@ body.touch-play #scoreboard {
 /* Held upright (specs/30-touch-controls.md#held-upright): two narrow columns of panels at the
    top, the middle left clear. */
 @media (max-width: 520px) and (orientation: portrait) {
-  /* The throttle lever above the buttons, at the right edge: beside them, it would sit on the stick's half. */
+  /* The lever above the buttons: beside them, it would sit on the stick's half. In from the edge, so the
+     thumb has room to push it right. */
   #touch .lever {
-    right: var(--right);
-    bottom: calc(var(--bottom) + 12.8rem);
+    right: calc(var(--right) + 0.5rem);
+    bottom: calc(var(--bottom) + 13.4rem);
     height: 8rem;
   }
   /* ❚❚, ☰ and Chat in the top right corner, out of the minimap's way. */
@@ -3187,7 +3260,15 @@ body.touch-play #scoreboard {
   body.touch-play .telemetry {
     top: calc(var(--top) + 7.8rem);
     bottom: auto;
+    box-sizing: border-box;
+    max-width: calc(100vw - var(--map-panel) - 1.5rem);
     text-align: right;
+  }
+  /* One line, clear of the status panel and the directions under it. */
+  body.touch-play .telemetry span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   body.touch-play #direction {
     top: calc(var(--top) + 11rem);
@@ -3301,6 +3382,14 @@ body.touch-play #scoreboard {
   body.touch-play #speech {
     bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) + 2.6rem);
     max-width: min(40vw, 100vw - 27rem);
+  }
+  /* Beside the lever (the prompt is centered), and Retry up beside ⋯, out of its place. */
+  body.touch-play.touch-lever :is(#prompt, #speech) {
+    max-width: min(40vw, 100vw - 2 * (var(--hud-right) + 14.9rem));
+  }
+  body.touch-lever #touch .tb-retry {
+    right: calc(var(--right) + 4.1rem);
+    bottom: calc(var(--bottom) + 9rem);
   }
   body.touch-play #chat-feed {
     left: var(--column-2);

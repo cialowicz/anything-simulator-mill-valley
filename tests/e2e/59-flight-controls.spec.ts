@@ -167,6 +167,96 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
 });
 
 // Arcade by the mouse: banked and let go, it holds the bank and its height, the turn coordinated.
+// specs/59-flight-controls.md#on-touch: a thumb reaches full rudder both ways, and a near miss has the
+// lever rather than turning the view. Upright on a phone, the screen's edge used to stop it a third of the way right.
+for (const [name, width, height] of [
+  ['a phone held upright', 393, 635],
+  ['a phone held sideways', 852, 340],
+  ['a small phone held sideways', 667, 320],
+  ['an iPad held upright', 820, 1106],
+] as const) {
+  test.describe(`on ${name}`, () => {
+    test.use({ hasTouch: true });
+
+    test('a finger drags the lever to full rudder both ways and full power, clear of everything else', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Touches are sent through Chromium devtools');
+      test.setTimeout(120_000);
+      await startPlaying(page, browserName, '?quality=low&traffic=off&input=touch');
+      // `startPlaying` sets its own size.
+      await page.setViewportSize({ width, height });
+      // The first visit's tip has a button of its own over the middle.
+      await page.locator('#touch-tip-ok').click();
+      await skipDrawing(page);
+      await advanceTime(page, 300);
+      await page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        Object.assign(game.walker, game.entryPoint('plane', -1));
+      });
+      await advanceTime(page, 300);
+      await page.getByRole('button', { name: 'Use', exact: true }).click();
+      await advanceTime(page, 300);
+      const lever = page.getByRole('slider', { name: 'Throttle and rudder' });
+      await expect(lever).toBeVisible();
+      await expect(lever).toContainText('Rudder');
+      expect(await page.evaluate(() => innerWidth)).toBe(width);
+      const box = (await lever.boundingBox())!;
+
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ ...at, id: 1 }] : [] });
+      /** Drags a finger from one point to another, and reads the lever with the finger still down, then lifts it. */
+      const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+        await touch('touchStart', from);
+        for (const share of [0.25, 0.5, 0.75, 1]) await touch('touchMove', { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share });
+        await advanceTime(page, 100);
+        const read = await page.evaluate(() => {
+          const { game } = (window as unknown as { simulator: Sim }).simulator;
+          return { ...game.lever, looking: game.touchLooking, lit: document.querySelector('#touch .lever')!.className };
+        });
+        await touch('touchEnd');
+        await advanceTime(page, 100);
+        return read;
+      };
+      const cx = box.x + box.width / 2;
+      const idle = box.y + box.height * 0.75;
+      const right = await drag({ x: cx, y: idle }, { x: Math.min(width - 4, cx + 70), y: idle });
+      expect(right.rudder).toBe(1);
+      expect(right.lit).toContain('steer-right');
+      const left = await drag({ x: cx, y: idle }, { x: cx - 70, y: idle });
+      expect(left.rudder).toBe(-1);
+      expect(left.lit).toContain('steer-left');
+      // Just beside it, the finger still has the lever, and the view stays put.
+      const missed = await drag({ x: box.x - 14, y: idle }, { x: box.x - 14, y: box.y });
+      expect(missed.power).toBe(1);
+      expect(missed.looking).toBe(false);
+
+      // Long words in the panels and prompt, and a Retry button, as in a flight challenge: nothing overlaps the lever or the flight panel.
+      const overlaps = await page.evaluate(() => {
+        const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+        $('#details').textContent = '2,610 ft up · ↓ 1,610 ft/min · Gear moving · Flaps take-off';
+        $('#prompt').textContent = '⚠ Stall! Lower the nose and add throttle';
+        $('#prompt').hidden = false;
+        const retry = document.createElement('button');
+        retry.className = 'tb tb-retry';
+        retry.textContent = 'Retry';
+        $('#touch .touch-buttons').append(retry);
+        const shown = [...document.querySelectorAll<HTMLElement>('#pause, #touch .touch-menu, #touch .stick, #touch .lever, #touch .lever-word, #touch .tb, .instrument, #direction, #prompt')]
+          .map((e) => ({ name: e.id || e.className, box: e.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0);
+        const found = shown.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight).map((e) => `${e.name} off the screen`);
+        for (const [i, a] of shown.entries())
+          for (const b of shown.slice(i + 1)) {
+            const pair = `${a.name} / ${b.name}`;
+            if (!/lever|telemetry|prompt|tb-retry/.test(pair) || /^lever.* \/ lever/.test(pair)) continue;
+            if (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom) found.push(pair);
+          }
+        return found;
+      });
+      expect(overlaps).toEqual([]);
+    });
+  });
+}
+
 test('Arcade holds the bank and height it is left at', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&flight=arcade');

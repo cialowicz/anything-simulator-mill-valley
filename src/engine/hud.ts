@@ -549,8 +549,9 @@ export function createHud(
       const climb = plane.body.velocity.y;
       set('speed', speedText(plane.airspeed));
       // The gauge shows the power, unless the touch lever does, or you're a passenger.
+      const lever = game.mode !== 'passenger' && self.touch() && game.yoking;
       const g =
-        game.mode === 'passenger' || (self.touch() && game.yoking)
+        game.mode === 'passenger' || lever
           ? null
           : powerGauge({
               throttle: plane.controls.throttle,
@@ -560,7 +561,7 @@ export function createHud(
               feet: Boolean(plane.spec.feet),
             });
       showGauge(g);
-      const power = g
+      const power = g || lever
         ? ''
         : plane instanceof Helicopter
           ? ` · ${Math.round(plane.command.collective * 100)}% collective`
