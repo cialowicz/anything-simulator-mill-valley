@@ -34,7 +34,7 @@ import { MeshData, mix, packPlaced, type PackedMesh, type Vec3 as V } from '../w
 import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
-import { addHalloweenLights, addHolidayLights, hasHolidayLights, litsYard, type YardTree } from '../world/holiday-lights';
+import { addSeasonLights, type YardTree } from '../world/holiday-lights';
 import { halloweenRules, isMountainHomeInn } from '../gameplay/halloween';
 import { CHUNK_CELLS, chunkCount, joinGeometry, terrainChunk } from '../world/terrain-mesh';
 import { triangulate } from '../world/triangulate';
@@ -117,6 +117,8 @@ interface Chunk {
   far: Entity | null;
   /** Buildings in full detail, built when close. */
   homes: Entity | null;
+  /** The season's lights on those buildings, inside `homes`, and the season they're for. */
+  festive: { entity: Entity; season: Season } | null;
   /** Park equipment, benches and tables standing in the chunk. */
   pieces: Piece[];
   trees: Entity | null;
@@ -335,12 +337,14 @@ export class WorldRenderer {
   /**
    * Switches the rendered season (specs/52-autumn.md): flips autumn foliage via one uniform and
    * updates loaded terrain chunks in place whenever moving to or from autumn's dry ground palette.
+   * The old season's lights on the houses go at once; the new one's come over the next updates.
    */
   setSeason(season: Season) {
     if (season === this.season) return;
     const beforeAutumn = this.season === 'autumn';
     const nextAutumn = season === 'autumn';
     this.season = season;
+    for (const c of this.chunks) this.dropFestive(c);
     setAutumn(this.app.graphicsDevice, nextAutumn);
     if (beforeAutumn !== nextAutumn) {
       const mhi = halloweenRules.mountainHomeInn;
@@ -353,6 +357,7 @@ export class WorldRenderer {
           if (c.homes) {
             c.homes.destroy();
             c.homes = null;
+            c.festive = null;
           }
           if (c.detail) {
             c.detail.destroy();
@@ -387,6 +392,7 @@ export class WorldRenderer {
       c.lod = 0;
       c.homes?.destroy();
       c.homes = null;
+      c.festive = null;
       c.detail?.destroy();
       c.detail = null;
       c.far = null;
@@ -427,6 +433,7 @@ export class WorldRenderer {
           detail: null,
           far: null,
           homes: null,
+          festive: null,
           pieces: [],
           trees: null,
           farTrees: false,
@@ -572,9 +579,13 @@ export class WorldRenderer {
           homesWanted = true;
           left++;
         }
+      } else if (c.homes && c.festive?.season !== this.season && d <= q.close + 150) {
+        // The season changed: its lights go up on the houses already standing.
+        if (job()) this.buildFestive(c);
       } else if (d > q.close + 150 && c.homes) {
         c.homes.destroy();
         c.homes = null;
+        c.festive = null;
         if (c.far) c.far.enabled = true;
       }
       // Full trees close by, single-crown stand-ins farther out.
@@ -1007,14 +1018,14 @@ export class WorldRenderer {
         next: 0,
         // Houses' walls are sided and the rest stuccoed (specs/35-graphics.md#surface-detail): one mesh for each.
         meshes: { siding: new MeshData(), stucco: new MeshData() },
-        lights: Array.from({ length: 8 }, () => new LitWindows()),
+        lights: Array.from({ length: 6 }, () => new LitWindows()),
         entity: null,
         parts: 0,
       };
     }
     const job = this.homesJob;
     const { meshes } = job;
-    const [lit, lamps, pools, spill, holiday, holidayGlow, halloween, halloweenGlow] = job.lights;
+    const [lit, lamps, pools, spill, bulbs, bulbGlows] = job.lights;
     const until = performance.now() + homesSlice.ms;
     for (let n = 0; job.next < c.buildings.length; n++) {
       if (!whole && n >= homesSlice.buildings) return false;
@@ -1025,8 +1036,7 @@ export class WorldRenderer {
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
       addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front });
-      addHolidayLights(holiday, b, i, holidayGlow, hasHolidayLights(b, i) && litsYard(i) ? this.yardTree(b) : null);
-      addHalloweenLights(halloween, b, i, halloweenGlow);
+      addSeasonLights(this.season, bulbs, b, i, bulbGlows, () => this.yardTree(b));
     }
     // Then the walls, and each kind of light, one a call while playing; the chunk's houses show
     // only once all of it is together.
@@ -1039,13 +1049,15 @@ export class WorldRenderer {
       () => this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial()),
       () => this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null),
       () => this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null),
-      // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
-      () => this.lights.add(entity, 'Holiday lights', holiday, 'holiday', glowMaterial(), null),
-      () => this.lights.add(entity, 'Holiday glow', holidayGlow, 'holiday', bulbGlowMaterial(), null),
-      () => this.lights.add(entity, 'Halloween lights', halloween, 'halloween', glowMaterial(), null),
-      () => this.lights.add(entity, 'Halloween glow', halloweenGlow, 'halloween', bulbGlowMaterial(), null),
+      () => this.hangBulbs(festive, bulbs),
+      () => this.hangGlows(festive, bulbGlows),
     ];
-    const entity = (job.entity ??= new Entity(`Homes ${c.ci},${c.cj}`));
+    if (!job.entity) {
+      job.entity = new Entity(`Homes ${c.ci},${c.cj}`);
+      job.entity.addChild(new Entity('Season lights'));
+    }
+    const entity = job.entity;
+    const festive = entity.children[0] as Entity;
     // A kind with nothing in it costs nothing, so it doesn't use up the call.
     const empty = [meshes.siding.vertexCount + meshes.stucco.vertexCount === 0, ...job.lights.map((l) => !l.count)];
     let spent = false;
@@ -1057,9 +1069,44 @@ export class WorldRenderer {
     this.homesJob = null;
     this.root.addChild(entity);
     c.homes = entity;
+    c.festive = { entity: festive, season: job.season };
     c.cast = null;
     if (c.far) c.far.enabled = false;
     return true;
+  }
+
+  // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
+  private hangBulbs(under: Entity, bulbs: LitWindows) {
+    if (this.season === 'winter') this.lights.add(under, 'Holiday lights', bulbs, 'holiday', glowMaterial(), null);
+    else if (this.season === 'autumn') this.lights.add(under, 'Halloween lights', bulbs, 'halloween', glowMaterial(), null);
+  }
+
+  private hangGlows(under: Entity, glows: LitWindows) {
+    if (this.season === 'winter') this.lights.add(under, 'Holiday glow', glows, 'holiday', bulbGlowMaterial(), null);
+    else if (this.season === 'autumn') this.lights.add(under, 'Halloween glow', glows, 'halloween', bulbGlowMaterial(), null);
+  }
+
+  /** Puts the season's lights up on a chunk's houses that already stand (specs/35-graphics.md#memory). */
+  private buildFestive(c: Chunk) {
+    this.dropFestive(c);
+    const bulbs = new LitWindows(),
+      glows = new LitWindows();
+    for (const i of c.buildings) {
+      const b = this.world.buildings[i];
+      if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
+      addSeasonLights(this.season, bulbs, b, i, glows, () => this.yardTree(b));
+    }
+    const entity = new Entity('Season lights');
+    this.hangBulbs(entity, bulbs);
+    this.hangGlows(entity, glows);
+    c.homes!.addChild(entity);
+    c.festive = { entity, season: this.season };
+  }
+
+  /** Takes down the season's lights on a chunk's houses, if any are up. */
+  private dropFestive(c: Chunk) {
+    c.festive?.entity.destroy();
+    c.festive = null;
   }
 
   /** The tree or bush nearest a house, within 8 m of its walls and not under its roof, for its holiday lights. */

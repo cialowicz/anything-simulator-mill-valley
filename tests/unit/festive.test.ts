@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { landmarkTrees, parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
-import { addHolidayLights, bulbGlow, hasHolidayLights, holidayRules, litsYard, yardSpiral } from '../../src/world/holiday-lights';
+import { addHolidayLights, addSeasonLights, bulbGlow, hasHalloweenLights, hasHolidayLights, holidayRules, litsYard, yardSpiral } from '../../src/world/holiday-lights';
 import { LitWindows } from '../../src/world/lit-windows';
 import { MeshData } from '../../src/world/lowpoly';
 import { decorRules, garlandSpans, wreathSpots } from '../../src/world/decorations';
@@ -90,6 +90,37 @@ describe('each bulb’s glow', () => {
     expect(glowsPerBulb).toBeGreaterThan(10);
     expect(glowsPerBulb).toBeLessThanOrEqual(60);
     expect(holidayRules.glow).toBeGreaterThan(holidayRules.bulb);
+  });
+});
+
+// Both seasons' lights were built in every season, 156 MB of graphics memory at Medium (specs/35-graphics.md#memory).
+describe("the season's lights on a house", () => {
+  const house = world.buildings.findIndex((b, i) => hasHolidayLights(b, i) && litsYard(i) && hasHalloweenLights(b, i));
+  const lit = (season: 'summer' | 'autumn' | 'winter') => {
+    const bulbs = new LitWindows(),
+      glows = new LitWindows();
+    let looked = 0;
+    addSeasonLights(season, bulbs, world.buildings[house], house, glows, () => (looked++, { x: 10, y: 5, z: 20, height: 6, crown: 2 }));
+    return { bulbs: bulbs.mesh.vertexCount, count: bulbs.count, glows: glows.count, looked };
+  };
+
+  it('are none in summer, and no yard tree is looked for', () => {
+    expect(house).toBeGreaterThanOrEqual(0);
+    expect(lit('summer')).toEqual({ bulbs: 0, count: 0, glows: 0, looked: 0 });
+  });
+
+  it('are the holiday lights in winter, round the yard tree too', () => {
+    const winter = lit('winter');
+    expect(winter.count).toBe(2);
+    expect(winter.glows).toBe(2);
+    expect(winter.looked).toBe(1);
+  });
+
+  it('are the Halloween lights alone in autumn', () => {
+    const autumn = lit('autumn');
+    expect(autumn.count).toBe(1);
+    expect(autumn.glows).toBe(1);
+    expect(autumn.looked).toBe(0);
   });
 });
 
