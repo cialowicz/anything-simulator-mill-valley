@@ -52,6 +52,8 @@ import engineWorklet from './engine-worklet.ts?worker&url';
 import rainWorklet from './rain-worklet.ts?worker&url';
 
 const smooth = 0.06;
+/** The haunted house's organ: its level, and how far off it fades to nothing (m), as the house's other cues. */
+const organRules = { level: 0.45, range: 75 };
 
 /**
  * Where a sound goes when it isn't out in the world at a place (specs/10-sound.md#cabin): `own`,
@@ -367,7 +369,8 @@ export class SoundSystem {
   private autumnRound = 0;
   private autumnVoices: Partial<Record<AutumnAmbienceName | HalloweenAmbienceName, { sources: AudioBufferSourceNode[]; gain: GainNode }>> = {};
   private organSong: AudioBuffer | null = null;
-  private organPlaying: { src: AudioBufferSourceNode; nodes: AudioNode[] } | null = null;
+  /** The organ playing, and where (it fades with distance, and follows you as you move about the house). */
+  private organPlaying: { src: AudioBufferSourceNode; nodes: AudioNode[]; placed?: { at: Heard; gain: GainNode; panner: PannerNode; air: BiquadFilterNode } } | null = null;
   private kidsNear = 0;
   /** The synthesized wind, standing in until autumn's recorded wind loads. */
   private autumnWindVoice: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
@@ -681,6 +684,13 @@ export class SoundSystem {
     this.eye = { x: eye.x, y: eye.y, z: eye.z };
     this.forward = { x: forward.x, y: forward.y, z: forward.z };
     this.hearing = { x: velocity.x, y: velocity.y, z: velocity.z };
+    // The organ goes on for minutes: it follows you about the house, and fades as you leave.
+    const organ = this.organPlaying?.placed;
+    if (organ && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.place(organ.panner, organ.air, organ.at, t);
+      organ.gain.gain.setTargetAtTime(organRules.level * attenuate(this.distanceTo(organ.at), organRules.range), t, smooth);
+    }
   }
 
   /**
@@ -1127,11 +1137,21 @@ export class SoundSystem {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const gain = ctx.createGain();
-    gain.gain.value = 0.45;
-    const out = this.at(at);
-    src.connect(gain).connect(out);
+    let playing: NonNullable<typeof this.organPlaying>;
+    if (at) {
+      // Placed where it plays, as a voice that stays: as loud as it is near, and moving as you do.
+      gain.gain.value = organRules.level * attenuate(this.distanceTo(at), organRules.range);
+      const panner = headPanner(ctx);
+      const air = airFilter(ctx, airCutoff(this.distanceTo(at)));
+      placePanner(panner, toListener(this.eye, this.forward, at), ctx.currentTime, 0);
+      src.connect(gain).connect(air).connect(panner).connect(this.master);
+      playing = { src, nodes: [src, gain, air, panner], placed: { at, gain, panner, air } };
+    } else {
+      gain.gain.value = organRules.level;
+      src.connect(gain).connect(this.master);
+      playing = { src, nodes: [src, gain] };
+    }
     src.start();
-    const playing = { src, nodes: [src, gain, out] };
     this.organPlaying = playing;
     src.onended = () => {
       if (this.organPlaying !== playing) return;
@@ -1228,13 +1248,13 @@ export class SoundSystem {
     const level = at ? attenuate(this.distanceTo(at), 75) : 1;
     if (level <= 0) return;
     if (this.play(kind, halloweenLevels[kind] * level, at, 1, delay)) return;
-    const out = this.at(at);
     const now = ctx.currentTime;
     if (kind === 'knock') {
       for (let k = 0; k < 3; k++) this.burst(0.18 * level, 320, 0.05, 'bandpass', at, k * 0.14);
       return;
     }
     if (kind === 'doorbell') {
+      const out = this.at(at);
       [659.25, 523.25].forEach((freq, i) => {
         const t = now + i * 0.26;
         const osc = ctx.createOscillator();
@@ -1246,11 +1266,12 @@ export class SoundSystem {
         osc.connect(g).connect(out);
         osc.start(t);
         osc.stop(t + 0.58);
-        if (i === 1) osc.onended = () => this.release(g, out);
+        osc.onended = () => (i === 1 ? this.release(osc, g, out) : this.release(osc, g));
       });
       return;
     }
     if (kind === 'organShort') {
+      const out = this.at(at);
       for (const freq of [146.83, 220, 293.66, 349.23]) {
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';
@@ -1265,7 +1286,7 @@ export class SoundSystem {
         osc.connect(lp).connect(g).connect(out);
         osc.start(now);
         osc.stop(now + 1.45);
-        if (freq === 349.23) osc.onended = () => this.release(lp, out);
+        osc.onended = () => (freq === 349.23 ? this.release(osc, lp, g, out) : this.release(osc, lp, g));
       }
       return;
     }
@@ -1274,6 +1295,7 @@ export class SoundSystem {
       return;
     }
     if (kind === 'doorCreak' || kind === 'ghostScream' || kind === 'witchLaugh') {
+      const out = this.at(at);
       const osc = ctx.createOscillator();
       osc.type = kind === 'ghostScream' ? 'sine' : 'sawtooth';
       const f0 = kind === 'doorCreak' ? 280 : kind === 'ghostScream' ? 680 : 520;
@@ -1292,7 +1314,7 @@ export class SoundSystem {
       osc.connect(bp).connect(g).connect(out);
       osc.start(now);
       osc.stop(now + dur + 0.03);
-      osc.onended = () => this.release(bp, out);
+      osc.onended = () => this.release(osc, bp, g, out);
       return;
     }
     // houseDoorOpen, trickOrTreat, kidsLaugh: light cheerful chime/crackle cue.
@@ -1841,7 +1863,7 @@ export class SoundSystem {
       o.connect(tone);
       o.start(t);
       o.stop(t + duration + 0.1);
-      if (f === 523 * pitch) o.onended = () => this.release(tone, out);
+      if (f === 523 * pitch) o.onended = () => this.release(tone, gain, out);
     }
     return gain;
   }
@@ -1903,11 +1925,13 @@ export class SoundSystem {
     this.gearWhine = { osc: o, gain: g };
     o.onended = () => {
       if (this.gearWhine?.osc === o) this.gearWhine = undefined;
+      this.release(o, tone, g);
     };
     this.gearLock?.stop();
     const lock = ctx.createConstantSource();
     lock.onended = () => {
       if (this.gearLock === lock) this.burst(0.45, 220, 0.18, 'lowpass', 'own');
+      this.release(lock);
     };
     lock.start(t);
     lock.stop(t + seconds);
@@ -2073,6 +2097,7 @@ export class SoundSystem {
         o.connect(g).connect(this.master);
         o.start(t);
         o.stop(t + decay + 0.02);
+        o.onended = () => this.release(o, g);
       }
   }
 
@@ -2252,7 +2277,7 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    this.burst(0.12 * level, 700, 0.25, 'bandpass');
+    this.burst(0.12 * level, 700, 0.25, 'bandpass', at);
     if (hit && this.play('batHit', 0.45 * level, at)) this.play('thud', 0.35 * level, at);
   }
 
@@ -2370,6 +2395,8 @@ export class SoundSystem {
     const t = ctx.currentTime;
     if (what === 'swish') return this.burst(0.35 * level, 700, 0.35, 'bandpass', at);
     const panner = this.at(at);
+    /** Voices still sounding into the panner: once the last ends, it's let go too. */
+    let sounding = 0;
     /** One voice: a waveform gliding through `pitches`, softened by a filter. */
     const voice = (type: OscillatorType, pitches: number[], duration: number, volume: number, filter: number) => {
       const o = ctx.createOscillator();
@@ -2387,16 +2414,20 @@ export class SoundSystem {
       o.connect(f).connect(g).connect(panner);
       o.start(t);
       o.stop(t + duration + 0.05);
-      o.onended = () => this.release(o, f, g);
+      sounding++;
+      o.onended = () => {
+        this.release(o, f, g);
+        if (--sounding === 0) this.release(panner);
+      };
     };
     if (what === 'roar' || what === 'cry') {
       // A T. rex: a deep, ragged bellow over a rush of breath.
       voice('sawtooth', [95, 70, 82, 48], 2.4, 0.4, 600);
       voice('square', [61, 47, 54, 33], 2.4, 0.18, 400);
-      this.burst(0.3 * level, 900, 1.8, 'bandpass');
+      this.burst(0.3 * level, 900, 1.8, 'bandpass', at);
     } else if (what === 'screech' || what === 'shriek') {
       voice('sawtooth', [900, 1500, 1100, 700], 0.8, 0.16, 3200);
-      this.burst(0.12 * level, 2600, 0.6, 'bandpass');
+      this.burst(0.12 * level, 2600, 0.6, 'bandpass', at);
     } else if (what === 'snarl' || what === 'growl') {
       voice('sawtooth', [160, 120, 150, 90], 0.9, 0.25, 900);
     } else if (what === 'chirp') {
@@ -2455,8 +2486,8 @@ export class SoundSystem {
     if (!this.ctx) return;
     const level = Math.min(1, 0.35 + speed / 30) * attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    if (!this.play('clank', level * 0.8, at)) this.burst(level * 0.8, 400, 0.25);
-    this.tone(1250, level * 0.25, 0.6);
+    if (!this.play('clank', level * 0.8, at)) this.burst(level * 0.8, 400, 0.25, 'lowpass', at);
+    this.tone(1250, level * 0.25, 0.6, at);
   }
 
   /** Reloading starts: a magazine changed, or a shotgun's pump worked. */

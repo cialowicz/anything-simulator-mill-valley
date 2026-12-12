@@ -484,6 +484,7 @@
 - [Smoothed edges on High](specs/35-graphics.md#by-graphics-level): High's post pass smooths the finished picture with SMAA (no extra draw calls, no ghosting behind fast cars), for about 0.15 ms of the graphics card's frame at 2160×1350; Ultra keeps its 4× multisampling.
 - [Blackout saved as you go](specs/45-mesozoic-mountain.md#saving-your-place): playing alone, a reload picks the island story up at the start of the step you were on, with the tour stops and the generator's tasks kept and the storm, power and loose dinosaurs as that step has them; ending or finishing it clears the save.
 - [A sturdier home network server](specs/31-multiplayer.md#the-server): at most 32 connections, each seated within 5 s; the lobby sent at most 15 times a second and only when it changed; damage kept only for the town's own vehicles; a device can't start a later story run than the host's; a page passes over a message it can't take.
+- [Cleaner engine and placed sounds](specs/10-sound.md#your-vehicle): no steady offset in any engine's note, no click changing engine, the haunted house's organ fading with distance and following you, swings, clangs and dinosaur breath heard where they happen, and every made-up sound letting go of its audio nodes when done.
 
 ## In progress
 
