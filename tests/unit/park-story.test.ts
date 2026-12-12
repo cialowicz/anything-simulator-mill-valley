@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ParkStory, parkStoryRules, parkStorySpots } from '../../src/gameplay/park-story';
-import { blackoutRules, blackoutState } from '../../src/gameplay/blackout';
+import { blackoutRules, blackoutState, type BlackoutSave } from '../../src/gameplay/blackout';
 import { Dinosaurs } from '../../src/gameplay/dinosaurs';
 import { SharedState } from '../../src/net/shared-state';
 import { testPark } from './park-fixture';
@@ -519,5 +519,77 @@ describe('the fork (specs/45-mesozoic-mountain.md#the-fork)', () => {
     expect(made.state.get('bo:stage')).toBe('generator');
     expect(rex.guard ?? null).toBeNull();
     expect(rex.lured).toBeTruthy();
+  });
+});
+
+describe('saving your place (specs/45-mesozoic-mountain.md#saving-your-place)', () => {
+  const penned = (dinos: Dinosaurs) => dinos.dinos.filter((d) => d.paddock >= 0);
+  const inPen = (d: { paddock: number; x: number; z: number }) => pointInRing(ring(d.paddock), d.x, d.z);
+  const saved = (stage: BlackoutSave['stage']) => ({ stage, tour: stage === 'tour' ? 1 : 7, fuel: false, fill: false, prime: 0, breakers: 0 });
+  /** Somewhere far from every stop, as after a reload at home. */
+  const away = { x: 10200, z: 4920 };
+
+  it('picks the tour up with every dinosaur in its paddock', () => {
+    const { dinos, story } = make();
+    story.resume(saved('tour'));
+    story.step(0.1, [at(away)]);
+    expect(story.story.stage).toBe('tour');
+    expect(penned(dinos).filter((d) => !inPen(d))).toEqual([]);
+    expect(dinos.fenced).toBe(true);
+  });
+
+  it('picks the crossing up with every dinosaur out and the T. rex at the fork', () => {
+    const { dinos, story } = make();
+    story.resume(saved('crossing'));
+    story.step(0.1, [at(away)]);
+    expect(penned(dinos).filter(inPen)).toEqual([]);
+    expect(dinos.fenced).toBe(false);
+    const rex = dinos.dinos.find((d) => d.species === 'rex')!;
+    expect(Math.hypot(rex.x - storySpots.fork.rex.x, rex.z - storySpots.fork.rex.z)).toBeLessThan(1);
+  });
+
+  it('picks the generator and the escape up with the dinosaurs out again', () => {
+    for (const stage of ['generator', 'escape'] as const) {
+      const { dinos, story } = make();
+      story.resume(saved(stage));
+      story.step(0.1, [at(away)]);
+      expect(story.story.stage).toBe(stage);
+      expect(penned(dinos).filter(inPen), stage).toEqual([]);
+    }
+  });
+
+  it('picks the round-up up with the strays out by their own pens, and the plant eaters walking home', () => {
+    const { dinos, state, story } = make();
+    story.resume(saved('roundup'));
+    story.step(0.1, [at(away)]);
+    expect(story.story.stage).toBe('roundup');
+    expect(dinos.strays().length).toBeGreaterThan(0);
+    expect(state.get('bo:strays')).toBeGreaterThan(0);
+    for (const d of dinos.strays()) {
+      const p = park.paddocks[d.paddock];
+      expect(Math.hypot(d.x - p.x, d.z - p.z), d.species).toBeLessThan(p.radius * 1.12 + 40);
+    }
+  });
+
+  it('picks the radio up with every dinosaur home', () => {
+    const { dinos, story } = make();
+    story.resume(saved('radio'));
+    story.step(0.1, [at(away)]);
+    expect(story.story.stage).toBe('radio');
+    expect(dinos.strays()).toEqual([]);
+  });
+
+  it('starts over cleanly from a story already going', () => {
+    const { dinos, story, spots } = make();
+    story.act('start', spots.ranger);
+    for (const stop of spots.tour) story.step(0.1, [at(stop)]);
+    throughCut(story, spots.tour[2]);
+    story.step(0.1, [at(spots.generator)]);
+    expect(story.story.stage).toBe('generator');
+    story.resume(saved('radio'));
+    story.step(0.1, [at(away)]);
+    expect(story.story.stage).toBe('radio');
+    expect(dinos.strays()).toEqual([]);
+    expect(dinos.fenced).toBe(true);
   });
 });

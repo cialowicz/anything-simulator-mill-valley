@@ -5,7 +5,7 @@
 import type { SharedState } from '../net/shared-state';
 import { closestOnSegment, type Point } from '../world/map';
 import { storySpots, type MesozoicPark } from '../world/mesozoic';
-import { actions, Blackout, blackoutRules, chasing, type Action, type BlackoutSpots, type StoryPlayer } from './blackout';
+import { actions, Blackout, blackoutRules, chasing, type Action, type BlackoutSave, type BlackoutSpots, type StoryPlayer } from './blackout';
 import { killRules, type Dino, type Dinosaurs } from './dinosaurs';
 import { predatorRules } from './predators';
 
@@ -194,6 +194,26 @@ export class ParkStory {
 
   quit() {
     this.story.quit();
+  }
+
+  /**
+   * Picks the story up from a save (specs/45-mesozoic-mountain.md#saving-your-place). Past the
+   * crossing the dinosaurs are let out again here; the step's own start (the T. rex at the fork,
+   * the strays by their pens) follows on the next step.
+   */
+  resume(save: BlackoutSave) {
+    this.story.resume(save);
+    this.dinos.reset();
+    this.stage = 'off';
+    this.sent.clear();
+    this.wave = 0;
+    this.prowling = 0;
+    this.ambushed = false;
+    this.killed = null;
+    this.drives.clear();
+    this.lulled.clear();
+    this.gathered.clear();
+    if (save.stage === 'generator' || save.stage === 'escape' || save.stage === 'roundup') this.dinos.escape([], this.story.spots.generator);
   }
 
   /**

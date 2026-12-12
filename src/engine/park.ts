@@ -11,7 +11,7 @@ import { nightRules, ParkNight } from '../gameplay/park-night';
 import type { GameClock } from '../gameplay/sky';
 import type { Weather } from '../gameplay/weather';
 import { Glimpses, amongTrees, clearView, glimpseRules } from '../gameplay/glimpses';
-import { actions, blackoutRules, blackoutState, chasing } from '../gameplay/blackout';
+import { actions, blackoutRules, blackoutSave, blackoutState, chasing, readBlackoutSave } from '../gameplay/blackout';
 import { ParkStory, actionLabels, parkStoryRules } from '../gameplay/park-story';
 import type { Dinosaurs } from '../gameplay/dinosaurs';
 import { SharedState, type StateValue } from '../net/shared-state';
@@ -56,6 +56,7 @@ const news: Record<string, string> = {
 };
 
 const apacheKey = saveKeys.islandApache.key;
+const storyKey = saveKeys.blackout.key;
 /** Seconds the lamps stutter before going dark. */
 const lampSwitching = { flicker: 1.6 };
 
@@ -83,6 +84,8 @@ export class ParkScene {
   /** The story's stage last frame, for its news. */
   private stage = 'off';
   private shared = false;
+  /** The story's place as last saved (or read), so it's written only when it changes. */
+  private savedPlace: string | null = null;
   /** The flare you last threw, burning where it landed until then. */
   private flare: { x: number; z: number; until: number } | null = null;
   /** The pen whose fence you were last told about, and when; and the strays out last frame. */
@@ -164,6 +167,7 @@ export class ParkScene {
     const park = world.mesozoic!;
     this.story = new ParkStory(park, dinos, this.state);
     if (read(storage)) this.state.set('park:apache', true);
+    this.pickUp();
     const ground = (x: number, z: number) => world.ground(x, z, 1e4).y;
     const make = (name: string, data: MeshData, x: number, y: number, z: number, yaw = 0) => {
       const e = meshEntity(app.graphicsDevice, name, toMesh(app.graphicsDevice, data));
@@ -227,6 +231,38 @@ export class ParkScene {
     this.officer = { x: v.x + 1.4, z: v.z, yaw: 0, speed: 0 };
     this.posts = { founder: { ...this.founder }, scientist: { ...this.scientist } };
     sim.lock('park-apache', !this.state.get('park:apache'));
+  }
+
+  /** Picks your own story up where it was saved (specs/45-mesozoic-mountain.md#saving-your-place). */
+  private pickUp() {
+    let text: string | null = null;
+    try {
+      text = this.storage?.getItem(storyKey) ?? null;
+    } catch {
+      // Storage blocked: the story starts fresh.
+    }
+    const save = readBlackoutSave(text);
+    this.savedPlace = save ? JSON.stringify(save) : null;
+    if (!save) return;
+    this.story.resume(save);
+    // The power was already out: the lamps are dark from the start, not stuttering out.
+    if (this.get('park:power') === false) this.blackout = lampSwitching.flicker;
+  }
+
+  /** Saves your own story's place when it changes; before it starts and once it's done, nothing. */
+  private savePlace() {
+    const save = blackoutSave(this.state);
+    const text = save ? JSON.stringify(save) : null;
+    if (text === this.savedPlace) return;
+    this.savedPlace = text;
+    try {
+      const storage = this.storage as (SettingsStorage & { removeItem?(key: string): void }) | undefined;
+      if (text) storage?.setItem(storyKey, text);
+      else if (storage?.removeItem) storage.removeItem(storyKey);
+      else storage?.setItem(storyKey, '');
+    } catch {
+      // Storage blocked: the place lasts for this visit.
+    }
   }
 
   private get(name: string) {
@@ -643,9 +679,10 @@ export class ParkScene {
       this.state.adopt(values);
     } else {
       if (this.shared) {
-        // Back alone: the shared story stays behind.
+        // Back alone: the shared story stays behind, and your own picks up again.
         this.shared = false;
         this.story.quit();
+        this.pickUp();
       }
       if (!this.sim.paused) {
         const at = this.sim.active;
@@ -654,6 +691,7 @@ export class ParkScene {
         const moving = car ? { driving: Math.abs(at.speed) } : this.sim.mode === 'foot' ? { going: Math.abs(at.speed) } : {};
         this.story.step(dt, [{ id: 'me', x: at.x, z: at.z, sheltered: this.sim.shelter?.kind === 'hut', ...moving }]);
       }
+      this.savePlace();
     }
     const stage = this.get('bo:stage') as string;
     // Seen going (not joined partway): the power goes with a bolt by the last tour stop, and the lamps die.

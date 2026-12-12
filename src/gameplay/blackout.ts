@@ -85,6 +85,56 @@ export function blackoutState(): Record<string, StateRule> {
   };
 }
 
+/**
+ * Your place in the story, saved playing alone (specs/45-mesozoic-mountain.md#saving-your-place):
+ * the step a reload picks up at, the tour stops seen, and the generator's tasks done.
+ */
+export interface BlackoutSave {
+  stage: Resumable;
+  tour: number;
+  fuel: boolean;
+  fill: boolean;
+  prime: number;
+  breakers: number;
+}
+
+/** The steps a reload picks up at: the power cut as the crossing, nothing before or after the story. */
+const resumable = ['tour', 'crossing', 'generator', 'escape', 'roundup', 'radio', 'camp'] as const;
+type Resumable = (typeof resumable)[number];
+
+/** Where the story is now, as a reload would pick it up; null before it starts and once it's done. */
+export function blackoutSave(state: SharedState): BlackoutSave | null {
+  const now = state.get('bo:stage') as Stage;
+  const stage: Stage = now === 'outage' ? 'crossing' : now;
+  if (!(resumable as readonly string[]).includes(stage)) return null;
+  const at = stage === 'generator';
+  return {
+    stage: stage as Resumable,
+    tour: state.get('bo:tour') as number,
+    fuel: at && state.get('bo:fuel') === true,
+    fill: at && state.get('bo:fill') === true,
+    prime: at ? (state.get('bo:prime') as number) : 0,
+    breakers: at ? (state.get('bo:breakers') as number) : 0,
+  };
+}
+
+/** A saved place read back, or null for anything unreadable or out of range. */
+export function readBlackoutSave(text: string | null): BlackoutSave | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(text ?? '');
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const count = (n: unknown, most: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
+  if (typeof o.stage !== 'string' || !(resumable as readonly string[]).includes(o.stage)) return null;
+  if (!count(o.tour, 7) || !count(o.prime, blackoutRules.primes) || !count(o.breakers, blackoutRules.breakers - 1)) return null;
+  if (typeof o.fuel !== 'boolean' || typeof o.fill !== 'boolean') return null;
+  return { stage: o.stage as Resumable, tour: o.tour as number, fuel: o.fuel, fill: o.fill, prime: o.prime as number, breakers: o.breakers as number };
+}
+
 /** A companion's holder: anyone takes them while nobody has; the holder hands them on or lets go. */
 export function held(name: string): NonNullable<StateRule['allow']> {
   return (value, by, state) => {
@@ -252,6 +302,30 @@ export class Blackout {
       default:
         return;
     }
+  }
+
+  /**
+   * Picks the story up from a save (specs/45-mesozoic-mountain.md#saving-your-place): at the start
+   * of its step, with the storm and the power as that step has them.
+   */
+  resume(save: BlackoutSave) {
+    this.quit();
+    const s = this.state;
+    const { stage } = save;
+    const at = (...stages: Stage[]) => stages.includes(stage);
+    s.set('bo:tour', save.tour);
+    if (stage === 'generator') {
+      s.set('bo:fuel', save.fuel);
+      s.set('bo:fill', save.fill);
+      s.set('bo:prime', save.prime);
+      s.set('bo:breakers', save.breakers);
+    }
+    if (stage !== 'tour') s.set('park:storm', true);
+    if (at('crossing', 'generator')) s.set('park:power', false);
+    // The sightings are past once at the escape; the chase once at the round-up.
+    if (!at('tour', 'crossing', 'generator')) s.set('bo:sight', 3);
+    if (at('roundup', 'radio', 'camp')) s.set('bo:chase', 4);
+    s.set('bo:stage', stage);
   }
 
   /** Gives it up (or starts over): the park as it was, keeping an Apache already earned. */
