@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying, waitForPlay, openSettings, pickGraphics, skipDrawing, drawNow } from './controls';
+import { advanceTime, until, startPlaying, waitForPlay, openSettings, pickGraphics, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -126,15 +126,25 @@ test('on Low, the air base runway shows around you from its far end, not only ne
       z = a.z + ((b.z - a.z) / l) * 60;
     Object.assign(game.walker, { x, z, y: world.ground(x, z, 1e4).y, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) });
   });
-  await advanceTime(page, 3000);
-  const runway = await page.evaluate(() => {
+  // The town is built a couple of jobs a frame as you play, and a test step is one frame: look
+  // (in game time) until every runway piece within the radius has been drawn.
+  type Look = () => { chunks: number; near: number; built: number };
+  await page.evaluate(() => {
     const { game, world, scenery } = (window as unknown as { simulator: Sim }).simulator;
     type Chunk = { center: { x: number; z: number }; detail: unknown; edges: { edge: { name: string } }[] };
     const chunks = (scenery as { chunks: Chunk[] }).chunks.filter((c) => c.edges.some((e) => e.edge.name === 'Runway 15/33'));
     const size = 64 * world.terrain.cell;
-    const near = chunks.filter((c) => Math.hypot(c.center.x - game.walker.x, c.center.z - game.walker.z) - size * Math.SQRT1_2 < 700);
-    return { chunks: chunks.length, near: near.length, built: near.filter((c) => c.detail !== null).length };
+    (window as unknown as { runway: Look }).runway = () => {
+      const near = chunks.filter((c) => Math.hypot(c.center.x - game.walker.x, c.center.z - game.walker.z) - size * Math.SQRT1_2 < 700);
+      return { chunks: chunks.length, near: near.length, built: near.filter((c) => c.detail !== null).length };
+    };
   });
+  await advanceTime(page, 400);
+  await until(page, () => {
+    const r = (window as unknown as { runway: Look }).runway();
+    return r.near > 0 && r.built === r.near;
+  }, 20);
+  const runway = await page.evaluate(() => (window as unknown as { runway: Look }).runway());
   // The runway is in pieces down its length, and every piece within the radius is drawn.
   expect(runway.chunks).toBeGreaterThanOrEqual(8);
   expect(runway.near).toBeGreaterThanOrEqual(2);
