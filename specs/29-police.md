@@ -20,7 +20,7 @@ Mill Valley has a police force: black-and-white cruisers patrolling with the tra
 | Officers on foot | About one pedestrian in 64 is an officer in uniform: a navy shirt and trousers, a peaked cap and a gold badge. Officers walk alone: no dog, no bicycle, never a child. |
 | Officers on duty | Two officers stand beside the station's door, facing the street. They turn to watch you when you come within 10 m. |
 
-- Officers are townspeople too: hit one, or drive into one, and they fall as a [rag doll](34-ragdolls.md) and get up again, as anyone does. Driving into an officer is always an offense. Taking a cruiser from traffic works like taking any car.
+- Officers are townspeople too: hit one, or drive into one, and they fall as a [rag doll](34-ragdolls.md) and get up again, as anyone does. Driving into an officer is always an offense, unless you're [in a police cruiser or a fire engine](32-wanted.md#police-fire-and-military-vehicles). Taking a cruiser from traffic works like taking any car, except that [nobody chases you in one](32-wanted.md#police-fire-and-military-vehicles).
 - The station's officers stay at their posts. If knocked over, they get up after 3 s and walk back.
 - The big map and minimap show the station as a blue star.
 

@@ -5,7 +5,7 @@ import { followRoute, unstick, Wanted, roadsFrom, wantedRules, type Cell } from 
 import { buildEdge, Kind } from '../../src/world/map';
 import { V3 } from '../../src/physics/math';
 import { Car } from '../../src/physics/car';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type ModelId } from '../../src/gameplay/vehicles';
 import { Plane } from '../../src/physics/plane';
 import type { Simulation, Target } from '../../src/gameplay/simulation';
 import type { FlatWorldOptions } from '../../src/physics/world';
@@ -715,6 +715,100 @@ describe('police takedowns', () => {
       expect(t.wanted.stars, `${yours}`).toBe(yours ? 3 : 1);
     }
   });
+
+  /** A tank shell bursting on `e` (specs/39-military-vehicles.md#the-turret). */
+  const shell = (g: Simulation, e: { physics: { body: { position: V3 } } }) => g.blast(at(e), { radius: 9, damage: 400, shove: 14 }, { shell: true });
+
+  // The bullet that wrecked it counted, and then so did the wreck.
+  it('count a chasing cruiser once, when the hit that wrecks it is a shot', () => {
+    const t = town();
+    chased(t);
+    run(t.game, 0.5);
+    const c = at(t.wanted.pursuers[0]);
+    const hit = targets(t.game, c.x, c.z).find((x) => x.kind === 'vehicle' && x.police)!;
+    hit.hit(50_000, { x: 0, z: -1 }, new V3(c.x, c.y, c.z), false, 'pistol');
+    run(t.game, 0.1);
+    expect(t.wanted.takedowns).toBe(1);
+  });
+
+  // Blown up by a shell or a rocket, or driven over by a tank, a chasing cruiser never counted:
+  // a rampage in a tank stayed short of five stars however many it wrecked.
+  it('count a chasing cruiser blown up, but not by the military’s own fire', () => {
+    for (const police of [false, true]) {
+      const t = town();
+      chased(t);
+      t.game.police = undefined;
+      run(t.game, 0.1);
+      const cruiser = t.wanted.pursuers[0];
+      if (police) t.game.blast(at(cruiser), { radius: 9, damage: 400, shove: 14 }, { police });
+      else shell(t.game, cruiser);
+      run(t.game, 0.1);
+      expect(t.wanted.takedowns, `${police}`).toBe(police ? 0 : 1);
+    }
+  });
+
+  it('twelve cruisers blown up one after another bring five stars', () => {
+    const t = town();
+    chased(t);
+    t.game.police = undefined;
+    for (let i = 0; i < 12; i++) {
+      expect(t.wanted.stars, `${i}`).toBeLessThan(5);
+      run(t.game, 0.1);
+      const before = t.wanted.takedowns;
+      shell(t.game, t.wanted.pursuers[0]);
+      run(t.game, 0.1);
+      expect(t.wanted.takedowns, `${i}`).toBeGreaterThan(before);
+    }
+    expect(t.wanted.stars).toBe(5);
+  });
+
+  it('count a cruiser called to look around that you blow up: three stars at once', () => {
+    const t = town();
+    t.game.offense('wreck');
+    expect(t.wanted.state).toBe('clear');
+    shell(t.game, t.wanted.responders[0]);
+    run(t.game, 0.1);
+    expect(t.wanted.state).toBe('chase');
+    expect(t.wanted.takedowns).toBe(1);
+    expect(t.wanted.stars).toBe(3);
+  });
+
+  /** You in a tank rolling north up the street. */
+  function tank() {
+    const t = town();
+    const physics = new Car(specs.tank);
+    physics.place(t.game.world, 2, 0, 0);
+    t.game.addVehicle({ ...t.game.entry('maluch')!, id: 'tank', model: 'tank', spec: specs.tank, physics, dents: [] });
+    physics.body.wake();
+    t.game.mode = 'tank';
+    t.game.entry('maluch')!.physics.place(t.game.world, 40, 60, 0);
+    return t;
+  }
+
+  it('count a chasing cruiser the tank drives over, once', () => {
+    const t = tank();
+    chased(t);
+    t.game.police = undefined;
+    const cruiser = t.wanted.pursuers[0];
+    cruiser.physics.place(t.game.world, 2, -9, 0);
+    cruise(t.game, 8, 1.5);
+    expect(cruiser.crushed).toBe(true);
+    expect(t.wanted.takedowns).toBe(1);
+  });
+
+  it('count a patrol car in traffic the tank drives over, once; another car is a car wrecked', () => {
+    for (const style of ['police', 'sedan'] as const) {
+      const t = tank();
+      const car = t.traffic.addCar(t.edge, true, 1000 + 12, 'cautious');
+      Object.assign(car, { style, stunned: 1e9, speed: 0 });
+      cruise(t.game, 8, 2);
+      expect(car.crushed, style).toBe(true);
+      expect(t.wanted.takedowns, style).toBe(style === 'police' ? 1 : 0);
+      if (style === 'police') expect(t.wanted.stars).toBe(3);
+      // Nobody from the police saw the other: someone calls them.
+      else expect(t.wanted.call).not.toBeNull();
+    }
+  });
 });
 
 describe('chase upkeep', () => {
@@ -1059,6 +1153,115 @@ describe('wrecking a car', () => {
       expect(t.wanted.state, whose).toBe(whose === 'traffic' ? 'chase' : 'clear');
       if (whose === 'traffic') expect(t.wanted.stars).toBe(1);
     }
+  });
+});
+
+// On one of Sergeant Ogden's missions, running someone over in the police cruiser got you chased,
+// and being busted ended the mission.
+describe('in a police, fire or military vehicle', () => {
+  /** The town with you in a `model`, parked on the street in place of your Maluch. */
+  function aboard(model: ModelId, watched = true) {
+    const t = town();
+    if (watched) officers(t.game, { x: 14, z: -10 });
+    const you = t.game.entry('maluch')!;
+    const spec = specs[model];
+    const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'plane' ? new Plane(spec) : null;
+    if (!physics) throw new Error(model);
+    physics.place(t.game.world, 2, 0, 0);
+    t.game.addVehicle({ ...you, id: 'ride', model, spec, physics, dents: [] });
+    t.game.mode = 'ride';
+    expect(t.game.current!.model).toBe(model);
+    return t;
+  }
+  const offenses = ['person', 'wreck', 'police', 'takedown', 'carjacking'] as const;
+
+  // A rampage in a tank brings the police like any other; only speeding is let off.
+  it('a military one is let off speeding, and nothing else', () => {
+    for (const model of ['humvee', 'tank'] as const) {
+      const t = aboard(model);
+      cruise(t.game, limit * 2.5, 1);
+      expect(t.wanted.state, model).toBe('clear');
+    }
+    for (const model of ['humvee', 'tank', 'apache', 'f16', 'spooky'] as const) {
+      let t = aboard(model);
+      t.game.offense('wreck');
+      expect(t.wanted.state, `${model}, seen`).toBe('chase');
+      t = aboard(model, false);
+      t.game.offense('wreck');
+      expect(t.wanted.call, `${model}, unseen`).not.toBeNull();
+      expect(t.wanted.responders.length, `${model}, unseen`).toBeGreaterThan(0);
+    }
+  });
+
+  it('in a police or fire one, nothing you do starts a chase or a call to the police', () => {
+    for (const model of ['police', 'fireEngine', 'wildland'] as const)
+      for (const watched of [true, false]) {
+        const t = aboard(model, watched);
+        for (let i = 0; i < 2; i++)
+          for (const what of offenses) {
+            t.game.offense(what);
+            expect(t.wanted.state, `${model} ${what}`).toBe('clear');
+          }
+        expect(t.wanted.trouble, model).toBe(0);
+        expect(t.wanted.call, model).toBeNull();
+      }
+  });
+
+  it('is not for a pickup, nor once you get out', () => {
+    let t = aboard('pickup');
+    t.game.offense('person');
+    expect(t.wanted.state).toBe('chase');
+    t = aboard('police');
+    t.game.mode = 'foot';
+    Object.assign(t.game.walker, { x: 5, z: 0 });
+    t.game.offense('person');
+    expect(t.wanted.state).toBe('chase');
+  });
+
+  it('you’re not pulled over, siren off', () => {
+    const t = aboard('police');
+    expect(t.game.current!.siren).toBeFalsy();
+    cruise(t.game, limit * 2.5, 1);
+    expect(t.wanted.state).toBe('clear');
+  });
+
+  it('running someone down in the cruiser beside an officer leaves you be', () => {
+    for (const model of ['police', 'pickup'] as const) {
+      const t = aboard(model);
+      // Standing on the street a few meters ahead of you.
+      const p = t.traffic.addPerson(t.edge, true, 1000 + 6);
+      Object.assign(p, { dog: null, cycle: null, side: 0, baseSide: 0, x: 0, pace: 0.0001 });
+      t.game.current!.physics.place(t.game.world, 0, 0, 0);
+      t.game.current!.physics.body.wake();
+      cruise(t.game, 15, 1);
+      expect(p.down, model).toBeGreaterThan(0);
+      expect(t.wanted.state, model).toBe(model === 'police' ? 'clear' : 'chase');
+    }
+  });
+
+  it('cruisers called to look around don’t go after you', () => {
+    for (const model of ['police', 'pickup'] as const) {
+      const t = aboard(model, false);
+      t.game.mode = 'foot';
+      t.game.offense('wreck');
+      expect(t.wanted.responders.length).toBeGreaterThan(0);
+      t.game.mode = 'ride';
+      const c = t.wanted.responders[0].physics as Car;
+      c.place(t.game.world, 2, 25, 0);
+      run(t.game, 0.6);
+      expect(t.wanted.state, model).toBe(model === 'police' ? 'clear' : 'chase');
+    }
+  });
+
+  it('a chase already on carries on, and what you do in it counts', () => {
+    const t = aboard('police');
+    t.game.mode = 'foot';
+    t.wanted.startChase(t.game);
+    t.game.mode = 'ride';
+    run(t.game, 0.5);
+    expect(t.wanted.state).toBe('chase');
+    t.game.offense('takedown');
+    expect(t.wanted.stars).toBe(3);
   });
 });
 

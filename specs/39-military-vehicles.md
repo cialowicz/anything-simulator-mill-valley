@@ -60,7 +60,7 @@ Recorded (credited in [ASSET_CREDITS.md](../public/ASSET_CREDITS.md)), over synt
 | Explosions | US military blasts, and an explosion with falling debris | A rocket's burst, or a vehicle blowing up with a long roar under it ([explosions](36-explosions.md)) |
 | Sidewinder seeker | Synthesized | A low growl around 400 Hz while locking, a steady high tone at 1600 Hz once locked |
 | Turret motor | Synthesized: a buzzing saw through a resonant filter | While the turret turns: the tank's hydraulics hum around 120 Hz, the Apache's electric chin turret whines around 420 Hz, each higher and louder the faster it slews. The Humvee's ring is turned by hand, so it's quiet. |
-- Firing either weapon makes townspeople within 60 m run, as a gunshot does, and it's the police's business as any shooting is ([wanted](32-wanted.md)).
+- Firing either weapon makes townspeople within 60 m run, as a gunshot does, and it's the police's business as any shooting is ([wanted](32-wanted.md#police-fire-and-military-vehicles)).
 - **No garage parts.** A car shop ([garage](21-garage.md)) repairs either, but opens no parts menu: they come armed, so it fits no guns, rockets, armor or ram plate.
 - **Multiplayer:** other players see your turret and gun turn. As with the car weapons, your shots and blasts hit the shared town's NPCs and, in a match, other players.
 

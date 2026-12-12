@@ -165,6 +165,51 @@ test("Sergeant Ogden's getaway: the robbers' black car speeds off on the roads, 
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.missions.getaway)).toBe(1);
 });
 
+// Hitting someone in the police cruiser got you chased, and being busted ended the mission.
+test("running someone down in the police cruiser on the sergeant's mission: no chase, and the mission goes on", async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const o = activities.map.ortiz;
+    game.travel({ x: o.x + 1.5, z: o.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 600);
+  await agree(page, 'Sergeant Ogden', "I'm on it!");
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/Getaway · stop the black sports car/);
+  // Into the cruiser parked nearest, with E.
+  const cruiser = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.walker;
+    const far = (v: { physics: { body: { position: { x: number; z: number } } } }) => Math.hypot(v.physics.body.position.x - w.x, v.physics.body.position.z - w.z);
+    const e = game.vehicles.filter((v) => v.model === 'police' && !v.pursuer).sort((a, b) => far(a) - far(b))[0];
+    Object.assign(w, game.entryPoint(e.id, -1));
+    return e.id;
+  });
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe(cruiser);
+  // An officer from the station's door, right in front of the moving cruiser: the worst there is to hit.
+  const down = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const b = game.car!.body;
+    const officer = game.police!.officers[0];
+    const ahead = b.position.add(b.forward.scale(3));
+    Object.assign(officer, { x: ahead.x, y: b.position.y - 0.5, z: ahead.z });
+    b.wake();
+    b.velocity = b.forward.scale(10);
+    for (let i = 0; i < 30 && officer.down <= 0; i++) game.step(1 / 60, new Set());
+    return officer.down;
+  });
+  expect(down).toBeGreaterThan(0);
+  await advanceTime(page, 1000);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.wanted!.state)).toBe('clear');
+  await expect(page.locator('#objective')).toHaveText(/Getaway · stop the black sports car/);
+});
+
 test("Chief Ruiz's fire: the fire engine's lights and siren, and its water cannon cools the flames", async ({ page, browserName }) => {
   test.setTimeout(200_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

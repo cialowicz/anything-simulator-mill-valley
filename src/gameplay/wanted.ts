@@ -9,12 +9,17 @@ import { Kind, type Edge, type Place, type Point } from '../world/map';
 import { Car, type CarControls } from '../physics/car';
 import { V3, clamp } from '../physics/math';
 import { Plane } from '../physics/plane';
-import { specs } from './vehicles';
+import { specs, type ModelId } from './vehicles';
 import { edgeLimit, type RoadNetwork } from './traffic';
 import { findRoute, prepareRoutes } from './navigation';
 import type { Station } from './police';
 import type { Simulation, VehicleEntry } from './simulation';
 import { StrikeForce, strikeRules } from './strike-force';
+
+/** Police cruisers and fire engines: nothing you do in one brings the police (specs/32-wanted.md#police-fire-and-military-vehicles). */
+const official: ReadonlySet<ModelId> = new Set<ModelId>(['police', 'fireEngine', 'wildland']);
+/** Military vehicles are let off speeding, and nothing else. */
+const military: ReadonlySet<ModelId> = new Set<ModelId>(['humvee', 'tank', 'apache', 'f16', 'spooky']);
 
 export const wantedRules = {
   /** Pulled over above the limit times this (twice the limit). */
@@ -644,6 +649,11 @@ export class Wanted {
     return sim.mode === 'foot' && Boolean(w.jet || w.flight || w.glide || w.swing || w.fling || w.fall);
   }
 
+  /** At the wheel of a police cruiser or a fire engine: one of theirs, so no chase starts (specs/32-wanted.md#police-fire-and-military-vehicles). */
+  private official(sim: Simulation) {
+    return !!sim.current && official.has(sim.current.model);
+  }
+
   /** The nearest cop who can see you now, if any: none farther than `reach` m. */
   private witness(sim: Simulation, reach = Infinity, cops = this.cops(sim)): Cop | null {
     if (this.flying(sim)) return null;
@@ -675,7 +685,7 @@ export class Wanted {
       this.heatWait = wantedRules.heatGap;
       return;
     }
-    if (this.state === 'jail') return;
+    if (this.state === 'jail' || this.official(sim)) return;
     // Unseen (in the air, nobody can see you), it adds up toward someone calling the police.
     if (!police && (this.flying(sim) || !this.witness(sim))) return this.complain(offense, sim);
     if (this.flying(sim)) return;
@@ -744,7 +754,7 @@ export class Wanted {
     if (c.looking > 0 || this.responders.some((e) => Math.hypot(e.physics.body.position.x - c.x, e.physics.body.position.z - c.z) <= R.there)) c.looking += dt;
     this.planned = false;
     this.responders.forEach((e, i) => this.respond(e, i, dt));
-    if (!looking || !this.responders.length) return;
+    if (!looking || !this.responders.length || this.official(sim)) return;
     // They see you as any cop does: still in a bush, only from close by.
     const reach = this.inBush(sim) ? wantedRules.bushSight : Infinity;
     if (this.witness(sim, reach, this.responderCops())) this.startChase(sim);
@@ -813,9 +823,14 @@ export class Wanted {
     return Math.abs(me.speed) < wantedRules.bushStill && sim.bushes.brush(me.x, me.z, 0) > 0;
   }
 
-  /** You hit cruiser `e` of this chase (shot, blasted, rammed): if it's wrecked, that's a takedown. */
+  /** Whether `e` is after you now (chasing, blocking the road, or looking around): hit and wrecked, it's counted as a takedown here. */
+  tracks(e: VehicleEntry) {
+    return this.pursuers.includes(e) || this.roadblock.includes(e) || this.responders.includes(e) || !!this.strike?.air.includes(e);
+  }
+
+  /** You hit cruiser `e` of this chase (shot, blasted, rammed, driven over): if it's wrecked, that's a takedown. */
   struck(e: VehicleEntry) {
-    if (this.pursuers.includes(e) || this.roadblock.includes(e) || this.responders.includes(e) || this.strike?.air.includes(e)) this.struckCars.add(e);
+    if (this.tracks(e)) this.struckCars.add(e);
   }
 
   /** Calls off the police at once (a match starts): no pull-over, chase or cell. */
@@ -1067,8 +1082,8 @@ export class Wanted {
     if (this.grace > 0) return;
     const c = sim.current;
     if (!c || !(c.physics instanceof Car)) return;
-    // Out on a job, or with your lights and siren on: the police let you hurry.
-    if (c.siren || sim.onDuty?.()) return;
+    // Out on a job, with your lights and siren on, or in one of their own or the military's: the police let you hurry.
+    if (c.siren || sim.onDuty?.() || this.official(sim) || military.has(c.model)) return;
     const me = sim.active;
     const limit = this.roads.limitAt(me.x, me.z);
     if (limit === null || Math.abs(c.physics.speed) <= limit * wantedRules.over) return;

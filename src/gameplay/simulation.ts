@@ -433,6 +433,8 @@ export interface Target {
   police?: boolean;
   /** Knocked out, or wrecked: a hit that brings this about on the police is a takedown (specs/32-wanted.md#the-chase). */
   down?: () => boolean;
+  /** A police vehicle after you, whose wreck is counted as it drops out of the chase: wrecking it isn't reported here as well. */
+  tracked?: boolean;
   /** A car of the town's (in traffic, parked about town, or taken from traffic): wrecking it is an offense (specs/32-wanted.md#offenses-that-start-a-chase-at-once). */
   townCar?: boolean;
   /** Which NPC this is, so a hit can be told to a shared town's server. */
@@ -4270,7 +4272,7 @@ export class Simulation {
       if (Math.hypot(b.x - x, b.z - z) > range + 8) continue;
       const hit = this.vehicleHit(e);
       const townCar = e.parked !== undefined || e.taken;
-      for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, townCar, down: () => isWrecked(e), hit });
+      for (const c of e.physics.footprint()) out.push({ kind: 'vehicle', ...c, police: e.pursuer, tracked: e.pursuer && this.wanted?.tracks(e), townCar, down: () => isWrecked(e), hit });
     }
     // Other players' police, hit here and worn down on their devices.
     if (fleet) out.push(...(this.escorts?.targets(x, z, range) ?? []));
@@ -4315,7 +4317,7 @@ export class Simulation {
               // Knocked out or wrecked by this hit: a police takedown.
               const was = t.down?.();
               t.hit(...a);
-              this.offense(t.police ? (!was && t.down?.() ? 'takedown' : 'police') : 'person');
+              this.offense(t.police ? (!was && !t.tracked && t.down?.() ? 'takedown' : 'police') : 'person');
             },
           }
         : t.townCar
@@ -5213,6 +5215,8 @@ export class Simulation {
       this.wear(e, points);
       // A town car wrecked by it is an offense (not when it's the military's, or another device's, blast).
       if (!was && isWrecked(e) && (e.parked !== undefined || e.taken) && !o.police && !o.remote) this.offense('wreck');
+      // Police after you, caught in it: attacking the police, and a takedown if it's wrecked.
+      if (e.pursuer && !was && !o.remote) this.hitPolice(e);
       // The military's blasts, like their rounds, hurt no more than the worst of several at once.
       if (e === this.current && this.mode === e.id && !o.spare) this.hurt(points * blastRules.cabin, !o.police);
       // Away and up, less for heavy vehicles: wrecks too.
@@ -6819,6 +6823,9 @@ export class Simulation {
           if (box.crushed) continue;
           if (Vehicle.touches(c.physics, box)) {
             box.crush();
+            box.crushed = true;
+            // Still running (it has an id) until now: a takedown, or a car wrecked.
+            if (box.id !== undefined) this.offense(box.police ? 'takedown' : 'wreck');
             const at = box.circles[0];
             if (at) this.heardCrash(null, new V3(at.x, b.position.y, at.z), crashSound.crush);
             continue;
@@ -6899,6 +6906,12 @@ export class Simulation {
     return Math.hypot(v.x, v.z) > crushRules.speed;
   }
 
+  /** You've blasted or driven over police vehicle `e`, not a wreck already: a takedown, counted by the chase if it's after you. */
+  private hitPolice(e: VehicleEntry) {
+    this.wanted?.struck(e);
+    this.offense(isWrecked(e) && !this.wanted?.tracks(e) ? 'takedown' : 'police');
+  }
+
   /**
    * `crusher` (a tank) driving over `victim`: true if it passes over it instead of colliding.
    * Touching it on the move flattens and wrecks it (no fire); once flat, it drives over what's left.
@@ -6907,8 +6920,14 @@ export class Simulation {
     if (!crushes(crusher.spec) || !crushable(victim.spec)) return false;
     if (victim.crushed) return true;
     if (!this.moving(crusher) || !Vehicle.touches(crusher.physics, victim.physics)) return false;
+    const was = isWrecked(victim);
     victim.crushed = true;
     victim.condition = 0;
+    // By you: a takedown if it's the police, a car wrecked if it's the town's.
+    if (crusher === this.current && !was) {
+      if (victim.pursuer) this.hitPolice(victim);
+      else if (victim.parked !== undefined || victim.taken) this.offense('wreck');
+    }
     this.heardCrash(victim, victim.physics.body.position, crashSound.crush);
     if (victim.physics instanceof Car) victim.physics.power = enginePower(0);
     return true;

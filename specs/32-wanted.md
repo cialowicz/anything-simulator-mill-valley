@@ -9,6 +9,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 - **Cops** are the patrol cars in traffic, officers walking the beat, the two officers on duty at the station, the cruisers [called to look around](#someone-calls-the-police), and the cruisers in a chase.
 - A cop **sees you** within 60 m with nothing in the way: no hill, no building. Cruisers in a chase keep track of you out to 150 m.
 - Nobody chases you in the air, until [★★★★★](#five-stars-the-military). Airplanes never get pulled over, and once you're flying the police lose sight of you. On foot, flying on a jet pack or as a hero, gliding, swinging or under a parachute counts as flying.
+- [In a police cruiser or a fire engine](#police-fire-and-military-vehicles), nobody comes after you at all.
 - In a chase at ★ or ★★, keeping still [in a bush](#hiding-in-the-bushes) hides you from any cop more than 8 m away.
 
 ## Pull over
@@ -39,8 +40,16 @@ Each starts a chase only when a cop sees you at that moment.
 | Carjacking | Taking a car from traffic. |
 | Attacking the police | Hitting an officer, a cruiser in traffic or a chasing cruiser (yours, or another player's in the shared town) with a weapon, or ramming a cruiser in traffic (hitting it at more than 5 m/s, 11 mph: a nudge in traffic doesn't count) or another player's chasing cruiser. The officer you hit always sees it. |
 | Hitting townspeople | Hitting a person with a weapon. |
-| Taking down the police | Knocking out an officer (with a weapon, a blast, or running them down), or wrecking a police car (a patrol car in traffic with a weapon or a blast; a cruiser in the chase however you wear it down after hitting it, until it's wrecked or burning). Like attacking the police, they always know. It starts the chase at ★★★. |
-| Wrecking a car | Wrecking or setting alight a car in traffic, or one parked about town, with a weapon, a blast or a power. Your own vehicles, and the ones left about town for you to use, don't count. |
+| Taking down the police | Knocking out an officer (with a weapon, a blast, or running them down), or wrecking a police car (a patrol car in traffic with a weapon or a blast; a cruiser in the chase, or called to look around, however you wear it down after hitting it, blasts included, until it's wrecked or burning; any of them driven over by the tank). Each counts once. Like attacking the police, they always know. It starts the chase at ★★★. |
+| Wrecking a car | Wrecking or setting alight a car in traffic, or one parked about town, with a weapon, a blast or a power, or driving over it in the tank. Your own vehicles, and the ones left about town for you to use, don't count. |
+
+## Police, fire and military vehicles
+
+- **In a police cruiser or a fire engine** (the downtown pumper or the wildland engine), siren on or not, you're one of theirs. Nothing you do in one starts a chase: not running someone over, not ramming or wrecking a car or a cruiser. You're never pulled over, no one calls the police about you, and cruisers already [called to look around](#someone-calls-the-police) don't go after you. Taking a cruiser from traffic counts as being in it.
+- **In a military vehicle** (a Humvee, the tank, the Apache, the F-16 or the AC-130) you're never pulled over for speeding. That's all: run people over or blow things up, and the police are called, chase you and escalate as they would anyone, up to [five stars](#five-stars-the-military).
+- **A chase already on carries on**: getting into any of these doesn't shake off the police, and what you do to them then counts as usual.
+- Get out, and you're like anyone else again.
+- Anything else, the Cal Fire tanker included, gets no pass beyond the one for speeding above.
 
 ## Someone calls the police
 
@@ -194,6 +203,9 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | In the browser, the pass | `tests/e2e/32-wanted.spec.ts`: on a story mission in a car, chased at ★ with the goal line saying to honk, **H** ends the chase with **official mayoral business**. |
 | Takedowns (`wanted.test.ts`) | Knocking out an officer starts a chase at ★★★; hitting one with a web doesn't count as a takedown, nor does hitting one already down. Running an officer down counts. Wrecking a patrol car in traffic with a weapon counts. A cruiser in the chase that wrecks without your having hit it doesn't. |
 | Excused (`wanted.test.ts`, `activities.test.ts`) | At 2.5 times the limit past an officer, on a job or with your siren on, you aren't pulled over. A job or mission running counts as on duty; a time trial or the lost dog doesn't. |
+| Police, fire and military vehicles (`wanted.test.ts`) | In a cruiser or either fire engine, siren off, beside an officer: 2.5 times the limit, a person hit, a car wrecked, an officer knocked out: no pull-over, no chase, no call; called cruisers that see you don't chase. In a Humvee or the tank, 2.5 times the limit is let off too, but in any military vehicle wrecking a car is a chase if seen and a call if not. In a pickup, or out of the cruiser, hitting a person is a chase. A chase already on isn't ended by getting in one. |
+| Every wrecked cruiser counts, once (`wanted.test.ts`) | A chasing cruiser wrecked by one shot, by a tank shell's blast, or driven over by the tank is one takedown each; by the military's own blast, none. Twelve blown up one after another: ★★★★★. One called to look around, blown up: ★★★. A patrol car in traffic driven over: one takedown; any other car: a car wrecked. |
+| In the browser, on the sergeant's mission | `tests/e2e/42-jobs.spec.ts`: on the getaway in the station's cruiser, running someone down beside the officers leaves you unwanted, with the mission's goal line still up. |
 | Making it worse (`wanted.test.ts`) | Ramming the chasing cruiser at 8 m/s brings ★★ more than 15 s nearer. Hurting someone twice at once counts once (10 s); once more 3 s later, the stars are at two well before 45 s. |
 | Searching (`wanted.test.ts`) | Six cruisers chasing you on foot, unseen for 15 s with you hidden far off: at least one is more than 60 m past where you were last seen, and every two are headed for search spots more than 25 m apart (where they are on the way depends on the roads they share: two can drive in line). |
 | Pursuers | On the flat town, a cruiser starting 80 m behind you while you drive at 15 m/s comes within 25 m in 20 s. When you stop, it stops within 8 m of you without hitting you faster than 3 m/s. You can't get into it. |
@@ -214,5 +226,6 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | Outlasting (`strike-force.test.ts`) | 240 s at ★★★★★ (your health kept up): **You held them off!**, ★★★★, no aircraft chasing and no Humvee shooting. |
 | Busted (`strike-force.test.ts`) | Knocked out at ★★★★★ far from any cop: **Busted!**, in the cell, and every aircraft gone. |
 | Shot down (`strike-force.test.ts`) | An Apache you hit and wreck falls, is a takedown, and another arrives 30 s later. Spooky shot down isn't replaced. |
+| In the browser, a tank's rampage | `tests/e2e/32-wanted.spec.ts`: in the station's tank, a takedown starts a chase, and shells bursting on the cruisers that come bring **Wanted ★★★★★ · Hold out**. |
 | In the browser, five stars | `tests/e2e/32-wanted.spec.ts`: set at twelve takedowns, the goal line reads **Wanted ★★★★★ · Hold out**, and an Apache and Spooky are in the air. |
 | In the browser | `tests/e2e/32-wanted.spec.ts`: hit an officer at the station in front of the other, see **Wanted ★**, a cruiser arrives with its siren on, stop and get **Busted!**, see the countdown in the cell, and walk out when it ends. |

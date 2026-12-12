@@ -147,6 +147,46 @@ test('at five stars the military comes in: Humvees, Apaches and Spooky, and the 
   expect(force).toEqual({ humvees: 3, apaches: 2, spooky: 1 });
 });
 
+// Cruisers blown up by shells never counted, so a tank never got past the stars it had.
+test('a rampage in the tank: wrecking a car is a chase, and twelve cruisers shelled bring five stars', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  // Into the tank at the police station, the officers at its door looking on.
+  const tank = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const o = game.police!.officers[0];
+    const far = (v: (typeof game.vehicles)[number]) => Math.hypot(v.physics.body.position.x - o.x, v.physics.body.position.z - o.z);
+    const e = game.vehicles.filter((v) => v.model === 'tank').sort((a, b) => far(a) - far(b))[0];
+    const door = game.entryPoint(e.id, -1);
+    game.travel({ x: door.x, z: door.z, yaw: 0 });
+    return e.id;
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe(tank);
+  // The cannon's shell bursting on each cruiser that comes, one after another.
+  const takedowns = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const w = game.wanted!;
+    game.offense('takedown');
+    const seen = [w.takedowns];
+    for (let i = 0; i < 3000 && w.stars < 5 && w.state === 'chase'; i++) {
+      const e = w.pursuers[0];
+      if (e && i % 15 === 0) game.blast(e.physics.body.position, { radius: 9, damage: 400, shove: 14 }, { shell: true });
+      game.step(1 / 60, new Set());
+      if (w.takedowns !== seen[seen.length - 1]) seen.push(w.takedowns);
+    }
+    return seen;
+  });
+  expect(takedowns[0]).toBe(1);
+  expect(takedowns[takedowns.length - 1]).toBeGreaterThanOrEqual(12);
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/Wanted ★★★★★ · Hold out/);
+});
+
 test('on a story mission, honking at a one-star chase gets you off: official mayoral business', async ({ page, browserName }) => {
   test.setTimeout(90_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

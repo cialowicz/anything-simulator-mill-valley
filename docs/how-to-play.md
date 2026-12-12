@@ -452,6 +452,8 @@ Police cruisers patrol in traffic, two officers guard the **Mill Valley Police D
 
 **Pull over!** Drive 75% faster than the speed limit where a cop can see you, and you get 5 seconds to stop. Stop, and you just get a warning. Keep going, and it's a chase. Carjacking, hitting people, or attacking the police where a cop sees it starts a chase right away.
 
+**In a police cruiser or a fire engine** nothing you do starts a chase, so an accident on one of Sergeant Ogden's missions won't end it. **Military vehicles** are only let off speeding: go on a rampage in a tank and the police come after you. If they're already chasing you, getting into any of these won't stop them.
+
 **The chase gets worse the longer it lasts:**
 
 | Time | Wanted | What happens |
