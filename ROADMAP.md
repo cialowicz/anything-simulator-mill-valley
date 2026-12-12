@@ -483,6 +483,7 @@
 - [NPCs that get unstuck and stay out of buildings](specs/06-living-town.md#traffic): a car held by your empty vehicle goes elsewhere only where you can't see it, and goes through it mid-turn after 6 s (the downtown bus no longer waits for good by the start fleet); cruisers' stuck time wears off as they drive, and close in they take the roads round a building in the way; dinosaurs slide along buildings and push each other apart; and the home network's server has the same fixed solids as every device, from one list of obstacle sources.
 - [Smoothed edges on High](specs/35-graphics.md#by-graphics-level): High's post pass smooths the finished picture with SMAA (no extra draw calls, no ghosting behind fast cars), for about 0.15 ms of the graphics card's frame at 2160×1350; Ultra keeps its 4× multisampling.
 - [Blackout saved as you go](specs/45-mesozoic-mountain.md#saving-your-place): playing alone, a reload picks the island story up at the start of the step you were on, with the tour stops and the generator's tasks kept and the storm, power and loose dinosaurs as that step has them; ending or finishing it clears the save.
+- [A sturdier home network server](specs/31-multiplayer.md#the-server): at most 32 connections, each seated within 5 s; the lobby sent at most 15 times a second and only when it changed; damage kept only for the town's own vehicles; a device can't start a later story run than the host's; a page passes over a message it can't take.
 
 ## In progress
 

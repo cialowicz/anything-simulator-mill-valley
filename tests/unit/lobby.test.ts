@@ -620,6 +620,19 @@ describe("co-op's party", () => {
     expect(lobby.view().party?.progress).toEqual({ ...freshParty(), run: 1 });
   });
 
+  // Only the host's restart moves the run on, on the server: a device sending a later run than
+  // the party's wiped its progress (and a huge one broke the save).
+  it("refuses a story from a run the party hasn't reached", () => {
+    const { lobby, sam, leo } = coop(at('nest', { acorns: [1, 2], run: 2 }));
+    lobby.start(sam, 1);
+    expect(lobby.story(leo, at('meet', { run: 1_000_000 }))).toBe(false);
+    expect(lobby.story(leo, at('meet', { run: 3 }))).toBe(false);
+    expect(lobby.view().party?.progress).toMatchObject({ step: 'nest', acorns: [1, 2], run: 2 });
+    // Its own run still merges.
+    expect(lobby.story(leo, at('nest', { acorns: [3], run: 2 }))).toBe(true);
+    expect(lobby.view().party?.progress.acorns).toEqual([1, 2, 3]);
+  });
+
   // Santa's rescue in co-op (specs/48-seasons.md#santa): one rescue for the party.
   it("shares Santa's rescue: each player's step and reindeer merged, and kept when the story starts over", () => {
     const { lobby, sam, leo } = coop(at('meet'));

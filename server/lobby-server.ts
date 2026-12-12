@@ -32,6 +32,8 @@ export interface TownHostLike {
   snapshot(id: string): TownSnapshot | null;
   effects(id: string): TownEffect[];
   event(id: string, e: TownEvent): { took?: NetTakenCar | null; note?: string } | void;
+  /** Whether `vid` names one of the town's own vehicles (the fleet's, or a parked car), for damage players tell of. */
+  townVehicle?(vid: string): boolean;
   /** The lobby's host, and whether a match is on, for the island story. */
   hostId?: string | null;
   matching?: boolean;
@@ -66,6 +68,14 @@ export const serverRules = {
    * frozen with its socket open would otherwise pile them up in the server's memory.
    */
   backlog: 256 * 1024,
+  /**
+   * Connections open at once, seated or not (twelve seats, with room for reloads and the lobby
+   * page); past it a new one is turned away. One that hasn't said hello in `helloMs` is closed.
+   */
+  connections: 32,
+  helloMs: 5000,
+  /** The lobby goes to everyone at most this often (ms), and only when it changed. */
+  shareMs: 1000 / 15,
 };
 
 /** A "taken in", as every device sends it (client.ts). */
@@ -79,6 +89,9 @@ interface Options {
   now?: () => number;
   pingMs?: number;
   expireMs?: number;
+  /** The most connections open at once, and how long one may wait before saying hello (ms). */
+  connections?: number;
+  helloMs?: number;
   /** How often new poses go out; 15 times a second by default. */
   poseMs?: number;
   /** How often the town clock goes out to everyone; every 10 s by default. */
@@ -180,16 +193,35 @@ export function attachLobby(server: Server, options: Options = {}) {
   const send = (c: Connection, m: ServerMessage) => {
     if (c.socket.readyState === c.socket.OPEN) c.socket.send(JSON.stringify(m));
   };
-  /** Sends the lobby and any new chat lines to everyone seated. */
-  const share = () => {
-    const view = lobby.view();
+  /** The lobby as last sent, the time it went, and a send waiting for its turn. */
+  let sharedView = '';
+  let sharedAt = -Infinity;
+  let shareTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Sends the lobby, if it changed, and any new chat lines to everyone seated. */
+  const shareNow = () => {
+    shareTimer = undefined;
+    sharedAt = Date.now();
+    const view = JSON.stringify({ t: 'view', view: lobby.view() } satisfies ServerMessage);
     const fresh = lobby.chat.slice(Math.max(0, lobby.chat.length - (lobby.total - sentLines)));
     sentLines = lobby.total;
+    const changed = view !== sharedView;
+    sharedView = view;
+    if (!changed && !fresh.length) return;
     for (const c of connections) {
-      if (c.id === null) continue;
-      send(c, { t: 'view', view });
+      if (c.id === null || c.socket.readyState !== c.socket.OPEN) continue;
+      if (changed) c.socket.send(view);
       for (const line of fresh) send(c, { t: 'chat', line });
     }
+  };
+  /**
+   * Sends the lobby to everyone: straight away, unless it went within the last `shareMs`; then
+   * once that's up, with whatever changed meanwhile (toggling ready 50 times a second sent it each time).
+   */
+  const share = () => {
+    if (shareTimer) return;
+    const wait = sharedAt + serverRules.shareMs - Date.now();
+    if (wait <= 0) shareNow();
+    else shareTimer = setTimeout(() => guarded('sharing the lobby', shareNow), wait);
   };
 
   /** Sends every shared value to one player or everyone seated. */
@@ -274,6 +306,8 @@ export function attachLobby(server: Server, options: Options = {}) {
       // A town vehicle damaged while it stood idle: the server keeps the worst anyone saw. One of
       // the sender's own: as their device has it, and where it stands.
       const dm = { cd: m.cd, ...(m.fi ? { fi: m.fi } : {}), ...(m.bt ? { bt: m.bt } : {}) };
+      // Only the town's own vehicles: made-up ones filled the lobby's list and pushed out real ones.
+      if (!m.ow && town?.townVehicle && !town.townVehicle(m.vid)) return;
       if (m.ow ? lobby.recordOwn(id, m.vid, dm, m.at) : lobby.record(m.vid, dm, now())) share();
       return;
     }
@@ -411,6 +445,10 @@ export function attachLobby(server: Server, options: Options = {}) {
   wss.on('connection', (socket: WebSocket) => {
     const c: Connection = { socket, id: null, alive: true, window: Date.now(), count: 0, want: true };
     connections.add(c);
+    // Seated within a few seconds, or let go.
+    const hello = setTimeout(() => {
+      if (c.id === null) c.socket.close(1008, 'no hello');
+    }, options.helloMs ?? serverRules.helloMs);
     socket.on('pong', () => (c.alive = true));
     socket.on('message', (data: Buffer, binary: boolean) => {
       // Anything it sends shows it's there. A browser reads a ping only as fast as its page takes
@@ -435,6 +473,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       if (m) guarded(`a ${m.t} message`, () => handle(c, m));
     });
     socket.on('close', () => {
+      clearTimeout(hello);
       connections.delete(c);
       if (c.id !== null) {
         poses.delete(c.id);
@@ -451,6 +490,10 @@ export function attachLobby(server: Server, options: Options = {}) {
     if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return;
     if (!sameOrigin(req)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+    if (connections.size >= (options.connections ?? serverRules.connections)) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
@@ -556,6 +599,7 @@ export function attachLobby(server: Server, options: Options = {}) {
       for (const c of connections) if (c.id === id) c.socket.terminate();
     },
     close() {
+      if (shareTimer) clearTimeout(shareTimer);
       clearInterval(ping);
       clearInterval(relay);
       clearInterval(expire);

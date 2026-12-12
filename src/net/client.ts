@@ -288,7 +288,13 @@ export class LobbyClient {
       } catch {
         return;
       }
-      this.receive(m);
+      // One it can't make sense of (from a newer or broken server) is passed over, not left to
+      // stop the page taking in the rest.
+      try {
+        this.receive(m);
+      } catch (error) {
+        console.warn('Lobby: passed over a message', m?.t, error);
+      }
     });
     socket.addEventListener('close', () => {
       if (this.socket !== socket) return;

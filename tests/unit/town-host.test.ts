@@ -244,6 +244,15 @@ describe('the shared town on the server', () => {
   });
 });
 
+describe("the town's own vehicles on the server", () => {
+  // Damage players tell of is kept only for these: made-up names filled the lobby's list.
+  it('knows the fleet and the parked cars, and nothing made up', () => {
+    const h = host();
+    for (const vid of ['mine', 'pickup', 'cargo', 'heli', 'parked-0', 'parked-1234']) expect(h.townVehicle(vid), vid).toBe(true);
+    for (const vid of ['fake-1', 'parked-', 'parked-x', 'parked-1234567', 'pickup2']) expect(h.townVehicle(vid), vid).toBe(false);
+  });
+});
+
 describe('the ski runs’ glades on the server', () => {
   it('thins the trunks down the runs in winter, as each device does, and lets them grow back in summer', () => {
     const h = host();
