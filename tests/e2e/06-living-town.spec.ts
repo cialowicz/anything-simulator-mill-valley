@@ -232,6 +232,75 @@ test('now and then a parked car pulls out into traffic, leaving its spot empty',
   await advanceTime(page, 3000);
 });
 
+// Audit AI4: drivers waited for good behind you sitting in your car (specs/06-living-town.md#your-cars).
+test('a driver held up behind you stopped in your car honks, waits, then goes round you', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName);
+  await skipDrawing(page);
+  await advanceTime(page, 1000);
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    traffic: import('../../src/gameplay/traffic').Traffic;
+  };
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('sport', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('sport');
+  // The nearest straight, level two-way street with a lane each way, 160 m or more: you stop
+  // halfway along it, and a driver comes up behind you, the street otherwise clear.
+  const placed = await page.evaluate(() => {
+    const { game, traffic } = (window as unknown as { simulator: Sim }).simulator;
+    const me = game.active;
+    const edges = traffic.network.edges.filter((e) => {
+      const a = e.points[0],
+        b = e.points[e.points.length - 1];
+      return !e.oneway && !e.deck && e.lanes[0] === 1 && e.lanes[1] === 1 && e.length > 160 && e.length < 500 && Math.hypot(b.x - a.x, b.z - a.z) > 0.98 * e.length;
+    });
+    const mid = (e: (typeof edges)[number]) => e.points[Math.floor(e.points.length / 2)];
+    edges.sort((a, b) => Math.hypot(mid(a).x - me.x, mid(a).z - me.z) - Math.hypot(mid(b).x - me.x, mid(b).z - me.z));
+    for (const edge of edges) {
+      const s = edge.length / 2;
+      for (const c of [...traffic.cars]) if (c.edge === edge) traffic.removeCar(c.id);
+      // Where a car would be, in the lane, halfway along: your car goes there.
+      const probe = traffic.addCar(edge, true, s, 'cautious');
+      traffic.place(probe);
+      const at = { x: probe.x, z: probe.z, yaw: probe.yaw };
+      traffic.removeCar(probe.id);
+      if (!game.placeVehicle(at.x, at.z, at.yaw)) continue;
+      const car = traffic.addCar(edge, true, s - 45, 'cautious');
+      return { id: car.id, edge: edge.index, s };
+    }
+    return null;
+  });
+  expect(placed).not.toBeNull();
+  const driver = () =>
+    page.evaluate((id) => {
+      const { traffic } = (window as unknown as { simulator: Sim }).simulator;
+      const c = traffic.cars.find((c) => c.id === id);
+      return c ? { edge: c.edge.index, s: c.s, speed: c.speed } : null;
+    }, placed!.id);
+  // Within 10 s it has stopped behind you, honking.
+  let held = false;
+  for (let i = 0; i < 20 && !held; i++) {
+    await advanceTime(page, 500);
+    const now = await driver();
+    held = !!now && now.edge === placed!.edge && now.s < placed!.s - 4 && now.speed < 0.2;
+  }
+  expect(held).toBe(true);
+  // Within 30 s more it has gone round you and on past.
+  let past = false;
+  for (let i = 0; i < 30 && !past; i++) {
+    await advanceTime(page, 1000);
+    const now = await driver();
+    past = !now || now.edge !== placed!.edge || now.s > placed!.s + 10;
+  }
+  expect(past).toBe(true);
+});
+
 test('downtown, townspeople are headed places: shops, cafés and parks nearby', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName);

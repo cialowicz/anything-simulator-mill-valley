@@ -63,6 +63,37 @@ describe('exploration', () => {
   });
 });
 
+// Audit C5: a bike rack's offer beat a hang glider's nearer door, and Wren beat a nearer Birch.
+describe('what E does: the nearest of several (specs/08-player-and-carjacking.md#what-e-does)', () => {
+  /** On foot `away` m out from the Maluch's door, with a seasonal offer `distance` m off (or with none given). */
+  function offered(away: number, distance?: number) {
+    const game = testGame();
+    game.resume();
+    const door = game.entryPoint('maluch', -1);
+    Object.assign(game.walker, { x: door.x - away, z: door.z });
+    game.extraAction = () => ({ label: 'Ride the trail', run: () => {}, distance });
+    return game;
+  }
+
+  it('a seasonal offer nearer than a vehicle door wins, and a farther one steps aside for the door', () => {
+    expect(offered(0, 1).eAction()).toEqual({ kind: 'target', id: 'maluch' });
+    expect(offered(2, 0.5).eAction()).toEqual({ kind: 'extra', label: 'Ride the trail' });
+    // One with no place of its own (Santa's rescue) keeps its turn before the door, as before.
+    expect(offered(0).eAction()).toEqual({ kind: 'extra', label: 'Ride the trail' });
+  });
+
+  it('a seasonal offer nearer than the person you could talk to wins, a farther one waits its turn', () => {
+    const talk = (distance: number) => {
+      const game = offered(10, distance);
+      expect(game.nearby()).toBeUndefined();
+      game.story = { step: () => {}, talkable: () => ({ id: 'wren', distance: 2, name: 'Wren' }) };
+      return game.eAction();
+    };
+    expect(talk(3)).toEqual({ kind: 'talk', id: 'wren', name: 'Wren' });
+    expect(talk(1)).toEqual({ kind: 'extra', label: 'Ride the trail' });
+  });
+});
+
 describe('racing a time trial again', () => {
   it('sets the car you drive down stopped where asked, damage and all, but not a wrecked one', () => {
     const game = testGame();

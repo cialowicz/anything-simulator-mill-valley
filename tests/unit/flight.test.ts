@@ -4,7 +4,7 @@ import { Gyro } from '../../src/physics/gyro';
 import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { Quat, V3 } from '../../src/physics/math';
-import { taxiRules, yokeToPitch, type Simulation } from '../../src/gameplay/simulation';
+import { taxiRules, yokeRules, yokeToPitch, type Simulation } from '../../src/gameplay/simulation';
 
 const dt = 1 / 120;
 const rad = Math.PI / 180;
@@ -1245,7 +1245,7 @@ describe('the yoke', () => {
     expect(game.yokeRoll).toBeCloseTo(-0.2, 6);
   });
 
-  it('trims with the wheel and the brackets, centering the yoke there, up to ±0.6', () => {
+  it('trims with the wheel and the brackets, centering the yoke there, up to ±0.66', () => {
     const { game, plane } = seated();
     for (let i = 0; i < 5; i++) game.wheel(1);
     expect(game.trim).toBeCloseTo(0.1, 6);
@@ -1256,9 +1256,9 @@ describe('the yoke', () => {
     // The yoke's travel spans from the trim to the stops: 35 px is 0.1 of the way back from 0.08.
     expect(plane.controls.pitch).toBeCloseTo(0.08 + 0.1 * 0.92, 6);
     for (let i = 0; i < 60; i++) game.trimStep(1);
-    expect(game.trim).toBeCloseTo(0.6, 6);
+    expect(game.trim).toBeCloseTo(0.66, 6);
     for (let i = 0; i < 80; i++) game.trimStep(-1);
-    expect(game.trim).toBeCloseTo(-0.6, 6);
+    expect(game.trim).toBeCloseTo(-0.66, 6);
   });
 
   it('centers with a middle click or C, and resets on boarding', () => {
@@ -1334,6 +1334,18 @@ describe('the F-16', () => {
     expect(plane.airspeed).toBeLessThan(470);
     expect(plane.crashed).toBe(false);
     expect(high - low).toBeLessThan(60);
+  });
+
+  it('trims for level flight at its sea-level top speed, the Iskra too, with room to spare', () => {
+    // At 0.6 the F-16 ran out of trim just short of its top speed (it needed -0.612), and had to be held.
+    for (const spec of [specs.f16, specs.jet]) {
+      const { plane, world } = cruising(spec, 150, 300);
+      plane.engine = 1;
+      fly(plane, world, 60, direction(0, 0), 1);
+      const v = plane.airspeed;
+      const lift = (spec.mass * 9.81) / (0.5 * 1.225 * v * v * spec.wingArea);
+      expect(plane.pitchFor(plane.angleFor(lift))).toBeGreaterThan(-yokeRules.maxTrim + 0.03);
+    }
   });
 
   it('rolls faster than the Iskra', () => {

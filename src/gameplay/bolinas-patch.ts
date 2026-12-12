@@ -81,6 +81,23 @@ export const bolinasRules = {
   },
 };
 
+/**
+ * With nothing carried and no haul on, which of the stand's offers E takes at (`x`, `z`): Farmer
+ * Dale at the counter (within 2.2 m), starting the haul at the scale (2.2 m) or at the stand
+ * (4.5 m of its middle), whichever is nearest; null out of reach of all three. Dale came first
+ * however near the others were (audit C5).
+ */
+export function standOffer(x: number, z: number): 'dale' | 'scale' | 'stand' | null {
+  const { stand, scale } = bolinasRules;
+  const offers = [
+    { kind: 'dale' as const, d: Math.hypot(x - (stand.x - 0.8), z - (stand.z + 1.4)), reach: 2.2 },
+    { kind: 'scale' as const, d: Math.hypot(x - scale.x, z - scale.z), reach: 2.2 },
+    { kind: 'stand' as const, d: Math.hypot(x - stand.x, z - stand.z), reach: 4.5 },
+  ].filter((o) => o.d <= o.reach);
+  offers.sort((a, b) => a.d - b.d);
+  return offers[0]?.kind ?? null;
+}
+
 const hash32 = (n: number) => {
   let x = (n ^ 0x9e3779b9) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;

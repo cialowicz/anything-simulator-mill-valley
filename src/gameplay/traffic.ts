@@ -45,6 +45,8 @@ interface Blocker {
   kind: 'walker' | 'vehicle' | 'person' | 'animal';
   /** One of your vehicles standing empty, or a wreck: drivers go around it rather than wait. */
   parked?: boolean;
+  /** One of your vehicles standing still with you in it: drivers go round it after a long wait. */
+  stopped?: boolean;
   /** The wrecked NPC car this is part of. */
   wreck?: NpcCar;
   /** A player on foot who is down (tumbling or knocked out). */
@@ -253,6 +255,14 @@ export const reactionRules = {
   crawl: 2.5,
   shaken: 4,
 };
+
+/**
+ * Waiting behind you sitting stopped in your vehicle (specs/06-living-town.md#your-cars): after
+ * `wait` s any driver goes round on the left, as round an empty one, unless you're within
+ * `junction` m of the end of the street (waiting your turn there) or a car stands within `queue`
+ * m ahead of you (you're in a queue). Bold drivers go round at once, as before.
+ */
+export const yourCarRules = { wait: 10, junction: 25, queue: 20 };
 
 export const pullOverRules = {
   /** A siren behind, going the same way, within this, m. */
@@ -2064,7 +2074,8 @@ export class Traffic implements Npcs {
     const blockers: Blocker[] = [];
     for (const v of town.vehicles) {
       const parked = !v.driver && Math.abs(v.speed) < 0.5;
-      for (const c of v.circles) blockers.push({ ...c, kind: 'vehicle', parked });
+      const stopped = !!v.driver && Math.abs(v.speed) < 0.5;
+      for (const c of v.circles) blockers.push({ ...c, kind: 'vehicle', parked, stopped });
     }
     this.parked = blockers.filter((b) => b.parked);
     // Moved a meter or more, come or gone: their lanes are found again. (Compared as numbers: a
@@ -2653,7 +2664,7 @@ export class Traffic implements Npcs {
       // anyone around a vehicle of yours left empty in their lane, once they've waited 2 s
       // behind it. Never in the middle of a turn, and never into oncoming traffic.
       // (On a road with more lanes, a wreck is passed by changing lane.)
-      if ((car.temper === 'bold' || (b.parked && car.annoyed > 2)) && !car.turn && !(b.wreck && lanes > 1)) {
+      if ((car.temper === 'bold' || (b.parked && car.annoyed > 2) || (b.stopped && car.annoyed > yourCarRules.wait && this.passable(car, b, along))) && !car.turn && !(b.wreck && lanes > 1)) {
         const clear = car.width / 2 + b.radius + 1.05;
         if (along > -car.length / 2 - 1 && along < 25 && lateral > -clear && lateral < clear + 0.5 && (room ??= this.oncomingClear(car))) {
           const need = clear - lateral;
@@ -2979,6 +2990,25 @@ export class Traffic implements Npcs {
     }
     const goal = laneOffset(car.edge, car.forward, car.laneIndex);
     car.lane += clamp(goal - car.lane, -1.2 * dt, 1.2 * dt);
+  }
+
+  /**
+   * You, stopped in your vehicle `along` m ahead of `car`, are neither waiting at the end of the
+   * street nor queued behind another car (`yourCarRules`): going round you won't take it up the
+   * wrong side of a queue or into the junction.
+   */
+  private passable(car: NpcCar, b: Blocker, along: number) {
+    if (car.edge.length - car.s - along < yourCarRules.junction) return false;
+    const fx = -Math.sin(car.yaw),
+      fz = -Math.cos(car.yaw);
+    for (const o of this.nearbyCars(b.x, b.z)) {
+      if (o === car || o.disabled) continue;
+      const rx = o.x - b.x,
+        rz = o.z - b.z;
+      const ahead = rx * fx + rz * fz;
+      if (ahead > 0 && ahead < yourCarRules.queue && Math.abs(-rx * fz + rz * fx) < 2) return false;
+    }
+    return true;
   }
 
   /** No oncoming car within 40 m ahead in the lanes to our left, so it's safe to pull out to pass. */

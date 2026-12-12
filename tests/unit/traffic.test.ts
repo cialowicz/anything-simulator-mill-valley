@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildEdge, Kind, type Edge, type Point } from '../../src/world/map';
-import { Traffic, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork, type TrafficEvening } from '../../src/gameplay/traffic';
+import { Traffic, yourCarRules, busRules, pedestrianRules, reactionRules, edgeLimit, laneCount, laneOffset, speedLimit, trafficBraking, winterTraffic, type RoadNetwork, type TrafficEvening } from '../../src/gameplay/traffic';
 import { laneLines } from '../../src/world/lanes';
 import { bridgeRules, deckHalf, fitDecks, sidewalkOffset } from '../../src/world/bridges';
 import { airfieldCircuit, sampleLoop } from '../../src/gameplay/air-traffic';
 import { V3 } from '../../src/physics/math';
-import { specs, type CarStyle } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec, type CarStyle } from '../../src/gameplay/vehicles';
 import { flatWorld, snowGrip } from '../../src/physics/world';
 import { roadCreatures } from '../../src/gameplay/town-setup';
 import { dt, hold, otherPlayer, stepTown, testGame, testLayout } from './helpers';
@@ -141,7 +141,7 @@ describe('NPC cars', () => {
     expect(back.s).toBeGreaterThan(80);
   });
 
-  it("stops behind the player's car in its lane, and goes round it only when it's empty", () => {
+  it("stops behind the player's car in its lane, goes round it when it's empty, and with you in it only after a long wait", () => {
     for (const inside of [false, true]) {
       const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z: -150, yaw: 0 }]);
       game.resume();
@@ -152,22 +152,51 @@ describe('NPC cars', () => {
       expect(game.mode === 'maluch').toBe(inside);
       const car = t.addCar(t.network.edges[0], true, 20, 'cautious');
       let stoppedAt = Infinity,
-        nearest = Infinity;
-      const maluch = game.entry('maluch')!.physics.body.position;
-      for (let s = 0; s < 30; s += dt) {
+        nearest = Infinity,
+        clearance = Infinity,
+        slowed = Infinity,
+        passed = Infinity;
+      const maluch = game.entry('maluch')!;
+      const at = maluch.physics.body.position;
+      for (let s = 0; s < 40; s += dt) {
         game.step(dt, new Set());
         if (car.speed < 1 && -car.z < 150) stoppedAt = Math.min(stoppedAt, -car.z);
-        nearest = Math.min(nearest, Math.hypot(car.x - maluch.x, car.z - maluch.z));
+        if (car.speed < 1 && -car.z < 150) slowed = Math.min(slowed, s);
+        if (-car.z > 150) passed = Math.min(passed, s);
+        nearest = Math.min(nearest, Math.hypot(car.x - at.x, car.z - at.z));
+        if (Math.abs(car.z - at.z) < (car.length + maluch.spec.length) / 2) clearance = Math.min(clearance, Math.abs(car.x - at.x) - (car.width + (maluch.spec as CarSpec).width) / 2);
       }
       // It slows almost to a stop short of it first, either way.
       expect(stoppedAt, `inside ${inside}`).toBeLessThan(150 - 4);
       expect(stoppedAt).toBeGreaterThan(120);
-      // An empty car it passes on the left without touching; with you in it, it waits.
-      if (inside) expect(-car.z).toBeLessThan(150 - 4);
-      else {
-        expect(-car.z).toBeGreaterThan(170);
-        expect(nearest).toBeGreaterThan(1.8);
-      }
+      // An empty car it passes on the left without touching; with you in it, it waits 10 s
+      // (honking) first, then passes too, with room to spare (specs/06-living-town.md#your-cars).
+      expect(-car.z, `inside ${inside}`).toBeGreaterThan(170);
+      expect(nearest).toBeGreaterThan(1.8);
+      expect(clearance).toBeGreaterThan(0.5);
+      if (inside) expect(passed - slowed).toBeGreaterThan(yourCarRules.wait);
+      else expect(passed - slowed).toBeLessThan(yourCarRules.wait);
+    }
+  });
+
+  // Audit AI4: drivers waited for good behind you sitting in your car on a two-lane street.
+  it('with you in your car, waits on behind you at the end of the street or queued behind another car', () => {
+    for (const where of ['junction', 'queue'] as const) {
+      // At the junction: 15 m from the end of the street. In a queue: behind a stalled car.
+      const z = where === 'junction' ? -585 : -150;
+      const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 1.75, z, yaw: 0 }]);
+      game.resume();
+      const t = new Traffic(street(), game.world, { cars: 0, people: 0, seed: 1 });
+      game.npcs = t;
+      Object.assign(game.walker, { x: 0.4, z });
+      game.interact();
+      expect(game.mode).toBe('maluch');
+      if (where === 'queue') t.addCar(t.network.edges[0], true, 150 + 9, 'cautious').stunned = 1e9;
+      const car = t.addCar(t.network.edges[0], true, -z - 120, 'cautious');
+      for (let s = 0; s < 60; s += dt) game.step(dt, new Set());
+      expect(-car.z, where).toBeLessThan(-z - 4);
+      expect(car.speed).toBeLessThan(0.1);
+      expect(Math.abs(car.avoid), where).toBeLessThan(0.2);
     }
   });
 

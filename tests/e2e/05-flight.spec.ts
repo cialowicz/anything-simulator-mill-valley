@@ -232,6 +232,70 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
   expect(stalled).toBe(false);
 });
 
+test('yoke: loop the F-16, and the chase camera goes over the top with it instead of flipping', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Richardson Bay Airfield');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 240);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    Object.assign(game.walker, game.entryPoint('rb-f16-0', -1));
+  });
+  await advanceTime(page, 200);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
+  // 1500 m up at 200 m/s, full power, the yoke centered, in the chase view.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    const p = game.entry(game.mode)!.physics as import('../../src/physics/plane').Plane;
+    p.body.position = p.body.position.add(p.body.up.scale(1500));
+    p.body.velocity = p.body.forward.scale(200);
+    p.airborne = true;
+    p.engine = 1;
+    p.controls = { ...p.controls, throttle: 1 };
+    game.center();
+    game.firstPerson = false;
+  });
+  // The camera's up and the airplane's, as they are.
+  const ups = () =>
+    page.evaluate(() => {
+      const { game, cameraRig } = (window as unknown as { simulator: { game: Sim; cameraRig: { camera: import('playcanvas').Entity } } }).simulator;
+      const u = cameraRig.camera.up;
+      const p = game.entry(game.mode)!.physics.body.up;
+      return { camera: [u.x, u.y, u.z], plane: [p.x, p.y, p.z] };
+    });
+  const deg = (a: number[], b: number[]) => (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI;
+  // The mouse fully back, all the way over: the camera's up never jumps, and at the top, upside
+  // down, it's the airplane's.
+  await page.keyboard.down('w');
+  await look(page, 0, 350);
+  let last = (await ups()).camera;
+  let worst = 0;
+  let over = false;
+  // About 25°/s at 9 g from 200 m/s: over the top in 8–10 s.
+  let lowest = 1;
+  for (let i = 0; i < 150 && !over; i++) {
+    await advanceTime(page, 100);
+    const now = await ups();
+    worst = Math.max(worst, deg(last, now.camera));
+    last = now.camera;
+    lowest = Math.min(lowest, now.plane[1]);
+    if (now.plane[1] < -0.9) {
+      over = true;
+      expect(deg(now.camera, now.plane)).toBeLessThan(20);
+    }
+  }
+  await page.keyboard.up('w');
+  expect(over, `the airplane's up got down to ${lowest.toFixed(2)}`).toBe(true);
+  // A tenth of a second at a 9 g pull is under 30° of pitch; the flip was 180°.
+  expect(worst).toBeLessThan(45);
+});
+
 test('yoke: held fully back at the stall edge, the stall warning stays on steadily instead of strobing', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');

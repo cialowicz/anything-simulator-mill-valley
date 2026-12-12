@@ -100,7 +100,7 @@ const lookSpeed = 0.0025;
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
-export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.6 };
+export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.66 };
 
 // The control laws (specs/59-flight-controls.md) own these now; exported here too for older imports.
 export { heliAim, yokeToPitch } from './flight-laws';
@@ -1628,13 +1628,19 @@ export class Simulation {
     const ladder = this.ladderNear();
     if (ladder) return { kind: 'ladder', down: ladder.down };
     const who = this.talkTarget();
-    if (who) return { kind: 'talk', id: who.id, name: who.name };
     // A jet pack within reach (specs/43-flight-challenges.md#the-jet-pack).
     const pack = this.packNear();
+    // Something else the game offers here (Santa's rescue, specs/48-seasons.md#santa). One with a
+    // place of its own goes first when it's nearer than the person or the jet pack, and steps
+    // aside for a nearer vehicle door (a bike rack's beat a hang glider's nearer door: audit C5).
+    const extra = this.extraAction?.() ?? null;
+    const reach = extra?.distance;
+    const vehicle = reach === undefined ? undefined : this.nearby();
+    const doorFirst = vehicle !== undefined && this.distanceTo(vehicle) < reach!;
+    if (extra && reach !== undefined && !doorFirst && reach < Math.min(who?.distance ?? Infinity, pack?.distance ?? Infinity)) return { kind: 'extra', label: extra.label };
+    if (who) return { kind: 'talk', id: who.id, name: who.name };
     if (pack) return { kind: 'pack', rack: pack.rack };
-    // Something else the game offers here (Santa's rescue, specs/48-seasons.md#santa).
-    const extra = this.extraAction?.();
-    if (extra) return { kind: 'extra', label: extra.label };
+    if (extra && !doorFirst) return { kind: 'extra', label: extra.label };
     // Gear you set down, then winter's racks: skates, snowshoes and skis (specs/48-seasons.md).
     const down = this.gearDownNear();
     if (down) return { kind: 'gear', rack: down.rack, gear: down.kind, on: true };
@@ -3327,8 +3333,12 @@ export class Simulation {
     return Boolean(j && (j.home || i !== j.from));
   }
 
-  /** Something to do with E on foot that the game adds (Santa's rescue): what the prompt says, and what it does. */
-  extraAction?: () => { label: string; run: () => void } | null;
+  /**
+   * Something to do with E on foot that the game adds (Santa's rescue): what the prompt says, and
+   * what it does. One with a place of its own (Birch, Hal, a bike rack) says how far it is, so a
+   * nearer person or vehicle door comes first (specs/08-player-and-carjacking.md#what-e-does).
+   */
+  extraAction?: () => { label: string; run: () => void; distance?: number } | null;
   /**
    * Running the Dipsea (specs/60-dipsea.md): your pace on foot (m/s) as it says, given whether
    * you're moving, pushing, and which way (rad), and the other runners round you, solid. E only

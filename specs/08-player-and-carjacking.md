@@ -68,7 +68,13 @@ Passengers can't be seen inside a car, so while anyone but you is riding, the ve
 
 ## What E does
 
-On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
+<a id="what-e-does"></a>On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
+
+Where two are within reach, the nearer wins over the list's order in these cases, so E does what you're standing at:
+- Talking to someone and a vehicle's door, a jet pack or a gear rack: the nearer wins (as before).
+- What the season or a giver adds by name with a place of its own (Birch, Hal, the autumn bike racks) goes before a person or a jet pack when it's nearer, and steps aside for a nearer vehicle door (`extraAction`'s `distance`). Before, an autumn bike rack's **Ride** won within 4.5 m of it even standing at a hang glider's door at Gardner's east launch or Mayor's Lookout, and Wren won over a nearer Birch.
+- At the Bolinas farm stand, Farmer Dale, starting the haul at the scale and starting it at the stand: the nearest (`standOffer`). Before, Dale came first.
+Offers with no place of their own (Santa's rescue, a lost hiker) keep their turn in the list. Measured over every fixed E target on the map (372, December 2026), these were the only places where E picked something farther than another target in reach; elsewhere two or more overlap only in rows of vehicles, where the nearest door already wins.
 
 ## Being put somewhere
 
@@ -90,6 +96,7 @@ These checks are unit tests in `tests/unit/player.test.ts`, `tests/unit/animatio
 | Players aboard (`seats.test.ts`) | Driving, the Aboard list names every player seated in your vehicle, front seat first. Riding along, it names the driver first as *(driving)*, then the other passengers, never you. On foot, or with no one else aboard, it's empty; a driver who left still leaves the passengers listed. |
 | Labeled bars (e2e, `14-car-damage.spec.ts`) | In the Maluch the **Vehicle** bar reads 100%; after the wall it reads the car's condition and turns amber or red, the speed panel doesn't mention condition, and after **Delete** it's back to 100%. |
 | Crashed aircraft | After an airplane crash, **E** leaves the wreck on foot. Climbing back in and pressing **Delete** resets it. |
+| The nearest wins (`simulation.test.ts`, `bolinas.test.ts`) | A seasonal offer 1 m off with the Maluch's door under your feet: E takes the car; 0.5 m off, 2 m from the door: the offer; one with no distance still goes before the door. With someone to talk to 2 m off, an offer 3 m off waits and one 1 m off goes first. At the farm stand: just in front of the counter, Dale; beside the scale, the haul there; behind the counter by the stand's middle, the stand's haul; 20 m off, nothing. |
 | What E does (`horses.test.ts`) | On horseback beside a barber's, E's action is getting off, and E gets you off without visiting the shop; off the horse beside it, E's action is the visit, and E visits. |
 | Carjacking | Next to a stopped NPC car, the prompt names it. **E** turns it into a playable car with the same style, paint, position, and speed. The NPC car leaves the traffic list, a pedestrian appears beside it, and traffic refills. A seventh taken car removes the oldest. |
 | Driver temperaments | With the player in the lane, a cautious car stops at least 5 m back. A bold car passes with at least 1 m of clearance and keeps going. A reckless car hits the player, who tumbles and takes damage. |

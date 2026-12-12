@@ -49,6 +49,7 @@ import {
   PumpkinHaulTry,
   saveCornMazeBest,
   savePumpkinHaulBest,
+  standOffer,
   tractorSpot,
   vehicleCargoSlots,
   type BolinasFarm,
@@ -559,13 +560,17 @@ export function installAutumn(setting: AutumnSetting) {
   game.extraAction = () => {
     if (clock.season === 'autumn' && game.mode === 'foot') {
       const w = game.walker;
-      if (birchAt && mtbRuns && !mtbTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3.2) {
-        return { label: 'Birch · Downhill MTB', run: () => startMtbRun() };
+      // Birch and the racks give their distance, so a nearer door or person comes first
+      // (specs/08-player-and-carjacking.md#what-e-does).
+      const birch = birchAt ? Math.hypot(w.x - birchAt.x, w.z - birchAt.z) : Infinity;
+      if (birchAt && mtbRuns && !mtbTry && birch <= 3.2) {
+        return { label: 'Birch · Downhill MTB', run: () => startMtbRun(), distance: birch };
       }
       if (mtbRuns && !mtbTry) {
         for (const r of mtbRuns) {
-          if (Math.hypot(w.x - r.rack.x, w.z - r.rack.z) <= 4.5) {
-            return { label: `Ride ${r.name}`, run: () => startMtbRun(r) };
+          const d = Math.hypot(w.x - r.rack.x, w.z - r.rack.z);
+          if (d <= 4.5) {
+            return { label: `Ride ${r.name}`, run: () => startMtbRun(r), distance: d };
           }
         }
       }
@@ -628,9 +633,10 @@ export function installAutumn(setting: AutumnSetting) {
             };
           }
         }
-        // Farmer at the counter: the giver for chunkin' and the haul.
-        const counter = { x: bolinasRules.stand.x - 0.8, z: bolinasRules.stand.z + 1.4 };
-        if (!farm.carried && !haulTry && Math.hypot(w.x - counter.x, w.z - counter.z) <= 2.2) {
+        // Farmer at the counter: the giver for chunkin' and the haul. The nearest of him, the
+        // scale and the stand answers E (specs/52-autumn.md#r6--the-bolinas-farm).
+        const offer = !farm.carried && !haulTry ? standOffer(w.x, w.z) : null;
+        if (offer === 'dale') {
           return {
             label: "Farmer Dale · Pumpkin chunkin'",
             run: () => {
@@ -649,7 +655,7 @@ export function installAutumn(setting: AutumnSetting) {
             },
           };
         }
-        if (!farm.carried && !haulTry && Math.hypot(w.x - scale.x, w.z - scale.z) <= 2.2) {
+        if (offer === 'scale') {
           return { label: 'Start Bolinas pumpkin haul', run: () => startPumpkinHaul() };
         }
         if (farm.carried) {
@@ -721,7 +727,7 @@ export function installAutumn(setting: AutumnSetting) {
           };
         }
         // Start pumpkin haul at the Bolinas farm stand.
-        if (!haulTry && Math.hypot(w.x - farm.stand.x, w.z - farm.stand.z) <= 4.5) {
+        if (offer === 'stand') {
           return { label: 'Start Bolinas pumpkin haul', run: () => startPumpkinHaul() };
         }
         // Start corn maze at its east entrance.

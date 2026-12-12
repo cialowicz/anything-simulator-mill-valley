@@ -4,7 +4,7 @@ import type { MillValley } from '../world/map';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import { seatEye, seatTilt, specs, type VehicleSpec } from '../gameplay/vehicles';
 import { mtbChase } from '../gameplay/mtb';
-import { gunnerChase, gunnerView, planeChase } from './chase';
+import { chaseUp, easeChase, gunnerChase, gunnerView, planeChase } from './chase';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
 import { fitFov } from '../gameplay/lens';
@@ -32,6 +32,8 @@ export class CameraRig {
   /** A mountain bike's slope, smoothed (rad, negative downhill), for its chase camera. */
   private trailPitch = 0;
   private smoothed: Vec3 | null = null;
+  /** The airplane chase camera's place relative to the airplane, eased (with `smoothed` set). */
+  private planeOffset: [number, number, number] | null = null;
   private lastMode = '';
 
   constructor(
@@ -330,12 +332,20 @@ export class CameraRig {
         at.aim ??
         orientation.rotate(new V3(-Math.sin(sim.lookYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(sim.lookYaw) * Math.cos(pitch)));
       const focus = new Vec3(base.x, base.y + spec.cgHeight, base.z);
-      const view = planeChase(spec, [aim.x, aim.y, aim.z]);
+      // Flown by the yoke the view goes over the top of a loop with the airplane; aimed by the
+      // mouse it keeps the horizon level (specs/05-flight.md#the-chase-camera).
+      const top = at.aim ? null : chaseUp([aim.x, aim.y, aim.z], [up.x, up.y, up.z]);
+      const view = planeChase(spec, [aim.x, aim.y, aim.z], top ?? undefined);
       const desired = new Vec3(base.x + view.eye[0], base.y + view.eye[1], base.z + view.eye[2]);
       const point = this.clear(focus, desired);
-      this.smoothed = this.smoothed ? this.smoothed.lerp(this.smoothed, point, 1 - Math.exp(-dt * 12)) : point;
+      // Eased relative to the airplane, so it doesn't trail behind at speed.
+      const offset: [number, number, number] = [point.x - focus.x, point.y - focus.y, point.z - focus.z];
+      this.planeOffset = this.smoothed && this.planeOffset ? easeChase(this.planeOffset, offset, dt) : offset;
+      this.smoothed = new Vec3(focus.x + this.planeOffset[0], focus.y + this.planeOffset[1], focus.z + this.planeOffset[2]);
       cam.setPosition(this.smoothed);
-      cam.lookAt(new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]));
+      const target = new Vec3(base.x + view.target[0], base.y + view.target[1], base.z + view.target[2]);
+      if (top) cam.lookAt(target, new Vec3(top[0], top[1], top[2]));
+      else cam.lookAt(target);
       this.pivot = focus;
       return;
     }

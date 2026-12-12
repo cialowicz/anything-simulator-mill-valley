@@ -435,7 +435,7 @@ The scares are figures that appear on their trigger and fade. They and the skele
   - From 10:00 to sunset, families wander the rows, pick pumpkins and carry them to a small dirt lot of six parked cars. Kids climb on the hay bales.
   - The lot's six cars are real parked cars, there all autumn like the tractor (`lotSpots` in `src/gameplay/farm-visitors.ts`, ids `farm-lot-0`…`5`): E gets you in and you can drive off, or load a pumpkin into the trunk. (They were first drawn as scenery you couldn't get into.)
   - Up to 24 people on High and Ultra, 14 on Medium, 8 on Low.
-  - A **farmer** (Farmer Dale) at the stand is the giver for the chunkin' and the haul: E at his counter starts a chunkin' round (it takes you to the cannon), and E beside the empty scale starts the haul.
+  - A **farmer** (Farmer Dale) at the stand is the giver for the chunkin' and the haul: E at his counter starts a chunkin' round (it takes you to the cannon), and E beside the empty scale starts the haul. Where his counter, the scale and the stand are all in reach, E takes the nearest ([what E does](08-player-and-carjacking.md#what-e-does)).
 - **The hayride:**
   - A second tractor and hay-wagon, driven by a farmhand, loops a 600 m farm track at 3 m/s with visitors on the wagon.
   - It stops at the stand for 20 s, and you can hop on and ride.

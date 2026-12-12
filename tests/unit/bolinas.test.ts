@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bolinasRules,
+  standOffer,
   buildBolinasFarm,
   carrySpeedFactor,
   cargoAccess,
@@ -43,6 +44,19 @@ const memory = () => {
   const mem = new Map<string, string>();
   return { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
 };
+
+// Audit C5: Farmer Dale's counter answered E before a nearer scale or stand.
+describe("the farm stand's E: the nearest of its three offers", () => {
+  const { stand, scale } = bolinasRules;
+  const counter = { x: stand.x - 0.8, z: stand.z + 1.4 };
+  it('Farmer Dale at the counter, the haul at the scale or the stand, whichever is nearest within reach', () => {
+    expect(standOffer(counter.x, counter.z + 1)).toBe('dale');
+    expect(standOffer(scale.x - 0.3, scale.z)).toBe('scale');
+    // Behind the counter, nearer the stand's middle than the counter: the stand's haul.
+    expect(standOffer(stand.x - 0.3, stand.z - 0.6)).toBe('stand');
+    expect(standOffer(stand.x, stand.z + 20)).toBeNull();
+  });
+});
 
 describe('Phase 4 · Bolinas pumpkin patch, farm tractor and corn maze', () => {
   it('places the Bolinas patch and corn maze on open mesa clear of the air base and lagoon', () => {

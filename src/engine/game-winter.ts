@@ -244,8 +244,9 @@ export function installWinter(setting: WinterSetting) {
   game.extraAction = () => {
     if (game.mode !== 'foot') return null;
     const w = game.walker;
-    if (clock.season === 'winter' && birchAt && skiRuns && !skiTry && Math.hypot(w.x - birchAt.x, w.z - birchAt.z) <= 3)
-      return { label: 'Talk to Birch', run: startRun };
+    // Birch and Hal give their distance, so a nearer door or person comes first (specs/08-player-and-carjacking.md#what-e-does).
+    const birch = birchAt ? Math.hypot(w.x - birchAt.x, w.z - birchAt.z) : Infinity;
+    if (clock.season === 'winter' && birchAt && skiRuns && !skiTry && birch <= 3) return { label: 'Talk to Birch', run: startRun, distance: birch };
     const a = santa.action(w, clock.season);
     if (a)
       return {
@@ -262,9 +263,11 @@ export function installWinter(setting: WinterSetting) {
     // Hal's snowplow routes (specs/48-seasons.md#the-snowplow).
     // Only downtown: while he's up the mountain with the runners, he has none to offer.
     const hal = santa.places.hal;
-    if (clock.season === 'winter' && !plowTry && !santa.halAway && Math.hypot(w.x - hal.x, w.z - hal.z) <= santaRules.reach)
+    const toHal = Math.hypot(w.x - hal.x, w.z - hal.z);
+    if (clock.season === 'winter' && !plowTry && !santa.halAway && toHal <= santaRules.reach)
       return {
         label: 'Talk to Hal',
+        distance: toHal,
         run: () => {
           const def = plowRouteDefs.find((d) => (plowBests[d.id] ?? 0) < 90) ?? plowRouteDefs[0];
           const truck = plowTruck();
