@@ -7,6 +7,9 @@ import { hash01 } from '../net/objects';
 
 export { dinoModel };
 
+/** The running jaw motion and the audio calls share the state clock and period. */
+export const rexCalls = { hunt: 4, chase: 7 } as const;
+
 /**
  * What a dinosaur's pose is made from, the same on every device (docs/object-model-design.md):
  * its walked distance and seconds in its state as its owner keeps them, and its breathing on
@@ -287,6 +290,16 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     }
     case 'alert':
     case 'watch':
+      if (rex) {
+        // Lift to acquire the target, lower the muzzle and hold the gaze.
+        const focus = ease(0.18);
+        const settle = smooth(Math.min(1, Math.max(0, (since - 0.18) / 0.55)));
+        set('neck1', 11 * focus - 16 * settle);
+        set('head', -8 * focus + 10 * settle, Math.sin(t * 1.3) * (8 - 6 * settle));
+        set('jaw', -3 - 4 * (1 - settle));
+        set('tail1', 4 * focus - 6 * settle, sway * 4);
+        break;
+      }
       set('neck1', 8);
       if (model.species === 'compy') {
         const turn = smooth(Math.min(1, fract(t * 2.4) * 3.5));
@@ -316,6 +329,21 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     }
     case 'hunt':
     case 'chase':
+      if (rex) {
+        // Two loads per stride. Counter-rotate the head to keep the eyes
+        // trained ahead. The neck leads the call and the jaw follows.
+        const call = since % rexCalls[m.state];
+        const ramp = (delay: number, length: number) => smooth(Math.max(0, Math.min(1, (call - delay) / length)));
+        const strength = m.state === 'chase' ? 1 : 0.52;
+        const lift = strength * (ramp(0, 0.28) - ramp(0.64, 0.64));
+        const gape = strength * (ramp(0.07, 0.23) - ramp(0.59, 0.53));
+        const load = 3.6 * start * Math.sin(2 * phase - 0.5);
+        set('neck1', -14 + load + 14 * lift, -1.8 * sway);
+        set('head', 8 - load * 0.78 + 9 * gape, 1.8 * sway, 2 * sway);
+        set('jaw', -12 - 3 * Math.sin(2 * phase - 0.9) * start - 26 * gape);
+        set('tail1', 6 * lift - load * 0.6, 7 * sway);
+        break;
+      }
       set('neck1', -14);
       set('head', 8);
       set('jaw', -14 - Math.sin(t * 5) * 6);
@@ -351,14 +379,25 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     case 'stalk':
       // Low and creeping, head forward; stood still, staring, its head barely moving.
       set('neck1', -22);
-      set('head', 18, m.speed > 0.1 ? Math.sin(t * 1.7) * 14 : Math.sin(t * 0.5) * 4, m.speed > 0.1 ? 0 : Math.max(0, Math.sin(t * 0.9)) * 12);
+      // Settle from a brief head cant into a narrow tracking motion.
+      set('head', 18, Math.sin(t * 1.7) * (2 + 2 * start), Math.max(0, Math.sin(t * 0.9)) * 10 * (1 - start));
       set('jaw', -6);
       break;
-    case 'lunge':
+    case 'lunge': {
+      // The base balances the launch and the tip follows through on landing.
+      const whip = (delay: number) => {
+        const f = Math.max(0, Math.min(1, (since - delay) / 0.36));
+        return Math.sin(f * Math.PI) ** 2;
+      };
+      if (model.species === 'raptor') {
+        joints.tail1[0] = 11 * whip(0);
+        joints.tail2[0] = -9 * whip(0.08);
+      }
       set('neck1', -22 + 12 * spring);
       set('head', 18 - 4 * spring);
       set('jaw', -6 - 32 * spring);
       break;
+    }
     case 'charge':
       set('neck1', -24);
       set('head', -18);

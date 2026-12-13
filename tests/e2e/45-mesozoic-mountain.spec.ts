@@ -620,6 +620,19 @@ test('the T. rex comes after your car on the escape, and stops at the gate', asy
     await advanceTime(page, 300);
   }
   expect(chasing).toBe('me');
+  // During the first running roar, check the actual rig at the chase
+  // position. The normal stride alone only opens the jaw about 15 degrees.
+  const opening = await page.evaluate(() => {
+    const { game, app } = (window as unknown as { simulator: Sim }).simulator;
+    const rex = game.dinos!.dinos.find(d => d.species === 'rex' && d.state === 'chase')!;
+    const actor = app.root.findOne(e => {
+      if (e.name !== 'Dinosaur') return false;
+      const at = e.getPosition();
+      return Math.hypot(at.x - rex.x, at.z - rex.z) < 0.1;
+    }) as import('playcanvas').Entity;
+    return actor.findByName('jaw')!.getLocalEulerAngles().x;
+  });
+  expect(opening).toBeLessThan(-30);
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('T. rex is behind you');
   await expect(page.locator('#speech')).toContainText(/Footsteps|FLOOR IT|T\. rex/i);

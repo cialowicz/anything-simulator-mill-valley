@@ -82,3 +82,31 @@ it('loads the raptor legs before extending through the lunge with no sudden hip 
   expect(p(0.14).pitch).toBeGreaterThan(4);
   expect(p(0.39).pitch).toBeLessThan(2);
 });
+
+it.each([30, 60, 120])('keeps a running rex focused between calls at %i Hz', hz => {
+  const sample = (t: number) => frame('rex', 'chase', 17, t).joints;
+  const stride = Array.from({ length: hz }, (_, i) => sample(2 + i / hz));
+  const range = (v: number[]) => Math.max(...v) - Math.min(...v);
+  expect(range(stride.map(j => j.neck1[0]))).toBeGreaterThan(5);
+  expect(range(stride.map(j => j.neck1[0] + j.head[0]))).toBeLessThan(3);
+  // Roar on entry and again at the existing seven-second call interval.
+  expect(sample(0.45).jaw[0]).toBeLessThan(-32);
+  expect(sample(7.45).jaw[0]).toBeLessThan(-32);
+  expect(sample(6.9).jaw[0]).toBeGreaterThan(-22);
+  expect(sample(1.6).jaw[0]).toBeGreaterThan(-22);
+});
+
+it('lets a watching rex settle into a stare, then tracks without a repeated wide head sweep', () => {
+  const watch = (t: number) => frame('rex', 'watch', 0, t).joints;
+  expect(watch(0.18).neck1[0]).toBeGreaterThan(watch(0.8).neck1[0] + 5);
+  for (let i = 0; i < 120; i++) expect(Math.abs(watch(0.8 + i / 60).head[1])).toBeLessThan(4);
+});
+
+it('stabilizes a stalking raptor’s muzzle and lets its tail follow the spring', () => {
+  for (let i = 0; i < 100; i++)
+    expect(Math.abs(frame('raptor', 'stalk', 1, i / 30).joints.head[1])).toBeLessThan(6);
+  const p = (t: number) => frame('raptor', 'lunge', 10, t).joints;
+  expect(Math.abs(p(0.12).tail1[0])).toBeGreaterThan(5);
+  expect(Math.abs(p(0.21).tail2[0])).toBeGreaterThan(4);
+  expect(Math.abs(p(0.6).tail1[0])).toBeLessThan(1);
+});

@@ -259,6 +259,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
   const shadeClouds = useCloudShadows(app);
+  const ellipses: number[] = [], shadowDistances: number[] = [];
   const setSnow = useSnow(app);
   const roadLook = useRoadSnow(app);
   const cloudDrift = new CloudDrift(world.terrain);
@@ -1259,7 +1260,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const cover = cloudCover(weather.haze, falling());
     const showing = cloudsShowing(scenery.clouds, cover);
     Object.assign(cloudsNow, { cover, showing: showing.length, deck: deckShare(cover), dark: stormDarkness(falling()) });
-    shadeClouds(cloudsNow.shade, cloudShadows(showing, cloudDrift, sky.sunDirection, eye, cloudRules.nearest));
+    if (cloudsNow.shade > 0) cloudShadows(showing, cloudDrift, sky.sunDirection, eye, cloudRules.nearest, ellipses, shadowDistances);
+    shadeClouds(cloudsNow.shade, ellipses);
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;

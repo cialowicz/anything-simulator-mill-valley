@@ -192,6 +192,10 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Cloud shadows and street samples, 13 December.** Keep the nearest 16 projected shadows in reusable buffers and apply falloff once per fragment. Fixed a spurious shadow at the origin with partly filled lists. The [street and memory comparisons](../docs/model-review-2026-12-13/README.md#desktop-street-measurements) cover the six changes from civilian exteriors through predator motion. One street pair per preset stayed within the frame limits and three WebKit Medium pairs passed the median memory limits. The full release matrix remains open.
+
+- [x] **Predator motion and live chase, 13 December.** [Review the scripted motions and the running roar](../docs/model-review-2026-12-13/index.html#actors). Watch settles into a narrow gaze. Hunting and chasing use the same call periods as the audio. Foot placement and bite events stay on their existing clocks. Raptor head rotation narrows while stalking and the tail tip follows the base on launch. Tested poses at 30, 60 and 120 Hz, host and guest unit fixtures and the actual escape chase in Chromium. Live two-device timing and uneven terrain remain open.
+
 - [x] **Conversation, animals and street detail, 13 December.** Centered the speaker’s gaze, varied gestures across sentences, added seated dog head tilts and coupled galloping neck motion to the stride. Joined open porch and awning edges and added storefront sills, cornices and contrasting hems. Verified the seated dog pose in the live renderer, leash and foot placement, single skinned body draw and building batches in Chromium.
 
 - [x] **Nearby foliage, 13 December.** [Close crowns](23-parks-and-trees.md#close-trees) now sway with the wind on High and Ultra using one shared uniform. The same shader calculation runs for depth and color. Checked the radius switch, expanded culling bounds, clock, Old Mill Park and watershed flight. Distant trees, the shadow proxy and tree locations stay fixed. The comparison includes the valley fog work from b6b41f77.

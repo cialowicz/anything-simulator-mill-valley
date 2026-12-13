@@ -2,13 +2,11 @@
 // (specs/45-mesozoic-mountain.md#dinosaurs). The renderer listens for these.
 import type { Dino, DinoCall } from './dinosaurs';
 import type { DinoSpecies } from '../world/models/dinosaurs';
-import { dinoModel, footfalls } from './dino-motion';
+import { dinoModel, footfalls, rexCalls } from './dino-motion';
 import { ambientCalls } from '../net/objects';
 
-/** Seconds between a circling pteranodon's shrieks, a hunting T. rex's snarls and a chasing one's roars. */
+/** Seconds between a circling pteranodon's shrieks. */
 const shriekEvery = 2.4;
-const snarlEvery = 4;
-const roarEvery = 7;
 
 export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | null {
   if (d.species === 'ptero' && (d.state === 'circle' || d.state === 'dive' || d.state === 'flee')) return 'shriek';
@@ -46,8 +44,8 @@ export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | 
 /** How often it calls again while it keeps at it, or null for only once. */
 export function callRepeat(d: Pick<Dino, 'species' | 'state'>) {
   if (d.species === 'ptero' && d.state === 'circle') return shriekEvery;
-  if (d.species === 'rex' && d.state === 'hunt') return snarlEvery;
-  if (d.species === 'rex' && d.state === 'chase') return roarEvery;
+  if (d.species === 'rex' && d.state === 'hunt') return rexCalls.hunt;
+  if (d.species === 'rex' && d.state === 'chase') return rexCalls.chase;
   return null;
 }
 

@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for four pairs of synchronized clips and 60 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for five pairs of synchronized clips and 61 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -149,9 +149,35 @@ The counts include all passes, using the device draw count and triangle primitiv
 
 [Inspect the wing and cruiser](index.html#detail-fleet-wing) against b6b41f77 at 920 × 575. The Cessna body goes from 534 to 582 triangles and the cruiser from 704 to 896. The new details use the existing body meshes. The wing paint follows the airfoil and the flybridge rails now meet the deck. The first glass treatment was too pale for the cruiser’s rear reference, so the panes keep a darker tint.
 
+## Street and animal motion
+
+[Play the comparison](index.html#actors) at normal speed or scrub frame by frame. Both 800 × 450, 24 fps clips use the gallery, scripted states and the real actor code. The figures stay centered for comparison. The previous animation and building code is from b6b41f77. The background stays fixed. Check the speaker’s gaze, then the seated retriever at 2.5 s, galloping horse at 4.5 s, stalking raptor at 6 s and chasing rex at 7.5 s. Watch the neck lead the running roar and recover by 9 s. The clip is silent. The live escape test checks the opened jaw, roar, footsteps and camera shake separately.
+
+[Check the storefront](index.html#detail-street-canopy) at 1152 × 720. These are generated facades on a level gallery floor, seen from an angle to show the end panels. The production checks cover nearby building batches and the transition to distant geometry.
+
+## Desktop street measurements
+
+For the six changes from civilian vehicles through predator motion, we compared production builds from `b6b41f77` and that same revision with this batch applied. This isolates the changes from concurrent weather work. Each row is **one pair** on an M1 Max with Chromium 148, WebGL 2 and ANGLE Metal, after at least 8 seconds of warmup and 30 seconds of street sampling per build. Low rendered at 1800 × 1125 and the others at 2160 × 1350. Medium and Ultra ran the candidate first. All values run from baseline to candidate.
+
+| Preset | Median frame (ms) | Change | p95 (ms) | p99 (ms) | Median draws | Ready (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Low | 6.5 → 6.6 | +1.5% | 8.0 → 8.0 | 8.6 → 8.5 | 839 → 838 | 12.00 → 11.77 |
+| Medium | 9.0 → 8.6 | −4.4% | 10.6 → 10.2 | 11.4 → 10.8 | 1,379 → 1,363 | 12.64 → 13.01 |
+| High | 13.7 → 12.7 | −7.3% | 15.3 → 14.5 | 16.4 → 15.3 | 3,058 → 3,045 | 15.27 → 16.21 |
+| Ultra | 30.4 → 29.3 | −3.6% | 45.9 → 32.5 | 50.0 → 45.8 | 7,428 → 7,379 | 21.08 → 19.97 |
+
+All three frame percentiles stayed within the preset limits in these samples. Machine load varied, particularly on Ultra. The scene census counted 10–38 more shadow-casting parts, all in animals, people or traffic. In a second High check we froze the same clear street view at 1200 × 750 with traffic off. Over 12 frames per build, submissions held at 1,766 per frame and triangles rose from 4,569,311 to 4,580,807 (+0.25%). The frozen view recorded no shadow updates, so it checks submission counts between updates only.
+
+**Cloud shadows.** The CPU retains the nearest 16 projected ellipses in reusable storage. The fragment shader takes the smallest normalized squared distance and applies the same falloff once. Unused entries no longer shade the map origin. Selection agreed with the old sort at 500 camera positions for each cloud count. In a Node 24 microbenchmark with two warmups and ten alternating sets of 3,000 calls, median time per selection fell from 6.65 to 2.17 µs for 60 clouds and from 52.71 to 5.54 µs for 350. This isolates CPU selection only. The frame samples include all changes together.
+
+**Memory.** A single Chromium Medium JavaScript heap reading rose from 657 to 761 MB. Heap snapshots vary with garbage collection and exclude graphics. The separate Medium WebKit check on macOS used three pairs of fresh loads with the iPhone 15 Pro viewport and fast travel to Bolinas. Median loading peak went from 1,900 to 1,891 MB, travel peak including graphics from 1,310 to 1,258 MB and settled memory including graphics from 1,257 to 1,224 MB. All stayed under the absolute and relative limits. The first candidate settled at 1,438 MB, the next two at 1,204 and 1,224 MB. Median travel build time was 1.1 → 1.2 s at the harness’s 0.1 s precision, too coarse to certify a 10% margin.
+
+The [release checks](../../specs/62-models-and-motion.md#performance-and-release-checks) still require repeated runs across scenes, a comparison against the full upgrade baseline and physical mobile testing.
+
 ## What was checked
 
-- The combined portrait, suspension, effects and landscape build passed 14 production Chromium checks. These cover character persistence and skinning, wheel motion, motorcycle lean, traffic braking, the sailboat, wet roads, bowrider spray, swimming at Stinson, tree detail, the watershed flight and cloud behavior in daylight and storms. The offline review played, scrubbed and changed speed on all four pairs of clips, loaded all 58 still pairs and fit at 360 pixels wide. Machine load ruled out a reliable frame-time comparison.
+- For this batch, production Chromium checks covered wing and flap geometry, two forests, building detail, people, dog motion, the leash, cloud shadows, valley fog and the live escape chase. Checked all 61 still pairs and five video pairs in the offline viewer, including pause, half speed, scrubbing and a 360 px viewport.
+- The combined portrait, suspension, effects and landscape build passed 14 production Chromium checks. These cover character persistence and skinning, wheel motion, motorcycle lean, traffic braking, the sailboat, wet roads, bowrider spray, swimming at Stinson, tree detail, the watershed flight and cloud behavior in daylight and storms. At that point the offline review played, scrubbed and changed speed on all four pairs of clips, loaded all 58 still pairs and fit at 360 pixels wide. Machine load ruled out a reliable frame-time comparison.
 
 - The original 17 stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
 - The 640 × 360 clips render the original and revised pose functions at 24 frames per second. The raptor stalks for two seconds, lunges for half a second and runs until the cut at five seconds. The rex runs for two seconds and feeds for three. Scripted bite times are 6.1, 7.3 and 8.5 seconds. The camera follows the body in place. These silent clips isolate pose differences. They cannot establish foot slip relative to moving terrain, network latency or sound alignment.
@@ -160,7 +186,7 @@ The counts include all passes, using the device draw count and triangle primitiv
 
 ## Rendering work
 
-These are counts. The machine was shared and heavily loaded during this review. **Performance acceptance is pending.** No time or memory allowance has been credited to the changes.
+These earlier counts came from a shared machine under heavy load. **Performance acceptance is pending.** No time or memory allowance has been credited to the changes.
 
 | Scope | Before | After |
 | --- | ---: | ---: |

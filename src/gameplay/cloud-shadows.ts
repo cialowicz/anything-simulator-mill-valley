@@ -159,16 +159,38 @@ export class CloudDrift {
  * The shadows of the `n` clouds nearest `eye`, four numbers each: center x and z on the ground,
  * and half-widths along x and z. `sun` points toward the sun.
  */
-export function cloudShadows(clouds: readonly Pick<Cloud, 'x' | 'y' | 'z' | 'size'>[], drift: { x: number; z: number }, sun: { x: number; y: number; z: number }, eye: { x: number; z: number }, n: number) {
+export function cloudShadows(
+  clouds: readonly Pick<Cloud, 'x' | 'y' | 'z' | 'size'>[],
+  drift: { x: number; z: number },
+  sun: { x: number; y: number; z: number },
+  eye: { x: number; z: number },
+  n: number,
+  out: number[] = [],
+  distances: number[] = [],
+) {
   const up = Math.max(cloudRules.lowSun, sun.y);
-  const shadows = clouds.map((c) => {
-    const x = c.x + drift.x - (sun.x / up) * c.y,
-      z = c.z + drift.z - (sun.z / up) * c.y;
-    return { x, z, rx: c.size * 1.2, rz: c.size * 0.75, d: Math.hypot(x - eye.x, z - eye.z) };
-  });
-  shadows.sort((a, b) => a.d - b.d);
-  const out: number[] = [];
-  for (const s of shadows.slice(0, n)) out.push(s.x, s.z, s.rx, s.rz);
+  const sx = sun.x / up, sz = sun.z / up;
+  // Keep just the shader's small sorted prefix. Comparing squared distances
+  // and inserting after equal entries preserves the layout's tie order.
+  let count = 0;
+  for (const c of clouds) {
+    const x = c.x + drift.x - sx * c.y, z = c.z + drift.z - sz * c.y;
+    const d = (x - eye.x) ** 2 + (z - eye.z) ** 2;
+    if (count === n && (!n || d >= distances[n - 1])) continue;
+    let i = Math.min(count, n - 1);
+    while (i > 0 && d < distances[i - 1]) {
+      distances[i] = distances[i - 1];
+      for (let j = 0; j < 4; j++) out[4 * i + j] = out[4 * i + j - 4];
+      i--;
+    }
+    distances[i] = d;
+    out[4 * i] = x;
+    out[4 * i + 1] = z;
+    out[4 * i + 2] = c.size * 1.2;
+    out[4 * i + 3] = c.size * 0.75;
+    if (count < n) count++;
+  }
+  out.length = 4 * count;
   return out;
 }
 

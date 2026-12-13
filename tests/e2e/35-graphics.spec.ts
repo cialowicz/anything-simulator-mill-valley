@@ -364,6 +364,13 @@ test('by day the clouds drift with the wind and shade the ground, with no shader
   await advanceTime(page, 3000);
   const b = await clouds();
   expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.5);
+  const radii = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const ellipses = app.graphicsDevice.scope.resolve('uCloudShadow[0]').getValue() as Float32Array;
+    return Array.from(ellipses).filter((_, i) => i % 4 >= 2);
+  });
+  expect(radii).toHaveLength(32);
+  expect(radii.every(k => k > 0 && k < 0.01)).toBe(true);
   expect(b.shade).toBeGreaterThan(0.1);
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(1, 'cycle'));
   await advanceTime(page, 300);

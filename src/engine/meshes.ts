@@ -150,12 +150,15 @@ export const cloudShadowPS = `
 uniform float uCloudShade;
 uniform vec4 uCloudShadow[${cloudRules.nearest}];
 float cloudShadowAt(vec3 p) {
-  float s = 0.0;
+  // The strongest shadow is the smallest normalized squared distance.
+  // Apply the monotone falloff once after reducing all ellipses.
+  float nearest = 1.0;
   for (int i = 0; i < ${cloudRules.nearest}; i++) {
     vec4 c = uCloudShadow[i];
-    vec2 d = (p.xz - c.xy) / max(c.zw, vec2(1.0));
-    s = max(s, 1.0 - smoothstep(0.35, 1.0, dot(d, d)));
+    vec2 d = (p.xz - c.xy) * c.zw;
+    nearest = min(nearest, dot(d, d));
   }
+  float s = 1.0 - smoothstep(0.35, 1.0, nearest);
   // Only below the clouds (not the clouds themselves), fading out far away.
   return s * (1.0 - smoothstep(3000.0, 7000.0, length(p - view_position))) * (1.0 - step(950.0, p.y));
 }
@@ -176,9 +179,16 @@ export function useCloudShadows(app: AppBase) {
   shade.setValue(0);
   shadows.setValue(values);
   return (darkness: number, ellipses: readonly number[]) => {
-    values.fill(0);
-    values.set(ellipses.slice(0, values.length));
-    shade.setValue(darkness);
+    shade.setValue(ellipses.length ? darkness : 0);
+    if (!darkness || !ellipses.length) return;
+    for (let i = 0; i < values.length; i += 4) {
+      // Park any unused slots outside the map. Zero radii would cast a
+      // phantom shadow at the origin when fewer than 16 clouds are supplied.
+      values[i] = ellipses[i] ?? 1e6;
+      values[i + 1] = ellipses[i + 1] ?? 1e6;
+      values[i + 2] = 1 / Math.max(1, ellipses[i + 2] ?? 1);
+      values[i + 3] = 1 / Math.max(1, ellipses[i + 3] ?? 1);
+    }
     shadows.setValue(values);
   };
 }
