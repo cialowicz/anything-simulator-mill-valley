@@ -36,7 +36,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 The menu has four tabs: **Stories**, [**Activities**](#activities), **Locations** and **You**. **Settings**, at the end of their line, opens the settings, your save and the **Controls**. The first time you play, the menu opens on **Stories**.
 
 1. In the **You** tab, click **Character** to make your character: name, skin, height, build, hair, facial hair, glasses, clothes and [army gear](#army-gear). **Surprise me** picks something random. Under **Play as**, choose to play as yourself or a [superhero](#superheroes).
-2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer or ❄ [Winter](#winter). Then click **Play** to just explore, or **Start** on **The Night Things** in the **Stories** tab to begin the story. The mouse is captured so you can look around. **Esc** lets it go and pauses.
+2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer, Autumn or ❄ [Winter](#winter). Then click **Play** to just explore, or **Start** on **The Night Things** in the **Stories** tab to begin the story. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
 
@@ -330,6 +330,8 @@ On foot, monsters notice you from 40 m (60 m at night). In a car you can run ove
 
 Monsters have been creeping out of the hills, and Mill Valley needs help. People with a yellow **!** over them have something new to say. Walk up and press **E** to talk. **E**, **Space** or **Enter** moves the conversation on, and the buttons pick your answers.
 
+![Talking with Mayor Rosa Alvarez on the sidewalk downtown](screenshots/mayor-rosa.jpg)
+
 | # | Mission | What to do |
 | --- | --- | --- |
 | 1 | Strange Things | Talk to Mayor Rosa Alvarez on Lytton Square. |
@@ -343,6 +345,8 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 | 9 | Home | Everyone who helped gathers on Lytton Square. Tell Mayor Rosa, and Mill Valley is safe (mostly). |
 
 **Tips:** bring a car with a rocket pod to the nest. The long drives aren't safe either: monsters ambush you on the road, and the story's people call you on the radio. Each fight you win on the climb stays won, and if you're knocked out you come to by your car or the last fight you won. Coach Sam Lee at the school and Pilot Frank Fontaine at the airfield have things to say too.
+
+![Zombies climbing on the Maluch on the Old Railroad Grade, where a fallen redwood and burnt-out cars block the road](screenshots/the-wreck.jpg)
 
 **Then, the second act: The Tide Things.** Once the party at Lytton Square is over, Dr. Patel has found something odd in the last of the goo: it came from the sea. She sends you to Pilot Frank, who has seen green lights on the beaches at night. Take a plane with a free seat to the airfield apron and Frank hops in; fly the coast in the dark and spot the three green glows at Muir Beach, Stinson Beach and Bolinas Lagoon, flying low over each one. Frank calls out where the next one is, like "two o'clock, 3.4 km". Next, Coach Sam's kids found glowing eggs at Muir Beach: pick up Ranger Kai and smash the three egg clusters on the sand while scuttlers, crabs made of goo, walk out of the waves at you. They can walk in water, so the sea is no escape! Then Dee has built a boat: the *Sea Pickle*, pickle green with a machine gun on the bow, waiting at Schoonmaker Point Marina in Sausalito. Kai hops in from the dock, and at night you sink the three pod rafts out on Richardson Bay while swimmers leap out of the water at you. Click to fire the gun where you look; in co-op, a friend in the seat beside the helm works the gun while you drive. After that, the last pods sank off Fort Baker: Dee meets you on the dock at Schoonmaker Point and holds the boat while you dive. Follow the green light on the water to Horseshoe Cove, hop over the side, hold **C** to dive, and swim right into each glowing pod on the bottom to pop it. Watch your breath bar and come up for air! Last comes the Tide Mother herself, the giant who sent all the others. Dr. Patel briefs you at night; take the *Sea Pickle* (Kai hops in) to the waters off Sausalito, where she rises. While her glowing barnacles stand nothing can hurt her, so shoot all four. Then she dives and swims up the bay: follow her and pop four more. Finally she makes a last stand off the Mill Valley shore, where everything hurts her. Watch out for her brood of swimmers and scuttlers, and keep your head down when Pilot Frank makes a strafing run. Beat her and everyone gathers at Lytton Square one more time; talk to Mayor Rosa to end the act. After dark, look for the lanterns on the bay.
 
@@ -375,6 +379,8 @@ Bikes can get repairs and paint, but no weapons or armor.
 ## Activities
 
 The menu's **Activities** tab lists everything else there is to do (the stories have their own tab), with how far you've got, and a button for each that takes you there: **Go** puts you a few steps from the person who gives it (or beside a car waiting at a time trial's start), and **Nearest new spot** to a photo you haven't taken. It quits whatever you were doing first.
+
+![The Activities tab: a list of everything to do by kind, each with a Go button](screenshots/activities-tab.jpg)
 
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
@@ -464,6 +470,8 @@ Thermals and wind only blow during a challenge; free flights have still air.
 
 ## The police
 
+![A black-and-white police cruiser at dusk with its light bar on](screenshots/police-cruiser.jpg)
+
 Police cruisers patrol in traffic, two officers guard the **Mill Valley Police Department**, and officers walk the beat downtown. You can take one of the two cruisers parked at the station and run its lights and siren with **L**. A tank and a Humvee from the air base are parked out front too.
 
 **Pull over!** Drive 75% faster than the speed limit where a cop can see you, and you get 5 seconds to stop. Stop, and you just get a warning. Keep going, and it's a chase. Carjacking, hitting people, or attacking the police where a cop sees it starts a chase right away.
@@ -478,10 +486,15 @@ Police cruisers patrol in traffic, two officers guard the **Mill Valley Police D
 | 30 s | ★★ | A second cruiser joins. |
 | 60 s | ★★★ | A roadblock across the road ahead. |
 | 90 s | ★★★★ | A third cruiser, and now they ram you. |
+| Ten more takedowns | ★★★★★ | The military: Humvees, two Apaches and the AC-130 Spooky, all shooting at you. Hold out for 4 minutes and they pull out, back to ★★★★. |
 
-Nobody shoots. **To escape**, stay out of every cop's sight for 20 seconds. If you're stopped next to a cop for 3 seconds, you're **Busted!** and spend a minute in the barred cell at the station. Your car goes home, and any activity ends. The police can't follow you into the air.
+![A teal sports car racing along Bolinas Lagoon with Humvees on its bumper and two Apache helicopters firing from above](screenshots/five-star-chase.jpg)
+
+The police themselves don't shoot. **To escape**, stay out of every cop's sight for 20 seconds. If you're stopped next to a cop for 3 seconds, you're **Busted!** and spend a minute in the barred cell at the station. Your car goes home, and any activity ends. The police can't follow you into the air.
 
 ## Water and diving
+
+![Waves breaking along Stinson Beach in the afternoon sun](screenshots/stinson-beach-surf.jpg)
 
 Richardson Bay has waves that grow in a storm, and the Pacific rolls into real surf at Stinson Beach and Muir Beach.
 
@@ -493,6 +506,8 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 ![Diving underwater among a school of fish](screenshots/diving.jpg)
 
 ## Day, night and weather
+
+![Mill Valley at night: lit windows and streets below the ridge, with the Milky Way rising](screenshots/night-over-mill-valley.jpg)
 
 - A whole day takes 24 minutes. The game starts at 2 pm.
 - At night the streetlights and headlights come on, and windows light up house by house, then go dark as people go to bed (a few early risers switch on again before dawn). The Milky Way and the stars wheel across the sky, a full moon rises at sunset, and more monsters roam. Runners only come out at night.
