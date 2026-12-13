@@ -15,6 +15,7 @@ import { Forest } from '../../src/world/trees';
 import { traceRuns } from '../../src/gameplay/skiing';
 import { freshParty } from '../../src/net/party';
 import { autumnRelayKinds, onAutumnUse } from '../../src/net/autumn-relay';
+import { traceDipsea } from '../../src/gameplay/dipsea';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -401,4 +402,55 @@ describe('your own car in the shared town', () => {
     expect(sent.some((m) => m.e.k === 'struck' && m.e.id === person.id)).toBe(true);
     // It builds a town from the whole map: slow on a busy machine.
   }, 120_000);
+});
+
+describe('the Dipsea together, in the server’s town (specs/60-dipsea.md#together)', () => {
+  it('holds the roads and keeps the wild away while it’s on, sends the runners, and lets go after', () => {
+    const h = host();
+    h.hour = 8;
+    const at = { sam: foot(20, 20, h.world.ground(20, 20, 500).y) };
+    let now = run(h, at, 3);
+    expect(h.systems.traffic.held).toBeNull();
+    h.event('sam', { k: 'dipsea', do: 'enter', as: 'nora', lost: 0 });
+    const race = h.dipsea.race!;
+    expect(race.entrants.size).toBe(1);
+    expect(h.dipsea.news.map((n) => n.did)).toEqual(['is running the Dipsea as Nora Quinn']);
+    now = run(h, at, 1, now);
+    const { traffic, wildlife, monsters } = h.systems;
+    expect(traffic.held!.size).toBeGreaterThan(10);
+    expect(wildlife.shy).toBe(true);
+    const safe = monsters.options.safe.length;
+    now = run(h, at, 5, now);
+    expect(monsters.options.safe.length).toBe(safe);
+    // The cars on Throckmorton are gone, and the runners and the race are sent.
+    expect(traffic.cars.filter((c) => traffic.held!.has(c.edge) && race.course.main.nearest(c.x, c.z, 0, race.course.park).away < 5)).toEqual([]);
+    const s = h.snapshot('sam')!;
+    expect((s.dipsea as unknown[]).length).toBeGreaterThan(60);
+    expect(s.racers as { id?: string }[]).toMatchObject([{ i: 0, sg: 1 }, { i: 1, id: 'sam', as: 'nora', m: 14, st: 1 }]);
+    // Far off, only the race.
+    h.pose('leo', foot(3000, 3000), now);
+    const far = h.snapshot('leo')!;
+    expect(far.dipsea).toEqual([]);
+    expect((far.racers as unknown[]).length).toBe(2);
+    h.event('sam', { k: 'dipsea', do: 'quit' });
+    run(h, at, 0.2, now);
+    expect(h.dipsea.race).toBeNull();
+    expect([traffic.held, wildlife.shy, monsters.options.safe.length]).toEqual([null, false, safe - 1]);
+  });
+
+  it('the server’s course is the devices’ own: the same shortcuts, tables and bridges', () => {
+    const h = host();
+    h.hour = 8;
+    run(h, { sam: foot(20, 20) }, 0.2);
+    h.event('sam', { k: 'dipsea', do: 'enter', as: 'nora', lost: 0 });
+    const theirs = h.dipsea.race!.course;
+    const forest = new Forest(h.world);
+    const ours = traceDipsea(h.world, (x, z, r) => {
+      const y = h.world.ground(x, z, 1e4).y;
+      return Boolean(h.world.solid(x, z, r, y + 0.3, y + 1.7)) || forest.clutter(x, z, r);
+    })!;
+    expect(theirs.length).toBe(ours.length);
+    expect(theirs.cuts.map((c) => [c.id, c.from, c.to])).toEqual(ours.cuts.map((c) => [c.id, c.from, c.to]));
+    expect(theirs.tables.map((t) => [t.s, t.side])).toEqual(ours.tables.map((t) => [t.s, t.side]));
+  });
 });

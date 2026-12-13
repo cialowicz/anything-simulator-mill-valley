@@ -391,6 +391,21 @@ describe('Halloween dusk in a shared town (specs/52-autumn.md#playing-together)'
   });
 });
 
+describe('a morning for the Dipsea (specs/60-dipsea.md#together)', () => {
+  it('slows everyone’s day while it’s on, through the host’s changes, and lets it go after', () => {
+    const lobby = new Lobby();
+    const dad = seat(lobby, 'a', 'Dad', 100);
+    lobby.setSky(dad, { time: 'cycle', weather: 'changing', season: 'summer', hour: 8, hours: 0 }, 100);
+    expect(lobby.dayPace(1, 100)).toBe(false);
+    expect(lobby.dayPace(4 / 60, 100)).toBe(true);
+    expect(lobby.sky(100 + 900).hour).toBeCloseTo(9);
+    lobby.setSky(dad, { time: 'cycle', weather: 'clear' }, 1000);
+    expect(lobby.sky(1000 + 900).hour).toBeCloseTo(10);
+    expect(lobby.dayPace(1, 1900)).toBe(true);
+    expect(lobby.sky(1960).hour).toBeCloseTo(11);
+  });
+});
+
 describe("the town's vehicles", () => {
   const ride = (vid: string | undefined, x: number): NetPose => ({
     k: 'ride',

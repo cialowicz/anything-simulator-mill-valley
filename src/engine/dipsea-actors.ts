@@ -2,7 +2,7 @@
 // with their numbers on, the ribbons along the course and the shortcuts' signs.
 import { Entity, MeshInstance, type AppBase } from 'playcanvas';
 import type { DipseaDay } from '../gameplay/dipsea-day';
-import { dipseaRules, type DipseaCourse, type DipseaRace, type Racer } from '../gameplay/dipsea';
+import { dipseaRules, type DipseaCourse, type DipseaRun, type Racer } from '../gameplay/dipsea';
 import type { MillValley } from '../world/map';
 import { MeshData } from '../world/lowpoly';
 import { bibModel, cutSignModel, juneLook, racerLook, racerLookKey, ribbonStakeModel, shirtNumberModel, trophyModel, trophyTable, trophyTableModel } from '../world/models/dipsea';
@@ -54,7 +54,7 @@ export class DipseaRenderer {
   private stand: Entity | null = null;
   private trophy: Entity | null = null;
   private course: Entity | null = null;
-  private builtFor: DipseaRace | null = null;
+  private builtFor: DipseaRun | null = null;
   private readonly runners = new Map<Racer, { actor: PersonActor; height: number; y: number }>();
 
   constructor(
@@ -63,6 +63,8 @@ export class DipseaRenderer {
     private readonly day: DipseaDay,
     /** You, as you're drawn. */
     private readonly player: () => PersonActor,
+    /** Another player who's won it and has the trophy up, as drawn. */
+    private readonly winner: () => PersonActor | null = () => null,
   ) {}
 
   /** How many runners are drawn now, for checks in the browser. */
@@ -109,7 +111,7 @@ export class DipseaRenderer {
     this.june.stand(at.x, this.world.terrain.heightAt(at.x, at.z), at.z, yaw);
   }
 
-  /** The trophy: on June's table beside her, or over your head. */
+  /** The trophy: on June's table beside her, or over the winner's head. */
   private prize(eye: Eye) {
     const { day, app, world } = this;
     const at = day.june() && day.table();
@@ -121,17 +123,17 @@ export class DipseaRenderer {
       app.root.addChild(this.stand);
     }
     if (this.stand) this.stand.enabled = near;
-    const held = day.trophy === 'you';
+    const holder = day.trophy === 'you' ? this.player() : this.winner();
+    const held = holder !== null;
     const shown = held || (near && day.trophy === 'june');
     if (shown && !this.trophy) app.root.addChild((this.trophy = meshEntity(app.graphicsDevice, 'Dipsea trophy', trophyModel())));
     if (!this.trophy) return;
     this.trophy.enabled = shown;
     if (held) {
       // Between your raised hands.
-      const you = this.player(),
-        p = you.root.getPosition();
-      this.trophy.setPosition(p.x, you.palm().y - 0.06, p.z);
-      this.trophy.setRotation(you.root.getRotation());
+      const p = holder.root.getPosition();
+      this.trophy.setPosition(p.x, holder.palm().y - 0.06, p.z);
+      this.trophy.setRotation(holder.root.getRotation());
     } else if (shown) {
       this.trophy.setPosition(at!.x, this.stand!.getPosition().y + trophyTable, at!.z);
       this.trophy.setEulerAngles(0, (at!.yaw * 180) / Math.PI, 0);
@@ -139,7 +141,7 @@ export class DipseaRenderer {
   }
 
   /** The nearest `most` runners, each with their own number. */
-  private field(dt: number, eye: Eye, race: DipseaRace, most: number) {
+  private field(dt: number, eye: Eye, race: DipseaRun, most: number) {
     const you = race.at;
     const away = (r: Racer) => Math.hypot(r.x - you.x, r.z - you.z);
     const near = race.field
@@ -165,7 +167,7 @@ export class DipseaRenderer {
       one.y += (ground - one.y) * Math.min(1, dt * 18);
       one.actor.apply(
         one.actor.animator.update(dt, {
-          forward: race.going ? r.v : 0,
+          forward: race.moving && !r.waiting ? r.v : 0,
           side: 0,
           airborne: false,
           vy: 0,

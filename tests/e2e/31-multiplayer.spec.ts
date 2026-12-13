@@ -1089,3 +1089,119 @@ test('Halloween together: one goes trick-or-treating, dusk falls for both with w
   // And the guest can go trick-or-treating at the same doors.
   await expect.poll(() => guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.extraAction?.()?.label ?? null), { timeout: 30_000 }).not.toBeNull();
 });
+
+// Racing the Dipsea together (specs/60-dipsea.md#together).
+test('the Dipsea together: one calls it, the other picks a runner, both line up and run the same race, and it ends when the last one’s out', async ({ browser, browserName }) => {
+  test.slow(browserName === 'chromium', 'Two pages drawn in software at once');
+  type Sim = {
+    clock: { hour: number; season: string };
+    game: import('../../src/gameplay/simulation').Simulation;
+    dipsea: ReturnType<typeof import('../../src/engine/game-dipsea').installDipsea>;
+    remotes: { figure(id: string): unknown };
+    lobby: { client: { id: string; sky: { pace?: number } | null; chat: { text: string }[] } };
+  };
+  type Shared = import('../../src/gameplay/dipsea-together').SharedRace;
+  const hal = await joinAs(browser, 'Hal', 'touch');
+  const ivy = await joinAs(browser, 'Ivy', 'touch');
+  const hostPage = async () => {
+    for (const page of [hal, ivy])
+      if ((await page.getByRole('button', { name: 'Start' }).isVisible()) || (await page.getByRole('button', { name: 'End game' }).isVisible())) return page;
+    return null;
+  };
+  await expect.poll(hostPage, { timeout: 120_000 }).not.toBeNull();
+  const host = (await hostPage())!;
+  const guest = host === hal ? ivy : hal;
+  const [hostName, guestName] = host === hal ? ['Hal', 'Ivy'] : ['Ivy', 'Hal'];
+  if (await host.getByRole('button', { name: 'End game' }).isVisible()) await host.getByRole('button', { name: 'End game' }).click();
+  await expect(host.getByRole('combobox', { name: 'Game type' })).toBeEnabled();
+  await host.getByRole('combobox', { name: 'Game type' }).selectOption('coop');
+  for (const page of [hal, ivy]) await page.getByRole('button', { name: 'Ready' }).click();
+  await host.getByRole('button', { name: 'Start' }).click();
+  for (const page of [hal, ivy]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Enter game' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  }
+  // A summer morning, from the host.
+  await host.evaluate(() => {
+    const radio = document.querySelector('input[name="season"][value="summer"][form="settings"]') as HTMLInputElement;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('input'));
+    const time = document.querySelector('select[name="time"][form="settings"]') as HTMLSelectElement;
+    time.value = 'morning';
+    time.dispatchEvent(new Event('input'));
+  });
+  for (const page of [hal, ivy])
+    await expect.poll(() => page.evaluate(() => { const c = (window as unknown as { simulator: Sim }).simulator.clock; return `${c.season} ${Math.round(c.hour)}`; })).toBe('summer 8');
+  /** In front of June, talking to her. */
+  const ask = async (page: Page) => {
+    await page.bringToFront();
+    await page.evaluate(() => {
+      const { game, dipsea } = (window as unknown as { simulator: Sim }).simulator;
+      game.place(dipsea.day.beside()!);
+      dipsea.day.action(game)!.run();
+    });
+    await expect(page.locator('#dipsea-board')).toBeVisible();
+  };
+  const race = (page: Page) =>
+    page.evaluate(() => {
+      const { dipsea, lobby } = (window as unknown as { simulator: Sim }).simulator;
+      const r = dipsea.day.race as Shared | null;
+      return r && { phase: dipsea.day.phase, stage: r.stage, joined: r.joined, seed: r.seed, friends: r.friends.map((f) => f.name), pace: lobby.client.sky?.pace ?? 1, names: r.field.slice(0, 5).map((f) => f.name) };
+    });
+
+  // Both at June's board. The host picks, which calls it; the guest's board says who's running, still open.
+  await ask(guest);
+  await ask(host);
+  await host.locator('[data-runner="winnie"]').click();
+  await expect(host.locator('#dipsea-board')).toBeHidden();
+  await expect.poll(async () => (await race(host))?.phase).toBe('countdown');
+  await expect(host.locator('#dipsea .state')).toContainText(/You go in \d+ s/);
+  await guest.bringToFront();
+  await expect(guest.locator('#dipsea-board > p').first()).toContainText(`${hostName} called it!`);
+  await expect(guest.locator('[data-runner="winnie"] .dipsea-taken')).toHaveText(`Running: ${hostName}`);
+  // The same runner, so they go together.
+  await guest.locator('[data-runner="winnie"]').click();
+  await expect.poll(async () => (await race(guest))?.joined).toBe(true);
+
+  // With everyone in, they're off within seconds: one race, the same people on both screens, the morning held.
+  for (const page of [host, guest]) {
+    await page.bringToFront();
+    await expect.poll(async () => (await race(page))?.phase, { timeout: 60_000 }).toBe('run');
+  }
+  const [a, b] = [(await race(host))!, (await race(guest))!];
+  expect(a.seed).toBe(b.seed);
+  expect(a.names).toEqual(b.names);
+  expect(a.friends).toEqual([guestName]);
+  expect(b.friends).toEqual([hostName]);
+  expect(a.pace).toBeLessThan(0.1);
+  await expect(guest.locator('#dipsea .of')).toHaveText('of 152');
+  const chat = await guest.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.chat.map((l) => l.text));
+  expect(chat.join('\n')).toContain(`${hostName} called the Dipsea as Winnie`);
+  // The host is drawn as Winnie on the guest's screen.
+  const hostId = await host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.id);
+  expect(await guest.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.dipsea.link.kitOf(id)?.runner, hostId)).toBe('winnie');
+  // (The figure whose hands the trophy goes in, if they win.)
+  await expect.poll(() => guest.evaluate((id) => (window as unknown as { simulator: Sim }).simulator.remotes.figure(id) !== null, hostId)).toBe(true);
+
+  // The guest's out of it. (The race goes on for the host.)
+  await guest.evaluate(() => {
+    const { game, dipsea } = (window as unknown as { simulator: Sim }).simulator;
+    dipsea.day.quit(game);
+  });
+  await expect(guest.locator('#dipsea')).toBeHidden();
+  await host.bringToFront();
+  await expect.poll(async () => (await race(host))?.friends).toEqual([]);
+  expect((await race(host))!.phase).toBe('run');
+  // The last one out ends it, on both screens, and the day goes on as it was.
+  await host.evaluate(() => {
+    const { game, dipsea } = (window as unknown as { simulator: Sim }).simulator;
+    dipsea.day.quit(game);
+  });
+  for (const page of [host, guest]) {
+    await page.bringToFront();
+    await expect.poll(() => race(page)).toBeNull();
+  }
+  await expect.poll(() => host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.sky?.pace ?? 1)).toBe(1);
+});

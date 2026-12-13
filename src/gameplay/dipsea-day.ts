@@ -13,12 +13,15 @@ import type { Monsters } from './monsters';
 import type { Route } from './navigation';
 import type { Simulation } from './simulation';
 import { distanceText } from './units';
+import { SharedRace, type DipseaLink } from './dipsea-together';
 import {
   bestPlace,
   blackShirt,
   DipseaRace,
+  DipseaRun,
   dipseaMedal,
   dipseaRules,
+  dipseaRunners,
   loadDipseaBests,
   minutesLost,
   ordinal,
@@ -53,6 +56,12 @@ export const dayRules = {
   /** A bubble stays up for `bubble` s; the chatty ones come no more often than every `chat` s. */
   bubble: 1.8,
   chat: 5,
+  /** In the shared town: how long a race is kept for you with the connection gone, how long June waits to hear you're in, and no more than this often news of a friend going by, s. */
+  adrift: 15,
+  asked: 5,
+  friends: 4,
+  /** The most other players on the results card. */
+  listed: 6,
 };
 
 type Speech = { name: string; color: string; text: string };
@@ -84,7 +93,11 @@ export interface DipseaDaySetting {
   storage: StorageLike | undefined;
   /** The course, traced the first time it's asked for; null on a map without it. */
   course: () => DipseaCourse | null;
-  day: () => { season: Season; hour: number; shared: boolean };
+  day: () => { season: Season; hour: number; shared: boolean; match?: boolean };
+  /** The shared town's race, while you're in that town (specs/60-dipsea.md#together). */
+  town?: () => DipseaLink | null;
+  /** The shared town's race is on, whether you're in it or not, or over. */
+  raceDay?: (on: boolean) => void;
   /** What else is running, by name, which has to end first. */
   busy: () => string | null;
   /** The town's animals and monsters, kept off the course while you race. */
@@ -120,6 +133,8 @@ export interface DipseaView {
   ahead: string;
   /** Walking up something steep. */
   walking: boolean;
+  /** Together, how long until your group goes, s; null once it has. */
+  wait: number | null;
 }
 
 /** June by the start. */
@@ -130,7 +145,8 @@ const inFront = (p: Point & { yaw: number }, far: number): Point => ({ x: p.x - 
 
 export class DipseaDay {
   phase: 'off' | 'countdown' | 'run' | 'over' = 'off';
-  race: DipseaRace | null = null;
+  /** The race you're in; or, in the shared town, the one that's on. */
+  race: DipseaRun | null = null;
   bests: DipseaBests;
   /** The spectators out for this race. */
   fans: Fan[] = [];
@@ -152,6 +168,12 @@ export class DipseaDay {
   private sweep = 0;
   private post: June | null | undefined;
   private asked = -Infinity;
+  /** How long since you asked to run in the shared town's race, and since it was lost touch with, s. */
+  private entering: number | null = null;
+  private adrift = 0;
+  /** The race you're done with: you only look on. */
+  private retired: SharedRace | null = null;
+  private friendly = 0;
 
   constructor(private readonly o: DipseaDaySetting) {
     this.bests = loadDipseaBests(o.storage);
@@ -205,6 +227,8 @@ export class DipseaDay {
 
   /** Where the trophy is: in your hands having won, on June's table, or (null) away, at the finish or till summer. */
   get trophy(): 'you' | 'june' | null {
+    // Together, whoever's won it has it.
+    if (this.race instanceof SharedRace && this.race.champion && !this.race.result) return null;
     if (this.phase === 'over') return this.race?.result?.place === 1 ? 'you' : null;
     return this.phase === 'off' && this.june() ? 'june' : null;
   }
@@ -221,7 +245,7 @@ export class DipseaDay {
   /** Whether the start gate stands: on race mornings, and as long as a race lasts. */
   gateUp() {
     const d = this.o.day();
-    return this.race !== null || raceDay(d.season, d.hour, d.shared) === 'open';
+    return this.race !== null || raceDay(d.season, d.hour, d.match) === 'open';
   }
 
   /** Where the Activities tab puts you: in front of June, facing her. */
@@ -244,10 +268,14 @@ export class DipseaDay {
   /** June on why there's no race now, or null when there is. */
   private refusal(): string | null {
     const d = this.o.day();
-    const when = raceDay(d.season, d.hour, d.shared);
-    if (when === 'shared') return 'We only run this one on your own for now. Start a game by yourself and come find me.';
-    if (when === 'later') return 'The Dipsea goes off in the morning, 6 to 11. Come back then, or set Time of day to Morning.';
+    const when = raceDay(d.season, d.hour, d.match);
+    const on = this.link()?.race ?? null;
     if (when === 'season') return 'The Dipsea’s a summer race. See you then!';
+    if (when === 'match') return 'Not in the middle of a match! Come and see me after.';
+    if (on) {
+      if (on.finishing) return 'They’re still coming in! Give me half a minute, then we’ll line up another.';
+      if (dipseaRunners.every((r) => on.gone(r.id, this.lost(r.id)))) return 'They’ve all gone, over the mountain! I’ll start another when the last of them’s home.';
+    } else if (when === 'later') return `The Dipsea goes off in the morning, 6 to 11. Come back then, or ${d.shared ? 'have the host ' : ''}set Time of day to Morning.`;
     const busy = this.o.busy();
     return busy ? `One thing at a time! Finish ${busy} first, then come run.` : null;
   }
@@ -266,15 +294,37 @@ export class DipseaDay {
       if (game.wanted && game.wanted.state !== 'clear') this.say(voices.june, 'Marshal June', 'Not with the police after you, dear.', 4);
       return false;
     }
+    const link = this.link();
+    if (link) {
+      // The server puts you in it: you line up when it says so.
+      if (link.race?.gone(id, this.lost(id))) return false;
+      link.enter(id, this.lost(id), this.shirt(id));
+      this.entering = 0;
+      return true;
+    }
     this.from = this.o.day().hour;
     this.begin(id, game);
     return true;
   }
 
+  /** The shared town's race, while you're in that town. */
+  private link() {
+    return this.o.day().shared ? (this.o.town?.() ?? null) : null;
+  }
+
   private begin(id: RunnerId, game: Simulation) {
     const course = this.o.course()!;
-    const fresh = this.phase === 'off';
     const race = (this.race = new DipseaRace(course, id, ++this.runs + Math.floor(this.from * 60), course.start, this.lost(id)));
+    this.gather(race, course);
+    this.lineUp(race, game);
+    this.left = dayRules.countdown;
+    this.hold(game, true);
+    this.o.changed(race.runner);
+  }
+
+  /** You on the line, as your runner, with only your feet. */
+  private lineUp(race: DipseaRun, game: Simulation) {
+    const fresh = this.phase === 'off';
     if (game.jetpack?.worn) game.setPackDown();
     if (fresh) this.hero = game.hero;
     game.hero = null;
@@ -282,21 +332,17 @@ export class DipseaDay {
     game.placeWalker(race.start);
     const over = () => this.phase === 'over';
     game.footRace = { get over() { return over(); }, get walking() { return race.you.walking; }, pace: (dt, moving, push, heading) => race.pace(dt, moving, push, heading), bodies: (x, z) => [...race.bodies(x, z), ...this.standing(x, z)] };
-    this.gather(race, course);
     this.phase = 'countdown';
-    this.left = dayRules.countdown;
     this.shown = 0;
     this.says = null;
     this.result = null;
     this.bestPlaceYet = race.onCourseFor;
     this.asked = -Infinity;
-    this.way = this.route(course);
-    this.hold(game, true);
-    this.o.changed(race.runner);
+    this.way = this.route(race.course);
   }
 
   /** The crowd comes out, round the runners waiting and whoever else is there. */
-  private gather(race: DipseaRace, course: DipseaCourse) {
+  private gather(race: DipseaRun, course: DipseaCourse) {
     const { share, clear } = this.o.crowd?.() ?? { share: 1, clear: [] };
     const june = this.place(),
       you = this.beside(),
@@ -358,13 +404,20 @@ export class DipseaDay {
   /** You're yourself again, and the race is gone. */
   private finish(game: Simulation) {
     this.release(game);
-    this.race = null;
-    this.fans = [];
-    this.solids.clear();
+    // The town's race goes on without you, for you to watch.
+    if (this.race instanceof SharedRace) this.retired = this.race;
+    else this.clear();
     this.phase = 'off';
     this.result = null;
     game.hero = this.hero;
     this.o.changed(null);
+  }
+
+  /** No race: the crowd goes home. */
+  private clear() {
+    this.race = null;
+    this.fans = [];
+    this.solids.clear();
   }
 
   /** Off the course: your own pace again, and the mountain back to normal. */
@@ -377,6 +430,7 @@ export class DipseaDay {
   quit(game: Simulation) {
     if (this.phase === 'off') return;
     const hour = this.hour();
+    if (this.race instanceof SharedRace) this.o.town?.()?.quit();
     this.finish(game);
     if (hour !== null) this.o.ended(hour);
   }
@@ -388,7 +442,7 @@ export class DipseaDay {
 
   canRetry() {
     const d = this.o.day();
-    return this.race !== null && d.season === 'summer' && !d.shared;
+    return this.race instanceof DipseaRace && d.season === 'summer' && !d.shared;
   }
 
   /** Delete: the same runner from the start, at the hour it was. Well into a race, only the second press of two. */
@@ -406,15 +460,18 @@ export class DipseaDay {
 
   /** The hour the race holds the sky at, going on as you run; null with none on. */
   hour(): number | null {
-    if (!this.race || (this.phase !== 'countdown' && this.phase !== 'run')) return null;
+    if (!(this.race instanceof DipseaRace) || (this.phase !== 'countdown' && this.phase !== 'run')) return null;
     return this.from + (this.race.time * dipseaRules.dayPace) / 3600;
   }
 
   step(dt: number, game: Simulation) {
     if (this.says && (this.says.left -= dt) <= 0) this.says = null;
     this.chatted = Math.max(0, this.chatted - dt);
+    this.friendly = Math.max(0, this.friendly - dt);
+    if (this.together(dt, game)) return;
     const race = this.race;
     if (!race) return;
+    const shared = race instanceof SharedRace;
     const d = this.o.day();
     if (this.phase === 'over') {
       // The rest of the field comes in behind you while the card is up.
@@ -424,12 +481,16 @@ export class DipseaDay {
       race.events.length = 0;
       const end = race.course.main.at(race.to, 0);
       const off = Math.hypot(game.walker.x - end.x, game.walker.z - end.z) > 150;
-      if (this.left <= 0 || game.mode !== 'foot' || game.knockedOut > 0 || off || d.shared || d.season !== 'summer') this.finish(game);
+      if (this.left <= 0 || game.mode !== 'foot' || game.knockedOut > 0 || off || (d.shared && !shared) || d.season !== 'summer') {
+        // The others see you as yourself again.
+        if (shared) this.o.town?.()?.quit();
+        this.finish(game);
+      }
       return;
     }
     const why =
       d.season !== 'summer' ? 'The race is off: summer’s over'
-      : d.shared ? 'The race is off: you’re in the shared town'
+      : d.shared && !shared ? 'The race is off: you’re in the shared town'
       : game.mode !== 'foot' || game.horses?.riding ? 'You’re out of the race: no rides!'
       : game.knockedOut > 0 ? ''
       : null;
@@ -445,14 +506,16 @@ export class DipseaDay {
     }
     if (game.armory.current) game.armory.select(null);
     if (this.phase === 'countdown') {
-      this.left -= dt;
+      if (shared) race.step(dt, game.walker);
+      this.left = shared ? race.wait : this.left - dt;
       const n = Math.ceil(this.left);
-      if (n !== this.shown && n > 0) {
+      if (n !== this.shown && n > 0 && n <= dayRules.countdown) {
         this.shown = n;
         game.message(String(n), 1);
       }
-      if (this.left > 0) return;
+      if (shared ? !race.going : this.left > 0) return;
       race.go();
+      this.bestPlaceYet = race.onCourseFor;
       this.phase = 'run';
       game.message('Go! Hold Shift to push', 2.5);
       return;
@@ -476,11 +539,84 @@ export class DipseaDay {
     } else if (race.result) this.home(game);
   }
 
+  /**
+   * The shared town's race (specs/60-dipsea.md#together): keeps up with the server's, puts you on
+   * the line once you're in it, and looks on while you aren't. True if that's all there is to do.
+   */
+  private together(dt: number, game: Simulation): boolean {
+    const d = this.o.day(),
+      link = this.o.town?.() ?? null;
+    const mine = this.race instanceof SharedRace ? this.race : null;
+    if (!link || !d.shared) {
+      this.entering = null;
+      if (!mine) return false;
+      // The connection may come back: your place is kept a while.
+      const running = this.phase === 'countdown' || this.phase === 'run';
+      if (running && (this.adrift += dt) < dayRules.adrift) {
+        mine.drift(dt);
+        return false;
+      }
+      if (running) game.message('You lost the others: the race is off', 4);
+      if (this.phase !== 'off') this.finish(game);
+      if (link) link.race = null;
+      this.over();
+      return false;
+    }
+    this.adrift = 0;
+    // A race alone, brought into the town: that one's over (step() says so).
+    if (this.race && !mine) return false;
+    if (link.race !== mine) {
+      if (this.phase === 'countdown' || this.phase === 'run') game.message('The race is off', 4);
+      if (this.phase !== 'off') this.finish(game);
+      if (mine) this.over();
+      const on = link.race;
+      if (on) {
+        this.race = on;
+        this.o.raceDay?.(true);
+        this.gather(on, on.course);
+        if (on.stage === 'gather' && !on.joined && on.caller && this.entering === null) game.message(`${on.caller} called the Dipsea! Marshal June at Lytton Square has a place for you`, 6);
+      }
+    }
+    const race = link.race;
+    if (this.entering !== null && (this.entering += dt) > dayRules.asked) {
+      this.entering = null;
+      if (!race?.joined) this.say(voices.june, 'Marshal June', 'Too late for that one, dear! Pick another.', 4);
+    }
+    if (!race) return true;
+    if (race.joined && !link.lined) {
+      this.entering = null;
+      link.lined = true;
+      if (game.helpless || game.mode !== 'foot') {
+        link.quit();
+        return true;
+      }
+      this.retired = null;
+      this.lineUp(race, game);
+      this.o.changed(race.runner);
+    }
+    if (race.joined && this.retired !== race) return false;
+    if (this.phase !== 'off') {
+      // The server has you out of it.
+      this.finish(game);
+      game.message('You’re out of the race', 4);
+    }
+    race.step(dt, game.walker);
+    race.events.length = 0;
+    return true;
+  }
+
+  /** The town's race is over. */
+  private over() {
+    this.clear();
+    this.retired = null;
+    this.o.raceDay?.(false);
+  }
+
   /** Over the line: the place kept, the card up. */
   private home(game: Simulation) {
     const race = this.race!,
       r = race.result!;
-    const hour = this.hour()!;
+    const hour = this.hour();
     const before = this.bests[race.runner.id];
     recordDipsea(this.bests, race.runner.id, { place: r.place, time: r.time });
     saveDipseaBests(this.o.storage, this.bests);
@@ -498,14 +634,14 @@ export class DipseaDay {
         ...(r.place <= dipseaRules.honors.shirts ? [['Black shirt', `No. ${r.place}`] as [string, string]] : []),
         ...(r.place === 1 ? [['Next start', `${later} minute${later > 1 ? 's' : ''} later`] as [string, string]] : []),
       ],
-      total: `${ordinal(r.place)} of ${dipseaRules.field + 1}${medal ? ` · ${medal[0].toUpperCase()}${medal.slice(1)}` : ''}`,
+      total: `${ordinal(r.place)} of ${race.total}${medal ? ` · ${medal[0].toUpperCase()}${medal.slice(1)}` : ''}`,
       medal,
-      compare: `${compare}Delete to race again`,
+      compare: race instanceof SharedRace ? compare.replace(/ · $/, '') || 'June starts the next one once everybody’s home' : `${compare}Delete to race again`,
       aside: r.place === 1,
     };
     this.phase = 'over';
     this.left = dayRules.over;
-    this.o.ended(hour);
+    if (hour !== null) this.o.ended(hour);
     game.message(r.place === 1 ? 'You won the Dipsea!' : `${ordinal(r.place)} over the line${r.place <= dipseaRules.honors.shirts ? ': a black shirt' : ''}!`, 4);
   }
 
@@ -537,11 +673,19 @@ export class DipseaDay {
       this.chatted = dayRules.chat;
       them(r, words[r.bib % words.length]);
     };
+    /** A friend going by is news, not chatter. */
+    const friend = (words: string) => {
+      if (this.friendly > 0) return;
+      this.friendly = dayRules.friends;
+      game.message(words, 2.5);
+    };
     switch (e.kind) {
       case 'passed':
-        return chat(e.racer, lines.passed);
+        return e.racer.player ? friend(`You passed ${e.racer.name}!`) : chat(e.racer, lines.passed);
       case 'passedBy':
-        return chat(e.racer, lines.passedBy);
+        return e.racer.player ? friend(`${e.racer.name} passed you!`) : chat(e.racer, lines.passedBy);
+      case 'friendHome':
+        return game.message(`${e.racer.name} is home: ${ordinal(e.place)}`, 3);
       case 'theirCall':
         return them(e.racer, 'On your left!');
       case 'yield':
@@ -577,8 +721,19 @@ export class DipseaDay {
   }
 
   card() {
-    return this.phase === 'over' ? this.result : null;
+    if (this.phase !== 'over' || !this.result) return null;
+    const race = this.race;
+    if (!(race instanceof SharedRace) || !race.friends.length) return this.result;
+    // The other players as they come in: the same card until something on it changes.
+    const rank = (id: string) => race.placeHome(id) ?? Infinity;
+    const list = [...race.friends].sort((a, b) => rank(a.player!) - rank(b.player!) || b.s - a.s);
+    const rows = list.slice(0, dayRules.listed).map((f): [string, string] => [f.name, Number.isFinite(rank(f.player!)) ? ordinal(rank(f.player!)) : f.waiting ? 'Yet to start' : 'Still running']);
+    if (list.length > rows.length) rows.push(['And', `${list.length - rows.length} more`]);
+    const key = JSON.stringify(rows);
+    if (this.listed?.of !== this.result || this.listed.key !== key) this.listed = { of: this.result, key, card: { ...this.result, rows: [...this.result.rows, ...rows] } };
+    return this.listed.card;
   }
+  private listed: { of: DipseaCard; key: string; card: DipseaCard } | null = null;
 
   view(): DipseaView | null {
     const race = this.race;
@@ -587,8 +742,9 @@ export class DipseaDay {
       behind = next ? null : race.chaser(),
       water = race.nextTable();
     return {
+      wait: race instanceof SharedRace && this.phase === 'countdown' ? race.wait : null,
       place: ordinal(race.standing),
-      of: dipseaRules.field + 1,
+      of: race.total,
       legs: race.you.legs,
       spent: race.you.spent,
       wobble: race.wobble,
@@ -601,19 +757,47 @@ export class DipseaDay {
   objective(): { text: string; target: Point & { label: string; top: number }; note: string; way: Route; trace?: Point[] } | null {
     const race = this.race;
     if (!race || !this.way || (this.phase !== 'countdown' && this.phase !== 'run')) return null;
+    if (race instanceof SharedRace && this.phase === 'countdown') {
+      const gate = race.course.main.at(race.course.gate, 0);
+      return { text: `You go in ${clockTime(Math.ceil(race.wait)).replace(/\.\d+$/, '')}`, target: { ...gate, label: 'Start', top: race.course.height(gate.x, gate.z) + dayRules.tall }, note: this.others(race), way: this.way };
+    }
     const cut = race.course.cuts.find((c) => race.you.s < c.to && c.to < race.to),
       ahead = race.beacon(dayRules.beacon);
     return {
       text: `${distanceText(Math.max(0, race.to - race.you.s))} to the sea · ${clockTime(race.time)}`,
       target: { ...ahead, label: 'The course', top: race.course.height(ahead.x, ahead.z) + (race.to - race.you.s < dayRules.gate.from ? dayRules.gate.tall : dayRules.tall) },
-      note: `On course for ${ordinal(race.onCourseFor)} · passed ${race.passed} · ${race.passedBy} passed you`,
+      note: `On course for ${ordinal(race.onCourseFor)} · ${(race instanceof SharedRace && this.others(race)) || `passed ${race.passed} · ${race.passedBy} passed you`}`,
       way: this.way,
       ...(cut ? { trace: cut.line.points } : {}),
     };
   }
 
+  /** Where the other players in your race are: who goes when while you wait, and then the nearest ahead and behind. */
+  private others(race: SharedRace) {
+    if (this.phase === 'countdown')
+      return race.friends
+        .slice(0, 3)
+        .map((f) => {
+          const after = Math.round(race.until(f.minutes) - race.wait);
+          return !f.waiting ? `${f.name} is away` : after === 0 ? `${f.name} goes with you` : `${f.name} goes ${Math.abs(after)} s ${after > 0 ? 'after' : 'before'} you`;
+        })
+        .join(' · ');
+    const { ahead, behind } = race.nearFriends();
+    return [ahead && `${ahead.racer.name} ${distanceText(ahead.gap)} ahead`, behind && `${behind.racer.name} ${distanceText(behind.gap)} behind`].filter(Boolean).join(' · ');
+  }
+
+  /** For June's board, with the shared town's race called: what it says, who's running as whom, and whose groups have gone. */
+  lineup(): { words: string; by: (id: RunnerId) => string[]; gone: (id: RunnerId) => boolean } | null {
+    const race = this.link()?.race;
+    if (!race) return null;
+    const first = Math.max(0, Math.ceil(race.toFirst));
+    const words = race.stage === 'run' ? '“They’re off! There’s still time to run as anyone whose group hasn’t gone.”' : `“${race.caller ?? 'You'} called it! The first group goes in ${first} second${first === 1 ? '' : 's'}. Who’s running?”`;
+    return { words, by: (id) => race.pickedBy(id), gone: (id) => race.gone(id, this.lost(id)) };
+  }
+
   /** What the Activities tab says. */
   status() {
+    if (this.phase === 'off' && this.race instanceof SharedRace && this.race.stage === 'gather') return 'Lining up now: see Marshal June';
     const best = bestPlace(this.bests);
     return best ? `Best ${ordinal(best.place)} · ${runnerById.get(best.runner)!.name}` : 'Summer mornings, 6 to 11 am';
   }

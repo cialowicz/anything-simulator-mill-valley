@@ -978,6 +978,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     detail: () => gfx.quality.detail,
     player: () => walker.person,
     people: standingPeople,
+    client: () => lobby.client,
+    match: () => multiplayer.currentMatch() !== null,
+    sharedTown: multiplayer.sharedTown,
+    remotes,
     cheer: (at, level = 0.5) => void (at ? audio.cue('crowdCheer', level, at) : audio.loadCheer()),
   });
   /**

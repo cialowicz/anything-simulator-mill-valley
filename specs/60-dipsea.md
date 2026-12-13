@@ -1,6 +1,6 @@
 # The Dipsea
 
-**Status** — Approved (2026-12-11). Phases 1–3 built; phase 4 not started.
+**Status** — Approved (2026-12-11). All four phases built.
 
 On summer mornings you can run the Dipsea, the old trail race from downtown Mill Valley over Mt. Tam to Stinson Beach. The oldest and youngest start first, the fastest start last, and the first over the line wins. So the whole way you're hunting the runners ahead and being hunted by the ones behind.
 
@@ -19,7 +19,7 @@ A check-in after each:
 
 - **Summer only,** and it only starts **in the morning, from 6 to 11 am**. Race Marshal June stands by the start at Lytton Square all summer. Outside those hours she says when to come back, and that Time of day can be set to Morning.
 - **The race keeps its own morning.** While you run, the sky goes on from the hour you started at 4 minutes of day to a minute of running, rather than the usual hour, so it doesn't get dark on the way. Summer's fog stays. Afterwards a cycling clock carries on from the race's hour.
-- **Alone only** until phase 4. In the shared town June says so.
+- **Together** it's the town's morning, and one race at a time for everybody: see [Together](#together). Not during a match.
 
 ## The course
 
@@ -135,6 +135,40 @@ A **Push** button, held, takes the place of Punch and Weapon; pushing the stick 
 
 Monsters (except a mission's), coyotes and mountain lions stay away from you during a race. **The roads are held:** no traffic uses a street the course runs along, crosses or comes within 12 m of, from the countdown until the results are gone, and any car still about stops for the runners.
 
+## Together
+
+In the [shared town](31-multiplayer.md#one-town-for-everyone) there's one race for everybody, run by the server: the same 150 runners, on every screen, with each player among them as the runner they picked.
+
+### Lining up
+
+- **Calling it.** In the morning, whoever first picks a runner from June's board calls the race. Everyone's told, in the chat and on screen, and has **45 s** to get to June (**Go** on the Activities tab) and pick theirs. Once every player in the town is in, it goes in **6 s** instead.
+- **Any runner,** the same one as somebody else's too. The board says who has picked whom, and how long until the race.
+- **On the line.** You stand at the front of those waiting, with the whole field behind you and those with the biggest head starts among them. As time runs out, everyone with a bigger head start than any player's is away up the course, as when you run alone.
+- **Each on their own time.** The player with the biggest head start goes first, and the others go as their runner's minutes come up: 7.2 s for each minute between them, so Cole goes three minutes after Winnie. Until then you stand with the field behind the line, see the groups ahead go, and the strip counts down to yours. You can still [emote](31-multiplayer.md#emotes).
+- **Late?** You can join until your runner's group has gone. The board marks those that have.
+
+### Running
+
+- **The server runs the field,** against every player in the race: they tuck in behind you, pass you, step aside for your call and go with you when you pass, whoever you are. Your own pace, legs and footing are worked out on your device.
+- **Company.** Everyone has their own three rivals and four others paced with them, as when alone.
+- **Friends are runners too.** Sit in behind one and your legs come back as behind anybody. E calls "On your left!" to them, and they see it. Nobody trips over a friend, and they're not solid. Others see you as your runner, black shirt and all, under your own name.
+- **Where they are.** Under the objective, the nearest friend ahead and the nearest behind, and how far. You're told when you pass one, or one passes you, and when one's home.
+- **Places** are the server's: first over the line wins, among 150 and all the players in it. Nobody shares one.
+
+### Home, and out
+
+- **The results card** lists the other players too: their places as they come in, or that they're still running. Bests, black shirts, wins and what wins cost are yours, kept on your device, the same as from races alone.
+- **The winner lifts the trophy** on every screen.
+- **No racing again with Delete:** June has the next one. It can be called once the last player is home, or out, and 30 s have gone by.
+- **Out of it** as when alone, and also if you stand still for 2 minutes. If your connection drops, you run on by yourself and your place is kept for 15 s.
+- The race ends for everyone if a match starts or the season changes.
+
+### Everybody else
+
+- **Anyone can watch.** Players who aren't in it see the same runners, crowd, gates, closed street and ribbons, and the runners near them on the minimap.
+- **The morning holds.** From the call until the race is over, the town's clock goes at the race's 4 minutes of day to a minute, for everyone, unless the host has pinned it. Then the day goes on from there.
+- **The roads are held** for everyone, and monsters, coyotes and lions keep off whoever's racing. Vehicles anyone left on the course are put aside until it's over.
+
 ## Saving
 
 Best place and time with each runner, how many times they've won, and their places in their last three races, under `anything-simulator.dipsea.v1`. Anything unreadable is dropped. Saves from before the honors still load: a best of 1st counts as one win.
@@ -150,6 +184,7 @@ One row under **Around town**, in summer only: **The Dipsea**, with the best pla
 
 - 2026-12-11, phase 2: the shortcut into Muir Woods is called the Plunge here, not its nickname.
 - 2026-12-12, phase 3: winners lose a minute in each of their next three races, which is the race's real rule (2026), rather than one we'd tune.
+- 2026-12-12, phase 4: together, everyone starts when their runner would and the first over the line wins, as in the race itself, rather than all starting at once. So whoever picks a late starter waits up to three minutes, and the board says so.
 - 2026-12-12: one race, the whole way, rather than three legs to pick from. It starts at Lytton Square by the redwoods, with a large crowd behind, runs down a closed Throckmorton Avenue lined with spectators, and has big gates at both ends.
 
 ## Acceptance checks
@@ -159,7 +194,7 @@ One row under **Around town**, in summer only: **The Dipsea**, with the best pla
 | Course (`dipsea.test.ts`) | On the real map the course starts at Lytton Square, keeps to Throckmorton Avenue as far as Old Mill Park, passes Old Mill Park and Cardiac Hill, ends at Stinson Beach, is 11–13 km with no gap over 2 m, and tops out at 410–425 m. The descent is 4.5–5.2 km and clear of anything solid down its middle. |
 | The Swoop | Leaves and rejoins the trail, saves 100 m or more, and nothing solid stands in it. |
 | Head starts | Match the 2026 table for men and women at its edges: 74 and 66 get 25, a man of 23 none, a woman of 30 gets 9. |
-| When | Offered at 6 and 10:59 in summer; not at 5:59, 11, in autumn or winter, or in the shared town. |
+| When | Offered at 6 and 10:59 in summer; not at 5:59, 11, in autumn or winter. The same in the shared town, but not during a match. |
 | Legs | Pushing empties them in 18–26 s on the flat. A pack brings them back at least twice as fast as running alone. Spent legs slow you. |
 | Footing | Pushing down a 30% slope for 5 s stumbles; running it steady doesn't. |
 | The field | 150 runners with different bibs. Run by themselves, the fastest of each age group are mixed at the front: the top 20 come from at least 6 head starts, averaged over a few races. |
@@ -183,6 +218,15 @@ One row under **Around town**, in summer only: **The Dipsea**, with the best pla
 | Winners start later | A win takes a minute off each of that runner's next three races and no more. Their pace is unchanged, so steady running finishes lower. With every runner, up to three minutes down, the race still starts with company, and the scripted run that does well still finishes in the first 45, 10 or so places lower than with none lost. |
 | Black shirts | 35th gets one and 36th doesn't; the lowest number is kept and worn. |
 | Water tables | Three, each within reach of the course and clear of it, of streets and of anything solid, after the stairs, at Muir Woods and by Cardiac. Passing on its side gives legs back once; passing on the other doesn't. |
-| On your feet (`dipsea-day.test.ts`) | In the real simulation the runner finishes with no tumble; the Swoop saves over 4 s at a steady pace and fells you if you push all the way down. Powers and weapons are away during it and back after. Knocked out, in a vehicle, out of summer or in the shared town, the race ends. |
+| On your feet (`dipsea-day.test.ts`) | In the real simulation the runner finishes with no tumble; the Swoop saves over 4 s at a steady pace and fells you if you push all the way down. Powers and weapons are away during it and back after. Knocked out, in a vehicle or out of summer, the race ends; alone, joining the shared town ends it too. |
 | The roads | With the roads held, no car is on one, or has any part over the course, within a minute; traffic comes back after. |
+| Lining up together (`dipsea-together.test.ts`) | The first to pick calls it and everyone hears; it goes 45 s later, or 6 s after everyone in town is in. Outside the morning, the summer or during a match nobody can. Nobody can join as a runner who has gone. |
+| Everyone's own time | Each player is let go on their runner's minutes, less those lost for winning, on the server and on their own device within 0.3 s of each other, the very first group too. |
+| One race on every device | Every runner near a player is within 1 m, along and across, of where the server has them. The runners' names, numbers and looks are the same. |
+| The field races everybody | Each player running a scripted race has somebody within 45 m for 80% of it. Runners step aside for either player's call, and nobody runs through either. |
+| Places | Two players over the line together get different places. The server's are the ones on the cards. |
+| Dropping out | Quitting, leaving, standing still for 2 minutes or being gone 15 s takes a player out, and the others race on. Back within that, the server finds them wherever on the course they've run to. With nobody left it ends, and the roads, clock and wildlife are let go. A match or a change of season ends it. |
+| The clock (`town-clock.test.ts`, `lobby.test.ts`) | With a race on, an hour takes 15 minutes rather than one, for every device, and weather goes on as before. Afterwards it's back to normal from the hour it's at. A pinned time stays. |
+| The wire (`dipsea-together.test.ts`) | Only known runners, whole minutes lost from 0 to 3 and shirts from 1 to 35 are taken. |
+| In the browser (`31-multiplayer.spec.ts`) | Two players: one calls the race, the other hears of it and joins. Both line up, each goes on their own time, each sees the other dressed as their runner and the same runners round them, and one quitting leaves the other racing. |
 | In the browser (`60-dipsea.spec.ts`) | Go takes you to June. In the afternoon she only says when to come. In the morning the board opens, picking a runner starts the race, the place and legs show, E calls to a runner ahead, X twice ends it, and you're yourself again. The field waits its turn behind the gate with a crowd round it; on the stairs you walk until you push. Winning lifts the trophy, and the next race is in the black shirt with a minute less. |

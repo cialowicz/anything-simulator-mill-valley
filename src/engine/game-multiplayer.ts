@@ -455,5 +455,5 @@ export function installMultiplayer(setting: MultiplayerSetting) {
       if (pose) lobby.client.sendPose(st ? { ...pose, st } : pose, { fx: sentFx.take(), rockets: game.rockets, escorts: escortPoses(game, drawnVehicle), cast: parkOut.cast });
     }
   };
-  return { lobby, chatBar, remotes, effects, sentFx, othersFx, matchPlay, sync, step, sendPose };
+  return { lobby, chatBar, remotes, sharedTown, currentMatch, effects, sentFx, othersFx, matchPlay, sync, step, sendPose };
 }

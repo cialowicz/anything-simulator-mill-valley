@@ -29,6 +29,12 @@ export const crowdRules = {
   gate: { past: 1.2, radius: 0.55 },
 };
 
+/** Whether (x, z) is on the street the runners have to themselves, from the square to the park, or within `past` m of it. */
+export function onRunnersStreet(course: DipseaCourse, x: number, z: number, past: number) {
+  const n = course.main.nearest(x, z, 0, course.park);
+  return n.away < course.main.half(n.s) + past;
+}
+
 /** How far apart a gate's towers are: past both curbs. */
 export function gateWidth(course: DipseaCourse, kind: 'start' | 'finish') {
   return 2 * (course.main.half(kind === 'start' ? course.gate : course.length) + crowdRules.gate.past);

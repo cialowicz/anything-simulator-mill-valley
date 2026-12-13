@@ -40,6 +40,11 @@ import type { MotherView } from '../gameplay/tide-mother';
 import type { NestView } from '../gameplay/nest-fight';
 import { ParkStory } from '../gameplay/park-story';
 import { HalloweenStreets } from '../gameplay/halloween-streets';
+import { courseRoads, dipseaRules, traceDipsea, type DipseaCourse } from '../gameplay/dipsea';
+import { onRunnersStreet } from '../gameplay/dipsea-crowd';
+import { TownDipsea } from '../gameplay/dipsea-together';
+import { dipseaKinds } from './dipsea-kind';
+import type { Edge } from '../world/map';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
 
 /** Where Red's and Blue's flags fly in each arena, for the lobby's capture the flag. */
@@ -111,6 +116,13 @@ export class TownHost {
   readonly state: SharedState;
   /** Mesozoic Mountain's story (specs/45-mesozoic-mountain.md#the-story-blackout). */
   readonly parkStory: ParkStory | null;
+  /** The Dipsea, when somebody calls it (specs/60-dipsea.md#together). */
+  readonly dipsea: TownDipsea;
+  private dipseaRoads: Set<Edge> | null = null;
+  private dipseaCourse: DipseaCourse | null | undefined;
+  /** Monsters keep this far from each player racing it. */
+  private readonly dipseaSafe: { x: number; z: number; radius: number }[] = [];
+  private dipseaSweep = 0;
   /** The fleet's vehicles, by id, as every device lays them out. */
   private readonly fleet: Set<string>;
   /** Who the lobby's host is, who may end the island story; and whether a match is on, when it can't start. */
@@ -152,7 +164,20 @@ export class TownHost {
     };
     // Drivers stop for a horse loose in the road too.
     this.systems.traffic.creatures.push(roadCreatures({ horses: this.systems.horses }));
-    this.kinds = [...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
+    this.dipsea = new TownDipsea({
+      course: () =>
+        (this.dipseaCourse ??= traceDipsea(world, (x, z, r) => {
+          const y = world.ground(x, z, 1e4).y;
+          return Boolean(world.solid(x, z, r, y + 0.3, y + 1.7)) || forest.clutter(x, z, r);
+        })),
+      day: () => ({ season: this.season, hour: this.hour, match: this.matching }),
+    });
+    const dipsea = this.dipsea;
+    // Drivers stop for its runners too.
+    this.systems.traffic.creatures.push(function* () {
+      for (const r of dipsea.race?.field ?? []) if (!r.waiting && r.finished === null) yield { x: r.x, z: r.z, radius: dipseaRules.radius };
+    });
+    this.kinds = [...dipseaKinds(this.dipsea), ...Object.values(townKinds(this.systems)), ...(options.extra?.(this.systems) ?? [])];
     this.state = new SharedState({ ...blackoutState(), ...kaiState(), ...frankState(), ...deeState(), ...options.state });
     const park = world.mesozoic;
     this.parkStory = park && this.systems.dinos ? new ParkStory(park, this.systems.dinos, this.state) : null;
@@ -312,6 +337,8 @@ export class TownHost {
   step(dt: number, now: number) {
     this.now = now;
     const town = this.town(now);
+    this.dipsea.step(dt, town.players.map((p) => ({ id: p.id, x: p.x, z: p.z, speed: Math.abs(p.speed), foot: p.foot !== null })));
+    this.raceDay(dt);
     if (!town.players.length) return;
     this.time += dt;
     // The woods thinned down the runs in winter (ski) and autumn (downhill MTB), so client and server agree.
@@ -379,6 +406,30 @@ export class TownHost {
     }
     // What things did once this step (blasts included), for the snapshots' events (docs/object-model-design.md).
     for (const k of this.kinds) for (const e of k.drain?.() ?? []) this.events.push(e.k, e.i, e.e, now, e);
+  }
+
+  /** While the Dipsea's on: its roads held, Throckmorton Avenue cleared, and the wild kept off its players. */
+  private raceDay(dt: number) {
+    const race = this.dipsea.race,
+      { traffic, wildlife, monsters } = this.systems;
+    const on = race !== null;
+    if (on !== (traffic.held !== null)) {
+      traffic.held = race && (this.dipseaRoads ??= courseRoads(this.world, race.course));
+      wildlife.shy = on;
+      if (race) traffic.clearHeld(race.course.main.at(race.course.park / 2, 0), race.course.park * 0.75, (x, z) => onRunnersStreet(race.course, x, z, 6));
+    }
+    const { safe } = monsters.options;
+    for (const s of this.dipseaSafe.splice(0)) safe.splice(safe.indexOf(s), 1);
+    if (!race) return;
+    const sweep = (this.dipseaSweep -= dt) <= 0;
+    if (sweep) this.dipseaSweep = 1;
+    for (const { racer, place } of race.entrants.values()) {
+      if (place !== null) continue;
+      const p = { ...race.course.main.at(racer.s, racer.off), radius: dipseaRules.wild };
+      safe.push(p);
+      this.dipseaSafe.push(p);
+      if (sweep) monsters.clear((x, z) => Math.hypot(x - p.x, z - p.z) < p.radius);
+    }
   }
 
   /** What the town did to player `id` since last asked. */
@@ -461,6 +512,9 @@ export class TownHost {
         return;
       case 'siren':
         s.traffic.siren(e.id, e.on);
+        return;
+      case 'dipsea':
+        this.dipsea.heard(id, e);
         return;
       case 'use': {
         const at = { x: seat.pose.x, z: seat.pose.z };

@@ -52,6 +52,8 @@ export const clockRules = {
   startHour: 14,
   /** Real seconds per game hour. */
   secondsPerHour: 60,
+  /** How fast the day goes while the Dipsea's on, as a share of the usual: 4 minutes of it to a minute (dipseaRules.dayPace). */
+  racePace: 4 / 60,
   /** Seconds between the server's clock updates. */
   shareEvery: 10,
 };
@@ -76,6 +78,8 @@ export interface SkyState {
   hour: number;
   /** Game hours since the clock started, for the weather. */
   hours: number;
+  /** How fast the day goes, as a share of the usual (1 when left out): slower while the Dipsea's on (specs/60-dipsea.md#together). */
+  pace?: number;
 }
 
 const wrap = (h: number) => ((h % 24) + 24) % 24;
@@ -83,7 +87,7 @@ const wrap = (h: number) => ((h % 24) + 24) % 24;
 /** Where a state sent at `state.at` puts the clock at server time `now`. */
 export function skyNow(state: SkyState, now: number): SkyState {
   const gone = (now - state.at) / clockRules.secondsPerHour;
-  return { ...state, at: now, hour: state.time === 'cycle' ? wrap(state.hour + gone) : state.hour, hours: state.hours + gone };
+  return { ...state, at: now, hour: state.time === 'cycle' ? wrap(state.hour + gone * (state.pace ?? 1)) : state.hour, hours: state.hours + gone };
 }
 
 export class TownClock {
@@ -96,6 +100,14 @@ export class TownClock {
   /** The clock at server time `now`, as it's sent. */
   state(now: number): SkyState {
     return skyNow(this.current, now);
+  }
+
+  /** The day goes at this share of its usual speed from `now` on; the weather as ever. True if that's a change. */
+  setPace(pace: number, now: number) {
+    if ((this.current.pace ?? 1) === pace) return false;
+    const { pace: _, ...s } = skyNow(this.current, now);
+    this.current = pace === 1 ? s : { ...s, pace };
+    return true;
   }
 
   /** New settings from `now` on, and the hour and game hours if given. */

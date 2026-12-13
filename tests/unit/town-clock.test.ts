@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TownClock, clockRules, skyNow } from '../../src/net/town-clock';
+import { dipseaRules } from '../../src/gameplay/dipsea';
 
 describe('the town clock', () => {
   it('starts at 2 pm and gains an hour a minute, wrapping at midnight', () => {
@@ -43,5 +44,24 @@ describe('the town clock', () => {
     clock.set({ time: 'sunset', weather: 'clear', season: 'autumn' }, 500);
     expect(skyNow(clock.state(500), 900)).toMatchObject({ season: 'autumn', time: 'sunset' });
     expect(skyNow(clock.state(500), 900).hour).toBeCloseTo(18 + 2 / 60, 6);
+  });
+
+  it('goes slower while the Dipsea’s on, the weather as ever, and then as before from the hour it’s at (specs/60-dipsea.md#together)', () => {
+    const clock = new TownClock(0);
+    clock.set({ time: 'cycle', weather: 'changing', hour: 8, hours: 0 }, 0);
+    expect(clock.setPace(clockRules.racePace, 0)).toBe(true);
+    expect(clock.setPace(clockRules.racePace, 60)).toBe(false);
+    // An hour of the day in fifteen minutes, for a device with the clock as sent too.
+    expect(clock.state(900).hour).toBeCloseTo(9);
+    expect(skyNow(clock.state(0), 900).hour).toBeCloseTo(9);
+    expect(clock.state(900).hours).toBeCloseTo(15);
+    expect(clock.setPace(1, 900)).toBe(true);
+    expect(clock.state(900).pace).toBeUndefined();
+    expect(clock.state(960).hour).toBeCloseTo(10);
+    // A pinned hour stays.
+    clock.set({ time: 'morning', weather: 'changing' }, 960);
+    clock.setPace(clockRules.racePace, 960);
+    expect(clock.state(2000).hour).toBe(8);
+    expect(clockRules.racePace * clockRules.secondsPerHour).toBeCloseTo(dipseaRules.dayPace);
   });
 });

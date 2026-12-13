@@ -218,7 +218,7 @@ export class DipseaCrowd {
     if (race) {
       const you = race.at,
         reach = detail > 3000 ? rules.reach : rules.short;
-      const sendOff = phase === 'countdown' || race.time < rules.sendOff;
+      const sendOff = phase === 'countdown' || race.sinceStart < rules.sendOff;
       for (const f of this.day.fans) {
         const d = Math.hypot(f.x - eye.x, f.z - eye.z);
         if (d > reach || d < rules.inFace) continue;

@@ -17,7 +17,7 @@ import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
+import { type PersonActor, BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
 import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -123,6 +123,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     ...(w.help !== undefined ? { hp: Math.round(w.help * 100) / 100 } : {}),
     ...(game.grabbed ? { gb: [game.grabbed.on, game.grabbed.id] as [string, number] } : {}),
     ...(w.sneaking ? { qt: 1 as const } : {}),
+    ...(game.footRace?.walking ? { wl: 1 as const } : {}),
     ...(game.shelter ? { sh: game.shelter.kind === 'hut' ? (1 as const) : (2 as const) } : {}),
     ...(game.knockedOut > 0 && game.bitePose() ? { bt: game.bitePose()! } : {}),
     ...(w.swing ? { sw: [r2(w.swing.anchor.x), r2(w.swing.anchor.y), r2(w.swing.anchor.z)] as [number, number, number] } : {}),
@@ -490,6 +491,16 @@ interface Remote {
   early?: EarlyDents;
 }
 
+/** What another player wears in the Dipsea: the same until `key` changes. */
+export interface RaceKit {
+  key: string;
+  look: PersonLook;
+  /** Puts their number on. */
+  dress?: (person: PersonActor) => void;
+  /** They've won it, and have the trophy up. */
+  won: boolean;
+}
+
 export interface PlayerMarker {
   id: string;
   name: string;
@@ -597,24 +608,30 @@ export class RemotePlayers implements Rides {
       if (!sampled) continue;
       // Held by something in the town: drawn on it, where this screen has it.
       const pose = this.grips ? heldPose(sampled, this.grips) : sampled;
-      const look = JSON.stringify(player.look ?? {});
+      // Dressed for the Dipsea, or as themselves.
+      const kit = this.kit?.(player.id) ?? null;
+      const look = kit?.key ?? JSON.stringify(player.look ?? {});
+      const worn = () => kit?.look ?? sanitizeHero({ look: player.look ?? {} }).look;
       let r = this.remotes.get(player.id);
       if (!r) {
         const tag = document.createElement('div');
         tag.className = 'nametag';
         this.tags.append(tag);
-        r = { acts: { shot: -Infinity, bat: -Infinity, punch: null, slash: null }, walker: new WalkerActor(this.app, this.world, sanitizeHero({ look: player.look ?? {} }).look), look, vehicle: null, tag, pose };
+        r = { acts: { shot: -Infinity, bat: -Infinity, punch: null, slash: null }, walker: new WalkerActor(this.app, this.world, worn()), look, vehicle: null, tag, pose };
         this.remotes.set(player.id, r);
+        kit?.dress?.(r.walker.person);
       }
       if (r.look !== look) {
         r.look = look;
-        r.walker.setLook(sanitizeHero({ look: player.look ?? {} }).look);
+        r.walker.setLook(worn());
+        kit?.dress?.(r.walker.person);
       }
+      r.walker.lifting = kit?.won ?? false;
       r.pose = pose;
       this.place(dt, r, pose, eye, time);
       // A predator's bite shows once; halved or in a hut, there's nobody to draw.
       if (pose.k === 'foot' && pose.bt) {
-        if (!this.bitten.has(player.id)) this.onBitten?.(pose, sanitizeHero({ look: player.look ?? {} }).look);
+        if (!this.bitten.has(player.id)) this.onBitten?.(pose, worn());
         this.bitten.add(player.id);
       } else this.bitten.delete(player.id);
       if (pose.k === 'foot' && (pose.sh === 1 || pose.bt === 2)) r.walker.person.visible = false;
@@ -670,6 +687,7 @@ export class RemotePlayers implements Rides {
       if (slash) d.slash++;
       if (p.bn) d.binoculars++;
       if (p.em) d.emotes[p.em] = (d.emotes[p.em] ?? 0) + 1;
+      r.walker.climbing = p.wl === 1;
       r.walker.claws = p.w === 'claws';
       r.walker.web = p.sw ? new V3(...p.sw) : null;
       r.walker.webbed = p.wb === 1;
@@ -766,12 +784,22 @@ export class RemotePlayers implements Rides {
     return [...this.left].map(([id, l]) => ({ id, model: l.pose.model, x: l.pose.x, z: l.pose.z, smoke: l.vehicle.smoking }));
   }
 
+  /** What a player wears over their own look: their runner's kit in the Dipsea (specs/60-dipsea.md#together). */
+  kit?: (id: string) => RaceKit | null;
+  /** Whether a vehicle left here is put aside for now, off the Dipsea's course. */
+  putAside?: (at: { x: number; z: number }) => boolean;
+  /** Player `id`'s figure, if they're drawn. */
+  figure(id: string): PersonActor | null {
+    const person = this.remotes.get(id)?.walker.person;
+    return person?.root.enabled ? person : null;
+  }
+
   /** Draws others' own vehicles where they left them, and lets go of those driven off or gone. */
   private placeLeft(dt: number, eye: { x: number; y: number; z: number }, list: readonly SharedVehicle[], me: string | null) {
     const keep = new Set<string>();
     for (const v of list) {
       const pose = v.own !== me ? leftPose(v) : null;
-      if (!pose) continue;
+      if (!pose || this.putAside?.(pose)) continue;
       keep.add(v.id);
       const key = `${pose.model}-${(pose.paint ?? -1).toString(16)}`;
       let l = this.left.get(v.id);

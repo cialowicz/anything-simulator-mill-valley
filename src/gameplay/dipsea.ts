@@ -66,6 +66,8 @@ export const dipseaRules = {
   /** Around you, where runners have a place on the ground, m. */
   near: 130,
   retry: 30,
+  /** Monsters keep this far from anybody racing, m. */
+  wild: 180,
   ribbons: 40,
   /** Runners slow down over this far past the line, m. */
   beyond: 20,
@@ -572,10 +574,10 @@ const table: Record<'m' | 'w', [number, number][]> = {
 /** Minutes of head start for a man (`m`) or woman (`w`) of `age`. */
 export const headStart = (sex: 'm' | 'w', age: number) => table[sex].find(([to]) => age <= to)![1];
 
-/** Whether June can start a race: 'open', or why not. */
-export function raceDay(season: Season, hour: number, shared: boolean): 'open' | 'season' | 'later' | 'shared' {
+/** Whether June can start a race: 'open', or why not (`match`: a deathmatch or capture the flag is on). */
+export function raceDay(season: Season, hour: number, match = false): 'open' | 'season' | 'later' | 'match' {
   if (season !== 'summer') return 'season';
-  if (shared) return 'shared';
+  if (match) return 'match';
   return hour >= dipseaRules.morning.from && hour < dipseaRules.morning.to ? 'open' : 'later';
 }
 
@@ -658,8 +660,8 @@ export interface Racer {
   skittish: boolean;
   /** Takes the steep shortcuts. */
   bold: boolean;
-  /** Started with you, and racing you in particular. */
-  rival: boolean;
+  /** Started with this player, and races them in particular; null with nobody to race. */
+  rival: Racer | null;
   /** Better (1) or worse (-1) at walking the steep climbs than running the rest. */
   strong: number;
   /** At the square still, behind the line, until their group goes. */
@@ -677,12 +679,19 @@ export interface Racer {
   z: number;
   yaw: number;
   near: boolean;
+  /** A player: the runner they picked, and the shortcut they're on. */
+  runner: Runner | null;
+  cut: Cut | null;
+  /** In the shared town, which player it is. */
+  player?: string;
 }
 
 export type RaceEvent =
   | { kind: 'passed' | 'passedBy' | 'theirCall' | 'yield' | 'unheard' | 'startled' | 'heels'; racer: Racer }
   | { kind: 'stumble' | 'spent' | 'offCourse' | 'wobble' }
   | { kind: 'mark'; text: string; split: boolean }
+  /** In the shared town, another player's home. */
+  | { kind: 'friendHome'; racer: Racer; place: number }
   | { kind: 'water'; table: WaterTable }
   | { kind: 'out'; why: string };
 
@@ -693,10 +702,10 @@ const firstNames: Record<'m' | 'w', string[]> = {
 const lastNames = ['Abbott', 'Bell', 'Castro', 'Dunn', 'Ekberg', 'Flores', 'Grant', 'Hale', 'Ito', 'Jensen', 'Kerr', 'Lowe', 'Marsh', 'Novak', 'Osei', 'Pratt', 'Reyes', 'Shaw', 'Tran', 'Ueda', 'Vance', 'West', 'Yates', 'Zeller'];
 
 /** A racer's numbers before they've gone anywhere. */
-const fresh = (): Omit<Racer, 'bib' | 'name' | 'sex' | 'age' | 'minutes' | 'ability'> => ({
+export const fresh = (): Omit<Racer, 'bib' | 'name' | 'sex' | 'age' | 'minutes' | 'ability'> => ({
   s: 0, v: 0, off: 0.4, lane: 0.4, home: 0.4, wide: 0, legs: 1, spent: false, pushing: false, think: 1, sitting: 0, patience: 10, stumble: 0,
-  yieldTime: 0, yieldAfter: 0, yieldWay: 1, called: 0, headphones: false, skittish: false, bold: true, rival: false, strong: 0, waiting: false, walking: false, finished: null, rest: { on: 6, off: 0 },
-  ahead: false, x: 0, z: 0, yaw: 0, near: false,
+  yieldTime: 0, yieldAfter: 0, yieldWay: 1, called: 0, headphones: false, skittish: false, bold: true, rival: null, strong: 0, waiting: false, walking: false, finished: null, rest: { on: 6, off: 0 },
+  ahead: false, x: 0, z: 0, yaw: 0, near: false, runner: null, cut: null,
 });
 
 export interface RaceResult {
@@ -706,73 +715,63 @@ export interface RaceResult {
   passedBy: number;
 }
 
-export class DipseaRace {
-  readonly from: number;
-  readonly to: number;
-  readonly runner: Runner;
-  readonly you: Racer;
+/**
+ * The field, racing each other and whoever's playing: alone that's you, and on the shared town's
+ * server everybody in the race (src/gameplay/dipsea-together.ts).
+ */
+export class DipseaField {
   readonly field: Racer[] = [];
-  /** Where you are on the ground, and where you began. */
-  at: Point;
-  readonly start: Point & { yaw: number };
+  readonly players: Racer[] = [];
   /** The race clock, s since the first group left, and since this race began. */
-  clock: number;
+  clock = 0;
   time = 0;
   going = false;
-  passed = 0;
-  passedBy = 0;
-  wobble = 0;
-  /** Sitting in a pack now: your legs are coming back fast. */
-  drafting = false;
-  result: RaceResult | null = null;
-  /** You're out of it: why. */
-  out: string | null = null;
-  readonly events: RaceEvent[] = [];
-  private order: Racer[] = [];
-  private pen: Racer[] = [];
-  private readonly rand: () => number;
-  private heading: number | null = null;
-  private turning = 0;
-  private lastCall = -10;
-  private lost = 0;
-  private warned = -100;
-  private on: Cut | null = null;
-  private marked = 0;
-  private heelsAt = -10;
-  private wasWobbling = false;
+  protected order: Racer[] = [];
+  protected pen: Racer[] = [];
+  protected readonly rand: () => number;
+  /** The course's worth up to the start, and from there to the sea, flat m. */
+  private readonly before: number;
+  private readonly whole: number;
 
   constructor(
     readonly course: DipseaCourse,
-    id: RunnerId,
     seed = 1,
-    /** Joining it on the way, as your runner gets to here, m along. */
-    from = course.start,
-    /** Minutes of head start lost for winning lately (`minutesLost`). */
-    lost = 0,
   ) {
     let n = (seed * 2654435761) >>> 0 || 1;
     this.rand = () => {
       n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
       return n / 4294967296;
     };
-    const rand = this.rand;
-    this.from = from;
-    this.to = course.length;
+    this.before = course.worth[course.start];
+    this.whole = course.worth[course.worth.length - 1] - this.before;
+  }
+
+  /** When, on the race clock, those with this head start go, s. */
+  begins(minutes: number) {
+    return (25 - minutes) * dipseaRules.minute;
+  }
+  /** The pace on the flat that finishes `behind` s after the winner, with this head start. */
+  protected ability(minutes: number, behind: number) {
     const r = dipseaRules;
-    const gone = course.worth[course.start],
-      whole = course.worth[course.worth.length - 1] - gone;
-    const begins = (minutes: number) => (25 - minutes) * r.minute;
-    /** The pace on the flat that finishes `behind` s after the winner, with this head start. */
-    const ability = (minutes: number, behind: number) => whole / (r.average * (begins(0) + r.winner + behind - begins(minutes)));
-    const runner = (this.runner = runnerById.get(id)!);
-    // Winning costs you head start, not pace.
-    const fair = headStart(runner.sex, runner.age),
-      yours = fair - lost;
-    const pace = ability(fair, r.par - (runner.even ?? 0));
-    this.you = { ...fresh(), bib: 0, name: runner.name, sex: runner.sex, age: runner.age, minutes: yours, ability: pace, s: from, off: r.pen.across[r.pen.yours] };
-    // As your runner starts, or gets to here, where everybody else would be by then.
-    this.clock = begins(yours) + (course.worth[Math.round(this.from)] - gone) / (pace * r.average);
-    this.marked = course.marks.findIndex((m) => m.s > from);
+    return this.whole / (r.average * (this.begins(0) + r.winner + behind - this.begins(minutes)));
+  }
+  /** How long somebody of this pace takes to get `s` m along, s. */
+  protected takes(s: number, pace: number) {
+    return (this.course.worth[Math.round(s)] - this.before) / (pace * dipseaRules.average);
+  }
+
+  /** A player as `runner`, who has lost `lost` minutes for winning lately: that costs head start, not pace. */
+  protected racerAs(runner: Runner, lost: number): Racer {
+    const r = dipseaRules,
+      fair = headStart(runner.sex, runner.age);
+    return { ...fresh(), bib: 0, name: runner.name, sex: runner.sex, age: runner.age, minutes: fair - lost, ability: this.ability(fair, r.par - (runner.even ?? 0)), s: this.course.start, off: r.pen.across[r.pen.yours], runner, cut: null };
+  }
+
+  /** Everybody else, where they'd be at this moment of the race clock: with `you`, one pack of them is round you. */
+  protected populate(you: Racer | null, lost = 0) {
+    const r = dipseaRules,
+      rand = this.rand,
+      gone = this.before;
     const bibs = Array.from({ length: r.field }, (_, i) => i + 1);
     for (let i = bibs.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -790,8 +789,8 @@ export class DipseaRace {
     const { alone, size, apart, yours: round, rivals, quick } = r.packs;
     while (this.field.length < r.field) {
       const begun = this.field.length;
-      const mine = begun === 0;
-      const lead = mine ? { sex: runner.sex, age: runner.age, minutes: fair } : anyone();
+      const mine = begun === 0 ? you : null;
+      const lead = mine ? { sex: mine.sex, age: mine.age, minutes: mine.minutes + lost } : anyone();
       const many = mine ? round : rand() < alone ? 1 : size[0] + Math.floor(rand() * (size[1] - size[0] + 1));
       // Closest together at the front.
       const behind = mine ? r.par - 1.5 : r.spread * (begun / (r.field - 1)) ** 0.8;
@@ -809,7 +808,7 @@ export class DipseaRace {
           minutes,
           bib: bibs[this.field.length],
           name: `${names[Math.floor(rand() * names.length)]} ${lastNames[Math.floor(rand() * lastNames.length)]}`,
-          ability: ability(who.minutes, mine && k < rivals ? quick[0] + rand() * (quick[1] - quick[0]) : Math.max(0, behind + (rand() - 0.5) * apart * (mine ? 2.5 : 1))),
+          ability: this.ability(who.minutes, mine && k < rivals ? quick[0] + rand() * (quick[1] - quick[0]) : Math.max(0, behind + (rand() - 0.5) * apart * (mine ? 2.5 : 1))),
           home,
           wide: rand() * 2 - 1,
           off: home,
@@ -819,15 +818,15 @@ export class DipseaRace {
           patience: 4 + rand() ** 2 * 40,
           headphones: rand() < 0.07,
           skittish: rand() < 0.5,
-          rival: mine && k < rivals,
+          rival: k < rivals ? mine : null,
           bold: rand() < r.bold,
           strong: rand() * 2 - 1,
           rest: { on: 5 + rand() * 12, off: (rand() - 0.5) * 6 },
         };
-        const done = (this.clock - begins(minutes)) * racer.ability * r.average;
+        const done = (this.clock - this.begins(minutes)) * racer.ability * r.average;
         racer.waiting = done <= 0.01;
         racer.s = racer.waiting ? 0 : this.place(gone + done);
-        if (racer.s >= this.to) racer.s = this.to - 5 - rand() * 60;
+        if (racer.s >= this.course.length) racer.s = this.course.length - 5 - rand() * 60;
         racer.v = racer.waiting ? 0 : racer.ability;
         this.field.push(racer);
       }
@@ -839,41 +838,29 @@ export class DipseaRace {
       q.s = at.s;
       q.off = q.lane = at.off;
     });
-    // Nobody on top of you, or of each other, as it begins.
+  }
+
+  /** Nobody on top of a player, or of each other, as it begins. */
+  protected part() {
     this.resort();
     for (let i = 1; i < this.order.length; i++) {
       const a = this.order[i - 1],
         b = this.order[i];
       if (a.waiting || b.waiting) continue;
-      if (b !== this.you && a.s - b.s < 1.2) b.s = a.s - 1.2;
-      else if (b === this.you && a.s - b.s < 1.2) a.s = b.s + 1.2;
+      if (!b.runner && a.s - b.s < 1.2) b.s = a.s - 1.2;
+      else if (b.runner && a.s - b.s < 1.2) a.s = b.s + 1.2;
     }
     this.resort();
-    for (const f of this.field) f.ahead = f.s > this.you.s;
-    const p = course.main.at(this.from, this.you.off),
-      way = course.main.way(this.from);
-    this.at = p;
-    this.start = { ...p, yaw: Math.atan2(-way.dx, -way.dz) };
-    this.locate();
   }
 
   /** Where the `i`th of those waiting stands: on the line beside you, then in rows behind it. */
-  private slot(i: number) {
+  protected slot(i: number) {
     const { across, apart, yours } = dipseaRules.pen;
     const k = i < yours ? i : i + 1;
     return { s: Math.max(1, this.course.start - Math.floor(k / across.length) * apart), off: across[k % across.length] };
   }
-  /** Those still behind the line. */
-  get waitingRunners(): readonly Racer[] {
-    return this.pen;
-  }
-  /** How far back those waiting stand, m along: the crowd is behind them. */
-  get penBack() {
-    return this.pen.length ? this.slot(this.pen.length - 1).s : this.course.start;
-  }
-
   /** Those at the start: each group is let go on its time, and the rest move up. */
-  private waiters(dt: number) {
+  protected waiters(dt: number) {
     if (!this.pen.length) return;
     const left = (25 - this.clock / dipseaRules.minute) - 1e-6;
     for (const r of this.pen) if (r.minutes >= left) r.waiting = false;
@@ -900,19 +887,25 @@ export class DipseaRace {
     return lo;
   }
 
-  /** Off you all go. */
-  go() {
-    this.going = true;
+  /** Where running `flat` meters' worth from the start gets to, m along. */
+  protected placeAfter(flat: number) {
+    return Math.min(this.course.length - 5 - this.rand() * 60, this.place(this.before + flat));
   }
 
   /** Puts the running order right, farthest along first. */
   resort() {
-    this.order = [...this.field, this.you].sort((a, b) => b.s - a.s);
+    this.order = [...this.field, ...this.players].sort((a, b) => b.s - a.s);
+  }
+  /** The same, nearly sorted already: a runner or two change places. */
+  protected settle() {
+    const o = this.order;
+    for (let i = 1; i < o.length; i++)
+      for (let j = i; j > 0 && o[j].s > o[j - 1].s; j--) [o[j], o[j - 1]] = [o[j - 1], o[j]];
   }
 
   /** The shortcut somebody's on now, or null. */
   cutOf(r: Racer): Cut | null {
-    if (r === this.you) return this.on && r.s > this.on.from && r.s < this.on.to ? this.on : null;
+    if (r.runner) return r.cut && r.s > r.cut.from && r.s < r.cut.to ? r.cut : null;
     if (r.bold) for (const c of this.course.cuts) if (r.s > c.from && r.s < c.to) return c;
     return null;
   }
@@ -933,20 +926,18 @@ export class DipseaRace {
     return (b.s - a.s) / (this.cutOf(a)?.stretch ?? 1);
   }
 
-  /** Your place: one more than those ahead of you and home already. */
-  get standing() {
+  /** `r`'s place: one more than those ahead and home already. */
+  placeOf(r: Racer) {
     let n = 1;
-    for (const r of this.field) if (r.finished !== null || r.s > this.you.s) n++;
+    for (const o of this.order) if (o !== r && (o.finished !== null || o.s > r.s)) n++;
     return n;
   }
 
   /**
-   * The place you'd take at the sea if everyone ran on from here at their own steady pace
+   * The place `r` would take at the sea if everyone ran on from here at their own steady pace
    * (specs/60-dipsea.md#on-course-for).
    */
-  get onCourseFor() {
-    // Home: that's your place, whoever was a step from the line.
-    if (this.result) return this.result.place;
+  dueOf(r: Racer) {
     const { worth, length } = this.course;
     const end = worth[worth.length - 1];
     const left = (r: Racer) => {
@@ -956,10 +947,288 @@ export class DipseaRace {
       const done = worth[a] + ((worth[a + 1] ?? end) - worth[a]) * (i - a);
       return r.waiting ? (25 - r.minutes) * dipseaRules.minute - this.clock + (end - worth[this.course.start]) / r.ability : (end - done) / r.ability;
     };
-    const yours = left(this.you);
+    const theirs = left(r);
     let n = 1;
-    for (const r of this.field) if (left(r) < yours) n++;
+    for (const o of this.order) if (o !== r && left(o) < theirs) n++;
     return n;
+  }
+
+  /** Whether somebody `off` m to the right is near enough to take a cup. */
+  protected reaches(t: WaterTable, off: number) {
+    const half = this.course.main.half(t.s),
+      out = off * t.side;
+    return out > Math.max(0.05, half - dipseaRules.water.reach) && out < half + 1.5;
+  }
+
+  /** Puts a player at `at` on the course, from where they were: how far along, which side, and which shortcut. How far off it they are, m. */
+  protected follow(you: Racer, at: Point) {
+    const { main, cuts } = this.course;
+    const on = main.nearest(at.x, at.z, you.s - 25, you.s + 25);
+    let s = on.s,
+      off = on.off,
+      away = on.away;
+    you.cut = null;
+    for (const c of cuts) {
+      if (you.s <= c.from - 4 || you.s >= c.to) continue;
+      const w = c.line.nearest(at.x, at.z);
+      // At its top both are underfoot: you're on it once it's the nearer.
+      if (w.away < on.away - 0.3 && w.s > 1 && w.s < c.line.length - 0.5) {
+        s = Math.max(you.s - 2, c.from + w.s * c.stretch);
+        off = w.off;
+        away = w.away;
+        you.cut = c;
+      } else if (w.s >= c.line.length - 2 && w.away < 4) {
+        const foot = main.nearest(at.x, at.z, c.to - 10, c.to + 20);
+        if (foot.away < 4) ({ s, off, away } = foot);
+      }
+    }
+    you.s = s;
+    you.off = off;
+    return away;
+  }
+
+  /** `r` steps aside, after a moment. */
+  protected tell(r: Racer, way: 1 | -1) {
+    r.yieldTime = dipseaRules.call.yields;
+    r.yieldAfter = dipseaRules.call.after;
+    r.yieldWay = way;
+  }
+
+  /** `by` calls to a player in their way. */
+  protected hears(_player: Racer, _by: Racer) {}
+
+  /** A runner about as fast as the player who just passed them may go with them. */
+  protected tempt(r: Racer, player: Racer) {
+    if (r.legs > 0.35 && Math.abs(r.v - player.v) < 2 && this.rand() < 0.4) {
+      r.pushing = true;
+      r.think = 4;
+    }
+  }
+
+  /** Everybody but the players runs on `dt` s. */
+  protected runOn(dt: number) {
+    for (let i = 0; i < this.order.length; i++) if (!this.order[i].runner) this.move(this.order[i], i, dt);
+  }
+
+  /** One runner's step: their legs, who's ahead of them, and which side to go. `i` is their place in the order. */
+  protected move(r: Racer, i: number, dt: number) {
+    const R = dipseaRules;
+    if (r.finished !== null) {
+      // Over the line: slowing to a stop beyond it.
+      const end = this.course.length + r.rest.on;
+      r.v = Math.max(0, Math.min(r.v, (end - r.s) * 1.5));
+      r.s += r.v * dt;
+      r.off += clamp(r.rest.off - r.off, -1.5 * dt, 1.5 * dt);
+      return;
+    }
+    if (r.waiting) return;
+    const line = this.lineOf(r),
+      s = this.along(r),
+      scale = this.cutOf(r)?.stretch ?? 1,
+      use = line.use(s),
+      grade = line.grade(s);
+    r.stumble = Math.max(0, r.stumble - dt);
+    r.called = Math.max(0, r.called - dt);
+    if (r.yieldAfter > 0) r.yieldAfter -= dt;
+    else if (r.yieldTime > 0) r.yieldTime -= dt;
+    // Their legs, and whether to push.
+    const toGo = this.course.length - r.s;
+    r.think -= dt;
+    if (r.think <= 0) {
+      r.think = 1 + this.rand();
+      const kick = toGo < 700 && r.legs > 0.15;
+      if (!r.pushing) r.pushing = kick || (r.legs > 0.55 && this.rand() < 0.07);
+      else if (!kick && this.rand() < 0.06) r.pushing = false;
+    }
+    if (r.legs <= 0.05) r.pushing = false;
+    // Who's ahead, and alongside.
+    let blocker: Racer | null = null,
+      gap = Infinity,
+      tucked = false;
+    let leftShut = false,
+      rightShut = false;
+    const wide = (o: Racer) => (o.runner?.width ?? 1) * 0.62;
+    for (let j = i - 1; j >= 0 && (this.order[j].s - r.s) / scale < 9; j--) {
+      const o = this.order[j];
+      if (o.finished !== null || !this.sameLine(o, r)) continue;
+      const g = (o.s - r.s) / scale,
+        side = o.off - r.off;
+      if (g > R.pack.near && g < R.pack.far && Math.abs(side) < R.pack.side) tucked = true;
+      if (Math.abs(side) < wide(o) && g < gap) {
+        gap = g;
+        blocker = o;
+      }
+    }
+    const level = (o: Racer) => {
+      if (o.finished !== null || !this.sameLine(o, r)) return;
+      const side = o.off - r.off;
+      if (side < 0) leftShut ||= side > -1.5;
+      else rightShut ||= side < 1.5;
+      // Shoulder to shoulder: they ease apart.
+      if (Math.abs(side) < 0.6) r.off -= (side < 0 ? -1 : side > 0 ? 1 : r.bib > o.bib ? 1 : -1) * 0.9 * dt;
+    };
+    for (let j = i - 1; j >= 0 && (this.order[j].s - r.s) / scale < 1; j--) level(this.order[j]);
+    for (let j = i + 1; j < this.order.length && (r.s - this.order[j].s) / scale < 1.3; j++) level(this.order[j]);
+
+    const steep = grade < -R.footing.from;
+    const push = r.pushing && !r.spent && !steep;
+    if (push) r.legs -= (dt / R.legs.empty) * (1 + R.legs.climb * Math.max(0, grade));
+    else r.legs += (dt / R.legs.fill) * (tucked ? R.legs.pack : 1) * restPace(grade);
+    r.legs = clamp(r.legs, 0, 1);
+    r.walking = !push && walking(grade) > 0.5;
+    // Some are better up what's steep, and the others on the climbs you can run.
+    const hills = grade > 0.05 ? 1 + R.hills * r.strong * (2 * walking(grade) - 1) : 1;
+    // A player's rivals keep them in their sights.
+    const { gives, over, sprint } = R.rival;
+    const race = r.rival && r.rival.finished === null && toGo > sprint ? 1 + gives * clamp((r.rival.s - r.s) / over, -1, 1) : 1;
+    let want = Math.min(r.ability * race * slopePace(grade) * hills * (push ? pushPace(R.push.field, grade) : 1), Math.sqrt(R.corner * Math.min(line.bend(s), line.bend(s + 4))));
+    if (r.stumble > 0) want *= R.footing.slow;
+
+    const yielding = r.yieldTime > 0 && r.yieldAfter <= 0;
+    // On a street they spread over its width.
+    let lane = yielding ? r.yieldWay * use : line.half(s) > 2 ? r.wide * (use - 0.3) : r.home;
+    if (blocker) {
+      const closing = want - blocker.v;
+      // Sitting in: about the same pace, they tuck in behind for a while before going by.
+      const sit = closing < 1.1 && !r.pushing && toGo > 700;
+      if (gap < 5) r.sitting += dt;
+      if (sit && r.sitting < r.patience) lane = blocker.off;
+      else if (closing > -0.3 && !yielding) {
+        if (sit) {
+          // Had enough of this: off they go, legs willing.
+          r.pushing = r.legs > 0.2;
+        }
+        const left = blocker.off - 0.85,
+          right = blocker.off + 0.85;
+        const edge = line.narrow(s) ? -1 : use + (gap < 2.5 && r.sitting > 2 ? 0.5 : 0);
+        if (left >= -edge && !leftShut) lane = left;
+        else if (right <= edge && !rightShut) lane = right;
+        else lane = r.off;
+        // No room on the left: they call, and whoever it is steps right.
+        if (gap < 7 && r.called <= 0 && left < -use + 0.15 && !line.narrow(s)) {
+          r.called = 5;
+          if (blocker.runner) this.hears(blocker, r);
+          else if (!blocker.headphones) this.tell(blocker, 1);
+        }
+      }
+      // Never through them.
+      if (Math.abs(blocker.off - r.off) < wide(blocker)) want = Math.min(want, Math.max(0, blocker.v + (gap - 1.5) * 1.6));
+    } else {
+      r.sitting = Math.max(0, r.sitting - dt * 2);
+      // Back over to the right once clear of whoever they passed.
+      if (!yielding && ((lane < r.off && leftShut) || (lane > r.off && rightShut))) lane = r.off;
+    }
+    const reach = line.narrow(s) ? use : use + 0.5;
+    r.lane = clamp(lane, -reach, reach);
+    r.off += clamp(r.lane - r.off, -1.9 * dt, 1.9 * dt);
+    r.v += clamp(want - r.v, -R.lose * dt, R.gain * dt);
+    const before = r.s;
+    r.s += r.v * dt * scale;
+    for (const t of this.course.tables) if (t.s > before && t.s <= r.s && this.reaches(t, r.off)) r.legs = Math.min(1, r.legs + R.water.field);
+    if (r.s >= this.course.length) r.finished = this.clock;
+  }
+
+  /** Puts somebody on the ground where they are along the course. */
+  protected stand(r: Racer) {
+    const line = this.lineOf(r),
+      s = this.along(r);
+    let p = line.at(Math.min(s, line.length), r.off);
+    const way = line.way(s);
+    // Past the end of the line they run on the way it went.
+    if (s > line.length) p = { x: p.x + way.dx * (s - line.length), z: p.z + way.dz * (s - line.length) };
+    r.x = p.x;
+    r.z = p.z;
+    r.yaw = Math.atan2(-way.dx, -way.dz);
+  }
+}
+
+/** The race as you run it: your legs, footing and pace, who's round you, and what happens to you. */
+export abstract class DipseaRun extends DipseaField {
+  /** How far along you began, and where you finish. */
+  from: number;
+  readonly to: number;
+  /** Where you began. */
+  start: Point & { yaw: number } = { x: 0, z: 0, yaw: 0 };
+  runner!: Runner;
+  you!: Racer;
+  /** Where you are on the ground. */
+  at: Point = { x: 0, z: 0 };
+  passed = 0;
+  passedBy = 0;
+  wobble = 0;
+  /** Sitting in a pack now: your legs are coming back fast. */
+  drafting = false;
+  result: RaceResult | null = null;
+  /** You're out of it: why. */
+  out: string | null = null;
+  readonly events: RaceEvent[] = [];
+  protected lastCall = -10;
+  protected marked = 0;
+  private heading: number | null = null;
+  private turning = 0;
+  private lost = 0;
+  private warned = -100;
+  private heelsAt = -10;
+  private wasWobbling = false;
+
+  constructor(course: DipseaCourse, seed = 1) {
+    super(course, seed);
+    this.from = course.start;
+    this.to = course.length;
+  }
+
+  /** Whether anybody's running yet, and how long since the first of you went, s. */
+  get moving() {
+    return this.going;
+  }
+  get sinceStart() {
+    return this.time;
+  }
+
+  /** Off you all go. */
+  go() {
+    this.going = true;
+  }
+  /** Moves the race on `dt` s, with you now at `at`. */
+  abstract step(dt: number, at: Point): void;
+
+  /** Everybody you're racing. */
+  get others(): readonly Racer[] {
+    return this.field;
+  }
+  /** How many are in it, you too. */
+  get total() {
+    return this.field.length + 1;
+  }
+  /** Seconds until you go; 0 once you have. */
+  get wait() {
+    return 0;
+  }
+
+  /** Those still behind the line. */
+  get waitingRunners(): readonly Racer[] {
+    return this.pen;
+  }
+  /** How far back those waiting stand, m along: the crowd is behind them. */
+  get penBack() {
+    return this.pen.length ? this.slot(this.pen.length - 1).s : this.course.start;
+  }
+
+  /** Your place: one more than those ahead of you and home already. */
+  get standing() {
+    return this.placeOf(this.you);
+  }
+  /** The place you're on course for; home, the one you took, whoever was a step from the line. */
+  get onCourseFor() {
+    return this.result ? this.result.place : this.dueOf(this.you);
+  }
+
+  protected override hears(_player: Racer, by: Racer) {
+    this.events.push({ kind: 'theirCall', racer: by });
+  }
+  /** Whoever's heels you clipped stumbles too. */
+  protected clip(r: Racer) {
+    r.stumble = dipseaRules.heels.stumble;
   }
 
   /** The water table coming up, within `warn` m; null with none. */
@@ -968,16 +1237,9 @@ export class DipseaRace {
     return this.course.tables.find((t) => t.s > s && t.s - s < dipseaRules.water.warn) ?? null;
   }
 
-  /** Whether somebody `off` m to the right is near enough to take a cup. */
-  private reaches(t: WaterTable, off: number) {
-    const half = this.course.main.half(t.s),
-      out = off * t.side;
-    return out > Math.max(0.05, half - dipseaRules.water.reach) && out < half + 1.5;
-  }
-
   /** The next runners ahead: how many run together there, and how far off, m. Null with nobody within 300 m. */
   nextPack() {
-    const ahead = this.field.filter((r) => r.finished === null && r.s > this.you.s + 0.5).sort((a, b) => a.s - b.s);
+    const ahead = this.others.filter((r) => r.finished === null && r.s > this.you.s + 0.5).sort((a, b) => a.s - b.s);
     if (!ahead.length || ahead[0].s - this.you.s > 300) return null;
     let size = 1;
     while (size < ahead.length && ahead[size].s - ahead[size - 1].s < 7) size++;
@@ -987,7 +1249,7 @@ export class DipseaRace {
   /** The nearest runner behind, within 300 m: who to hold off with nobody ahead to chase. */
   chaser() {
     let best: Racer | null = null;
-    for (const r of this.field) if (r.finished === null && r.s <= this.you.s && this.you.s - r.s < 300 && (!best || r.s > best.s)) best = r;
+    for (const r of this.others) if (r.finished === null && r.s <= this.you.s && this.you.s - r.s < 300 && (!best || r.s > best.s)) best = r;
     return best && { racer: best, gap: this.you.s - best.s };
   }
 
@@ -1083,7 +1345,7 @@ export class DipseaRace {
   inTheWay(): Racer | null {
     let best: Racer | null = null,
       near = dipseaRules.call.reach;
-    for (const r of this.field) {
+    for (const r of this.others) {
       if (r.finished !== null || r.yieldTime > 0 || !this.sameLine(r, this.you)) continue;
       const g = this.gap(this.you, r);
       if (g > 0.4 && g < near && Math.abs(r.off - this.you.off) < 1) {
@@ -1094,59 +1356,13 @@ export class DipseaRace {
     return best;
   }
 
-  private tell(r: Racer, way: 1 | -1) {
-    r.yieldTime = dipseaRules.call.yields;
-    r.yieldAfter = dipseaRules.call.after;
-    r.yieldWay = way;
-  }
-
-  // ---- Everybody ----
-
-  /** Moves the race on `dt` s, with you now at `at`. */
-  step(dt: number, at: Point) {
-    this.at = { x: at.x, z: at.z };
-    if (!this.going) return;
-    this.clock += dt;
-    this.time += dt;
-    this.waiters(dt);
-    if (!this.out) this.track(dt);
-    for (let i = 0; i < this.order.length; i++) if (this.order[i] !== this.you) this.move(this.order[i], i, dt);
-    this.you.stumble = Math.max(0, this.you.stumble - dt);
-    // Nearly sorted already: a runner or two change places.
-    const o = this.order;
-    for (let i = 1; i < o.length; i++)
-      for (let j = i; j > 0 && o[j].s > o[j - 1].s; j--) [o[j], o[j - 1]] = [o[j - 1], o[j]];
-    this.locate();
-    if (this.you.finished === null && !this.out) this.compare();
-  }
-
   /** Where you are along the course, whether you're on it, and whether you're home. */
-  private track(dt: number) {
-    const { main, cuts } = this.course,
-      you = this.you,
+  protected track(dt: number) {
+    const you = this.you,
       r = dipseaRules;
     const before = you.s;
-    const on = main.nearest(this.at.x, this.at.z, you.s - 25, you.s + 25);
-    let s = on.s,
-      off = on.off,
-      away = on.away;
-    this.on = null;
-    for (const c of cuts) {
-      if (you.s <= c.from - 4 || you.s >= c.to) continue;
-      const w = c.line.nearest(this.at.x, this.at.z);
-      // At its top both are underfoot: you're on it once it's the nearer.
-      if (w.away < on.away - 0.3 && w.s > 1 && w.s < c.line.length - 0.5) {
-        s = Math.max(you.s - 2, c.from + w.s * c.stretch);
-        off = w.off;
-        away = w.away;
-        this.on = c;
-      } else if (w.s >= c.line.length - 2 && w.away < 4) {
-        const foot = main.nearest(this.at.x, this.at.z, c.to - 10, c.to + 20);
-        if (foot.away < 4) ({ s, off, away } = foot);
-      }
-    }
-    you.s = s;
-    you.off = off;
+    const away = this.follow(you, this.at);
+    const { s, off } = you;
     // Home already: you're only in the way of those still running.
     if (you.finished !== null) {
       you.v = Math.max(0, s - before) / dt;
@@ -1170,11 +1386,16 @@ export class DipseaRace {
     this.lost = away > r.off.out ? this.lost + dt : 0;
     if (this.lost > r.off.for) this.drop('You left the course');
     if (you.s >= this.to - 1.5) {
-      // Your place first: everyone level with you now is behind.
-      const place = this.standing;
-      you.finished = this.clock;
-      this.result = { place, time: this.time, passed: this.passed, passedBy: this.passedBy };
+      this.home();
     }
+  }
+
+  /** Over the line. */
+  protected home() {
+    // Your place first: everyone level with you now is behind.
+    const place = this.standing;
+    this.you.finished = this.clock;
+    this.result = { place, time: this.time, passed: this.passed, passedBy: this.passedBy };
   }
 
   /** You're out of the race. */
@@ -1184,148 +1405,22 @@ export class DipseaRace {
     this.events.push({ kind: 'out', why });
   }
 
-  /** One runner's step: their legs, who's ahead of them, and which side to go. `i` is their place in the order. */
-  private move(r: Racer, i: number, dt: number) {
-    const R = dipseaRules;
-    if (r.finished !== null) {
-      // Over the line: slowing to a stop beyond it.
-      const end = this.course.length + r.rest.on;
-      r.v = Math.max(0, Math.min(r.v, (end - r.s) * 1.5));
-      r.s += r.v * dt;
-      r.off += clamp(r.rest.off - r.off, -1.5 * dt, 1.5 * dt);
-      return;
-    }
-    if (r.waiting) return;
-    const line = this.lineOf(r),
-      s = this.along(r),
-      scale = this.cutOf(r)?.stretch ?? 1,
-      use = line.use(s),
-      grade = line.grade(s);
-    r.stumble = Math.max(0, r.stumble - dt);
-    r.called = Math.max(0, r.called - dt);
-    if (r.yieldAfter > 0) r.yieldAfter -= dt;
-    else if (r.yieldTime > 0) r.yieldTime -= dt;
-    // Their legs, and whether to push.
-    const toGo = this.course.length - r.s;
-    r.think -= dt;
-    if (r.think <= 0) {
-      r.think = 1 + this.rand();
-      const kick = toGo < 700 && r.legs > 0.15;
-      if (!r.pushing) r.pushing = kick || (r.legs > 0.55 && this.rand() < 0.07);
-      else if (!kick && this.rand() < 0.06) r.pushing = false;
-    }
-    if (r.legs <= 0.05) r.pushing = false;
-    // Who's ahead, and alongside.
-    let blocker: Racer | null = null,
-      gap = Infinity,
-      tucked = false;
-    let leftShut = false,
-      rightShut = false;
-    const wide = (o: Racer) => (o === this.you ? (this.runner.width ?? 1) : 1) * 0.62;
-    for (let j = i - 1; j >= 0 && (this.order[j].s - r.s) / scale < 9; j--) {
-      const o = this.order[j];
-      if (o.finished !== null || !this.sameLine(o, r)) continue;
-      const g = (o.s - r.s) / scale,
-        side = o.off - r.off;
-      if (g > R.pack.near && g < R.pack.far && Math.abs(side) < R.pack.side) tucked = true;
-      if (Math.abs(side) < wide(o) && g < gap) {
-        gap = g;
-        blocker = o;
-      }
-    }
-    const level = (o: Racer) => {
-      if (o.finished !== null || !this.sameLine(o, r)) return;
-      const side = o.off - r.off;
-      if (side < 0) leftShut ||= side > -1.5;
-      else rightShut ||= side < 1.5;
-      // Shoulder to shoulder: they ease apart.
-      if (Math.abs(side) < 0.6) r.off -= (side < 0 ? -1 : side > 0 ? 1 : r.bib > o.bib ? 1 : -1) * 0.9 * dt;
-    };
-    for (let j = i - 1; j >= 0 && (this.order[j].s - r.s) / scale < 1; j--) level(this.order[j]);
-    for (let j = i + 1; j < this.order.length && (r.s - this.order[j].s) / scale < 1.3; j++) level(this.order[j]);
-
-    const steep = grade < -R.footing.from;
-    const push = r.pushing && !r.spent && !steep;
-    if (push) r.legs -= (dt / R.legs.empty) * (1 + R.legs.climb * Math.max(0, grade));
-    else r.legs += (dt / R.legs.fill) * (tucked ? R.legs.pack : 1) * restPace(grade);
-    r.legs = clamp(r.legs, 0, 1);
-    r.walking = !push && walking(grade) > 0.5;
-    // Some are better up what's steep, and the others on the climbs you can run.
-    const hills = grade > 0.05 ? 1 + R.hills * r.strong * (2 * walking(grade) - 1) : 1;
-    // Your rivals keep you in their sights.
-    const { gives, over, sprint } = R.rival;
-    const race = r.rival && this.you.finished === null && toGo > sprint ? 1 + gives * clamp((this.you.s - r.s) / over, -1, 1) : 1;
-    let want = Math.min(r.ability * race * slopePace(grade) * hills * (push ? pushPace(R.push.field, grade) : 1), Math.sqrt(R.corner * Math.min(line.bend(s), line.bend(s + 4))));
-    if (r.stumble > 0) want *= R.footing.slow;
-
-    const yielding = r.yieldTime > 0 && r.yieldAfter <= 0;
-    // On a street they spread over its width.
-    let lane = yielding ? r.yieldWay * use : line.half(s) > 2 ? r.wide * (use - 0.3) : r.home;
-    if (blocker) {
-      const closing = want - blocker.v;
-      // Sitting in: about the same pace, they tuck in behind for a while before going by.
-      const sit = closing < 1.1 && !r.pushing && toGo > 700;
-      if (gap < 5) r.sitting += dt;
-      if (sit && r.sitting < r.patience) lane = blocker.off;
-      else if (closing > -0.3 && !yielding) {
-        if (sit) {
-          // Had enough of this: off they go, legs willing.
-          r.pushing = r.legs > 0.2;
-        }
-        const left = blocker.off - 0.85,
-          right = blocker.off + 0.85;
-        const edge = line.narrow(s) ? -1 : use + (gap < 2.5 && r.sitting > 2 ? 0.5 : 0);
-        if (left >= -edge && !leftShut) lane = left;
-        else if (right <= edge && !rightShut) lane = right;
-        else lane = r.off;
-        // No room on the left: they call, and whoever it is steps right.
-        if (gap < 7 && r.called <= 0 && left < -use + 0.15 && !line.narrow(s)) {
-          r.called = 5;
-          if (blocker === this.you) this.events.push({ kind: 'theirCall', racer: r });
-          else if (!blocker.headphones) this.tell(blocker, 1);
-        }
-      }
-      // Never through them.
-      if (Math.abs(blocker.off - r.off) < wide(blocker)) want = Math.min(want, Math.max(0, blocker.v + (gap - 1.5) * 1.6));
-    } else {
-      r.sitting = Math.max(0, r.sitting - dt * 2);
-      // Back over to the right once clear of whoever they passed.
-      if (!yielding && ((lane < r.off && leftShut) || (lane > r.off && rightShut))) lane = r.off;
-    }
-    const reach = line.narrow(s) ? use : use + 0.5;
-    r.lane = clamp(lane, -reach, reach);
-    r.off += clamp(r.lane - r.off, -1.9 * dt, 1.9 * dt);
-    r.v += clamp(want - r.v, -R.lose * dt, R.gain * dt);
-    const before = r.s;
-    r.s += r.v * dt * scale;
-    for (const t of this.course.tables) if (t.s > before && t.s <= r.s && this.reaches(t, r.off)) r.legs = Math.min(1, r.legs + R.water.field);
-    if (r.s >= this.course.length) r.finished = this.clock;
-  }
-
   /** Puts those near you on the ground. */
-  private locate() {
+  protected locate() {
     for (const r of this.field) {
       r.near = Math.abs(r.s - this.you.s) < dipseaRules.near * 2;
       if (!r.near) continue;
-      const line = this.lineOf(r),
-        s = this.along(r);
-      let p = line.at(Math.min(s, line.length), r.off);
-      const way = line.way(s);
-      // Past the end of the line they run on the way it went.
-      if (s > line.length) p = { x: p.x + way.dx * (s - line.length), z: p.z + way.dz * (s - line.length) };
-      r.near = Math.hypot(p.x - this.at.x, p.z - this.at.z) < dipseaRules.near;
-      r.x = p.x;
-      r.z = p.z;
-      r.yaw = Math.atan2(-way.dx, -way.dz);
+      this.stand(r);
+      r.near = Math.hypot(r.x - this.at.x, r.z - this.at.z) < dipseaRules.near;
     }
   }
 
   /** Who passed whom, whether you're in a pack, and heels clipped. */
-  private compare() {
+  protected compare() {
     const R = dipseaRules,
       you = this.you;
     this.drafting = false;
-    for (const r of this.field) {
+    for (const r of this.others) {
       if (r.ahead ? r.s < you.s - 1 : r.s > you.s + 1) {
         r.ahead = !r.ahead;
         if (r.ahead) {
@@ -1334,20 +1429,17 @@ export class DipseaRace {
         } else {
           this.passed++;
           this.events.push({ kind: 'passed', racer: r });
-          // Somebody about your speed may go with you.
-          if (r.legs > 0.35 && Math.abs(r.v - you.v) < 2 && this.rand() < 0.4) {
-            r.pushing = true;
-            r.think = 4;
-          }
+          this.tempt(r, you);
         }
       }
       if (r.finished !== null || !this.sameLine(r, you)) continue;
       const g = this.gap(you, r),
         side = Math.abs(r.off - you.off);
       if (g > R.pack.near && g < R.pack.far && side < R.pack.side && Math.abs(r.v - you.v) < R.pack.speed) this.drafting = true;
-      if (g > 0 && g < R.heels.gap && side < R.heels.side * (this.runner.width ?? 1) && you.v - r.v > R.heels.speed && this.time - this.heelsAt > 2) {
+      if (!r.runner && g > 0 && g < R.heels.gap && side < R.heels.side * (this.runner.width ?? 1) && you.v - r.v > R.heels.speed && this.time - this.heelsAt > 2) {
         this.heelsAt = this.time;
-        you.stumble = r.stumble = R.heels.stumble;
+        you.stumble = R.heels.stumble;
+        this.clip(r);
         this.events.push({ kind: 'heels', racer: r });
       }
     }
@@ -1367,6 +1459,51 @@ export class DipseaRace {
   }
 }
 
+/** The race alone: you among the field, all of it run here. */
+export class DipseaRace extends DipseaRun {
+  constructor(
+    course: DipseaCourse,
+    id: RunnerId,
+    seed = 1,
+    /** Joining it on the way, as your runner gets to here, m along. */
+    from = course.start,
+    /** Minutes of head start lost for winning lately (`minutesLost`). */
+    lost = 0,
+  ) {
+    super(course, seed);
+    this.from = from;
+    this.runner = runnerById.get(id)!;
+    this.you = this.racerAs(this.runner, lost);
+    this.you.s = from;
+    this.players.push(this.you);
+    // As your runner starts, or gets to here, where everybody else would be by then.
+    this.clock = this.begins(this.you.minutes) + this.takes(from, this.you.ability);
+    this.marked = course.marks.findIndex((m) => m.s > from);
+    this.populate(this.you, lost);
+    this.part();
+    for (const f of this.field) f.ahead = f.s > this.you.s;
+    const p = course.main.at(from, this.you.off),
+      way = course.main.way(from);
+    this.at = p;
+    this.start = { ...p, yaw: Math.atan2(-way.dx, -way.dz) };
+    this.locate();
+  }
+
+  step(dt: number, at: Point) {
+    this.at = { x: at.x, z: at.z };
+    if (!this.going) return;
+    this.clock += dt;
+    this.time += dt;
+    this.waiters(dt);
+    if (!this.out) this.track(dt);
+    this.runOn(dt);
+    this.you.stumble = Math.max(0, this.you.stumble - dt);
+    this.settle();
+    this.locate();
+    if (this.you.finished === null && !this.out) this.compare();
+  }
+}
+
 // ---- Saving ----
 
 export interface DipseaBest {
@@ -1383,6 +1520,9 @@ interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
+/** The most who could be in a race: the field, and a whole town of players (specs/60-dipsea.md#together). */
+const mostInIt = dipseaRules.field + 12;
+
 export function loadDipseaBests(storage: StorageLike | undefined): DipseaBests {
   const out: DipseaBests = {};
   let raw: unknown;
@@ -1395,11 +1535,11 @@ export function loadDipseaBests(storage: StorageLike | undefined): DipseaBests {
   for (const { id } of dipseaRunners) {
     const b = (raw as Record<string, { place?: unknown; time?: unknown; wins?: unknown; last?: unknown } | undefined>)[id];
     if (!b || typeof b.place !== 'number' || typeof b.time !== 'number') continue;
-    if (!Number.isInteger(b.place) || b.place < 1 || b.place > dipseaRules.field + 1 || !(b.time > 0) || !Number.isFinite(b.time)) continue;
+    if (!Number.isInteger(b.place) || b.place < 1 || b.place > mostInIt || !(b.time > 0) || !Number.isFinite(b.time)) continue;
     const { wins, last } = b;
     // Saves from before wins were counted: a best of 1st is one.
     const won = typeof wins === 'number' && Number.isInteger(wins) && wins >= 0 ? wins : wins === undefined && b.place === 1 ? 1 : 0;
-    const places = Array.isArray(last) ? last.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= dipseaRules.field + 1).slice(0, dipseaRules.honors.races) : [b.place];
+    const places = Array.isArray(last) ? last.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= mostInIt).slice(0, dipseaRules.honors.races) : [b.place];
     out[id] = { place: b.place, time: b.time, wins: won, last: places };
   }
   return out;

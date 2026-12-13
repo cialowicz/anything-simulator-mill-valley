@@ -1842,7 +1842,7 @@ main:has(#rescue-board:not([hidden])) #menu {
 #dipsea-board[hidden] {
   display: none;
 }
-main:has(#dipsea-board:not([hidden])) #menu {
+main:has(#dipsea-board:not([hidden])) :is(#menu, #chat-feed) {
   visibility: hidden;
 }
 #dipsea-board h2 {
@@ -1895,6 +1895,18 @@ main:has(#dipsea-board:not([hidden])) #menu {
   font-size: 0.78rem;
   font-weight: 400;
   opacity: 0.7;
+}
+/* Together: who's running as them, and that their group has gone (specs/60-dipsea.md#lining-up). */
+.dipsea-taken {
+  color: #8fe8ff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.dipsea-taken[hidden] {
+  display: none;
+}
+#dipsea-board .dipsea-runner:disabled {
+  opacity: 0.5;
 }
 /* A black shirt won (specs/60-dipsea.md#the-honors): sleeves, neck and a gold number. */
 .dipsea-shirt {
@@ -3092,6 +3104,15 @@ body.touch-play #speech {
   grid-column: 1 / 2;
   font-size: 0.75rem;
   font-weight: 700;
+}
+/* Together, waiting for your group to go: how long, in place of your legs. */
+#dipsea.waiting .state {
+  grid-column: 1 / 4;
+  color: #ffd23a;
+  font-size: 0.95rem;
+}
+#dipsea.waiting .legs {
+  display: none;
 }
 #dipsea .legs {
   grid-column: 2 / 4;

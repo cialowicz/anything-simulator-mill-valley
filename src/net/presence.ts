@@ -125,6 +125,8 @@ export interface FootPose {
   gb?: [string, number];
   /** Creeping quietly; hidden in a shelter (1 a hut, 2 up a tower) (specs/45-mesozoic-mountain.md). */
   qt?: 1;
+  /** Walking up something steep in the Dipsea, hands on knees (specs/60-dipsea.md#together). */
+  wl?: 1;
   sh?: 1 | 2;
   /** Bitten by a predator and drawn with blood: 1, or 2 when bitten in half. */
   bt?: 1 | 2;
@@ -321,6 +323,7 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.ad === 1 ? { ad: 1 as const } : {}),
       ...gunAim(o.ga),
       ...(o.qt === 1 ? { qt: 1 as const } : {}),
+      ...(o.wl === 1 ? { wl: 1 as const } : {}),
       ...(o.sh === 1 || o.sh === 2 ? { sh: o.sh } : {}),
       ...(o.bt === 1 || o.bt === 2 ? { bt: o.bt } : {}),
       ...(o.bn === 1 ? { bn: 1 as const } : {}),

@@ -4,6 +4,7 @@
 // and only erasable TypeScript, so Node runs it as is. See specs/31-multiplayer.md#one-town-for-everyone.
 
 import type { ObjectEvent } from './objects';
+import type { RunnerId } from '../gameplay/dipsea';
 
 export const townNetRules = {
   /** Snapshots per second. */
@@ -200,7 +201,19 @@ export type TownEvent =
   /** A patrol car's siren. */
   | { k: 'siren'; id: number; on: boolean }
   /** Use thing number `id` of what `on` names: feed a brachiosaurus, say (kinds.ts). */
-  | { k: 'use'; on: string; id: number };
+  | { k: 'use'; on: string; id: number }
+  /**
+   * The Dipsea (specs/60-dipsea.md#together): running it as `as`, `lost` minutes down for winning
+   * lately, with black shirt number `shirt`; out of it; "On your left!" to runner number `to` (or,
+   * under 0, the player numbered −`to`), maybe too late not to startle; or into the back of one.
+   */
+  | { k: 'dipsea'; do: 'enter'; as: RunnerId; lost: number; shirt?: number }
+  | { k: 'dipsea'; do: 'quit' }
+  | { k: 'dipsea'; do: 'call'; to: number; late: boolean }
+  | { k: 'dipsea'; do: 'heels'; to: number };
+
+/** The Dipsea's runners, as they're named on the wire. */
+const dipseaNames: readonly RunnerId[] = ['winnie', 'gus', 'nora', 'theo', 'lena', 'cole'];
 
 /** An NPC car the server took out of traffic for you: its style, paint and where it was. */
 export interface NetTakenCar {
@@ -276,6 +289,18 @@ export function parseTownEvent(v: unknown): TownEvent | null {
       return id(o.id) && typeof o.on === 'boolean' ? { k: 'siren', id: o.id, on: o.on } : null;
     case 'use':
       return thingName(o.on) && id(o.id) ? { k: 'use', on: o.on, id: o.id } : null;
+    case 'dipsea': {
+      if (o.do === 'quit') return { k: 'dipsea', do: 'quit' };
+      if (o.do === 'enter') {
+        const as = dipseaNames.find((n) => n === o.as);
+        if (!as || !Number.isInteger(o.lost) || !within(o.lost, 0, 3)) return null;
+        if (o.shirt === undefined) return { k: 'dipsea', do: 'enter', as, lost: o.lost };
+        return Number.isInteger(o.shirt) && within(o.shirt, 1, 35) ? { k: 'dipsea', do: 'enter', as, lost: o.lost, shirt: o.shirt } : null;
+      }
+      if (!Number.isInteger(o.to) || !within(o.to, -32, 999)) return null;
+      if (o.do === 'call') return typeof o.late === 'boolean' ? { k: 'dipsea', do: 'call', to: o.to, late: o.late } : null;
+      return o.do === 'heels' ? { k: 'dipsea', do: 'heels', to: o.to } : null;
+    }
     default:
       return null;
   }

@@ -519,6 +519,7 @@ On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old t
 - **Water.** Three tables, after the stairs, at Muir Woods and by Cardiac. Run past on the table's side and you grab a cup, which brings your legs back by a third or so. The strip at the top says which side.
 - **Honors.** The first 35 home win a numbered **black shirt**, which that runner wears from then on. Win and you lift **the trophy**; but as in the real race, each win costs that runner a minute of head start in their next three races.
 - The top 3 win gold, the top 10 silver, the top 25 bronze. **Delete** starts again and **X** twice quits.
+- **Together.** In a lobby's town, whoever picks a runner first calls the race, and everyone has 45 seconds to get to June and pick theirs (6 once you're all in). It's one race with the same 150 runners on every screen, and each of you goes when your runner's head start says, so pick the same runner to start side by side. The corner shows how far off your nearest friends are, **E** calls to them too, and whoever wins lifts the trophy for all to see. June has the next one half a minute after the last of you is home. Anyone not running can watch.
 
 ## Winter
 

@@ -309,6 +309,12 @@ export class Lobby {
     return true;
   }
 
+  /** The Dipsea's on (specs/60-dipsea.md#together): the day goes at its pace, `pace` of the usual, for everyone; or (1) as ever. True if that's a change. */
+  dayPace(pace: number, now: number) {
+    this.sky(now);
+    return this.town!.setPace(pace, now);
+  }
+
   /**
    * Player `id` went trick-or-treating (in `where`) or to the haunted house (specs/52-autumn.md#playing-together):
    * in an autumn town out of a match, a clock outside Halloween's evening goes to dusk for everyone and

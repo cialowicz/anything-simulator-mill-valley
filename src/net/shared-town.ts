@@ -20,7 +20,7 @@ export class SharedTown implements Npcs, SharedTownLink {
   readonly explosions: Boom[] = [];
   private readonly built: ReturnType<typeof townKinds>;
   /** Every kind of thing mirrored here (kinds.ts). */
-  private readonly kinds: SharedKind[];
+  readonly kinds: SharedKind[];
 
   constructor(
     private readonly sys: TownSystems,

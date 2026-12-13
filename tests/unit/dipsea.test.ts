@@ -307,7 +307,7 @@ describe('race day', () => {
     expect(raceDay('summer', 20, false)).toBe('later');
     expect(raceDay('autumn', 8, false)).toBe('season');
     expect(raceDay('winter', 8, false)).toBe('season');
-    expect(raceDay('summer', 8, true)).toBe('shared');
+    expect(raceDay('summer', 8, true)).toBe('match');
   });
 });
 

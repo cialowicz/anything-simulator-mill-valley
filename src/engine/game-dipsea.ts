@@ -13,8 +13,13 @@ import type { Forest } from '../world/trees';
 import type { PersonLook } from '../world/models/types';
 import type { SettingsStorage } from '../settings';
 import { courseRoads, dipseaRules, traceDipsea, type DipseaCourse } from '../gameplay/dipsea';
-import { dipseaBarricades, type KeptClear } from '../gameplay/dipsea-crowd';
+import { dipseaBarricades, onRunnersStreet, type KeptClear } from '../gameplay/dipsea-crowd';
 import { DipseaDay } from '../gameplay/dipsea-day';
+import { DipseaLink, SharedRace } from '../gameplay/dipsea-together';
+import { dipseaMirrors } from '../net/dipsea-kind';
+import type { LobbyClient } from '../net/client';
+import type { SharedTown } from '../net/shared-town';
+import type { RemotePlayers } from './remote-players';
 import { dipseaLooks, inBlackShirt } from '../world/models/dipsea';
 import { DipseaBoard, dipseaStrip } from './dipsea-board';
 import type { PersonActor } from './actors';
@@ -45,12 +50,17 @@ export interface DipseaSetting {
   detail: () => number;
   /** Who else stands about town. */
   people: readonly { x: number; z: number }[];
+  /** Playing together: the lobby, whether a match is on, this device's side of the shared town, and the others as drawn. */
+  client: () => LobbyClient | null;
+  match: () => boolean;
+  sharedTown: SharedTown;
+  remotes: RemotePlayers;
   /** The crowd roars at `at`, this loud; null to have it ready. */
   cheer: (at: { x: number; y: number; z: number } | null, level?: number) => void;
 }
 
 export function installDipsea(setting: DipseaSetting) {
-  const { app, world, game, forest, traffic, wildlife, monsters, storage, clock, pauseFor, backToGame, busy, wear, player, detail, people, cheer } = setting;
+  const { app, world, game, forest, traffic, wildlife, monsters, storage, clock, pauseFor, backToGame, busy, wear, player, detail, people, client, match, sharedTown, remotes, cheer } = setting;
   let traced: DipseaCourse | null | undefined;
   let roads: ReturnType<typeof courseRoads> | null = null;
   let barricades: KeptClear[] | null = null;
@@ -63,26 +73,44 @@ export function installDipsea(setting: DipseaSetting) {
     }));
   /** Cars, parked and left about, which nobody stands in. */
   const layoutSpots = (): KeptClear[] => [...game.vehicles.map((v) => ({ x: v.physics.body.position.x, z: v.physics.body.position.z, radius: 2.6 })), ...game.parked.map((p) => ({ x: p.x, z: p.z, radius: 2.6 }))];
-  /** Throckmorton and the square are the runners': the cars there go, and yours off the course until it's over. */
-  const clearStreet = (c: DipseaCourse) => {
-    const mid = c.main.at(c.park / 2, 0);
-    const on = (x: number, z: number, past: number) => {
-      const n = c.main.nearest(x, z, 0, c.park);
-      return n.away < c.main.half(n.s) + past;
-    };
-    traffic.clearHeld(mid, c.park * 0.75, (x, z) => on(x, z, 6));
+  const onCourse = (c: DipseaCourse, x: number, z: number) => {
+    const n = c.main.nearest(x, z);
+    return n.away < c.main.half(n.s) + 1.5;
+  };
+  /** Vehicles left on the course are put aside until it's over. */
+  const clearCourse = (c: DipseaCourse) => {
     for (const v of [...game.vehicles]) {
       const { x, z } = v.physics.body.position;
-      const n = c.main.nearest(x, z);
-      if (v.mission || v.pursuer || n.away > c.main.half(n.s) + 1.5) continue;
+      if (v === game.current || v.mission || v.pursuer || v.aboard || !onCourse(c, x, z)) continue;
       game.lock(v.id, true);
       aside.push(v.id);
     }
   };
+  const bringBack = () => {
+    for (const id of aside.splice(0)) game.lock(id, false);
+  };
+  // The shared town's race (specs/60-dipsea.md#together), from the server's snapshots.
+  const link = new DipseaLink({
+    course,
+    me: () => client()?.id ?? null,
+    name: (id) => client()?.view?.players.find((p) => p.id === id)?.name ?? 'A friend',
+    send: (e) => client()?.townEvent(e),
+  });
+  const mirrors = dipseaMirrors(link);
+  sharedTown.kinds.push(...mirrors);
+  /** Seconds until the course is looked over again for vehicles left on it. */
+  let sweep = 0;
   const day = new DipseaDay({
     storage,
     course,
-    day: () => ({ season: clock.season, hour: clock.base, shared: Boolean(game.shared) }),
+    day: () => ({ season: clock.season, hour: clock.base, shared: Boolean(game.shared), match: match() }),
+    town: () => link,
+    // The server holds the roads for everyone; what's left on the course is put aside on each device.
+    raceDay: (on) => {
+      sweep = 0;
+      if (on) cheer(null);
+      else bringBack();
+    },
     busy,
     wildlife,
     monsters,
@@ -90,14 +118,15 @@ export function installDipsea(setting: DipseaSetting) {
       const number = runner && day.shirt(runner.id);
       wear(runner && (number ? inBlackShirt(dipseaLooks[runner.id]) : dipseaLooks[runner.id]));
       if (runner && number) pin(app, player(), personModelFor(`dipsea-black-${runner.id}`, inBlackShirt(dipseaLooks[runner.id])), number, true);
-      // The roads are the runners' until the last of them you'll see is in.
+      if (runner) cheer(null);
+      if (day.race instanceof SharedRace) return;
+      // Alone, the roads are the runners' until the last of them you'll see is in.
       traffic.held = runner ? (roads ??= courseRoads(world, course()!)) : null;
-      if (!runner) {
-        for (const id of aside.splice(0)) game.lock(id, false);
-        return;
-      }
-      clearStreet(course()!);
-      cheer(null);
+      if (!runner) return bringBack();
+      // Throckmorton and the square are theirs: the cars there go.
+      const c = course()!;
+      traffic.clearHeld(c.main.at(c.park / 2, 0), c.park * 0.75, (x, z) => onRunnersStreet(c, x, z, 6));
+      clearCourse(c);
     },
     crowd: () => ({
       share: detail() > 3000 ? 1 : detail() > 1000 ? 0.6 : 0.3,
@@ -114,7 +143,24 @@ export function installDipsea(setting: DipseaSetting) {
   });
   const board = new DipseaBoard(day, (id) => day.start(id, game), backToGame);
   day.openBoard = () => pauseFor(() => board.show());
-  const actors = new DipseaRenderer(app, world, day, player);
+  const actors = new DipseaRenderer(app, world, day, player, () => {
+    const id = day.race instanceof SharedRace ? day.race.champion : null;
+    return id && id !== client()?.id && link.kitOf(id) ? remotes.figure(id) : null;
+  });
+  // Friends in the race are drawn as their runners, black shirts and all.
+  remotes.kit = (id) => {
+    const kit = game.shared ? link.kitOf(id) : null;
+    if (!kit) return null;
+    const look = kit.shirt ? inBlackShirt(dipseaLooks[kit.runner]) : dipseaLooks[kit.runner],
+      number = kit.shirt;
+    return {
+      key: `dipsea ${kit.runner} ${number ?? ''}`,
+      look,
+      won: kit.won,
+      ...(number ? { dress: (person: PersonActor) => pin(app, person, personModelFor(`dipsea-black-${kit.runner}`, look), number, true) } : {}),
+    };
+  };
+  remotes.putAside = ({ x, z }) => day.race instanceof SharedRace && onCourse(day.race.course, x, z);
   const crowd = new DipseaCrowd(app, world, day, course);
   const strip = dipseaStrip();
 
@@ -157,8 +203,19 @@ export function installDipsea(setting: DipseaSetting) {
     actors.update(game.paused ? 0 : dt, eye, runnersDrawn(detail()), day.speech()?.name === 'Marshal June');
     crowd.update(game.paused ? 0 : dt, eye, detail(), (r) => actors.shows(r));
     if (!game.paused) cheering(dt);
+    const c = client();
+    if (day.race instanceof SharedRace && (sweep -= dt) <= 0) {
+      sweep = 2;
+      clearCourse(day.race.course);
+    }
+    // With June's board open the game waits, but the race being called doesn't.
+    if (board.open && game.shared) {
+      const s = c?.town.at(c.serverNow());
+      if (s) for (const k of mirrors) k.mirror((s[k.name] ?? []) as Parameters<typeof k.mirror>[0], { dt, time: 0, clock: s.t, boom() {} });
+      board.refresh();
+    }
     strip(day.view());
   };
 
-  return { day, board, actors, crowd, frameDipsea };
+  return { day, board, actors, crowd, link, frameDipsea };
 }

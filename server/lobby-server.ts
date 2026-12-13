@@ -37,6 +37,8 @@ export interface TownHostLike {
   /** The lobby's host, and whether a match is on, for the island story. */
   hostId?: string | null;
   matching?: boolean;
+  /** The Dipsea (specs/60-dipsea.md#together): whether one's on, and what players did in it for everyone to hear. */
+  dipsea?: { race: object | null; news: { id: string; did: string }[] };
   /** Co-op: the story's monsters for the party's progress. */
   storyStep?(dt: number, progress: PartyProgress): { events: { news: string; advance?: PartyProgress['step']; won?: number }[]; world: PartyWorld };
   takeGoo?(id: number): boolean;
@@ -554,6 +556,13 @@ export function attachLobby(server: Server, options: Options = {}) {
           town.standing?.(lobby.standing());
         }
         town.step(dt, t);
+        // The Dipsea keeps its morning, for everyone, and tells them who's in it and who's home.
+        if (town.dipsea) {
+          if (lobby.dayPace(town.dipsea.race ? clockRules.racePace : 1, t)) shareSky();
+          const news = town.dipsea.news.splice(0);
+          for (const { id, did } of news) lobby.tell(id, did);
+          if (news.length) share();
+        }
         // The island story finished: morning comes, for everyone (specs/45-mesozoic-mountain.md#night-and-dawn).
         // The clock goes out first, so devices have the morning when they see the story is over.
         const stage = town.state?.get('bo:stage');

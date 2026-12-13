@@ -568,6 +568,25 @@ describe('the island story’s dawn', () => {
     });
 });
 
+describe('the Dipsea together (specs/60-dipsea.md#together)', () => {
+  it('tells everyone who’s in it, and slows the day on every device while it’s on', async () => {
+    const dipsea: { race: object | null; news: { id: string; did: string }[] } = { race: null, news: [] };
+    const town = { hour: 8, dipsea, pose() {}, leave() {}, step() {}, snapshot: () => null, effects: () => [], event: () => {} };
+    const url = await start({ town, townStepMs: 20 });
+    const dad = client(url, 'token-dad-1', 'Dad', { time: 'cycle', weather: 'changing', hour: 8, hours: 0 });
+    await until(() => dad.skyNow() !== null);
+    const sam = client(url, 'token-sam-1', 'Sam');
+    await until(() => sam.skyNow() !== null);
+    expect(sam.sky?.pace).toBeUndefined();
+    dipsea.race = {};
+    dipsea.news.push({ id: dad.id!, did: 'is running the Dipsea as Nora Quinn' });
+    await until(() => sam.chat.some((l) => l.text === 'Dad is running the Dipsea as Nora Quinn') && sam.sky?.pace !== undefined);
+    expect(sam.sky!.pace).toBeCloseTo(4 / 60);
+    dipsea.race = null;
+    await until(() => sam.sky?.pace === undefined);
+  });
+});
+
 describe('staying in the shared town', () => {
   /** A town with nothing in it: it only answers with snapshots. */
   const emptyTown = () => {
