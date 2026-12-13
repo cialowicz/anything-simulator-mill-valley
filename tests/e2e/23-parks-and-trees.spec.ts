@@ -36,10 +36,17 @@ test("Old Mill Park's real redwoods and a playground full of equipment", async (
     const chunks = app.root.find((e) => e.name.startsWith('Trees ')) as import('playcanvas').Entity[];
     let instances = 0;
     for (const c of chunks) for (const mi of c.render?.meshInstances ?? []) instances += mi.instancingCount;
-    return { chunks: chunks.length, instances, x: game.walker.x };
+    // A chunk with multiple variants should have separate world bounds for
+    // its batches even after the render component takes ownership of them.
+    const independent = chunks.some(c => {
+      const draws = c.render?.meshInstances ?? [];
+      return draws.some(mi => mi.cull && mi.aabb.center.distance(draws[0].aabb.center) > 1);
+    });
+    return { chunks: chunks.length, instances, independent, x: game.walker.x };
   });
   expect(trees.chunks).toBeGreaterThan(0);
   expect(trees.instances).toBeGreaterThan(500);
+  expect(trees.independent).toBe(true);
   await info.attach('old-mill-park', { body: await page.screenshot(), contentType: 'image/png' });
 
   // A playground: its chunk is built with equipment in it, and the swing frame is solid.

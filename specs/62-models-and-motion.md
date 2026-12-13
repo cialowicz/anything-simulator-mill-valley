@@ -179,6 +179,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Forest culling, 13 December.** Compute [tree visibility](35-graphics.md#tree-visibility) for each existing draw. Retain tree counts, detail distances and the shadow proxy. The original boxes included whole blocks, sometimes from the sea floor to above Mount Tam, and could miss the end of a felled redwood.
+
 - [x] **Rendering research.** Tested the four presets on desktop, compared rigid parts with two skinned variants, and exercised WebGPU and WebGL 2 fallback. The [results](../docs/model-review-2026-12-12/rendering.md) distinguish diagnostics from repeated comparisons. The experimental paths remain out of normal builds.
 - [x] **T. rex.** Added knee and sole contact checks, continuous takeoff and landing, a staggered roar and tail follow-through. Broadened the skull, shaped the mouth, added three toes and kept ten parts. 694 → 1,328 triangles. The original footfall cadence is unchanged.
 - [x] **Trees.** Opened the eucalyptus fork and varied redwood spacing and close bough notches. Same triangle counts, trunk meshes and colliders.

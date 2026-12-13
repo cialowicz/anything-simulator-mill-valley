@@ -64,6 +64,10 @@ Low has no shadow map, so without something else everything would seem to float.
 - **The sky dome is the backdrop.** It's drawn in the sky layer, after the land, and leaves no depth, so nothing in front of it can lose to it. On Ultra it sits 38 km out, where a depth step is about 300 m. Writing depth, it beat the haze band 1.5% in front of it in scattered places, and the darker dome showed through the haze as grey shards that flickered as you looked around (Mt. Tam, winter sunset, in snow).
 - **Far water fogs like the land.** On High the camera frame encodes the frame for the screen after the water has already encoded itself, so the water aims its fog lower there to come out the scene's fog color; and fully fogged water is opaque. Before, patches of far water (where no seabed is drawn under them) showed as bright white shapes in the fog. The water's own colors were tuned by eye as they come out on High and are unchanged.
 
+## Tree visibility
+
+Each instanced draw has its own bounding box, computed once from the mesh and the instance transforms when its buffer is built. This covers the close trees, usual trees, distant stand-ins and Ultra pyramids. Rotation, height, spread and fallen trunks count. Keep existing batching, shadow proxies, and view distances. The [bounds tests](../tests/unit/tree-bounds.test.ts) check the transformed corners. The Old Mill Park browser test checks that the engine retains separate bounds.
+
 ## Ultra: everything in view
 
 Ultra draws the whole map out to the horizon, for computers with a graphics card to spare. Near you it is High with bloom and smoothed edges, and the town around you is built 1.5 times as far out: roads and simple buildings to 5.4 km, trees to 2.85 km, full buildings to 1.35 km and the finest terrain to 975 m. Twice as far cost twice the graphics card's frame and 3.2 GB of its memory; 1.5 times costs about 1–3 ms and 600 MB. Past those radii a far view takes over, drawn cheaply enough to cover the whole map:

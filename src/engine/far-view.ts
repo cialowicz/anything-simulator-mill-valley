@@ -4,7 +4,6 @@
 import {
   ADDRESS_CLAMP_TO_EDGE,
   type AppBase,
-  BoundingBox,
   BUFFER_STATIC,
   Entity,
   FILTER_LINEAR,
@@ -27,6 +26,7 @@ import { FAR, farBlocks, nearestFirst, paintRoadTile, roadTileGrid, type FarBloc
 import { treePyramidModel, type TreeKind } from '../world/models/nature';
 import type { MillValley, Point } from '../world/map';
 import type { FarTree, Forest } from '../world/trees';
+import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import { autumnInstanceFormat, dropFarWindowMaterial, farMaterial, farTreeMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, snowAlbedoPS, terrainMaterial, toMesh } from './meshes';
 import type { SwitchedLights } from './night-lights';
@@ -319,7 +319,7 @@ export class FarView {
   }
 
   private finishTrees(b: TreeBlock, groups: Map<TreeKind, { matrices: number[]; tints: number[] }>) {
-    const { bi, bj, x0, z0, size } = b.block;
+    const { bi, bj } = b.block;
     const entity = new Entity(`Far trees ${bi},${bj}`);
     const instances: MeshInstance[] = [];
     for (const [kind, { matrices, tints }] of groups) {
@@ -353,9 +353,7 @@ export class FarView {
     }
     if (instances.length) {
       entity.addComponent('render', { meshInstances: instances, castShadows: false, receiveShadows: false });
-      // Cull the whole block by its bounds: the ground runs from the sea floor to Mt. Tam, and
-      // the redwoods stand up to about 90 m.
-      entity.render!.customAabb = new BoundingBox(new Vec3(x0 + size / 2, 400, z0 + size / 2), new Vec3(size / 2 + 30, 500, size / 2 + 30));
+      boundTreeDraws(instances, groups.values());
     }
     this.root.addChild(entity);
     b.entity = entity;

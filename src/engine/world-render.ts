@@ -15,7 +15,6 @@ import { fullParked, terrainLevel } from './chunk-levels';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
-  BoundingBox,
   BLEND_NORMAL,
   BUFFER_STATIC,
   CULLFACE_FRONT,
@@ -43,11 +42,12 @@ import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
+import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import type { Season } from '../net/town-clock';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
 import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
-import { CloseTreeSet, closeTreeRules } from '../world/close-trees';
+import { CloseTreeSet } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
 import { SwitchedLights } from './night-lights';
@@ -1179,8 +1179,6 @@ export class WorldRenderer {
   /** Each tree's instance matrix (plus autumn tint for oaks/bushes), grouped by kind and variant. */
   private treeInstances(trees: Iterable<{ x: number; y: number; z: number; yaw: number; spread: number; scale: number; height: number; kind: TreeKind; variant: number }>) {
     const groups = new Map<string, { matrices: number[]; tints: number[] }>();
-    let top = 0,
-      bottom = Infinity;
     const m = new Mat4(),
       q = new Quat();
     const tip = new Quat();
@@ -1198,14 +1196,12 @@ export class WorldRenderer {
         const [r, g, b, a] = packAutumnTint(autumnTreeTint(this.world, t.kind, t.x, t.z));
         group.tints.push(r, g, b, a);
       }
-      top = Math.max(top, t.y + t.height);
-      bottom = Math.min(bottom, t.y);
     }
-    return { groups, top, bottom };
+    return groups;
   }
 
-  /** An entity drawing `groups` of instanced trees in `form`, culled whole by `aabb`; its buffers go to `buffers`. */
-  private treeEntity(name: string, groups: Map<string, { matrices: number[]; tints: number[] }>, form: 'usual' | 'far' | 'close', aabb: BoundingBox, buffers: VertexBuffer[]) {
+  /** An entity drawing `groups` of instanced trees in `form`, culled per variant; its buffers go to `buffers`. */
+  private treeEntity(name: string, groups: Map<string, { matrices: number[]; tints: number[] }>, form: 'usual' | 'far' | 'close', buffers: VertexBuffer[]) {
     const entity = new Entity(name);
     const instances: MeshInstance[] = [];
     for (const [key, { matrices, tints }] of groups) {
@@ -1241,8 +1237,7 @@ export class WorldRenderer {
     }
     if (instances.length) {
       entity.addComponent('render', { meshInstances: instances, castShadows: form !== 'close' && this.quality.shadows > 0, receiveShadows: true });
-      // Cull the whole set by its bounds; the render component owns the custom box.
-      entity.render!.customAabb = aabb;
+      boundTreeDraws(instances, groups.values());
     }
     this.root.addChild(entity);
     return entity;
@@ -1252,12 +1247,8 @@ export class WorldRenderer {
     const size = CHUNK_CELLS * this.world.terrain.cell;
     const minX = c.center.x - size / 2,
       minZ = c.center.z - size / 2;
-    const { groups, top, bottom } = this.treeInstances(this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01));
-    const aabb = new BoundingBox(
-      new Vec3(c.center.x, (top + bottom) / 2, c.center.z),
-      new Vec3(size / 2 + 20, Math.max(5, (top - bottom) / 2 + 5), size / 2 + 20),
-    );
-    c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, far ? 'far' : 'usual', aabb, c.buffers);
+    const groups = this.treeInstances(this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01));
+    c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, far ? 'far' : 'usual', c.buffers);
     c.farTrees = far;
     c.cast = null;
   }
@@ -1272,13 +1263,8 @@ export class WorldRenderer {
     if (!radius || !this.closeSet.due(camera.x, camera.z, radius, felled)) return;
     this.dropCloseTrees();
     const trees = this.closeSet.gather((a, b, c, d) => this.forest.within(a, b, c, d), camera.x, camera.z, radius);
-    const { groups, top, bottom } = this.treeInstances(trees);
-    const g = closeTreeRules.gather(radius);
-    const aabb = new BoundingBox(
-      new Vec3(camera.x, (top + bottom) / 2, camera.z),
-      new Vec3(g + 20, Math.max(5, (top - bottom) / 2 + 5), g + 20),
-    );
-    this.closeTrees = this.treeEntity('Close trees', groups, 'close', aabb, this.closeBuffers);
+    const groups = this.treeInstances(trees);
+    this.closeTrees = this.treeEntity('Close trees', groups, 'close', this.closeBuffers);
   }
 
   private dropCloseTrees() {
