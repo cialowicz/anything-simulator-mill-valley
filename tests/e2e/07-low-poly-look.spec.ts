@@ -131,13 +131,18 @@ test('a car driven at speed keeps its wheels under their arches, rolling steadil
   await page.keyboard.down('w');
   await advanceTime(page, 3000);
   // Record the drawn wheels of your car every frame for a second at speed.
-  await page.evaluate(() => {
+  const tireStats = await page.evaluate(() => {
     type Sim = { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation };
     const { app, game } = (window as unknown as { simulator: Sim }).simulator;
     const body = game.current!.physics.body.position;
     const roots = new Set((app.root.find((e) => e.name === 'Wheel') as import('playcanvas').Entity[]).map((w) => w.parent!));
     const root = [...roots].sort((a, b) => a.getPosition().distance(body as never) - b.getPosition().distance(body as never))[0] as import('playcanvas').Entity;
     const wheels = root.children.filter((c) => c.name === 'Wheel') as import('playcanvas').Entity[];
+    // The driven car keeps one shared spinning mesh per wheel. The dish
+    // and rim must fit the same geometry budget with no separate trim draw.
+    const meshes = wheels
+      .flatMap((w) => w.findComponents('render') as import('playcanvas').RenderComponent[])
+      .flatMap((render) => render.meshInstances.map((mi) => mi.mesh));
     const frames: { speed: number; wheels: { x: number; y: number; z: number; q: number[] }[] }[] = [];
     app.on('postrender', () => {
       frames.push({
@@ -150,7 +155,11 @@ test('a car driven at speed keeps its wheels under their arches, rolling steadil
       });
     });
     (window as unknown as { wheelFrames: typeof frames }).wheelFrames = frames;
+    return { count: meshes.length, distinct: new Set(meshes).size, triangles: (meshes[0]?.primitive[0].count ?? 0) / 3 };
   });
+  expect(tireStats.count).toBe(4);
+  expect(tireStats.distinct).toBe(1);
+  expect(tireStats.triangles).toBeLessThan(300);
   await advanceTime(page, 1000);
   await page.keyboard.up('w');
   const { frames, mounts } = await page.evaluate(() => {

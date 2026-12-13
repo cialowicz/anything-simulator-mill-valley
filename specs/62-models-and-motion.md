@@ -191,6 +191,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Rear trim and wheels, 13 December.** [Compare the three cars](../docs/model-review-2026-12-13/index.html#detail-rear-sedan). Repaired floating trim and hidden plates. Reused buried wheel faces for recessed rims and tire shoulders. The three bodies gain 26–58 triangles each, spoked wheels gain four each and the draw count stays the same. Checked the original fitted silhouettes and drove with the new wheels in Chromium.
+
 - [x] **Waterline, 13 December.** Fixed a half-texel offset toward the edges of the depth and swell maps. Preserve dry bank elevation through interpolation, then clamp. Skip foam noise in deep water without wakes and on the far sheet. [Compare the breakers at Stinson Beach](../docs/model-review-2026-12-13/index.html#detail-tide). The terrain itself still has angular steps. Checked storms, docks, diving and Pacific swell in Chromium.
 
 - [x] **Mammal anatomy, 13 December.** [Compare four profiles](../docs/model-review-2026-12-13/index.html#detail-golden). Reshaped the rib cage, shoulders, haunches and muzzles. Fawn spots follow the skin. Keep the existing foot contacts, grazing and riding positions, twelve parts and 900-triangle limit. Checked the gallery, gait tests and live herds, leashes and riding in Chromium.

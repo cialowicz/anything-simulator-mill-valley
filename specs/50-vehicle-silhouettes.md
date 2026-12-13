@@ -144,6 +144,10 @@ The per-ID report includes the original sheet, two sets of five rest-pose views,
 
 The production build, type checking, lint and all 3,683 unit tests passed. The fleet check passed in Chromium and Firefox. The full Chromium run passed. During the Firefox run, both proportional touch-stick tests failed on this version and on the unchanged base commit `4e597db`. The multiplayer sound test passed on retry. The full Firefox run was still in progress at commit time.
 
+### Rear trim and wheels · 13 December 2026
+
+[Compare the fitted cars](../docs/model-review-2026-12-13/README.md#rear-views). On the sedan, pickup and Maluch, keep the plate against the tail above the bumper, a narrow dark edge around each rear lens and the light faces clear of the body. Close the gap above the sedan valance and stop the Maluch side stripe between the wheel arches. Keep the existing silhouette targets, wheel mounts and suspension travel. With spokes, both sides of the wheel have a recessed dish, a raised rim and a distinct tire shoulder within one shared mesh under 300 triangles.
+
 ## Reproducing the review
 
 Run from the project root with the project’s Node dependencies and Python with NumPy and Pillow. These scripts are offline development tools. The baseline renders, bounds and triangle counts are frozen.

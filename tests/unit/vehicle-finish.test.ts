@@ -1,0 +1,74 @@
+import { it, expect } from 'vitest';
+import { specs } from '../../src/gameplay/vehicles';
+import { carModel } from '../../src/world/models/vehicles';
+
+it.each(['maluch', 'sedan', 'pickup'] as const)('%s has a recessed dish inside both polished lips and a distinct tire shoulder', id => {
+  const spec = specs[id];
+  const { wheel } = carModel(spec);
+  const w = spec.wheelWidth / 2;
+  const colors = new Set<string>();
+  for (const side of [-1, 1]) {
+    let lip = 0, dish = 0;
+    for (let i = 0; i < wheel.vertexCount; i++) {
+      const [x, y, z] = wheel.positions.slice(i * 3, i * 3 + 3);
+      if (x * side <= 0) continue;
+      const r = Math.hypot(y, z) / spec.wheelRadius;
+      if (Math.abs(r - 0.58) < 0.001) lip = Math.max(lip, Math.abs(x));
+      if (Math.abs(r - 0.5) < 0.001 && Math.abs(x) < w + 0.01) dish = Math.max(dish, Math.abs(x));
+      if (r > 0.8) colors.add(wheel.colors.slice(4 * i, 4 * i + 3).join());
+    }
+    expect(dish).toBeGreaterThan(w);
+    expect(lip - dish).toBeGreaterThan(0.004);
+  }
+  expect(colors.size).toBeGreaterThanOrEqual(3);
+  expect(wheel.triangleCount).toBeLessThan(300);
+});
+
+it.each(['maluch', 'sedan', 'pickup'] as const)('%s keeps a dark lip behind each rear lens', id => {
+  const { body, lamps } = carModel(specs[id]);
+  const p = body.positions;
+  const lens = [], surround = [];
+  for (let i = 0; i < body.vertexCount; i++) {
+    const rgb = body.colors.slice(i * 4, i * 4 + 3).join();
+    if (rgb === '212,58,46') lens.push(p.slice(i * 3, i * 3 + 3));
+    if (rgb === '63,26,30') surround.push(p.slice(i * 3, i * 3 + 3));
+  }
+  for (const side of [-1, 1]) {
+    expect(lens.some(([x]) => side * x > 0)).toBe(true);
+    expect(surround.some(([x]) => side * x > 0)).toBe(true);
+  }
+  expect(Math.max(...lens.map(v => v[2]))).toBeGreaterThan(Math.max(...surround.map(v => v[2])));
+  expect(lamps!.bounds().max[2]).toBeGreaterThan(Math.max(...lens.map(v => v[2])));
+});
+
+it.each([['sedan', 0.55], ['pickup', 0.85], ['maluch', 0.415]] as const)('%s rear plate sits above the bumper and on the tail', (id, bumperTop) => {
+  const { body } = carModel(specs[id]);
+  const p = body.positions;
+  const plate = [];
+  for (let i = 0; i < body.vertexCount; i++) {
+    if (body.colors.slice(i * 4, i * 4 + 3).join() === '243,241,234') plate.push(p.slice(i * 3, i * 3 + 3));
+  }
+  expect(plate.length).toBeGreaterThanOrEqual(6);
+  expect(Math.min(...plate.map(v => v[1]))).toBeGreaterThan(bumperTop);
+  expect(Math.max(...plate.map(v => v[2]))).toBeGreaterThan(body.bounds().max[2] - 0.14);
+});
+
+it('closes the air gap above the sedan’s rear valance', () => {
+  const { body } = carModel(specs.sedan);
+  const tail = body.bounds().max[2];
+  const p = body.positions;
+  let joined = false;
+  for (let i = 0; i < p.length; i += 9) {
+    const y = [p[i+1], p[i+4], p[i+7]];
+    if (p[i+2] > tail - 0.1 && Math.min(...y) < 0.2 && Math.max(...y) > 0.31) joined = true;
+  }
+  expect(joined).toBe(true);
+});
+
+it('keeps the Maluch sill stripe between the wheels as the body rises toward the bumpers', () => {
+  const { body, wheels } = carModel(specs.maluch);
+  const p = body.positions;
+  const z = p.filter((_, i) => i % 3 === 2 && Math.abs(p[i - 1] - 0.17) < 1e-6 && Math.abs(p[i - 2]) > specs.maluch.width / 2);
+  expect(z.length).toBeGreaterThan(0);
+  expect(Math.max(...z)).toBeLessThan(Math.max(...wheels.map(w => w.position[2])));
+});

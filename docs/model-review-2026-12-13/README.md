@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two synchronized clips and 28 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two synchronized clips and 32 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -36,6 +36,8 @@ I also followed the 41 m redwood at (−7991, −3642) from 151 to 149 m and bac
 
 The chunk centered at (−7955, −2940) keeps 285 instances as its distance from the camera, measured from the chunk's bounding circle, goes from 330 to 390 to 450 m and back. At 390 m the outward trip retains the usual trees and the return trip retains the distant ones through a ten-second hold. The outlines still change in places. The crown base, height and overall grouping hold together.
 
+[The 5:27 pm flight](index.html#detail-evening) approximates the screenshot near the bridge with the same High settings and a later sun angle. The camera at (−7835, 158, −3550) looks toward (−8260, 170, −3430). Both versions show 405 tree draws and 591,994 tree triangles using the count above.
+
 ## Animal profiles
 
 [Compare the retriever, horse, fawn and mountain lion](index.html#detail-golden). These pairs use the gallery at `7ce60e3c` and the same cameras after the anatomy changes. All twelve moving parts and their joint locations are shared with the previous version. The four models gain 38–202 triangles each. The changes apply at all graphics levels. Watch the busiest animal scenes in the next device comparison.
@@ -43,6 +45,18 @@ The chunk centered at (−7955, −2940) keeps 285 instances as its distance fro
 ## Waterline
 
 [Compare Stinson Beach](index.html#detail-tide) before and after the water shader change. The High cameras look from (−8451, 14, 941) toward (−8494, 0, 968) and from (−8464, 88, 953) toward (−8434, 0, 993). Both pin the wave clock at 16 seconds in clear daylight. Check foam against the shoreline rather than individual wave crests, which also respond to the weather simulation. The stepped terrain remains visible. One 5 m cell beside the camera rises from −1.26 m to +0.71 m. Smoothing that elevation changes the swimming and walking surface.
+
+## Rear views
+
+[Compare the sedan, pickup and Maluch](index.html#detail-rear-sedan) with their silhouettes at `7ce60e3c`. The sedan bumper used to cover its plate. The pickup plate hung below the bed, and the Maluch side stripe continued into the air behind its wheel. Each plate now sits on the painted body. The marks on the plate suggest lettering at driving distance.
+
+| Model | Body triangles | Triangles per wheel |
+| --- | ---: | ---: |
+| Sedan | 1,474 → 1,524 | 280 → 284 |
+| Pickup | 1,596 → 1,654 | 284 → 288 |
+| Maluch | 1,600 → 1,626 | 280 → 284 |
+
+Spoked wheels use the same mesh on all four mounts. Reshaping the tire and recessing the center adds four triangles per wheel. No extra mesh or animated part is needed. The browser checks cover wheel rotation at speed, mesh sharing and brake lights.
 
 ## What was checked
 

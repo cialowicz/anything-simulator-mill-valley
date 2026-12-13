@@ -169,29 +169,34 @@ export function wheelMesh(radius: number, width: number, rim: Color, tire: Color
       const a = (Math.PI * 2 * i) / sides;
       return [x, Math.sin(a) * r, Math.cos(a) * r];
     });
-  m.tube(
-    [ring(-w, radius * 0.84), ring(-w * 0.55, radius), ring(w * 0.55, radius), ring(w, radius * 0.84)],
-    tire,
-  );
-  m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, spokes ? shade(rim, -0.4) : rim);
-  if (spokes)
-    for (const sx of [-1, 1]) {
-      const x = sx * (w + 0.012);
-      const at = (a: number, r: number, across = 0): Vec3 => [x, (Math.sin(a) * r + Math.cos(a) * across) * radius, (Math.cos(a) * r - Math.sin(a) * across) * radius];
-      const out: Vec3 = [sx * 10, 0, 0];
-      // The lip: a ring from half the radius out over the dish's edge.
-      for (let i = 0; i < 16; i++) {
-        const a0 = (Math.PI * 2 * i) / 16,
-          a1 = (Math.PI * 2 * (i + 1)) / 16;
-        m.paintedPolygon(orientToward([at(a0, 0.5), at(a1, 0.5), at(a1, 0.58), at(a0, 0.58)], out), rim, -radius, radius);
-      }
-      // Spokes from the hub to the lip, tapering, between the tread's straight-down facet.
-      for (let k = 0; k < spokes; k++) {
-        const a = ((k + 0.5) * Math.PI * 2) / spokes;
-        m.paintedPolygon(orientToward([at(a, 0.18, -0.06), at(a, 0.5, -0.04), at(a, 0.5, 0.04), at(a, 0.18, 0.06)], out), rim, -radius, radius);
-      }
+  const tread = [ring(-w, radius * 0.84), ring(-w * 0.55, radius), ring(w * 0.55, radius), ring(w, radius * 0.84)];
+  if (!spokes) {
+    m.tube(tread, tire);
+    m.cylinder([-w - 0.006, 0, 0], [w + 0.006, 0, 0], radius * 0.56, radius * 0.56, 12, rim);
+    m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 8, shade(rim, -0.3));
+    return m;
+  }
+
+  // One continuous cross-section replaces three overlapping cylinders. Spend
+  // the buried faces on the rolled lip and slope down into the recessed dish.
+  const profile = [
+    ring(-w - 0.006, radius * 0.5), ring(-w - 0.012, radius * 0.58),
+    ...tread,
+    ring(w + 0.012, radius * 0.58), ring(w + 0.006, radius * 0.5),
+  ];
+  const finish = [shade(rim, 0.16), shade(tire, 0.055), tire, shade(tire, -0.26)];
+  const dish = shade(rim, -0.58);
+  m.tube(profile, segment => segment < 0 || segment >= 7 ? dish : finish[Math.min(segment, 6 - segment)]);
+  for (const sx of [-1, 1]) {
+    const x = sx * (w + 0.012);
+    const at = (a: number, r: number, across = 0): Vec3 => [x, (Math.sin(a) * r + Math.cos(a) * across) * radius, (Math.cos(a) * r - Math.sin(a) * across) * radius];
+    const out: Vec3 = [sx * 10, 0, 0];
+    m.cone([sx * (w + 0.006), 0, 0], [sx * (w + 0.02), 0, 0], radius * 0.21, 6, shade(rim, -0.24), false);
+    for (let k = 0; k < spokes; k++) {
+      const a = ((k + 0.5) * Math.PI * 2) / spokes;
+      m.paintedPolygon(orientToward([at(a, 0.10, -0.06), at(a, 0.53, -0.04), at(a, 0.53, 0.04), at(a, 0.10, 0.06)], out), rim, -radius, radius);
     }
-  m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.17, radius * 0.17, 8, shade(rim, -0.3));
+  }
   return m;
 }
 
@@ -487,7 +492,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     sill: 0.17,
     endsLift: [0.1, 0.1],
     paintedAprons: true,
-    bands: [[0.185, 0.03]],
+    bands: [[0.185, 0.03, 'between']],
     rim: 0xd4d8db,
   }),
   // The 1996 Dodge Neon sedan, measured off its sheet in its real dimensions (spec 50, closer
@@ -2014,7 +2019,12 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       );
     if (s.lips.front[3] !== undefined) panel(ly0, s.front - 0.027 + in0, f.W * s.ends * lw0, lh0, -1);
     else m.box(0, ly0, s.front - 0.012, f.W * s.ends * lw0, lh0, 0.03, charcoal);
-    if (s.lips.back[3] !== undefined) panel(ly1, s.back + 0.027 - in1, f.W * s.ends * lw1, lh1, 1);
+    // The sedan's tail rises above its sill. Return the valance into
+    // the underside so no daylight shows between it and the bumper.
+    if (style === 'sedan') {
+      m.box(0, ly1 + 0.06, s.back - 0.026, f.W * s.ends * lw1, lh1 + 0.12, 0.058, shade(bumperColor, -0.24));
+      panel(ly1 + 0.035, s.back + 0.007, f.W * s.ends * lw1, lh1, 1);
+    } else if (s.lips.back[3] !== undefined) panel(ly1, s.back + 0.027 - in1, f.W * s.ends * lw1, lh1, 1);
     else m.box(0, ly1, s.back + 0.012, f.W * s.ends * lw1, lh1, 0.03, charcoal);
   }
   // Headlights: the Maluch's out at the corners of its nose, with the indicators under them.
@@ -2058,8 +2068,13 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
             [0.5, 0.5],
             [0.5, -0.5],
           ];
-    const at = (depth: number): Vec3[] => points.map(([u, v]) => [sign * (tx + u * w), ty + v * h, depth]);
-    dst.tube([at(z - d / 2), at(z + d / 2)], color);
+    const at = (depth: number, border = 0): Vec3[] => points.map(([u, v]) => [sign * (tx + u * (w + border)), ty + v * (h + border), depth]);
+    if (dst === m && (maluch || style === 'sedan' || style === 'pickup')) {
+      // Inset a bright lens into a dark seal. Leave clearance for the existing
+      // running light, indicator and brake faces, even with the lights on.
+      dst.tube([at(z - d / 2 - 0.005, 0.029), at(z + d / 2 - 0.009, 0.029), at(z + d / 2)],
+        segment => segment < 1 ? { bottom: 0x301015, top: 0x3f1a1e } : segment === 1 ? 0x902a2b : { bottom: color, top: 0xff6751 }, { y0: ty - h / 2, y1: ty + h / 2 });
+    } else dst.tube([at(z - d / 2), at(z + d / 2)], color);
   };
   // Lamps set into the nose's slope: each point where the hood line passes its height.
   const slopeZ = (y: number) => {
@@ -2181,8 +2196,25 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     m.box(0, by + 0.105, zf - 0.014, f.W * 0.46, 0.1, 0.032, charcoal, [0.84, 1]);
     if (style === 'sport') for (const sign of [-1, 1]) m.box(sign * lx, by + 0.09, zf - 0.016, 0.2, 0.1, 0.032, charcoal, [1.2, 1]);
   }
-  // Rear plate (California white).
-  m.box(0, f.clr + 0.34, s.back + 0.01, 0.31, 0.15, 0.03, 0xf3f1ea);
+  // Anchor the plate on the painted tail, above the bumper. A fixed
+  // offset from ground clearance buried the sedan's and left the pickup's
+  // below the bed. Keep the markings in the same body draw.
+  if (maluch || style === 'sedan' || style === 'pickup') {
+    const y = maluch ? 0.54 : style === 'pickup' ? 1.02 : 0.735;
+    const plate = (w: number, h: number, z: number, color: Color, x = 0, dy = 0) => {
+      const a = y + dy - h / 2, b = a + h;
+      m.polygon([[x - w / 2, a, z], [x + w / 2, a, z], [x + w / 2, b, z], [x - w / 2, b, z]], color);
+    };
+    m.box(0, y, s.back + 0.006, 0.34, 0.177, 0.025, steel);
+    plate(0.31, 0.15, s.back + 0.021, 0xf3f1ea);
+    plate(0.13, 0.014, s.back + 0.024, 0xb14b3f, 0, 0.049);
+    for (let i = -3; i <= 3; i++) plate(i % 2 ? 0.019 : 0.025, 0.063, s.back + 0.024, 0x3c434c, i * 0.036, -0.014);
+    if (style === 'pickup') {
+      m.box(0, 1.245, s.back + 0.006, 0.22, 0.049, 0.035, charcoal);
+      // Center step under the high rear bumper, tucked under the bed.
+      m.box(0, 0.69, s.back - 0.035, 0.42, 0.16, 0.21, charcoal);
+    }
+  } else m.box(0, f.clr + 0.34, s.back + 0.01, 0.31, 0.15, 0.03, 0xf3f1ea);
 }
 
 /** Style-specific details that make each silhouette readable from a distance. */
