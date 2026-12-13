@@ -36,6 +36,10 @@ People in town should move like people: hands that hold what they carry, poses t
 - **Strafing:** the legs step sideways rather than only twisting the torso.
 - **Turning:** the head leads into the turn, and a running body leans into it.
 
+### Starts, stops and turns
+
+On foot with free hands, a step from rest to 6 m/s tips the chest forward by 4–7 degrees. Braking reverses that motion. At 30, 60 and 120 Hz the extra pitch settles below 0.2 degrees in a second. The arms lag and the head compensates to within 2 degrees. Share part of the turn with the shoulders while keeping the same total gaze direction. Leave the pelvis, foot heights and cycle phase alone. Start without a jolt if the first frame is already moving and reset the response across gestures, riding, jumping and other special poses. [Compare the poses](../docs/model-review-2026-12-13/index.html#people).
+
 ## Motion from clips (phase 2)
 
 - Walking, running, jumping, swimming and zombie shambling play recorded clips from Quaternius' [Universal Animation Library](https://opengameart.org/content/universal-animation-library) and [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) (Standard editions, CC0), baked onto our jointed people by `scripts/bake-clips.mjs` into `src/gameplay/clips.json`, 30 frames a second.

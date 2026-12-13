@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { shade } from '../../src/world/lowpoly';
+import { heroLook } from '../../src/world/models/people';
 import { advanceTime, startPlaying } from './controls';
 
 test('the game ships no image textures or model files', async ({ page }) => {
@@ -215,6 +217,17 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   for (const p of before) expect(p).toMatchObject({ skins: 1, bones: 19, partsDrawn: 0 });
   // The refined face and curved cap are part of the same skinned body.
   expect(before[0].triangles).toBeLessThanOrEqual(1900);
+  // The player's fabric and trim reach the same vertex stream as the rest of the skin.
+  const dyes = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    const skin = app.root.findByName('Person')!.findByName('Skin') as import('playcanvas').Entity;
+    const rgba: number[] = [];
+    skin.render!.meshInstances[0].mesh!.getColors(rgba);
+    const palette = new Set<number>();
+    for (let i = 0; i < rgba.length; i += 4) palette.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    return [...palette];
+  });
+  expect(dyes).toEqual(expect.arrayContaining([heroLook.shirt, shade(heroLook.shirt, -0.22), shade(heroLook.pants, -0.16)]));
   // Walking bends your knee, and the skin with it.
   const you = async () => (await people())[0];
   await page.keyboard.down('w');

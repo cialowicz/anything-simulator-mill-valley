@@ -422,6 +422,8 @@ export class Animator {
   private fade: { from: Pose; t: number; duration: number } | null = null;
   private lastYaw: number | undefined;
   private turn = 0;
+  private shoulderSpeed?: number;
+  private hipSpeed = 0;
   private random: number;
   /** How far bent into a hill, eased. */
   private bent = 0;
@@ -545,6 +547,13 @@ export class Animator {
         if (this.landing >= landingTime) this.landing = -1;
       }
     }
+    // Only free locomotion. Never layer over a planted hand, a landing or a special pose.
+    if (state === 'stand' && !m.monster && !m.hold && !m.crouch && !m.gesture && !m.reach && !m.visor &&
+        !m.leash && !m.punch && !m.slash && this.bent <= 0.01 && this.landing < 0) {
+      this.balance(dt, pose, m.forward);
+    } else {
+      this.shoulderSpeed = undefined;
+    }
     if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
     const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming && m.help === undefined ? m.hold : undefined;
     // On a bike or a horse, a one-handed gun (specs/18-weapons.md#while-riding).
@@ -644,6 +653,28 @@ export class Animator {
     this.bent += ((m.climb ?? 0) * a - this.bent) * (1 - Math.exp(-dt * 5));
     if (this.bent > 0.01) this.bend(pose, this.bent);
     return pose;
+  }
+
+  /** Two response times give a brief pitch on a speed change, zero at steady speed.
+   * The feet and pelvis stay on the authored cycle and the eyes hold the horizon. */
+  private balance(dt: number, pose: Pose, forward: number) {
+    if (this.shoulderSpeed === undefined) this.shoulderSpeed = this.hipSpeed = forward;
+    const j = pose.joints;
+    if (this.shoulderSpeed !== forward || this.hipSpeed !== forward) {
+      this.hipSpeed += (forward - this.hipSpeed) * (1 - Math.exp(-dt * 14));
+      this.shoulderSpeed += (forward - this.shoulderSpeed) * (1 - Math.exp(-dt * 5));
+      const pitch = clamp((this.shoulderSpeed - this.hipSpeed) * 2.6, -7, 6);
+      j.chest[0] += pitch;
+      j.head[0] -= pitch * 0.85;
+      j.leftUpperArm[0] -= pitch * 0.5;
+      j.rightUpperArm[0] -= pitch * 0.5;
+      if (Math.abs(this.shoulderSpeed - forward) < 0.001 && Math.abs(this.hipSpeed - forward) < 0.001) {
+        this.shoulderSpeed = this.hipSpeed = forward;
+      }
+    }
+    const follow = clamp((this.turn * 180) / Math.PI * 0.035, -7, 7);
+    j.chest[1] += follow;
+    j.head[1] -= follow;
   }
 
   /** Bent `k` (0–1) into a steep hill, head up, each hand pushing down on its own thigh. */

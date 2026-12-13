@@ -108,7 +108,6 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   const bottom = look.bottom ?? 'pants';
   const jacket = look.jacket ?? jackets[0];
   // Sleeves: the jacket's color over the shirt, bare arms in a tank top.
-  const sleeve = top === 'jacket' ? jacket : look.shirt;
   const body = top === 'jacket' ? jacket : look.shirt;
   // Clothes drawn through `cloth` come out in camouflage when you wear it.
   const camo = look.camo && look.camo !== 'none' ? look.camo : null;
@@ -118,7 +117,11 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     draw(plain);
     mesh.append(camouflage(plain, camo));
   };
-  const clothes = (color: Color) => (_: number, at: Vec3) => (camo ? camoAt(camo, at) : color);
+  // Sewn details use the existing shell bands. Keep the original panels under specialist outfits.
+  const everyday = !suitFace && !look.uniform && !camo && (!look.costume || look.costume === 'none' || look.hatOnly);
+  const rib = shade(body, -0.22);
+  const hem = shade(body, -0.13);
+  const seam = shade(look.pants, -0.16);
   const skin = () => look.skin;
   const dressed = costumeShellPaint(look, b);
 
@@ -147,7 +150,23 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     { at: [0, shoulderY + 0.04 * s, 0.012 * s], along: up, width: neckR, depth: neckR * 1.05, bones: [C, Hd, 0.67], crease: true },
     { at: [0, chinY + face * 0.24, 0.004 * s], along: up, width: neckR * 0.9, depth: neckR * 0.95, bones: [Hd, Hd, 1] },
   ];
-  const torsoPaint = (band: number, at: Vec3) => (band <= 2 ? clothes(look.pants)(band, at) : band <= 9 ? clothes(body)(band, at) : (look.neck ?? look.skin));
+  if (everyday) {
+    // Let the hem stand away from the waistband, drawing back in at the waist.
+    torsoRings[3].width = pelvis * 1.025;
+    torsoRings[3].depth = D * 1.04 * belly;
+  }
+  const torsoPaint = (band: number, at: Vec3) => {
+    if (band > 9) return look.neck ?? look.skin;
+    if (camo) return camoAt(camo, at);
+    if (band <= 2) return look.pants;
+    if (!everyday) return body;
+    if (band === 9) return rib;
+    if (band === 3) return hem;
+    // The shoulder yoke catches light. The side panels fall into shade under the arms.
+    if (band === 8) return shade(body, 0.08);
+    if (Math.abs(at[0]) > chestHalf * 0.86) return shade(body, -0.09);
+    return body;
+  };
   const torsoStart = shell.mesh.vertexCount;
   const torsoRing = shell.tube(torsoRings, 10, (band, at) => dressed.torso?.(band, at) ?? torsoPaint(band, at));
   const torsoEnd = shell.mesh.vertexCount;
@@ -182,11 +201,23 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       { at: [x(armX), wristY, 0], along: down, width: armR * 0.6, depth: armR * 0.5, bones: [FA, FA, 1] },
     ];
     const long = top === 'long' || top === 'hoodie' || top === 'jacket';
+    if (everyday && top === 'tee') {
+      arm[3].at[1] = arm[4].at[1] + 0.026 * s;
+      arm[3].width = armR * 1.08;
+    } else if (everyday && long) {
+      // A fold gathers above the elbow and another above the fitted wrist.
+      arm[5].width = armR;
+      arm[5].depth = armR;
+      arm[8].width = armR * 0.78;
+      arm[8].depth = armR * 0.71;
+    }
     const armPaint = (band: number, at: Vec3) => {
-      if (top === 'tank') return look.skin;
-      if (top === 'tee') return band <= 3 ? clothes(sleeve)(band, at) : look.skin;
-      if (band === 8) return camo ? camoAt(camo, at) : shade(sleeve, -0.1);
-      return long ? clothes(sleeve)(band, at) : look.skin;
+      if (top === 'tank' || (top === 'tee' && band > 3)) return look.skin;
+      if (camo) return camoAt(camo, at);
+      if (!everyday) return band === 8 ? shade(body, -0.1) : body;
+      if (band === (long ? 8 : 3)) return rib;
+      if (band === 5 && at[2] < 0) return hem;
+      return band === 1 ? shade(body, 0.08) : body;
     };
     const r = shell.tube(arm, 8, (band, at) => dressed.arm?.(band, at) ?? armPaint(band, at), [false, false]);
     roots.push({ name: `${name} arm`, inside: 'body', ring: r[0] });
@@ -217,7 +248,21 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       { at: [x, kneeY - (kneeY - ankleY) * 0.75, 0.002 * s], along: down, width: legW * 0.3, depth: legW * 0.32, bones: [Sh, Sh, 1] },
       { at: [x, ankleY, 0], along: down, width: legW * 0.26, depth: legW * 0.28, bones: [Sh, Sh, 1] },
     ];
-    const legPaint = (band: number, at: Vec3) => (bottom === 'skirt' ? look.skin : bottom === 'shorts' && band >= 3 ? look.skin : clothes(look.pants)(band, at));
+    if (everyday && bottom === 'pants') {
+      leg[8].width = legW * 0.36;
+      leg[8].depth = legW * 0.38;
+      leg[8].crease = true;
+    }
+    const legPaint = (band: number, at: Vec3) => {
+      if (bottom === 'skirt' || (bottom === 'shorts' && band >= 3)) return look.skin;
+      if (camo) return camoAt(camo, at);
+      if (!everyday) return look.pants;
+      if (band === 8 || (bottom === 'shorts' && band === 2)) return seam;
+      // Worn fronts and a compression crease behind each bent knee.
+      if (band === 4 && at[2] < 0) return shade(look.pants, 0.08);
+      if (band === 5 && at[2] > 0) return seam;
+      return look.pants;
+    };
     const r = shell.tube(leg, 8, (band, at) => dressed.leg?.(band, at) ?? legPaint(band, at), [false, false]);
     roots.push({ name: `${name} leg`, inside: 'body', ring: r[0] });
     rings.push({ name: `${name} hip`, ring: r[1] }, { name: `${name} thigh`, ring: r[2] }, { name: `${name} above knee`, ring: r[4] }, { name: `${name} below knee`, ring: r[6] });
@@ -243,19 +288,44 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   // The chest: a jacket's open front, a hood, a backpack, a badge.
   const chest = new MeshData();
   const front = -D * 1.05;
-  if (top === 'jacket') {
-    // The shirt shows down the open front, with a collar either side.
-    cloth(chest, (m) => {
-      m.box(0, chestH * 0.45, front + 0.002, shoulderHalf * 0.5, chestH * 0.9, 0.014, look.shirt, [1.15, 1]);
-      for (const side of [-1, 1]) m.box(side * shoulderHalf * 0.32, chestH * 0.84, front * 0.96, 0.05 * s, chestH * 0.24, 0.016, shade(jacket, -0.12));
-    });
-  }
-  if (top === 'hoodie') {
-    cloth(chest, (m) => {
-      m.blob(0, chestH + 0.005 * s, D * 0.95, shoulderHalf * 0.6, 0.07 * s, D * 0.6, shade(look.shirt, -0.06), 5);
-      m.box(0, chestH * 0.12, front * 0.98, hipW * 0.6, chestH * 0.24, 0.014, shade(look.shirt, -0.1));
-    });
-    for (const side of [-1, 1]) chest.box(side * 0.025 * s, chestH * 0.7, front * 1.02, 0.008, chestH * 0.24, 0.008, 0xebe6da);
+  if (top === 'jacket' || top === 'hoodie') {
+    // A thin strip with its back buried in the chest. Depth follows the sternum up to the collar.
+    const panel = (h: number, halfWidth: number, z: number): Vec3[] => {
+      const y = h * chestH;
+      const back = z + 0.026 * s;
+      return [[-halfWidth, y, z], [halfWidth, y, z], [halfWidth, y, back], [-halfWidth, y, back]];
+    };
+    if (top === 'jacket') {
+      cloth(chest, (m) => {
+        m.loft([
+          panel(0, shoulderHalf * 0.19, front * belly),
+          panel(0.55, shoulderHalf * 0.22, front - 0.009 * s),
+          panel(0.93, shoulderHalf * 0.38, front * 0.87),
+        ], look.shirt);
+        for (const side of [-1, 1]) {
+          const x = side * shoulderHalf;
+          const tip: Vec3 = [x * 0.19, chestH * 0.49, front - 0.012 * s];
+          const fold: Vec3 = [x * 0.49, chestH * 0.79, front * 0.97];
+          const lapel: Vec3 = [x * 0.36, chestH * 0.96, front * 0.85];
+          m.polygon(orientToward([tip, fold, lapel], [0, 0, -1]), shade(jacket, 0.14));
+          m.polygon(orientToward([tip, fold, [x * 0.32, chestH * 0.92, front * 0.78]], [side, 0, 0]), shade(jacket, -0.24));
+        }
+      });
+    } else {
+      cloth(chest, (m) => {
+        m.blob(0, chestH + 0.005 * s, D * 0.95, shoulderHalf * 0.6, 0.07 * s, D * 0.6, shade(look.shirt, -0.06), 5);
+        m.loft([
+          panel(0, hipW * 0.3, front * belly),
+          panel(0.12, hipW * 0.3, front * belly - 0.008 * s),
+          panel(0.31, hipW * 0.17, front * Math.sqrt(belly) - 0.005 * s),
+        ], shade(look.shirt, -0.1));
+      });
+      for (const side of [-1, 1]) {
+        const from: Vec3 = [side * 0.022 * s, chestH * 0.94, front * 0.82];
+        const to: Vec3 = [side * 0.035 * s, chestH * (0.55 + side * 0.025), front - 0.009 * s];
+        chest.cylinder(from, to, 0.005 * s, 0.005 * s, 4, 0xebe6da);
+      }
+    }
   }
   if (look.uniform === 'police') chest.box(-shoulderHalf * 0.42, chestH * 0.62, front * 1.02, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
   if ((look.bag ?? 'none') === 'backpack') {
@@ -479,7 +549,13 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   const station = (f: number, w: number, lo: number, hi: number, reach = 1): Ring => ({ at: [0, (lo + hi) / 2, heelZ - footL * f], along: [0, 0, -1], width: w / reach, depth: (hi - lo) / 2 / reach, round: 2.6, bones: [0, 0, 1] });
   const corner = Math.SQRT1_2 ** (2 / 2.6);
   const shoe = new ShellBuilder();
-  shoe.tube(stations.map(([f, w, h]) => station(f, w * footW * (boots ? 1.08 : 1), sole + soleH + spring(f), sole + soleH + h * s + spring(f))), 6, () => shoes);
+  const trainer = everyday && (!look.boots || look.boots === 'none');
+  const upper = (band: number) => {
+    if (!trainer) return shoes;
+    if (band === 0) return shade(shoes, -0.18);
+    return band === 3 ? shade(shoes, -0.09) : shoes;
+  };
+  shoe.tube(stations.map(([f, w, h]) => station(f, w * footW * (boots ? 1.08 : 1), sole + soleH + spring(f), sole + soleH + h * s + spring(f))), 6, upper);
   shoe.tube(stations.map(([f, w]) => station(f, w * footW * (boots ? 1.14 : 1.05), sole + spring(f), sole + soleH + spring(f) + 0.002, corner)), 4, () => soleOf(shoes));
   shin.append(shoe.mesh);
   if (look.boots === 'snowshoes') {

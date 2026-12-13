@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two pairs of synchronized clips and 42 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for three pairs of synchronized clips and 45 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -103,6 +103,25 @@ The five sampled views kept the same draw counts, including 1,769 at midday, 2,0
 | Cub / Beaver | 1,058 / 1,150 | 1,058 / 1,150 |
 | Sport bike | 1,512 | 1,650 |
 | Road / mountain / BMX | 1,428 / 1,340 / 1,284 | 1,300 / 1,212 / 1,156 |
+
+## Clothing and motion
+
+[See the outfits](index.html#detail-outfit-front) or [play both poses](index.html#people). The fixed views use the same mid-stride pose and lighting on both sides. From left to right the runner, jacket, child and player use 1,586, 1,666, 1,614 and 1,586 triangles. The jacket saves twelve triangles and the hoodie adds eight. The other two counts stay the same.
+
+The ten-second comparison renders the player and a Dipsea runner with the game’s animator at 120 Hz, sampled at 24 fps. It isolates joint motion by holding each model in place, including during the turn. Watch the player from the side at 2.2 seconds as the walk becomes a run, then at 3.8 seconds as both stop. At 4.8 seconds the shoulders follow the gaze. The left side uses the clothing and animation code from 934ad354. This is a pose comparison. Use the live movement checks for ground travel and camera behavior.
+
+### Combined street check
+
+For all three passes together, compare the same clear street from the lighting review against `516bd42d`. Use 12:30 pm, 7:12 pm and 11 pm in that order. After setting each clock and camera, advance 12 rendered frames, freeze simulation time, allow five more frames and sample 12 consecutive frames. On Ultra finish the far map first as in the graphics browser test (6 road regions, 96 building groups and 24 tree groups). Waiting a fixed number of milliseconds sometimes captured the preceding light under load.
+
+| Quality | Draws in both builds, noon / evening / night | Change in submitted triangles, noon / evening / night |
+| --- | ---: | ---: |
+| Low | 371 / 392 / 451 | −346 / −346 / −346 |
+| Medium | 749 / 891 / 728 | −870 / −814 / −346 |
+| High | 1,769 / 2,014 / 1,565 | −1,162 / −1,050 / −346 |
+| Ultra | 5,337 / 5,892 / 5,629 | −1,508 / −1,396 / −692 |
+
+The counts include all passes, using the device draw count and triangle primitives multiplied by instance count. Each sample was stable across its 12 frames. This is a local scene check with traffic off, before the separate fog changes. It cannot measure shader cost or certify the frame-time limits.
 
 ## What was checked
 
