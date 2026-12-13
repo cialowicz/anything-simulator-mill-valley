@@ -305,6 +305,8 @@ export function createHud(
     players: (): { id: string; x: number; z: number; name: string; color: string; ally: boolean }[] => [],
     /** A match's arena edge and flags, while one is on. */
     arena: (): { x: number; z: number; radius: number; flags: { x: number; z: number; color: string }[] } | null => null,
+    /** Santa's round: the town's ring and the houses to deliver to, each reached or not (specs/48-seasons.md#the-delivery-challenge). */
+    deliveries: (): { rings: { x: number; z: number; radius: number }[]; houses: readonly { x: number; z: number }[]; reached: readonly boolean[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
     /** A time trial or challenge, running or just over, that Delete starts again (specs/24-activities.md#time-trials). */
@@ -927,6 +929,40 @@ export function createHud(
     }
   }
 
+  /**
+   * Santa's round: each house a dot, red while waiting and gold once reached, `size` pixels across
+   * up close and about a house's size (never under 1.2 px) zoomed out, and the town's edge over
+   * them as a dashed gold ring.
+   */
+  function drawDeliveries(g: CanvasRenderingContext2D, scale: number, size: number) {
+    const d = self.deliveries();
+    if (!d) return;
+    // One path for each color: hundreds of houses in two fills.
+    const radius = Math.max(1.2 / scale, Math.min(size / 2 / scale, 10 / METERS_PER_PIXEL));
+    for (const [reached, color] of [
+      [false, '#ff4d3d'],
+      [true, '#ffd34d'],
+    ] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      d.houses.forEach((h, i) => {
+        if (d.reached[i] !== reached) return;
+        g.moveTo(px(h.x) + radius, pz(h.z));
+        g.arc(px(h.x), pz(h.z), radius, 0, Math.PI * 2);
+      });
+      g.fill();
+    }
+    g.strokeStyle = '#ffd34d';
+    g.lineWidth = 3 / scale;
+    g.setLineDash([10 / scale, 6 / scale]);
+    for (const r of d.rings) {
+      g.beginPath();
+      g.arc(px(r.x), pz(r.z), r.radius / METERS_PER_PIXEL, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.setLineDash([]);
+  }
+
   /** Garages as blue squares with a white wrench bar, `size` pixels across at this scale. */
   /** A match's arena: its edge dashed, and each flag as a pennant in its team's color. */
   function drawArena(g: CanvasRenderingContext2D, scale: number) {
@@ -1043,6 +1079,7 @@ export function createHud(
       g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
       g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
     });
+    drawDeliveries(g, scale, 6);
     drawArena(g, scale);
     drawPlayers(g, scale, 6, true);
     g.translate(px(p.x), pz(p.z));
@@ -1188,6 +1225,7 @@ export function createHud(
       ctx.arc(px(b.x), pz(b.z), 3.2 / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawDeliveries(ctx, s, 5);
     drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
     ctx.restore();
@@ -1526,6 +1564,10 @@ export function createHud(
     /** Set to report other players in the town, for the minimap and big map. */
     set players(fn: typeof self.players) {
       self.players = fn;
+    },
+    /** Set to report Santa's round, its ring and houses, for the minimap and big map. */
+    set deliveries(fn: typeof self.deliveries) {
+      self.deliveries = fn;
     },
     /** Set to report a match's arena and flags, for the minimap and big map. */
     set arena(fn: typeof self.arena) {

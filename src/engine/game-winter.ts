@@ -20,7 +20,7 @@ import type { browserStorage } from './settings-panel';
 import { type CarSpec } from '../gameplay/vehicles';
 import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
-import { DeliveryRound, nextRound, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules, throwingPresents } from '../gameplay/santa';
+import { DeliveryRound, nearestWaiting, nextRound, outsideRound, roundBriefing, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules, throwingPresents } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
 import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/airfield-sleigh';
 import { besidePlow, type GearRack, gearRacks, plowRules, plowSpot, snowmobileSpots } from '../gameplay/winter-gear';
@@ -206,6 +206,10 @@ export function installWinter(setting: WinterSetting) {
   const litHouses = () => world.buildings.flatMap((b, i) => (hasHolidayLights(b, i) ? [{ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, base: b.base }] : []));
   /** The round being flown. */
   let roundDef: RoundDef | null = null;
+  /** Santa's second line of the round's briefing, waiting for its round time; whether you're out of the round's town, and have been in it yet. */
+  let briefing: { line: string; at: number } | null = null;
+  let roundOut = true;
+  let roundEntered = false;
   // Hal's snowplow routes, each driven from wherever the plow is when he's asked.
   let plowTry: PlowTry | null = null;
   const plowTruck = () => game.vehicles.find((e) => e.model === 'plow') ?? null;
@@ -292,7 +296,13 @@ export function installWinter(setting: WinterSetting) {
           farewellDone = false;
           audio.cue('santaLaugh', 0.6);
           audio.cue('bellsShake', 0.5);
-          game.message(`Santa: ${def.name}! Every house with lights wants a present. Take the sleigh up and hold Space or the mouse button to fling them out over the rooftops: ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`, 8);
+          // Where to deliver, then how (specs/48-seasons.md#the-delivery-challenge).
+          const [where, how] = roundBriefing(def, document.body.classList.contains('touch-input'));
+          game.message(where, santaRules.briefingGap);
+          briefing = { line: how, at: santaRules.briefingGap };
+          // The sleigh waits out on the mountain: you start out of town, and are told the way.
+          roundOut = true;
+          roundEntered = false;
         },
       };
     }
@@ -503,6 +513,15 @@ export function installWinter(setting: WinterSetting) {
       if (Math.floor(reached / santaRules.laughEvery) > Math.floor(housesReached / santaRules.laughEvery)) audio.cue('santaLaugh', 0.55);
       housesReached = reached;
       for (const k of round.fresh.splice(0)) santaActors.pop(round.targets[k]);
+      if (briefing && round.time >= briefing.at) {
+        game.message(briefing.line, 9);
+        briefing = null;
+      }
+      // Gone past the town's ring: Santa turns you back, once each time you leave.
+      const out = !!roundDef && !!game.active && outsideRound(roundDef, game.active, roundOut);
+      if (out && !roundOut) game.message("Santa: Whoa, that's past the edge of town! Turn back: the houses are all inside the gold ring.", 6);
+      roundOut = out;
+      if (!out) roundEntered = true;
       if (round.done) {
         const score = round.score();
         santa.finishRound(score, roundDef?.id ?? 'millValley');
@@ -510,6 +529,9 @@ export function installWinter(setting: WinterSetting) {
         game.message(`Presents delivered to ${round.count} houses · ${score} points${medal} · Santa: Ho ho ho! Wonderful! Now set us down anywhere, and I'll be on my way.`, 9);
         round = null;
         roundDef = null;
+        briefing = null;
+        roundOut = true;
+        roundEntered = false;
         farewell = new SantaFarewell();
       }
     }
@@ -648,16 +670,21 @@ export function installWinter(setting: WinterSetting) {
     /** Santa has just flown off: the night gives way to dawn. */
     santaDawn: () => farewellDone,
     /** A round's tally, or the drop-off's ask to land. */
-    santaObjective: (): { text: string; target: null } | null => {
+    santaObjective: (): { text: string; target: { x: number; z: number; label: string } | null } | null => {
       if (round) {
         const left = Math.max(0, Math.ceil(round.limit - round.time));
-        return { text: `Presents: ${round.count} houses · goal ${round.goal} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`, target: null };
+        const text = `Presents: ${round.count} houses · goal ${round.goal} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`;
+        // Out of town, the way back to the nearest house still waiting.
+        const back = roundOut && game.active ? nearestWaiting(round, game.active) : null;
+        return back ? { text: `${text} · ${roundEntered ? 'turn back' : 'fly down'} to town`, target: { ...back, label: 'Lit houses' } } : { text, target: null };
       }
       if (farewell?.phase === 'land') return { text: 'Land the sleigh to drop Santa off', target: null };
       return null;
     },
     /** The round of presents being flown, and the drop-off after it. */
     round: () => round,
+    /** Where to deliver, for the maps: the round's ring and its houses, each reached or not (specs/48-seasons.md#the-delivery-challenge). */
+    deliveries: () => (round && roundDef ? { rings: roundDef.areas.map((a) => ({ x: a.at.x, z: a.at.z, radius: a.radius })), houses: round.targets, reached: round.reached } : null),
     farewell: () => farewell,
     /** Presents in the air or on the ground now, in a round and flung for fun. */
     presents: () => (round?.presents.length ?? 0) + freeSack.presents.length,
@@ -669,6 +696,9 @@ export function installWinter(setting: WinterSetting) {
         const end = () => {
           round = null;
           roundDef = null;
+          briefing = null;
+          roundOut = true;
+          roundEntered = false;
         };
         return { name: roundDef ? `the round of presents (${roundDef.name})` : 'the round of presents', end };
       }

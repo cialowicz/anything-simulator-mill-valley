@@ -1,7 +1,8 @@
 // Santa (specs/48-seasons.md#santa).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DeliveryRound, SantaFarewell, SantaQuest, deliveryRounds, freshSanta, nextRound, roundTargets, roundUnlocked, sanitizeSanta, santaRules, throwingPresents } from '../../src/gameplay/santa';
+import { DeliveryRound, SantaFarewell, SantaQuest, deliveryRounds, freshSanta, nearestWaiting, nextRound, outsideRound, roundBriefing, roundTargets, roundUnlocked, sanitizeSanta, santaRules, throwingPresents } from '../../src/gameplay/santa';
+import { namesKeys } from '../../src/controls/touch-layout';
 import { hasHolidayLights, holidayRules } from '../../src/world/holiday-lights';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
@@ -547,8 +548,45 @@ describe('the delivery rounds (specs/48-seasons.md#the-delivery-challenge)', () 
     p.bests.millValley = 95;
     expect(nextRound(p).id).toBe('millValley');
     const def = deliveryRounds[0];
-    expect(def.time).toBe(240);
+    expect(def.time).toBe(300);
     expect(def.goal).toBe(180);
+  });
+
+  it("has Santa say where to deliver and what counts: the ring and dots on the map, a present on or by a lit house, the goal and the time", () => {
+    const def = deliveryRounds[0];
+    const [where, how] = roundBriefing(def, false);
+    expect(where).toMatch(/^Santa: Mill Valley!/);
+    expect(where).toMatch(/holiday lights/);
+    expect(where).toMatch(/gold ring on your map/);
+    expect(where).toMatch(/red dots/);
+    expect(where).toMatch(/Lytton Square/);
+    expect(how).toMatch(/Space or the mouse button/);
+    expect(how).toMatch(/lands on a lit house or right beside it counts/);
+    expect(how).toMatch(/180 houses in 5 minutes!/);
+    const touch = roundBriefing(def, true);
+    expect(touch[0]).toBe(where);
+    expect(touch[1]).toMatch(/Hold Presents/);
+    for (const line of touch) expect(namesKeys(line)).toBe(false);
+  });
+
+  it('is out of town only well past the ring, and back once inside it', () => {
+    const def = deliveryRounds[0];
+    const edge = def.areas[0].radius;
+    expect(outsideRound(def, { x: edge + santaRules.edge - 1, z: 0 }, false)).toBe(false);
+    expect(outsideRound(def, { x: 0, z: edge + santaRules.edge + 1 }, false)).toBe(true);
+    // Once out, you stay out until back inside the ring.
+    expect(outsideRound(def, { x: edge + 10, z: 0 }, true)).toBe(true);
+    expect(outsideRound(def, { x: edge - 1, z: 0 }, true)).toBe(false);
+    expect(santaRules.edge).toBe(50);
+  });
+
+  it('points the way back to the nearest house not yet reached', () => {
+    const round = new DeliveryRound([{ x: 0, z: 0 }, { x: 900, z: 0 }, { x: 950, z: 0 }], 300, 3);
+    expect(nearestWaiting(round, { x: 2000, z: 0 })).toEqual({ x: 950, z: 0 });
+    round.reached[2] = true;
+    expect(nearestWaiting(round, { x: 2000, z: 0 })).toEqual({ x: 900, z: 0 });
+    round.reached[0] = round.reached[1] = true;
+    expect(nearestWaiting(round, { x: 2000, z: 0 })).toBeNull();
   });
 
   it('targets every lit house within 1 km of Lytton Square', () => {

@@ -871,6 +871,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.motion = () => dipsea.day.race?.field.filter((r) => r.near) ?? park?.motion() ?? [];
   hud.speech = () => dipsea.day.speech() ?? park?.speech() ?? null;
   hud.objective = goal;
+  // Santa's round on the maps: the town's ring and its houses.
+  hud.deliveries = () => winter.deliveries();
   hud.dropReady = () => activities.canDrop(game) || autumn.canDropC130Pumpkin();
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];

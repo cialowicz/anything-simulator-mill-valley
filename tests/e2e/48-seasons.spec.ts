@@ -244,6 +244,57 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('goal 180');
   expect(await page.evaluate(() => (window as unknown as { simulator: Round }).simulator.santaRound()!.targets.length)).toBeGreaterThan(360);
+  // Santa says where to deliver, then how (specs/48-seasons.md#the-delivery-challenge).
+  const notice = () => page.evaluate(() => (window as unknown as { simulator: { game: { notice: string } } }).simulator.game.notice);
+  expect(await notice()).toContain('gold ring on your map');
+  // Out on the mountain at the start: the way down to town, and no warning.
+  await expect(page.locator('#objective')).toContainText('fly down to town');
+  await advanceTime(page, 8500);
+  expect(await notice()).toContain('lands on a lit house or right beside it counts');
+  expect(await notice()).toContain('180 houses in 5 minutes');
+  // The big map shows the houses as red dots, gold once reached.
+  const dots = async () => {
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#bigmap')).toBeVisible();
+    await advanceTime(page, 100);
+    const counts = await page.evaluate(() => {
+      const c = document.getElementById('bigmap') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let red = 0,
+        gold = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 235 && d[i + 1] > 60 && d[i + 1] < 95 && d[i + 2] > 45 && d[i + 2] < 80) red++;
+        if (d[i] > 240 && d[i + 1] > 195 && d[i + 1] < 225 && d[i + 2] > 55 && d[i + 2] < 100) gold++;
+      }
+      return { red, gold };
+    });
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#bigmap')).toBeHidden();
+    return counts;
+  };
+  const waiting = await dots();
+  expect(waiting.red).toBeGreaterThan(100);
+  await page.evaluate(() => {
+    const r = (window as unknown as { simulator: { santaRound(): { reached: boolean[] } } }).simulator.santaRound()!;
+    r.reached.fill(true, 0, Math.floor(r.reached.length / 2));
+  });
+  const half = await dots();
+  expect(half.red).toBeLessThan(waiting.red * 0.7);
+  expect(half.gold).toBeGreaterThan(waiting.gold + 40);
+  // In town, then well past the ring: Santa turns you back, and the objective points the way.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Round }).simulator;
+    Object.assign(game.walker, { x: 0, z: 100, y: world.ground(0, 100, 1e4).y, vy: 0 });
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).not.toContainText('to town');
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Round }).simulator;
+    Object.assign(game.walker, { x: -1500, z: 300, y: world.ground(-1500, 300, 1e4).y, vy: 0 });
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toContainText('turn back to town');
+  expect(await notice()).toContain('past the edge of town');
   // Aboard; the round runs out with the sleigh standing still on the snow.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Round }).simulator;

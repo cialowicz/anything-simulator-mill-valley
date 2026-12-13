@@ -35,7 +35,7 @@ export interface RoundDef {
 }
 
 /** The round (specs/48-seasons.md#the-delivery-challenge): Mill Valley, every lit house within 1 km of Lytton Square. */
-export const deliveryRounds: RoundDef[] = [{ id: 'millValley', name: 'Mill Valley', areas: [{ at: { x: 0, z: 0 }, radius: 1000 }], time: 240, goal: 180 }];
+export const deliveryRounds: RoundDef[] = [{ id: 'millValley', name: 'Mill Valley', areas: [{ at: { x: 0, z: 0 }, radius: 1000 }], time: 300, goal: 180 }];
 
 /** Whether round `id` is open: there's only the one, always open. */
 export function roundUnlocked(_p: SantaProgress, id: RoundId) {
@@ -50,6 +50,40 @@ export function nextRound(_p: SantaProgress): RoundDef {
 /** A round's target houses: every lit house in its areas. */
 export function roundTargets(def: RoundDef, houses: readonly { x: number; z: number }[]): Point[] {
   return houses.filter((h) => def.areas.some((a) => Math.hypot(h.x - a.at.x, h.z - a.at.z) <= a.radius)).map((h) => ({ x: h.x, z: h.z }));
+}
+
+/**
+ * What Santa says starting a round (specs/48-seasons.md#the-delivery-challenge): where to deliver,
+ * then how; on touch the second names the Presents button.
+ */
+export function roundBriefing(def: RoundDef, touch: boolean): [string, string] {
+  const km = def.areas[0].radius === 1000 ? 'a kilometre' : `${Math.round(def.areas[0].radius)} m`;
+  const hold = touch ? 'Hold Presents' : 'Hold Space or the mouse button';
+  return [
+    `Santa: ${def.name}! Every house with holiday lights inside the gold ring on your map wants a present: they're the red dots, all within ${km} of Lytton Square.`,
+    `Santa: ${hold} over the rooftops to fling them out. One that lands on a lit house or right beside it counts, and a gold star pops up over it. ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`,
+  ];
+}
+
+/** Whether you're out of a round's town: more than `santaRules.edge` m past its ring, and, once out (`wasOut`), until back inside it. */
+export function outsideRound(def: RoundDef, at: Point, wasOut: boolean) {
+  const margin = wasOut ? 0 : santaRules.edge;
+  return def.areas.every((a) => Math.hypot(at.x - a.at.x, at.z - a.at.z) > a.radius + margin);
+}
+
+/** The nearest of a round's houses not yet reached, or null once all are. */
+export function nearestWaiting(round: DeliveryRound, at: Point): Point | null {
+  let best: Point | null = null;
+  let bestD = Infinity;
+  round.targets.forEach((t, i) => {
+    if (round.reached[i]) return;
+    const d = Math.hypot(t.x - at.x, t.z - at.z);
+    if (d < bestD) {
+      bestD = d;
+      best = t;
+    }
+  });
+  return best;
 }
 
 export const santaRules = {
@@ -79,6 +113,9 @@ export const santaRules = {
   shown: 1500,
   /** Santa laughs at every this many houses reached. */
   laughEvery: 25,
+  /** In a round you've left town this far (m) past its ring, and are back once inside it; his second line comes this long (s) after the first. */
+  edge: 50,
+  briefingGap: 8,
   /** After the drop-off he's away from Pantoll until you've been this far (m) from it. */
   away: 600,
 };
