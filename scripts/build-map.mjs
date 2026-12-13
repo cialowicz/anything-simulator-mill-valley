@@ -26,6 +26,7 @@ import { carveFjords, coastStreets, fjordLakes, holdFloor, riaRules, riaWater, s
 import { cutThrough } from './cuts.mjs';
 import { shapeShore } from './shoreline.mjs';
 import { cutOutPonds, insideRing as inPond, liftOverWater, pondLevel } from './ponds.mjs';
+import { crossings, overRoads, raiseDecks, rampLength } from './bridge-decks.mjs';
 import { readStage, ringKey, stageKey, writeStage } from './map-stages.mjs';
 
 // A 5 m grid from zoom 15 elevation tiles (about 3.8 m per pixel here).
@@ -2051,6 +2052,7 @@ const waterAt = (x, z) => {
 const roadLift = [0.16, 0.15, 0.145, 0.14, 0.135, 0.12, 0.11, 0.1, 0.105, 0.15, 0.2];
 const decks = [];
 const liftedDecks = [];
+const raisedBridges = [];
 let unbridged = 0,
   redecked = 0;
 {
@@ -2065,6 +2067,41 @@ let unbridged = 0,
     let total = 0;
     for (let i = 1; i < e.points.length; i++) total += Math.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].z - e.points[i - 1].z);
     return total;
+  };
+  // Streets, freeways and ramps on the ground, which a bridge over them has to clear.
+  const streets = edges
+    .filter((e) => !e.bridge && (e.kind <= 5 || e.kind === 9))
+    .map((e) => ({
+      e,
+      minX: Math.min(...e.points.map((p) => p.x)),
+      maxX: Math.max(...e.points.map((p) => p.x)),
+      minZ: Math.min(...e.points.map((p) => p.z)),
+      maxZ: Math.max(...e.points.map((p) => p.z)),
+    }));
+  // Where `group` (a bridge's pieces) crosses them: each with the road's height there.
+  const roadsUnder = (group, nodes) => {
+    const under = [];
+    group.forEach((e, piece) => {
+      const xs = e.points.map((p) => p.x),
+        zs = e.points.map((p) => p.z);
+      const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      for (const street of streets) {
+        const o = street.e;
+        if (street.maxX < x0 || street.minX > x1 || street.maxZ < z0 || street.minZ > z1 || nodes.has(o.a) || nodes.has(o.b)) continue;
+        const sidewalk = e.kind >= 1 && e.kind <= 5 ? 2 : 0;
+        for (const c of crossings({ points: e.points, half: e.width / 2 + sidewalk }, o)) under.push({ ...c, piece, road: o, y: heightAt(c.x, c.z) + roadLift[o.kind] });
+      }
+    });
+    return under;
+  };
+  const deckAlong = (e, s) => {
+    let run = 0;
+    for (let i = 1; i < e.points.length; i++) {
+      const len = Math.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].z - e.points[i - 1].z);
+      if (s <= run + len || i === e.points.length - 1) return e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * (len ? Math.min(1, (s - run) / len) : 0);
+      run += len;
+    }
+    return e.deck[0];
   };
   const seen = new Set();
   for (const first of bridges) {
@@ -2089,9 +2126,10 @@ let unbridged = 0,
       const all = byNode.get(n);
       return all.some((o) => !o.bridge) || all.length === 1;
     });
+    const trails = group.every((e) => e.kind >= 6 && e.kind <= 8);
+    // How far over the lowest street it crosses the bridge stands, once raised; Infinity over none.
+    let overStreets = Infinity;
     const deckGroup = () => {
-      const heightOf = (n, e) => heightAt(nodes2[n].x, nodes2[n].z) + roadLift[e.kind];
-      const nodes2 = nodes;
       // Distances along the bridge from each abutment to every node (Dijkstra).
       const lengths = new Map(group.map((e) => [e, lengthOf(e)]));
       const distances = abutments.map((start) => {
@@ -2128,10 +2166,12 @@ let unbridged = 0,
           // Inverse-distance blend of the abutments (linear between two of them).
           let weight = 0,
             sum = 0,
-            nearest = Infinity;
+            nearest = Infinity,
+            second = Infinity;
           abutments.forEach((_, k) => {
             const d = Math.min((distances[k].get(e.a) ?? Infinity) + run, (distances[k].get(e.b) ?? Infinity) + L - run);
-            nearest = Math.min(nearest, d);
+            if (d < nearest) (second = nearest), (nearest = d);
+            else second = Math.min(second, d);
             if (d < 1e-3) {
               weight += 1e9;
               sum += abutmentY[k] * 1e9;
@@ -2143,12 +2183,33 @@ let unbridged = 0,
           const y = weight ? sum / weight : Math.max(h, 0) + 1.2;
           // Clearance over the ground, or over the water once out over it, grows from
           // nothing at an abutment to full a little way out.
-          const full = e.kind >= 7 ? 0.4 : 1.2,
-            ramp = e.kind >= 7 ? 6 : 15;
+          const trail = e.kind === 7 || e.kind === 8;
+          const full = trail ? 0.4 : 1.2,
+            ramp = rampLength(Number.isFinite(second) ? nearest + second : 0, trail);
           const k = Math.min(1, nearest / ramp);
           const below = h + (Math.max(h, 0) - h) * k;
           return Math.max(y, below + full * k);
         });
+      }
+      // Over a street it stands high enough to drive under (see bridge-decks.mjs).
+      const under = abutments.length ? roadsUnder(group, nodes) : [];
+      const clearance = () => Math.min(...under.map((c) => deckAlong(group[c.piece], c.s) - c.y));
+      const before = clearance();
+      if (before < overRoads.low) {
+        const pieces = trails ? group : group.map((e) => ({ a: e.a, b: e.b, points: e.points, deck: e.deck, half: e.width / 2 + (e.kind >= 1 && e.kind <= 5 ? 2 : 0), rank: e.kind }));
+        const raised = raiseDecks(pieces, {
+          ends: new Map(abutments.map((n, k) => [n, abutmentY[k]])),
+          over: under.map((c) => ({ piece: c.piece, from: c.from, to: c.to, height: c.y + overRoads.clear })),
+          grade: trails ? overRoads.grade.trail : overRoads.grade.road,
+          smooth: !trails,
+        });
+        group.forEach((e, k) => Object.assign(e, raised[k]));
+        overStreets = clearance();
+        const c = under[0];
+        raisedBridges.push(`${group[0].name || (trails ? 'footbridge' : 'ramp')} over ${c.road.name || 'a street'} at ${Math.round(c.x)},${Math.round(c.z)}: ${before.toFixed(1)} -> ${overStreets.toFixed(1)} m`);
+      }
+      for (const e of group) {
+        const p = e.points;
         // Over a pond or the sea, the deck clears the water: a short bridge low over a canal
         // humps up over it on steep ramps (see liftOverWater). Sampled every 2 m, and the deck
         // keeps those points only where it had to rise.
@@ -2185,7 +2246,8 @@ let unbridged = 0,
     // along it (a footbridge mapped across a bump, with no points between its ends) isn't a
     // bridge: up to 40 m it runs on the ground; longer, its deck gets a point every 4 m, each
     // clearing the ground as any deck point does.
-    if (group.every((e) => e.kind >= 6 && e.kind <= 8)) {
+    // Nor is one still too low over a street to drive under: its railings would wall the street off.
+    if (trails) {
       let buried = false,
         dry = true,
         total = 0;
@@ -2208,9 +2270,10 @@ let unbridged = 0,
         }
         total += L;
       }
-      if (buried && dry) {
+      const blocking = overStreets < overRoads.low;
+      if ((buried || blocking) && dry) {
         decks.length -= group.length;
-        if (total <= 40) {
+        if (total <= 40 || blocking) {
           for (const e of group) (e.bridge = false), delete e.deck;
           unbridged++;
         } else {
@@ -2223,7 +2286,55 @@ let unbridged = 0,
   }
 }
 
+// Ground that comes up through a road bridge's deck (a bank beside it, or the median between two
+// carriageways: grading leaves bridges out) is cut down under it, 5 m or more from where it meets
+// the ground. Graded roads beside it keep their height, and so does the ground every bridge ends on.
+{
+  let cut = 0,
+    most = 0;
+  const cellAt = (x, z) => {
+    const k = Math.floor((z - minZ) / CELL) * cols + Math.floor((x - minX) / CELL);
+    return [k, k + 1, k + cols, k + cols + 1];
+  };
+  const ends = new Set();
+  for (const e of decks)
+    for (const i of [0, e.points.length - 1]) {
+      const p = e.points[i];
+      if (Math.abs(e.deck[i] - heightAt(p.x, p.z) - roadLift[e.kind]) < 0.05) for (const k of cellAt(p.x, p.z)) ends.add(k);
+    }
+  for (const e of decks) {
+    if (e.kind > 5 && e.kind !== 9) continue;
+    const half = e.width / 2 + (e.kind >= 1 && e.kind <= 5 ? 2 : 0);
+    let total = 0;
+    for (let i = 1; i < e.points.length; i++) total += Math.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].z - e.points[i - 1].z);
+    let run = 0;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let d = 0; d < len; d += 1) {
+        if (run + d < CELL || total - run - d < CELL) continue;
+        const y = e.deck[i - 1] + ((e.deck[i] - e.deck[i - 1]) * d) / len;
+        for (let o = -half; o <= half; o += half / Math.ceil(half)) {
+          const x = a.x + ((b.x - a.x) * d - (b.z - a.z) * o) / len,
+            z = a.z + ((b.z - a.z) * d + (b.x - a.x) * o) / len;
+          if (heightAt(x, z) < y - 0.05) continue;
+          const level = heightBase + Math.floor((y - 0.2 - heightBase) / heightStep) * heightStep;
+          for (const k of cellAt(x, z)) {
+            if (graded.core[k] || ends.has(k) || heights[k] <= level) continue;
+            most = Math.max(most, heights[k] - level);
+            heights[k] = level;
+            cut++;
+          }
+        }
+      }
+      run += len;
+    }
+  }
+  console.log(`Ground cut down under road bridges' decks: ${cut} grid points, by up to ${most.toFixed(1)} m`);
+}
 console.log(`Bridges under the ground: ${unbridged} short ones now run on it, ${redecked} longer ones with a deck point every 4 m`);
+if (raisedBridges.length) console.log(`Bridges raised over the streets they cross: ${raisedBridges.length}\n  ${raisedBridges.join('\n  ')}`);
 if (liftedDecks.length) console.log(`Bridge decks lifted clear of the water: ${liftedDecks.length} (${[...new Set(liftedDecks.map((e) => e.name || 'unnamed'))].join(', ')})`);
 
 // ---------------------------------------------------------------------------------------

@@ -8,7 +8,7 @@ import { HeroHQ, type HQSite } from './hero-hq-place';
 import { muirWoods, stretchGiants, type MuirWoods } from './muir-woods';
 import { clearOfRoads, type RoadStretch } from './road-clearance';
 import { inflate, terrainLayout, unpackTerrain } from './map-pack';
-import { bridgeRails, curbAt, deckHalf, fitDecks, railContact, type Rail } from './bridges';
+import { bridgePiers, bridgeRails, curbAt, deckHalf, fitDecks, railContact, spiralColumns, type Pier, type Rail, type SpiralColumn } from './bridges';
 import { obstacleContact, obstacleSpans, type Contact, type GroundHit, type Obstacle, type PhysicsWorld, type Snow, type Surface } from '../physics/world';
 
 export interface Airfield {
@@ -343,6 +343,9 @@ interface Segment {
   i: number;
 }
 
+/** Two turns of one deck at least this far apart in height, m, are a ramp passing over itself. */
+const storey = 1.5;
+
 export type { Obstacle } from '../physics/world';
 
 /** Lanes for an edge the map has no lane count for: one each way, or as many 3.6 m lanes as fit one way. */
@@ -627,6 +630,8 @@ export class MillValley implements PhysicsWorld {
   private decks = new Grid<Segment>(40);
   private rails = new Grid<Rail>(40);
   private railsByEdge = new Map<Edge, Rail[]>();
+  private piersByEdge = new Map<Edge, Pier[]>();
+  private spirals: Map<Edge, SpiralColumn[]> | undefined;
   /** Nodes where a deck ends with no other deck going on. */
   private openDeckEnds = new Set<number>();
   private blocks = new Grid<Building>(40);
@@ -854,25 +859,40 @@ export class MillValley implements PhysicsWorld {
     let y = this.terrain.heightAt(x, z);
     // Each bridge's height where it's nearest (a humped deck's points are close together, so
     // its other pieces within reach are farther along, at other heights); then the highest
-    // bridge, of those crossing here, at or below `fromY`.
-    let nearest: Map<Edge, { distance: number; h: number; a: Point; b: Point; rise: number }> | undefined;
+    // bridge, of those crossing here, at or below `fromY`. A spiral ramp passes over itself:
+    // turns a story apart count as bridges of their own.
+    let nearest: { edge: Edge; distance: number; h: number; a: Point; b: Point; rise: number; past: boolean; off: boolean }[] | undefined;
     for (const { edge, i } of this.decks.at(x, z)) {
       const a = edge.points[i - 1],
         b = edge.points[i];
       const hit = closestOnSegment(x, z, a, b);
-      // Off a bridge's open end (nothing else on the deck carries on there), only the road's
-      // own width reaches: no sidewalk or curb runs on past it.
+      // Past a bridge's open end the road runs on over the ground: the deck stops there, rather than
+      // holding up a level slab half its width long over a road that slopes away.
+      const end = i === 1 && hit.t <= 0 && this.openDeckEnds.has(edge.a) ? a : i === edge.points.length - 1 && hit.t >= 1 && this.openDeckEnds.has(edge.b) ? b : null;
+      const off = end !== null && Math.abs((x - end.x) * (b.x - a.x) + (z - end.z) * (b.z - a.z)) > 0.5 * Math.hypot(b.x - a.x, b.z - a.z);
+      // Beside that end only the road's own width reaches: no sidewalk or curb runs on past it.
       const offEnd = this.pastOpenEnd(edge, x, z);
       if (hit.distance > (offEnd ? edge.width / 2 : deckHalf(edge)) + 0.3) continue;
-      nearest ??= new Map();
-      const best = nearest.get(edge);
-      if (best && best.distance <= hit.distance) continue;
       const rise = edge.deck![i] - edge.deck![i - 1];
       // Up on the curb on a sidewalk.
-      nearest.set(edge, { distance: hit.distance, h: edge.deck![i - 1] + rise * hit.t + (offEnd ? 0 : curbAt(edge, hit.distance)), a, b, rise });
+      const h = edge.deck![i - 1] + rise * hit.t + (offEnd ? 0 : curbAt(edge, hit.distance));
+      nearest ??= [];
+      const past = (i === 1 && hit.t <= 0) || (i === edge.points.length - 1 && hit.t >= 1);
+      const best = nearest.find((d) => d.edge === edge && Math.abs(d.h - h) < storey);
+      if (!best) nearest.push({ edge, distance: hit.distance, h, a, b, rise, past, off });
+      else if (hit.distance < best.distance) Object.assign(best, { distance: hit.distance, h, a, b, rise, past, off });
+    }
+    // Just past the end of one piece, the next one it joins is the deck: the first's height there
+    // is its end's, a step up before you reach a joint on a slope. The same once you're off the
+    // bridge past the end of a short last piece.
+    if (nearest && nearest.length > 1) {
+      const all = nearest;
+      nearest = all.filter(
+        (d) => !d.past || !all.some((o) => (!o.past || o.off) && o.edge !== d.edge && Math.abs(o.h - d.h) < storey && (o.edge.a === d.edge.a || o.edge.a === d.edge.b || o.edge.b === d.edge.a || o.edge.b === d.edge.b)),
+      );
     }
     let deck: { h: number; a: Point; b: Point; rise: number } | undefined;
-    if (nearest) for (const d of nearest.values()) if (d.h <= fromY + 0.5 && d.h > y && (deck === undefined || d.h > deck.h)) deck = d;
+    if (nearest) for (const d of nearest) if (!d.off && d.h <= fromY + 0.5 && d.h > y && (deck === undefined || d.h > deck.h)) deck = d;
     if (deck !== undefined) {
       // Tilted with the deck along the road, so a bridge's ramp is a climb like any hill.
       const dx = deck.b.x - deck.a.x,
@@ -992,6 +1012,22 @@ export class MillValley implements PhysicsWorld {
   /** A bridge deck's railings along `edge` (none off bridges). */
   railsOf(edge: Edge): readonly Rail[] {
     return this.railsByEdge.get(edge) ?? [];
+  }
+
+  /** The piers under `edge`'s deck (none off bridges), clear of the roads and decks below it. */
+  piersOf(edge: Edge): readonly Pier[] {
+    let piers = this.piersByEdge.get(edge);
+    if (!piers) {
+      const near = (x: number, z: number, reach: number) => [...this.roads.near(x - reach, z - reach, x + reach, z + reach), ...this.decks.near(x - reach, z - reach, x + reach, z + reach)].filter((s) => s.edge !== edge);
+      this.piersByEdge.set(edge, (piers = bridgePiers(edge, near, (x, z) => this.terrain.heightAt(x, z))));
+    }
+    return piers;
+  }
+
+  /** The columns of the spiral ramps drawn with `edge`. */
+  spiralsOf(edge: Edge): readonly SpiralColumn[] {
+    this.spirals ??= spiralColumns(this.edges);
+    return this.spirals.get(edge) ?? [];
   }
 
   /** True when (x, z) is inside a building footprint or within `margin` of one. */

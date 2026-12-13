@@ -476,16 +476,19 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
       );
     }
   }
-  // Piers every 30 m down to the ground or the bay floor (half a meter into it), from 15 m in to
-  // 10 m short of the end; none under a deck that stands lower than 1.5 m over it.
-  for (let along = 15; along <= edge.length - 10; along += 30) {
-    if (along < from || along >= to) continue;
-    const p = pointAlong(points, runs, along);
-    const top = deckHeight(edge, along) - 0.6;
-    const ground = world.terrain.heightAt(p.x, p.z) - 0.5;
-    if (top - ground < 1.5) continue;
-    mesh.box(p.x, (top + ground) / 2, p.z, Math.min(edge.width * 0.6, 4), top - ground, 1.2, pier);
+  // Piers and spiral ramps' columns, down into the ground or the bay floor (see bridges.ts).
+  for (const p of world.piersOf(edge)) {
+    if (p.along < from || p.along >= to) continue;
+    const corner = (y: number, l: number, w: number): Vec3 => [p.x + (p.ux * l * p.thick - p.uz * w * p.wide) / 2, y, p.z + (p.uz * l * p.thick + p.ux * w * p.wide) / 2];
+    const ring = (y: number) => [corner(y, -1, -1), corner(y, 1, -1), corner(y, 1, 1), corner(y, -1, 1)];
+    mesh.loft([ring(p.foot), ring(p.top)], pier);
   }
+  if (from <= 0)
+    for (const c of world.spiralsOf(edge)) {
+      const foot = world.terrain.heightAt(c.x, c.z) - bridgeRules.pier.foot;
+      mesh.cylinder([c.x, foot, c.z], [c.x, c.top, c.z], 0.5, 0.5, 10, pier);
+      for (const a of c.arms) mesh.cylinder([c.x, a.y - 0.15, c.z], [a.x, a.y - 0.15, a.z], 0.2, 0.15, 6, pier);
+    }
 }
 
 /** Octagonal patches at junctions so ribbons meet without notches. */

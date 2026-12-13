@@ -497,3 +497,80 @@ test('Duxbury Point Light: arrive on its pad facing the tower, walk up to it, an
   expect(tower).toBe(true);
   expect(after.y).toBeGreaterThan(at.light.y - 1);
 });
+
+test('US 101: drive under the raised Strawberry footbridge, walk across it, and cross onto the viaduct at Manzanita without a jolt', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  expect((await state(page)).mode).not.toBe('foot');
+  // Northbound under the footbridge, and northbound onto the viaduct's south end.
+  for (const [name, a, b] of [
+    ['under the footbridge', { x: 2754, z: 1990 }, { x: 2755, z: 1900 }],
+    ['onto the viaduct', { x: 2908, z: 3093 }, { x: 2866, z: 3048 }],
+  ] as const) {
+    await page.evaluate(
+      ({ a, b }) => {
+        const { game } = (window as unknown as { simulator: Sim }).simulator;
+        const car = game.current!.physics;
+        car.place(game.world, a.x, a.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
+        car.body.wake();
+        car.body.velocity = car.body.forward.scale(14);
+        const record: { time: number; vy: number }[] = [];
+        let time = 0;
+        const step = car.step.bind(car);
+        car.step = (dt, w) => {
+          step(dt, w);
+          time += dt;
+          record.push({ time, vy: car.body.velocity.y });
+        };
+        (window as unknown as { record: typeof record }).record = record;
+      },
+      { a, b },
+    );
+    await driveFor(page, ['w'], 4000);
+    const { worst, along } = await page.evaluate(
+      ({ a, b }) => {
+        const car = (window as unknown as { simulator: Sim }).simulator.game.current!.physics;
+        delete (car as { step?: unknown }).step;
+        const record = (window as unknown as { record: { time: number; vy: number }[] }).record;
+        let worst = 0;
+        for (let i = 0, j = 0; i < record.length; i++) {
+          while (record[i].time - record[j].time > 0.04) j++;
+          if (record[i].time >= 1) worst = Math.max(worst, Math.abs(record[i].vy - record[j].vy));
+        }
+        const p = car.body.position;
+        const l = Math.hypot(b.x - a.x, b.z - a.z);
+        return { worst, along: ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / l };
+      },
+      { a, b },
+    );
+    // Nothing stopped it, and nothing threw it up or down.
+    expect(along, name).toBeGreaterThan(50);
+    expect(worst, name).toBeLessThan(0.25);
+  }
+
+  // Parked again, on foot, out on the span over the freeway, walking east: up on the deck all the way.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.current!.physics.place(game.world, 2754, 1990, 0);
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 1500);
+  expect((await state(page)).mode).toBe('foot');
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, { x: 2730, y: 9.2, z: 1931, yaw: -Math.PI / 2 });
+  });
+  await advanceTime(page, 300);
+  const from = await state(page);
+  await driveFor(page, ['w'], 5000);
+  const to = await state(page);
+  expect(from.y).toBeGreaterThan(8);
+  expect(to.x).toBeGreaterThan(from.x + 4);
+  expect(to.y).toBeGreaterThan(8);
+});

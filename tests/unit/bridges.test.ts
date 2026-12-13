@@ -15,8 +15,10 @@ interface TestEdge {
   to: [number, number];
   kind: Kind;
   width: number;
-  /** Deck height along it (meters), or none for a road on the ground. */
-  deck?: number;
+  /** Deck height along it (meters), or at each of its points, or none for a road on the ground. */
+  deck?: number | number[];
+  /** Points between its ends. */
+  via?: [number, number][];
 }
 
 /** Flat ground at 0 m, 600 m square in 10 m cells, with the given roads; shared ends join. */
@@ -36,8 +38,8 @@ function world(roads: TestEdge[]): MillValley {
     b: node(r.to),
     k: r.kind,
     w: Math.round(r.width * 10),
-    p: [],
-    ...(r.deck !== undefined && { d: [r.deck * 100, r.deck * 100] }),
+    p: (r.via ?? []).flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]),
+    ...(r.deck !== undefined && { d: (typeof r.deck === 'number' ? Array((r.via?.length ?? 0) + 2).fill(r.deck) : r.deck).map((v: number) => v * 100) }),
   }));
   const json: MapJson = {
     version: 1,
@@ -65,7 +67,7 @@ function world(roads: TestEdge[]): MillValley {
   return parseMap(json, bin);
 }
 
-const street = (from: [number, number], to: [number, number], deck: number, kind = Kind.Residential, width = 6.5): TestEdge => ({ from, to, kind, width, deck });
+const street = (from: [number, number], to: [number, number], deck: number | number[], kind = Kind.Residential, width = 6.5): TestEdge => ({ from, to, kind, width, deck });
 /** A body on foot (0.3 m round) standing at (x, z) on ground at `y`. */
 const walker = (w: MillValley, x: number, z: number, y: number) => w.solid(x, z, 0.3, y + 0.3, y + 1.8);
 
@@ -117,6 +119,18 @@ describe('standing on a bridge', () => {
     expect(w.ground(150, 100, 11).y).toBeCloseTo(10);
     // Past the railing it's the ground below.
     expect(w.ground(150, 100 + deckHalf(e) + 1, 11).y).toBeCloseTo(0);
+  });
+
+  it('climbs a sloping bridge with no step where two of its pieces join', () => {
+    const w = world([street([100, 100], [200, 100], [0, 8], Kind.Secondary, 14), street([200, 100], [300, 100], [8, 0], Kind.Secondary, 14)]);
+    for (const z of [100, 105]) {
+      let last = w.ground(120, z, 1e4).y;
+      for (let x = 120.5; x <= 280; x += 0.5) {
+        const { y } = w.ground(x, z, 1e4);
+        expect(Math.abs(y - last), `at ${x}, ${z}`).toBeLessThan(0.05);
+        last = y;
+      }
+    }
   });
 
   it("ends at the bridge's end: just past it, beside the road, there's no deck or curb", () => {
@@ -207,6 +221,21 @@ describe('railings', () => {
     for (const r of cross) expect(Math.abs(Math.abs(r.az - r.bz) - (wide - narrow))).toBeLessThan(1e-3);
   });
 
+  it('stand between two decks side by side at different heights, along the higher one', () => {
+    const pair = (high: number) => world([street([100, 100], [200, 100], 5, Kind.Motorway, 16), street([100, 115], [200, 115], high, Kind.Motorway, 16)]);
+    // A meter apart: the higher one's edge, over the lower deck, is railed, and stops a car on the lower one.
+    const step = pair(6);
+    const [low, high] = step.edges;
+    const inner = step.railsOf(high).filter((r) => r.az < 110);
+    expect(inner.reduce((sum, r) => sum + Math.abs(r.bx - r.ax), 0)).toBeCloseTo(100, 0);
+    expect(step.railsOf(low).filter((r) => r.az > 105)).toEqual([]);
+    expect(walker(step, 150, 106.7, 5)).not.toBeNull();
+    // Level: the decks join, with no railing between.
+    const flat = pair(5);
+    expect(flat.railsOf(flat.edges[0]).filter((r) => r.az > 105)).toEqual([]);
+    expect(flat.railsOf(flat.edges[1]).filter((r) => r.az < 110)).toEqual([]);
+  });
+
   it('open where a side road joins mid-bridge, as wide as its surface', () => {
     const w = world([
       street([100, 100], [200, 100], 10),
@@ -225,10 +254,18 @@ describe('railings', () => {
   });
 });
 
+/** The committed map, parsed once. */
+const real = (() => {
+  let w: MillValley | undefined;
+  return () => {
+    if (w) return w;
+    const bin = readTerrain();
+    return (w = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer));
+  };
+})();
+
 describe('on the real map', () => {
-  const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
-  const bin = readTerrain();
-  const w = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+  const w = real();
 
   it('lets the Dipsea Trail across Muir Woods Road, where two pieces of its bridge meet', () => {
     const trails = w.edges.filter((e) => e.name === 'Dipsea Trail' && !e.deck);
@@ -288,5 +325,247 @@ describe('on the real map', () => {
       }
     }
     expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('piers', () => {
+  it('stand every 30 m, square to the deck, where nothing is below', () => {
+    const w = world([street([100, 100], [240, 200], 10)]);
+    const piers = w.piersOf(w.edges[0]);
+    expect(piers.map((p) => p.along)).toEqual([15, 45, 75, 105, 135]);
+    const d = Math.hypot(140, 100);
+    for (const p of piers) {
+      expect(p.ux).toBeCloseTo(140 / d);
+      expect(p.uz).toBeCloseTo(100 / d);
+    }
+  });
+
+  it('move off the roads below, onto the median and the verges', () => {
+    // Two carriageways 16 m wide with a 3 m median, under the middle of a 75 m overpass.
+    const w = world([street([200, 100], [275, 100], 10), { from: [228, 20], to: [228, 180], kind: Kind.Motorway, width: 16 }, { from: [247, 20], to: [247, 180], kind: Kind.Motorway, width: 16 }]);
+    const piers = w.piersOf(w.edges[0]);
+    expect(piers.length).toBe(2);
+    for (const p of piers) for (const x of [228, 247]) expect(Math.abs(p.x - x), `pier at ${p.x}`).toBeGreaterThan(8 + p.thick / 2);
+    expect(piers.some((p) => Math.abs(p.x - 237.5) < 1)).toBe(true);
+  });
+
+  it('leave one out where the road below fills all the room', () => {
+    const w = world([street([200, 100], [240, 100], 10), { from: [220, 20], to: [220, 180], kind: Kind.Motorway, width: 60 }]);
+    expect(w.piersOf(w.edges[0])).toEqual([]);
+  });
+
+  it("don't run through a lower deck, and ignore a higher one", () => {
+    const w = world([street([100, 100], [130, 100], 12), street([115, 60], [115, 140], 6)]);
+    const [upper, lower] = w.edges;
+    for (const p of w.piersOf(upper)) expect(Math.abs(p.x - 115)).toBeGreaterThan(deckHalf(lower));
+    expect(w.piersOf(lower).map((p) => p.along)).toEqual([15, 45]);
+  });
+});
+
+/** A footbridge ramp winding once and three quarters round a 4 m circle, from the ground up to 8 m. */
+const spiral = (() => {
+  const steps = 28;
+  const at = (k: number): [number, number] => [200 + 4 * Math.cos((k / 16) * 2 * Math.PI), 200 + 4 * Math.sin((k / 16) * 2 * Math.PI)];
+  const round = ([x, z]: [number, number]): [number, number] => [Math.round(x * 10) / 10, Math.round(z * 10) / 10];
+  const points = Array.from({ length: steps + 1 }, (_, k) => round(at(k)));
+  const deck = points.map((_, k) => (8 * k) / steps);
+  return { points, deck, edge: { from: points[0], to: points[steps], via: points.slice(1, -1), kind: Kind.Footway, width: 2.2, deck } };
+})();
+
+describe('a spiral ramp', () => {
+  const w = world([spiral.edge]);
+
+  it('holds you up on the turn you stand on, not the one above or below', () => {
+    for (let k = 1; k < spiral.points.length - 1; k++) {
+      const [x, z] = spiral.points[k];
+      expect(w.ground(x, z, spiral.deck[k] + 0.2).y, `point ${k}`).toBeCloseTo(spiral.deck[k], 1);
+    }
+  });
+
+  it('can be walked to the top with nothing in the way', () => {
+    let y = 0;
+    for (let k = 1; k < spiral.points.length; k++)
+      for (let t = 0; t < 1; t += 0.1) {
+        const [ax, az] = spiral.points[k - 1],
+          [bx, bz] = spiral.points[k];
+        const x = ax + (bx - ax) * t,
+          z = az + (bz - az) * t;
+        y = w.ground(x, z, y).y;
+        expect(walker(w, x, z, y), `point ${k}`).toBeNull();
+      }
+    expect(y).toBeGreaterThan(7.5);
+  });
+
+  it('stands on a column in its middle', () => {
+    const columns = w.spiralsOf(w.edges[0]);
+    expect(columns).toHaveLength(1);
+    expect(Math.hypot(columns[0].x - 200, columns[0].z - 200)).toBeLessThan(0.5);
+    expect(columns[0].arms.length).toBeGreaterThanOrEqual(6);
+    for (const a of columns[0].arms) expect(Math.hypot(a.x - 200, a.z - 200)).toBeCloseTo(4, 0);
+    // A straight bridge, or one that only bends, has none.
+    const bend = world([{ from: [100, 100], to: [140, 140], via: [[130, 105]], kind: Kind.Footway, width: 2.2, deck: 5 }]);
+    expect(bend.spiralsOf(bend.edges[0])).toEqual([]);
+  });
+});
+
+describe('the bridges over US 101', () => {
+  const w = real();
+  const rise = (x: number, z: number) => w.ground(x, z, 1e4).y - w.ground(x, z, w.terrain.heightAt(x, z) + 1).y;
+
+  it('raise the Strawberry footbridge to a level span over the freeway, up a walkable spiral at each end', () => {
+    const span = w.edges.find((e) => e.deck && e.kind === Kind.Footway && e.length > 45 && Math.hypot(e.points[0].x - 2773, e.points[0].z - 1931) < 10)!;
+    expect(span).toBeDefined();
+    for (const x of [2725, 2737, 2746, 2754, 2766]) expect(rise(x, 1931), `over ${x}`).toBeGreaterThan(5);
+    expect(Math.max(...span.deck!) - Math.min(...span.deck!)).toBeLessThan(1.2);
+    // From each end of the bridge, walking its center line up never meets a wall or a step.
+    for (const end of [span.a, span.b]) {
+      const way: Edge[] = [span];
+      let node = end;
+      for (;;) {
+        const next = w.edges.find((e) => e.deck && !way.includes(e) && (e.a === node || e.b === node));
+        if (!next) break;
+        way.push(next);
+        node = next.a === node ? next.b : next.a;
+      }
+      expect(way.length).toBeGreaterThan(1);
+      let y = -Infinity;
+      for (const e of way.reverse()) {
+        const points = e.b === node ? [...e.points].reverse() : e.points;
+        node = e.b === node ? e.a : e.b;
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1],
+            b = points[i];
+          const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2);
+          for (let k = 0; k < n; k++) {
+            const x = a.x + ((b.x - a.x) * k) / n,
+              z = a.z + ((b.z - a.z) * k) / n;
+            const at = w.ground(x, z, y === -Infinity ? w.terrain.heightAt(x, z) + 0.5 : y).y;
+            if (y > -Infinity) expect(Math.abs(at - y), `step at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(0.12);
+            y = at;
+            expect(walker(w, x, z, y), `wall at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeNull();
+          }
+        }
+      }
+      expect(y).toBeGreaterThan(7.5);
+    }
+    const columns = w.edges.filter((e) => e.deck).flatMap((e) => w.spiralsOf(e)).filter((s) => Math.abs(s.x - 2746) < 40 && Math.abs(s.z - 1931) < 20);
+    expect(columns).toHaveLength(2);
+  });
+
+  it('leave at least 3 m over every street, ramp and freeway on the ground', () => {
+    const roads = w.edges.filter((e) => !e.deck && (e.kind <= Kind.Service || e.kind === Kind.Link));
+    let crossed = 0;
+    for (const e of w.edges) {
+      if (!e.deck) continue;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        for (const o of roads) {
+          if ([o.a, o.b].some((n) => n === e.a || n === e.b)) continue;
+          for (let j = 1; j < o.points.length; j++) {
+            const c = o.points[j - 1],
+              d = o.points[j];
+            if (Math.min(c.x, d.x) > Math.max(a.x, b.x) || Math.max(c.x, d.x) < Math.min(a.x, b.x) || Math.min(c.z, d.z) > Math.max(a.z, b.z) || Math.max(c.z, d.z) < Math.min(a.z, b.z)) continue;
+            const cross = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x);
+            if (Math.abs(cross) < 1e-9) continue;
+            const t = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / cross,
+              u = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / cross;
+            if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+            crossed++;
+            const x = a.x + (b.x - a.x) * t,
+              z = a.z + (b.z - a.z) * t;
+            const deck = e.deck[i - 1] + (e.deck[i] - e.deck[i - 1]) * t;
+            expect(deck - w.terrain.heightAt(x, z), `${e.name || 'a bridge'} over ${o.name || 'a street'} at ${Math.round(x)}, ${Math.round(z)}`).toBeGreaterThan(3);
+          }
+        }
+      }
+    }
+    expect(crossed).toBeGreaterThan(30);
+  });
+
+  it('stand no pier on a road', () => {
+    const roads = w.edges.filter((e) => !e.deck && (e.kind <= Kind.Service || e.kind === Kind.Link));
+    let piers = 0;
+    for (const e of w.edges) {
+      if (!e.deck) continue;
+      for (const p of w.piersOf(e)) {
+        piers++;
+        for (const o of roads)
+          for (let i = 1; i < o.points.length; i++) {
+            const a = o.points[i - 1],
+              b = o.points[i];
+            if (Math.min(a.x, b.x) - 20 > p.x || Math.max(a.x, b.x) + 20 < p.x || Math.min(a.z, b.z) - 20 > p.z || Math.max(a.z, b.z) + 20 < p.z) continue;
+            const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1)));
+            expect(Math.hypot(p.x - a.x - (b.x - a.x) * t, p.z - a.z - (b.z - a.z) * t), `${e.name || 'a bridge'} on ${o.name || 'a street'} at ${Math.round(p.x)}, ${Math.round(p.z)}`).toBeGreaterThan(o.width / 2);
+          }
+      }
+    }
+    expect(piers).toBeGreaterThan(100);
+    // Tiburon Boulevard's overpass has one in the freeway's median.
+    const tiburon = w.edges.filter((e) => e.deck && e.name === 'Tiburon Boulevard');
+    expect(tiburon).toHaveLength(2);
+    for (const e of tiburon) expect(w.piersOf(e).some((p) => Math.abs(p.x - 2837) < 6)).toBe(true);
+  });
+
+  it('are joined with no step: driving onto each one, the road carries you right up to the deck', () => {
+    let joints = 0;
+    for (const e of w.edges) {
+      if (e.deck || e.length < 15 || (e.kind > Kind.Residential && e.kind !== Kind.Link)) continue;
+      for (const node of [e.a, e.b]) {
+        const deck = w.edges.find((o) => o.deck && o.kind === e.kind && o.name === e.name && (o.a === node || o.b === node));
+        if (!deck) continue;
+        joints++;
+        // From 12 m down the road up to the deck's end. The deck reaches half a meter out over the road,
+        // a step of 11 cm at most where that climbs steeply.
+        const points = e.b === node ? e.points : [...e.points].reverse();
+        let last = NaN;
+        let run = 0;
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1],
+            b = points[i];
+          const len = Math.hypot(b.x - a.x, b.z - a.z);
+          for (let d = 0; d < len; d += 0.25) {
+            if (run + d < e.length - 12) continue;
+            const y = w.ground(a.x + ((b.x - a.x) * d) / len, a.z + ((b.z - a.z) * d) / len, (Number.isNaN(last) ? 1e4 : last) + 0.5).y;
+            if (!Number.isNaN(last)) expect(Math.abs(y - last), `${e.name || 'a ramp'} at ${Math.round(a.x)}, ${Math.round(a.z)}, ${(e.length - run - d).toFixed(1)} m from its bridge`).toBeLessThan(0.11);
+            last = y;
+          }
+          run += len;
+        }
+      }
+    }
+    expect(joints).toBeGreaterThan(50);
+  });
+
+  it('have no ground coming up through a road deck, 10 m or more from its ends', () => {
+    for (const e of w.edges) {
+      if (!e.deck || (e.kind > Kind.Service && e.kind !== Kind.Link)) continue;
+      for (let i = 1; i < e.points.length; i++) {
+        const a = e.points[i - 1],
+          b = e.points[i];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let d = 0; d < len; d += 2) {
+          const along = e.lengths[i - 1] + d;
+          if (along < 10 || along > e.length - 10) continue;
+          for (const k of [-1, -0.5, 0, 0.5, 1]) {
+            const o = k * deckHalf(e);
+            const x = a.x + ((b.x - a.x) * d - (b.z - a.z) * o) / len,
+              z = a.z + ((b.z - a.z) * d + (b.x - a.x) * o) / len;
+            const over = w.terrain.heightAt(x, z) - (e.deck[i - 1] + ((e.deck[i] - e.deck[i - 1]) * d) / len);
+            if (over > 0.02) expect(over, `${e.name || 'a ramp'} at ${Math.round(x)}, ${Math.round(z)}`).toBeLessThan(0.02);
+          }
+        }
+      }
+    }
+  });
+
+  it("run level onto the ground at Manzanita: no hump near the viaduct's end", () => {
+    const decks = w.edges.filter((e) => e.deck && e.name === 'Redwood Highway' && e.points.some((p) => Math.hypot(p.x - 2867, p.z - 3062) < 60));
+    expect(decks.length).toBeGreaterThanOrEqual(2);
+    for (const e of decks)
+      for (let i = 1; i < e.points.length - 1; i++) {
+        const slope = (k: number) => (e.deck![k] - e.deck![k - 1]) / Math.hypot(e.points[k].x - e.points[k - 1].x, e.points[k].z - e.points[k - 1].z);
+        expect(Math.abs(slope(i + 1) - slope(i)), `at ${Math.round(e.points[i].x)}, ${Math.round(e.points[i].z)}`).toBeLessThan(0.025);
+      }
   });
 });

@@ -14,7 +14,18 @@ export const bridgeRules = {
   viaduct: { length: 100, height: 15 },
   /** Railings: height over the deck and thickness (standing outside the deck's edge); solid from `below` under the deck. */
   rail: { road: { top: 1, thick: 0.25 }, trail: { top: 1.1, thick: 0.12 }, below: 0.6 },
+  /**
+   * Piers: one every so often along a deck, from `first` in to `last` short of its end, moved by
+   * up to `shift` to keep off what's below (`margin` beside it) but never within `gap` of the last one,
+   * down to `foot` in the ground, under a deck whose underside stands at least `low` over that.
+   */
+  pier: { every: 30, first: 15, last: 10, shift: 15, step: 0.25, gap: 8, margin: 0.3, foot: 0.5, low: 1.5, thick: { road: 1.2, trail: 0.8 }, wide: 4 },
+  /** A footbridge ramp turning at least this far round within `across` meters stands on a column in its middle. */
+  spiral: { turn: Math.PI, total: 1.5 * Math.PI, across: 12, bend: 0.14 },
 };
+
+/** The deck's thickness, from its surface to its underside. */
+const thickness = bridgeRules.rail.below;
 
 /** Street kinds whose bridges carry sidewalks. */
 const sidewalked = (kind: Kind) => kind >= Kind.Primary && kind <= Kind.Service;
@@ -202,6 +213,8 @@ function nearestOnDeck(e: Edge, i: number, x: number, z: number) {
  * the bridge's ends and wherever another road or path at a junction runs onto the deck. Nor
  * does one stand on another deck at about its height (a sidewalk mapped as a footbridge of
  * its own beside the road's, or two carriageways' decks side by side): there the decks join.
+ * Between two separate road decks, though, the higher one's stays if the other is more than a
+ * curb lower (US 101's carriageways at Manzanita are a meter apart): there's a drop to rail off.
  */
 export function bridgeRails(edges: Edge[]): Rail[] {
   const at = edgesAtNodes(edges);
@@ -245,7 +258,8 @@ export function bridgeRails(edges: Edge[]): Rail[] {
       const y = r.ya; // within a few meters along, the railing's height hardly changes
       for (const s of near) {
         const hit = nearestOnDeck(s.e, s.i, x, z);
-        if (hit.d < deckHalf(s.e) - 0.05 && Math.abs(hit.y - y) < 1.5) return true;
+        const joined = r.rustic || rustic(s.e) || s.e.a === r.edge.a || s.e.a === r.edge.b || s.e.b === r.edge.a || s.e.b === r.edge.b;
+        if (hit.d < deckHalf(s.e) - 0.05 && Math.abs(hit.y - y) < 1.5 && (joined || hit.y > y - 0.3)) return true;
       }
       return false;
     };
@@ -413,4 +427,147 @@ export function railContact(r: Rail, x: number, z: number, radius: number, y0: n
   // Dead on the line: back onto the deck.
   if (d < 1e-6) return { nx: -r.nx, nz: -r.nz, depth: reach };
   return { nx: (x - qx) / d, nz: (z - qz) / d, depth: reach - d };
+}
+
+/** One pier under a deck: its middle, the unit way the deck runs over it, its size, and its foot and top. */
+export interface Pier {
+  along: number;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  /** Across the deck and along it, m. */
+  wide: number;
+  thick: number;
+  foot: number;
+  top: number;
+}
+
+/** Distance from (x, z) to the segment a–b. */
+function offSegment(x: number, z: number, a: Point, b: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return { d: Math.hypot(x - a.x - dx * t, z - a.z - dz * t), t };
+}
+
+/**
+ * The piers under `edge`'s deck, clear of every road, path and lower deck. `near` gives the roads
+ * and decks round a spot (piece `i` of each runs from its point i − 1 to i; repeats are fine).
+ */
+export function bridgePiers(edge: Edge, near: (x: number, z: number, reach: number) => Iterable<{ edge: Edge; i: number }>, heightAt: (x: number, z: number) => number): Pier[] {
+  const r = bridgeRules.pier;
+  const piers: Pier[] = [];
+  if (!edge.deck) return piers;
+  const thick = rustic(edge) ? r.thick.trail : r.thick.road;
+  const wide = Math.min(edge.width * 0.6, r.wide);
+  const at = (along: number): Pier => {
+    let i = 1;
+    while (i < edge.lengths.length - 1 && edge.lengths[i] < along) i++;
+    const a = edge.points[i - 1],
+      b = edge.points[i];
+    const len = edge.lengths[i] - edge.lengths[i - 1] || 1;
+    const t = (along - edge.lengths[i - 1]) / len;
+    const x = a.x + (b.x - a.x) * t,
+      z = a.z + (b.z - a.z) * t;
+    return { along, x, z, ux: (b.x - a.x) / len, uz: (b.z - a.z) / len, wide, thick, foot: heightAt(x, z) - r.foot, top: deckHeight(edge, along) - thickness };
+  };
+  const clear = (p: Pier) => {
+    for (const { edge: o, i } of near(p.x, p.z, wide + thick)) {
+      const a = o.points[i - 1],
+        b = o.points[i];
+      const reach = surfaceHalf(o) + r.margin;
+      if (offSegment(p.x, p.z, a, b).d > reach + wide / 2 + thick) continue;
+      // Checked round its edge and down its middle.
+      for (const w of [-0.5, -0.25, 0, 0.25, 0.5])
+        for (const l of [-0.5, 0, 0.5]) {
+          const x = p.x + p.ux * l * thick - p.uz * w * wide,
+            z = p.z + p.uz * l * thick + p.ux * w * wide;
+          const hit = offSegment(x, z, a, b);
+          if (hit.d >= reach) continue;
+          // A deck up at its top or over it isn't in its way.
+          if (o.deck && o.deck[i - 1] + (o.deck[i] - o.deck[i - 1]) * hit.t > p.top - 1) continue;
+          return false;
+        }
+    }
+    return true;
+  };
+  for (let target = r.first; target <= edge.length - r.last; target += r.every) {
+    for (let k = 0; k <= r.shift / r.step; k++) {
+      const found = (k ? [target - k * r.step, target + k * r.step] : [target]).find((along) => {
+        if (along < 1 || along > edge.length - 1 || (piers.length && along < piers[piers.length - 1].along + r.gap)) return false;
+        const p = at(along);
+        return p.top - p.foot >= r.low && clear(p);
+      });
+      if (found === undefined) continue;
+      piers.push(at(found));
+      break;
+    }
+  }
+  return piers;
+}
+
+/** The column in the middle of a spiral ramp, and the arms out from it to the middle of the deck. */
+export interface SpiralColumn {
+  x: number;
+  z: number;
+  top: number;
+  arms: { x: number; z: number; y: number }[];
+}
+
+/**
+ * Every spiral footbridge ramp's column, by the deck piece it's drawn with (its highest): where
+ * joined pieces turn more than `spiral.total` round one spot.
+ */
+export function spiralColumns(edges: Edge[]): Map<Edge, SpiralColumn[]> {
+  const r = bridgeRules.spiral;
+  const turns: { edge: Edge; x: number; z: number; turn: number; from: number; to: number }[] = [];
+  for (const edge of edges) {
+    if (!edge.deck || edge.kind < Kind.Path || edge.kind > Kind.Footway) continue;
+    // Its points where it bends one way, as a ramp round a column does all along.
+    let turn = 0;
+    const round: number[] = [];
+    for (let i = 1; i < edge.points.length - 1; i++) {
+      const [a, b, c] = [edge.points[i - 1], edge.points[i], edge.points[i + 1]];
+      const bend = Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z));
+      turn += bend;
+      if (Math.abs(bend) > r.bend) round.push(i);
+    }
+    if (Math.abs(turn) < r.turn || round.length < 3) continue;
+    const xs = round.map((i) => edge.points[i].x),
+      zs = round.map((i) => edge.points[i].z);
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    if (Math.max(x1 - x0, z1 - z0) > r.across) continue;
+    turns.push({ edge, x: (x0 + x1) / 2, z: (z0 + z1) / 2, turn: Math.abs(turn), from: round[0], to: round[round.length - 1] });
+  }
+  const out = new Map<Edge, SpiralColumn[]>();
+  const used = new Set<(typeof turns)[number]>();
+  for (const first of turns) {
+    if (used.has(first)) continue;
+    const group = turns.filter((t) => !used.has(t) && Math.hypot(t.x - first.x, t.z - first.z) < 3);
+    for (const t of group) used.add(t);
+    if (group.reduce((sum, t) => sum + t.turn, 0) < r.total) continue;
+    const x = group.reduce((sum, t) => sum + t.x, 0) / group.length,
+      z = group.reduce((sum, t) => sum + t.z, 0) / group.length;
+    const column: SpiralColumn = { x, z, top: -Infinity, arms: [] };
+    for (const { edge, from, to } of group) {
+      // An arm every quarter turn round the column.
+      let swept = Math.PI / 2;
+      for (let i = from; i <= to; i++) {
+        const p = edge.points[i];
+        if (i > from) {
+          const q = edge.points[i - 1];
+          swept += Math.abs(Math.atan2((q.x - x) * (p.z - z) - (q.z - z) * (p.x - x), (q.x - x) * (p.x - x) + (q.z - z) * (p.z - z)));
+        }
+        if (swept < Math.PI / 2 - 0.1) continue;
+        swept = 0;
+        const y = edge.deck![i] - thickness;
+        column.arms.push({ x: p.x, z: p.z, y });
+        column.top = Math.max(column.top, y);
+      }
+    }
+    const highest = group.reduce((a, b) => (Math.max(...b.edge.deck!) > Math.max(...a.edge.deck!) ? b : a)).edge;
+    out.set(highest, [...(out.get(highest) ?? []), column]);
+  }
+  return out;
 }
