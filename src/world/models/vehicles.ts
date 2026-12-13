@@ -2849,16 +2849,17 @@ function cessna(spec: PlaneSpec): VehicleModel {
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
   const half = spec.wingspan / 2;
-  m.tube([wingAt(-half), wingAt(-2.6), wingAt(2.6), wingAt(half)], (segment, side) =>
-    segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: 0xffffff } : paint,
-  { y0, y1 });
+  // Paint the bands on the airfoil so they follow both the taper and dihedral.
+  const span = [-half, -half + 0.45, -half + 0.75, -2.6, 2.6, half - 0.75, half - 0.45, half];
+  m.tube(span.map(wingAt), (segment, side) => {
+    if (segment === 1 || segment === 5) return trimColor;
+    return segment !== 3 && side >= 4 ? { bottom: paint, top: 0xffffff } : paint;
+  }, { y0, y1 });
   // Wingtip nav lights: red left, green right.
   const tipY = spec.wingHeight + 0.025 * (half - 0.6);
   // Standing a few millimeters proud of the tip, so they don't flicker against it.
   m.box(-half + 0.035, tipY, -0.85, 0.08, 0.06, 0.12, 0xd8342c);
   m.box(half - 0.035, tipY, -0.85, 0.08, 0.06, 0.12, 0x2fae55);
-  // Trim stripe near each tip.
-  for (const sign of [-1, 1]) m.box(sign * (half - 0.6), tipY + 0.035, -0.4, 0.3, 0.12, 1.1, trimColor);
   // Wing struts.
   for (const sign of [-1, 1])
     m.cylinder([sign * 0.52, 0.9, -0.15], [sign * 2.55, spec.wingHeight - 0.05, -0.62], 0.04, 0.035, 5, paint);
@@ -2868,11 +2869,10 @@ function cessna(spec: PlaneSpec): VehicleModel {
     return airfoil(x, 3.95 + 0.2 * t, 4.95 - 0.1 * t, 1.42, 0.09 - 0.03 * t);
   };
   m.tube([stab(-1.7), stab(0), stab(1.7)], paint, { y0, y1 });
-  m.tube(
-    [finSection(1.55, 2.7, 4.98, 0.1), finSection(1.76, 3.4, 4.98, 0.11), finSection(spec.height, 4.42, 4.92, 0.06)],
-    paint,
-    { y0, y1 },
-  );
+  // Carry the wing livery onto the fin, retaining its swept leading edge.
+  const fin = (t: number) => finSection(1.76 + (spec.height - 1.76) * t, 3.4 + 1.02 * t, 4.98 - 0.06 * t, 0.11 - 0.05 * t);
+  m.tube([finSection(1.55, 2.7, 4.98, 0.1), fin(0), fin(0.5), fin(0.58), fin(0.7), fin(1)],
+    segment => segment === 2 || segment >= 4 ? trimColor : paint, { y0, y1 });
   // Landing gear, bare as on the sheet: spring-steel legs, and a nose strut with its fork.
   const [nose, left] = spec.gear;
   const r = spec.wheelRadius;

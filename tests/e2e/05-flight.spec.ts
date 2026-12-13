@@ -434,6 +434,13 @@ test('flaps: F lowers the Cessna\'s a notch at a time to 30°, then brings them 
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('Cessna 172');
+  // The wing bands and fin stripes are part of the shared body mesh.
+  const bodyDraws = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const plane = app.root.findByName('plane') as import('playcanvas').Entity;
+    return (plane.findByName('Body') as import('playcanvas').Entity).render!.meshInstances.length;
+  });
+  expect(bodyDraws).toBe(1);
   await expect(page.locator('#keys')).toContainText('F flaps');
   await expect(page.locator('#details')).toContainText('Flaps up');
   // Each notch takes a third of the 7 s travel.

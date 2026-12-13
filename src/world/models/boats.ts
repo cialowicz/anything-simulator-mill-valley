@@ -602,7 +602,7 @@ function sloop(spec: BoatSpec): VehicleModel {
 function cruiser(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
   const rise = 0.12;
-  const windows = 0x23272c,
+  const windows = { bottom: 0x11191d, top: 0x313b43 },
     bottom = 0x3b3f45;
   const shape = hull(m, spec, { rise, dead: 0.18, bottom, lower: bottom, boot: 0.7, topsides: spec.paint, deck: nonSkid });
   const deck = spec.depth + 0.04;
@@ -617,8 +617,16 @@ function cruiser(spec: BoatSpec): VehicleModel {
   ];
   m.tube([saloon(0, 1.72, -3.4), saloon(0.1, 1.71, -3.25), saloon(0.64, 1.62, -2.3), saloon(1.12, 1.55, -1.6), saloon(1.29, 1.5, -1.35)], (segment, side) =>
     segment === 1 && side !== 2 ? windows : spec.paint,
+    { y0: deck + 0.1, y1: deck + 0.64 },
   );
   m.box(0, deck + 0.5, s1 + 0.01, 2.6, 0.9, 0.03, windows);
+  // Raked window frames follow the side and front of the saloon.
+  for (const sign of [-1, 1]) {
+    for (const z of [-1.4, 0.25, 1.8])
+      m.cylinder([sign * 1.71, deck + 0.1, z], [sign * 1.62, deck + 0.64, z + 0.28], 0.055, 0.045, 4, spec.paint);
+    m.cylinder([sign * 0.57, deck + 0.1, -3.25], [sign * 0.54, deck + 0.64, -2.3], 0.04, 0.04, 4, spec.paint);
+    m.box(sign * 0.5, deck + 0.5, s1 + 0.035, 0.085, 0.94, 0.05, spec.paint);
+  }
   // The hull's two long window slots each side, their ends raked.
   for (const side of [-1, 1])
     for (const [z0, z1] of [
@@ -640,7 +648,11 @@ function cruiser(spec: BoatSpec): VehicleModel {
     m.box(x, fly + 0.52, 1.2, 0.6, 0.3, 0.1, cushion);
   }
   m.box(0, fly + 0.25, 2.4, 2.6, 0.32, 0.6, cushion);
-  for (const side of [-1, 1]) m.cylinder([side * 1.45, fly + 0.42, 0.2], [side * 1.45, fly + 0.42, 3.2], 0.025, 0.025, 4, steel);
+  for (const side of [-1, 1]) {
+    const x = side * 1.45;
+    m.cylinder([x, fly + 0.42, 0.2], [x, fly + 0.42, 3.2], 0.025, 0.025, 4, steel);
+    for (const z of [0.2, 1.7, 3.2]) m.cylinder([x, fly + 0.08, z], [x, fly + 0.42, z], 0.021, 0.021, 4, steel);
+  }
   // The hardtop on two raked legs, aft of the helm (the skipper's head stays clear of it), the
   // radar dome and an antenna on top.
   const roof = 4.0;
