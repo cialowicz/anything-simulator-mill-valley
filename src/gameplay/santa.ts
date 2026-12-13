@@ -57,11 +57,10 @@ export function roundTargets(def: RoundDef, houses: readonly { x: number; z: num
  * then how; on touch the second names the Presents button.
  */
 export function roundBriefing(def: RoundDef, touch: boolean): [string, string] {
-  const km = def.areas[0].radius === 1000 ? 'a kilometre' : `${Math.round(def.areas[0].radius)} m`;
   const hold = touch ? 'Hold Presents' : 'Hold Space or the mouse button';
   return [
-    `Santa: ${def.name}! Every house with holiday lights inside the gold ring on your map wants a present: they're the red dots, all within ${km} of Lytton Square.`,
-    `Santa: ${hold} over the rooftops to fling them out. One that lands on a lit house or right beside it counts, and a gold star pops up over it. ${def.goal} houses in ${Math.round(def.time / 60)} minutes!`,
+    `Santa: Ho ho ho! Will you help me with my first stop tonight, ${def.name}? Every house with its holiday lights on gets a present: they're the red dots inside the gold ring on your map. Then I'm off to the rest of the world!`,
+    `Santa: ${hold} over the rooftops, and out of the sack they go! One that lands on a lit house or right beside it counts, and a gold star twinkles over it. ${def.goal} houses in ${Math.round(def.time / 60)} minutes, and we'll be right on schedule!`,
   ];
 }
 
@@ -115,7 +114,7 @@ export const santaRules = {
   laughEvery: 25,
   /** In a round you've left town this far (m) past its ring, and are back once inside it; his second line comes this long (s) after the first. */
   edge: 50,
-  briefingGap: 8,
+  briefingGap: 10,
   /** After the drop-off he's away from Pantoll until you've been this far (m) from it. */
   away: 600,
 };

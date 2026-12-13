@@ -519,7 +519,7 @@ export function installWinter(setting: WinterSetting) {
       }
       // Gone past the town's ring: Santa turns you back, once each time you leave.
       const out = !!roundDef && !!game.active && outsideRound(roundDef, game.active, roundOut);
-      if (out && !roundOut) game.message("Santa: Whoa, that's past the edge of town! Turn back: the houses are all inside the gold ring.", 6);
+      if (out && !roundOut) game.message("Santa: Whoa there, Dasher! We've flown right out of town. Turn back: the houses are all inside the gold ring.", 6);
       roundOut = out;
       if (!out) roundEntered = true;
       if (round.done) {

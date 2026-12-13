@@ -555,14 +555,14 @@ describe('the delivery rounds (specs/48-seasons.md#the-delivery-challenge)', () 
   it("has Santa say where to deliver and what counts: the ring and dots on the map, a present on or by a lit house, the goal and the time", () => {
     const def = deliveryRounds[0];
     const [where, how] = roundBriefing(def, false);
-    expect(where).toMatch(/^Santa: Mill Valley!/);
+    expect(where).toMatch(/^Santa: Ho ho ho!/);
+    expect(where).toMatch(/Mill Valley/);
     expect(where).toMatch(/holiday lights/);
     expect(where).toMatch(/gold ring on your map/);
     expect(where).toMatch(/red dots/);
-    expect(where).toMatch(/Lytton Square/);
     expect(how).toMatch(/Space or the mouse button/);
     expect(how).toMatch(/lands on a lit house or right beside it counts/);
-    expect(how).toMatch(/180 houses in 5 minutes!/);
+    expect(how).toMatch(/180 houses in 5 minutes/);
     const touch = roundBriefing(def, true);
     expect(touch[0]).toBe(where);
     expect(touch[1]).toMatch(/Hold Presents/);

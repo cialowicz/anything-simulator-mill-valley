@@ -249,7 +249,7 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
   expect(await notice()).toContain('gold ring on your map');
   // Out on the mountain at the start: the way down to town, and no warning.
   await expect(page.locator('#objective')).toContainText('fly down to town');
-  await advanceTime(page, 8500);
+  await advanceTime(page, 10_500);
   expect(await notice()).toContain('lands on a lit house or right beside it counts');
   expect(await notice()).toContain('180 houses in 5 minutes');
   // The big map shows the houses as red dots, gold once reached.
@@ -294,7 +294,7 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
   });
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toContainText('turn back to town');
-  expect(await notice()).toContain('past the edge of town');
+  expect(await notice()).toContain('right out of town');
   // Aboard; the round runs out with the sleigh standing still on the snow.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Round }).simulator;
