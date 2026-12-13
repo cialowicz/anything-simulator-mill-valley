@@ -70,10 +70,17 @@ Every crown is shaped as one form (see [the house style](07-low-poly-look.md#for
 - **Redwoods** have seven ragged tiers of drooping boughs, a column (as the scan shows them) that narrows only near the top, to a spire. Each tier has six bough tips at uneven reach and droop under a point on the trunk; its underside rises from the tips to the trunk, so it's hollow from below. The tiers are unevenly spaced and sized, and some sit a little off the trunk.
 - **Shading.** Each corner's normal points mostly out of the ellipsoid the crown fills, with a third of its own face's kept, so the whole crown lights as one form while its clusters still show, and no normal turns away from its own face. The colors darken toward the inside and underneath: in the dents, under the boughs and at the trunk, lighter on the lobes facing up and out at a redwood's bough tips. Far crowns get the same normals, so only the outline changes when they swap.
 
+### Redwood stands
+
+[Redwood groves](../src/world/redwood-groves.ts) give the measured trees overlapping crowns and irregular openings. An 82 m pattern follows groups of trees. A second pattern at 31 m and variation by individual tree break up the edges. The woodland floor picks up the broader pattern in its vertex colors. No tree moves or changes height. The scan still determines the trunk, collision and base spread.
+
+Width, hanging depth, sideways reach and color vary only on foliage. Spread can reach 1.95 times the base. The adjustment fades in between 14 and 26 m of height, with no adjustment on fallen trees or within 90 m of the Canopy Line station bounds. The same values apply to close, usual and distant meshes. Ultra's outer pyramids inherit the width alone.
+
 ## Acceptance checks
 
 | Check | Pass condition |
 | --- | --- |
+| Redwood stands | Nearby widths are more alike than widths 120 m apart. Short trees, the Canopy Line, trunk vertices and treetop heights are unchanged. The High watershed flyover draws both usual and distant redwoods without shader errors. |
 | Tree finding | `tests/unit/vegetation.test.ts`: two synthetic crowns 10 m apart become two trees with heights within 10% and crowns within 30%. A 1-cell-wide "wire" 8 m up finds nothing. A flat field finds nothing. A shrub field finds bushes at least 3 m apart. A tall narrow crown in a north-facing canyon is a redwood. A broad 8 m crown on a sunny slope is an oak. |
 | Real trees | On the real map, over 50,000 trees (not counting shrubs) come from the scan. Over 10% are redwoods and over 15% are oaks. Every tree is off the roads and out of buildings, and the tallest is between 40 and 80 m. Old Mill Park's redwoods are tall: the median tree within 80 m of its center is over 25 m. |
 | Pitches | Every mapped tennis court becomes a rectangle 12–45 m long (mini courts included), aligned within 10° of its footprint's long side, with a net across its middle. Every basketball court has two hoops facing each other. |

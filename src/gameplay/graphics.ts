@@ -50,6 +50,15 @@ export function postFor(level: QualityLevel, night = 0): Post {
 /** Your car's real headlight beam: how far it reaches (m), how bright, and how it fades. */
 export const headlightBeam = { range: 90, intensity: 8, falloff: 'inverse-square' as const };
 
+// In clear daylight start the existing linear fade between successive ridges.
+// Ease in above the treetops. Leave the far limit and the bad-weather view alone.
+export function flightHazeStart(reach: number, daylight: number, obscured: number) {
+  const start = 700 + reach * 2200;
+  const t = Math.max(0, Math.min(1, (reach - 0.04) / 0.21));
+  const blend = t * t * (3 - 2 * t) * daylight * (1 - obscured);
+  return start + blend * (320 + 360 * reach - start);
+}
+
 const blueHaze: Rgb = [0.62, 0.74, 0.9];
 
 /** Far terrain fades to this: bluer than the horizon by day, the horizon itself at night. */

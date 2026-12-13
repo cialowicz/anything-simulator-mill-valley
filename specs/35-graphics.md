@@ -61,12 +61,16 @@ Low has no shadow map, so without something else everything would seem to float.
 
 ## Distance haze
 
+- In clear daylight the existing linear haze begins earlier in flight. From 24 to 150 m above terrain, ease from the old start toward 320 m plus 0.6 times altitude, capped at 680 m. Keep the old far limit and fade the adjustment out with darkness, precipitation and fog. The view on the ground is unchanged.
+
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. The marine layer and storms still close in as before.
 - **The horizon fades** into the sky rather than meeting it in a hard line: a band low on the sky dome in the fog's color, opaque from below the horizon to just above it (where the fogged sea meets the sky from any height) and eased out by 24° up. It always shows at least 45%, more in haze (0.6 × haze) and with rain or snow falling (0.5 × how hard), at most 95% (`skyHazeStrength` in `src/gameplay/graphics.ts`). Its foot, from below the horizon to just above it, is always solid, easing out over the next 6°: from the air the fogged land and sea end below the horizon, where the camera stops drawing, and at the band's own strength the sky showed through above that edge in a hard line. Under water it's off.
 - **The sky dome is the backdrop.** It's drawn in the sky layer, after the land, and leaves no depth, so nothing in front of it can lose to it. On Ultra it sits 38 km out, where a depth step is about 300 m. Writing depth, it beat the haze band 1.5% in front of it in scattered places, and the darker dome showed through the haze as grey shards that flickered as you looked around (Mt. Tam, winter sunset, in snow).
 - **Far water fogs like the land.** On High the camera frame encodes the frame for the screen after the water has already encoded itself, so the water aims its fog lower there to come out the scene's fog color; and fully fogged water is opaque. Before, patches of far water (where no seabed is drawn under them) showed as bright white shapes in the fog. The water's own colors were tuned by eye as they come out on High and are unchanged.
 
 ## Tree visibility
+
+Redwoods store crown adjustments in the unused fourth row of the existing 64-byte affine instance. The vertex shader restores that row before projection. A two-float attribute on the shared mesh distinguishes leaves from bark in all passes, including shadows and depth. Expand the draw bounds for the widest displaced foliage before rotation and scale. Ultra's outer pyramids use the ordinary matrix with the new width.
 
 Each instanced draw has its own bounding box, computed once from the mesh and the instance transforms when its buffer is built. This covers the close trees, usual trees, distant stand-ins and Ultra pyramids. Rotation, height, spread and fallen trunks count. Keep existing batching, shadow proxies, and view distances. The [bounds tests](../tests/unit/tree-bounds.test.ts) check the transformed corners. The Old Mill Park browser test checks that the engine retains separate bounds.
 

@@ -102,12 +102,13 @@ Use [the street review](../docs/model-review-2026-12-12/street.jpg) and the olde
 
 #### Watershed forest and landscape follow-up
 
-Review the same slope by Alpine Dam from low flight, overhead and across the water, with fixed light, weather, camera and quality. The two player screenshots differ in all of these respects. The recent visual passes retained tree locations. The scan's two-metre sampling, thinning and crown separation are particularly visible in dense redwood stands.
+Review the same slope by the bridge at the former Alpine Dam from low flight, overhead and across the water, with fixed light, weather, camera and quality. The two player screenshots differ in all of these respects. The recent visual passes retained tree locations. The scan's two-metre sampling, thinning and crown separation are particularly visible in dense redwood stands.
 
 - [x] Break up the single-cone outline in the middle distance. Keep several uneven layers visible against the sky and match the nearer model's bark, crown base and taper. Preserve the three-triangle outer Ultra silhouette.
-- [ ] Make stands read as groups of overlapping crowns interspersed with irregular openings. Vary crown width, hanging depth, direction and foliage color both locally and across patches. Keep the measured treetops, trunk positions, counts, collision, trails, clearances and save identities. Relax the visual crown spacing independently of the gameplay radius. The original 3% spread check still applies to switching detail levels for the same tree.
-- [ ] Check the close, usual and distant transitions in flight. Preserve instancing, shadow proxies, seasonal color, fallen trees and conservative draw bounds. Avoid new per-frame tree work and extra material passes.
-- [ ] Separate successive ridges in clear weather without obscuring nearby terrain or shortening the view. Preserve ground visibility and adverse weather. Compare matched captures and check geometry, submissions and the four performance limits below. Defer timing conclusions while the machine is busy.
+- [x] Make stands read as groups of overlapping crowns interspersed with irregular openings. Vary crown width, hanging depth, direction and foliage color both locally and across patches. Keep the measured treetops, trunk positions, counts, collision, trails, clearances and save identities. Relax the visual crown spacing independently of the gameplay radius. The original 3% spread check still applies to switching detail levels for the same tree.
+- [x] Check the close, usual and distant transitions in flight. Preserve instancing, shadow proxies, seasonal color, fallen trees and conservative draw bounds. Avoid new per-frame tree work and extra material passes.
+- [x] Separate successive ridges in clear weather without obscuring nearby terrain or shortening the view. Preserve ground visibility and adverse weather. Compare matched captures, geometry and submissions.
+- [ ] Verify the four performance limits below on a quiet machine. Include the watershed route and watch for extra fragment work from overlapping foliage.
 
 ### 2. Give dinosaurs convincing anatomy, weight and behavior
 
@@ -189,6 +190,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 - [ ] **Decision.** Report a visual verdict, paired numbers, selected geometry and tested presets for each batch and the combined build. If a version misses a limit, simplify it or narrow its use to closer views, then measure again. Retain the previous version where the improvement disappears or performance remains unverified.
 
 ## Review log
+
+- [x] **Watershed, 13 December.** [Compare four fixed flight views and the detail switch](../docs/model-review-2026-12-13/index.html#watershed). Three staggered whorls replace the single distant cone within 18 triangles. The same spatial pattern now drives redwood shape, tone and woodland ground color. The [flight notes](../docs/model-review-2026-12-13/README.md#watershed-flyover) record unchanged tree counts, increased crown overlap, a ten-second hold and up to one more visible tree batch in the four views. The 150 m switch retained the trunk and crown shape in both directions. Repeat frame-time measurements before release.
 
 - [x] **Shader validation.** Checked the custom color functions against the bundled PlayCanvas GLSL definitions. The shared material and the sky now declare the 1.57 chunk contract for `diffusePS` and `emissivePS`. A High development build rendered on WebGL 2 without the previous version warning.
 - [x] **Frame-time checks.** The comparator now reads the actual preset and enforces 6% on Low, Medium and High, and 10% on Ultra. Unit tests and synthetic file pairs cover all four presets and a mismatch. Real paired measurements remain open.

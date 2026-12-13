@@ -6,6 +6,7 @@ import { BUILDING_BIT, Cover, ROAD_BIT, type Terrain } from './map';
 import { gridShare } from '../gameplay/snow';
 import type { Season } from '../net/town-clock';
 import { hash } from './trees';
+import { standCover } from './redwood-groves';
 
 export const CHUNK_CELLS = 64;
 
@@ -19,7 +20,8 @@ export interface TerrainGeometry {
 const golden = 0xc6b26a,
   dryGreen = 0x8f9a55,
   shadyGreen = 0x5d7d45,
-  forest = 0x3f6438,
+  clearing = 0x597438,
+  understory = 0x203f34,
   scrubColor = 0x7a8550,
   lawn = 0x86a85c,
   park = 0x78a956,
@@ -114,7 +116,9 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
   let color: Color;
   switch (cover & 15) {
     case Cover.wood:
-      color = forest;
+      // Keep a sense of shade under stands beyond the shadow cascades. Shared
+      // world coordinates keep this continuous across chunk and detail changes.
+      color = mix(clearing, understory, standCover(x, z));
       break;
     case Cover.scrub:
       color = autumn ? 0x8c875a : scrubColor;

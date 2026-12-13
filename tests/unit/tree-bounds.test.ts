@@ -20,3 +20,15 @@ it('covers every corner of asymmetric, scaled, rotated and fallen trees without 
     for (const x of [-5, 3]) for (const y of [-1, 31]) for (const z of [-3, 7])
       expect(box.containsPoint(m.transformPoint(new Vec3(x, y, z)))).toBe(true);
 });
+
+it('includes leaning, widened foliage at the edge of a redwood draw', () => {
+  const model = new BoundingBox(new Vec3(0, 15, 0), new Vec3(4, 15, 4));
+  const m = new Mat4().setTRS(new Vec3(1234, 150, 4200), new Quat().setFromEulerAngles(0, 36, 0), new Vec3(1.5, 0.9, 1.5));
+  const packed = [...m.data];
+  packed[3] = 0.9;
+  packed[7] = 0.2;
+  packed[11] = -0.06;
+  const bounds = treeBounds(model, packed);
+  for (const x of [-4, 4]) for (const z of [-4, 4])
+    expect(bounds.containsPoint(m.transformPoint(new Vec3(x * 1.9 - 20 * 0.06, 10 - 20 * 0.2, z * 1.9)))).toBe(true);
+});

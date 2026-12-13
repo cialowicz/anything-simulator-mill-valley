@@ -71,3 +71,18 @@ describe('joined terrain', () => {
     expect(joined.colors.length / 4).toBe(joined.positions.length / 3);
   });
 });
+
+it('shades woodland under the broadest stands, leaving the open patches lighter', async () => {
+  const { groveStyle } = await import('../../src/world/redwood-groves');
+  const size = 128;
+  const t = new Terrain(-8100, -3800, size, size, 5, new Float32Array(size ** 2).fill(100), new Uint8Array(size ** 2).fill(Cover.wood));
+  const open: number[] = [], dense: number[] = [];
+  for (let r = 1; r < size - 1; r += 3) for (let c = 1; c < size - 1; c += 3) {
+    const { width } = groveStyle(t.minX + c * t.cell, t.minZ + r * t.cell, 40);
+    const [, green] = rgb(groundColor(t, c, r));
+    if (width < 1.1) open.push(green);
+    if (width > 1.65) dense.push(green);
+  }
+  const mean = (a: number[]) => a.reduce((n, v) => n + v, 0) / a.length;
+  expect(mean(open) - mean(dense)).toBeGreaterThan(12);
+});

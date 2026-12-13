@@ -42,6 +42,7 @@ import { triangulate } from '../world/triangulate';
 import { airfieldProps, launchProps, lookoutProps, mesozoicProps, signFoot, stableProps } from '../world/solids';
 import { dockModel } from '../world/dock';
 import { Forest, modelSize, treeKinds, type TreeKind } from '../world/trees';
+import { boughWeights, groveStyle } from '../world/redwood-groves';
 import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import type { Season } from '../net/town-clock';
@@ -590,7 +591,7 @@ export class WorldRenderer {
         c.festive = null;
         if (c.far) c.far.enabled = true;
       }
-      // Full trees close by, single-crown stand-ins farther out.
+      // Full trees close by, simplified stand-ins farther out.
       const far = c.trees ? (c.farTrees ? d > NEAR_TREES - 60 : d > NEAR_TREES) : d > NEAR_TREES;
       if (d < q.trees && (!c.trees || c.farTrees !== far)) {
         if (job()) {
@@ -1168,7 +1169,8 @@ export class WorldRenderer {
     const key = kind + variant + form;
     let mesh = this.treeMeshes.get(key);
     if (!mesh) {
-      mesh = toMesh(this.app.graphicsDevice, form === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, form === 'close'));
+      const model = form === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, form === 'close');
+      mesh = toMesh(this.app.graphicsDevice, model, kind === 'redwood' ? boughWeights(model) : undefined);
       // Shared by many chunks: keep it alive when a chunk releases its instances.
       mesh.incRefCount();
       this.treeMeshes.set(key, mesh);
@@ -1191,6 +1193,14 @@ export class WorldRenderer {
       const fell = this.forest.fallOf(t);
       if (fell) q.mul2(tip.setFromAxisAngle(new Vec3(-fell.dz, 0, fell.dx), -86), q.clone());
       m.setTRS(new Vec3(t.x, t.y - 0.2, t.z), q, new Vec3(t.spread, t.scale, t.spread));
+      if (t.kind === 'redwood' && !fell) {
+        const style = groveStyle(t.x, t.z, t.height);
+        // Packed affine row read by redwoodInstancingVS and treeBounds.
+        m.data[3] = style.width - 1;
+        m.data[7] = style.droop;
+        m.data[11] = style.lean;
+        m.data[15] = 1 + style.tone;
+      }
       group.matrices.push(...m.data);
       if (t.kind === 'oak' || t.kind === 'bush') {
         const [r, g, b, a] = packAutumnTint(autumnTreeTint(this.world, t.kind, t.x, t.z));
@@ -1230,7 +1240,7 @@ export class WorldRenderer {
         });
       }
       letGoOfCopy(vb);
-      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), form), treeMaterial(form === 'close' ? 'close' : 'usual', deciduous));
+      const instance = new MeshInstance(this.treeMesh(kind as TreeKind, Number(variant), form), treeMaterial(form === 'close' ? 'close' : 'usual', deciduous, kind === 'redwood'));
       instance.setInstancing(vb, true);
       instances.push(instance);
       buffers.push(vb);

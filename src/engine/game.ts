@@ -65,7 +65,7 @@ import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { Wetness, hazeColor, postFor, rainInWind, windDrift } from '../gameplay/graphics';
+import { Wetness, flightHazeStart, hazeColor, postFor, rainInWind, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
@@ -1259,7 +1259,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       played && marine ? sky.fog : 0,
       altitude,
       {
-        start: 700 + reach * 2200,
+        start: flightHazeStart(reach, sky.daylight, Math.max(weather.haze, falling(), marine ? Math.max(sky.fog, sky.canyonFog) : 0)),
         end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
       },
       { fog: played && marine ? sky.canyonFog : 0, elevation: eye.y },

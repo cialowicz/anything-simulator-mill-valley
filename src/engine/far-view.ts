@@ -26,6 +26,7 @@ import { FAR, farBlocks, nearestFirst, paintRoadTile, roadTileGrid, type FarBloc
 import { treePyramidModel, type TreeKind } from '../world/models/nature';
 import type { MillValley, Point } from '../world/map';
 import type { FarTree, Forest } from '../world/trees';
+import { groveStyle } from '../world/redwood-groves';
 import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import { autumnInstanceFormat, dropFarWindowMaterial, farMaterial, farTreeMaterial, farWindowMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, setFarEye, snowAlbedoPS, terrainMaterial, toMesh } from './meshes';
@@ -300,7 +301,9 @@ export class FarView {
       const p = this.pyramid(t.kind);
       q.setFromEulerAngles(0, (t.yaw * 180) / Math.PI, 0);
       at.set(t.x, t.y - 0.2, t.z);
-      scale.set(t.radius / p.radius, t.height / p.height, t.radius / p.radius);
+      const width = t.kind === 'redwood' ? groveStyle(t.x, t.z, t.height).width : 1;
+      const spread = width * t.radius / p.radius;
+      scale.set(spread, t.height / p.height, spread);
       m.setTRS(at, q, scale);
       let group = groups.get(t.kind);
       if (!group) groups.set(t.kind, (group = { matrices: [], tints: [] }));

@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two synchronized clips and 17 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two synchronized clips and 22 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -17,9 +17,28 @@
 
 High and Ultra use the GPU to move the wings, body and tail of nearby swimmers. Up to six use the close version, each with its own three-bone pose and a shared mesh per species. Entry at 105 projected render pixels and exit below 78 keep the selection stable. Far views and Low and Medium keep the small meshes, including the eye placement fix. Six seals add at most 612 triangles per pass.
 
+## Watershed flyover
+
+[Move the divider across the same slope](index.html#watershed). The four flight views compare `92e7ed73` with the forest pass. The fifth compares **two detail levels in the new build**. All use Chromium on Metal, High at 1200 × 750, clear weather at 12:30 pm, traffic off. Travel to (−7836, −3760), set the camera to the position and target below, then let the terrain and tree chunks settle.
+
+| View | Camera x, y, z (m) | Target x, y, z (m) | Visible tree draws | Tree triangles |
+| --- | --- | --- | ---: | ---: |
+| Slope | −7850, 170, −3590 | −7900, 190, −3120 | 398 → 399 | 444,370 → 446,818 |
+| Bridge | −7800, 190, −3540 | −8170, 185, −3620 | 344 → 344 | 436,834 → 436,834 |
+| Overhead | −7700, 490, −3510 | −7500, 110, −3510 | 91 → 91 | 258,126 → 258,126 |
+| Ridges | −7850, 470, −3600 | −6200, 180, −3150 | 466 → 467 | 808,258 → 809,410 |
+
+Counts sum the visible `Trees ` chunk meshes and their instanced triangles before the shader's near cut. They exclude separate close trees and additional passes. Wider bounds can keep an extra batch in view. The larger crowns cover more pixels and the vertex shader does more work. Check frame times on a quiet machine before deciding the performance limits pass.
+
+In the 1,200 m square centered on the bridge, the scan and fallback together still place 2,768 trees excluding bushes. For the 1,975 redwoods, compare horizontal center distance with the sum of each pair's crown radii, first using the original radii and then multiplying each by its grove width. The number with at least one overlapping neighbor goes from 1,077 to 1,650. This estimates overlap from above and ignores differences in elevation, crown shape and lean.
+
+I also followed the 41 m redwood at (−7991, −3642) from 151 to 149 m and back. Fine notches changed at 150 m, with the same trunk and overall crown and no missing tree.
+
+The chunk centered at (−7955, −2940) keeps 285 instances as its distance from the camera, measured from the chunk's bounding circle, goes from 330 to 390 to 450 m and back. At 390 m the outward trip retains the usual trees and the return trip retains the distant ones through a ten-second hold. The outlines still change in places. The crown base, height and overall grouping hold together.
+
 ## What was checked
 
-- The stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
+- The original 17 stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
 - The 640 × 360 clips render the original and revised pose functions at 24 frames per second. The raptor stalks for two seconds, lunges for half a second and runs until the cut at five seconds. The rex runs for two seconds and feeds for three. Scripted bite times are 6.1, 7.3 and 8.5 seconds. The camera follows the body in place. These silent clips isolate pose differences. They cannot establish foot slip relative to moving terrain, network latency or sound alignment.
 - The production Chromium checks covered nearby buildings, a skinned player, storm and bay water, regular shark and ray models, Old Mill Park, entering and exiting a car, rex motion with three injected bites close wildlife with 11 animals, image and model downloads, and airfield lighting by day and night. All ten passed. The High development build also rendered on WebGL 2 without shader validation warnings. The offline viewer loaded all image pairs and both ten-second clips, including half-speed playback, scrubbing and a 360-pixel layout.
 - The [unit checks](../../tests/unit/dinosaur-actions.test.ts) sample supporting feet directly from the leg mesh for eleven combinations of species, state and speed at 30, 60 and 120 Hz. [Cabin checks](../../tests/unit/seat-view.test.ts) sample 250 downward directions per car in the Maluch, sedan and pickup. [Eye checks](../../tests/unit/models.test.ts) cover cheek intersection. [Wildlife checks](../../tests/unit/close-wildlife.test.ts) cover mesh weights, symmetry, budgets and distance thresholds.

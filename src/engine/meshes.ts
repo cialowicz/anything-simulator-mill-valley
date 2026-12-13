@@ -500,19 +500,53 @@ const autumnTreeDeclPS = `uniform vec3 material_diffuse;
 uniform float uAutumn;
 varying vec4 vAutumnTint;`;
 
+// Use the spare fourth row of each affine instance for crown width delta, droop,
+// lateral reach and tone. Restore the affine row before projection. The translation
+// remains the root, including for distance cuts, depth prepass and shadow casters.
+const redwoodInstancingVS = `
+attribute vec4 instance_line1;
+attribute vec4 instance_line2;
+attribute vec4 instance_line3;
+attribute vec4 instance_line4;
+attribute vec2 aBough;
+mat4 getModelMatrix() {
+  vec3 x = instance_line1.xyz;
+  vec3 y = instance_line2.xyz;
+  vec3 z = instance_line3.xyz;
+  float width = 1.0 + instance_line1.w * aBough.x;
+  y += (x * instance_line3.w - y * instance_line2.w) * aBough.y;
+  return matrix_model * mat4(vec4(x * width, 0.0), vec4(y, 0.0), vec4(z * width, 0.0), vec4(instance_line4.xyz, 1.0));
+}
+`;
+
+const redwoodTintVS = `
+#if defined(FORWARD_PASS) && defined(VERTEX_COLOR)
+  vVertexColor.rgb *= 1.0 + vec3(0.62, 0.39, -0.12) * ((instance_line4.w - 1.0) * aBough.x);
+#endif
+`;
+
 /**
  * Close trees (specs/23-parks-and-trees.md#close-trees): each tree is drawn in its usual form
  * or its fuller one by where it stands, `uCloseTrees` meters from the camera (`uRelOrigin`), so
  * the two sets never both draw a tree. 0 turns the fuller ones off.
  */
 const treeForms = new Map<string, StandardMaterial>();
-export function treeMaterial(form: 'usual' | 'close', autumn = false) {
-  const key = `${form}:${autumn ? 1 : 0}`;
+export function treeMaterial(form: 'usual' | 'close', autumn = false, redwood = false) {
+  const key = `${form}:${autumn}:${redwood}`;
   let m = treeForms.get(key);
   if (!m) {
     m = lowPolyMaterial().clone() as StandardMaterial;
     const chunks = m.getShaderChunks('glsl');
     chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uCloseTrees;\n');
+    if (redwood) {
+      // PlayCanvas supplies these bindings only for its default instancing chunk.
+      m.setAttribute('instance_line1', SEMANTIC_ATTR11);
+      m.setAttribute('instance_line2', SEMANTIC_ATTR12);
+      m.setAttribute('instance_line3', SEMANTIC_ATTR14);
+      m.setAttribute('instance_line4', SEMANTIC_ATTR15);
+      m.setAttribute('aBough', SEMANTIC_ATTR13);
+      chunks.set('transformInstancingVS', redwoodInstancingVS);
+    }
     const close = 'distance(dModelMatrix[3].xyz, uRelOrigin) < uCloseTrees';
     const cut = form === 'usual' ? `uCloseTrees > 0.0 && ${close}` : `!(${close})`;
     if (autumn) {
@@ -525,6 +559,7 @@ export function treeMaterial(form: 'usual' | 'close', autumn = false) {
     chunks.set(
       'litUserMainEndVS',
       depthLayerVS +
+        (redwood ? redwoodTintVS : '') +
         (autumn ? '\nvAutumnTint = aAutumnTint;\n' : '') +
         `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`,
     );
@@ -825,12 +860,13 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   }
 }
 
-export function toMesh(device: GraphicsDevice, data: MeshData | PackedMesh) {
+export function toMesh(device: GraphicsDevice, data: MeshData | PackedMesh, boughs?: Float32Array) {
   const mesh = new Mesh(device);
   mesh.setPositions(data.positions);
   mesh.setNormals(data.normals);
   mesh.setColors32(data.colors);
   const count = data.vertexCount;
+  if (boughs) mesh.setVertexStream(SEMANTIC_ATTR13, boughs, 2, count);
   const indices = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
   for (let i = 0; i < count; i++) indices[i] = i;
   mesh.setIndices(indices);

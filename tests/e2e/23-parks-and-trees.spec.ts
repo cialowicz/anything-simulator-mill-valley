@@ -261,3 +261,45 @@ test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page
     expect(m.topOverBottom, m.name).toBeGreaterThan(1.1);
   }
 });
+
+test('a clear watershed flyover draws layered redwoods and separates the ridges', async ({ page, browserName }, info) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && /shader|GLSL|semantic/i.test(m.text())) errors.push(m.text().slice(0, 300));
+  });
+  await startPlaying(page, browserName, '?quality=high&traffic=off&hour=12');
+  await page.evaluate(() => {
+    type Flight = Sim & { cameraRig: import('../../src/engine/camera').CameraRig; weather: { setting: string } };
+    const { app, cameraRig, game, weather } = (window as unknown as { simulator: Flight }).simulator;
+    weather.setting = 'clear';
+    game.travel({ x: -7836, z: -3760, yaw: 0 });
+    const camera = app.root.findByName('Camera')!;
+    cameraRig.update = () => {
+      camera.setPosition(-7850, 170, -3590);
+      camera.lookAt(-7900, 190, -3120);
+    };
+  });
+  await advanceTime(page, 4000);
+  await drawNow(page);
+  const flight = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    const chunks = app.root.find(e => e.name.startsWith('Trees ')) as import('playcanvas').Entity[];
+    const visible = chunks.flatMap(e => e.render?.meshInstances ?? []).filter(mi => mi.visibleThisFrame);
+    const redwoods = visible.filter(mi => (mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').has('transformInstancingVS'));
+    return {
+      layered: redwoods.filter(mi => mi.mesh?.primitive[0].count === 54).reduce((n, mi) => n + mi.instancingCount, 0),
+      usual: redwoods.filter(mi => mi.mesh!.primitive[0].count > 54).length,
+      start: app.scene.fog.start,
+      end: app.scene.fog.end,
+    };
+  });
+  await info.attach('watershed', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+  expect(flight.layered).toBeGreaterThan(100);
+  expect(flight.usual).toBeGreaterThan(0);
+  expect(flight.start).toBeGreaterThan(300);
+  expect(flight.start).toBeLessThan(500);
+  expect(flight.end).toBeGreaterThan(4500);
+});
