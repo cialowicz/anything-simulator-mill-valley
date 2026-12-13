@@ -1,0 +1,74 @@
+{
+  "scene": "Mesozoic Mountain Landing",
+  "browser": "macOS Playwright WebKit iPhone 15 Pro profile",
+  "quality": "Medium",
+  "units": "MB except seconds",
+  "baseline": "d89d9af7",
+  "order": "AB BA AB",
+  "stats": {
+    "load": {
+      "reference": [
+        1713,
+        1660,
+        1714
+      ],
+      "candidate": [
+        1701,
+        1917,
+        1704
+      ],
+      "changePct": -0.58,
+      "spreadPct": 3.25,
+      "limit": 6,
+      "status": "within"
+    },
+    "travel": {
+      "reference": [
+        1219,
+        1524,
+        1768
+      ],
+      "candidate": [
+        1557,
+        1280,
+        1299
+      ],
+      "changePct": -16.01,
+      "spreadPct": 45.04,
+      "limit": 6,
+      "status": "unverified"
+    },
+    "settled": {
+      "reference": [
+        1101,
+        1302,
+        1570
+      ],
+      "candidate": [
+        1369,
+        1214,
+        1222
+      ],
+      "changePct": -6.76,
+      "spreadPct": 42.6,
+      "limit": 6,
+      "status": "unverified"
+    },
+    "seconds": {
+      "reference": [
+        1,
+        1.1,
+        1
+      ],
+      "candidate": [
+        1,
+        1,
+        0.9
+      ],
+      "changePct": -9.09,
+      "spreadPct": 10,
+      "limit": 10,
+      "status": "within"
+    }
+  }
+}

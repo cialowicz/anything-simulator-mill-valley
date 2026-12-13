@@ -76,7 +76,16 @@ With the compilers, Chromium selected WebGPU and reported draws while the 3D can
 
 ## Memory and repeatability
 
-Three WebKit Medium loads on macOS with fast travel to Mesozoic Mountain Landing gave median loading peak 1,895 MB, travel peak including graphics 1,362 MB, and settled footprint including graphics 1,338 MB. They pass the existing 2,100 / 2,100 / 1,600 MB ceilings. The travel build took 0.8 s in each run. These are desktop measurements. The 6% paired memory limit, 10% travel limit and physical iPad and iPhone performance still need verification.
+For the final redwood spacing, compare production builds `d89d9af7` and `01319fa0` on macOS WebKit, Medium, with the Playwright iPhone 15 Pro profile. Each fresh session loads the game, waits eight seconds, then travels to Mesozoic Mountain Landing. The [first three pairs](comparison/webkit-first.json) ran alongside the test suites. Baseline travel and settled footprints varied by over 40%. The [repeat](comparison/webkit.json) ran after the suites finished, alternating original/revised, revised/original, original/revised.
+
+| Metric | Original median | Revised median | Median paired change | Baseline spread | Verdict |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Loading peak | 1,876 MB | 1,879 MB | +0.16% | 1.01% | Within 6% and 2,100 MB |
+| Travel peak including graphics | 1,257 MB | 1,277 MB | +1.51% | 4.14% | Within 6% and 2,100 MB |
+| Settled including graphics | 1,210 MB | 1,246 MB | +2.98% | 5.23% | Within 6% and 1,600 MB |
+| Travel build time | 0.8 s | 0.8 s | 0.00% | 14.29% | Unverified |
+
+The comparison uses the median of the three percentage changes. The travel timer prints tenths of a second. Both builds reported 0.8, 0.7 and 0.8 seconds in pair order, but the baseline spread exceeds 10%. Save finer timing before drawing a conclusion. Physical iPad and iPhone performance remains unverified.
 
 ```sh
 mkdir -p .cache/review
