@@ -1,16 +1,31 @@
-# 62 · Model and animation review
+# 62 · Visual quality, models and animation
 
-**12 December 2026 · Proposal for human review.** The small repairs below are separate from the proposed art and animation work. Wait for approval before starting that work or its tests.
+**12 December 2026 · Approved and in progress.** [Visual comparisons](../docs/model-review-2026-12-12/comparison/index.html) · [Measurements and decisions](../docs/model-review-2026-12-12/rendering.md) · [Work completed](#review-log)
 
-**Start with how the dinosaurs move.** At chase speed the T. rex can jump almost a metre vertically in one frame. Giving it a heavier, continuous stride and a readable pause before it strikes will matter more than increasing detail across the fleet. Spend the first extra triangles on the head, feet and shoulders that players see approaching them.
+The findings below describe the original models. The first pass covers the rex, redwoods, eucalyptus and three props. WebGL 2 remains the default. Skinning and WebGPU trials run only in the isolated benchmark build. Unchecked items include partial work where further acceptance checks remain.
 
-## What I inspected
+## Goal
 
-I rendered the 145 entries registered in the development gallery in the working tree, including 50 vehicle IDs, all nine dinosaur species, example people, outfits, wildlife, park equipment, buildings and props. An entry can contain several models. I also inspected Hero HQ separately, the sedan from its seat, all four variants of each close tree, and the game on Miller Avenue and at a junction. The count includes concurrent work on the beacon pole. The gallery omits some live-only models and shows only four horse coats. This is a review of the library and representative states, not an exhaustive playthrough of every outfit, location or transition.
+Make Mill Valley look as good as possible during play, from a dog's face at arm's length to the forest and bay from the air. Keep the distinctive low-poly style, responsive controls and current performance on each supported graphics level. **Choose the best-looking version that passes the performance checks.** Where two versions look equally good at gameplay distance, keep the cheaper one.
+
+The town should feel like one place. Use warm sunlit walls against cool shade, deep green canyons against dry hills, and blue-grey distance across the bay. Let hard edges define a roof, a car's shoulder or a brow. Use softer changes in light across skin, muscles, leaves and rounded panels. Keep the procedural geometry, vertex colors and shared materials in [spec 07](07-low-poly-look.md). Preserve legible silhouettes in fog, rain and darkness.
+
+Two scenes set the standard for the first comparison. **Miller Avenue** should look richer even when the player is standing still. **A T. rex approaching at ground level** should look imposing in a still frame and feel heavy and threatening in motion. Review each both ways. A win in one scene cannot excuse a slowdown or loss of clarity elsewhere.
+
+### How to decide whether a change looks better
+
+- **Inputs.** Record the build, map revision, device, quality level, viewport, pixel ratio, seed, time, weather, camera path, model variants and animation times. Replay identical inputs with the baseline and candidate. Include normal first- and third-person cameras where available.
+- **Outputs.** Save paired full-resolution stills and 10–20 second clips at normal speed, plus frame-time, memory and rendering results. Label the location, distance, intended improvement and any drawbacks. Use the gallery and slow motion to diagnose defects. Judge the result at the size and speed players see.
+- **Visual acceptance.** Compare the two versions in shuffled order at native size. Record a preference or tie for shape and identity, surface and lighting, motion and contact, and gameplay readability. A change must be visibly better on its stated dimension in the target gameplay view, with no new clipping, shimmer, visible detail jumps or loss of readability in the comparison set. Ties go to the cheaper version. Capture a failing case alongside any rejected experiment.
+- **Scope.** Cover every model family, the world and the effects that connect them. Preserve controls, handling, collision, hit timing, camera positions, saves, multiplayer state and UI behavior. Keep the map's geography and placement authoritative. Retain the [graphics presets](09-settings.md#graphics-levels) and [rendering features](35-graphics.md#by-graphics-level) players already get.
+
+## Original review and evidence
+
+I rendered the 145 entries registered in the development gallery in the working tree, including 50 vehicle IDs, all nine dinosaur species, example people, outfits, wildlife, park equipment, buildings and props. An entry can contain several models. I also inspected Hero HQ separately, the sedan from its seat, all four variants of each close tree, and the game on Miller Avenue and at a junction. The count includes concurrent work on the beacon pole. The gallery omits some live-only models and shows only four horse coats. The review sampled representative states. Some outfits, locations and transitions remain untested.
 
 I sampled the game's PlayCanvas actors in a fixed camera with their own animation code. These are posed game meshes. Screen size varies between subjects. The three columns in the [run, trot and swim samples](../docs/model-review-2026-12-12/more.jpg) are eight frames apart at 60 Hz after 65 warm-up frames. For vehicles, crowds and seasonal characters I also reviewed the builders, animation paths and test coverage. I did not play every vehicle animation.
 
-| Priority | Assessment | Decision |
+| Initial priority | Assessment | What to preserve or improve |
 | --- | --- | --- |
 | 1 | [Dinosaurs at rest](../docs/model-review-2026-12-12/sheet2.jpg) have clear crests, plates and horns. The three land predators share a scaled body, box feet, small dark eyes and similar jaw profiles. Seen head-on, the T. rex loses much of its character. | Correct ground contact first, then distinguish the predators by stance, face and timing. Keep the herbivores' recognizable silhouettes. |
 | 2 | [Dogs and horses in motion](../docs/model-review-2026-12-12/more.jpg) show convincing opposing leg motion and good changes of pace. Straight-sided paws, slab hooves and abrupt shoulder joints make the strides look mechanical. Deer and cats share these parts. | Retain the gait planner, inverse kinematics and leash/rider attachments. Improve the visible anatomy around them. |
@@ -18,10 +33,10 @@ I sampled the game's PlayCanvas actors in a fixed camera with their own animatio
 | 2 | [Sea life](../docs/model-review-2026-12-12/more.jpg) looks rigid while diving. A ray rolls its whole body, and the seal and shark yaw as a unit. The fins stay fixed relative to the spine. | Give the ray a wingbeat and the larger swimmers a tail stroke. Keep fish schools cheap. |
 | 3 | The [sedan at −12°](../docs/model-review-2026-12-12/cab.jpg) shows two readable dials but only a sliver of wheel above a broad flat surface. The wheel and needles are baked into the interior. | Verify in live first person, including a downward glance. If confirmed, expose more of the rim and spokes without raising the dash. Keep functional instrument animation out of this pass. |
 | 3 | The [water trough](../docs/model-review-2026-12-12/sheet5.jpg) reads as a solid box with a blue lid. The fuel can lacks a handle opening. Hay bales and the base buildings rely on plain rectangles. | Spend detail on objects approached on foot. Leave distant utility structures alone. |
-| Keep | Road vehicles, bikes, aircraft and boats have distinct profiles. Wheels, gear, flaps and sails already have moving parts. Playground equipment, the park gate, Hero HQ and seasonal costumes read clearly. | Retain [the vehicle comparisons](../docs/vehicle-comparison/index.html), wheel travel and anti-strobing limits, and existing pivots. Review gear, flap and sail clearance whenever adjacent geometry changes. |
-| Keep | The runner has a clear push-off, knee drive and counter-swing. People use a single skinned draw. Zombies and gestures use the shared body system. Reindeer rock in a staggered gallop. | Preserve clip blending and the cheaper distant crowd. Check for foot sliding at transitions and synchronized clones in a live race before adding any new motion. |
+| Refine | Road vehicles, bikes, aircraft and boats have distinct profiles. Wheels, gear, flaps and sails already have moving parts. Playground equipment, the park gate, Hero HQ and seasonal costumes read clearly. | Retain [the vehicle comparisons](../docs/vehicle-comparison/index.html), wheel travel and anti-strobing limits, and existing pivots. Review gear, flap and sail clearance whenever adjacent geometry changes. |
+| Refine | The runner has a clear push-off, knee drive and counter-swing. People use a single skinned draw. Zombies and gestures use the shared body system. Reindeer rock in a staggered gallop. | Preserve clip blending and the cheaper distant crowd. Check for foot sliding at transitions and synchronized clones in a live race before adding any new motion. |
 
-## Dinosaur findings
+## Dinosaur findings before the first pass
 
 ![Side view of the T. rex chasing at 20 m/s, roaring and holding. The first six frames show the abrupt lift between 0.19 and 0.21 seconds.](../docs/model-review-2026-12-12/motion.jpg)
 
@@ -43,9 +58,49 @@ At 20 m/s both T. rex feet were off the ground for **84 of 120 samples**. The lo
 
 The story's three bites happen 0.8 s apart in [killStep](../src/gameplay/dinosaurs.ts). The actor receives a hunting pose with a time-based jaw oscillation. It receives no individual bite timing. The feeding pose also eases back to neutral after five seconds even when feeding continues. A sound can therefore land with little visible response.
 
-## Proposed work in order
+## Work plan
 
-### 1. Ground the dinosaurs and give the predators distinct behavior
+### 0. Research rendering architecture and performance
+
+Find where the game spends each frame and how much time we can recover for better visuals. Start with the [current WebGL 2 renderer](../src/engine/game.ts). The [December 4 investigation](../docs/performance-findings-2026-12-04.md) found that removing a depth prepass on High saved about 2,400 draws and 4 ms of CPU time. Recheck today's bottlenecks on each preset before choosing an optimization.
+
+#### Establish the comparison scenes
+
+- [ ] Capture the scenes in the [performance plan](#performance-and-release-checks) before changing the visuals. Record current counts for every model and variant being touched, including wheels, attachments and all moving parts. Save an unmodified reference build for the final cumulative comparison.
+- [x] Extend [the benchmark](../scripts/perf.mjs) with median and p95 triangle counts, CPU jobs, GPU timings and hardware metadata under `--diagnostics`. The old `frame.triangles` reading was absent in this PlayCanvas build. Count submitted geometry with instances and verify against [known primitives](../tests/unit/perf.test.ts). Keep instrumentation outside the shipped game.
+- [x] Add repeatable forest, reef, race, single rex and group scenes. Correct the summit camera. Keep the controlled chase gait separate from a full pursuit through the park.
+- [ ] Capture an actual pursuit, changing weather, night and seat transitions. Complete the comparison set on supported devices.
+- [ ] Record the actual graphics backend and GPU, browser, render resolution and preset. Measure CPU time for simulation, animation, streaming and draw submission alongside GPU frame time where supported. Report valid sample counts, median and p95 in milliseconds. Discard invalid timer samples and mark missing measurements unavailable. CPU and GPU work can overlap, so keep elapsed frame time as the release measure.
+- [ ] For Low, Medium, High and Ultra, identify what limits each scene and what causes stalls. In separate diagnostic runs, vary resolution or isolate one pass at a time, including shadows, depth, ambient occlusion and transparent effects. Check traces during first encounters and chunk crossings. Label uncertain results inconclusive. Restore full preset settings and disable profiling overhead for release comparisons.
+
+#### Compare rendering approaches
+
+Run one experiment at a time against the same replay. For an optimization alone, require equivalent visuals and a repeatable saving beyond run-to-run variation. For a visible upgrade, use the [visual acceptance criteria](#how-to-decide-whether-a-change-looks-better) and [performance limits](#performance-limits).
+
+| Experiment | What to compare and verify |
+| --- | --- |
+| WebGL 2 efficiency | In town and forest, compare batch sizes and instancing for repeated objects. Measure draws saved against extra offscreen geometry and buffer uploads. Try projected-size detail selection with the [transition checks](#4-spend-detail-where-it-shows). Where GPU time dominates, isolate shader, material and pass costs before changing them. |
+| GPU-skinned T. rex | Compare [rigid parts](../src/engine/dinos.ts) with one skinned body using the [people renderer](../src/engine/actors.ts) as a reference. Replay identical geometry, poses and event timing first, then blend the neck, hips and tail. Check a lone pursuit and a group. Record draws, CPU pose and submission time, GPU time, memory, joint deformation, sole position and jaw alignment. Keep simulation and bite decisions on the CPU. Use the results to decide whether to extend skinning to other animals. |
+| WebGPU | Behind a development flag, compare [PlayCanvas WebGPU](https://developer.playcanvas.com/user-manual/engine/supported-browsers/) with optimized WebGL 2 on the same hardware. Force each backend and verify which ran. Check water, snow, foliage, shadows and post-processing at matched quality. Include shader translation or porting requirements, download size, cold startup, first-use stalls and memory. Test WebGL 2 fallback when WebGPU is unavailable or initialization fails. |
+| Other technologies | If world generation stalls the main thread, test a Web Worker for chunk construction and include transfer costs and peak memory. If visibility or repeated animation still dominates, evaluate GPU culling or procedural motion. Record the evidence for pursuing or skipping each option. |
+
+#### Decide what to adopt
+
+- [ ] Publish a comparison table by device, browser, preset and scene with the bottleneck, paired measurements, captures, compatibility issues and a decision for each experiment. Keep WebGL 2 available. Recommend WebGPU only where it delivers a repeatable benefit, preserves visual and gameplay parity and passes startup, memory and fallback checks. Leave unverified paths disabled.
+- [ ] Remeasure the combined optimizations before adding detail. Report time saved and remaining allowance for each [release measure](#performance-limits). For example, a 15 ms baseline permits 15.9 ms at the 6% limit. If the optimized scene takes 13.5 ms, up to 2.4 ms remains for that metric, subject to the other limits. Never add savings from isolated experiments or reset the original baseline.
+- [ ] Carry the measured budgets and selected approaches into phases 1–4. Where no saving is demonstrated, plan against the original limits. A backend migration is optional.
+
+### 1. Make the town and landscape look better throughout play
+
+Use [the street review](../docs/model-review-2026-12-12/street.jpg) and the older [drive](../docs/screenshots/drive.jpg), [rain](../docs/screenshots/rain.jpg), [aerial](../docs/screenshots/mill-valley-from-above.jpg) and [night](../docs/screenshots/night-over-mill-valley.jpg) shots as framing references. Recapture the current build before deciding which changes help.
+
+- [ ] **Street and buildings.** On Miller Avenue and at Lytton Square, break up repeated window, awning and porch patterns with deterministic variations appropriate to each building. Give doors and windows depth through reveals, trim and painted recess shadows. Blend road shoulders, foundations and paths into the terrain. From the sidewalk and at 13 m/s, storefronts should be easier to tell apart, corners should read in shade and the road edge should stay continuous over hills, bridges and chunk boundaries. Keep lane markings, signs and pedestrians clear.
+- [ ] **Light and materials.** Compare skin, car paint, glass, roofs, asphalt, foliage and water in the same frame. Tune painted gradients, normals, sky fill and contact shade so materials are distinct even on Low. On High and Ultra refine the existing surface detail and ambient occlusion. At noon keep light walls and white vehicles from washing out. At dusk and night preserve separation between dark figures, the road and the tree line. Reject halos that obscure signals, duplicate contact shadows or changes that make an unlit lane harder to follow.
+- [ ] **Forest and hills.** In [nature.ts](../src/world/models/nature.ts) vary redwood tier spacing, offset the widest boughs and open gaps below uneven clusters. Reveal more of the eucalyptus fork through unequal crown lobes. Vary oak and bay profiles and the color of foliage in sun and shade. At Old Mill Park and Muir Woods, nearby trunks should have convincing roots and canopy depth. From Mount Tamalpais and in low flight, retain distinct ridgelines and continuous forest cover. Keep identical trunk geometry between tree levels, height and spread within 3%, seasonal and fallen variants, existing instancing and usual-tree shadow proxies.
+- [ ] **Sky, weather and distance.** Shape cloud groups into varied masses with lit rims and shaded undersides. Tune the existing cloud shadows and distance haze so hills separate in depth without hiding the bay or runway. Check clear noon, sunset, night, fog, rain, autumn and snow. Flying through a cloud or changing weather must not expose a hard seam, pulsing horizon or abrupt color shift.
+- [ ] **Bay, shore and effects.** At Richardson Bay, Stinson Beach and a creek crossing, refine shallow-to-deep color, shore foam, wave highlights, wakes and spray. Blend short bursts of tire spray, dust and snow with speed and surface. A wake must start at the hull, foam must follow the shore, and particles must disperse without covering the player or forming conspicuous repeating blobs. Retain wave and buoyancy alignment, underwater visibility, ice and the existing particle limits.
+
+### 2. Give dinosaurs convincing anatomy, weight and behavior
 
 - [ ] **Contact first.** Write failing tests for the table above at 30, 60 and 120 Hz, with several starting phases. Keep hip height continuous across takeoff and landing, blend from loading through extension into flight, then compress on contact. Use the planted sole and body pitch to solve the knee, borrowing the two-link solution from [animal motion](../src/gameplay/animal-motion.ts). Counter-rotate the foot within the existing mesh or rig before considering another joint. Keep the existing distances, contact schedule and audible steps for the first comparison.
 - [ ] **Pass conditions.** On level ground the lowest point of each supporting foot stays within 5 cm of the floor for large dinosaurs and 2 cm for raptors and smaller animals. Per 60 Hz sample, vertical change is at most 12 cm at a run and 5 cm walking, scaled by elapsed time. At a contact boundary, samples 1 ms apart differ by less than 1 cm. Maintain current horizontal slip tests. Check starts, stops, turns, slopes, gait wrap and shared play. If the chase still looks floaty, show a second cadence option for approval before changing spec 45 or footstep timing.
@@ -54,29 +109,41 @@ The story's three bites happen 0.8 s apart in [killStep](../src/gameplay/dinosau
 - [ ] **Silhouette.** In [predators.ts](../src/world/models/predators.ts) give the rex a deeper rear skull, a heavier brow framing a small contrasting eye, a clearer mouth interior, stronger thigh taper and three splayed toes. Narrow the raptor's muzzle and preserve its crest and raised claw. Make the compy's head and forearms lighter. Taper the plant eaters' feet, vary grazing pauses, and check the triceratops' stamping foot actually leaves the ground. For the pterosaur, ease between beating, gliding and diving. Keep the mosasaur's tail lag and stagger its front and rear strokes.
 - [ ] **Visual review.** Compare side, head-on and low three-quarter views at 5, 15 and 35 m, by day and in the storm. At normal speed and half speed check that the player can distinguish watching, pursuing, roaring and recovering with sound off. Use the same route, light and camera for both versions. Keep readable eyes and jaws against trees without an extra glow pass.
 
-### 2. Improve the models seen at walking distance
+### 3. Refine people, animals, vehicles and props
 
+- [ ] **People, outfits and crowds.** Start with the player, a conversation partner, a child and a Dipsea runner. Improve jaw, eye, hair and hand silhouettes, clothing folds at major bends and the fit of hats, sleeves and shoes. Keep faces expressive with a few readable shapes. Check walking, sprinting, turning, talking, sitting, riding and carrying at 1–5 m. Keep feet planted, shoulders free of sharp pinching and accessories attached. Preserve customization, the single skinned body draw and the cheaper crowd beyond the animated runners. Review monster, costume and hero variants under the same lighting.
+- [ ] **Vehicles.** Compare the Maluch, sedan, pickup, a bike, a bus, a helicopter, a floatplane and a runabout from the chase camera, parked beside the player and from the seat. Refine wheel openings, tire sidewalls, lamp recesses, seams, canopy frames and hull edges where the difference is visible. Favor the rear and roof seen during play as well as the front. Preserve [reference fits and per-ID limits](50-vehicle-silhouettes.md), paint, damage, working lights and all mechanical pivots. Check compressed suspension, steering, spin, gear, flaps, rotors and sails in motion. Roll shared changes out only after checking the whole affected family.
 - [ ] **Mammals.** Start with the golden retriever and chestnut horse in [animals.ts](../src/world/models/animals.ts). Shape the upper leg into the shoulder or haunch, narrow the ankle, taper paws forward and bevel hooves. Fit the muzzle into the cheeks and lay ears closer to the skull. Check a dog at 1.3 and 3 m/s, a horse at 1.6, 5 and 15 m/s, then deer and cats. Preserve straight-leg ground contact, grazing reach, planted-foot tolerances, saddle clearance and existing rig pivots for every variant. Reject new gaps in crouch or gallop.
-- [ ] **Trees.** In [nature.ts](../src/world/models/nature.ts) vary redwood tier spacing, offset the widest boughs and make the lower skirt less regular. Show more of the eucalyptus fork through two unequal crown lobes. Use existing deterministic variants. Compare Old Mill Park, Miller Avenue and a low flight through the close-tree boundary. Keep identical trunks between levels, height and spread within 3%, existing seasonal colors, usual-tree shadow casters and zero changes to far trees.
 - [ ] **Swimming.** Replace rigid roll on nearby rays with both tips flexing together, center steadier than the tips. Keep the shark's nose steady as the tail sweeps and let the seal's rear flippers follow a small spine bend. Test a bounded set of shared pose meshes with the existing material, one active mesh per animal. Reject visible stepping or memory growth beyond the gate below. Verify smooth entry and exit at 15–25 m, a stationary diver at 3 m, and surfacing. Keep the current cheap distant motion, school behavior and belly-up state.
-- [ ] **Small objects and cabin.** Recess water beneath a metal rim, give the can a handle with visible space under it and strengthen bale ties with vertex colors. Require recognition at 5 m, unchanged collision bounds and no flicker at 25 m. For the sedan compare level, −12° and −25° from the actual seat and gallery. Show the hub and two spokes when looking down, preserve the clear road view and the [seat tests](58-seat-view.md). Apply to shared builders only after checking all affected cabins.
+- [ ] **Small objects and cabin.** Give distinctive rooflines, entrances and trim to frequently visited landmarks where they blend into ordinary buildings. Check the Depot, park gate, stable and Hero HQ at approach distance and on foot. Recess water beneath a metal rim, give the can a handle with visible space under it and strengthen bale ties with vertex colors. Require recognition at 5 m, unchanged collision bounds and no flicker at 25 m. For the sedan compare level, −12° and −25° from the actual seat and gallery. Show the hub and two spokes when looking down, preserve the clear road view and the [seat tests](58-seat-view.md). Apply to shared builders only after checking all affected cabins.
 
-### 3. Spend triangles selectively and verify each change
+### 4. Spend detail where it shows
 
-These are **proposed first-pass ceilings** for an assembled model at its most detailed level, in triangles. They allow modest growth where an outline or motion benefits. Existing stricter tests and per-variant limits still apply. No global budget increase is needed to start.
+Compare a reshaped model at today's cost with a richer close version. The ranges below are **experiments for nearby models**, in assembled triangles. There is no minimum to spend. Choose the lightest geometry that delivers the best visible result. Record the selected per-variant limits after profiling. Use those limits in the relevant tests before shipping.
 
-| Model | Measured now | First pass | Rendering rule |
+| Model | Reviewed triangles | Rich close version to try | Detail that must earn its cost |
 | --- | ---: | ---: | --- |
-| T. rex / raptor / compy | 694 / 760 / 694 | 820 / 860 / 720 | Keep 10 existing parts each. First try the animation corrections with zero added faces. |
-| Brachiosaurus / parasaur / triceratops / stegosaurus | 546 / 496 / 546 / 532 | 620 / 560 / 620 / 600 | Keep all existing joints. |
-| Pterosaur / mosasaur | 314 / 306 | 360 / 350 | No new draws for membranes or paddles. |
-| Golden retriever / chestnut horse | 412 / 554 | 460 / 620 | Other coats and wildlife at most 12% over their own baseline, always under 900. Keep 12 parts. |
-| Close redwood / eucalyptus | 362 / 352 | 378 each | Reshape first. No growth for usual, far or shadow meshes. |
-| Shark / ray / seal after repairs | 141 / 20 / 152 | 160 / 32 / 170 | One draw each. Count every cached pose toward memory. |
-| Trough / fuel can / hay bales | 24 / 44 / 108 | 40 / 60 / 108 | Keep existing world batches. |
-| People / cars / sedan interior | 1,462–1,754 for eight ordinary people, 1,474 for the sedan body | No growth | Preserve one skin per person. Keep the interior seat-only. |
+| T. rex | 694 | 1,600–2,000 | Skull profile, eyes, teeth, neck mass, thigh and distinct toes |
+| Raptor / compy | 760 / 694 | 1,200–1,500 / 700–850 | Different builds, narrower heads, forearms and foot profiles |
+| Brachiosaurus | 546 | 1,200–1,500 | Neck-to-chest transition, shoulders and weight-bearing feet |
+| Parasaur / triceratops / stegosaurus | 496 / 546 / 532 | 900–1,300 each | Distinctive crests, frill, plates and planted legs |
+| Pterosaur / mosasaur | 314 / 306 | 500–750 each | Wing and flipper contours, joints and mouths |
+| Golden retriever / chestnut horse | 412 / 554 | 700–900 / 900–1,200 | Shoulders, paws, hooves, cheeks, ears and mane |
+| Close redwood / eucalyptus | 362 / 352 | 450–550 each | Better branch gaps and asymmetric crown shapes |
+| Shark / ray / seal after repairs | 141 / 20 / 152 | 350–500 / 60–120 / 250–400 | Body taper, eye and fin shape, wing and tail flex |
+| Trough / fuel can / hay bales | 24 / 44 / 108 | Up to 60 / 100 / 150 | Rim, open handle and tied corners |
+| People / cars / cabins | 1,462–1,754 per ordinary person sampled, 1,474 for the sedan body | Start within family limits | Reallocate hidden faces to visible contours. Count seat-only details separately. |
 
-The potential T. rex increase is 126 triangles once per visible adult per pass. Adding just 16 to each of 1,000 visible trees would add 16,000 per pass. Count visible instances, shadow submissions and CPU work separately. Do not spend unused budget on hidden surfaces.
+**Geometry experiments.** The existing dinosaur limit of fewer than 2,500 triangles already covers these experiments. The upper ends of the ranges above apply only to the proposed near variants. Keep today's tests on the usual and distant versions. In particular, [the current model tests](../tests/unit/models.test.ts) require animals under 900 and close trees under 380, and [the sea model tests](../tests/unit/sea-models.test.ts) keep the shark under 176.
+
+First write separate checks for the richer versions, including their instance limits. Preserve geometry and attachment checks on every level. Update [spec 07](07-low-poly-look.md), [spec 15](15-animals.md), [spec 20](20-water.md), [spec 23](23-parks-and-trees.md) and [spec 44](44-horses.md) with the adopted limits. If a family needs more, document the visible benefit and measured cost before revising its limit.
+
+**Distance and repetition.** At 2,000 triangles one visible rex adds 1,306 triangles per pass. A thousand visible redwoods at 550 instead of 362 would add 188,000. Improve the shared shape, color and shading at every level. Reserve expensive geometry for objects large enough on screen to benefit, starting on High and Ultra. On Low and Medium keep today's repeated-model costs unless a measured replacement fits those devices. Keep the existing distant tree, building, traffic and crowd budgets.
+
+- [ ] Compare close and usual versions at matched camera distances. Select by projected size with separate enter and exit thresholds. Reuse meshes by kind and variant, preserve batching and keep the number of rich instances bounded in a dense scene. Log the chosen thresholds and instance limits. Keep pose, paint, visible size, contact points and animation phase continuous between levels.
+- [ ] Walk, drive and fly across each transition in both directions. Hover near the boundary for ten seconds. Reject visible popping, repeated switches at a stationary camera, allocation spikes, new shadow passes or simultaneous duplicate draws. Verify cold arrival, fast travel, changing quality in place and returning to the same location.
+
+## Performance and release checks
 
 **Baseline before the fixes.** One run of `npm run perf -- street drive flight --census` on 12 December, High, Chromium on Metal, 1440 × 900 at 2×, 8 s settling and 10 s sampling per scene. The tree included concurrent changes and machine load was high. These numbers describe this session. They do not establish a regression or prove a future improvement is free.
 
@@ -86,18 +153,39 @@ The potential T. rex increase is 126 triangles once per visible adult per pass. 
 | Downtown drive | 69.4 | 14.4 ms | 29.7 ms | 32.1 ms | 2,439 |
 | Low flight | 79.4 | 12.6 ms | 20.5 ms | 30.8 ms | 2,413 |
 
-The street census found 45 animal bodies plus 495 other animal parts, all moving, and 1,331 enabled tree mesh instances. These are scene counts, not the number of draws seen on screen. Avoid extra entities, material switches, per-frame mesh rebuilds and new shadow passes. Keep the shared low-poly material, contact points, gameplay bounds, culling ranges, saves and network format.
+The street census found 45 animal bodies plus 495 other animal parts, all moving, and 1,331 enabled tree mesh instances. Measure draw submissions separately from these scene counts. Avoid extra entities, material switches, per-frame mesh rebuilds and new shadow passes. Keep the shared low-poly material, contact points, gameplay bounds, culling ranges, saves and network format.
 
-**Definition of a negligible impact, proposed for approval**
+### Performance limits
 
-1. Before each batch, capture the same build with and without that batch. Hold traffic, seeds, camera, time and weather fixed. Run the existing three scenes and add a replay of the T. rex chase with a pack nearby, a busy paddock, a dive by the reef and a crowded start at Lytton Square. Use High and Medium, plus a Low smoke test on a phone or tablet. Repeat after all batches together.
-2. Alternate baseline and candidate three times on a quiet machine. Compare the median of the paired changes per scene. Require median frame time growth **≤3%**, p95 growth **≤5%**, and no recurring new p99 spikes. Repeat noisy pairs before attributing a change. For identical visibility require **no extra draws or shadow casters** and at most **2% more total scene triangles**. Compare peak loading and steady memory with [spec 35](35-graphics.md) and `npm run memory`, allowing **≤1%** growth and no breach of the existing device limits.
-3. Write unit tests first for geometry, state transitions, foot placement and deterministic poses. After implementation add browser tests for displayed joints, materials and counts at the relevant graphics levels. Compare matching stills and short full-speed clips. Keep a change only if the intended feature is visible from the gameplay camera and the gates pass. If it fails, trim geometry or limit it to near views, rerun, then drop the change if the gain disappears.
+Use the same original baseline for the complete upgrade as well as testing each batch against its immediate predecessor. The total allowance applies **once** to the combined result. A slowdown on one device, preset or scene cannot be averaged away by improvements elsewhere.
+
+| Measure | Acceptance limit for each matched comparison |
+| --- | --- |
+| Median frame time | At most 6% slower. Keep the [60 fps High target on M1](35-graphics.md#frame-rate) wherever the baseline meets it. |
+| p95 and p99 frame time | At most 6% slower at each percentile. Reject repeatable new stalls during camera turns, first encounters, detail switches or streaming. |
+| Memory | At most 6% growth in median loading peak, fast-travel peak and settled footprint including graphics. Also pass the existing [memory limits](35-graphics.md#memory) enforced by the harness. |
+| Time to play and fast travel | At most 10% longer at the median. No new reloads, missing meshes or persistent increase after repeated trips. |
+| Rendering work | No extra draws or shadow casters for matched visibility. Start with a 2% allowance on both median and p95 triangles per frame. Above that, require a direct comparison against the lower-cost version showing a visible win and passing every timing and memory check on affected devices. |
+
+Triangle count is a diagnostic. Expensive shading, overlapping transparent effects, scene traversal and per-frame animation can cost more than an extra contour. Profile both the processor and graphics work if a result is close to a limit. Never offset a regression by lowering resolution, shrinking view distance, removing traffic or shadows, or silently changing the preset.
+
+### Comparison and release checklist
+
+- [ ] **Scenes.** Run `npm run perf -- street drive flight summit --seconds 30 --census --out baseline.json` and repeat on the candidate with a separate output file. Set `--quality` explicitly when testing other presets. Add the same paths at night and in rain where affected, a dense forest crossing, T. rex pursuit, a busy paddock, a reef dive and the Lytton Square race start. Include a cold first encounter and two return trips. Exercise the map-wide Ultra view and transitions to and from the seat.
+- [ ] **Devices.** Compare desktop High and Ultra, and touch Medium and Low on representative supported hardware. Include the M1 Mac, iPad mini 6 and iPhone 15 Pro where available. Use `npm run memory` and its travel mode on macOS. Record device, browser, thermal state and unsupported measurements. A desktop simulation alone cannot establish mobile performance. Keep an unverified expensive path disabled on the untested tier.
+- [ ] **Method.** Pair each baseline run with a candidate run on the same device, alternating which runs first. Warm for 8 s and sample at least 30 s for steady scenes using `--seconds 30`. Measure cold starts separately. Take the median of three paired percentage changes for each metric. If baseline repeats vary by more than the allowed change, repeat on a quiet machine and mark inconclusive results as unverified. Keep raw results, frame times, draw counts and the comparison captures together.
+- [ ] **Implementation.** Write failing unit tests before each batch, starting with benchmark aggregation, unavailable timers, backend selection and skinning in phase 0, then geometry, motion, level selection and budgets. After implementation add browser checks for backend selection and fallback, rendered meshes, animated joint positions, visibility, shading and counts. Run the matching existing suites, typecheck, lint and unit tests. Update the family specs, roadmap and comparison record as each batch lands.
+- [ ] **Decision.** Report a visual verdict, paired numbers, selected geometry and tested presets for each batch and the combined build. If a version misses a limit, simplify it or narrow its use to closer views, then measure again. Retain the previous version where the improvement disappears or performance remains unverified.
 
 ## Review log
+
+- [x] **Rendering research.** Tested the four presets on desktop, compared rigid parts with two skinned variants, and exercised WebGPU and WebGL 2 fallback. The [results](../docs/model-review-2026-12-12/rendering.md) distinguish diagnostics from repeated comparisons. The experimental paths remain out of normal builds.
+- [x] **T. rex.** Added knee and sole contact checks, continuous takeoff and landing, a staggered roar and tail follow-through. Broadened the skull, shaped the mouth, added three toes and kept ten parts. 694 → 1,328 triangles. The original footfall cadence is unchanged.
+- [x] **Trees.** Opened the eucalyptus fork and varied redwood spacing and close bough notches. Same triangle counts, trunk meshes and colliders.
+- [x] **Props.** Recessed the water under the trough rim, opened the can handle and darkened the bale ties. All three keep their original solid bounds.
 
 - [x] **Gallery.** 92 of 145 registered groups were left at the origin by the old row list. Layout now uses each registered footprint, suppresses overlapping labels, and supplies the snow and cloud uniforms. No shipped gallery code.
 - [x] **Stop signs.** Four rectangular blocks became readable flat lettering at the [actual junction](../docs/model-review-2026-12-12/approach0.jpg), 86 → 68 triangles.
 - [x] **Animation loops.** The young brachiosaur previously reset after 13⅓ local strides. Count its shorter steps before the eight-stride wrap. The mosasaur now completes whole tail and paddle cycles through that wrap.
 - [x] **Sea meshes.** Compare [before](../docs/model-review-2026-12-12/prior.jpg) and [after](../docs/model-review-2026-12-12/more.jpg). The shark's tail joins the body and its markings follow the skin, 176 → 141 triangles. The ray's open edges are closed, 16 → 20 triangles. Both retain a single mesh.
-- [ ] **Remaining issues.** The contact, bite timing, rigid swimming and possible steering-wheel obstruction above need review. PlayCanvas also logs an API-version warning for the shared `diffusePS` shader chunk in development. Rendering succeeded. Check the shared shader contract separately before altering it across the game.
+- [ ] **Remaining issues.** Other species’ ground contact, bite timing, rigid swimming and the possible steering-wheel obstruction still need review. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding. PlayCanvas also logs an API-version warning for the shared `diffusePS` shader chunk in development. Rendering succeeded. Check the shared shader contract separately before altering it across the game.

@@ -8,7 +8,7 @@ Horse Hill has horses again. A small stable stands at the foot of the hill, and 
 
 - **Where.** At 37.90857, −122.51496, on the flat at the foot of Horse Hill, beside the path along US 101. The buildings and their places are measured from the USGS LiDAR scan; OpenStreetMap doesn't have them.
 - **Buildings.** Four run-in barns in an arc round the north and west of the yard, each about 9.5 × 5.5 m and open on the south side, and a long barn about 11 × 7 m to the southeast, with stall half-doors facing the yard. Gabled roofs, weathered wood.
-- **Yard.** Two water troughs, stacks of hay bales, a hitching rail, and a post-and-rail fence along the yard's east side, toward the freeway.
+- **Yard.** Two galvanized troughs with water 8 cm below the rim, stacks of hay bales tied with dark twine, a hitching rail, and a post-and-rail fence along the yard's east side, toward the freeway.
 - **Solid.** Walls, posts, troughs, bales and the fence stop you, your horse and your car. You can walk and ride in and out of the open run-ins.
 - **No trees on top.** The scan took the barns for trees, so the scan's trees and the game's own are left out of the yard (within 30 m of its middle).
 - **Fast travel.** **Horse Hill Stables** is in the fast-travel and Directions lists and the start menu's **Start at**. You arrive in the yard, and an off-road vehicle is parked beside it.

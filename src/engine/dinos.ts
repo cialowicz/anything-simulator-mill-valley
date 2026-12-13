@@ -1,12 +1,13 @@
 // Draws Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), each part
 // posed by src/gameplay/dino-motion.ts from what it's doing.
 import { hash01 } from '../net/objects';
-import { type AppBase, Entity, type Mesh } from 'playcanvas';
+import { type AppBase, Entity, type Mesh, MeshInstance, SkinInstance } from 'playcanvas';
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
 import { dinoModel, dinoPose, dinoPoseInputs } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
-import { meshEntity, toMesh } from './meshes';
+import { rexSkin } from './rex-skin';
+import { lowPolyMaterial, meshEntity, toMesh, toSkinnedMesh } from './meshes';
 
 const meshes = new Map<string, Mesh>();
 
@@ -16,18 +17,39 @@ export class DinoActor {
 
   constructor(app: AppBase, readonly species: DinoSpecies, young: boolean) {
     const model = dinoModel(species);
+    const mode = import.meta.env.MODE === 'render-lab' && species === 'rex' ? new URLSearchParams(location.search).get('skin') : null;
+    const skinned = mode === 'rigid' || mode === 'blend';
     for (const part of model.parts) {
-      const key = `${species}:${part.name}`;
-      let mesh = meshes.get(key);
-      if (!mesh) {
-        mesh = toMesh(app.graphicsDevice, part.mesh);
-        mesh.incRefCount();
-        meshes.set(key, mesh);
+      let e: Entity;
+      if (skinned) {
+        e = new Entity(part.name);
+      } else {
+        const key = `${species}:${part.name}`;
+        let mesh = meshes.get(key);
+        if (!mesh) {
+          mesh = toMesh(app.graphicsDevice, part.mesh);
+          mesh.incRefCount();
+          meshes.set(key, mesh);
+        }
+        e = meshEntity(app.graphicsDevice, part.name, mesh);
       }
-      const e = meshEntity(app.graphicsDevice, part.name, mesh);
       e.setLocalPosition(...part.pivot);
       (part.parent ? this.parts.get(part.parent)! : this.root).addChild(e);
       this.parts.set(part.name, e);
+    }
+    if (skinned) {
+      const key = `rex:skin:${mode}`;
+      let mesh = meshes.get(key);
+      if (!mesh) {
+        const data = rexSkin(model, mode === 'blend');
+        mesh = toSkinnedMesh(app.graphicsDevice, data, data.rest, data.names);
+        mesh.incRefCount();
+        meshes.set(key, mesh);
+      }
+      const instance = new MeshInstance(mesh, lowPolyMaterial());
+      instance.skinInstance = new SkinInstance(mesh.skin!);
+      instance.skinInstance.bones = [...this.parts.values()];
+      this.root.addComponent('render', { meshInstances: [instance], castShadows: true, receiveShadows: true });
     }
     if (young) this.root.setLocalScale(youngSize, youngSize, youngSize);
     app.root.addChild(this.root);

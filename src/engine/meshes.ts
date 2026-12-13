@@ -482,12 +482,12 @@ const autumnTreeAlbedo = `
   #ifdef STD_DIFFUSE_VERTEX
     dAlbedo *= saturate(vVertexColor.rgb);
     if (uAutumn > 0.0 && vAutumnTint.a > 0.004 && vVertexColor.g > vVertexColor.r * 1.05) {
-      vec3 target = vAutumnTint.rgb * vAutumnTint.rgb;
+      vec3 autumnColor = vAutumnTint.rgb * vAutumnTint.rgb;
       float baseL = max(0.04, dot(dAlbedo, vec3(0.2126, 0.7152, 0.0722)));
       float shadeK = clamp(baseL / 0.14, 0.35, 1.55);
       float hueShift = clamp((vNormalW.y * 0.5 + 0.5) * 0.3 + fract(sin(dot(floor(vSnowP.xyz * 0.7), vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.25, 0.0, 0.45);
-      vec3 warm = vec3(min(1.0, target.r * 1.12), target.g * 0.86, target.b * 0.72);
-      dAlbedo = mix(dAlbedo, mix(target, warm, hueShift) * shadeK, vAutumnTint.a * uAutumn);
+      vec3 warm = vec3(min(1.0, autumnColor.r * 1.12), autumnColor.g * 0.86, autumnColor.b * 0.72);
+      dAlbedo = mix(dAlbedo, mix(autumnColor, warm, hueShift) * shadeK, vAutumnTint.a * uAutumn);
     }
   #endif
 `;

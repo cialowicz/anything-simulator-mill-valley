@@ -62,6 +62,8 @@ On High and Ultra, trees and bushes within 150 m of the camera are drawn with fu
 
 ### Crowns
 
+[Model comparisons](../docs/model-review-2026-12-12/comparison/index.html) show the four variants. The eucalyptus crown begins above the fork at both detail levels. Each redwood has one wider gap below a closer pair of tiers. Its close and usual crowns share the same tips.
+
 Every crown is shaped as one form (see [the house style](07-low-poly-look.md#form)), not a pile of balls or a stack of cones:
 
 - **Oaks, bays, eucalyptus and bushes** each have one irregular leafy mass: a sphere of 80 faces (a bush's 20) pushed out into a few lobes and pulled in at a few gaps, leaning a little to a side of its own, and flatter underneath. An oak's is broad and low and flat beneath, as wide as 0.55–0.65 of its height on each side; a bay's an upright dome; a eucalyptus's high, open and lopsided over its forked limbs; a bush's sits on the ground. Each crown keeps its old reach from the trunk as a share of its height (the world draws a tree, trunk and all, as wide as its measured crown over the model's, so this keeps every trunk as thick as it was) and stays above its trunk's solid bands: an oak's starts no lower than 38% of its height, a bay's 32%, a eucalyptus's 50%.

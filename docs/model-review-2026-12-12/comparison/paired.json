@@ -1,0 +1,86 @@
+{
+  "rex": {
+    "environment": {
+      "backend": "webgl2",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+      "width": 2160,
+      "height": 1350,
+      "pixelRatio": 1.5,
+      "quality": "high"
+    },
+    "draws": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "metrics": {
+      "p50": {
+        "reference": [
+          5.2,
+          5.3,
+          5.3
+        ],
+        "candidate": [
+          5.3,
+          5.4,
+          5.3
+        ],
+        "changePct": 1.89,
+        "spreadPct": 1.92,
+        "limit": 6,
+        "status": "within"
+      },
+      "p95": {
+        "reference": [
+          6.8,
+          6.9,
+          7
+        ],
+        "candidate": [
+          6.9,
+          6.9,
+          6.9
+        ],
+        "changePct": 0,
+        "spreadPct": 2.94,
+        "limit": 6,
+        "status": "within"
+      },
+      "p99": {
+        "reference": [
+          7.7,
+          7.8,
+          7.9
+        ],
+        "candidate": [
+          7.7,
+          7.9,
+          7.8
+        ],
+        "changePct": 0,
+        "spreadPct": 2.6,
+        "limit": 6,
+        "status": "within"
+      },
+      "readyMs": {
+        "reference": [
+          14786,
+          14595,
+          14503
+        ],
+        "candidate": [
+          15237,
+          14517,
+          14502
+        ],
+        "changePct": -0.01,
+        "spreadPct": 1.95,
+        "limit": 10,
+        "status": "within"
+      }
+    }
+  }
+}

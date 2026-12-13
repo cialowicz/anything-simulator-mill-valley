@@ -1,7 +1,7 @@
 // The stable's barns and yard pieces at Horse Hill (specs/44-horses.md#the-stable): low-poly,
 // base at the origin, front (the open side, the stall doors) toward −z, widths along x. Their
 // solid parts are in `stableColliders`.
-import { MeshData, orientToward, shade, type Color, type Paint } from '../lowpoly';
+import { MeshData, orientToward, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { boxCollider, type Collider } from '../../physics/world';
 import { stableRules, type StableKind } from '../stable';
 
@@ -67,11 +67,19 @@ function stallBarn() {
   return m;
 }
 
-/** A galvanized water trough, brim full. */
+/** A galvanized trough with a rolled lip above the waterline. */
 function trough() {
   const m = new MeshData();
-  m.box(0, 0.3, 0, 1.8, 0.6, 0.7, metal);
-  m.box(0, 0.6, 0, 1.68, 0.02, 0.58, 0x4f8fa8);
+  const ring = (w: number, y: number, d: number): Vec3[] => [[-w, y, -d], [w, y, -d], [w, y, d], [-w, y, d]];
+  const base = ring(0.81, 0, 0.26);
+  const lip = ring(0.9, 0.62, 0.35);
+  const inner = ring(0.84, 0.62, 0.29);
+  const surface = ring(0.84, 0.54, 0.29);
+  m.polygon(base, metal);
+  m.loft([base, ring(0.87, 0.56, 0.32), ring(0.9, 0.57, 0.35), lip], metal, false);
+  m.loft([lip, inner], 0xb9c1c5, false);
+  m.loft([inner, surface], 0x53616a, false);
+  m.polygon(surface.reverse(), [0x42839e, 0x69a6bb, 0x4f8fa8, 0x417689]);
   return m;
 }
 
@@ -84,7 +92,7 @@ function hayBales() {
     [0, 0.75],
   ]) {
     m.box(x, y, 0, 1.16, 0.5, 0.6, { bottom: shade(straw, -0.14), top: straw });
-    for (const s of [-0.3, 0.3]) m.box(x + s, y, 0, 0.04, 0.51, 0.61, 0x7d6430);
+    for (const s of [-0.3, 0.3]) m.box(x + s, y, 0, 0.045, 0.51, 0.61, { bottom: 0x493619, top: 0x84622c });
   }
   return m;
 }

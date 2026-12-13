@@ -1,6 +1,7 @@
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
+import { labOptions } from './render-lab';
 import { DinoRenderer } from './dinos';
 import { Gore } from './gore';
 import { onIsland } from '../world/mesozoic';
@@ -146,7 +147,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** The graphics level's numbers, changed from the Settings tab. */
   const gfx = { quality: graphics[settings.quality] };
   status?.('Loading Mill Valley…');
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGL2] });
+  const device = await createGraphicsDevice(canvas, import.meta.env.MODE === 'render-lab' ? labOptions(location.search) : { deviceTypes: [DEVICETYPE_WEBGL2] });
   device.maxPixelRatio = Math.min(window.devicePixelRatio, gfx.quality.pixelRatio);
   const app = new AppBase(canvas);
   const options = new AppOptions();
@@ -1450,5 +1451,6 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   app.on('update', frame);
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
+  if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
   Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

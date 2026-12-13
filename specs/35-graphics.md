@@ -131,6 +131,8 @@ The iPads and iPhones set the budget. An iPad mini 6 has 4 GB, and Safari closes
 
 ## Frame rate
 
+See [the rendering trials](../docs/model-review-2026-12-12/rendering.md) for CPU and GPU timings, the corrected summit view, current benchmark switches and the [cumulative limits](62-models-and-motion.md#performance-limits). Keep WebGL 2 as the game renderer. The experimental backend and single-mesh rex are confined to Vite's `render-lab` mode.
+
 The aim is a steady 60 frames a second on High on an M1 Mac, driving through downtown included, without making anything look worse. On High the M1's graphics card has time to spare: what holds the frame rate back is the main thread (the game's own work each step, and deciding what to draw).
 
 - **Measured with `npm run perf`.** It builds the game unminified, serves it, and opens fixed scenes in a headed Chromium on Metal with the frame-rate limit off, at 1440 × 900 on a 2× screen, at noon in clear weather: **street** (standing at the start on Miller Avenue), **drive** (your car moved along a fixed 3 km route through downtown at 13 m/s, there and back) and **flight** (the Cessna low over town). After 8 s to load, it records every frame for 10 s and gives the median frame rate, the 95th and 99th percentile frame times, and draw calls. `--profile` also takes a CPU profile and lists the costliest functions, `--quality` picks another level, and `--out` saves the numbers. Busy machines skew it: compare runs taken back to back.

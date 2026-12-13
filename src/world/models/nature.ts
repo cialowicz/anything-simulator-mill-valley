@@ -232,7 +232,9 @@ function redwoodTier(m: MeshData, t: Tier, v: number, k: number, rich: boolean, 
   if (rich)
     rim = tips.flatMap((p, i) => {
       const q = tips[(i + 1) % n];
-      const notch: Vec3 = [(p[0] + q[0]) * 0.31, (p[1] + q[1]) / 2 + t.r * 0.12, (p[2] + q[2]) * 0.31];
+      // Split neighboring sprays by different amounts to break up the conical skirt.
+      const reach = 0.18 + 0.17 * hash(v, 610 + k * n + i);
+      const notch: Vec3 = [(p[0] + q[0]) * reach, (p[1] + q[1]) / 2 + t.r * (0.45 - reach), (p[2] + q[2]) * reach];
       return [p, notch];
     });
   const out = (p: Vec3) => Math.min(1, Math.hypot(p[0], p[2]) / t.r);
@@ -270,8 +272,11 @@ function redwood(v: number, rich: boolean): TreeParts {
     light = shade(green, 0.22);
   const paint = (p: Vec3, out: number) => mix(dark, light, Math.max(0, Math.min(1, 0.6 * ((p[1] - crownBottom) / span) + 0.4 * out)));
   for (let k = 0; k < tiers; k++) {
-    // Unevenly spaced and sized: some layers full, some thin, the odd one set off the trunk.
-    const t = Math.max(0, (k + (k ? (hash(v, 40 + k) - 0.5) * 0.3 : 0)) / tiers);
+    // Group a pair of lower whorls. The Canopy Line uses the upper three tiers
+    // to choose deck heights, so keep their original spacing on every variant.
+    const spacing = k ? (hash(v, 40 + k) - 0.5) * 0.3 : 0;
+    const gap = v === 3 ? (k === 2 ? -0.48 : 0) : (k === 1 + v ? 0.48 : 0);
+    const t = (k + spacing + gap) / tiers;
     const y = crownBottom + span * t * 0.84;
     const r = width * (1 - Math.pow(t, 2.6) * 0.85) * (0.78 + hash(v, 10 + k) * 0.44);
     const height = k === tiers - 1 ? H - y : span * (0.18 + hash(v, 50 + k) * 0.08);
@@ -340,8 +345,8 @@ function eucalyptus(v: number, rich: boolean): TreeParts {
     const a = hash(v, 3) * Math.PI * 2 + k * Math.PI;
     limb(trunk, fork, [fork[0] + Math.cos(a) * H * 0.07, H * 0.71, Math.sin(a) * H * 0.07], 0.3, 0.14, 5, bark);
   }
-  const shape: CrownShape = { radius: [H * 0.2, H * 0.25, H * 0.18], lean: 0.5, lobes: [5, 0.75], gaps: [5, 0.6], belly: 0.45, dark: shade(green, -0.55), light: shade(green, 0.12) };
-  return { trunk, crown: crown(shape, v * 31 + 7, rich, H, H * 0.5, H * 0.16) };
+  const shape: CrownShape = { radius: [H * 0.2, H * 0.25, H * 0.18], lean: 0.5, lobes: [5, 0.85], gaps: [5, 0.7], belly: 0.45, dark: shade(green, -0.55), light: shade(green, 0.12) };
+  return { trunk, crown: crown(shape, v * 31 + 7, rich, H, H * 0.615, H * 0.16) };
 }
 
 /** A roadside shrub: one low, lumpy mass on the ground. */

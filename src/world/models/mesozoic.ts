@@ -234,7 +234,8 @@ function fuelCan() {
   const m = new MeshData();
   const [w, h, d] = storySizes.fuelCan;
   m.box(0, h / 2, 0, w, h, d, { bottom: 0x9a2418, top: 0xd2422f });
-  m.box(-0.06, h + 0.03, 0, 0.16, 0.06, 0.05, 0x7a1d14);
+  for (const x of [-0.135, 0.015]) m.box(x, h + 0.035, 0, 0.032, 0.07, 0.055, 0xb83224);
+  m.box(-0.06, h + 0.085, 0, 0.182, 0.03, 0.055, 0x8e241b);
   m.cylinder([0.1, h, 0], [0.17, h + 0.1, 0], 0.03, 0.025, 6, 0x2c2e30);
   return m;
 }

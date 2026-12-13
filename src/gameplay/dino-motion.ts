@@ -131,6 +131,36 @@ function bounce(model: DinoModel, m: DinoMotion, stride: number, duty: number) {
   return rise * Math.sin(Math.PI * Math.min(1, since / flight));
 }
 
+/**
+ * Solve a rex leg in the vertical plane. Pin the ankle along the stride, and put the
+ * lowest edge of the foot on the floor. Since the foot is part of the shin it rolls
+ * from toe to heel as the shin turns. Solve for the shin's horizontal reach on the
+ * knee-forward branch. Bisection avoids an unstable derivative at that change of edge.
+ */
+function rexLeg(leg: DinoLeg, drop: number, z: number, pitch: number, joints: DinoPose['joints']) {
+  const thigh = Math.hypot(leg.knee[1], leg.knee[2]);
+  const shin = Math.hypot(leg.foot[1], leg.foot[2]);
+  const sole = leg.sole;
+  let lo = z * shin / (thigh + shin);
+  let hi = Math.min(shin, z + thigh);
+  for (let i = 0; i < 12; i++) {
+    const reach = (lo + hi) / 2;
+    const down = Math.sqrt(Math.max(0, shin * shin - reach * reach));
+    const sin = (leg.foot[1] * reach + leg.foot[2] * down) / (shin * shin);
+    const cos = (-leg.foot[1] * down + leg.foot[2] * reach) / (shin * shin);
+    const floor = sole.drop * cos + (sin < 0 ? -sole.toe : sole.heel) * sin;
+    const depth = Math.sqrt(Math.max(0, thigh * thigh - (z - reach) ** 2)) + down + floor;
+    if (depth > drop) lo = reach;
+    else hi = reach;
+  }
+  const reach = (lo + hi) / 2;
+  const angle = (s: number) => Math.asin(Math.min(1, Math.max(-1, s)));
+  const upper = angle(leg.knee[2] / thigh) - angle((z - reach) / thigh);
+  const lower = angle(leg.foot[2] / shin) - angle(reach / shin);
+  joints[leg.upper][0] = upper * deg - pitch;
+  joints[leg.lower][0] = (lower - upper) * deg;
+}
+
 export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
   const joints: DinoPose['joints'] = {};
   for (const p of model.parts) joints[p.name] = [0, 0, 0];
@@ -201,7 +231,15 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
   const stride = gaitStride(model, m.speed);
   // A heavy runner's foot is down only as far as its leg reaches; the rest of the stride it's in the air.
   const duty = Math.min(run ? dinoGait.run : dinoGait.walk, model.bound ? model.bound.reach / stride : 1);
-  const swing = model.bound && run ? 58 : 42;
+  const rex = model.species === 'rex';
+  const start = rex ? smooth(Math.min(1, Math.max(0, (m.speed - 0.1) / 0.7))) : 1;
+  const bound = rex ? smooth(Math.min(1, Math.max(0, (m.speed / model.stride - dinoGait.runStrides) * 2))) : 0;
+  if (m.state === 'hunt' || m.state === 'chase') pitch = -3;
+  // Lower the hips as the stride lengthens, including in flight. Previously the
+  // reach correction vanished on toe-off, lifting the body up to 87 cm in one frame.
+  if (moving && rex && model.bound) height -= start * 0.36 * (duty * stride / model.bound.reach) ** 2;
+  const rise = moving && run && model.bound && model.legs.length === 2 ? bound * bounce(model, m, stride, duty) : 0;
+  const swing = 42;
   let sunk = 0,
     bearing = 0;
   if (moving)
@@ -216,6 +254,12 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
         lift = Math.sin(Math.PI * s);
         planted[i] = false;
       }
+      if (rex) {
+        const hip = model.parts.find(p => p.name === leg.upper)!.pivot;
+        const drop = height + Math.min(0, rise) + turned(hip, pitch / deg).y;
+        rexLeg(leg, drop - start * lift * (0.32 + bound * 0.36), leg.knee[2] + leg.foot[2] + z * start, pitch, joints);
+        return;
+      }
       const a = swingAngle(leg, z);
       set(leg.upper, a * deg);
       set(leg.lower, -lift * swing);
@@ -227,13 +271,15 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       }
     });
   if (bearing) height -= sunk / bearing;
-  if (moving && run && model.bound && model.legs.length === 2) height += bounce(model, m, stride, duty);
+  height += rise;
 
   // Breathing, and the tail and head swaying as it goes.
   height += Math.sin(t * 1.4) * 0.015;
-  const sway = moving ? Math.sin((m.distance / model.stride) * Math.PI * 2) : Math.sin(t * 0.7) * 0.6;
+  const phase = (m.distance / model.stride) * Math.PI * 2;
+  const idle = Math.sin(t * 0.7) * 0.6;
+  const sway = moving ? idle * (1 - start) + Math.sin(phase) * start : idle;
   set('tail1', 0, sway * 7);
-  set('tail2', 0, sway * 10);
+  set('tail2', 0, (moving && rex ? idle * (1 - start) + Math.sin(phase - Math.PI / 4) * start : sway) * 10);
   set('neck1', Math.sin(t * 0.8) * 1.5);
 
   const [n1, n2, h] = model.graze;
@@ -270,9 +316,21 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       set('neck1', -14);
       set('head', 8);
       set('jaw', -14 - Math.sin(t * 5) * 6);
-      pitch = -3;
       break;
     case 'roar': {
+      if (rex) {
+        // Brace, lift, then open the jaw. Follow through with the tail and
+        // bring the head back down before the end of the stand.
+        const ramp = (start: number, duration: number) => smooth(Math.max(0, Math.min(1, (since - start) / duration)));
+        const load = ease(0.12) - ramp(0.12, 0.22);
+        const lift = ramp(0.12, 0.33) - ramp(1, 0.8);
+        const gape = ramp(0.18, 0.28) - ramp(0.94, 0.68);
+        set('neck1', 20 * lift - 7 * load);
+        set('head', 18 * gape, Math.sin(since * 7) * 5 * lift);
+        set('jaw', (-42 + Math.sin(since * 22) * 3) * gape);
+        set('tail1', 8 * lift - 3 * load, 7 * sway * (1 - lift));
+        break;
+      }
       // Head thrown up, jaws wide.
       const e = ease(0.35);
       set('neck1', 20 * e);

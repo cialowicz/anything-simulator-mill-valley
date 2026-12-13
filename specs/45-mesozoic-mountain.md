@@ -131,6 +131,8 @@ There's always a way out:
 
 #### At the generator
 
+The red fuel can has a raised open grip under the height of its spout. Keep the existing pickup, collision box and story triggers.
+
 While you work on the generator they come in rounds, and they don't give up:
 
 - **Scouts, cutting you off:** 4.5 seconds after someone takes the fuel can (2 seconds after the shapes below), if they're still more than 30 m from the generator, the two scouts spring out of the trees 22 m ahead of them on the way to it, one to either side of the line, snarling, and come for them. Anyone already near the generator with the can doesn't meet them.
@@ -478,6 +480,8 @@ Built in order, each with its checks; playtested together at the end.
 | In the browser (e2e) | Fast travel to Mesozoic Mountain Landing shows Mesozoic Mountain (or Perimeter Road), a tour car you can get into, and no Angel Island Barracks in the menu. A car driven at a fence stops at it. |
 
 ## Footfalls
+
+The [rex animation](62-models-and-motion.md#review-log) keeps the stride clock below. Its hips stay low through takeoff, the knees bend to keep the supporting sole on level ground, and the tail tip follows the base by an eighth of a stride. In the roar pose the neck dips before the jaws open and settles as they close. The heavier skull, splayed toes and moving jaw use the same ten joints.
 
 A T. rex is heard before it's seen. Each time one of its feet comes down, as drawn, there's a stomp:
 

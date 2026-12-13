@@ -17,6 +17,8 @@ export interface DinoLeg {
   lower: string;
   knee: Vec3;
   foot: Vec3;
+  /** Sole below the ankle and its reach ahead and behind, in metres. */
+  sole: { drop: number; toe: number; heel: number };
   /** Where in the stride it steps, 0–1. */
   phase: number;
 }
@@ -85,7 +87,7 @@ export const eyes = (m: MeshData, x: number, y: number, z: number, size = 0.1) =
 };
 
 /** One leg in two parts, its foot ending on the ground `drop` below the hip joint. */
-export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec3, drop: number, radius: number, color: Color, phase: number, bend: number, footLength: number) {
+export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec3, drop: number, radius: number, color: Color, phase: number, bend: number, footLength: number, splayed = false) {
   const footHeight = radius * 0.9;
   const total = drop - footHeight;
   const knee: Vec3 = [0, -total * 0.52, -bend];
@@ -94,9 +96,21 @@ export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec
   upper.cylinder([0, radius * 0.3, 0], knee, radius * 1.45, radius, 6, color);
   const lower = new MeshData();
   lower.cylinder([0, 0, 0], foot, radius * 1.02, radius * 0.78, 6, color);
-  lower.box(foot[0], foot[1] - footHeight / 2, foot[2] - footLength * 0.2, radius * 2.1, footHeight, footLength, color);
+  if (splayed) {
+    const bottom = foot[1] - footHeight;
+    lower.box(0, foot[1] - footHeight / 2, foot[2], radius * 2, footHeight, footLength * 0.6, color, [0.72, 0.9]);
+    for (const side of [-1, 0, 1]) {
+      const tip = foot[2] - footLength * (side ? 0.61 : 0.7);
+      const toe = (x: number, y: number, z: number, width: number): Vec3[] => [
+        [x - width, bottom, z], [x + width, bottom, z], [x + width * 0.72, y, z], [x - width * 0.72, y, z],
+      ];
+      const end = toe(side * 0.31, bottom + 0.14, tip + 0.1, 0.081);
+      lower.loft([toe(side * 0.21, bottom + 0.24, foot[2] - 0.16, 0.12), end], color);
+      lower.loft([end, toe(side * 0.34, bottom + 0.045, tip, 0.027)], 0x332921);
+    }
+  } else lower.box(foot[0], foot[1] - footHeight / 2, foot[2] - footLength * 0.2, radius * 2.1, footHeight, footLength, color);
   parts.push({ name: `${name}u`, mesh: upper, pivot, parent: 'body' }, { name: `${name}l`, mesh: lower, pivot: knee, parent: `${name}u` });
-  legs.push({ upper: `${name}u`, lower: `${name}l`, knee, foot, phase });
+  legs.push({ upper: `${name}u`, lower: `${name}l`, knee, foot, phase, sole: { drop: footHeight, toe: 0.7 * footLength, heel: 0.3 * footLength } });
 }
 
 /** Four legs, front and back, in a walking order. */
