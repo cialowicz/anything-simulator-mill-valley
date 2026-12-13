@@ -16,7 +16,7 @@ import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
 import { clearBelow, gaugeRules, gaugeTop, powerGauge } from '../gameplay/hud-layout';
 import { closestOnSegment, type Edge, type MillValley } from '../world/map';
-import { MapEdgeTags } from './edge-tags';
+import { MapEdgeTags, type EdgeFriend } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
 import { Navigator, progress, type Route } from '../gameplay/navigation';
@@ -262,6 +262,8 @@ export function createHud(
   let arrivedAt = -Infinity;
   let onArrive: () => void = () => {};
   let flightTarget: { x: number; z: number; label: string } | null = null;
+  /** Where Directions leads when it isn't the objective: the place picked, or the nearest ride. */
+  let picked: { x: number; z: number } | null = null;
   /** The objective's own way to follow, and the rest of its route to trace on the maps, this frame. */
   let goalWay: Route | null = null,
     goalTrace: { x: number; z: number }[] | null = null;
@@ -839,6 +841,7 @@ export function createHud(
       const place = game.layout.places[choice];
       dest = { x: place.place.x, z: place.place.z, label: place.name };
     }
+    picked = choice === 'auto' ? null : dest;
     const show = (arrow: string, text: string, distance: string) => {
       sign.hidden = false;
       const [a, t, d] = sign.children as unknown as HTMLElement[];
@@ -1188,7 +1191,12 @@ export function createHud(
     drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
     ctx.restore();
-    edgeTags.update(p, turnAround(p, self.players().filter((o) => o.ally), p.yaw), metersPerPixel);
+    // Tabs on the edge for friends off the map, and straight to the objective, or wherever Directions leads.
+    const friends: EdgeFriend[] = self.players().filter((o) => o.ally);
+    const ahead = picked ?? goal;
+    const searching = !picked && goal?.radius !== undefined && Math.hypot(goal.x - p.x, goal.z - p.z) < goal.radius;
+    if (ahead && !searching) friends.push({ id: 'objective', name: picked ? '⚑' : '★', color: '#ffd23a', x: ahead.x, z: ahead.z, goal: true });
+    edgeTags.update(p, turnAround(p, friends, p.yaw), metersPerPixel);
     // Your arrow, always pointing up.
     ctx.save();
     ctx.translate(W / 2, H / 2);

@@ -1,5 +1,5 @@
 // Friends off the minimap, tabbed outside its frame in their direction, with how far they are
-// (specs/31-multiplayer.md#the-map). The layout is plain math; MapEdgeTags draws it as HTML on
+// (specs/31-multiplayer.md#the-map), and the objective likewise (specs/13-navigation.md#straight-there). The layout is plain math; MapEdgeTags draws it as HTML on
 // the minimap's panel, so the tabs stay sharp and readable when the minimap is shrunk.
 import { distanceText } from '../gameplay/units';
 
@@ -9,6 +9,8 @@ export interface EdgeFriend {
   color: string;
   x: number;
   z: number;
+  /** The objective rather than a friend: placed first, and never sharing a tab. */
+  goal?: boolean;
 }
 
 export type EdgeSide = 'top' | 'right' | 'bottom' | 'left';
@@ -53,6 +55,8 @@ export interface EdgeTag {
   z: number;
   /** The spot on the frame the stem points at, from the panel's top left. */
   anchor: { x: number; y: number };
+  /** The objective's. */
+  goal: boolean;
 }
 
 /** The tab's thickness, and the gaps from the frame to the first row and between rows. */
@@ -182,7 +186,7 @@ function shows(slots: Slot[], at: number[], order: number[]) {
 /**
  * Tabs for the friends off the minimap, centered on you, north up. `measure` gives a text's
  * width in pixels. Friends are placed nearest first, each on the innermost row of its side
- * where every name and stem on the row still shows (see the spec).
+ * where every name and stem on the row still shows (see the spec). The objective comes before them all.
  */
 export function edgeTags(me: { x: number; z: number }, friends: EdgeFriend[], frame: EdgeFrame, measure: (text: string) => number): EdgeTag[] {
   const { width: W, height: H, map, metersPerPixel } = frame;
@@ -191,7 +195,7 @@ export function edgeTags(me: { x: number; z: number }, friends: EdgeFriend[], fr
   const off = friends
     .map((f) => ({ f, dx: (f.x - me.x) / metersPerPixel, dy: (f.z - me.z) / metersPerPixel, meters: Math.hypot(f.x - me.x, f.z - me.z) }))
     .filter(({ dx, dy }) => Math.abs(dx) >= cx - INSET || Math.abs(dy) >= cy - INSET)
-    .sort((a, b) => a.meters - b.meters);
+    .sort((a, b) => Number(Boolean(b.f.goal)) - Number(Boolean(a.f.goal)) || a.meters - b.meters);
 
   // Each friend's side and spot on the frame; friends in one spot share a tab.
   const groups: Omit<Slot, 'name' | 'distance' | 'w' | 'nameLead' | 'lo' | 'hi' | 'pref'>[] = [];
@@ -206,7 +210,7 @@ export function edgeTags(me: { x: number; z: number }, friends: EdgeFriend[], fr
     const anchor = side === 'left' ? { x: 0, y } : side === 'right' ? { x: W, y } : { x, y: side === 'top' ? 0 : H };
     // Along the side, the way its text reads: across, down the right side, up the left.
     const u = side === 'left' ? H - y : side === 'right' ? y : x;
-    const same = groups.find((g) => g.side === side && Math.abs(g.u - u) <= SAME_PX && Math.abs(meters - g.friends[0].meters) < Math.max(SAME_M, SAME_SHARE * g.friends[0].meters));
+    const same = groups.find((g) => !f.goal && !g.friends[0].f.goal && g.side === side && Math.abs(g.u - u) <= SAME_PX && Math.abs(meters - g.friends[0].meters) < Math.max(SAME_M, SAME_SHARE * g.friends[0].meters));
     if (same) same.friends.push({ f, meters });
     else groups.push({ friends: [{ f, meters }], rank: groups.length, side, anchor, u });
   }
@@ -215,14 +219,20 @@ export function edgeTags(me: { x: number; z: number }, friends: EdgeFriend[], fr
   const rows = {} as Record<EdgeSide, { count: number; first: number }>;
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     const room = frame.room[side] - 1;
-    const first = Math.max(-TAB, Math.min(GAP, room - TAB));
+    let first = Math.max(-TAB, Math.min(GAP, room - TAB));
     let count = 1;
+    if (side === 'bottom' && first < 0) {
+      // Over the frame there it would cover what's written under the map: on the map's own edge instead.
+      first = map.top + map.height - H - TAB;
+      rows[side] = { count, first };
+      continue;
+    }
     while (count < MAX_ROWS && first + count * (TAB + ROW_GAP) + TAB <= room) count++;
     rows[side] = { count, first };
   }
 
   // Where tabs lie over the frame, the sides beside them stop short of them.
-  const into = (side: EdgeSide) => Math.max(0, -rows[side].first);
+  const into = (side: EdgeSide) => (groups.some((g) => g.side === side) ? Math.max(0, -rows[side].first) : 0);
   const along: Record<EdgeSide, [number, number]> = {
     top: [into('left'), W - into('right')],
     bottom: [into('left'), W - into('right')],
@@ -311,6 +321,7 @@ export function edgeTags(me: { x: number; z: number }, friends: EdgeFriend[], fr
         // Rows nearer the frame in front, and along a row, each tab in front of the one before.
         z: (MAX_ROWS - r) * 100 + inFront,
         anchor: s.anchor,
+        goal: Boolean(nearest.goal),
       });
     });
   }
@@ -416,12 +427,12 @@ export class MapEdgeTags {
         top = Math.round(t.top);
       const sideways = t.side === 'left' || t.side === 'right';
       const at = sideways ? Math.round(t.top + t.stemAt) - top : Math.round(t.left + t.stemAt) - left;
-      const key = `${t.text}|${t.colors}|${t.side}|${left}|${top}|${t.width}|${t.height}|${at}|${t.stem}|${t.z}`;
+      const key = `${t.goal}|${t.text}|${t.colors}|${t.side}|${left}|${top}|${t.width}|${t.height}|${at}|${t.stem}|${t.z}`;
       if (s.key === key) continue;
       s.key = key;
       s.name.textContent = t.name;
       s.distance.textContent = t.distance;
-      s.el.className = `map-edge-tag ${t.side}`;
+      s.el.className = `map-edge-tag ${t.side}${t.goal ? ' goal' : ''}`;
       const way = t.side === 'left' ? 'to top' : t.side === 'right' ? 'to bottom' : 'to right';
       const band = t.colors.length > 1 ? `linear-gradient(${way}, ${t.colors.map((c, i) => `${c} ${(i / t.colors.length) * 100}% ${((i + 1) / t.colors.length) * 100}%`).join(', ')})` : t.colors[0];
       Object.assign(s.el.style, { transform: `translate(${left}px, ${top}px)`, width: t.width + 'px', height: t.height + 'px', zIndex: String(t.z) });

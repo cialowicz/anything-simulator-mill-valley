@@ -288,3 +288,53 @@ test.describe('on a Retina screen', () => {
     expect(Math.abs(map.height - map.tall * 2)).toBeLessThanOrEqual(2);
   });
 });
+
+// specs/13-navigation.md#straight-there: a gold tab on the minimap's edge, straight to the objective.
+test('a tab on the minimap points straight at the objective, or at the place picked in Directions', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  const tab = page.locator('.map .map-edge-tag.goal');
+  /** Stands the player `south` m south of Mayor Rosa, the first objective, facing `yaw`. */
+  const stand = async (south: number, yaw: number) => {
+    await page.evaluate(
+      ([south, yaw]) => {
+        const { game, story } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation; story: import('../../src/gameplay/story').Story } }).simulator;
+        const mayor = story.placeOf('mayor');
+        Object.assign(game.walker, { x: mayor.x, z: mayor.z + south, yaw });
+      },
+      [south, yaw],
+    );
+    await advanceTime(page, 200);
+  };
+  const boxes = async () => ({ tab: (await tab.boundingBox())!, map: (await page.locator('#map').boundingBox())!, panel: (await page.locator('.map').boundingBox())! });
+  // North of you and facing it: over the top, in the middle.
+  await stand(600, 0);
+  await expect(page.locator('#objective')).toContainText('Mayor Rosa');
+  await expect(tab).toHaveText(/^★\s*0\.4 mi$/);
+  let b = await boxes();
+  expect(b.tab.y + b.tab.height).toBeLessThanOrEqual(b.panel.y + 1);
+  expect(Math.abs(b.tab.x + b.tab.width / 2 - (b.map.x + b.map.width / 2))).toBeLessThan(8);
+  // Turned to the east, it's on your left.
+  await stand(600, -Math.PI / 2);
+  b = await boxes();
+  expect(b.tab.x + b.tab.width).toBeLessThanOrEqual(b.panel.x + 1);
+  expect(Math.abs(b.tab.y + b.tab.height / 2 - (b.map.y + b.map.height / 2))).toBeLessThan(8);
+  // Behind you, it covers neither the forecast nor the place.
+  await stand(600, Math.PI);
+  b = await boxes();
+  for (const id of ['#forecast', '#location']) {
+    const under = (await page.locator(id).boundingBox())!;
+    expect(b.tab.y + b.tab.height <= under.y + 1 || b.tab.y >= under.y + under.height - 1, id).toBe(true);
+  }
+  // The star itself on the map: no tab.
+  await stand(20, 0);
+  await expect(tab).toHaveCount(0);
+  // A place picked in Directions: the tab leads there, flagged.
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Directions').selectOption({ label: 'Richardson Bay Airfield' });
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+  await expect(tab).toHaveText(/^⚑\s*\d+\.\d mi$/);
+});

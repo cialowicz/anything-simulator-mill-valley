@@ -502,6 +502,7 @@
 - [E does what you're at](specs/08-player-and-carjacking.md#what-e-does): where two things are in reach, the nearer wins: an autumn bike rack no longer beats a hang glider's nearer door at Gardner and Mayor's Lookout, nor Wren a nearer Birch, nor Farmer Dale a nearer scale or stand.
 - [Weather forecast](specs/20-water.md#the-forecast): a row of pictures under the minimap shows the weather now and for the next 14 game hours, stepping along as they pass, with a moon for the hours after dark; it's read from the weather's own schedule, so it's always right.
 - [Airspeed in knots](specs/13-navigation.md#units-on-screen): aircraft show their speed in knots, and so do the overspeed and flap warnings. Also fixed: the throttle gauge stayed on the panel after you got out of an aircraft.
+- [Straight to the objective](specs/13-navigation.md#straight-there): a gold tab on the minimap's edge, laid out as friends' are, points straight at the objective (or the place picked in Directions) with its distance as the crow flies, for taking shortcuts off the route.
 
 ## In progress
 

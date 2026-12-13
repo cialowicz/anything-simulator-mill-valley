@@ -2503,6 +2503,19 @@ body.in-lobby #hud {
 .map-edge-tag.left .map-edge-text {
   transform: rotate(180deg);
 }
+/* The objective's (specs/13-navigation.md#straight-there): gold all over, as its star is. */
+.map-edge-tag.goal {
+  background: #ffd23a;
+  color: #18291d;
+  text-shadow: none;
+}
+.map-edge-tag.goal i {
+  color: inherit;
+}
+/* Its star stays upright on the left side, where the words are turned about. */
+.map-edge-tag.goal.left .map-edge-name {
+  transform: rotate(180deg);
+}
 /* The edge facing the map, in the friends' colors. */
 .map-edge-tag::after {
   content: '';
@@ -2974,7 +2987,7 @@ body.touch-play .map {
   bottom: auto;
 }
 body.touch-play .mode {
-  top: calc(3rem + 197px);
+  top: calc(3rem + 204px);
 }
 body.touch-play .telemetry {
   bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 16rem);

@@ -223,6 +223,38 @@ describe('edge tabs', () => {
     expect(none.left).toBe(0);
   });
 
+  const goal = (dx: number, dz: number): EdgeFriend => ({ ...friend('goal', dx, dz, '★', '#ffd23a'), goal: true });
+
+  it('gives the objective a tab of its own that keeps its spot, whoever is nearer', () => {
+    const alone = one(goal(0, -3000));
+    expect(alone.goal).toBe(true);
+    expect(alone.text).toBe(`★ ${distanceText(3000)}`);
+    const out = tags([friend('near', -60, -900, 'Nearer'), goal(0, -3000), friend('same', 0, -3000, 'Same')]);
+    expect(out.map((t) => t.ids).sort()).toEqual([['goal'], ['near'], ['same']]);
+    const t = out.find((o) => o.goal)!;
+    expect(t.row).toBe(0);
+    expect(middle(t).x).toBeCloseTo(middle(alone).x);
+    expect(out.filter((o) => o.goal)).toHaveLength(1);
+    // None once it's on the minimap, as for a friend.
+    expect(tags([goal(0, -30)])).toEqual([]);
+  });
+
+  it("lies on the map's bottom edge, off the forecast and the place, where there is no room below", () => {
+    const tight = { ...small, room: { ...small.room, bottom: 6 } };
+    for (const dx of [-3000, 0, 3000]) {
+      const t = one(goal(dx, 9000), tight);
+      expect(t.side).toBe('bottom');
+      expect(t.top + t.height).toBe(tight.map.top + tight.map.height);
+      expect(t.stem).toBe(0);
+      expect(stemSpot(t)).toBeCloseTo(t.anchor.x);
+    }
+    // One to the side keeps off it.
+    const both = tags([goal(0, 9000), friend('w', -3000, 1500, 'Mom')], tight);
+    expect(overlap(both[0], both[1])).toBe(false);
+    // With nobody below, the sides have their whole length.
+    expect(one(friend('w', -3000, 0, 'Bartholomew'), tight).height).toBeGreaterThan(80);
+  });
+
   it('cuts a long name short at 84 pixels', () => {
     const t = one(friend('long', 0, -3000, 'Bartholomew the Great'));
     expect(t.name).toBe('Bartholomew the Great');
