@@ -2,7 +2,7 @@
 // the buffers are built, including yaw, non-uniform scale and the tilt of fallen trees.
 import { BoundingBox, Mat4, type MeshInstance } from 'playcanvas';
 
-export function treeBounds(model: BoundingBox, matrices: readonly number[]) {
+export function treeBounds(model: BoundingBox, matrices: readonly number[], sway = 0) {
   const group = new BoundingBox(), tree = new BoundingBox(), expanded = new BoundingBox(), m = new Mat4();
   for (let i = 0; i < matrices.length; i += 16) {
     for (let j = 0; j < 16; j++) m.data[j] = matrices[i + j];
@@ -21,15 +21,17 @@ export function treeBounds(model: BoundingBox, matrices: readonly number[]) {
     if (i === 0) group.copy(tree);
     else group.add(tree);
   }
+  group.halfExtents.x += sway;
+  group.halfExtents.z += sway;
   return group;
 }
 
 // Assign after attaching the render component. Its meshInstances setter clears
 // individual bounds. The draw list and the matrix groups have the same insertion order.
-export function boundTreeDraws(instances: MeshInstance[], groups: Iterable<{ matrices: number[] }>) {
+export function boundTreeDraws(instances: MeshInstance[], groups: Iterable<{ matrices: number[] }>, sway = 0) {
   let i = 0;
   for (const { matrices } of groups) {
     const instance = instances[i++];
-    instance.setCustomAabb(treeBounds(instance.mesh!.aabb, matrices));
+    instance.setCustomAabb(treeBounds(instance.mesh!.aabb, matrices, sway));
   }
 }

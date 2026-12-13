@@ -1253,6 +1253,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The clouds drift with the wind, and their shadows slide over the town below.
     cloudDrift.step(game.paused ? 0 : dt, weather.wind, weather.direction);
     scenery.driftClouds(cloudDrift.x, cloudDrift.z);
+    scenery.swayTrees(game.time, weather.wind, weather.direction);
     cloudsNow.shade = cloudShade(sky, Math.max(weather.rain, fogNow.overhead, Math.min(1, weather.storm / stormRules.gather[2])));
     // How much of the sky is cloud (specs/35-graphics.md#cloud-cover): only the clouds showing throw shadows.
     const cover = cloudCover(weather.haze, falling());

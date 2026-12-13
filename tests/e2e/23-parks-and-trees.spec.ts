@@ -169,6 +169,15 @@ test('on High the trees close by get fuller crowns, gathered again as you move, 
       const at = (scenery as { closeSet: { at: { x: number; z: number } | null } }).closeSet.at;
       return { close: sum(close), usual: sum(app.root.find((e) => e.name.startsWith('Trees ')) as import('playcanvas').Entity[]), at };
     });
+  const wind = () => page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    return Array.from(app.graphicsDevice.scope.resolve('uTreeWind').getValue() as Float32Array);
+  });
+  const initial = await wind();
+  await advanceTime(page, 250);
+  const later = await wind();
+  expect(Math.hypot(later[0], later[1])).toBeLessThanOrEqual(0.421);
+  expect(later[2]).not.toBe(initial[2]);
   const first = await count();
   expect(first.close).toBeGreaterThan(20);
   expect(first.close).toBeLessThan(first.usual);

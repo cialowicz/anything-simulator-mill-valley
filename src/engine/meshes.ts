@@ -1,3 +1,4 @@
+import { swayVS } from './tree-wind';
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { roadSnowRules } from '../gameplay/snow-roads';
@@ -560,7 +561,7 @@ export function treeMaterial(form: 'usual' | 'close', autumn = false, redwood = 
   if (!m) {
     m = lowPolyMaterial().clone() as StandardMaterial;
     const chunks = m.getShaderChunks('glsl');
-    chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uCloseTrees;\n');
+    chunks.set('litUserCodeVS', relativeProjectionVS + 'uniform float uCloseTrees;\n' + (form === 'close' ? 'uniform vec4 uTreeWind;\n' : ''));
     if (redwood) {
       // PlayCanvas supplies these bindings only for its default instancing chunk.
       m.setAttribute('instance_line1', SEMANTIC_ATTR11);
@@ -581,7 +582,8 @@ export function treeMaterial(form: 'usual' | 'close', autumn = false, redwood = 
     // every close tree again for each shadow cascade.
     chunks.set(
       'litUserMainEndVS',
-      depthLayerVS +
+      (form === 'close' ? swayVS : '') +
+        depthLayerVS +
         (redwood ? redwoodTintVS : '') +
         (autumn ? '\nvAutumnTint = aAutumnTint;\n' : '') +
         `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`,

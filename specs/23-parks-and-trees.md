@@ -37,6 +37,8 @@ Trunks are solid exactly where they're drawn. Each model's trunk is measured fro
 
 ### Close trees
 
+On High and Ultra the close tree vertex shader bends the upper trunk and crown with the weather. The lowest 1.7 m stay fixed. Two waves in simulation time give nearby trees related motion. At 16 m/s the maximum movement is 42 cm. The close draw bounds include this much horizontal slack. Motion fades out between 55% and 95% of the close radius. The depth pass uses the same displacement and the usual-mesh shadow proxy stays still. Low and Medium keep the static shader.
+
 On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the usual crowns. Farther out, redwoods have three overlapping, staggered whorls and a tapered trunk in 18 triangles. Their crown bounds match the usual tree. Low and Medium use the same distant stand-ins and omit the close trees.
 
 - **Fuller crowns.** An oak's, a bay's or a eucalyptus's crown is the same mass in 320 faces (a bush's in 80), with the same lobes and gaps, stretched to exactly the usual crown's bounds. A redwood tier keeps its six bough tips, with a notch drawn in between each pair and a ring halfway out where the boughs arch up. A crown keeps its height and its spread within 3%.

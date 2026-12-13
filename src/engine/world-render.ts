@@ -1,6 +1,7 @@
 // Draws Mill Valley: terrain chunks with distance-based detail, roads, buildings and creeks
 // built per chunk as the camera approaches, an instanced forest, water, sky, clouds and the
 // airfield, race and harbor props.
+import { crownReach, treeWind } from './tree-wind';
 import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
 import { airfieldFixtures, seaplaneBeaconPoles } from '../world/airfield-lights';
@@ -1206,7 +1207,7 @@ export class WorldRenderer {
     }
     if (instances.length) {
       entity.addComponent('render', { meshInstances: instances, castShadows: form !== 'close' && this.quality.shadows > 0, receiveShadows: true });
-      boundTreeDraws(instances, groups.values());
+      boundTreeDraws(instances, groups.values(), form === 'close' ? crownReach : 0);
     }
     this.root.addChild(entity);
     return entity;
@@ -1467,6 +1468,14 @@ export class WorldRenderer {
   /** The clouds, laid out as their shadows are (specs/35-graphics.md#cloud-shadows), and their drifting mesh. */
   clouds: Cloud[] = [];
   private cloudEntity?: Entity;
+
+  private readonly breeze = new Float32Array(4);
+
+  swayTrees(time: number, speed: number, direction: number) {
+    if (!this.quality.closeTrees) return;
+    treeWind(this.breeze, time, speed, direction);
+    this.app.graphicsDevice.scope.resolve('uTreeWind').setValue(this.breeze);
+  }
 
   /** Moves the clouds with the wind. */
   driftClouds(x: number, z: number) {
