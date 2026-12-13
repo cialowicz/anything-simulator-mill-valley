@@ -18,9 +18,9 @@ import { darkenMaterial, toMesh } from './meshes';
 
 /** A pool of puff entities sharing one mesh, each with its own opacity. */
 class PuffPool {
-  private entities: Entity[] = [];
+  private entities: { e: Entity; mi: MeshInstance }[] = [];
 
-  constructor(app: AppBase, mesh: Mesh, color: Color, size: number, lit: boolean, opacity: number) {
+  constructor(app: AppBase, mesh: Mesh, color: Color, size: number, lit: boolean, private readonly opacity: number, private readonly kind: 'dust' | 'spray' | 'mist' | 'snow') {
     const material = new StandardMaterial();
     // Half lit, half its own color, so the facets don't read as rock.
     material.diffuse = new Color(color.r * 0.6, color.g * 0.6, color.b * 0.6);
@@ -36,24 +36,33 @@ class PuffPool {
       e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
       e.enabled = false;
       app.root.addChild(e);
-      this.entities.push(e);
+      this.entities.push({ e, mi });
     }
   }
 
   draw(puffs: Puffs) {
     const list = puffs.list;
     for (let i = 0; i < this.entities.length; i++) {
-      const e = this.entities[i];
+      const { e, mi } = this.entities[i];
       const p = list[i];
       if (!p) {
         if (e.enabled) e.enabled = false;
         continue;
       }
       e.enabled = true;
-      e.setPosition(p.x, p.y, p.z);
-      // Thinning out as it fades: it shrinks over its last part.
-      const s = puffs.sizeOf(p) * Math.min(1, puffs.opacity(p) * 2.5);
-      e.setLocalScale(s, s * 0.8, s);
+      const remaining = puffs.opacity(p);
+      const t = 1 - remaining;
+      // The simulated center rises at vy. Bend thrown water and powder back to
+      // the emission height over their lifetime. Fine mist and dust hang longer.
+      const fall = this.kind === 'dust' ? 0.18 : this.kind === 'mist' ? 0.5 : 1;
+      e.setPosition(p.x, p.y - fall * p.vy * p.age * t, p.z);
+      // A fresh plume stretches along the fast axis, then spreads as it slows.
+      const stretch = remaining * 0.045;
+      const s = puffs.sizeOf(p) * (0.76 - 0.19 * t);
+      const height = this.kind === 'spray' ? 0.62 + Math.min(0.78, p.vy * 0.22) * remaining : 0.58 + 0.24 * t;
+      e.setLocalScale(s * (1 + Math.min(0.65, Math.abs(p.vx) * stretch)), s * height, s * (1 + Math.min(0.65, Math.abs(p.vz) * stretch)));
+      // Fade the individual instance, leaving its shared material untouched.
+      mi.setParameter('material_opacity', this.opacity * remaining * remaining * (1 + t));
     }
   }
 }
@@ -146,10 +155,10 @@ export class SurfaceEffects {
     blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 7);
     const mesh = toMesh(app.graphicsDevice, blob);
     mesh.incRefCount();
-    this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2);
-    this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5);
-    this.roadSprayPool = new PuffPool(app, mesh, new Color(0.82, 0.85, 0.88), 100, true, 0.22);
-    this.snowPool = new PuffPool(app, mesh, new Color(0.97, 0.98, 1), 160, false, 0.6);
+    this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2, 'dust');
+    this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5, 'spray');
+    this.roadSprayPool = new PuffPool(app, mesh, new Color(0.82, 0.85, 0.88), 100, true, 0.22, 'mist');
+    this.snowPool = new PuffPool(app, mesh, new Color(0.97, 0.98, 1), 160, false, 0.6, 'snow');
     const lump = new MeshData();
     lump.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffffff, 3);
     const lumpMesh = toMesh(app.graphicsDevice, lump);

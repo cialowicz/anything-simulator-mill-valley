@@ -42,10 +42,12 @@ a{color:#f5d6a6}
 <select id="replay" aria-label="Choose a motion comparison">
 <option value="flight">Watershed flyover</option>
 <option value="dinosaurs">Dinosaur motion</option>
+<option value="tires">Suspension, road spray and powder</option>
 <option value="people">Walking, running and turning</option>
 </select>
 <p id="flight-notes">Follow the bridge into the valley at 5:27 pm. At five seconds, look at the crowns below the deck. As the camera turns, watch the distant trees resolve into branches. Both passes follow the same ten-second path on High.</p>
 <p id="dinosaur-notes" hidden>Watch the raptor crouch, spring and run. At five seconds the view cuts to a T. rex. Watch its jaw at 6.1, 7.3 and 8.5 seconds. Both clips use the game’s pose code with scripted states, a fixed camera and no audio.</p>
+<p id="tires-notes" hidden>Watch the pickup lean over its wheels as it brakes and turns. At five seconds the camera cuts to the rear tires. Road mist gives way to snow at 7.5 seconds. These are scripted gallery poses.</p>
 <p id="people-notes" hidden>The figures stay in place to show the joint motion. Watch the shoulders at 2.2 seconds as they accelerate, at 3.8 as they brake and at 4.8 as they look into a turn.</p>
 <div class="pair">
 <figure><figcaption>Before</figcaption><video playsinline muted preload="auto" src="original-flight.webm"></video></figure>
@@ -59,7 +61,7 @@ a{color:#f5d6a6}
 </div>
 </section>
 <section id="watershed">
-<small>51 paired views</small>
+<small>54 paired views</small>
 <div class="controls">
 <select id="scene" aria-label="Choose a comparison"></select>
 <button id="previous">Previous</button><button id="next">Next</button>
@@ -120,6 +122,9 @@ const views = [
   ["detail-suspension-sedan", "Sedan · braking into a turn", "Watch the far end of the car. The hubs stay level while the body pitches forward and rolls in the turn."],
   ["detail-suspension-maluch", "Maluch · braking into a turn", "Watch the far end of the car. The hubs stay level while the body pitches forward and rolls in the turn."],
   ["detail-suspension-pickup", "Pickup · braking into a turn", "Watch the far end of the car. The hubs stay level while the body pitches forward and rolls in the turn."],
+  ["detail-effects-snow", "Tires · snow", "Watch the powder drop toward the tire tracks and scatter as it fades."],
+  ["detail-effects-spray", "Tires · road spray", "The brightest mist stays near the contact patch. Follow the thinner trail behind it."],
+  ["detail-effects-dust", "Tires · dust", "Dust lingers above the tracks and thins as it spreads."],
   ['864','Lytton Square','The entrance now meets the path. Both sides of the doorway have glass, with a striped canopy above.'],
   ['863','Neighboring shops','The left shop has a patterned awning. The smaller shop keeps a solid color and gains a window beside the door.'],
   ['street','Miller Avenue','Compare the crowns along the street and the recessed door at right. The change from here is subtle.'],
@@ -192,6 +197,7 @@ replay.onchange = () => {
   const kind = replay.value;
   byId('flight-notes').hidden = kind !== 'flight';
   byId('dinosaur-notes').hidden = kind !== 'dinosaurs';
+  byId('tires-notes').hidden = kind !== 'tires';
   byId('people-notes').hidden = kind !== 'people';
   slow.setAttribute('aria-pressed', 'false');
   videos.forEach((video, i) => {
@@ -200,7 +206,7 @@ replay.onchange = () => {
   });
   show(0);
 };
-if (requested === 'dinosaurs' || requested === 'people') {
+if (requested === 'dinosaurs' || requested === 'people' || requested === 'tires') {
   replay.value = requested;
   replay.onchange();
 }

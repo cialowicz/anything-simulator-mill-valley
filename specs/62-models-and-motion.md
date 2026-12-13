@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Spray, dust and powder, 13 December.** [Compare three staged trails](../docs/model-review-2026-12-13/index.html#detail-effects-snow). Snow and boat spray arc back down, road mist settles more slowly and dust hangs in the air. Each puff fades with age on the existing shared mesh and material. Particle limits and simulation stay fixed. Verified independent fades, reuse, wet tires and bowrider spray. [Replay the scripted suspension and particle comparison](../docs/model-review-2026-12-13/index.html#tires).
+
 - [x] **Traffic suspension and exterior motion, 13 December.** [Three loaded suspensions](../docs/model-review-2026-12-13/index.html#detail-suspension-sedan) keep wheel centers on the road plane while preserving lean, steering and spin. Fixed rear-wheel steering on remote bikes and a frozen sail pose after the wind drops. Verified the parked-vehicle shortcut, braking, bike lean, sailing and travel limits.
 
 - [x] **Faces and hair, 13 December.** [Adult, profile and child close-ups](../docs/model-review-2026-12-13/index.html#detail-face-portrait) cover frame fit, gaze, beard, hairline and ponytail. Ray checks verify the pupils and smile stay visible. Specialty masks keep their original face path.

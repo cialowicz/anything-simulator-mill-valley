@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for three pairs of synchronized clips and 51 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for four pairs of synchronized clips and 54 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -130,6 +130,12 @@ The counts include all passes, using the device draw count and triangle primitiv
 ## Traffic suspension and exterior motion
 
 [Compare three traffic cars](index.html#detail-suspension-sedan) on level pavement. The gallery applies 0.07 radians of roll, −0.035 of pitch and 0.28 of steer at the same wheel rotation. The left image reproduces the earlier rigid root transform. The right uses the traffic renderer and its fender limits. The vertical difference between the highest and lowest wheel centers falls from 20.7 cm on the sedan, 14.5 cm on the Maluch and 20.5 cm on the pickup to below 0.01 mm on all three. The player's own sprung wheels still use the physics struts. No new meshes, joints or draws.
+
+## Spray, dust and powder
+
+[Replay the pickup](index.html#tires) at 24 fps, 800 × 450. Both clips use the same fixed gallery, scripted steering and body angles, wheel spin and particle inputs. The first five seconds alternate turns under braking. From the rear, mist stops at 6.75 seconds and powder starts at 7.5. The two poses isolate the traffic rig and the player vehicle effects respectively. The pickup stays in place and the trails move back relative to it.
+
+[Compare the three trails](index.html#detail-effects-snow) at 960 × 600. These gallery poses feed the old and new renderers identical seeded particles at successive ages behind a stationary pickup. The plain floor makes the edges easy to see. The in-game checks cover wet tires and a moving bowrider.
 
 ## What was checked
 

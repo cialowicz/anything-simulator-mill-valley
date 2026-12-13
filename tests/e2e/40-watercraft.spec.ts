@@ -59,6 +59,14 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   expect(wake.behind).toBe(true);
   expect(wake.top).toBeGreaterThan(0.05);
   await drawNow(page);
+  // The burst shares a mesh, but the older spray has already started to fade.
+  const spray = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const active = app.root.find(e => e.name === 'Puff' && (e as import('playcanvas').Entity).enabled) as import('playcanvas').Entity[];
+    return active.map(e => (e.render!.meshInstances[0].getParameter('material_opacity') as { data: number }).data);
+  });
+  expect(new Set(spray).size).toBeGreaterThan(1);
+  expect(spray.every(alpha => alpha > 0 && alpha <= 0.5)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('bowrider.png') });
   // Over the side while it's moving: into the water, swimming.
   await page.keyboard.down('w');
