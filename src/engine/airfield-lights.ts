@@ -31,6 +31,7 @@ import {
   type Beacon,
   type Papi,
 } from '../world/airfield-lights';
+import { fogLayerGLSL, fogRules } from '../gameplay/fog';
 import { bulbGlowMaterial, meshEntity, relativeProjectionVS } from './meshes';
 
 /** How the points look: their glow's width near you (m) and least width from afar (radians), and the bulb's share of it. */
@@ -55,6 +56,7 @@ uniform float uReach;
 varying vec3 vColor;
 varying float vLight;
 varying float vCore;
+${fogLayerGLSL}
 /** A light at \`world\`: \`size\` is its glow's width (m), \`angle\` its least width (radians), \`core\` the bulb's share. */
 void point(vec3 world, vec3 color, float light, float size, float angle, float core, float lift) {
   vec3 to = view_position - world;
@@ -62,7 +64,7 @@ void point(vec3 world, vec3 color, float light, float size, float angle, float c
   // Out of its own fixture, toward you: \`lift\` of the way more for a row spread over ground it doesn't stand on.
   gl_Position = projectRelative(vec4(world + to * min(0.5, 0.5 / d + lift), 1.0));
   vColor = color;
-  vLight = light * (1.0 - smoothstep(0.5 * uReach, uReach, d));
+  vLight = light * (1.0 - smoothstep(0.5 * uReach, uReach, d)) * (1.0 - fogAcross(view_position, world, ${fogRules.lamps.toFixed(4)}).x);
   vCore = core;
   gl_PointSize = clamp((size / d + angle) * uPixels, 2.0, 96.0);
   if (vLight < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);

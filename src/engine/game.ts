@@ -60,7 +60,7 @@ import { createHud } from './hud';
 import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor, headlightShadows } from './actors';
 import { WorldRenderer } from './world-render';
-import { GameClock, fogDistance, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
+import { GameClock, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
 import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
@@ -102,6 +102,8 @@ import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { sheltered, Weather } from '../gameplay/weather';
 import { ForecastStrip } from './forecast-strip';
+import { useFogLayer } from './fog-layer';
+import { fogAbove, fogColumn, fogHours, fogLayer, fogOverhead, fogPaint, fogShare } from '../gameplay/fog';
 import { aboardSailboat, sailingRules } from '../gameplay/sailing-wind';
 import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
@@ -248,6 +250,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   app.scene.fog.type = 'linear';
   app.scene.fog.color = horizon;
+  // And the fog that lies on the low ground some mornings (specs/12-day-and-night.md#fog).
+  const layFog = useFogLayer(app);
   // Warm, bright fill so walls in shade keep their paint colors.
   app.scene.ambientLight = new Color(0.6, 0.6, 0.58);
   const camera = new Entity('Camera');
@@ -299,6 +303,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   weather.season = clock.season;
   /** Game hours of weather so far: the schedule's clock, the server's in the lobby. */
   const weatherClock = { hours: 0 };
+  /** A story's own night and dawn have no fog; the Dipsea's morning has the town's. */
+  const fogHeldOff = () => clock.override !== null && dipsea.day.hour() === null;
+  /** The fog lying now, how thick (0–1, eased so nothing that moves the clock snaps it in), and how much of it is over the camera. */
+  const fogNow = { layer: fogLayer(0, 0), thickness: 0, overhead: 0, above: 0, settled: false };
   /** Following the lobby's shared clock last frame. */
   let followingSky = false;
   let waves = waveSet(weather.wind, weather.direction);
@@ -334,7 +342,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       ...sky,
       horizon: gray(sky.horizon, weather.haze * 0.7),
       ambient: gray(sky.ambient, weather.haze * 0.4).map((v) => v * (1 - falling() * 0.25)) as [number, number, number],
-      sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6),
+      // Under the fog the sunlight comes through soft.
+      sunIntensity: sky.sunIntensity * (1 - weather.haze * 0.6) * (1 - 0.65 * fogNow.overhead),
       skyTint: gray(sky.skyTint, weather.haze * 0.75).map((v) => v * (1 - falling() * 0.3)) as [number, number, number],
     };
     // The strongest storms darken the sky and the light (specs/35-graphics.md#cloud-cover); the
@@ -800,7 +809,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
 
   const forecastStrip = new ForecastStrip(document.getElementById('forecast')!);
-  const showForecast = () => forecastStrip.update(weather, weatherClock.hours, { hour: clock.hour, held: clock.override !== null || clock.setting !== 'cycle' });
+  const showForecast = () => forecastStrip.update(weather, weatherClock.hours, { hour: clock.hour, held: clock.override !== null || clock.setting !== 'cycle', noFog: fogHeldOff() });
 
   // The big map pauses the game while it's open (specs/13-navigation.md#the-big-map).
   hud.mapClosed = backToGame;
@@ -1244,7 +1253,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // The clouds drift with the wind, and their shadows slide over the town below.
     cloudDrift.step(game.paused ? 0 : dt, weather.wind, weather.direction);
     scenery.driftClouds(cloudDrift.x, cloudDrift.z);
-    cloudsNow.shade = cloudShade(sky, Math.max(weather.rain, Math.min(1, weather.storm / stormRules.gather[2])));
+    cloudsNow.shade = cloudShade(sky, Math.max(weather.rain, fogNow.overhead, Math.min(1, weather.storm / stormRules.gather[2])));
     // How much of the sky is cloud (specs/35-graphics.md#cloud-cover): only the clouds showing throw shadows.
     const cover = cloudCover(weather.haze, falling());
     const showing = cloudsShowing(scenery.clouds, cover);
@@ -1253,17 +1262,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // See farther from the air, keep the haze close on the ground.
     const altitude = Math.max(0, eye.y - world.terrain.heightAt(eye.x, eye.z));
     const reach = played ? Math.min(1, altitude / 600) : 0;
-    // No marine layer through the island story's night and dawn, but its storm brings a mist. The Dipsea runs in summer's.
-    const marine = clock.override === null || dipsea.day.hour() !== null;
-    const seen = fogDistance(
-      played && marine ? sky.fog : 0,
-      altitude,
-      {
-        start: flightHazeStart(reach, sky.daylight, Math.max(weather.haze, falling(), marine ? Math.max(sky.fog, sky.canyonFog) : 0)),
-        end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
-      },
-      { fog: played && marine ? sky.canyonFog : 0, elevation: eye.y },
-    );
+    const seen = {
+      start: flightHazeStart(reach, sky.daylight, Math.max(weather.haze, falling())),
+      end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
+    };
+    // The fog on the low ground: a layer of its own, not a distance (specs/12-day-and-night.md#fog).
+    const fogWant = played && !fogHeldOff() ? weather.fog * fogHours(clock.hour, clock.season) : 0;
+    // Lying there already as you start to play.
+    fogNow.thickness = fogNow.settled ? fogNow.thickness + Math.max(-dt / 4, Math.min(dt / 4, fogWant - fogNow.thickness)) : fogWant;
+    fogNow.settled = played;
     // Storms close the fog in, and falling rain or snow caps the view on every level, Ultra too.
     const visibility = rainVisibility(falling(), reach);
     cloudsNow.visibility = visibility;
@@ -1282,7 +1289,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app.scene.fog.start = under ? 0 : fog.start;
     app.scene.fog.end = under ? 25 : fog.end;
     // The clouds fade into the haze toward the edge of what's drawn, not within a few kilometers,
-    // though never past three times the fog's distance: a storm or the marine layer still hides them.
+    // though never past three times the fog's distance: a storm still hides them.
     // Grayer as the sky thickens and darker in the strongest storms; the deck behind them darker still.
     const tint = cloudTint(sky).map((v) => v * (1 - 0.12 * cloudsNow.deck) * (1 - 0.45 * cloudsNow.dark)) as [number, number, number];
     const cloudReach = under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end));
@@ -1299,6 +1306,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * lightning.glow ** 2 * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
+    const low = (fogNow.layer = fogLayer(under ? 0 : fogNow.thickness, weather.fogHeight));
+    fogNow.above = fogAbove(low, eye.y);
+    fogNow.overhead = fogOverhead(low, eye.y);
+    const paint = fogPaint(sky, fogNow.above);
+    layFog({ layer: low, drift: cloudDrift, eye: eye.y, above: fogNow.above, paint });
+    // In it, the sky closes over, down to the horizon in the fog's own color: twice as fast as what's
+    // in it fades, or a thin fog let the Milky Way through.
+    const overhead = 2 * low.density * fogColumn(low, eye.y);
+    scenery.setSkyFog(paint, overhead);
+    const closed = fogShare(overhead * 4);
+    const skyline = new Color().lerp(fogColor, new Color(...paint), closed);
     // The overcast deck behind the clouds: mostly the haze they fade into far off, with a little
     // of their own gray undersides, so the gaps read as more cloud.
     const deckColor = [fogColor.r, fogColor.g, fogColor.b].map((f, i) => f + (tint[i] * [0.77, 0.8, 0.82][i] - f) * (0.3 + 0.2 * sky.daylight)) as [number, number, number];
@@ -1306,10 +1324,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // A band of the fog's color low on the sky fades the horizon, more in haze, rain and snow (specs/35-graphics.md#distance-haze).
     // In the island storm's thick mist the low sky goes the mist's gray too, so no far ridge shows against it.
     const misted = park && played && fog.end < 600 ? 1 : 0;
-    scenery.setSkyHaze(fogColor, under ? 0 : Math.max(misted, skyHazeStrength(weather.haze, falling())));
-    camera.camera!.clearColor = fogColor;
+    scenery.setSkyHaze(skyline, under ? 0 : Math.max(misted, closed, skyHazeStrength(weather.haze, falling())));
+    camera.camera!.clearColor = skyline;
     // Haze and rain hide the stars and the moon.
-    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()) * starsSeen(cover), fogColor, dayOf(clock.season));
+    nightSky.update(eye, clock.hour, under ? 0 : sky.stars * (1 - weather.haze * 0.9) * (1 - falling()) * starsSeen(cover) * (1 - fogShare(overhead)) ** 2, skyline, dayOf(clock.season));
     scenery.lights.update(clock.hour, clock.season);
     scenery.setSeason(clock.season);
     hud.setSeason(clock.season);
@@ -1344,7 +1362,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       sunDirection: sky.sunIntensity > 0.05 ? [sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z] : [0.3, 0.8, 0.2],
       sunColor: sky.sunIntensity > 0.05 ? (sky.sunColor.map((v) => v * Math.min(1, sky.sunIntensity / 1.6)) as [number, number, number]) : [0.12, 0.14, 0.2],
       ambient: sky.ambient,
-      sky: sky.horizon,
+      sky: sky.horizon.map((v, i) => v + (paint[i] - v) * fogNow.overhead) as [number, number, number],
       fogColor: [fogColor.r, fogColor.g, fogColor.b],
       fog: [app.scene.fog.start, app.scene.fog.end],
       doubleGamma: post.active,
@@ -1454,5 +1472,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

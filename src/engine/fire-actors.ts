@@ -7,7 +7,7 @@ import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { Smoke } from './actors';
 import { meshEntity } from './meshes';
-import { cloudFogPS } from './world-render';
+import { cloudFogPS } from './fog-layer';
 
 /** How far off a patch's fire is drawn, m, and how much bigger a wildfire's puffs are. */
 const fireLook = { reach: 900, wildReach: 2500, wildFlames: 6, wildSmoke: 5 };

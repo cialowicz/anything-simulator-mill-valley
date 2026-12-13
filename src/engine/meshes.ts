@@ -37,6 +37,7 @@ import {
   VertexFormat,
 } from 'playcanvas';
 import type { MeshData, PackedMesh } from '../world/lowpoly';
+import { addedFogPS, darkenFogPS, lampFogPS } from './fog-layer';
 import { relativeViewProjection } from './relative-view';
 
 // PlayCanvas's GLSL validation table specifies 1.57 for both diffusePS
@@ -715,6 +716,7 @@ export function windowMaterial() {
     windows = lowPolyMaterial().clone() as StandardMaterial;
     windows.emissive = new Color(1, 0.78, 0.45);
     windows.emissiveIntensity = 0;
+    windows.getShaderChunks('glsl').set('fogPS', lampFogPS);
     windows.update();
   }
   return windows;
@@ -735,6 +737,7 @@ export function darkenMaterial() {
     darken.useLighting = false;
     darken.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     darken.useFog = false;
+    darken.getShaderChunks('glsl').set('fogPS', darkenFogPS);
     darken.blendType = BLEND_MULTIPLICATIVE;
     darken.depthWrite = false;
     darken.update();
@@ -752,6 +755,7 @@ export function glowMaterial() {
     glow.vertexColorGamma = true;
     glow.emissive = new Color(1, 1, 1);
     glow.useLighting = false;
+    glow.getShaderChunks('glsl').set('fogPS', lampFogPS);
     glow.update();
   }
   return glow;
@@ -768,6 +772,7 @@ export function haloMaterial() {
     halo.emissive = new Color(1, 1, 1);
     halo.useLighting = false;
     halo.useFog = false;
+    halo.getShaderChunks('glsl').set('fogPS', addedFogPS);
     halo.blendType = BLEND_ADDITIVE;
     halo.depthWrite = false;
     halo.opacity = 0.4;
@@ -816,6 +821,7 @@ export function poolMaterial() {
     pool.useLighting = false;
     pool.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     pool.useFog = false;
+    pool.getShaderChunks('glsl').set('fogPS', addedFogPS);
     pool.blendType = BLEND_ADDITIVE;
     pool.depthWrite = false;
     pool.cull = CULLFACE_NONE;
@@ -840,6 +846,7 @@ export function groundShadowMaterial() {
     groundShade.useLighting = false;
     groundShade.getShaderChunks('glsl').set('diffusePS', overlayAlbedoPS);
     groundShade.useFog = false;
+    groundShade.getShaderChunks('glsl').set('fogPS', darkenFogPS);
     groundShade.blendType = BLEND_MULTIPLICATIVE;
     groundShade.depthWrite = false;
     groundShade.cull = CULLFACE_NONE;
@@ -860,7 +867,7 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   // Lit windows burn brighter than anything a lamp lights.
   const w = windowMaterial();
   const pane = amount * windowGlow;
-  // At night lights shine through the haze: what glows isn't faded out by distance.
+  // At night lights shine through the haze: what glows isn't faded out by distance, only dimmed by fog.
   const fog = !lightsOn;
   for (const m of [w, ...farWindowMaterials])
     if (Math.abs(m.emissiveIntensity - pane) > 0.01 || m.useFog !== fog) {

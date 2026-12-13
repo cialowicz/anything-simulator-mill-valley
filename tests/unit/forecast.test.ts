@@ -1,6 +1,6 @@
 // The forecast under the minimap (specs/20-water.md#the-forecast).
 import { describe, expect, it } from 'vitest';
-import { forecast, forecastIcon, forecastRules, forecastText } from '../../src/gameplay/forecast';
+import { forecast, forecastIcon, forecastRules, forecastText, type ForecastKind } from '../../src/gameplay/forecast';
 import { Weather, type WeatherKind } from '../../src/gameplay/weather';
 import { seasons, type Season } from '../../src/net/town-clock';
 
@@ -55,7 +55,7 @@ describe('the forecast', () => {
       expect(kinds).toHaveLength(forecastRules.pictures);
       expect(gone).toBeCloseTo(0.25, 6);
       for (const [i, kind] of kinds.entries()) {
-        const share = new Map<WeatherKind, number>();
+        const share = new Map<ForecastKind, number>();
         for (let t = Math.max(from, 40 + i * 2) + 0.005; t < 42 + i * 2; t += 0.01) {
           w.update(t);
           share.set(w.kind, (share.get(w.kind) ?? 0) + 0.01);

@@ -22,7 +22,10 @@ const balls = (color: string, ...at: [number, number][]) => `<g fill="${color}">
 const flake = (x: number, y: number) => `<path stroke="#fff" stroke-width="1.5" stroke-linecap="round" d="M${x - 2.4} ${y}h4.8M${x - 1.2} ${y - 2.1}l2.4 4.2M${x + 1.2} ${y - 2.1}l-2.4 4.2"/>`;
 const bolt = '<path fill="#ffd35c" d="M13.5 11.5 8 18.3h3.4L10 23.5l6.2-7.2h-3.6l2.4-4.8Z"/>';
 
+const mist = gusts('#d3dcdc', 'M3 17.5H16', 'M7 21.5H21');
+
 const pictures: Record<ForecastIcon, string> = {
+  fog: cloud('#e3e9e6') + mist,
   sun: sunAt(12, 12, 5),
   moon,
   breeze: sunAt(11, 8.6, 3) + gust,
@@ -54,8 +57,8 @@ export class ForecastStrip {
   }
 
   /** Shows the weather at game hour `hours` of its schedule; worked out anew every hundredth of an hour (0.6 s). */
-  update(weather: Weather, hours: number, clock: { hour: number; held: boolean }) {
-    const key = `${Math.floor(hours * 100)}|${weather.setting}|${weather.season}|${weather.kind}|${Math.floor(clock.hour * 100)}|${clock.held}`;
+  update(weather: Weather, hours: number, clock: { hour: number; held: boolean; noFog?: boolean }) {
+    const key = `${Math.floor(hours * 100)}|${weather.setting}|${weather.season}|${weather.kind}|${Math.floor(clock.hour * 100)}|${clock.held}|${clock.noFog}|${weather.fog.toFixed(1)}`;
     if (key === this.shown) return;
     this.shown = key;
     const f = forecast(weather, hours, clock);

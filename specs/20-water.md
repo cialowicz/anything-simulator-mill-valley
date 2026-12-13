@@ -18,6 +18,7 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 
 - Summer never picks the same kind twice running, so its odds are each kind's chance at a change, not its share of the time: about 0.31 clear, 0.29 breezy, 0.22 windy, 0.12 stormy and 0.065 thunderstorm of the time. (Before thunderstorms, Stormy's odds were 0.15; the two together are as likely as Stormy alone was.)
 
+- **Fog** lies on the low ground in some of the calm weather, in the season's fog hours ([fog](12-day-and-night.md#fog)).
 - The wind blows mostly from the west, swinging slowly through 60°.
 - Aboard a sailboat, the wind turns livelier for you, with a sailing breeze, gusts, shifts and squalls ([sailing weather](40-watercraft.md#sailing-weather)).
 - Rain falls as streaks around the camera, patters on the water as ripples, and sounds like rain.
@@ -31,7 +32,8 @@ A row of small pictures under the minimap shows the weather to come, in the mann
 
 - **Each picture is 2 game hours.** It shows the kind that takes up most of those hours. Every kind lasts at least 2 hours, so it fills at least half of some picture's hours: no coming change is ever left out, and it's always in the row before it starts. The picture next to the box counts only what's left of its hours.
 - **The row steps left** a picture every 2 hours, with a quick slide (none with reduced motion), and stands still in between, so every picture is whole: none is cut off at the box or the row's end. On a phone, where the minimap is narrower, it shows 12 hours.
-- **The pictures:** a sun for Clear and Sunny, a sun with a gust across it for Breezy, gusts alone for Windy, a cloud with a few drops for Showers, a dark cloud with heavy rain for Stormy (with hailstones in winter), a cloud with flakes for Snowy, and a cloud with a bolt for a Thunderstorm (and a flake for Thundersnow). Hours after sunset show a **moon** in place of the sun, so the row also tells when night falls.
+- **The pictures:** a sun for Clear and Sunny, a sun with a gust across it for Breezy, gusts alone for Windy, a cloud with a few drops for Showers, a dark cloud with heavy rain for Stormy (with hailstones in winter), a cloud with flakes for Snowy, a cloud over bars of mist for [fog](12-day-and-night.md#fog), and a cloud with a bolt for a Thunderstorm (and a flake for Thundersnow). Hours after sunset show a **moon** in place of the sun, so the row also tells when night falls.
+- **Fog** takes the place of a fair picture (Clear, Sunny or Breezy) with at least half an hour of fog in its hours (or half of what's left of the first one's). The **now** box shows it whenever the fog is in, wherever you are: above it too.
 - **It's always right.** It reads the weather's own seeded [schedule](#weather), the same on every device in a shared town. With the Weather setting pinned, every picture is that weather. With the time of day pinned, or held by a story, every picture is day or night alike.
 - **What it doesn't foresee:** the island story's storm, a snowplow run's snowstorm and the sailor's squalls are the story's or yours alone, not the town's weather. While one is on, only the **now** box shows it.
 - **Screen readers** get it in words: "Forecast: clear now, breezy in 3 hours, thunderstorm in 7 hours".
@@ -147,7 +149,7 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Check | Pass condition |
 | --- | --- |
 | Weather | The schedule repeats for the same seed and changes kind every 2–5 hours. Pinned settings hold. Wind, rain and haze match the table and blend smoothly. |
-| Forecast (`forecast.test.ts`) | Looking ahead doesn't change the schedule. Over 10 days in every season, every kind that comes is in the row before it starts, and each picture is the kind most of its hours have. Pinned weather fills the row. Night hours show a moon, by the season's sunset. The words list each change once. |
+| Forecast (`forecast.test.ts`) | Looking ahead doesn't change the schedule. Over 10 days in every season, every kind that comes is in the row before it starts, and each picture is the kind most of its hours have. Pinned weather fills the row. Night hours show a moon, by the season's sunset. The words list each change once. Over 120 days of every season, any fog of two hours or more is in the row before it comes, a picture of fog always has some, and the **now** box shows fog exactly when it's in. |
 | Forecast in the browser (e2e, `20-water.spec.ts`) | The row is under the minimap, no wider than it, with a picture now and at least 12 hours of others, all whole and clear of the box, at any minute of the hour. The panel is no wider than the minimap needs, with a long place name too. Pinning Stormy fills it with rain. |
 | Wave height | Never more than the summed amplitudes, which match the formula for the wind. A storm's are at least 5 times a clear day's. Shrinks in water under 2 m deep. The shader's coefficients are the ones the game uses. |
 | Sharp crests | Steepness matches the formula and grows with the wind. The whole sea's fold stays under 1 in every weather. In a storm, the longest wave's top half (above half its height) is at least 10% narrower than its bottom half. The game's height at a spot is within 2 cm of the drawn surface there, for 400 points in a storm with swell. The shader displaces the water by the same formula. |

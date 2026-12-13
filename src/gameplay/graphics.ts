@@ -63,7 +63,7 @@ const blueHaze: Rgb = [0.62, 0.74, 0.9];
 
 /** Far terrain fades to this: bluer than the horizon by day, the horizon itself at night. */
 export function hazeColor(sky: Sky): Rgb {
-  const k = 0.4 * sky.daylight * (1 - sky.fog * 0.7);
+  const k = 0.4 * sky.daylight;
   return k <= 0 ? sky.horizon : (sky.horizon.map((v, i) => v + (blueHaze[i] - v) * k) as Rgb);
 }
 

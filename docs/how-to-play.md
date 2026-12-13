@@ -516,7 +516,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - In the rain the roads go dark and shiny, and slippery too: cars take longer to stop and slide wider in corners, wet grass is very slippery, and mud bogs you down. The driving details on the HUD read "Wet pavement" once it's soaked in. It dries off about half a minute after the rain stops.
 - The wheels throw up whatever they're on: dust and pebbles off dry dirt, grass clippings, mud clods, and a mist of spray off wet roads. The wind blows the dust and spray along. Slide your tires and you'll leave skid marks.
 - Listen to the rain: you hear single drops, puddles and gutters around you, and from inside a car in first person it drums on the roof.
-- Fog (the marine layer) rolls in over the ridge after 1 am, is thick until morning, and burns off by 10 am, so afternoons and evenings are clear. Fly above 450 m and you're over the top of it. The weather changes too, with wind, rain and storms that whip up the waves.
+- Some mornings, about one in three, fog lies over the low ground: it rolls in after 1 am, is thick until morning, and burns off by 10 am. In autumn it can pool in the canyons from early evening. The forecast under the minimap shows it coming. Its top is only 80–210 m up, so from a ridge or the air you look out over it, with the hills standing clear. The weather changes too, with wind, rain and storms that whip up the waves.
 - Beside **Play** (or **Resume**) you can pin the time (morning, noon, sunset or night) and the weather.
 
 ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)

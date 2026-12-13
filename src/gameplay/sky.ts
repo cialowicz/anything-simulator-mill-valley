@@ -1,5 +1,5 @@
-// The time of day: the game clock, the sun's path, sky and light colors, when the town's
-// lights come on, and the marine layer that rolls in over the ridge mornings and evenings.
+// The time of day: the game clock, the sun's path, sky and light colors, and when the town's
+// lights come on. (The fog that lies on it some mornings is fog.ts's.)
 import { V3, clamp, degrees } from '../physics/math';
 import { hash } from '../world/trees';
 import { clockRules, pinnedHour, type Season, type TimeSetting } from '../net/town-clock';
@@ -27,10 +27,6 @@ export interface Sky {
   lightsOn: boolean;
   /** 0–1 how lit the night lights look (fades in around dusk). */
   glow: number;
-  /** Marine layer thickness, 0–1. */
-  fog: number;
-  /** Autumn canyon night ground fog thickness, 0–1 (0 in summer and winter). */
-  canyonFog: number;
   /** 0 in full night, 1 in full daylight; between only at dusk and dawn. */
   daylight: number;
 }
@@ -63,7 +59,6 @@ function sunPosition(hour: number, { sunrise, sunset, peak }: DayRules) {
 }
 
 const dayHorizon: Rgb = [0.83, 0.9, 0.92];
-const fogGray: Rgb = [0.78, 0.8, 0.81];
 
 /** The sky at `hour` on a season's day (summer's unless given). */
 export function skyAt(hour: number, season: DayRules = summer): Sky {
@@ -77,9 +72,7 @@ export function skyAt(hour: number, season: DayRules = summer): Sky {
   const sunIntensity = 1.6 * smooth(-1.5, twilight, e);
   const moonIntensity = 0.35 * (1 - smooth(-twilight, 0, e));
   const skyTint = mix(mix([0.1, 0.13, 0.28], [1.08, 0.8, 0.7], smooth(-twilight, -1, e)), [1, 1, 1], smooth(1, twilight, e));
-  const fog = fogAt(hour);
-  const clearHorizon = times(dayHorizon, skyTint);
-  const horizon = mix(clearHorizon, times(fogGray, [0.2 + 0.8 * day, 0.2 + 0.8 * day, 0.25 + 0.75 * day]), fog * 0.6);
+  const horizon = times(dayHorizon, skyTint);
   // Cool open shade against the warm sun. Keep some skylight in the greens
   // at night so an unlit verge and the road still separate.
   let ambient = mix([0.19, 0.235, 0.335], mix([0.555, 0.53, 0.63], [0.55, 0.6, 0.69], smooth(4, 16, e)), day);
@@ -93,7 +86,6 @@ export function skyAt(hour: number, season: DayRules = summer): Sky {
       ambient = mix(ambient, [0.67, 0.56, 0.43], afternoon * 0.26);
     }
   }
-  const canyonFog = rules.canyonFog > 0 ? canyonFogAt(hour, 'autumn') * rules.canyonFog : 0;
   const stars = 1 - smooth(-twilight, -1, e);
   const lightsOn = e < 4;
   const glow = 1 - smooth(-2, 4, e);
@@ -110,8 +102,6 @@ export function skyAt(hour: number, season: DayRules = summer): Sky {
     stars,
     lightsOn,
     glow: lightsOn ? Math.max(0.35, glow) : 0,
-    fog,
-    canyonFog,
     daylight: day,
   };
 }
@@ -137,74 +127,6 @@ export function nightVisionSky(sky: Sky): Sky {
  * the dark, they're far too bright by day.
  */
 export const nightVisionBrightness = (daylight: number) => 1.1 + 1.5 * daylight;
-
-/** Marine layer thickness through the day: clear until 1 am, thick 3–8:30 am, burned off by 10 am. */
-const fogSchedule: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [3, 1],
-  [8.5, 1],
-  [10, 0],
-  [24, 0],
-];
-export function fogAt(hour: number) {
-  const h = ((hour % 24) + 24) % 24;
-  for (let i = 1; i < fogSchedule.length; i++) {
-    const [h1, f1] = fogSchedule[i];
-    if (h <= h1) {
-      const [h0, f0] = fogSchedule[i - 1];
-      return f0 + ((f1 - f0) * (h - h0)) / (h1 - h0);
-    }
-  }
-  return fogSchedule[0][1];
-}
-
-/** Autumn canyon night fog schedule: pools shortly after sunset (~18:30) through early morning, burns off by 9 am. */
-const canyonFogSchedule: [number, number][] = [
-  [0, 1],
-  [7.5, 1],
-  [9, 0],
-  [18.5, 0],
-  [20, 1],
-  [24, 1],
-];
-export function canyonFogAt(hour: number, season: Season = 'summer') {
-  if (seasonRules[season].canyonFog <= 0) return 0;
-  const h = ((hour % 24) + 24) % 24;
-  for (let i = 1; i < canyonFogSchedule.length; i++) {
-    const [h1, f1] = canyonFogSchedule[i];
-    if (h <= h1) {
-      const [h0, f0] = canyonFogSchedule[i - 1];
-      return f0 + ((f1 - f0) * (h - h0)) / (h1 - h0);
-    }
-  }
-  return canyonFogSchedule[0][1];
-}
-
-/** Fog start and end for marine layer thickness, camera AGL altitude, and optional autumn valley canyon fog. */
-export function fogDistance(
-  fog: number,
-  altitude: number,
-  clear: { start: number; end: number },
-  canyon?: { fog: number; elevation: number },
-) {
-  const inside = fog * (1 - smooth(250, 450, altitude));
-  const valley = canyon && canyon.fog > 0 ? canyon.fog * (1 - smooth(120, 250, canyon.elevation)) : 0;
-  if (inside <= 0 && valley <= 0) return clear;
-  let start = clear.start;
-  let end = clear.end;
-  if (inside > 0) {
-    start = clear.start + (20 - clear.start) * inside;
-    end = clear.end + (250 - clear.end) * inside;
-  }
-  if (valley > 0) {
-    const cStart = clear.start + (15 - clear.start) * valley;
-    const cEnd = clear.end + (180 - clear.end) * valley;
-    start = Math.min(start, cStart);
-    end = Math.min(end, cEnd);
-  }
-  return { start, end };
-}
 
 /** Game time: 2 pm at the start, one game hour per real minute, or pinned by a setting. */
 export class GameClock {

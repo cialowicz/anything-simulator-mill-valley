@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-The sun crosses the sky, evening turns gold and pink, and the town lights up at night. Fog rolls in over the ridge in the small hours and burns off by mid-morning, the way Mill Valley's marine layer does.
+The sun crosses the sky, evening turns gold and pink, and the town lights up at night. Some nights fog rolls in over the low ground in the small hours and burns off by mid-morning, the way Mill Valley's marine layer does, with the ridges standing clear above it.
 
 ## The clock
 
@@ -69,11 +69,36 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 - A full moon rises in the east around sunset, crosses the southern sky (highest around 1 am) and sets in the west around sunrise. It's a pale disc wearing a wide soft glow that brightens the sky around it, falling off smoothly out to ten moon radii (not in rings). The moonlight comes from the moon, never lower than 20° so the town stays readable.
 - Stars, the Milky Way and the moon fade in after dusk and out before dawn, and haze, rain and [cloud cover](35-graphics.md#cloud-cover) hide them: a broken sky shows only a few, an overcast one none.
 
-## Marine layer
+## Fog
 
-- Fog thickness follows the clock. Evenings and the night before 1 am are clear. It rolls in after 1 am, is thick from 3 am to 8:30 am, and burns off by 10 am, leaving the rest of the day clear.
-- In thick fog near the ground, you can see about 250 m. Climb above 450 m and you're above the fog, with the full view back.
-- The fog color matches the time of day: dark blue-gray in the small hours, pale gray after sunrise.
+Fog is occasional, it lies low, and the [forecast](20-water.md#the-forecast) shows it coming (`src/gameplay/fog.ts`).
+
+### When it comes
+
+- **It's part of the [weather](20-water.md#weather).** The seeded schedule marks some stretches of weather foggy: every three kinds in a row share one draw, so a fog lasts. Only calm weather holds it (Clear, Breezy and winter's Sunny). Wind, rain and snow blow it away over the 20 game minutes they take to come in.
+- **Only in its hours.** A foggy stretch shows only while the clock is in the season's fog hours:
+
+| Season | Rolls in | Thick | Burns off | Its top |
+| --- | --- | --- | --- | --- |
+| Summer (the marine layer) | 1–3 am | 3–8:30 am | by 10 am | 120–210 m |
+| Autumn ([canyon fog](52-autumn.md#the-october-day-light-and-fog)) | 6:30–8 pm | 8 pm–8:30 am | by 10 am | 90–150 m |
+| Winter | 1–3 am | 3–8:30 am | by 10 am | 80–140 m |
+
+- **Not every morning:** about one in three, in every season. The rest are clear.
+- The fog draws don't touch the weather's own, so the schedule is what it was. Everyone in a shared town has the same fog.
+- With the time of day pinned to Morning, fog comes and goes with the weather. With the weather pinned, there's none.
+- None through a story's own night and dawn, as before. The Dipsea takes the morning it gets.
+
+### How it lies
+
+- **A layer with a top.** It fills the low ground up to its top, level across the map, thinning out over the last 40 m. Whatever stands higher is clear of it: from the air or a ridge, the hills stand out of a pale sea of fog with the valleys, the town and the bay under it. The tops differ from fog to fog.
+- **Each line of sight is measured through it:** how much fog lies between the camera and what it's looking at, rather than one distance for the whole view. Climbing out, the view opens as you come up through the top, and the fog stays below. A ridge seen from inside the fog is hidden; from above it, it's as clear as any day.
+- **Inside it** you can see about 250 m. The sky closes over, the stars go out, and the sunlight goes soft; nearer the top it brightens.
+- **From above** its top rolls gently and drifts with the wind. It is paler than it looks from inside, and warm at sunrise.
+- **Lights carry about three times as far** through it: from above at night the town glows through the fog, and runway lights show sooner than the runway.
+- As it comes in and burns off, it thins and its top sinks.
+- The fog is dark blue-gray in the small hours and pale gray after sunrise.
+- It draws the same on every graphics level, and costs nothing when there's none.
 
 ## Acceptance checks
 
@@ -85,7 +110,10 @@ These checks are unit tests in `tests/unit/sky.test.ts`, except where marked.
 | Day length | Full daylight lasts about 13 hours, dusk and dawn about an hour each, and full night about 9 hours. Sky, sunlight and stars hold steady through the day and through the night. |
 | Colors | Sunset light is warmer than noon light, with more red than blue. The night sky is darker than the day sky. Ambient light never goes to black. |
 | Lights | Lights are on at 11 pm and 6 am and off at noon. They switch at a sun elevation of 4°. |
-| Fog | Fog is clear until 1 am, half thick at 2 am, thick from 3 am to 8 am, and gone by 10 am. Afternoon, evening and night before 1 am are clear. The visibility at the ground in thick fog is about 250 m, and above 450 m it's the clear-day distance. |
+| Fog hours (`fog.test.ts`) | In summer and winter, clear until 1 am, half thick at 2 am, thick from 3 to 8 am, gone by 10 am, and clear until the next night. In autumn it starts at 6:30 pm. |
+| How often (`fog.test.ts`) | Over 400 days of several seeds, between a quarter and two fifths of mornings have an hour or more of fog, in every season. None in wind, rain or snow, or with the weather pinned. The weather's kinds, wind and rain are unchanged by it. |
+| How it lies (`fog.test.ts`) | Near the ground 250 m of thick fog hides 98%. From above the top, a ridge above the top is untouched while the valley past it is hidden, at any height of the camera. Nothing jumps as the camera climbs through the top. The shader's formula is the tested one. |
+| Fog in the browser (e2e, `12-day-and-night.spec.ts`) | On a foggy summer morning the forecast's **now** box shows fog. Down in town the layer is over you. From 500 m up, the fog hides downtown and leaves the nearest high ridge as clear as it is without fog, with no shader errors. At noon it's gone. |
 | Clock | Cycle advances one game hour per real minute and wraps past midnight. The pinned settings hold their times. |
 | Lit windows | The same buildings light the same windows every night, and about 60% of them can be lit. |
 | Window schedule (`night-lights.test.ts`) | No windows by day. The evening share rises to about 90% by 9 pm, then only falls until 5 am: about 60% at 11 pm, 40% at midnight, 8% at 4 am. The morning share is 0 before 5 am, peaks near 35% at 6:15 am and is 0 by 7:30 am. Evening and morning never overlap. A chunk's windows, sorted by bedtime, light a prefix in the evening and a suffix in the morning, and the dark ones are exactly the rest. |

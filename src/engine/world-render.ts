@@ -12,6 +12,8 @@ import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
+import { cloudFogPS } from './fog-layer';
+import { fogRules } from '../gameplay/fog';
 import { cloudMesh } from '../world/cloud-mesh';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
@@ -186,69 +188,25 @@ const cloudCut = (cover: number) => Math.max(0.002, 1 - cover);
 
 /**
  * The sky dome's emission: its tinted gradient, blended toward the overcast deck's flat color
- * (linear, in `uSkyDeck.rgb`) by `uSkyDeck.a`.
+ * (linear, in `uSkyDeck.rgb`) by `uSkyDeck.a`, and behind the fog the camera is in: `uFogSky` is its
+ * color (linear) and its depth straight up, deeper the lower you look.
  */
 const skyDeckPS = `
 uniform vec3 material_emissive;
 uniform float material_emissiveIntensity;
 uniform vec4 uSkyDeck;
+uniform vec4 uFogSky;
 void getEmission() {
   dEmission = material_emissive * material_emissiveIntensity;
   #ifdef STD_EMISSIVE_VERTEX
   dEmission *= saturate(vVertexColor.{STD_EMISSIVE_VERTEX_CHANNEL});
   #endif
   dEmission = mix(dEmission, uSkyDeck.rgb, uSkyDeck.a);
-}
-`;
-
-/**
- * PlayCanvas's linear fog, measured at 1 ÷ `uFogReach` of the distance: the clouds' own, so they
- * fade into the haze toward the edge of what's drawn rather than within a few kilometers.
- */
-export const cloudFogPS = `
-float dBlendModeFogFactor = 1.0;
-uniform float uFogReach;
-#if (FOG != NONE)
-  uniform vec3 fog_color;
-  #if (FOG == LINEAR)
-    uniform float fog_start;
-    uniform float fog_end;
-  #else
-    uniform float fog_density;
-  #endif
-#endif
-#ifdef VERTEXSHADER
-  float getFogFactor(float depth) {
-#else
-  float getFogFactor() {
-    float depth = gl_FragCoord.z / gl_FragCoord.w;
-#endif
-  depth /= max(uFogReach, 1.0);
-  float fogFactor = 0.0;
-  #if (FOG == LINEAR)
-    fogFactor = (fog_end - depth) / (fog_end - fog_start);
-  #elif (FOG == EXP)
-    fogFactor = exp(-depth * fog_density);
-  #elif (FOG == EXP2)
-    fogFactor = exp(-depth * depth * fog_density * fog_density);
-  #endif
-  return clamp(fogFactor, 0.0, 1.0);
-}
-#ifdef VERTEXSHADER
-  vec3 addFog(vec3 color, float depth) {
-    #if (FOG != NONE)
-      return mix(fog_color * dBlendModeFogFactor, color, getFogFactor(depth));
-    #endif
-    return color;
+  if (uFogSky.a > 0.0) {
+    float up = normalize(vPositionW - view_position).y;
+    dEmission = mix(dEmission, uFogSky.rgb, 1.0 - exp(-pow(uFogSky.a / max(up, 0.01), ${fogRules.curve.toFixed(2)})));
   }
-#else
-  vec3 addFog(vec3 color) {
-    #if (FOG != NONE)
-      return mix(fog_color * dBlendModeFogFactor, color, getFogFactor());
-    #endif
-    return color;
-  }
-#endif
+}
 `;
 
 export class WorldRenderer {
@@ -1319,6 +1277,7 @@ export class WorldRenderer {
     material.shaderChunksVersion = colorChunkVersion;
     material.getShaderChunks('glsl').set('emissivePS', skyDeckPS);
     material.setParameter('uSkyDeck', [0, 0, 0, 0]);
+    material.setParameter('uFogSky', [0, 0, 0, 0]);
     // The backdrop: drawn after the land (in the sky layer) and leaving no depth, so nothing in
     // front of it can lose to it. On Ultra it's 38 km out, where a depth step is about 300 m, and
     // the haze band 1.5% in front lost in scattered places: grey shards that flickered as you
@@ -1423,6 +1382,12 @@ export class WorldRenderer {
   private hazeMaterial!: StandardMaterial;
   private hazeFootMaterial!: StandardMaterial;
   private hazeBand!: Entity;
+
+  /** The fog over the camera: its color, and its depth straight up (density × m; 0 above it). */
+  setSkyFog([r, g, b]: [number, number, number], depth: number) {
+    const c = new Color().linear(new Color(r, g, b));
+    this.skyMaterial.setParameter('uFogSky', [c.r, c.g, c.b, depth]);
+  }
 
   /** The low haze band's color (the fog's) and how strong it is (0 hides it): in falling snow, so the horizon fades. */
   setSkyHaze(color: Color, strength: number) {

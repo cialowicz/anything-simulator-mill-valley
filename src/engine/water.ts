@@ -26,6 +26,7 @@ import { flatSea, swellUniforms, waveShaderSource, waveUniforms, type OceanField
 import { wakeShaderSource } from '../gameplay/wakes';
 import { iceRules, type IceField } from '../gameplay/ice';
 import { shapeShareGLSL } from '../gameplay/snow';
+import { fogLayerGLSL } from '../gameplay/fog';
 import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
@@ -86,6 +87,20 @@ vec3 srgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
 // tuned by eye as they come out).
 uniform float uDoubleGamma;
 vec3 fogLin(vec3 c) { return uDoubleGamma > 0.5 ? lin(lin(c)) : lin(c); }
+uniform vec3 uFogColor;
+uniform vec2 uFog;
+${fogLayerGLSL}
+// Linear fog and the fog layer, as the rest of the scene (src/engine/fog-layer.ts). Returns the
+// color, and how much of the water is hidden.
+float airAt(float dist) { return clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0); }
+vec4 fogOver(vec3 color, vec3 eye, vec3 at) {
+  float dist = distance(eye, at), air = airAt(dist);
+  vec3 haze = fogLin(uFogColor);
+  color = mix(color, haze, air);
+  vec3 fog = fogAcross(eye, at, 1.0);
+  vec3 paint = uDoubleGamma > 0.5 ? lin(uFogPaint) : uFogPaint;
+  return vec4(mix(color, mix(paint * fog.z, haze, airAt(dist * fog.y)), fog.x), 1.0 - (1.0 - air) * (1.0 - fog.x));
+}
 `;
 
 const iceShader = `
@@ -159,8 +174,6 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
 uniform vec3 uSky;
-uniform vec3 uFogColor;
-uniform vec2 uFog;
 uniform float uWind;
 uniform float uRain;
 uniform float uFlat;
@@ -228,10 +241,10 @@ void main(void) {
     icolor = mix(icolor, lin(uSky), ifres * 0.35 * (1.0 - snowy));
     icolor += isun * pow(max(dot(up, normalize(uSunDir + iv)), 0.0), 60.0) * 0.6 * (1.0 - snowy);
     if (view_position.y < vWorld.y) icolor = lin(vec3(0.05, 0.12, 0.15));
-    float ifog = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
-    icolor = mix(icolor, fogLin(uFogColor), ifog);
+    vec4 ifogged = fogOver(icolor, view_position, vWorld);
+    icolor = ifogged.rgb;
     // A frosty white line where it meets open water.
-    icolor = mix(icolor, lin(vec3(0.88, 0.92, 0.95)), (1.0 - smoothstep(0.02, 0.05, ice)) * 0.6 * (1.0 - ifog));
+    icolor = mix(icolor, lin(vec3(0.88, 0.92, 0.95)), (1.0 - smoothstep(0.02, 0.05, ice)) * 0.6 * (1.0 - ifogged.a));
     gl_FragColor = vec4(srgb(icolor), smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p)));
     return;
   }
@@ -284,13 +297,12 @@ void main(void) {
     color = mix(lin(vec3(0.10, 0.36, 0.42)), lin(uSky), 0.25 * facing);
     alpha = 0.85;
   }
-  // Linear fog, as the rest of the scene.
-  float f = clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0);
-  color = mix(color, fogLin(uFogColor), f);
+  vec4 fogged = fogOver(color, view_position, vWorld);
+  color = fogged.rgb;
   alpha = max(alpha, foam);
   // Fogged water is as opaque as its fog: far off, nothing behind it (the sky dome's pale foot,
   // where no seabed is drawn) shows through as bright patches.
-  alpha = max(alpha, f);
+  alpha = max(alpha, fogged.a);
   // Fade to clear over the last ${shoreFade * 100} cm of depth. There the surface all but meets a gently
   // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
   if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, here);
@@ -322,8 +334,6 @@ uniform vec3 view_position;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
-uniform vec3 uFogColor;
-uniform vec2 uFog;
 uniform float uTime;
 // Winter's town snow (cm at share 1, 0 in summer): creeks freeze where their snow share is over 0.1.
 uniform float uCreekSnow;
@@ -333,14 +343,12 @@ ${shapeShareGLSL()}
 varying vec3 vWorld;
 varying vec3 vNormal;
 void main(void) {
-  float dist0 = distance(view_position, vWorld);
   if (uCreekSnow > 0.0 && snowHeightShare(vWorld.y) > 0.1 && distance(vWorld.xz, uCreekThaw.xy) > uCreekThaw.z) {
     // Frozen over: white frost on dull blue-grey ice.
     float frost = 0.5 + 0.5 * sin(vWorld.x * 0.9 + sin(vWorld.z * 0.7) * 2.0);
     vec3 ice = mix(lin(vec3(0.62, 0.72, 0.8)), lin(vec3(0.9, 0.93, 0.96)), frost * 0.6);
     vec3 lit = ice * (lin(uAmbient) + lin(uSunColor) * max(dot(vNormal, uSunDir), 0.0) * 0.7);
-    lit = mix(lit, fogLin(uFogColor), clamp((dist0 - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
-    gl_FragColor = vec4(srgb(lit), 1.0);
+    gl_FragColor = vec4(srgb(fogOver(lit, view_position, vWorld).rgb), 1.0);
     return;
   }
   // Water runs downhill: along the slope of the ground under it.
@@ -354,9 +362,7 @@ void main(void) {
   vec3 base = mix(lin(vec3(0.25, 0.52, 0.62)), lin(vec3(0.62, 0.82, 0.88)), stripes * stripes * 0.7);
   vec3 sun = lin(uSunColor);
   vec3 color = base * (lin(uAmbient) + sun * max(dot(vNormal, uSunDir), 0.0) * 0.6);
-  float dist = distance(view_position, vWorld);
-  color = mix(color, fogLin(uFogColor), clamp((dist - uFog.x) / max(1.0, uFog.y - uFog.x), 0.0, 1.0));
-  gl_FragColor = vec4(srgb(color), 1.0);
+  gl_FragColor = vec4(srgb(fogOver(color, view_position, vWorld).rgb), 1.0);
 }
 `;
 

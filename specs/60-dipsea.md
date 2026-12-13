@@ -18,7 +18,7 @@ A check-in after each:
 ## When
 
 - **Summer only,** and it only starts **in the morning, from 6 to 11 am**. Race Marshal June stands by the start at Lytton Square all summer. Outside those hours she says when to come back, and that Time of day can be set to Morning.
-- **The race keeps its own morning.** While you run, the sky goes on from the hour you started at 4 minutes of day to a minute of running, rather than the usual hour, so it doesn't get dark on the way. Summer's fog stays. Afterwards a cycling clock carries on from the race's hour.
+- **The race keeps its own morning.** While you run, the sky goes on from the hour you started at 4 minutes of day to a minute of running, rather than the usual hour, so it doesn't get dark on the way. If the morning has [fog](12-day-and-night.md#fog), it stays, and you climb out of it. Afterwards a cycling clock carries on from the race's hour.
 - **Together** it's the town's morning, and one race at a time for everybody: see [Together](#together). Not during a match.
 
 ## The course

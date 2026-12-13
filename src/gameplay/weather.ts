@@ -4,10 +4,12 @@
 // has its own kinds, sunny, snowy and stormy (hail), on a schedule of its own, and the town's snow
 // depth worked out from that schedule alone. Every season has a rare thunderstorm, rolling in,
 // building and rolling away (specs/20-water.md#thunderstorms).
-import { weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
+import { seasons, weatherLabels, type Season, type WeatherSetting } from '../net/town-clock';
 import { Storm, stormRules } from './storm';
 import { plowStormRules } from './plow-runs';
 import { gustAt, sailingWind, squallAt } from './sailing-wind';
+import { fogRules } from './fog';
+import { hash } from '../world/trees';
 
 export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy' | 'thunder';
 export type AutumnKind = 'clear' | 'breezy' | 'windy' | 'showers' | 'stormy' | 'thunder';
@@ -123,6 +125,9 @@ const smooth = (t: number) => {
 
 type Slot = { kind: WeatherKind; start: number; end: number };
 
+/** The kinds calm and dry enough for fog to lie in (specs/12-day-and-night.md#when-it-comes). */
+export const fairKinds: readonly WeatherKind[] = ['clear', 'sunny', 'breezy'];
+
 /** A season's seeded schedule: kinds and the hour each one starts. */
 class Schedule {
   readonly plan: Slot[] = [];
@@ -195,6 +200,12 @@ export class Weather {
   snow = 0;
   hail = 0;
   haze = 0;
+  /**
+   * Whether there's fog about, 0–1, and its top (m up): how thick it lies also goes by the hour
+   * (`fogHours`; specs/12-day-and-night.md#fog). The stories' own weather clears it.
+   */
+  fog = 0;
+  fogHeight = 0;
   /** Where the wind blows toward, radians from +x (east) toward +z. */
   direction = 0;
   /** The island story's storm over the whole map, 0–1, over whatever the weather is (specs/45-mesozoic-mountain.md#the-storm). */
@@ -229,10 +240,12 @@ export class Weather {
   /** The wind a sailor feels, gusts and shifts and all, m/s along x and z, and whether a gust or squall is blowing. */
   private feltWind = { x: 2, z: 0, gusting: false, squall: 0 };
   private schedules: Record<Season, Schedule>;
+  private readonly seed: number;
   /** The last town snow worked out, by the hours and setting it was for. */
   private snowCache = { hours: NaN, key: '', depth: 0 };
 
   constructor(seed: number) {
+    this.seed = seed;
     this.schedules = {
       summer: new Schedule(seed, summerOdds, false),
       // Its own seed and repeats = true, so summer's and winter's schedules draw exactly as before.
@@ -265,6 +278,8 @@ export class Weather {
     this.hail = b.hail;
     this.haze = b.haze;
     this.thunder = b.thunder;
+    this.fog = this.foggy(hours) * (1 - this.fair) * (1 - this.storm) * (this.season === 'winter' ? 1 - this.plowStorm : 1);
+    this.fogHeight = this.fogTop(hours);
     const winter = this.season === 'winter';
     const f = this.fair;
     if (f > 0) {
@@ -343,6 +358,35 @@ export class Weather {
     let most = schedule.at(from).now.kind;
     for (const [kind, hours] of share) if (hours > share.get(most)!) most = kind;
     return most;
+  }
+
+  /** A bank of weather's fog: whether it has any, and how high its top is (specs/12-day-and-night.md#when-it-comes). */
+  private bank(slot: number) {
+    const { odds, top } = fogRules.seasons[this.season];
+    const n = Math.floor(slot / fogRules.bank),
+      key = this.seed * 3 + seasons.indexOf(this.season);
+    return { foggy: hash(n, key, 41) < odds, top: top[0] + (top[1] - top[0]) * hash(n, key, 42) };
+  }
+
+  /** Whether the schedule has fog at `hours`, 0–1, easing in and out as the weather changes. None with the weather pinned. */
+  foggy(hours: number) {
+    if (this.setting !== 'changing') return 0;
+    const { i, now, before } = this.schedules[this.season].at(hours);
+    const has = (slot: Slot, n: number) => (fairKinds.includes(slot.kind) && this.bank(n).foggy ? 1 : 0);
+    const b = has(now, i);
+    const a = i === 0 ? b : has(before, i - 1);
+    return a + (b - a) * smooth((hours - now.start) / blend);
+  }
+
+  /** How high the top of the fog at `hours` is, m: a fog clearing keeps its own top till it's gone. */
+  fogTop(hours: number) {
+    const { i, now, before } = this.schedules[this.season].at(hours);
+    const has = (slot: Slot, n: number) => fairKinds.includes(slot.kind) && this.bank(n).foggy;
+    const b = this.bank(i).top;
+    if (i === 0 || !has(before, i - 1)) return b;
+    const a = this.bank(i - 1).top,
+      t = smooth((hours - now.start) / blend);
+    return has(now, i) ? a + (b - a) * t : t < 1 ? a : b;
   }
 
   /** The weather the schedule (or the setting) gives at `hours`, in this season. */

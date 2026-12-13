@@ -24,7 +24,7 @@ Each phase ends with its unit tests, unchanged summer and winter screenshots, iP
 - **The Season toggle** beside Play ([menus](41-menus.md#next-to-play)) gets a third choice, in the year's order: **☀ Summer | Autumn | ❄ Winter**. Autumn's icon is a plain leaf, drawn as a small inline vector shape in the button's text color, so it brightens and dims like ☀ and ❄. It is not the 🍂 emoji, which always draws in full color. With three choices the toggle is wider. The menu still shows every choice in full, so the column beside Play widens, or drops under Play on narrow screens.
 - **The setting:** `Season` becomes `'summer' | 'autumn' | 'winter'`. It's saved with the settings, and in multiplayer it's the host's, carried in the town clock (`SkyState`, `LocalSky` and the `sky` message, `src/net/town-clock.ts`).
 - **Switching** works as it does for winter: at once, with no reload, behind the brief fade. A season a device doesn't know (from a newer host) reads as summer: `LobbyClient` (`src/net/client.ts`) sanitizes incoming `sky.season` to `'summer'` when not in `seasons`, alongside the server's validation in `src/net/protocol.ts`.
-- **Autumn's record** in `seasonRules` gives its day, light tint, canyon fog, weather kinds and odds, ground and foliage colors, light schedules, which activities and decorations are in play, and which sounds load.
+- **Autumn's record** in `seasonRules` gives its day, light tint, weather kinds and odds, ground and foliage colors, light schedules, which activities and decorations are in play, and which sounds load.
 - **Activities tab (`src/gameplay/activity-list.ts`, `src/engine/activities-menu.ts`):** Following [specs/46-activities-tab.md](46-activities-tab.md#the-tab), seasonal rows are **shown only in their season** and hidden out of season. `ActivityRow.winter?: true` generalizes to `season?: Season`: winter rows keep the `❄` prefix and autumn rows get the inline leaf vector icon.
 
 ### The October day, light and fog
@@ -39,7 +39,7 @@ A day around October 25 at 37.9° N, still on daylight saving time:
 | Pinned **Sunset** time setting | 19:45 | 18:02 | 16:40 |
 
 - **Crisp Indian-summer light (`src/gameplay/sky.ts`):** Autumn adds a subtle warm late-afternoon shift to `sunColor` and `ambient` (driven by `seasonRules`, zero in summer and winter so they stay identical), giving October's low 40° sun a golden amber cast over the dry hills.
-- **Canyon night fog (`src/gameplay/sky.ts`, `fogDistance`):** Starting shortly after sunset through early morning, autumn pools a thicker ground fog in the low canyons and valleys (strongest below ~120 m elevation, fading clear up on Mt. Tam's ridges above ~250 m), distinct from the morning marine layer.
+- **Canyon night fog ([fog](12-day-and-night.md#fog), `src/gameplay/fog.ts`):** on some nights, about one in three, fog pools in the low canyons and valleys from shortly after sunset until mid-morning. It lies lower than summer's marine layer, its top at 90–150 m, with the ridges clear above it. It's one fog, through the night and the morning after.
 - **The light schedules (`src/gameplay/night-lights.ts`)** already follow the season:
   - Windows and porch lights come on relative to sunset. In autumn they start around 17:15.
   - People go to bed by the clock, the same in every season. Lit windows peak around 9 pm and thin out by midnight.
@@ -537,7 +537,7 @@ None at the moment.
 | Check | Pass condition |
 | --- | --- |
 | Summer and winter unchanged (`seasons.test.ts`, screenshots) | With Season on Summer or Winter, every existing unit test passes unchanged, and the screenshot script's shots match today's pixel for pixel. The only intended changes are the bicycles' recorded sound (`mtbRoll`, `mtbFreewheel`, `mtbSkid`) and the `slime` set's new variant. Their sun, light schedules, weather odds and schedules equal today's values. |
-| Autumn's day, light & fog (`seasons.test.ts`, `sky.test.ts`) | Sunrise 7:28, sunset 18:17, sun 40° at noon; pinned Sunset holds 18:02; windows start coming on around 17:15; late-afternoon sun is warmer than summer's; night canyon fog thickens below ~120 m and clears on the ridges. |
+| Autumn's day, light & fog (`seasons.test.ts`, `sky.test.ts`, `fog.test.ts`) | Sunrise 7:28, sunset 18:17, sun 40° at noon; pinned Sunset holds 18:02; windows start coming on around 17:15; late-afternoon sun is warmer than summer's; canyon fog comes only on some nights, from 6:30 pm, with its top at 90–150 m. |
 | Autumn's weather (`weather.test.ts`) | Over many seeded days (`repeats = true`), each kind's share of the time is within 0.02 of its odds. Showers rain at 0.35. Diablo gusts fire on Windy/Stormy days. `weatherLabels('autumn')` names Showers. Summer's and winter's schedules draw the same kinds at the same hours as before. |
 | Season in the town clock (`town-clock.test.ts`, `client.test.ts`) | `'autumn'` round-trips through the `sky` message. An unknown season from a newer host reads as `'summer'` on the client. |
 | Foliage (`autumn.test.ts`) | Redwoods, bays and eucalyptus never turn, and oak trunks stay brown. The share of oaks and bushes that turn is within 5% of the table's, in the wild, in town (`developed`/yards) and within 30 m of creeks. A tree's color is the same on every call and matches across near, chunk-far and `FarView` stand-ins. |
