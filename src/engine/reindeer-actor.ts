@@ -1,7 +1,7 @@
 // A reindeer drawn to gallop (specs/48-seasons.md#the-sleigh): its body bounding and rocking
 // about its middle, and four legs swinging from the hips in `gallopPose`'s order. Santa's team
 // out ahead of the sleigh, and the reindeer that follow you home.
-import { Entity, Quat, Vec3 as Vec, type AppBase } from 'playcanvas';
+import { Entity, Quat, Vec3 as Vec, type AppBase, type GraphNode } from 'playcanvas';
 import { TeamBend, gallopPose, gallopPace, strideRate, type GallopPose } from '../gameplay/reindeer-gait';
 import { reindeerBody, reindeerHips, reindeerLeg } from '../world/models/sleigh';
 import type { Vec3 } from '../world/lowpoly';
@@ -53,7 +53,7 @@ export class TeamGait {
   private last?: Quat;
 
   /** Steps the stride for `speed` (m/s), in the air or not, poses each of the rig's team and bends its links. */
-  update(dt: number, rig: { readonly team?: readonly ReindeerActor[]; readonly teamLinks: readonly Entity[]; readonly root: Entity }, speed: number, airborne: boolean) {
+  update(dt: number, rig: { readonly team?: readonly ReindeerActor[]; readonly teamLinks: readonly GraphNode[]; readonly root: GraphNode }, speed: number, airborne: boolean) {
     this.phase = (this.phase + dt * strideRate(speed, airborne)) % 1;
     const pace = gallopPace(speed, airborne);
     rig.team?.forEach((d, i) => d.pose(gallopPose(this.phase + Math.floor(i / 2) * 0.09 + (i % 2) * 0.035, pace)));

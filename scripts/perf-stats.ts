@@ -63,3 +63,25 @@ export function rexClipPose(t: number) {
   if (t < 3) return { state: 'roar', speed: 0, since: t - 1, distance: 0 };
   return { state: 'chase', speed: 20, since: t - 3, distance: (t - 3) * 4.025 * 88 / 120 };
 }
+
+/** One ten-second pass from the bridge into the valley, then back along the same path. */
+export function watershedCamera(seconds: number) {
+  // Anchor the middle of the curve on the 5:27 pm comparison camera.
+  const t = 1 - Math.abs((seconds % 20) - 10) / 5;
+  const x = -7835 - 154 * t + 60 * t * t;
+  const y = 158 + 45 * t * t + 14 * t;
+  const z = -3550 + 118 * t + 80 * t * t;
+  const yaw = 0.275 + 0.89 * t + 0.225 * t * t;
+  return {
+    position: [x, y, z],
+    target: [x - 425 * Math.cos(yaw), y + 12 - 96 * t * t, z + 425 * Math.sin(yaw)],
+  };
+}
+
+// The fixed warmup can expire while Ultra is still assembling the island.
+export function watershedReady({ left, far }: {
+  left: number;
+  far: { enabled: boolean; progress: Record<string, { done: number; of: number }> };
+}) {
+  return left === 0 && (!far.enabled || Object.values(far.progress).every(({ done, of }) => done === of));
+}

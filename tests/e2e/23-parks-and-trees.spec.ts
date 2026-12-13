@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { watershedCamera } from '../../scripts/perf-stats.ts';
 import { advanceTime, pickGraphics, startPlaying, skipDrawing, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -302,4 +303,13 @@ test('a clear watershed flyover draws layered redwoods and separates the ridges'
   expect(flight.start).toBeGreaterThan(300);
   expect(flight.start).toBeLessThan(500);
   expect(flight.end).toBeGreaterThan(4500);
+
+  // Every frame in the paired flyover should clear the hillside, even
+  // after a map rebuild. Check against the shipped terrain.
+  const path = Array.from({ length: 241 }, (_, i) => watershedCamera(i / 24).position);
+  const clearance = await page.evaluate((points) => {
+    const { world } = (window as unknown as { simulator: Sim }).simulator;
+    return Math.min(...points.map(([x, y, z]) => y - world.terrain.heightAt(x, z)));
+  }, path);
+  expect(clearance).toBeGreaterThan(60);
 });

@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two synchronized clips and 32 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two pairs of synchronized clips and 32 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -38,6 +38,33 @@ The chunk centered at (−7955, −2940) keeps 285 instances as its distance fro
 
 [The 5:27 pm flight](index.html#detail-evening) approximates the screenshot near the bridge with the same High settings and a later sun angle. The camera at (−7835, 158, −3550) looks toward (−8260, 170, −3430). Both versions show 405 tree draws and 591,994 tree triangles using the count above.
 
+[Play the approach side by side](index.html#flight). Both 800 × 450 clips use High with traffic off in clear weather at 5:27 pm. They compare the game at `92e7ed73` with the build containing the forest, animal, shore and car changes. The first half passes the bridge. The second turns into the valley. Each clip contains 240 camera positions sampled at 24 Hz from [the benchmark path](../../scripts/perf-stats.ts). These are individual rendered frames assembled for replay. Playback speed says nothing about the computer's frame rate. Water, cloud and streaming updates can occur at slightly different moments.
+
+### Repeat the flyover
+
+Run the same harness on both production builds, pointing `PERF_DIST` at each build directory. Give each run its own output path. For example, for an existing local build in `dist` run
+
+```sh
+PERF_DIST=dist npm run perf -- watershed --quality high --seconds 30 --out watershed-high.json
+```
+
+The benchmark holds the opening camera still for at least eight seconds and waits for nearby scenery and any enabled far view to finish loading. It flies the ten-second path, retraces it and repeats. It uses the benchmark's normal traffic and display settings. Use `--diagnostics` in a separate run to count geometry. Use `--clip` to replay the approach after timing. Keep this route separate from the `forest` walk in Muir Woods and the `flight` scene.
+
+### Fixed slope across presets
+
+The following counts cover the entire frame, including extra passes. They use the Slope camera above at 12:30 pm, traffic off, WebGL 2 on an M1 Max in Chromium at 1200 × 750 and 1×. Compare `92e7ed73` with `c89989b4`. Wait at least eight seconds, check for zero queued work and a complete far view if enabled, allow another 1.5 seconds and collect 30 frames per build and preset. Count each submitted draw and use [the benchmark's primitive counter](../../scripts/perf-stats.ts) to include instances.
+
+| Preset | Median draws | Median triangles | Change | p95 triangles | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Low | 173 → 173 | 494,988 → 495,090 | +0.02% | 494,988 → 495,090 | +0.02% |
+| Medium | 350 → 351 | 866,113 → 868,845 | +0.32% | 866,113 → 868,845 | +0.32% |
+| High | 1,060 → 1,075 | 1,786,995 → 1,816,253 | +1.64% | 1,786,995 → 1,816,289 | +1.64% |
+| Ultra | 3,805 → 3,797 | 9,935,316 → 9,966,598 | +0.31% | 9,935,316 → 9,966,598 | +0.31% |
+
+These are single samples with the simulation running. The camera matches, but moving objects may differ. An earlier sample taken before checking the load queues showed *fewer* triangles on Ultra. Discard that result. Even with the queues empty, these counts do not measure frame time, memory or overdraw.
+
+For a separate High check, set the application time scale to zero before pressing Play in each build, then repeat with the same fixed camera and group submissions by mesh. Draws went from 913 to 917. All four additional draws were tree batches across the frame, with 31,488 additional triangles. The wider crowns expand the boxes used to decide which trees are visible. Vehicle bodies, tires and parked cars together added 280 triangles and no draws. All other groups matched. This comparison isolates the cost at simulation time zero. It cannot account for every difference seen with the simulation running.
+
 ## Animal profiles
 
 [Compare the retriever, horse, fawn and mountain lion](index.html#detail-golden). These pairs use the gallery at `7ce60e3c` and the same cameras after the anatomy changes. All twelve moving parts and their joint locations are shared with the previous version. The four models gain 38–202 triangles each. The changes apply at all graphics levels. Watch the busiest animal scenes in the next device comparison.
@@ -62,7 +89,7 @@ Spoked wheels use the same mesh on all four mounts. Reshaping the tire and reces
 
 - The original 17 stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
 - The 640 × 360 clips render the original and revised pose functions at 24 frames per second. The raptor stalks for two seconds, lunges for half a second and runs until the cut at five seconds. The rex runs for two seconds and feeds for three. Scripted bite times are 6.1, 7.3 and 8.5 seconds. The camera follows the body in place. These silent clips isolate pose differences. They cannot establish foot slip relative to moving terrain, network latency or sound alignment.
-- The production Chromium checks covered nearby buildings, a skinned player, storm and bay water, regular shark and ray models, Old Mill Park, entering and exiting a car, rex motion with three injected bites close wildlife with 11 animals, image and model downloads, and airfield lighting by day and night. All ten passed. The High development build also rendered on WebGL 2 without shader validation warnings. The offline viewer loaded all image pairs and both ten-second clips, including half-speed playback, scrubbing and a 360-pixel layout.
+- The production Chromium checks covered nearby buildings, a skinned player, storm and bay water, regular shark and ray models, Old Mill Park, entering and exiting a car, rex motion with three injected bites, close wildlife with 11 animals, image and model downloads, and airfield lighting by day and night. All ten passed. The High development build also rendered on WebGL 2 without shader validation warnings. The offline viewer loaded all image pairs and all four ten-second clips, including half-speed playback, scrubbing and a 360-pixel layout.
 - The [unit checks](../../tests/unit/dinosaur-actions.test.ts) sample supporting feet directly from the leg mesh for eleven combinations of species, state and speed at 30, 60 and 120 Hz. [Cabin checks](../../tests/unit/seat-view.test.ts) sample 250 downward directions per car in the Maluch, sedan and pickup. [Eye checks](../../tests/unit/models.test.ts) cover cheek intersection. [Wildlife checks](../../tests/unit/close-wildlife.test.ts) cover mesh weights, symmetry, budgets and distance thresholds.
 
 ## Rendering work

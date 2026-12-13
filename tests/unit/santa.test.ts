@@ -772,12 +772,12 @@ describe('the team bending (specs/48-seasons.md#the-sleigh)', () => {
   });
 
   it('bends the drawn links by how the drawn sleigh turns: right, the leaders swing right; climbing, up; rolling right, twisted right', async () => {
-    const { Entity } = await import('playcanvas');
+    const { GraphNode } = await import('playcanvas');
     const { TeamGait } = await import('../../src/engine/reindeer-actor');
     const { teamBend } = await import('../../src/gameplay/reindeer-gait');
     const turnFor = (rate: { x: number; y: number; z: number }) => {
-      const root = new Entity();
-      const teamLinks = [0, 1, 2, 3].map(() => new Entity());
+      const root = new GraphNode();
+      const teamLinks = [0, 1, 2, 3].map(() => new GraphNode());
       const gait = new TeamGait();
       for (let t = 0; t < 4; t += dt) {
         // Turned on by the rate in its own frame, as the sleigh would be.

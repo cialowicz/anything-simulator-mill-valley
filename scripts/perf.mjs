@@ -19,12 +19,12 @@
 //
 // Builds the game unminified (so a profile names its functions) into a temporary folder, serves
 // it with `vite preview`, and opens each scene in a fresh headed Chromium page on Metal with the
-// frame-rate limit off, at 1440×900 on a 2× screen. Each scene sets noon and clear weather, holds
+// frame-rate limit off, at 1440×900 on a 2× screen. Each scene sets a fixed hour and clear weather, holds
 // still or moves the player along a fixed path, waits for the world to load around it, then
 // records every frame's time for `--seconds` (10 by default). Numbers swing with whatever else
 // the machine is doing: check `uptime` first, and compare runs taken back to back.
 // Run `npx playwright install chromium` first if Playwright's browsers aren't installed.
-import { distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles } from './perf-stats.ts';
+import { distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from './perf-stats.ts';
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -188,6 +188,26 @@ const scenes = {
         const a = point(distance), b = point(distance + 5);
         camera.setPosition(a.x, world.terrain.heightAt(a.x, a.z) + 2, a.z);
         camera.lookAt(b.x, world.terrain.heightAt(b.x, b.z) + 2, b.z);
+      };
+    });
+  },
+  // Fly past Bolinas–Fairfax Road at the same sun angle as the watershed review.
+  async watershed(page) {
+    await page.evaluate(`window.watershedCamera = ${watershedCamera}`);
+    await sim(page, () => {
+      const { game, app, cameraRig, clock } = window.simulator;
+      const camera = app.root.findByName('Camera');
+      game.travel({ x: -7836, z: -3760, yaw: 0 });
+      clock.time = 17.45;
+      // Hold the first view through warmup. Use wall time so a slow device
+      // with clamped simulation steps still covers the full route.
+      let start;
+      window.startFlyover = () => { start = performance.now(); };
+      cameraRig.update = () => {
+        const seconds = start === undefined ? 0 : (performance.now() - start) / 1000;
+        const { position, target } = window.watershedCamera(seconds);
+        camera.setPosition(...position);
+        camera.lookAt(...target);
       };
     });
   },
@@ -439,6 +459,7 @@ const record = (page, ms) =>
             if (profiler) gpu.push([profiler.renderVersion, profiler.frameTime ?? null]);
           });
         }
+        window.startFlyover?.();
         let last = performance.now();
         const end = last + ms;
         const frame = (now) => {
@@ -624,6 +645,7 @@ async function captureClip(page, name) {
         Object.assign(herd.dinos[0], window.rexClipPose(elapsed));
       };
     }
+    window.startFlyover?.();
     recorder.start();
     await new Promise(resolve => setTimeout(resolve, 10000));
     recorder.stop();
@@ -640,6 +662,9 @@ async function measure(browser, url, name) {
   if (setup) await page.evaluate(setup);
   // Let the world around the scene load and settle.
   await page.waitForTimeout(8000);
+  if (name === 'watershed') {
+    await page.waitForFunction(`(${watershedReady})(window.simulator.scenery)`, null, { polling: 250, timeout: 180000 });
+  }
   check();
   if (diagnostics) await page.evaluate(`window.submittedTriangles = ${submittedTriangles}`);
   if (hitches || diagnostics) await timePieces(page);

@@ -37,12 +37,17 @@ a{color:#f5d6a6}
 <small>Mill Valley &nbsp; / &nbsp; 13 December 2026</small>
 <h1>From street to shoreline</h1>
 <p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. Street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
-<section>
-<h2>Dinosaur motion</h2>
-<p>Watch the raptor crouch, spring and run. At five seconds the view cuts to a T. rex. Watch its jaw at 6.1, 7.3 and 8.5 seconds. Both clips use the game’s pose code with scripted states, a fixed camera and no audio.</p>
+<section id="flight">
+<h2>In motion</h2>
+<select id="replay" aria-label="Choose a motion comparison">
+<option value="flight">Watershed flyover</option>
+<option value="dinosaurs">Dinosaur motion</option>
+</select>
+<p id="flight-notes">Follow the bridge into the valley at 5:27 pm. At five seconds, look at the crowns below the deck. As the camera turns, watch the distant trees resolve into branches. Both passes follow the same ten-second path on High.</p>
+<p id="dinosaur-notes" hidden>Watch the raptor crouch, spring and run. At five seconds the view cuts to a T. rex. Watch its jaw at 6.1, 7.3 and 8.5 seconds. Both clips use the game’s pose code with scripted states, a fixed camera and no audio.</p>
 <div class="pair">
-<figure><figcaption>Before</figcaption><video playsinline muted preload="auto" src="original.webm"></video></figure>
-<figure><figcaption>After</figcaption><video playsinline muted preload="auto" src="new.webm"></video></figure>
+<figure><figcaption>Before</figcaption><video playsinline muted preload="auto" src="original-flight.webm"></video></figure>
+<figure><figcaption>After</figcaption><video playsinline muted preload="auto" src="new-flight.webm"></video></figure>
 </div>
 <div class="controls">
 <button id="play">Play both</button>
@@ -159,6 +164,23 @@ function pause() {
 function show(seconds) {
   time.value = seconds;
   byId('seconds').textContent = seconds.toFixed(2)+' s';
+}
+const replay = byId('replay');
+replay.onchange = () => {
+  pause();
+  const flight = replay.value === 'flight';
+  byId('flight-notes').hidden = !flight;
+  byId('dinosaur-notes').hidden = flight;
+  slow.setAttribute('aria-pressed', 'false');
+  videos.forEach((video, i) => {
+    video.src = (i ? 'new' : 'original') + (flight ? '-flight' : '') + '.webm';
+    video.playbackRate = 1;
+  });
+  show(0);
+};
+if (requested === 'dinosaurs') {
+  replay.value = 'dinosaurs';
+  replay.onchange();
 }
 play.onclick = async () => {
   if (!a.paused) return pause();

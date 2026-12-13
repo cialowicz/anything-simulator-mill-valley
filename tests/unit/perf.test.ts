@@ -1,8 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { PRIMITIVE_LINES, PRIMITIVE_TRIANGLES, PRIMITIVE_TRIFAN, PRIMITIVE_TRISTRIP } from 'playcanvas';
-import { frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles } from '../../scripts/perf-stats.ts';
+import { frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from '../../scripts/perf-stats.ts';
 
 describe('rendering benchmark', () => {
+  it('flies past the bridge at five seconds and retraces the valley without teleporting on long samples', () => {
+    const mid = watershedCamera(5);
+    expect(mid.position).toEqual([-7835, 158, -3550]);
+    expect(mid.target[0]).toBeCloseTo(-8244, 0);
+    expect(mid.target[2]).toBeCloseTo(-3435, 0);
+    expect(watershedCamera(0)).toEqual(watershedCamera(20));
+    expect(watershedCamera(2)).toEqual(watershedCamera(18));
+    let previous = watershedCamera(0);
+    for (let i = 1; i <= 1201; i++) {
+      const current = watershedCamera(i / 60);
+      for (const key of ['position', 'target'] as const) {
+        const delta = current[key].map((n, j) => n - previous[key][j]);
+        expect(Math.hypot(...delta)).toBeLessThan(key === 'position' ? 1.2 : 4);
+      }
+      previous = current;
+    }
+  });
+
+  it('holds off on sampling until the surrounding chunks and any enabled far view are ready', () => {
+    const progress = { roads: { done: 6, of: 6 }, trees: { done: 23, of: 24 }, buildings: { done: 96, of: 96 } };
+    const far = { enabled: false, progress };
+    expect(watershedReady({ left: 1, far })).toBe(false);
+    expect(watershedReady({ left: 0, far })).toBe(true);
+    far.enabled = true;
+    expect(watershedReady({ left: 0, far })).toBe(false);
+    progress.trees.done++;
+    expect(watershedReady({ left: 0, far })).toBe(true);
+  });
+
   it('uses the actual preset for the frame budget and rejects mismatched captures', () => {
     expect(['low', 'medium', 'high', 'ultra'].map(q => frameLimit(q, q))).toEqual([6, 6, 6, 10]);
     expect(() => frameLimit('ultra', 'high')).toThrow();
