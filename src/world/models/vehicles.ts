@@ -29,6 +29,7 @@ import {
   type Vec3,
 } from '../lowpoly';
 import type { VehicleModel, WheelMount } from './types';
+import { keepSnowOff } from './glass';
 import { carDash, charcoal as seatColors, drab as drabSeat, newCockpit, planePanel, stick, yoke, type Cockpit } from './interior';
 import { navLights, type NavColor, type NavLight } from '../../gameplay/nav-lights';
 
@@ -1390,9 +1391,18 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
   });
   const rocker = s.rocker ?? shade(paint, s.rockerShade ?? -0.32);
   const cabinEnd = s.cabin[s.cabin.length - 1][0];
-  const shell = new MeshData().tube(
+  const shell = new MeshData();
+  let deckStart = -1;
+  shell.tube(
     rings,
     (segment, side) => {
+      // The preceding face has just been emitted. Hide the exterior model's
+      // false floor along with the glass from the seat, revealing the wheel
+      // and footwell. Like the glass, it never accumulates snow.
+      if (deckStart >= 0) {
+        keepSnowOff(shell, deckStart, shell.vertexCount);
+        deckStart = -1;
+      }
       // Sides round the ring: n per half, the rocker first and last, the underside closing it.
       const n = rings[0].length / 2;
       if (segment < 0 || segment >= rings.length - 1) return paint;
@@ -1404,7 +1414,10 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
       }
       if (side === 0 || side === 2 * n - 2) return rocker;
       const mid = (stations[segment].z + stations[segment + 1].z) / 2;
-      if (side === n - 1 && mid > floor.from && mid < floor.to) return interior;
+      if (side === n - 1 && mid > floor.from && mid < floor.to) {
+        deckStart = shell.vertexCount;
+        return interior;
+      }
       if (side >= n - 2 && side <= n && style === 'pickup' && mid > cabinEnd) return 0x3b3a38;
       return paint;
     },
@@ -1910,6 +1923,22 @@ function cockpit(f: Frame, s: CarShape, sideX: Greenhouse['sideX'], paint: Color
   const d = dashLayout(f, s);
   const half = sideX(d.top, (d.front + d.back) / 2) * 0.97;
   carDash(c, f.eye, { ...d, half }, seatColors, paint);
+  // The exterior shell is one-sided. Line the cavity below the windows
+  // from the inside so looking past the steering column never reveals road.
+  const [front, belt] = s.cabin[0];
+  const back = s.cabin[s.cabin.length - 1][0];
+  const base = f.eye[1] - 0.96;
+  const rim: Vec3[] = [
+    [-sideX(belt, front), belt, front], [sideX(belt, front), belt, front],
+    [sideX(belt, back), belt, back], [-sideX(belt, back), belt, back],
+  ];
+  const bottom: Vec3[] = rim.map(([x, , z]) => [x, base, z]);
+  const center: Vec3 = [0, base + 0.2, (front + back) / 2];
+  for (let i = 0; i < rim.length; i++) {
+    const j = (i + 1) % rim.length;
+    c.body.polygon(orientToward([rim[i], rim[j], bottom[j], bottom[i]], center), seatColors.floor);
+  }
+  c.body.polygon(orientToward(bottom, center), shade(seatColors.floor, -0.2));
   return c;
 }
 

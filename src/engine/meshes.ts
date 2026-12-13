@@ -39,6 +39,10 @@ import {
 import type { MeshData, PackedMesh } from '../world/lowpoly';
 import { relativeViewProjection } from './relative-view';
 
+// PlayCanvas's GLSL validation table specifies 1.57 for both diffusePS
+// (getAlbedo → dAlbedo) and emissivePS (getEmission → dEmission).
+export const colorChunkVersion = '1.57';
+
 let shared: StandardMaterial | undefined;
 
 /**
@@ -419,6 +423,7 @@ export function terrainMaterial() {
 export function lowPolyMaterial() {
   if (!shared) {
     shared = new StandardMaterial();
+    shared.shaderChunksVersion = colorChunkVersion;
     shared.diffuseVertexColor = true;
     // Vertex colors are authored in sRGB.
     shared.vertexColorGamma = true;

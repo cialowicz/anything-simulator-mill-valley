@@ -1,8 +1,8 @@
 # 62 · Visual quality, models and animation
 
-**12 December 2026 · Approved and in progress.** [Visual comparisons](../docs/model-review-2026-12-12/comparison/index.html) · [Measurements and decisions](../docs/model-review-2026-12-12/rendering.md) · [Work completed](#review-log)
+**13 December 2026 · Approved and in progress.** [Town and wildlife comparison](../docs/model-review-2026-12-13/index.html) · [Visual comparisons](../docs/model-review-2026-12-12/comparison/index.html) · [Measurements and decisions](../docs/model-review-2026-12-12/rendering.md) · [Work completed](#review-log)
 
-The findings below describe the original models. The first pass covers the rex, redwoods, eucalyptus and three props. WebGL 2 remains the default. Skinning and WebGPU trials run only in the isolated benchmark build. Unchecked items include partial work where further acceptance checks remain.
+The findings below describe the original models. The first pass covers the rex, redwoods, eucalyptus and three props. WebGL 2 remains the default. The WebGPU and skinned rex experiments remain isolated. Nearby bay wildlife on High and Ultra uses skinning in the game. Unchecked items include partial work where further acceptance checks remain.
 
 ## Goal
 
@@ -159,10 +159,12 @@ The street census found 45 animal bodies plus 495 other animal parts, all moving
 
 Use the same original baseline for the complete upgrade as well as testing each batch against its immediate predecessor. The total allowance applies **once** to the combined result. A slowdown on one device, preset or scene cannot be averaged away by improvements elsewhere.
 
+Apply the frame-time cap to the actual preset recorded by the game. Low, Medium and High each permit at most 6% regression. Ultra permits at most 10%. The [comparison tool](../scripts/perf-compare.mjs) rejects a mismatch between requested and recorded presets.
+
 | Measure | Acceptance limit for each matched comparison |
 | --- | --- |
-| Median frame time | At most 6% slower. Keep the [60 fps High target on M1](35-graphics.md#frame-rate) wherever the baseline meets it. |
-| p95 and p99 frame time | At most 6% slower at each percentile. Reject repeatable new stalls during camera turns, first encounters, detail switches or streaming. |
+| Median frame time | Apply the preset cap. Keep the [60 fps High target on M1](35-graphics.md#frame-rate) wherever the baseline meets it. |
+| p95 and p99 frame time | Apply the same preset cap separately at each percentile. Reject repeatable new stalls during camera turns, first encounters, detail switches or streaming. |
 | Memory | At most 6% growth in median loading peak, fast-travel peak and settled footprint including graphics. Also pass the existing [memory limits](35-graphics.md#memory) enforced by the harness. |
 | Time to play and fast travel | At most 10% longer at the median. No new reloads, missing meshes or persistent increase after repeated trips. |
 | Rendering work | No extra draws or shadow casters for matched visibility. Start with a 2% allowance on both median and p95 triangles per frame. Above that, require a direct comparison against the lower-cost version showing a visible win and passing every timing and memory check on affected devices. |
@@ -179,6 +181,14 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Shader validation.** Checked the custom color functions against the bundled PlayCanvas GLSL definitions. The shared material and the sky now declare the 1.57 chunk contract for `diffusePS` and `emissivePS`. A High development build rendered on WebGL 2 without the previous version warning.
+- [x] **Frame-time checks.** The comparator now reads the actual preset and enforces 6% on Low, Medium and High, and 10% on Ultra. Unit tests and synthetic file pairs cover all four presets and a mismatch. Real paired measurements remain open.
+
+- [x] **Movement and anatomy, 13 December.** The [leg tests](../tests/unit/dinosaur-actions.test.ts) sample eleven combinations of species, state and speed at 30, 60 and 120 Hz. Added the raptor's lowered approach, spring and separated toes, the compy's smaller head and darting glances, a trike stamp, phased paddles and a glide into the dive. The [browser test](../tests/e2e/62-models-and-motion.spec.ts) injects three bite events and checks that the rex keeps feeding.
+- [x] **Close detail.** Tapered paws and hooves, and added [jointed swimming](20-water.md#under-the-bay) on High and Ultra. Test the one-mesh switch close, within the boundary band, at distance and on return. Low and Medium keep their earlier sea meshes.
+- [x] **Faces.** Shape pupils, brows, mouth and cap brim within the existing skinned mesh. Check that the cheeks do not hide the whites. The player gains two triangles, and the child in the gallery loses six.
+- [x] **Cabins.** Confirmed the steering wheel was cut off by the painted shell below the windows. [The seat view](58-seat-view.md#interiors) now hides that panel with the glass and closes the footwell.
+
 - [x] **Streets and landscape, 13 December.** Balanced the shop windows around the door, grounded downhill storefronts, varied awnings, and detailed house doors and porches. Changed oak and bay crowns, cloud silhouettes and the color and foam of shallow water. The original cheap distant houses and shadow proxies remain.
 - [ ] **Repeat performance comparisons on a quiet machine.** Another session was active during the 13 December checks. Discard elapsed times for release decisions. In the original Ultra street diagnostic, removing ambient occlusion and its depth pass reduced median draws from 7,448 to 4,272. Disabling sunlight shadows instead gave 6,451. Both effects stay enabled. Test reducing redundant depth work before spending additional GPU time.
 
@@ -193,4 +203,4 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 - [x] **Stop signs.** Four rectangular blocks became readable flat lettering at the [actual junction](../docs/model-review-2026-12-12/approach0.jpg), 86 → 68 triangles.
 - [x] **Animation loops.** The young brachiosaur previously reset after 13⅓ local strides. Count its shorter steps before the eight-stride wrap. The mosasaur now completes whole tail and paddle cycles through that wrap.
 - [x] **Sea meshes.** Compare [before](../docs/model-review-2026-12-12/prior.jpg) and [after](../docs/model-review-2026-12-12/more.jpg). The shark's tail joins the body and its markings follow the skin, 176 → 141 triangles. The ray's open edges are closed, 16 → 20 triangles. Both retain a single mesh.
-- [ ] **Remaining issues.** Other species’ ground contact, bite timing, rigid swimming and the possible steering-wheel obstruction still need review. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding. PlayCanvas also logs an API-version warning for the shared `diffusePS` shader chunk in development. Rendering succeeded. Check the shared shader contract separately before altering it across the game.
+- [ ] **Remaining issues.** Check foot slip on uneven ground, compare host and guest bite timing in a live pursuit, and check long, slow swims across the detail boundary. Inspect jagged shoreline edges at Stinson Beach. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding.

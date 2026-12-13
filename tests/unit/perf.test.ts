@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { PRIMITIVE_LINES, PRIMITIVE_TRIANGLES, PRIMITIVE_TRIFAN, PRIMITIVE_TRISTRIP } from 'playcanvas';
-import { distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles } from '../../scripts/perf-stats.ts';
+import { frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles } from '../../scripts/perf-stats.ts';
 
 describe('rendering benchmark', () => {
+  it('uses the actual preset for the frame budget and rejects mismatched captures', () => {
+    expect(['low', 'medium', 'high', 'ultra'].map(q => frameLimit(q, q))).toEqual([6, 6, 6, 10]);
+    expect(() => frameLimit('ultra', 'high')).toThrow();
+    expect(() => frameLimit('high', undefined)).toThrow();
+    expect(() => frameLimit('custom', 'custom')).toThrow();
+  });
+
   it('counts submitted triangle geometry including instancing, strips and multi-draw', () => {
     const cube = { type: PRIMITIVE_TRIANGLES, count: 36 };
     expect(submittedTriangles(cube)).toBe(12);

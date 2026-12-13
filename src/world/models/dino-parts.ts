@@ -97,6 +97,7 @@ export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec
   const lower = new MeshData();
   lower.cylinder([0, 0, 0], foot, radius * 1.02, radius * 0.78, 6, color);
   if (splayed) {
+    const scale = radius / 0.36;
     const bottom = foot[1] - footHeight;
     lower.box(0, foot[1] - footHeight / 2, foot[2], radius * 2, footHeight, footLength * 0.6, color, [0.72, 0.9]);
     for (const side of [-1, 0, 1]) {
@@ -104,9 +105,9 @@ export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec
       const toe = (x: number, y: number, z: number, width: number): Vec3[] => [
         [x - width, bottom, z], [x + width, bottom, z], [x + width * 0.72, y, z], [x - width * 0.72, y, z],
       ];
-      const end = toe(side * 0.31, bottom + 0.14, tip + 0.1, 0.081);
-      lower.loft([toe(side * 0.21, bottom + 0.24, foot[2] - 0.16, 0.12), end], color);
-      lower.loft([end, toe(side * 0.34, bottom + 0.045, tip, 0.027)], 0x332921);
+      const end = toe(side * 0.31 * scale, bottom + 0.14 * scale, tip + 0.1 * scale, 0.081 * scale);
+      lower.loft([toe(side * 0.21 * scale, bottom + 0.24 * scale, foot[2] - 0.16 * scale, 0.12 * scale), end], color);
+      lower.loft([end, toe(side * 0.34 * scale, bottom + 0.045 * scale, tip, 0.027 * scale)], 0x332921);
     }
   } else lower.box(foot[0], foot[1] - footHeight / 2, foot[2] - footLength * 0.2, radius * 2.1, footHeight, footLength, color);
   parts.push({ name: `${name}u`, mesh: upper, pivot, parent: 'body' }, { name: `${name}l`, mesh: lower, pivot: knee, parent: `${name}u` });

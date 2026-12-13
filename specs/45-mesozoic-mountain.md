@@ -481,6 +481,10 @@ Built in order, each with its checks; playtested together at the end.
 
 ## Footfalls
 
+The legs of walking dinosaurs now follow the final hip height, including the torso's tilt during a charge and the raptor's crouch. A warning stamp releases one forefoot. The raptor loads its legs before the lunge and the compy switches between quick looks and a steady gaze. The pteranodon eases from flapping through glides and folds its wings into a dive. The mosasaur sweeps its front paddles before its rear pair.
+
+The T. rex closes its jaw on the same local or replicated bite event that plays the crunch. The head recoils and settles over half a second. A feeding rex stays low even after five seconds, without inventing bites between events. The animation changes no damage or escape timing. See [motion checks](../tests/unit/dinosaur-actions.test.ts).
+
 The [rex animation](62-models-and-motion.md#review-log) keeps the stride clock below. Its hips stay low through takeoff, the knees bend to keep the supporting sole on level ground, and the tail tip follows the base by an eighth of a stride. In the roar pose the neck dips before the jaws open and settles as they close. The heavier skull, splayed toes and moving jaw use the same ten joints.
 
 A T. rex is heard before it's seen. Each time one of its feet comes down, as drawn, there's a stomp:

@@ -270,6 +270,15 @@ describe('surface detail', () => {
     expect(shape).not.toContain('uSnow.w');
   });
 
+  it('declares the PlayCanvas diffuse chunk contract on the base and its clones', () => {
+    for (const material of [lowPolyMaterial(), vehicleMaterial(), treeMaterial('close'), groundShadowMaterial()]) {
+      expect(material.shaderChunksVersion).toBe('1.57');
+      const code = material.getShaderChunks('glsl').get('diffusePS');
+      expect(code).toContain('void getAlbedo()');
+      expect(code).toContain('dAlbedo =');
+    }
+  });
+
   it('gives every material with the shapes\' snow the varying it reads, and the overlays no snow', () => {
     const chunks = (m: StandardMaterial) => m.getShaderChunks('glsl');
     const shaped = [lowPolyMaterial(), vehicleMaterial(), buildingMaterial('siding'), buildingMaterial('stucco'), treeMaterial('usual'), treeMaterial('close'), charredMaterial(), windowMaterial(), farMaterial(lowPolyMaterial(), 500, 'pixel'), farMaterial(lowPolyMaterial(), 500, 'instance')];

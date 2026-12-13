@@ -15,6 +15,8 @@ Horse Hill has horses again. A small stable stands at the foot of the hill, and 
 
 ## The horses
 
+The [animal model](15-animals.md#models-and-motion) has tapered ears, nostrils and beveled hooves. The chestnut has 634 triangles. Its joint count, saddle position and gait are unchanged.
+
 Ten horses, each with its own name and coat. Taller than the deer, with manes and long tails that swish.
 
 | Name | Coat | Temper | Top speed | Group |

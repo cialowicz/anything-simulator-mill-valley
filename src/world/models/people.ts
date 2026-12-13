@@ -90,7 +90,7 @@ const jackets = [0x3e5f8a, 0x2b2b2e, 0x5b6b3a, 0xa8835a, 0x23324d, 0x9e3b32];
 
 /** Builds a person whose top of head is at `look.height`, feet at y = 0, facing -z. A hero wears his suit (and stands his own height). */
 export function personModel(look: PersonLook): PersonModel {
-  return look.suit ? suitModel(look, bodyModel) : bodyModel(look);
+  return look.suit ? suitModel(look, base => bodyModel(base, true)) : bodyModel(look);
 }
 
 
@@ -99,7 +99,7 @@ export function personModel(look: PersonLook): PersonModel {
 const bone = (j: PersonPart) => personJoints.indexOf(j as (typeof personJoints)[number]);
 const half = (j: PersonPart) => personJoints.length + halfJoints.indexOf(j as (typeof halfJoints)[number]);
 
-function bodyModel(worn: PersonLook): PersonModel {
+function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   // A Halloween costume recolors the clothes underneath (specs/52-autumn.md#costumes).
   const look = costumeLook(worn);
   const b = measureBody(look);
@@ -281,9 +281,17 @@ function bodyModel(worn: PersonLook): PersonModel {
   const skinShade = (k: number) => shade(look.skin, k);
   // Ears, eyes (whites with pupils), eyebrows, the nose and the mouth, on the face's surface.
   const eye = (child ? 0.06 : 0.05) * s;
+  // Match the skull's superellipse at the temple. A circular cross section
+  // left the outer edges of the eye whites buried in the cheek.
+  const eyeZ = (y: number, x: number) => {
+    if (suitFace) return faceZ((y - chin) / face, x);
+    const [w, front, back] = ring((y - chin) / face);
+    const across = Math.min(1, Math.abs(x) / (w * widen));
+    return (back - front - (front + back) * (1 - across ** skullRound) ** (1 / skullRound)) / 2;
+  };
   /** A flat mark lying on the face (bent to it corner by corner), a little proud of it. */
   const decal = (x: number, y: number, w: number, h: number, proud: number, color: Color, layer: number) => {
-    const corner = (dx: number, dy: number): Vec3 => [x + dx, y + dy, faceZ((y + dy - chin) / face, x + dx) - proud];
+    const corner = (dx: number, dy: number): Vec3 => [x + dx, y + dy, eyeZ(y + dy, x + dx) - proud];
     // Shaded bottom to top like the other pieces (and wound to face forward: x runs right to left).
     const g = gradient(color);
     head.polygon([corner(w / 2, -h / 2), corner(-w / 2, -h / 2), corner(-w / 2, h / 2), corner(w / 2, h / 2)], [g.bottom, g.bottom, g.top, g.top], layer);
@@ -293,10 +301,32 @@ function bodyModel(worn: PersonLook): PersonModel {
     head.blob(sign * w * widen * 0.98, yAt(0.5), face * 0.04, face * 0.06, face * 0.13, face * 0.07, skinShade(-0.06), 4);
     const ex = sign * rx * 0.38,
       ey = yAt(0.56);
-    decal(ex, ey, eye, eye * 0.8, 0.003, eyeWhite, 1);
-    decal(ex + sign * eye * 0.08, ey - eye * 0.05, eye * 0.5, eye * 0.62, 0.005, eyePupil, 2);
     const brow = look.hairStyle === 'bald' ? shade(look.skin, -0.35) : look.hair;
-    head.box(ex, yAt(0.66), faceZ(0.66, ex) - 0.003, eye * 1.15, eye * 0.22, 0.02, brow);
+    // The masks and Classic paint variants fit the original head geometry.
+    if (suitFace) {
+      decal(ex, ey, eye, eye * 0.8, 0.003, eyeWhite, 1);
+      decal(ex + sign * eye * 0.08, ey - eye * 0.05, eye * 0.5, eye * 0.62, 0.005, eyePupil, 2);
+      head.box(ex, yAt(0.66), faceZ(0.66, ex) - 0.003, eye * 1.15, eye * 0.22, 0.02, brow);
+      continue;
+    }
+    for (const half of [-1, 1]) decal(ex + half * eye * 0.25, ey, eye * 0.5, eye * 0.72, 0.003, eyeWhite, 1);
+    // Shape the pupil against the cheek. A single catchlight toward the
+    // same side of both eyes keeps the gaze readable in the shade of a cap.
+    const at = (dx: number, dy: number, proud: number): Vec3 => {
+      const x = ex + dx * eye, y = ey + dy * eye;
+      return [x, y, eyeZ(y, x) - proud];
+    };
+    const pupil = gradient(eyePupil);
+    head.polygon([
+      at(0.26, -0.12, 0.006), at(0.13, -0.3, 0.006), at(-0.13, -0.3, 0.006),
+      at(-0.26, -0.12, 0.006), at(-0.26, 0.27, 0.006), at(0.26, 0.27, 0.006),
+    ], [pupil.bottom, pupil.bottom, pupil.bottom, pupil.bottom, pupil.top, pupil.top], 2);
+    head.polygon([at(0.17, 0.05, 0.008), at(0.01, 0.05, 0.008), at(0.11, 0.21, 0.008)], 0xfffdf5, 3);
+    // Two planes over each eye replace the straight rectangular brow.
+    const start = at(-sign * 0.49, 0.44, 0.005), end = at(sign * 0.59, 0.39, 0.004);
+    const low = at(sign * 0.12, 0.53, 0.005), high = at(sign * 0.12, 0.66, 0.005);
+    head.polygon(orientToward([start, low, high, at(-sign * 0.49, 0.55, 0.005)], [0, ey, -1]), brow);
+    head.polygon(orientToward([low, end, high], [0, ey, -1]), brow);
   }
   const nose = [
     [0, yAt(0.6), faceZ(0.6, 0) + 0.004],
@@ -313,7 +343,12 @@ function bodyModel(worn: PersonLook): PersonModel {
     [2, 4, 3],
   ])
     head.polygon(orientToward([nose[a], nose[b2], nose[c]], [0, yAt(0.45), -1]), noseColor);
-  decal(0, yAt(0.22), face * 0.24, 0.014 * s, 0.003, shade(look.skin, -0.3), 1);
+  if (suitFace) decal(0, yAt(0.22), face * 0.24, 0.014 * s, 0.003, shade(look.skin, -0.3), 1);
+  // A short crease that rises slightly at the corners.
+  else for (const side of [-1, 1]) {
+    const lip = (x: number, u: number): Vec3 => [side * x * face, yAt(u), faceZ(u, x * face) - 0.004];
+    head.polygon(orientToward([lip(0, 0.2), lip(0.123, 0.235), lip(0.123, 0.253), lip(0, 0.238)], [0, yAt(0.22), -1]), skinShade(-0.43), 1);
+  }
   const hair = look.hair;
   // A helmet takes a hat's place, and flattens all but long hair.
   const style = look.helmet === 'army' && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
@@ -356,7 +391,14 @@ function bodyModel(worn: PersonLook): PersonModel {
     const hem = { front: 0.74, side: 0.6, nape: 0.46 };
     hatShell(hairCap, hem, hat);
     const zf = -ring(hem.front)[1] - hairCap;
-    head.box(0, yAt(hem.front) - 0.006 * s, zf - rz * 0.38, rx * 1.45, 0.02 * s, rz * 0.85, hat, [0.92, 1]);
+    // Round the leading edge and shade the underside of the bill.
+    const y = yAt(hem.front);
+    const brim = (z: number, w: number, drop: number): Vec3[] => [
+      [-rx * w, y - drop, z], [rx * w, y - drop, z],
+      [rx * w, y - drop - 0.013 * s, z], [-rx * w, y - drop - 0.013 * s, z],
+    ];
+    head.tube([brim(zf + rz * 0.31, 0.66, 0), brim(zf - rz * 0.54, 0.76, 0), brim(zf - rz * 0.81, 0.49, 0.006 * s)],
+      (_, side) => side === 2 ? shade(hat, -0.28) : hat);
     // Hair showing under it, behind and over the ears.
     hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.66 });
   } else if (style === 'beanie') {

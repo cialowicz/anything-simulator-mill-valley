@@ -1349,13 +1349,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       fog: [app.scene.fog.start, app.scene.fog.end],
       doubleGamma: post.active,
     });
-    sea.update(dt, eye, 150);
+    const focalPixels = device.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360));
+    const detailedSea = settings.quality === 'high' || settings.quality === 'ultra';
+    sea.update(game.paused ? 0 : dt, eye, 150, detailedSea ? focalPixels : 0);
     snowfall.update({
       time: game.time,
       snow: under || roofed ? 0 : weather.snow,
       hail: under || roofed ? 0 : weather.hail,
       wind: windDrift(weather.wind, weather.direction),
-      pixels: app.graphicsDevice.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360)),
+      pixels: focalPixels,
       light: Math.max(sky.daylight, 0.15),
     });
     storyActors.update(dt, eye, goal()?.target ?? null);
@@ -1427,7 +1429,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       time: sharedClock(),
       on: sky.lightsOn,
       glow: sky.glow,
-      pixels: app.graphicsDevice.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360)),
+      pixels: focalPixels,
       haze: app.scene.fog.end,
       linear: post.active,
     });

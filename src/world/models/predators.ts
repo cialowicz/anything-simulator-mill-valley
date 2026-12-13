@@ -60,15 +60,27 @@ function rexFace(hide: Paint, belly: Color) {
 
 function smallPredatorFace(k: number, hide: Paint, belly: Color, legColor: Color, crest?: Color) {
   const v = (x: number, y: number, z: number): Vec3 => [x * k, y * k, z * k];
-  const head = spine(new MeshData(), [[v(0, 0.12, 0.25), 0.52 * k], [v(0, 0.2, -0.45), 0.62 * k], [v(0, 0.05, -1.25), 0.36 * k], [v(0, 0.02, -1.75), 0.24 * k]], 0.78, hide);
-  teeth(head, 0.33 * k, -0.55 * k, -1.7 * k, -0.18 * k, 0.24 * k, 1);
-  head.box(0, -0.2 * k, -1.05 * k, 0.46 * k, 0.05 * k, 1.35 * k, 0x7a2a24);
-  for (const s of [-1, 1]) head.box(s * 0.36 * k, 0.62 * k, -0.42 * k, 0.16 * k, 0.12 * k, 0.4 * k, legColor);
-  eyes(head, 0.47 * k, 0.34 * k, -0.48 * k, 0.17 * k);
+  // A deep orbital ridge and a slender muzzle on the raptor. The compy's
+  // lightly built skull has a shallower cheek and proportionally larger eyes.
+  const raptor = crest !== undefined;
+  const skull = raptor ? 0.60 : 0.49;
+  const head = spine(new MeshData(), [[v(0, 0.12, 0.25), 0.45 * k], [v(0, 0.2, -0.45), skull * k],
+    [v(0, 0.06, -0.95), 0.34 * k], [v(0, 0.04, -1.5), 0.215 * k], [v(0, 0.01, -1.75), 0.17 * k]], 0.73, hide);
+  teeth(head, 0.195 * k, -0.55 * k, -1.67 * k, -0.16 * k, (raptor ? 0.19 : 0.14) * k, 1);
+  head.box(0, -0.18 * k, -1.05 * k, 0.3 * k, 0.05 * k, 1.27 * k, 0x7a2a24);
+  for (const s of [-1, 1]) {
+    const eye = skull * 0.68;
+    if (raptor) {
+      head.cylinder(v(s * 0.34, 0.57, -0.22), v(s * 0.38, 0.45, -0.78), 0.13 * k, 0.06 * k, 5, legColor);
+      head.blob(s * eye * k, 0.34 * k, -0.49 * k, 0.085 * k, 0.115 * k, 0.13 * k, 0xe9a434, 5);
+      head.box(s * 0.142 * k, 0.055 * k, -1.59 * k, 0.045 * k, 0.056 * k, 0.09 * k, 0x302320);
+    }
+    head.box(s * (eye + (raptor ? 0.065 : 0.01)) * k, 0.34 * k, -0.5 * k, 0.083 * k, 0.16 * k, (raptor ? 0.055 : 0.15) * k, 0x14120f);
+  }
   if (crest !== undefined)
     for (let i = 0; i < 4; i++) head.cone(v(0, 0.62, 0.2 - i * 0.25), v(0, 1.15 - i * 0.08, 0.45 - i * 0.25), 0.1 * k, 4, crest);
-  const jaw = spine(new MeshData(), [[v(0, -0.05, 0.1), 0.24 * k], [v(0, -0.12, -0.9), 0.2 * k], [v(0, -0.08, -1.55), 0.1 * k]], 1.4, belly);
-  teeth(jaw, 0.26 * k, -0.45 * k, -1.45 * k, 0.08 * k, 0.18 * k, -1);
+  const jaw = spine(new MeshData(), [[v(0, -0.05, 0.1), 0.24 * k], [v(0, -0.12, -0.9), 0.2 * k], [v(0, -0.08, -1.55), 0.1 * k]], 1.1, belly);
+  teeth(jaw, 0.2 * k, -0.45 * k, -1.45 * k, 0.08 * k, (raptor ? 0.18 : 0.12) * k, -1);
   return { head, jaw };
 }
 
@@ -99,9 +111,10 @@ function biped(o: {
     ] as const)
       spine(body, [[v(0, y + 0.02, z - 0.11), (r + 0.015) * k], [v(0, y + 0.02, z + 0.11), (r + 0.005) * k]], 0.72, o.stripe, 9);
   // Little arms, held out front.
+  const arm = o.species === 'compy' ? k * 0.66 : k;
   for (const s of [-1, 1]) {
-    body.cylinder(v(s * 0.62, -0.25, -1.65), v(s * 0.72, -0.95, -1.9), 0.16 * k, 0.11 * k, 5, o.legColor);
-    body.cylinder(v(s * 0.72, -0.95, -1.9), v(s * 0.68, -1.05, -2.45), 0.11 * k, 0.07 * k, 5, o.legColor);
+    body.cylinder(v(s * 0.62, -0.25, -1.65), v(s * 0.72, -0.95, -1.9), 0.16 * arm, 0.11 * arm, 5, o.legColor);
+    body.cylinder(v(s * 0.72, -0.95, -1.9), v(s * 0.68, -1.05, -2.45), 0.11 * arm, 0.07 * arm, 5, o.legColor);
     for (const c of [-0.07, 0.07]) body.cone(v(s * 0.68 + c, -1.05, -2.45), v(s * 0.68 + c, -1.22, -2.65), 0.035 * k, 3, 0x2b261f, false);
   }
   const neck1 = spine(new MeshData(), [[v(0, -0.2, 0.35), 0.75 * k], [v(0, 0.75, -0.85), 0.52 * k]], 0.75, hide);
@@ -123,7 +136,7 @@ function biped(o: {
     ['bl', -1, 0],
     ['br', 1, 0.5],
   ] as const) {
-    leg(parts, legs, name, [side * 0.78 * k, -0.1 * k, 0.15 * k], hip - 0.1 * k, 0.36 * k, o.legColor, phase, 0.75 * k, 1.15 * k, o.species === 'rex');
+    leg(parts, legs, name, [side * 0.78 * k, -0.1 * k, 0.15 * k], hip - 0.1 * k, 0.36 * k, o.legColor, phase, 0.75 * k, 1.15 * k, o.species !== 'compy');
     if (o.sickle) {
       const lower = parts.find((p) => p.name === `${name}l`)!.mesh;
       const foot = legs.at(-1)!.foot;

@@ -1,3 +1,4 @@
+import { frontDepth } from './front-depth';
 import { describe, expect, it } from 'vitest';
 import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { boatModel } from '../../src/world/models/boats';
@@ -1317,6 +1318,39 @@ describe('faces, hands, shoes and clothes', () => {
     return out;
   };
   const ys = (points: number[][]) => points.map((p) => p[1]);
+
+  it('rounds the pupil silhouettes of adults and children and keeps a bright point in each eye', () => {
+    for (const height of [1.25, 1.75]) {
+      const head = personModel(look({ height, glasses: 'none' })).parts.head.mesh;
+      const pupils = painted(head, eyePupil);
+      for (const side of [-1, 1]) {
+        const eye = pupils.filter(p => Math.sign(p[0]) === side);
+        expect(new Set(eye.map(p => p.join())).size).toBeGreaterThanOrEqual(6);
+        const within = (v: number, i: number) => v > Math.min(...eye.map(p => p[i])) && v < Math.max(...eye.map(p => p[i]));
+        expect(head.colors.some((alpha, i) => {
+          const v = ((i - 3) / 4) * 3;
+          return i % 4 === 3 && alpha === 252 && within(head.positions[v], 0)
+            && within(head.positions[v + 1], 1) && head.colors[i - 3] > 225;
+        })).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the whites visible across the faceted cheeks', () => {
+    for (const height of [1.25, 1.62, 1.75]) {
+      const m = personModel(look({ height, glasses: 'none' }));
+      const mesh = m.parts.head.mesh;
+      const points = painted(mesh, eyeWhite);
+      for (let j = 0; j < points.length; j += 3) {
+        const tri = points.slice(j, j + 3);
+        // Sample across both triangles, including the diagonal between corners.
+        for (const weights of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0, 0.5], [0.5, 0.5, 0], [0, 0.5, 0.5]]) {
+          const [x, y, z] = [0, 1, 2].map(k => tri.reduce((sum, p, i) => sum + p[k] * weights[i], 0));
+          expect(z).toBeLessThan(frontDepth(mesh.positions, x, y, m.skull));
+        }
+      }
+    }
+  });
 
   it('gives every face white eyes with pupils in front, and ears beside the head', () => {
     for (const o of [{}, { height: 1.25 }, { hairStyle: 'bald' as const }, { glasses: 'round' as const }]) {

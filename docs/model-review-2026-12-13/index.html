@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mill Valley · Visual review, 13 December 2026</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10241f;color:#f1f3e7;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1260px;padding:clamp(16px,4vw,48px);margin:auto}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.1;margin:12px 0}
+h1{font-size:clamp(36px,6vw,72px)}h2{font-size:clamp(26px,4vw,40px)}
+p{max-width:76ch;color:#cedbd0;margin:10px 0 20px}
+small,figcaption{font:600 12px system-ui;letter-spacing:.13em;text-transform:uppercase;color:#efc688}
+figure{margin:0;min-width:0}
+section{border-top:1px solid #3e554b;margin-top:32px;padding-top:24px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+video,img{width:100%;display:block;border-radius:6px;background:#081912;margin:9px 0}
+video{aspect-ratio:16/9}img{aspect-ratio:8/5}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button,select{color:inherit;border:1px solid #72897c;border-radius:6px;font:inherit;background:#1c352d;padding:9px 15px;cursor:pointer}
+select{max-width:100%}
+button:hover,button[aria-pressed=true],#play{background:#efc688;color:#132621;border-color:#efc688}
+input{flex:1 1 160px;accent-color:#efc688;min-height:36px;cursor:pointer}
+output{font-variant-numeric:tabular-nums}
+#still{position:relative;margin-top:16px;overflow:hidden;border-radius:6px}
+#still img{margin:0}
+#still .over{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;pointer-events:none}
+#still span{background:#10241fed;position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:4px;font-size:14px}
+#still span:first-of-type{left:10px;right:auto}
+#still input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:ew-resize}
+#still:focus-within{outline:3px solid #efc688;outline-offset:3px}
+a{color:#f5d6a6}
+@media(max-width:640px){.pair{grid-template-columns:1fr;gap:4px}button,select{padding:8px 10px}#time{order:5;flex-basis:100%}}
+</style>
+<main>
+<small>Mill Valley &nbsp; / &nbsp; 13 December 2026</small>
+<h1>From street to shoreline</h1>
+<p>Compare the game at <code>12abd1e6</code> with this pass. Street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
+<section>
+<h2>Dinosaur motion</h2>
+<p>Watch the raptor crouch, spring and run. At five seconds the view cuts to a T. rex. Watch its jaw at 6.1, 7.3 and 8.5 seconds. Both clips use the game’s pose code with scripted states, a fixed camera and no audio.</p>
+<div class="pair">
+<figure><figcaption>Before</figcaption><video playsinline muted preload="auto" src="original.webm"></video></figure>
+<figure><figcaption>After</figcaption><video playsinline muted preload="auto" src="new.webm"></video></figure>
+</div>
+<div class="controls">
+<button id="play">Play both</button>
+<button id="slow" aria-pressed="false">Half speed</button>
+<input id="time" aria-label="Time in seconds" type="range" min="0" max="10" step="0.01" value="0">
+<output id="seconds" for="time">0.00 s</output>
+</div>
+</section>
+<section>
+<small>17 paired views</small>
+<div class="controls">
+<select id="scene" aria-label="Choose a comparison"></select>
+<button id="previous">Previous</button><button id="next">Next</button>
+</div>
+<h2 id="title"></h2>
+<p id="note"></p>
+<div id="still">
+<img id="after" alt="">
+<img class="over" id="before" alt="">
+<div id="bar"></div>
+<span>Before</span><span>After</span>
+<input id="divider" type="range" min="0" max="100" value="50" aria-label="Percentage of the original image shown">
+</div>
+<div class="controls">
+<button id="old">Before</button><button id="both">Split</button><button id="updated">After</button>
+</div>
+<p>Drag across the image or focus it and use the arrow keys. The triangle counts describe one complete model. The cabin count covers the additional lining only.</p>
+</section>
+<section>
+<h2>What still needs checking</h2>
+<p>Watch for stepped edges on the beach, foot slip on slopes and changes in silhouette as wildlife moves away. Frame time and memory still need paired measurements on a quiet system. <a href="README.md">Read the review notes</a>.</p>
+</section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const views = [
+  ['864','Lytton Square','The entrance now meets the path. Both sides of the doorway have glass, with a striped canopy above.'],
+  ['863','Neighboring shops','The left shop has a patterned awning. The smaller shop keeps a solid color and gains a window beside the door.'],
+  ['street','Miller Avenue','Compare the crowns along the street and the recessed door at right. The change from here is subtle.'],
+  ['cloud','Above town','Look at the cloud silhouettes and the hillside greens. The yellow column is the game’s destination marker.'],
+  ['beach','Stinson Beach','Foam breaks into smaller streaks and the shallows change color with depth. The stepped sand edge is still visible.'],
+  ['sedan','Sedan','The painted shell used to obscure the wheel. Ten triangles now line the cabin below the windows.'],
+  ['maluch','Maluch','Look down 27° from the same driving position. The hub and spokes are now visible beneath the gauges.'],
+  ['pickup','Pickup','The same repair exposes the pickup’s steering wheel and seals the space beneath the dashboard.'],
+  ['player','Player','Faceted pupils, shaped brows, a softer mouth and a curved cap brim. 1,584 → 1,586 triangles.'],
+  ['child','Child','Eye patches follow the wider cheeks of the smaller character. 1,546 → 1,540 triangles.'],
+  ['raptor','Raptor','Narrower jaws, a gold iris, raised claws and splayed toes. 760 → 1,010 triangles.'],
+  ['compy','Compy','A lighter face and finer forelimbs. 694 → 684 triangles.'],
+  ['golden','Golden retriever','Tapered paws and more closely fitted ears. 412 → 496 triangles.'],
+  ['chestnut','Chestnut horse','Look at the hoof shape, ears and muzzle. 554 → 634 triangles.'],
+  ['shark','Leopard shark','Swept fins and an asymmetric tail. 141 → 205 triangles up close.'],
+  ['seal','Harbor seal','Set the eyes into the cheeks and separate the rear flippers. 152 → 254 triangles up close.'],
+  ['ray','Bat ray','More sections around the wing edges let both tips bend. 20 → 68 triangles up close.']
+];
+const scene = byId('scene'), divider = byId('divider');
+for (const [key,title] of views) scene.add(new Option(title,key));
+function split(value) {
+  divider.value = value;
+  byId('bar').style.left = value+'%';
+  byId('before').style.clipPath = 'inset(0 '+(100-value)+'% 0 0)';
+  const labels = document.querySelectorAll('#still span');
+  labels[0].hidden = value < 22;
+  labels[1].hidden = value > 78;
+}
+function choose(i) {
+  scene.selectedIndex = (i + views.length) % views.length;
+  const [key,title,note] = views[scene.selectedIndex];
+  byId('title').textContent = title;
+  byId('note').textContent = note;
+  byId('before').src = 'original-'+key+'.jpg';
+  byId('after').src = 'new-'+key+'.jpg';
+  byId('before').alt = title+' before';
+  byId('after').alt = title+' after';
+  split(50);
+}
+scene.onchange = () => choose(scene.selectedIndex);
+byId('previous').onclick = () => choose(scene.selectedIndex-1);
+byId('next').onclick = () => choose(scene.selectedIndex+1);
+byId('old').onclick = () => split(100);
+byId('updated').onclick = () => split(0);
+byId('both').onclick = () => split(50);
+divider.oninput = () => split(Number(divider.value));
+choose(0);
+const videos = [...document.querySelectorAll('video')];
+const [a,b] = videos, play = byId('play'), time = byId('time'), slow = byId('slow');
+function pause() {
+  videos.forEach(v => v.pause());
+  play.textContent = 'Play both';
+}
+function show(seconds) {
+  time.value = seconds;
+  byId('seconds').textContent = seconds.toFixed(2)+' s';
+}
+play.onclick = async () => {
+  if (!a.paused) return pause();
+  if (a.ended || a.currentTime >= 9.98) a.currentTime = 0;
+  b.currentTime = a.currentTime;
+  await Promise.all(videos.map(v => v.play()));
+  play.textContent = 'Pause';
+};
+a.ontimeupdate = () => {
+  show(a.currentTime);
+  if (!a.paused && Math.abs(b.currentTime - a.currentTime) > 0.06) b.currentTime = a.currentTime;
+};
+a.onended = pause;
+time.oninput = () => {
+  pause();
+  const t = Number(time.value);
+  videos.forEach(v => v.currentTime = t);
+  show(t);
+};
+slow.onclick = () => {
+  const half = a.playbackRate === 1;
+  videos.forEach(v => v.playbackRate = half ? 0.5 : 1);
+  slow.setAttribute('aria-pressed',String(half));
+};
+</script>
+</html>

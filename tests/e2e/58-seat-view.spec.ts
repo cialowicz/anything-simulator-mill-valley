@@ -6,7 +6,7 @@ test.use({ deviceScaleFactor: 0.5 });
 // specs/58-seat-view.md: from the seat, the glass isn't drawn and the vehicle's inside is; the
 // tank's commander looks out of the hatch on its turret, and the view turns with it.
 
-type Seat = { rig: { seated: boolean }; inside?: { enabled: boolean } | null };
+type Seat = { rig: { seated: boolean; model: import('../../src/world/models/types').VehicleModel }; inside?: { enabled: boolean } | null };
 type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   vehicles: Map<string, Seat>;
@@ -39,6 +39,13 @@ test('from the driver’s seat the glass isn’t drawn and the dash is; from the
   await advanceTime(page, 300);
   await view(page, true);
   expect(await seat(page)).toEqual({ first: true, glassHidden: true, inside: 'shown' });
+  // The solid exterior deck below the windows used to hide the wheel.
+  expect(await page.evaluate(() => {
+    const { game, vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    const { body } = vehicles.get(game.mode)!.rig.model;
+    return body.colors.some((value, i, colors) => i % 4 === 3 && value < 128
+      && colors[i - 3] > colors[i - 1] && body.normals[(i >> 2) * 3 + 1] > 0.8);
+  })).toBe(true);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('seat.png') });
   await view(page, false);

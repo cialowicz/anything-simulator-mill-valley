@@ -59,6 +59,8 @@ Models are shaped from references, not by adding triangles: blueprints and spec 
 
 ## People
 
+Classic suits keep their original geometry. On the civilian models the eyes follow the skull's rounded cross section, with a faceted pupil and a catchlight. Each brow is two planes, and the curved cap bill has a darker underside. All these features stay in the skinned mesh. See the [paired portraits](../docs/model-review-2026-12-13/index.html).
+
 Townsfolk, officers, zombies, heroes in their suits and you are drawn the same way.
 
 - **Proportions** follow the ANSUR II survey, drawn about 6.5 heads tall for an adult and 5.5 for a child (a little head-heavy, for character at a distance). An adult's shoulders sit at 80% of their height and slope about 20° down from the neck to the deltoids. The upper arm is 19% of height and the knee at 27%. The foot is 15% of height long, with the ankle over the heel's back third. Chests are 0.88 as deep as they are wide.

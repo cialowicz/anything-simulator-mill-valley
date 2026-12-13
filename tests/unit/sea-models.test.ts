@@ -1,3 +1,4 @@
+import { frontDepth } from './front-depth';
 import { expect, it } from 'vitest';
 import { seaModel } from '../../src/world/models/sealife';
 import { expectWellFormed } from './well-formed';
@@ -25,4 +26,21 @@ it('closes the ray’s belly all the way round the edge of its wings', () => {
     }
   }
   expect([...edges.values()].filter((n) => n === 1)).toHaveLength(0);
+});
+
+it.each([false, true])('beds both seal eyes in the skull (close = %s)', close => {
+  const m = seaModel('seal', 0, close);
+  for (const side of [-1, 1]) {
+    const eye: number[] = [];
+    for (let i = 0; i < m.vertexCount; i++) {
+      const [x, y, z] = m.positions.slice(i * 3, i * 3 + 3);
+      if (side * x > 0 && z < -0.75 && y > 0.1 && m.colors[i * 4] < 30) eye.push(z);
+    }
+    // The eye must straddle the cheek at its center. Only the body and
+    // skull precede the eyes, and their vertices all have lighter paint.
+    const start = m.colors.findIndex((r, i) => i % 4 === 0 && r < 30) / 4;
+    const cheek = frontDepth(m.positions, side * 0.076, 0.15, start);
+    expect(Math.max(...eye)).toBeGreaterThan(cheek);
+    expect(Math.min(...eye)).toBeLessThan(cheek);
+  }
 });

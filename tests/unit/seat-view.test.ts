@@ -191,6 +191,29 @@ describe('the view from the seat (specs/58-seat-view.md)', () => {
   });
 
   describe('interiors', () => {
+    it.each(['maluch', 'sedan', 'pickup'] as const)('%s: looking down sees the wheel and cabin floor through the exterior shell', (id) => {
+      const eye = specs[id].eye as Vec3;
+      const outside = solids(id).map(p => p.tri);
+      const inside = interior(id);
+      for (const pitch of [-35, -45, -55, -75, -88]) {
+        const d = direction(0, pitch);
+        const nearest = (tris: Tri[]) => Math.min(...tris.filter(t => hits(eye, d, t)).map(t => hitDistance(eye, d, t)));
+        const cabin = nearest(inside);
+        expect(cabin, String(pitch)).toBeLessThan(1.4);
+        expect(cabin, String(pitch)).toBeLessThan(nearest(outside));
+      }
+    });
+
+    it.each(['maluch', 'sedan', 'pickup'] as const)('%s: the footwell is closed beneath the dash', (id) => {
+      const eye = specs[id].eye as Vec3;
+      const inside = interior(id);
+      for (const yaw of steps(-60, 60, 5))
+        for (const pitch of steps(-85, -40, 5)) {
+          const d = direction(yaw, pitch);
+          expect(inside.some(t => hits(eye, d, t) && hitDistance(eye, d, t) < 1.7), [yaw, pitch].join()).toBe(true);
+        }
+    });
+
     const inside = modelIds.filter((id) => seatInterior(specs[id], vehicleModel(specs[id])) !== null);
     it('fits out closed cabins and cockpits, not bikes, boats, open seats or the hatch', () => {
       for (const id of ['maluch', 'sedan', 'police', 'nightcar', 'humvee', 'bus', 'schoolBus', 'fireEngine', 'plow', 'plane', 'cub', 'beaver', 'spooky', 'jet', 'f16', 'md500', 'apache'] as const) expect(inside, id).toContain(id);

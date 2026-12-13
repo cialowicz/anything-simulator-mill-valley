@@ -4,6 +4,8 @@
 
 The low-poly town gets a finish: richer color and softly shaded corners on High, a blue haze over the far hills, longer shadows, and small touches that make driving feel physical: skid marks, dust, grass and mud flung off the wheels by the weather, wet streets in the rain and spray off the water. Frame rate on the iPads comes first, so the costly parts are High-only. See [day and night](12-day-and-night.md) for the night lights and the sky.
 
+The [visual review](62-models-and-motion.md#review-log) tracks current changes. Close sea life on High and Ultra shares the projection scale already used by snowfall and runway lights. The custom GLSL color chunks declare PlayCanvas’s 1.57 interface for `getAlbedo` and `getEmission`.
+
 ## By graphics level
 
 | Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows | Smoothed edges | Surface detail |

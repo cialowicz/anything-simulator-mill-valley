@@ -1,0 +1,48 @@
+# Mill Valley visual review · 13 December 2026
+
+[Open the local comparison](index.html) for two synchronized clips and 17 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+
+## What changed visibly
+
+| View | Finding | Cost or constraint |
+| --- | --- | --- |
+| Lytton Square | The strongest change on foot. A step that hung above the path now meets the ground. Narrow storefronts have glass on both sides of the door. | Existing wall batches with at most 19 awning bands per shop. |
+| Miller Avenue and the hills | The oak and bay crowns have more variety. Panelled doors and porch edges read best up close. The view from the air changes less. | Same tree populations, cloud lobe counts and shadow passes. |
+| Stinson Beach | The foam now breaks into uneven bands over blue-green shallows. The angled steps along the sand are still visible. | Uses the water shader's existing depth and noise inputs. |
+| Driver's seat | The steering wheel, hub and spokes are visible below the gauges. A new lining closes the hole under the dashboard. | Ten lining triangles per fitted cabin. Same eye and exterior body geometry. |
+| Player and child | The old brows were heavy blocks and some of the eye whites intersected the cheeks. The new eyes follow the face. | Same skinned draw. Player 1,584 → 1,586 triangles. Child sample 1,546 → 1,540. |
+| Dinosaurs | A low stalk now leads into an extending lunge. The rex closes its mouth on each bite and keeps feeding. | Raptor 760 → 1,010 triangles. Compy 694 → 684. The rex keeps the previous pass's 1,328. |
+| Mammals | Beveled hooves and paws are clearer from a low angle. The retriever's ears hang closer to the head. Shoulders and muzzles remain angular. | Golden retriever 412 → 496. Chestnut 554 → 634. |
+| Bay wildlife | See the separated tail lobes, more defined ray rim and seal muzzle. The old seal eyes floated in front of the head. | Shark 141 → 205, ray 20 → 68, seal 152 → 254 up close. Same one mesh per animal. |
+
+High and Ultra use the GPU to move the wings, body and tail of nearby swimmers. Up to six use the close version, each with its own three-bone pose and a shared mesh per species. Entry at 105 projected render pixels and exit below 78 keep the selection stable. Far views and Low and Medium keep the small meshes, including the eye placement fix. Six seals add at most 612 triangles per pass.
+
+## What was checked
+
+- The stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
+- The 640 × 360 clips render the original and revised pose functions at 24 frames per second. The raptor stalks for two seconds, lunges for half a second and runs until the cut at five seconds. The rex runs for two seconds and feeds for three. Scripted bite times are 6.1, 7.3 and 8.5 seconds. The camera follows the body in place. These silent clips isolate pose differences. They cannot establish foot slip relative to moving terrain, network latency or sound alignment.
+- The production Chromium checks covered nearby buildings, a skinned player, storm and bay water, regular shark and ray models, Old Mill Park, entering and exiting a car, rex motion with three injected bites close wildlife with 11 animals, image and model downloads, and airfield lighting by day and night. All ten passed. The High development build also rendered on WebGL 2 without shader validation warnings. The offline viewer loaded all image pairs and both ten-second clips, including half-speed playback, scrubbing and a 360-pixel layout.
+- The [unit checks](../../tests/unit/dinosaur-actions.test.ts) sample supporting feet directly from the leg mesh for eleven combinations of species, state and speed at 30, 60 and 120 Hz. [Cabin checks](../../tests/unit/seat-view.test.ts) sample 250 downward directions per car in the Maluch, sedan and pickup. [Eye checks](../../tests/unit/models.test.ts) cover cheek intersection. [Wildlife checks](../../tests/unit/close-wildlife.test.ts) cover mesh weights, symmetry, budgets and distance thresholds.
+
+## Rendering work
+
+These are counts. The machine was shared and heavily loaded during this review. **Performance acceptance is pending.** No time or memory allowance has been credited to the changes.
+
+| Scope | Before | After |
+| --- | ---: | ---: |
+| Body triangles in 311 detailed buildings near Lytton Square | 67,083 | 70,385 |
+| Of those, the 30 commercial buildings | 6,915 | 7,985 |
+| All generated night lighting geometry for those 311 buildings | 53,954 | 54,422 |
+| Tree transforms in the High street capture | 111,326 | 111,326 |
+| Tree draw groups loaded | 1,331 | 1,331 |
+| Tree groups marked visible in that frame | 422 | 404 |
+
+The building count includes all parcels whose bounding-box centers lie within 300 m of map position (−9.1, 10). It uses each building's real index, nearest street within 60 m and the terrain at the entrance. It includes hidden surfaces and buildings behind the camera. Night totals include windows, lamps, pools and spill at all brightness levels. The per-frame triangle allowance requires a separate measurement.
+
+In the initial Ultra street diagnostic, the full scene submitted 7,448 median draws and 19.26 million triangles. Disabling ambient occlusion **and its depth pass** gave 4,272 draws and 10.57 million triangles. Disabling sun shadows alone gave 6,451 and 17.83 million. These experiments include overlapping work. Both effects remain enabled. WebGL 2 stays the default. See the [earlier renderer experiments](../model-review-2026-12-12/rendering.md) for the WebGPU shader failures.
+
+## Before release
+
+1. Use [the paired procedure](../../specs/62-models-and-motion.md#performance-and-release-checks) on a quiet system. Compare with `12abd1e6` for this pass and `d89d9af7` for the full upgrade. Check the actual device, render resolution and preset. Keep timing and instrumented runs separate.
+2. Check p50, p95 and p99 frame times by scene. The limits are 6% for Low, Medium and High and 10% for Ultra. Check memory, startup, travel, draws and triangles separately. Repeat on physical touch devices.
+3. Test live host and guest bites with audio and movement over slopes. Look for silhouette changes during slow swims through the detail boundary. Check the town at night and in bad weather. Review beach edges, more vehicle exteriors, outfits and distant landmarks before closing the [remaining checklist](../../specs/62-models-and-motion.md#work-plan).

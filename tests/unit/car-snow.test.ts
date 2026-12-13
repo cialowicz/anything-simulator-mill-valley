@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carSnowRules, stepCarSnow, type CarSnow } from '../../src/gameplay/snow';
+import { gradient, mix } from '../../src/world/lowpoly';
 import { carModel } from '../../src/world/models/vehicles';
 import { isGlass, keepSnowOffGlass, snowless } from '../../src/world/models/glass';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
@@ -43,19 +44,27 @@ describe('snow on vehicles', () => {
   });
 
   const cars = Object.entries(specs).filter(([, s]) => s.kind === 'car') as [string, CarSpec][];
-  it.each(cars)('keeps snow off the %s’s glass, and only its glass', (_, spec) => {
+  it.each(cars)('keeps snow off the %s’s glass and cabin interior', (_, spec) => {
     const model = carModel(spec);
     keepSnowOffGlass(model);
     const b = model.body;
     const flagged = (v: number) => snowless(b.colors[v * 4 + 3]);
     for (const p of model.panes ?? []) for (let v = p.start; v < p.end; v++) expect(flagged(v)).toBe(true);
-    // Only glass: whatever's flagged is a pane or painted in the glass's colors, and the paint facing up (roof, hood) isn't.
+    // Only the panes, glass and upward-facing dark cabin deck may be flagged.
     const inPane = new Set((model.panes ?? []).flatMap((p) => Array.from({ length: p.end - p.start }, (_, i) => p.start + i)));
+    const deck = gradient(0x3e3b38);
     let paintUp = 0;
     for (let v = 0; v < b.vertexCount; v++) {
       const glassy = inPane.has(v) || isGlass(b.colors[v * 4], b.colors[v * 4 + 1], b.colors[v * 4 + 2]);
-      if (flagged(v)) expect(glassy).toBe(true);
-      else if (b.normals[v * 3 + 1] > 0.95) paintUp++;
+      if (flagged(v)) {
+        if (!glassy) {
+          const level = (b.positions[v * 3 + 1] - spec.clearance) / (spec.height - spec.clearance);
+          const color = mix(deck.bottom, deck.top, level);
+          expect(b.colors.slice(v * 4, v * 4 + 3)).toEqual([color >> 16, (color >> 8) & 255, color & 255]);
+          expect(b.normals[v * 3 + 1]).toBeGreaterThan(0.8);
+          expect(b.positions[v * 3 + 1]).toBeLessThan(spec.eye[1]);
+        }
+      } else if (b.normals[v * 3 + 1] > 0.95) paintUp++;
     }
     expect(paintUp).toBeGreaterThan(20);
     // Marking twice changes nothing, and the depth layers underneath are kept.

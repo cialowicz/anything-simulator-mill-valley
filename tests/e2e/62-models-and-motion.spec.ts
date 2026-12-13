@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, skipDrawing, startPlaying } from './controls';
 import type { AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { MillValley } from '../../src/world/map';
@@ -46,4 +46,94 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
   expect((await pose('roar', 0.12)).angle).toBeGreaterThan(-5);
   expect((await pose('roar', 0.55)).angle).toBeLessThan(-36);
   expect((await pose('roar', 1.9)).angle).toBeGreaterThan(-8);
+
+  // A bite in the sound queue, just as it arrives from a town snapshot.
+  // The first frame of each crunch closes the mouth even with gore disabled.
+  await skipDrawing(page);
+  const jaw = () => page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    return app.root.findByName('Dinosaur')!.findByName('jaw')!.getLocalEulerAngles().x;
+  });
+  for (let bite = 0; bite < 3; bite++) {
+    await page.evaluate(bite => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      game.gore = false;
+      const d = game.dinos!.dinos[0];
+      Object.assign(d, { state: bite === 2 ? 'eat' : 'hunt', since: 0, speed: 0 });
+      game.dinos!.calls.push({ id: d.id, species: 'rex', what: 'bite', x: d.x, z: d.z });
+    }, bite);
+    await advanceTime(page, 40);
+    expect(await jaw()).toBeGreaterThan(-4);
+    await advanceTime(page, 200);
+    expect(await jaw()).toBeLessThan(-16);
+    await advanceTime(page, 560);
+  }
+  await advanceTime(page, 5200);
+  const neck = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    return app.root.findByName('Dinosaur')!.findByName('neck1')!.getLocalEulerAngles().x;
+  });
+  expect(neck).toBeLessThan(-28);
+});
+
+test('nearby bay wildlife flexes in one draw and returns to the usual mesh at distance', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('console', m => {
+    if (/failed to (compile|link)|shader error/i.test(m.text())) errors.push(m.text());
+  });
+  page.on('pageerror', err => errors.push(err.message));
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await skipDrawing(page);
+  type Bay = Sim & { sealife: import('../../src/gameplay/sealife').SeaLife; cameraRig: { update: () => void } };
+  await page.evaluate(() => {
+    const { app, sealife, cameraRig } = (window as unknown as { simulator: Bay }).simulator;
+    const camera = app.root.findByName('Camera') as Entity;
+    const { x, y, z } = camera.getPosition().clone();
+    cameraRig.update = () => {
+      camera.setPosition(x, y, z);
+      camera.lookAt(x, y, z - 2);
+    };
+    sealife.step = () => {};
+    const group = (['ray', 'shark', 'seal'] as const).map((kind, i) => ({
+      ...sealife.creatures.find(c => c.kind === kind)!, kind, id: 880 + i, x: x + (i - 1) * 0.7, y: y - 0.2, z: z - 2, speed: 1, down: 0, yaw: 0,
+    }));
+    sealife.creatures.splice(0, sealife.creatures.length, ...group);
+  });
+  const sample = async (pixels: number) => {
+    await page.evaluate(pixels => {
+      const { app, sealife } = (window as unknown as { simulator: Bay }).simulator;
+      const camera = app.root.findByName('Camera') as Entity;
+      const focal = app.graphicsDevice.height / (2 * Math.tan(camera.camera!.fov * Math.PI / 360));
+      for (const c of sealife.creatures) c.z = camera.getPosition().z - 1.7 * focal / pixels;
+    }, pixels);
+    await advanceTime(page, 80);
+    return page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Bay }).simulator;
+      app.render();
+      const actors = app.root.find(e => e.name === 'Sea creature') as Entity[];
+      return actors.map(e => {
+        const meshes = e.render!.meshInstances;
+        return { draws: meshes.length, bones: meshes[0].skinInstance?.bones.length ?? 0, count: meshes[0].mesh!.primitive[0].count / 3 };
+      });
+    });
+  };
+  const close = await sample(170);
+  expect(close).toHaveLength(3);
+  expect(close.every(c => c.draws === 1 && c.bones === 3)).toBe(true);
+  expect(await sample(90)).toEqual(close);
+  const far = await sample(50);
+  expect(far.every(c => c.draws === 1 && c.bones === 0)).toBe(true);
+  expect(far.map(c => c.count).sort((a, b) => a - b)).toEqual([20, 141, 152]);
+  expect(await sample(170)).toEqual(close);
+  await page.evaluate(() => {
+    const { sealife } = (window as unknown as { simulator: Bay }).simulator;
+    const sample = sealife.creatures[0];
+    for (let i = 0; i < 8; i++) sealife.creatures.push({ ...sample, id: 900 + i });
+  });
+  const dense = await sample(175);
+  expect(dense).toHaveLength(11);
+  expect(dense.filter(c => c.bones === 3)).toHaveLength(6);
+  expect(dense.every(c => c.draws === 1)).toBe(true);
+  expect(errors).toEqual([]);
 });

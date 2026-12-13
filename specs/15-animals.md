@@ -32,6 +32,8 @@ Animals reach only what's beside them: a player no more than a step above or bel
 
 ## Models and motion
 
+Paws and hooves have tapered ends and bevels around flat soles. They remain part of each lower leg with the same ankle height and foot target. The [model checks](../tests/unit/close-wildlife.test.ts) cover the golden retriever and chestnut horse.
+
 Every animal is a code-built low-poly model with a body, a neck and head, a tail, and four legs in two parts: the front legs bend at the knee, the back legs at the hock. A buck has antlers, and a fawn has spots.
 
 Motion is procedural (`src/gameplay/animal-motion.ts`; see [body animation](33-animation.md#animals-phase-3)):

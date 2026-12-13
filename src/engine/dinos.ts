@@ -56,9 +56,11 @@ export class DinoActor {
   }
 
   /** Posed from its walked distance and time in its state as its owner keeps them, and the shared clock `now`: the same on every device. */
-  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number) {
+  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number) {
     const model = dinoModel(this.species);
-    const pose = dinoPose(model, dinoPoseInputs(d, now));
+    const motion = dinoPoseInputs(d, now);
+    motion.biteAge = biteAge;
+    const pose = dinoPose(model, motion);
     for (const [name, [x, y, z]] of Object.entries(pose.joints)) this.parts.get(name)!.setLocalEulerAngles(x, y, z);
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.height, 0);
@@ -84,6 +86,14 @@ export class DinoRenderer {
     private readonly dinos: Dinosaurs,
   ) {}
 
+  private readonly bites = new Map<number, number>();
+
+  /** Called once with the sound on both the server's client and a guest. IDs
+   * are local to each herd. Never infer missed bites from a new snapshot. */
+  bite(herd: Dinosaurs, id: number, now: number) {
+    if (this.dinos === herd) this.bites.set(id, now);
+  }
+
   /** For checks: how many are drawn now. */
   get drawn() {
     return this.actors.size;
@@ -102,6 +112,7 @@ export class DinoRenderer {
   /** `now` is the shared clock: the server's, drawn as late as the town, in the shared town. */
   update(dt: number, camera: { x: number; z: number }, range: number, now: number) {
     const seen = new Set<number>();
+    for (const [id, start] of this.bites) if (now - start >= 0.5 || now < start) this.bites.delete(id);
     // One gone from the town is forgotten, so coming back it calls only for a change seen here.
     for (const id of this.heard.keys()) if (!this.dinos.dinos.some((d) => d.id === id)) this.heard.delete(id);
     for (const d of this.dinos.dinos) {
@@ -116,7 +127,8 @@ export class DinoRenderer {
         actor = undefined;
       }
       if (!actor) this.actors.set(d.id, (actor = new DinoActor(this.app, d.species, d.young)));
-      actor.update(d, now);
+      const bite = this.bites.get(d.id);
+      actor.update(d, now, bite === undefined ? undefined : now - bite);
     }
     for (const [id, actor] of this.actors)
       if (!seen.has(id)) {

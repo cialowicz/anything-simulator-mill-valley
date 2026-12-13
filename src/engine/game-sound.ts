@@ -204,6 +204,7 @@ export function installListening(setting: ListeningSetting) {
     for (const herd of [town.dinos, town.baldHill])
       for (const c of herd?.calls.splice(0) ?? []) {
         // A T. rex's bite into its kill throws blood, with gore on (specs/45-mesozoic-mountain.md#the-chase).
+        if (c.what === 'bite') for (const actors of dinoActors) actors.bite(herd!, c.id, sharedClock());
         if (c.what === 'bite' && game.gore) game.bites.push({ by: 'rex', halved: false, x: c.x, y: world.ground(c.x, c.z, 1e4).y + 1.6, z: c.z, yaw: 0 });
         if (c.what === 'step' || (c.what !== 'bite' && game.time - (dinoVoiced.get(c.id) ?? -Infinity) < 0.6)) continue;
         audio.dino(c.what, onGround(herd!.dinos.find((d) => d.id === c.id) ?? c), c.choice, c.species);

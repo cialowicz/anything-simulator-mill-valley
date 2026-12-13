@@ -24,6 +24,8 @@ This spec covers what you see from a seat: the glass, where the eye sits, and a 
 
 ## Interiors
 
+The painted shell of a car has a dark panel under the windows. In the seat view it used to cut through the steering wheel and cover the footwell. Hide that panel with the glass using the same vertex flag. A five-sided lining closes the footwell and the sides of the cabin for the driver. The exterior mesh, eye position, gauges and wheel mounts stay in place. Check the Maluch, sedan and pickup at downward angles from 35° to 88° and sweep left and right under the dash.
+
 A small shared kit (`src/world/models/interior.ts`), built the first time you look out from a vehicle's seat and drawn only then. Traffic, parked cars and other players' vehicles never carry it. The style follows the RS Tron's cockpit: dark charcoal, accents in the body's paint, and gauges and screens that glow on their own (the glow material, day and night).
 
 It has two layers. A model fits its own cockpit where it knows its shape (`VehicleModel.cockpit`): the shaped cars their dash and wheel, the airplanes and the MD 500 their panel and yoke or stick. These moved out of the bodies everyone draws, so traffic draws fewer triangles. The rest is found by feeling round the cabin from the eye: walls, roof and floor.

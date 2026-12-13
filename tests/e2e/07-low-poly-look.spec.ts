@@ -12,6 +12,10 @@ test('the game ships no image textures or model files', async ({ page }) => {
 });
 
 test('buildings near you are drawn in full detail, and simple ones farther away', async ({ page }) => {
+  const warnings: string[] = [];
+  page.on('console', m => {
+    if (/Shader chunk '(diffusePS|emissivePS)' is API version|failed to (compile|link)/i.test(m.text())) warnings.push(m.text());
+  });
   await page.goto('/?quality=low&traffic=off');
   await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
   const counts = await page.evaluate(() => {
@@ -23,6 +27,7 @@ test('buildings near you are drawn in full detail, and simple ones farther away'
       hidden: named('Far buildings').filter((e) => !e.enabled).length,
     };
   });
+  expect(warnings).toEqual([]);
   expect(counts.detailed).toBeGreaterThan(0);
   // Where detailed buildings show, the simple ones are hidden, and the rest stay simple.
   expect(counts.hidden).toBeGreaterThan(0);
@@ -188,6 +193,7 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
         const parts = ['torso', 'leftThigh', 'leftForearm'].map((n) => p.findByName(n) as import('playcanvas').Entity);
         return {
           skins: skins.length,
+          triangles: (skins[0]?.render?.meshInstances[0].mesh?.primitive[0].count ?? Infinity) / 3,
           bones: skins[0]?.render?.meshInstances[0].skinInstance?.bones.length ?? 0,
           partsDrawn: parts.filter((e) => e.render).length,
           folded: parts.map((e) => e.getLocalScale().x === 0),
@@ -198,6 +204,8 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   const before = await people();
   expect(before.length).toBeGreaterThan(0);
   for (const p of before) expect(p).toMatchObject({ skins: 1, bones: 19, partsDrawn: 0 });
+  // The refined face and curved cap are part of the same skinned body.
+  expect(before[0].triangles).toBeLessThanOrEqual(1900);
   // Walking bends your knee, and the skin with it.
   const you = async () => (await people())[0];
   await page.keyboard.down('w');

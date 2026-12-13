@@ -174,7 +174,8 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     else if (h.ears === 'round') head.blob(s * h.size * 0.6, h.size * 0.65, 0.02, h.size * 0.22, h.size * 0.22, h.size * 0.1, b.coat, 4);
     else if (h.ears === 'deer')
       head.blob(s * h.size * 0.95, h.size * 0.55, 0.04, h.size * 0.45, h.size * 0.22, h.size * 0.1, b.coat, 4);
-    else head.box(s * h.size * 0.78, -h.size * 0.1, 0.02, 0.04, h.size * 1.0, h.size * 0.6, shade(b.coat, -0.12));
+    else head.blob(s * h.size * 0.73, -h.size * 0.1, 0.02, h.size * 0.21, h.size * 0.64, h.size * 0.38,
+      { bottom: shade(b.coat, -0.29), top: shade(b.coat, -0.05) }, 5);
   }
   if (b.antlers)
     for (const s of [-1, 1]) {
@@ -193,6 +194,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * (heavy ? 0.4 : 0.3), h.size * (heavy ? 0.7 : 0.55), 6, paint);
   // The mane lies along the back of a horse's neck.
   if (b.mane !== undefined) {
+    for (const side of [-1, 1]) head.blob(side * h.size * 0.21, -h.size * 0.065, -h.length * 1.08, 0.026, 0.021, 0.03, 0x30271f, 4);
     const lift = b.width * 0.34;
     neck.cylinder([0, 0.04, lift], [neckTip[0], neckTip[1] - h.size * 0.1, neckTip[2] + h.size * 0.75], 0.07, 0.055, 4, b.mane);
   }
@@ -222,7 +224,14 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     const m = new MeshData();
     m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r, r * 0.8, 5, shade(b.coat, -0.08));
     if (b.socks) m.cylinder([0, -lowerLength * 0.6, 0], [0, -lowerLength + 0.05, 0], r * 0.95, r * 0.86, 5, 0xf4f1ea);
-    m.box(0, -lowerLength + 0.025, -r * 0.4, r * 2, 0.05, r * 2.6, b.hooves ?? shade(b.coat, -0.15));
+    // Flat sole, broad at the toe. Tuck the top into the ankle. Keep the
+    // original footprint and leg lengths for both the walk and the gallop.
+    const sole = b.hooves ?? shade(b.coat, -0.15);
+    const ring = (y: number, scale: number, forward: number): Vec3[] =>
+      [[-0.62, -1.3], [0.62, -1.3], [1, -0.69], [0.77, 0.99], [0, 1.3], [-0.77, 0.99], [-1, -0.69]]
+        .map(([x, z]) => [x * r * scale, -lowerLength + y, r * (z * scale - forward)]);
+    m.loft([ring(0, 1, 0.4), ring(heavy ? 0.085 : 0.055, heavy ? 0.77 : 0.71, 0.16)],
+      { bottom: shade(sole, -0.22), top: sole });
     return m;
   };
   const upperLeg = upper(),

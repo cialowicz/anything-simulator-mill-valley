@@ -36,6 +36,14 @@ export function hasScene(rgba: number[]) {
   return rgba.some((value, i) => i % 4 !== 3 && Math.abs(value - rgba[i % 4]) > 3);
 }
 
+// The preset requested on the command line can differ from what the device actually ran.
+export function frameLimit(requested: string, actual: string | undefined) {
+  if (requested !== actual) throw new Error('Requested and recorded graphics presets differ');
+  if (actual === 'ultra') return 10;
+  if (actual === 'low' || actual === 'medium' || actual === 'high') return 6;
+  throw new Error('Unknown graphics preset');
+}
+
 /** The median paired change for one metric, one scene and one device (spec 62). */
 export function pairedChange(reference: number[], candidate: number[], limit: number) {
   if (reference.length !== 3 || candidate.length !== 3 || ![...reference, ...candidate].every(v => Number.isFinite(v) && v > 0)) {

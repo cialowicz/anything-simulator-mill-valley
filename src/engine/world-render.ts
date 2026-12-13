@@ -46,7 +46,7 @@ import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import type { Season } from '../net/town-clock';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, colorChunkVersion, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
 import { CloseTreeSet } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
@@ -1305,6 +1305,7 @@ export class WorldRenderer {
     material.emissive = new Color(1, 1, 1);
     material.cull = CULLFACE_FRONT;
     // The overcast deck: the dome's gradient blended toward one flat color (specs/35-graphics.md#cloud-cover).
+    material.shaderChunksVersion = colorChunkVersion;
     material.getShaderChunks('glsl').set('emissivePS', skyDeckPS);
     material.setParameter('uSkyDeck', [0, 0, 0, 0]);
     // The backdrop: drawn after the land (in the sky layer) and leaving no depth, so nothing in
