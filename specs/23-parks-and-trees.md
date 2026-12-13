@@ -88,3 +88,7 @@ Every crown is shaped as one form (see [the house style](07-low-poly-look.md#for
 | Close trees (`models.test.ts`) | Each kind's close model is well formed, within its budget (380, bushes 140), nearly twice the triangles of its usual model or more, as tall within 3% and as wide within 3%, with exactly the usual model's trunk and limb triangles, and the same every time. |
 | Close trees (`close-trees.test.ts`) | The close set is gathered again only once the camera is 20 m from where it was gathered, and always holds every tree within 150 m of the camera; a tree that falls gathers it again. |
 | Close trees (e2e, `23-parks-and-trees.spec.ts`) | On High, in a forest, the close trees are drawn and number fewer than the usual trees in reach; on Medium there are none. |
+
+### Visual changes on 13 December 2026
+
+Oaks vary their count of broad lobes, bays their gaps. Both blend cooler shade with warmer exposed foliage at both levels with the existing geometry budgets. See [spec 62](62-models-and-motion.md).

@@ -179,6 +179,9 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Streets and landscape, 13 December.** Balanced the shop windows around the door, grounded downhill storefronts, varied awnings, and detailed house doors and porches. Changed oak and bay crowns, cloud silhouettes and the color and foam of shallow water. The original cheap distant houses and shadow proxies remain.
+- [ ] **Repeat performance comparisons on a quiet machine.** Another session was active during the 13 December checks. Discard elapsed times for release decisions. In the original Ultra street diagnostic, removing ambient occlusion and its depth pass reduced median draws from 7,448 to 4,272. Disabling sunlight shadows instead gave 6,451. Both effects stay enabled. Test reducing redundant depth work before spending additional GPU time.
+
 - [x] **Forest culling, 13 December.** Compute [tree visibility](35-graphics.md#tree-visibility) for each existing draw. Retain tree counts, detail distances and the shadow proxy. The original boxes included whole blocks, sometimes from the sea floor to above Mount Tam, and could miss the end of a felled redwood.
 
 - [x] **Rendering research.** Tested the four presets on desktop, compared rigid parts with two skinned variants, and exercised WebGPU and WebGL 2 fallback. The [results](../docs/model-review-2026-12-12/rendering.md) distinguish diagnostics from repeated comparisons. The experimental paths remain out of normal builds.

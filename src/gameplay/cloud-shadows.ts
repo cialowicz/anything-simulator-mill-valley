@@ -46,6 +46,14 @@ function hash(a: number, b: number, c: number) {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
+/** A rising lobe to one side of the base. Keep the mass over its existing shadow. */
+export function cloudProfile(index: number, flat: boolean) {
+  return {
+    rise: flat ? 0.12 + 0.06 * hash(index, 2, 73) : 0.24 + 0.18 * hash(index, 2, 73),
+    offset: 0.42 * (hash(index, 3, 73) - 0.5),
+  };
+}
+
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /**

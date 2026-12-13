@@ -167,3 +167,7 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 | Falling in (`water.test.ts`) | From 8 m over deep water you fall at gravity (C doesn't sink you through the air), splash in unhurt and swim. Walking off a 3 m quay does the same. |
 | Swimming or wading (`water.test.ts`) | In 1.3 m of water with a 0.1 m swell, swimming switches at most once in 6 s (it flipped six times). |
 | In the browser (e2e) | Pick **Stormy** weather: rain falls and the waves grow. In the bay, hold **C** to dive: the view goes underwater and the breath bar appears. Let go and you float back up. At a marina, swim beside the dock and press **Space**: you're standing on the dock. |
+
+### Visual changes on 13 December 2026
+
+Use the existing water depth for the sandy shallows, a green shelf at 2 m and deep blue at 6 m. Break up the moving edge of the foam with the same noise used by breakers. Reuse the per-pixel depth for the shoreline fade. Keep buoyancy, ice and wave displacement unchanged. See [spec 62](62-models-and-motion.md).

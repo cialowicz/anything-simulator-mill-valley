@@ -244,3 +244,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | In the browser (e2e, `35-graphics.spec.ts`) | Kept at 60 m/s for a couple of seconds, the view is over 3° wider and speed lines show; braking to a stop, both are gone 3 s later. |
 | In the browser (e2e, `35-graphics.spec.ts`) | At the wheel standing still your brake lamps are lit; driving on with the gas they go out; braking lights them again; and the nearest car in traffic, stopped, lights its own. |
 | In the browser (e2e, `35-graphics.spec.ts`) | At night High draws through its pass with no bloom and no multisampling, and Low draws without the pass. Driving at night on High, the beam casts shadows from a 2048 map; on Low it doesn't. Traffic shows its headlight pools at night and not by day. Skidding the Maluch leaves marks on the road. Driving fast on a wet road throws spray, and the physics feels the wet. |
+
+### Visual changes on 13 December 2026
+
+Fair-weather clouds lift one lobe off center above a cooler base. Overcast clouds stay lower. Use a deterministic profile per cloud, keeping the three original volumes, visibility thresholds, drift and shadow centers. See [spec 62](62-models-and-motion.md).

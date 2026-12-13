@@ -1,0 +1,68 @@
+import { expect, it } from 'vitest';
+import { addDetailedBuilding } from '../../src/world/building-mesh';
+import { MeshData } from '../../src/world/lowpoly';
+import { LitWindows } from '../../src/world/lit-windows';
+import { cloudProfile } from '../../src/gameplay/cloud-shadows';
+
+function facade(width: number, seed: number, type = 'commercial') {
+  const mesh = new MeshData(), lit = new LitWindows();
+  const ring = [{ x: 0, z: 0 }, { x: width, z: 0 }, { x: width, z: 8 }, { x: 0, z: 8 }];
+  addDetailedBuilding(mesh, { ring, type, height: 6, top: 6, base: 0, minX: 0, maxX: width, minZ: 0, maxZ: 8 },
+    seed, { front: { x: width / 2, z: -15 }, lit });
+  return { mesh, lit };
+}
+
+it.each([4, 6, 10, 17, 38])('balances the illuminated shop bays around the entrance for a %i m frontage', width => {
+  const { lit } = facade(width, 2);
+  const p = lit.mesh.positions, xs: number[] = [];
+  for (let i = 0; i < p.length; i += 3)
+    if (Math.abs(p[i + 2] + 0.05) < 0.001 && p[i + 1] < 3) xs.push(p[i]);
+  expect(xs.length).toBeGreaterThanOrEqual(12);
+  for (const x of xs) {
+    expect(Math.abs(x - width / 2)).toBeGreaterThanOrEqual(0.75);
+    expect(xs.some(other => Math.abs(x + other - width) < 0.001)).toBe(true);
+  }
+});
+
+it('breaks up the valance with seeded canvas stripes on some shops, keeping solid awnings too', () => {
+  const patterns = new Set<number>();
+  for (let seed = 0; seed < 20; seed++) {
+    const { mesh } = facade(10, seed);
+    const colors = new Set<string>();
+    for (let i = 0; i < mesh.vertexCount; i++) {
+      const p = mesh.positions;
+      if (p[i * 3 + 2] < -1.2 && Math.abs(p[i * 3 + 1] - 2.1) < 0.001)
+        colors.add(mesh.colors.slice(i * 4, i * 4 + 3).join());
+    }
+    patterns.add(colors.size);
+  }
+  expect(patterns.has(1)).toBe(true);
+  expect(Math.max(...patterns)).toBeGreaterThan(1);
+});
+
+it('gives the front door two inset panels without adding another draw', () => {
+  const { mesh } = facade(10, 7, 'house');
+  const panels = mesh.positions.filter((z, i) => i % 3 === 2 && Math.abs(z + 0.065) < 0.001 && Math.abs(mesh.positions[i - 2] - 5) < 0.5);
+  expect(panels.length).toBe(12);
+});
+
+it('varies fair weather crowns deterministically and leaves the deck flatter than the fair sky', () => {
+  const fair = Array.from({ length: 20 }, (_, i) => cloudProfile(i, false));
+  expect(new Set(fair.map(f => f.rise)).size).toBeGreaterThan(10);
+  expect(fair[0]).toEqual(cloudProfile(0, false));
+  for (const [i, shape] of fair.entries()) {
+    expect(shape.rise).toBeGreaterThan(cloudProfile(i, true).rise);
+    expect(shape.rise).toBeLessThan(0.45);
+    expect(Math.abs(shape.offset)).toBeLessThan(0.25);
+  }
+});
+
+it('sets a downhill shop entrance at the sidewalk and carries the step into its foundation', () => {
+  const mesh = new MeshData();
+  const ring = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 8 }, { x: 0, z: 8 }];
+  addDetailedBuilding(mesh, { ring, type: 'commercial', height: 7, top: 9, base: -0.3, minX: 0, maxX: 10, minZ: 0, maxZ: 8 },
+    2, { front: { x: 5, z: -12 }, terrain: { heightAt: (_x, z) => z > 0 ? 2 : 0.1 } });
+  const ys = mesh.positions.filter((_, i, p) => i % 3 === 1 && Math.abs(p[i + 1] + 0.5) < 0.001);
+  expect(Math.max(...ys)).toBeCloseTo(0.25);
+  expect(Math.min(...ys)).toBeLessThan(0);
+});

@@ -33,3 +33,12 @@ it('breaks up the repeated spacing of the seven redwood tiers while keeping thei
     expect(Math.max(...gaps)).toBeGreaterThan(1.65 * Math.min(...gaps));
   }
 });
+
+it('separates cool shade from sunlit green on the oak and bay crowns at both levels', () => {
+  for (const kind of ['oak', 'bay'] as const) for (let v = 0; v < 4; v++) for (const close of [false, true]) {
+    const { crown } = treeParts(kind, v, close);
+    const colors = crown.colors;
+    const shade = Array.from({ length: crown.vertexCount }, (_, i) => i * 4).sort((a, b) => colors[a + 1] - colors[b + 1])[0];
+    expect(colors[shade + 2]).toBeGreaterThan(colors[shade]);
+  }
+});

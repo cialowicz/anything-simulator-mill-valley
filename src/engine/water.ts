@@ -136,7 +136,7 @@ void main(void) {
 }
 `;
 
-const waterFragment = `
+export const waterFragment = `
 ${common}
 uniform vec3 view_position;
 uniform vec3 uSunDir;
@@ -244,10 +244,12 @@ void main(void) {
   // How deep the floor is under this pixel: the far flat water's cells are kilometres across,
   // so a depth from their corners turned a whole cell by any shore shallow (a hard seabed line).
   float here = floorDepth(p);
-  // Sandy turquoise in the shallows, deep blue offshore.
-  vec3 shallow = lin(vec3(0.3, 0.6, 0.58));
+  // Sand lightens the shallows. Keep a band of green over the submerged shelf.
+  vec3 shallow = lin(vec3(0.40, 0.69, 0.61));
+  vec3 shelf = lin(vec3(0.14, 0.49, 0.51));
   vec3 deep = lin(vec3(0.04, 0.19, 0.33));
-  vec3 base = mix(shallow, deep, smoothstep(0.0, 6.0, here));
+  vec3 base = mix(shallow, shelf, smoothstep(0.0, 2.0, here));
+  base = mix(base, deep, smoothstep(1.5, 6.0, here));
   vec3 sun = lin(uSunColor);
   vec3 lit = base * (lin(uAmbient) + sun * max(dot(n, uSunDir), 0.0) * 0.55);
   vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
@@ -255,16 +257,17 @@ void main(void) {
   color += sun * pow(max(dot(n, h), 0.0), 140.0) * 1.2 * (1.0 - uRain * 0.7);
   // Foam along the shore and, in strong wind, whitecaps where the crests bunch up tightest.
   float shore = 1.0 - smoothstep(0.08, 0.6, here);
-  float band = 0.5 + 0.5 * sin(here * 18.0 - uTime * 1.6 + p.x * 0.05);
+  float lace = streakNoise(p);
+  float band = 0.5 + 0.5 * sin(here * 18.0 - uTime * 1.6 + p.x * 0.05 + lace * 4.0);
   float crest = (1.0 - smoothstep(0.55, 0.8, sea.z)) * smoothstep(6.0, 12.0, uWind);
   // Surf: swell breaking on open, shallow water, with a little streaky texture: smooth noise
   // drawn out into streaks. Two crossed sines, multiplied or added, peak together in a regular
   // lattice: a checkerboard of foam along the beach.
-  float streaks = 0.7 + 0.3 * streakNoise(p);
+  float streaks = 0.7 + 0.3 * lace;
   // By the depth under this pixel: from the wave grid's corners, 5 m apart, each triangle of
   // it drew its own patch of white water, a checkerboard along the beach.
   float breakers = surf(vBase, here, vExposure) * streaks;
-  float foam = clamp(shore * (0.5 + 0.5 * band) + crest + breakers + wakeFoam * (0.7 + 0.3 * streaks), 0.0, 1.0) * near;
+  float foam = clamp(shore * (0.25 + 0.75 * band) * (0.5 + lace) + crest + breakers + wakeFoam * (0.7 + 0.3 * streaks), 0.0, 1.0) * near;
   color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
   float alpha = mix(0.5, 0.94, smoothstep(0.0, 6.0, here));
   if (below) {
@@ -280,7 +283,7 @@ void main(void) {
   alpha = max(alpha, f);
   // Fade to clear over the last ${shoreFade * 100} cm of depth. There the surface all but meets a gently
   // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
-  if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p));
+  if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, here);
   gl_FragColor = vec4(srgb(color), alpha);
 }
 `;

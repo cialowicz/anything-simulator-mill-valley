@@ -408,7 +408,7 @@ export function addDetailedBuilding(
   mesh: MeshData,
   b: Building,
   seed: number,
-  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; spill?: LitWindows; front?: Point },
+  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; spill?: LitWindows; front?: Point; terrain?: { heightAt(x: number, z: number): number } },
 ): BuildingDetail {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
@@ -420,7 +420,7 @@ export function addDetailedBuilding(
   const trim = house ? trimColor : mix(wall, 0xffffff, 0.35);
   const top = b.top,
     bottom = b.base,
-    ground = top - b.height;
+    floor = top - b.height;
   // A measured roof decides pitched or flat; otherwise houses are pitched, the rest flat.
   const pitchedRoof = b.roof ? b.roof !== 'flat' : house;
   let rects = pitchedRoof ? roofRectangles(ring) : [];
@@ -466,10 +466,11 @@ export function addDetailedBuilding(
   };
 
   /** A lit window's glow, for the pane from `t0` to `t1` along wall `w` and `y0` to `y1` high. */
-  const glowOn = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y0: number, y1: number) =>
+  const glowOn = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y0: number, y1: number, ground: number) =>
     windowGlow(target, w.a.x + w.ux * t0, w.a.z + w.uz * t0, w.a.x + w.ux * t1, w.a.z + w.uz * t1, y0, y1, w.out, ground);
   const glass: Color = 0x35505d;
-  const glassTop = mix(glass, 0x9cc3d2, 0.55);
+  const glassTop = mix(glass, 0xa5cdd9, 0.48 + 0.18 * hash(seed, 21, 11));
+  const sash = house && hash(seed, 22, 11) < 0.4 ? 0.68 : 0.5;
   let windows = 0;
   const maxWindows = house ? 10 : 16;
   const floors = Math.max(1, Math.round((b.height - (house ? 1.5 : 0.5)) / 3.1));
@@ -487,14 +488,19 @@ export function addDetailedBuilding(
       w.out,
     );
     if (w.length < 1) return;
+    // The roof follows the highest corner. A downhill storefront instead
+    // meets the sidewalk at the door, even on a deep, sloping parcel.
+    const front = i === door;
+    const middle = w.length / 2;
+    const ground = shop && front && options.terrain
+      ? Math.max(bottom, Math.min(floor, options.terrain.heightAt(w.a.x + w.ux * middle, w.a.z + w.uz * middle)))
+      : floor;
     // Foundation band and corner trim boards.
     onWall(mesh, w, 0, w.length, bottom, ground + 0.45, 0.02, mix(wall, 0x4a4540, 0.6));
     if (house && w.length > 1.5) {
       onWall(mesh, w, 0, 0.16, ground + 0.45, top, 0.025, trim);
       onWall(mesh, w, w.length - 0.16, w.length, ground + 0.45, top, 0.025, trim);
     }
-    const front = i === door;
-    const middle = w.length / 2;
     if (front) {
       if (b.type === 'garage') {
         // A wide paneled garage door.
@@ -505,10 +511,21 @@ export function addDetailedBuilding(
       } else {
         const doorColor = shop ? glass : doorColors[Math.floor(hash(seed, 7, 11) * doorColors.length)];
         onWall(mesh, w, middle - 0.62, middle + 0.62, ground + 0.15, ground + 2.45, 0.03, trim);
-        onWall(mesh, w, middle - 0.5, middle + 0.5, ground + 0.15, ground + 2.3, 0.05, doorColor);
-        // A step up to it.
-        turnedBox(mesh, w.a.x + w.ux * middle + w.out[0] * 0.25, w.a.z + w.uz * middle + w.out[2] * 0.25, w.ux, w.uz, 1.6, 0.5, ground - 0.3, ground + 0.15, 0x9a958c, [-w.out[0], 0, -w.out[2]]);
+        onWall(mesh, w, middle - 0.5, middle + 0.5, ground + 0.15, ground + 2.3, 0.05, [doorColor, doorColor, shade(doorColor, -0.32), shade(doorColor, -0.32)]);
         if (house) {
+          const panel = [shade(doorColor, 0.13), doorColor, shade(doorColor, -0.34), shade(doorColor, -0.22)];
+          onWall(mesh, w, middle - 0.37, middle + 0.37, ground + 0.34, ground + 1.01, 0.065, panel);
+          onWall(mesh, w, middle - 0.37, middle + 0.37, ground + 1.18, ground + 2.14, 0.065, panel);
+        }
+        if (house || shop) {
+          const pull = shop ? 0.23 : 0.055;
+          onWall(mesh, w, middle + 0.345, middle + 0.425, ground + 1.1 - pull, ground + 1.1 + pull, 0.08, shop ? trim : 0xe7bb6c);
+        }
+        // A step up to it.
+        turnedBox(mesh, w.a.x + w.ux * middle + w.out[0] * 0.25, w.a.z + w.uz * middle + w.out[2] * 0.25, w.ux, w.uz, 1.6, 0.5, Math.min(bottom, ground - 0.3), ground + 0.15, 0x9a958c, [-w.out[0], 0, -w.out[2]]);
+        if (house) {
+          // Close the previously open edge between the roof and its soffit.
+          onWall(mesh, w, middle - 1, middle + 1, ground + 2.36, ground + 2.45, 1.2, trim);
           // A little porch roof over the door.
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.75, 0, 1.2, 0.3, roofColor, true);
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.7, 0, 1.2, 0.3, trim, false);
@@ -529,31 +546,37 @@ export function addDetailedBuilding(
       }
       if (shop) {
         // Storefront glass either side of the door, a sign band, and an awning.
-        const panes = Math.max(1, Math.floor((w.length - 1.6) / 2.6));
-        const width = (w.length - 1.6) / panes;
-        for (let k = 0; k < panes; k++) {
-          const t0 = 0.3 + k * width + (k * width + 0.3 >= middle - 0.7 ? 1.0 : 0);
-          const t1 = t0 + width - 0.3;
-          if (t1 > w.length - 0.2 || (t0 < middle + 0.7 && t1 > middle - 0.7)) continue;
+        // Divide the space on either side independently. Cutting one long
+        // row around the door used to discard both panes of narrow shops.
+        const bay = middle - 1.1;
+        const count = bay >= 0.55 ? Math.max(1, Math.round(bay / 2.5)) : 0;
+        for (let k = 0; k < count * 2; k++) {
+          const stride = (bay + 0.22) / count;
+          const t0 = (k < count ? 0.3 : middle + 0.8) + (k % count) * stride;
+          const t1 = t0 + stride - 0.22;
           onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.32, ground + 2.78, 0.03, trim);
+          // A shaded upper rail separates the transom from the display.
+          onWall(mesh, w, t0, t1, ground + 2.02, ground + 2.1, 0.065, shade(trim, -0.23));
           // Lit until the shop closes, about 11 pm.
           const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
           if (options.lit) {
             const level = 0.55 + 0.05 * hash(seed, k, 61);
             options.lit.add(level, pane);
-            options.spill?.add(level, (m) => glowOn(m, w, t0, t1, ground + 0.4, ground + 2.7));
+            options.spill?.add(level, (m) => glowOn(m, w, t0, t1, ground + 0.4, ground + 2.7, ground));
           } else pane(mesh);
         }
         const sign = awningColors[Math.floor(hash(seed, 8, 11) * awningColors.length)];
         onWall(mesh, w, 0.2, w.length - 0.2, ground + 3.0, ground + 3.6, 0.04, mix(sign, 0xffffff, 0.75));
         const reach = Math.min(1.5, 0.5 + w.length * 0.08);
-        ledge(mesh, w, 0.3, w.length - 0.3, ground + 2.95, 0, reach, 0.55, sign, true);
+        const bands = hash(seed, 23, 11) < 0.5 ? 1 : Math.min(19, 2 * Math.floor(w.length / 1.15) + 1);
+        const canvas = mix(sign, 0xfff4db, 0.87);
         ledge(mesh, w, 0.3, w.length - 0.3, ground + 2.9, 0, reach, 0.55, shade(sign, -0.3), false);
-        // The valance hanging from the awning's edge.
-        const vx = w.out[0] * reach,
-          vz = w.out[2] * reach;
-        const v = (t: number, y: number): Vec3 => [w.a.x + w.ux * t + vx, y, w.a.z + w.uz * t + vz];
-        facing(mesh, [v(0.3, ground + 2.1), v(w.length - 0.3, ground + 2.1), v(w.length - 0.3, ground + 2.4), v(0.3, ground + 2.4)], sign, w.out);
+        const edge = (i: number) => 0.3 + (w.length - 0.6) * (i / bands);
+        for (let i = 0; i < bands; i++) {
+          const color = i % 2 ? canvas : sign;
+          ledge(mesh, w, edge(i), edge(i + 1), ground + 2.95, 0, reach, 0.55, color, true);
+          onWall(mesh, w, edge(i), edge(i + 1), ground + 2.1, ground + 2.4, reach, shade(color, -0.12));
+        }
         info.awning = true;
       }
     }
@@ -564,7 +587,7 @@ export function addDetailedBuilding(
     if (count < 1) return;
     for (let f = 0; f < floors && windows < maxWindows; f++) {
       if (front && shop && f === 0) continue;
-      const y0 = ground + 1.0 + f * 3.1;
+      const y0 = floor + 1.0 + f * 3.1;
       const h = house ? 1.2 : 1.45;
       if (y0 + h > top - 0.35) break;
       const half = house ? 0.5 : 0.65;
@@ -576,11 +599,11 @@ export function addDetailedBuilding(
         if (options.lit && litWindow(seed, windows)) {
           const level = bedtime(seed, windows);
           options.lit.add(level, pane);
-          options.spill?.add(level, (m) => glowOn(m, w, t - half, t + half, y0, y0 + h));
+          options.spill?.add(level, (m) => glowOn(m, w, t - half, t + half, y0, y0 + h, ground));
         } else pane(mesh);
         // Muntins: a cross of thin bars.
         onWall(mesh, w, t - 0.03, t + 0.03, y0, y0 + h, 0.06, trim);
-        onWall(mesh, w, t - half, t + half, y0 + h / 2 - 0.03, y0 + h / 2 + 0.03, 0.06, trim);
+        onWall(mesh, w, t - half, t + half, y0 + h * sash - 0.03, y0 + h * sash + 0.03, 0.06, trim);
         // The sill.
         ledge(mesh, w, t - half - 0.15, t + half + 0.15, y0 - 0.1, 0, 0.12, 0, trim, true);
         onWall(mesh, w, t - half - 0.15, t + half + 0.15, y0 - 0.16, y0 - 0.1, 0.12, trim);

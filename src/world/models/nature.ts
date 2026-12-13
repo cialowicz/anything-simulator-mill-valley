@@ -313,7 +313,7 @@ function oak(v: number, rich: boolean): TreeParts {
     limb(trunk, [0, H * 0.35, 0], [Math.cos(a) * H * 0.3, H * 0.6, Math.sin(a) * H * 0.3], 0.3, 0.14, 5, bark);
   }
   const spread = H * (0.62 + hash(v, 3) * 0.12);
-  const shape: CrownShape = { radius: [spread * 0.9, H * 0.4, spread * 0.82], lean: 0.45, lobes: [5, 0.42], gaps: [4, 0.5], belly: 0.45, dark: shade(green, -0.6), light: shade(green, 0.18) };
+  const shape: CrownShape = { radius: [spread * 0.9, H * 0.4, spread * 0.82], lean: 0.45, lobes: [4 + v % 3, 0.54], gaps: [4, 0.63], belly: 0.45, dark: 0x183735, light: mix(green, 0xdbe991, 0.25) };
   return { trunk, crown: crown(shape, v * 31 + 3, rich, H, H * 0.38, spread * 0.88) };
 }
 
@@ -328,7 +328,7 @@ function bay(v: number, rich: boolean): TreeParts {
     limb(trunk, [Math.cos(a) * 0.25, -0.2, Math.sin(a) * 0.25], [Math.cos(a) * H * 0.12, H * 0.5, Math.sin(a) * H * 0.12], 0.26, 0.13, 5, bark);
   }
   const w = H * (0.26 + hash(v, 2) * 0.06);
-  const shape: CrownShape = { radius: [w * 1.3, H * 0.36, w * 1.24], lean: 0.55, lobes: [5, 0.42], gaps: [4, 0.5], belly: 0.65, dark: shade(green, -0.58), light: shade(green, 0.15) };
+  const shape: CrownShape = { radius: [w * 1.3, H * 0.36, w * 1.24], lean: 0.55, lobes: [5, 0.5], gaps: [3 + v % 3, 0.58], belly: 0.65, dark: 0x193c36, light: mix(green, 0xcfe4af, 0.28) };
   return { trunk, crown: crown(shape, v * 31 + 5, rich, H, H * 0.32, w * 1.15) };
 }
 

@@ -28,11 +28,16 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
   await advanceTime(page, 400);
   const storm = await page.evaluate(() => {
     const { weather, app } = (window as unknown as { simulator: Sim }).simulator;
-    return { wind: weather.wind, rain: weather.rain, falling: app.root.findByName('Rain')!.enabled };
+    // The same shelf and foam must run on the moving wave grid and the flat
+    // water beyond it so the boundary never becomes a color change.
+    const surface = (name: string) => (app.root.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].material;
+    const waves = surface('Bay waves');
+    return { wind: weather.wind, rain: weather.rain, falling: app.root.findByName('Rain')!.enabled, sameWater: !!waves && waves === surface('Bay') };
   });
   expect(storm.wind).toBeGreaterThan(15);
   expect(storm.rain).toBeGreaterThan(0.9);
   expect(storm.falling).toBe(true);
+  expect(storm.sameWater).toBe(true);
   // The forecast under the minimap: rain now and in every picture to come (specs/20-water.md#the-forecast).
   const forecast = page.locator('#forecast');
   await expect(forecast).toHaveAttribute('aria-label', 'Forecast: stormy now');

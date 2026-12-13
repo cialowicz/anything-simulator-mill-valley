@@ -12,7 +12,7 @@ import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
-import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
+import { cloudLayout, cloudProfile, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BLEND_NORMAL,
@@ -1038,7 +1038,7 @@ export class WorldRenderer {
       const b = w.buildings[i];
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
-      addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front });
+      addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front, terrain: w.terrain });
       addSeasonLights(this.season, bulbs, b, i, bulbGlows, () => this.yardTree(b));
     }
     // Then the walls, and each kind of light, one a call while playing; the chunk's houses show
@@ -1499,18 +1499,19 @@ export class WorldRenderer {
   private buildClouds() {
     const clouds = new MeshData();
     this.clouds = cloudLayout(this.world.terrain);
-    for (const { x, y, z, size, appear, flat } of this.clouds) {
+    for (const [index, { x, y, z, size, appear, flat }] of this.clouds.entries()) {
+      const { rise, offset } = cloudProfile(index, !!flat);
       const from = clouds.colors.length;
       if (flat) {
         // A thick sky's broad, flat clouds, grayer underneath.
         const gray = { bottom: 0xc4ccd2, top: 0xf2f4f5 };
-        clouds.blob(x, y, z, size, size * 0.16, size * 0.75, gray, 7);
-        clouds.blob(x + size * 0.45, y + size * 0.06, z - size * 0.2, size * 0.6, size * 0.15, size * 0.5, gray, 6);
+        clouds.blob(x, y, z, size, size * rise, size * 0.75, gray, 7);
+        clouds.blob(x + size * (0.45 + offset), y + size * 0.06, z - size * 0.2, size * 0.6, size * 0.15, size * 0.5, gray, 6);
         clouds.blob(x - size * 0.5, y + size * 0.04, z + size * 0.2, size * 0.55, size * 0.14, size * 0.5, gray, 6);
       } else {
-        const white = { bottom: 0xd9e2e6, top: 0xffffff };
-        clouds.blob(x, y, z, size, size * 0.28, size * 0.6, white, 7);
-        clouds.blob(x + size * 0.5, y + size * 0.08, z + size * 0.1, size * 0.55, size * 0.25, size * 0.45, white, 6);
+        const white = { bottom: 0xb9cada, top: 0xffffff };
+        clouds.blob(x, y, z, size, size * 0.22, size * 0.6, white, 7);
+        clouds.blob(x + size * (0.32 + offset), y + size * (rise - 0.14), z + size * offset, size * 0.56, size * rise, size * 0.45, { bottom: 0xc7d6e2, top: 0xfffdf5 }, 6);
         clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
       }
       // Alpha carries the cover it comes in at (specs/35-graphics.md#cloud-cover): 1 − appear,
