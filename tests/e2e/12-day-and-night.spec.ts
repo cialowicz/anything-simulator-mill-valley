@@ -28,10 +28,21 @@ test('night falls when chosen: darker, lights on, and the clock reads 11 pm', as
   await startPlaying(page, browserName);
   await chooseTime(page, 'noon');
   await expect(page.locator('#location')).toContainText('12:00 pm');
+  const fill = () => page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const { r, g, b } = app.scene.ambientLight;
+    return { r, g, b };
+  });
+  const noon = await fill();
+  expect(noon.b - noon.r).toBeGreaterThan(0.08);
   const day = await brightness(page);
   await chooseTime(page, 'night');
   await expect(page.locator('#location')).toContainText('11:00 pm');
   const night = await brightness(page);
+  const moon = await fill();
+  expect(moon.b).toBeGreaterThan(moon.g);
+  expect(moon.g).toBeGreaterThan(0.21);
+  expect(moon.g).toBeLessThan(noon.g * 0.5);
   expect(night).toBeLessThan(day * 0.6);
   const lights = await page.evaluate(() => (window as unknown as { simulator: { sky: () => { lightsOn: boolean } } }).simulator.sky().lightsOn);
   expect(lights).toBe(true);

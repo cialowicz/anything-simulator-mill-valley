@@ -201,6 +201,28 @@ const plainAlbedo = `
     dAlbedo *= saturate(vVertexColor.rgb);
   #endif
 `;
+// Preserve the hue of light paint under direct sun. Leave medium and dark
+// colors unchanged. Apply before the snow and weather layers.
+const paintAlbedo = plainAlbedo + `
+  float paintPeak = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b));
+  dAlbedo *= 1.0 - 0.32 * smoothstep(0.46, 1.0, paintPeak);
+`;
+
+// The upper half of a pane picks up sky as the reflected view clears the
+// horizon. Reuse the forward pass's normalized directions and existing flag.
+// The warm, snow-free cabin floor shares the flag but isn't blue glass.
+const vehicleAlbedo = paintAlbedo + `
+#if defined(FORWARD_PASS) && defined(LIT_NEEDS_NORMAL)
+  if (vSnowP.w > 0.5 && dAlbedo.b > dAlbedo.r) {
+    float facing = dot(dVertexNormalW, dViewDirW);
+    float reflectedY = 2.0 * facing * dVertexNormalW.y - dViewDirW.y;
+    float sky = smoothstep(-0.14, 0.23, reflectedY);
+    float edge = 1.0 - abs(facing);
+    dAlbedo = mix(dAlbedo * 0.76, vec3(0.39, 0.67, 0.83), sky * (0.19 + 0.48 * edge * edge));
+  }
+#endif
+`;
+
 export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;', detail?: DetailKind) {
   // Where the patches are taken: shapes in their own frame (see snowSpaceVS), the ground in the world.
   const shaped = kind === 'shape' || kind === 'vehicle';
@@ -448,7 +470,7 @@ export function buildingMaterial(walls: 'siding' | 'stucco') {
   let m = buildings.get(walls);
   if (!m) {
     m = lowPolyMaterial().clone() as StandardMaterial;
-    m.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('shape', undefined, undefined, walls));
+    m.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('shape', paintAlbedo, undefined, walls));
     m.update();
     buildings.set(walls, m);
   }
@@ -648,7 +670,8 @@ let vehicles: StandardMaterial | undefined;
 export function vehicleMaterial() {
   if (!vehicles) {
     vehicles = lowPolyMaterial().clone() as StandardMaterial;
-    vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle'));
+    vehicles.gloss = 0.39;
+    vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle', vehicleAlbedo));
     vehicles.update();
   }
   return vehicles;
@@ -679,6 +702,7 @@ export function charredMaterial() {
     charred = vehicleMaterial().clone() as StandardMaterial;
     charred.diffuse = new Color(0.17, 0.15, 0.14);
     charred.gloss = 0.05;
+    charred.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle'));
     charred.update();
   }
   return charred;

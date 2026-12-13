@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Light and materials, 13 December.** [Check the daylight and night views](../docs/model-review-2026-12-13/index.html#detail-light-lane). Cool open shade, preserve pale paint, tint glass according to angle and tighten contact shade on High and Ultra. Keep the existing snow and seat flags, sample counts, lights and passes. Check visibility in wet weather and after dark.
+
 - [x] **Flight comparison, 13 December.** [Watch both versions](../docs/model-review-2026-12-13/index.html#flight) and [review the whole-frame counts](../docs/model-review-2026-12-13/README.md#fixed-slope-across-presets). With the simulation running, the fixed slope added 0.02–1.64% to median submitted triangles depending on the preset. With the clock stopped on High, wider tree bounds kept four more submissions across all passes. Paired timing and memory measurements remain open.
 
 - [x] **Rear trim and wheels, 13 December.** [Compare the three cars](../docs/model-review-2026-12-13/index.html#detail-rear-sedan). Repaired floating trim and hidden plates. Reused buried wheel faces for recessed rims and tire shoulders. The three bodies gain 26–58 triangles each, spoked wheels gain four each and the draw count stays the same. Checked the original fitted silhouettes and drove with the new wheels in Chromium.

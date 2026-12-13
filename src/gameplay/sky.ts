@@ -80,7 +80,9 @@ export function skyAt(hour: number, season: DayRules = summer): Sky {
   const fog = fogAt(hour);
   const clearHorizon = times(dayHorizon, skyTint);
   const horizon = mix(clearHorizon, times(fogGray, [0.2 + 0.8 * day, 0.2 + 0.8 * day, 0.25 + 0.75 * day]), fog * 0.6);
-  let ambient = mix([0.17, 0.2, 0.3], mix([0.62, 0.5, 0.48], [0.6, 0.6, 0.58], smooth(4, 16, e)), day);
+  // Cool open shade against the warm sun. Keep some skylight in the greens
+  // at night so an unlit verge and the road still separate.
+  let ambient = mix([0.19, 0.235, 0.335], mix([0.555, 0.53, 0.63], [0.55, 0.6, 0.69], smooth(4, 16, e)), day);
   // Crisp Indian-summer warm late-afternoon light (driven by seasonRules; 0 in summer and winter).
   const rules = season === seasonRules.autumn.day ? seasonRules.autumn : season === seasonRules.winter.day ? seasonRules.winter : seasonRules.summer;
   if (rules.warmth > 0) {

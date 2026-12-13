@@ -44,8 +44,9 @@ export class PostEffects {
       }
       if (this.smaa) this.smaa.enabled = post.smaa;
       f.ssao.type = post.ssao ? SSAOTYPE_COMBINE : SSAOTYPE_NONE;
-      f.ssao.intensity = 0.45;
-      f.ssao.radius = 0.9;
+      // Keep contact shade tight to wheels, feet and door reveals.
+      f.ssao.intensity = 0.53;
+      f.ssao.radius = 0.65;
       f.ssao.samples = 8;
       f.ssao.blurEnabled = true;
       f.ssao.scale = 0.5;

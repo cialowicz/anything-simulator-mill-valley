@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two pairs of synchronized clips and 32 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two pairs of synchronized clips and 36 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -84,6 +84,12 @@ For a separate High check, set the application time scale to zero before pressin
 | Maluch | 1,600 → 1,626 | 280 → 284 |
 
 Spoked wheels use the same mesh on all four mounts. Reshaping the tire and recessing the center adds four triangles per wheel. No extra mesh or animated part is needed. The browser checks cover wheel rotation at speed, mesh sharing and brake lights.
+
+## Light and materials
+
+[Compare the street](index.html#detail-light-lane) at noon, early evening and night. The reference is `516bd42d`. The camera looks from (−15.68, 22.27, 67.62) toward (−18.68, 21.37, 56.62) in clear weather, High, traffic off, 1200 × 750. The sky provides cooler fill, with a little more ambient light after dark. Gloss separates vehicle paint from matte surfaces. The glass picks up a brighter sky tint as its reflected view crosses the horizon. This approximation uses the existing normal and view direction, with no reflection capture. Bright paint rolls off before snow is applied. High and Ultra tighten ambient occlusion from a 0.90 m radius to 0.65 m, keeping eight samples at half resolution.
+
+The five sampled views kept the same draw counts, including 1,769 at midday, 2,014 in the evening and 1,565 at night. The shader adds arithmetic on detailed buildings and vehicles. The cost still needs paired timing. The clear-weather comparison excludes the concurrent fog work.
 
 ## What was checked
 
