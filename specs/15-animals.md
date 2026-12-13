@@ -32,6 +32,8 @@ Animals reach only what's beside them: a player no more than a step above or bel
 
 ## Models and motion
 
+At rest a seated dog tilts its head with level holds between turns, keeping its paws planted. The tail changes amplitude as it wags. Galloping horses extend the neck in phase with the stride and follow with a smaller, delayed head motion. These poses use existing joints.
+
 A continuous rib cage narrows at the flank. Rounded shoulders and wider haunches ride on the original leg pivots. The face tapers from cheek to muzzle, with a scaled nose on dogs and wild animals and two nostrils on horses. The fawn’s spots lie on the coat. Keep the twelve animated parts, grazing target and foot contacts, with fewer than 900 triangles per animal.
 
 Paws and hooves have tapered ends and bevels around flat soles. They remain part of each lower leg with the same ankle height and foot target. The [model checks](../tests/unit/close-wildlife.test.ts) cover the golden retriever and chestnut horse.

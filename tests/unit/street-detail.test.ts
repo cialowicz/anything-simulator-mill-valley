@@ -66,3 +66,20 @@ it('sets a downhill shop entrance at the sidewalk and carries the step into its 
   expect(Math.max(...ys)).toBeCloseTo(0.25);
   expect(Math.min(...ys)).toBeLessThan(0);
 });
+
+it.each(['house', 'commercial'])('closes the sides of the %s entrance canopy and grounds both ends', type => {
+  const { mesh } = facade(10, 7, type);
+  const p = mesh.positions;
+  for (const side of [-1, 1]) {
+    const x = 5 + side * (type === 'house' ? 1 : 4.7);
+    const reach = type === 'house' ? 1.2 : 1.3;
+    const triangles = [];
+    for (let i = 0; i < p.length; i += 9) {
+      const v = [i, i + 3, i + 6];
+      if (v.every(n => Math.abs(p[n] - x) < 1e-4 && p[n + 1] > 2 && p[n + 1] < 3) &&
+          v.some(n => Math.abs(p[n + 2] + reach) < 0.001) && v.some(n => Math.abs(p[n + 2]) < 0.001))
+        triangles.push(i);
+    }
+    expect(triangles).toHaveLength(2);
+  }
+});

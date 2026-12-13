@@ -781,8 +781,20 @@ export class Animator {
     const shoulder = (side: 'left' | 'right') => rig.bones[`${side}UpperArm`].pivot;
     if (g === 'talk') {
       // The talking clip's shoulders, head and hands, over this body's own stance.
-      const c = clipPose('talk', this.time);
+      // Let gestures linger between phrases. Sampling from absolute time also
+      // keeps distant actors in phase when their pose updates are skipped.
+      const t = this.time;
+      const c = clipPose('talk', t + 0.13 * Math.sin(t * 1.35));
       for (const k of ['chest', 'head', 'leftUpperArm', 'leftForearm', 'rightUpperArm', 'rightForearm'] as const) j[k] = c.joints[k];
+      // The source speaker faced about eleven degrees to the side. Center
+      // the gaze before lookToward tracks a listener. Let the eyes lead a
+      // shoulder turn and occasionally dip the chin on a stressed beat.
+      const turn = 3.6 * Math.sin(t * 1.72);
+      const beat = Math.max(0, Math.sin(t * 2.3) * Math.cos(t * 0.8));
+      j.chest[1] += turn;
+      j.head[1] += 4.5 * Math.sin(t * 1.72 + 0.46) - turn - 11;
+      j.head[0] -= 6 * beat * beat;
+      j.rightForearm[0] += 8 * beat;
     } else if (g === 'handsUp') {
       for (const [side, sign] of [['left', -1], ['right', 1]] as const)
         reachTo(side, shoulder(side).add(new V3(sign * 0.06, 0.85 * reach, -0.08)), new V3(sign, -0.2, 0.3));

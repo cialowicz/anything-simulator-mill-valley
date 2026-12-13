@@ -465,6 +465,18 @@ export function addDetailedBuilding(
     facing(target, [p(t0, d0, y), p(t1, d0, y), p(t1, d1, y - drop), p(t0, d1, y - drop)], color, up ? [w.out[0] * 0.3, 1, w.out[2] * 0.3] : [0, -1, 0]);
   };
 
+  // Join the two sloping surfaces at their exposed ends. In profile the
+  // valance hangs below these panels, leaving the underside in shade.
+  const canopyEnds = (w: (typeof walls)[number], half: number, y: number, reach: number, drop: number, color: Color) => {
+    for (const side of [-1, 1]) {
+      const t = w.length / 2 + side * half;
+      const point = (d: number, h: number): Vec3 =>
+        [w.a.x + w.ux * t + w.out[0] * d, h, w.a.z + w.uz * t + w.out[2] * d];
+      facing(mesh, [point(0, y), point(reach, y - drop), point(reach, y - drop - 0.05), point(0, y - 0.05)],
+        color, [side * w.ux, 0, side * w.uz]);
+    }
+  };
+
   /** A lit window's glow, for the pane from `t0` to `t1` along wall `w` and `y0` to `y1` high. */
   const glowOn = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y0: number, y1: number, ground: number) =>
     windowGlow(target, w.a.x + w.ux * t0, w.a.z + w.uz * t0, w.a.x + w.ux * t1, w.a.z + w.uz * t1, y0, y1, w.out, ground);
@@ -526,6 +538,7 @@ export function addDetailedBuilding(
         if (house) {
           // Close the previously open edge between the roof and its soffit.
           onWall(mesh, w, middle - 1, middle + 1, ground + 2.36, ground + 2.45, 1.2, trim);
+          canopyEnds(w, 1, ground + 2.75, 1.2, 0.3, trim);
           // A little porch roof over the door.
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.75, 0, 1.2, 0.3, roofColor, true);
           ledge(mesh, w, middle - 1.0, middle + 1.0, ground + 2.7, 0, 1.2, 0.3, trim, false);
@@ -555,6 +568,9 @@ export function addDetailedBuilding(
           const t0 = (k < count ? 0.3 : middle + 0.8) + (k % count) * stride;
           const t1 = t0 + stride - 0.22;
           onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.32, ground + 2.78, 0.03, trim);
+          // The bottom rail projects over the base of the display.
+          ledge(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.4, 0.03, 0.16, 0, trim, true);
+          onWall(mesh, w, t0 - 0.08, t1 + 0.08, ground + 0.3, ground + 0.4, 0.16, shade(trim, -0.22));
           // A shaded upper rail separates the transom from the display.
           onWall(mesh, w, t0, t1, ground + 2.02, ground + 2.1, 0.065, shade(trim, -0.23));
           // Lit until the shop closes, about 11 pm.
@@ -570,12 +586,19 @@ export function addDetailedBuilding(
         const reach = Math.min(1.5, 0.5 + w.length * 0.08);
         const bands = hash(seed, 23, 11) < 0.5 ? 1 : Math.min(19, 2 * Math.floor(w.length / 1.15) + 1);
         const canvas = mix(sign, 0xfff4db, 0.87);
+        canopyEnds(w, w.length / 2 - 0.3, ground + 2.95, reach, 0.55, shade(sign, -0.2));
+        // A projecting cornice shades the sign. Keep the long solid valances
+        // distinct from striped canvas with a narrow contrasting hem.
+        ledge(mesh, w, 0.2, w.length - 0.2, ground + 3.64, 0, 0.17, 0, trim, true);
+        onWall(mesh, w, 0.2, w.length - 0.2, ground + 3.54, ground + 3.64, 0.17, sign);
+        ledge(mesh, w, 0.2, w.length - 0.2, ground + 3.54, 0, 0.17, 0, shade(sign, -0.35), false);
         ledge(mesh, w, 0.3, w.length - 0.3, ground + 2.9, 0, reach, 0.55, shade(sign, -0.3), false);
         const edge = (i: number) => 0.3 + (w.length - 0.6) * (i / bands);
         for (let i = 0; i < bands; i++) {
           const color = i % 2 ? canvas : sign;
           ledge(mesh, w, edge(i), edge(i + 1), ground + 2.95, 0, reach, 0.55, color, true);
-          onWall(mesh, w, edge(i), edge(i + 1), ground + 2.1, ground + 2.4, reach, shade(color, -0.12));
+          if (bands === 1) onWall(mesh, w, edge(i), edge(i + 1), ground + 2.1, ground + 2.16, reach, canvas);
+          onWall(mesh, w, edge(i), edge(i + 1), ground + (bands === 1 ? 2.16 : 2.1), ground + 2.4, reach, shade(color, -0.12));
         }
         info.awning = true;
       }

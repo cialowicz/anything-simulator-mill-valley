@@ -442,9 +442,21 @@ export class AnimalAnimator {
     // Neck, head and tail: the walk's nod, the head leading turns, the tail's wag or swish.
     pose.joints.neck = [c.neck + 3 * walkNod * Math.sin(2 * p2), lead * 0.4, 0];
     pose.joints.head = [c.head - 2 * walkNod * Math.sin(2 * p2), lead * 0.6 + c.look, 0];
+    if (this.style === 'horse' && rock > 0) {
+      // Reach through suspension, then lift the neck as the forelegs load.
+      // The poll follows a little later and stabilizes the muzzle.
+      pose.joints.neck[0] -= 5 * rock * Math.sin(p2 + 1.0);
+      pose.joints.head[0] += 2.8 * rock * Math.sin(p2 + 0.55);
+    } else if (this.style === 'dog' && this.sitBlend > 0) {
+      // A brief listening tilt to either side, separated by a level hold.
+      const listen = Math.sin(1.54 * this.time);
+      const tilt = smooth(this.sitBlend) * smooth(clamp((Math.abs(listen) - 0.5) * 2, 0, 1));
+      pose.joints.head[2] = 12 * tilt * listen;
+      pose.joints.head[1] += 7 * tilt * listen;
+    }
     const swish =
       this.style === 'lion' ? 18 * Math.sin(this.time * (m.stalk ? 3 : 1.2)) : this.style === 'deer' ? 0 : this.style === 'horse' ? 14 * Math.sin(this.time * 1.7) * Math.max(0, Math.sin(this.time * 0.43)) : 6 * Math.sin(this.time * 2);
-    pose.joints.tail = [c.tail + 8 * rock * Math.sin(p2), m.wag && !m.down ? 35 * Math.sin(this.time * 12) : swish, 0];
+    pose.joints.tail = [c.tail + 8 * rock * Math.sin(p2), m.wag && !m.down ? (27 + 8 * Math.sin(this.time * 2.6)) * Math.sin(this.time * 12) : swish, 0];
 
     if (this.downBlend <= 0) return pose;
     // Knocked over: on its side, legs loose, head on the ground.

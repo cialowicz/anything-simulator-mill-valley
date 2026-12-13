@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Conversation, animals and street detail, 13 December.** Centered the speaker’s gaze, varied gestures across sentences, added seated dog head tilts and coupled galloping neck motion to the stride. Joined open porch and awning edges and added storefront sills, cornices and contrasting hems. Verified the seated dog pose in the live renderer, leash and foot placement, single skinned body draw and building batches in Chromium.
+
 - [x] **Nearby foliage, 13 December.** [Close crowns](23-parks-and-trees.md#close-trees) now sway with the wind on High and Ultra using one shared uniform. The same shader calculation runs for depth and color. Checked the radius switch, expanded culling bounds, clock, Old Mill Park and watershed flight. Distant trees, the shadow proxy and tree locations stay fixed. The comparison includes the valley fog work from b6b41f77.
 
 - [x] **Civilian aircraft and boats, 13 December.** [Compare the Cessna and flybridge cruiser](../docs/model-review-2026-12-13/index.html#detail-fleet-wing). The wing bands follow the airfoil and the saloon has framed glazing and supported rails. Both preserve the existing rig and dimensions. Checked silhouettes and a single Cessna body draw during the flap test.

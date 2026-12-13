@@ -60,3 +60,31 @@ test('a walking dog keeps its feet on the ground, on a leash from its owner’s 
     expect(Math.hypot(probe!.leash.x - h.x, probe!.leash.y - h.y, probe!.leash.z - h.z)).toBeLessThan(0.03);
   }
 });
+
+test('a dog pauses with its owner and tilts its head while sitting', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await skipDrawing(page);
+  await advanceTime(page, 500);
+  const span = await page.evaluate(() => {
+    const { traffic, animals, app } = (window as unknown as {
+      simulator: Sim & { animals: import('../../src/engine/animals').AnimalRenderer };
+    }).simulator;
+    const owner = traffic.people.find(p => p.dog && !p.cycle && p.dog.down <= 0 && animals.dog(p.id))!;
+    const dog = owner.dog!;
+    owner.speed = dog.speed = 0;
+    const rolls: number[] = [];
+    for (let frame = 0; frame < 72; frame++) {
+      animals.update(0.1, owner, 12, true);
+      if (frame < 26) continue;
+      const root = app.root.findOne(e => {
+        if (e.name !== 'Animal') return false;
+        const at = e.getPosition();
+        return Math.hypot(at.x - dog.x, at.z - dog.z) < 0.01;
+      }) as import('playcanvas').Entity;
+      rolls.push(root.findByName('head')!.getLocalEulerAngles().z);
+    }
+    return Math.max(...rolls) - Math.min(...rolls);
+  });
+  expect(span).toBeGreaterThan(9);
+});

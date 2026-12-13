@@ -40,6 +40,8 @@ Every model in the game is generated in code in one consistent style: low poly, 
 
 ## Form
 
+Nearby porch roofs and canvas awnings close at both ends. Display sills project above the base and a narrow cornice shades the shop sign. Solid awnings have a contrasting hem. These faces use the existing wall batches and leave the distant model unchanged.
+
 Models are shaped from references, not by adding triangles: blueprints and spec sheets for vehicles, the ANSUR II body survey and figure drawing for people, conformation standards for animals, and the town's own LiDAR scan for tree crowns. Detail goes where the real object's shape changes, and every model stays inside the budgets above.
 
 - **Facets for the screen.** With the 60° field of view on a 1080-pixel-tall screen, an object covers about 935 ÷ distance pixels per meter. A curve gets a facet every 10–20 pixels at the nearest distance the model is usually seen from:

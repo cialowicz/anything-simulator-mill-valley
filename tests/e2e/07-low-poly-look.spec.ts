@@ -24,6 +24,8 @@ test('buildings near you are drawn in full detail, and simple ones farther away'
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
     const named = (name: string) => app.root.find((e) => e.name === name) as import('playcanvas').Entity[];
     return {
+      // Sills, awnings and trim stay in the existing building batches.
+      batches: named('Detailed buildings').filter(e => e.enabled).map(e => e.render!.meshInstances.length),
       detailed: named('Detailed buildings').filter((e) => e.enabled).length,
       far: named('Far buildings').filter((e) => e.enabled).length,
       hidden: named('Far buildings').filter((e) => !e.enabled).length,
@@ -31,6 +33,7 @@ test('buildings near you are drawn in full detail, and simple ones farther away'
   });
   expect(warnings).toEqual([]);
   expect(counts.detailed).toBeGreaterThan(0);
+  expect(counts.batches.every(n => n === 1)).toBe(true);
   // Where detailed buildings show, the simple ones are hidden, and the rest stay simple.
   expect(counts.hidden).toBeGreaterThan(0);
   expect(counts.far).toBeGreaterThan(0);
