@@ -191,6 +191,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Mammal anatomy, 13 December.** [Compare four profiles](../docs/model-review-2026-12-13/index.html#detail-golden). Reshaped the rib cage, shoulders, haunches and muzzles. Fawn spots follow the skin. Keep the existing foot contacts, grazing and riding positions, twelve parts and 900-triangle limit. Checked the gallery, gait tests and live herds, leashes and riding in Chromium.
+
 - [x] **Watershed, 13 December.** [Compare four fixed flight views and the detail switch](../docs/model-review-2026-12-13/index.html#watershed). Three staggered whorls replace the single distant cone within 18 triangles. The same spatial pattern now drives redwood shape, tone and woodland ground color. The [flight notes](../docs/model-review-2026-12-13/README.md#watershed-flyover) record unchanged tree counts, increased crown overlap, a ten-second hold and up to one more visible tree batch in the four views. The 150 m switch retained the trunk and crown shape in both directions. Repeat frame-time measurements before release.
 
 - [x] **Shader validation.** Checked the custom color functions against the bundled PlayCanvas GLSL definitions. The shared material and the sky now declare the 1.57 chunk contract for `diffusePS` and `emissivePS`. A High development build rendered on WebGL 2 without the previous version warning.

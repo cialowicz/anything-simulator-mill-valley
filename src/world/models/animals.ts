@@ -132,48 +132,73 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     hip = b.hip;
   const paint = { bottom: b.belly, top: b.coat };
 
-  // Body: a faceted barrel, a little deeper at the chest.
+  // One barrel with a broad rib cage, tucked flank and rounded rump. A
+  // horse carries more weight at the withers and across the hindquarters.
   const body = new MeshData();
-  body.blob(0, 0, 0, b.width / 2, b.depth / 2, L / 2, paint, 7);
-  body.blob(0, b.depth * 0.08, -L * 0.28, b.width * 0.52, b.depth * 0.56, L * 0.22, paint, 6);
+  const heavy = b.mane !== undefined;
+  const barrel = (z: number, width: number, top: number, belly: number): Vec3[] =>
+    [[0, 1], [0.78, 0.79], [1, 0.22], [0.86, -0.6], [0, -1], [-0.86, -0.6], [-1, 0.22], [-0.78, 0.79]]
+      .map(([x, y]) => [b.width * x * width, b.depth * y * (y > 0 ? top : belly), L * z]);
+  body.tube([
+    barrel(-0.5, 0.27, 0.42, 0.17),
+    barrel(-0.34, 0.49, heavy ? 0.59 : 0.53, 0.47),
+    barrel(-0.13, 0.5, 0.51, 0.51),
+    barrel(0.14, 0.41, 0.48, heavy ? 0.38 : 0.28),
+    barrel(0.32, heavy ? 0.52 : 0.46, 0.53, 0.34),
+    barrel(0.46, 0.35, 0.39, 0.21),
+    barrel(0.5, 0.16, 0.24, 0.02),
+  ], paint);
   if (b.patches) {
     body.blob(b.width * 0.12, b.depth * 0.3, L * 0.12, b.width * 0.36, b.depth * 0.24, L * 0.16, b.patches, 5);
     body.blob(-b.width * 0.1, b.depth * 0.28, -L * 0.15, b.width * 0.32, b.depth * 0.22, L * 0.12, b.patches, 5);
   }
-  // A horse's rounded hindquarters and withers.
-  if (b.mane !== undefined) {
-    body.blob(0, b.depth * 0.06, L * 0.27, b.width * 0.54, b.depth * 0.54, L * 0.23, paint, 7);
-    body.blob(0, b.depth * 0.3, -L * 0.24, b.width * 0.24, b.depth * 0.26, L * 0.14, b.coat, 5);
-  }
-  if (b.spots)
-    for (let i = 0; i < 6; i++) {
-      const z = -L * 0.3 + (i % 3) * L * 0.25,
-        x = (i < 3 ? -1 : 1) * b.width * 0.4;
-      body.box(x, b.depth * 0.3, z, 0.025, 0.04, 0.05, b.spots);
+  if (b.spots) {
+    // Paint a small diamond inside each upper flank triangle. Use its own
+    // plane and winding, so the spots follow the coat through a gallop.
+    const p = body.positions;
+    for (let i = 0, end = p.length; i < end; i += 9) {
+      if (Math.abs(body.normals[i]) < 0.55 || body.normals[i + 1] < 0.1 || Math.abs(body.normals[i + 2]) > 0.5) continue;
+      const at = (u: number, v: number): Vec3 => [0, 1, 2].map(k =>
+        (1 - u - v) * p[i + k] + u * p[i + 3 + k] + v * p[i + 6 + k]) as Vec3;
+      body.polygon([at(0.16, 0.33), at(0.33, 0.14), at(0.50, 0.33), at(0.33, 0.52)], b.spots, 2);
     }
+  }
 
   // Head on a neck: the neck rises from the chest to the head's pivot.
   const head = new MeshData();
   const h = b.head;
-  if (b.mane === undefined) {
-    head.blob(0, 0, 0, h.size * 0.75, h.size * 0.8, h.size * 0.9, b.coat, 6);
-    head.box(0, -h.size * 0.15, -h.length * 0.75, h.size * 0.7, h.size * 0.75, h.length * 0.75, h.snout, [0.8, 0.85]);
-  } else {
-    // A horse's long wedge of a head: deep at the jaw, tapering to a soft muzzle.
-    head.blob(0, 0, -h.size * 0.1, h.size * 0.62, h.size * 0.82, h.size * 0.9, b.coat, 6);
-    head.cylinder([0, -h.size * 0.02, -h.size * 0.4], [0, -h.size * 0.14, -h.length * 0.9], h.size * 0.62, h.size * 0.36, 6, b.coat);
-    head.cylinder([0, -h.size * 0.14, -h.length * 0.88], [0, -h.size * 0.16, -h.length * 1.12], h.size * 0.38, h.size * 0.3, 6, h.snout);
-  }
-  head.box(0, -h.size * 0.12, -h.length * 1.12, h.size * 0.3, h.size * 0.22, 0.03, 0x1b1a19);
+  // A continuous profile from the poll through the cheeks and bridge of the
+  // nose. The last section stays at the grazing and sniffing attachment.
+  const feline = kind === 'lion';
+  const deer = h.ears === 'deer';
+  const bridge = heavy ? 0.51 : deer ? 0.42 : feline ? 0.55 : 0.47;
+  const section = (z: number, y: number, w: number, d: number): Vec3[] =>
+    [[-0.56, 0.93], [0.56, 0.93], [1, 0.23], [0.84, -0.59], [0.42, -1], [-0.42, -1], [-0.84, -0.59], [-1, 0.23]]
+      .map(([x, up]) => [x * w * h.size, (y + d * up) * h.size, z]);
+  head.tube([
+    section(h.size * 0.65, 0.04, 0.44, 0.48),
+    section(h.size * 0.1, 0.03, heavy ? 0.63 : 0.75, 0.83),
+    section(-h.size * 0.56, 0.02, heavy ? 0.59 : 0.64, 0.72),
+    section(-h.length * 0.56, -0.1, bridge, heavy ? 0.55 : 0.47),
+    section(-h.length * 0.83, -0.19, bridge * 0.82, heavy ? 0.43 : 0.37),
+    section(-h.length * 1.01, -0.2, bridge * 0.86, 0.36),
+    section(-h.length * 1.12, -0.15, bridge * 0.68, 0.25),
+  ], (segment, side) => {
+    const coat = segment >= (heavy ? 4 : 3) ? h.snout : b.coat;
+    return side >= 3 && side <= 5 ? shade(coat, -0.16) : coat;
+  });
+  if (!heavy) head.blob(0, -h.size * 0.06, -h.length * 1.105, h.size * 0.27, h.size * 0.16, h.length * 0.083, { bottom: 0x141314, top: 0x3e3432 }, 5);
   // A blaze down the face, and the forelock between the ears.
   if (b.blaze) head.cylinder([0, h.size * 0.58, -h.size * 0.45], [0, h.size * 0.24, -h.length * 0.95], h.size * 0.13, h.size * 0.1, 4, 0xf4f1ea);
   if (b.mane !== undefined) head.box(0, h.size * 0.74, -h.size * 0.35, h.size * 0.4, h.size * 0.22, h.size * 0.7, b.mane);
   for (const s of [-1, 1]) {
-    head.box(s * h.size * (b.mane === undefined ? 0.42 : 0.56), h.size * 0.25, -h.size * 0.62, 0.025, 0.035, 0.03, 0x141312);
+    // Eyes follow the cheek planes and scale with the head, including fawns.
+    head.blob(s * h.size * (heavy ? 0.56 : 0.59), h.size * 0.21, -h.size * 0.59, h.size * 0.115, h.size * 0.112, h.size * 0.13,
+      { bottom: 0x0d0c0b, top: 0x392c22 }, 4);
     if (h.ears === 'pointy') head.cone([s * h.size * 0.45, h.size * 0.55, 0], [s * h.size * 0.55, h.size * 1.35, 0.02], h.size * 0.28, 4, b.coat);
     else if (h.ears === 'round') head.blob(s * h.size * 0.6, h.size * 0.65, 0.02, h.size * 0.22, h.size * 0.22, h.size * 0.1, b.coat, 4);
     else if (h.ears === 'deer')
-      head.blob(s * h.size * 0.95, h.size * 0.55, 0.04, h.size * 0.45, h.size * 0.22, h.size * 0.1, b.coat, 4);
+      head.blob(s * h.size * 0.79, h.size * 0.54, 0.025, h.size * 0.54, h.size * 0.28, h.size * 0.17, { bottom: shade(b.coat, -0.22), top: b.coat }, 4);
     else head.blob(s * h.size * 0.73, -h.size * 0.1, 0.02, h.size * 0.21, h.size * 0.64, h.size * 0.38,
       { bottom: shade(b.coat, -0.29), top: shade(b.coat, -0.05) }, 5);
   }
@@ -190,11 +215,10 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const neckBase: Vec3 = [0, b.depth * 0.15, -L * 0.36];
   const neckTip: Vec3 = [neckTop[0] - neckBase[0], neckTop[1] - neckBase[1], neckTop[2] - neckBase[2]];
   const neck = new MeshData();
-  const heavy = b.mane !== undefined;
   neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * (heavy ? 0.4 : 0.3), h.size * (heavy ? 0.7 : 0.55), 6, paint);
   // The mane lies along the back of a horse's neck.
   if (b.mane !== undefined) {
-    for (const side of [-1, 1]) head.blob(side * h.size * 0.21, -h.size * 0.065, -h.length * 1.08, 0.026, 0.021, 0.03, 0x30271f, 4);
+    for (const side of [-1, 1]) head.blob(side * h.size * 0.33, -h.size * 0.095, -h.length * 1.066, 0.022, 0.021, 0.03, 0x251c19, 4);
     const lift = b.width * 0.34;
     neck.cylinder([0, 0.04, lift], [neckTip[0], neckTip[1] - h.size * 0.1, neckTip[2] + h.size * 0.75], 0.07, 0.055, 4, b.mane);
   }
@@ -208,6 +232,14 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     const mid: Vec3 = [0, tip[1] * 0.45, tip[2] * 0.6];
     tail.cylinder([0, 0, 0], mid, t.thick * 0.6, t.thick, 5, t.color);
     tail.cylinder(mid, tip, t.thick, t.thick * 0.35, 5, t.color);
+  } else if (kind === 'golden' || kind === 'blackLab' || feline) {
+    const tuft = (at: number, lift: number, size: number): Vec3[] =>
+      Array.from({ length: 5 }, (_, i) => {
+        const a = i * Math.PI * 2 / 5, r = size * t.thick;
+        return [Math.cos(a) * r, tip[1] * at + t.length * lift + Math.sin(a) * r, tip[2] * at];
+      });
+    tail.tube([tuft(0, 0, 0.8), tuft(0.44, 0.09, kind === 'golden' ? 1.17 : 0.8), tuft(0.82, 0.055, 0.68), tuft(1, 0, 0.24)],
+      { bottom: shade(t.color, -0.16), top: t.color });
   } else tail.cylinder([0, 0, 0], tip, t.thick, t.thick * 0.5, 5, t.color);
 
   // Legs from the hips to the ground in two parts: an upper leg to the knee (front) or hock
@@ -215,14 +247,27 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const r = b.leg;
   const upperLength = hip * 0.52,
     lowerLength = hip - upperLength;
-  const upper = () => {
+  // Round over the hip joint so a bent leg still meets the barrel. The stifle
+  // bulges forward and the foreleg tapers back to the elbow.
+  const upper = (hind: boolean) => {
     const m = new MeshData();
-    m.cylinder([0, 0.02, 0], [0, -upperLength - 0.01, 0], r * 1.5, r * 1.05, 5, b.coat);
+    const reach = Math.max(1.55 * r, L * (hind ? 0.115 : 0.085));
+    const ring = (y: number, width: number, length: number, z: number): Vec3[] =>
+      Array.from({ length: 5 }, (_, i) => {
+        const a = (i + 0.25) * Math.PI * 2 / 5;
+        return [Math.cos(a) * width, y, z + Math.sin(a) * length];
+      });
+    m.tube([
+      ring(b.depth * 0.29, r * 0.78, reach * 0.58, 0),
+      ring(-0.04 * upperLength, r * 1.34, reach * (hind ? 1.22 : 1), 0),
+      ring(-0.52 * upperLength, r * 1.16, reach * 0.76, r * (hind ? -0.47 : 0.25)),
+      ring(-upperLength - 0.01, r * 0.91, r * 0.97, 0),
+    ], { bottom: shade(b.coat, -0.09), top: b.coat });
     return m;
   };
   const lower = () => {
     const m = new MeshData();
-    m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r, r * 0.8, 5, shade(b.coat, -0.08));
+    m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r * 0.9, r * 0.64, 5, shade(b.coat, -0.08));
     if (b.socks) m.cylinder([0, -lowerLength * 0.6, 0], [0, -lowerLength + 0.05, 0], r * 0.95, r * 0.86, 5, 0xf4f1ea);
     // Flat sole, broad at the toe. Tuck the top into the ankle. Keep the
     // original footprint and leg lengths for both the walk and the gallop.
@@ -234,7 +279,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
       { bottom: shade(sole, -0.22), top: sole });
     return m;
   };
-  const upperLeg = upper(),
+  const shoulder = upper(false), haunch = upper(true),
     lowerLeg = lower();
   const fx = b.width * 0.3,
     fz = L * 0.36;
@@ -245,7 +290,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     ['backLeft', -fx, fz],
     ['backRight', fx, fz],
   ] as const) {
-    legParts[`${leg}Upper`] = { mesh: upperLeg, pivot: [x, 0, z], parent: 'body' };
+    legParts[`${leg}Upper`] = { mesh: z < 0 ? shoulder : haunch, pivot: [x, 0, z], parent: 'body' };
     legParts[`${leg}Lower`] = { mesh: lowerLeg, pivot: [0, -upperLength, 0], parent: `${leg}Upper` };
   }
   return {

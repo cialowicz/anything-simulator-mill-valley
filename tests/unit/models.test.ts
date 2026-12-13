@@ -811,6 +811,29 @@ describe('weapons', () => {
 });
 
 describe('animals', () => {
+  it.each(['golden', 'chestnut', 'doe', 'lion'] as const)('%s has a shaped cheek, a joined shoulder and a distinct haunch', kind => {
+    const { parts, depth, muzzle } = animalModel(kind);
+    // A rib cage and a tucked flank built across the whole body.
+    const zs = parts.body.mesh.positions.filter((_, i) => i % 3 === 2);
+    const rings = new Map<number, number>();
+    for (const z of zs) rings.set(z, 1 + (rings.get(z) ?? 0));
+    expect([...rings.values()].filter(n => n >= 30).length).toBeGreaterThanOrEqual(5);
+    const front = parts.frontLeftUpper.mesh, back = parts.backLeftUpper.mesh;
+    expect(front.bounds().max[1]).toBeGreaterThan(depth * 0.18);
+    expect(back.bounds().max[1]).toBeGreaterThan(depth * 0.18);
+    expect(back.bounds().max[2] - back.bounds().min[2]).toBeGreaterThan((front.bounds().max[2] - front.bounds().min[2]) * 1.1);
+    // At least three cross-sections between the cheeks and the end of the nose.
+    const p = parts.head.mesh.positions;
+    const stations = new Map<number, number>();
+    for (let i = 0; i < p.length; i += 3) {
+      const z = p[i + 2];
+      if (z < muzzle[2] * 0.5 && z >= muzzle[2]) stations.set(z, Math.max(stations.get(z) ?? 0, Math.abs(p[i])));
+    }
+    expect([...stations.values()].filter(width => width > 0.025).length).toBeGreaterThanOrEqual(3);
+    expect(parts.head.mesh.bounds().min[2]).toBeCloseTo(muzzle[2], 1);
+  });
+
+
   it.each(animalKinds.map((k) => [k] as const))('%s is well formed, in budget, and stands on its feet', (kind) => {
     const model = animalModel(kind);
     let triangles = 0,

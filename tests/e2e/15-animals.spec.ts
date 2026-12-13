@@ -16,7 +16,13 @@ test('deer graze on the hills and townspeople walk dogs on leashes', async ({ pa
   const seen = await page.evaluate(() => {
     const { wildlife, traffic, app } = (window as unknown as { simulator: Sim }).simulator;
     const enabled = (name: string) => app.root.find((e) => e.name === name && e.enabled).length;
+    const actors = app.root.find(e => e.name === 'Animal' && e.enabled) as import('playcanvas').Entity[];
+    const distinct = actors.some(actor => {
+      const reach = (name: string) => (actor.findByName(name) as import('playcanvas').Entity)?.render?.meshInstances[0].mesh?.aabb.halfExtents.z ?? 0;
+      return reach('frontLeftUpper') > 0 && reach('backLeftUpper') > 1.1 * reach('frontLeftUpper');
+    });
     return {
+      distinct,
       herds: wildlife.groups.filter((g) => g.type === 'deer').length,
       fawns: wildlife.animals.filter((a) => a.species === 'fawn').length,
       dogs: traffic.people.filter((p) => p.dog).length,
@@ -24,6 +30,7 @@ test('deer graze on the hills and townspeople walk dogs on leashes', async ({ pa
       leashes: enabled('Leash'),
     };
   });
+  expect(seen.distinct).toBe(true);
   expect(seen.herds).toBeGreaterThan(0);
   expect(seen.fawns).toBeGreaterThan(0);
   expect(seen.dogs).toBeGreaterThan(5);

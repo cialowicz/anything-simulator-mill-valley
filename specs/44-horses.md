@@ -15,6 +15,8 @@ Horse Hill has horses again. A small stable stands at the foot of the hill, and 
 
 ## The horses
 
+The withers and rump share a continuous body mesh. The haunch is deeper than the shoulder. Keep the saddle, muzzle and leg joints in the same places when changing coats or poses.
+
 The [animal model](15-animals.md#models-and-motion) has tapered ears, nostrils and beveled hooves. The chestnut has 634 triangles. Its joint count, saddle position and gait are unchanged.
 
 Ten horses, each with its own name and coat. Taller than the deer, with manes and long tails that swish.

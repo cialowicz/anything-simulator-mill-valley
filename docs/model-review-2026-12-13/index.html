@@ -52,7 +52,7 @@ a{color:#f5d6a6}
 </div>
 </section>
 <section id="watershed">
-<small>22 paired views</small>
+<small>26 paired views</small>
 <div class="controls">
 <select id="scene" aria-label="Choose a comparison"></select>
 <button id="previous">Previous</button><button id="next">Next</button>
@@ -84,6 +84,10 @@ const views = [
   ['forest-above','Over the shore','The same trees form denser groups and open pockets. The woodland floor darkens beneath the broadest groups.'],
   ['forest-vista','Across the ridges','Haze picks out the intervening valleys. The far limit stays the same.'],
   ['forest-transition','Detail change on the return flight','Both images use the new build at one camera position. Approach from either side of the detail boundary to compare the usual and distant branches. Watch the middle of the right slope.'],
+  ["detail-golden", "Retriever in profile", "A sloping muzzle, curved tail and a broader haunch. The legs meet the rib cage as they swing. 496 → 698 triangles."],
+  ["detail-chestnut", "Horse at rest", "A continuous back, broader hindquarters and separate nostrils on the muzzle. 634 → 672 triangles."],
+  ["detail-fawn", "Fawn", "The spots lie along the coat. The knee and shoulder sit at the same pivots as before. 540 → 690 triangles."],
+  ["detail-lion", "Mountain lion", "Compare the sweep of the tail and the line from the shoulder to the rib cage. 468 → 670 triangles."],
   ['864','Lytton Square','The entrance now meets the path. Both sides of the doorway have glass, with a striped canopy above.'],
   ['863','Neighboring shops','The left shop has a patterned awning. The smaller shop keeps a solid color and gains a window beside the door.'],
   ['street','Miller Avenue','Compare the crowns along the street and the recessed door at right. The change from here is subtle.'],
@@ -135,7 +139,10 @@ byId('old').onclick = () => split(100);
 byId('updated').onclick = () => split(0);
 byId('both').onclick = () => split(50);
 divider.oninput = () => split(Number(divider.value));
-choose(location.hash === '#watershed' ? 0 : views.findIndex(([key]) => key === '864'));
+const requested = location.hash.slice(1);
+const requestedIndex = views.findIndex(([key]) => key === requested);
+choose(requested === 'watershed' ? 0 : requestedIndex >= 0 ? requestedIndex : views.findIndex(([key]) => key === '864'));
+if (requestedIndex >= 0) document.getElementById('watershed').scrollIntoView();
 document.querySelector('a[href="#watershed"]').onclick = () => choose(0);
 const videos = [...document.querySelectorAll('video')];
 const [a,b] = videos, play = byId('play'), time = byId('time'), slow = byId('slow');

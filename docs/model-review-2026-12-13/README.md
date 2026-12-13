@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two synchronized clips and 22 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two synchronized clips and 26 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -35,6 +35,10 @@ In the 1,200 m square centered on the bridge, the scan and fallback together sti
 I also followed the 41 m redwood at (−7991, −3642) from 151 to 149 m and back. Fine notches changed at 150 m, with the same trunk and overall crown and no missing tree.
 
 The chunk centered at (−7955, −2940) keeps 285 instances as its distance from the camera, measured from the chunk's bounding circle, goes from 330 to 390 to 450 m and back. At 390 m the outward trip retains the usual trees and the return trip retains the distant ones through a ten-second hold. The outlines still change in places. The crown base, height and overall grouping hold together.
+
+## Animal profiles
+
+[Compare the retriever, horse, fawn and mountain lion](index.html#detail-golden). These pairs use the gallery at `7ce60e3c` and the same cameras after the anatomy changes. All twelve moving parts and their joint locations are shared with the previous version. The four models gain 38–202 triangles each. The changes apply at all graphics levels. Watch the busiest animal scenes in the next device comparison.
 
 ## What was checked
 

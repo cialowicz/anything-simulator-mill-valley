@@ -60,3 +60,16 @@ it('lifts both ray tips together, trails the tail, and stills wildlife when down
   expect(Math.abs(shark[1])).toBeGreaterThan(8);
   expect(swimAngles('seal', 0.4, true)).toEqual([0, 0]);
 });
+
+it('paints the fawn spots flush with both flanks', () => {
+  const { parts } = animalModel('fawn');
+  const { positions, normals, colors } = parts.body.mesh;
+  const sides = new Set<number>();
+  for (let v = 0; v < positions.length / 3; v++) {
+    if (colors[v * 4 + 3] === 255) continue;
+    expect(Math.abs(normals[v * 3])).toBeGreaterThan(0.5);
+    sides.add(Math.sign(positions[v * 3]));
+  }
+  expect(sides.size).toBe(2);
+  expect(parts.body.mesh.triangleCount).toBeLessThan(155);
+});
