@@ -261,8 +261,8 @@ function redwood(v: number, rich: boolean): TreeParts {
   const base = 1.2 + hash(v, 1) * 0.45;
   const green = mix(0x2c5c37, 0x3a6a3a, hash(v, 2));
   // Massive, buttressed, fibrous red trunk, bare for the lower third.
-  limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, { bottom: 0x6a3322, top: 0x93502f });
-  limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x8c4a2c, top: 0x9a5434 });
+  limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, { bottom: 0x51372d, top: 0x80543c });
+  limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x80543c, top: 0x674431 });
   // A narrow, columnar crown that tapers only near the top, then to a spire.
   const crownBottom = H * (0.33 + hash(v, 3) * 0.06);
   const span = H - crownBottom;
@@ -449,7 +449,7 @@ export function trunkColliders(kind: TreeKind, variant: number): Collider[] {
 }
 
 const farLook: Record<TreeKind, { bark: Color; green: Color; crownBottom: number }> = {
-  redwood: { bark: 0x8c4a2c, green: 0x36673b, crownBottom: 0.3 },
+  redwood: { bark: 0x694635, green: 0x36673b, crownBottom: 0.3 },
   oak: { bark: 0x5a4838, green: 0x5d7934, crownBottom: 0.38 },
   bay: { bark: 0x5c5240, green: 0x618237, crownBottom: 0.32 },
   eucalyptus: { bark: 0xc8bea8, green: 0x7a9f8a, crownBottom: 0.5 },
@@ -481,11 +481,35 @@ export function treePyramidModel(kind: TreeKind): MeshData | null {
   return m;
 }
 
-/**
- * A far-away stand-in for `treeModel(kind, variant)`: the same height and crown spread in a
- * single cone or lump over a stub of trunk, about a fifth of the triangles.
- */
+// Spend three faces on the tapering bole and fifteen on the crown. Only the lowest
+// skirt needs a cap. Stagger the other rims so their tips break up the skyline.
+function farRedwood(v: number) {
+  const { trunk, crown } = treeParts('redwood', v);
+  const bounds = crown.bounds();
+  const h = bounds.max[1];
+  const span = h - bounds.min[1];
+  const radius = (bounds.max[0] - bounds.min[0]) / 2;
+  const m = new MeshData();
+  m.cone([0, -0.2, 0], [0, h * 0.75, 0], trunk.bounds().max[0], 3, farLook.redwood.bark, false);
+  const leaves = new MeshData();
+  const green = mix(0x2c5c37, 0x3a6a3a, hash(v, 2));
+  for (const [k, [sides, low, high, width]] of [[4, 0, 0.54, 1], [4, 0.29, 0.79, 0.92], [5, 0.56, 1, 0.65]].entries()) {
+    const rim = Array.from({ length: sides }, (_, i): Vec3 => {
+      const a = (i * 2 * Math.PI) / sides + k * 0.77 + 0.2 * hash(v, k + 10);
+      const r = radius * width * (0.88 + 0.24 * hash(v, 30 + k * 5 + i));
+      return [r * Math.cos(a), span * (low + 0.065 * hash(v, 60 + k * 5 + i)), r * Math.sin(a)];
+    });
+    const tip: Vec3 = [0, span * high, 0];
+    const edge = shade(green, -0.24 + k * 0.14);
+    if (!k) leaves.polygon(rim, shade(green, -0.42));
+    for (let i = 0; i < sides; i++) leaves.polygon([rim[i], tip, rim[(i + 1) % sides]], [edge, shade(green, high * 0.32 - 0.13), edge]);
+  }
+  return m.append(crownNormals(fitBounds(leaves, bounds)));
+}
+
+/** A distant stand-in with the usual height and crown spread in about a fifth of the triangles. */
 export function treeFarModel(kind: TreeKind, variant: number): MeshData {
+  if (kind === 'redwood') return farRedwood(variant);
   const near = treeModel(kind, variant);
   if (kind === 'bush') return near;
   const { min, max } = near.bounds();
@@ -498,12 +522,8 @@ export function treeFarModel(kind: TreeKind, variant: number): MeshData {
   limb(m, [0, -0.2, 0], [0, bottom + (H - bottom) * 0.2, 0], R * 0.12, R * 0.08, 4, look.bark);
   // Shaded as one form, like the nearer crowns, so nothing changes but the outline as it swaps.
   const crown = new MeshData();
-  if (kind === 'redwood') {
-    crown.cone([0, bottom, 0], [0, H, 0], R, 6, { bottom: shade(green, -0.25), top: shade(green, 0.08) });
-  } else {
-    // A lump's vertices reach 0.851 of its radii.
-    const ry = (H - bottom) / (2 * 0.851);
-    crown.lump(0, H - 0.851 * ry, 0, R / 0.851, ry, R / 0.851, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
-  }
+  // A lump's vertices reach 0.851 of its radii.
+  const ry = (H - bottom) / (2 * 0.851);
+  crown.lump(0, H - 0.851 * ry, 0, R / 0.851, ry, R / 0.851, { bottom: shade(green, -0.3), top: shade(green, 0.1) });
   return m.append(crownNormals(crown));
 }

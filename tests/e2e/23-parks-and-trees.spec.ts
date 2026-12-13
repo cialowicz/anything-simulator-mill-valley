@@ -199,7 +199,7 @@ test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page
   // normals), and its crown's top quarter's color against its bottom quarter's.
   const meshes = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: Sim }).simulator;
-    const out: { name: string; triangles: number; soft: number; topOverBottom: number }[] = [];
+    const out: { name: string; triangles: number; soft: number; leafy: number; topOverBottom: number }[] = [];
     const seen = new Set<import('playcanvas').Mesh>();
     for (const e of app.root.find((e) => e.name === 'Close trees' || e.name.startsWith('Trees ')) as import('playcanvas').Entity[])
       for (const mi of e.render?.meshInstances ?? []) {
@@ -236,7 +236,7 @@ test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page
             }
           return sum / k;
         };
-        out.push({ name: e.name, triangles: count / 3, soft: soft / leafy, topOverBottom: lum((y) => y >= hi) / lum((y) => y <= lo) });
+        out.push({ name: e.name, triangles: count / 3, leafy, soft: soft / leafy, topOverBottom: lum((y) => y >= hi) / lum((y) => y <= lo) });
       }
     return out;
   });
@@ -245,6 +245,15 @@ test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page
   // The usual trees and the close ones, several kinds of each.
   expect(meshes.filter((m) => m.name === 'Close trees').length).toBeGreaterThan(3);
   expect(meshes.filter((m) => m.name !== 'Close trees').length).toBeGreaterThan(3);
+  // Each distant redwood has three overlapping skirts (4 + 4 + 5 faces)
+  // and a two-face underside. Check the actual streamed meshes.
+  const redwoods = meshes.filter((m) => m.triangles === 18);
+  expect(redwoods.length).toBeGreaterThan(0);
+  for (const m of redwoods) {
+    expect(m.leafy).toBe(15);
+    expect(m.soft).toBeGreaterThan(0.9);
+    expect(m.topOverBottom).toBeGreaterThan(1.15);
+  }
   // Full trees (not the far stand-ins, about a fifth of a tree): crowns shaded softly, and
   // lighter high in the crown than low in it.
   for (const m of meshes.filter((m) => m.triangles > 60)) {

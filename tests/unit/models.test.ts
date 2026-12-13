@@ -1119,6 +1119,27 @@ describe('close trees', () => {
 });
 
 describe('far-away trees', () => {
+  it('keeps three redwood whorls, the crown envelope and a substantial trunk in 18 triangles', () => {
+    for (const variant of [0, 1, 2, 3]) {
+      const { crown, trunk } = treeParts('redwood', variant);
+      const far = treeFarModel('redwood', variant);
+      expect(far.triangleCount).toBeLessThanOrEqual(18);
+      const { min, max } = crown.bounds();
+      const points = Array.from({ length: far.vertexCount }, (_, i) => far.positions.slice(i * 3, i * 3 + 3));
+      const span = max[1] - min[1];
+      const reach = (lo: number, hi: number) => Math.max(...points.filter(([, y]) => y >= min[1] + lo * span && y <= min[1] + hi * span).map(([x, , z]) => Math.hypot(x, z)));
+      const radius = (max[0] - min[0] + max[2] - min[2]) / 4;
+      expect(reach(0, 0.1)).toBeGreaterThan(radius * 0.8);
+      expect(reach(0.22, 0.4)).toBeGreaterThan(radius * 0.7);
+      expect(reach(0.5, 0.7)).toBeGreaterThan(radius * 0.45);
+      expect(reach(-1, -0.1)).toBeGreaterThan(trunk.bounds().max[0] * 0.8);
+      for (const axis of [0, 2]) {
+        expect(far.bounds().min[axis]).toBeCloseTo(min[axis]);
+        expect(far.bounds().max[axis]).toBeCloseTo(max[axis]);
+      }
+    }
+  });
+
   it.each(treeKinds.map((k) => [k] as const))('%s keeps its size in a fraction of the triangles', (kind) => {
     for (const variant of [0, 1]) {
       const near = treeModel(kind, variant),

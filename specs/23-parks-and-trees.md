@@ -37,7 +37,7 @@ Trunks are solid exactly where they're drawn. Each model's trunk is measured fro
 
 ### Close trees
 
-On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the crowns they have now, and farther out the single-crown stand-ins as before; Low and Medium draw as before.
+On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the usual crowns. Farther out, redwoods have three overlapping, staggered whorls and a tapered trunk in 18 triangles. Their crown bounds match the usual tree. Low and Medium use the same distant stand-ins and omit the close trees.
 
 - **Fuller crowns.** An oak's, a bay's or a eucalyptus's crown is the same mass in 320 faces (a bush's in 80), with the same lobes and gaps, stretched to exactly the usual crown's bounds. A redwood tier keeps its six bough tips, with a notch drawn in between each pair and a ring halfway out where the boughs arch up. A crown keeps its height and its spread within 3%.
 - **Same trunks.** Trunks and limbs are exactly those of the trees farther out, so they stay as solid as drawn.
