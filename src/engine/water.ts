@@ -30,6 +30,28 @@ import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
 const maxDepth = 16;
+// Keep one metre of dry bank in the existing R8 texture. Linear filtering
+// then finds the waterline between samples before we clamp depth to zero.
+const bank = 1;
+export function depthByte(height: number) {
+  return Math.round(Math.max(0, Math.min(1, (bank - height) / (maxDepth + bank))) * 255);
+}
+
+/** The first grid point lies at the center of the first texel. */
+export function waterGrid(grid: Pick<Terrain, 'minX' | 'minZ' | 'cell' | 'cols' | 'rows'>) {
+  return [grid.minX - grid.cell / 2, grid.minZ - grid.cell / 2, 1 / (grid.cols * grid.cell), 1 / (grid.rows * grid.cell)];
+}
+
+const floorShader = `
+uniform sampler2D uDepth;
+uniform vec4 uTerrain;
+float floorDepth(vec2 p) {
+  vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
+  return max(0.0, texture2D(uDepth, uv).r * ${(maxDepth + bank).toFixed(1)} - ${bank.toFixed(1)});
+}
+`;
+
 /** The water fades to clear over this last depth at the waterline, in meters. */
 export const shoreFade = 0.15;
 
@@ -85,8 +107,7 @@ uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
 ${relativeProjectionVS}
 uniform vec3 view_position;
-uniform sampler2D uDepth;
-uniform vec4 uTerrain;
+${floorShader}
 uniform sampler2D uExposure;
 uniform vec4 uOcean;
 uniform float uFlat;
@@ -97,11 +118,6 @@ varying vec3 vWorld;
 varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
-float depthAt(vec2 p) {
-  vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
-  return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
-}
 float exposureAt(vec2 p) {
   vec2 uv = (p - uOcean.xy) * uOcean.zw;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
@@ -110,7 +126,7 @@ float exposureAt(vec2 p) {
 void main(void) {
   vec4 w = matrix_model * vec4(aPosition, 1.0);
   vec2 base = w.xz;
-  float depth = depthAt(base);
+  float depth = floorDepth(base);
   float exposure = exposureAt(base);
   // Waves fade out far away, where the grid gives way to flat water.
   float fade = (1.0 - uFlat) * (1.0 - smoothstep(350.0, 580.0, distance(base, view_position.xz)));
@@ -156,14 +172,7 @@ varying vec3 vWorld;
 varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
-uniform sampler2D uDepth;
-uniform vec4 uTerrain;
-// How deep the floor is right here, from the depth map (0 on land).
-float floorDepth(vec2 p) {
-  vec2 uv = (p - uTerrain.xy) * uTerrain.zw;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return ${maxDepth.toFixed(1)};
-  return texture2D(uDepth, uv).r * ${maxDepth.toFixed(1)};
-}
+${floorShader}
 
 // Small wind ripples, for sparkle: four running in skewed directions at unrelated lengths. Two
 // lined up with the map's axes crossed in a checkerboard of glints.
@@ -255,19 +264,20 @@ void main(void) {
   vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
   vec3 h = normalize(uSunDir + v);
   color += sun * pow(max(dot(n, h), 0.0), 140.0) * 1.2 * (1.0 - uRain * 0.7);
-  // Foam along the shore and, in strong wind, whitecaps where the crests bunch up tightest.
-  float shore = 1.0 - smoothstep(0.08, 0.6, here);
-  float lace = streakNoise(p);
-  float band = 0.5 + 0.5 * sin(here * 18.0 - uTime * 1.6 + p.x * 0.05 + lace * 4.0);
+  // Deep water keeps wind-driven whitecaps. Only shallows and wake crests
+  // need the two octaves of lace and the phase of the breaking swell.
   float crest = (1.0 - smoothstep(0.55, 0.8, sea.z)) * smoothstep(6.0, 12.0, uWind);
-  // Surf: swell breaking on open, shallow water, with a little streaky texture: smooth noise
-  // drawn out into streaks. Two crossed sines, multiplied or added, peak together in a regular
-  // lattice: a checkerboard of foam along the beach.
-  float streaks = 0.7 + 0.3 * lace;
-  // By the depth under this pixel: from the wave grid's corners, 5 m apart, each triangle of
-  // it drew its own patch of white water, a checkerboard along the beach.
-  float breakers = surf(vBase, here, vExposure) * streaks;
-  float foam = clamp(shore * (0.25 + 0.75 * band) * (0.5 + lace) + crest + breakers + wakeFoam * (0.7 + 0.3 * streaks), 0.0, 1.0) * near;
+  float foam = crest * near;
+  if (near > 0.0 && (here < 6.0 || wakeFoam > 0.0)) {
+    float lace = streakNoise(p);
+    float shore = 1.0 - smoothstep(0.08, 0.6, here);
+    // Increasing time moves the thin lip toward decreasing depth.
+    float band = smoothstep(0.1, 0.92, sin(here * 15.0 + uTime * 1.6 + lace * 3.0));
+    float streaks = smoothstep(0.2, 0.8, lace);
+    float breakers = surf(vBase, here, vExposure) * (0.46 + 0.54 * streaks);
+    float lip = shore * (0.18 + 0.82 * band) * (0.5 + 0.5 * streaks);
+    foam = clamp(lip + crest + breakers + wakeFoam * (0.65 + 0.35 * streaks), 0.0, 1.0);
+  }
   color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
   float alpha = mix(0.5, 0.94, smoothstep(0.0, 6.0, here));
   if (below) {
@@ -419,7 +429,7 @@ export class WaterRenderer {
     // A depth map of the floor, from the terrain heights. Its pixels are let go once they're on
     // the graphics chip, and made again after a graphics reset (specs/35-graphics.md#memory).
     const depthMap = (into: Uint8Array) => {
-      for (let i = 0; i < into.length; i++) into[i] = Math.round(Math.max(0, Math.min(1, -terrain.height(i) / maxDepth)) * 255);
+      for (let i = 0; i < into.length; i++) into[i] = depthByte(terrain.height(i));
       return into;
     };
     const data = depthMap(new Uint8Array(terrain.cols * terrain.rows));
@@ -463,10 +473,8 @@ export class WaterRenderer {
       levels: [Uint8Array.from(ocean.data, (v) => Math.round(Math.max(0, Math.min(1, v)) * 255))],
     });
     this.material.setParameter('uExposure', exposure);
-    this.material.setParameter('uOcean', [ocean.minX, ocean.minZ, 1 / ((ocean.cols - 1) * ocean.cell), 1 / ((ocean.rows - 1) * ocean.cell)]);
-    const width = (terrain.cols - 1) * terrain.cell,
-      height = (terrain.rows - 1) * terrain.cell;
-    this.material.setParameter('uTerrain', [terrain.minX, terrain.minZ, 1 / width, 1 / height]);
+    this.material.setParameter('uOcean', waterGrid(ocean));
+    this.material.setParameter('uTerrain', waterGrid(terrain));
     this.material.setParameter('uFlat', 0);
     // No ice until winter: a single open texel.
     this.material.setParameter('uIceOn', 0);
