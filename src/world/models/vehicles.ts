@@ -3599,7 +3599,7 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     const w = wingShape(x);
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
-  m.tube([wingAt(-half), wingAt(-0.6), wingAt(0.6), wingAt(half)], (segment, side) => (segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: shade(paint, 1.06) } : paint), { y0, y1 });
+  m.tube([wingAt(-half), wingAt(-0.6), wingAt(0.6), wingAt(half)], (segment, side) => (segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: shade(paint, 0.06) } : paint), { y0, y1 });
   // Trim on the tips, and the dark lens housings for the lights.
   const tipY = spec.wingHeight + 0.02 * (half - 0.6);
   for (const sign of [-1, 1]) m.box(sign * (half - 0.45), tipY + 0.1, (shape.wing.le + shape.wing.te) / 2, 0.6, 0.03, shape.wing.te - shape.wing.le - 0.1, trimColor);
@@ -3638,7 +3638,13 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     ).map((station) => section(station).map(([sx, sy, sz]): Vec3 => [sx + x, sy, sz]));
   for (const sign of [-1, 1]) {
     const x = sign * f.x;
-    m.tube(floatStations(x), (segment, side) => (side >= 4 && side <= 6 ? shade(shape.floatColor, 0.92) : segment === 0 ? trimColor : shape.floatColor), { y0: 0, y1: d });
+    // Keep the top below white, with a darker chine along each float.
+    m.tube(floatStations(x), (segment, side) => {
+      if (segment === 0) return trimColor;
+      if (side === 2 || side === 8) return { bottom: 0x606970, top: 0x606970 };
+      if (side >= 4 && side <= 6) return shade(shape.floatColor, -0.06);
+      return shape.floatColor;
+    }, { y0: 0, y1: d });
     // Float struts up to the fuselage, fore and aft, and a diagonal brace.
     for (const z of [f.front + 0.33 * L, f.front + 0.62 * L])
       m.cylinder([x, d, z], [sign * shape.belly.x, shape.belly.y, z], 0.04, 0.035, 5, steel);
@@ -3683,7 +3689,8 @@ function md500(spec: PlaneSpec): VehicleModel {
   const rotor = spec.rotor!;
   const y0 = 0.45,
     y1 = spec.height;
-  const bubble: Paint = { bottom: 0x22374f, top: 0x6a8aab };
+  // The shared gradient also marks these panes for the snow and seat passes.
+  const bubble = glass;
   const skid = 0x2a2f3a;
   // The egg: a blunt bubble nose, deepest under the doors, closing up to the boom
   // (specs/50-vehicle-silhouettes.md#closer-fit).
@@ -3701,9 +3708,16 @@ function md500(spec: PlaneSpec): VehicleModel {
     [1.45, 0.97, 1.9, 0.36],
     [1.66, 1.2, 1.83, 0.22],
   ];
+  // Split two existing facets so the pillars follow the curved cabin.
+  // Both sides share the same edges as the adjoining panes.
+  const cabin = stations.map(eggSection);
+  for (const i of [6, 4]) cabin.splice(i + 1, 0, cabin[i].map((p, k) => lerp3(p, cabin[i + 1][k], 0.105)));
   m.tube(
-    stations.map(eggSection),
-    (segment, side) => {
+    cabin,
+    (band, side) => {
+      if ((band === 4 || band === 7) && side >= 3 && side <= 9)
+        return { bottom: 0x18212b, top: 0x18212b };
+      const segment = band - Number(band > 4) - Number(band > 7);
       // The bubble: everything forward of the stripe and above it is tinted glass, back to the
       // windshield's frame; then the two door windows, above the stripe.
       if (segment <= 1 && side !== 2 && side !== 10 && side !== 13 && side !== 0 && side !== 12) return bubble;

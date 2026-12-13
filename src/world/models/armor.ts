@@ -901,7 +901,22 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
       ],
       shade(paint, -0.04),
     );
-    for (let i = 0; i < 3; i++) body.box(0, spec.height + 0.005, at(0.5 + i * 0.03), 0.6, 0.01, 0.12, dark);
+    // The roof grilles need only their visible top faces. Use the saved
+    // triangles for a louvered access panel and daytime lenses at the rear.
+    for (let i = 0; i < 3; i++) {
+      const z = at(0.5 + i * 0.03), y = spec.height + 0.01;
+      body.polygon([[-0.3, y, z - 0.06], [-0.3, y, z + 0.06], [0.3, y, z + 0.06], [0.3, y, z - 0.06]], dark);
+    }
+    facing(body, -0.7, 0.7, 0.66, 1.07, rear + 0.011, 1, 0x59626a);
+    for (const y of [0.7, 0.8, 0.9, 1.0])
+      facing(body, -0.66, 0.66, y, y + 0.04, rear + 0.019, 1, { bottom: 0x646c72, top: 0xbcc4ca });
+    for (const sign of [-1, 1]) {
+      const x = sign * (W - 0.24);
+      facing(body, x - 0.14, x + 0.14, 0.73, 1.1, rear + 0.012, 1, black);
+      facing(body, x - 0.115, x + 0.115, 0.98, 1.1, rear + 0.025, 1, { bottom: 0xc53234, top: 0xfa5136 });
+      facing(body, x - 0.115, x + 0.115, 0.86, 0.95, rear + 0.025, 1, 0xffad37);
+      facing(body, x - 0.115, x + 0.115, 0.76, 0.83, rear + 0.025, 1, 0xdbe1e4);
+    }
     // Mirrors on arms out from the windshield's top corners.
     for (const s of [-1, 1]) {
       body.box(s * (W + 0.04), 2.5, front - 0.06, 0.08, 0.03, 0.03, black);

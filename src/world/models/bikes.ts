@@ -26,10 +26,9 @@ const black = 0x1c1d1f,
 
 /**
  * A tire with spokes or a cast rim, centered on the origin with its axle along x. Given a
- * `tire` depth, a bicycle's: a tire that deep around a flat rim band (seen side on, both
- * faces), spokes from the band to the hub.
+ * `tire` depth, a bicycle's: a tire that deep around a beveled rim band, spokes from the band to the hub.
  */
-function wheel(radius: number, width: number, spokes: boolean, rim: Color, tire?: number) {
+function wheel(radius: number, width: number, spokes: boolean, rim: Color, tire?: number, cast = false) {
   const m = new MeshData();
   const w = width / 2,
     sides = 16;
@@ -40,20 +39,26 @@ function wheel(radius: number, width: number, spokes: boolean, rim: Color, tire?
     });
   const inner = tire !== undefined ? 1 - tire / radius : spokes ? Math.max(0.73, 0.97 - width / radius) : 0.7;
   m.tube([ring(-w, radius * inner), ring(-w * 0.5, radius), ring(w * 0.5, radius), ring(w, radius * inner)], rubber, { caps: false });
-  if (spokes && tire !== undefined) {
-    const out = radius * inner,
-      band = out - Math.min(0.03, radius * 0.1),
-      x = w * 0.6;
-    for (const s of [-1, 1]) {
-      const a = ring(s * x, band),
-        b = ring(s * x, out);
-      for (let i = 0; i < sides; i++) {
-        const n = (i + 1) % sides;
-        m.polygon([a[i], a[n], b[n], b[i]], rim);
-        m.polygon([a[i], b[i], b[n], a[n]], rim);
+  if (cast || tire !== undefined) {
+    // Join the tire edges to a narrower, inward-facing rim bed. The old
+    // double-sided plates ended short of the rubber on both sides.
+    const out = radius * inner;
+    const band = out - Math.min(0.03, radius * 0.1);
+    const x = w * 0.6;
+    m.loft([ring(w, out), ring(x, band), ring(-x, band), ring(-w, out)], rim, false);
+    if (cast) {
+      // Five swept spokes, open at the ends buried in the hub and rim.
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5;
+        const spoke = (r: number, half: number, sweep: number): Vec3[] =>
+          [[-x, -half], [x, -half], [x, half], [-x, half]].map(([axle, offset]) => [
+            axle, Math.sin(a) * r + Math.cos(a) * (sweep + offset), Math.cos(a) * r - Math.sin(a) * (sweep + offset),
+          ]);
+        m.tube([spoke(0.07 * radius, 0.022, 0), spoke(band + 0.004, 0.013, 0.038)], 0x7a8893, { caps: false });
       }
+      m.cylinder([-w - 0.02, 0, 0], [w + 0.02, 0, 0], radius * 0.14, radius * 0.14, 6, metal);
+      return m;
     }
-    m.tube([ring(-x, band), ring(x, band)], rim, { caps: false });
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 8;
       const y = Math.sin(a) * band,
@@ -380,6 +385,9 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     slab(body, [[0.9, 0.8], [1.4, 0.9], [1.5, 0.8], [1.3, 0.62], [1.02, 0.52]], zf, 0.09, dark, 0.02);
     slab(body, [[-0.17, 0.58], [0.0, 0.635], [0.12, 0.62], [0.08, 0.58], [-0.12, 0.55]], zf, 0.07, coat, 0.01);
     slab(body, [[0.57, 0.6], [0.9, 0.6], [0.96, 0.4], [0.85, 0.2], [0.6, 0.2], [0.55, 0.4]], zf, 0.15, { bottom: dark, top: 0x3b3e43 }, 0.03);
+    // Fit the red daylight lens under the tip of the tail, behind
+    // the existing illuminated face and clear of the license bracket.
+    body.polygon([at([1.666, 0.978], -0.06), at([1.666, 0.978], 0.06), at([1.666, 1.02], 0.046), at([1.666, 1.02], -0.046)], 0xd63331);
     swingarm([0.96, 0.5], 0.1, dark, 0.09);
     body.cylinder(at([1.05, 0.33], 0.12), at([1.35, 0.4], 0.14), 0.06, 0.05, 6, dark);
     bar([0.28, 0.9], [0.42, 0.88], 0.34, black);
@@ -479,7 +487,7 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
             : 0.155;
   // Bicycle tires stand this deep off their rims.
   const depth = motorcycle ? undefined : style === 'roadBike' ? 0.026 : style === 'bmx' ? 0.058 : 0.062;
-  const tire = wheel(r, Math.min(spec.wheelWidth, tread), spoked, motorcycle ? rim : style === 'bmx' ? 0x3c3f42 : 0xc2c6ca, depth);
+  const tire = wheel(r, Math.min(spec.wheelWidth, tread), spoked, motorcycle ? rim : style === 'bmx' ? 0x3c3f42 : 0xc2c6ca, depth, style === 'sportBike');
   const lamps = new MeshData();
   const halos = new MeshData();
   const brakes = new MeshData();

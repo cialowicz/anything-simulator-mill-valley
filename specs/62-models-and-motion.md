@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Civilian exteriors, 13 December.** [Six matched views](../docs/model-review-2026-12-13/index.html#detail-exterior-bus) cover the bus, canopy, runabout, floatplane and two bikes. Fixed the open rim seam on all three pedal bikes, clipping on both floatplanes and the pilot visibility flag on the MD 500. Kept the original draws, wheel transforms and collision. See the [assembled counts](../docs/model-review-2026-12-13/README.md#civilian-exteriors).
+
 - [x] **Light and materials, 13 December.** [Check the daylight and night views](../docs/model-review-2026-12-13/index.html#detail-light-lane). Cool open shade, preserve pale paint, tint glass according to angle and tighten contact shade on High and Ultra. Keep the existing snow and seat flags, sample counts, lights and passes. Check visibility in wet weather and after dark.
 
 - [x] **Flight comparison, 13 December.** [Watch both versions](../docs/model-review-2026-12-13/index.html#flight) and [review the whole-frame counts](../docs/model-review-2026-12-13/README.md#fixed-slope-across-presets). With the simulation running, the fixed slope added 0.02–1.64% to median submitted triangles depending on the preset. With the clock stopped on High, wider tree bounds kept four more submissions across all passes. Paired timing and memory measurements remain open.

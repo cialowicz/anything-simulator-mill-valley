@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for two pairs of synchronized clips and 36 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for two pairs of synchronized clips and 42 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -90,6 +90,19 @@ Spoked wheels use the same mesh on all four mounts. Reshaping the tire and reces
 [Compare the street](index.html#detail-light-lane) at noon, early evening and night. The reference is `516bd42d`. The camera looks from (−15.68, 22.27, 67.62) toward (−18.68, 21.37, 56.62) in clear weather, High, traffic off, 1200 × 750. The sky provides cooler fill, with a little more ambient light after dark. Gloss separates vehicle paint from matte surfaces. The glass picks up a brighter sky tint as its reflected view crosses the horizon. This approximation uses the existing normal and view direction, with no reflection capture. Bright paint rolls off before snow is applied. High and Ultra tighten ambient occlusion from a 0.90 m radius to 0.65 m, keeping eight samples at half resolution.
 
 The five sampled views kept the same draw counts, including 1,769 at midday, 2,014 in the evening and 1,565 at night. The shader adds arithmetic on detailed buildings and vehicles. The cost still needs paired timing. The clear-weather comparison excludes the concurrent fog work.
+
+## Civilian exteriors
+
+[Compare six vehicles](index.html#detail-exterior-bus) in the gallery with the same lighting and camera on both sides. The left models come from 516bd42d. The triangle totals include the moving pieces in the default assembly. Each model keeps its draw count.
+
+| Vehicle | Before | After |
+| --- | ---: | ---: |
+| City bus | 1,808 | 1,804 |
+| MD 500 | 1,132 | 1,188 |
+| Runabout | 1,008 | 1,070 |
+| Cub / Beaver | 1,058 / 1,150 | 1,058 / 1,150 |
+| Sport bike | 1,512 | 1,650 |
+| Road / mountain / BMX | 1,428 / 1,340 / 1,284 | 1,300 / 1,212 / 1,156 |
 
 ## What was checked
 

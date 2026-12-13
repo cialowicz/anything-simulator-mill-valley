@@ -148,6 +148,10 @@ The production build, type checking, lint and all 3,683 unit tests passed. The f
 
 [Compare the fitted cars](../docs/model-review-2026-12-13/README.md#rear-views). On the sedan, pickup and Maluch, keep the plate against the tail above the bumper, a narrow dark edge around each rear lens and the light faces clear of the body. Close the gap above the sedan valance and stop the Maluch side stripe between the wheel arches. Keep the existing silhouette targets, wheel mounts and suspension travel. With spokes, both sides of the wheel have a recessed dish, a raised rim and a distinct tire shoulder within one shared mesh under 300 triangles.
 
+### Civilian exteriors · 13 December 2026
+
+The [exterior review](../docs/model-review-2026-12-13/README.md#civilian-exteriors) compares default assemblies. Check that the pedal bike rims close against both tire shoulders, sport bike wheels have open spokes, bus lenses show with brakes off, the runabout trim follows the gunwale and floatplane highlights retain their hue. The MD 500 door posts remain solid while the bubble carries the seat-view glass flag. The checks in `civilian-exteriors.test.ts` include the assembled triangle and draw limits.
+
 ## Reproducing the review
 
 Run from the project root with the project’s Node dependencies and Python with NumPy and Pillow. These scripts are offline development tools. The baseline renders, bounds and triangle counts are frozen.

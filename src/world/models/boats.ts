@@ -3,7 +3,7 @@ import { section } from './sections';
 // a classic deep-V speedboat on a sterndrive, a jet ski, a sloop with a mainsail and jib that swing to the wind, and a flybridge cruiser.
 // Model frame as the boats' physics: the origin on the hull's bottom below the center of
 // gravity, the bow toward -z, and each hull drawn from the same `hullShape` the water holds up.
-import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
+import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { hullShape, type BoatSpec } from '../../gameplay/vehicles';
 import { glass } from './vehicles';
 import type { VehicleModel } from './types';
@@ -38,6 +38,7 @@ interface HullOptions {
   bottom: Color;
   topsides: Color;
   deck: Color;
+  rail?: Paint;
   /** An open cockpit: its floor's height, and how thick the sides are. Closed (decked over) if unset. */
   open?: { floor: number; wall: number };
   /**
@@ -160,7 +161,7 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
       for (const k of [3, 8]) {
         const a = rings[i - 1][k],
           b = rings[i][k];
-        m.cylinder([a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.035, 0.035, 3, shade(o.topsides, -0.1));
+        m.cylinder([a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.035, 0.035, 3, o.rail ?? shade(o.topsides, -0.1));
       }
   }
   return Object.assign(shape, { side });
@@ -207,6 +208,7 @@ function bowrider(spec: BoatSpec): VehicleModel {
     accent = armed ? 0x3f4244 : spec.trim;
   const shape = hull(m, spec, {
     rise,
+    rail: armed ? undefined : { bottom: 0x414950, top: 0x697379 },
     dead: 0.38,
     bottom: spec.trim,
     topsides: spec.paint,
@@ -242,7 +244,9 @@ function bowrider(spec: BoatSpec): VehicleModel {
   }
   for (const side of [-1, 1]) {
     const x = side;
-    frame(base(-x), crown(-x));
+    // The last pane ends on the right. Its left counterpart already
+    // started the strip. Avoid drawing that same post a second time.
+    if (x > 0) frame(base(x), crown(x));
     // The side pane back along the gunwale, its top dropping to a slanted rear edge.
     const zb = -0.05,
       back: Vec3 = [side * (hb(zb) + 0.03), deckAt(zb) + 0.02, zb],
@@ -263,6 +267,16 @@ function bowrider(spec: BoatSpec): VehicleModel {
     m.box(side * 0.55, floor + 0.05, 0.6, 0.3, 0.12, 0.3, shade(spec.paint, -0.1));
   }
   const back = shape.stern - 0.5;
+  if (!armed) {
+    // A saddle-colored bolster across the backrests, fitted to the taper of the
+    // individual seats. The rear faces read from the chase camera.
+    for (const side of [-1, 1]) {
+      const x = side * 0.55;
+      m.polygon([[x - 0.21, 1.09, 0.946], [x + 0.21, 1.09, 0.946], [x + 0.18, 1.21, 0.946], [x - 0.18, 1.21, 0.946]], 0xb7804d);
+    }
+    const w = hb(back) - 0.11;
+    m.polygon([[-w, 1.04, back + 0.386], [w, 1.04, back + 0.386], [w, 1.16, back + 0.386], [-w, 1.16, back + 0.386]], 0xb7804d);
+  }
   m.box(0, floor + 0.2, back, hb(back) * 2 - 0.05, 0.36, 0.6, seat);
   m.box(0, floor + 0.55, back + 0.32, hb(back) * 2 - 0.05, 0.42, 0.12, seat);
   m.box(0, floor + 0.36, back - 0.29, hb(back) * 2 - 0.1, 0.05, 0.02, accent);
@@ -296,7 +310,14 @@ function bowrider(spec: BoatSpec): VehicleModel {
   // plate and the propeller's hub.
   const tz = shape.stern + 0.3;
   const cowl = armed ? 0.62 : 0.5;
-  m.box(0, spec.depth - 0.08, tz, cowl, 0.6, 0.66, black, [0.82, 0.8]);
+  if (armed) m.box(0, spec.depth - 0.08, tz, cowl, 0.6, 0.66, black, [0.82, 0.8]);
+  else {
+    const ring = (dy: number, w: number, l: number): Vec3[] =>
+      [[-0.7, -1], [0.7, -1], [1, -0.7], [1, 0.7], [0.7, 1], [-0.7, 1], [-1, 0.7], [-1, -0.7]]
+        .map(([x, z]) => [x * w, spec.depth + dy, tz + z * l]);
+    m.tube([ring(-0.38, 0.205, 0.28), ring(-0.04, 0.25, 0.33), ring(0.035, 0.25, 0.33),
+      ring(0.14, 0.24, 0.32), ring(0.22, 0.18, 0.255)], i => i === 1 ? accent : i >= 3 ? 0x414a52 : black);
+  }
   m.box(0, spec.depth - 0.6, tz - 0.04, 0.3, 0.44, 0.5, 0x2a2c2f, [0.85, 0.75]);
   m.box(0, (spec.depth - 0.8 - spec.keel) / 2, tz + 0.02, 0.13, spec.depth - 0.8 + spec.keel, 0.32, 0x2a2c2f);
   m.box(0, 0.05, tz, 0.36, 0.03, 0.45, 0x2a2c2f);
