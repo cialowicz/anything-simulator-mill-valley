@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Crowns, clouds and hills, 13 December.** [Inspect four blue gums, the cloud bank and Mount Tamalpais](../docs/model-review-2026-12-13/index.html#detail-land-gum). Split the crowns along the fork and varied open hills, scrub and rock while keeping trunk positions, tree counts and terrain geometry. Cloud silhouettes use 118 triangles each, down from 128, with the same drift anchors, cover thresholds and single mesh. Checked adjacent terrain levels, the watershed flight, drift, clear weather and storms. [Wet sand at Stinson Beach](../docs/model-review-2026-12-13/index.html#detail-land-sand) reduces the abrupt change in color while preserving the terrain grid and its visible steps. The four timing limits still need a quiet run.
+
 - [x] **Spray, dust and powder, 13 December.** [Compare three staged trails](../docs/model-review-2026-12-13/index.html#detail-effects-snow). Snow and boat spray arc back down, road mist settles more slowly and dust hangs in the air. Each puff fades with age on the existing shared mesh and material. Particle limits and simulation stay fixed. Verified independent fades, reuse, wet tires and bowrider spray. [Replay the scripted suspension and particle comparison](../docs/model-review-2026-12-13/index.html#tires).
 
 - [x] **Traffic suspension and exterior motion, 13 December.** [Three loaded suspensions](../docs/model-review-2026-12-13/index.html#detail-suspension-sedan) keep wheel centers on the road plane while preserving lean, steering and spin. Fixed rear-wheel steering on remote bikes and a frozen sail pose after the wind drops. Verified the parked-vehicle shortcut, braking, bike lean, sailing and travel limits.

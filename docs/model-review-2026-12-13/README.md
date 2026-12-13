@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for four pairs of synchronized clips and 54 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for four pairs of synchronized clips and 58 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -137,7 +137,17 @@ The counts include all passes, using the device draw count and triangle primitiv
 
 [Compare the three trails](index.html#detail-effects-snow) at 960 × 600. These gallery poses feed the old and new renderers identical seeded particles at successive ages behind a stationary pickup. The plain floor makes the edges easy to see. The in-game checks cover wet tires and a moving bowrider.
 
+## Crowns, clouds and hills
+
+[Compare the eucalyptus](index.html#detail-land-gum) in the close gallery at 960 × 600. All four variants keep the same trunks and crown bounds. The change is strongest on the first and third trees. In the [summit view](index.html#detail-land-summit), the change is deliberately subtle. The green and gold areas follow the same field used to shade the forest. The terrain mesh samples it once at each eligible vertex, with no additional geometry.
+
+[Compare the clouds](index.html#detail-land-bank) from (−1945, 1315, −3250) toward (−1945, 1490, −4391). The summit camera looks from (−4655, 980, −2050) toward (−4265, 700, −1770). Both comparisons use production builds before and after the landscape changes, High, 1200 × 750, clear daylight, traffic off, without the concurrent fog work. Cloud drift can differ slightly. The bank view recorded 191 device draws in both builds, with 616,294 triangles before and 612,794 after. All 12 sampled frames agreed. Other views continued streaming scenery, so their totals are excluded. This checks geometry and submissions only.
+
+[Inspect the wet sand](index.html#detail-land-sand) using the low Stinson Beach camera and wave time from the waterline comparison above. This pair isolates the last terrain color change. The map drops from 0.6 m above sea level to about 1.3 m below it in one five-metre step at the surf. Darkening damp sand reduces contrast. Straight edges remain because the rendered triangles still follow the walkable surface. Both views used 397 device draws and 1,109,150 triangles.
+
 ## What was checked
+
+- The combined portrait, suspension, effects and landscape build passed 14 production Chromium checks. These cover character persistence and skinning, wheel motion, motorcycle lean, traffic braking, the sailboat, wet roads, bowrider spray, swimming at Stinson, tree detail, the watershed flight and cloud behavior in daylight and storms. The offline review played, scrubbed and changed speed on all four pairs of clips, loaded all 58 still pairs and fit at 360 pixels wide. Machine load ruled out a reliable frame-time comparison.
 
 - The original 17 stills compare the state at `12abd1e6` with the corresponding change in each batch. Town captures used Chromium on Metal, High, 1200 × 750, a fixed clear noon, traffic off. Camera poses match. Small differences in wave and cloud timing are possible. The 920 × 575 gallery uses fixed lighting and the same framing rules on each side. The three cabin views look down 27°. The sea animals are shown at rest above the gallery floor.
 - The 640 × 360 clips render the original and revised pose functions at 24 frames per second. The raptor stalks for two seconds, lunges for half a second and runs until the cut at five seconds. The rex runs for two seconds and feeds for three. Scripted bite times are 6.1, 7.3 and 8.5 seconds. The camera follows the body in place. These silent clips isolate pose differences. They cannot establish foot slip relative to moving terrain, network latency or sound alignment.

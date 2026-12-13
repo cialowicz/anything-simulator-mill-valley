@@ -88,6 +88,8 @@ function icosphere(level: number) {
 
 /** One crown's shape (specs/23-parks-and-trees.md#crowns). */
 interface CrownShape {
+  /** Heading of the gap between a blue gum's two main limbs. */
+  fork?: number;
   /** Half-sizes of the mass before its lobes. */
   radius: Vec3;
   /** How far the top leans over, as a share of the half-width, toward a heading of its own. */
@@ -199,7 +201,22 @@ function crown(shape: CrownShape, seed: number, rich: boolean, top: number, low:
   // Top at `top`; a bush also sits on the ground. Lobes and lean scale with the width.
   const k = (4 * wide) / (max[0] - min[0] + max[2] - min[2]);
   const to = { min: [min[0] * k, bush ? -0.05 : Math.max(low, min[1] + top - max[1]), min[2] * k] as Vec3, max: [max[0] * k, top, max[2] * k] as Vec3 };
-  return crownNormals(fitBounds(rich ? crownMass(shape, seed, level + 1) : usual, to), bush ? 0.6 : 0.35);
+  const mesh = fitBounds(rich ? crownMass(shape, seed, level + 1) : usual, to);
+  if (shape.fork !== undefined) {
+    const dx = Math.cos(shape.fork), dz = Math.sin(shape.fork);
+    const cx = (to.max[0] + to.min[0]) / 2, cz = (to.max[2] + to.min[2]) / 2;
+    const span = to.max[1] - to.min[1];
+    // Separate the upper tufts along the limb axis and reveal more of the fork
+    // below. Keep the trunk, total reach and both levels' bounds unchanged.
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const along = ((mesh.positions[i] - cx) * dx + (mesh.positions[i + 2] - cz) * dz) / wide;
+      const split = Math.max(0, 1 - Math.abs(along) / 0.54);
+      const y = (mesh.positions[i + 1] - to.min[1]) / span;
+      mesh.positions[i + 1] += span * (split * (0.14 - 0.5 * y) + 0.09 * along * y);
+    }
+    fitBounds(mesh, to).smooth(1); // Recompute the facet normals after carving the gap.
+  }
+  return crownNormals(mesh, bush ? 0.6 : 0.35);
 }
 
 /** One redwood tier. */
@@ -345,7 +362,7 @@ function eucalyptus(v: number, rich: boolean): TreeParts {
     const a = hash(v, 3) * Math.PI * 2 + k * Math.PI;
     limb(trunk, fork, [fork[0] + Math.cos(a) * H * 0.07, H * 0.71, Math.sin(a) * H * 0.07], 0.3, 0.14, 5, bark);
   }
-  const shape: CrownShape = { radius: [H * 0.2, H * 0.25, H * 0.18], lean: 0.5, lobes: [5, 0.85], gaps: [5, 0.7], belly: 0.45, dark: shade(green, -0.55), light: shade(green, 0.12) };
+  const shape: CrownShape = { fork: hash(v, 3) * Math.PI * 2, radius: [H * 0.2, H * 0.25, H * 0.18], lean: 0.5, lobes: [5, 0.85], gaps: [5, 0.7], belly: 0.45, dark: shade(green, -0.55), light: shade(green, 0.12) };
   return { trunk, crown: crown(shape, v * 31 + 7, rich, H, H * 0.615, H * 0.16) };
 }
 

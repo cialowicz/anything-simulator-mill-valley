@@ -289,7 +289,12 @@ test('a clear watershed flyover draws layered redwoods and separates the ridges'
     const chunks = app.root.find(e => e.name.startsWith('Trees ')) as import('playcanvas').Entity[];
     const visible = chunks.flatMap(e => e.render?.meshInstances ?? []).filter(mi => mi.visibleThisFrame);
     const redwoods = visible.filter(mi => (mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').has('transformInstancingVS'));
+    const bank = app.root.findByName('Clouds') as import('playcanvas').Entity;
+    const clouds = (window as unknown as { simulator: { scenery: { clouds: unknown[] } } }).simulator.scenery.clouds;
+    const draws = bank.render!.meshInstances;
     return {
+      cloudDraws: draws.length,
+      cloudTriangles: draws[0].mesh!.primitive[0].count / (3 * clouds.length),
       layered: redwoods.filter(mi => mi.mesh?.primitive[0].count === 54).reduce((n, mi) => n + mi.instancingCount, 0),
       usual: redwoods.filter(mi => mi.mesh!.primitive[0].count > 54).length,
       start: app.scene.fog.start,
@@ -298,6 +303,9 @@ test('a clear watershed flyover draws layered redwoods and separates the ridges'
   });
   await info.attach('watershed', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors).toEqual([]);
+  expect(flight.cloudDraws).toBe(1);
+  expect(flight.cloudTriangles).toBeGreaterThan(0);
+  expect(flight.cloudTriangles).toBeLessThan(128);
   expect(flight.layered).toBeGreaterThan(100);
   expect(flight.usual).toBeGreaterThan(0);
   expect(flight.start).toBeGreaterThan(300);

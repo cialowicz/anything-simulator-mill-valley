@@ -114,7 +114,9 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
   const autumnPark = autumn ? mix(0x98a258, 0xb29f66, tanPatch * 0.4) : park;
   const autumnDev = autumn ? mix(autumnLawn, 0xaba064, 0.4) : developed;
   let color: Color;
-  switch (cover & 15) {
+  let settled = 0;
+  const kind = cover & 15;
+  switch (kind) {
     case Cover.wood:
       // Keep a sense of shade under stands beyond the shadow cascades. Shared
       // world coordinates keep this continuous across chunk and detail changes.
@@ -161,14 +163,33 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
       if (h > 480) color = mix(color, serpentine, Math.min(1, (h - 480) / 200));
       // Downtown and many neighborhoods have no land use on the map: near buildings it's
       // settled ground, easing back to the hills over 15 m.
-      const settled = settledness(t, c, r);
+      settled = settledness(t, c, r);
       if (settled > 0) color = mix(color, autumnDev, settled);
     }
+  }
+  // Continue the surrounding groves into open country as broad variations
+  // of grass and exposed earth. Sample in world space at mesh build time so
+  // adjacent chunks and different grid strides meet at identical colors.
+  if (h > 1.6 && !(cover & (ROAD_BIT | BUILDING_BIT)) &&
+      (kind === Cover.scrub || kind === Cover.rock || (kind === Cover.wild && h > 12 && settled < 1))) {
+    const patch = standCover(x, z) - 0.5;
+    const stone = kind === Cover.rock;
+    const shade = stone ? 0x615e59 : autumn ? 0x73683c : 0x476238;
+    const light = stone ? 0xcfc3a5 : autumn ? 0xe2cb8d : 0xd8bc76;
+    const strength = kind === Cover.wild ? (1 - settled) * Math.min(1, (h - 12) / 24) : 1;
+    color = mix(color, patch > 0 ? shade : light, Math.abs(patch) * 0.52 * strength);
   }
   if (cover & ROAD_BIT) color = mix(color, 0x9c9278, 0.35);
   if (cover & BUILDING_BIT) color = mix(color, 0x8f8a78, 0.3);
   // Low ground fades to the sandy shore, except marsh, which grows right down to the water.
   if (h < 1.6 && (cover & 15) !== Cover.wetland) color = mix(color, shore, 1 - Math.max(0, h) / 1.6);
+  // Damp sand softens the edge where the five-metre grid steps down into
+  // the breakers. Follow the height contours across gaps in the beach mask.
+  if (h < 1.6 && !(cover & (ROAD_BIT | BUILDING_BIT)) && (kind === Cover.sand || kind === Cover.wild)) {
+    const dry = h / 1.6;
+    const wet = 1 - dry * dry * (3 - 2 * dry);
+    color = mix(color, 0x868579, wet * (1 - settled));
+  }
   // Steep ground turns earthy, plus a little speckle so the hills don't look flat.
   color = mix(color, 0x8a7656, Math.min(0.45, Math.max(0, steep - 0.45)));
   const speckle = (hash(c, r, 9) - 0.5) * 0.12;

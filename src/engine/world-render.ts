@@ -12,7 +12,8 @@ import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
-import { cloudLayout, cloudProfile, type Cloud } from '../gameplay/cloud-shadows';
+import { cloudMesh } from '../world/cloud-mesh';
+import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
   BLEND_NORMAL,
@@ -1508,28 +1509,8 @@ export class WorldRenderer {
   }
 
   private buildClouds() {
-    const clouds = new MeshData();
     this.clouds = cloudLayout(this.world.terrain);
-    for (const [index, { x, y, z, size, appear, flat }] of this.clouds.entries()) {
-      const { rise, offset } = cloudProfile(index, !!flat);
-      const from = clouds.colors.length;
-      if (flat) {
-        // A thick sky's broad, flat clouds, grayer underneath.
-        const gray = { bottom: 0xc4ccd2, top: 0xf2f4f5 };
-        clouds.blob(x, y, z, size, size * rise, size * 0.75, gray, 7);
-        clouds.blob(x + size * (0.45 + offset), y + size * 0.06, z - size * 0.2, size * 0.6, size * 0.15, size * 0.5, gray, 6);
-        clouds.blob(x - size * 0.5, y + size * 0.04, z + size * 0.2, size * 0.55, size * 0.14, size * 0.5, gray, 6);
-      } else {
-        const white = { bottom: 0xb9cada, top: 0xffffff };
-        clouds.blob(x, y, z, size, size * 0.22, size * 0.6, white, 7);
-        clouds.blob(x + size * (0.32 + offset), y + size * (rise - 0.14), z + size * offset, size * 0.56, size * rise, size * 0.45, { bottom: 0xc7d6e2, top: 0xfffdf5 }, 6);
-        clouds.blob(x - size * 0.55, y + size * 0.04, z - size * 0.15, size * 0.5, size * 0.22, size * 0.4, white, 6);
-      }
-      // Alpha carries the cover it comes in at (specs/35-graphics.md#cloud-cover): 1 − appear,
-      // cut out by the material's alpha test until the cover reaches it.
-      const alpha = Math.round(255 * (1 - Math.min(0.99, appear)));
-      for (let i = from + 3; i < clouds.colors.length; i += 4) clouds.colors[i] = alpha;
-    }
+    const clouds = cloudMesh(this.clouds);
     // Unlit, tinted by the sky each frame (`tintClouds`), and fogged into the haze far off. Lit
     // like the ground, their shaded undersides read as grey lumps, and as dark holes at night.
     const material = new StandardMaterial();
