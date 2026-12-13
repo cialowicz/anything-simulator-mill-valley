@@ -26,6 +26,8 @@ export interface Settings {
   season: Season;
   /** Blood and gore when Mesozoic Mountain's predators bite (specs/45-mesozoic-mountain.md#being-attacked). */
   gore: boolean;
+  /** A very small frame rate counter in the top right corner (specs/09-settings.md#other-settings). */
+  fps: boolean;
 }
 
 export interface Graphics {
@@ -90,6 +92,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   weather: 'changing',
   season: 'summer',
   gore: true,
+  fps: false,
 });
 
 const key = saveKeys.settings.key;
@@ -126,6 +129,7 @@ export function sanitize(raw: unknown): Settings {
     weather: choice(r.weather, weatherSettings, d.weather),
     season: choice(r.season, seasons, d.season),
     gore: flag(r.gore, d.gore),
+    fps: flag(r.fps, d.fps),
   };
 }
 

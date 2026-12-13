@@ -2300,6 +2300,25 @@ body.touch-play:where(.can-full-screen) .mission {
   display: none;
 }
 
+/* The Frame rate setting (specs/09-settings.md#other-settings): very small, in the strip above the
+   mission panel, left of the full screen button. */
+#fps {
+  position: fixed;
+  top: max(0.2rem, env(safe-area-inset-top));
+  right: calc(max(0.4rem, env(safe-area-inset-right)) + var(--corner));
+  z-index: 6;
+  padding: 0 0.25rem;
+  border-radius: 0.2rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #cfe8d0;
+  font: 0.62rem/0.85rem ui-monospace, Menlo, monospace;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#fps:empty {
+  display: none;
+}
+
 /* The lobby, in place of the menu while it's open. */
 body.in-lobby #menu,
 body.in-lobby #hud {
@@ -3295,6 +3314,13 @@ body.touch-play :is(#scoreboard, #dipsea) {
     /* The minimap's canvas, and its panel around it. */
     --map: 100px;
     --map-panel: calc(var(--map) + 0.5rem + 2px);
+  }
+  /* In the 0.5rem above Pause and the mission: capitals and digits only, so nothing hangs below. */
+  body.touch-play #fps {
+    top: calc(var(--top) - 0.5rem);
+    right: calc(var(--hud-right) + var(--corner));
+    font-size: 0.55rem;
+    line-height: 0.5rem;
   }
   #touch {
     --edge: 0.75rem;

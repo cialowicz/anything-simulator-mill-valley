@@ -26,7 +26,14 @@ describe('settings', () => {
     expect(loadSettings(memory({ 'anything-simulator:settings': '{not json' }), '')).toEqual(defaultSettings);
     expect(loadSettings(broken, '')).toEqual(defaultSettings);
     expect(() => saveSettings(broken, defaultSettings)).not.toThrow();
-    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, planeFlight: 'arcade', heliFlight: 'arcade', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true });
+    expect(defaultSettings).toMatchObject({ quality: 'high', traffic: true, mouse: 1, planeFlight: 'arcade', heliFlight: 'arcade', yoke: true, volume: 0.7, time: 'cycle', weather: 'changing', gore: true, fps: false });
+  });
+
+  it('shows the frame rate only once turned on', () => {
+    const store = memory({ 'anything-simulator:settings': JSON.stringify({ fps: 'yes' }) });
+    expect(loadSettings(store, '').fps).toBe(false);
+    saveSettings(store, { ...defaultSettings, fps: true });
+    expect(loadSettings(store, '').fps).toBe(true);
   });
 
   it('clamps numbers, rejects unknown choices and round-trips', () => {

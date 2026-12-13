@@ -30,6 +30,7 @@ import { graphics, needsQualityPick, type Season, type Settings, type WeatherSet
 import { Vec3 } from 'playcanvas';
 import { activityList, type ActivityRow } from '../gameplay/activity-list';
 import { bindSettingsPanel } from './settings-panel';
+import { frameRateCounter } from './frame-stats';
 import { askForQuality } from './quality-pick';
 import { carSections } from '../gameplay/your-car';
 import { fillActivitiesMenu } from './activities-menu';
@@ -306,6 +307,8 @@ export function installMenus(setting: MenusSetting) {
     for (const option of document.querySelectorAll<HTMLOptionElement>('#weather option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
   };
   labelWeather(clock.season);
+  const showFrameRate = frameRateCounter(app);
+  showFrameRate(settings.fps);
   const applySetting = (s: Settings, changed: keyof Settings) => {
     if (changed === 'quality') {
       gfx.quality = graphics[s.quality];
@@ -332,6 +335,7 @@ export function installMenus(setting: MenusSetting) {
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'gore') game.gore = s.gore;
+    else if (changed === 'fps') showFrameRate(s.fps);
     else if (changed === 'planeFlight') flightPick.plane = s.planeFlight;
     else if (changed === 'heliFlight') flightPick.heli = s.heliFlight;
     else if (changed === 'time' || changed === 'weather' || changed === 'season') {

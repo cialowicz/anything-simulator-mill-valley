@@ -101,8 +101,8 @@ Each iPad trusts the authority once:
 With `?stats` in the address, the game shows a small overlay at the top center, below where the touch Pause button sits, updated twice a second:
 
 - the frame rate
-- the slowest frame in the last second, in milliseconds
+- the slowest frame in the last second, in milliseconds (real time, so it goes past the 100 ms the game steps at most; a gap of over 2 s is the tab having been in the background, and isn't counted)
 - draw calls per frame
 - the JavaScript heap, where the browser reports it (Chromium does, Safari doesn't)
 
-The overlay doesn't take touches or clicks. It doesn't count primitives, because PlayCanvas counts those only in its profiler build.
+For the frame rate alone, players have a [setting](09-settings.md#other-settings). The overlay doesn't take touches or clicks. It doesn't count primitives, because PlayCanvas counts those only in its profiler build.

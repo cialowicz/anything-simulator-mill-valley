@@ -506,6 +506,7 @@
 - [Straight to the objective](specs/13-navigation.md#straight-there): a gold tab on the minimap's edge, laid out as friends' are, points straight at the objective (or the place picked in Directions) with its distance as the crow flies, for taking shortcuts off the route.
 - [Bridges over US 101](specs/03-mill-valley-map.md#bridges-over-roads): bridges now rise over the roads they cross. The Strawberry footbridge climbs a spiral ramp at each end to a level span, where it lay across the lanes with its railings walling them off, and so do two footbridges and Tamalpais Drive's overpass in Corte Madera. Piers keep off the roads below (Tiburon Boulevard's overpass has one in the median), and the hump, the grass through the deck and the missing median barrier at the viaduct's south end at Manzanita are fixed.
 - [Where Santa's presents go](specs/48-seasons.md#the-delivery-challenge): through his round the minimap and big map show the town's edge as a gold ring and every house to deliver to as a red dot that turns gold once reached; Santa explains where and what counts, turns you back past the ring, and the objective points the way; the round is 5 minutes, up from 4.
+- [Frame rate counter](specs/09-settings.md#other-settings): a **Frame rate (FPS)** setting, off by default, shows a very small counter in the top right corner, on the menu and while playing. Also fixed: the `?stats` overlay never read below 10 fps or a frame over 100 ms, however slow the game ran.
 
 ## In progress
 

@@ -60,6 +60,64 @@ test('a first visit picks a graphics level before playing; lowering it and turni
   await expect(page.getByLabel('Helicopters')).toHaveValue('arcade');
 });
 
+/** Whether the frame rate reads, at the top right, over none of what's in that corner. */
+async function expectCounter(page: import('@playwright/test').Page, others: string[]) {
+  const counter = page.locator('#fps');
+  await expect(counter).toHaveText(/^\d+ FPS$/);
+  await expect(counter).toHaveCSS('pointer-events', 'none');
+  const box = (await counter.boundingBox())!;
+  const { width } = page.viewportSize()!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x).toBeGreaterThan(width / 2);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+  for (const selector of others) {
+    const other = await page.locator(selector).boundingBox();
+    if (!other) continue;
+    const apart = box.x + box.width <= other.x || other.x + other.width <= box.x || box.y + box.height <= other.y || other.y + other.height <= box.y;
+    expect(apart, `the frame rate ${JSON.stringify(box)} over ${selector} ${JSON.stringify(other)}`).toBe(true);
+  }
+}
+
+test('Frame rate shows a small counter at the top right, kept after a reload', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const counter = page.locator('#fps');
+  await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
+    await expect(counter).toHaveCount(0);
+    await openSettings(page);
+    await page.getByLabel('Frame rate (FPS)').check();
+  });
+  await skipDrawing(page);
+  await advanceTime(page, 1200);
+  await expect(page.locator('.mission')).toBeVisible();
+  await expectCounter(page, ['.mission', '#direction', '#full-screen-corner']);
+
+  await page.reload();
+  await waitForPlay(page);
+  await openSettings(page);
+  await expect(page.getByLabel('Frame rate (FPS)')).toBeChecked();
+  await advanceTime(page, 1200);
+  await expectCounter(page, ['#full-screen-corner']);
+  await page.getByLabel('Frame rate (FPS)').uncheck();
+  await expect(counter).toHaveCount(0);
+});
+
+for (const [held, viewport] of [['upright', { width: 390, height: 844 }], ['sideways', { width: 844, height: 390 }]] as const)
+  test.describe(`on a phone held ${held}`, () => {
+    test.use({ hasTouch: true, viewport });
+
+    test('the frame rate keeps clear of the buttons and the mission', async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript(() => localStorage.setItem('anything-simulator:settings', JSON.stringify({ fps: true })));
+      await page.goto('/?quality=low&traffic=off&input=touch');
+      await waitForPlay(page);
+      await page.getByRole('button', { name: 'Play' }).tap();
+      await expect(page.locator('#hud')).toBeVisible();
+      await expect(page.locator('#pause')).toBeVisible();
+      await expectCounter(page, ['.mission', '#pause', '#touch .touch-menu', '#full-screen-corner', '.instrument.map', '.telemetry']);
+      await page.screenshot({ path: test.info().outputPath('frame-rate.png') });
+    });
+  });
+
 type Sky = { simulator: { clock: { hour: number; season: string; setting: string }; weather: { setting: string } } };
 const sky = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {

@@ -20,6 +20,16 @@ describe('frame stats', () => {
     expect(stats.fps).toBeCloseTo(60, 0);
   });
 
+  it('reads below 10 frames a second, and leaves out the time the tab was away', () => {
+    const stats = new FrameStats();
+    for (let i = 0; i < 8; i++) stats.push(0.25);
+    expect(stats.fps).toBeCloseTo(4, 5);
+    expect(stats.worst).toBeCloseTo(250, 5);
+    stats.push(60);
+    expect(stats.fps).toBeCloseTo(4, 5);
+    expect(stats.worst).toBeCloseTo(250, 5);
+  });
+
   it('reads zero before any frame', () => {
     const stats = new FrameStats();
     expect(stats.fps).toBe(0);

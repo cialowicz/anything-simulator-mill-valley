@@ -19,6 +19,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Weather | Changing, Clear, Windy, Stormy, Thunderstorm | Changing |
 | Season | Summer, Winter ([seasons](48-seasons.md)) | Summer |
 | Blood and gore | On, Off | On |
+| Frame rate (FPS) | On, Off | Off |
 
 ## Picking a level first
 
@@ -50,6 +51,7 @@ The graphics level is the one setting the game can't guess well: a fast computer
 ## Other settings
 
 - **Blood and gore** (on by default) shows blood when [Mesozoic Mountain](45-mesozoic-mountain.md#being-attacked)'s predators bite; off, they only toss and knock you out.
+- **Frame rate (FPS)** (off by default) shows a very small counter, such as `60 FPS`, in the top right corner, on the menu and while playing. It's the average over the last second, refreshed twice a second. It sits in the empty strip above the mission panel, left of the full-screen button where there is one, and takes no clicks or touches. On a phone it is smaller still, in the 8 px above Pause and the mission. The address's [`?stats`](00-project-scaffold.md#frame-stats) shows more, for judging a device.
 - **Traffic off** removes every NPC car, pedestrian and airplane. Turning traffic back on fills the town around you again.
 - **Mouse sensitivity** scales looking around, mouse-aim flying, and how far the mouse moves the yoke.
 - **Airplanes** and **Helicopters** each pick how those fly, on every device ([flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim)): **Arcade** (the default) holds the bank and climb you leave it in and coordinates the turns; **Pro** moves the control surfaces (or tips the rotor) directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Saved from before they were apart (one **Flying** setting), Mouse aim carries into both and anything else starts on Arcade, since Pro was the default for a day and not necessarily picked.
@@ -83,4 +85,5 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
 | URL options in the browser (e2e) | `?time=noon&weather=stormy&season=winter` shows Noon, Stormy and Winter in Settings and the town has them, and a reload without them brings back what was saved. `?hour=11` shows 11:00 am on a running clock. |
 | In the browser (e2e) | On a first visit no level is chosen and Play doesn't start the game: the line asks for a pick. Picking High lets Play start, with shadows. Pausing, picking Low beside Resume and turning traffic off in Settings: the town has no NPCs and shadows are off. After a reload, Low is still chosen, traffic still off, and nothing asks for a pick. On a touch screen all four are offered with none chosen; a pick of Ultra is kept. |
+| Frame rate (`settings.test.ts`, `frame-stats.test.ts`, e2e) | Off by default and anything but true or false loads as off. The rate is averaged over the last second, below 10 frames a second too, and a pause of over 2 s (the tab was in the background) doesn't count as a frame. In the browser there's no counter until Frame rate is checked in Settings; then `#fps` reads a number and FPS at the top right, clear of the mission panel and the full-screen button, on a computer and on a phone, and is there after a reload; unchecking takes it away at once. |
 | Runway in view (e2e) | On Low, standing at the north-west end of the Bolinas Mesa runway, far from its other end, the runway's chunks around you are built with their stretch of it. |
