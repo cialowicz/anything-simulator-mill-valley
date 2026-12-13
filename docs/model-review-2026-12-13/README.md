@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for three pairs of synchronized clips and 48 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for three pairs of synchronized clips and 51 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -126,6 +126,10 @@ The counts include all passes, using the device draw count and triangle primitiv
 ## Faces and hair
 
 [Compare adult and child portraits](index.html#detail-face-portrait) at the same head angle and light against 422e6025. Open rims keep the gaze visible without transparency. The beard now wraps around the mouth. Redundant clamped curl vertices are gone and the short crown has a side part. The six figures use 1,562–1,696 triangles in one body draw. The largest increase is 26 triangles.
+
+## Traffic suspension and exterior motion
+
+[Compare three traffic cars](index.html#detail-suspension-sedan) on level pavement. The gallery applies 0.07 radians of roll, −0.035 of pitch and 0.28 of steer at the same wheel rotation. The left image reproduces the earlier rigid root transform. The right uses the traffic renderer and its fender limits. The vertical difference between the highest and lowest wheel centers falls from 20.7 cm on the sedan, 14.5 cm on the Maluch and 20.5 cm on the pickup to below 0.01 mm on all three. The player's own sprung wheels still use the physics struts. No new meshes, joints or draws.
 
 ## What was checked
 

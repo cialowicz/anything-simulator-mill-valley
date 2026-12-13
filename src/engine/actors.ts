@@ -557,6 +557,44 @@ const bodyTurn = new Quat(),
   wheelRoll = new Quat(),
   turned = new Quat();
 
+const roadFrame = new Quat();
+const hub = new Vec3();
+
+/** Keep the lane heading and road slope on both the chassis and wheels,
+ * but take the body's weight transfer out of the hubs so the tires stay on the pavement. */
+export function poseTrafficWheels(rig: VehicleRig, yaw: number, grade: number, look: Pick<TrafficLook, 'pitch' | 'roll' | 'steer'> | null, spin: number) {
+  const deg = 180 / Math.PI;
+  let pitch = look?.pitch ?? 0, roll = look?.roll ?? 0;
+  const mounts = rig.model.wheels;
+  if (pitch || roll) {
+    // Upper bound on vertical travel under the inverse rotation. Scale both
+    // angles together so even combined braking and cornering fit the arches.
+    let scale = 1;
+    for (const { position, bump } of mounts) {
+      const travel = Math.abs(position[0] * roll) + Math.abs(position[2] * pitch);
+      if (bump !== undefined && travel > bump) scale = Math.min(scale, bump / travel);
+    }
+    pitch *= scale;
+    roll *= scale;
+  }
+  rig.root.setEulerAngles((grade + pitch) * deg, yaw * deg, 0);
+  if (roll) rig.root.rotateLocal(0, 0, -roll * deg);
+  // Inverse of Rx(pitch) Rz(-roll), applied once to the two axle rotations.
+  roadFrame.setFromEulerAngles(-pitch * deg, 0, roll * deg);
+  wheelRoll.setFromEulerAngles(-spin * deg, 0, 0);
+  wheelSteer.setFromEulerAngles(0, (look?.steer ?? 0) * deg, 0);
+  turned.mul2(wheelSteer, wheelRoll);
+  turned.mul2(roadFrame, turned);
+  wheelRoll.mul2(roadFrame, wheelRoll);
+  for (let i = 0; i < rig.wheels.length; i++) {
+    const wheel = rig.wheels[i], mount = mounts[i];
+    roadFrame.transformVector(hub.set(...mount.position), hub);
+    const at = wheel.getLocalPosition();
+    if (!at.equals(hub)) wheel.setLocalPosition(hub);
+    wheel.setLocalRotation(mount.steer ? turned : wheelRoll);
+  }
+}
+
 export class PlayerVehicleActor {
   /** The model as drawn, for what rides on it (the sacks of sugar). */
   get root() {
@@ -733,7 +771,7 @@ export class PlayerVehicleActor {
    */
   private readonly posed: number[] = [];
   /** The flaps, sails, turret, rotors and ramp as last drawn (NaN: not yet). */
-  private readonly drawn = { flaps: NaN, boom: NaN, yaw: NaN, pitch: NaN, rotor: NaN, ramp: NaN };
+  private readonly drawn = { flaps: NaN, boom: NaN, flutter: false, yaw: NaN, pitch: NaN, rotor: NaN, ramp: NaN };
 
   /** Whether the vehicle is at rest exactly as it was last drawn; if not, remembers it as it is now. */
   private stillAsDrawn(flat: number) {
@@ -809,7 +847,11 @@ export class PlayerVehicleActor {
     if (p instanceof Boat) {
       this.sailTime += dt;
       const flap = p.luffing && p.apparent.length() > 1 ? p.apparent.length() : 0;
-      if (flap || p.boom !== this.drawn.boom) swingSails(this.rig, (this.drawn.boom = p.boom), flap, this.sailTime);
+      // Restore the resting angles once when the wind drops, even at the same boom setting.
+      if (flap || this.drawn.flutter || p.boom !== this.drawn.boom) {
+        swingSails(this.rig, (this.drawn.boom = p.boom), flap, this.sailTime);
+        this.drawn.flutter = flap > 0;
+      }
     }
     const turret = this.entry.turret;
     if (turret && (turret.yaw !== this.drawn.yaw || turret.pitch !== this.drawn.pitch)) aimTurret(this.rig, (this.drawn.yaw = turret.yaw), (this.drawn.pitch = turret.pitch));
@@ -1912,23 +1954,13 @@ export class NpcRenderer {
       actor.rig.root.setPosition(car.x, car.y, car.z);
       // Driven over by a tank: flattened.
       actor.rig.root.setLocalScale(1, car.crushed ? crushRules.flat : 1, 1);
-      actor.rig.root.setEulerAngles(0, (car.yaw * 180) / Math.PI, 0);
       // Steering into its turns, leaning out of them and pitching as it brakes or speeds up
       // (cars, not bikes, which lean their own way; not wrecks).
       const spec = specs[car.style];
       const alive = !spec.bike && !car.disabled && !car.burnt && !car.crushed;
       const look = alive ? actor.look.update(car.yaw, car.speed, dt, spec.wheelbase) : null;
-      // Pitch about the car's own right axis: the road's slope, and the brakes or gas.
-      actor.rig.root.rotateLocal(((car.pitch + (look?.pitch ?? 0)) * 180) / Math.PI, 0, 0);
-      if (look) actor.rig.root.rotateLocal(0, 0, (-look.roll * 180) / Math.PI);
       actor.spin = (actor.spin + drawnSpinStep(car.speed / spec.wheelRadius, dt)) % (2 * Math.PI);
-      const turned = new Quat().setFromEulerAngles(0, ((look?.steer ?? 0) * 180) / Math.PI, 0);
-      const rolled = new Quat().setFromEulerAngles((-actor.spin * 180) / Math.PI, 0, 0);
-      actor.rig.wheels.forEach((w, i) => {
-        // Front wheels (toward −z) steer; the rest only roll.
-        const front = (actor.rig.model.wheels[i]?.position[2] ?? 0) < 0;
-        w.setLocalRotation(front ? new Quat().mul2(turned, rolled) : rolled);
-      });
+      poseTrafficWheels(actor.rig, car.yaw, car.pitch, look, actor.spin);
       if (actor.rider) this.ridden(actor, car.yaw, car.speed, dt, car.style);
       // A shot-up car smokes from its engine, burns, and is left a sooty shell; its rider has run off.
       if (car.disabled || car.burnt) {

@@ -152,6 +152,10 @@ The production build, type checking, lint and all 3,683 unit tests passed. The f
 
 The [exterior review](../docs/model-review-2026-12-13/README.md#civilian-exteriors) compares default assemblies. Check that the pedal bike rims close against both tire shoulders, sport bike wheels have open spokes, bus lenses show with brakes off, the runabout trim follows the gunwale and floatplane highlights retain their hue. The MD 500 door posts remain solid while the bubble carries the seat-view glass flag. The checks in `civilian-exteriors.test.ts` include the assembled triangle and draw limits.
 
+### Traffic suspension · 13 December 2026
+
+Keep road pitch and heading on each wheel, remove the additional body pitch and roll from the wheel mounts, and bound the combined load by the available fender clearance. Check the hubs against the road plane to within 1 cm, even while braking in a turn. Use each model’s steering flags for remote rides. Return the mainsail and jib to the boom angles after luffing ends, even if the boom is stationary. [See the comparison](../docs/model-review-2026-12-13/README.md#traffic-suspension-and-exterior-motion).
+
 ## Reproducing the review
 
 Run from the project root with the project’s Node dependencies and Python with NumPy and Pillow. These scripts are offline development tools. The baseline renders, bounds and triangle counts are frozen.

@@ -387,8 +387,8 @@ export class RemoteVehicle {
     this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / wheelRadius, dt)) % (2 * Math.PI);
     const roll = scratch.roll.setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
     this.rig.wheels.forEach((holder, i) => {
-      // The front wheels (listed first) steer.
-      const steer = scratch.steer.setFromEulerAngles(0, (-(i < 2 ? p.steer : 0) * 180) / Math.PI, 0);
+      // Two-wheelers and aircraft have a single steering wheel.
+      const steer = scratch.steer.setFromEulerAngles(0, (-(this.rig.model.wheels[i].steer ? p.steer : 0) * 180) / Math.PI, 0);
       holder.setLocalRotation(scratch.wheel.mul2(steer, roll));
       if (this.rig.model.gear) holder.setLocalPosition(...this.rig.model.wheels[i].position);
     });

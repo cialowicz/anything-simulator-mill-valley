@@ -240,20 +240,28 @@ test('your brake lamps light while you brake and go out as you drive on, and tra
   await page.keyboard.up('s');
   // A car in traffic that stops lights its lamps too.
   const stopped = await page.evaluate(() => {
-    const { traffic, game } = (window as unknown as { simulator: { traffic: { cars: { x: number; z: number; speed: number; stunned: number; width: number }[] }; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+    const { traffic, game } = (window as unknown as { simulator: { traffic: { cars: { x: number; z: number; yaw: number; pitch: number; speed: number; stunned: number; width: number }[] }; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
     const me = game.car!.body.position;
     const car = [...traffic.cars].filter((c) => c.width > 1.2).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     car.stunned = 1e9;
     car.speed = 0;
-    return { x: car.x, z: car.z };
+    return { x: car.x, z: car.z, yaw: car.yaw, pitch: car.pitch };
   });
   await advanceTime(page, 300);
   const near = await page.evaluate((at) => {
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
     const lit = app.root.find((e) => e.name === 'Brake lamps' && (e as import('playcanvas').Entity).enabled) as import('playcanvas').Entity[];
-    return lit.some((e) => Math.hypot(e.getPosition().x - at.x, e.getPosition().z - at.z) < 4);
+    const lamps = lit.find(e => Math.hypot(e.getPosition().x - at.x, e.getPosition().z - at.z) < 1);
+    // Even under braking the four hub centers stay parallel to the road.
+    const heights = lamps?.parent?.children.filter(e => e.name === 'Wheel').map(w => {
+      const p = w.getPosition();
+      const along = (p.x - at.x) * Math.sin(at.yaw) + (p.z - at.z) * Math.cos(at.yaw);
+      return p.y * Math.cos(at.pitch) + along * Math.sin(at.pitch);
+    }) ?? [];
+    return { count: heights.length, spread: Math.max(...heights) - Math.min(...heights) };
   }, stopped);
-  expect(near).toBe(true);
+  expect(near.count).toBeGreaterThanOrEqual(4);
+  expect(near.spread).toBeLessThan(0.01);
 });
 
 test('flat out, the view widens and speed lines streak past its edges, and both ease away when you slow', async ({ page, browserName }) => {

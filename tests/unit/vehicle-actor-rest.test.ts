@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppBase, AppOptions, NullGraphicsDevice, RenderComponentSystem } from 'playcanvas';
-import { PlayerVehicleActor } from '../../src/engine/actors';
+import { PlayerVehicleActor, VehicleRig, poseTrafficWheels } from '../../src/engine/actors';
+import { RemoteVehicle } from '../../src/engine/remote-players';
+import { Boat } from '../../src/physics/boat';
+import { flatWorld } from '../../src/physics/world';
+import { carModel } from '../../src/world/models/vehicles';
+import { specs } from '../../src/gameplay/vehicles';
 import { V3 } from '../../src/physics/math';
 import { dt, testGame } from './helpers';
 
@@ -56,5 +61,57 @@ describe('a vehicle at rest', () => {
     actor.update(dt);
     expect(set).toHaveBeenCalledTimes(7);
     expect(actor.root.getLocalScale().y).toBeLessThan(1);
+  });
+});
+
+describe('exterior motion', () => {
+  it.each(['maluch', 'sedan', 'pickup'] as const)('keeps %s hubs on the road through braking and body roll', id => {
+    const spec = specs[id];
+    if (spec.kind !== 'car') throw new Error(id);
+    const rig = new VehicleRig(nullApp(), id, carModel(spec));
+    const grade = 0.14;
+    for (const sign of [-1, 1, 0]) {
+      const look = sign ? { pitch: -0.035, roll: sign * 0.07, steer: sign * 0.25 } : null;
+      poseTrafficWheels(rig, 0, grade, look, 0.8);
+      const travel = rig.wheels.map((wheel, i) => {
+        const { position: [x, y, z], bump, steer } = rig.model.wheels[i];
+        const pos = wheel.getPosition();
+        expect(pos.x).toBeCloseTo(x, 5);
+        expect(pos.y).toBeCloseTo(y * Math.cos(grade) - z * Math.sin(grade), 5);
+        expect(pos.z).toBeCloseTo(y * Math.sin(grade) + z * Math.cos(grade), 5);
+        expect(wheel.right.x).toBeCloseTo(Math.cos(steer ? look?.steer ?? 0 : 0), 5);
+        const rise = wheel.getLocalPosition().y - y;
+        expect(rise).toBeLessThanOrEqual((bump ?? Infinity) + 1e-6);
+        return rise;
+      });
+      if (sign) expect(Math.max(...travel) - Math.min(...travel)).toBeGreaterThan(0.03);
+      else expect(Math.max(...travel.map(Math.abs))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('only turns the front wheel of a remote bicycle', () => {
+    const bike = new RemoteVehicle(nullApp(), 'bmx', 'bmx', null);
+    bike.update(dt, { k: 'ride', model: 'bmx', paint: null, x: 0, y: 0, z: 0, q: [0, 0, 0, 1],
+      yaw: 0, speed: 4, steer: 0.4, siren: false, ramp: 0 }, flatWorld(), new V3());
+    expect(bike.rig.wheels[0].right.x).toBeCloseTo(Math.cos(0.4));
+    expect(bike.rig.wheels[1].right.x).toBeCloseTo(1);
+  });
+
+  it('settles the sails after flutter stops with an unchanged boom', () => {
+    const game = testGame({}, [{ id: 'sloop', model: 'sloop', x: 5, z: 0, yaw: 0 }]);
+    const entry = game.entry('sloop')!;
+    const actor = new PlayerVehicleActor(nullApp(), entry);
+    const boat = entry.physics as Boat;
+    boat.boom = 0.5;
+    boat.luffing = true;
+    boat.apparent = new V3(8, 0, 0);
+    actor.update(0.12);
+    const main = actor.root.findByName('Mainsail')!;
+    const yaw = () => main.getLocalEulerAngles().y * Math.PI / 180;
+    expect(Math.abs(yaw() - boat.boom)).toBeGreaterThan(0.04);
+    boat.luffing = false;
+    actor.update(dt);
+    expect(yaw()).toBeCloseTo(boat.boom, 5);
+    expect(actor.root.findByName('Jib')!.getLocalEulerAngles().y * Math.PI / 180).toBeCloseTo(boat.boom * 0.7, 5);
   });
 });
