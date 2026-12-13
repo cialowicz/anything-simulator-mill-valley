@@ -379,13 +379,20 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       head.box(ex, yAt(0.66), faceZ(0.66, ex) - 0.003, eye * 1.15, eye * 0.22, 0.02, brow);
       continue;
     }
-    for (const half of [-1, 1]) decal(ex + half * eye * 0.25, ey, eye * 0.5, eye * 0.72, 0.003, eyeWhite, 1);
     // Shape the pupil against the cheek. A single catchlight toward the
     // same side of both eyes keeps the gaze readable in the shade of a cap.
     const at = (dx: number, dy: number, proud: number): Vec3 => {
       const x = ex + dx * eye, y = ey + dy * eye;
       return [x, y, eyeZ(y, x) - proud];
     };
+    // Clip the corners of the whites and let the top lid shade them.
+    const white = gradient(eyeWhite);
+    for (const half of [-1, 1]) {
+      const outline = [at(0, -0.36, 0.003), at(half * 0.36, -0.32, 0.003), at(half * 0.5, -0.1, 0.003),
+        at(half * 0.47, 0.19, 0.003), at(half * 0.29, 0.34, 0.003), at(0, 0.36, 0.003)];
+      const points = orientToward(outline, [0, ey, -1]);
+      head.polygon(points, points.map(p => p[1] > ey ? white.bottom : white.top), 1);
+    }
     const pupil = gradient(eyePupil);
     head.polygon([
       at(0.26, -0.12, 0.006), at(0.13, -0.3, 0.006), at(-0.13, -0.3, 0.006),
@@ -433,7 +440,9 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
    */
   const hairShell = (grow: number, cut: CoverCut = {}) => {
     const { front = 0.8, side = 0.5, nape = 0.22 } = cut;
-    skullCover(head, b, grow, { front, side, nape, fall: Math.min(side, nape) < 0.2 ? 0.42 : 0, ...cut }, (u) => (u < 0.45 ? shade(hair, -0.08) : hair));
+    const sweep = suitFace ? 0 : style === 'short' ? rx * 0.28 : style === 'long' ? -rx * 0.17 : 0;
+    skullCover(head, b, grow, { front, side, nape, sweep, fall: Math.min(side, nape) < 0.2 ? 0.42 : 0, ...cut },
+      u => u < 0.45 ? shade(hair, suitFace ? -0.08 : -0.16) : u > 0.85 && !suitFace ? shade(hair, 0.16) : hair);
   };
   /** A hat lofted over the hair, `over` proud of the skull: it covers everything above its hem. */
   const hatShell = (over: number, cut: CoverCut, color: Color) => skullCover(head, b, over, cut, color);
@@ -448,7 +457,13 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     else hairShell(hairCap, { ...(style === 'long' ? { side: -0.25, nape: -0.45 } : {}), ...underHelmet });
     if (style === 'ponytail') {
       head.blob(0, cy + ry * 0.2, rz * 1.02, rx * 0.32, ry * 0.3, rz * 0.3, hair, 5);
-      head.cylinder([0, cy + ry * 0.1, rz * 1.15], [0, cy - ry * 0.9, rz * 1.3], rx * 0.25, rx * 0.12, 5, hair);
+      // Gather at the tie, bow out behind the neck, then taper toward the shoulder.
+      const lock = (h: number, back: number, radius: number): Vec3[] =>
+        Array.from({ length: 5 }, (_, i) => {
+          const a = -i * 2 * Math.PI / 5;
+          return [rx * radius * Math.cos(a), cy + ry * h, rz * (back + radius * Math.sin(a))];
+        });
+      head.loft([lock(0.13, 1.15, 0.15), lock(-0.31, 1.38, 0.28), lock(-0.96, 1.26, 0.09)], hair);
     }
     if (style === 'mohawk') head.box(0, cy + ry + hairCap, rz * 0.1, rx * 0.32, 0.12 * s, rz * 1.7, shade(hair, 0.08), [0.6, 0.9]);
   } else if (style === 'buzz') {
@@ -490,22 +505,51 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
 
   // Facial hair, in the hair color.
   const beard = look.beard ?? 'none';
-  if (beard === 'stubble') head.box(0, yAt(0.2), faceZ(0.2, 0) * 0.62, rx * 1.55, face * 0.24, rz * 0.62, shade(look.skin, -0.18), [1.05, 1]);
-  if (beard === 'mustache' || beard === 'full') head.box(0, yAt(0.31), faceZ(0.31, 0) - 0.004, rx * 0.7, face * 0.06, 0.03, hair);
-  if (beard === 'full') head.blob(0, yAt(0.18), faceZ(0.18, 0) * 0.55, rx * 0.95, face * 0.24, rz * 0.62, hair, 5);
+  if (beard !== 'none') {
+    // Wrap around the jaw, dipping under the smile and rising at the sideburns.
+    const point = (x: number, u: number, depth: number): Vec3 => [x * rx, yAt(u), -depth * face];
+    for (const sign of [-1, 1]) {
+      const toward: Vec3 = [sign, 0, -1];
+      if (beard === 'full' || beard === 'mustache') {
+        head.polygon(orientToward([point(0, 0.34, 0.48), point(sign * 0.34, 0.32, 0.45),
+          point(sign * 0.48, 0.245, 0.421), point(0, 0.277, 0.475)], toward), hair);
+      }
+      if (beard === 'mustache') continue;
+      const full = beard === 'full';
+      const dye = full ? hair : skinShade(-0.22);
+      const upper = [point(0, 0.16, 0.46), point(sign * 0.48, 0.21, 0.417),
+        point(sign * 0.92, 0.36, 0.285), point(sign * 1.04, 0.52, 0.04)];
+      const lower = [point(0, full ? -0.065 : 0, 0.38), point(sign * 0.47, 0.008, 0.32),
+        point(sign * 0.84, 0.09, 0.22), point(sign * 0.96, 0.21, 0.03)];
+      for (let i = 0; i < 3; i++) {
+        head.polygon(orientToward([upper[i], upper[i + 1], lower[i + 1], lower[i]], toward), shade(dye, -0.05 * i));
+        head.polygon(orientToward([lower[i], lower[i + 1], point(0, 0.075, 0.06)], [0, -1, 0]), shade(dye, -0.24));
+      }
+    }
+  }
   // Glasses over the eyes.
   const glasses = look.glasses ?? 'none';
   if (glasses !== 'none') {
     const frame = glasses === 'sunglasses' ? 0x111214 : 0x2a2522;
-    const lens = glasses === 'sunglasses' ? 0x1d2730 : 0xbcd7e0;
     const ey = yAt(0.56),
       ez = faceZ(0.56, rx * 0.38) - 0.016;
     for (const side of [-1, 1]) {
       const ex = side * rx * 0.38;
-      if (glasses === 'round') head.cylinder([ex, ey, ez + 0.01], [ex, ey, ez - 0.012], 0.034 * s, 0.034 * s, 8, frame);
-      else head.box(ex, ey, ez, 0.075 * s, 0.05 * s, 0.022, frame);
-      head.box(ex, ey, ez - 0.012, (glasses === 'round' ? 0.045 : 0.06) * s, 0.036 * s, 0.006, lens);
-      head.box(side * rx * 1.02, ey, -rz * 0.45, 0.012, 0.012, rz * 1.0, frame);
+      // An open rim lets the eyes show without a transparent material or a second pass.
+      const round = glasses === 'round';
+      const rim = (i: number, scale: number): Vec3 => {
+        const a = (i + 0.5) * Math.PI / 4;
+        const edge = (v: number) => round ? v : Math.sign(v) * Math.abs(v) ** 0.46;
+        return [ex + edge(Math.cos(a)) * scale * 0.036 * s, ey + edge(Math.sin(a)) * scale * (round ? 0.035 : 0.027) * s, ez];
+      };
+      for (let i = 0; i < 8; i++) {
+        head.polygon([rim(i, 1), rim(i, 0.79), rim(i + 1, 0.79), rim(i + 1, 1)], frame);
+      }
+      if (glasses === 'sunglasses') head.polygon(Array.from({ length: 8 }, (_, i) => rim(7 - i, 0.79)), 0x1d2730);
+      const hinge = ex + side * 0.03 * s;
+      const temple = side * rx * 1.02;
+      head.box((temple + hinge) / 2, ey, ez, Math.abs(temple - hinge) + 0.007 * s, 0.01 * s, 0.008 * s, frame);
+      head.box(temple, ey, (ez + rz * 0.05) / 2, 0.008 * s, 0.01 * s, rz * 0.05 - ez, frame);
     }
     head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }

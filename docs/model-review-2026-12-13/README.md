@@ -1,6 +1,6 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for three pairs of synchronized clips and 45 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for three pairs of synchronized clips and 48 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 ## What changed visibly
 
@@ -122,6 +122,10 @@ For all three passes together, compare the same clear street from the lighting r
 | Ultra | 5,337 / 5,892 / 5,629 | −1,508 / −1,396 / −692 |
 
 The counts include all passes, using the device draw count and triangle primitives multiplied by instance count. Each sample was stable across its 12 frames. This is a local scene check with traffic off, before the separate fog changes. It cannot measure shader cost or certify the frame-time limits.
+
+## Faces and hair
+
+[Compare adult and child portraits](index.html#detail-face-portrait) at the same head angle and light against 422e6025. Open rims keep the gaze visible without transparency. The beard now wraps around the mouth. Redundant clamped curl vertices are gone and the short crown has a side part. The six figures use 1,562–1,696 triangles in one body draw. The largest increase is 26 triangles.
 
 ## What was checked
 

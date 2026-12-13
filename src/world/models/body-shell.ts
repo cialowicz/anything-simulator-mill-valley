@@ -249,6 +249,8 @@ export interface CoverCut {
   nape?: number;
   /** Ruffles the thickness this much (a share of `grow`), for curls. */
   bump?: number;
+  /** Side part, in metres at the apex. The hem stays seated against the temples. */
+  sweep?: number;
   /** Stops at this height (a share of the face) without closing the top: hair under a hat. */
   crown?: number;
   /** Only this tall a strip above the hem (a share of the face): a hat's band or a folded brim. */
@@ -266,7 +268,7 @@ export interface CoverCut {
  * behind, corner by corner, so it slants smoothly. `paint(u)` colors it by height.
  */
 export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut, paint: Color | ((u: number) => Color)) {
-  const { front = 0.8, side = 0.5, nape = 0.22, bump = 0, crown = 1, band, fall = 0, peak = 0 } = cut;
+  const { front = 0.8, side = 0.5, nape = 0.22, bump = 0, sweep = 0, crown = 1, band, fall = 0, peak = 0 } = cut;
   const { ring, yAt, widen } = headShape(b);
   const sides = skullSides,
     e = 2 / skullRound;
@@ -287,7 +289,9 @@ export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut,
     const [w, f, b2] = ring(Math.max(u, fall));
     const c = Math.cos(angle(i)),
       sn = Math.sin(angle(i));
-    const g = grow * (1 + bump * ((((i * 7 + k * 3) % 5) / 4) * 2 - 1));
+    // Clamped corners shared by several rows must have identical ruffles.
+    const row = u === hems[i] ? 0 : k;
+    const g = grow * (1 + bump * ((((i * 7 + row * 3) % 5) / 4) * 2 - 1));
     const x = (w * widen + g) * Math.sign(c) * Math.abs(c) ** e;
     const z = (b2 - f) / 2 + ((b2 + f) / 2 + g) * Math.sign(sn) * Math.abs(sn) ** e;
     return [x, yAt(u), z];
@@ -319,14 +323,24 @@ export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut,
       const mid = (uOf(k, i) + uOf(k, j) + uOf(k + 1, i) + uOf(k + 1, j)) / 4;
       mesh.polygon(outward(points), colorAt(mid));
     }
+  // Roll exposed hair back into the head. Otherwise the hollow shell shows
+  // sky through the temples when seen from the front.
+  if (bump > 0 || sweep !== 0) {
+    const inset = ([x, y, z]: Vec3): Vec3 => [x * 0.56, y + grow * 0.32, z * 0.56];
+    for (let i = 0; i < sides; i++) {
+      if (!bump && Math.sin(angle(i) + Math.PI / sides) > 0.01) continue;
+      const a = corner(0, i), next = corner(0, (i + 1) % sides);
+      mesh.polygon(orientToward([a, next, inset(next), inset(a)], [0, -1, 0]), colorAt(0));
+    }
+  }
   if (band !== undefined || crown < 0.92) return mesh;
   // The top: a dome over the crown, a ring drawn in and raised, then a fan up to the apex.
   const top = us.length - 1;
   const [, f, b2] = ring(0.92);
   const axis = (b2 - f) / 2;
-  const apex: Vec3 = [0, yAt(0.995) + grow + peak, axis];
+  const apex: Vec3 = [sweep, yAt(0.995) + grow + peak, axis];
   const rim = Array.from({ length: sides }, (_, i) => corner(top, i));
-  const dome = rim.map(([x, y, z]): Vec3 => [x * 0.68, y + (apex[1] - y) * 0.6, axis + (z - axis) * 0.68]);
+  const dome = rim.map(([x, y, z]): Vec3 => [x * 0.68 + sweep * 0.42, y + (apex[1] - y) * 0.6, axis + (z - axis) * 0.68]);
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
     mesh.polygon(outward([rim[i], rim[j], dome[j], dome[i]]), colorAt(1));

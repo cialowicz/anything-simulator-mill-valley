@@ -1404,18 +1404,14 @@ describe('faces, hands, shoes and clothes', () => {
       const pupils = painted(head, eyePupil);
       expect(whites.length).toBeGreaterThan(0);
       expect(pupils.length).toBeGreaterThan(0);
-      // Each pupil lies in front of its white, which bends with the face: compare them point by
-      // point across the white's corners.
+      // Intersect the actual faceted white under each pupil corner. The outer
+      // corners are now clipped, so a rectangular interpolation would miss them.
       for (const side of [-1, 1]) {
-        const white = whites.filter((p) => Math.sign(p[0]) === side);
-        const [x0, x1] = [Math.min(...white.map((p) => p[0])), Math.max(...white.map((p) => p[0]))];
-        const [y0, y1] = [Math.min(...white.map((p) => p[1])), Math.max(...white.map((p) => p[1]))];
-        const zAt = (x: number, y: number) => white.find((p) => Math.abs(p[0] - x) < 1e-9 && Math.abs(p[1] - y) < 1e-9)![2];
-        for (const [x, y, z] of pupils.filter((p) => Math.sign(p[0]) === side)) {
-          const u = (x - x0) / (x1 - x0),
-            v = (y - y0) / (y1 - y0);
-          expect(u >= 0 && u <= 1 && v >= 0 && v <= 1).toBe(true);
-          const under = (zAt(x0, y0) * (1 - u) + zAt(x1, y0) * u) * (1 - v) + (zAt(x0, y1) * (1 - u) + zAt(x1, y1) * u) * v;
+        const white = whites.filter(p => Math.sign(p[0]) === side);
+        const points = white.flat();
+        for (const [x, y, z] of pupils.filter(p => Math.sign(p[0]) === side)) {
+          const under = frontDepth(points, x, y, white.length);
+          expect(Number.isFinite(under)).toBe(true);
           expect(z).toBeLessThan(under);
         }
       }

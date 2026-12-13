@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Faces and hair, 13 December.** [Adult, profile and child close-ups](../docs/model-review-2026-12-13/index.html#detail-face-portrait) cover frame fit, gaze, beard, hairline and ponytail. Ray checks verify the pupils and smile stay visible. Specialty masks keep their original face path.
+
 - [x] **Clothing and motion, 13 December.** [Review outfits](../docs/model-review-2026-12-13/index.html#detail-outfit-front) and [compare acceleration, braking and turns](../docs/model-review-2026-12-13/index.html#people). Fitted cuffs, hems, lapels and pockets share the skinned body draw. Tested speed transitions at 30, 60 and 120 Hz with the same leg cycle and ground height. No new joints or changes to distant runners. The full four-tier timing comparison remains open.
 
 - [x] **Civilian exteriors, 13 December.** [Six matched views](../docs/model-review-2026-12-13/index.html#detail-exterior-bus) cover the bus, canopy, runabout, floatplane and two bikes. Fixed the open rim seam on all three pedal bikes, clipping on both floatplanes and the pilot visibility flag on the MD 500. Kept the original draws, wheel transforms and collision. See the [assembled counts](../docs/model-review-2026-12-13/README.md#civilian-exteriors).
