@@ -4,13 +4,14 @@ import { advanceTime, captureMouse, drawNow, skipDrawing, startPlaying } from '.
 import { decodePng } from '../../scripts/png.mjs';
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { RedFlag } from '../../src/gameplay/red-flag';
+import type { HaveTheRadio } from '../../src/gameplay/have-the-radio';
 import type { Backburn } from '../../src/gameplay/backburn';
 import type { Smokejumpers } from '../../src/gameplay/smokejumpers';
 import type { Activities } from '../../src/gameplay/activities';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { torch: boolean; canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
+type Sim = { clock: { hour: number; override: number | null }; game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { torch: boolean; canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
 const sim = <T>(page: Page, f: (s: Sim) => T) => page.evaluate(`(${f.toString()})(window.simulator)`) as Promise<T>;
 
 test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew clearing the line, and retardant coating it', async ({ page, browserName }) => {
@@ -357,4 +358,64 @@ test('Backburn: from Hollis, on the road with the torch, the click lights the gr
   expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.backburn?.runs)).toBe(1);
   await advanceTime(page, 100);
   expect(await sim(page, ({ game, dangerActors }) => ({ tool: game.tool, torch: dangerActors.drawn.torch }))).toEqual({ tool: null, torch: false });
+});
+
+test('You Have the Radio: from Vega, at dusk, the click throws the smoke, Q gives the word, and her drop holds the fire', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await sim(page, ({ game, activities }) => {
+    const v = activities.map.vega;
+    game.travel({ x: v.x + 1.5, z: v.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.locator('#dialogue-choices button', { hasText: 'You Have the Radio' }).click();
+  await page.locator('#dialogue-choices button', { hasText: "I'm on it!" }).click();
+  await expect(page.locator('#cut')).toHaveText(/^Dusk · /);
+  await captureMouse(page, 'Resume');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/^You Have the Radio · 0 \/ 4 held · fire’s here in 1:(1\d|20)$/);
+  await expect(page.locator('#ammo')).toHaveText('Marker smoke');
+  // Just after sunset, whatever the clock said.
+  expect(await sim(page, ({ clock }) => clock.hour)).toBeGreaterThan(20);
+  await advanceTime(page, 25_000);
+  // Aims at the hill in front of the nearest head: the ring goes green, and the click throws it.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const r = activities.fireRun as HaveTheRadio;
+    const h = r.heads[0];
+    const out = r.front(h) - 14;
+    const at = { x: h.piece.x + h.piece.out.x * out, z: h.piece.z + h.piece.out.z * out };
+    const from = { x: h.piece.x - h.piece.out.x * 2, z: h.piece.z - h.piece.out.z * 2 };
+    Object.assign(game.walker, { x: from.x, z: from.z, y: game.groundAt(from.x, from.z) });
+    game.throwAim = () => ({ ...at, y: game.groundAt(at.x, at.z) });
+  });
+  await advanceTime(page, 200);
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.ring)).toBe('line');
+  await page.mouse.down();
+  await advanceTime(page, 100);
+  await page.mouse.up();
+  await advanceTime(page, 4500);
+  const drop = () => sim(page, ({ game, activities }) => { const d = (activities.fireRun as HaveTheRadio).drop; return d && { left: d.left, cleared: d.cleared, flown: !!game.entry('cargo')!.flown, clear: (activities.fireRun as HaveTheRadio).allClear }; });
+  expect(await drop()).toMatchObject({ cleared: false, flown: true });
+  await expect(page.locator('#prompt')).toHaveText(/^Q · Clear to drop/);
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.panels)).toBe(7);
+  for (let i = 0; i < 80 && !(await drop())?.clear; i++) await advanceTime(page, 500);
+  await page.keyboard.press('q');
+  await advanceTime(page, 200);
+  expect(await drop()).toMatchObject({ cleared: true });
+  await expect(page.locator('#prompt')).toHaveText('Q · Wave her off');
+  for (let i = 0; i < 80 && (await drop()); i++) await advanceTime(page, 500);
+  await expect(page.locator('#objective')).toHaveText(/^You Have the Radio · 1 \/ 4 held/);
+  // Ending it sends her home and puts the hour back.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    activities.quit(game);
+  });
+  await advanceTime(page, 300);
+  expect(await sim(page, ({ game, clock }) => ({ tool: game.tool, flown: !!game.entry('cargo')!.flown, held: clock.override }))).toEqual({ tool: null, flown: false, held: null });
 });

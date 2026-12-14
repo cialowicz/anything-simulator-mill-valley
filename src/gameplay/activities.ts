@@ -29,6 +29,7 @@ import type { FireObjective, FireRun } from './fire-run';
 import { RedFlag } from './red-flag';
 import { Smokejumpers } from './smokejumpers';
 import { Backburn } from './backburn';
+import { HaveTheRadio } from './have-the-radio';
 import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
@@ -130,6 +131,10 @@ export interface ActivityHost {
   /** What's in your hand in place of a weapon, and whether you're using it: the click pours the torch, or throws marker smoke (specs/63-fire-season.md#backburn). */
   tool?: Tool | null;
   toolOn?: boolean;
+  /** Where marker smoke thrown now would land, or null. */
+  throwAim?(): { x: number; y: number; z: number } | null;
+  /** Flies the parked tanker along by herself, dropping or not; null sends her home (specs/63-fire-season.md#you-have-the-radio). */
+  flyTanker?(pose: { x: number; y: number; z: number; yaw: number; vx: number; vz: number } | null, pouring: boolean): void;
   /** The tanker flies empty: she drops nothing. */
   tanksDry?: boolean;
   /** Cuts to black with `title` on it, then fades up on wherever you've been put (specs/63-fire-season.md#no-dull-drives). */
@@ -171,12 +176,12 @@ export interface ActivityProgress {
 }
 
 /** The jobs that Fire Season's missions make (specs/63-fire-season.md#phases), as they're built. */
-export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn'] as const;
+export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn', 'radio'] as const;
 /** Those run as a `FireRun`: all but the first two, from before it. */
 export type FireRunJob = (typeof fireRunJobs)[number];
 export const fireJobs = ['dangerClose', 'burnover', ...fireRunJobs] as const;
 export type FireJob = (typeof fireJobs)[number];
-export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn' };
+export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn', radio: 'You Have the Radio' };
 /** Starts one: puts you in it, and returns it, or null if it can't. From the checkpoint `from` got to, if it did. */
 type FireRunMake = (host: ActivityHost, from?: FireRun) => FireRun | null;
 const isFireRun = (r: Running | null): r is Extract<Running, { kind: FireRunJob }> => !!r && (fireRunJobs as readonly string[]).includes(r.kind);
@@ -651,7 +656,7 @@ export class Activities {
       const t = this.progress.airAttacks;
       const best = (job: FireJob) => this.fireLabel(job);
       const fly = [
-        { label: "Let's fly!", next: 6 },
+        { label: "Let's fly!", next: 7 },
         { label: 'Something else', next: 0 },
       ];
       return [
@@ -665,7 +670,8 @@ export class Activities {
             { label: best('burnover'), next: 3 },
             { label: best('redFlag'), next: 4 },
             { label: best('smokejumpers'), next: 5 },
-            { label: 'Not now', next: 6 },
+            { label: best('radio'), next: 6 },
+            { label: 'Not now', next: 7 },
           ],
         },
         {
@@ -687,6 +693,10 @@ export class Activities {
         {
           text: "There's no road to this one. Teo's crew goes in by parachute, and they want you along. Fly them over the jump point, upwind of the clearing, and give them the green light. Then you're going out after them!",
           choices: fly,
+        },
+        {
+          text: "Teo's lost their voice, so tonight you're on the ground, and I'll do the flying. Throw your smoke just ahead of the flames to say where. Get your people out from under it. Then give me the word, and not before!",
+          choices: [{ label: "I'm on it!", next: 7 }, fly[1]],
         },
       ];
     }
@@ -891,6 +901,7 @@ export class Activities {
       else if (from === 3) this.startBurnover(host);
       else if (from === 4) this.startFireRun('redFlag', host);
       else if (from === 5) this.startFireRun('smokejumpers', host);
+      else if (from === 6) this.startFireRun('radio', host);
       else if (this.hasNews('vega')) this.startWildfire(host, true);
       return;
     }
@@ -951,6 +962,7 @@ export class Activities {
       case 'redFlag':
       case 'smokejumpers':
       case 'backburn':
+      case 'radio':
         return fireJobNames[r.kind];
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
@@ -2335,6 +2347,18 @@ export class Activities {
           return run;
         };
       }
+      case 'radio': {
+        const line = this.map.radioLine(hashed(n + 71), flown);
+        if (!line) return null;
+        flown.push(line.pieces[0]);
+        return (host) => {
+          if (!host.placeWalker || host.mode !== 'foot') return null;
+          const run = new HaveTheRadio(line, ground, fires, seed, (text, seconds) => host.message(text, seconds));
+          host.placeWalker(run.start);
+          host.cut?.(`Dusk · ${line.name}`);
+          return run;
+        };
+      }
       case 'backburn': {
         const line = this.map.burnLine(hashed(n + 71), flown);
         if (!line) return null;
@@ -2630,6 +2654,9 @@ export class Activities {
       backburn: p.fireSeason?.backburn?.runs
         ? `Backburn: ${p.fireSeason.backburn.runs} ridge${p.fireSeason.backburn.runs > 1 ? 's' : ''} held · ${p.fireSeason.backburn.stars} stars · best ${'★'.repeat(p.fireSeason.backburn.best)}`
         : 'Backburn: not lit yet',
+      radio: p.fireSeason?.radio?.runs
+        ? `You Have the Radio: ${p.fireSeason.radio.runs} night${p.fireSeason.radio.runs > 1 ? 's' : ''} held · ${p.fireSeason.radio.stars} stars · best ${'★'.repeat(p.fireSeason.radio.best)}`
+        : 'You Have the Radio: not yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

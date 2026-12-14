@@ -10,7 +10,7 @@ import { PersonActor, PuffCloud, Smoke, canopyMesh } from './actors';
 import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
 /** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
-const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4 } };
+const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4 }, hand: { scale: 5, spread: 1 } };
 
 const skins = [0xd2a07c, 0x8d5a3b, 0xe0b089, 0x6b4630, 0xc48a66, 0xe8c2a0, 0xa8714a, 0xb98360];
 const hairs: PersonLook['hairStyle'][] = ['cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap'];
@@ -64,6 +64,8 @@ export class DangerRenderer {
   private ring: Partial<Record<Aim, Entity[]>> = {};
   /** The marker smoke's columns. */
   private smoke: Smoke[] = [];
+  /** What's thrown by hand, sized to be seen from the ground. */
+  private hand: Smoke | null = null;
   private cloud: PuffCloud | null = null;
   private drip: { can: Entity; drops: Entity[]; poured: number } | null = null;
   private time = 0;
@@ -91,6 +93,8 @@ export class DangerRenderer {
       const x = at.x + Math.cos(a) * at.radius,
         z = at.z + Math.sin(a) * at.radius;
       e.setPosition(x, this.ground(x, z) + 0.2, z);
+      const size = Math.min(1, at.radius / 12);
+      e.setLocalScale(size, size, size);
       e.setEulerAngles(0, (-a * 180) / Math.PI, 0);
     });
   }
@@ -222,7 +226,8 @@ export class DangerRenderer {
     const cloud = this.cloud;
     if (!cloud) return;
     cloud.clear();
-    const columns = scene?.smoke ?? [];
+    const columns = scene?.small ? [] : (scene?.smoke ?? []);
+    const thrown = scene?.small ? scene.smoke[0] : undefined;
     while (this.smoke.length < columns.length) this.smoke.push(new Smoke(this.app, { ...look.smoke, cloud }));
     const still = new V3(0, 0, 0);
     this.smoke.forEach((column, k) => {
@@ -230,6 +235,9 @@ export class DangerRenderer {
       if (c) column.update(dt, c.kind, new V3(c.x, this.ground(c.x, c.z) + 0.3, c.z), still, slant);
       else column.update(dt, null, still, still);
     });
+    if (thrown) this.hand ??= new Smoke(this.app, { ...look.hand, cloud });
+    if (thrown) this.hand!.update(dt, thrown.kind, new V3(thrown.x, this.ground(thrown.x, thrown.z) + 0.2, thrown.z), still, slant);
+    else this.hand?.update(dt, null, still, still);
     cloud.flush();
   }
 

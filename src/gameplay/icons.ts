@@ -111,6 +111,7 @@ const activityIcons: Record<string, string> = {
   'red-flag': '🚩',
   smokejumpers: '🪂',
   backburn: '🔥',
+  'have-the-radio': '📻',
   ortiz: '🚓',
   mara: '🛩️',
   jo: '📦',

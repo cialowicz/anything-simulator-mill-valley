@@ -790,7 +790,7 @@ export function createHud(
           : game.footRace
             ? 'W run · Mouse steer · Shift push · E “On your left!” · Delete start again · X quit · Tab map · Esc pause'
           : game.tool
-            ? `WASD walk · Shift run · Hold click ${game.tool === 'torch' ? 'drip torch' : 'throw smoke'} · Delete start again · Tab map · Esc pause`
+            ? `WASD walk · Shift run · ${game.tool === 'torch' ? 'Hold click drip torch' : 'Click throw smoke · Look up to throw farther'} · Delete start again · Tab map · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero

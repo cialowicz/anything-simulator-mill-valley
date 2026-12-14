@@ -47,6 +47,13 @@ export interface FireRun {
   /** Q (Drop on a touch screen) would do something now, and what it's called; and doing it (Smokejumpers' green light). */
   canGo?(host: ActivityHost): boolean;
   go?(host: ActivityHost): boolean;
+  word?(): string;
+  /** The button's wanted now: it shows over whatever's being said. */
+  readonly urgent?: boolean;
+  /** Marker smoke in your hand could be thrown now. */
+  readonly ready?: boolean;
+  /** The hour it's held at, given when the sun sets. */
+  hour?(sunset: number): number;
   /** What a drop landing at `p` now would do. */
   aimAt?(p: Point): 'crew' | 'line' | 'off';
   /** The crew, the line's panels and the marker smoke, to draw. */

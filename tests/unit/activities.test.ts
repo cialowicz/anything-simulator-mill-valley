@@ -1,4 +1,5 @@
 import type { Blaze, RedFlag } from '../../src/gameplay/red-flag';
+import type { HaveTheRadio } from '../../src/gameplay/have-the-radio';
 import type { Backburn } from '../../src/gameplay/backburn';
 import { jumpPoint, type Smokejumpers } from '../../src/gameplay/smokejumpers';
 import { readFileSync } from 'node:fs';
@@ -952,13 +953,15 @@ describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
   it('Vega asks which: the air attack or Danger Close, each with its own briefing', () => {
     const { a } = setUp();
     const lines = a.conversation('vega', 'Sam');
-    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Red Flag Day', 'Smokejumpers', 'Not now']);
+    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Red Flag Day', 'Smokejumpers', 'You Have the Radio', 'Not now']);
     expect(lines[1].text).toMatch(/side of Mt\. Tam/);
     expect(lines[2].text).toMatch(/Teo Tran's hotshots.*between the smokes, from either end/);
     expect(lines[3].text).toMatch(/fire on every side.*all the way round.*any angle.*slow/i);
     expect(lines[4].text).toMatch(/more fires than airplanes.*homes first/);
     expect(lines[5].text).toMatch(/by parachute.*upwind.*going out after them/);
-    for (const i of [1, 2, 3, 4, 5]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 6 });
+    for (const i of [1, 2, 3, 4, 5]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 7 });
+    expect(lines[6].text).toMatch(/smoke.*get your people out.*the word/is);
+    expect(lines[6].choices?.[0]).toEqual({ label: "I'm on it!", next: 7 });
     const one = setUp();
     one.a.finishTalk('vega', one.host, false, 1);
     expect(one.a.running?.kind).toBe('airAttack');
@@ -1301,6 +1304,61 @@ describe('Backburn (specs/63-fire-season.md#backburn)', () => {
     expect(loadActivityProgress(storage).fireSeason?.backburn?.runs).toBe(1);
     expect(a.journal().backburn).toMatch(/1 ridge held/);
     expect(host.messages.at(-1)).toMatch(/Backburn! \d star/);
+  });
+});
+
+describe('You Have the Radio (specs/63-fire-season.md#you-have-the-radio)', () => {
+  it('from Vega, cuts to the ridge at dusk; the click throws smoke, the drop button gives the word, and the tanker goes home', () => {
+    const job = tankerJob();
+    const { a, cuts, storage } = job;
+    const host = job.host as typeof job.host & Pick<ActivityHost, 'tool' | 'toolOn'>;
+    host.mode = 'foot';
+    let aim = { x: 0, y: 0, z: 0 };
+    const poses: unknown[] = [];
+    Object.assign(host, {
+      placeWalker: (at: { x: number; z: number }) => host.at(at),
+      throwAim: () => aim,
+      flyTanker: (pose: { x: number; y: number; z: number; vx: number; vz: number } | null, pouring: boolean) => {
+        poses.push(pose);
+        const d = (a.fireRun as HaveTheRadio | null)?.drop;
+        if (!pose || !pouring || !d) return;
+        // Ahead of her, as the simulation's falls.
+        const fall = (pose.y - wildGround(world).height(d.x, d.z)) / 25 + 1;
+        const lead = (1 - Math.exp(-0.6 * fall)) / 0.6;
+        a.retardant(pose.x + pose.vx * lead, pose.z + pose.vz * lead, 12);
+      },
+    });
+    a.finishTalk('vega', host, true, 6);
+    expect(a.running?.kind).toBe('radio');
+    const night = a.fireRun as HaveTheRadio;
+    expect(cuts).toEqual([`Dusk · ${night.line.name}`]);
+    run(a, host, 1);
+    expect(host.tool).toBe('smoke');
+    expect(night.ready).toBe(true);
+    for (let k = 0; k < 12 && a.running; k++) {
+      const h = night.heads.filter((q) => q.state === 'burning').sort((p, q) => p.arrive - q.arrive)[0];
+      if (!h) {
+        run(a, host, 5);
+        continue;
+      }
+      const out = night.front(h) - 12;
+      aim = { x: h.piece.x + h.piece.out.x * out, y: 0, z: h.piece.z + h.piece.out.z * out };
+      host.toolOn = true;
+      run(a, host, 0.2);
+      host.toolOn = false;
+      expect(night.drop).not.toBeNull();
+      for (let t = 0; t < 200 && night.drop; t++) {
+        if (night.allClear && !night.drop.cleared && a.canDrop(host)) a.drop(host);
+        run(a, host, 0.25);
+      }
+    }
+    run(a, host, 10);
+    expect(a.running).toBeNull();
+    expect(poses.at(-1)).toBeNull();
+    expect(host.tool).toBeNull();
+    expect(loadActivityProgress(storage).fireSeason?.radio?.runs).toBe(1);
+    expect(a.journal().radio).toMatch(/1 night held/);
+    expect(host.messages.at(-1)).toMatch(/all those lights/);
   });
 });
 

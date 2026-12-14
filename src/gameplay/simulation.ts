@@ -4925,6 +4925,47 @@ export class Simulation {
     }
   }
 
+  /**
+   * Where marker smoke thrown now would land (specs/63-fire-season.md#you-have-the-radio): the way
+   * you face, 35 m off looking level, as far as 70 m looking up and as near as 6 m looking down.
+   */
+  throwAim(): { x: number; y: number; z: number } | null {
+    const w = this.walker;
+    if (this.mode !== 'foot' || w.swimming || w.fall || this.helpless) return null;
+    const off = clamp(35 + this.lookPitch * 100, 6, 70);
+    const x = w.x - Math.sin(w.yaw) * off,
+      z = w.z - Math.cos(w.yaw) * off;
+    return { x, y: this.world.ground(x, z, 1e4).y, z };
+  }
+
+  /** The parked tanker flown along by Vega, with you on the ground: where she is, and whether she's dropping; null sends her home. */
+  flyTanker(pose: { x: number; y: number; z: number; yaw: number; vx: number; vz: number } | null, pouring: boolean) {
+    const e = this.byId.get('cargo');
+    if (!e || e.spec.kind !== 'plane' || e.id === this.mode) return;
+    if (!pose) {
+      if (!e.flown) return;
+      e.flown = false;
+      this.goHome(e);
+      return;
+    }
+    const b = e.physics.body;
+    if (!e.flown) e.dropping = 0;
+    e.flown = true;
+    b.position = new V3(pose.x, pose.y, pose.z);
+    b.orientation = Quat.fromYawPitchRoll(pose.yaw);
+    b.velocity = new V3(pose.vx, 0, pose.vz);
+    (e.physics as Plane).engine = 0.7;
+    const r = e.spec.retardant;
+    if (!pouring || !r) return;
+    // One burst a step at most, as often as hers come when you fly her.
+    if (this.time < (e.dropping ?? 0)) return;
+    e.dropping = this.time + r.rate;
+    const from = e.physics.toWorld(new V3(r.belly[0], r.belly[1], r.belly[2]));
+    const { at, time } = this.retardantFall(from, b.velocity, r);
+    this.retardant.push({ at, left: time, radius: r.radius });
+    this.shots.push({ weapon: 'retardant', from, to: at, hit: null, time });
+  }
+
   /** Where retardant let go now would land, from the tanker you're flying, and how far round it coats, m; null on the ground or in anything else. */
   retardantAim(): { x: number; y: number; z: number; radius: number } | null {
     const e = this.current,

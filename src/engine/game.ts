@@ -897,9 +897,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.objective = goal;
   // Santa's round on the maps: the town's ring and its houses.
   hud.deliveries = () => winter.deliveries();
-  // What Teo says over the radio comes first: it's in the same place (specs/63-fire-season.md#smokejumpers).
-  hud.dropReady = () => (activities.canDrop(game) && !(activities.fireRun && game.notice)) || autumn.canDropC130Pumpkin();
-  hud.dropDoes = () => (activities.fireRun ? 'Green light' : 'Drop the crate');
+  // What's said over the radio comes first, in the same place, until there's no time left to wait (specs/63-fire-season.md#smokejumpers).
+  hud.dropReady = () => (activities.canDrop(game) && !(activities.fireRun && !activities.fireRun.urgent && game.notice)) || autumn.canDropC130Pumpkin();
+  hud.dropDoes = () => (activities.fireRun ? (activities.fireRun.word?.() ?? 'Green light') : 'Drop the crate');
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
@@ -1123,7 +1123,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const halloweenHour = autumn.duskOverride();
       const rescueDark = rescues.rescues.night();
       const rescueHour = rescueNight.hold(game.paused ? 0 : dt, clock.base, rescueDark, false);
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : (dipsea.day.hour() ?? halloweenHour);
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : (dipsea.day.hour() ?? activities.fireRun?.hour?.(seasonDays[clock.season].sunset) ?? halloweenHour);
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);
@@ -1405,7 +1405,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind));
     dangerActors.torch(dt, game.tool === 'torch' && game.mode === 'foot' ? walker.rightHand() : null, game.walker.yaw, game.toolOn);
     const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
-    const aim = overFire && !game.tanksDry ? game.retardantAim() : null;
+    // Marker smoke in hand, where it would land (specs/63-fire-season.md#you-have-the-radio).
+    const thrown = game.tool === 'smoke' && activities.fireRun?.ready ? game.throwAim() : null;
+    const aim = thrown ? { ...thrown, radius: 4 } : overFire && !game.tanksDry ? game.retardantAim() : null;
     dangerActors.aim(aim, (aim && drops?.aimAt?.(aim)) || 'off');
     rig.dropRun = aim !== null;
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.

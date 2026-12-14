@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers) and phase 4 (Backburn) are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers), phase 4 (Backburn) and You Have the Radio from phase 5 are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -27,7 +27,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
 | 5 | **[Burnover](#burnover)** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
 | 6 | [**Backburn**](#backburn) | On foot | The tanker's grounded by smoke. With Hollis, burn off the grass along the last ridge above town with a drip torch |
-| 7 | **You Have the Radio** | Ground boss | At dusk, the town's lights below, mark the last drops with smoke for Vega's tanker, and keep the crew clear |
+| 7 | [**You Have the Radio**](#you-have-the-radio) | Ground boss | At dusk, the town's lights below, mark the last drops with smoke for Vega's tanker, and keep the crew clear |
 | 8 | **Homecoming** | | Fog rolls in (summer) or the first rain falls (autumn). The crew comes down to Lytton Square, and gives you a crew helmet |
 
 A mission lost starts again from its last checkpoint, with the fire handed to another crew meanwhile. Each mission, once done, can be played again for stars as a job from Vega or Hollis.
@@ -176,6 +176,28 @@ Rain, leaving or wrecking the tanker before they're out, and saving are as in [D
 
 While you hold the torch there's no punching or shooting, weapons are put away, and monsters, lions and coyotes keep off. Walking more than 250 m away, or being knocked out, ends it, not counted. Rain, **Delete** and saving are as in [Danger Close](#danger-close).
 
+## You Have the Radio
+
+"Teo's crew's been on that ridge since morning, and Teo's lost their voice. So it's you on the ground tonight. You tell me where, and you tell me when. I'll be flying."
+
+It's [Danger Close](#danger-close) from the other end: this time the crew is yours to keep clear, and Vega's the one dropping.
+
+**Taking it.** From Vega, on clear, dry days. **I'm on it** [cuts](#no-dull-drives) to a ridge road at dusk, ten minutes after sunset, with the lights of the houses coming on behind you. The road is chosen as [Backburn's](#backburn) is, with homes 150–900 m off down the safe side.
+
+**Four heads** of fire, each 56 m wide, climb from 110 m down the slope toward the road. Left alone they reach it 1:20, 2:10, 3:10 and 3:15 after you start, the last two together. The objective shows the one that'll be there first: **You Have the Radio · 1 / 4 held · fire's here in 1:10**. Each has a mark with its time on the compass and the maps.
+
+**Say where.** The click throws marker smoke the way you face: 35 m looking level, up to 70 m looking up, and as near as 6 m looking down. A ring on the ground shows where it'll land: green where a drop would hold a head of fire, white where it wouldn't. The smoke is the middle of the drop, 120 m along the hill, so it belongs on the flames or up to 30 m ahead of them. On ground that's already burned, or farther ahead, it's wasted: it's dry by the time they get there.
+
+**Say when.** Tanker 122 is 18 s out from the moment she sees the smoke. Two or three of the crew are cutting line in front of each head, and they pick up and walk out when the smoke lands, some sooner than others. Each has a marker overhead, red until they're clear, and panels on the ground show where the drop will fall. When the last one's clear, **Q** (**Drop** on a touch screen) says so: "You're clear to drop!" Pressed again before she's over you, it waves her off. No word by then and she goes round and comes again 20 s later: "I didn't hear you, 122. Going around." One time in the night somebody goes back for a saw.
+
+**Drop on them**, or on yourself, and nobody's hurt, only red and cross. It costs a star.
+
+**Held.** Retardant across five of a head's seven strips stops it, and the crew finishes the rest. One that reaches the road costs a star, and the engines stop it there. Two, and it's over, not counted: "Everybody off the ridge! We'll hold it at the bottom." [No home ever burns](42-jobs.md#no-home-ever-burns).
+
+**The end.** "That's the last of it. Turn around. Look at all those lights." Stars: 3, less one for a head at the road, and less one for anyone painted. Never under 1.
+
+The tanker can't be taken meanwhile, and she's back at the base when it's over. No weapons, monsters, lions or coyotes, leaving, rain, **Delete** and saving are as in [Backburn](#backburn).
+
 ## Phases
 
 A check-in follows each.
@@ -224,3 +246,7 @@ A check-in follows each.
 | Backburn's burn (`backburn.test.ts`) | Walking the road with the torch on lights every panel; running leaves gaps; nothing lights with it off. Lit ground burns out to meet the fire, and the road holds. Unlit, up to 3 panels are held at a star's cost and more lose it. However late or careless, it always comes to an end. Nothing ever burns on the safe side but sparks |
 | Backburn's sparks (`backburn.test.ts`) | Every other one is yours and the crew puts out the rest; one's out after 2.5 s beside it; left 35 s, it costs a star once |
 | Backburn's run (`activities.test.ts`, e2e) | From Hollis's menu, the cut puts you on foot by the road with the torch; the click drips rather than punches; lit all the way it's won, counted and the torch is gone |
+| You Have the Radio's places (`have-the-radio.test.ts`) | At least 4 ridge roads, each at least 150 m from any building and with one within 900 m |
+| You Have the Radio's drops (`have-the-radio.test.ts`) | Smoke ahead of a head's flames and a word once the crew's clear holds it; behind them or far below, it doesn't. No word, she goes round and comes again. Waved off, she doesn't drop. Said too soon, the crew's painted at the cost of a star, once. No two drops at once |
+| You Have the Radio's night (`have-the-radio.test.ts`) | Left alone, two heads at the road end it, not counted. All four held is won with 3 stars, one lost with 2, and every run comes to an end |
+| You Have the Radio, for real (`have-the-radio.test.ts`, e2e) | In the simulation the retardant from the tanker lands along the smoke, within 25 m to either side and 80 m along. In the browser, from Vega's menu, it's dusk, the click throws the smoke, Q gives the word, and the tanker's home afterward |
