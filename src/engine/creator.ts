@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
+import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, helmetKinds, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 import { heroIds, heroStats, type HeroId } from '../gameplay/heroes';
 import { suitClassicPaints, suitPaintChoices, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
 import { quietFocus } from './quiet-focus';
@@ -76,7 +76,7 @@ const rows: Row[] = [
   { group: 'clothes', label: 'Camouflage', key: 'camo', options: camos },
   { group: 'clothes', label: 'Boots', key: 'boots', options: bootKinds, names: { none: 'Shoes', army: 'Army boots', snowshoes: 'Snowshoes' } },
   { group: 'clothes', label: 'Belt', key: 'belt', options: armyKinds, names: { army: 'Army belt' } },
-  { group: 'clothes', label: 'Helmet', key: 'helmet', options: armyKinds, names: { army: 'Army helmet' } },
+  { group: 'clothes', label: 'Helmet', key: 'helmet', options: helmetKinds, names: { army: 'Army helmet', crew: 'Crew helmet' } },
   { group: 'clothes', label: 'Night vision', key: 'nvg', options: nvgKinds },
   { group: 'clothes', label: 'Costume', key: 'costume', options: costumes, names: { none: 'None', ghost: 'Ghost', pumpkin: 'Pumpkin', skeleton: 'Skeleton', witch: 'Witch', cat: 'Black cat', vampire: 'Vampire', superhero: 'Superhero' } },
   { group: 'clothes', label: 'Costume colors', key: 'colorway', options: [0, 1, 2], names: { 0: 'First', 1: 'Second', 2: 'Third' } },
@@ -94,6 +94,8 @@ export class Creator {
   private refreshSuit: () => void = () => {};
   /** Whether a hero has earned Chrome and Neon (specs/57-rescues.md#rewards): the game sets it. */
   rewards: (id: HeroId) => boolean = () => false;
+  /** Whether you've earned the crew's helmet (specs/63-fire-season.md#the-story): the game sets it. */
+  crewHelmet: () => boolean = () => false;
 
   /**
    * `changed` gets your own look as you edit it; `suited` gets a change made at the Suit Station
@@ -137,7 +139,7 @@ export class Creator {
         value.className = 'value';
         value.setAttribute('aria-live', 'polite');
         const step = (by: number) => {
-          const list = row.options!;
+          const list = row.options!.filter((o) => o !== 'crew' || this.crewHelmet());
           const i = list.indexOf(this.hero.look[row.key] as never);
           this.set(row.key, list[(i + by + list.length) % list.length]);
         };

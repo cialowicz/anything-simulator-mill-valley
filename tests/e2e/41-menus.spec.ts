@@ -373,7 +373,7 @@ test('a first visit opens on Stories with New here?, Start plays the story, and 
   await expect(tab('Stories')).toHaveAttribute('aria-selected', 'true');
   await expect(stories).toContainText('New here? Start The Night Things, or press Play to just explore.');
   // Summer: no Santa's rescue.
-  await expect(stories.getByRole('heading', { level: 3 })).toHaveText(['The Night Things', 'The Tide Things', 'Blackout, the island story', 'The Last Clutch']);
+  await expect(stories.getByRole('heading', { level: 3 })).toHaveText(['The Night Things', 'The Tide Things', 'Fire Season', 'Blackout, the island story', 'The Last Clutch']);
   const night = stories.getByRole('article', { name: 'The Night Things' });
   await expect(night).toContainText('Mayor Rosa');
   await expect(night).toContainText('Mission 1 of 9');

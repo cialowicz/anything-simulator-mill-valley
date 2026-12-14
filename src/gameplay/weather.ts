@@ -224,6 +224,13 @@ export class Weather {
   readonly lightning = new Storm({ key: 'weather', rollIn: thunderRules.rollIn });
   /** A fair morning after the island story, 0–1, pulling the weather toward clear. */
   fair = 0;
+  /**
+   * Fire Season's own weather, for this player (specs/63-fire-season.md#the-story), not in winter:
+   * how far it's held breezy and dry, and how far it breaks at the end, into summer's fog or
+   * autumn's rain, each 0–1.
+   */
+  dry = 0;
+  breaking = 0;
   /** The snowstorm Hal's plow runs are in, 0–1 (specs/48-seasons.md#the-snowplow): winter only, this player's own. */
   plowStorm = 0;
   /**
@@ -291,6 +298,26 @@ export class Weather {
       this.hail += (clear.hail - this.hail) * f;
       this.haze += (clear.haze - this.haze) * f;
       if (f > 0.5) this.kind = winter ? 'sunny' : 'clear';
+    }
+    const d = winter ? 0 : this.dry;
+    if (d > 0) {
+      const fire = kindRules('breezy', this.season);
+      this.wind += (fire.wind - this.wind) * d;
+      this.rain += (fire.rain - this.rain) * d;
+      this.haze += (fire.haze - this.haze) * d;
+      this.thunder *= 1 - d;
+      this.fog *= 1 - d;
+      if (d > 0.5) this.kind = 'breezy';
+    }
+    const breaks = winter ? 0 : this.breaking;
+    if (breaks > 0 && this.season === 'summer') {
+      this.fog = Math.max(this.fog, breaks);
+      const { top } = fogRules.seasons.summer;
+      this.fogHeight = (top[0] + top[1]) / 2;
+    } else if (breaks > 0) {
+      this.rain = Math.max(this.rain, 0.5 * breaks);
+      this.haze = Math.max(this.haze, 0.5 * breaks);
+      if (breaks > 0.5) this.kind = 'showers';
     }
     // Only one storm's lightning at a time: the island story's, a plow run's snow and the fair morning come first.
     this.thunder *= Math.max(0, 1 - f) * Math.max(0, 1 - 4 * this.storm) * (winter ? Math.max(0, 1 - this.plowStorm) : 1);
@@ -371,7 +398,8 @@ export class Weather {
 
   /** How thick a foggy stretch's fog is at an hour of the day, 0–1: the season's, or thick at any hour with Foggy pinned. */
   fogHours(hour: number) {
-    return this.setting === 'foggy' ? 1 : fogHours(hour, this.season);
+    if (this.setting === 'foggy' || (this.breaking > 0 && this.season === 'summer')) return 1;
+    return fogHours(hour, this.season);
   }
 
   /** Whether the schedule has fog at `hours`, 0–1, easing in and out as the weather changes: always with Foggy pinned, never with other weather pinned. */

@@ -29,6 +29,8 @@ export interface Sky {
   glow: number;
   /** 0 in full night, 1 in full daylight; between only at dusk and dawn. */
   daylight: number;
+  /** How thick a big fire's smoke lies over it, 0–1 (`smokySky`). */
+  smoke?: number;
 }
 
 // The sun's day comes from the season (summer: up 6 am to 8 pm, 60° at its height), and every

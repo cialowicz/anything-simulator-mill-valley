@@ -7,7 +7,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 ## The tab
 
 - **Activities** is the menu's second tab, after **Stories** and before **Locations** ([the tabs](41-menus.md#tabs)).
-- **The stories aren't here.** The Night Things, The Tide Things, Blackout, The Last Clutch and Santa's rescue have their own tab, [Stories](41-menus.md#stories); their rows below (under Stories) say how their cards read there.
+- **The stories aren't here.** The Night Things, The Tide Things, Fire Season, Blackout, The Last Clutch and Santa's rescue have their own tab, [Stories](41-menus.md#stories); their rows below (under Stories) say how their cards read there.
 - It lists the sections below, each with its name, a sentence or two about it, and a row for each thing to do: an icon, a name, how far you've got where there's something to say, and a button.
 - **The icon** is an emoji for the kind of thing it is: 🥾 hiking (the lost hiker), ⛷️ the ski runs, 🚵 downhill mountain biking, ⛸️ ice skating, 🚕 the taxi, 🍕 pizzas, 🚒 fires, 🚓 police missions, 🛩️ seaplane tours, 🏁 a time trial, 🐴 the horses, 🦖 the dinosaur park, and so on (`activityIcon` in `src/gameplay/icons.ts`; a row it doesn't name gets its section's). Screen readers skip it. A winter row's ❄ and an autumn row's leaf still come before the name.
 - **Laid out like the places** ([the place picker](13-navigation.md#the-place-picker)): the title **Activities**, a search box (**Search activities**), the sections in a column on the left with how many rows each lists, and every row beside them in one list that scrolls by itself, each section's name staying at the top while its rows scroll under it. Pressing a section scrolls the list to it, and the section at the top of the list is lit. On a narrow tab the sections are a row of chips above the list.
@@ -18,6 +18,7 @@ A menu tab that shows what there is to do, each with a button that takes you str
 | --- | --- | --- | --- | --- |
 | Stories (their own tab) | The Night Things | "Mission 1 of 9 · Strange Things", "Mission 3 of 9 · Report", or "Finished" | **Start** before it's begun, then **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
 | | [The Tide Things](49-the-tide-things.md), the second act | "After The Night Things" until the first act is over, then "Mission 2 of 8 · Glow Watch", and "Finished" once it's over | **Continue** (none before the act, once it's finished, or with nowhere to go yet) | As for The Night Things |
+| | [Fire Season](63-fire-season.md#the-story) | "Not started", "Mission 3 of 8 · Smokejumpers", "Finished · Crew helmet earned", or "Back in summer and autumn" in winter | **Start**, **Continue** or **Play again**; none in winter | Nowhere first: it cuts straight to the mission |
 | | [Blackout](45-mesozoic-mountain.md#the-story-blackout), the island story | Its current objective, "Not started", or "Finished · Apache earned" | **Go** | In front of the ranger post at the landing |
 | | [The Last Clutch](55-muir-woods.md#the-last-clutch) | "After Tide Pools", "A glow up Redwood Creek, at night" or "Smashed" | — (finding it is the point) | — |
 | | [Santa's rescue](48-seasons.md), winter only | Its step, or its best delivery | **Go** | Juniper at Pantoll |

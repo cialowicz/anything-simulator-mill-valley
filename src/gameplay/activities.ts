@@ -31,6 +31,8 @@ import { Smokejumpers } from './smokejumpers';
 import { Backburn } from './backburn';
 import { HaveTheRadio } from './have-the-radio';
 import { FirstSmoke } from './first-smoke';
+import { fireStoryMissions, fireStoryRules, loadFireStory, type FireStoryProgress } from './fire-story';
+import { Homecoming } from './homecoming';
 import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
@@ -120,6 +122,8 @@ export interface ActivityHost {
   startDrive?(id: string, at: { x: number; z: number; yaw: number }): boolean;
   /** Fast travel: on foot to `place`, out of whatever you're in; false if you can't go. */
   travel?(place: { x: number; z: number; yaw: number }): boolean;
+  /** The crew helmet, earned and put on (specs/63-fire-season.md#the-story). */
+  giveCrewHelmet?(): void;
   /** The binoculars' zoom while they're up, else 0; and the line you're looking along, from your eyes. */
   binoculars?: number;
   aimRay?: { origin: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } | null;
@@ -170,6 +174,8 @@ export interface ActivityProgress {
   airAttacks?: { contained: number; stars: number; best: number };
   /** Fire Season's jobs: runs finished, their stars in all and the best (specs/63-fire-season.md). */
   fireSeason?: Partial<Record<FireJob, { runs: number; stars: number; best: number }>>;
+  /** How far the story's got (specs/63-fire-season.md#the-story). */
+  fireStory?: FireStoryProgress;
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
   missions: Record<MissionId, number> & { turn: number };
   photos: string[];
@@ -184,12 +190,12 @@ export interface ActivityProgress {
 }
 
 /** The jobs that Fire Season's missions make (specs/63-fire-season.md#phases), as they're built. */
-export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn', 'radio', 'firstSmoke'] as const;
+export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn', 'radio', 'firstSmoke', 'homecoming'] as const;
 /** Those run as a `FireRun`: all but the first two, from before it. */
 export type FireRunJob = (typeof fireRunJobs)[number];
 export const fireJobs = ['dangerClose', 'burnover', ...fireRunJobs] as const;
 export type FireJob = (typeof fireJobs)[number];
-export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn', radio: 'You Have the Radio', firstSmoke: 'First Smoke' };
+export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn', radio: 'You Have the Radio', firstSmoke: 'First Smoke', homecoming: 'Homecoming' };
 /** Starts one: puts you in it, and returns it, or null if it can't. From the checkpoint `from` got to, if it did. */
 type FireRunMake = (host: ActivityHost, from?: FireRun) => FireRun | null;
 const isFireRun = (r: Running | null): r is Extract<Running, { kind: FireRunJob }> => !!r && (fireRunJobs as readonly string[]).includes(r.kind);
@@ -373,6 +379,8 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
       const t = fs[id];
       if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.best) && (t.best as number) <= 3) (out.fireSeason ??= {})[id] = { runs: t.runs as number, stars: t.stars as number, best: t.best as number };
     }
+  const told = loadFireStory(raw.fireStory);
+  if (told) out.fireStory = told;
   const hk = raw.hikers as Record<string, unknown> | undefined;
   if (hk && isCount(hk.found) && isCount(hk.stars) && (hk.stars as number) <= 3) out.hikers = { found: hk.found as number, stars: hk.stars as number };
   if (Array.isArray(raw.photos))
@@ -530,6 +538,24 @@ export class Activities {
   }
 
   conversation(id: GiverId, name: string): Line[] {
+    const lines = this.usualTalk(id, name);
+    const m = this.storyNext(id);
+    this.storyTalk = m ? id : null;
+    if (!m) return lines;
+    // The story's next mission first, then their usual jobs, a line later than they were.
+    return [
+      {
+        text: m.pitch,
+        choices: [
+          { label: "I'm ready!", next: lines.length + 1 },
+          { label: 'Something else', next: 1 },
+        ],
+      },
+      ...lines.map((l) => (l.choices ? { ...l, choices: l.choices.map((c) => ({ ...c, next: c.next + 1 })) } : l)),
+    ];
+  }
+
+  private usualTalk(id: GiverId, name: string): Line[] {
     const r = this.running;
     if (id === 'dot' && this.season === 'winter' && !this.coursesOf('dot').length) return [{ text: `Oh, ${name}, the cove's iced in! No racing until the thaw. Come by for cookies anyway.` }];
     if (isInstructor(id)) return this.instructorLines(id, name);
@@ -889,6 +915,11 @@ export class Activities {
 
   /** A conversation ended; `agreed` if it went to its last line, `from` the line it ended from (-1 if closed early). */
   finishTalk(id: GiverId, host: ActivityHost, agreed: boolean, from = -1) {
+    if (this.storyTalk === id) {
+      this.storyTalk = null;
+      if (from === 0) return void this.startStory(host);
+      if (from > 0) from--;
+    }
     const before = this.running;
     this.takeJob(id, host, agreed, from);
     // A job that needs its one vehicle finds it waiting at its spot, wherever it was left (specs/42-jobs.md).
@@ -980,6 +1011,7 @@ export class Activities {
       case 'backburn':
       case 'radio':
       case 'firstSmoke':
+      case 'homecoming':
         return fireJobNames[r.kind];
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
@@ -1020,6 +1052,8 @@ export class Activities {
 
   private begin(run: Running, host: ActivityHost) {
     if (this.running) this.quit(host, 'Activity ended');
+    if (run.kind !== this.storyRun) this.storyRun = null;
+    this.storyNews = [];
     this.again = null;
     this.running = run;
     this.onChange?.();
@@ -1039,6 +1073,8 @@ export class Activities {
     if (this.burnoverAgain && (this.burnoverAgain.left -= dt) <= 0) this.burnoverAgain = null;
     if (this.fireRunAgain && (this.fireRunAgain.left -= dt) <= 0) this.fireRunAgain = null;
     if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
+    if (this.storyRun && !this.running && !this.storyAgain()) this.storyRun = null;
+    this.tellStory(dt, host);
     const r = this.running;
     if (!r) this.armTrials(dt, host);
     else if (r.kind === 'trial') this.trial(dt, host, r);
@@ -2085,7 +2121,7 @@ export class Activities {
 
   /** A clear, dry day, out of winter: a wildfire can start. */
   private burnDay() {
-    return this.season !== 'winter' && this.fireWeather();
+    return this.season !== 'winter' && (this.storyRun !== null || this.fireWeather());
   }
 
   /** Hollis's wildfire, or with `air` Vega's air attack on Mt. Tam (specs/42-jobs.md#air-attack). */
@@ -2180,7 +2216,7 @@ export class Activities {
       this.running = null;
       this.endDanger(to);
     }
-    host.cut?.(`Over ${to.name} · Tanker 122`);
+    this.cutTo(host, `Over ${to.name} · Tanker 122`);
     this.begin({ kind: 'dangerClose', site: to, out: 0 }, host);
     if (!site) this.dangerFlown.push({ x: to.fire.x, z: to.fire.z });
     this.dangerAgain = null;
@@ -2226,13 +2262,9 @@ export class Activities {
       this.onChange?.();
       return;
     }
-    const t = ((this.progress.fireSeason ??= {}).dangerClose ??= { runs: 0, stars: 0, best: 0 });
-    t.runs++;
-    t.stars += e.stars;
-    t.best = Math.max(t.best, e.stars);
     const crew = e.mistakes ? `${e.mistakes} drop${e.mistakes > 1 ? 's' : ''} on the crew` : 'nobody painted';
     host.message(`Danger Close! ${e.stars} star${e.stars > 1 ? 's' : ''}: ${percent(e.share)} of the line, ${crew}.`, 5);
-    this.save();
+    this.fireWon('dangerClose', e.stars, e.mistakes > 0, 5);
   }
 
   // Burnover --------------------------------------------------------------------------
@@ -2265,7 +2297,7 @@ export class Activities {
       this.running = null;
       this.endBurnover(site);
     }
-    host.cut?.(`Over ${site.name} · Tanker 122`);
+    this.cutTo(host, `Over ${site.name} · Tanker 122`);
     this.begin({ kind: 'burnover', site, out: 0 }, host);
     if (!again) this.burnoverFlown.push({ x: site.crew.x, z: site.crew.z });
     this.burnoverAgain = null;
@@ -2305,13 +2337,9 @@ export class Activities {
       this.onChange?.();
       return;
     }
-    const t = ((this.progress.fireSeason ??= {}).burnover ??= { runs: 0, stars: 0, best: 0 });
-    t.runs++;
-    t.stars += e.stars;
-    t.best = Math.max(t.best, e.stars);
     const crew = e.mistakes ? `${e.mistakes} drop${e.mistakes > 1 ? 's' : ''} on the crew` : 'nobody painted';
     host.message(`📻 Teo: We're out! I owe you one, 122. · Burnover! ${e.stars} star${e.stars > 1 ? 's' : ''}: all eight out, with ${clockTime(b.boxed!.left).replace(/\.\d$/, '')} to spare, ${crew}.`, 8);
-    this.save();
+    this.fireWon('burnover', e.stars, e.mistakes > 0, 8);
   }
 
   // The story's other missions -------------------------------------------------------
@@ -2332,6 +2360,118 @@ export class Activities {
     return this.fireRunAgain;
   }
 
+  /** Puts you on foot at `at`, out of whatever you're in, with the tanker sent home. */
+  private onFoot(host: ActivityHost, at: { x: number; z: number; yaw: number }) {
+    if (host.mode === 'foot' && host.placeWalker) host.placeWalker(at);
+    else if (!host.travel?.(at)) return false;
+    host.bringHome?.('cargo');
+    return true;
+  }
+
+  /** The cut to a mission, with how long it's been as the story starts one. */
+  private cutTo(host: ActivityHost, title: string) {
+    host.cut?.(this.storyWhen ? `${this.storyWhen} · ${title}` : title);
+    this.storyWhen = '';
+  }
+
+  // The story (specs/63-fire-season.md#the-story) --------------------------------------
+
+  /** The story's mission under way, or lost and Delete would still start it over. */
+  private storyRun: FireJob | null = null;
+  private storyWhen = '';
+  /** Who's brought up its next mission in the talk you're having. */
+  private storyTalk: GiverId | null = null;
+  /** What's still to be said between missions, and how long till each. */
+  private storyNews: { text: string; seconds: number; left: number }[] = [];
+
+  /** Its next mission; null once it's finished. */
+  get storyMission() {
+    return fireStoryMissions[this.progress.fireStory?.step ?? 0] ?? null;
+  }
+
+  /** What the weather's held at for it: dry for a mission, breaking at Homecoming; null for the forecast's. */
+  get storyWeather(): 'dry' | 'home' | null {
+    return this.storyRun === null ? null : this.storyRun === 'homecoming' ? 'home' : 'dry';
+  }
+
+  /** How far the weather's broken at Homecoming, 0–1. */
+  get breaking() {
+    return this.fireRun instanceof Homecoming ? this.fireRun.breaking : 0;
+  }
+
+  /** How orange its smoke turns the daylight, 0–1. */
+  get storySmoke() {
+    return (this.storyRun && fireStoryRules.smoke[this.storyRun]) ?? 0;
+  }
+
+  /** The mission `id` would bring up, once the story's begun. */
+  private storyNext(id: GiverId) {
+    const m = this.progress.fireStory ? this.storyMission : null;
+    return m && m.giver === id && this.season !== 'winter' && !this.running ? m : null;
+  }
+
+  /** Delete would still start the story's last mission over. */
+  private storyAgain() {
+    const job = this.storyRun;
+    return job === 'dangerClose' ? this.dangerAgain !== null : job === 'burnover' ? this.burnoverAgain !== null : this.fireRunAgain?.job === job;
+  }
+
+  /** The card's Start, Continue or Play again: cuts to the story's next mission; false if it can't now. */
+  startStory(host: ActivityHost) {
+    if (this.season === 'winter' || !this.fires || !this.wildGround) return false;
+    if (this.running) this.quit(host);
+    const kept = this.progress.fireStory;
+    const story = !kept || kept.step >= fireStoryMissions.length ? { step: 0, ...(kept?.helmet ? { helmet: true } : {}) } : kept;
+    const { job, when } = fireStoryMissions[story.step];
+    this.storyRun = job;
+    this.storyWhen = when;
+    const on = job === 'dangerClose' ? this.startDangerClose(host) : job === 'burnover' ? this.startBurnover(host) : this.startFireRun(job, host);
+    this.storyWhen = '';
+    if (!on) {
+      this.storyRun = null;
+      return false;
+    }
+    if (story !== kept) {
+      this.progress.fireStory = story;
+      this.save();
+    }
+    return true;
+  }
+
+  /** A fire job's won, its last word said for `seconds`: counted, and the story moved on if it was its. */
+  private fireWon(job: FireJob, stars: number, painted: boolean, seconds: number) {
+    if (job !== 'homecoming') {
+      const t = ((this.progress.fireSeason ??= {})[job] ??= { runs: 0, stars: 0, best: 0 });
+      t.runs++;
+      t.stars += stars;
+      t.best = Math.max(t.best, stars);
+    }
+    const story = this.progress.fireStory;
+    if (story && this.storyRun === job && this.storyMission?.job === job) {
+      story.step++;
+      if (painted) story.painted = true;
+      if (job === 'homecoming') story.helmet = true;
+      const { after } = fireStoryMissions[story.step - 1];
+      const next = this.storyMission;
+      const R = fireStoryRules;
+      if (after && next) {
+        this.storyNews = [
+          { text: after, seconds: R.after, left: seconds + R.pause },
+          { text: `Next: ${next.name} · Continue on the Stories tab`, seconds: R.next, left: R.after + R.pause },
+        ];
+      }
+      this.storyRun = null;
+    }
+    this.save();
+  }
+
+  private tellStory(dt: number, host: ActivityHost) {
+    const news = this.storyNews[0];
+    if (!news || (news.left -= dt) > 0) return;
+    this.storyNews.shift();
+    host.message(news.text, news.seconds);
+  }
+
   /** Somewhere new for `job`: what starts it there, as often as it's asked; or null with nowhere for it. */
   private fireRunAt(job: FireRunJob): FireRunMake | null {
     const { fires, wildGround: ground } = this;
@@ -2346,7 +2486,7 @@ export class Activities {
         flown.push(site.fires[0]);
         return (host) => {
           if (!host.startFlight?.('cargo', site.start)) return null;
-          host.cut?.(`Over ${site.fires[0].name} · Tanker 122`);
+          this.cutTo(host, `Over ${site.fires[0].name} · Tanker 122`);
           return new RedFlag(site, ground, fires, seed, (text, seconds) => host.message(text, seconds));
         };
       }
@@ -2360,7 +2500,7 @@ export class Activities {
           if (!jumped && (!start || !host.startFlight?.('cargo', start))) return null;
           const run = new Smokejumpers(site, ground, fires, seed, (text, seconds) => host.message(text, seconds), jumped ?? undefined);
           if (jumped) run.leap(host);
-          else host.cut?.(`Over ${site.name} · Tanker 122`);
+          else this.cutTo(host, `Over ${site.name} · Tanker 122`);
           return run;
         };
       }
@@ -2369,11 +2509,19 @@ export class Activities {
         if (!line) return null;
         flown.push(line.pieces[0]);
         return (host) => {
-          if (!host.placeWalker || host.mode !== 'foot') return null;
           const run = new HaveTheRadio(line, ground, fires, seed, (text, seconds) => host.message(text, seconds));
-          host.placeWalker(run.start);
-          host.cut?.(`Dusk · ${line.name}`);
+          if (!this.onFoot(host, run.start)) return null;
+          this.cutTo(host, `Dusk · ${line.name}`);
           return run;
+        };
+      }
+      case 'homecoming': {
+        const site = this.map.homecoming();
+        if (!site) return null;
+        return (host) => {
+          if (!this.onFoot(host, site.start)) return null;
+          this.cutTo(host, 'Lytton Square');
+          return new Homecoming(site, this.season === 'autumn', this.progress.fireStory?.painted === true, (text, seconds) => host.message(text, seconds));
         };
       }
       case 'firstSmoke': {
@@ -2382,8 +2530,8 @@ export class Activities {
         flown.push(site.smoke);
         return (host, from) => {
           const called = from instanceof FirstSmoke ? from.checkpoint() : null;
-          if (!called && !host.travel?.(site.post)) return null;
-          if (!called) host.cut?.('Gardner Lookout · East Peak');
+          if (!called && !this.onFoot(host, site.post)) return null;
+          if (!called) this.cutTo(host, 'Gardner Lookout · East Peak');
           return new FirstSmoke(site, ground, fires, seed, (text, seconds) => host.message(text, seconds), called ?? undefined);
         };
       }
@@ -2392,10 +2540,9 @@ export class Activities {
         if (!line) return null;
         flown.push(line.pieces[0]);
         return (host) => {
-          if (!host.placeWalker || host.mode !== 'foot') return null;
           const run = new Backburn(line, ground, fires, seed, (text, seconds) => host.message(text, seconds));
-          host.placeWalker(run.start);
-          host.cut?.(`The last ridge · ${line.name}`);
+          if (!this.onFoot(host, run.start)) return null;
+          this.cutTo(host, `The last ridge · ${line.name}`);
           return run;
         };
       }
@@ -2434,7 +2581,7 @@ export class Activities {
       return;
     }
     // Won, it's from the start again; otherwise from as far as it got.
-    const again = () => (this.fireRunAgain = { job: r.kind, make, from: run.ended?.won ? undefined : run, left: challengeRules.again });
+    const again = () => (this.fireRunAgain = r.kind === 'homecoming' ? null : { job: r.kind, make, from: run.ended?.won ? undefined : run, left: challengeRules.again });
     const plane = run.tanker ? this.tankerOver(dt, host, r, run.name) : null;
     if (plane === undefined) return void again();
     if (!run.tanker && !this.burnDay()) return this.quit(host, "The rain's put it out. The crew's walking down. Good work!");
@@ -2446,11 +2593,7 @@ export class Activities {
     again();
     host.message(e.said, e.seconds ?? 5);
     if (!e.won) return void this.onChange?.();
-    const t = ((this.progress.fireSeason ??= {})[r.kind] ??= { runs: 0, stars: 0, best: 0 });
-    t.runs++;
-    t.stars += e.stars;
-    t.best = Math.max(t.best, e.stars);
-    this.save();
+    this.fireWon(r.kind, e.stars, run instanceof HaveTheRadio && run.painted, e.seconds ?? 5);
   }
 
   /** The mission that retardant counts in, if one's under way: what it hits, and what there is of it to draw. */

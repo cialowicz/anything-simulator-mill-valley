@@ -61,9 +61,25 @@ export function flightHazeStart(reach: number, daylight: number, obscured: numbe
 
 const blueHaze: Rgb = [0.62, 0.74, 0.9];
 
+/** A big fire's smoke over the daylight, `k` 0–1: the sun small and orange, the sky and haze the color of it (specs/63-fire-season.md#the-story). */
+export function smokySky(sky: Sky, k: number): Sky {
+  const t = k * sky.daylight;
+  if (t <= 0) return sky;
+  const mix = (a: Rgb, b: Rgb, by: number) => a.map((v, i) => v + (b[i] - v) * by) as Rgb;
+  return {
+    ...sky,
+    horizon: mix(sky.horizon, [0.86, 0.56, 0.34], 0.75 * t),
+    skyTint: mix(sky.skyTint, [1, 0.62, 0.36], 0.75 * t),
+    sunColor: mix(sky.sunColor, [1, 0.6, 0.3], 0.7 * t),
+    ambient: mix(sky.ambient, sky.ambient.map((v, i) => v * [1.05, 0.82, 0.66][i]) as Rgb, t),
+    sunIntensity: sky.sunIntensity * (1 - 0.25 * t),
+    smoke: t,
+  };
+}
+
 /** Far terrain fades to this: bluer than the horizon by day, the horizon itself at night. */
 export function hazeColor(sky: Sky): Rgb {
-  const k = 0.4 * sky.daylight;
+  const k = 0.4 * sky.daylight * (1 - (sky.smoke ?? 0));
   return k <= 0 ? sky.horizon : (sky.horizon.map((v, i) => v + (blueHaze[i] - v) * k) as Rgb);
 }
 

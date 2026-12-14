@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers), phase 4 (Backburn) and phase 5 (You Have the Radio and First Smoke) are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. All six phases are built: the seven missions, each also a job from Air Boss Vega or Captain Hollis, and [the story](#the-story) that joins them, to Homecoming.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -8,8 +8,8 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 
 ## When
 
-- Summer and autumn only, like every wildfire. In winter its card on the [Stories tab](41-menus.md#stories) says it's back in summer.
-- The story **holds its own weather**: clear, dry and breezy, with a smoky orange light later on, whatever the forecast says, so rain never blocks a mission. (The same jobs, taken from Vega and Hollis outside the story, still wait for [fire weather](42-jobs.md#wildfires).)
+- Summer and autumn only, like every wildfire. In winter its card on the [Stories tab](41-menus.md#stories) says "Back in summer and autumn".
+- The story [holds its own weather](#the-story): clear, dry and breezy, with a smoky orange light later on, whatever the forecast says, so rain never blocks a mission. (The same jobs, taken from Vega and Hollis outside the story, still wait for [fire weather](42-jobs.md#wildfires).)
 
 ## The people
 
@@ -216,9 +216,40 @@ It's [Danger Close](#danger-close) from the other end: this time the crew is you
 
 The tanker can't be taken meanwhile, and she's back at the base when it's over. No weapons, monsters, lions or coyotes, leaving, rain, **Delete** and saving are as in [Backburn](#backburn).
 
-## Phases
+## The story
 
-A check-in follows each.
+Its card on the [Stories tab](41-menus.md#stories): **Fire Season**, "One fire on Mt. Tam, and the crew that stops it. Find it, fight it from the air, jump in after it. Eight missions. Summer and autumn only."
+
+**The card.** **Start**, then **Continue**, with "Mission 3 of 8 · Smokejumpers" over it. It doesn't take you anywhere first: wherever you are, it cuts straight to the mission. Finished, it says "Finished · Crew helmet earned" and the button is **Play again**, from the first mission, with the helmet and the jobs' stars kept. In winter it says "Back in summer and autumn", with no button. It isn't offered in a match or with the police after you, as for fast travel.
+
+**Or by talking.** Once it's begun, whoever has the next mission (Hollis or Vega) brings it up first: what's happened since, then **I'm ready!** or **Something else**, which goes on to their usual jobs.
+
+**Days apart.** The cut's title says how long it's been, the first time only: **Two days later · Over Cardiac Hill · Tanker 122**. Starting a mission over leaves that out.
+
+| # | Mission | Title | Said once it's won |
+| --- | --- | --- | --- |
+| 1 | First Smoke | | Hollis: Wind, heat and dry lightning are on the way. Air Boss Vega wants you in Tanker 122 |
+| 2 | Red Flag Day | Two days later | Vega: There's one more, behind the ridge, where nobody could see it. Too big for one tanker. That one's ours. (So however well you do, one always gets away) |
+| 3 | Smokejumpers | The next morning | Teo: We'll cut the line. You bring the red stuff |
+| 4 | Danger Close | That afternoon | Teo: That's line I'd sleep behind. The wind's meant to turn tomorrow. I don't like it |
+| 5 | Burnover | The next day | Teo: Everybody's out. But we lost the ridge, and there's one left between it and town |
+| 6 | Backburn | Two days later | Hollis: The line held. Teo's been shouting for four days, and there's no voice left. Somebody else has to run the radio tonight |
+| 7 | You Have the Radio | That night | Vega: It's out, all of it. Every house still standing, and every one of you walking |
+| 8 | Homecoming | A week later | |
+
+Each is the same mission as [the job](#danger-close), with the same stars, saved the same way, and somewhere new each time. A few seconds after the last word comes what's next: "Next: Smokejumpers · Continue on the Stories tab". Until then you're free to roam.
+
+**Losing one** leaves you on it: **Delete** starts it over for 30 s, from its checkpoint if it has one, and **Continue** does any time after.
+
+**Its weather.** From the cut until the mission's over (or its 30 s are up), it's breezy, clear and dry, whatever the forecast or the Weather setting says, so rain never blocks or ends one; the forecast's weather comes back over 20 s. From Burnover on the smoke turns the daylight orange, most of all in Backburn.
+
+**Homecoming.** Lytton Square, late in the afternoon. As you stand there the weather breaks at last: in summer the fog rolls in, in autumn it's the first rain. The crew's there, in their yellow shirts. Walk up to Teo (the marker shows them), and they say their piece: how many went up the mountain and how many came down, a word from Pike or from Marlow, depending on whether you ever painted anyone, and then something from all of them: a **crew helmet**, yellow and scuffed. You put it on, unless you're in a suit or a costume. From then on it's in **You → Your character**, beside the army helmet. Nobody can do anything to you there and there's nothing to lose: walking off more than 150 m ends it, to come back to.
+
+**Saved:** the next mission (or finished), whether you've the helmet, and whether you painted anyone, under `fireStory` with the other activities. **New story** doesn't touch it.
+
+Together, the story is each player's own: the weather, the mission and the crew show only to you, as for the jobs.
+
+## Phases
 
 1. **Danger Close**, with the cut, the crew, the radio calls, the smoke markers and the aiming ring, as a job from Vega.
 2. **Burnover** and **Red Flag Day**.
@@ -271,3 +302,7 @@ A check-in follows each.
 | First Smoke's places (`first-smoke.test.ts`) | At least 8 smokes that can be seen from the lookout over the hills between, each with two others at least 25° away from it and each other, and a start 500–700 m down the road from it |
 | First Smoke, looking (`first-smoke.test.ts`) | Holding the gray one in the glass for 1.2 s calls it in with its bearing. A white one is crossed off. Nothing's found without binoculars, or looking elsewhere. The hint and the marker come at 40 and 80 s |
 | First Smoke, the engine (`first-smoke.test.ts`, e2e) | The cut puts you at the wheel; contained, it's won with the wildfire's stars, less one for the marker; burned out, it isn't counted; Delete starts from the engine |
+| The story's order (`fire-story.test.ts`) | The card starts each of the eight in turn, from on foot or the tanker's seat, with how long it's been on the title the first time only. Each win moves it on and says what's next; a loss, quitting or the job on its own doesn't. It's saved, and bad saves are put right |
+| The story's weather (`fire-story.test.ts`, `weather.test.ts`) | Rain neither blocks nor ends a story mission, while the same job still waits for a dry day; winter blocks both. Held, it's breezy, dry and fog-free; Homecoming brings fog in summer and rain in autumn |
+| Who's next (`fire-story.test.ts`) | Once it's begun, Hollis and Vega each bring up their own next mission first, and their other jobs still work after **Something else** |
+| Homecoming (`fire-story.test.ts`, e2e) | Eight of the crew stand on clear ground in the square. Walking up to Teo earns the helmet and finishes the story; the creator offers the helmet only once it's earned |

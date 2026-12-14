@@ -13,6 +13,8 @@ export const bags = ['none', 'backpack'] as const satisfies readonly NonNullable
 export const camos = ['none', 'woodland', 'desert', 'snow'] as const satisfies readonly NonNullable<PersonLook['camo']>[];
 /** Army boots, belt and helmet: each worn or not (specs/16-character.md#army-gear). */
 export const armyKinds = ['none', 'army'] as const;
+/** Helmets: the army's, and the hotshot crew's once you've earned it (specs/63-fire-season.md#the-story). */
+export const helmetKinds = ['none', 'army', 'crew'] as const satisfies readonly NonNullable<PersonLook['helmet']>[];
 /** Footwear: shoes, army boots, or snowshoes (specs/48-seasons.md#clothes) worn in any season. */
 export const bootKinds = ['none', 'army', 'snowshoes'] as const satisfies readonly NonNullable<PersonLook['boots']>[];
 export const nvgKinds = ['none', 'goggles'] as const satisfies readonly NonNullable<PersonLook['nvg']>[];
@@ -119,7 +121,7 @@ export function sanitizeHero(raw: unknown): Hero {
       camo: choice(l.camo, camos, d.camo),
       boots: choice(l.boots, bootKinds, d.boots),
       belt: choice(l.belt, armyKinds, d.belt),
-      helmet: choice(l.helmet, armyKinds, d.helmet),
+      helmet: choice(l.helmet, helmetKinds, d.helmet),
       nvg: choice(l.nvg, nvgKinds, d.nvg),
       costume: choice(l.costume, costumes, d.costume),
       candyBag: choice(l.candyBag, candyBags, d.candyBag),

@@ -431,7 +431,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   }
   const hair = look.hair;
   // A helmet takes a hat's place, and flattens all but long hair.
-  const helmeted = look.helmet === 'army' || look.uniform === 'fire';
+  const helmeted = look.helmet === 'army' || look.helmet === 'crew' || look.uniform === 'fire';
   const style = helmeted && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
   const hat = look.cap ?? shade(look.shirt, -0.25);
   // Under a helmet the hair stops inside it.

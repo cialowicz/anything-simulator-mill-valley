@@ -6,7 +6,8 @@
 // story's acorns and discoveries, has to be added by hand in `activityList`.
 import type { MillValley, Place } from '../world/map';
 import { clutchState } from './last-clutch';
-import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type FireJob, type GiverId } from './activities';
+import { fireStoryMissions } from './fire-story';
+import { activityRules, clockTime, instructorCraft, type ActivityHost, type ActivityProgress, type Activities, type FireJob, type GiverId } from './activities';
 import type { ActivityMap } from './activity-map';
 import { standSpot } from './destinations';
 import { storyPost, storySpots } from '../world/mesozoic';
@@ -73,6 +74,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   fires: () => ['ruiz'],
   wildfires: () => ['hollis'],
   airAttacks: () => ['vega'],
+  fireStory: () => ['fire-season'],
   fireSeason: () => ['danger-close', 'burnover', 'red-flag', 'smokejumpers', 'backburn', 'have-the-radio', 'first-smoke'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
@@ -102,6 +104,8 @@ export interface ActivityRow {
   go(from: Point): Place | null;
   /** Optional side-effect to run only after fast travel arrives (never inside `go`, which runs before leave confirmation). */
   onArrive?(): void;
+  /** Starts it from wherever you are, with no trip first: false if it can't now (Fire Season's cuts). */
+  start?(host: ActivityHost): boolean;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
   /** Seasonal row: shown only in its season, with a snowflake (winter) or inline leaf icon (autumn). */
@@ -122,7 +126,7 @@ type Point = { x: number; z: number };
 interface Sources {
   world: MillValley;
   layout: Layout;
-  activities: Pick<Activities, 'map' | 'progress' | 'season' | 'hasNews' | 'running'>;
+  activities: Pick<Activities, 'map' | 'progress' | 'season' | 'hasNews' | 'running' | 'storyMission' | 'startStory'>;
   story: Pick<Story, 'map' | 'progress' | 'placeOf'>;
   /** Where the story wants you now. */
   objective: () => Point | null;
@@ -756,8 +760,24 @@ export function activityList({ world, layout, activities, story, objective, plan
         })
       : [];
 
+  // Fire Season (specs/63-fire-season.md#the-story): it cuts straight to the next mission.
+  const fireStoryRow: ActivityRow = {
+    id: 'fire-season',
+    name: 'Fire Season',
+    about: 'One fire on Mt. Tam, and the crew that stops it. Find it, fight it from the air, jump in after it. Eight missions. Summer and autumn only.',
+    status: () => {
+      if (activities.season === 'winter') return 'Back in summer and autumn';
+      const m = activities.storyMission;
+      if (!m) return 'Finished · Crew helmet earned';
+      return progress().fireStory ? `Mission ${fireStoryMissions.indexOf(m) + 1} of ${fireStoryMissions.length} · ${m.name}` : 'Not started';
+    },
+    button: () => (activities.season === 'winter' ? null : !activities.storyMission ? 'Play again' : progress().fireStory ? 'Continue' : 'Start'),
+    go: () => besidePerson(map.hollis),
+    start: (host) => activities.startStory(host),
+  };
+
   const rows: Record<SectionId, ActivityRow[]> = {
-    story: [storyRow, tideRow, ...storyRows, ...clutchRow, ...santaRows],
+    story: [storyRow, tideRow, fireStoryRow, ...storyRows, ...clutchRow, ...santaRows],
     park: parkRows,
     woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),

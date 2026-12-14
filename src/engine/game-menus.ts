@@ -216,6 +216,12 @@ export function installMenus(setting: MenusSetting) {
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
   const sections = activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
   const goToRow = (row: ActivityRow, button: HTMLButtonElement) => {
+    if (row.start) {
+      const no = game.travelBlocked();
+      if (no !== null) return void (no && game.message(no));
+      if (mayLeave() && row.start(game)) play.click();
+      return;
+    }
     const to = row.go(game.active);
     if (!to || !mayLeave()) return;
     void goTo(to, button).then((arrived) => {

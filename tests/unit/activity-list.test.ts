@@ -508,13 +508,13 @@ describe('winter rows (specs/48-seasons.md)', () => {
   });
 
   // The stories have their own tab (specs/41-menus.md#stories), so their own section and no other.
-  it('puts the five stories in their own section, in order, each with a sentence about it', () => {
+  it('puts the six stories in their own section, in order, each with a sentence about it', () => {
     const activities = new Activities(map, { storage: new Memory() });
     const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
     const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
     const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa });
     const stories = sections.find((s) => s.id === 'story')!;
-    expect(stories.rows.map((r) => r.name)).toEqual(['The Night Things', 'The Tide Things', 'Blackout, the island story', 'The Last Clutch', "Santa's rescue · Juniper"]);
+    expect(stories.rows.map((r) => r.name)).toEqual(['The Night Things', 'The Tide Things', 'Fire Season', 'Blackout, the island story', 'The Last Clutch', "Santa's rescue · Juniper"]);
     for (const r of stories.rows) expect(r.about?.length ?? 0, r.id).toBeGreaterThan(30);
     const ids = new Set(stories.rows.map((r) => r.id));
     for (const s of sections) if (s.id !== 'story') for (const r of s.rows) expect(ids.has(r.id), r.id).toBe(false);

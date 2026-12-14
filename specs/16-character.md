@@ -25,7 +25,7 @@ Five rows in the clothes section, so clothes shops have them too. All start off.
 | Camouflage | None, Woodland, Desert | The top, sleeves, jacket and bottoms take a blotchy pattern instead of their colors. The Shirt, Jacket and Pants color rows show **Camo** and are off. |
 | Boots | Shoes, Army boots | Tall laced boots over the ankle, black (tan with desert camo). The Shoes color row is off. |
 | Belt | None, Army belt | A web belt with a buckle and pouches. |
-| Helmet | None, Army helmet | A helmet with a chin strap, olive, or in your camouflage. It takes the place of a cap, beanie or sun hat; long hair and ponytails still show. |
+| Helmet | None, Army helmet, and Crew helmet once [Fire Season](63-fire-season.md#the-story) has earned it | A helmet with a chin strap, olive, or in your camouflage. The crew's is a hotshot's, yellow and scuffed. It takes the place of a cap, beanie or sun hat; long hair and ponytails still show. |
 | Night vision | None, Goggles | Goggles pushed up on the helmet, or on a head strap without one. |
 
 - A superhero's suit replaces the clothes, so gear doesn't show (or work) while you play as one.

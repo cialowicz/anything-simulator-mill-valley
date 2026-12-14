@@ -739,6 +739,8 @@ export class Simulation {
   onTalk?: (id: string) => void;
   /** Shows the cut's black screen with its title. */
   onCut?: (title: string) => void;
+  /** Puts the crew's helmet on you (specs/63-fire-season.md#the-story). */
+  giveCrewHelmet?: () => void;
   /** Seconds left in which nothing you press does anything, the screen still black from a cut. */
   private cutHold = 0;
 

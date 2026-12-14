@@ -76,8 +76,8 @@ function band(m: MeshData, y0: number, y1: number, r0: number, r1: number, kx: n
 /** The helmet (olive, or in camouflage) with its chin strap, and night vision goggles up or down. */
 export function headGear(head: MeshData, look: PersonLook, b: Body) {
   const { s, cy, rx, ry, rz, hairCap } = b;
-  const helmet = look.helmet === 'army';
-  if (helmet) {
+  const helmet = look.helmet === 'army' || look.helmet === 'crew';
+  if (look.helmet === 'army') {
     // A shell over the skull and hair, down to the brow, over the tops of the ears and the back of the head, with a darker rim.
     const shell = new MeshData();
     const hem = { front: 0.74, side: 0.54, nape: 0.4 };

@@ -208,7 +208,8 @@ export interface PersonLook {
   /** Shoes (none), army boots, or snowshoes strapped under the shoes. */
   boots?: 'none' | 'army' | 'snowshoes';
   belt?: 'none' | 'army';
-  helmet?: 'none' | 'army';
+  /** The army's, or the yellow one Fire Season's crew gives you (specs/63-fire-season.md#the-story). */
+  helmet?: 'none' | 'army' | 'crew';
   /** Night vision goggles; `nvgDown` while they're over the eyes (set as you play, not saved). */
   nvg?: 'none' | 'goggles';
   nvgDown?: boolean;

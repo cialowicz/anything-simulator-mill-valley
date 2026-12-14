@@ -77,6 +77,7 @@ const activityIcons: Record<string, string> = {
   'suit-station': '🦸',
   rescues: '🦸',
   blackout: '⛈️',
+  'fire-season': '🧑‍🚒',
   mesozoic: '🦖',
   'field-guide': '📖',
   'last-clutch': '🥚',

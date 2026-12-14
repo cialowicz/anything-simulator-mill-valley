@@ -22,8 +22,8 @@ export function hoop(m: MeshData, y0: number, y1: number, w: number, d: number, 
 /** The helmet or headset that goes with the uniform, on the head. */
 export function crewHeadGear(head: MeshData, look: PersonLook, b: Body) {
   const { s, cy, rx, ry, rz, hairCap } = b;
-  if (look.uniform === 'fire') {
-    const red = look.cap ?? 0xc3261e;
+  if (look.uniform === 'fire' || look.helmet === 'crew') {
+    const red = look.uniform === 'fire' ? (look.cap ?? 0xc3261e) : 0xf0c020;
     const over = hairCap + 0.018 * s;
     const hem = { front: 0.76, side: 0.62, nape: 0.5 };
     skullCover(head, b, over, { ...hem, peak: 0.02 * s }, red);

@@ -65,7 +65,7 @@ import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
-import { Wetness, flightHazeStart, hazeColor, postFor, rainInWind, windDrift } from '../gameplay/graphics';
+import { Wetness, flightHazeStart, hazeColor, postFor, rainInWind, smokySky, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
@@ -89,6 +89,7 @@ import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
+import { fireStoryRules } from '../gameplay/fire-story';
 import { fireWeather, plumeHaze, plumeOf, smokeSlant } from '../gameplay/wildfire';
 import { wildGround } from '../gameplay/wildfire-map';
 import { dangerCloseRules } from '../gameplay/danger-close';
@@ -310,7 +311,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** Game hours of weather so far: the schedule's clock, the server's in the lobby. */
   const weatherClock = { hours: 0 };
   /** A story's own night and dawn have no fog; the Dipsea's morning has the town's. */
-  const fogHeldOff = () => clock.override !== null && dipsea.day.hour() === null;
+  const fogHeldOff = () => clock.override !== null && dipsea.day.hour() === null && weather.breaking === 0;
   /** The fog lying now, how thick (0–1, eased so nothing that moves the clock snaps it in), and how much of it is over the camera. */
   const fogNow = { layer: fogLayer(0, 0), thickness: 0, overhead: 0, above: 0, top: 0, settled: false };
   /** Following the lobby's shared clock last frame. */
@@ -337,6 +338,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const falling = () => Math.max(weather.rain, weather.snow * 0.7, weather.hail);
   /** Looking through night vision goggles now (specs/16-character.md#night-vision). */
   let seeingNight = false;
+  /** How orange Fire Season's smoke has turned the daylight, 0–1 (specs/63-fire-season.md#the-story). */
+  let smoky = 0;
   const applySky = () => {
     sky = skyAt(clock.hour, dayOf(clock.season));
     // Haze and rain gray the sky and dim the sun.
@@ -380,6 +383,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const lift = 1 + 0.6 * (1 - sky.daylight);
       sky = { ...sky, ambient: sky.ambient.map((v) => v * lift) as [number, number, number], moonIntensity: sky.moonIntensity * lift };
     }
+    if (smoky > 0) sky = smokySky(sky, smoky);
     if (seeingNight) sky = nightVisionSky(sky);
     document.body.style.setProperty('--nightvision-brightness', nightVisionBrightness(sky.daylight).toFixed(2));
     const d = sky.sunDirection;
@@ -990,6 +994,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Rescues from Vindicators Viewtower's Mission Room (specs/57-rescues.md).
   const rescues = installRescues({ app, world, game, storage, pauseFor, backToGame, shake: (s) => rig.shake.quake(s) });
   // Chrome and Neon at the Suit Station for a hero with gold in all his rescues (specs/57-rescues.md#rewards).
+  creator.crewHelmet = () => activities.progress.fireStory?.helmet === true;
   creator.rewards = (id) => rewardPaints(rescues.rescues.progress, id);
   // The Dipsea, on summer mornings (specs/60-dipsea.md). Last, so a race has E to itself.
   const dipsea = installDipsea({
@@ -1135,6 +1140,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       // Aboard a sailboat the weather turns livelier for you (specs/40-watercraft.md#sailing-weather).
       const r = sailingRules;
       weather.sailing = Math.max(0, Math.min(1, weather.sailing + (aboardSailboat(game) ? dt / r.in : -dt / r.out)));
+      // Fire Season's own weather, at once behind its cut, and away again slowly (specs/63-fire-season.md#the-story).
+      const held = activities.storyWeather;
+      const away = dt / fireStoryRules.ease;
+      weather.dry = held ? 1 : Math.max(0, weather.dry - away);
+      weather.breaking = held === 'home' ? activities.breaking : Math.max(0, weather.breaking - away);
+      smoky = held ? activities.storySmoke : Math.max(0, smoky - away);
       weather.update(weatherClock.hours);
       // A thunderstorm's lightning, the same moments for everyone, all around (specs/20-water.md#thunderstorms).
       const bolts = weather.lightning.update(dt, weather.thunder, stormRules.rollOut, { now: sharedClock(), x: 0, z: 0 });

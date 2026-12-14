@@ -490,3 +490,72 @@ test('First Smoke: from Hollis, at the lookout, B and a steady look call the gra
   expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.firstSmoke)).toEqual({ runs: 1, stars: 3, best: 3 });
   await expect(page.locator('#prompt')).toContainText('First Smoke! 3 stars');
 });
+
+test('The story: its card starts First Smoke, a win moves it on, Continue cuts to the next in the rain, and Homecoming gives you the helmet', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  page.on('dialog', (d) => void d.accept());
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=stormy&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  const fromCard = async (button: string, status: string) => {
+    await page.keyboard.press('Escape');
+    await page.locator('#tab-stories').click();
+    const card = page.locator('#story-cards .story-card').filter({ has: page.getByRole('heading', { name: 'Fire Season' }) });
+    await expect(card).toContainText(status);
+    await card.getByRole('button', { name: button }).click();
+  };
+  /** The creator's helmets, one press of Next after another, from the menu in the game and back to it. */
+  const helmets = async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'You' }).click();
+    await page.getByRole('button', { name: 'Character' }).click();
+    const seen: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Next helmet' }).click();
+      seen.push(await page.evaluate(() => Object.values(localStorage).map((v) => /"helmet":"(\w+)"/.exec(v)?.[1]).find(Boolean)));
+    }
+    await page.getByRole('button', { name: 'Done' }).click();
+    await captureMouse(page, 'Resume');
+    return seen;
+  };
+  // Not the crew's: that's to be earned.
+  expect(await helmets()).toEqual(['army', 'none', 'army']);
+  await fromCard('Start', 'Not started');
+  await expect(page.locator('#cut')).toHaveText('Gardner Lookout · East Peak');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 1000);
+  await expect(page.locator('#objective')).toContainText('First Smoke');
+  // Dry for the story, in the middle of the storm the Weather setting asks for.
+  expect(await sim(page, ({ activities }) => activities.storyWeather)).toBe('dry');
+  // Called in and put out, as its own test plays it.
+  await sim(page, ({ activities }) => void (activities.fireRun!.ended = { won: true, stars: 3, said: 'First Smoke! 3 stars' }));
+  await advanceTime(page, 300);
+  expect(await sim(page, ({ activities }) => activities.progress.fireStory)).toEqual({ step: 1 });
+  await fromCard('Continue', 'Mission 2 of 8 · Red Flag Day');
+  await expect(page.locator('#cut')).toHaveText(/^Two days later · Over .+ · Tanker 122$/);
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 1000);
+  expect(await sim(page, ({ game }) => ({ mode: game.mode, up: game.plane!.airborne }))).toEqual({ mode: 'cargo', up: true });
+  await expect(page.locator('#objective')).toContainText('Red Flag Day');
+  // To the last: out of the tanker's seat, into the square.
+  await sim(page, ({ activities }) => void (activities.progress.fireStory = { step: 7 }));
+  await fromCard('Continue', 'Mission 8 of 8 · Homecoming');
+  await expect(page.locator('#cut')).toHaveText('A week later · Lytton Square');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 1000);
+  await expect(page.locator('#mode')).toHaveText('On foot');
+  await expect(page.locator('#objective')).toContainText('Go and see Teo');
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.crew)).toBe(8);
+  await sim(page, ({ game, activities }) => {
+    const teo = activities.map.homecoming()!.crew[0];
+    game.travel({ x: teo.x + 2, z: teo.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 32_000);
+  expect(await sim(page, ({ activities }) => activities.progress.fireStory)).toEqual({ step: 8, helmet: true });
+  // It's on your head, and saved with your look.
+  expect(await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"helmet":"crew"')))).toBe(true);
+  expect(await helmets()).toEqual(['none', 'army', 'crew']);
+  await page.keyboard.press('Escape');
+  await page.locator('#tab-stories').click();
+  await expect(page.locator('#story-cards')).toContainText('Finished · Crew helmet earned');
+});

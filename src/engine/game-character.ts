@@ -67,6 +67,12 @@ export function installCharacter(setting: CharacterSetting) {
     saveHero(storage, hero);
     setting.lobby().lookChanged();
   };
+  // The crew's helmet, unless you're in a suit or a costume (specs/63-fire-season.md#the-story).
+  game.giveCrewHelmet = () => {
+    const hero = setting.hero();
+    if (hero.look.suit || (hero.look.costume ?? 'none') !== 'none') return;
+    heroChanged({ ...hero, look: { ...hero.look, helmet: 'crew' } });
+  };
   // Say how to use goggles once you've put them on.
   let hadGoggles = game.goggles;
   const creator = new Creator(
