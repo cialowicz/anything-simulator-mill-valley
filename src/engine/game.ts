@@ -75,6 +75,7 @@ import { AnimalRenderer } from './animals';
 import { HorseRenderer } from './horse-actors';
 import { horseHerd, roadCreatures } from '../gameplay/town-setup';
 import { MonsterRenderer } from './monsters';
+import { KeptOff } from '../gameplay/kept-off';
 import { SignalRenderer } from './signals';
 import { SoundSystem } from '../audio/sound';
 import { loadHero } from '../gameplay/character';
@@ -545,6 +546,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.onCut = (title) => cut.show(title);
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
+  const fireGround = new KeptOff(monsters, wildlife);
   const sergeant = new SergeantMissions(wanted.roads, monsters);
   activities.missions = {
     start: (id) => sergeant.start(id, game),
@@ -657,6 +659,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     step: (dt, sim) => {
       story.step(dt, sim);
       activities.step(dt, sim);
+      fireGround.hold(activities.fireRun?.quiet?.() ?? null);
     },
     talkable: (sim) => {
       const person = story.talkable(sim),
@@ -894,7 +897,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.objective = goal;
   // Santa's round on the maps: the town's ring and its houses.
   hud.deliveries = () => winter.deliveries();
-  hud.dropReady = () => activities.canDrop(game) || autumn.canDropC130Pumpkin();
+  // What Teo says over the radio comes first: it's in the same place (specs/63-fire-season.md#smokejumpers).
+  hud.dropReady = () => (activities.canDrop(game) && !(activities.fireRun && game.notice)) || autumn.canDropC130Pumpkin();
+  hud.dropDoes = () => (activities.fireRun ? 'Green light' : 'Drop the crate');
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
@@ -1399,7 +1404,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const drops = activities.drops();
     dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind));
     const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
-    const aim = overFire ? game.retardantAim() : null;
+    const aim = overFire && !game.tanksDry ? game.retardantAim() : null;
     dangerActors.aim(aim, (aim && drops?.aimAt?.(aim)) || 'off');
     rig.dropRun = aim !== null;
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.

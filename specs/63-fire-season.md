@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close) and phase 2 (Burnover and Red Flag Day) are built, as jobs from Air Boss Vega. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day) and phase 3 (Smokejumpers) are built, as jobs from Air Boss Vega. The rest is planned below, in outline until each phase starts.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -23,7 +23,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 | --- | --- | --- | --- |
 | 1 | **First Smoke** | Lookout, then engine | At Gardner Lookout, find a smoke through the binoculars and call it in, then put it out with Hollis's engine |
 | 2 | **[Red Flag Day](#red-flag-day)** | Tanker pilot | Dry lightning starts fires all over the mountain. Choose which to hit first. One gets away: the story's fire |
-| 3 | **Smokejumpers** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
+| 3 | **[Smokejumpers](#smokejumpers)** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
 | 5 | **[Burnover](#burnover)** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
 | 6 | **Backburn** | On foot | The tanker's grounded by smoke. With Hollis, burn off the grass along the last ridge above town with a drip torch |
@@ -138,6 +138,26 @@ There isn't time for them all in any old order, so the game is choosing. Vega te
 
 Rain, leaving or wrecking the tanker, **Delete** and saving are as in [Danger Close](#danger-close).
 
+## Smokejumpers
+
+"There's no road to this one. Teo's crew goes in by parachute, and they want you along. Put them out over the clearing, then go out after them."
+
+**Taking it.** Vega has it with her others, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 3.5 km out and about 1,600 ft over a clearing, eight smokejumpers in the back. Her tanks are empty for this one: the click does nothing.
+
+**The clearing** is open, gentle ground with hardly a tree in it, marked with an orange cross and a column of orange smoke, 400–900 m from a fire on the next slope. Like every place in this story it's at least 150 m from any building.
+
+**The jump point.** A parachute drifts with the wind all the way down, so the place to jump is upwind of the clearing: 200 m on a clear day, 600 m on a breezy one. The marker, the compass and the maps show that point, with a dashed ring round it (about 400 m) that everyone can make the clearing from. Jo lowers the ramp on the way in.
+
+**The green light.** Inside the ring, at 800–2,600 ft over the clearing, Teo says "Looks good! Green light!" and **Q** (**Drop** on a touch screen) sends them, one every 0.6 s: about 350 m of flying for all eight, so hold her straight through the middle. Pressed outside the ring, nobody goes: "Not from here. We'd be in the trees." Leave the ring, or the height, with some still aboard and the rest wait: "Red light! Three still aboard. Come around." They steer themselves down into the clearing, and they always make it.
+
+**Your turn.** Vega takes the airplane. The cut puts you out the back behind them, in free fall 2,000 ft over the jump point, their eight canopies opening below you. **E** opens [your own](54-steerable-canopy.md), and you steer for the orange smoke. From here **Delete** starts again from your jump. Hit the ground hard enough to knock you out and it's over, not counted: "That's gonna leave a mark. Let's try that jump again."
+
+**Meeting them.** On the ground the crew gathers round Teo at the edge of the clearing. Monsters, lions and coyotes keep 500 m away from your jump on: nobody fights a fire and a monster at once. Walk up to him and that's the end: "So you're 122. I'm Teo. Grab a tool."
+
+**Stars:** 3, less one if the crew took more than one pass, and less one if you came down more than 60 m from the middle of the clearing. Never under 1.
+
+Rain, leaving or wrecking the tanker before they're out, and saving are as in [Danger Close](#danger-close).
+
 ## Phases
 
 A check-in follows each.
@@ -174,6 +194,9 @@ A check-in follows each.
 | Red Flag Day's places (`red-flag.test.ts`) | On the real map there are at least 10. In each: six fires 1.2 km or more apart and within 6 km of each other, every one on ground that burns, 150 m or more from any building, with a clear way in and out on at least one heading; their names all differ; at least one with homes near and one without; at least two kinds of ground. The start is in the air, clear of the ground. |
 | Red Flag Day, run | Three burn at first, then one more at 40, 85 and 130 s. Left alone, each gets away within 15% of its ground's time, grass before brush before timber, and none ever touches ground within 30 m of a building. A pass across a young one puts it out; across one two-thirds grown it doesn't, and slows it. Coated ground never catches. All six out is 3 stars; losing one with homes near isn't. All six away isn't counted. The marker follows the one you head for, and never one that's out or away. |
 | Red Flag Day, flown (`red-flag-flight.test.ts`) | In the simulation, a simple pilot who takes the fire with the least time to spare does no worse than one who takes them as they were called in, earns 2 stars or more at each of two places, and never crashes. |
+| Smokejumpers' places (`smokejumpers.test.ts`) | On the real map there are at least 12 clearings, each with no more than 4 trees within 35 m, no steeper than 1 in 4 across it, 150 m or more from any building, with a fire 400–900 m off on ground that burns. With no wind and with 6 m/s from any of eight ways, there's a start in the air in line with the jump point, clear of the ground. |
+| Smokejumpers, run | With 6 m/s of wind the jump point is upwind. Nobody goes outside the ring or under 800 ft, and Teo says why. Sent over the jump point all eight come down within 20 m of the clearing's middle. Sent late, the rest wait for another pass, which costs a star. Then you're put in free fall over the jump point with the tanker sent home; Delete starts from there; landing within 60 m and walking to Teo ends it. Knocked out by the landing, it isn't counted. |
+| Smokejumpers, flown (`smokejumpers.test.ts`) | In the simulation, the tanker held on its course from the start has all eight out in one pass; then a simple jumper, canopy opened after 3 s and steered at the clearing, lands standing within 60 m. |
 | The compass (`compass.test.ts`, `30-touch-controls.spec.ts`) | Headings run clockwise from north and are named in three figures. One out of view is held at the edge on the shorter way round. On phones and an iPad it keeps clear of every panel and control. |
 | The aiming ring (`cargo-plane.test.ts`) | A burst let go lands within 3 m of where the ring was. No ring on the ground or in another aircraft. |
 | Flown for real (`danger-close-flight.test.ts`) | In the simulation, the tanker starts wings level and, hands off, comes up on the line within 150 m of it; flown level along the first stretch at 60–150 m over it coats at least 60% of it. |

@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, BoundingBox, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
+import { type AppBase, BoundingBox, Color, Entity, type GraphicsDevice, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -1808,6 +1808,23 @@ export class WalkerActor {
     this.app.root.addChild(root);
     return { root, flaps };
   }
+}
+
+let wholeCanopy: Mesh | null = null;
+/** A ram-air canopy with its trailing edge up, all in one mesh, for those who only hang under one (the smokejumpers). */
+export function canopyMesh(device: GraphicsDevice) {
+  if (wholeCanopy) return wholeCanopy;
+  const model = canopyModel();
+  for (const f of model.flaps) {
+    const c = Math.cos(f.roll),
+      s = Math.sin(f.roll);
+    const turn = (p: readonly [number, number, number]): [number, number, number] => [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+    model.wing.append(f.mesh, (p) => {
+      const q = turn(p);
+      return [q[0] + f.hinge[0], q[1] + f.hinge[1], q[2] + f.hinge[2]];
+    }, turn);
+  }
+  return (wholeCanopy = toMesh(device, model.wing));
 }
 
 // ---------------------------------------------------------------------------------------

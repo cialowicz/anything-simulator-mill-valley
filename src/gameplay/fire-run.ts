@@ -44,10 +44,15 @@ export interface FireRun {
   wildfires(): readonly Wildfire[];
   /** Retardant has landed, coating `radius` m round (x, z). */
   retardant?(x: number, z: number, radius: number): void;
+  /** Q (Drop on a touch screen) would do something now, and what it's called; and doing it (Smokejumpers' green light). */
+  canGo?(host: ActivityHost): boolean;
+  go?(host: ActivityHost): boolean;
   /** What a drop landing at `p` now would do. */
   aimAt?(p: Point): 'crew' | 'line' | 'off';
   /** The crew, the line's panels and the marker smoke, to draw. */
   scene?(): DropScene | null;
+  /** Ground kept clear of monsters, lions and coyotes, while you're on it or on your way down to it. */
+  quiet?(): { x: number; z: number; radius: number } | null;
   /** Puts its fires out: it's over, whatever became of it. */
   stop(host: ActivityHost): void;
 }

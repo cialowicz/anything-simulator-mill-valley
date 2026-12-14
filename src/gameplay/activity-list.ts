@@ -73,7 +73,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   fires: () => ['ruiz'],
   wildfires: () => ['hollis'],
   airAttacks: () => ['vega'],
-  fireSeason: () => ['danger-close', 'burnover', 'red-flag'],
+  fireSeason: () => ['danger-close', 'burnover', 'red-flag', 'smokejumpers'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
@@ -385,7 +385,7 @@ export function activityList({ world, layout, activities, story, objective, plan
       return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
     },
   });
-  const fireRows = [fireRow('dangerClose', 'danger-close', 'Danger Close', (n) => `${plural(n, 'line')} laid`), fireRow('burnover', 'burnover', 'Burnover', (n) => `${plural(n, 'crew')} brought out`), fireRow('redFlag', 'red-flag', 'Red Flag Day', (n) => `${plural(n, 'day')} held`)];
+  const fireRows = [fireRow('dangerClose', 'danger-close', 'Danger Close', (n) => `${plural(n, 'line')} laid`), fireRow('burnover', 'burnover', 'Burnover', (n) => `${plural(n, 'crew')} brought out`), fireRow('redFlag', 'red-flag', 'Red Flag Day', (n) => `${plural(n, 'day')} held`), fireRow('smokejumpers', 'smokejumpers', 'Smokejumpers', (n) => plural(n, 'jump'))];
 
   const trialRows = map.trials.map((t): ActivityRow => {
     const vehicle = `trial-${t.id}-car`;

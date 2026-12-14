@@ -1,4 +1,5 @@
 import type { Blaze, RedFlag } from '../../src/gameplay/red-flag';
+import { jumpPoint, type Smokejumpers } from '../../src/gameplay/smokejumpers';
 import { readFileSync } from 'node:fs';
 import { specs } from '../../src/gameplay/vehicles';
 import { describe, expect, it } from 'vitest';
@@ -950,12 +951,13 @@ describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
   it('Vega asks which: the air attack or Danger Close, each with its own briefing', () => {
     const { a } = setUp();
     const lines = a.conversation('vega', 'Sam');
-    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Red Flag Day', 'Not now']);
+    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Red Flag Day', 'Smokejumpers', 'Not now']);
     expect(lines[1].text).toMatch(/side of Mt\. Tam/);
     expect(lines[2].text).toMatch(/Teo Tran's hotshots.*between the smokes, from either end/);
     expect(lines[3].text).toMatch(/fire on every side.*all the way round.*any angle.*slow/i);
     expect(lines[4].text).toMatch(/more fires than airplanes.*homes first/);
-    for (const i of [1, 2, 3, 4]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 5 });
+    expect(lines[5].text).toMatch(/by parachute.*upwind.*going out after them/);
+    for (const i of [1, 2, 3, 4, 5]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 6 });
     const one = setUp();
     one.a.finishTalk('vega', one.host, false, 1);
     expect(one.a.running?.kind).toBe('airAttack');
@@ -1203,6 +1205,56 @@ describe('Red Flag Day (specs/63-fire-season.md#red-flag-day)', () => {
       expect(one.a.running, end).toBeNull();
       expect(one.a.fires!.burning).toHaveLength(0);
     }
+  });
+});
+
+describe('Smokejumpers (specs/63-fire-season.md#smokejumpers)', () => {
+  it('cuts to the tanker over a clearing, the drop button gives the green light, you jump after them, and Teo ends it', () => {
+    const { a, host, started, cuts, storage } = tankerJob();
+    const jumps: { x: number; y: number; z: number }[] = [];
+    Object.assign(host, {
+      openRamp: () => (host.aircraft!.ramp = 1),
+      jumpOut: (at: { x: number; y: number; z: number }) => {
+        jumps.push(at);
+        host.mode = 'foot';
+        host.aircraft = undefined;
+        Object.assign(host, { falling: true });
+        host.at(at);
+        return true;
+      },
+    });
+    a.finishTalk('vega', host, true, 5);
+    expect(a.running?.kind).toBe('smokejumpers');
+    const jump = a.fireRun as Smokejumpers;
+    const { clearing, name } = jump.site;
+    expect(cuts).toEqual([`Over ${name} · Tanker 122`]);
+    expect(started).toHaveLength(1);
+    const wind = host.wind ?? { x: 0, z: 0 };
+    const at = jumpPoint(clearing, wind);
+    host.fly('cargo', { x: at.x, z: at.z }, 400, { vx: 40, vz: 0 });
+    host.aircraft!.y = wildGround(world).height(clearing.x, clearing.z) + 480;
+    run(a, host, 0.2);
+    expect(a.canDrop(host)).toBe(true);
+    expect(a.drop(host)).toBe(true);
+    run(a, host, 12);
+    expect(jumps).toHaveLength(1);
+    expect(a.flying()).toBe(false);
+    // Delete from here on is your jump again, not the whole flight.
+    expect(a.retry(host)).toBe(true);
+    expect(started).toHaveLength(1);
+    expect(jumps).toHaveLength(2);
+    const again = a.fireRun as Smokejumpers;
+    expect(again).not.toBe(jump);
+    run(a, host, 140);
+    Object.assign(host, { falling: false });
+    host.at(clearing);
+    run(a, host, 1);
+    host.at(again.crew[0]);
+    run(a, host, 8);
+    expect(a.running).toBeNull();
+    expect(loadActivityProgress(storage).fireSeason).toEqual({ smokejumpers: { runs: 1, stars: 3, best: 3 } });
+    expect(a.journal().smokejumpers).toMatch(/1 jump · 3 stars/);
+    expect(host.messages.at(-1)).toMatch(/Smokejumpers! 3 stars/);
   });
 });
 

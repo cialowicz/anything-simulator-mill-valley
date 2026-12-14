@@ -2002,6 +2002,20 @@ export class Simulation {
     this.message('Free fall · E opens the parachute', 3);
   }
 
+  /** Out of whatever you're in, and into free fall at `at` (specs/63-fire-season.md#smokejumpers). */
+  jumpOut(at: { x: number; y: number; z: number }, velocity: { x: number; z: number }) {
+    const yaw = Math.atan2(-velocity.x, -velocity.z);
+    if (!this.travel({ x: at.x, z: at.z, yaw })) return false;
+    this.bringHome('cargo');
+    this.freeFall(new V3(at.x, at.y, at.z), new V3(velocity.x, 0, velocity.z), yaw);
+    return true;
+  }
+
+  /** Whether you're in free fall or under your parachute. */
+  get falling() {
+    return this.mode === 'foot' && this.walker.fall !== null;
+  }
+
   /** How high your feet are over what you'd land on (ground, a roof or water), m: the HUD's height while skydiving. */
   heightOverLanding() {
     const w = this.walker;
@@ -2588,6 +2602,12 @@ export class Simulation {
     p.controls = { ...mouseAim(p, aim), throttle: o.throttle, brake: 0 };
     // Down, or out of it: back to flying.
     if (!p.airborne || p.crashed) e.orbit = undefined;
+  }
+
+  /** The airplane you fly lowers its ramp, if it has one: Jo's hand on it (specs/63-fire-season.md#smokejumpers). */
+  openRamp() {
+    const c = this.current;
+    if (c?.spec.kind === 'plane' && c.spec.ramp) c.rampDown = true;
   }
 
   /** B in a cargo plane: lower or raise the ramp. */
@@ -4869,6 +4889,8 @@ export class Simulation {
 
   /** Retardant falling from the tanker: where each burst comes down, and in how long. */
   private retardant: { at: V3; left: number; radius: number }[] = [];
+  /** The tanker flies empty, with the smokejumpers in the back instead (specs/63-fire-season.md#smokejumpers). */
+  tanksDry = false;
   /** Retardant has landed at (x, z), coating `radius` m: the activities coat a wildfire's ground there. */
   onRetardant?: (x: number, z: number, radius: number) => void;
 
@@ -4877,7 +4899,7 @@ export class Simulation {
    * long as you like ([cargo plane](../../specs/27-cargo-plane.md#retardant)).
    */
   private dropRetardant(c: VehicleEntry, r: NonNullable<PlaneSpec['retardant']>, dt: number, keys: ReadonlySet<string>) {
-    const pouring = held(keys, 'primary') && c.condition > 0;
+    const pouring = held(keys, 'primary') && c.condition > 0 && !this.tanksDry;
     c.dropping = Math.max(pouring ? -dt : 0, (c.dropping ?? 0) - dt);
     if (!pouring) return;
     const p = c.physics;

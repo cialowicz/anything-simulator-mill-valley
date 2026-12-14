@@ -284,6 +284,8 @@ export function createHud(
     threats: (): { x: number; y: number; z: number }[] => [],
     /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
     dropReady: (): boolean => false,
+    /** What it would do: the crate, or Smokejumpers' green light. */
+    dropDoes: (): string => 'Drop the crate',
     /**
      * The story's objective, when there is one. `way`, if given, is the road to follow from here
      * (its turns called and drawn as the route) instead of the shortest to the target, and
@@ -567,7 +569,7 @@ export function createHud(
     }
     set('objective', self.touch() ? touchPrompt(objective, game.yoking) : objective);
     nav.setAvoid(avoid);
-    directions(p, target, plane !== undefined || boat !== undefined, c !== undefined);
+    directions(p, target, plane !== undefined || boat !== undefined || game.falling, c !== undefined);
     if (note !== null) set('record', note);
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
@@ -745,7 +747,7 @@ export function createHud(
       else if (game.car && c.condition <= 0) prompt = c.spec.kind === 'car' && c.spec.bike === 'bicycle' ? 'Bike wrecked · Delete to reset' : 'Engine wrecked · Delete to tow';
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = `E · ${boardVerbs(c.spec).off} ${name}`;
     }
-    if (self.dropReady()) prompt = `${keyLabel('drop')} · Drop the crate`;
+    if (self.dropReady()) prompt = `${keyLabel('drop')} · ${self.dropDoes()}`;
     set('prompt', self.touch() ? touchPrompt(prompt, game.yoking) : prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
@@ -833,9 +835,11 @@ export function createHud(
     const threats = self.threats();
     const threat = document.getElementById('threat')!;
     threat.hidden = !monstersNearby(p, threats);
-    drawMinimap(p, plane !== undefined, c !== undefined, threats);
-    bigPose = { p: { x: p.x, z: p.z, yaw: p.yaw }, flying: plane !== undefined };
-    if (!bigmap.hidden) drawBigMap(p, plane !== undefined);
+    // Under a parachute there are no roads to follow either (specs/13-navigation.md#straight-there).
+    const aloft = plane !== undefined || game.falling;
+    drawMinimap(p, aloft, c !== undefined, threats);
+    bigPose = { p: { x: p.x, z: p.z, yaw: p.yaw }, flying: aloft };
+    if (!bigmap.hidden) drawBigMap(p, aloft);
   }
 
   function nearestRide(p: { x: number; z: number }) {
@@ -1215,7 +1219,7 @@ export function createHud(
     ctx.setTransform(k, 0, 0, k, 0, 0);
     const W = mapUnits.w,
       H = mapUnits.h;
-    const metersPerPixel = flying ? 14 : driving ? 3 : 1.1;
+    const metersPerPixel = game.falling ? 4 : flying ? 14 : driving ? 3 : 1.1;
     const s = METERS_PER_PIXEL / metersPerPixel;
     ctx.fillStyle = '#3f7a99';
     ctx.fillRect(0, 0, W, H);
@@ -1665,6 +1669,9 @@ export function createHud(
     /** Set to say when R races a time trial again. */
     set dropReady(fn: () => boolean) {
       self.dropReady = fn;
+    },
+    set dropDoes(fn: () => string) {
+      self.dropDoes = fn;
     },
     set retry(fn: () => boolean) {
       self.retry = fn;

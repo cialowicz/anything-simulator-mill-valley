@@ -489,6 +489,7 @@ const promptWords: [RegExp, string][] = [
   [/hold C to creep up$/, 'hold Sneak to creep up'],
   [/stand still or hold C$/, 'stand still or hold Sneak'],
   [new RegExp(`^${literal(keyLabel('drop'))} · Drop the crate$`), 'Drop · Drop the crate'],
+  [new RegExp(`^${literal(keyLabel('drop'))} · Green light$`), 'Drop · Green light'],
   [/^Press N for night vision$/, 'Night vision is in ⋯'],
   // Mesozoic Mountain's instructions (specs/45-mesozoic-mountain.md#the-story-blackout).
   [/Get out \(E\)/, 'Get out (Use)'],

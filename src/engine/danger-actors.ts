@@ -6,7 +6,7 @@ import { crewNames, type DangerClose, type DropScene } from '../gameplay/danger-
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { personModel, type PersonLook } from '../world/models';
-import { PersonActor, PuffCloud, Smoke } from './actors';
+import { PersonActor, PuffCloud, Smoke, canopyMesh } from './actors';
 import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
 /** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
@@ -46,7 +46,7 @@ type Aim = ReturnType<DangerClose['aimAt']>;
 const ringColors: Record<Aim, number> = { line: 0x4dff6a, crew: 0xff3b30, off: 0xffffff };
 
 export class DangerRenderer {
-  private crew: { plain: PersonActor; red: PersonActor | null; clear: Entity; hold: Entity; shelter: Entity }[] = [];
+  private crew: { plain: PersonActor; red: PersonActor | null; clear: Entity; hold: Entity; shelter: Entity; canopy: Entity | null }[] = [];
   private panels: Entity[] = [];
   /** The drop's ring in each color, the blocks of each made when first needed. */
   private ring: Partial<Record<Aim, Entity[]>> = {};
@@ -98,19 +98,24 @@ export class DangerRenderer {
         clear: this.add('Crew clear', diamond(0x58e07a)),
         hold: this.add('Crew on the line', diamond(0xff4a3a)),
         shelter: this.add('Fire shelter', shelter(), lowPolyMaterial()),
+        canopy: null,
       }));
     this.crew.forEach((a, i) => {
       const c = scene?.crew[i];
       const d = c ? Math.hypot(c.x - camera.x, c.z - camera.z) : Infinity;
       const seen = d < look.crew;
+      const up = c?.state === 'falling' || c?.state === 'canopy';
+      if (a.canopy) a.canopy.enabled = c?.state === 'canopy';
+      if (c && up) return this.drawJumper(dt, a, c, d, i);
       if (c?.painted && seen) a.red ??= new PersonActor(this.app, `hotshot-red-${c.name}`, personModel(hotshot(i, true)), i);
       const person = c?.painted && a.red ? a.red : a.plain;
       const under = !!scene?.shelter;
       for (const p of [a.plain, a.red]) if (p) p.visible = seen && p === person && !under;
       a.shelter.enabled = !!c && under;
       const safe = !!c && !!scene && scene.clear(c);
-      a.clear.enabled = !!c && safe;
-      a.hold.enabled = !!c && !safe;
+      const marked = !!c && !scene?.unmarked;
+      a.clear.enabled = marked && safe;
+      a.hold.enabled = marked && !safe;
       if (!c) return;
       const y = this.ground(c.x, c.z);
       // Bigger the farther off you are, so they show from the cockpit.
@@ -137,6 +142,28 @@ export class DangerRenderer {
       person.apply(person.animator.update(dt, { ...still, forward: c.speed, yaw: c.yaw, ...(wave ? { gesture: 'wave' as const } : {}) }));
       person.stand(c.x, y, c.z, c.yaw);
     });
+  }
+
+  /** One of them coming down (specs/63-fire-season.md#smokejumpers): spread out falling free, then hanging under a canopy. */
+  private drawJumper(dt: number, a: DangerRenderer['crew'][number], c: NonNullable<DropScene['crew'][number]>, d: number, i: number) {
+    for (const e of [a.clear, a.hold, a.shelter]) e.enabled = false;
+    if (a.red) a.red.visible = false;
+    const seen = d < look.crew;
+    a.plain.visible = seen;
+    const y = c.y!;
+    const yaw = (c.yaw * 180) / Math.PI;
+    if (c.state === 'canopy') {
+      if (!a.canopy) {
+        a.canopy = meshEntity(this.app.graphicsDevice, 'Smokejumper canopy', canopyMesh(this.app.graphicsDevice), { castShadows: false });
+        this.app.root.addChild(a.canopy);
+      }
+      a.canopy.setPosition(c.x, y + 1.3, c.z);
+      a.canopy.setEulerAngles(0, yaw, Math.sin(this.time * 0.8 + i * 1.7) * 6);
+    }
+    if (!seen) return;
+    a.plain.apply(a.plain.animator.update(dt, { forward: 0, side: 0, airborne: true, vy: 0, swimming: false, height: 1.7, yaw: c.yaw }));
+    const turn = new Quat().setFromEulerAngles(0, yaw, 0);
+    a.plain.tumble(new Vec3(c.x, y + 0.95, c.z), c.state === 'falling' ? turn.mul(new Quat().setFromEulerAngles(-80, 0, 0)) : turn);
   }
 
   private drawLine(dt: number, scene: DropScene | null, slant: { x: number; z: number }) {
@@ -169,6 +196,6 @@ export class DangerRenderer {
 
   /** What's drawn, for checking in the browser. */
   get drawn() {
-    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
+    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, canopies: this.crew.filter((a) => a.canopy?.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
   }
 }

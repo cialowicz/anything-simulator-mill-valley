@@ -305,9 +305,12 @@ export const paintedCall = (who: CrewMember) => (who.name === 'Teo' ? '📻 Teo:
 export interface DropScene {
   /** Where it all is. */
   center: Point;
-  crew: readonly CrewMember[];
+  /** Each by their place in `crewNames`, null for one who isn't out there; with `y` while they're up under a parachute (or, `state` 'falling', before it opens). */
+  crew: readonly ((CrewMember & { y?: number; state?: string }) | null)[];
   /** Whether each is clear of where you're to drop. */
   clear: (c: CrewMember) => boolean;
+  /** You're among them, with no need of a marker over each (Smokejumpers). */
+  unmarked?: boolean;
   /** Teo waves you in; and they're all under their fire shelters. */
   wave: boolean;
   shelter: boolean;
