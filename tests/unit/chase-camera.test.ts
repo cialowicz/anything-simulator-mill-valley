@@ -27,6 +27,18 @@ describe('the chase camera behind an airplane', () => {
     expect(planeChase(specs.jet, [0, 0, -1]).range).toBe(19);
     expect(planeChase(specs.spooky, [0, 0, -1]).range).toBeGreaterThan(specs.spooky.length);
   });
+
+  it('tips down on a retardant run, so where it lands is in view with the horizon still showing (specs/63-fire-season.md#danger-close)', () => {
+    // Down from the middle of the view, rad, of a point ahead of and below the airplane.
+    const below = (tip: number, ahead: number, under: number) => {
+      const { eye, target } = planeChase(specs.tanker, [0, 0, -1], [0, 1, 0], tip);
+      const pitch = Math.atan2(eye[1] - target[1], eye[2] - target[2]);
+      return Math.atan2(eye[1] + under, eye[2] + ahead) - pitch;
+    };
+    expect(below(1, 90, 90)).toBeLessThan(below(0, 90, 90) - 0.1);
+    const { eye, target } = planeChase(specs.tanker, [0, 0, -1], [0, 1, 0], 1);
+    expect(Math.atan2(eye[1] - target[1], eye[2] - target[2])).toBeLessThan(0.42);
+  });
 });
 
 type Vec = [number, number, number];

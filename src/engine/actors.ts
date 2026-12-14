@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
+import { type AppBase, BoundingBox, Color, Entity, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -32,6 +32,7 @@ import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
+import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { keepSnowOffGlass } from '../world/models/glass';
 import { seatInterior } from '../world/models/interior';
@@ -940,7 +941,9 @@ export class PlayerVehicleActor {
 }
 
 interface Puff {
-  entity: Entity;
+  /** Its own entity, or null drawn with the rest of a `PuffCloud`. */
+  entity: Entity | null;
+  kind: PuffKind;
   age: number;
   life: number;
   velocity: V3;
@@ -948,7 +951,7 @@ interface Puff {
   size: number;
 }
 
-type PuffKind = 'steam' | 'smoke' | 'fire' | 'soot';
+type PuffKind = 'steam' | 'smoke' | 'fire' | 'soot' | 'orange' | 'blue';
 /** Puffs a second, life (s), size and rise (m/s) of each kind. */
 const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; rise: number }> = {
   steam: { rate: 6, life: 1.5, size: 0.3, rise: 1.1 },
@@ -956,36 +959,90 @@ const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; ri
   // Flames lick up fast and die quickly; a burnt shell smoulders thinly and long.
   fire: { rate: 24, life: 0.55, size: 0.4, rise: 2.2 },
   soot: { rate: 3, life: 2.6, size: 0.5, rise: 0.9 },
+  // Marker smoke: a thick column that hangs about (specs/63-fire-season.md#danger-close).
+  orange: { rate: 7, life: 4, size: 0.5, rise: 1 },
+  blue: { rate: 7, life: 4, size: 0.5, rise: 1 },
 };
+
+/** Each kind's puff, one mesh shared by every puff of it. */
+function puffMesh(app: AppBase, kind: PuffKind) {
+  const colors: Record<PuffKind, number> = { steam: 0xe4e8ea, smoke: 0x37383b, fire: 0xff8a2a, soot: 0x37383b, orange: 0xff7a1a, blue: 0x2f6fe0 };
+  return cached(app, `puff:${kind === 'soot' ? 'smoke' : kind}`, () => {
+    const m = new MeshData();
+    m.blob(0, 0, 0, 0.5, 0.42, 0.5, colors[kind], 5);
+    return m;
+  });
+}
+
+/**
+ * Many `Smoke`s' puffs in one draw for each kind: a burning hillside's 30 patches have about a
+ * thousand puffs, which drawn one by one cost over a quarter of the frame rate. Clear it, update the
+ * smokes, then flush.
+ */
+export class PuffCloud {
+  private readonly kinds = new Map<PuffKind, { draw: Instances; entity: Entity; box: BoundingBox }>();
+  readonly root = new Entity('Puffs');
+  private readonly m = new Mat4();
+  private readonly at = new Vec3();
+  private readonly size = new Vec3();
+  private readonly one = new BoundingBox();
+
+  constructor(private readonly app: AppBase) {
+    app.root.addChild(this.root);
+  }
+
+  clear() {
+    for (const k of this.kinds.values()) k.draw.clear();
+  }
+
+  push(kind: PuffKind, p: V3, scale: number) {
+    let k = this.kinds.get(kind);
+    if (!k) {
+      const draw = new Instances(this.app, puffMesh(this.app, kind), kind === 'fire' ? glowMaterial() : lowPolyMaterial());
+      const entity = new Entity(`Puffs ${kind}`);
+      entity.addComponent('render', { meshInstances: [draw.instance], castShadows: false, receiveShadows: false });
+      this.root.addChild(entity);
+      this.kinds.set(kind, (k = { draw, entity, box: new BoundingBox() }));
+    }
+    const one = this.one;
+    one.center.set(p.x, p.y, p.z);
+    one.halfExtents.set(scale, scale, scale);
+    if (k.draw.count) k.box.add(one);
+    else k.box.copy(one);
+    k.draw.push(this.m.setTRS(this.at.set(p.x, p.y, p.z), Quat.IDENTITY, this.size.set(scale, scale, scale)));
+  }
+
+  flush() {
+    for (const k of this.kinds.values()) {
+      // Culled whole, by the box round them all: by default it'd be one puff's, at the map's middle.
+      if (k.draw.count) k.entity.render!.customAabb = k.box;
+      k.draw.flush();
+    }
+  }
+
+  /** Puffs drawn, and in how many draws, for checking in the browser. */
+  get drawn() {
+    const on = [...this.kinds.values()].filter((k) => k.draw.count > 0);
+    return { puffs: on.reduce((n, k) => n + k.draw.count, 0), draws: on.length };
+  }
+}
 
 /** Low-poly puffs that rise, drift, grow and fade (by shrinking away) over 1.5 s. */
 export class Smoke {
   private puffs: Puff[] = [];
   private pending = 0;
   active: PuffKind | null = null;
-  private meshes: Record<PuffKind, Mesh>;
   private seed = 1;
 
   /**
    * `look.scale` makes every puff that much bigger and quicker to rise, and `look.spread` sets how
    * far across they start, m: a wildfire's patch is a stretch of burning hillside (specs/42-jobs.md#wildfires).
+   * With `cloud`, its puffs are drawn with everything else in it.
    */
   constructor(
     private readonly app: AppBase,
-    private readonly look: { scale?: number; spread?: number } = {},
-  ) {
-    const blob = (color: number) => {
-      const m = new MeshData();
-      m.blob(0, 0, 0, 0.5, 0.42, 0.5, color, 5);
-      return m;
-    };
-    this.meshes = {
-      steam: cached(app, 'puff:steam', () => blob(0xe4e8ea)),
-      smoke: cached(app, 'puff:smoke', () => blob(0x37383b)),
-      fire: cached(app, 'puff:fire', () => blob(0xff8a2a)),
-      soot: cached(app, 'puff:smoke', () => blob(0x37383b)),
-    };
-  }
+    private readonly look: { scale?: number; spread?: number; cloud?: PuffCloud } = {},
+  ) {}
 
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -1000,18 +1057,21 @@ export class Smoke {
       this.pending += dt * k.rate;
       while (this.pending >= 1) {
         this.pending -= 1;
-        const entity = meshEntity(this.app.graphicsDevice, 'Puff', this.meshes[kind], {
-          castShadows: false,
-          receiveShadows: false,
-          material: fire ? glowMaterial() : undefined,
-        });
-        this.app.root.addChild(entity);
+        const entity = this.look.cloud
+          ? null
+          : meshEntity(this.app.graphicsDevice, 'Puff', puffMesh(this.app, kind), {
+              castShadows: false,
+              receiveShadows: false,
+              material: fire ? glowMaterial() : undefined,
+            });
+        if (entity) this.app.root.addChild(entity);
         const r = () => this.random() - 0.5;
         // Flames spread over the whole engine bay, or a patch of hillside.
         const scale = this.look.scale ?? 1;
         const spread = this.look.spread ?? (fire ? 0.9 : 0.3);
         this.puffs.push({
           entity,
+          kind,
           age: 0,
           life: k.life,
           position: at.add(new V3(r() * spread, 0, r() * spread)),
@@ -1030,15 +1090,17 @@ export class Smoke {
       const t = p.age / p.life;
       // Grow, then shrink away at the end.
       const scale = p.size * (0.5 + 1.6 * t) * Math.min(1, (1 - t) * 3);
-      p.entity.setPosition(p.position.x, p.position.y, p.position.z);
-      p.entity.setLocalScale(scale, scale, scale);
+      if (p.entity) {
+        p.entity.setPosition(p.position.x, p.position.y, p.position.z);
+        p.entity.setLocalScale(scale, scale, scale);
+      } else if (p.age < p.life) this.look.cloud?.push(p.kind, p.position, scale);
     }
-    for (const p of this.puffs) if (p.age >= p.life) p.entity.destroy();
+    for (const p of this.puffs) if (p.age >= p.life) p.entity?.destroy();
     this.puffs = this.puffs.filter((p) => p.age < p.life);
   }
 
   destroy() {
-    for (const p of this.puffs) p.entity.destroy();
+    for (const p of this.puffs) p.entity?.destroy();
     this.puffs = [];
   }
 }

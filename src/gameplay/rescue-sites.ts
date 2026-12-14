@@ -239,13 +239,13 @@ export interface MarinaSite {
   dock: { a: Point; b: Point; y: number; width: number };
 }
 
-/** Firebreak at Mountain Home: the inn, and the fire's eight lanes up the slope toward it. */
+/** Firebreak on Homestead Hill: the hilltop, and the fire's eight lanes up the slope toward it. */
 export interface FirebreakSite {
   name: string;
   center: Point;
   landing: Spot;
-  inn: Spot;
-  /** Each lane: its way up toward the inn (a unit vector from the inn, outward), and its marked tree. */
+  top: Spot;
+  /** Each lane: its way up toward the top (a unit vector from the top, outward), and its marked tree. */
   lanes: { out: Point; tree: Spot }[];
 }
 
@@ -292,8 +292,8 @@ export const rescueSiteRules = {
   trees: { first: 700, apart: 35, count: 5, wait: 30, through: 640 },
   /** Loose Horses: six horses start this far beyond the yard from the road, m, spread `apart` m across. */
   horses: { count: 6, behind: 25, apart: 8 },
-  /** Firebreak: the marked trees this far from the inn, m. */
-  firebreak: { lanes: 8, tree: 50, probe: 110 },
+  /** Firebreak: the hilltop, and the marked trees this far from it, m. */
+  firebreak: { at: { x: -539, z: 1751 }, lanes: 8, tree: 50, probe: 110 },
   /** Lights in the Dark: near each of these the hikers are lost; the landing on the ridge above. */
   lights: { hikers: [{ x: -4400, z: -3700 }, { x: -4780, z: -3350 }, { x: -4050, z: -3080 }], ridge: { x: -4400, z: -2700 } },
 };
@@ -610,18 +610,18 @@ function marinaSite(world: SiteWorld): MarinaSite {
 }
 
 /**
- * Firebreak at Mountain Home: the grass fire climbs toward the inn in eight lanes up its downhill
- * sides, a marked tree in each (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim).
+ * Firebreak on Homestead Hill: the grass fire climbs toward the hilltop in eight lanes up its
+ * steepest side, a marked tree in each (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim).
  */
 function firebreakSite(world: SiteWorld): FirebreakSite {
-  const inn = spot(world, { x: -2524, z: -395 });
   const f = rescueSiteRules.firebreak;
-  // The eight neighboring ways out of twenty-four (15° apart) that drop the most, in order round the inn.
+  const top = spot(world, f.at);
+  // The eight neighboring ways out of twenty-four (15° apart) that drop the most, in order round the top.
   const n = 24;
   const ways = Array.from({ length: n }, (_, i) => {
     const t = (i / n) * 2 * Math.PI;
     const out = { x: Math.cos(t), z: Math.sin(t) };
-    return { out, drop: inn.y - world.ground(inn.x + out.x * f.probe, inn.z + out.z * f.probe, 1e4).y };
+    return { out, drop: top.y - world.ground(top.x + out.x * f.probe, top.z + out.z * f.probe, 1e4).y };
   });
   const arc = (j: number) => Array.from({ length: f.lanes }, (_, k) => ways[(j + k) % n]);
   const sum = (j: number) => arc(j).reduce((t, w) => t + w.drop, 0);
@@ -629,16 +629,16 @@ function firebreakSite(world: SiteWorld): FirebreakSite {
   // Each lane's tree where nothing's built, as near `tree` m out as can be.
   const treeOn = (out: Point) => {
     for (const k of [0, 5, -5, 10, -10, 15]) {
-      const p = spot(world, { x: inn.x + out.x * (f.tree + k), z: inn.z + out.z * (f.tree + k) });
+      const p = spot(world, { x: top.x + out.x * (f.tree + k), z: top.z + out.z * (f.tree + k) });
       if (!world.solid(p.x, p.z, 2, p.y, p.y + 4)) return p;
     }
-    return spot(world, { x: inn.x + out.x * f.tree, z: inn.z + out.z * f.tree });
+    return spot(world, { x: top.x + out.x * f.tree, z: top.z + out.z * f.tree });
   };
   const lanes = arc(first).map(({ out }) => ({ out, tree: treeOn(out) }));
   const away = lanes.reduce((s, l) => ({ x: s.x + l.out.x, z: s.z + l.out.z }), { x: 0, z: 0 });
   const k = Math.hypot(away.x, away.z) || 1;
-  // Land uphill of the inn, away from the fire.
-  return { name: 'Firebreak at Mountain Home', center: inn, landing: openSpot(world, { x: inn.x - (away.x / k) * 40, z: inn.z - (away.z / k) * 40 }, lanes.map((l) => l.tree), 20), inn, lanes };
+  // Land behind the top, away from the fire.
+  return { name: 'Firebreak on Homestead Hill', center: top, landing: openSpot(world, { x: top.x - (away.x / k) * 40, z: top.z - (away.z / k) * 40 }, lanes.map((l) => l.tree), 20), top, lanes };
 }
 
 /**

@@ -14,6 +14,7 @@ import { duxburyRules, reefDistance, type DuxburyScene } from '../../src/gamepla
 import { treesRules, type TreesScene } from '../../src/gameplay/rescue-trees';
 import { horsesRules, type HorsesScene } from '../../src/gameplay/rescue-horses';
 import { marinaRules, type MarinaScene } from '../../src/gameplay/rescue-marina';
+import { nearHome } from '../../src/gameplay/wildfire-map';
 import { firebreakRules, type FirebreakScene } from '../../src/gameplay/rescue-firebreak';
 import { lightsRules, ridgeLift, type LightsScene } from '../../src/gameplay/rescue-lights';
 import { V3 } from '../../src/physics/math';
@@ -334,17 +335,36 @@ describe('Tangled at the Marina (Wolfclaw)', () => {
   });
 });
 
-describe('Firebreak at Mountain Home (Eyeblast)', () => {
+describe('Firebreak on Homestead Hill (Eyeblast)', () => {
   const s = sites.firebreak;
 
-  it('runs eight lanes up the slope below the inn, a marked tree in each', () => {
+  it('runs eight lanes up the slope below the hilltop, a marked tree in each', () => {
     expect(s.lanes).toHaveLength(8);
     for (const l of s.lanes) {
-      expect(dist(l.tree, s.inn)).toBeGreaterThan(35);
+      expect(dist(l.tree, s.top)).toBeGreaterThan(35);
       // Downhill, out where the fire starts.
-      expect(ground({ x: s.inn.x + l.out.x * firebreakRules.start, z: s.inn.z + l.out.z * firebreakRules.start })).toBeLessThan(s.inn.y);
+      expect(ground({ x: s.top.x + l.out.x * firebreakRules.start, z: s.top.z + l.out.z * firebreakRules.start })).toBeLessThan(s.top.y);
     }
-    expect(dist(s.landing, s.inn)).toBeLessThan(80);
+    expect(dist(s.landing, s.top)).toBeLessThan(80);
+  });
+
+  it('never burns within 300 m of a building (specs/42-jobs.md#no-home-ever-burns)', () => {
+    for (const l of s.lanes)
+      for (let d = 0; d <= firebreakRules.start; d += 10) expect(nearHome(world, s.top.x + l.out.x * d, s.top.z + l.out.z * d, 300)).toBe(false);
+  });
+
+  it('has four hikers on top, who leave once a lane is lost', () => {
+    const { g, rescues } = onScene('eyeblast', 'firebreak');
+    const scene = rescues.running!.scene as FirebreakScene;
+    const hikers = scene.people();
+    expect(hikers).toHaveLength(4);
+    for (const h of hikers) {
+      expect(h.look).toBe('hiker');
+      expect(dist(h, s.top)).toBeLessThan(firebreakRules.lost);
+    }
+    run(g, rescues, 40);
+    expect(scene.lanes.some((l) => l.state === 'lost')).toBe(true);
+    expect(scene.people()).toHaveLength(0);
   });
 
   it('fells a marked tree after the beam is held on it for 1 s, stopping its lane', () => {
@@ -353,7 +373,7 @@ describe('Firebreak at Mountain Home (Eyeblast)', () => {
     g.powers.select('beam');
     const lane = scene.lanes[0];
     const tree = s.lanes[0].tree;
-    const from = { x: s.inn.x + s.lanes[0].out.x * 20, z: s.inn.z + s.lanes[0].out.z * 20 };
+    const from = { x: s.top.x + s.lanes[0].out.x * 20, z: s.top.z + s.lanes[0].out.z * 20 };
     g.placeWalker({ ...from, yaw: face(from, tree) });
     const origin = new V3(from.x, ground(from) + 1.6, from.z);
     g.aimRay = { origin, dir: new V3(tree.x - origin.x, tree.y + 4 - origin.y, tree.z - origin.z).normalize() };
@@ -365,11 +385,11 @@ describe('Firebreak at Mountain Home (Eyeblast)', () => {
     expect(scene.saved()).toBe(1);
   });
 
-  it('loses a lane whose fire reaches the inn’s yard', () => {
+  it('loses a lane whose fire reaches the hilltop', () => {
     const { g, rescues } = onScene('eyeblast', 'firebreak');
     const scene = rescues.running!.scene as FirebreakScene;
     const first = Math.min(...scene.lanes.map((l) => l.reach));
-    run(g, rescues, first + (firebreakRules.tree - firebreakRules.yard) / ((firebreakRules.start - firebreakRules.tree) / first) + 1);
+    run(g, rescues, first + (firebreakRules.tree - firebreakRules.lost) / ((firebreakRules.start - firebreakRules.tree) / first) + 1);
     expect(scene.lanes.filter((l) => l.state === 'lost').length).toBeGreaterThanOrEqual(1);
   });
 
@@ -379,7 +399,7 @@ describe('Firebreak at Mountain Home (Eyeblast)', () => {
     g.powers.select('beam');
     for (const [i, lane] of scene.lanes.entries()) {
       const tree = s.lanes[i].tree;
-      const from = { x: s.inn.x + s.lanes[i].out.x * 20, z: s.inn.z + s.lanes[i].out.z * 20 };
+      const from = { x: s.top.x + s.lanes[i].out.x * 20, z: s.top.z + s.lanes[i].out.z * 20 };
       g.placeWalker({ ...from, yaw: face(from, tree) });
       const origin = new V3(from.x, ground(from) + 1.6, from.z);
       g.aimRay = { origin, dir: new V3(tree.x - origin.x, tree.y + 4 - origin.y, tree.z - origin.z).normalize() };

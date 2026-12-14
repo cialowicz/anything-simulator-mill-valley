@@ -1,18 +1,19 @@
-// Firebreak at Mountain Home (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim): a grass
-// fire creeps up the slope toward the inn in eight lanes, a tree marked for a firebreak in each.
-// Holding the beam on a marked tree for `hold` s fells it, away from the inn; felled before the fire
-// reaches it, it stops that lane. A lane that reaches the inn's yard brings the fire engine, and
-// the guests are driven off, as not saved. Each lane counts as one person.
+// Firebreak on Homestead Hill (specs/57-rescues.md#eyeblast--beam-work-and-careful-aim): a grass
+// fire creeps up the hill toward four hikers on top in eight lanes, a tree marked for a firebreak in
+// each. Holding the beam on a marked tree for `hold` s fells it, away from the top; felled before the
+// fire reaches it, it stops that lane. A lane that gets near the top brings the rangers' truck, and
+// the hikers are driven off, as not saved. Each lane counts as one person. Far from any building
+// (specs/42-jobs.md#no-home-ever-burns).
 import type { Simulation } from './simulation';
 import type { FirebreakSite } from './rescue-sites';
 import type { RescueScene, ScenePerson, SceneProp } from './rescue-runner';
 
 export const firebreakRules = {
   rescueTime: 120,
-  /** The fire starts this far down each lane from the inn, m; the marked trees stand about `tree` m out; the yard is `yard` m. */
+  /** The fire starts this far down each lane from the top, m; the marked trees stand about `tree` m out; a lane is lost `lost` m from the top. */
   start: 120,
   tree: 50,
-  yard: 22,
+  lost: 22,
   /** The beam held on a tree this long, s, fells it; within `hit` m of its trunk, up to `height` m. */
   hold: 1,
   hit: 1.6,
@@ -29,7 +30,7 @@ type LaneState = 'burning' | 'stopped' | 'lost';
 
 export interface FireLane {
   state: LaneState;
-  /** How far the fire is from the inn, m, and how fast it climbs, m/s. */
+  /** How far the fire is from the top, m, and how fast it climbs, m/s. */
   front: number;
   speed: number;
   /** When it reaches the tree, s. */
@@ -93,7 +94,7 @@ export class FirebreakScene implements RescueScene {
     const beam = sim.beam;
     for (const [i, l] of this.lanes.entries()) {
       const tree = this.site.lanes[i].tree;
-      const treeAt = Math.hypot(tree.x - this.site.inn.x, tree.z - this.site.inn.z);
+      const treeAt = Math.hypot(tree.x - this.site.top.x, tree.z - this.site.top.z);
       if (l.felled) l.fall = Math.min(1, l.fall + dt / r.fall);
       else if (beam && this.onTree(beam.from, beam.to, tree)) {
         l.held += dt;
@@ -112,9 +113,9 @@ export class FirebreakScene implements RescueScene {
       }
       if (l.state !== 'burning') continue;
       l.front -= l.speed * dt;
-      if (l.front <= r.yard) {
+      if (l.front <= r.lost) {
         l.state = 'lost';
-        say('The fire’s at the yard! The engine’s taking the guests down.');
+        say('The fire’s nearly at the top! The rangers are driving the hikers down.');
       }
     }
   }
@@ -140,45 +141,45 @@ export class FirebreakScene implements RescueScene {
     for (const [i, l] of this.lanes.entries()) {
       if (l.state !== 'burning' || l.felled) continue;
       const tree = this.site.lanes[i].tree;
-      const left = (l.front - Math.hypot(tree.x - this.site.inn.x, tree.z - this.site.inn.z)) / l.speed;
+      const left = (l.front - Math.hypot(tree.x - this.site.top.x, tree.z - this.site.top.z)) / l.speed;
       if (left < soonest) {
         soonest = left;
         next = i;
       }
     }
-    const t = next >= 0 ? this.site.lanes[next].tree : this.site.inn;
+    const t = next >= 0 ? this.site.lanes[next].tree : this.site.top;
     const burning = this.lanes.filter((l) => l.state === 'burning').length;
-    return { text: `Beam the marked trees down for a firebreak: ${burning} lanes burning`, target: { x: t.x, z: t.z, label: next >= 0 ? 'Marked tree' : 'Inn' } };
+    return { text: `Beam the marked trees down for a firebreak: ${burning} lanes burning`, target: { x: t.x, z: t.z, label: next >= 0 ? 'Marked tree' : 'Hilltop' } };
   }
 
   stop() {}
 
   people(): ScenePerson[] {
-    // The guests on the inn's uphill side, until a lane reaches the yard.
+    // The hikers on top, on the side away from the fire, until a lane is lost.
     if (this.lanes.some((l) => l.state === 'lost')) return [];
-    const inn = this.site.inn;
+    const top = this.site.top;
     const away = this.site.lanes.reduce((s, l) => ({ x: s.x - l.out.x, z: s.z - l.out.z }), { x: 0, z: 0 });
     const k = Math.hypot(away.x, away.z) || 1;
     const ux = away.x / k,
       uz = away.z / k;
     return [-3, -1, 1, 3].map((s, i) => {
-      const x = inn.x + ux * 8 - uz * s,
-        z = inn.z + uz * 8 + ux * s;
-      return { key: `guest${i}`, x, y: this.ground(x, z), z, yaw: Math.atan2(ux, uz), pose: 'stand', wave: true, look: 'office' };
+      const x = top.x + ux * 8 - uz * s,
+        z = top.z + uz * 8 + ux * s;
+      return { key: `hiker${i}`, x, y: this.ground(x, z), z, yaw: Math.atan2(ux, uz), pose: 'stand', wave: true, look: 'hiker' };
     });
   }
 
   props(): SceneProp[] {
     const out: SceneProp[] = [];
-    const inn = this.site.inn;
+    const top = this.site.top;
     for (const [i, l] of this.lanes.entries()) {
       const lane = this.site.lanes[i];
       const tree = lane.tree;
-      // Falling away from the inn.
+      // Falling away from the top.
       out.push({ key: `tree${i}`, kind: 'tree', x: tree.x, y: tree.y, z: tree.z, yaw: Math.atan2(-lane.out.x, -lane.out.z), size: l.fall });
       if (l.state === 'lost') continue;
-      const x = inn.x + lane.out.x * l.front,
-        z = inn.z + lane.out.z * l.front;
+      const x = top.x + lane.out.x * l.front,
+        z = top.z + lane.out.z * l.front;
       out.push({ key: `fire${i}`, kind: 'fire', x, y: this.ground(x, z), z, yaw: 0, size: l.state === 'stopped' ? 1 : 2.5 });
     }
     return out;

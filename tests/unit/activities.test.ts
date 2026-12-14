@@ -904,6 +904,139 @@ describe('the air attack (specs/42-jobs.md#air-attack)', () => {
   });
 });
 
+describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
+  const setUp = () => {
+    const storage = new Memory();
+    const host = new Host() as Host & Pick<ActivityHost, 'startFlight' | 'cut' | 'craft'>;
+    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+    const started: { id: string; x: number; z: number; y?: number }[] = [];
+    const cuts: string[] = [];
+    host.startFlight = (id, start) => {
+      started.push({ id, ...start });
+      host.fly(id, start, 250, { vx: -Math.sin(start.yaw) * 80, vz: -Math.cos(start.yaw) * 80 });
+      return true;
+    };
+    host.cut = (title) => cuts.push(title);
+    a.fires = new Fires();
+    a.wildGround = wildGround(world);
+    let fair = true;
+    a.fireWeather = () => fair;
+    host.at({ x: map.vega.x + 1, z: map.vega.z });
+    return { storage, host, a, started, cuts, rain: () => (fair = false) };
+  };
+  /** Coats each stretch from end to end, once it's clear. */
+  const lay = (a: Activities, host: Host) => {
+    while (a.danger) {
+      const d = a.danger;
+      const s = d.stretch;
+      const drop = d.drop;
+      // Out, then in again until they're clear and stay clear (Pike's trip included).
+      host.fly('cargo', { x: s.from.x - s.dir.x * 2000, z: s.from.z - s.dir.z * 2000 }, 100, { vx: s.dir.x * 80, vz: s.dir.z * 80 });
+      run(a, host, 90);
+      expect(d.cleared).toBe(true);
+      for (let k = 0; k <= 220 && a.danger && a.danger.drop === drop; k += 10) a.retardant(s.from.x + s.dir.x * k, s.from.z + s.dir.z * k, 12);
+      run(a, host, 0.5);
+    }
+  };
+
+  it('Vega asks which: the air attack or Danger Close, each with its own briefing', () => {
+    const { a } = setUp();
+    const lines = a.conversation('vega', 'Sam');
+    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Not now']);
+    expect(lines[1].text).toMatch(/side of Mt\. Tam/);
+    expect(lines[2].text).toMatch(/Teo Tran's hotshots.*between the smokes, from either end/);
+    for (const i of [1, 2]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 3 });
+    const one = setUp();
+    one.a.finishTalk('vega', one.host, false, 1);
+    expect(one.a.running?.kind).toBe('airAttack');
+    const none = setUp();
+    none.a.finishTalk('vega', none.host, false, 0);
+    expect(none.a.running).toBeNull();
+  });
+
+  it('cuts to the tanker in the air, talks you in, and saves the stars', () => {
+    const { a, host, started, cuts, storage } = setUp();
+    a.finishTalk('vega', host, true, 2);
+    expect(a.running?.kind).toBe('dangerClose');
+    expect(started).toHaveLength(1);
+    expect(started[0].id).toBe('cargo');
+    expect(started[0].y).toBeGreaterThan(0);
+    // Not brought back to the apron: you're in it.
+    expect(host.broughtHome).toEqual([]);
+    expect(cuts[0]).toMatch(/^Over .+ · Tanker 122$/);
+    expect(a.flying()).toBe(true);
+    expect(a.onDuty).toBe(true);
+    expect(a.runningName()).toBe('Danger Close');
+    expect(a.objective(host)!.text).toMatch(/^Danger Close 1 \/ 3 · HOLD/);
+    // Its fire is drawn as any wildfire.
+    expect(a.wildfire).toBe(a.danger!.fire);
+    lay(a, host);
+    expect(a.running).toBeNull();
+    expect(a.wildfire).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/Danger Close! 3 stars: \d+% of the line, nobody painted/);
+    expect(loadActivityProgress(storage).fireSeason).toEqual({ dangerClose: { runs: 1, stars: 3, best: 3 } });
+    expect(a.journal().dangerClose).toMatch(/1 line laid · 3 stars · best ★★★/);
+    expect(a.conversation('vega', 'Sam')[0].choices?.[1].label).toBe('Danger Close · ★★★');
+  });
+
+  it('goes somewhere new each time from Vega, and to the same place with Delete, during a run and for a while after', () => {
+    const { a, host, started, cuts } = setUp();
+    a.finishTalk('vega', host, true, 2);
+    const first = a.running;
+    expect(a.canRetry(host)).toBe(true);
+    a.retry(host);
+    expect(a.running?.kind).toBe('dangerClose');
+    expect(a.running).not.toBe(first);
+    expect(started[1]).toEqual(started[0]);
+    expect(host.messages.some((m) => /ended|over/i.test(m))).toBe(false);
+    a.quit(host);
+    expect(a.danger).toBeNull();
+    expect(a.fires!.burning).toHaveLength(0);
+    expect(a.canRetry(host)).toBe(true);
+    run(a, host, 31);
+    expect(a.canRetry(host)).toBe(false);
+    a.finishTalk('vega', host, true, 2);
+    expect(dist(started[2], started[0])).toBeGreaterThan(500);
+    expect(cuts).toHaveLength(3);
+  });
+
+  it('ends, not counted, if you leave the tanker, wreck it, or it rains', () => {
+    for (const end of ['out', 'wreck', 'rain'] as const) {
+      const { a, host, storage, rain } = setUp();
+      a.finishTalk('vega', host, true, 2);
+      run(a, host, 1);
+      if (end === 'out') host.walk(), (host.plane = undefined), (host.aircraft = undefined);
+      if (end === 'wreck') host.craft = { id: 'cargo', x: 0, y: 0, z: 0, onGround: true, crashed: true, sink: 0, speed: 0 };
+      if (end === 'rain') rain();
+      run(a, host, end === 'out' ? 3 : 0.2);
+      if (end === 'out') {
+        expect(a.running?.kind).toBe('dangerClose');
+        run(a, host, 3);
+      }
+      expect(a.running, end).toBeNull();
+      expect(a.wildfire).toBeNull();
+      expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+    }
+  });
+
+  it('out of fire weather doesn’t start, and isn’t flown again', () => {
+    const { a, host, rain, started } = setUp();
+    rain();
+    a.finishTalk('vega', host, true, 2);
+    expect(a.running).toBeNull();
+    expect(started).toHaveLength(0);
+    expect(a.conversation('vega', 'Sam').map((l) => l.text).join(' ')).toMatch(/clear, dry day/);
+  });
+
+  it('bad saves load as none', () => {
+    const storage = new Memory();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ fireSeason: { dangerClose: { runs: 1, stars: 2, best: 4 }, nonsense: { runs: 1, stars: 1, best: 1 } } }));
+    expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ fireSeason: 'x' }));
+    expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+  });
+});
+
 describe('the job’s vehicle (specs/42-jobs.md)', () => {
   const take = (id: GiverId, agreed = true) => {
     const host = new Host();

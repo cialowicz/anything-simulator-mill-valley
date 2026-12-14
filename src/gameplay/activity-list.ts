@@ -73,6 +73,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   fires: () => ['ruiz'],
   wildfires: () => ['hollis'],
   airAttacks: () => ['vega'],
+  fireSeason: () => ['danger-close'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
@@ -370,6 +371,19 @@ export function activityList({ world, layout, activities, story, objective, plan
   const giverRow = (id: GiverId): ActivityRow => {
     let spot: Place | null = null;
     return { id, name: giverRows[id].name, status: giverStatus[id], button: go, go: () => (spot ??= besidePerson(map[id])) };
+  };
+
+  // Vega's other job (specs/63-fire-season.md#danger-close).
+  const dangerRow: ActivityRow = {
+    ...giverRow('vega'),
+    id: 'danger-close',
+    name: 'Danger Close · Air Boss Vega',
+    status: () => {
+      const t = progress().fireSeason?.dangerClose;
+      const done = t?.runs ? `${plural(t.runs, 'line')} laid · best ${'★'.repeat(t.best)}` : '';
+      if (activities.hasNews('vega') || activities.running?.kind === 'dangerClose') return done;
+      return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
+    },
   };
 
   const trialRows = map.trials.map((t): ActivityRow => {
@@ -747,7 +761,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,
-    jobs: givers('jobs'),
+    jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, dangerRow] : [r])),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
     heroes: heroRows,
   };

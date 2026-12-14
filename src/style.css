@@ -294,6 +294,48 @@ button.travelling::after {
   pointer-events: none;
   text-shadow: 0 1px 3px #0005;
 }
+/* The cut to black, with where you are on it, as a job puts you somewhere else (specs/63-fire-season.md#no-dull-drives). */
+#cut {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: #000;
+  color: #f4efe4;
+  text-align: center;
+  text-shadow: none;
+  animation: cut-up 3s ease-in forwards;
+}
+#cut[hidden] {
+  display: none;
+}
+#cut strong {
+  font-size: clamp(1.3rem, 3.2vw, 2.2rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  animation: cut-title 3s ease-out forwards;
+}
+@keyframes cut-up {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes cut-title {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  100% {
+    opacity: 1;
+  }
+}
 /* Rain on the windshield (specs/35-graphics.md#rain-on-the-windshield), under the instruments. */
 #windshield {
   position: absolute;
@@ -1565,6 +1607,33 @@ body.creating #hud {
   bottom: 9.2rem;
 }
 
+/* The compass, under the directions' sign while you fly (specs/05-flight.md#the-compass). */
+#compass {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(20rem, 40vw);
+  height: 2.1rem;
+  background: rgba(21, 34, 30, 0.82);
+  border: 1px solid #f9fde333;
+  border-radius: 6px;
+}
+#compass[hidden] {
+  display: none;
+}
+/* No sign: up in its place. */
+#direction[hidden] ~ #compass {
+  top: 1.4rem;
+}
+body.in-match #compass {
+  top: 4.5rem;
+}
+body.touch-play #compass,
+body.touch-play #direction[hidden] ~ #compass {
+  top: 6.7rem;
+}
 #threat {
   position: absolute;
   top: 4.4rem;
@@ -2507,6 +2576,8 @@ body.in-lobby #hud {
   width: 0;
   height: 0;
   pointer-events: none;
+  /* The tabs' own order stays among themselves, so none shows over what covers the screen. */
+  isolation: isolate;
 }
 .map-edge-tag {
   position: absolute;
@@ -3603,6 +3674,13 @@ body.touch-play :is(#scoreboard, #dipsea) {
     transform: none;
     max-width: calc(100vw - var(--map-panel) - 1.5rem);
   }
+  /* Across the middle, under the panels. */
+  body.touch-play #compass,
+  body.touch-play #direction[hidden] ~ #compass {
+    top: calc(var(--top) + 13.6rem);
+    width: min(15rem, 100vw - 2rem);
+    height: 1.7rem;
+  }
   /* Across the middle, now and then. */
   body.touch-play :is(#scoreboard, #dipsea) {
     top: calc(var(--top) + 13.5rem);
@@ -3693,6 +3771,12 @@ body.touch-play :is(#scoreboard, #dipsea) {
   body.touch-play #direction {
     top: calc(var(--top) + 2.9rem);
     max-width: min(30vw, 100vw - 33rem);
+  }
+  body.touch-play #compass,
+  body.touch-play #direction[hidden] ~ #compass {
+    top: calc(var(--top) + 5.1rem);
+    width: min(30vw, 100vw - 33rem);
+    height: 1.6rem;
   }
   body.touch-play :is(#scoreboard, #challenge-card, #dipsea) {
     top: calc(var(--top) + 2.9rem);

@@ -109,6 +109,8 @@ export interface WildfireOptions {
   wake?: number;
   chance?: number;
   stars?: readonly [number, number];
+  /** Seconds a patch burns before it's burned out; Infinity for one that just keeps burning (Danger Close's). */
+  fuel?: number;
 }
 
 export class Wildfire {
@@ -310,7 +312,7 @@ export class Wildfire {
       x: this.origin.x + i * R.cell + (hash(i, j, 1) * 2 - 1) * R.jitter,
       z: this.origin.z + j * R.cell + (hash(i, j, 2) * 2 - 1) * R.jitter,
       state: 'burning',
-      fuel: R.fuel,
+      fuel: this.options.fuel ?? R.fuel,
     };
   }
 
@@ -318,7 +320,7 @@ export class Wildfire {
     const [patch] = this.fires.ignite(c.x, this.ground.height(c.x, c.z), c.z, 1);
     c.patch = Object.assign(patch, { i: c.i, j: c.j, spread: wildfireRules.flames });
     c.state = 'burning';
-    c.fuel = wildfireRules.fuel;
+    c.fuel = this.options.fuel ?? wildfireRules.fuel;
     this.cellMap.set(`${c.i},${c.j}`, c);
   }
 

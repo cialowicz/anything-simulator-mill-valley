@@ -103,6 +103,16 @@ On the ground, the objective panel shows the take-off hints for the aircraft (`D
 
 **The throttle gauge.** Flying with the keys (no touch lever on screen), the flight panel shows the power beside the speed: a bar that fills as it rises, over a large reading, the throttle's percentage, **IDLE** at none, and **BRK** in red while the wheel brakes are on, on the ground. In a helicopter it's the collective, labeled so. On touch the lever shows it instead (specs/59-flight-controls.md#steps), and flying by mouse aim on touch, where there's no lever, the gauge shows. It isn't shown for a hang glider or a canopy, which have no engine, and it goes as soon as you're out of the aircraft: never on foot, as a superhero, or in anything that doesn't fly. (Before 2026-12-12 it stayed on at its last reading.) The details line under the speed doesn't repeat the power while the gauge or the lever shows it (a passenger, who has neither, still reads it there). On a phone held upright the line stays on one line and clear of the status panel.
 
+### The compass
+
+In any aircraft a strip under the directions' sign shows your heading: the way the nose points, in three figures (**060**) in the middle, with 100° round it sliding past as you turn. It's marked every 10° and named every 30° as on a real one (**12** is 120°), with **N**, **E**, **S** and **W**. North is the map's.
+
+- A **yellow diamond** is the way to where you're going.
+- **Green brackets** are headings you've been asked to fly, as by Danger Close's crew (specs/63-fire-season.md#danger-close): turn until one's in the middle, and roll out. Within 3° the heading's box turns green.
+- Anything out of view is an arrow at the edge on the shorter way round.
+
+A job with a line to fly along also draws it on both maps in green, dashed on for 2 km past each end. The minimap turns with your nose, so you're lined up when the dashes run straight up through your arrow.
+
 ## Retractable gear
 
 The Iskra, the F-16 and the C-130 raise and lower their landing gear with **G**, as the real ones do. The Cessna 172, the Super Cub's and Beaver's floats and the helicopter's skids are fixed.

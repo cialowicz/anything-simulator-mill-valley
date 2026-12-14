@@ -751,6 +751,41 @@ for (const [name, width, height] of [
   });
 }
 
+// The compass strip while you fly (specs/05-flight.md#the-compass), with the directions' sign above it.
+for (const [name, width, height] of [
+  ['a phone held upright', 390, 664],
+  ['a phone held sideways', 874, 290],
+  ['a small phone held sideways', 667, 320],
+  ['an iPad', 1180, 820],
+] as const) {
+  test.describe(`flying on ${name}`, () => {
+    test.use({ hasTouch: true, viewport: { width, height } });
+
+    test('the compass keeps clear of the panels and controls', async ({ page }) => {
+      await playWithTouch(page);
+      await page.evaluate(() => {
+        const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+        game.startFlight('plane', { x: 0, z: -2000, y: 900, yaw: 0, speed: 55 });
+      });
+      await expect(page.locator('#compass')).toBeVisible();
+      await expect(page.locator('#compass')).toHaveAttribute('aria-label', /^Heading \d{3}/);
+      const hit = await page.evaluate(() => {
+        document.querySelector<HTMLElement>('#direction')!.hidden = false;
+        document.querySelector('#direction .text')!.textContent = 'Fly to Orange smoke · NE';
+        document.querySelector('#direction .distance')!.textContent = '0.3 mi';
+        document.querySelector('#objective')!.textContent = 'Danger Close 1 / 3 · CLEARED, fly 060 or 240 · 45%';
+        const c = document.querySelector('#compass')!.getBoundingClientRect();
+        if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off the screen'];
+        return [...document.querySelectorAll<HTMLElement>('#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, #touch .lever, .instrument, #direction, #prompt')]
+          .map((e) => ({ name: e.id || e.className || e.textContent!, b: e.getBoundingClientRect() }))
+          .filter(({ b }) => b.width > 0 && b.left < c.right && c.left < b.right && b.top < c.bottom && c.top < b.bottom)
+          .map((e) => e.name);
+      });
+      expect(hit).toEqual([]);
+    });
+  });
+}
+
 test.describe('full screen', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Headless Firefox has no full screen to enter');
 

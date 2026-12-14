@@ -6,6 +6,7 @@ import { type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, r
 import {
   type AppBase,
   BLEND_ADDITIVE,
+  BLEND_NORMAL,
   BLEND_MULTIPLICATIVE,
   Color,
   CULLFACE_NONE,
@@ -771,6 +772,21 @@ export function glowMaterial() {
     glow.update();
   }
   return glow;
+}
+
+let seenThrough: StandardMaterial | undefined;
+/** Glowing marks drawn over whatever's in front of them, such as your own airplane: the drop's ring and line (specs/63-fire-season.md#danger-close). */
+export function seenThroughMaterial() {
+  if (!seenThrough) {
+    seenThrough = glowMaterial().clone() as StandardMaterial;
+    // With the see-through things, so after everything solid.
+    seenThrough.blendType = BLEND_NORMAL;
+    seenThrough.opacity = 0.85;
+    seenThrough.depthTest = false;
+    seenThrough.depthWrite = false;
+    seenThrough.update();
+  }
+  return seenThrough;
 }
 
 let halo: StandardMaterial | undefined;

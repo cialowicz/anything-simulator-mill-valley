@@ -65,7 +65,7 @@ export const rescueList: readonly RescueInfo[] = [
   { id: 'marina', hero: 'wolfclaw', name: 'Tangled at the Marina', where: 'Schoonmaker Point Marina', brief: 'Sea lions are tangled in a fishing net among the docks at Schoonmaker Point.' },
   { id: 'rockslide', hero: 'eyeblast', name: 'Rockslide on the Grade', where: 'Old Railroad Grade', brief: 'A rockslide’s cut off hikers on the Old Railroad Grade.' },
   { id: 'fog', hero: 'eyeblast', name: 'Lost in the Fog', where: 'Above Pantoll', brief: 'Hikers have lost the trail in thick fog above Pantoll, near the cliffs.' },
-  { id: 'firebreak', hero: 'eyeblast', name: 'Firebreak at Mountain Home', where: 'Mountain Home Inn', brief: 'A grass fire is creeping up the slope toward Mountain Home Inn.' },
+  { id: 'firebreak', hero: 'eyeblast', name: 'Firebreak on Homestead Hill', where: 'Homestead Hill', brief: 'A grass fire is creeping up Homestead Hill toward four hikers on top.' },
   { id: 'roof', hero: 'billionaire', name: 'Fire on the Roof', where: 'Downtown', brief: 'A fire downtown has trapped people on a roof.' },
   { id: 'stinson', hero: 'billionaire', name: 'Snagged above Stinson', where: 'Above Stinson Beach', brief: 'Paragliders are caught in the treetops above Stinson Beach.' },
   { id: 'lights', hero: 'billionaire', name: 'Lights in the Dark', where: 'Above Lake Lagunitas', brief: 'Three hikers are lost on Mt. Tam’s north side, in the dark.' },

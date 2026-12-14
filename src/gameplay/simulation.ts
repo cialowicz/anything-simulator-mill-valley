@@ -733,6 +733,8 @@ export class Simulation {
   };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
+  /** Cuts to black with a title on it, for a job or story that puts you somewhere else (specs/63-fire-season.md#no-dull-drives). */
+  cut?: (title: string) => void;
   /** Whether you're out on a job or a mission, when the police let you speed (specs/32-wanted.md#pull-over). */
   onDuty?: () => boolean;
   /** Whether a story mission is under way: honk, and the police let you off (specs/32-wanted.md#official-mayoral-business). */
@@ -2250,6 +2252,8 @@ export class Simulation {
     else if (start.y !== undefined) {
       const b = p.body;
       b.position = new V3(start.x, start.y, start.z);
+      // Wings level: set down first, it has the tilt of the hillside under it.
+      b.orientation = Quat.fromYawPitchRoll(start.yaw);
       b.velocity = new V3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw)).scale(start.speed ?? 0);
       b.angular = new V3();
       p.airborne = true;
@@ -4857,6 +4861,16 @@ export class Simulation {
       this.retardant.push({ at, left: time, radius: r.radius });
       this.shots.push({ weapon: 'retardant', from, to: at, hit: null, time });
     }
+  }
+
+  /** Where retardant let go now would land, from the tanker you're flying, and how far round it coats, m; null on the ground or in anything else. */
+  retardantAim(): { x: number; y: number; z: number; radius: number } | null {
+    const e = this.current,
+      p = this.plane;
+    if (!e || !p || e.spec.kind !== 'plane' || !e.spec.retardant || !p.airborne || p.crashed) return null;
+    const r = e.spec.retardant;
+    const { at } = this.retardantFall(p.toWorld(new V3(r.belly[0], r.belly[1], r.belly[2])), p.body.velocity, r);
+    return { x: at.x, y: at.y, z: at.z, radius: r.radius };
   }
 
   /** Where retardant let go at `from` moving at `velocity` lands: slowing across the ground, falling no faster than `fall`. */

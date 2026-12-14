@@ -34,6 +34,9 @@ export class CameraRig {
   private smoothed: Vec3 | null = null;
   /** The airplane chase camera's place relative to the airplane, eased (with `smoothed` set). */
   private planeOffset: [number, number, number] | null = null;
+  /** On a retardant run the airplane's chase view tips down, to see where it lands (specs/63-fire-season.md#danger-close); how far it has, 0–1. */
+  dropRun = false;
+  private tip = 0;
   private lastMode = '';
 
   constructor(
@@ -335,7 +338,8 @@ export class CameraRig {
       // Flown by the yoke the view goes over the top of a loop with the airplane; aimed by the
       // mouse it keeps the horizon level (specs/05-flight.md#the-chase-camera).
       const top = at.aim ? null : chaseUp([aim.x, aim.y, aim.z], [up.x, up.y, up.z]);
-      const view = planeChase(spec, [aim.x, aim.y, aim.z], top ?? undefined);
+      this.tip += ((this.dropRun ? 1 : 0) - this.tip) * (1 - Math.exp(-dt * 0.8));
+      const view = planeChase(spec, [aim.x, aim.y, aim.z], top ?? undefined, this.tip);
       const desired = new Vec3(base.x + view.eye[0], base.y + view.eye[1], base.z + view.eye[2]);
       const point = this.clear(focus, desired);
       // Eased relative to the airplane, so it doesn't trail behind at speed.

@@ -187,11 +187,11 @@ His beam knocks over anyone it touches, as always. In his rescues, each person i
    - **Getting them back:** bring each within 8 m of the Pantoll trailhead.
    - **Edges:** a hiker stops at the edge of a drop (2.5 m within 2 m ahead) rather than walk off it.
    - *Rescue time 180 s.*
-3. **Firebreak at Mountain Home** (Mountain Home Inn, 8 km). A grass fire is creeping up the slope toward the inn, and its guests are gathered on its uphill side.
-   - **The lanes:** eight, 15° apart, up the inn's most downhill side. The fire starts 120 m down each.
-   - **Cutting the break:** each lane has a pine marked with an orange band, about 50 m out (moved a few meters where a building stands). Holding the beam on its trunk for 1 s fells it, away from the inn; letting go starts the count again.
+3. **Firebreak on Homestead Hill** (the open grassy hilltop above Homestead Valley, at about −539, 1751). A grass fire is creeping up the hill toward four hikers on top. (Until 13 December 2026 this was at Mountain Home Inn; it moved because [no home ever burns](42-jobs.md#no-home-ever-burns), and the inn has homes round it. The hill's nearest building is 480 m off.)
+   - **The lanes:** eight, 15° apart, up the hill's steepest side. The fire starts 120 m down each, never within 300 m of any building.
+   - **Cutting the break:** each lane has a pine marked with an orange band, about 50 m out. Holding the beam on its trunk for 1 s fells it, away from the top; letting go starts the count again.
    - **The fire:** felling a lane's tree before the fire reaches it stops that lane. The fire reaches the trees from 20 s after you arrive, one every 12 s, in a scattered order.
-   - **Losing a lane:** a lane that reaches the inn's yard (22 m) brings the fire engine, and the guests are driven off, as not saved.
+   - **Losing a lane:** a lane that gets within 22 m of the top brings the rangers' truck, and the hikers are driven off down the fire road, as not saved.
    - **Medals:** each lane counts as one person.
    - *Rescue time 120 s.*
 

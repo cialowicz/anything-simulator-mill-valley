@@ -41,6 +41,7 @@ import { boardVerbs, gunOf } from '../gameplay/vehicles';
 import { monstersNearby } from '../gameplay/monsters';
 import type { Boat } from '../physics/boat';
 import { northMarker, turnAround } from './minimap-turn';
+import { bearingTo, Compass, headingOf } from './compass';
 import { windDial, windNote } from '../gameplay/sailing-wind';
 import { nearestBase } from '../gameplay/seaplane-base';
 
@@ -134,6 +135,7 @@ export function createHud(
   const map = pictures.size;
   const nav = new Navigator(world);
   const sign = document.getElementById('direction')!;
+  const compassStrip = new Compass();
   const bigmap = document.getElementById('bigmap') as HTMLCanvasElement;
   const bigmapTools = document.getElementById('bigmap-tools')!;
   // The big map pauses the game, and pans and zooms (specs/13-navigation.md#the-big-map).
@@ -267,6 +269,10 @@ export function createHud(
   /** The objective's own way to follow, and the rest of its route to trace on the maps, this frame. */
   let goalWay: Route | null = null,
     goalTrace: { x: number; z: number }[] | null = null;
+  /** Headings to fly and a line to fly along, in an aircraft (specs/05-flight.md#the-compass); the line's drawn on this far past each end, m. */
+  let goalHeadings: number[] = [],
+    goalLine: [{ x: number; z: number }, { x: number; z: number }] | null = null;
+  const lineOn = 2000;
   /** Whether the objective asks for arrows on the road, and the route they lie along while you drive to it. */
   let goalArrows = false,
     roadWay: { route: Route; at: { x: number; z: number } } | null = null;
@@ -288,6 +294,9 @@ export function createHud(
       trace?: { x: number; z: number }[];
       arrows?: boolean;
       avoid?: ReadonlySet<Edge>;
+      /** In an aircraft: headings to fly, marked on the compass, and a line to fly along, drawn on the maps and on past its ends. */
+      headings?: number[];
+      line?: [{ x: number; z: number }, { x: number; z: number }];
       /** Said under the objective in place of how far off its target is (the Dipsea's passing). */
       note?: string;
     } | null => null,
@@ -461,6 +470,8 @@ export function createHud(
     let target: { x: number; z: number; label: string } | null = null;
     let note: string | null = null;
     goalWay = goalTrace = null;
+    goalHeadings = [];
+    goalLine = null;
     goalArrows = false;
     let avoid: ReadonlySet<Edge> | null = null;
     if (plane) {
@@ -499,6 +510,8 @@ export function createHud(
       if (job) {
         objective = job.text;
         target = job.target;
+        goalHeadings = job.headings ?? [];
+        goalLine = job.line ?? null;
       }
     } else if (self.objective()) {
       const o = self.objective()!;
@@ -903,6 +916,25 @@ export function createHud(
       context.setLineDash([]);
       context.beginPath();
       goalTrace.forEach((q, i) => (i ? context.lineTo(px(q.x), pz(q.z)) : context.moveTo(px(q.x), pz(q.z))));
+      context.stroke();
+    }
+    // A line to fly along, dashed on past both its ends to line up on.
+    if (flying && goalLine) {
+      const [a, b] = goalLine;
+      const k = lineOn / Math.hypot(b.x - a.x, b.z - a.z);
+      const on = { x: (b.x - a.x) * k, z: (b.z - a.z) * k };
+      context.strokeStyle = '#6df08c';
+      context.lineWidth = 1.6 / scale;
+      context.setLineDash([5 / scale, 4 / scale]);
+      context.beginPath();
+      context.moveTo(px(a.x - on.x), pz(a.z - on.z));
+      context.lineTo(px(b.x + on.x), pz(b.z + on.z));
+      context.stroke();
+      context.lineWidth = 4 / scale;
+      context.setLineDash([]);
+      context.beginPath();
+      context.moveTo(px(a.x), pz(a.z));
+      context.lineTo(px(b.x), pz(b.z));
       context.stroke();
     }
     context.strokeStyle = '#33d6ff';
@@ -1347,6 +1379,7 @@ export function createHud(
       overlay.height = Math.round(h * dpr);
     }
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    compassStrip.show(plane ? headingOf(plane.body.yaw) : null, goalHeadings, plane && flightTarget ? bearingTo(game.active, flightTarget) : null);
     if (overlayDrawn) octx.clearRect(0, 0, w, h);
     overlayDrawn = false;
     // The big map is a pause: should the game go on some other way, it closes.

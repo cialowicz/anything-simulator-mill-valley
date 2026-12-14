@@ -6,15 +6,19 @@ type Vec3 = [number, number, number];
 
 /** Light airplanes' chase: 14.5 m back, raised by a fifth of that. */
 const light = { range: 14.5, rise: 0.2 };
+/** How much higher the camera goes tipped right down, as a share of its range. */
+const tipRise = 0.5;
 
 /**
  * The chase camera behind an airplane flying along `aim` (a unit vector), in the model frame
  * with its origin on the ground below the center of gravity: the camera's `eye`, the point it
  * looks at, and its distance back. Each airplane can set its own (`spec.chase`); the C-130
- * sits far enough back, and high enough, to see the whole airplane over its tail fin.
+ * sits far enough back, and high enough, to see the whole airplane over its tail fin. `tip`
+ * (0–1) raises it to look down more, on a retardant run (specs/63-fire-season.md#danger-close).
  */
-export function planeChase(spec: PlaneSpec, aim: Vec3, up: Vec3 = [0, 1, 0]) {
-  const { range, rise } = spec.chase ?? light;
+export function planeChase(spec: PlaneSpec, aim: Vec3, up: Vec3 = [0, 1, 0], tip = 0) {
+  const { range, rise: level } = spec.chase ?? light;
+  const rise = level + tip * tipRise;
   const focus: Vec3 = [0, spec.cgHeight, 0];
   const eye: Vec3 = [focus[0] - aim[0] * range + up[0] * range * rise, focus[1] - aim[1] * range + up[1] * range * rise, focus[2] - aim[2] * range + up[2] * range * rise];
   const target: Vec3 = [focus[0] + aim[0] * 40 + up[0] * 2, focus[1] + aim[1] * 40 + up[1] * 2, focus[2] + aim[2] * 40 + up[2] * 2];

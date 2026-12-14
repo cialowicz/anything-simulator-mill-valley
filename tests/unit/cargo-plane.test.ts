@@ -633,6 +633,20 @@ describe('retardant (specs/27-cargo-plane.md#retardant)', () => {
     for (const c of coated) expect(c.r).toBe(12);
   });
 
+  it('shows where it would land: a burst let go lands within 3 m of the ring (specs/63-fire-season.md#danger-close)', () => {
+    const game = flying();
+    const aim = game.retardantAim()!;
+    expect(aim.radius).toBe(12);
+    hold(game, ['Mouse0'], 1 / 60);
+    const shot = game.shots.find((s) => s.weapon === 'retardant')!;
+    expect(Math.hypot(shot.to.x - aim.x, shot.to.z - aim.z)).toBeLessThan(3);
+    expect(flying('spooky').retardantAim()).toBeNull();
+    const parked = testGame({}, [{ id: 'cargo', model: 'tanker', x: 0, z: 0, yaw: 0 }]);
+    parked.resume();
+    board(parked, 'cargo');
+    expect(parked.retardantAim()).toBeNull();
+  });
+
   it('is only the tanker’s: a click in Spooky drops none', () => {
     const game = flying('spooky');
     hold(game, ['Mouse0'], 1);

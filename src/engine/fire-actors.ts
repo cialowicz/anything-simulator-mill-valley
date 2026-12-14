@@ -5,7 +5,7 @@ import type { Fires } from '../gameplay/fires';
 import type { WildCell, plumeOf } from '../gameplay/wildfire';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
-import { Smoke } from './actors';
+import { PuffCloud, Smoke } from './actors';
 import { meshEntity } from './meshes';
 import { cloudFogPS } from './fog-layer';
 
@@ -14,22 +14,28 @@ const fireLook = { reach: 900, wildReach: 2500, wildFlames: 6, wildSmoke: 5 };
 
 export class FireRenderer {
   private patches = new Map<number, { flames: Smoke; smoke: Smoke }>();
+  /** Every patch's puffs, drawn together. */
+  private readonly cloud: PuffCloud;
 
   constructor(
     private readonly app: AppBase,
     private readonly fires: Fires,
-  ) {}
+  ) {
+    this.cloud = new PuffCloud(app);
+  }
 
   update(dt: number, camera: { x: number; z: number }) {
     const still = new V3(0, 0, 0);
+    const cloud = this.cloud;
+    cloud.clear();
     const live = new Set<number>();
     for (const p of this.fires.burning) {
       // A wildfire's patches are drawn farther off, and bigger (specs/42-jobs.md#wildfires).
       if (Math.hypot(p.x - camera.x, p.z - camera.z) > (p.spread ? fireLook.wildReach : fireLook.reach)) continue;
       live.add(p.id);
       let a = this.patches.get(p.id);
-      const look = p.spread ? { scale: fireLook.wildFlames, spread: p.spread } : {};
-      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app, look), smoke: new Smoke(this.app, p.spread ? { scale: fireLook.wildSmoke, spread: p.spread / 2 } : {}) }));
+      const look = p.spread ? { scale: fireLook.wildFlames, spread: p.spread, cloud } : { cloud };
+      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app, look), smoke: new Smoke(this.app, p.spread ? { scale: fireLook.wildSmoke, spread: p.spread / 2, cloud } : { cloud }) }));
       // A cooling patch flickers: flames only part of the time, smoke thinning to steam.
       // eslint-disable-next-line no-restricted-properties -- a cooling fire's flicker
       const flaming = Math.random() < 0.35 + 0.65 * (p.heat / 100);
@@ -42,11 +48,17 @@ export class FireRenderer {
         a.smoke.destroy();
         this.patches.delete(id);
       }
+    cloud.flush();
   }
 
   /** Patches being drawn, for checking in the browser. */
   get drawn() {
     return this.patches.size;
+  }
+
+  /** Their puffs, and in how many draws. */
+  get puffs() {
+    return this.cloud.drawn;
   }
 }
 

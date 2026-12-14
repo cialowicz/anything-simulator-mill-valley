@@ -90,6 +90,9 @@ import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
 import { fireWeather, plumeHaze, plumeOf } from '../gameplay/wildfire';
 import { wildGround } from '../gameplay/wildfire-map';
+import { dangerCloseRules } from '../gameplay/danger-close';
+import { DangerRenderer } from './danger-actors';
+import { Cut } from './cut';
 import { FireRenderer, PlumeRenderer, ScorchRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
@@ -533,6 +536,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     },
     (x, z) => world.terrain.heightAt(x, z),
   );
+  // Danger Close's crew, line and smoke, and the ring where the tanker's retardant would land (specs/63-fire-season.md#danger-close).
+  const dangerActors = new DangerRenderer(app, (x, z) => world.ground(x, z, 1e4).y);
+  const cut = new Cut();
+  game.cut = (title) => cut.show(title);
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
@@ -1386,6 +1393,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     });
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
+    dangerActors.update(dt, eye, activities.danger);
+    const wild = activities.wildfire;
+    const overFire = wild && game.plane && Math.hypot(game.active.x - wild.origin.x, game.active.z - wild.origin.z) < dangerCloseRules.aim;
+    const aim = overFire ? game.retardantAim() : null;
+    dangerActors.aim(aim, aim && activities.danger ? activities.danger.aimAt(aim) : 'off');
+    rig.dropRun = aim !== null;
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.
     const run = activities.running?.kind === 'challenge' ? activities.running : null;
     const sugarBoat = run ? activities.map.courses[run.course].vehicle : undefined;
@@ -1478,5 +1491,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, plume, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

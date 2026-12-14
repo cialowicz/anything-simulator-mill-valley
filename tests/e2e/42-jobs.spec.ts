@@ -359,7 +359,13 @@ test("Air Boss Vega's air attack on a clear day: board Tanker 122, and retardant
   }, vega);
   await advanceTime(page, 600);
   expect(await away()).toBeGreaterThan(2000);
-  await agree(page, 'Air Boss Vega', "Let's fly!");
+  // She asks which job first (specs/63-fire-season.md#danger-close).
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue-speaker')).toHaveText('Air Boss Vega');
+  await page.locator('#dialogue-choices button', { hasText: 'Air attack' }).click();
+  await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
+  await captureMouse(page, 'Resume');
   await advanceTime(page, 200);
   expect(await away()).toBeLessThan(1);
   await expect(page.locator('#objective')).toHaveText(/Board Tanker 122/);

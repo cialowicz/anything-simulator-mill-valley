@@ -1,9 +1,10 @@
 // Where wildfires burn on the real map (specs/42-jobs.md#wildfires): grass, scrub and wild land,
-// never roads, buildings, town or water; and where one can start, near a road or fire road the
+// never roads, town or water, or within 30 m of a building (no home ever burns); and where one can start, near a road or fire road the
 // wildland engine can reach, well away from houses, a drive from Throckmorton Ridge.
-import { BUILDING_BIT, Cover, Kind, ROAD_BIT, type MillValley, type Point } from '../world/map';
+import { BUILDING_BIT, type Building, Cover, Kind, ROAD_BIT, type MillValley, type Point } from '../world/map';
 import type { WildGround } from './wildfire';
 import { wildfireRules } from './wildfire';
+import { fireRules } from './fires';
 
 /**
  * How far from the station a wildfire starts, m; how far from buildings, m;
@@ -11,6 +12,38 @@ import { wildfireRules } from './wildfire';
  * so the wildland engine can stop beside it and reach it.
  */
 export const wildfireSpotRules = { near: 600, far: 3000, buildings: 80, apart: 150, off: 25, grade: 0.3 };
+
+/**
+ * No home ever burns (specs/42-jobs.md#no-home-ever-burns): nothing within `clear` m of any
+ * building can catch. `cell` is the size of the squares buildings are looked up by, m.
+ */
+export const homeRules = { clear: 30, cell: 64 };
+
+/** The buildings by the squares they stand in, for each map. */
+const strips = new WeakMap<MillValley, Map<string, Building[]>>();
+
+/** Whether (x, z) is within `clear` m of a building, by its bounds (so never too close). */
+export function nearHome(world: MillValley, x: number, z: number, clear = homeRules.clear) {
+  const { cell } = homeRules;
+  const gap = (b: Building) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+  let grid = strips.get(world);
+  if (!grid) {
+    grid = new Map();
+    for (const b of world.buildings)
+      for (let i = Math.floor(b.minX / cell); i <= Math.floor(b.maxX / cell); i++)
+        for (let j = Math.floor(b.minZ / cell); j <= Math.floor(b.maxZ / cell); j++) {
+          const key = `${i},${j}`;
+          const list = grid.get(key);
+          if (list) list.push(b);
+          else grid.set(key, [b]);
+        }
+    strips.set(world, grid);
+  }
+  for (let i = Math.floor((x - clear) / cell); i <= Math.floor((x + clear) / cell); i++)
+    for (let j = Math.floor((z - clear) / cell); j <= Math.floor((z + clear) / cell); j++)
+      if (grid.get(`${i},${j}`)?.some((b) => gap(b) < clear)) return true;
+  return false;
+}
 
 const burns = new Set<number>([Cover.wild, Cover.scrub, Cover.grass]);
 
@@ -20,7 +53,7 @@ export function wildGround(world: MillValley): WildGround {
     burnable(x, z) {
       const c = world.terrain.coverAt(x, z);
       if (c & (ROAD_BIT | BUILDING_BIT) || !burns.has(c & 15)) return false;
-      if (world.terrain.heightAt(x, z) < world.waterLevel + 0.5) return false;
+      if (world.terrain.heightAt(x, z) < world.waterLevel + 0.5 || nearHome(world, x, z)) return false;
       return !world.roadAt(x, z);
     },
     height: (x, z) => world.terrain.heightAt(x, z),
@@ -56,6 +89,36 @@ export function wildfireSpots(world: MillValley, station: Point, ground = wildGr
         if (![[0, 0], [cell, 0], [-cell, 0], [0, cell], [0, -cell]].every(([dx, dz]) => ground.burnable(p.x + dx, p.z + dz))) continue;
         if (steepness(p) > R.grade || !clearOfBuildings(p)) continue;
         spots.push(p);
+      }
+    }
+  }
+  return spots;
+}
+
+/**
+ * Where Chief Ruiz's brush fires start: how far from the station, m; how far off the street, m;
+ * how far up or down from it, m, so the engine's cannon reaches them; and how far apart, m.
+ */
+export const brushFireSpotRules = { near: 500, far: 2500, off: 20, rise: 8, apart: 90 };
+
+/** Brush beside the streets round the station, every patch of a fire there clear of every building (specs/42-jobs.md#fires). */
+export function brushFireSpots(world: MillValley, station: Point, ground = wildGround(world)): (Point & { curb: Point })[] {
+  const R = brushFireSpotRules;
+  const spots: (Point & { curb: Point })[] = [];
+  for (const e of world.edges) {
+    if (e.kind > Kind.Service) continue;
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1],
+        b = e.points[i];
+      const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      for (const side of [-1, 1]) {
+        const p = { x: b.x + (-(b.z - a.z) / len) * R.off * side, z: b.z + ((b.x - a.x) / len) * R.off * side };
+        const d = Math.hypot(p.x - station.x, p.z - station.z);
+        if (d < R.near || d > R.far || spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < R.apart)) continue;
+        if (!ground.burnable(p.x, p.z) || nearHome(world, p.x, p.z, homeRules.clear + fireRules.spread)) continue;
+        const curb = world.streetNear(p.x, p.z, 30);
+        if (!curb || Math.abs(world.terrain.heightAt(p.x, p.z) - world.terrain.heightAt(curb.x, curb.z)) > R.rise) continue;
+        spots.push({ ...p, curb: { x: curb.x, z: curb.z } });
       }
     }
   }

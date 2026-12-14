@@ -8,7 +8,8 @@ import { jetpackRackRules, type Layout } from './fleet';
 import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
 import { fireCrew, ridgeCrew, throckmortonStation } from './fire-stations';
-import { airAttackSpots, wildfireSpots } from './wildfire-map';
+import { airAttackSpots, brushFireSpots, wildfireSpots, wildGround } from './wildfire-map';
+import { pickDangerSite, type DangerSite } from './danger-close';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -54,6 +55,8 @@ export interface ActivityMap {
   places: (Point & { name: string })[];
   /** Where a hiker may be hurt: parks, playgrounds and trails a few meters off a street (`curb`). */
   hikers: (Point & { curb: Point })[];
+  /** Where Chief Ruiz's brush fires burn: brush beside a street (`curb`), clear of every building (specs/42-jobs.md#no-home-ever-burns). */
+  brushFires: (Point & { curb: Point })[];
   /** Captain Vanessa on the seaplane dock, and Jo beside the C-130 (specs/42-jobs.md). */
   mara: Point & { yaw: number; shop: string };
   jo: Point & { yaw: number; shop: string };
@@ -65,6 +68,8 @@ export interface ActivityMap {
   tanker: Point;
   /** Where an air attack's fire can start, on Mt. Tam's slopes (specs/42-jobs.md#air-attack). */
   airAttacks: Point[];
+  /** Somewhere for Danger Close, by `pick` (0–1), away from where it's been this session (specs/63-fire-season.md#danger-close); looked for when asked. */
+  dangerSite(pick: number, flown: readonly Point[]): DangerSite | null;
   /** Captain Hollis by Throckmorton Ridge Fire Station (specs/42-jobs.md#wildfires); far away without it. */
   hollis: Point & { yaw: number; shop: string };
   /** Where a wildfire can start: a drive from Throckmorton, near a road, on ground that burns. */
@@ -412,6 +417,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     if (!curb || hikers.some((h) => dist(h, q) < 60) || world.roadAt(q.x, q.z) || world.terrain.heightAt(q.x, q.z) < 0.5) continue;
     hikers.push({ x: q.x, z: q.z, curb: { x: curb.x, z: curb.z } });
   }
+  const brushFires = brushFireSpots(world, dana);
   // Captain Vanessa on the seaplane dock; Jo beside the C-130.
   const dock = layout?.seaplaneBase ?? seaplaneAnchor;
   const mara = { x: dock.x, z: dock.z, yaw: 0, shop: 'the seaplane base' };
@@ -516,5 +522,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }
