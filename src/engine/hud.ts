@@ -789,6 +789,8 @@ export function createHud(
             ? `${gearKeys[game.gear.kind]} · ${keyLabel('gear')} take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
           : game.footRace
             ? 'W run · Mouse steer · Shift push · E “On your left!” · Delete start again · X quit · Tab map · Esc pause'
+          : game.tool
+            ? `WASD walk · Shift run · Hold click ${game.tool === 'torch' ? 'drip torch' : 'throw smoke'} · Delete start again · Tab map · Esc pause`
           : game.binoculars
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero
@@ -805,9 +807,10 @@ export function createHud(
     // A Humvee's or tank's turret (specs/39-military-vehicles.md).
     const turret = c && game.mode === c.id ? gunOf(c.spec) : undefined;
     const fighter = c && game.mode === c.id && c.spec.kind === 'plane' ? c.spec.fighter : undefined;
-    weapon.hidden = !armory.current && !mounted && !power && !turret && !fighter;
+    weapon.hidden = !game.tool && !armory.current && !mounted && !power && !turret && !fighter;
     let ammo = '';
-    if (power) ammo = powerStats[power].name;
+    if (game.tool) ammo = game.tool === 'torch' ? 'Drip torch' : 'Marker smoke';
+    else if (power) ammo = powerStats[power].name;
     else if (armory.current) {
       const s = weaponStats[armory.current];
       ammo = !s.magazine ? s.name : armory.reloading > 0 ? `${s.name} · Reloading…` : `${s.name} · ${armory.loaded[armory.current]} / ${s.magazine}`;

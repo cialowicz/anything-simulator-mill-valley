@@ -42,6 +42,18 @@ function shelter() {
   return m;
 }
 
+/** A drip torch hanging from its handle at the origin: a red can, with a spout out ahead and a flame at its wick. */
+function dripTorch() {
+  const m = new MeshData();
+  m.cylinder([0, -0.34, 0], [0, -0.06, 0], 0.075, 0.075, 8, 0xc43a2a);
+  m.cylinder([0, -0.06, 0], [0, -0.03, 0], 0.05, 0.03, 8, 0x8f979e);
+  m.box(0, 0.0, 0.0, 0.025, 0.02, 0.14, 0x3a3d40);
+  m.cylinder([0, -0.05, -0.02], [0, 0.04, -0.2], 0.014, 0.012, 6, 0x8f979e);
+  m.cylinder([0, 0.04, -0.2], [0, 0.02, -0.32], 0.012, 0.016, 6, 0x8f979e);
+  m.blob(0, 0.04, -0.36, 0.035, 0.06, 0.035, 0xffa030, 5);
+  return m;
+}
+
 type Aim = ReturnType<DangerClose['aimAt']>;
 const ringColors: Record<Aim, number> = { line: 0x4dff6a, crew: 0xff3b30, off: 0xffffff };
 
@@ -53,6 +65,7 @@ export class DangerRenderer {
   /** The marker smoke's columns. */
   private smoke: Smoke[] = [];
   private cloud: PuffCloud | null = null;
+  private drip: { can: Entity; drops: Entity[]; poured: number } | null = null;
   private time = 0;
 
   constructor(
@@ -144,6 +157,31 @@ export class DangerRenderer {
     });
   }
 
+  /** The drip torch in your hand (specs/63-fire-season.md#backburn), and the burning drops it pours while it's on. */
+  torch(dt: number, hand: V3 | null, yaw: number, on: boolean) {
+    if (!hand) {
+      if (this.drip) for (const e of [this.drip.can, ...this.drip.drops]) e.enabled = false;
+      return;
+    }
+    this.drip ??= { can: this.add('Drip torch', dripTorch(), lowPolyMaterial()), drops: Array.from({ length: 6 }, () => this.add('Burning drop', block(0.06, 0.09, 0.06, 0xffa030))), poured: 0 };
+    const { can, drops } = this.drip;
+    this.drip.poured += dt;
+    const degrees = (yaw * 180) / Math.PI;
+    can.enabled = true;
+    can.setPosition(hand.x, hand.y - 0.02, hand.z);
+    can.setEulerAngles(on ? -48 : 0, degrees, 0);
+    // From the spout: ahead of the hand, and down to the ground.
+    const x = hand.x - Math.sin(yaw) * 0.42,
+      z = hand.z - Math.cos(yaw) * 0.42;
+    const floor = this.ground(x, z);
+    drops.forEach((e, i) => {
+      e.enabled = on;
+      if (!on) return;
+      const t = (this.drip!.poured * 1.8 + i / drops.length) % 1;
+      e.setPosition(x + Math.sin(i * 2.4) * 0.05 * t, hand.y - 0.1 - (hand.y - 0.1 - floor) * t * t, z + Math.cos(i * 2.4) * 0.05 * t);
+    });
+  }
+
   /** One of them coming down (specs/63-fire-season.md#smokejumpers): spread out falling free, then hanging under a canopy. */
   private drawJumper(dt: number, a: DangerRenderer['crew'][number], c: NonNullable<DropScene['crew'][number]>, d: number, i: number) {
     for (const e of [a.clear, a.hold, a.shelter]) e.enabled = false;
@@ -176,7 +214,8 @@ export class DangerRenderer {
       const { dir } = p;
       const ahead = this.ground(p.x + dir.x * 3, p.z + dir.z * 3),
         behind = this.ground(p.x - dir.x * 3, p.z - dir.z * 3);
-      e.setPosition(p.x, this.ground(p.x, p.z) + 0.25, p.z);
+      e.setPosition(p.x, this.ground(p.x, p.z) + (scene?.small ? 0.05 : 0.25), p.z);
+      e.setLocalScale(scene?.small ? 0.3 : 1, 1, scene?.small ? 0.55 : 1);
       e.setEulerAngles((Math.atan2(ahead - behind, 6) * 180) / Math.PI, (Math.atan2(-dir.x, -dir.z) * 180) / Math.PI, 0);
     });
     if (scene) this.cloud ??= new PuffCloud(this.app);
@@ -196,6 +235,6 @@ export class DangerRenderer {
 
   /** What's drawn, for checking in the browser. */
   get drawn() {
-    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, canopies: this.crew.filter((a) => a.canopy?.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
+    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, torch: !!this.drip?.can.enabled, canopies: this.crew.filter((a) => a.canopy?.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
   }
 }

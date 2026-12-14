@@ -4,12 +4,13 @@ import { advanceTime, captureMouse, drawNow, skipDrawing, startPlaying } from '.
 import { decodePng } from '../../scripts/png.mjs';
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { RedFlag } from '../../src/gameplay/red-flag';
+import type { Backburn } from '../../src/gameplay/backburn';
 import type { Smokejumpers } from '../../src/gameplay/smokejumpers';
 import type { Activities } from '../../src/gameplay/activities';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
+type Sim = { game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { torch: boolean; canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
 const sim = <T>(page: Page, f: (s: Sim) => T) => page.evaluate(`(${f.toString()})(window.simulator)`) as Promise<T>;
 
 test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew clearing the line, and retardant coating it', async ({ page, browserName }) => {
@@ -306,4 +307,54 @@ test('Smokejumpers: from Vega, the green light over the jump point, all eight aw
   expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 8, canopies: 0, panels: 0 });
   for (let i = 0; i < 20 && (await sim(page, ({ activities }) => !!activities.fireRun)); i++) await advanceTime(page, 500);
   expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.smokejumpers?.runs)).toBe(1);
+});
+
+test('Backburn: from Hollis, on the road with the torch, the click lights the grass, and the two fires meet', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await sim(page, ({ game, activities }) => {
+    const h = activities.map.hollis;
+    game.travel({ x: h.x - Math.sin(h.yaw) * 1.6, z: h.z - Math.cos(h.yaw) * 1.6, yaw: h.yaw + Math.PI });
+  });
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue')).toContainText('Captain Hollis');
+  for (let i = 0; i < 4 && !(await page.locator('#dialogue-choices button', { hasText: 'Backburn' }).isVisible()); i++) {
+    await page.keyboard.press('e');
+    await advanceTime(page, 100);
+  }
+  await page.locator('#dialogue-choices button', { hasText: 'Backburn' }).click();
+  await expect(page.locator('#dialogue')).toContainText('drip torch');
+  await page.locator('#dialogue-choices button', { hasText: "I'm ready!" }).click();
+  await expect(page.locator('#cut')).toHaveText(/^The last ridge · /);
+  await captureMouse(page, 'Resume');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/^Backburn · 0 \/ 33 lit · fire’s here in 0:4\d$/);
+  await expect(page.locator('#ammo')).toHaveText('Drip torch');
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 3, panels: 33, torch: true });
+  // Holding the click lights it, panel by panel, and throws no punches.
+  await page.mouse.down();
+  await advanceTime(page, 2500);
+  const done = () => sim(page, ({ activities }) => (activities.fireRun as Backburn).done);
+  expect(await done()).toBeGreaterThan(0);
+  for (let i = 0; i < 33; i++) {
+    await page.evaluate((i) => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const p = (activities.fireRun as Backburn).line.pieces[i];
+      Object.assign(game.walker, { x: p.x, z: p.z, y: game.groundAt(p.x, p.z) });
+    }, i);
+    await advanceTime(page, 2100);
+  }
+  await page.mouse.up();
+  expect(await done()).toBe(33);
+  await expect(page.locator('#objective')).toHaveText(/^Backburn · All lit · (Watch them meet|Put out the last spark)/);
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.panels)).toBe(0);
+  for (let i = 0; i < 40 && (await sim(page, ({ activities }) => !!activities.fireRun)); i++) await advanceTime(page, 2000);
+  expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.backburn?.runs)).toBe(1);
+  await advanceTime(page, 100);
+  expect(await sim(page, ({ game, dangerActors }) => ({ tool: game.tool, torch: dangerActors.drawn.torch }))).toEqual({ tool: null, torch: false });
 });

@@ -1403,6 +1403,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     activityActors.update(dt, eye, game);
     const drops = activities.drops();
     dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind));
+    dangerActors.torch(dt, game.tool === 'torch' && game.mode === 'foot' ? walker.rightHand() : null, game.walker.yaw, game.toolOn);
     const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
     const aim = overFire && !game.tanksDry ? game.retardantAim() : null;
     dangerActors.aim(aim, (aim && drops?.aimAt?.(aim)) || 'off');

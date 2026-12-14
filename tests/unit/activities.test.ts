@@ -1,4 +1,5 @@
 import type { Blaze, RedFlag } from '../../src/gameplay/red-flag';
+import type { Backburn } from '../../src/gameplay/backburn';
 import { jumpPoint, type Smokejumpers } from '../../src/gameplay/smokejumpers';
 import { readFileSync } from 'node:fs';
 import { specs } from '../../src/gameplay/vehicles';
@@ -1255,6 +1256,51 @@ describe('Smokejumpers (specs/63-fire-season.md#smokejumpers)', () => {
     expect(loadActivityProgress(storage).fireSeason).toEqual({ smokejumpers: { runs: 1, stars: 3, best: 3 } });
     expect(a.journal().smokejumpers).toMatch(/1 jump · 3 stars/);
     expect(host.messages.at(-1)).toMatch(/Smokejumpers! 3 stars/);
+  });
+});
+
+describe('Backburn (specs/63-fire-season.md#backburn)', () => {
+  it('from Hollis, cuts to you on the road with the torch in hand; lit and held it counts, and Delete starts it over', () => {
+    const job = tankerJob();
+    const { a, cuts, storage } = job;
+    const host = job.host as typeof job.host & Pick<ActivityHost, 'tool' | 'toolOn'>;
+    const placed: { x: number; z: number }[] = [];
+    host.mode = 'foot';
+    Object.assign(host, {
+      placeWalker: (at: { x: number; z: number }) => {
+        placed.push(at);
+        host.at(at);
+      },
+    });
+    const lines = a.conversation('hollis', 'Sam');
+    expect(lines[1].choices?.map((c) => c.label)).toEqual(["I'm on it!", 'Backburn', 'Not now']);
+    expect(lines[2].text).toMatch(/drip torch/);
+    expect(lines[2].choices?.[0].next).toBe(lines.length);
+    a.finishTalk('hollis', host, true, 2);
+    expect(a.running?.kind).toBe('backburn');
+    expect(a.runningName()).toBe('Backburn');
+    const first = a.fireRun as Backburn;
+    expect(cuts).toEqual([`The last ridge · ${first.line.name}`]);
+    expect(placed).toHaveLength(1);
+    run(a, host, 1);
+    expect(host.tool).toBe('torch');
+    expect(a.retry(host)).toBe(true);
+    expect(placed).toHaveLength(2);
+    const burn = a.fireRun as Backburn;
+    expect(burn).not.toBe(first);
+    expect(burn.line).toBe(first.line);
+    host.toolOn = true;
+    for (const p of burn.line.pieces) {
+      host.at(p);
+      run(a, host, 2.2);
+    }
+    run(a, host, 60);
+    expect(a.running).toBeNull();
+    expect(host.tool).toBeNull();
+    expect(a.blazes()).toHaveLength(0);
+    expect(loadActivityProgress(storage).fireSeason?.backburn?.runs).toBe(1);
+    expect(a.journal().backburn).toMatch(/1 ridge held/);
+    expect(host.messages.at(-1)).toMatch(/Backburn! \d star/);
   });
 });
 

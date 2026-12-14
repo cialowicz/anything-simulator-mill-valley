@@ -39,6 +39,7 @@ import { strikeRules } from './strike-force';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
 import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
+import type { Tool } from './activities';
 import { conditionLoss, damageRules, enginePower, onBody, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
 import { gearRules } from './gear';
@@ -3016,6 +3017,7 @@ export class Simulation {
   selectWeapon(id: WeaponId | null) {
     if (id && this.horses?.struggle) return this.message('Hang on with both hands!', 1.5);
     if (id && this.footRace) return this.message('Not in a race!', 1.5);
+    if (this.tool) return;
     // On a bike or a horse, only a one-handed weapon (specs/18-weapons.md#while-riding).
     const riding = this.rider;
     if (id && this.horses?.riding && !riding) return this.message('Hands on the reins', 1.5);
@@ -3121,7 +3123,7 @@ export class Simulation {
       this.binoculars = 0;
       return;
     }
-    if (this.paused || this.mode !== 'foot' || this.helpless || this.walker.tumble || this.walker.fall || this.wanted?.jailed) return;
+    if (this.paused || this.mode !== 'foot' || this.helpless || this.walker.tumble || this.walker.fall || this.wanted?.jailed || this.tool) return;
     this.binoculars = binocularRules.zoom;
   }
 
@@ -3150,11 +3152,22 @@ export class Simulation {
     return new V3(w.x + c * 0.25 - s * 0.6, w.y + 1.35, w.z - s * 0.25 - c * 0.6);
   }
 
+  /** What a fire job has put in your hand, and whether the click's using it. */
+  tool: Tool | null = null;
+  toolOn = false;
+
   private useWeapon(dt: number, keys: ReadonlySet<string>) {
     // Looking through binoculars: no firing, and running lowers them.
     const w = this.walker;
     // Running a race, your hands are only for running (specs/60-dipsea.md#fast-feet).
     if (this.footRace) return void this.armory.update(dt, false);
+    // A drip torch or marker smoke in hand (specs/63-fire-season.md#backburn): the click uses that, and nothing's drawn.
+    if (this.tool) {
+      this.toolOn = keys.has('Mouse0') && !w.swimming && !w.fall;
+      this.binoculars = 0;
+      if (this.armory.current) this.armory.select(null);
+      return void this.armory.update(dt, false);
+    }
     if (this.binoculars && (w.swimming || (w.speed > this.body.walk + 0.5 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))))) this.binoculars = 0;
     if (this.binoculars) {
       this.armory.aiming = false;
@@ -6323,6 +6336,7 @@ export class Simulation {
     this.breathe(dt);
     const onFoot = this.mode === 'foot' && !this.helpless && !this.horses?.riding;
     const rider = this.rider;
+    this.toolOn = false;
     if ((onFoot && !this.helpUp?.helping && this.shelter?.kind !== 'hut') || (rider && this.armory.current)) this.useWeapon(dt, keys);
     if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars || this.horses?.riding) this.beam = null;
     // Put away: getting into anything, knocked about, or on a bike or horse with both hands needed.

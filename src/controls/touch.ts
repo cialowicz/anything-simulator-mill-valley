@@ -54,6 +54,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     swimming: !c && game.walker.swimming,
     freeFall: !c && Boolean(fall && !fall.opened),
     weapon: c && !game.rider ? null : game.armory.current,
+    tool: game.tool,
     oneHanded: Boolean(game.rider),
     // A car's or a boat's own gun (the Sea Pickle's), fired from the driver's seat.
     mounted: Boolean(c?.loadout?.weapon) || Boolean((spec?.kind === 'car' || spec?.kind === 'boat') && spec.turret),

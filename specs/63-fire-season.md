@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day) and phase 3 (Smokejumpers) are built, as jobs from Air Boss Vega. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers) and phase 4 (Backburn) are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -26,7 +26,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 | 3 | **[Smokejumpers](#smokejumpers)** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
 | 5 | **[Burnover](#burnover)** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
-| 6 | **Backburn** | On foot | The tanker's grounded by smoke. With Hollis, burn off the grass along the last ridge above town with a drip torch |
+| 6 | [**Backburn**](#backburn) | On foot | The tanker's grounded by smoke. With Hollis, burn off the grass along the last ridge above town with a drip torch |
 | 7 | **You Have the Radio** | Ground boss | At dusk, the town's lights below, mark the last drops with smoke for Vega's tanker, and keep the crew clear |
 | 8 | **Homecoming** | | Fog rolls in (summer) or the first rain falls (autumn). The crew comes down to Lytton Square, and gives you a crew helmet |
 
@@ -158,6 +158,24 @@ Rain, leaving or wrecking the tanker, **Delete** and saving are as in [Danger Cl
 
 Rain, leaving or wrecking the tanker before they're out, and saving are as in [Danger Close](#danger-close).
 
+## Backburn
+
+"The tanker's grounded: too much smoke to fly in. So we do it the old way. We burn off the grass ourselves, before the fire gets to it."
+
+**Taking it.** From Captain Hollis at Throckmorton Ridge, beside the wildfire, on clear, dry days. **I'm ready** [cuts](#no-dull-drives) to a fire road or trail along the last ridge above town, on foot, a drip torch in hand, with Hollis and two of the crew. The fire's 100 m off down one side, coming uphill the length of the road. The houses are somewhere down the other, at least 150 m away.
+
+**Lighting it.** Hold the click (**Fire** on a touch screen) and the torch drips fire along the fire's side of the road. Orange panels show the 250 m still to light; each goes once the grass there has caught, which takes a walk, not a run: run, and the torch leaves gaps. It can be lit from either end, or in pieces. What you light burns away from the road, toward the big fire, and leaves black ground behind. Where the two meet there's nothing left to burn, and both go out.
+
+**The clock** is the fire itself. It reaches the near end of the road first, about 0:48 in, and the far end at 2:30. The objective says how long until it gets to the nearest grass not yet lit: **Backburn · 11 / 33 lit · fire's here in 0:38**. With all of it lit the two fires pull each other in, and it's over in seconds.
+
+**Sparks.** Your own fire throws them over the road, 15–45 m from you. Hollis calls each one, "Spot fire, behind you!", and it's marked on the compass and the maps. Every other one is yours: stand within 3.5 m of it for 2.5 s and you've beaten it out with your boots and a shovel. The crew runs to the rest. One left for 35 s is too big for that, and the crew drops everything to hold it. So it's keep lighting or go back, and how far you've got ahead decides it.
+
+**If it gets to the road** where the grass isn't lit, up to three panels' worth, the crew holds that gap by hand. More than that and it's over the road: "Fall back! Everybody out!" Nobody's hurt and [no home burns](42-jobs.md#no-home-ever-burns): the engines are parked in front of every one of them, and it stops there. It isn't counted.
+
+**The end.** "Look at that. It's got nothing left to eat." Stars: 3, less one if the crew had to hold a gap, and less one if a spark got away. Never under 1.
+
+While you hold the torch there's no punching or shooting, weapons are put away, and monsters, lions and coyotes keep off. Walking more than 250 m away, or being knocked out, ends it, not counted. Rain, **Delete** and saving are as in [Danger Close](#danger-close).
+
 ## Phases
 
 A check-in follows each.
@@ -202,3 +220,7 @@ A check-in follows each.
 | Flown for real (`danger-close-flight.test.ts`) | In the simulation, the tanker starts wings level and, hands off, comes up on the line within 150 m of it; flown level along the first stretch at 60–150 m over it coats at least 60% of it. |
 | Hands off (`cut-hold.test.ts`) | In the tanker, for 2.5 s from a cut: keys, mouse, stick and lever held hard over change neither the yoke, the throttle nor what's dropped, in any way of flying, and she stays within 3° of wings level. After it, all of them work. The hold ends with the title if that's sooner. |
 | In the browser (e2e) | Taking it from Vega shows the title and leaves you flying the tanker with the line marked and the crew drawn; retardant on the line coats it. Burnover: fire all round, a side flown 12° off the suggestion closes, Delete after the box starts boxed in, the way out brings them home and saves, and out of time they're under eight shelters and it isn't counted. |
+| Backburn's places (`backburn.test.ts`) | At least 8 stretches of fire road or trail, 250 m long, no steeper than 1 in 5, at least 150 m from any building, with ground that burns down one side of them. Every one that's picked has somewhere else to go next |
+| Backburn's burn (`backburn.test.ts`) | Walking the road with the torch on lights every panel; running leaves gaps; nothing lights with it off. Lit ground burns out to meet the fire, and the road holds. Unlit, up to 3 panels are held at a star's cost and more lose it. However late or careless, it always comes to an end. Nothing ever burns on the safe side but sparks |
+| Backburn's sparks (`backburn.test.ts`) | Every other one is yours and the crew puts out the rest; one's out after 2.5 s beside it; left 35 s, it costs a star once |
+| Backburn's run (`activities.test.ts`, e2e) | From Hollis's menu, the cut puts you on foot by the road with the torch; the click drips rather than punches; lit all the way it's won, counted and the torch is gone |

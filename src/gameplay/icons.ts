@@ -110,6 +110,7 @@ const activityIcons: Record<string, string> = {
   burnover: '⛺',
   'red-flag': '🚩',
   smokejumpers: '🪂',
+  backburn: '🔥',
   ortiz: '🚓',
   mara: '🛩️',
   jo: '📦',

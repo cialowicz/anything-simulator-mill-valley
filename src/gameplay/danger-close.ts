@@ -251,7 +251,7 @@ export const sayHeadings = (s: Pick<Stretch, 'dir'>) =>
 export const feet = (m: number) => Math.max(50, Math.round((Math.abs(m) * 3.281) / 50) * 50);
 
 export interface CrewMember extends Point {
-  name: (typeof crewNames)[number];
+  name: (typeof crewNames)[number] | 'Hollis';
   yaw: number;
   speed: number;
   /** Where they're going. */
@@ -314,7 +314,8 @@ export interface DropScene {
   /** Teo waves you in; and they're all under their fire shelters. */
   wave: boolean;
   shelter: boolean;
-  /** The panels still to coat, and the way each lies. */
+  /** The panels still to coat (or, `small`, to light), and the way each lies. */
+  small?: boolean;
   panels: (Point & { dir: Point })[];
   /** Columns of marker smoke, up to four. */
   smoke: (Point & { kind: 'orange' | 'blue' })[];

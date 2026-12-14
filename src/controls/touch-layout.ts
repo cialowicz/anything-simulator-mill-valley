@@ -3,6 +3,7 @@
 // menus. Pure, so it's tested without a page; touch.ts draws it. See specs/30-touch-controls.md.
 import type { HeroId, PowerId } from '../gameplay/heroes';
 import type { WeaponId } from '../gameplay/weapons';
+import type { Tool } from '../gameplay/activities';
 import { emoteRules, emotes } from '../gameplay/emotes';
 import { keyLabel, keyOf, keyWord } from './bindings';
 
@@ -213,6 +214,8 @@ export interface TouchSituation {
   freeFall: boolean;
   /** The weapon in hand, on foot. */
   weapon: WeaponId | null;
+  /** In your hand in its place, for a fire job (specs/63-fire-season.md#backburn). */
+  tool?: Tool | null;
   /** In a car with a mounted weapon. */
   mounted: boolean;
   police: boolean;
@@ -381,7 +384,8 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     // At the chunkin' cannon, Fire builds its pressure and letting go fires; your own weapon stays put.
     list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
   } else if (s.mode === 'foot') {
-    if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
+    if (s.tool) list.push({ id: 'fire', label: s.tool === 'torch' ? 'Torch' : 'Smoke', key: 'Mouse0', press: 'hold' });
+    else if (s.weapon) list.push({ id: 'fire', label: s.weapon === 'bat' ? 'Swing' : 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.swimming && !s.freeFall) list.push({ id: 'fire', label: 'Punch', key: 'Mouse0', press: 'hold' });
     if (s.weapon && s.weapon !== 'bat') {
       list.push({ id: 'aim', label: 'Aim', key: 'Mouse2', press: 'toggle' });
