@@ -134,7 +134,7 @@ export function checkPoints(s: Stretch): Point[] {
 }
 
 /** Hillsides a fire could start on, `search` m apart over the whole map. */
-function hillsides(world: MillValley, ground: WildGround): Point[] {
+export function hillsides(world: MillValley, ground: WildGround): Point[] {
   const t = world.terrain;
   const spots: Point[] = [];
   for (let x = t.minX + 600; x < t.maxX - 600; x += R.search)

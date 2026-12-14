@@ -40,6 +40,7 @@ import { quietFocus } from './quiet-focus';
 import { boardVerbs, gunOf } from '../gameplay/vehicles';
 import { monstersNearby } from '../gameplay/monsters';
 import type { Boat } from '../physics/boat';
+import type { FireMark } from '../gameplay/fire-run';
 import { northMarker, turnAround } from './minimap-turn';
 import { bearingTo, Compass, headingOf } from './compass';
 import { windDial, windNote } from '../gameplay/sailing-wind';
@@ -65,6 +66,9 @@ export function boatDetails(boat: Boat, wind: { x: number; z: number; gusting?: 
   const power = t > 0 ? `${Math.round(t * 100)}% ahead` : t < 0 ? 'Astern' : 'Idle';
   return `${power}${boat.planing > 0.5 ? ' · On the plane' : boat.afloat ? '' : ' · Aground'}`;
 }
+
+/** A fire's color on the maps: yellow turning to red as it gets ready to get away; gray once it has, green once it's out. */
+const fireColor = (f: FireMark) => (f.state === 'burning' ? `hsl(${Math.round(48 - 48 * f.urgent)}, 95%, 55%)` : f.state === 'out' ? '#6fbf73' : '#9aa0a6');
 
 export function createHud(
   game: Simulation,
@@ -297,6 +301,8 @@ export function createHud(
       /** In an aircraft: headings to fly, marked on the compass, and a line to fly along, drawn on the maps and on past its ends. */
       headings?: number[];
       line?: [{ x: number; z: number }, { x: number; z: number }];
+      /** Red Flag Day's fires, marked on the maps (specs/63-fire-season.md#red-flag-day). */
+      marks?: FireMark[];
       /** Said under the objective in place of how far off its target is (the Dipsea's passing). */
       note?: string;
     } | null => null,
@@ -1046,6 +1052,49 @@ export function createHud(
     }
   }
 
+  /** Red Flag Day's fires, each with how long till it gets away and a house by those near homes (specs/63-fire-season.md#red-flag-day); upright on a map turned by `yaw`. */
+  function drawFires(g: CanvasRenderingContext2D, scale: number, size: number, yaw: number) {
+    for (const f of self.objective()?.marks ?? []) {
+      g.save();
+      g.translate(px(f.x), pz(f.z));
+      g.rotate(-yaw);
+      g.scale(size / scale, size / scale);
+      g.fillStyle = fireColor(f);
+      g.strokeStyle = '#1b2b20';
+      g.lineWidth = 0.25;
+      // A flame: round below, to a point.
+      g.beginPath();
+      g.moveTo(0, -1.5);
+      g.bezierCurveTo(0.3, -0.7, 1, -0.3, 1, 0.35);
+      g.arc(0, 0.35, 1, 0, Math.PI);
+      g.bezierCurveTo(-1, -0.3, -0.3, -0.7, 0, -1.5);
+      g.fill();
+      g.stroke();
+      if (f.homes) {
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.moveTo(1.5, 1.3);
+        g.lineTo(1.5, 0.3);
+        g.lineTo(2.2, -0.4);
+        g.lineTo(2.9, 0.3);
+        g.lineTo(2.9, 1.3);
+        g.closePath();
+        g.stroke();
+        g.fill();
+      }
+      if (f.left) {
+        g.font = 'bold 2px system-ui';
+        g.textAlign = 'center';
+        g.strokeStyle = 'rgba(0,0,0,0.75)';
+        g.lineWidth = 0.5;
+        g.strokeText(f.left, 0, 3.4);
+        g.fillStyle = '#fff';
+        g.fillText(f.left, 0, 3.4);
+      }
+      g.restore();
+    }
+  }
+
   function drawGarages(g: CanvasRenderingContext2D, scale: number, size: number) {
     const half = size / 2 / scale;
     for (const garage of game.garages) {
@@ -1111,6 +1160,7 @@ export function createHud(
       g.strokeText(name, px(place.x), pz(place.z) - 8 / scale);
       g.fillText(name, px(place.x), pz(place.z) - 8 / scale);
     });
+    drawFires(g, scale, 6, 0);
     drawDeliveries(g, scale, 6);
     drawArena(g, scale);
     drawPlayers(g, scale, 6, true);
@@ -1257,6 +1307,7 @@ export function createHud(
       ctx.arc(px(b.x), pz(b.z), 3.2 / s, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawFires(ctx, s, 5, p.yaw);
     drawDeliveries(ctx, s, 5);
     drawArena(ctx, s);
     drawPlayers(ctx, s, 4, false);
@@ -1266,6 +1317,7 @@ export function createHud(
     const ahead = picked ?? goal;
     const searching = !picked && goal?.radius !== undefined && Math.hypot(goal.x - p.x, goal.z - p.z) < goal.radius;
     if (ahead && !searching) friends.push({ id: 'objective', name: picked ? '⚑' : '★', color: '#ffd23a', x: ahead.x, z: ahead.z, goal: true });
+    for (const f of self.objective()?.marks ?? []) if (f.state === 'burning' && Math.hypot(f.x - (goal?.x ?? Infinity), f.z - (goal?.z ?? Infinity)) > 1) friends.push({ id: f.id, name: `${f.homes ? '⌂ ' : ''}${f.left}`, color: fireColor(f), x: f.x, z: f.z });
     edgeTags.update(p, turnAround(p, friends, p.yaw), metersPerPixel);
     // Your arrow, always pointing up.
     ctx.save();

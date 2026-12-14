@@ -91,6 +91,7 @@ import { Fires } from '../gameplay/fires';
 import { fireWeather, plumeHaze, plumeOf, smokeSlant } from '../gameplay/wildfire';
 import { wildGround } from '../gameplay/wildfire-map';
 import { dangerCloseRules } from '../gameplay/danger-close';
+import { redFlagRules } from '../gameplay/red-flag';
 import { DangerRenderer } from './danger-actors';
 import { Cut } from './cut';
 import { FireRenderer, PlumeRenderer, ScorchRenderer } from './fire-actors';
@@ -526,16 +527,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   activities.fireWeather = () => fireWeather(weather);
   // The tanker's retardant coats a wildfire's ground where it lands (specs/27-cargo-plane.md#retardant).
   game.onRetardant = (x, z, radius) => activities.retardant(x, z, radius);
-  const scorch = new ScorchRenderer(app, () => activities.wildfire?.cells() ?? null, (x, z) => world.terrain.heightAt(x, z));
+  // Red Flag Day has six fires at once, the others one (specs/63-fire-season.md#red-flag-day).
+  const scorches = Array.from({ length: redFlagRules.fires }, (_, i) => new ScorchRenderer(app, () => activities.blazes()[i]?.cells() ?? (activities.blazes().length ? [] : null), (x, z) => world.terrain.heightAt(x, z)));
   // Its column of smoke, seen from miles off (specs/42-jobs.md#wildfires).
-  const plume = new PlumeRenderer(
+  const plumes = Array.from({ length: redFlagRules.fires }, (_, i) => new PlumeRenderer(
     app,
     () => {
-      const fire = activities.wildfire;
+      const fire = activities.blazes()[i];
       return fire && !fire.done ? plumeOf(fire.burning, game.wind, activities.burnover?.column(game.wind)) : null;
     },
     (x, z) => world.terrain.heightAt(x, z),
-  );
+  ));
+  const plume = plumes[0];
   // Danger Close's crew, line and smoke, and the ring where the tanker's retardant would land (specs/63-fire-season.md#danger-close).
   const dangerActors = new DangerRenderer(app, (x, z) => world.ground(x, z, 1e4).y);
   const cut = new Cut(() => game.cutOver());
@@ -1307,7 +1310,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const tint = cloudTint(sky).map((v) => v * (1 - 0.12 * cloudsNow.deck) * (1 - 0.45 * cloudsNow.dark)) as [number, number, number];
     const cloudReach = under ? 1 : Math.min(3, (gfx.quality.view - 500) / Math.max(1, app.scene.fog.end));
     scenery.tintClouds(tint, cloudReach, cover);
-    plume.update(dt, eye, (d) => plumeHaze(d, app.scene.fog, cloudReach));
+    for (const p of plumes) p.update(dt, eye, (d) => plumeHaze(d, app.scene.fog, cloudReach));
     // Far hills fade into a blue haze by day.
     const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant: the island story's storm's, or a thunderstorm's.
@@ -1393,12 +1396,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     });
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
-    const drops = activities.danger ?? activities.burnover;
-    dangerActors.update(dt, eye, drops?.scene() ?? null, smokeSlant(game.wind));
-    const wild = activities.wildfire;
-    const overFire = wild && game.plane && Math.hypot(game.active.x - wild.origin.x, game.active.z - wild.origin.z) < dangerCloseRules.aim;
+    const drops = activities.drops();
+    dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind));
+    const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
     const aim = overFire ? game.retardantAim() : null;
-    dangerActors.aim(aim, aim && drops ? drops.aimAt(aim) : 'off');
+    dangerActors.aim(aim, (aim && drops?.aimAt?.(aim)) || 'off');
     rig.dropRun = aim !== null;
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.
     const run = activities.running?.kind === 'challenge' ? activities.running : null;
@@ -1417,7 +1419,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     dipsea.frameDipsea(dt, eye);
     showCard();
     fireActors.update(dt, eye, smokeSlant(game.wind));
-    scorch.update();
+    for (const s of scorches) s.update();
     busStops.update(eye);
     scenery.update(eye, 2);
     scenery.updateFar(eye);
@@ -1492,5 +1494,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

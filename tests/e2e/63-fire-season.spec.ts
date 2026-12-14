@@ -3,11 +3,12 @@ import { advanceTime, captureMouse, drawNow, skipDrawing, startPlaying } from '.
 // @ts-expect-error The build scripts are plain JavaScript modules.
 import { decodePng } from '../../scripts/png.mjs';
 import type { Simulation } from '../../src/gameplay/simulation';
+import type { RedFlag } from '../../src/gameplay/red-flag';
 import type { Activities } from '../../src/gameplay/activities';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: Simulation; activities: Activities; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
+type Sim = { game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
 const sim = <T>(page: Page, f: (s: Sim) => T) => page.evaluate(`(${f.toString()})(window.simulator)`) as Promise<T>;
 
 test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew clearing the line, and retardant coating it', async ({ page, browserName }) => {
@@ -181,4 +182,54 @@ test('Burnover: from Vega, fire on every side, a side closed at an angle, boxed 
   expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 0, shelters: 8, panels: 0 });
   for (let i = 0; i < 10 && (await sim(page, ({ activities }) => !!activities.burnover)); i++) await advanceTime(page, 500);
   expect(await sim(page, ({ activities }) => ({ running: activities.running, runs: activities.progress.fireSeason?.burnover?.runs }))).toEqual({ running: null, runs: 1 });
+});
+
+test('Red Flag Day: from Vega, three fires with their smoke and marks, one dropped on and out, and more called in', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await sim(page, ({ game, activities }) => {
+    const v = activities.map.vega;
+    game.travel({ x: v.x + 1.5, z: v.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.locator('#dialogue-choices button', { hasText: 'Red Flag Day' }).click();
+  await expect(page.locator('#dialogue')).toContainText('more fires than airplanes');
+  await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
+  await expect(page.locator('#cut')).toHaveText(/^Over .+ · Tanker 122$/);
+  await captureMouse(page, 'Resume');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 500);
+  await expect(page.locator('#objective')).toHaveText(/Red Flag Day 0 \/ 6 out · .+ · \d:\d\d left/);
+  const smoke = () => sim(page, ({ plumes }) => plumes.filter((p) => p.drawn).length);
+  expect(await smoke()).toBe(3);
+  // The others have tabs off the edge of the small map, with how long they've got.
+  await expect(page.locator('.map-edge-tag', { hasText: /\d:\d\d/ }).first()).toBeAttached();
+  // Short of the first, level over it, the click held across it.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const { line, ...at } = (activities.fireRun as RedFlag).site.fires[0];
+    const { dir } = line;
+    const h = Math.max(...[-110, 0, 110].map((d) => game.world.ground(at.x + dir.x * d, at.z + dir.z * d, 1e4).y));
+    game.startFlight('cargo', { x: at.x - dir.x * 560, z: at.z - dir.z * 560, y: h + 90, yaw: Math.atan2(-dir.x, -dir.z), speed: 75 });
+  });
+  await page.mouse.down();
+  for (let i = 0; i < 30 && (await sim(page, ({ activities }) => (activities.fireRun as RedFlag).blazes[0].state)) === 'burning'; i++) await advanceTime(page, 500);
+  await page.mouse.up();
+  await expect(page.locator('#objective')).toHaveText(/Red Flag Day 1 \/ 6 out/);
+  // Off and up, and the next is called in.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const { start } = (activities.fireRun as RedFlag).site;
+    game.startFlight('cargo', { ...start, y: start.y + 300 });
+  });
+  for (let i = 0; i < 60 && (await sim(page, ({ activities }) => (activities.fireRun as RedFlag).blazes[3].state)) === 'later'; i++) await advanceTime(page, 1000);
+  expect(await smoke()).toBe(3);
+  // Quit, and it's all out.
+  await sim(page, ({ game, activities }) => activities.quit(game));
+  await advanceTime(page, 200);
+  expect(await smoke()).toBe(0);
 });

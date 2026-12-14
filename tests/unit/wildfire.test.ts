@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fires } from '../../src/gameplay/fires';
-import { Wildfire, fireWeather, plumeAt, plumeHaze, plumeOf, plumeRules, smokeSlant, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
+import { Wildfire, fireWeather, plumeAt, plumeHaze, plumeOf, plumeRules, plumeThin, smokeSlant, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
 import { weatherKinds } from '../../src/gameplay/weather';
 import { V3 } from '../../src/physics/math';
 
@@ -17,6 +17,17 @@ function run(fires: Fires, fire: Wildfire, seconds: number, wind = still, each?:
     fires.step(dt);
   }
 }
+
+describe('a wildfire’s smoke up close (specs/42-jobs.md#wildfires)', () => {
+  it('is whole from afar; its foot thins to a wisp as you come near, and its top never does', () => {
+    expect(plumeThin(1500, 0)).toBe(1);
+    expect(plumeThin(5000, 100)).toBe(1);
+    expect(plumeThin(800, 0)).toBeCloseTo(0.2);
+    expect(plumeThin(100, 200)).toBeCloseTo(0.2);
+    expect(plumeThin(1150, 0)).toBeGreaterThan(0.5);
+    for (const d of [0, 800, 1200]) expect(plumeThin(d, 450)).toBe(1);
+  });
+});
 
 describe('a wildfire’s flames (specs/42-jobs.md#wildfires)', () => {
   it('spread across 7 m of hillside, where a town fire’s are small', () => {

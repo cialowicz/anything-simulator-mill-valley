@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close) and Burnover are built, as jobs from Air Boss Vega. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close) and phase 2 (Burnover and Red Flag Day) are built, as jobs from Air Boss Vega. The rest is planned below, in outline until each phase starts.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -22,7 +22,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 | # | Mission | Your role | What you do |
 | --- | --- | --- | --- |
 | 1 | **First Smoke** | Lookout, then engine | At Gardner Lookout, find a smoke through the binoculars and call it in, then put it out with Hollis's engine |
-| 2 | **Red Flag Day** | Tanker pilot | Dry lightning starts fires all over the mountain. Choose which to hit first. One gets away: the story's fire |
+| 2 | **[Red Flag Day](#red-flag-day)** | Tanker pilot | Dry lightning starts fires all over the mountain. Choose which to hit first. One gets away: the story's fire |
 | 3 | **Smokejumpers** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
 | 5 | **[Burnover](#burnover)** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
@@ -112,6 +112,32 @@ On each run in, from either end, once you're cleared, he goes by where a drop le
 
 **No home is near.** The crew's hill is at least 400 m from any building, and the fire can't burn [within 30 m of one](42-jobs.md#no-home-ever-burns) in any case. Calls here and in Red Flag Day may name homes as at risk; none ever burns.
 
+## Red Flag Day
+
+"Lightning all night, and the wind's up. We've got more fires than airplanes. You pick which ones."
+
+**Taking it.** Vega has it with her others, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 3.5 km short of the first fire and in line with it.
+
+**Six fires,** each named for the hill it's on, 1.2 km or more apart and all within about 5 km. Three are burning as you arrive; another is called in 40, 85 and 130 seconds later. Each starts as a patch 25 m across and grows, uphill and downwind first. Left alone, it **gets away** once it's about 55 m across:
+
+| What's burning | Gets away in |
+| --- | --- |
+| Grass | about 2:30 |
+| Brush | about 3:45 |
+| Timber | about 5:00 |
+
+There isn't time for them all in any old order, so the game is choosing. Vega tells you what each one is as it's called in: "New start! Grass, on Bald Hill, and it's running. Homes below it."
+
+**Choosing.** Fly at any of them: roll out level toward one and it's the one the objective, the marker and the compass show. Until you do, they show whichever gets away soonest. The objective reads **Red Flag Day 2 / 6 out · Bald Hill · 1:20 left · homes near**. On the maps every fire has a mark, yellow turning to red as its time runs out, with that time beside it, and a house by the ones with homes near; one off the edge of the small map has a tag there with its time and how far it is. Each has its own column of smoke, thicker the bigger it is, whose foot thins to a wisp as you come within 1,500 m so it doesn't hide the flames.
+
+**Hitting one.** No line to follow, and no crew to mind: lay retardant across the flames at any angle. Each burst counts for 18 m round it. One good pass puts out a young fire. An old one takes two or three, and what's left keeps growing, though more slowly, as there's less of it. Ground that's coated can't catch, so a drop uphill or downwind of the flames holds them there. With 3 patches or fewer left after a drop, the engines mop it up: "Bald Hill's out! Four to go." The compass brackets the easiest headings to fly over it. Vega calls the run in, from up high: "Come left, 150 feet", "Ready…", "Drop, drop, drop!" The ring is green wherever a drop would hit flames.
+
+**One that gets away** is handed to the ground crews. It stops growing, its mark goes gray, and it's no use dropping on it. With homes near: "Engines are in every driveway up there. The houses are fine, but it's out of our hands." [No home ever burns](42-jobs.md#no-home-ever-burns), and no fire is within 150 m of one.
+
+**The end** comes when every fire's either out or away. A fire with homes near counts double. Stars by the share you put out: 3 for 85% or more (all of them, or all but one with no homes near), 2 for 60%, 1 for 40%. Less isn't counted: "Too many got away. We'll get them tomorrow." In the story, one always gets away, and that's the fire the rest of it is about.
+
+Rain, leaving or wrecking the tanker, **Delete** and saving are as in [Danger Close](#danger-close).
+
 ## Phases
 
 A check-in follows each.
@@ -145,6 +171,9 @@ A check-in follows each.
 | Burnover's places (`burnover.test.ts`) | On the real map there are at least 12. In each, the sides are 80–150 m from the crew and go all the way round them, the corners no more than 220 m out, the shapes vary, the way out starts inside and ends outside the flames, every suggested side is clear to fly both ways as in Danger Close, there's room to turn all round (no higher ground within 1,500 m, and Vindicators Viewtower at least 2,200 m off), and no building is within 400 m of the crew. |
 | Burnover, run | Going all the way round in any order, either way, stops the clock and is the checkpoint. So do sides flown 25° off the suggested ones, a triangle and a ragged ring; three sides don't, nor retardant farther than 220 m out. The marker follows the side you head for, and never a closed one. Opening the way out brings all eight out. At 0:00 they're in shelters, nobody's hurt, and it isn't counted. Flames never cross retardant. |
 | Burnover, flown (`burnover-flight.test.ts`) | In the simulation, the tanker flown at 65 m/s by a simple pilot, who takes the open side that's quickest to line up for, closes all four inside 4:00. |
+| Red Flag Day's places (`red-flag.test.ts`) | On the real map there are at least 10. In each: six fires 1.2 km or more apart and within 6 km of each other, every one on ground that burns, 150 m or more from any building, with a clear way in and out on at least one heading; their names all differ; at least one with homes near and one without; at least two kinds of ground. The start is in the air, clear of the ground. |
+| Red Flag Day, run | Three burn at first, then one more at 40, 85 and 130 s. Left alone, each gets away within 15% of its ground's time, grass before brush before timber, and none ever touches ground within 30 m of a building. A pass across a young one puts it out; across one two-thirds grown it doesn't, and slows it. Coated ground never catches. All six out is 3 stars; losing one with homes near isn't. All six away isn't counted. The marker follows the one you head for, and never one that's out or away. |
+| Red Flag Day, flown (`red-flag-flight.test.ts`) | In the simulation, a simple pilot who takes the fire with the least time to spare does no worse than one who takes them as they were called in, earns 2 stars or more at each of two places, and never crashes. |
 | The compass (`compass.test.ts`, `30-touch-controls.spec.ts`) | Headings run clockwise from north and are named in three figures. One out of view is held at the edge on the shorter way round. On phones and an iPad it keeps clear of every panel and control. |
 | The aiming ring (`cargo-plane.test.ts`) | A burst let go lands within 3 m of where the ring was. No ring on the ground or in another aircraft. |
 | Flown for real (`danger-close-flight.test.ts`) | In the simulation, the tanker starts wings level and, hands off, comes up on the line within 150 m of it; flown level along the first stretch at 60–150 m over it coats at least 60% of it. |

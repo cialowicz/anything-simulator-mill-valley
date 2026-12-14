@@ -794,6 +794,17 @@ export class MillValley implements PhysicsWorld {
     return false;
   }
 
+  /** The name of the road or trail nearest (x, z), within `radius`, if any has one. */
+  nameNear(x: number, z: number, radius: number): string | undefined {
+    let name: string | undefined,
+      bestD = radius;
+    for (const { edge, i } of this.roads.near(x - radius, z - radius, x + radius, z + radius)) {
+      const d = Math.hypot(edge.points[i].x - x, edge.points[i].z - z);
+      if (edge.name && d < bestD) (name = edge.name), (bestD = d);
+    }
+    return name;
+  }
+
   /** The closest point on a street (not a trail or path) within `radius` of (x, z), if any. */
   streetNear(x: number, z: number, radius: number): Point | undefined {
     let best: Point | undefined,

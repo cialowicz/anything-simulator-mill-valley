@@ -1,12 +1,13 @@
 // Draws the fires burning in town (specs/42-jobs.md#fires): flames licking up from each patch,
 // thinner as its heat drops, and a column of dark smoke above it.
-import { Color, StandardMaterial, type AppBase, type Entity } from 'playcanvas';
+import { BoundingBox, Color, Entity, Mat4, Quat, StandardMaterial, Vec3, type AppBase } from 'playcanvas';
 import type { Fires } from '../gameplay/fires';
-import { plumeAt, type WildCell, type plumeOf } from '../gameplay/wildfire';
+import { plumeAt, plumeThin, type WildCell, type plumeOf } from '../gameplay/wildfire';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { PuffCloud, Smoke } from './actors';
-import { meshEntity } from './meshes';
+import { Instances } from './instances';
+import { meshEntity, toMesh } from './meshes';
 import { cloudFogPS } from './fog-layer';
 
 /** How far off a patch's fire is drawn, m, and how much bigger a wildfire's puffs are. */
@@ -137,9 +138,13 @@ const plumeLook = { puffs: 28, rise: 90, swing: 15, dark: 0x4a4541, pale: 0xb4ab
  * distance and never more than a third lost in the haze, so it's seen from miles off.
  */
 export class PlumeRenderer {
-  private puffs: Entity[] = [];
+  /** Its puffs, in a draw each for the dark ones and the pale: there can be six columns at once. */
+  private draws: { dark: Instances; pale: Instances; entity: Entity } | null = null;
   private readonly dark: StandardMaterial;
   private readonly pale: StandardMaterial;
+  private readonly box = new BoundingBox();
+  private readonly one = new BoundingBox();
+  private readonly m = new Mat4();
   private time = 0;
   private shown: ReturnType<typeof plumeOf> = null;
 
@@ -171,13 +176,13 @@ export class PlumeRenderer {
     const p = now && was ? { ...now, lean: { x: was.x + (now.lean.x - was.x) * ease, z: was.z + (now.lean.z - was.z) * ease } } : now;
     this.shown = p;
     if (!p) {
-      for (const e of this.puffs) e.destroy();
-      this.puffs = [];
+      if (this.draws) this.draws.entity.enabled = false;
       return;
     }
     this.time += dt;
     // Out to its top's far side, so none of it's lost past half.
     const foot = this.height(p.x, p.z);
+    const off = Math.hypot(p.x - eye.x, p.z - eye.z);
     const top = plumeAt(p, 1);
     const far = Math.hypot(p.x - eye.x, p.z - eye.z) + Math.hypot(top.x, top.z) + Math.abs(foot + top.y - eye.y) + p.height * 0.3;
     // How hard the wind's bending it over, 0–1: its top puffs lie out flat as it does.
@@ -185,31 +190,44 @@ export class PlumeRenderer {
     const reach = haze(far);
     for (const m of [this.dark, this.pale]) m.setParameter('uFogReach', reach);
     const L = plumeLook;
-    while (this.puffs.length < L.puffs) {
+    if (!this.draws) {
       const blob = new MeshData();
       blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 5);
-      const e = meshEntity(this.app.graphicsDevice, 'Plume', blob, { castShadows: false, receiveShadows: false, material: this.dark });
-      this.app.root.addChild(e);
-      this.puffs.push(e);
+      const mesh = toMesh(this.app.graphicsDevice, blob);
+      const entity = new Entity('Plume');
+      this.draws = { dark: new Instances(this.app, mesh, this.dark), pale: new Instances(this.app, mesh, this.pale), entity };
+      entity.addComponent('render', { meshInstances: [this.draws.dark.instance, this.draws.pale.instance], castShadows: false, receiveShadows: false });
+      this.app.root.addChild(entity);
     }
-    this.puffs.forEach((e, i) => {
+    const { dark, pale, entity } = this.draws;
+    entity.enabled = true;
+    dark.clear();
+    pale.clear();
+    for (let i = 0; i < L.puffs; i++) {
       // Each puff climbs the column and starts again at the foot, a sixteenth behind the next.
       const t = (i / L.puffs + this.time / L.rise) % 1;
-      const wobble = Math.sin(i * 2.7) * p.height * 0.04;
       // Climbing at first, then carried over and out level by the stronger wind aloft.
       const at = plumeAt(p, t);
-      e.setPosition(p.x + at.x + wobble, foot + 10 + at.y, p.z + at.z + Math.cos(i * 1.9) * p.height * 0.04);
+      const thin = plumeThin(off, at.y);
+      const wobble = p.height * 0.04 * thin;
+      const where = new Vec3(p.x + at.x + Math.sin(i * 2.7) * wobble, foot + 10 + at.y, p.z + at.z + Math.cos(i * 1.9) * wobble);
       // Wider as it rises, swelling in at the foot and thinning away at the top.
-      const size = p.height * (0.12 + 0.3 * t) * Math.min(1, 0.4 + t * 10, (1 - t) * 5);
-      e.setLocalScale(size, size * 0.85 * (1 - 0.35 * bent * t), size);
-      const material = t < L.paleFrom ? this.dark : this.pale;
-      const mi = e.render!.meshInstances[0];
-      if (mi.material !== material) mi.material = material;
-    });
+      const size = p.height * (0.12 + 0.3 * t) * Math.min(1, 0.4 + t * 10, (1 - t) * 5) * thin;
+      const scale = new Vec3(size, size * 0.85 * (1 - 0.35 * bent * t), size);
+      (t < L.paleFrom ? dark : pale).push(this.m.setTRS(where, Quat.IDENTITY, scale));
+      this.one.center.copy(where);
+      this.one.halfExtents.copy(scale);
+      if (i) this.box.add(this.one);
+      else this.box.copy(this.one);
+    }
+    // Culled whole, by the box round them all: by default it'd be one puff's, at the map's middle.
+    entity.render!.customAabb = this.box;
+    dark.flush();
+    pale.flush();
   }
 
   /** The column drawn now, for checking in the browser. */
   get drawn() {
-    return this.shown ? { x: this.shown.x, z: this.shown.z, height: this.shown.height, lean: this.shown.lean, puffs: this.puffs.length } : null;
+    return this.shown ? { x: this.shown.x, z: this.shown.z, height: this.shown.height, lean: this.shown.lean, puffs: plumeLook.puffs } : null;
   }
 }

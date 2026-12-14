@@ -774,8 +774,8 @@ for (const [name, width, height] of [
         document.querySelector<HTMLElement>('#direction')!.hidden = false;
         document.querySelector('#direction .text')!.textContent = 'Fly to Orange smoke · NE';
         document.querySelector('#direction .distance')!.textContent = '0.3 mi';
-        // The longest there is, Burnover's.
-        document.querySelector('#objective')!.textContent = 'Burnover 2 / 4 closed · 2:41 · Northwest side, try 090 or 270';
+        // The longest there is, Red Flag Day's.
+        document.querySelector('#objective')!.textContent = 'Red Flag Day 2 / 6 out · Middle Green Gulch Trail · 4:49 left · homes near';
         const c = document.querySelector('#compass')!.getBoundingClientRect();
         if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off the screen'];
         return [...document.querySelectorAll<HTMLElement>('#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, #touch .lever, .instrument, #direction, #prompt')]

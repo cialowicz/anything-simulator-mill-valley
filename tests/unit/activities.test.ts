@@ -1,3 +1,4 @@
+import type { Blaze, RedFlag } from '../../src/gameplay/red-flag';
 import { readFileSync } from 'node:fs';
 import { specs } from '../../src/gameplay/vehicles';
 import { describe, expect, it } from 'vitest';
@@ -949,11 +950,12 @@ describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
   it('Vega asks which: the air attack or Danger Close, each with its own briefing', () => {
     const { a } = setUp();
     const lines = a.conversation('vega', 'Sam');
-    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Not now']);
+    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Red Flag Day', 'Not now']);
     expect(lines[1].text).toMatch(/side of Mt\. Tam/);
     expect(lines[2].text).toMatch(/Teo Tran's hotshots.*between the smokes, from either end/);
     expect(lines[3].text).toMatch(/fire on every side.*all the way round.*any angle.*slow/i);
-    for (const i of [1, 2, 3]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 4 });
+    expect(lines[4].text).toMatch(/more fires than airplanes.*homes first/);
+    for (const i of [1, 2, 3, 4]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 5 });
     const one = setUp();
     one.a.finishTalk('vega', one.host, false, 1);
     expect(one.a.running?.kind).toBe('airAttack');
@@ -1133,6 +1135,74 @@ describe('Burnover (specs/63-fire-season.md#burnover)', () => {
     wet.rain();
     wet.a.finishTalk('vega', wet.host, true, 3);
     expect(wet.a.running).toBeNull();
+  });
+});
+
+describe('Red Flag Day (specs/63-fire-season.md#red-flag-day)', () => {
+  const day = (a: Activities) => a.fireRun as RedFlag;
+  /** Lays retardant over a blaze's flames. */
+  const douse = (a: Activities, b: Blaze) => {
+    const { x, z } = b.fire!.extent();
+    for (let d = -60; d <= 60; d += 8) a.retardant(x + d, z, 12);
+  };
+
+  it('cuts to the tanker by the first fire, marks them all, and saves the stars', () => {
+    const { a, host, started, cuts, storage } = tankerJob();
+    a.finishTalk('vega', host, true, 4);
+    expect(a.running?.kind).toBe('redFlag');
+    const { site } = day(a);
+    expect(cuts).toEqual([`Over ${site.fires[0].name} · Tanker 122`]);
+    expect(started[0]).toMatchObject({ id: 'cargo', x: site.start.x, z: site.start.z });
+    expect(a.runningName()).toBe('Red Flag Day');
+    expect(a.flying()).toBe(true);
+    expect(a.onDuty).toBe(true);
+    run(a, host, 1);
+    expect(a.objective(host)!.text).toMatch(/^Red Flag Day 0 \/ 6 out · .+ · \d:\d\d left/);
+    expect(a.objective(host)!.marks).toHaveLength(3);
+    expect(a.blazes()).toHaveLength(3);
+    for (let t = 0; t < 150 && a.running; t++) {
+      for (const b of day(a).blazes) if (b.state === 'burning') douse(a, b);
+      run(a, host, 1);
+    }
+    expect(a.running).toBeNull();
+    expect(a.fireRun).toBeNull();
+    expect(a.blazes()).toHaveLength(0);
+    expect(a.fires!.burning).toHaveLength(0);
+    expect(host.messages.at(-1)).toMatch(/Red Flag Day! 3 stars: all six out/);
+    expect(loadActivityProgress(storage).fireSeason).toEqual({ redFlag: { runs: 1, stars: 3, best: 3 } });
+    expect(a.journal().redFlag).toMatch(/1 day held · 3 stars · best ★★★/);
+    expect(a.conversation('vega', 'Sam')[0].choices?.[3].label).toBe('Red Flag Day · ★★★');
+    // Again from Vega, it's somewhere else; Delete, the same place.
+    const { start } = site;
+    expect(a.retry(host)).toBe(true);
+    expect(day(a).site.start).toBe(start);
+    a.quit(host);
+    a.finishTalk('vega', host, true, 4);
+    expect(dist(day(a).site.start, start)).toBeGreaterThan(500);
+  });
+
+  it('left to burn it isn’t counted; Delete starts it over, and it ends if you leave the tanker or it rains', () => {
+    const { a, host, storage } = tankerJob();
+    a.finishTalk('vega', host, true, 4);
+    run(a, host, 60);
+    expect(a.canRetry(host)).toBe(true);
+    a.retry(host);
+    run(a, host, 1);
+    expect(a.blazes()).toHaveLength(3);
+    run(a, host, 600);
+    expect(a.running).toBeNull();
+    expect(host.messages.at(-1)).toMatch(/Too many got away/);
+    expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+    for (const end of ['leave', 'rain'] as const) {
+      const one = tankerJob();
+      one.a.finishTalk('vega', one.host, true, 4);
+      run(one.a, one.host, 1);
+      if (end === 'rain') one.rain();
+      else one.host.mode = 'foot';
+      run(one.a, one.host, 60);
+      expect(one.a.running, end).toBeNull();
+      expect(one.a.fires!.burning).toHaveLength(0);
+    }
   });
 });
 

@@ -25,6 +25,8 @@ import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeC
 import { MovingAir } from './air';
 import { saveKeys } from './saves';
 import { Burnover, firstSide, type Boxed, type BurnoverSite } from './burnover';
+import type { FireObjective, FireRun } from './fire-run';
+import { RedFlag } from './red-flag';
 import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
@@ -152,8 +154,15 @@ export interface ActivityProgress {
 }
 
 /** The jobs that Fire Season's missions make (specs/63-fire-season.md#phases), as they're built. */
-export const fireJobs = ['dangerClose', 'burnover'] as const;
+export const fireRunJobs = ['redFlag'] as const;
+/** Those run as a `FireRun`: all but the first two, from before it. */
+export type FireRunJob = (typeof fireRunJobs)[number];
+export const fireJobs = ['dangerClose', 'burnover', ...fireRunJobs] as const;
 export type FireJob = (typeof fireJobs)[number];
+export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day' };
+/** Starts one: puts you in it, and returns it, or null if it can't. */
+type FireRunMake = (host: ActivityHost) => FireRun | null;
+const isFireRun = (r: Running | null): r is Extract<Running, { kind: FireRunJob }> => !!r && (fireRunJobs as readonly string[]).includes(r.kind);
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
 /**
@@ -239,6 +248,8 @@ type Running =
   | { kind: 'dangerClose'; site: DangerSite; out: number }
   /** Vega's Burnover, run by `burnover` (specs/63-fire-season.md#burnover), as Danger Close. */
   | { kind: 'burnover'; site: BurnoverSite; out: number }
+  /** Any later one of the story's missions, run by `fireRun`: how long you've been out of the tanker, s, if it's flown in her. */
+  | { kind: FireRunJob; out: number }
   /** The Canopy Line's timed run: waiting at the first post, or riding (the clock running), and each line's arrival so far. */
   | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] }
   | { kind: 'salmon'; redds: Redd[]; left: number; limit: number }
@@ -395,7 +406,7 @@ export class Activities {
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
   get onDuty() {
     const k = this.running?.kind;
-    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'wildfire' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover' || k === 'mission';
+    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'wildfire' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover' || isFireRun(this.running) || k === 'mission';
   }
   /** Biscuit, while lost or following you; null when he's home. */
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
@@ -613,10 +624,12 @@ export class Activities {
           },
         ];
       const t = this.progress.airAttacks;
-      const danger = this.progress.fireSeason?.dangerClose;
-      const burnover = this.progress.fireSeason?.burnover;
+      const best = (job: FireJob) => {
+        const t = this.progress.fireSeason?.[job];
+        return `${fireJobNames[job]}${t ? ` · ${'★'.repeat(t.best)}` : ''}`;
+      };
       const fly = [
-        { label: "Let's fly!", next: 4 },
+        { label: "Let's fly!", next: 5 },
         { label: 'Something else', next: 0 },
       ];
       return [
@@ -626,9 +639,10 @@ export class Activities {
             : `I'm Vega, air attack. That white and red C-130 is Tanker 122, Cal Fire's, and on a dry day like this she flies.`,
           choices: [
             { label: 'Air attack', next: 1 },
-            { label: `Danger Close${danger ? ` · ${'★'.repeat(danger.best)}` : ''}`, next: 2 },
-            { label: `Burnover${burnover ? ` · ${'★'.repeat(burnover.best)}` : ''}`, next: 3 },
-            { label: 'Not now', next: 4 },
+            { label: best('dangerClose'), next: 2 },
+            { label: best('burnover'), next: 3 },
+            { label: best('redFlag'), next: 4 },
+            { label: 'Not now', next: 5 },
           ],
         },
         {
@@ -641,6 +655,10 @@ export class Activities {
         },
         {
           text: `The wind's turned on Teo's crew, and there's fire on every side of them. Lay retardant all the way round, any angle you like, then cut them a way out. You've got four minutes. Keep her slow, around 125 knots, and she'll turn tight. And don't drop on them!`,
+          choices: fly,
+        },
+        {
+          text: `Lightning all night, and the wind's up. We've got more fires than airplanes. Six of them, and each one gets away if you leave it too long: grass runs fastest, timber slowest. Lay retardant right across the flames, any way you like, and save the ones by homes first. You pick which!`,
           choices: fly,
         },
       ];
@@ -839,11 +857,12 @@ export class Activities {
       else if (from === 4) this.startHiker(host);
       return;
     }
-    // Vega's two (specs/63-fire-season.md#danger-close): each from its own briefing.
+    // Vega's others (specs/63-fire-season.md#danger-close): each from its own briefing.
     if (id === 'vega' && from >= 1) {
       if (!this.burnDay()) return;
       if (from === 2) this.startDangerClose(host);
       else if (from === 3) this.startBurnover(host);
+      else if (from === 4) this.startFireRun('redFlag', host);
       else if (this.hasNews('vega')) this.startWildfire(host, true);
       return;
     }
@@ -891,6 +910,8 @@ export class Activities {
         return 'Danger Close';
       case 'burnover':
         return 'Burnover';
+      case 'redFlag':
+        return fireJobNames[r.kind];
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
       case 'canopy':
@@ -919,6 +940,7 @@ export class Activities {
     if (r.kind === 'wildfire' || r.kind === 'airAttack') this.endWildfire();
     if (r.kind === 'dangerClose') this.endDanger(r.site);
     if (r.kind === 'burnover') this.endBurnover(r.site);
+    if (isFireRun(r)) this.endFireRun(host);
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     if (r.kind === 'challenge') this.endChallenge(r, host);
     if (r.kind === 'canopy') this.canopyAgain = activityRules.canopy.again;
@@ -946,6 +968,7 @@ export class Activities {
     if (this.flightAgain && (this.flightAgain.left -= dt) <= 0) this.flightAgain = null;
     if (this.dangerAgain && (this.dangerAgain.left -= dt) <= 0) this.dangerAgain = null;
     if (this.burnoverAgain && (this.burnoverAgain.left -= dt) <= 0) this.burnoverAgain = null;
+    if (this.fireRunAgain && (this.fireRunAgain.left -= dt) <= 0) this.fireRunAgain = null;
     if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
     const r = this.running;
     if (!r) this.armTrials(dt, host);
@@ -960,6 +983,7 @@ export class Activities {
     else if (r.kind === 'airAttack') this.wildfireStep(dt, host, true);
     else if (r.kind === 'dangerClose') this.dangerStep(dt, host, r);
     else if (r.kind === 'burnover') this.burnoverStep(dt, host, r);
+    else if (isFireRun(r)) this.fireRunStep(dt, host, r);
     else if (r.kind === 'challenge') this.challenge(dt, host, r);
     else if (r.kind === 'canopy') this.canopyRun(dt, host, r, zips);
     else if (r.kind === 'salmon') this.salmonCount(dt, host, r);
@@ -1159,7 +1183,7 @@ export class Activities {
 
   /** Whether Delete would race a time trial, fly a challenge or ride the Canopy Line again now (specs/24-activities.md#time-trials). */
   canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>) {
-    return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.retryableDanger(host) !== null || this.retryableBurnover(host) !== null || this.canopyRetryable(host);
+    return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.retryableDanger(host) !== null || this.retryableBurnover(host) !== null || this.retryableFireRun(host) !== null || this.canopyRetryable(host);
   }
 
   /** Delete: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start; or the Canopy Line from its launch deck. */
@@ -1171,6 +1195,8 @@ export class Activities {
     if (danger) return this.startDangerClose(host, danger);
     const burnover = this.retryableBurnover(host);
     if (burnover) return this.startBurnover(host, burnover);
+    const run = this.retryableFireRun(host);
+    if (run) return this.startFireRun(run.job, host, run.make);
     const i = this.retryable(host);
     if (i === null) return false;
     const s = this.map.trials[i].start;
@@ -1845,7 +1871,7 @@ export class Activities {
   /** A job flown in an airplane is under way: its objective leads, not the airfield's. */
   flying() {
     const k = this.running?.kind;
-    return k === 'tour' || k === 'drop' || k === 'challenge' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover';
+    return k === 'tour' || k === 'drop' || k === 'challenge' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover' || (isFireRun(this.running) && !!this.fireRun?.tanker);
   }
 
   /** Whether F would push a crate out now: on a drop, in the air with the ramp open, none falling. */
@@ -2005,8 +2031,8 @@ export class Activities {
 
   /** Retardant from the tanker has landed at (x, z): the wildfire's ground there is coated (specs/27-cargo-plane.md#retardant). */
   retardant(x: number, z: number, radius: number) {
-    const drops = this.danger ?? this.burnover;
-    if (drops) drops.retardant(x, z, radius);
+    const drops = this.drops();
+    if (drops) drops.retardant?.(x, z, radius);
     else this.wildfire?.coat(x, z, radius);
   }
 
@@ -2218,6 +2244,105 @@ export class Activities {
     this.save();
   }
 
+  // The story's other missions -------------------------------------------------------
+
+  /** The one under way (specs/63-fire-season.md). */
+  fireRun: FireRun | null = null;
+  /** Where each has been this session, so each run is somewhere new. */
+  private fireRunFlown: Partial<Record<FireRunJob, { x: number; z: number }[]>> = {};
+  /** How to start the last one over, from its checkpoint if it has one, and for how much longer once it's over. */
+  private fireRunAgain: { job: FireRunJob; make: FireRunMake; left: number } | null = null;
+  /** The same for the one under way. */
+  private fireRunMake: FireRunMake | null = null;
+
+  private retryableFireRun(host: Pick<ActivityHost, 'helpless'>): { job: FireRunJob; make: FireRunMake } | null {
+    if (host.helpless || !this.burnDay()) return null;
+    const r = this.running;
+    if (r) return isFireRun(r) && this.fireRunMake ? { job: r.kind, make: this.fireRunMake } : null;
+    return this.fireRunAgain;
+  }
+
+  /** Somewhere new for `job`: what starts it there, as often as it's asked; or null with nowhere for it. */
+  private fireRunAt(job: FireRunJob): FireRunMake | null {
+    const { fires, wildGround: ground } = this;
+    if (!fires || !ground) return null;
+    const flown = (this.fireRunFlown[job] ??= []);
+    const n = (this.progress.fireSeason?.[job]?.runs ?? 0) * 31 + flown.length * 17;
+    const seed = 1 + Math.floor(hashed(n + 11) * 1e6);
+    switch (job) {
+      case 'redFlag': {
+        const site = this.map.redFlagSite(hashed(n + 59), flown);
+        if (!site) return null;
+        flown.push(site.fires[0]);
+        return (host) => {
+          if (!host.startFlight?.('cargo', site.start)) return null;
+          host.cut?.(`Over ${site.fires[0].name} · Tanker 122`);
+          return new RedFlag(site, ground, fires, seed, (text, seconds) => host.message(text, seconds));
+        };
+      }
+    }
+  }
+
+  /** Cuts to one of the story's missions, somewhere new; or the same again, by `again`. */
+  private startFireRun(job: FireRunJob, host: ActivityHost, again?: FireRunMake) {
+    const make = again ?? this.fireRunAt(job);
+    if (!make) return false;
+    // A restart, not an ending: the run before just stops.
+    if (isFireRun(this.running)) {
+      this.running = null;
+      this.endFireRun(host);
+    }
+    const run = make(host);
+    if (!run) return false;
+    this.begin({ kind: job, out: 0 }, host);
+    this.fireRun = run;
+    this.fireRunMake = make;
+    this.fireRunAgain = null;
+    return true;
+  }
+
+  private endFireRun(host: ActivityHost) {
+    this.fireRun?.stop(host);
+    this.fireRun = null;
+    this.fireRunMake = null;
+  }
+
+  private fireRunStep(dt: number, host: ActivityHost, r: Extract<Running, { kind: FireRunJob }>) {
+    const run = this.fireRun;
+    const make = this.fireRunMake;
+    if (!run || !make) {
+      this.running = null;
+      return;
+    }
+    const again = () => (this.fireRunAgain = { job: r.kind, make, left: challengeRules.again });
+    const plane = run.tanker ? this.tankerOver(dt, host, r, run.name) : null;
+    if (plane === undefined) return void again();
+    if (!run.tanker && !this.burnDay()) return this.quit(host, "The rain's put it out. The crew's walking down. Good work!");
+    run.step(dt, plane, host.wind ?? { x: 0, z: 0 }, host);
+    const e = run.ended;
+    if (!e) return;
+    this.running = null;
+    this.endFireRun(host);
+    again();
+    host.message(e.said, e.seconds ?? 5);
+    if (!e.won) return void this.onChange?.();
+    const t = ((this.progress.fireSeason ??= {})[r.kind] ??= { runs: 0, stars: 0, best: 0 });
+    t.runs++;
+    t.stars += e.stars;
+    t.best = Math.max(t.best, e.stars);
+    this.save();
+  }
+
+  /** The mission that retardant counts in, if one's under way: what it hits, and what there is of it to draw. */
+  drops(): Pick<FireRun, 'retardant' | 'aimAt' | 'scene'> | null {
+    return this.danger ?? this.burnover ?? this.fireRun;
+  }
+
+  /** Every wildfire burning, whichever job it's in, to draw. */
+  blazes(): readonly Wildfire[] {
+    return this.fireRun?.wildfires() ?? (this.wildfire ? [this.wildfire] : []);
+  }
+
   // The sergeant's missions -----------------------------------------------------------
 
   /** Runs the sergeant's missions, set by the game. */
@@ -2276,7 +2401,7 @@ export class Activities {
   // -------------------------------------------------------------------------------------
   // What the HUD and journal show
 
-  objective(host: ActivityHost): { text: string; target: ObjectiveTarget | null; headings?: number[]; line?: [{ x: number; z: number }, { x: number; z: number }] } | null {
+  objective(host: ActivityHost): FireObjective | null {
     const r = this.running;
     if (!r) return null;
     if (r.kind === 'trial') {
@@ -2345,6 +2470,7 @@ export class Activities {
     }
     if (r.kind === 'dangerClose') return this.danger?.objective() ?? null;
     if (r.kind === 'burnover') return this.burnover?.objective() ?? null;
+    if (isFireRun(r)) return this.fireRun?.objective() ?? null;
     if (r.kind === 'drop') {
       const D = activityRules.drop;
       return {
@@ -2427,6 +2553,9 @@ export class Activities {
       burnover: p.fireSeason?.burnover?.runs
         ? `Burnover: ${p.fireSeason.burnover.runs} crew${p.fireSeason.burnover.runs > 1 ? 's' : ''} brought out · ${p.fireSeason.burnover.stars} stars · best ${'★'.repeat(p.fireSeason.burnover.best)}`
         : 'Burnover: nobody brought out yet',
+      redFlag: p.fireSeason?.redFlag?.runs
+        ? `Red Flag Day: ${p.fireSeason.redFlag.runs} day${p.fireSeason.redFlag.runs > 1 ? 's' : ''} held · ${p.fireSeason.redFlag.stars} stars · best ${'★'.repeat(p.fireSeason.redFlag.best)}`
+        : 'Red Flag Day: not flown yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

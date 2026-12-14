@@ -335,6 +335,31 @@ export class Wildfire {
     }
   }
 
+  /** Lights `n` more patches beside those burning: uphill and downwind first, never on coated ground. How many it found. */
+  spreadTo(n: number, wind: { x: number; z: number }) {
+    const R = wildfireRules;
+    const next = new Map<string, { c: Cell; score: number }>();
+    for (const p of this.burning)
+      for (const [di, dj] of neighbors) {
+        const key = `${p.i + di},${p.j + dj}`;
+        if (this.cellMap.has(key)) continue;
+        const c = this.cellAt(p.i + di, p.j + dj);
+        const d = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+        const grade = (this.ground.height(c.x, c.z) - this.ground.height(p.x, p.z)) / d;
+        const score = Math.max(-1, Math.min(1, grade / R.grade)) + (wind.x * (c.x - p.x) + wind.z * (c.z - p.z)) / d / R.wind + hash(c.i, c.j, this.seed) * 2 - Math.hypot(c.x - this.origin.x, c.z - this.origin.z) / 25;
+        const known = next.get(key);
+        if (!known || score > known.score) next.set(key, { c, score });
+      }
+    let lit = 0;
+    for (const { c } of [...next.values()].sort((a, b) => b.score - a.score)) {
+      if (lit >= n) break;
+      if (!this.ground.burnable(c.x, c.z)) continue;
+      this.light(c);
+      lit++;
+    }
+    return lit;
+  }
+
   /** The grid point (i, j): where its patch sits, a little off the grid so the fire looks ragged. */
   private cellAt(i: number, j: number): Cell {
     const known = this.cellMap.get(`${i},${j}`);
@@ -390,12 +415,22 @@ export const plumeRules = {
   /** Winds aloft: how many times stronger again the wind is at the top than at the ground; and how much of its climb the smoke there loses to a wind that slants it 45°. */
   aloft: 1.5,
   flatten: 0.85,
+  /** Come within `far` m and the lowest `foot` m thin to a wisp by `near` m, so you can see the flames to drop on. */
+  thin: { far: 1500, near: 800, foot: 450, wisp: 0.2 },
 };
 
 /** How far smoke is carried for each meter it rises, along x and z: every column and puff of a fire slants the same way. */
 export function smokeSlant(wind: { x: number; z: number }) {
   const k = 1 / Math.max(plumeRules.rise, Math.hypot(wind.x, wind.z));
   return { x: wind.x * k, z: wind.z * k };
+}
+
+/** How big a puff `up` m over the column's foot is drawn, 0–1 of its size, seen from `distance` m off (see `plumeRules.thin`). */
+export function plumeThin(distance: number, up: number) {
+  const T = plumeRules.thin;
+  const close = Math.max(0, Math.min(1, (T.far - distance) / (T.far - T.near)));
+  const low = 1 - Math.max(0, Math.min(1, (up - T.foot / 2) / (T.foot / 2)));
+  return 1 - (1 - T.wisp) * close * low;
 }
 
 /**

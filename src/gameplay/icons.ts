@@ -108,6 +108,7 @@ const activityIcons: Record<string, string> = {
   vega: '✈️',
   'danger-close': '🧯',
   burnover: '⛺',
+  'red-flag': '🚩',
   ortiz: '🚓',
   mara: '🛩️',
   jo: '📦',
