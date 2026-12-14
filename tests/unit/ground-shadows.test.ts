@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { paintLayers } from '../../src/world/road-mesh';
 import { ShadowBuffer, shadowRules, type ShadowBlob } from '../../src/world/ground-shadows';
 
 const blob = (more: Partial<ShadowBlob> = {}): ShadowBlob => ({ x: 100, z: -50, ground: 12, above: 0, yaw: 0, length: 4, width: 2, ...more });
@@ -39,6 +40,19 @@ describe('ground shadows', () => {
     expect(Math.max(...xs)).toBeCloseTo((4 / 2) * shadowRules.spread, 2);
     expect(Math.max(...zs)).toBeCloseTo((2 / 2) * shadowRules.spread, 2);
     for (const p of v) expect(p.y).toBeCloseTo(12 + shadowRules.lift, 5);
+  });
+
+  it('shades the outer wheel tracks without growing past the vehicle footprint and stays above road paint', () => {
+    const b = new ShadowBuffer();
+    b.fill([blob({ vehicle: true })]);
+    const v = vertices(b);
+    // Each corner has a shaded point near the tires, with a white rim beyond.
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      expect(v.some(p => (p.x - 100) * side > 0.78 && (p.z + 50) * end > 1.2 && p.shade < 165)).toBe(true);
+    }
+    expect(Math.max(...v.map(p => Math.abs(p.x - 100)))).toBeCloseTo(shadowRules.spread, 3);
+    expect(Math.max(...v.map(p => Math.abs(p.z + 50)))).toBeCloseTo(2 * shadowRules.spread, 3);
+    expect(shadowRules.layer).toBeGreaterThan(Math.max(...paintLayers));
   });
 
   it('lies along a slope', () => {

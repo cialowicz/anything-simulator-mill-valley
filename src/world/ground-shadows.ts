@@ -15,11 +15,22 @@ export interface ShadowBlob {
   /** Its length along the heading and width across it, m. */
   length: number;
   width: number;
+  /** Vehicle bodies need shade out to their wheel tracks. */
+  vehicle?: boolean;
   /** The ground's rise per meter east (x) and south (z), when it slopes. */
   slope?: { x: number; z: number };
 }
 
 const segments = 12;
+
+// Same fan and number of vertices. A fourth-power superellipse rounds the
+// corners of a vehicle footprint without lengthening or widening its shadow.
+const circle = Array.from({ length: segments }, (_, i) => {
+  const angle = (i / segments) * Math.PI * 2;
+  return { along: Math.cos(angle), across: Math.sin(angle) };
+});
+const corner = (n: number) => Math.sign(n) * Math.sqrt(Math.abs(n));
+const vehicle = circle.map(({ along, across }) => ({ along: corner(along), across: corner(across) }));
 
 export const shadowRules = {
   /** The most drawn at once; the nearest first. */
@@ -39,7 +50,7 @@ export const shadowRules = {
   spread: 1.15,
   /** Height over the ground, m, and the depth layer that keeps it on top without flickering. */
   lift: 0.03,
-  layer: 7,
+  layer: 23, // Above the highest paint layer (22), even at a grazing angle.
   /** Gone by this height above the ground, m. */
   fadeHeight: 4,
   /** Only things within this distance of the camera get one, m. */
@@ -104,11 +115,11 @@ export class ShadowBuffer {
       const sx = b.slope?.x ?? 0,
         sz = b.slope?.z ?? 0;
       const y0 = b.ground + R.lift;
+      const outline = b.vehicle ? vehicle : circle;
       const ring = (share: number, shade: number) => {
         for (let k = 0; k < R.segments; k++) {
-          const t = (k / R.segments) * Math.PI * 2;
-          const along = Math.cos(t) * a * share,
-            across = Math.sin(t) * w * share;
+          const along = outline[k].along * a * share,
+            across = outline[k].across * w * share;
           // Right of forward is (−fz, fx).
           const dx = fx * along - fz * across,
             dz = fz * along + fx * across;
@@ -116,7 +127,7 @@ export class ShadowBuffer {
         }
       };
       put(b.x, y0, b.z, 1 - (1 - R.middle) * strength);
-      ring(R.ringAt, 1 - (1 - R.ring) * strength);
+      ring(b.vehicle ? 0.78 : R.ringAt, 1 - (1 - (b.vehicle ? 0.54 : R.ring)) * strength);
       ring(1, 1);
     }
     // The rest, last frame's included: all at one point, so their triangles have no area.

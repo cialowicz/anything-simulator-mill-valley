@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { shadowRules } from '../../src/world/ground-shadows';
 import { advanceTime, captureMouse, jumpTo, skipDrawing, startPlaying, openSettings, pickGraphics, until, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -193,15 +194,22 @@ test('on Low, with no shadow map, soft shadows sit on the ground under you and t
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low');
   await advanceTime(page, 600);
-  const shadows = () => page.evaluate(() => (window as unknown as { simulator: { groundShadows: { count: number } } }).simulator.groundShadows.count);
+  const shadows = () => page.evaluate(() => {
+    const { app, groundShadows } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; groundShadows: { count: number } } }).simulator;
+    const entity = app.root.findByName('Ground shadows') as import('playcanvas').Entity;
+    return { count: groundShadows.count, enabled: entity.enabled, indices: entity.render!.meshInstances[0].mesh!.primitive[0].count };
+  });
   // You on foot, the Maluch beside you and whoever is about downtown.
-  expect(await shadows()).toBeGreaterThanOrEqual(2);
+  const low = await shadows();
+  expect(low.count).toBeGreaterThanOrEqual(2);
+  expect(low.enabled).toBe(true);
+  expect(low.indices).toBe(low.count * shadowRules.indicesPerBlob);
   await page.keyboard.press('Escape');
   await advanceTime(page, 100);
   await pickGraphics(page, 'High');
   await captureMouse(page, 'Resume');
   await advanceTime(page, 300);
-  expect(await shadows()).toBe(0);
+  expect(await shadows()).toMatchObject({ count: 0, enabled: false });
 });
 
 test('your brake lamps light while you brake and go out as you drive on, and traffic lights theirs', async ({ page, browserName }) => {

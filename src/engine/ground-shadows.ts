@@ -32,6 +32,8 @@ export class GroundShadows {
   /** Reused every frame: the blobs and how far each is from the camera. */
   private readonly blobs: (ShadowBlob & { d: number; onGround: boolean })[] = [];
 
+  private readonly visible: ShadowBlob[] = [];
+
   constructor(
     app: AppBase,
     private readonly world: MillValley,
@@ -57,15 +59,19 @@ export class GroundShadows {
 
   /** Shadows under the nearest `shadowRules.max` casters within range, when `on`. */
   update(on: boolean, camera: { x: number; z: number }, casters: ShadowCasters) {
-    this.entity.enabled = on;
-    if (!on) return;
+    if (!on) {
+      this.entity.enabled = false;
+      return;
+    }
     let n = 0;
     const R = shadowRules.range;
-    const add = (a: At, length: number, width: number, rest = 0, onGround = false) => {
+    const add = (a: At, length: number, width: number, rest = 0, kind?: 'standing' | 'vehicle') => {
       const d = Math.hypot(a.x - camera.x, a.z - camera.z);
       if (d > R) return;
       const blob = (this.blobs[n] ??= { x: 0, z: 0, ground: 0, above: 0, yaw: 0, length: 0, width: 0, slope: { x: 0, z: 0 }, d: 0, onGround: false });
-      blob.onGround = onGround;
+      blob.onGround = kind === 'standing';
+      // Keep narrow bikes and wide wings on the softer oval.
+      blob.vehicle = kind === 'vehicle' && width >= 1.2 && width < length;
       blob.x = a.x;
       blob.z = a.z;
       blob.yaw = a.yaw;
@@ -78,15 +84,16 @@ export class GroundShadows {
     };
     if (casters.walker) add(casters.walker, ...sizes.person);
     for (const p of casters.people) add(p, ...(p.child ? sizes.child : sizes.person));
-    for (const c of casters.cars) add(c, c.length, c.width);
-    for (const v of casters.vehicles) add(v, v.length, v.width, v.rest);
+    for (const c of casters.cars) add(c, c.length, c.width, 0, 'vehicle');
+    for (const v of casters.vehicles) add(v, v.length, v.width, v.rest, 'vehicle');
     for (const a of casters.animals) add(a, ...sizes.animal);
     for (const m of casters.monsters) add(m, ...sizes.monster);
     for (const h of casters.horses) add(h, ...sizes.horse);
-    for (const p of casters.standing) add({ x: p.x, y: 0, z: p.z, yaw: p.yaw ?? 0 }, ...sizes.person, 0, true);
+    for (const p of casters.standing) add({ x: p.x, y: 0, z: p.z, yaw: p.yaw ?? 0 }, ...sizes.person, 0, 'standing');
     // The nearest first, then the ground under each of those.
     const list = this.blobs.slice(0, n).sort((a, b) => a.d - b.d);
-    list.length = Math.min(list.length, shadowRules.max);
+    // Only spend a slot on a shadow that actually reaches the ground.
+    this.visible.length = 0;
     for (const b of list) {
       // Someone standing about is on whatever is highest there: a dock or a deck.
       const hit = this.world.ground(b.x, b.z, b.onGround ? 1e4 : b.above + 1);
@@ -95,11 +102,23 @@ export class GroundShadows {
       b.slope!.x = -hit.normal.x / ny;
       b.slope!.z = -hit.normal.z / ny;
       b.above = Math.max(0, b.above - hit.y);
+      if (b.above >= shadowRules.fadeHeight) continue;
       b.ground = hit.y;
+      this.visible.push(b);
+      if (this.visible.length === shadowRules.max) break;
     }
-    this.buffer.fill(list);
+    this.buffer.fill(this.visible);
+    const indices = this.visible.length * shadowRules.indicesPerBlob;
+    this.entity.enabled = indices > 0;
+    if (!indices) {
+      this.mesh.primitive[0].count = 0;
+      return;
+    }
     this.mesh.setPositions(this.buffer.positions);
     this.mesh.setColors32(this.buffer.colors);
     this.mesh.update(PRIMITIVE_TRIANGLES, false);
+    // Mesh.update restores the full index count. Leave the unused tail on
+    // the GPU and draw only the contiguous prefix written by ShadowBuffer.
+    this.mesh.primitive[0].count = indices;
   }
 }
