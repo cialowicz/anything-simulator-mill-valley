@@ -33,16 +33,19 @@ test('a storm brings rain and bigger waves, and you can dive into the bay and fl
     const surface = (name: string) => (app.root.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].material;
     const waves = surface('Bay waves');
     if (!waves) throw new Error('Missing bay material');
+    const shader = (waves as import('playcanvas').ShaderMaterial).shaderDesc!;
+    const filtered = shader.fragmentGLSL?.includes('resolvedWave(dir * k)') && !shader.vertexGLSL?.includes('resolvedWave');
     const [x, z, u, v] = (waves.getParameter('uTerrain') as { data: number[] }).data;
     const terrain = world.terrain;
     const first = (terrain.minX - x) * u * terrain.cols;
     const last = terrain.rows - (terrain.maxZ - z) * v * terrain.rows;
-    return { first, last, wind: weather.wind, rain: weather.rain, falling: app.root.findByName('Rain')!.enabled, sameWater: !!waves && waves === surface('Bay') };
+    return { first, last, filtered, wind: weather.wind, rain: weather.rain, falling: app.root.findByName('Rain')!.enabled, sameWater: !!waves && waves === surface('Bay') };
   });
   expect(storm.wind).toBeGreaterThan(15);
   expect(storm.rain).toBeGreaterThan(0.9);
   expect(storm.falling).toBe(true);
   expect(storm.sameWater).toBe(true);
+  expect(storm.filtered).toBe(true);
   expect(storm.first).toBeCloseTo(0.5, 3);
   expect(storm.last).toBeCloseTo(0.5, 3);
   // The forecast under the minimap: rain now and in every picture to come (specs/20-water.md#the-forecast).

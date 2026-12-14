@@ -1,3 +1,4 @@
+import { waveShaderSource } from '../../src/gameplay/water';
 import { expect, it } from 'vitest';
 import { waterFragment, waterGrid, depthByte } from '../../src/engine/water';
 
@@ -30,4 +31,22 @@ it('skips the two-octave foam noise on the far sheet and in deep water without w
   const guard = waterFragment.indexOf('if (near > 0.0 && (here < 6.0 || wakeFoam > 0.0))');
   expect(guard).toBeGreaterThan(0);
   expect(waterFragment.indexOf('streakNoise(p)')).toBeGreaterThan(guard);
+});
+
+it('filters slopes by projected phase only in the fragment stage, before any divergent water branches', () => {
+  expect(waterFragment).toContain('vec4(dFdx(vBase), dFdy(vBase))');
+  expect(waterFragment.indexOf('dFdx(vBase)')).toBeLessThan(waterFragment.indexOf('discard;'));
+  expect(waterFragment).toMatch(/dot\(wavePixel.xy, k\).*dot\(wavePixel.zw, k\)/);
+  expect(waterFragment).toContain('resolvedWave(w.xy)');
+  expect(waterFragment).toContain('resolvedWave(dir * k)');
+  // One cycle in two pixels is the sampling limit. Keep fully resolved
+  // waves at six pixels and suppress the finest ones before they shimmer.
+  expect(waterFragment).toContain('smoothstep(1.0472, 3.1416, phaseStep)');
+  expect(waveShaderSource()).not.toMatch(/dFdx|dFdy|resolvedWave/);
+});
+
+it('softens the lip of foam between depth samples without moving dry land or adding depth fetches', () => {
+  expect(waterFragment).toContain('float fringe = here + (lace - 0.5) * 0.18;');
+  expect(waterFragment).toContain('smoothstep(0.08, 0.6, fringe)');
+  expect(waterFragment).toContain('alpha *= smoothstep(0.0, 0.15, here)');
 });

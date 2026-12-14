@@ -324,7 +324,7 @@ export function rippleAt(d: number, age: number, strength: number) {
 }
 
 /** GLSL for the same waves and ripples, for the water shader. */
-export function waveShaderSource() {
+export function waveShaderSource(fragment = false) {
   return `
 uniform vec4 uWaves[4];   // (dx·k, dz·k, omega, amp)
 uniform vec4 uPhases;
@@ -380,13 +380,23 @@ vec3 seaOffset(vec2 p, float shallow, float open) {
   return o;
 }
 
+${fragment ? `
+// Project the wave vector onto each screen axis. Preserve wavelengths of
+// six pixels or more, then roll off to zero at two pixels per cycle.
+vec4 wavePixel;
+float resolvedWave(vec2 k) {
+  vec2 shift = abs(vec2(dot(wavePixel.xy, k), dot(wavePixel.zw, k)));
+  float phaseStep = max(shift.x, shift.y);
+  return 1.0 - smoothstep(1.0472, 3.1416, phaseStep);
+}
+` : ''}
 // One wave's share of the surface's slope (d height / d x, d height / d z) and of how it
 // bunches the water (xx, zz, xz), for the water resting at p, times 'scale'.
 void gerstnerSlope(vec4 w, float phase, float q, vec2 p, float scale, inout vec2 slope, inout vec3 bunch) {
   float theta = dot(w.xy, p) - w.z * uTime + phase;
   float k = max(1e-6, length(w.xy));
   vec2 d = w.xy / k;
-  float ka = k * w.w * scale;
+  float ka = k * w.w * scale${fragment ? ' * resolvedWave(w.xy)' : ''};
   slope += ka * cos(theta) * d;
   bunch += q * ka * sin(theta) * vec3(d.x * d.x, d.y * d.y, d.x * d.y);
 }

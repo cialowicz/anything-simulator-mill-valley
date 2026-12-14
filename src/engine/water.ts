@@ -178,7 +178,7 @@ uniform float uWind;
 uniform float uRain;
 uniform float uFlat;
 uniform float uGridHalf;
-${waveShaderSource()}
+${waveShaderSource(true)}
 ${wakeShaderSource()}
 ${iceShader}
 varying vec3 vWorld;
@@ -190,7 +190,7 @@ ${floorShader}
 // Small wind ripples, for sparkle: four running in skewed directions at unrelated lengths. Two
 // lined up with the map's axes crossed in a checkerboard of glints.
 vec2 ripple(vec2 p, vec2 dir, float k, float speed) {
-  return dir * cos(dot(p, dir) * k - uTime * speed);
+  return dir * cos(dot(p, dir) * k - uTime * speed) * resolvedWave(dir * k);
 }
 vec2 chop(vec2 p) {
   vec2 g = ripple(p, vec2(0.93, 0.37), 2.3, 3.1) + ripple(p, vec2(-0.29, 0.96), 2.9, 2.7)
@@ -212,6 +212,8 @@ float streakNoise(vec2 p) {
 }
 
 void main(void) {
+  // Derivatives need the whole pixel quad, including the grid seam.
+  wavePixel = vec4(dFdx(vBase), dFdy(vBase));
   vec2 p = vWorld.xz;
   // The flat water stops where the wave grid takes over, so it can't show in a trough.
   if (uFlat > 0.5 && max(abs(p.x - view_position.x), abs(p.y - view_position.z)) < uGridHalf) discard;
@@ -283,7 +285,8 @@ void main(void) {
   float foam = crest * near;
   if (near > 0.0 && (here < 6.0 || wakeFoam > 0.0)) {
     float lace = streakNoise(p);
-    float shore = 1.0 - smoothstep(0.08, 0.6, here);
+    float fringe = here + (lace - 0.5) * 0.18;
+    float shore = 1.0 - smoothstep(0.08, 0.6, fringe);
     // Increasing time moves the thin lip toward decreasing depth.
     float band = smoothstep(0.1, 0.92, sin(here * 15.0 + uTime * 1.6 + lace * 3.0));
     float streaks = smoothstep(0.2, 0.8, lace);
