@@ -426,8 +426,8 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const mara = { x: dock.x, z: dock.z, yaw: 0, shop: 'the seaplane base' };
   const herc = layout?.vehicles.find((v) => v.id === 'cargo') ?? world.places.aircraft[0];
   const jo = { x: herc.x + Math.cos(herc.yaw) * 22, z: herc.z - Math.sin(herc.yaw) * 22, yaw: herc.yaw, shop: 'the C-130' };
-  // Air Boss Vega a few steps toward the nose from Jo, the same way round.
-  const vega = { x: jo.x - Math.sin(herc.yaw) * 5, z: jo.z - Math.cos(herc.yaw) * 5, yaw: herc.yaw, shop: 'Tanker 122' };
+  // Air Boss Vega shoulder to shoulder with Jo, the same way round, on the side away from the airplane.
+  const vega = { x: jo.x + Math.cos(herc.yaw) * 2.4, z: jo.z - Math.sin(herc.yaw) * 2.4, yaw: herc.yaw, shop: 'Tanker 122' };
   const airAttacks = airAttackSpots(world, jo);
   const sights: (Point & { name: string })[] = [];
   for (const poi of world.pois)

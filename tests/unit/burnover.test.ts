@@ -234,6 +234,12 @@ describe('a run of Burnover', () => {
       }
   });
 
+  it('a shift in the wind leaves the foot of the big column where it was', () => {
+    const { game } = new Run(site);
+    const first = { ...game.column({ x: 6, z: 0 }) };
+    expect(game.column({ x: -6, z: 2 })).toEqual(first);
+  });
+
   it('the clock, and the flames, wait till you get there, or your first drop lands', () => {
     const r = new Run(site);
     r.plane = { ...at(site.crew, { x: 0, z: 1 }, 2000), vx: 0, vz: -65 };

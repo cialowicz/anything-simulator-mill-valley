@@ -5,6 +5,7 @@ import { gradient, MeshData, orientToward, shade, type Color, type Vec3 } from '
 import { halfJoints, personJoints, type PersonLook, type PersonModel, type PersonPart } from './types';
 import { suitModel } from './suits';
 import { camoAt, camouflage, headGear } from './army';
+import { crewHeadGear, crewKit, vestOrange } from './crew-gear';
 import { headRings, headShape, measureBody, ShellBuilder, skullCover, skullRound, skullSides, type CoverCut, type Ring } from './body-shell';
 import { candyBagModel, costumeLook, costumeShellPaint, dressCostume } from './costumes';
 
@@ -118,7 +119,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     mesh.append(camouflage(plain, camo));
   };
   // Sewn details use the existing shell bands. Keep the original panels under specialist outfits.
-  const everyday = !suitFace && !look.uniform && !camo && (!look.costume || look.costume === 'none' || look.hatOnly);
+  const everyday = !suitFace && look.uniform !== 'police' && !camo && (!look.costume || look.costume === 'none' || look.hatOnly);
   const rib = shade(body, -0.22);
   const hem = shade(body, -0.13);
   const seam = shade(look.pants, -0.16);
@@ -160,6 +161,8 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     if (camo) return camoAt(camo, at);
     if (band <= 2) return look.pants;
     if (!everyday) return body;
+    // A loadmaster's vest, over the coveralls' shoulders and sides.
+    if (look.uniform === 'cargo' && band >= 4) return band === 8 ? shade(vestOrange, 0.08) : vestOrange;
     if (band === 9) return rib;
     if (band === 3) return hem;
     // The shoulder yoke catches light. The side panels fall into shade under the arms.
@@ -428,10 +431,11 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   }
   const hair = look.hair;
   // A helmet takes a hat's place, and flattens all but long hair.
-  const style = look.helmet === 'army' && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
+  const helmeted = look.helmet === 'army' || look.uniform === 'fire';
+  const style = helmeted && !['long', 'ponytail', 'bald'].includes(look.hairStyle) ? 'buzz' : look.hairStyle;
   const hat = look.cap ?? shade(look.shirt, -0.25);
   // Under a helmet the hair stops inside it.
-  const underHelmet = look.helmet === 'army' ? { crown: 0.6 } : {};
+  const underHelmet = helmeted ? { crown: 0.6 } : {};
   const hairCap = b.hairCap;
   /**
    * Hair lofted over the skull (see `skullCover`), `grow` proud of it, cut at a hairline (below 0,
@@ -554,6 +558,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     head.box(0, ey + 0.005, ez, rx * 0.28, 0.012, 0.015, frame);
   }
   headGear(head, look, b);
+  crewHeadGear(head, look, b);
 
   // Hands: a rounded mitten palm with its thumb forward, over the wrist.
   const forearm = new MeshData();
@@ -619,6 +624,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     for (let i = 0; i < 3; i++) shin.box(0, sole + shoeH + ((bootTop - shoeH) * (i + 0.5)) / 3, -legW * 0.39, legW * 0.36, 0.012 * s, 0.01, shade(shoes, 0.45));
   }
 
+  crewKit(look, { chest, torso, forearm, shin }, { s, chestHalf, chestH, depth: D, hipW, armR, armL, legW, shinL });
   // Halloween costumes and candy bags (specs/52-autumn.md#costumes): shapes riding the joints the
   // body already has, so no costume needs its own animation. A ghost's hands are under the sheet.
   if (look.costume && look.costume !== 'none') dressCostume({ look, b, torso, chest, head, decal, hatShell, yAt, faceZ, ring, widen });

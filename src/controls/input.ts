@@ -140,6 +140,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     seen.delete(code);
     if (repeat) return;
     if (intercept?.(code)) return;
+    // The screen's black from a cut: only the menu and starting over (specs/63-fire-season.md#no-dull-drives).
+    if (game.handsOff && code !== 'Escape') return;
     if (code === 'KeyE') game.interact();
     if (code === 'KeyV') game.toggleView();
     // Delete (labelled delete on a Mac, which sends Backspace) resets.

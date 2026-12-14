@@ -106,6 +106,9 @@ export const yokeRules = { travel: 350, trimStep: 0.02, maxTrim: 0.66 };
 export { heliAim, yokeToPitch } from './flight-laws';
 /** A flight challenge started in the air with an engine flies on at this throttle (specs/43-flight-challenges.md#starting). */
 export const flightStartRules = { cruise: 0.7 };
+/** How long a cut holds the controls, s: its black begins to lift at 2 and is gone at 3 (`#cut` in the stylesheet). */
+export const cutRules = { hold: 2.5 };
+const noKeys: ReadonlySet<string> = new Set();
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
 /** Hiding in Mesozoic Mountain's shelters (specs/45-mesozoic-mountain.md#shelters), m. */
@@ -733,8 +736,31 @@ export class Simulation {
   };
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
-  /** Cuts to black with a title on it, for a job or story that puts you somewhere else (specs/63-fire-season.md#no-dull-drives). */
-  cut?: (title: string) => void;
+  /** Shows the cut's black screen with its title. */
+  onCut?: (title: string) => void;
+  /** Seconds left in which nothing you press does anything, the screen still black from a cut. */
+  private cutHold = 0;
+
+  /**
+   * Cuts to black with a title on it, for a job or story that puts you somewhere else. The controls
+   * are held until the black begins to lift, so nothing you do unseen turns you over (specs/63-fire-season.md#no-dull-drives).
+   */
+  cut(title: string) {
+    this.cutHold = cutRules.hold;
+    this.centerYoke();
+    this.onCut?.(title);
+  }
+
+  /** The cut's screen has gone: the controls are yours, however long the game itself has run since. */
+  cutOver() {
+    this.cutHold = 0;
+  }
+
+  /** Whether a cut is holding the controls. */
+  get handsOff() {
+    return this.cutHold > 0;
+  }
+
   /** Whether you're out on a job or a mission, when the police let you speed (specs/32-wanted.md#pull-over). */
   onDuty?: () => boolean;
   /** Whether a story mission is under way: honk, and the police let you off (specs/32-wanted.md#official-mayoral-business). */
@@ -1527,11 +1553,12 @@ export class Simulation {
   }
   /** The mouse wheel (positive toward you): trims the yoke nose up, else zooms binoculars or picks a weapon. */
   wheel(step: number) {
+    if (this.handsOff) return;
     if (this.yoking && !(this.plane instanceof Helicopter)) this.trimStep(step);
     else this.cycleWeapon(step);
   }
   look(dx: number, dy: number) {
-    if (this.paused) return;
+    if (this.paused || this.handsOff) return;
     dx *= this.sensitivity;
     dy *= this.sensitivity;
     // At the AC-130's gun: the view turns out the left side, the airplane circles on.
@@ -6143,6 +6170,18 @@ export class Simulation {
 
   step(dt: number, keys: ReadonlySet<string>) {
     if (this.paused) return;
+    if (!this.handsOff) return this.advance(dt, keys);
+    this.cutHold = Math.max(0, this.cutHold - dt);
+    const { stick } = this;
+    this.stick = null;
+    // The touch lever goes back to the throttle that's set.
+    this.leverFor = null;
+    this.advance(dt, noKeys);
+    this.stick = stick;
+    this.leverFor = null;
+  }
+
+  private advance(dt: number, keys: ReadonlySet<string>) {
     if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
     this.glancing = keys.has('Mouse2') && this.glanceFree;

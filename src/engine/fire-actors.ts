@@ -2,7 +2,7 @@
 // thinner as its heat drops, and a column of dark smoke above it.
 import { Color, StandardMaterial, type AppBase, type Entity } from 'playcanvas';
 import type { Fires } from '../gameplay/fires';
-import type { WildCell, plumeOf } from '../gameplay/wildfire';
+import { plumeAt, type WildCell, type plumeOf } from '../gameplay/wildfire';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { PuffCloud, Smoke } from './actors';
@@ -24,7 +24,8 @@ export class FireRenderer {
     this.cloud = new PuffCloud(app);
   }
 
-  update(dt: number, camera: { x: number; z: number }) {
+  /** `slant`: how the wind leans a wildfire's smoke (see `smokeSlant`). */
+  update(dt: number, camera: { x: number; z: number }, slant: { x: number; z: number }) {
     const still = new V3(0, 0, 0);
     const cloud = this.cloud;
     cloud.clear();
@@ -40,7 +41,7 @@ export class FireRenderer {
       // eslint-disable-next-line no-restricted-properties -- a cooling fire's flicker
       const flaming = Math.random() < 0.35 + 0.65 * (p.heat / 100);
       a.flames.update(dt, flaming ? 'fire' : null, new V3(p.x, p.y + 0.2, p.z), still);
-      a.smoke.update(dt, p.heat > 30 ? 'smoke' : 'steam', new V3(p.x, p.y + 1.2, p.z), still);
+      a.smoke.update(dt, p.heat > 30 ? 'smoke' : 'steam', new V3(p.x, p.y + 1.2, p.z), still, p.spread ? slant : undefined);
     }
     for (const [id, a] of this.patches)
       if (!live.has(id)) {
@@ -127,8 +128,8 @@ export class ScorchRenderer {
   }
 }
 
-/** How the smoke column is drawn: puffs in it, seconds for one to rise its height, and its colors foot to top. */
-const plumeLook = { puffs: 28, rise: 90, dark: 0x4a4541, pale: 0xb4ab9e, paleFrom: 0.4 };
+/** How the smoke column is drawn: puffs in it, seconds for one to rise its height, seconds to swing round to a new wind, and its colors foot to top. */
+const plumeLook = { puffs: 28, rise: 90, swing: 15, dark: 0x4a4541, pale: 0xb4ab9e, paleFrom: 0.4 };
 
 /**
  * A wildfire's column of smoke (specs/42-jobs.md#wildfires): big puffs rising up a column over
@@ -163,7 +164,11 @@ export class PlumeRenderer {
 
   /** `haze`: how many times the fog's distances it fogs out over, for a column that far from `eye` (see `plumeHaze`). */
   update(dt: number, eye: { x: number; y: number; z: number }, haze: (distance: number) => number) {
-    const p = this.plume();
+    const now = this.plume();
+    // As the wind shifts it swings over to its new lean.
+    const was = this.shown?.lean;
+    const ease = was ? 1 - Math.exp(-dt / plumeLook.swing) : 1;
+    const p = now && was ? { ...now, lean: { x: was.x + (now.lean.x - was.x) * ease, z: was.z + (now.lean.z - was.z) * ease } } : now;
     this.shown = p;
     if (!p) {
       for (const e of this.puffs) e.destroy();
@@ -173,7 +178,10 @@ export class PlumeRenderer {
     this.time += dt;
     // Out to its top's far side, so none of it's lost past half.
     const foot = this.height(p.x, p.z);
-    const far = Math.hypot(p.x - eye.x, p.z - eye.z) + Math.hypot(p.lean.x, p.lean.z) + Math.abs(foot + p.height - eye.y) + p.height * 0.3;
+    const top = plumeAt(p, 1);
+    const far = Math.hypot(p.x - eye.x, p.z - eye.z) + Math.hypot(top.x, top.z) + Math.abs(foot + top.y - eye.y) + p.height * 0.3;
+    // How hard the wind's bending it over, 0–1: its top puffs lie out flat as it does.
+    const bent = Math.min(1, Math.hypot(top.x, top.z) / p.height);
     const reach = haze(far);
     for (const m of [this.dark, this.pale]) m.setParameter('uFogReach', reach);
     const L = plumeLook;
@@ -188,11 +196,12 @@ export class PlumeRenderer {
       // Each puff climbs the column and starts again at the foot, a sixteenth behind the next.
       const t = (i / L.puffs + this.time / L.rise) % 1;
       const wobble = Math.sin(i * 2.7) * p.height * 0.04;
-      const bend = t ** 1.5;
-      e.setPosition(p.x + p.lean.x * bend + wobble, foot + 10 + p.height * t, p.z + p.lean.z * bend + Math.cos(i * 1.9) * p.height * 0.04);
+      // Climbing at first, then carried over and out level by the stronger wind aloft.
+      const at = plumeAt(p, t);
+      e.setPosition(p.x + at.x + wobble, foot + 10 + at.y, p.z + at.z + Math.cos(i * 1.9) * p.height * 0.04);
       // Wider as it rises, swelling in at the foot and thinning away at the top.
       const size = p.height * (0.12 + 0.3 * t) * Math.min(1, 0.4 + t * 10, (1 - t) * 5);
-      e.setLocalScale(size, size * 0.85, size);
+      e.setLocalScale(size, size * 0.85 * (1 - 0.35 * bent * t), size);
       const material = t < L.paleFrom ? this.dark : this.pale;
       const mi = e.render!.meshInstances[0];
       if (mi.material !== material) mi.material = material;
@@ -201,6 +210,6 @@ export class PlumeRenderer {
 
   /** The column drawn now, for checking in the browser. */
   get drawn() {
-    return this.shown ? { x: this.shown.x, z: this.shown.z, height: this.shown.height, puffs: this.puffs.length } : null;
+    return this.shown ? { x: this.shown.x, z: this.shown.z, height: this.shown.height, lean: this.shown.lean, puffs: this.puffs.length } : null;
   }
 }

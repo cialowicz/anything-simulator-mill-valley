@@ -18,7 +18,7 @@ const looks: Record<GiverId, PersonLook> = {
   // Lou in a cab-yellow jacket and flat cap; Dana in a paramedic's navy.
   lou: { skin: 0xc68a62, hair: 0xb9b4ac, shirt: 0xf3efe4, pants: 0x3a3a40, shoes: 0x2a2018, height: 1.7, build: 0.8, hairStyle: 'cap', cap: 0x2b2b2b, beard: 'stubble', top: 'jacket', jacket: 0xf2c230, senior: true },
   dana: { skin: 0x6b4630, hair: 0x1b1210, shirt: 0x1f3a5f, pants: 0x1f2a3a, shoes: 0x111111, height: 1.68, build: 0.5, hairStyle: 'ponytail', top: 'long' },
-  // Captain Vanessa in a brown leather flight jacket and sunglasses; Jo in an olive flight suit.
+  // Captain Vanessa in a brown leather flight jacket and sunglasses.
   mara: { skin: 0xe8c2a0, hair: 0xc9a36a, shirt: 0xf4f1ea, pants: 0x2c3e55, shoes: 0x3a2618, height: 1.7, build: 0.45, hairStyle: 'long', top: 'jacket', jacket: 0x6b4426, glasses: 'sunglasses' },
   // Sergeant Ogden in police navy with the gold badge, a peaked cap and a mustache.
   ortiz: { skin: 0xb07a55, hair: 0x3a2a20, shirt: 0x1f2c45, pants: 0x1f2c45, shoes: 0x111111, height: 1.8, build: 0.8, hairStyle: 'cap', cap: 0x1a2438, beard: 'mustache', uniform: 'police', top: 'long' },
@@ -26,9 +26,10 @@ const looks: Record<GiverId, PersonLook> = {
   ruiz: { skin: 0xc48a66, hair: 0x2a2018, shirt: 0xf1eee6, pants: 0x2a2a2a, shoes: 0x111111, height: 1.76, build: 0.75, hairStyle: 'cap', cap: 0xf4f4f0, beard: 'stubble', top: 'jacket', jacket: 0x2f2a20 },
   // Captain Hollis in wildland yellow and green under a red helmet.
   hollis: { skin: 0xd2a07c, hair: 0x7a5a3a, shirt: 0xe8c43a, pants: 0x4a5638, shoes: 0x2a2018, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0xb8261e, beard: 'stubble', top: 'long' },
-  // Air Boss Vega in a navy flight jacket and a red Cal Fire cap, sunglasses on.
-  vega: { skin: 0xb07a52, hair: 0x2a1a12, shirt: 0xf2f1ec, pants: 0x6b6450, shoes: 0x1e1a14, height: 1.7, build: 0.55, hairStyle: 'ponytail', top: 'jacket', jacket: 0x23324e, glasses: 'sunglasses' },
-  jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long' },
+  // Air Boss Vega in a yellow fire coat with silver bands, a radio and a red helmet, sunglasses on.
+  vega: { skin: 0xb07a52, hair: 0x2a1a12, shirt: 0xeec22e, pants: 0xd8ac26, shoes: 0x1e1a14, height: 1.7, build: 0.55, hairStyle: 'ponytail', cap: 0xc3261e, top: 'long', uniform: 'fire', glasses: 'sunglasses' },
+  // Jo the loadmaster in olive coveralls and a cap, with an orange vest, a headset and a tie-down strap at the hip.
+  jo: { skin: 0x8a5a3c, hair: 0x221812, shirt: 0x5c6440, pants: 0x5c6440, shoes: 0x1e1a14, height: 1.78, build: 0.7, hairStyle: 'cap', cap: 0x3d4430, top: 'long', uniform: 'cargo' },
   // Wren the flight instructor in a sky-blue windbreaker and sunglasses.
   wren: { skin: 0xd7a27a, hair: 0x6a3b22, shirt: 0xf4f1ea, pants: 0x3b4048, shoes: 0x5a3a24, height: 1.66, build: 0.45, hairStyle: 'ponytail', top: 'jacket', jacket: 0x3f8fd0, glasses: 'sunglasses' },
   // Kestrel the gyro instructor in an orange flight jacket to match the gyrocopter, a cap and a beard.

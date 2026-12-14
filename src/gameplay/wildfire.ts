@@ -385,9 +385,18 @@ export const plumeRules = {
   low: 600,
   high: 1500,
   full: 20,
-  /** How far its top is carried per m/s of wind, as seconds of drift; never past half its height. */
-  drift: 30,
+  /** How fast smoke rises, m/s: a wind that strong slants it 45°, which is the most it ever leans. */
+  rise: 13,
+  /** Winds aloft: how many times stronger again the wind is at the top than at the ground; and how much of its climb the smoke there loses to a wind that slants it 45°. */
+  aloft: 1.5,
+  flatten: 0.85,
 };
+
+/** How far smoke is carried for each meter it rises, along x and z: every column and puff of a fire slants the same way. */
+export function smokeSlant(wind: { x: number; z: number }) {
+  const k = 1 / Math.max(plumeRules.rise, Math.hypot(wind.x, wind.z));
+  return { x: wind.x * k, z: wind.z * k };
+}
 
 /**
  * The smoke column over what's burning: centered on the burning patches, taller the more there
@@ -400,9 +409,19 @@ export function plumeOf(burning: readonly { x: number; z: number }[], wind: { x:
     z = at?.z ?? burning.reduce((t, p) => t + p.z, 0) / n;
   const R = plumeRules;
   const height = R.low + ((R.high - R.low) * (Math.min(n, R.full) - 1)) / (R.full - 1);
-  const speed = Math.hypot(wind.x, wind.z);
-  const reach = speed > 0 ? Math.min(speed * R.drift, height / 2) / speed : 0;
-  return { x, z, height, lean: { x: wind.x * reach, z: wind.z * reach } };
+  const slant = smokeSlant(wind);
+  return { x, z, height, lean: { x: slant.x * height, z: slant.z * height } };
+}
+
+/**
+ * Where smoke `t` (0–1) of the way up a column is, m from its foot: climbing ever more slowly and
+ * carried ever faster by the stronger wind aloft, so it curves over and flattens out downwind.
+ */
+export function plumeAt(p: { height: number; lean: { x: number; z: number } }, t: number) {
+  const R = plumeRules;
+  const slant = Math.hypot(p.lean.x, p.lean.z) / p.height;
+  const carried = t * (1 + (R.aloft * t) / 2);
+  return { x: p.lean.x * carried, y: p.height * t * (1 - (R.flatten * slant * t) / 2), z: p.lean.z * carried };
 }
 
 /**

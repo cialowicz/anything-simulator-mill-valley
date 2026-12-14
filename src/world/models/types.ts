@@ -222,8 +222,11 @@ export interface PersonLook {
   candyBag?: 'none' | 'bucket' | 'pillowcase' | 'paper';
   /** Older: gray or white hair and a slight stoop. */
   senior?: boolean;
-  /** A uniform's extras: a police officer's gold badge and belt. */
-  uniform?: 'police';
+  /**
+   * A uniform's extras: a police officer's gold badge and belt; a firefighter's helmet (in `cap`'s color),
+   * banded coat and radio; a loadmaster's hi-vis vest, headset and coiled strap.
+   */
+  uniform?: 'police' | 'fire' | 'cargo';
   /** Playing as a superhero: his suit replaces the clothes and hair (specs/37-superheroes.md). */
   suit?: SuitId;
   /** The suit's three paints, each Classic or a shared color: 'red,navy,classic' (specs/56-suit-station.md). */

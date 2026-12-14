@@ -655,8 +655,14 @@ export class Burnover {
 
   // What's shown -----------------------------------------------------------------------
 
-  /** Where the big column of smoke stands: off past the corner most downwind, clear of every side. */
+  /** Where the big column of smoke stands: off past the corner most downwind as you started, clear of every side. */
   column(wind: Point): Point {
+    return (this.columnAt ??= this.downwindOf(wind));
+  }
+
+  private columnAt: Point | null = null;
+
+  private downwindOf(wind: Point): Point {
     const ways = this.site.corners.map((c) => ({ x: Math.sin((c * Math.PI) / 180), z: -Math.cos((c * Math.PI) / 180) }));
     const by = ways.reduce((m, w) => (w.x * wind.x + w.z * wind.z > m.x * wind.x + m.z * wind.z ? w : m));
     return at(this.site.crew, by, B.column);

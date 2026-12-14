@@ -810,10 +810,14 @@ describe('the air attack (specs/42-jobs.md#air-attack)', () => {
     return { storage, host, a, fires, rain: () => (fair = false) };
   };
 
-  it('Air Boss Vega stands beside Jo, clear of the tanker, on clear ground, and can be talked to', () => {
+  it('Air Boss Vega stands side by side with Jo, clear of the tanker, on clear ground, and can be talked to', () => {
     expect(giverIds).toContain('vega');
-    expect(dist(map.vega, map.jo)).toBeLessThan(10);
-    expect(dist(map.vega, map.jo)).toBeGreaterThan(3);
+    expect(dist(map.vega, map.jo)).toBeLessThan(3.5);
+    expect(dist(map.vega, map.jo)).toBeGreaterThan(2);
+    // Side by side, facing the same way: neither in front of the other.
+    expect(map.vega.yaw).toBe(map.jo.yaw);
+    const ahead = -(map.vega.x - map.jo.x) * Math.sin(map.jo.yaw) - (map.vega.z - map.jo.z) * Math.cos(map.jo.yaw);
+    expect(Math.abs(ahead)).toBeLessThan(0.3);
     expect(dist(map.vega, herc)).toBeGreaterThan(specs.tanker.length / 2);
     const y = world.ground(map.vega.x, map.vega.z, 1e4).y;
     expect(world.solid(map.vega.x, map.vega.z, 0.4, y + 0.2, y + 1.8)).toBeNull();

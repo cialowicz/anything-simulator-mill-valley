@@ -453,6 +453,7 @@
 - [Wildfires](specs/42-jobs.md#wildfires): Captain Hollis at Throckmorton Ridge Fire Station sends you, on clear, dry days only (Clear or Breezy weather, not winter), to a grass fire on Mt. Tam that spreads to the grass beside it, faster uphill and downwind, and burns out to blackened ground. You fight it in the new wildland engine, a red 4x4 brush truck with a roof water cannon that's in the garage too. Contain it for stars by how little caught; let 60 patches burn and it's lost to the air tankers; rain puts it out for you.
 - [Danger Close](specs/63-fire-season.md#danger-close), the first of *Fire Season*: Air Boss Vega cuts you straight to Tanker 122 in the air, and Teo Tran's hotshots talk you in to lay three retardant lines beside them, between gates of orange and blue smoke from either end, without dropping on them; a ring, green on the line, shows where retardant lands, here and (white) in the air attack.
 - [Burnover](specs/63-fire-season.md#burnover), the second of *Fire Season*: fire on every side of Teo's crew, and four minutes to lay retardant all the way round them, at any angle and in any order, then open a way out. Teo talks you in on whichever side you head for, Delete starts again from the checkpoint once they're boxed in, and if time runs out they shelter and another tanker gets them out.
+- Wind, hands and uniforms in *Fire Season*: a wildfire's [smoke leans with the wind](specs/42-jobs.md#wildfires), 9° on a clear day and 40° on a windy one; nothing you press does anything [while a cut's title is up](specs/63-fire-season.md#no-dull-drives), so you always fade in wings level; and Air Boss Vega, now in a fire helmet and banded yellow coat, stands side by side with Jo, now in a loadmaster's orange vest and headset.
 - [The compass on an iPad](specs/05-flight.md#the-compass): what to do now no longer covers the end of it; held upright, it goes underneath.
 - [The compass](specs/05-flight.md#the-compass): flying anything, a strip under the directions shows your heading, the way to where you're going and any headings you've been given; a job's line to fly is drawn on both maps.
 - [Faster wildfires](specs/42-jobs.md#wildfires): a burning hillside's flames and smoke are drawn together, a thousand fewer draws a frame with the whole slope alight.
@@ -659,6 +660,7 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 
 ## Ideas for next time
 
+- A starting title for every mission: only Danger Close and Burnover cut to black with where you are. The story, the jobs, the rescues, the challenges and the races start without one ([the cut](specs/63-fire-season.md#no-dull-drives)).
 - A radio with code-made music.
 - Collectibles at real landmarks that unlock vehicles and paint colors.
 - More challenges: precision landings and a downhill run.

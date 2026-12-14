@@ -1049,7 +1049,8 @@ export class Smoke {
     return this.seed / 4294967296;
   }
 
-  update(dt: number, kind: PuffKind | null, at: V3, carVelocity: V3) {
+  /** `slant`: how far the wind carries a puff for each meter it rises, along x and z. */
+  update(dt: number, kind: PuffKind | null, at: V3, carVelocity: V3, slant = { x: 0, z: 0 }) {
     this.active = kind;
     if (kind) {
       const k = puffKinds[kind];
@@ -1085,7 +1086,9 @@ export class Smoke {
       // Horizontal drift dies away; warm air keeps rising.
       const keep = Math.max(0, 1 - 1.8 * dt);
       const lift = 1.4 * (this.look.scale ?? 1);
-      p.velocity = new V3(p.velocity.x * keep, p.velocity.y + (lift - p.velocity.y) * Math.min(1, 2 * dt), p.velocity.z * keep);
+      const rise = p.velocity.y + (lift - p.velocity.y) * Math.min(1, 2 * dt);
+      const carried = rise * (1 - keep);
+      p.velocity = new V3(p.velocity.x * keep + slant.x * carried, rise, p.velocity.z * keep + slant.z * carried);
       p.position = p.position.addScaled(p.velocity, dt);
       const t = p.age / p.life;
       // Grow, then shrink away at the end.

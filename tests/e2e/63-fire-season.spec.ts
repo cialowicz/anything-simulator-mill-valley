@@ -103,7 +103,19 @@ test('Burnover: from Vega, fire on every side, a side closed at an angle, boxed 
   await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
   await expect(page.locator('#cut')).toHaveText(/^Over .+ · Tanker 122$/);
   await captureMouse(page, 'Resume');
+  // Hands off in the black: E would bail you out, and the mouse turn her over.
+  const held = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.cut(document.querySelector('#cut strong')!.textContent!);
+    const was = { yaw: game.aimYaw, held: game.handsOff };
+    for (const code of ['KeyE', 'KeyG']) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('mousemove', { movementX: 400, movementY: 300 }));
+    return { ...was, mode: game.mode, turned: game.aimYaw !== was.yaw };
+  });
+  expect(held).toMatchObject({ held: true, mode: 'cargo', turned: false });
   await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  // The title gone, they're yours.
+  expect(await sim(page, ({ game }) => game.handsOff)).toBe(false);
   await advanceTime(page, 300);
   // The clock waits till you get there.
   await expect(page.locator('#objective')).toHaveText(/Burnover 0 \/ 4 closed · 4:00 · \w+ side, try \d{3} or \d{3}/);

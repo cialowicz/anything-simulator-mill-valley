@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Fires } from '../../src/gameplay/fires';
-import { Wildfire, fireWeather, plumeHaze, plumeOf, plumeRules, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
+import { Wildfire, fireWeather, plumeAt, plumeHaze, plumeOf, plumeRules, smokeSlant, wildfireRules, type WildGround } from '../../src/gameplay/wildfire';
+import { weatherKinds } from '../../src/gameplay/weather';
 import { V3 } from '../../src/physics/math';
 
 /** Flat open grass everywhere, unless told otherwise. */
@@ -62,15 +63,49 @@ describe('the smoke plume (specs/42-jobs.md#wildfires)', () => {
       }
   });
 
-  it('leans downwind, more in a stronger wind but never past half its height, and goes straight up in still air', () => {
+  it('leans downwind, plainly on a breezy day and more on a windy one, never past 45°, and goes straight up in still air', () => {
     expect(plumeOf(at(10), still)!.lean).toEqual({ x: 0, z: 0 });
     const breeze = plumeOf(at(10), { x: 3, z: 0 })!;
     expect(breeze.lean.x).toBeGreaterThan(0);
     expect(Math.abs(breeze.lean.z)).toBeLessThan(1e-9);
     const gale = plumeOf(at(10), { x: 0, z: -40 })!;
     expect(gale.lean.z).toBeLessThan(0);
-    expect(Math.hypot(gale.lean.x, gale.lean.z)).toBeCloseTo(gale.height / 2);
+    expect(Math.hypot(gale.lean.x, gale.lean.z)).toBeCloseTo(gale.height);
+    // Whatever its height, the same wind gives the same slant, and the puffs off each patch share it.
+    for (const n of [1, 20])
+      for (const [wind, low, high] of [[weatherKinds.clear.wind, 5, 12], [weatherKinds.breezy.wind, 20, 30], [weatherKinds.windy.wind, 35, 45]]) {
+        const p = plumeOf(at(n), { x: 0, z: wind })!;
+        const degrees = (Math.atan2(p.lean.z, p.height) * 180) / Math.PI;
+        expect(degrees).toBeGreaterThan(low);
+        expect(degrees).toBeLessThan(high);
+        expect(smokeSlant({ x: 0, z: wind }).z).toBeCloseTo(p.lean.z / p.height);
+      }
     expect(Math.hypot(plumeOf(at(10), { x: 0, z: -6 })!.lean.z, 0)).toBeGreaterThan(Math.abs(breeze.lean.x));
+  });
+
+  it('curves over in the stronger wind aloft, flattening toward the top, and stands straight in still air', () => {
+    const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+    /** How far off vertical it goes between each step and the next, degrees. */
+    const angles = (wind: number) => {
+      const p = plumeOf(at(20), { x: wind, z: 0 })!;
+      const path = steps.map((t) => plumeAt(p, t));
+      return path.slice(1).map((q, i) => {
+        expect(q.y).toBeGreaterThan(path[i].y);
+        return (Math.atan2(q.x - path[i].x, q.y - path[i].y) * 180) / Math.PI;
+      });
+    };
+    expect(angles(0).every((a) => Math.abs(a) < 1e-9)).toBe(true);
+    for (const wind of [weatherKinds.clear.wind, weatherKinds.breezy.wind, weatherKinds.windy.wind, 40]) {
+      const a = angles(wind);
+      for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThan(a[i - 1]);
+    }
+    expect(angles(weatherKinds.clear.wind).at(-1)).toBeLessThan(30);
+    expect(angles(weatherKinds.breezy.wind).at(-1)).toBeGreaterThan(50);
+    expect(angles(weatherKinds.windy.wind).at(-1)).toBeGreaterThan(75);
+    const p = plumeOf(at(20), { x: weatherKinds.windy.wind, z: 0 })!;
+    expect(plumeAt(p, 1).y / p.height).toBeGreaterThan(0.6);
+    expect(plumeAt(p, 1).y / p.height).toBeLessThan(0.75);
+    expect(plumeAt(p, 0)).toEqual({ x: 0, y: 0, z: 0 });
   });
 });
 

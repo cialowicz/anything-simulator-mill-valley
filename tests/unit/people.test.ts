@@ -27,6 +27,8 @@ const looks: [string, PersonLook][] = [
   ['child', child],
   ['broad senior in a skirt', { ...adult, build: 1, senior: true, bottom: 'skirt', top: 'jacket' }],
   ['tank top and shorts', { ...adult, top: 'tank', bottom: 'shorts', build: 0 }],
+  ['firefighter', { ...adult, hairStyle: 'ponytail', top: 'long', uniform: 'fire', glasses: 'sunglasses' }],
+  ['loadmaster', { ...adult, hairStyle: 'cap', top: 'long', uniform: 'cargo' }],
   ['zombie', monsterLook('zombie', 1)],
   ['brute', monsterLook('brute', 0)],
   ...heroIds.map((suit): [string, PersonLook] => [suit, { ...heroLook, suit }]),
@@ -60,6 +62,43 @@ describe("people's form", () => {
       expect([...bound.mesh.positions, ...bound.mesh.normals].every(Number.isFinite), name).toBe(true);
       expect(bindPerson(personModel(look)).mesh.positions).toEqual(bound.mesh.positions);
     }
+  });
+
+  it('a firefighter wears a helmet over the hair and bands on the coat and trousers; a loadmaster a headset and an orange vest', () => {
+    const plain: PersonLook = { ...adult, hairStyle: 'cap', top: 'long', shoes: 0x1e1a14 };
+    const span = (look: PersonLook, part: 'head', axis: number) => {
+      const v = personModel(look).parts[part].mesh.positions.filter((_, i) => i % 3 === axis);
+      return v.length ? Math.max(...v) - Math.min(...v) : 0;
+    };
+    const fire: PersonLook = { ...plain, uniform: 'fire' },
+      cargo: PersonLook = { ...plain, uniform: 'cargo' };
+    // The helmet's brim stands out past the head all round; the headset past the ears alone.
+    for (const axis of [0, 2]) expect(span(fire, 'head', axis)).toBeGreaterThan(span({ ...plain, hairStyle: 'bald' }, 'head', axis) * 1.2);
+    expect(span(cargo, 'head', 0)).toBeGreaterThan(span(plain, 'head', 0) + 0.03);
+    // The silver bands: round the chest, the cuffs and the shins.
+    const silver = (look: PersonLook, part: 'chest' | 'leftForearm' | 'leftShin') => {
+      const { colors } = personModel(look).parts[part].mesh;
+      return colors.some((_, i) => i % 4 === 0 && colors[i] > 200 && colors[i + 1] > 200 && colors[i + 2] > 200);
+    };
+    for (const part of ['chest', 'leftForearm', 'leftShin'] as const) {
+      expect(silver(fire, part), part).toBe(true);
+      expect(silver(plain, part), part).toBe(false);
+    }
+    // And they face out, so they're seen: a shin's band points away from the shin.
+    const { colors, normals, positions } = personModel(fire).parts.leftShin.mesh;
+    let out = 0;
+    for (let v = 0; v < colors.length / 4; v++) if (colors[v * 4] > 200 && colors[v * 4 + 2] > 200) out += Math.sign(normals[v * 3] * positions[v * 3] + normals[v * 3 + 2] * positions[v * 3 + 2]);
+    expect(out).toBeGreaterThan(10);
+    // The vest's orange is on the body and not the sleeves.
+    const orange = (look: PersonLook) => {
+      const { colors } = personModel(look).shell.mesh;
+      let n = 0;
+      for (let i = 0; i < colors.length; i += 4) if (colors[i] > 180 && colors[i + 2] < 90 && colors[i + 1] < 160) n++;
+      return n / (colors.length / 4);
+    };
+    expect(orange(plain)).toBe(0);
+    expect(orange(cargo)).toBeGreaterThan(0.1);
+    expect(orange(cargo)).toBeLessThan(0.5);
   });
 
   it('has a real foot: 14–17% of height long, the ankle over its back third', () => {

@@ -4,9 +4,12 @@ export class Cut {
   private readonly panel = document.getElementById('cut')!;
   private readonly title = this.panel.querySelector('strong')!;
 
-  constructor() {
+  /** `over`: told once the black has gone. */
+  constructor(over: () => void) {
     this.panel.addEventListener('animationend', (e) => {
-      if (e.target === this.panel) this.panel.hidden = true;
+      if (e.target !== this.panel) return;
+      this.panel.hidden = true;
+      over();
     });
   }
 

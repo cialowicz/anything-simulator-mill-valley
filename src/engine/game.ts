@@ -88,7 +88,7 @@ import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions } from '../gameplay/missions';
 import { Fires } from '../gameplay/fires';
-import { fireWeather, plumeHaze, plumeOf } from '../gameplay/wildfire';
+import { fireWeather, plumeHaze, plumeOf, smokeSlant } from '../gameplay/wildfire';
 import { wildGround } from '../gameplay/wildfire-map';
 import { dangerCloseRules } from '../gameplay/danger-close';
 import { DangerRenderer } from './danger-actors';
@@ -538,8 +538,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   );
   // Danger Close's crew, line and smoke, and the ring where the tanker's retardant would land (specs/63-fire-season.md#danger-close).
   const dangerActors = new DangerRenderer(app, (x, z) => world.ground(x, z, 1e4).y);
-  const cut = new Cut();
-  game.cut = (title) => cut.show(title);
+  const cut = new Cut(() => game.cutOver());
+  game.onCut = (title) => cut.show(title);
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const sergeant = new SergeantMissions(wanted.roads, monsters);
@@ -1394,7 +1394,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     const drops = activities.danger ?? activities.burnover;
-    dangerActors.update(dt, eye, drops?.scene() ?? null);
+    dangerActors.update(dt, eye, drops?.scene() ?? null, smokeSlant(game.wind));
     const wild = activities.wildfire;
     const overFire = wild && game.plane && Math.hypot(game.active.x - wild.origin.x, game.active.z - wild.origin.z) < dangerCloseRules.aim;
     const aim = overFire ? game.retardantAim() : null;
@@ -1416,7 +1416,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     rescues.frameRescues(dt, eye);
     dipsea.frameDipsea(dt, eye);
     showCard();
-    fireActors.update(dt, eye);
+    fireActors.update(dt, eye, smokeSlant(game.wind));
     scorch.update();
     busStops.update(eye);
     scenery.update(eye, 2);

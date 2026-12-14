@@ -82,11 +82,12 @@ export class DangerRenderer {
     });
   }
 
-  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
+  /** `slant`: how the wind leans the marker smoke (see `smokeSlant`). */
+  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }) {
     this.time += dt;
     const near = scene && Math.hypot(scene.center.x - camera.x, scene.center.z - camera.z) < look.reach ? scene : null;
     this.drawCrew(dt, camera, near);
-    this.drawLine(dt, near);
+    this.drawLine(dt, near, slant);
   }
 
   private drawCrew(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
@@ -138,7 +139,7 @@ export class DangerRenderer {
     });
   }
 
-  private drawLine(dt: number, scene: DropScene | null) {
+  private drawLine(dt: number, scene: DropScene | null, slant: { x: number; z: number }) {
     const panels = scene?.panels ?? [];
     while (this.panels.length < panels.length) this.panels.push(this.add('Line panel', block(5, 0.25, 11, 0xff8a1e), seenThroughMaterial()));
     this.panels.forEach((e, k) => {
@@ -160,7 +161,7 @@ export class DangerRenderer {
     const still = new V3(0, 0, 0);
     this.smoke.forEach((column, k) => {
       const c = columns[k];
-      if (c) column.update(dt, c.kind, new V3(c.x, this.ground(c.x, c.z) + 0.3, c.z), still);
+      if (c) column.update(dt, c.kind, new V3(c.x, this.ground(c.x, c.z) + 0.3, c.z), still, slant);
       else column.update(dt, null, still, still);
     });
     cloud.flush();
