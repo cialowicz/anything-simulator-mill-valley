@@ -9,6 +9,7 @@ import { seaplaneAnchor } from './seaplane-base';
 import { policeStation } from './police';
 import { fireCrew, ridgeCrew, throckmortonStation } from './fire-stations';
 import { airAttackSpots, brushFireSpots, wildfireSpots, wildGround } from './wildfire-map';
+import { pickBurnoverSite, type BurnoverSite } from './burnover';
 import { pickDangerSite, type DangerSite } from './danger-close';
 
 export interface Gate extends Point {
@@ -70,6 +71,8 @@ export interface ActivityMap {
   airAttacks: Point[];
   /** Somewhere for Danger Close, by `pick` (0–1), away from where it's been this session (specs/63-fire-season.md#danger-close); looked for when asked. */
   dangerSite(pick: number, flown: readonly Point[]): DangerSite | null;
+  /** Somewhere for Burnover, the same way (specs/63-fire-season.md#burnover). */
+  burnoverSite(pick: number, flown: readonly Point[]): BurnoverSite | null;
   /** Captain Hollis by Throckmorton Ridge Fire Station (specs/42-jobs.md#wildfires); far away without it. */
   hollis: Point & { yaw: number; shop: string };
   /** Where a wildfire can start: a drive from Throckmorton, near a road, on ground that burns. */
@@ -522,5 +525,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

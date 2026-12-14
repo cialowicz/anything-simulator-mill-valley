@@ -904,26 +904,29 @@ describe('the air attack (specs/42-jobs.md#air-attack)', () => {
   });
 });
 
-describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
-  const setUp = () => {
-    const storage = new Memory();
-    const host = new Host() as Host & Pick<ActivityHost, 'startFlight' | 'cut' | 'craft'>;
-    const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
-    const started: { id: string; x: number; z: number; y?: number }[] = [];
-    const cuts: string[] = [];
-    host.startFlight = (id, start) => {
-      started.push({ id, ...start });
-      host.fly(id, start, 250, { vx: -Math.sin(start.yaw) * 80, vz: -Math.cos(start.yaw) * 80 });
-      return true;
-    };
-    host.cut = (title) => cuts.push(title);
-    a.fires = new Fires();
-    a.wildGround = wildGround(world);
-    let fair = true;
-    a.fireWeather = () => fair;
-    host.at({ x: map.vega.x + 1, z: map.vega.z });
-    return { storage, host, a, started, cuts, rain: () => (fair = false) };
+/** Vega's jobs in the tanker (specs/63-fire-season.md): her, the cut, and the air start. */
+const tankerJob = () => {
+  const storage = new Memory();
+  const host = new Host() as Host & Pick<ActivityHost, 'startFlight' | 'cut' | 'craft'>;
+  const a = new Activities(map, { storage, route: (from, to) => dist(from, to) * 1.3 });
+  const started: { id: string; x: number; z: number; y?: number }[] = [];
+  const cuts: string[] = [];
+  host.startFlight = (id, start) => {
+    started.push({ id, ...start });
+    host.fly(id, start, 250, { vx: -Math.sin(start.yaw) * 80, vz: -Math.cos(start.yaw) * 80 });
+    return true;
   };
+  host.cut = (title) => cuts.push(title);
+  a.fires = new Fires();
+  a.wildGround = wildGround(world);
+  let fair = true;
+  a.fireWeather = () => fair;
+  host.at({ x: map.vega.x + 1, z: map.vega.z });
+  return { storage, host, a, started, cuts, rain: () => (fair = false) };
+};
+
+describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
+  const setUp = tankerJob;
   /** Coats each stretch from end to end, once it's clear. */
   const lay = (a: Activities, host: Host) => {
     while (a.danger) {
@@ -942,10 +945,11 @@ describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
   it('Vega asks which: the air attack or Danger Close, each with its own briefing', () => {
     const { a } = setUp();
     const lines = a.conversation('vega', 'Sam');
-    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Not now']);
+    expect(lines[0].choices?.map((c) => c.label)).toEqual(['Air attack', 'Danger Close', 'Burnover', 'Not now']);
     expect(lines[1].text).toMatch(/side of Mt\. Tam/);
     expect(lines[2].text).toMatch(/Teo Tran's hotshots.*between the smokes, from either end/);
-    for (const i of [1, 2]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 3 });
+    expect(lines[3].text).toMatch(/fire on every side.*all the way round.*any angle.*slow/i);
+    for (const i of [1, 2, 3]) expect(lines[i].choices?.[0]).toEqual({ label: "Let's fly!", next: 4 });
     const one = setUp();
     one.a.finishTalk('vega', one.host, false, 1);
     expect(one.a.running?.kind).toBe('airAttack');
@@ -1034,6 +1038,97 @@ describe('Danger Close (specs/63-fire-season.md#danger-close)', () => {
     expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
     storage.setItem(activityRules.storageKey, JSON.stringify({ fireSeason: 'x' }));
     expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+  });
+});
+
+describe('Burnover (specs/63-fire-season.md#burnover)', () => {
+  const along = (a: Activities, host: Host, s: { from: { x: number; z: number }; to: { x: number; z: number }; dir: { x: number; z: number } }) => {
+    for (let k = 0; k <= dist(s.from, s.to); k += 8) a.retardant(s.from.x + s.dir.x * k, s.from.z + s.dir.z * k, 12);
+    run(a, host, 0.3);
+  };
+  const box = (a: Activities, host: Host) => {
+    for (const s of a.burnover!.site.sides) along(a, host, s);
+  };
+
+  it('cuts to the tanker in the air, slow, and saves the stars once all eight are out', () => {
+    const { a, host, started, cuts, storage } = tankerJob();
+    a.finishTalk('vega', host, true, 3);
+    expect(a.running?.kind).toBe('burnover');
+    expect(started[0]).toMatchObject({ id: 'cargo', speed: 65 });
+    expect(cuts[0]).toMatch(/^Over .+ · Tanker 122$/);
+    expect(a.flying()).toBe(true);
+    expect(a.onDuty).toBe(true);
+    expect(a.runningName()).toBe('Burnover');
+    run(a, host, 0.3);
+    expect(a.objective(host)!.text).toMatch(/^Burnover 0 \/ 4 closed · 4:00/);
+    expect(a.wildfire).toBe(a.burnover!.fire);
+    box(a, host);
+    expect(a.burnover!.phase).toBe('out');
+    along(a, host, a.burnover!.site.out);
+    run(a, host, 60);
+    expect(a.running).toBeNull();
+    expect(a.burnover).toBeNull();
+    expect(a.fires!.burning).toHaveLength(0);
+    expect(host.messages.at(-1)).toMatch(/Burnover! 3 stars: all eight out, with \d:\d\d to spare, nobody painted/);
+    expect(loadActivityProgress(storage).fireSeason).toEqual({ burnover: { runs: 1, stars: 3, best: 3 } });
+    expect(a.journal().burnover).toMatch(/1 crew brought out · 3 stars · best ★★★/);
+    expect(a.conversation('vega', 'Sam')[0].choices?.[2].label).toBe('Burnover · ★★★');
+  });
+
+  it('Delete starts it again: from the start, or boxed in once you’ve got that far', () => {
+    const { a, host, started } = tankerJob();
+    a.finishTalk('vega', host, true, 3);
+    const { site } = a.burnover!;
+    run(a, host, 1);
+    a.retry(host);
+    expect(a.burnover!.site).toBe(site);
+    expect(a.burnover!.phase).toBe('box');
+    expect(started[1]).toEqual(started[0]);
+    box(a, host);
+    const { boxed } = a.burnover!;
+    a.retry(host);
+    expect(a.burnover!.phase).toBe('out');
+    expect(a.burnover!.boxed).toEqual(boxed);
+    expect(site.starts.some((s) => s.side === 'out' && s.pose.x === started[2].x && s.pose.z === started[2].z)).toBe(true);
+    // And from there if it's called off, for a while.
+    a.quit(host);
+    a.retry(host);
+    expect(a.burnover!.phase).toBe('out');
+    a.quit(host);
+    run(a, host, 31);
+    expect(a.canRetry(host)).toBe(false);
+  });
+
+  it('out of time, another tanker gets them out: a cut, wings level, nothing lost and nothing counted', () => {
+    const { a, host, cuts, started, storage } = tankerJob();
+    a.finishTalk('vega', host, true, 3);
+    const { crew } = a.burnover!.site;
+    host.fly('cargo', { x: crew.x, z: crew.z + 500 }, 150, { vx: 65, vz: 0 });
+    run(a, host, 250);
+    expect(a.running).toBeNull();
+    expect(host.messages.some((m) => /Shelters! Shelters!/.test(m))).toBe(true);
+    expect(host.messages.at(-1)).toMatch(/another tanker got there.*Everybody's walking out/i);
+    expect(cuts.at(-1)).toBe('Later · Tanker 122');
+    expect(started).toHaveLength(2);
+    expect(loadActivityProgress(storage).fireSeason).toBeUndefined();
+    expect(a.canRetry(host)).toBe(true);
+  });
+
+  it('ends, not counted, if it rains or you wreck the tanker, and doesn’t start in the wet', () => {
+    for (const end of ['wreck', 'rain'] as const) {
+      const { a, host, rain } = tankerJob();
+      a.finishTalk('vega', host, true, 3);
+      run(a, host, 1);
+      if (end === 'wreck') host.craft = { id: 'cargo', x: 0, y: 0, z: 0, onGround: true, crashed: true, sink: 0, speed: 0 };
+      else rain();
+      run(a, host, 0.2);
+      expect(a.running, end).toBeNull();
+      expect(a.burnover).toBeNull();
+    }
+    const wet = tankerJob();
+    wet.rain();
+    wet.a.finishTalk('vega', wet.host, true, 3);
+    expect(wet.a.running).toBeNull();
   });
 });
 

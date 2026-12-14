@@ -7,7 +7,7 @@ import type { Activities } from '../../src/gameplay/activities';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { game: Simulation; activities: Activities; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { crew: number; panels: number; ring: 'line' | 'crew' | 'off' | null } } };
+type Sim = { game: Simulation; activities: Activities; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
 const sim = <T>(page: Page, f: (s: Sim) => T) => page.evaluate(`(${f.toString()})(window.simulator)`) as Promise<T>;
 
 test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew clearing the line, and retardant coating it', async ({ page, browserName }) => {
@@ -48,7 +48,7 @@ test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew cleari
     game.startFlight('cargo', { x: s.from.x - s.dir.x * 420, z: s.from.z - s.dir.z * 420, y: h + 90, yaw, speed: 75 });
   });
   await advanceTime(page, 500);
-  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toEqual({ crew: 8, panels: 12, ring: 'off' });
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toEqual({ crew: 8, panels: 12, shelters: 0, ring: 'off' });
   // The burning hillside's puffs are drawn together, a draw for each kind, not one by one.
   const fire = await sim(page, ({ fireActors }) => ({ patches: fireActors.drawn, ...fireActors.puffs }));
   expect(fire.patches).toBeGreaterThanOrEqual(9);
@@ -83,5 +83,90 @@ test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew cleari
   // Quitting puts the fire out and sends the crew home.
   await sim(page, ({ game, activities }) => activities.quit(game));
   await advanceTime(page, 200);
-  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toEqual({ crew: 0, panels: 0, ring: null });
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toEqual({ crew: 0, panels: 0, shelters: 0, ring: null });
+});
+
+test('Burnover: from Vega, fire on every side, a side closed at an angle, boxed in, Delete from the checkpoint, and the way out', async ({ page, browserName }) => {
+  test.setTimeout(300_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await sim(page, ({ game, activities }) => {
+    const v = activities.map.vega;
+    game.travel({ x: v.x + 1.5, z: v.z, yaw: Math.PI / 2 });
+  });
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await page.locator('#dialogue-choices button', { hasText: 'Burnover' }).click();
+  await expect(page.locator('#dialogue')).toContainText('four minutes');
+  await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
+  await expect(page.locator('#cut')).toHaveText(/^Over .+ · Tanker 122$/);
+  await captureMouse(page, 'Resume');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  // The clock waits till you get there.
+  await expect(page.locator('#objective')).toHaveText(/Burnover 0 \/ 4 closed · 4:00 · \w+ side, try \d{3} or \d{3}/);
+  /** In the air `back` m short of a line from `a` to `b`, level at 90 m over it. */
+  const lineUp = (which: 'side' | 'out', turn: number) =>
+    page.evaluate(
+      ([which, turn]) => {
+        const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+        const b = activities.burnover!;
+        const s = which === 'out' ? b.site.out : b.site.sides[b.current];
+        const a = Math.atan2(s.dir.z, s.dir.x) + (turn as number);
+        const dir = { x: Math.cos(a), z: Math.sin(a) };
+        const mid = { x: (s.from.x + s.to.x) / 2, z: (s.from.z + s.to.z) / 2 };
+        const h = Math.max(...[-110, 0, 110].map((d) => game.world.ground(mid.x + dir.x * d, mid.z + dir.z * d, 1e4).y));
+        game.startFlight('cargo', { x: mid.x - dir.x * 560, z: mid.z - dir.z * 560, y: h + 90, yaw: Math.atan2(-dir.x, -dir.z), speed: 65, throttle: 0.52 });
+      },
+      [which, turn] as const,
+    );
+  // The worst side, flown 12° off the way suggested: the click held while the ring is green.
+  await lineUp('side', 0.2);
+  await advanceTime(page, 500);
+  const drawn = await sim(page, ({ dangerActors }) => dangerActors.drawn);
+  expect(drawn).toMatchObject({ crew: 8, shelters: 0 });
+  expect(drawn.panels).toBeGreaterThan(24);
+  expect(await sim(page, ({ fireActors }) => fireActors.drawn)).toBeGreaterThan(25);
+  await page.mouse.down();
+  for (let i = 0; i < 30 && (await sim(page, ({ activities }) => activities.burnover!.ring.closed.filter(Boolean).length)) === 0; i++) await advanceTime(page, 500);
+  await page.mouse.up();
+  await expect(page.locator('#objective')).toHaveText(/Burnover 1 \/ 4 closed · 3:\d\d/);
+  // The other three, laid for you.
+  await sim(page, ({ activities }) => {
+    for (const s of activities.burnover!.site.sides) for (let d = 0; d <= Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z); d += 8) activities.retardant(s.from.x + s.dir.x * d, s.from.z + s.dir.z * d, 12);
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/Burnover · The way out · 1:\d\d · Fly \d{3} or \d{3}/);
+  // Delete is the checkpoint: boxed in already, and lined up on the way out.
+  await page.keyboard.press('Delete');
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/The way out · 1:30/);
+  expect(await sim(page, ({ activities }) => activities.burnover!.ring.closed.every(Boolean))).toBe(true);
+  await lineUp('out', 0);
+  await page.mouse.down();
+  for (let i = 0; i < 30 && (await sim(page, ({ activities }) => activities.burnover?.phase)) === 'out'; i++) await advanceTime(page, 500);
+  await page.mouse.up();
+  await expect(page.locator('#objective')).toHaveText(/They're coming out!/);
+  // Off they run, and that's all eight. (You climb away.)
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const { pose } = activities.burnover!.site.starts[0];
+    game.startFlight('cargo', { ...pose, y: pose.y + 300 });
+  });
+  for (let i = 0; i < 40 && (await sim(page, ({ activities }) => !!activities.burnover)); i++) await advanceTime(page, 1000);
+  expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.burnover?.runs)).toBe(1);
+  // And out of time instead, they're under their silver shelters, and everyone walks out.
+  await sim(page, ({ game, activities }) => activities.retry(game));
+  await advanceTime(page, 300);
+  await sim(page, ({ activities }) => {
+    const b = activities.burnover!;
+    activities.retardant(b.site.sides[0].from.x, b.site.sides[0].from.z, 1);
+    b.left = 0.5;
+  });
+  await advanceTime(page, 1500);
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 0, shelters: 8, panels: 0 });
+  for (let i = 0; i < 10 && (await sim(page, ({ activities }) => !!activities.burnover)); i++) await advanceTime(page, 500);
+  expect(await sim(page, ({ activities }) => ({ running: activities.running, runs: activities.progress.fireSeason?.burnover?.runs }))).toEqual({ running: null, runs: 1 });
 });

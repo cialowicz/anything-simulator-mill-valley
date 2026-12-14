@@ -21,6 +21,8 @@ export interface FirePatch {
   heat: number;
   /** How far across its flames spread, m: a wildfire's patch is a stretch of hillside. Unset, a small fire's. */
   spread?: number;
+  /** How many times the usual size its flames and smoke are drawn. */
+  size?: number;
 }
 
 export class Fires {

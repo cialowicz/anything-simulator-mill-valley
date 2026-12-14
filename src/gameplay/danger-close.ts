@@ -78,13 +78,16 @@ export interface Stretch {
   out: Point;
 }
 
+/** Put in the air there, flying at `speed`, m/s, with the power at `throttle` (cruise if it isn't given). */
+export type AirStart = Point & { y: number; yaw: number; speed: number; throttle?: number };
+
 export interface DangerSite {
   /** The named peak nearest it, for the title. */
   name: string;
   fire: Point;
   stretches: Stretch[];
   /** In the air, in line with the first stretch. */
-  start: Point & { y: number; yaw: number; speed: number };
+  start: AirStart;
 }
 
 const R = dangerCloseRules;
@@ -139,20 +142,45 @@ function hillsides(world: MillValley, ground: WildGround): Point[] {
   return spots.filter((p) => [0, -8, 8].every((i) => [0, -8, 8].every((j) => ground.burnable(p.x + i, p.z + j))));
 }
 
+/** Whether an airplane can fly in to `end` from (or out along) `dir`: nothing that way rises above a gentle slope, or is off the map. */
+export function clearWay(world: MillValley, ground: WildGround, end: Point, dir: Point) {
+  const h = ground.height(end.x, end.z);
+  for (let d = 50; d <= R.approach; d += 50) {
+    const p = at(end, dir, d);
+    if (!onMap(world, p) || ground.height(p.x, p.z) > h + R.bump + R.grade * d) return false;
+  }
+  return true;
+}
+
+/** Whether `p` is on the map, well in from its edge. */
+export function onMap(world: MillValley, p: Point) {
+  const t = world.terrain;
+  return p.x > t.minX + 100 && p.x < t.maxX - 100 && p.z > t.minZ + 100 && p.z < t.maxZ - 100;
+}
+
+/** In the air, `back` m short of `line` and in line with it, clear of the ground on the way but not so high that it's a dive; null if there's no such place. */
+export function lineUp(world: MillValley, ground: WildGround, from: Point, dir: Point, start: { back: number; over: number; clear: number; most: number; speed: number; throttle?: number }): AirStart | null {
+  const h = (p: Point) => ground.height(p.x, p.z);
+  const p = at(from, dir, -start.back);
+  if (!onMap(world, p)) return null;
+  let y = h(from) + start.over;
+  for (let d = 0; d <= start.back; d += 50) y = Math.max(y, h(at(from, dir, -d)) + start.clear);
+  if (y > h(from) + start.most) return null;
+  return { ...p, y, yaw: Math.atan2(-dir.x, -dir.z), speed: start.speed, ...(start.throttle ? { throttle: start.throttle } : {}) };
+}
+
+/** What a place is called in a title: the named peak nearest it, or where it is. */
+export function hillName(world: MillValley, ground: WildGround, p: Point) {
+  const peaks = world.pois.filter((q) => q.kind === 'peak' && q.name).sort((q, r) => dist(q, p) - dist(r, p));
+  return peaks[0] && dist(peaks[0], p) < 2500 ? peaks[0].name : `the hills by ${localityAt(p.x, p.z, ground.height(p.x, p.z))}`;
+}
+
 /** The line round a fire at `fire`, if there's room for it and the crew, a clear way in and out for the tanker, and no building anywhere near. */
 function siteAt(world: MillValley, ground: WildGround, fire: Point): DangerSite | null {
   if (nearHome(world, fire.x, fire.z, R.homes + R.fire)) return null;
   const t = world.terrain;
-  const inside = (p: Point) => p.x > t.minX + 100 && p.x < t.maxX - 100 && p.z > t.minZ + 100 && p.z < t.maxZ - 100;
-  const open = (p: Point) => inside(p) && t.heightAt(p.x, p.z) > world.waterLevel + 2 && !nearHome(world, p.x, p.z, R.homes);
+  const open = (p: Point) => onMap(world, p) && t.heightAt(p.x, p.z) > world.waterLevel + 2 && !nearHome(world, p.x, p.z, R.homes);
   const h = (p: Point) => ground.height(p.x, p.z);
-  const clearWay = (end: Point, dir: Point) => {
-    for (let d = 50; d <= R.approach; d += 50) {
-      const p = at(end, dir, d);
-      if (!inside(p) || h(p) > h(end) + R.bump + R.grade * d) return false;
-    }
-    return true;
-  };
   for (let k = 0; k < 16; k++)
     for (const turn of [1, -1] as const) {
       const a = (k * Math.PI) / 8;
@@ -170,19 +198,12 @@ function siteAt(world: MillValley, ground: WildGround, fire: Point): DangerSite 
         // Out on open grass and scrub, not under trees, so you can see it all from the air.
         const all = [...checkPoints(s), ...crewNames.map((_, n) => standOff(s, n, R.offsets[i]))];
         if (all.filter((p) => ground.burnable(p.x, p.z)).length < all.length * R.grassy) return false;
-        return clearWay(s.from, { x: -s.dir.x, z: -s.dir.z }) && clearWay(s.to, s.dir);
+        return clearWay(world, ground, s.from, { x: -s.dir.x, z: -s.dir.z }) && clearWay(world, ground, s.to, s.dir);
       });
       if (!fits) continue;
-      const first = stretches[0];
-      const p = at(first.from, first.dir, -R.start.back);
-      if (!inside(p)) continue;
-      let y = h(first.from) + R.start.over;
-      for (let d = 0; d <= R.start.back; d += 50) y = Math.max(y, h(at(first.from, first.dir, -d)) + R.start.clear);
-      // Not so high over a ridge behind that it's a dive to the line.
-      if (y > h(first.from) + R.start.most) continue;
-      const peaks = world.pois.filter((q) => q.kind === 'peak' && q.name).sort((q, r) => dist(q, fire) - dist(r, fire));
-      const name = peaks[0] && dist(peaks[0], fire) < 2500 ? peaks[0].name : `the hills by ${localityAt(fire.x, fire.z, h(fire))}`;
-      return { name, fire, stretches, start: { ...p, y, yaw: Math.atan2(-first.dir.x, -first.dir.z), speed: R.start.speed } };
+      const start = lineUp(world, ground, stretches[0].from, stretches[0].dir, R.start);
+      if (!start) continue;
+      return { name: hillName(world, ground, fire), fire, stretches, start };
     }
   return null;
 }
@@ -220,8 +241,14 @@ export function lineHeadings(s: Pick<Stretch, 'dir'>): [number, number] {
   return [h, (h + 180) % 360];
 }
 
+/** A line's two headings as Teo says them, to the nearest 5°: "060 or 240". */
+export const sayHeadings = (s: Pick<Stretch, 'dir'>) =>
+  lineHeadings(s)
+    .map((h) => String((Math.round(h / 5) * 5) % 360 || 360).padStart(3, '0'))
+    .join(' or ');
+
 /** A distance as Teo calls it, to the nearest 50 feet and never none. */
-const feet = (m: number) => Math.max(50, Math.round((Math.abs(m) * 3.281) / 50) * 50);
+export const feet = (m: number) => Math.max(50, Math.round((Math.abs(m) * 3.281) / 50) * 50);
 
 export interface CrewMember extends Point {
   name: (typeof crewNames)[number];
@@ -240,6 +267,62 @@ export interface Dropper extends Point {
   vz: number;
   aim?: Point | null;
 }
+
+/** One of the crew's next `dt` s: on the ground if they've been hit, else toward their goal at `pace` m/s, and there, turned to `watch` (a yaw). */
+export function walkCrew(c: CrewMember, dt: number, pace: number, watch: number) {
+  c.speed = 0;
+  if (c.down > 0) {
+    c.down = Math.max(0, c.down - dt);
+    return;
+  }
+  const d = dist(c, c.goal);
+  if (d < 0.3) {
+    c.yaw = watch;
+    return;
+  }
+  const step = Math.min(d, pace * dt);
+  c.yaw = Math.atan2(-(c.goal.x - c.x), -(c.goal.z - c.z));
+  c.x += ((c.goal.x - c.x) / d) * step;
+  c.z += ((c.goal.z - c.z) / d) * step;
+  c.speed = pace;
+}
+
+/** Retardant has landed at `p`: anyone within `radius` m goes down, painted. Who Teo shouts about, or null if it hit nobody. */
+export function paintCrew(crew: CrewMember[], p: Point, radius: number): CrewMember | null {
+  const struck = crew.filter((c) => dist(c, p) <= radius && c.down <= 0);
+  if (!struck.length) return null;
+  const fresh = struck.find((c) => !c.painted) ?? struck[0];
+  for (const c of struck) {
+    c.down = R.down;
+    c.painted = true;
+  }
+  return fresh;
+}
+
+export const paintedCall = (who: CrewMember) => (who.name === 'Teo' ? '📻 Teo: Hey! You just painted ME!' : `📻 Teo: Hey! You just painted ${who.name}! Watch the crew!`);
+
+/** What's on the ground to draw, for Danger Close and Burnover alike. */
+export interface DropScene {
+  /** Where it all is. */
+  center: Point;
+  crew: readonly CrewMember[];
+  /** Whether each is clear of where you're to drop. */
+  clear: (c: CrewMember) => boolean;
+  /** Teo waves you in; and they're all under their fire shelters. */
+  wave: boolean;
+  shelter: boolean;
+  /** The panels still to coat, and the way each lies. */
+  panels: (Point & { dir: Point })[];
+  /** Columns of marker smoke, up to four. */
+  smoke: (Point & { kind: 'orange' | 'blue' })[];
+}
+
+/** How far either side of a line the two columns of a gate stand, m. */
+const gate = 22;
+
+/** The four columns at a line's two gates: orange at its start, blue at its end. */
+export const gates = (s: Stretch): DropScene['smoke'] =>
+  ([['from', 'orange'], ['to', 'blue']] as const).flatMap(([end, kind]) => [-gate, gate].map((side) => ({ ...at(s[end], s.out, side), kind })));
 
 export type DangerEnd = { won: boolean; stars: number; share: number; mistakes: number; why: 'done' | 'thin' | 'hit' };
 
@@ -322,7 +405,8 @@ export class DangerClose {
     const mid = at(s.from, s.dir, R.length / 2);
     const away = plane ? dist(plane, mid) : Infinity;
     this.sendCrew(dt, plane, away, mid);
-    for (const c of this.crew) this.walk(c, dt);
+    const watch = Math.atan2(this.stretch.out.x, this.stretch.out.z);
+    for (const c of this.crew) walkCrew(c, dt, R.jog, watch);
     this.call();
     this.talkIn(plane);
     if (plane) {
@@ -359,26 +443,6 @@ export class DangerClose {
     this.crew[1].goal = at(s.from, s.dir, R.length / 2);
     // Gone by (or long enough): she has it, and she's off the line again.
     if ((away > saw.nearest + b.past && saw.t > 3) || saw.t > b.longest) this.saw = 'over';
-  }
-
-  private walk(c: CrewMember, dt: number) {
-    c.speed = 0;
-    if (c.down > 0) {
-      c.down = Math.max(0, c.down - dt);
-      return;
-    }
-    const d = dist(c, c.goal);
-    if (d < 0.3) {
-      // Facing the line, to watch you come in.
-      const s = this.stretch;
-      c.yaw = Math.atan2(s.out.x, s.out.z);
-      return;
-    }
-    const step = Math.min(d, R.jog * dt);
-    c.yaw = Math.atan2(-(c.goal.x - c.x), -(c.goal.z - c.z));
-    c.x += ((c.goal.x - c.x) / d) * step;
-    c.z += ((c.goal.z - c.z) / d) * step;
-    c.speed = R.jog;
   }
 
   /** What Teo says as things change, and whether you're cleared. */
@@ -461,13 +525,8 @@ export class DangerClose {
       // What runs on from the stretch before isn't a pass at this one: only once you've come round.
       if (hit && i === this.drop && this.gone) this.since = 0;
     });
-    const struck = this.crew.filter((c) => dist(c, p) <= radius && c.down <= 0);
-    if (struck.length) {
-      const fresh = struck.find((c) => !c.painted) ?? struck[0];
-      for (const c of struck) {
-        c.down = R.down;
-        c.painted = true;
-      }
+    const struck = paintCrew(this.crew, p, radius);
+    if (struck) {
       if (this.sinceHit > R.together) {
         this.mistakes++;
         if (this.mistakes >= R.mistakes) {
@@ -475,7 +534,7 @@ export class DangerClose {
           this.ended = { won: false, stars: 0, share: this.average(), mistakes: this.mistakes, why: 'hit' };
           return;
         }
-        this.say(fresh.name === 'Teo' ? '📻 Teo: Hey! You just painted ME!' : `📻 Teo: Hey! You just painted ${fresh.name}! Watch the crew!`, 4);
+        this.say(paintedCall(struck), 4);
       }
       this.sinceHit = 0;
     }
@@ -520,9 +579,7 @@ export class DangerClose {
 
   /** The stretch's two headings as Teo says them: "060 or 240". */
   private fly() {
-    return lineHeadings(this.stretch)
-      .map((h) => String((Math.round(h / 5) * 5) % 360 || 360).padStart(3, '0'))
-      .join(' or ');
+    return sayHeadings(this.stretch);
   }
 
   /** The HUD's line; its marker, in the middle of the gate you'd next come in by; and the headings and the line itself for the compass and the maps. */
@@ -537,6 +594,21 @@ export class DangerClose {
       target: { x: end.x, z: end.z, label: this.end === 'from' ? 'Orange smoke' : 'Blue smoke' },
       headings: lineHeadings(s),
       line: [s.from, s.to] as [Point, Point],
+    };
+  }
+
+  scene(): DropScene {
+    const s = this.stretch;
+    const n = Math.min(this.drop, this.site.stretches.length - 1);
+    const off = R.offsets[n];
+    return {
+      center: this.site.fire,
+      crew: this.crew,
+      clear: (c) => offLine(s, c) >= off - 3,
+      wave: this.cleared,
+      shelter: false,
+      panels: checkPoints(s).flatMap((p, k) => (k % 2 === 0 && !this.coat[n][k] ? [{ ...p, dir: s.dir }] : [])),
+      smoke: gates(s),
     };
   }
 

@@ -105,12 +105,17 @@ function hash(i: number, j: number, k: number) {
  * wakes from 2000 m, spreads faster and has its own stars (specs/42-jobs.md#air-attack).
  */
 export interface WildfireOptions {
-  start?: 5 | 9;
+  /** Patches it starts with; 0 for one lit a patch at a time with `kindle` (Burnover's). */
+  start?: 0 | 5 | 9;
   wake?: number;
   chance?: number;
   stars?: readonly [number, number];
   /** Seconds a patch burns before it's burned out; Infinity for one that just keeps burning (Danger Close's). */
   fuel?: number;
+  /** Burned patches that lose it. */
+  limit?: number;
+  /** How many times a wildfire's usual size its flames and smoke are drawn. */
+  size?: number;
 }
 
 export class Wildfire {
@@ -136,6 +141,7 @@ export class Wildfire {
   ) {
     this.seed = seed >>> 0 || 1;
     this.origin = { x: at.x, z: at.z };
+    if (options.start === 0) return;
     // The nearest grid point that can burn, then the four beside it that can.
     const start = this.nearestBurnable();
     if (!start) {
@@ -232,7 +238,7 @@ export class Wildfire {
         this.burned++;
       }
     }
-    if (this.burned >= R.limit) {
+    if (this.burned >= (this.options.limit ?? R.limit)) {
       this.lost = true;
       this.extinguish();
       return;
@@ -245,6 +251,34 @@ export class Wildfire {
       }
     }
     if (!this.burning.length) this.contained = true;
+  }
+
+  /** The patch whose square (x, z) is in: its key, and where it sits. */
+  patchAt(x: number, z: number) {
+    const c = this.cellAt(Math.round((x - this.origin.x) / wildfireRules.cell), Math.round((z - this.origin.z) / wildfireRules.cell));
+    return { key: `${c.i},${c.j}`, x: c.x, z: c.z };
+  }
+
+  /** Lights the patch at (x, z), if it can burn and hasn't been coated, nor burned already unless `again`; its key if it's burning now. */
+  kindle(x: number, z: number, again = false): string | null {
+    const { key } = this.patchAt(x, z);
+    const known = this.cellMap.get(key);
+    if (known && !(again && known.state !== 'coated' && known.state !== 'burning')) return known.state === 'burning' ? key : null;
+    const [i, j] = key.split(',').map(Number);
+    const c = this.cellAt(i, j);
+    if (!this.ground.burnable(c.x, c.z)) return null;
+    this.light(c);
+    return key;
+  }
+
+  /** Puts the patch `key` out: burned ground, or `saved` as it was. */
+  finish(key: string, saved = false) {
+    const c = this.cellMap.get(key);
+    if (c?.state !== 'burning' || !c.patch) return;
+    const { id } = c.patch;
+    this.fires.burning = this.fires.burning.filter((p) => p.id !== id);
+    c.patch = undefined;
+    c.state = saved ? 'saved' : 'burned';
   }
 
   /** Coats the ground within `radius` of (x, z) so it can't catch, and cools what burns there (specs/42-jobs.md#air-attack). */
@@ -318,7 +352,7 @@ export class Wildfire {
 
   private light(c: Cell) {
     const [patch] = this.fires.ignite(c.x, this.ground.height(c.x, c.z), c.z, 1);
-    c.patch = Object.assign(patch, { i: c.i, j: c.j, spread: wildfireRules.flames });
+    c.patch = Object.assign(patch, { i: c.i, j: c.j, spread: wildfireRules.flames * (this.options.size ?? 1), size: this.options.size ?? 1 });
     c.state = 'burning';
     c.fuel = this.options.fuel ?? wildfireRules.fuel;
     this.cellMap.set(`${c.i},${c.j}`, c);
@@ -357,13 +391,13 @@ export const plumeRules = {
 
 /**
  * The smoke column over what's burning: centered on the burning patches, taller the more there
- * are, and its top carried downwind. Null with nothing burning.
+ * are, and its top carried downwind; or standing `at` somewhere instead. Null with nothing burning.
  */
-export function plumeOf(burning: readonly { x: number; z: number }[], wind: { x: number; z: number }) {
+export function plumeOf(burning: readonly { x: number; z: number }[], wind: { x: number; z: number }, at?: { x: number; z: number }) {
   const n = burning.length;
   if (!n) return null;
-  const x = burning.reduce((t, p) => t + p.x, 0) / n,
-    z = burning.reduce((t, p) => t + p.z, 0) / n;
+  const x = at?.x ?? burning.reduce((t, p) => t + p.x, 0) / n,
+    z = at?.z ?? burning.reduce((t, p) => t + p.z, 0) / n;
   const R = plumeRules;
   const height = R.low + ((R.high - R.low) * (Math.min(n, R.full) - 1)) / (R.full - 1);
   const speed = Math.hypot(wind.x, wind.z);

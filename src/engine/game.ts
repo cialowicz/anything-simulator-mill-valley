@@ -532,7 +532,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     app,
     () => {
       const fire = activities.wildfire;
-      return fire && !fire.done ? plumeOf(fire.burning, game.wind) : null;
+      return fire && !fire.done ? plumeOf(fire.burning, game.wind, activities.burnover?.column(game.wind)) : null;
     },
     (x, z) => world.terrain.heightAt(x, z),
   );
@@ -1393,11 +1393,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     });
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
-    dangerActors.update(dt, eye, activities.danger);
+    const drops = activities.danger ?? activities.burnover;
+    dangerActors.update(dt, eye, drops?.scene() ?? null);
     const wild = activities.wildfire;
     const overFire = wild && game.plane && Math.hypot(game.active.x - wild.origin.x, game.active.z - wild.origin.z) < dangerCloseRules.aim;
     const aim = overFire ? game.retardantAim() : null;
-    dangerActors.aim(aim, aim && activities.danger ? activities.danger.aimAt(aim) : 'off');
+    dangerActors.aim(aim, aim && drops ? drops.aimAt(aim) : 'off');
     rig.dropRun = aim !== null;
     // A speedboat challenge: buoys on the water, sacks in the boat, and a puff as sugar spills.
     const run = activities.running?.kind === 'challenge' ? activities.running : null;

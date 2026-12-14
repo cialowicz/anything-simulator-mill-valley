@@ -6,7 +6,7 @@
 // story's acorns and discoveries, has to be added by hand in `activityList`.
 import type { MillValley, Place } from '../world/map';
 import { clutchState } from './last-clutch';
-import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type GiverId } from './activities';
+import { activityRules, clockTime, instructorCraft, type ActivityProgress, type Activities, type FireJob, type GiverId } from './activities';
 import type { ActivityMap } from './activity-map';
 import { standSpot } from './destinations';
 import { storyPost, storySpots } from '../world/mesozoic';
@@ -73,7 +73,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   fires: () => ['ruiz'],
   wildfires: () => ['hollis'],
   airAttacks: () => ['vega'],
-  fireSeason: () => ['danger-close'],
+  fireSeason: () => ['danger-close', 'burnover'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
@@ -373,18 +373,19 @@ export function activityList({ world, layout, activities, story, objective, plan
     return { id, name: giverRows[id].name, status: giverStatus[id], button: go, go: () => (spot ??= besidePerson(map[id])) };
   };
 
-  // Vega's other job (specs/63-fire-season.md#danger-close).
-  const dangerRow: ActivityRow = {
+  // Vega's other jobs (specs/63-fire-season.md).
+  const fireRow = (job: FireJob, id: string, name: string, did: (runs: number) => string): ActivityRow => ({
     ...giverRow('vega'),
-    id: 'danger-close',
-    name: 'Danger Close · Air Boss Vega',
+    id,
+    name: `${name} · Air Boss Vega`,
     status: () => {
-      const t = progress().fireSeason?.dangerClose;
-      const done = t?.runs ? `${plural(t.runs, 'line')} laid · best ${'★'.repeat(t.best)}` : '';
-      if (activities.hasNews('vega') || activities.running?.kind === 'dangerClose') return done;
+      const t = progress().fireSeason?.[job];
+      const done = t?.runs ? `${did(t.runs)} · best ${'★'.repeat(t.best)}` : '';
+      if (activities.hasNews('vega') || activities.running?.kind === job) return done;
       return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
     },
-  };
+  });
+  const fireRows = [fireRow('dangerClose', 'danger-close', 'Danger Close', (n) => `${plural(n, 'line')} laid`), fireRow('burnover', 'burnover', 'Burnover', (n) => `${plural(n, 'crew')} brought out`)];
 
   const trialRows = map.trials.map((t): ActivityRow => {
     const vehicle = `trial-${t.id}-car`;
@@ -761,7 +762,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,
-    jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, dangerRow] : [r])),
+    jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...fireRows] : [r])),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
     heroes: heroRows,
   };

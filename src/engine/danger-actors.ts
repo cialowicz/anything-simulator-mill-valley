@@ -1,16 +1,16 @@
-// Draws Danger Close (specs/63-fire-season.md#danger-close): the hotshot crew, painted red once
+// Draws Danger Close and Burnover (specs/63-fire-season.md): the hotshot crew, painted red once
 // they're hit, each under a marker that shows whether they're clear of the line; the orange panels
-// along the stretch to drop; its orange and blue smoke; and the ring where retardant would land.
+// along what's still to drop; its orange and blue smoke; their silver fire shelters; and the ring where retardant would land.
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
-import { checkPoints, crewNames, dangerCloseRules, offLine, type DangerClose } from '../gameplay/danger-close';
+import { crewNames, type DangerClose, type DropScene } from '../gameplay/danger-close';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { personModel, type PersonLook } from '../world/models';
 import { PersonActor, PuffCloud, Smoke } from './actors';
-import { glowMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
+import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
-/** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; the smoke's columns, and how far either side of the line they stand: a gate at each end. */
-const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4, aside: 22 } };
+/** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
+const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4 } };
 
 const skins = [0xd2a07c, 0x8d5a3b, 0xe0b089, 0x6b4630, 0xc48a66, 0xe8c2a0, 0xa8714a, 0xb98360];
 const hairs: PersonLook['hairStyle'][] = ['cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap'];
@@ -35,16 +35,23 @@ function block(w: number, h: number, d: number, color: number) {
   return m;
 }
 
+/** A fire shelter over someone lying down: a low silver tent, its long way along z. */
+function shelter() {
+  const m = new MeshData();
+  m.blob(0, 0.1, 0, 0.62, 0.5, 1.15, 0xc9cfd6, 5);
+  return m;
+}
+
 type Aim = ReturnType<DangerClose['aimAt']>;
 const ringColors: Record<Aim, number> = { line: 0x4dff6a, crew: 0xff3b30, off: 0xffffff };
 
 export class DangerRenderer {
-  private crew: { plain: PersonActor; red: PersonActor | null; clear: Entity; hold: Entity }[] = [];
+  private crew: { plain: PersonActor; red: PersonActor | null; clear: Entity; hold: Entity; shelter: Entity }[] = [];
   private panels: Entity[] = [];
   /** The drop's ring in each color, the blocks of each made when first needed. */
   private ring: Partial<Record<Aim, Entity[]>> = {};
-  /** A column each side of the line at each end: orange where it starts, blue where it ends. */
-  private smoke: { column: Smoke; kind: 'orange' | 'blue'; end: 'from' | 'to'; side: number }[] = [];
+  /** The marker smoke's columns. */
+  private smoke: Smoke[] = [];
   private cloud: PuffCloud | null = null;
   private time = 0;
 
@@ -75,25 +82,32 @@ export class DangerRenderer {
     });
   }
 
-  update(dt: number, camera: { x: number; z: number }, game: DangerClose | null) {
+  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
     this.time += dt;
-    const near = game && Math.hypot(game.site.fire.x - camera.x, game.site.fire.z - camera.z) < look.reach ? game : null;
+    const near = scene && Math.hypot(scene.center.x - camera.x, scene.center.z - camera.z) < look.reach ? scene : null;
     this.drawCrew(dt, camera, near);
     this.drawLine(dt, near);
   }
 
-  private drawCrew(dt: number, camera: { x: number; z: number }, game: DangerClose | null) {
-    if (game && !this.crew.length)
-      this.crew = crewNames.map((name, i) => ({ plain: new PersonActor(this.app, `hotshot-${name}`, personModel(hotshot(i, false)), i), red: null, clear: this.add('Crew clear', diamond(0x58e07a)), hold: this.add('Crew on the line', diamond(0xff4a3a)) }));
+  private drawCrew(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
+    if (scene && !this.crew.length)
+      this.crew = crewNames.map((name, i) => ({
+        plain: new PersonActor(this.app, `hotshot-${name}`, personModel(hotshot(i, false)), i),
+        red: null,
+        clear: this.add('Crew clear', diamond(0x58e07a)),
+        hold: this.add('Crew on the line', diamond(0xff4a3a)),
+        shelter: this.add('Fire shelter', shelter(), lowPolyMaterial()),
+      }));
     this.crew.forEach((a, i) => {
-      const c = game?.crew[i];
+      const c = scene?.crew[i];
       const d = c ? Math.hypot(c.x - camera.x, c.z - camera.z) : Infinity;
       const seen = d < look.crew;
       if (c?.painted && seen) a.red ??= new PersonActor(this.app, `hotshot-red-${c.name}`, personModel(hotshot(i, true)), i);
       const person = c?.painted && a.red ? a.red : a.plain;
-      for (const p of [a.plain, a.red]) if (p) p.visible = seen && p === person;
-      const off = c && game ? offLine(game.stretch, c) : 0;
-      const safe = !!game && off >= dangerCloseRules.offsets[Math.min(game.drop, 2)] - 3;
+      const under = !!scene?.shelter;
+      for (const p of [a.plain, a.red]) if (p) p.visible = seen && p === person && !under;
+      a.shelter.enabled = !!c && under;
+      const safe = !!c && !!scene && scene.clear(c);
       a.clear.enabled = !!c && safe;
       a.hold.enabled = !!c && !safe;
       if (!c) return;
@@ -104,6 +118,11 @@ export class DangerRenderer {
       mark.setPosition(c.x, y + 2.3 + size * 0.3, c.z);
       mark.setEulerAngles(0, this.time * 90, 0);
       mark.setLocalScale(size, size, size);
+      if (under) {
+        a.shelter.setPosition(c.x, y, c.z);
+        a.shelter.setEulerAngles(0, i * 47, 0);
+        return;
+      }
       if (!seen) return;
       const height = 1.7;
       const still = { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height };
@@ -113,48 +132,42 @@ export class DangerRenderer {
         return;
       }
       // Teo waves you in once the line's clear.
-      const wave = i === 0 && !!game?.cleared && c.speed === 0;
+      const wave = i === 0 && !!scene?.wave && c.speed === 0;
       person.apply(person.animator.update(dt, { ...still, forward: c.speed, yaw: c.yaw, ...(wave ? { gesture: 'wave' as const } : {}) }));
       person.stand(c.x, y, c.z, c.yaw);
     });
   }
 
-  private drawLine(dt: number, game: DangerClose | null) {
-    const s = game?.stretch;
-    const points = s ? checkPoints(s).filter((_, k) => k % 2 === 0) : [];
-    while (this.panels.length < points.length) this.panels.push(this.add('Line panel', block(5, 0.25, 11, 0xff8a1e), seenThroughMaterial()));
+  private drawLine(dt: number, scene: DropScene | null) {
+    const panels = scene?.panels ?? [];
+    while (this.panels.length < panels.length) this.panels.push(this.add('Line panel', block(5, 0.25, 11, 0xff8a1e), seenThroughMaterial()));
     this.panels.forEach((e, k) => {
-      const p = points[k];
-      // Coated, a panel's under the retardant.
-      e.enabled = !!p && !!game && !game.coat[Math.min(game.drop, 2)][k * 2];
-      if (!p || !s) return;
-      const ahead = this.ground(p.x + s.dir.x * 3, p.z + s.dir.z * 3),
-        behind = this.ground(p.x - s.dir.x * 3, p.z - s.dir.z * 3);
+      const p = panels[k];
+      e.enabled = !!p;
+      if (!p) return;
+      const { dir } = p;
+      const ahead = this.ground(p.x + dir.x * 3, p.z + dir.z * 3),
+        behind = this.ground(p.x - dir.x * 3, p.z - dir.z * 3);
       e.setPosition(p.x, this.ground(p.x, p.z) + 0.25, p.z);
-      e.setEulerAngles((Math.atan2(ahead - behind, 6) * 180) / Math.PI, (Math.atan2(-s.dir.x, -s.dir.z) * 180) / Math.PI, 0);
+      e.setEulerAngles((Math.atan2(ahead - behind, 6) * 180) / Math.PI, (Math.atan2(-dir.x, -dir.z) * 180) / Math.PI, 0);
     });
-    if (game) this.cloud ??= new PuffCloud(this.app);
+    if (scene) this.cloud ??= new PuffCloud(this.app);
     const cloud = this.cloud;
     if (!cloud) return;
     cloud.clear();
-    if (game && !this.smoke.length)
-      for (const [kind, end] of [['orange', 'from'], ['blue', 'to']] as const)
-        for (const side of [-1, 1]) this.smoke.push({ column: new Smoke(this.app, { ...look.smoke, cloud }), kind, end, side });
+    const columns = scene?.smoke ?? [];
+    while (this.smoke.length < columns.length) this.smoke.push(new Smoke(this.app, { ...look.smoke, cloud }));
     const still = new V3(0, 0, 0);
-    for (const { column, kind, end, side } of this.smoke) {
-      if (!s) {
-        column.update(dt, null, still, still);
-        continue;
-      }
-      const x = s[end].x + s.out.x * look.smoke.aside * side,
-        z = s[end].z + s.out.z * look.smoke.aside * side;
-      column.update(dt, kind, new V3(x, this.ground(x, z) + 0.3, z), still);
-    }
+    this.smoke.forEach((column, k) => {
+      const c = columns[k];
+      if (c) column.update(dt, c.kind, new V3(c.x, this.ground(c.x, c.z) + 0.3, c.z), still);
+      else column.update(dt, null, still, still);
+    });
     cloud.flush();
   }
 
   /** What's drawn, for checking in the browser. */
   get drawn() {
-    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
+    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
   }
 }

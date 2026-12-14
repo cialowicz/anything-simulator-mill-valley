@@ -1634,6 +1634,20 @@ body.touch-play #compass,
 body.touch-play #direction[hidden] ~ #compass {
   top: 6.7rem;
 }
+/* What to do now keeps to its side of it, on two lines if it must; */
+@media (min-width: 1000px) and (min-height: 500px) {
+  #hud:has(#compass:not([hidden])) .mission {
+    box-sizing: border-box;
+    max-width: calc(50vw - 12rem);
+  }
+}
+/* and held upright there's no room beside it, so it goes under. */
+@media (min-width: 600px) and (max-width: 999px) and (min-height: 700px) {
+  #hud #compass,
+  body.touch-play #hud #compass {
+    top: 11.5rem;
+  }
+}
 #threat {
   position: absolute;
   top: 4.4rem;

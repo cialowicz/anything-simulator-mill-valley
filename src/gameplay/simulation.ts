@@ -2233,7 +2233,7 @@ export class Simulation {
   /** How fast your aircraft was sinking before this frame's physics, m/s (what a touchdown is judged by). */
   private sinkBefore = 0;
 
-  startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number }) {
+  startFlight(id: string, start: { x: number; z: number; yaw: number; y?: number; speed?: number; throttle?: number }) {
     if (id === 'jetpack') return this.startJetpack(start);
     const e = this.byId.get(id);
     if (!e || !(e.physics instanceof Plane || e.physics instanceof Boat)) return false;
@@ -2259,7 +2259,7 @@ export class Simulation {
       p.airborne = true;
       p.landed = false;
       // A powered aircraft flies on at cruise power, a gyrocopter's rotor already turning.
-      if (p.spec.thrust > 0) p.engine = p.controls.throttle = flightStartRules.cruise;
+      if (p.spec.thrust > 0) p.engine = p.controls.throttle = start.throttle ?? flightStartRules.cruise;
       if (p instanceof Gyro) p.rotor = 1;
       // The yoke centered and trimmed to hold the start's speed in level flight.
       const speed = Math.max(start.speed ?? 0, p.stallSpeed);

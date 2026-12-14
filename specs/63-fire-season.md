@@ -25,7 +25,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 | 2 | **Red Flag Day** | Tanker pilot | Dry lightning starts fires all over the mountain. Choose which to hit first. One gets away: the story's fire |
 | 3 | **Smokejumpers** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
-| 5 | **Burnover** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
+| 5 | **[Burnover](#burnover)** | Tanker pilot | The wind turns and the crew is surrounded. Box them in with retardant, then open the way out |
 | 6 | **Backburn** | On foot | The tanker's grounded by smoke. With Hollis, burn off the grass along the last ridge above town with a drip torch |
 | 7 | **You Have the Radio** | Ground boss | At dusk, the town's lights below, mark the last drops with smoke for Vega's tanker, and keep the crew clear |
 | 8 | **Homecoming** | | Fog rolls in (summer) or the first rain falls (autumn). The crew comes down to Lytton Square, and gives you a crew helmet |
@@ -82,6 +82,35 @@ On each run in, from either end, once you're cleared, he goes by where a drop le
 
 **Saved:** runs finished, stars in all and the best, under `fireSeason` with the other activities. The Activities tab has **Danger Close · Air Boss Vega**, and the journal a line.
 
+## Burnover
+
+"The wind's turned. Teo's crew is out on a hill with fire on every side of it. Get up there and box them in!"
+
+**Taking it.** Vega has it beside her other two, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 2 km out and in line with the first side, already slowed to 65 m/s (126 knots). Slow is how it's done: at her cruise she takes 70 s to come round for each side, and at that speed 50. Vega says so: "Keep her slow, around 125 knots, and she'll turn tight."
+
+**Closing them in.** The crew stands on an open hilltop or slope. All that counts is that retardant goes all the way round them, in four sides or so: it needn't be square, or follow any set line.
+
+- **What counts.** Look out from the crew in every direction, 5° at a time. A direction is closed once retardant lies across it anywhere from 50 m to 220 m out. So a side can be flown at any angle, nearer or farther, bent or in two pieces, and it counts for whatever it covers. A side that runs on past its corner helps close the next.
+- **Four sides.** The directions are split into four sides. Each is **closed** once 80% of it is, at once, with no judging and no pass to wait for: the crew cuts through the gaps by hand.
+- **A suggestion, not a rule.** Four columns of orange smoke stand at the corners, and faint panels run between them along the easiest way to fly each side on that hill. The sides follow the ground, 80–150 m out and up to 20° off square, so the shape varies from hill to hill. Directions already closed lose their panels.
+- **The ring** is green wherever a drop now would close something still open, red near the crew, and white otherwise.
+
+**Which side.** Teo names the open side the fire's nearest to ("North side's the worst! Try 090 or 270!"), and the marker, the compass's brackets and the line on the maps show that one. Roll out level toward another open side and they follow you; in a turn they stay where they were. His headings are only where to start. On the way in he goes by where you're really flying: "Ready… ready…" and "Drop, drop, drop!" as the ring comes to something open, at whatever angle, "Let go!" when it runs out, and "Come left, 100 feet" only if the way you're going would miss or come too near the crew.
+
+**The clock: 4:00**, on the objective: **Burnover 2 / 4 closed · 2:41 · North side, try 090 or 270**. The clock starts as you get there, within 700 m of the crew, or with your first drop. The flames start 260 m from the crew, twice a wildfire's usual size, and creep in all round, quickest from upwind, stopping at retardant, to be 50 m from them as the clock runs out. Nothing is lost before then, so a side can be closed with the flames already at it, by dropping on them or inside them. Teo calls 2:00, 1:00 and 0:30. The big column of smoke stands 520 m off, past the corner most downwind: over the crew, it hid them and everything to aim at.
+
+**The checkpoint.** With the fourth side closed, "That's all the way round! It's holding!" and the clock stops. From here on **Delete** starts again from this point, not from the beginning.
+
+**The way out.** They can't stay: the smoke's getting thick. A fifth line, 220 m long, runs out through the flames to burned, cold ground. This one is a path, so it has to be followed: **1:30** to coat 60% of it, anywhere within 25 m either side, flown either way. Then the crew runs down it, and you mustn't drop on them.
+
+**The end.** All eight out: "We're out! All eight of us. I owe you one, 122." Stars by what was left on the clock when the box closed: 3 for 1:00 or more, 2 for 0:25, otherwise 1; less one for each time the crew was hit, but never under 1.
+
+**Running out of time** hurts nobody. "Shelters! Shelters!" The crew lies down under their silver fire shelters, the screen [cuts](#no-dull-drives), and Vega says another tanker got there: "Everybody's walking out. Let's get there sooner next time." It isn't counted.
+
+**Hitting them,** rain, leaving or wrecking the tanker, and saving are as in [Danger Close](#danger-close).
+
+**No home is near.** The crew's hill is at least 400 m from any building, and the fire can't burn [within 30 m of one](42-jobs.md#no-home-ever-burns) in any case. Calls here and in Red Flag Day may name homes as at risk; none ever burns.
+
 ## Phases
 
 A check-in follows each.
@@ -112,7 +141,10 @@ A check-in follows each.
 | The talk-in (`danger-close.test.ts`) | From either end, lined up, the calls come in order: lined up, ready, drop within 60 m before the line, and stop within 45 m of its end. 60 m off to the right he says "Come left, 200 feet." and never calls the drop. He gives both headings once it's clear, and the next stretch's when one's done. |
 | Either way, and wide | Flown from the blue smoke it coats the same. Four runs 30 m wide coat nothing, aren't passes, and each gets how far and which side as you flew it. Retardant that runs on into the next stretch isn't a poor pass there. The marker changes ends only once you're past the line. |
 | The ring's color | On the line: red with the crew on it, green once clear. Over the crew, red. 30 m off the line or 40 m short of it, white. |
+| Burnover's places (`burnover.test.ts`) | On the real map there are at least 12. In each, the sides are 80–150 m from the crew and go all the way round them, the corners no more than 220 m out, the shapes vary, the way out starts inside and ends outside the flames, every suggested side is clear to fly both ways as in Danger Close, there's room to turn all round (no higher ground within 1,500 m, and Vindicators Viewtower at least 2,200 m off), and no building is within 400 m of the crew. |
+| Burnover, run | Going all the way round in any order, either way, stops the clock and is the checkpoint. So do sides flown 25° off the suggested ones, a triangle and a ragged ring; three sides don't, nor retardant farther than 220 m out. The marker follows the side you head for, and never a closed one. Opening the way out brings all eight out. At 0:00 they're in shelters, nobody's hurt, and it isn't counted. Flames never cross retardant. |
+| Burnover, flown (`burnover-flight.test.ts`) | In the simulation, the tanker flown at 65 m/s by a simple pilot, who takes the open side that's quickest to line up for, closes all four inside 4:00. |
 | The compass (`compass.test.ts`, `30-touch-controls.spec.ts`) | Headings run clockwise from north and are named in three figures. One out of view is held at the edge on the shorter way round. On phones and an iPad it keeps clear of every panel and control. |
 | The aiming ring (`cargo-plane.test.ts`) | A burst let go lands within 3 m of where the ring was. No ring on the ground or in another aircraft. |
 | Flown for real (`danger-close-flight.test.ts`) | In the simulation, the tanker starts wings level and, hands off, comes up on the line within 150 m of it; flown level along the first stretch at 60–150 m over it coats at least 60% of it. |
-| In the browser (e2e) | Taking it from Vega shows the title and leaves you flying the tanker with the line marked and the crew drawn; retardant on the line coats it. |
+| In the browser (e2e) | Taking it from Vega shows the title and leaves you flying the tanker with the line marked and the crew drawn; retardant on the line coats it. Burnover: fire all round, a side flown 12° off the suggestion closes, Delete after the box starts boxed in, the way out brings them home and saves, and out of time they're under eight shelters and it isn't counted. |

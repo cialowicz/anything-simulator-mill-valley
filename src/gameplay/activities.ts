@@ -24,7 +24,8 @@ import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
 import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
 import { saveKeys } from './saves';
-import { DangerClose, dangerCloseRules, type DangerSite } from './danger-close';
+import { Burnover, firstSide, type Boxed, type BurnoverSite } from './burnover';
+import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
@@ -151,7 +152,7 @@ export interface ActivityProgress {
 }
 
 /** The jobs that Fire Season's missions make (specs/63-fire-season.md#phases), as they're built. */
-export const fireJobs = ['dangerClose'] as const;
+export const fireJobs = ['dangerClose', 'burnover'] as const;
 export type FireJob = (typeof fireJobs)[number];
 
 /** The sergeant's missions, run against the game itself (specs/42-jobs.md#the-sergeants-missions). */
@@ -236,6 +237,8 @@ type Running =
   | { kind: 'airAttack' }
   /** Vega's Danger Close, run by `danger` (specs/63-fire-season.md#danger-close): where, and how long you've been out of the tanker, s. */
   | { kind: 'dangerClose'; site: DangerSite; out: number }
+  /** Vega's Burnover, run by `burnover` (specs/63-fire-season.md#burnover), as Danger Close. */
+  | { kind: 'burnover'; site: BurnoverSite; out: number }
   /** The Canopy Line's timed run: waiting at the first post, or riding (the clock running), and each line's arrival so far. */
   | { kind: 'canopy'; phase: 'ready' | 'riding'; clock: number; grades: ArrivalGrade[] }
   | { kind: 'salmon'; redds: Redd[]; left: number; limit: number }
@@ -392,7 +395,7 @@ export class Activities {
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
   get onDuty() {
     const k = this.running?.kind;
-    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'wildfire' || k === 'airAttack' || k === 'dangerClose' || k === 'mission';
+    return k === 'pizza' || k === 'fare' || k === 'tour' || k === 'drop' || k === 'fire' || k === 'wildfire' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover' || k === 'mission';
   }
   /** Biscuit, while lost or following you; null when he's home. */
   dog: { x: number; z: number; yaw: number; speed: number; riding: boolean } | null = null;
@@ -611,8 +614,9 @@ export class Activities {
         ];
       const t = this.progress.airAttacks;
       const danger = this.progress.fireSeason?.dangerClose;
+      const burnover = this.progress.fireSeason?.burnover;
       const fly = [
-        { label: "Let's fly!", next: 3 },
+        { label: "Let's fly!", next: 4 },
         { label: 'Something else', next: 0 },
       ];
       return [
@@ -623,7 +627,8 @@ export class Activities {
           choices: [
             { label: 'Air attack', next: 1 },
             { label: `Danger Close${danger ? ` · ${'★'.repeat(danger.best)}` : ''}`, next: 2 },
-            { label: 'Not now', next: 3 },
+            { label: `Burnover${burnover ? ` · ${'★'.repeat(burnover.best)}` : ''}`, next: 3 },
+            { label: 'Not now', next: 4 },
           ],
         },
         {
@@ -632,6 +637,10 @@ export class Activities {
         },
         {
           text: `Teo Tran's hotshots are cutting line ahead of a fire, and they want retardant right along it. They'll talk you in: wait till they're clear, then hold ${keyWord('primary')} to drop, between the smokes, from either end. Whatever you do, don't drop on them!`,
+          choices: fly,
+        },
+        {
+          text: `The wind's turned on Teo's crew, and there's fire on every side of them. Lay retardant all the way round, any angle you like, then cut them a way out. You've got four minutes. Keep her slow, around 125 knots, and she'll turn tight. And don't drop on them!`,
           choices: fly,
         },
       ];
@@ -834,6 +843,7 @@ export class Activities {
     if (id === 'vega' && from >= 1) {
       if (!this.burnDay()) return;
       if (from === 2) this.startDangerClose(host);
+      else if (from === 3) this.startBurnover(host);
       else if (this.hasNews('vega')) this.startWildfire(host, true);
       return;
     }
@@ -879,6 +889,8 @@ export class Activities {
         return 'the air attack';
       case 'dangerClose':
         return 'Danger Close';
+      case 'burnover':
+        return 'Burnover';
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
       case 'canopy':
@@ -906,6 +918,7 @@ export class Activities {
     }
     if (r.kind === 'wildfire' || r.kind === 'airAttack') this.endWildfire();
     if (r.kind === 'dangerClose') this.endDanger(r.site);
+    if (r.kind === 'burnover') this.endBurnover(r.site);
     if (r.kind === 'trial') this.again = { trial: r.trial, left: activityRules.trial.again };
     if (r.kind === 'challenge') this.endChallenge(r, host);
     if (r.kind === 'canopy') this.canopyAgain = activityRules.canopy.again;
@@ -932,6 +945,7 @@ export class Activities {
     if (this.canopyResult && (this.canopyResult.shown -= dt) <= 0) this.canopyResult = null;
     if (this.flightAgain && (this.flightAgain.left -= dt) <= 0) this.flightAgain = null;
     if (this.dangerAgain && (this.dangerAgain.left -= dt) <= 0) this.dangerAgain = null;
+    if (this.burnoverAgain && (this.burnoverAgain.left -= dt) <= 0) this.burnoverAgain = null;
     if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
     const r = this.running;
     if (!r) this.armTrials(dt, host);
@@ -945,6 +959,7 @@ export class Activities {
     else if (r.kind === 'wildfire') this.wildfireStep(dt, host, false);
     else if (r.kind === 'airAttack') this.wildfireStep(dt, host, true);
     else if (r.kind === 'dangerClose') this.dangerStep(dt, host, r);
+    else if (r.kind === 'burnover') this.burnoverStep(dt, host, r);
     else if (r.kind === 'challenge') this.challenge(dt, host, r);
     else if (r.kind === 'canopy') this.canopyRun(dt, host, r, zips);
     else if (r.kind === 'salmon') this.salmonCount(dt, host, r);
@@ -1144,7 +1159,7 @@ export class Activities {
 
   /** Whether Delete would race a time trial, fly a challenge or ride the Canopy Line again now (specs/24-activities.md#time-trials). */
   canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>) {
-    return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.retryableDanger(host) !== null || this.canopyRetryable(host);
+    return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.retryableDanger(host) !== null || this.retryableBurnover(host) !== null || this.canopyRetryable(host);
   }
 
   /** Delete: back to the start gate, stopped and facing the route, and into the countdown; or a challenge from its start; or the Canopy Line from its launch deck. */
@@ -1154,6 +1169,8 @@ export class Activities {
     if (flight !== null) return this.startChallenge(flight, host);
     const danger = this.retryableDanger(host);
     if (danger) return this.startDangerClose(host, danger);
+    const burnover = this.retryableBurnover(host);
+    if (burnover) return this.startBurnover(host, burnover);
     const i = this.retryable(host);
     if (i === null) return false;
     const s = this.map.trials[i].start;
@@ -1828,7 +1845,7 @@ export class Activities {
   /** A job flown in an airplane is under way: its objective leads, not the airfield's. */
   flying() {
     const k = this.running?.kind;
-    return k === 'tour' || k === 'drop' || k === 'challenge' || k === 'airAttack' || k === 'dangerClose';
+    return k === 'tour' || k === 'drop' || k === 'challenge' || k === 'airAttack' || k === 'dangerClose' || k === 'burnover';
   }
 
   /** Whether F would push a crate out now: on a drop, in the air with the ramp open, none falling. */
@@ -1988,7 +2005,8 @@ export class Activities {
 
   /** Retardant from the tanker has landed at (x, z): the wildfire's ground there is coated (specs/27-cargo-plane.md#retardant). */
   retardant(x: number, z: number, radius: number) {
-    if (this.danger) this.danger.retardant(x, z, radius);
+    const drops = this.danger ?? this.burnover;
+    if (drops) drops.retardant(x, z, radius);
     else this.wildfire?.coat(x, z, radius);
   }
 
@@ -2082,19 +2100,26 @@ export class Activities {
     this.dangerAgain = { site, left: challengeRules.again };
   }
 
+  /** Tanker 122 on either job: where it is and where a drop would land; null while you're out of it. Undefined once that, a wreck or the rain has ended the job. */
+  private tankerOver(dt: number, host: ActivityHost, r: { out: number }, job: string): Dropper | null | undefined {
+    if (!this.burnDay()) return void this.quit(host, "The rain's put it out. The crew's walking down. Good flying!");
+    if (host.craft?.crashed) return void this.quit(host, `Tanker 122's down! ${job} is over.`);
+    const aboard = host.mode === 'cargo';
+    r.out = aboard ? 0 : r.out + dt;
+    if (r.out > dangerCloseRules.out) return void this.quit(host, `Tanker 122's out of the fight. ${job} is over.`);
+    const air = aboard ? host.aircraft : undefined;
+    return air ? { x: host.active.x, z: host.active.z, vx: air.vx, vz: air.vz, aim: host.retardantAim?.() ?? null } : null;
+  }
+
   private dangerStep(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'dangerClose' }>) {
     const d = this.danger;
     if (!d) {
       this.running = null;
       return;
     }
-    if (!this.burnDay()) return this.quit(host, "The rain's put it out. The crew's walking down. Good flying!");
-    if (host.craft?.crashed) return this.quit(host, "Tanker 122's down! Danger Close is over.");
-    const aboard = host.mode === 'cargo';
-    r.out = aboard ? 0 : r.out + dt;
-    if (r.out > dangerCloseRules.out) return this.quit(host, "Tanker 122's out of the fight. Danger Close is over.");
-    const air = aboard ? host.aircraft : undefined;
-    d.step(dt, air ? { x: host.active.x, z: host.active.z, vx: air.vx, vz: air.vz, aim: host.retardantAim?.() ?? null } : null, host.wind ?? { x: 0, z: 0 });
+    const tanker = this.tankerOver(dt, host, r, 'Danger Close');
+    if (tanker === undefined) return;
+    d.step(dt, tanker, host.wind ?? { x: 0, z: 0 });
     const e = d.ended;
     if (!e) return;
     this.running = null;
@@ -2110,6 +2135,86 @@ export class Activities {
     t.best = Math.max(t.best, e.stars);
     const crew = e.mistakes ? `${e.mistakes} drop${e.mistakes > 1 ? 's' : ''} on the crew` : 'nobody painted';
     host.message(`Danger Close! ${e.stars} star${e.stars > 1 ? 's' : ''}: ${percent(e.share)} of the line, ${crew}.`, 5);
+    this.save();
+  }
+
+  // Burnover --------------------------------------------------------------------------
+
+  /** The run under way (specs/63-fire-season.md#burnover). */
+  burnover: Burnover | null = null;
+  private burnoverFlown: { x: number; z: number }[] = [];
+  /** The run Delete would fly again, from the checkpoint if it got that far, and for how much longer once it's over. */
+  private burnoverAgain: { site: BurnoverSite; boxed: Boxed | null; left: number } | null = null;
+
+  private retryableBurnover(host: Pick<ActivityHost, 'helpless'>): { site: BurnoverSite; boxed: Boxed | null } | null {
+    if (host.helpless || !this.burnDay()) return null;
+    const r = this.running;
+    if (r) return r.kind === 'burnover' ? { site: r.site, boxed: this.burnover?.boxed ?? null } : null;
+    return this.burnoverAgain;
+  }
+
+  /** Cuts to Tanker 122 in the air, in line with the worst side, somewhere new; or `again` at the same place, from the checkpoint if it was reached. */
+  private startBurnover(host: ActivityHost, again?: { site: BurnoverSite; boxed: Boxed | null }) {
+    if (!this.fires || !this.wildGround) return false;
+    const n = (this.progress.fireSeason?.burnover?.runs ?? 0) * 31 + this.burnoverFlown.length * 17;
+    const site = again?.site ?? this.map.burnoverSite(hashed(n + 41), this.burnoverFlown);
+    if (!site) return false;
+    const first = firstSide(site, host.wind ?? { x: 0, z: 0 });
+    const boxed = again?.boxed ?? undefined;
+    const { pose } = site.starts.find((s) => s.side === (boxed ? 'out' : first))!;
+    if (!host.startFlight?.('cargo', pose)) return false;
+    // A restart, not an ending: the run before just stops.
+    if (this.running?.kind === 'burnover') {
+      this.running = null;
+      this.endBurnover(site);
+    }
+    host.cut?.(`Over ${site.name} · Tanker 122`);
+    this.begin({ kind: 'burnover', site, out: 0 }, host);
+    if (!again) this.burnoverFlown.push({ x: site.crew.x, z: site.crew.z });
+    this.burnoverAgain = null;
+    this.burnover = new Burnover(site, this.wildGround, this.fires, first, (text, seconds) => host.message(text, seconds), boxed);
+    this.wildfire = this.burnover.fire;
+    return true;
+  }
+
+  private endBurnover(site: BurnoverSite) {
+    const b = this.burnover;
+    b?.stop();
+    this.burnover = null;
+    this.endWildfire();
+    // Won, or sent home, it's from the start; otherwise from as far as it got.
+    this.burnoverAgain = { site, boxed: b && (!b.ended || b.ended.why === 'late') ? b.boxed : null, left: challengeRules.again };
+  }
+
+  private burnoverStep(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'burnover' }>) {
+    const b = this.burnover;
+    if (!b) {
+      this.running = null;
+      return;
+    }
+    const tanker = this.tankerOver(dt, host, r, 'Burnover');
+    if (tanker === undefined) return;
+    b.step(dt, tanker, host.wind ?? { x: 0, z: 0 });
+    const e = b.ended;
+    if (!e) return;
+    this.running = null;
+    this.endBurnover(r.site);
+    if (!e.won) {
+      if (e.why === 'late') {
+        // Wings level again while the screen's black, as you were busy turning.
+        if (host.mode === 'cargo' && host.startFlight?.('cargo', r.site.starts[0].pose)) host.cut?.('Later · Tanker 122');
+        host.message("📻 Vega: Another tanker got there in time. Everybody's walking out. Let's get there sooner next time.", 7);
+      }
+      this.onChange?.();
+      return;
+    }
+    const t = ((this.progress.fireSeason ??= {}).burnover ??= { runs: 0, stars: 0, best: 0 });
+    t.runs++;
+    t.stars += e.stars;
+    t.best = Math.max(t.best, e.stars);
+    const crew = e.mistakes ? `${e.mistakes} drop${e.mistakes > 1 ? 's' : ''} on the crew` : 'nobody painted';
+    host.message(`📻 Teo: We're out! All eight of us. I owe you one, 122.`, 4);
+    host.message(`Burnover! ${e.stars} star${e.stars > 1 ? 's' : ''}: all eight out, with ${clockTime(b.boxed!.left).replace(/\.\d$/, '')} to spare, ${crew}.`, 6);
     this.save();
   }
 
@@ -2239,6 +2344,7 @@ export class Activities {
       };
     }
     if (r.kind === 'dangerClose') return this.danger?.objective() ?? null;
+    if (r.kind === 'burnover') return this.burnover?.objective() ?? null;
     if (r.kind === 'drop') {
       const D = activityRules.drop;
       return {
@@ -2318,6 +2424,9 @@ export class Activities {
       dangerClose: p.fireSeason?.dangerClose?.runs
         ? `Danger Close: ${p.fireSeason.dangerClose.runs} line${p.fireSeason.dangerClose.runs > 1 ? 's' : ''} laid · ${p.fireSeason.dangerClose.stars} stars · best ${'★'.repeat(p.fireSeason.dangerClose.best)}`
         : 'Danger Close: no lines laid yet',
+      burnover: p.fireSeason?.burnover?.runs
+        ? `Burnover: ${p.fireSeason.burnover.runs} crew${p.fireSeason.burnover.runs > 1 ? 's' : ''} brought out · ${p.fireSeason.burnover.stars} stars · best ${'★'.repeat(p.fireSeason.burnover.best)}`
+        : 'Burnover: nobody brought out yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

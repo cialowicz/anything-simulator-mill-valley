@@ -757,6 +757,7 @@ for (const [name, width, height] of [
   ['a phone held sideways', 874, 290],
   ['a small phone held sideways', 667, 320],
   ['an iPad', 1180, 820],
+  ['an iPad held upright', 820, 1180],
 ] as const) {
   test.describe(`flying on ${name}`, () => {
     test.use({ hasTouch: true, viewport: { width, height } });
@@ -773,7 +774,8 @@ for (const [name, width, height] of [
         document.querySelector<HTMLElement>('#direction')!.hidden = false;
         document.querySelector('#direction .text')!.textContent = 'Fly to Orange smoke · NE';
         document.querySelector('#direction .distance')!.textContent = '0.3 mi';
-        document.querySelector('#objective')!.textContent = 'Danger Close 1 / 3 · CLEARED, fly 060 or 240 · 45%';
+        // The longest there is, Burnover's.
+        document.querySelector('#objective')!.textContent = 'Burnover 2 / 4 closed · 2:41 · Northwest side, try 090 or 270';
         const c = document.querySelector('#compass')!.getBoundingClientRect();
         if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off the screen'];
         return [...document.querySelectorAll<HTMLElement>('#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, #touch .lever, .instrument, #direction, #prompt')]

@@ -34,8 +34,8 @@ export class FireRenderer {
       if (Math.hypot(p.x - camera.x, p.z - camera.z) > (p.spread ? fireLook.wildReach : fireLook.reach)) continue;
       live.add(p.id);
       let a = this.patches.get(p.id);
-      const look = p.spread ? { scale: fireLook.wildFlames, spread: p.spread, cloud } : { cloud };
-      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app, look), smoke: new Smoke(this.app, p.spread ? { scale: fireLook.wildSmoke, spread: p.spread / 2, cloud } : { cloud }) }));
+      const look = p.spread ? { scale: fireLook.wildFlames * (p.size ?? 1), spread: p.spread, cloud } : { cloud };
+      if (!a) this.patches.set(p.id, (a = { flames: new Smoke(this.app, look), smoke: new Smoke(this.app, p.spread ? { scale: fireLook.wildSmoke * (p.size ?? 1), spread: p.spread / 2, cloud } : { cloud }) }));
       // A cooling patch flickers: flames only part of the time, smoke thinning to steam.
       // eslint-disable-next-line no-restricted-properties -- a cooling fire's flicker
       const flaming = Math.random() < 0.35 + 0.65 * (p.heat / 100);
