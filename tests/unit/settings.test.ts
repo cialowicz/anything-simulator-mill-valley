@@ -97,7 +97,7 @@ describe('settings', () => {
     expect([s.time, s.weather, s.season]).toEqual(['noon', 'stormy', 'winter']);
     const saved = loadSettings(store, '');
     expect([saved.time, saved.weather, saved.season]).toEqual(['night', 'windy', 'autumn']);
-    const odd = loadSettings(store, '?time=teatime&weather=foggy&season=spring');
+    const odd = loadSettings(store, '?time=teatime&weather=soup&season=spring');
     expect([odd.time, odd.weather, odd.season]).toEqual(['night', 'windy', 'autumn']);
     expect(loadSettings(memory(), '?weather=clear').weather).toBe('clear');
   });

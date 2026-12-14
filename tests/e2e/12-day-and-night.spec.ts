@@ -194,3 +194,24 @@ test('a foggy morning: forecast, thick in town, and from the air the town lies u
   expect(noon.forecast).not.toContain('fog now');
   expect(errors).toEqual([]);
 });
+
+test('picked in the Weather setting, fog lies over the town at noon, and Clear lifts it', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&season=summer&time=noon&weather=clear');
+  await skipDrawing(page);
+  const pick = async (weather: string) => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#menu')).toBeVisible();
+    await page.getByLabel('Weather').selectOption({ label: weather });
+    await page.getByRole('button', { name: /Resume/ }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await advanceTime(page, 5000);
+    return page.evaluate(() => {
+      const { fog } = (window as unknown as { simulator: { fog: { thickness: number; overhead: number } } }).simulator;
+      return { thickness: fog.thickness, over: fog.overhead > 0.4, forecast: document.getElementById('forecast')!.getAttribute('aria-label') };
+    });
+  };
+  expect(await pick('Foggy')).toEqual({ thickness: 1, over: true, forecast: 'Forecast: fog now' });
+  await expect(page.locator('#location')).toContainText('12:00 pm');
+  expect(await pick('Clear')).toEqual({ thickness: 0, over: false, forecast: 'Forecast: clear now' });
+});

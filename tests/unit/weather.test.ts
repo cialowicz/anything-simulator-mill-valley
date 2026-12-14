@@ -105,15 +105,15 @@ describe('winter weather', () => {
   it('reads the Weather setting as Sunny, Snowy or Stormy in winter', () => {
     const w = new Weather(5);
     w.season = 'winter';
-    const seen: Record<string, [string, string]> = { clear: ['sunny', 'none'], windy: ['snowy', 'snow'], stormy: ['stormy', 'hail'], thunder: ['thunder', 'snow'] };
+    const seen: Record<string, [string, string]> = { clear: ['sunny', 'none'], foggy: ['sunny', 'none'], windy: ['snowy', 'snow'], stormy: ['stormy', 'hail'], thunder: ['thunder', 'snow'] };
     for (const [setting, [kind, falls]] of Object.entries(seen)) {
       w.setting = setting as WeatherSetting;
       w.update(3);
       expect(w.kind).toBe(kind);
       expect(w.falls).toBe(falls);
     }
-    expect(weatherLabels('winter')).toEqual({ changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy', thunder: 'Thundersnow' });
-    expect(weatherLabels('summer')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy', thunder: 'Thunderstorm' });
+    expect(weatherLabels('winter')).toEqual({ changing: 'Changing', clear: 'Sunny', foggy: 'Foggy', windy: 'Snowy', stormy: 'Stormy', thunder: 'Thundersnow' });
+    expect(weatherLabels('summer')).toEqual({ changing: 'Changing', clear: 'Clear', foggy: 'Foggy', windy: 'Windy', stormy: 'Stormy', thunder: 'Thunderstorm' });
   });
 
   it('turns the island story’s storm to hail in winter', () => {
@@ -246,7 +246,7 @@ describe('autumn weather (specs/52-autumn.md)', () => {
       expect(k.snow).toBe(0);
       expect(k.hail).toBe(0);
     }
-    expect(weatherLabels('autumn')).toEqual({ changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy', thunder: 'Thunderstorm' });
+    expect(weatherLabels('autumn')).toEqual({ changing: 'Changing', clear: 'Clear', foggy: 'Foggy', windy: 'Showers', stormy: 'Stormy', thunder: 'Thunderstorm' });
   });
 
   it('matches its listed odds within 0.02 over many seeded days (repeats = true)', () => {

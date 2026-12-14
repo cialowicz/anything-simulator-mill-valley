@@ -8,7 +8,7 @@ import { seasons, weatherLabels, type Season, type WeatherSetting } from '../net
 import { Storm, stormRules } from './storm';
 import { plowStormRules } from './plow-runs';
 import { gustAt, sailingWind, squallAt } from './sailing-wind';
-import { fogRules } from './fog';
+import { fogHours, fogRules } from './fog';
 import { hash } from '../world/trees';
 
 export type SummerKind = 'clear' | 'breezy' | 'windy' | 'stormy' | 'thunder';
@@ -81,9 +81,10 @@ const winterOdds: [WinterKind, number][] = [
   ['stormy', 0.17],
   ['thunder', 0.03],
 ];
-/** The Weather setting's pinned choices as winter's and autumn's kinds. */
-const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', windy: 'snowy', stormy: 'stormy', thunder: 'thunder' };
-const autumnPinned: Record<Exclude<WeatherSetting, 'changing'>, AutumnKind> = { clear: 'clear', windy: 'showers', stormy: 'stormy', thunder: 'thunder' };
+/** The Weather setting's pinned choices as each season's kinds. Foggy is fair weather with fog lying in it. */
+const summerPinned: Record<Exclude<WeatherSetting, 'changing'>, SummerKind> = { clear: 'clear', foggy: 'clear', windy: 'windy', stormy: 'stormy', thunder: 'thunder' };
+const winterPinned: Record<Exclude<WeatherSetting, 'changing'>, WinterKind> = { clear: 'sunny', foggy: 'sunny', windy: 'snowy', stormy: 'stormy', thunder: 'thunder' };
+const autumnPinned: Record<Exclude<WeatherSetting, 'changing'>, AutumnKind> = { clear: 'clear', foggy: 'clear', windy: 'showers', stormy: 'stormy', thunder: 'thunder' };
 
 /**
  * How a thunderstorm comes and goes (specs/20-water.md#thunderstorms), in game hours and shares of
@@ -202,7 +203,7 @@ export class Weather {
   haze = 0;
   /**
    * Whether there's fog about, 0–1, and its top (m up): how thick it lies also goes by the hour
-   * (`fogHours`; specs/12-day-and-night.md#fog). The stories' own weather clears it.
+   * (`fogHours()`; specs/12-day-and-night.md#fog). The stories' own weather clears it.
    */
   fog = 0;
   fogHeight = 0;
@@ -340,7 +341,7 @@ export class Weather {
   /** The kind the Weather setting pins in this season, or null while it changes. */
   private pinned(): WeatherKind | null {
     if (this.setting === 'changing') return null;
-    return this.season === 'winter' ? winterPinned[this.setting] : this.season === 'autumn' ? autumnPinned[this.setting] : this.setting;
+    return { summer: summerPinned, autumn: autumnPinned, winter: winterPinned }[this.season][this.setting];
   }
 
   /** The kind that takes up most of game hours `from` to `to`, the earlier on a tie: what the forecast shows (specs/20-water.md#the-forecast). */
@@ -368,9 +369,14 @@ export class Weather {
     return { foggy: hash(n, key, 41) < odds, top: top[0] + (top[1] - top[0]) * hash(n, key, 42) };
   }
 
-  /** Whether the schedule has fog at `hours`, 0–1, easing in and out as the weather changes. None with the weather pinned. */
+  /** How thick a foggy stretch's fog is at an hour of the day, 0–1: the season's, or thick at any hour with Foggy pinned. */
+  fogHours(hour: number) {
+    return this.setting === 'foggy' ? 1 : fogHours(hour, this.season);
+  }
+
+  /** Whether the schedule has fog at `hours`, 0–1, easing in and out as the weather changes: always with Foggy pinned, never with other weather pinned. */
   foggy(hours: number) {
-    if (this.setting !== 'changing') return 0;
+    if (this.setting !== 'changing') return this.setting === 'foggy' ? 1 : 0;
     const { i, now, before } = this.schedules[this.season].at(hours);
     const has = (slot: Slot, n: number) => (fairKinds.includes(slot.kind) && this.bank(n).foggy ? 1 : 0);
     const b = has(now, i);
@@ -380,6 +386,10 @@ export class Weather {
 
   /** How high the top of the fog at `hours` is, m: a fog clearing keeps its own top till it's gone. */
   fogTop(hours: number) {
+    if (this.setting === 'foggy') {
+      const [low, high] = fogRules.seasons[this.season].top;
+      return (low + high) / 2;
+    }
     const { i, now, before } = this.schedules[this.season].at(hours);
     const has = (slot: Slot, n: number) => fairKinds.includes(slot.kind) && this.bank(n).foggy;
     const b = this.bank(i).top;

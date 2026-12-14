@@ -74,6 +74,22 @@ describe('the forecast', () => {
     expect(forecastText(w, f)).toBe('Forecast: thundersnow now');
   });
 
+  it('fills the row with fog when Foggy is pinned, at noon too, unless a story keeps it off', () => {
+    for (const season of seasons) {
+      const w = townWeather(season);
+      w.setting = 'foggy';
+      for (const hours of [5, 7.97]) {
+        w.update(hours);
+        for (const held of [false, true]) {
+          const f = forecast(w, hours, { hour: 12, held });
+          expect(new Set([f.now, ...f.icons])).toEqual(new Set(['fog']));
+          expect(forecastText(w, f)).toBe('Forecast: fog now');
+        }
+        expect(new Set(forecast(w, hours, { hour: 12, held: true, noFog: true }).icons)).toEqual(new Set(['sun']));
+      }
+    }
+  });
+
   it("shows a moon after sunset, by the season's day, or all the way when the hour is held", () => {
     const w = townWeather('summer');
     w.setting = 'clear';

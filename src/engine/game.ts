@@ -103,7 +103,7 @@ import { jetpackRules } from '../gameplay/jetpack';
 import { sheltered, Weather } from '../gameplay/weather';
 import { ForecastStrip } from './forecast-strip';
 import { useFogLayer } from './fog-layer';
-import { fogAbove, fogColumn, fogHours, fogLayer, fogOverhead, fogPaint, fogShare } from '../gameplay/fog';
+import { fogAbove, fogColumn, fogLayer, fogOverhead, fogPaint, fogShare } from '../gameplay/fog';
 import { aboardSailboat, sailingRules } from '../gameplay/sailing-wind';
 import { Snowfall } from './snowfall';
 import { snowGround } from '../gameplay/snow';
@@ -307,7 +307,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   /** A story's own night and dawn have no fog; the Dipsea's morning has the town's. */
   const fogHeldOff = () => clock.override !== null && dipsea.day.hour() === null;
   /** The fog lying now, how thick (0–1, eased so nothing that moves the clock snaps it in), and how much of it is over the camera. */
-  const fogNow = { layer: fogLayer(0, 0), thickness: 0, overhead: 0, above: 0, settled: false };
+  const fogNow = { layer: fogLayer(0, 0), thickness: 0, overhead: 0, above: 0, top: 0, settled: false };
   /** Following the lobby's shared clock last frame. */
   let followingSky = false;
   let waves = waveSet(weather.wind, weather.direction);
@@ -1270,7 +1270,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       end: Math.min(gfx.quality.view - 500, gfx.quality.haze + reach * (gfx.quality.airHaze - gfx.quality.haze)),
     };
     // The fog on the low ground: a layer of its own, not a distance (specs/12-day-and-night.md#fog).
-    const fogWant = played && !fogHeldOff() ? weather.fog * fogHours(clock.hour, clock.season) : 0;
+    const fogWant = played && !fogHeldOff() ? weather.fog * weather.fogHours(clock.hour) : 0;
+    // Switched off, it goes with its top where it was; another fog's top is taken up at 15 m/s.
+    if (!fogNow.settled || fogNow.thickness === 0) fogNow.top = weather.fogHeight;
+    else if (fogWant > 0) fogNow.top += Math.max(-15 * dt, Math.min(15 * dt, weather.fogHeight - fogNow.top));
     // Lying there already as you start to play.
     fogNow.thickness = fogNow.settled ? fogNow.thickness + Math.max(-dt / 4, Math.min(dt / 4, fogWant - fogNow.thickness)) : fogWant;
     fogNow.settled = played;
@@ -1309,7 +1312,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * lightning.glow ** 2 * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
-    const low = (fogNow.layer = fogLayer(under ? 0 : fogNow.thickness, weather.fogHeight));
+    const low = (fogNow.layer = fogLayer(under ? 0 : fogNow.thickness, fogNow.top));
     fogNow.above = fogAbove(low, eye.y);
     fogNow.overhead = fogOverhead(low, eye.y);
     const paint = fogPaint(sky, fogNow.above);

@@ -48,7 +48,7 @@ describe('when fog comes', () => {
     }
   });
 
-  it('is blown and rained away, and never there with the weather pinned', () => {
+  it('is blown and rained away, and never there with other weather pinned', () => {
     for (const season of seasons) {
       const w = townWeather(season);
       for (let h = 0, since = 0; h < 2000; h += 0.1) {
@@ -58,10 +58,39 @@ describe('when fog comes', () => {
         else if (h - since > 0.45) expect(w.foggy(h)).toBe(0);
         expect(w.fog).toBeCloseTo(w.foggy(h), 6);
       }
-      for (const setting of weatherSettings.filter((s) => s !== 'changing')) {
+      for (const setting of weatherSettings.filter((s) => s !== 'changing' && s !== 'foggy')) {
         w.setting = setting;
         for (let h = 0; h < 100; h++) expect(w.foggy(h)).toBe(0);
       }
+    }
+  });
+
+  it('lies at every hour with Foggy pinned, in calm weather, its top steady', () => {
+    for (const season of seasons) {
+      const w = townWeather(season);
+      w.setting = 'foggy';
+      const [low, high] = fogRules.seasons[season].top;
+      for (let h = 0; h < 200; h += 0.7) {
+        w.update(h);
+        expect(w.fog).toBe(1);
+        expect(w.fogHours(h % 24)).toBe(1);
+        expect(w.fogHeight).toBe((low + high) / 2);
+        expect(w).toMatchObject({ kind: season === 'winter' ? 'sunny' : 'clear', falls: 'none', haze: 0, thunder: 0 });
+      }
+      // Otherwise it goes by the season's hours.
+      w.setting = 'changing';
+      for (let hour = 0; hour < 24; hour += 0.5) expect(w.fogHours(hour)).toBe(fogHours(hour, season));
+    }
+  });
+
+  it('gives way to the stories, pinned too', () => {
+    const w = townWeather('winter');
+    w.setting = 'foggy';
+    for (const key of ['storm', 'fair', 'plowStorm'] as const) {
+      w[key] = 1;
+      w.update(5);
+      expect(w.fog).toBe(0);
+      w[key] = 0;
     }
   });
 

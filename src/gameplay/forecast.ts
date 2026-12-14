@@ -2,7 +2,7 @@
 // that takes up most of each two game hours to come, read from the weather's own schedule, and the
 // fog lying in it (specs/12-day-and-night.md#fog). Plain data, so it can be tested without a page; forecast-strip.ts draws it.
 import { seasonDays, type Season } from '../net/town-clock';
-import { fogHours, fogRules } from './fog';
+import { fogRules } from './fog';
 import { fairKinds, type Weather, type WeatherKind } from './weather';
 
 export const forecastRules = {
@@ -69,7 +69,7 @@ export function forecast(weather: Weather, hours: number, clock: { hour: number;
     const step = Math.min(0.05, (to - from) / 4);
     let long = 0;
     for (let t = from + step / 2; t < to; t += step) {
-      const thick = fogHours(hourIn(t - hours), season);
+      const thick = weather.fogHours(hourIn(t - hours));
       if (thick >= fogRules.shown && weather.foggy(t) * thick >= fogRules.shown) long += step;
     }
     // With little of the first picture's hours left, half of what's left will do.
@@ -88,7 +88,7 @@ export function forecast(weather: Weather, hours: number, clock: { hour: number;
     kinds.push(kind);
     icons.push(icon(kind, (from + to) / 2 - hours));
   }
-  const nowKind = !clock.noFog && weather.fog * fogHours(clock.hour, season) >= fogRules.shown ? 'foggy' : weather.kind;
+  const nowKind = !clock.noFog && weather.fog * weather.fogHours(clock.hour) >= fogRules.shown ? 'foggy' : weather.kind;
   return { nowKind, now: icon(nowKind, 0), kinds, icons, step: first, gone: hours / size - first };
 }
 

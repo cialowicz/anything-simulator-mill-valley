@@ -6,7 +6,7 @@ Richardson Bay comes alive. Waves roll in with the wind, grow white-capped in a 
 
 ## Weather
 
-- The weather moves through **clear**, **breezy**, **windy**, **stormy** and, rarely, a **thunderstorm**. With the **Weather** [setting](09-settings.md) on **Changing**, it picks a new kind every 2–5 game hours (2–5 real minutes), from a seed, and blends into it over 20 game minutes. **Clear**, **Windy**, **Stormy** and **Thunderstorm** pin it.
+- The weather moves through **clear**, **breezy**, **windy**, **stormy** and, rarely, a **thunderstorm**. With the **Weather** [setting](09-settings.md) on **Changing**, it picks a new kind every 2–5 game hours (2–5 real minutes), from a seed, and blends into it over 20 game minutes. **Clear**, **Foggy**, **Windy**, **Stormy** and **Thunderstorm** pin it. Foggy is Clear with [fog](12-day-and-night.md#fog) lying at every hour.
 
 | Weather | Odds | Wind | Rain | Sky |
 | --- | --- | --- | --- | --- |

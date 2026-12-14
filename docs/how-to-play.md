@@ -516,7 +516,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 - In the rain the roads go dark and shiny, and slippery too: cars take longer to stop and slide wider in corners, wet grass is very slippery, and mud bogs you down. The driving details on the HUD read "Wet pavement" once it's soaked in. It dries off about half a minute after the rain stops.
 - The wheels throw up whatever they're on: dust and pebbles off dry dirt, grass clippings, mud clods, and a mist of spray off wet roads. The wind blows the dust and spray along. Slide your tires and you'll leave skid marks.
 - Listen to the rain: you hear single drops, puddles and gutters around you, and from inside a car in first person it drums on the roof.
-- Some mornings, about one in three, fog lies over the low ground: it rolls in after 1 am, is thick until morning, and burns off by 10 am. In autumn it can pool in the canyons from early evening. The forecast under the minimap shows it coming. Its top is only 80–210 m up, so from a ridge or the air you look out over it, with the hills standing clear. The weather changes too, with wind, rain and storms that whip up the waves.
+- Some mornings, about one in three, fog lies over the low ground: it rolls in after 1 am, is thick until morning, and burns off by 10 am. In autumn it can pool in the canyons from early evening. The forecast under the minimap shows it coming. Its top is only 80–210 m up, so from a ridge or the air you look out over it, with the hills standing clear. For fog whenever you like, at any hour, set **Weather** to **Foggy**. The weather changes too, with wind, rain and storms that whip up the waves.
 - Beside **Play** (or **Resume**) you can pin the time (morning, noon, sunset or night) and the weather.
 
 ![The green Maluch driving down Miller Avenue in a rainstorm, throwing spray off its wheels on the dark wet road](screenshots/rain.jpg)
@@ -540,7 +540,7 @@ On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old t
 
 Flip the **Season** toggle beside **Play** to **❄ Winter** (in the start menu or the pause menu), and Marin is covered in snow at once: deep on Mt. Tamalpais, a dusting downtown. Flip it back to **☀ Summer** whenever you like. In a lobby, the host picks the season.
 
-- **The winter day** is short: the sun rises at 7:20, stays low in the south, and sets at 4:55, so the lights come on early. The **Weather** setting offers Sunny, Snowy and Stormy, with hail in a storm.
+- **The winter day** is short: the sun rises at 7:20, stays low in the south, and sets at 4:55, so the lights come on early. The **Weather** setting offers Sunny, Foggy, Snowy and Stormy, with hail in a storm.
 - **Snow and ice on the roads.** Cars slide on packed snow and black ice, and plough through deep powder. The HUD names the surface ("Icy pavement"). Traffic slows down for it. At any garage, fit **snow tires** or **chains** for grip.
 - **Richardson Bay freezes** from its mouth up to Mill Valley, and the creeks freeze too. The ice is solid, thin at its edge, and breaks under heavy things. Walking on it, you slip.
 - **Skating.** Skates hang on racks at **Bayfront Park** and **Blackie's Pasture**: **E** puts them on. **W** strides, **A/D** carve, **S** is a hockey stop.

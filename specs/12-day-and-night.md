@@ -86,8 +86,9 @@ Fog is occasional, it lies low, and the [forecast](20-water.md#the-forecast) sho
 
 - **Not every morning:** about one in three, in every season. The rest are clear.
 - The fog draws don't touch the weather's own, so the schedule is what it was. Everyone in a shared town has the same fog.
-- With the time of day pinned to Morning, fog comes and goes with the weather. With the weather pinned, there's none.
-- None through a story's own night and dawn, as before. The Dipsea takes the morning it gets.
+- With the time of day pinned to Morning, fog comes and goes with the weather.
+- **Pinned ([Weather: Foggy](09-settings.md)), it's always there:** thick at every hour, noon and sunset too, in calm, clear (winter: sunny) weather, its top in the middle of the season's range (165, 120 or 110 m). With any other weather pinned, there's none. Switching rolls it in or out over 4 seconds, with its top holding still as it goes.
+- None through a story's own night and dawn, as before, pinned or not. The Dipsea takes the morning it gets.
 
 ### How it lies
 
@@ -111,9 +112,10 @@ These checks are unit tests in `tests/unit/sky.test.ts`, except where marked.
 | Colors | Sunset light is warmer than noon light, with more red than blue. The night sky is darker than the day sky. Ambient light never goes to black. |
 | Lights | Lights are on at 11 pm and 6 am and off at noon. They switch at a sun elevation of 4°. |
 | Fog hours (`fog.test.ts`) | In summer and winter, clear until 1 am, half thick at 2 am, thick from 3 to 8 am, gone by 10 am, and clear until the next night. In autumn it starts at 6:30 pm. |
-| How often (`fog.test.ts`) | Over 400 days of several seeds, between a quarter and two fifths of mornings have an hour or more of fog, in every season. None in wind, rain or snow, or with the weather pinned. The weather's kinds, wind and rain are unchanged by it. |
+| How often (`fog.test.ts`) | Over 400 days of several seeds, between a quarter and two fifths of mornings have an hour or more of fog, in every season. None in wind, rain or snow, or with other weather pinned. The weather's kinds, wind and rain are unchanged by it. |
+| Pinned (`fog.test.ts`, `weather.test.ts`, `forecast.test.ts`) | With Foggy pinned, fog is thick at every hour in every season, its top steady, in calm weather with nothing falling. The stories' storm, the fair morning and a plow run still clear it. Every picture in the forecast is fog, unless a story keeps it off. |
 | How it lies (`fog.test.ts`) | Near the ground 250 m of thick fog hides 98%. From above the top, a ridge above the top is untouched while the valley past it is hidden, at any height of the camera. Nothing jumps as the camera climbs through the top. The shader's formula is the tested one. |
-| Fog in the browser (e2e, `12-day-and-night.spec.ts`) | On a foggy summer morning the forecast's **now** box shows fog. Down in town the layer is over you. From 500 m up, the fog hides downtown and leaves the nearest high ridge as clear as it is without fog, with no shader errors. At noon it's gone. |
+| Fog in the browser (e2e, `12-day-and-night.spec.ts`) | On a foggy summer morning the forecast's **now** box shows fog. Down in town the layer is over you. From 500 m up, the fog hides downtown and leaves the nearest high ridge as clear as it is without fog, with no shader errors. At noon it's gone. Foggy picked in the Weather setting brings it in at noon, and Clear lifts it. |
 | Clock | Cycle advances one game hour per real minute and wraps past midnight. The pinned settings hold their times. |
 | Lit windows | The same buildings light the same windows every night, and about 60% of them can be lit. |
 | Window schedule (`night-lights.test.ts`) | No windows by day. The evening share rises to about 90% by 9 pm, then only falls until 5 am: about 60% at 11 pm, 40% at midnight, 8% at 4 am. The morning share is 0 before 5 am, peaks near 35% at 6:15 am and is 0 by 7:30 am. Evening and morning never overlap. A chunk's windows, sorted by bedtime, light a prefix in the evening and a suffix in the morning, and the dark ones are exactly the rest. |

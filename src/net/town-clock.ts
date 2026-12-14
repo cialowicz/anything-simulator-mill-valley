@@ -4,17 +4,17 @@
 // No imports and only erasable TypeScript, so Node runs it as is.
 
 export type TimeSetting = 'cycle' | 'morning' | 'noon' | 'sunset' | 'night';
-export type WeatherSetting = 'changing' | 'clear' | 'windy' | 'stormy' | 'thunder';
+export type WeatherSetting = 'changing' | 'clear' | 'foggy' | 'windy' | 'stormy' | 'thunder';
 export const timeSettings: TimeSetting[] = ['cycle', 'morning', 'noon', 'sunset', 'night'];
-export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'windy', 'stormy', 'thunder'];
+export const weatherSettings: WeatherSetting[] = ['changing', 'clear', 'foggy', 'windy', 'stormy', 'thunder'];
 /**
  * What the Weather setting's choices are called in a season: winter's are Sunny, Snowy, Stormy (hail)
  * and Thundersnow, autumn's has Showers, with the same values (specs/20-water.md#thunderstorms).
  */
 export function weatherLabels(season: Season): Record<WeatherSetting, string> {
-  if (season === 'winter') return { changing: 'Changing', clear: 'Sunny', windy: 'Snowy', stormy: 'Stormy', thunder: 'Thundersnow' };
-  if (season === 'autumn') return { changing: 'Changing', clear: 'Clear', windy: 'Showers', stormy: 'Stormy', thunder: 'Thunderstorm' };
-  return { changing: 'Changing', clear: 'Clear', windy: 'Windy', stormy: 'Stormy', thunder: 'Thunderstorm' };
+  if (season === 'winter') return { changing: 'Changing', clear: 'Sunny', foggy: 'Foggy', windy: 'Snowy', stormy: 'Stormy', thunder: 'Thundersnow' };
+  if (season === 'autumn') return { changing: 'Changing', clear: 'Clear', foggy: 'Foggy', windy: 'Showers', stormy: 'Stormy', thunder: 'Thunderstorm' };
+  return { changing: 'Changing', clear: 'Clear', foggy: 'Foggy', windy: 'Windy', stormy: 'Stormy', thunder: 'Thunderstorm' };
 }
 /** Summer is today's game; autumn is specs/52-autumn.md; winter is specs/48-seasons.md. */
 export type Season = 'summer' | 'autumn' | 'winter';
