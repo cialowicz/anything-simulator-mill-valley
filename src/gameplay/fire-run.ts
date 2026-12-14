@@ -22,6 +22,8 @@ export interface FireObjective {
   headings?: number[];
   line?: [Point, Point];
   marks?: FireMark[];
+  /** With no target, what you're to do is right where you are: the nearest vehicle isn't pointed at instead. */
+  here?: boolean;
 }
 
 /** How a run ended: what's said of it, for `seconds`; only one that's won counts. */

@@ -30,6 +30,7 @@ import { RedFlag } from './red-flag';
 import { Smokejumpers } from './smokejumpers';
 import { Backburn } from './backburn';
 import { HaveTheRadio } from './have-the-radio';
+import { FirstSmoke } from './first-smoke';
 import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
@@ -115,6 +116,13 @@ export interface ActivityHost {
   placeVehicle(x: number, z: number, yaw: number): boolean;
   /** A flight challenge's start: you in the aircraft `id` there; false if it can't be (specs/43-flight-challenges.md). */
   startFlight?(id: string, start: Course['start']): boolean;
+  /** You at the wheel of the car or truck `id`, at rest there, repaired; false if it can't be (specs/63-fire-season.md#first-smoke). */
+  startDrive?(id: string, at: { x: number; z: number; yaw: number }): boolean;
+  /** Fast travel: on foot to `place`, out of whatever you're in; false if you can't go. */
+  travel?(place: { x: number; z: number; yaw: number }): boolean;
+  /** The binoculars' zoom while they're up, else 0; and the line you're looking along, from your eyes. */
+  binoculars?: number;
+  aimRay?: { origin: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } | null;
   /** The moving air your aircraft flies through, while a flight challenge runs. */
   air?: MovingAir | null;
   /** The aircraft you fly or boat you drive: its id, center, whether it's on the ground or crashed, its sink and ground speed, m/s, and a boat's velocity. */
@@ -176,12 +184,12 @@ export interface ActivityProgress {
 }
 
 /** The jobs that Fire Season's missions make (specs/63-fire-season.md#phases), as they're built. */
-export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn', 'radio'] as const;
+export const fireRunJobs = ['redFlag', 'smokejumpers', 'backburn', 'radio', 'firstSmoke'] as const;
 /** Those run as a `FireRun`: all but the first two, from before it. */
 export type FireRunJob = (typeof fireRunJobs)[number];
 export const fireJobs = ['dangerClose', 'burnover', ...fireRunJobs] as const;
 export type FireJob = (typeof fireJobs)[number];
-export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn', radio: 'You Have the Radio' };
+export const fireJobNames: Record<FireJob, string> = { dangerClose: 'Danger Close', burnover: 'Burnover', redFlag: 'Red Flag Day', smokejumpers: 'Smokejumpers', backburn: 'Backburn', radio: 'You Have the Radio', firstSmoke: 'First Smoke' };
 /** Starts one: puts you in it, and returns it, or null if it can't. From the checkpoint `from` got to, if it did. */
 type FireRunMake = (host: ActivityHost, from?: FireRun) => FireRun | null;
 const isFireRun = (r: Running | null): r is Extract<Running, { kind: FireRunJob }> => !!r && (fireRunJobs as readonly string[]).includes(r.kind);
@@ -626,15 +634,23 @@ export class Activities {
         {
           text: 'Smoke on the mountain! Take the wildland engine, knock the fire down before it spreads, and save as much ground as you can. It runs uphill and with the wind.',
           choices: [
-            { label: "I'm on it!", next: 3 },
-            { label: this.fireLabel('backburn'), next: 2 },
-            { label: 'Not now', next: 4 },
+            { label: "I'm on it!", next: 4 },
+            { label: this.fireLabel('firstSmoke'), next: 2 },
+            { label: this.fireLabel('backburn'), next: 3 },
+            { label: 'Not now', next: 5 },
+          ],
+        },
+        {
+          text: "Nobody's been up at Gardner Lookout since the radar went in. But it's dry, it's blowing, and I'd sleep better with a pair of eyes up there. Find me the smoke before it's a fire. Then come and help me put it out.",
+          choices: [
+            { label: "I'll go!", next: 5 },
+            { label: 'Something else', next: 1 },
           ],
         },
         {
           text: "The tanker's grounded: too much smoke to fly in. So we do it the old way, and burn off the grass ourselves before the fire gets to it. Walk the road with a drip torch, keep the fire on its own side, and stamp out whatever jumps over. Ready?",
           choices: [
-            { label: "I'm ready!", next: 4 },
+            { label: "I'm ready!", next: 5 },
             { label: 'Something else', next: 1 },
           ],
         },
@@ -905,8 +921,8 @@ export class Activities {
       else if (this.hasNews('vega')) this.startWildfire(host, true);
       return;
     }
-    if (id === 'hollis' && from === 2) {
-      if (this.burnDay()) this.startFireRun('backburn', host);
+    if (id === 'hollis' && (from === 2 || from === 3)) {
+      if (this.burnDay()) this.startFireRun(from === 2 ? 'firstSmoke' : 'backburn', host);
       return;
     }
     if (!agreed) return;
@@ -963,6 +979,7 @@ export class Activities {
       case 'smokejumpers':
       case 'backburn':
       case 'radio':
+      case 'firstSmoke':
         return fireJobNames[r.kind];
       case 'mission':
         return `the ${missionNames[r.id].toLowerCase()}`;
@@ -2359,6 +2376,17 @@ export class Activities {
           return run;
         };
       }
+      case 'firstSmoke': {
+        const site = this.map.smokeSite(hashed(n + 71), flown);
+        if (!site) return null;
+        flown.push(site.smoke);
+        return (host, from) => {
+          const called = from instanceof FirstSmoke ? from.checkpoint() : null;
+          if (!called && !host.travel?.(site.post)) return null;
+          if (!called) host.cut?.('Gardner Lookout · East Peak');
+          return new FirstSmoke(site, ground, fires, seed, (text, seconds) => host.message(text, seconds), called ?? undefined);
+        };
+      }
       case 'backburn': {
         const line = this.map.burnLine(hashed(n + 71), flown);
         if (!line) return null;
@@ -2657,6 +2685,9 @@ export class Activities {
       radio: p.fireSeason?.radio?.runs
         ? `You Have the Radio: ${p.fireSeason.radio.runs} night${p.fireSeason.radio.runs > 1 ? 's' : ''} held · ${p.fireSeason.radio.stars} stars · best ${'★'.repeat(p.fireSeason.radio.best)}`
         : 'You Have the Radio: not yet',
+      firstSmoke: p.fireSeason?.firstSmoke?.runs
+        ? `First Smoke: ${p.fireSeason.firstSmoke.runs} smoke${p.fireSeason.firstSmoke.runs > 1 ? 's' : ''} found · ${p.fireSeason.firstSmoke.stars} stars · best ${'★'.repeat(p.fireSeason.firstSmoke.best)}`
+        : 'First Smoke: not found yet',
       tours: p.tours.runs ? `${p.tours.runs} seaplane tour${p.tours.runs > 1 ? 's' : ''} flown · ${p.tours.stars} stars · best shift ${p.tours.bestShift}` : 'No seaplane tours flown yet',
       drops: p.drops.runs ? `${p.drops.runs} crate${p.drops.runs > 1 ? 's' : ''} dropped · ${p.drops.stars} stars · best shift ${p.drops.bestShift}` : 'No cargo dropped yet',
       ambulance: p.ambulance.runs ? `${p.ambulance.runs} hiker${p.ambulance.runs > 1 ? 's' : ''} rescued · ${p.ambulance.stars} stars · best shift ${p.ambulance.bestShift}` : 'No hikers rescued yet',

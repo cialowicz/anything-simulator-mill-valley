@@ -4,7 +4,7 @@ import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
-import { type AppBase, BoundingBox, Color, Entity, type GraphicsDevice, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, Vec3 } from 'playcanvas';
+import { type AppBase, BoundingBox, Color, Entity, type GraphicsDevice, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, type StandardMaterial, Vec3 } from 'playcanvas';
 import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
@@ -951,7 +951,7 @@ interface Puff {
   size: number;
 }
 
-type PuffKind = 'steam' | 'smoke' | 'fire' | 'soot' | 'orange' | 'blue';
+type PuffKind = 'steam' | 'smoke' | 'fire' | 'soot' | 'orange' | 'blue' | 'gray' | 'white';
 /** Puffs a second, life (s), size and rise (m/s) of each kind. */
 const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; rise: number }> = {
   steam: { rate: 6, life: 1.5, size: 0.3, rise: 1.1 },
@@ -962,11 +962,14 @@ const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; ri
   // Marker smoke: a thick column that hangs about (specs/63-fire-season.md#danger-close).
   orange: { rate: 7, life: 4, size: 0.5, rise: 1 },
   blue: { rate: 7, life: 4, size: 0.5, rise: 1 },
+  // A thin column miles off, seen from a lookout (specs/63-fire-season.md#first-smoke).
+  gray: { rate: 5, life: 6, size: 0.5, rise: 1 },
+  white: { rate: 5, life: 6, size: 0.5, rise: 1 },
 };
 
 /** Each kind's puff, one mesh shared by every puff of it. */
 function puffMesh(app: AppBase, kind: PuffKind) {
-  const colors: Record<PuffKind, number> = { steam: 0xe4e8ea, smoke: 0x37383b, fire: 0xff8a2a, soot: 0x37383b, orange: 0xff7a1a, blue: 0x2f6fe0 };
+  const colors: Record<PuffKind, number> = { steam: 0xe4e8ea, smoke: 0x37383b, fire: 0xff8a2a, soot: 0x37383b, orange: 0xff7a1a, blue: 0x2f6fe0, gray: 0x55565a, white: 0xf4f6f8 };
   return cached(app, `puff:${kind === 'soot' ? 'smoke' : kind}`, () => {
     const m = new MeshData();
     m.blob(0, 0, 0, 0.5, 0.42, 0.5, colors[kind], 5);
@@ -987,7 +990,11 @@ export class PuffCloud {
   private readonly size = new Vec3();
   private readonly one = new BoundingBox();
 
-  constructor(private readonly app: AppBase) {
+  /** `material`: what they're drawn with, if not the usual (smoke miles off). */
+  constructor(
+    private readonly app: AppBase,
+    private readonly material?: StandardMaterial,
+  ) {
     app.root.addChild(this.root);
   }
 
@@ -998,7 +1005,7 @@ export class PuffCloud {
   push(kind: PuffKind, p: V3, scale: number) {
     let k = this.kinds.get(kind);
     if (!k) {
-      const draw = new Instances(this.app, puffMesh(this.app, kind), kind === 'fire' ? glowMaterial() : lowPolyMaterial());
+      const draw = new Instances(this.app, puffMesh(this.app, kind), this.material ?? (kind === 'fire' ? glowMaterial() : lowPolyMaterial()));
       const entity = new Entity(`Puffs ${kind}`);
       entity.addComponent('render', { meshInstances: [draw.instance], castShadows: false, receiveShadows: false });
       this.root.addChild(entity);

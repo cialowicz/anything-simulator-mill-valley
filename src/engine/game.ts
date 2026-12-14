@@ -1402,7 +1402,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     const drops = activities.drops();
-    dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind));
+    dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind), (d) => plumeHaze(d, app.scene.fog, 1));
     dangerActors.torch(dt, game.tool === 'torch' && game.mode === 'foot' ? walker.rightHand() : null, game.walker.yaw, game.toolOn);
     const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
     // Marker smoke in hand, where it would land (specs/63-fire-season.md#you-have-the-radio).

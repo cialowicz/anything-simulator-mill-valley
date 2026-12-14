@@ -1,6 +1,6 @@
 # Fire Season
 
-**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers), phase 4 (Backburn) and You Have the Radio from phase 5 are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
+**Status** — Approved 2026-12-13 as one of the main stories. Phase 1 (Danger Close), phase 2 (Burnover and Red Flag Day), phase 3 (Smokejumpers), phase 4 (Backburn) and phase 5 (You Have the Radio and First Smoke) are built, as jobs from Air Boss Vega and Captain Hollis. The rest is planned below, in outline until each phase starts.
 
 A story about one fire on Mt. Tam, and the crew that stops it. You start as the rookie they don't quite trust, flying Tanker 122 for the first time. By the end you're on the ground with them, and it's your voice on the radio. It builds on the [wildfires](42-jobs.md#wildfires), the [air attack](42-jobs.md#air-attack) and the [Cal Fire tanker](27-cargo-plane.md#retardant).
 
@@ -21,7 +21,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 
 | # | Mission | Your role | What you do |
 | --- | --- | --- | --- |
-| 1 | **First Smoke** | Lookout, then engine | At Gardner Lookout, find a smoke through the binoculars and call it in, then put it out with Hollis's engine |
+| 1 | [**First Smoke**](#first-smoke) | Lookout, then engine | At Gardner Lookout, find a smoke through the binoculars and call it in, then put it out with Hollis's engine |
 | 2 | **[Red Flag Day](#red-flag-day)** | Tanker pilot | Dry lightning starts fires all over the mountain. Choose which to hit first. One gets away: the story's fire |
 | 3 | **[Smokejumpers](#smokejumpers)** | Pilot, then jumper | Drop the crew into a clearing, then jump after them and meet them |
 | 4 | **[Danger Close](#danger-close)** | Tanker pilot | Lay line beside the crew, closer each time, and don't hit them |
@@ -111,6 +111,24 @@ On each run in, from either end, once you're cleared, he goes by where a drop le
 **Hitting them,** rain, leaving or wrecking the tanker, and saving are as in [Danger Close](#danger-close).
 
 **No home is near.** The crew's hill is at least 400 m from any building, and the fire can't burn [within 30 m of one](42-jobs.md#no-home-ever-burns) in any case. Calls here and in Red Flag Day may name homes as at risk; none ever burns.
+
+## First Smoke
+
+"Nobody's been up at the lookout since the radar went in. But it's dry, it's blowing, and I'd sleep better with a pair of eyes up there. You've got good eyes."
+
+Where the season, and the story, starts: the smallest fire in it, found by you.
+
+**Taking it.** From Captain Hollis, on clear, dry days. **I'll go** [cuts](#no-dull-drives) to [Gardner Lookout](43-flight-challenges.md#gardner-lookout) on the East Peak, with all of Marin below.
+
+**Finding it.** Three thin columns of smoke are somewhere out there, 1.5–3.7 km off and at least 25° apart. Two are white: steam, a barbecue, a farmer's dust. One's gray, and that's the one. They're hardly there to the naked eye, and the cabin and the hilltop hide whatever's behind them, so walk round. Raise your [binoculars](18-weapons.md#binoculars), find one, and hold it in the middle of the glass for 1.2 s. On a white one Hollis says what it is, "That's just the steam off the fish hatchery. Keep looking," and it's crossed off. On the gray one you call it in yourself, as lookouts do: "Throckmorton, Gardner Lookout. Smoke, bearing 215, two miles and a half."
+
+**Help comes** if you need it: after 40 s a hiker has smelled it, "somewhere southwest", and after 80 s the marker shows it.
+
+**Putting it out.** A cut to ten minutes later: you're at the wheel of Hollis's wildland engine, 500–700 m down the road from it, smoke over the trees. It's one of [Hollis's wildfires](42-jobs.md#wildfires) from there on: drive up, stop by it and knock it down with the water cannon. **Delete** starts again from here.
+
+**The end.** "Good eyes, and good work. Something tells me that's not the last one." Stars are the wildfire's own, less one if it took the marker to find the smoke. Never under 1. If too much burns, the air tankers take it, and it isn't counted. Like every fire here it can't burn [within 30 m of a building](42-jobs.md#no-home-ever-burns), and it starts at least 80 m from one.
+
+Monsters, lions and coyotes keep off. Leaving the lookout by more than 150 m, or being knocked out, ends it, not counted. Rain and saving are as in [Danger Close](#danger-close).
 
 ## Red Flag Day
 
@@ -250,3 +268,6 @@ A check-in follows each.
 | You Have the Radio's drops (`have-the-radio.test.ts`) | Smoke ahead of a head's flames and a word once the crew's clear holds it; behind them or far below, it doesn't. No word, she goes round and comes again. Waved off, she doesn't drop. Said too soon, the crew's painted at the cost of a star, once. No two drops at once |
 | You Have the Radio's night (`have-the-radio.test.ts`) | Left alone, two heads at the road end it, not counted. All four held is won with 3 stars, one lost with 2, and every run comes to an end |
 | You Have the Radio, for real (`have-the-radio.test.ts`, e2e) | In the simulation the retardant from the tanker lands along the smoke, within 25 m to either side and 80 m along. In the browser, from Vega's menu, it's dusk, the click throws the smoke, Q gives the word, and the tanker's home afterward |
+| First Smoke's places (`first-smoke.test.ts`) | At least 8 smokes that can be seen from the lookout over the hills between, each with two others at least 25° away from it and each other, and a start 500–700 m down the road from it |
+| First Smoke, looking (`first-smoke.test.ts`) | Holding the gray one in the glass for 1.2 s calls it in with its bearing. A white one is crossed off. Nothing's found without binoculars, or looking elsewhere. The hint and the marker come at 40 and 80 s |
+| First Smoke, the engine (`first-smoke.test.ts`, e2e) | The cut puts you at the wheel; contained, it's won with the wildfire's stars, less one for the marker; burned out, it isn't counted; Delete starts from the engine |

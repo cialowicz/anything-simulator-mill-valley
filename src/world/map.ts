@@ -1,7 +1,7 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
 import { V3 } from '../physics/math';
-import { gardnerLookout, mayorsLaunch, onLaunch, type Launch, type Lookout } from './lookout';
+import { gardnerLookout, mayorsLaunch, onLaunch, onSummit, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
 import { inParkClearing, mesozoicMountain, onIsland, type MesozoicPark } from './mesozoic';
 import { HeroHQ, type HQSite } from './hero-hq-place';
@@ -1140,7 +1140,7 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
   world.lookout = gardnerLookout(world);
   world.mayorsLaunch = mayorsLaunch(world);
   const launches = (world.launches = [...(world.lookout ? [world.lookout.east, world.lookout.west] : []), ...(world.mayorsLaunch ? [world.mayorsLaunch] : [])]);
-  if (launches.length && world.trees) world.trees = withoutTrees(world.trees, (x, z) => onLaunch(launches, x, z));
+  if (launches.length && world.trees) world.trees = withoutTrees(world.trees, (x, z) => onLaunch(launches, x, z) || onSummit(world.lookout, x, z));
   // The scan took the stable's barns for trees: none grow in its yard.
   const stable = (world.stable = horseHillStable(world));
   if (stable && world.trees) world.trees = withoutTrees(world.trees, (x, z) => inStableYard(stable, x, z));

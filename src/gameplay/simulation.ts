@@ -2410,6 +2410,19 @@ export class Simulation {
     return true;
   }
 
+  /** You at the wheel of the car or truck `id`, repaired and at rest at `at`, facing its way (specs/63-fire-season.md#first-smoke). */
+  startDrive(id: string, at: { x: number; z: number; yaw: number }) {
+    const e = this.byId.get(id);
+    if (!e || !(e.physics instanceof Car) || this.travelBlocked() !== null) return false;
+    const spot = this.resetSpot(e, at);
+    if (!spot) return false;
+    if (this.mode !== 'foot' && this.current !== e) this.travel(at);
+    this.horses?.release();
+    this.restore(e, spot);
+    e.physics.place(this.world, spot.x, spot.z, at.yaw);
+    return this.enterVehicle(id);
+  }
+
   /** Sets a vehicle down at (or beside) its spot, repaired, at rest. */
   private restore(e: VehicleEntry, at: { x: number; z: number }) {
     const p = e.physics;
@@ -7746,8 +7759,7 @@ export class Simulation {
    * the nearest clear place within 16 m of it: dry, level with the spot, out of buildings and
    * clear of other vehicles. Null if there's nowhere.
    */
-  private resetSpot(e: VehicleEntry): { x: number; z: number } | null {
-    const s = e.spot;
+  private resetSpot(e: VehicleEntry, s: { x: number; z: number; yaw: number; y?: number } = e.spot): { x: number; z: number } | null {
     if (!this.occupied(e, s.x, s.z)) return s;
     const from = s.y === undefined ? 1e4 : s.y + 1.5;
     const base = this.world.ground(s.x, s.z, from).y;

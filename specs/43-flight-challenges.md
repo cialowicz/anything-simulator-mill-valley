@@ -20,7 +20,7 @@ Short flying tests, each set for one small aircraft. You fly rings, pop balloons
   - The **east launch** faces south-east, toward downtown Mill Valley and the bay.
   - The **west launch** faces west-south-west, toward Stinson Beach and the Pacific.
   
-  No trees grow within 30 m of either launch's line, from its top to 150 m downhill.
+  No trees grow within 30 m of either launch's line, from its top to 150 m downhill, nor within 45 m of the summit, so [a fire lookout](63-fire-season.md#first-smoke) can see all round.
 - **The glider** stands at the top of the east launch, its nose down the slope. Like any vehicle, it goes home once it's out of sight.
 - Each launch has a ramp of wooden planks laid down its first 9 m and a windsock beside it.
 - **Wren**, the flight instructor, stands beside the lookout's cabin with a blue **?** over her while she has challenges for you. She gives the hang glider's challenges.

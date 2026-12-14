@@ -317,8 +317,8 @@ export interface DropScene {
   /** The panels still to coat (or, `small`, to light), and the way each lies. */
   small?: boolean;
   panels: (Point & { dir: Point })[];
-  /** Columns of marker smoke, up to four. */
-  smoke: (Point & { kind: 'orange' | 'blue' })[];
+  /** Columns of marker smoke, up to four; or First Smoke's, gray and white. */
+  smoke: (Point & { kind: 'orange' | 'blue' | 'gray' | 'white' })[];
 }
 
 /** How far either side of a line the two columns of a gate stand, m. */

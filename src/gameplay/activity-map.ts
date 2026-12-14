@@ -15,6 +15,7 @@ import { pickRedFlagSite, type RedFlagSite } from './red-flag';
 import { pickJumpSite, type JumpSite } from './smokejumpers';
 import { pickBurnLine, type BurnLine } from './backburn';
 import { pickRadioLine } from './have-the-radio';
+import { pickSmokeSite, type SmokeSite } from './first-smoke';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -85,6 +86,8 @@ export interface ActivityMap {
   burnLine(pick: number, done: readonly Point[]): BurnLine | null;
   /** You Have the Radio's, with homes down the hill (specs/63-fire-season.md#you-have-the-radio). */
   radioLine(pick: number, done: readonly Point[]): BurnLine | null;
+  /** First Smoke's, as seen from Gardner Lookout (specs/63-fire-season.md#first-smoke). */
+  smokeSite(pick: number, done: readonly Point[]): SmokeSite | null;
   /** Captain Hollis by Throckmorton Ridge Fire Station (specs/42-jobs.md#wildfires); far away without it. */
   hollis: Point & { yaw: number; shop: string };
   /** Where a wildfire can start: a drive from Throckmorton, near a road, on ground that burns. */
@@ -537,5 +540,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done) => pickRadioLine(world, wildGround(world), pick, done), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done) => pickRadioLine(world, wildGround(world), pick, done), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

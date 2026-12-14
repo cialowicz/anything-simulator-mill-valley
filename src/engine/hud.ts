@@ -307,6 +307,8 @@ export function createHud(
       marks?: FireMark[];
       /** Said under the objective in place of how far off its target is (the Dipsea's passing). */
       note?: string;
+      /** What's to do is right here: with no target, the nearest vehicle isn't pointed at instead. */
+      here?: boolean;
     } | null => null,
     /** The island's motion tracker: dinosaurs on the move near you. */
     motion: (): { x: number; z: number }[] => [],
@@ -533,7 +535,7 @@ export function createHud(
       if (!target) {
         // Free roam after the story: point at the nearest vehicle when on foot.
         let best = Infinity;
-        if (!c)
+        if (!c && !o.here)
           for (const e of game.vehicles) {
             const b = e.physics.body.position;
             const d = Math.hypot(b.x - p.x, b.z - p.z);

@@ -1,12 +1,13 @@
 // Draws Danger Close and Burnover (specs/63-fire-season.md): the hotshot crew, painted red once
 // they're hit, each under a marker that shows whether they're clear of the line; the orange panels
 // along what's still to drop; its orange and blue smoke; their silver fire shelters; and the ring where retardant would land.
-import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
+import { type AppBase, type Entity, Quat, type StandardMaterial, Vec3 } from 'playcanvas';
 import { crewNames, type DangerClose, type DropScene } from '../gameplay/danger-close';
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { personModel, type PersonLook } from '../world/models';
 import { PersonActor, PuffCloud, Smoke, canopyMesh } from './actors';
+import { cloudFogPS } from './fog-layer';
 import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
 /** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
@@ -54,6 +55,16 @@ function dripTorch() {
   return m;
 }
 
+const distantKinds: ReadonlySet<string> = new Set(['gray', 'white']);
+
+function farMaterial() {
+  const m = lowPolyMaterial().clone();
+  m.getShaderChunks('glsl').set('fogPS', cloudFogPS);
+  m.setParameter('uFogReach', 1);
+  m.update();
+  return m;
+}
+
 type Aim = ReturnType<DangerClose['aimAt']>;
 const ringColors: Record<Aim, number> = { line: 0x4dff6a, crew: 0xff3b30, off: 0xffffff };
 
@@ -67,6 +78,8 @@ export class DangerRenderer {
   /** What's thrown by hand, sized to be seen from the ground. */
   private hand: Smoke | null = null;
   private cloud: PuffCloud | null = null;
+  /** Smokes miles off, hazed as the fires' columns are (specs/63-fire-season.md#first-smoke). */
+  private distant: { cloud: PuffCloud; material: StandardMaterial; columns: Smoke[] } | null = null;
   private drip: { can: Entity; drops: Entity[]; poured: number } | null = null;
   private time = 0;
 
@@ -100,11 +113,33 @@ export class DangerRenderer {
   }
 
   /** `slant`: how the wind leans the marker smoke (see `smokeSlant`). */
-  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }) {
+  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }, haze: (distance: number) => number = () => 1) {
     this.time += dt;
     const near = scene && Math.hypot(scene.center.x - camera.x, scene.center.z - camera.z) < look.reach ? scene : null;
     this.drawCrew(dt, camera, near);
     this.drawLine(dt, near, slant);
+    this.drawDistant(dt, camera, near, slant, haze);
+  }
+
+  private drawDistant(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }, haze: (distance: number) => number) {
+    const far = scene?.smoke.filter((c) => distantKinds.has(c.kind)) ?? [];
+    if (far.length && !this.distant) {
+      const material = farMaterial();
+      this.distant = { cloud: new PuffCloud(this.app, material), material, columns: [] };
+    }
+    const d = this.distant;
+    if (!d) return;
+    d.cloud.clear();
+    while (d.columns.length < far.length) d.columns.push(new Smoke(this.app, { ...look.smoke, cloud: d.cloud }));
+    const still = new V3(0, 0, 0);
+    d.columns.forEach((column, k) => {
+      // By its place, so one crossed off doesn't move another's puffs.
+      const c = far[k];
+      if (c) column.update(dt, c.kind, new V3(c.x, this.ground(c.x, c.z) + 0.3, c.z), still, slant);
+      else column.update(dt, null, still, still);
+    });
+    if (far.length) d.material.setParameter('uFogReach', haze(Math.max(...far.map((c) => Math.hypot(c.x - camera.x, c.z - camera.z)))));
+    d.cloud.flush();
   }
 
   private drawCrew(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
@@ -226,7 +261,7 @@ export class DangerRenderer {
     const cloud = this.cloud;
     if (!cloud) return;
     cloud.clear();
-    const columns = scene?.small ? [] : (scene?.smoke ?? []);
+    const columns = scene?.small ? [] : (scene?.smoke ?? []).filter((c) => !distantKinds.has(c.kind));
     const thrown = scene?.small ? scene.smoke[0] : undefined;
     while (this.smoke.length < columns.length) this.smoke.push(new Smoke(this.app, { ...look.smoke, cloud }));
     const still = new V3(0, 0, 0);

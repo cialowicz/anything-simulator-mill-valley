@@ -32,6 +32,8 @@ export const lookoutRules = {
   /** Each launch is cleared of trees this far either side, from 10 m above its top to `length` down it. */
   clear: 32,
   length: 160,
+  /** No trees this near the summit, m, so a lookout can see all round (specs/63-fire-season.md#first-smoke). */
+  top: 45,
   /** The cabin's footprint, m square. */
   cabin: 5,
 };
@@ -103,6 +105,11 @@ export function mayorsLaunch(world: MillValley): Launch | null {
     }
   }
   return best;
+}
+
+/** Whether (x, z) is on the lookout's cleared hilltop. */
+export function onSummit(lookout: Lookout | null, x: number, z: number) {
+  return !!lookout && Math.hypot(x - lookout.summit.x, z - lookout.summit.z) <= lookoutRules.top;
 }
 
 /** Whether (x, z) lies on one of the cleared `launches`, where no tree grows. */

@@ -1,6 +1,8 @@
 import type { Blaze, RedFlag } from '../../src/gameplay/red-flag';
 import type { HaveTheRadio } from '../../src/gameplay/have-the-radio';
 import type { Backburn } from '../../src/gameplay/backburn';
+import { postFor, type FirstSmoke } from '../../src/gameplay/first-smoke';
+import type { Lookout } from '../../src/world/lookout';
 import { jumpPoint, type Smokejumpers } from '../../src/gameplay/smokejumpers';
 import { readFileSync } from 'node:fs';
 import { specs } from '../../src/gameplay/vehicles';
@@ -1276,10 +1278,10 @@ describe('Backburn (specs/63-fire-season.md#backburn)', () => {
       },
     });
     const lines = a.conversation('hollis', 'Sam');
-    expect(lines[1].choices?.map((c) => c.label)).toEqual(["I'm on it!", 'Backburn', 'Not now']);
-    expect(lines[2].text).toMatch(/drip torch/);
-    expect(lines[2].choices?.[0].next).toBe(lines.length);
-    a.finishTalk('hollis', host, true, 2);
+    expect(lines[1].choices?.map((c) => c.label)).toEqual(["I'm on it!", 'First Smoke', 'Backburn', 'Not now']);
+    expect(lines[3].text).toMatch(/drip torch/);
+    expect(lines[3].choices?.[0].next).toBe(lines.length);
+    a.finishTalk('hollis', host, true, 3);
     expect(a.running?.kind).toBe('backburn');
     expect(a.runningName()).toBe('Backburn');
     const first = a.fireRun as Backburn;
@@ -1304,6 +1306,64 @@ describe('Backburn (specs/63-fire-season.md#backburn)', () => {
     expect(loadActivityProgress(storage).fireSeason?.backburn?.runs).toBe(1);
     expect(a.journal().backburn).toMatch(/1 ridge held/);
     expect(host.messages.at(-1)).toMatch(/Backburn! \d star/);
+  });
+});
+
+describe('First Smoke (specs/63-fire-season.md#first-smoke)', () => {
+  it('from Hollis, cuts to the lookout, then to the engine; Delete starts from whichever it got to; put out, it counts', () => {
+    const job = tankerJob();
+    const { a, cuts, storage } = job;
+    const host = job.host as typeof job.host & Pick<ActivityHost, 'binoculars' | 'aimRay'>;
+    host.mode = 'foot';
+    const went: string[] = [];
+    Object.assign(host, {
+      travel: (at: { x: number; z: number }) => {
+        went.push('lookout');
+        host.mode = 'foot';
+        host.at(at);
+        return true;
+      },
+      startDrive: (id: string, at: { x: number; z: number }) => {
+        went.push(id);
+        host.mode = id;
+        host.at(at);
+        return true;
+      },
+    });
+    const lines = a.conversation('hollis', 'Sam');
+    expect(lines[2].text).toMatch(/Gardner Lookout/);
+    expect(lines[2].choices?.[0].next).toBe(lines.length);
+    a.finishTalk('hollis', host, true, 2);
+    expect(a.running?.kind).toBe('firstSmoke');
+    expect(a.runningName()).toBe('First Smoke');
+    expect(a.journal().firstSmoke).toMatch(/not found/);
+    run(a, host, 1);
+    expect(a.retry(host)).toBe(true);
+    expect(went).toEqual(['lookout', 'lookout']);
+    const { site } = a.fireRun as FirstSmoke;
+    const at = postFor({ summit: site.cabin } as Lookout, site.smoke);
+    const d = { x: site.smoke.x - at.x, z: site.smoke.z - at.z };
+    host.binoculars = 6;
+    // Level with its middle.
+    const g = a.wildGround!;
+    const y = g.height(site.smoke.x, site.smoke.z) + 60 - g.height(at.x, at.z) - 1.7;
+    const n = Math.hypot(d.x, y, d.z);
+    host.aimRay = { origin: { ...at, y: g.height(at.x, at.z) + 1.7 }, dir: { x: d.x / n, y: y / n, z: d.z / n } };
+    run(a, host, 9);
+    expect(went.at(-1)).toBe('wildland-engine');
+    expect(cuts.at(-1)).toBe(`Ten minutes later · ${site.name}`);
+    expect(a.blazes()).toHaveLength(1);
+    // From the engine, not the lookout.
+    expect(a.retry(host)).toBe(true);
+    run(a, host, 1);
+    expect(went.slice(2)).toEqual(['wildland-engine', 'wildland-engine']);
+    expect(a.blazes()).toHaveLength(1);
+    a.fires!.burning = [];
+    run(a, host, 0.2);
+    expect(a.running).toBeNull();
+    expect(loadActivityProgress(storage).fireSeason?.firstSmoke).toMatchObject({ runs: 1, best: 3 });
+    expect(a.journal().firstSmoke).toMatch(/1 smoke found/);
+    expect(host.messages.at(-1)).toMatch(/First Smoke! 3 stars/);
   });
 });
 

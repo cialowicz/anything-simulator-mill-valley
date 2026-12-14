@@ -6,6 +6,7 @@ import type { Simulation } from '../../src/gameplay/simulation';
 import type { RedFlag } from '../../src/gameplay/red-flag';
 import type { HaveTheRadio } from '../../src/gameplay/have-the-radio';
 import type { Backburn } from '../../src/gameplay/backburn';
+import type { FirstSmoke } from '../../src/gameplay/first-smoke';
 import type { Smokejumpers } from '../../src/gameplay/smokejumpers';
 import type { Activities } from '../../src/gameplay/activities';
 
@@ -418,4 +419,74 @@ test('You Have the Radio: from Vega, at dusk, the click throws the smoke, Q give
   });
   await advanceTime(page, 300);
   expect(await sim(page, ({ game, clock }) => ({ tool: game.tool, flown: !!game.entry('cargo')!.flown, held: clock.override }))).toEqual({ tool: null, flown: false, held: null });
+});
+
+test('First Smoke: from Hollis, at the lookout, B and a steady look call the gray smoke in, and the cut puts you in the engine', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await sim(page, ({ game, activities }) => {
+    const h = activities.map.hollis;
+    game.travel({ x: h.x - Math.sin(h.yaw) * 1.6, z: h.z - Math.cos(h.yaw) * 1.6, yaw: h.yaw + Math.PI });
+  });
+  await advanceTime(page, 600);
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#dialogue')).toContainText('Captain Hollis');
+  for (let i = 0; i < 4 && !(await page.locator('#dialogue-choices button', { hasText: 'First Smoke' }).isVisible()); i++) {
+    await page.keyboard.press('e');
+    await advanceTime(page, 100);
+  }
+  await page.locator('#dialogue-choices button', { hasText: 'First Smoke' }).click();
+  await expect(page.locator('#dialogue')).toContainText('Gardner Lookout');
+  await page.locator('#dialogue-choices button', { hasText: "I'll go!" }).click();
+  await expect(page.locator('#cut')).toHaveText('Gardner Lookout · East Peak');
+  await captureMouse(page, 'Resume');
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText('First Smoke · Find the gray smoke with your binoculars');
+  /** Round the cabin to the side that faces one of the smokes, looking at it. */
+  const face = (k: number) =>
+    page.evaluate((k) => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const { site } = activities.fireRun as FirstSmoke;
+      const p = [site.smoke, ...site.others][k];
+      const c = site.cabin;
+      const d = Math.hypot(p.x - c.x, p.z - c.z);
+      const x = c.x + ((p.x - c.x) / d) * 7,
+        z = c.z + ((p.z - c.z) / d) * 7;
+      const y = game.groundAt(x, z);
+      Object.assign(game.walker, { x, z, y, yaw: Math.atan2(-(p.x - x), -(p.z - z)) });
+      game.lookPitch = Math.atan2(game.groundAt(p.x, p.z) + 70 - y - 1.7, d - 7);
+    }, k);
+  const phase = () => sim(page, ({ activities }) => (activities.fireRun as FirstSmoke).phase);
+  // Not with the naked eye.
+  await face(0);
+  await advanceTime(page, 2500);
+  expect(await phase()).toBe('look');
+  await face(1);
+  await page.keyboard.press('b');
+  await advanceTime(page, 2000);
+  expect(await sim(page, ({ activities }) => (activities.fireRun as FirstSmoke).crossed)).toEqual([true, false]);
+  await expect(page.locator('#prompt')).toContainText('Keep looking');
+  await face(0);
+  await advanceTime(page, 2000);
+  expect(await phase()).toBe('called');
+  await expect(page.locator('#prompt')).toContainText('Throckmorton, Gardner Lookout. Smoke, bearing');
+  await advanceTime(page, 5000);
+  await expect(page.locator('#cut')).toHaveText(/^Ten minutes later · /);
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  expect(await sim(page, ({ game }) => ({ mode: game.mode, glass: game.binoculars }))).toEqual({ mode: 'wildland-engine', glass: 0 });
+  await expect(page.locator('#objective')).toHaveText(/^First Smoke · Put it out · \d patches burning$/);
+  // Delete's from here, not the lookout.
+  await page.keyboard.press('Delete');
+  await advanceTime(page, 500);
+  expect(await sim(page, ({ game, activities }) => ({ mode: game.mode, phase: (activities.fireRun as FirstSmoke).phase }))).toEqual({ mode: 'wildland-engine', phase: 'engine' });
+  // Out (as the water cannon does it: specs/42-jobs.md#wildfires).
+  await sim(page, ({ game }) => void (game.fires!.burning = []));
+  await advanceTime(page, 300);
+  expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.firstSmoke)).toEqual({ runs: 1, stars: 3, best: 3 });
+  await expect(page.locator('#prompt')).toContainText('First Smoke! 3 stars');
 });

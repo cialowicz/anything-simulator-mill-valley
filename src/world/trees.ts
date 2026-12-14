@@ -4,7 +4,7 @@
 // north-facing canyons, oaks dot the sunny grassy slopes, bay laurels mix in between,
 // eucalyptus line the flats by the bay, and scrub grows as bushes. Either way the renderer
 // and the physics agree on every trunk.
-import { onLaunch } from './lookout';
+import { onLaunch, onSummit } from './lookout';
 import { inStableYard } from './stable';
 import { inParkClearing } from './mesozoic';
 import { BUILDING_BIT, Cover, LIDAR_BIT, ROAD_BIT, closestOnSegment, type MillValley, type Obstacle } from './map';
@@ -289,7 +289,7 @@ export class Forest {
       return null;
     if (world.buildingNear(x, z, 2)) return null;
     // The hang-glider launches and the stable yard are cleared.
-    if (onLaunch(world.launches, x, z)) return null;
+    if (onLaunch(world.launches, x, z) || onSummit(world.lookout, x, z)) return null;
     if (world.stable && inStableYard(world.stable, x, z)) return null;
     if (world.mesozoic && inParkClearing(world.mesozoic, x, z)) return null;
     if (world.hq?.clears(x, z)) return null;

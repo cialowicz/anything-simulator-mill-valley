@@ -73,7 +73,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   fires: () => ['ruiz'],
   wildfires: () => ['hollis'],
   airAttacks: () => ['vega'],
-  fireSeason: () => ['danger-close', 'burnover', 'red-flag', 'smokejumpers', 'backburn', 'have-the-radio'],
+  fireSeason: () => ['danger-close', 'burnover', 'red-flag', 'smokejumpers', 'backburn', 'have-the-radio', 'first-smoke'],
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
@@ -373,19 +373,20 @@ export function activityList({ world, layout, activities, story, objective, plan
     return { id, name: giverRows[id].name, status: giverStatus[id], button: go, go: () => (spot ??= besidePerson(map[id])) };
   };
 
-  // Vega's other jobs (specs/63-fire-season.md).
-  const fireRow = (job: FireJob, id: string, name: string, did: (runs: number) => string): ActivityRow => ({
-    ...giverRow('vega'),
+  // Vega's and Hollis's other jobs (specs/63-fire-season.md).
+  const fireRow = (job: FireJob, id: string, name: string, did: (runs: number) => string, giver: 'vega' | 'hollis' = 'vega'): ActivityRow => ({
+    ...giverRow(giver),
     id,
-    name: `${name} · Air Boss Vega`,
+    name: `${name} · ${giver === 'vega' ? 'Air Boss Vega' : 'Captain Hollis'}`,
     status: () => {
       const t = progress().fireSeason?.[job];
       const done = t?.runs ? `${did(t.runs)} · best ${'★'.repeat(t.best)}` : '';
-      if (activities.hasNews('vega') || activities.running?.kind === job) return done;
+      if (activities.hasNews(giver) || activities.running?.kind === job) return done;
       return done ? `${done} · Clear, dry days only` : 'Clear, dry days only';
     },
   });
-  const fireRows = [fireRow('dangerClose', 'danger-close', 'Danger Close', (n) => `${plural(n, 'line')} laid`), fireRow('burnover', 'burnover', 'Burnover', (n) => `${plural(n, 'crew')} brought out`), fireRow('redFlag', 'red-flag', 'Red Flag Day', (n) => `${plural(n, 'day')} held`), fireRow('smokejumpers', 'smokejumpers', 'Smokejumpers', (n) => plural(n, 'jump')), fireRow('backburn', 'backburn', 'Backburn', (n) => `${plural(n, 'ridge')} held`), fireRow('radio', 'have-the-radio', 'You Have the Radio', (n) => `${plural(n, 'night')} held`)];
+  const hollisRows = [fireRow('firstSmoke', 'first-smoke', 'First Smoke', (n) => `${plural(n, 'smoke')} found`, 'hollis'), fireRow('backburn', 'backburn', 'Backburn', (n) => `${plural(n, 'ridge')} held`, 'hollis')];
+  const vegaRows = [fireRow('dangerClose', 'danger-close', 'Danger Close', (n) => `${plural(n, 'line')} laid`), fireRow('burnover', 'burnover', 'Burnover', (n) => `${plural(n, 'crew')} brought out`), fireRow('redFlag', 'red-flag', 'Red Flag Day', (n) => `${plural(n, 'day')} held`), fireRow('smokejumpers', 'smokejumpers', 'Smokejumpers', (n) => plural(n, 'jump')), fireRow('radio', 'have-the-radio', 'You Have the Radio', (n) => `${plural(n, 'night')} held`)];
 
   const trialRows = map.trials.map((t): ActivityRow => {
     const vehicle = `trial-${t.id}-car`;
@@ -762,7 +763,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     flight: givers('flight'),
     boats: givers('boats'),
     trials: trialRows,
-    jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...fireRows] : [r])),
+    jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
     heroes: heroRows,
   };

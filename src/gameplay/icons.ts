@@ -112,6 +112,7 @@ const activityIcons: Record<string, string> = {
   smokejumpers: '🪂',
   backburn: '🔥',
   'have-the-radio': '📻',
+  'first-smoke': '🔭',
   ortiz: '🚓',
   mara: '🛩️',
   jo: '📦',

@@ -313,6 +313,18 @@ describe('the island’s statuses', () => {
 describe('where you land', () => {
   const { row, activities, story } = setUp();
 
+  it('names who gives each Fire Season job, and leads to them', () => {
+    const { row } = setUp();
+    for (const id of ['first-smoke', 'backburn']) {
+      expect(row(id).name).toMatch(/ · Captain Hollis$/);
+      expect(row(id).go({ x: 0, z: 0 })).toEqual(row('hollis').go({ x: 0, z: 0 }));
+    }
+    for (const id of ['danger-close', 'burnover', 'red-flag', 'smokejumpers', 'have-the-radio']) {
+      expect(row(id).name).toMatch(/ · Air Boss Vega$/);
+      expect(row(id).go({ x: 0, z: 0 })).toEqual(row('vega').go({ x: 0, z: 0 }));
+    }
+  });
+
   it('has you walk up to them, not someone standing next to them', () => {
     const people = [...giverIds.map((id) => ({ id: id as string, ...map[id] })), ...characterIds.map((id) => ({ id: id as string, ...story.map.characters[id] }))];
     for (const id of giverIds) {
