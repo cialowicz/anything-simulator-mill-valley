@@ -10,7 +10,7 @@ import { fogLayerGLSL, fogRules, type FogLayer } from '../gameplay/fog';
  * hazed as ever. `thin`: how much of the layer counts where a material's haze is off: none, but for
  * lights. (The sky's dome and bands have theirs off, and are kilometers away.)
  */
-const fogPS = (reach: string, thin = 0) => `
+const fogPS = (reach: string, thin = 0, bank = false) => `
 float dBlendModeFogFactor = 1.0;
 #if (FOG != NONE)
   #define FOG_THIN 1.0
@@ -32,7 +32,9 @@ float getFogFactor(float along) {
 }
 vec3 addFog(vec3 color) {
   #if (FOG != NONE)
-    vec3 haze = fog_color * dBlendModeFogFactor;
+    ${bank ? `// Fully hidden clouds must leave no depth in front of the sky haze.
+    if (uSkyDeck.a == 1.0 && getFogFactor(1.0) == 0.0) discard;` : ''}
+    vec3 haze = ${bank ? 'mix(fog_color, uSkyDeck.rgb, uSkyDeck.a)' : 'fog_color'} * dBlendModeFogFactor;
   #else
     vec3 haze = vec3(0.0);
   #endif
@@ -45,6 +47,12 @@ vec3 addFog(vec3 color) {
 
 /** For clouds and smoke: hazed at 1 ÷ `uFogReach` of the distance, so they fade toward the edge of what's drawn. */
 export const cloudFogPS = `uniform float uFogReach;\n${fogPS('max(uFogReach, 1.0)')}`;
+
+/** In overcast weather distant clouds merge into the deck behind them.
+ * Smoke still fades to the ordinary haze over the land. */
+export const bankFogPS = `uniform float uFogReach;
+uniform vec4 uSkyDeck;
+${fogPS('max(uFogReach, 1.0)', 0, true)}`;
 
 /** For lamps and lit windows: with their haze off (at night), they shine through the layer too, dimmed. */
 export const lampFogPS = fogPS('1.0', fogRules.lamps);

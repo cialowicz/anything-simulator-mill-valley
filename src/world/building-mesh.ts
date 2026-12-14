@@ -754,34 +754,41 @@ function pointIn(ring: Point[], x: number, z: number, margin: number) {
  * A pool of light on the ground: a disc bright in the middle and fading to nothing at its
  * edge, for an additive material. `height` gives the ground under each point (flat if not).
  */
-export function lightPool(mesh: MeshData, x: number, y: number, z: number, radius: number, color: Color, height?: (x: number, z: number) => number) {
-  const n = 12;
-  const at = (a: number, r: number): Vec3 => {
-    const px = x + Math.cos(a) * r,
-      pz = z + Math.sin(a) * r;
-    return [px, height ? height(px, pz) + 0.04 : y, pz];
-  };
-  // Rings out from the lamp, each as bright as a lamp `core` of the radius up lights the
-  // ground there (falling off with the square of the distance), eased to black at the edge.
-  const core = 0.22;
-  const fall = (f: number) => 1 / (1 + (f / core) ** 2);
+export function lightPool(mesh: MeshData, x: number, y: number, z: number, radius: number, color: Color, height?: (x: number, z: number) => number, profile: 'standard' | 'street' = 'standard') {
+  const street = profile === 'street';
+  const layer = street ? 23 : 6; // Road paint reaches layer 22.
+  // The street spans terrain creases between the 12 radial samples.
+  const lift = street ? 0.12 : 0.04;
+  const point = (px: number, pz: number): Vec3 => [px, height ? height(px, pz) + lift : y, pz];
+  const center = point(x, z);
+  // Reuse each ground sample around a ring, including across the closing seam.
+  const fall = (f: number) => 1 / (1 + (f / 0.22) ** 2);
   const edge = fall(1);
-  const rings = poolRings.map((f) => ({ r: f * radius, c: mix(color, 0x000000, 1 - (fall(f) - edge) / (1 - edge)) }));
-  for (let k = 0; k < n; k++) {
-    const a0 = (k / n) * Math.PI * 2,
-      a1 = ((k + 1) / n) * Math.PI * 2;
-    // Counter-clockwise from above.
-    mesh.polygon([at(a0, 0), at(a1, rings[1].r), at(a0, rings[1].r)].reverse() as Vec3[], [rings[0].c, rings[1].c, rings[1].c].reverse(), 6);
-    for (let i = 1; i < rings.length - 1; i++) {
-      const p = rings[i],
-        q = rings[i + 1];
-      mesh.polygon([at(a0, p.r), at(a1, p.r), at(a1, q.r), at(a0, q.r)].reverse() as Vec3[], [p.c, p.c, q.c, q.c].reverse(), 6);
+  let inner: Vec3[] = [];
+  let previous = color;
+  for (const f of poolRings) {
+    const strength = (fall(f) - edge) / (1 - edge);
+    // The material decodes sRGB. Encode the streetlight's linear falloff
+    // once when building the mesh to keep the shoulders of the pool lit.
+    const shade = mix(color, 0x000000, 1 - (street ? strength ** (1 / 2.2) : strength));
+    const outer = poolDirections.map(([dx, dz]) => point(x + dx * f * radius, z + dz * f * radius));
+    for (let k = 0; k < outer.length; k++) {
+      const next = (k + 1) % outer.length;
+      if (!inner.length) mesh.polygon([outer[k], outer[next], center], [shade, shade, color], layer);
+      else mesh.polygon([outer[k], outer[next], inner[next], inner[k]], [shade, shade, previous, previous], layer);
     }
+    inner = outer;
+    previous = shade;
   }
 }
 
+const poolDirections = Array.from({ length: 12 }, (_, k) => {
+  const angle = k * Math.PI / 6;
+  return [Math.cos(angle), Math.sin(angle)];
+});
+
 /** The rings of a pool of light, as shares of its radius. */
-const poolRings = [0, 0.1, 0.22, 0.36, 0.52, 0.7, 0.85, 1];
+const poolRings = [0.1, 0.22, 0.36, 0.52, 0.7, 0.85, 1];
 
 /** How far a streetlight's pool of light reaches, in meters. */
 export const streetlightPool = 11;

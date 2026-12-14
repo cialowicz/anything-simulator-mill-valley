@@ -39,7 +39,7 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 ### Streetlights
 
 - Streetlights line the bigger streets (tertiary and up) within 900 m of downtown, every 32 m on alternating sides, as before. They also line every street, residential ones included, wherever the town is dense: at least 20 buildings within 75 m, or 8 along a main road like Miller Avenue (Mill Valley's neighborhoods, Sausalito, Tiburon, Stinson Beach and the other towns). Those go every 40 m. Trails, fire roads and empty country roads stay dark.
-- At night each lamp's lens glows and wears a soft halo, and throws a warm pool of light on the ground beneath it about 22 m across: brightest right under the lamp and falling off smoothly with distance, the way a real lamp's light thins out with the square of the distance, so neighboring pools meet and the street glows end to end.
+- At night each lamp's lens glows and wears a soft halo, and throws a warm pool of light on the ground beneath it about 22 m across: brightest right under the lamp and falling off smoothly with distance, the way a real lamp's light thins out with the square of the distance, leaving darker stretches between lamps. Streetlight vertex colors encode that linear falloff in sRGB. Samples sit 12 cm over the higher of the deck and the terrain plus the 16 cm street allowance. This keeps a triangle across the curb above the road. Check steep crests and wheel clearance from a low viewpoint.
 
 ### Traffic signals
 
@@ -119,6 +119,7 @@ These checks are unit tests in `tests/unit/sky.test.ts`, except where marked.
 | Clock | Cycle advances one game hour per real minute and wraps past midnight. The pinned settings hold their times. |
 | Lit windows | The same buildings light the same windows every night, and about 60% of them can be lit. |
 | Window schedule (`night-lights.test.ts`) | No windows by day. The evening share rises to about 90% by 9 pm, then only falls until 5 am: about 60% at 11 pm, 40% at midnight, 8% at 4 am. The morning share is 0 before 5 am, peaks near 35% at 6:15 am and is 0 by 7:30 am. Evening and morning never overlap. A chunk's windows, sorted by bedtime, light a prefix in the evening and a suffix in the morning, and the dark ones are exactly the rest. |
+| Streetlight coverage (`streetlight-pool.test.ts`) | On a smooth slope the streetlight samples the center and seven rings of 12 points once each. Its 156 triangles clear road paint and a 10 cm crest. At 22% of the radius the red channel retains 40–50% of peak light after sRGB decoding. The halo and pool share one mesh per active street furniture chunk. |
 | Light pools (`scenery.test.ts`) | A streetlight's pool is about 22 m across. Its brightness falls with distance from the middle: at a third of the way out it's under half of the middle's, it never brightens going out, and it's black at the edge. |
 | Window glow (`scenery.test.ts`) | A detailed house with lit windows has window glow drawn for every lit window and no others, with the same bedtime levels; ground-floor windows add a patch on the ground. |
 | Porch lights (`night-lights.test.ts`) | About half of houses have one. All are on at 9 pm, a third at 3 am, none at noon. |

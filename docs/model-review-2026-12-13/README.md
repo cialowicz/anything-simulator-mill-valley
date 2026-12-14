@@ -1,6 +1,8 @@
 # Mill Valley visual review · 13 December 2026
 
-[Open the local comparison](index.html) for five pairs of synchronized clips and 61 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for five pairs of synchronized clips and 66 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+
+[Start with the five evening audit comparisons](index.html#audit-high-lamps) or [read the findings and morning plan](field-audit.md). The latest pass covers streetlight coverage, the overcast sky, the open top of the sky dome and vehicle grounding on Low.
 
 ## What changed visibly
 

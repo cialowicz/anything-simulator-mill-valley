@@ -1,5 +1,5 @@
 import { cloudProfile, type Cloud } from '../gameplay/cloud-shadows';
-import { MeshData } from './lowpoly';
+import { MeshData, mix, type Vec3 } from './lowpoly';
 
 /** Build once at the shadow anchors. The shader still moves and tints the whole bank together. */
 export function cloudMesh(layout: readonly Cloud[]) {
@@ -22,6 +22,28 @@ export function cloudMesh(layout: readonly Cloud[]) {
     lobe(-0.71, 0.11, 0.01, 0.36, flat ? 0.085 : 0.135, 0.31, false, 4);
     const alpha = Math.round(255 * (1 - Math.min(0.99, appear)));
     for (let i = from + 3; i < mesh.colors.length; i += 4) mesh.colors[i] = alpha;
+  }
+  return mesh;
+}
+
+/** Preserve the horizon gradient and close the top with a fan. Offsetting
+ * every ring by −0.12 radians used to leave the same angle open overhead. */
+export function skyDome(radius: number, segments: number) {
+  const mesh = new MeshData();
+  const rings = 9;
+  const color = (k: number) => mix(0xd4e6ea, 0x4f8fcf, Math.pow(k / rings, 0.7));
+  const point = (k: number, j: number): Vec3 => {
+    const el = (k / rings) * Math.PI / 2 - 0.12;
+    const az = (j / segments) * Math.PI * 2;
+    return [Math.cos(el) * Math.cos(az) * radius, Math.sin(el) * radius, Math.cos(el) * Math.sin(az) * radius];
+  };
+  for (let i = 0; i < rings; i++) {
+    const lower = color(i), upper = color(i + 1);
+    for (let j = 0; j < segments; j++) {
+      const a = point(i, j), b = point(i, j + 1);
+      if (i === rings - 1) mesh.polygon([a, [0, radius, 0], b], [lower, upper, lower]);
+      else mesh.polygon([a, point(i + 1, j), point(i + 1, j + 1), b], [lower, upper, upper, lower]);
+    }
   }
   return mesh;
 }

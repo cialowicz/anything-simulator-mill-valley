@@ -398,13 +398,17 @@ test('a storm closes the sky over and caps the view; clear weather keeps a few c
   type Covered = Sim & {
     clouds: { cover: number; showing: number; deck: number; dark: number; visibility: number };
     scenery: { clouds: unknown[] };
-    app: { scene: { fog: { end: number } } };
+    app: import('playcanvas').AppBase;
     weather: { setting: string };
   };
   const sky = () =>
     page.evaluate(() => {
       const { clouds, scenery, app } = (window as unknown as { simulator: Covered }).simulator;
-      return { ...clouds, capped: Number.isFinite(clouds.visibility), all: scenery.clouds.length, fogEnd: app.scene.fog.end };
+      const deck = (name: string) => {
+        const entity = app.root.findByName(name) as import('playcanvas').Entity;
+        return (entity.render!.meshInstances[0].material!.getParameter('uSkyDeck') as { data: number[] }).data;
+      };
+      return { ...clouds, capped: Number.isFinite(clouds.visibility), all: scenery.clouds.length, fogEnd: app.scene.fog.end, bank: deck('Clouds'), backdrop: deck('Sky') };
     });
   const pin = (w: string) => page.evaluate((w) => ((window as unknown as { simulator: Covered }).simulator.weather.setting = w), w);
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(12, 'cycle'));
@@ -414,6 +418,7 @@ test('a storm closes the sky over and caps the view; clear weather keeps a few c
   expect(clear.cover).toBeLessThan(0.25);
   expect(clear.showing).toBeLessThan(clear.all);
   expect(clear.deck).toBe(0);
+  expect(clear.bank[3]).toBe(0);
   expect(clear.capped).toBe(false);
   await pin('stormy');
   await advanceTime(page, 300);
@@ -421,6 +426,8 @@ test('a storm closes the sky over and caps the view; clear weather keeps a few c
   expect(storm.cover).toBeGreaterThan(0.85);
   expect(storm.showing).toBe(storm.all);
   expect(storm.deck).toBe(1);
+  expect(storm.bank).toEqual(storm.backdrop);
+  expect(storm.bank[3]).toBe(1);
   expect(storm.dark).toBe(1);
   expect(storm.visibility).toBeLessThan(3000);
   expect(storm.fogEnd).toBeLessThanOrEqual(storm.visibility);

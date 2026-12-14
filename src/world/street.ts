@@ -2,7 +2,13 @@
 // street wherever the town is dense (Mill Valley's neighborhoods and the other towns) every
 // 40 m, alternating sides on the sidewalk, each lamp facing the street. Trails, fire roads and
 // empty country roads stay dark. See specs/12-day-and-night.md#streetlights.
-import { Kind, type MillValley } from './map';
+import { Kind, roadLift, type MillValley } from './map';
+
+/** A pool triangle can span from verge to pavement. Drape both ends at
+ * road height so it cannot sink into the lane between samples. Keep decks. */
+export function streetlightSurface(terrain: number, ground: number) {
+  return Math.max(terrain + roadLift[Kind.Motorway], ground);
+}
 
 export const streetlightRules = {
   /** Buildings within `reach` that make a street dense enough to light… */

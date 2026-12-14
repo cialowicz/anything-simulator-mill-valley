@@ -76,19 +76,23 @@ test('the town at night: streetlight pools, windows going out through the night,
     return page.evaluate(() => {
       const s = (window as unknown as {
         simulator: {
-          scenery: { lights: { groups: Set<Group> }; glows: Set<{ name: string; enabled: boolean }> };
+          scenery: { lights: { groups: Set<Group> }; glows: Set<import('playcanvas').Entity> };
           nightSky: { moon: { enabled: boolean }; turning: { enabled: boolean } };
         };
       }).simulator;
       let lit = 0;
       for (const g of s.scenery.lights.groups) if (g.glow.entity.enabled) lit += g.glow.mesh.primitive[0].count;
-      const pools = [...s.scenery.glows].filter((e) => e.name === 'Streetlight light' && e.enabled).length;
-      return { lit, pools, moon: s.nightSky.moon.enabled, stars: s.nightSky.turning.enabled };
+      const lights = [...s.scenery.glows].filter((e) => e.name === 'Streetlight light' && e.enabled);
+      // The lamp halo and pool share one render submission per active chunk.
+      const batched = lights.every(e => e.render?.meshInstances.length === 1 && !e.render.castShadows);
+      const pools = lights.length;
+      return { lit, pools, batched, moon: s.nightSky.moon.enabled, stars: s.nightSky.turning.enabled };
     });
   };
   const nine = await at(21);
   expect(nine.lit).toBeGreaterThan(0);
   expect(nine.pools).toBeGreaterThan(0);
+  expect(nine.batched).toBe(true);
   const eleven = await at(23);
   expect(eleven.moon).toBe(true);
   expect(eleven.stars).toBe(true);

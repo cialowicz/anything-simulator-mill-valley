@@ -13,9 +13,9 @@ import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel } from './chunk-levels';
-import { cloudFogPS } from './fog-layer';
+import { bankFogPS } from './fog-layer';
 import { fogRules } from '../gameplay/fog';
-import { cloudMesh } from '../world/cloud-mesh';
+import { cloudMesh, skyDome } from '../world/cloud-mesh';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
 import {
   type AppBase,
@@ -35,9 +35,10 @@ import {
   VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import { MeshData, mix, packPlaced, type PackedMesh, type Vec3 as V } from '../world/lowpoly';
+import { MeshData, packPlaced, type PackedMesh, type Vec3 as V } from '../world/lowpoly';
 import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
+import { streetlightSurface } from '../world/street';
 import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
 import { addSeasonLights, type YardTree } from '../world/holiday-lights';
 import { halloweenRules, isMountainHomeInn } from '../gameplay/halloween';
@@ -661,7 +662,9 @@ export class WorldRenderer {
    */
   setSkyDeck([r, g, b]: [number, number, number], share: number) {
     const lin = (v: number) => Math.pow(Math.max(0, v), 2.2);
-    this.skyMaterial.setParameter('uSkyDeck', [lin(r), lin(g), lin(b), Math.max(0, Math.min(1, share))]);
+    const deck = [lin(r), lin(g), lin(b), Math.max(0, Math.min(1, share))];
+    this.skyMaterial.setParameter('uSkyDeck', deck);
+    this.cloudMaterial?.setParameter('uSkyDeck', deck);
   }
 
   /** Tints the sky dome for the time of day (the stars and moon are the night sky's). */
@@ -822,13 +825,13 @@ export class WorldRenderer {
     const glow = packPlaced(standing.filter((p) => p.kind === 'streetlight').map((p) => ({ mesh: lens, x: p.x, y: p.y, z: p.z, yaw: p.yaw })));
     // The light it throws: a halo round the lens and a pool on the ground beneath.
     const light = new MeshData();
-    const ground = (x: number, z: number) => this.world.ground(x, z, 1e4).y;
+    const ground = (x: number, z: number) => streetlightSurface(this.world.terrain.heightAt(x, z), this.world.ground(x, z, 1e4).y);
     for (const p of standing) {
       if (p.kind !== 'streetlight') continue;
       const s = Math.sin(p.yaw),
         c = Math.cos(p.yaw);
       lampHalo(light, p.x - 1.25 * s, p.y + 5.6, p.z - 1.25 * c, 1.3, 0x9a8a6c);
-      lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground);
+      lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground, 'street');
     }
     const device = this.app.graphicsDevice;
     entity.addChild(meshEntity(device, 'Poles', toMesh(device, solid), { letGo: true }));
@@ -1249,23 +1252,8 @@ export class WorldRenderer {
   // Static set pieces
 
   private buildSky() {
-    const sky = new MeshData();
-    const zenith = 0x4f8fcf,
-      horizon = 0xd4e6ea;
-    const rings = 9,
-      segments = 18,
-      radius = 9000;
-    for (let i = 0; i < rings; i++)
-      for (let j = 0; j < segments; j++) {
-        const p = (k: number, l: number): V => {
-          const el = ((k / rings) * Math.PI) / 2 - 0.12;
-          const az = (l / segments) * Math.PI * 2;
-          return [Math.cos(el) * Math.cos(az) * radius, Math.sin(el) * radius, Math.cos(el) * Math.sin(az) * radius];
-        };
-        const color = (k: number) => mix(horizon, zenith, Math.pow(Math.max(0, k / rings), 0.7));
-        const quad = [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)];
-        sky.polygon(quad, [color(i), color(i + 1), color(i + 1), color(i)]);
-      }
+    const segments = 18, radius = 9000;
+    const sky = skyDome(radius, segments);
     const material = new StandardMaterial();
     material.useLighting = false;
     material.useFog = false;
@@ -1493,8 +1481,9 @@ export class WorldRenderer {
     material.emissiveVertexColor = true;
     material.vertexColorGamma = true;
     material.emissive = new Color(1, 1, 1);
-    material.getShaderChunks('glsl').set('fogPS', cloudFogPS);
+    material.getShaderChunks('glsl').set('fogPS', bankFogPS);
     material.setParameter('uFogReach', 1);
+    material.setParameter('uSkyDeck', [0, 0, 0, 0]);
     // Clouds past the cover are cut out; never quite 0, so the shader never changes.
     material.opacityVertexColor = true;
     material.opacityVertexColorChannel = 'a';

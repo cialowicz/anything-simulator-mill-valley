@@ -192,6 +192,9 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Street, sky and landscape audit, 13 December.** [Compare the captures and open the morning plan](../docs/model-review-2026-12-13/field-audit.md). Fixed Low vehicle contact, unused shadow submissions, the open zenith, cloud edges over the storm deck and streetlight coverage. Controlled views start at `3f00275d`. Treat the measurements as geometry counts only.
+- [ ] **Combined build.** After the firefighting work lands, check visibility through smoke, fog, rain and streetlights. Run the paired quiet-machine checks separately for this batch and the complete upgrade. Start the next art pass with the visible issues in the [field audit](../docs/model-review-2026-12-13/field-audit.md#morning-plan).
+
 - [x] **Cloud shadows and street samples, 13 December.** Keep the nearest 16 projected shadows in reusable buffers and apply falloff once per fragment. Fixed a spurious shadow at the origin with partly filled lists. The [street and memory comparisons](../docs/model-review-2026-12-13/README.md#desktop-street-measurements) cover the six changes from civilian exteriors through predator motion. One street pair per preset stayed within the frame limits and three WebKit Medium pairs passed the median memory limits. The full release matrix remains open.
 
 - [x] **Predator motion and live chase, 13 December.** [Review the scripted motions and the running roar](../docs/model-review-2026-12-13/index.html#actors). Watch settles into a narrow gaze. Hunting and chasing use the same call periods as the audio. Foot placement and bite events stay on their existing clocks. Raptor head rotation narrows while stalking and the tail tip follows the base on launch. Tested poses at 30, 60 and 120 Hz, host and guest unit fixtures and the actual escape chase in Chromium. Live two-device timing and uneven terrain remain open.

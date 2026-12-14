@@ -36,7 +36,7 @@ a{color:#f5d6a6}
 <main>
 <small>Mill Valley &nbsp; / &nbsp; 13 December 2026</small>
 <h1>From street to shoreline</h1>
-<p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. Street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
+<p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. The <a href="#audit-high-lamps">evening audit</a> starts at <code>3f00275d</code>. Its captions give the weather and preset. Earlier street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
 <section id="flight">
 <h2>In motion</h2>
 <select id="replay" aria-label="Choose a motion comparison">
@@ -63,7 +63,7 @@ a{color:#f5d6a6}
 </div>
 </section>
 <section id="watershed">
-<small>61 paired views</small>
+<small>66 paired views</small>
 <div class="controls">
 <select id="scene" aria-label="Choose a comparison"></select>
 <button id="previous">Previous</button><button id="next">Next</button>
@@ -134,6 +134,11 @@ const views = [
   ["detail-fleet-wing", "Cessna · chase view", "The band follows the wing section around both edges. The swept fin carries the same blue."],
   ["detail-fleet-yacht", "Cruiser · saloon glass", "Look for the raked frames, darker lower panes and supports below the upper handrails."],
   ["detail-street-canopy", "Storefront · shade and edges", "Follow the awning around to the side, then compare the pale hem, cornice and projecting sills."],
+  ["audit-high-lamps", "Lytton Square · High at 9 pm", "In clear weather, follow the light under the lamps across both lanes and the median. The store windows on the left still read as a continuous strip."],
+  ["audit-high-night", "Miller Avenue · High at 11 pm", "Compare the pool of light from the right sidewalk to the double yellow lines. Check the road, curb and grass in this clear night view."],
+  ["audit-high-rain", "Miller Avenue · High in a storm", "At 5 pm, look above the green car and in the upper right. The gray holes between distant clouds have closed. Rain streaks move between captures."],
+  ["audit-high-zenith", "Straight overhead · High at 1 pm", "Clear sky looking almost vertically up. The pale disk came from the open top of the dome. The new fan meets at one point."],
+  ["audit-low-contact", "Miller Avenue · Low at 1 pm", "In clear daylight, compare the pavement under the Maluch and the grass under the silver car. Both shadows reach the tires."],
   ['864','Lytton Square','The entrance now meets the path. Both sides of the doorway have glass, with a striped canopy above.'],
   ['863','Neighboring shops','The left shop has a patterned awning. The smaller shop keeps a solid color and gains a window beside the door.'],
   ['street','Miller Avenue','Compare the crowns along the street and the recessed door at right. The change from here is subtle.'],
@@ -190,6 +195,10 @@ const requestedIndex = views.findIndex(([key]) => key === requested);
 choose(requested === 'watershed' ? 0 : requestedIndex >= 0 ? requestedIndex : views.findIndex(([key]) => key === '864'));
 if (requestedIndex >= 0) document.getElementById('watershed').scrollIntoView();
 document.querySelector('a[href="#watershed"]').onclick = () => choose(0);
+document.querySelector('a[href="#audit-high-lamps"]').onclick = () => {
+  choose(views.findIndex(([key]) => key === 'audit-high-lamps'));
+  byId('watershed').scrollIntoView();
+};
 const videos = [...document.querySelectorAll('video')];
 const [a,b] = videos, play = byId('play'), time = byId('time'), slow = byId('slow');
 function pause() {
