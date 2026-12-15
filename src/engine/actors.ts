@@ -1,5 +1,9 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { closePersonModel } from '../world/models/people';
+import { CloseGroup, closeEnough } from './close-models';
+import { closeCessna } from '../world/models/close-vehicle';
+import { closeRoadWheel, shapeStyles } from '../world/models/vehicles';
 import { BladeMotion } from './blade-motion';
 import { bladeSweep, propRate, type Sweep } from '../world/models/blade-sweep';
 import type { Season } from '../gameplay/seasons';
@@ -55,10 +59,11 @@ import { trolleyModel } from '../world/canopy-line-mesh';
 const meshes = new Map<string, Mesh>();
 
 /** A person's body as one skinned mesh, shared by everyone who looks the same. */
-function skinnedPerson(app: AppBase, key: string, model: PersonModel) {
+function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLook, cache = meshes) {
   const cacheKey = `${key}:skin`;
-  let mesh = meshes.get(cacheKey);
+  let mesh = cache.get(cacheKey);
   if (!mesh) {
+    const model = 'parts' in source ? source : closePersonModel(source);
     const rest = restOrigins(model);
     const origins = [...personJoints, ...halfJoints].map((j) => rest[j]);
     const names = [...personJoints, ...halfJoints.map((j) => `${j} half`)];
@@ -69,7 +74,7 @@ function skinnedPerson(app: AppBase, key: string, model: PersonModel) {
     }
     mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model, true), origins, names);
     mesh.incRefCount();
-    meshes.set(cacheKey, mesh);
+    cache.set(cacheKey, mesh);
   }
   return mesh;
 }
@@ -469,6 +474,24 @@ export class VehicleRig {
     app.root.addChild(this.root);
   }
 
+  /** Change only shared exterior draws. A car's deformable body belongs to its own damage rig. */
+  exterior(app: AppBase, entry: VehicleEntry, rich: boolean) {
+    const key = this.root.name, spec = entry.spec;
+    if (spec.kind === 'car') {
+      const wheel = cached(app, key + (rich ? ':close:wheel' : ':wheel'),
+        () => rich ? closeRoadWheel(spec, entry.paint) : this.model.wheel);
+      for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
+    } else if (entry.model === 'plane') {
+      const id = rich ? key + ':close' : key;
+      const model = rich ? vehicleModelFor(id, () => closeCessna(this.model)) : this.model;
+      const body = this.root.findByName('Body') as Entity;
+      body.render!.meshInstances[0].mesh = cached(app, id + ':body', () => model.body);
+      const prop = model.propeller!;
+      this.blades![0].replace(cached(app, id + ':prop', () => prop.mesh),
+        () => cached(app, id + ':sweep:z', () => bladeSweep(prop.mesh, prop.sweep)));
+    }
+  }
+
   /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
   nightLights(pool: boolean) {
     const on = night.on && !this.charred;
@@ -632,6 +655,8 @@ export class PlayerVehicleActor {
   private fitted = '';
   private device: AppBase['graphicsDevice'];
   private prop = 0;
+  private rich = false;
+  private readonly detailSize: number;
   private rotorTurns = 0;
   private readonly gait = new TeamGait();
   private flash = 0;
@@ -646,6 +671,8 @@ export class PlayerVehicleActor {
   ) {
     const spec = entry.spec;
     this.device = app.graphicsDevice;
+    this.detailSize = entry.model === 'plane' ? 6 :
+      spec.kind === 'car' && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
     const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
@@ -831,9 +858,17 @@ export class PlayerVehicleActor {
     return same;
   }
 
-  update(dt: number, camera?: Vec3) {
+  update(dt: number, camera?: Vec3, scale = 0) {
     const p = this.entry.physics;
     const b = p.body;
+    if (this.detailSize && (scale || this.rich)) {
+      const at = b.position;
+      const close = !!camera && closeEnough(scale, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z), this.detailSize, this.rich);
+      if (this.rich !== close) {
+        this.rig.exterior(this.app, this.entry, close);
+        this.rich = close;
+      }
+    }
     if (this.inside?.enabled && this.control) {
       const { joint, mount, axis } = this.control;
       if (p instanceof Car) joint.setLocalRotation(turned.setFromAxisAngle(axis, -125 * p.steerInput));
@@ -1180,8 +1215,33 @@ export class Smoke {
 /** Counts people made, so each one's animation runs out of step with the rest. */
 let peopleMade = 0;
 
+// A different close skin for every passer-by would grow the cache on every trip.
+// Only evict entries for which the cache itself holds the sole remaining reference.
+const closeSkins = new Map<string, Mesh>();
+function closeSkin(app: AppBase, key: string, look: PersonLook) {
+  const mesh = skinnedPerson(app, key, look, closeSkins);
+  if (closeSkins.size > 12) for (const [id, old] of closeSkins) {
+    if (old === mesh || old.refCount !== 1) continue;
+    closeSkins.delete(id);
+    old.decRefCount();
+    old.destroy();
+    break;
+  }
+  return mesh;
+}
+
 /** A jointed person whose pose comes from an Animator. */
 export class PersonActor {
+  private readonly skinInstance: MeshInstance;
+  private readonly baseSkin: Mesh;
+  private readonly key: string;
+  get rich() { return this.skinInstance.mesh !== this.baseSkin; }
+
+  detail(look: PersonLook | undefined) {
+    if (!!look === this.rich) return;
+    this.skinInstance.mesh = look ? closeSkin(this.app, this.key, look) : this.baseSkin;
+  }
+
   readonly root: Entity;
   /** Carries the hip bob so the whole body moves together. */
   private readonly body: Entity;
@@ -1231,9 +1291,10 @@ export class PersonActor {
       this.halves.push(half);
     }
     // One skinned mesh for the whole body (specs/07-low-poly-look.md#people).
-    const mesh = skinnedPerson(app, key, model);
-    const instance = new MeshInstance(mesh, lowPolyMaterial());
-    instance.skinInstance = new SkinInstance(mesh.skin!);
+    this.key = key;
+    this.baseSkin = skinnedPerson(app, key, model);
+    const instance = this.skinInstance = new MeshInstance(this.baseSkin, lowPolyMaterial());
+    instance.skinInstance = new SkinInstance(this.baseSkin.skin!);
     instance.skinInstance.bones = [...personJoints.map((j) => this.parts.get(j)!), ...this.halves];
     if (model.eyes) {
       this.eyes = new Entity('Eyes');
@@ -1403,6 +1464,13 @@ export class WalkerActor {
   private rig: BodyRig;
   private lift = 0;
   private look: PersonLook;
+
+  detail(scale: number, camera: Vec3) {
+    const person = this.person;
+    const close = scale && person.root.enabled && !this.look.suit &&
+      closeEnough(scale, camera.distance(person.root.getPosition()), this.height, person.rich);
+    person.detail(close ? this.look : undefined);
+  }
   private weapon: { id: WeaponId | 'binoculars'; entity: Entity } | null = null;
   private canopy: { root: Entity; flaps: { hinge: Entity; flap: CanopyFlap }[] } | null = null;
   /** A gesture standing (binoculars up, or a player's emote), unless something else moves the arms. */
@@ -1968,6 +2036,7 @@ function leashTarget(p: { x: number; y: number; z: number; yaw: number }, dog: {
 }
 
 export class NpcRenderer {
+  private readonly closePeople = new CloseGroup<number>(3);
   private cars = new Map<
     number,
     { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; look: TrafficLook }
@@ -2123,7 +2192,7 @@ export class NpcRenderer {
     actor.rider.sit(point, actor.rig.root.getRotation());
   }
 
-  update(dt: number, camera: Vec3, range: number, enabled = true) {
+  update(dt: number, camera: Vec3, range: number, enabled = true, scale = 0) {
     this.flash += dt;
     const reach = this.shadowReach();
     for (const rig of this.planes) rig.root.enabled = enabled;
@@ -2191,6 +2260,10 @@ export class NpcRenderer {
         actor.flames?.destroy();
         this.cars.delete(id);
       }
+    this.closePeople.begin(scale);
+    if (scale) for (const p of this.traffic.people) {
+      this.closePeople.offer(p.id, Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z), p.child ? 1.24 : 1.75);
+    }
     const present = new Set(this.traffic.people.map((p) => p.id));
     for (const [id, actor] of this.people)
       if (!present.has(id)) {
@@ -2226,6 +2299,8 @@ export class NpcRenderer {
         this.keys.set(p.id, { look: p.look, key });
       }
       actor.visible = !far;
+      const close = !far && this.closePeople.has(p.id);
+      if (actor.rich !== close) actor.detail(close ? this.townsLook(p).look : undefined);
       const cycle = p.cycle ? this.cycleFor(p.id, p.cycle) : undefined;
       if (cycle) cycle.rig.root.enabled = !far;
       if (far) continue;

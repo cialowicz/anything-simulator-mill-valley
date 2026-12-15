@@ -159,11 +159,10 @@ function clipOver(points: ZY[], a: ZY, b: ZY): ZY[] {
   return out;
 }
 
-export function wheelMesh(radius: number, width: number, rim: Color, tire: Color = rubber, spokes = 0) {
+export function wheelMesh(radius: number, width: number, rim: Color, tire: Color = rubber, spokes = 0, sides = 16) {
   const m = new MeshData();
   const w = width / 2;
-  // 16 sides, with a vertex straight down so the tire sits on the ground at one radius.
-  const sides = 16;
+  // Multiples of four keep a vertex at the contact patch.
   const ring = (x: number, r: number): Vec3[] =>
     Array.from({ length: sides }, (_, i) => {
       const a = (Math.PI * 2 * i) / sides;
@@ -1291,6 +1290,11 @@ export const shapeStyles: Readonly<Record<string, unknown>> = shapes;
 /** A shaped car's profile, fitted to its spec (for tests). */
 export function carShape(spec: CarSpec, paint: Color = spec.paint): CarShape {
   return shapes[spec.style as ShapedStyle](frameOf(spec), paint);
+}
+
+export function closeRoadWheel(spec: CarSpec, paint = spec.paint) {
+  const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;
+  return wheelMesh(spec.wheelRadius, spec.wheelWidth, carShape(spec, paint).rim, rubber, spokes, 24).smooth(36);
 }
 
 /** Where a shaped car's windshield, dashboard and steering wheel are (for tests). */

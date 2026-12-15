@@ -349,3 +349,18 @@ Compare the existing model with two purpose-built levels of detail before changi
 - [ ] Before rollout, separately validate real gameplay, distance transitions, memory and startup using the release gates above. Keep Low and Medium at current detail for this trial. Evaluate High and Ultra independently within their respective 6% and 10% frame-time limits.
 
 [Compare the 60 matched views](../docs/model-review-2026-12-13/geometry.html) and [inspect the WebGL measurements](../docs/model-review-2026-12-13/geometry.md). Rich and Maximum reached 3,798 / 5,850 triangles on the rex, 2,412 / 3,456 on the brachiosaurus, 2,476 / 3,326 on the horse and 3,392 / 5,368 on the assembled Cessna. The current budgets above still apply in the game. Prioritize a single close level on the two dinosaurs, then the horse. Test the cabin, spinner and step with cheaper repeated wheels on the Cessna.
+
+### Integrate Rich on High and Ultra
+
+The approved rollout uses the same Rich level for both presets. Maximum stays in the comparison gallery. The order below supersedes the experiment's suggested sequence. Ship geometry through the existing model builders and drawing paths. Keep the base model for Low, Medium, far views and unsupported variants. Change only presentation.
+
+- [x] Vehicles first. Start with the Cessna cabin, step and spinner, retain the cheaper wheels and preserve propeller blur. Improve road wheels up close without replacing deformable car bodies. Check a stationary vehicle, throttle changes and returning to the seat.
+- [x] People. Enrich the player and nearby townspeople in the existing skin. Preserve eye and brow ranges, clothing choices, poses and attachments. Check changing a look and swapping quality while moving.
+- [ ] Buildings. Integrate extra street-facing depth into the close building batch. Keep the simple version, emissive surfaces, day/night controls and chunk work limits. Check returning to Medium.
+- [ ] Animals. Improve the near outlines of dogs and wildlife. Keep all coats, gait, leashes, ear motion and foot contacts.
+- [ ] Dinosaurs. Reuse the Rich rex and brachiosaurus on the same rigs. Check a juvenile, an approaching group, the mouth and the flexible tail.
+- [ ] Horses last. Adapt the study to horse coats and markings. Keep the saddle and rider on the existing body joint. Check transitions while mounted.
+
+Given a graphics preset, camera and supported actor, choose Rich only at a substantial projected size. Allow a wider exit threshold to avoid flicker. Limit simultaneous close actors in groups, especially dinosaurs and horses. Cache meshes and switch in place. Keep draw groups, skeletons, physics, save data and network state unchanged. Use the existing close chunk boundary for batched buildings. Verify the base geometry after lowering quality, finite triangles and normals, preserved pivots and ownership of moving vertices. Capture live comparisons and report measured triangle and timing changes. The cumulative 6% / 6% / 6% / 10% limits and all remaining device, memory and loading gates above still apply.
+
+The first batch switches the local Cessna body and propeller, the rolling wheels of player vehicles built from car profiles, the visible player and at most three nearby townspeople. Masks retain the original fit. Close skin uploads have a twelve-entry cache that evicts only unused skins. The gallery keeps its higher-cost experimental Cessna tires. The Chromium check exercises the same body through repeated switches, including blade blur and the local player's animation bones. Dents and seats use the original rig.

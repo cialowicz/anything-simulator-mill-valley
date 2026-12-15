@@ -53,11 +53,18 @@ function sweepMaterial() {
 
 /** Only the uniform changes during a spin. Keep the opaque original at rest. */
 export class BladeMotion {
-  private readonly sharp: Mesh;
+  private sharp: Mesh;
   private readonly params = new Float32Array(4);
-  constructor(private readonly instance: MeshInstance, private readonly profile: Sweep, private readonly blurred: () => Mesh) {
+  constructor(private readonly instance: MeshInstance, private readonly profile: Sweep, private blurred: () => Mesh) {
     this.sharp = instance.mesh!;
     this.params['xyz'.indexOf(profile.axis)] = profile.radius;
+  }
+
+  /** A detail change may happen mid-sweep. Keep the current angle, material and uniform. */
+  replace(sharp: Mesh, blurred: () => Mesh) {
+    this.sharp = sharp;
+    this.blurred = blurred;
+    this.instance.mesh = this.params[3] ? blurred() : sharp;
   }
 
   update(engine: number, rotor: number, collective: number, seated: boolean) {

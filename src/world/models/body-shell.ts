@@ -267,11 +267,10 @@ export interface CoverCut {
  * cowls. The hem runs from `front` over the brow through `side` above the ears to `nape`
  * behind, corner by corner, so it slants smoothly. `paint(u)` colors it by height.
  */
-export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut, paint: Color | ((u: number) => Color)) {
+export function skullCover(mesh: MeshData, b: Body, grow: number, cut: CoverCut, paint: Color | ((u: number) => Color), sides = skullSides) {
   const { front = 0.8, side = 0.5, nape = 0.22, bump = 0, sweep = 0, crown = 1, band, fall = 0, peak = 0 } = cut;
   const { ring, yAt, widen } = headShape(b);
-  const sides = skullSides,
-    e = 2 / skullRound;
+  const e = 2 / skullRound;
   const colorAt = typeof paint === 'number' ? () => paint : paint;
   const hairline = (frontness: number) => (frontness > 0 ? side + (front - side) * frontness : side + (nape - side) * -frontness);
   const angle = (i: number) => (Math.PI * 2 * (i + 0.5)) / sides;

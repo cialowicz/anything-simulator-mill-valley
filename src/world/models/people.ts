@@ -100,7 +100,12 @@ export function personModel(look: PersonLook): PersonModel {
 const bone = (j: PersonPart) => personJoints.indexOf(j as (typeof personJoints)[number]);
 const half = (j: PersonPart) => personJoints.length + halfJoints.indexOf(j as (typeof halfJoints)[number]);
 
-function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
+export function closePersonModel(look: PersonLook) {
+  // Masks are fitted to the original skull.
+  return look.suit ? personModel(look) : bodyModel(look, false, true);
+}
+
+function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonModel {
   // A Halloween costume recolors the clothes underneath (specs/52-autumn.md#costumes).
   const look = costumeLook(worn);
   const b = measureBody(look);
@@ -171,7 +176,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     return body;
   };
   const torsoStart = shell.mesh.vertexCount;
-  const torsoRing = shell.tube(torsoRings, 10, (band, at) => dressed.torso?.(band, at) ?? torsoPaint(band, at));
+  const torsoRing = shell.tube(torsoRings, close ? 14 : 10, (band, at) => dressed.torso?.(band, at) ?? torsoPaint(band, at));
   const torsoEnd = shell.mesh.vertexCount;
   const roots: PersonModel['shell']['roots'] = [{ name: 'neck', inside: 'head', ring: torsoRing[torsoRing.length - 1] }];
   const rings: PersonModel['shell']['rings'] = [
@@ -222,7 +227,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       if (band === 5 && at[2] < 0) return hem;
       return band === 1 ? shade(body, 0.08) : body;
     };
-    const r = shell.tube(arm, 8, (band, at) => dressed.arm?.(band, at) ?? armPaint(band, at), [false, false]);
+    const r = shell.tube(arm, close ? 12 : 8, (band, at) => dressed.arm?.(band, at) ?? armPaint(band, at), [false, false]);
     roots.push({ name: `${name} arm`, inside: 'body', ring: r[0] });
     rings.push({ name: `${name} shoulder`, ring: r[1] }, { name: `${name} deltoid`, ring: r[3] }, { name: `${name} above elbow`, ring: r[5] }, { name: `${name} below elbow`, ring: r[7] });
   }
@@ -266,7 +271,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       if (band === 5 && at[2] > 0) return seam;
       return look.pants;
     };
-    const r = shell.tube(leg, 8, (band, at) => dressed.leg?.(band, at) ?? legPaint(band, at), [false, false]);
+    const r = shell.tube(leg, close ? 12 : 8, (band, at) => dressed.leg?.(band, at) ?? legPaint(band, at), [false, false]);
     roots.push({ name: `${name} leg`, inside: 'body', ring: r[0] });
     rings.push({ name: `${name} hip`, ring: r[1] }, { name: `${name} thigh`, ring: r[2] }, { name: `${name} above knee`, ring: r[4] }, { name: `${name} below knee`, ring: r[6] });
   }
@@ -316,7 +321,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       });
     } else {
       cloth(chest, (m) => {
-        m.blob(0, chestH + 0.005 * s, D * 0.95, shoulderHalf * 0.6, 0.07 * s, D * 0.6, shade(look.shirt, -0.06), 5);
+        m.blob(0, chestH + 0.005 * s, D * 0.95, shoulderHalf * 0.6, 0.07 * s, D * 0.6, shade(look.shirt, -0.06), close ? 10 : 5);
         m.loft([
           panel(0, hipW * 0.3, front * belly),
           panel(0.12, hipW * 0.3, front * belly - 0.008 * s),
@@ -330,6 +335,15 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       }
     }
   }
+  if (close && everyday && top === 'jacket') {
+    for (const side of [-1, 1]) {
+      const x = side * shoulderHalf;
+      chest.cylinder([x * 0.21, 0.49 * chestH, front - 0.013 * s],
+        [x * 0.37, 0.94 * chestH, front * 0.86], 0.005 * s, 0.008 * s, 5, shade(jacket, 0.23));
+      chest.cylinder([x * 0.32, 0.18 * chestH, front * 1.01],
+        [x * 0.58, 0.39 * chestH, front * 0.91], 0.007 * s, 0.007 * s, 5, rib);
+    }
+  }
   if (look.uniform === 'police') chest.box(-shoulderHalf * 0.42, chestH * 0.62, front * 1.02, 0.06 * s, 0.07 * s, 0.015, 0xd9b44a);
   if ((look.bag ?? 'none') === 'backpack') {
     const color = [0xc0392b, 0x2f5f9e, 0x5b6b3a, 0xe6b532, 0x2b2f36][Math.round(look.shirt / 997) % 5];
@@ -337,6 +351,15 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     const back = D * 1.02;
     chest.box(0, chestH * 0.45, back + bagD / 2, shoulderHalf * 1.25, chestH * 0.75, bagD, color, [0.92, 0.85]);
     chest.box(0, chestH * 0.3, back + bagD + 0.012, shoulderHalf * 0.8, chestH * 0.28, 0.025, shade(color, -0.15));
+    if (close) {
+      // A raised zipper and two pulls on the rear pocket, visible in chase view.
+      const z = back + bagD + 0.025 * s;
+      chest.box(0, chestH * 0.39, z, shoulderHalf * 0.76, 0.009 * s, 0.007 * s, shade(color, -0.41));
+      for (const sign of [-1, 1]) {
+        chest.cylinder([sign * 0.011 * s, chestH * 0.39, z], [sign * 0.017 * s, chestH * 0.32, z + 0.007 * s],
+          0.005 * s, 0.006 * s, 5, 0xd5c8b1);
+      }
+    }
     for (const side of [-1, 1]) chest.box(side * shoulderHalf * 0.55, chestH * 0.55, front * 1.02, 0.035 * s, chestH * 0.85, 0.012, shade(color, -0.25));
   }
 
@@ -346,7 +369,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   const skull = new ShellBuilder();
   skull.tube(
     headRings.map(([u, w, f, k], i): Ring => ({ at: [0, yAt(u), ((k - f) / 2) * face], along: up, width: w * face * widen, depth: ((k + f) / 2) * face, round: skullRound, bones: [Hd, Hd, 1], crease: i === 1 })),
-    skullSides,
+    close ? 18 : skullSides,
     () => look.skin,
   );
   head.append(skull.mesh);
@@ -372,7 +395,11 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   };
   for (const sign of [-1, 1]) {
     const [w] = ring(0.5);
-    head.blob(sign * w * widen * 0.98, yAt(0.5), face * 0.04, face * 0.06, face * 0.13, face * 0.07, skinShade(-0.06), 4);
+    head.blob(sign * w * widen * 0.98, yAt(0.5), face * 0.04, face * 0.06, face * 0.13, face * 0.07, skinShade(-0.06), close ? 8 : 4);
+    if (close) {
+      head.blob(sign * (w * widen * 0.98 + face * 0.048), yAt(0.5), face * 0.04,
+        face * 0.014, face * 0.074, face * 0.041, skinShade(-0.18), 6);
+    }
     const ex = sign * rx * 0.38,
       ey = yAt(0.56);
     const brow = look.hairStyle === 'bald' ? shade(look.skin, -0.35) : look.hair;
@@ -398,11 +425,25 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
       const points = orientToward(outline, [0, ey, -1]);
       head.polygon(points, points.map(p => p[1] > ey ? white.bottom : white.top), 1);
     }
-    const pupil = gradient(eyePupil);
-    head.polygon([
-      at(0.26, -0.12, 0.006), at(0.13, -0.3, 0.006), at(-0.13, -0.3, 0.006),
-      at(-0.26, -0.12, 0.006), at(-0.26, 0.27, 0.006), at(0.26, 0.27, 0.006),
-    ], [pupil.bottom, pupil.bottom, pupil.bottom, pupil.bottom, pupil.top, pupil.top], 2);
+    if (close) {
+      // Keep the limbal ring, pupil and highlight inside the same blinking span.
+      const iris = (radius: number, proud: number, color: number) => {
+        const points = Array.from({ length: 10 }, (_, i) => {
+          const a = 2 * Math.PI * i / 10;
+          return at(radius * Math.sin(a), radius * Math.cos(a), proud);
+        });
+        head.polygon(points, color, 2);
+      };
+      iris(0.32, 0.0045, 0x291f1a);
+      iris(0.27, 0.0057, 0x865834);
+      iris(0.175, 0.007, eyePupil);
+    } else {
+      const pupil = gradient(eyePupil);
+      head.polygon([
+        at(0.26, -0.12, 0.006), at(0.13, -0.3, 0.006), at(-0.13, -0.3, 0.006),
+        at(-0.26, -0.12, 0.006), at(-0.26, 0.27, 0.006), at(0.26, 0.27, 0.006),
+      ], [pupil.bottom, pupil.bottom, pupil.bottom, pupil.bottom, pupil.top, pupil.top], 2);
+    }
     head.polygon([at(0.17, 0.05, 0.008), at(0.01, 0.05, 0.008), at(0.11, 0.21, 0.008)], 0xfffdf5, 3);
     spans.push([eyeStart, head.vertexCount]);
     const browStart = head.vertexCount;
@@ -451,10 +492,10 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     const { front = 0.8, side = 0.5, nape = 0.22 } = cut;
     const sweep = suitFace ? 0 : style === 'short' ? rx * 0.28 : style === 'long' ? -rx * 0.17 : 0;
     skullCover(head, b, grow, { front, side, nape, sweep, fall: Math.min(side, nape) < 0.2 ? 0.42 : 0, ...cut },
-      u => u < 0.45 ? shade(hair, suitFace ? -0.08 : -0.16) : u > 0.85 && !suitFace ? shade(hair, 0.16) : hair);
+      u => u < 0.45 ? shade(hair, suitFace ? -0.08 : -0.16) : u > 0.85 && !suitFace ? shade(hair, 0.16) : hair, close ? 18 : skullSides);
   };
   /** A hat lofted over the hair, `over` proud of the skull: it covers everything above its hem. */
-  const hatShell = (over: number, cut: CoverCut, color: Color) => skullCover(head, b, over, cut, color);
+  const hatShell = (over: number, cut: CoverCut, color: Color) => skullCover(head, b, over, cut, color, close ? 18 : skullSides);
   /** A hat's crown: a cylinder squashed to the skull's oval, a little behind the neck's line like it. */
   const oval = (y0: number, y1: number, r0: number, r1: number, sides: number, color: Color) => {
     const ring = new MeshData().cylinder([0, y0, 0], [0, y1, 0], r0, r1, sides, color);
@@ -580,7 +621,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   const forearm = new MeshData();
   const hand = new ShellBuilder();
   const palm = (y: number, w: number, d: number): Ring => ({ at: [0, y, 0], along: [0, -1, 0], width: w * armR, depth: d * armR, bones: [0, 0, 1] });
-  hand.tube([palm(-armL * 0.35, 0.62, 0.55), palm(-armL * 0.4, 0.62, 1.0), palm(-armL * 0.46, 0.6, 1.02), palm(-armL * 0.53, 0.45, 0.72)], 6, skin, [false, true]);
+  hand.tube([palm(-armL * 0.35, 0.62, 0.55), palm(-armL * 0.4, 0.62, 1.0), palm(-armL * 0.46, 0.6, 1.02), palm(-armL * 0.53, 0.45, 0.72)], close ? 10 : 6, skin, [false, true]);
   hand.tube(
     [
       { at: [0, -armL * 0.41, -armR * 0.75], along: [0, -0.6, -0.8], width: armR * 0.3, depth: armR * 0.32, bones: [0, 0, 1] },

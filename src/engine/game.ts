@@ -135,6 +135,7 @@ import { SeaLifeRenderer } from './sealife';
 import { V3 } from '../physics/math';
 import { underRoof } from '../audio/mix';
 import { rainWind } from '../audio/rain-dsp';
+import { closeScale } from './close-models';
 import { graphics, loadSettings } from '../settings';
 import { browserStorage } from './settings-panel';
 import { askAgain, EndKey, endRules, firstRunning, type Running } from '../gameplay/mission-end';
@@ -1194,8 +1195,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     syncVehicles();
     const viewer = camera.getPosition();
+    const richScale = closeScale(settings.quality, camera.camera!.fov);
     for (const v of vehicles.values()) {
-      v.update(dt, viewer);
+      v.update(dt, viewer, richScale);
       v.lights(v.entry.id === game.mode);
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
@@ -1247,6 +1249,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.lift && !game.binoculars) || tumbling || !played)), weapons.hold(), weapons.punch(), weapons.slash());
     // Inside a hut, or bitten in half, there's nobody to draw.
     if (!creator.open && (game.shelter?.kind === 'hut' || (game.halved && game.knockedOut > 0))) walker.person.visible = false;
+    walker.detail(richScale, viewer);
     // An emote plays while you stand there, hands free.
     const w0 = game.walker;
     liftPanel.update();
@@ -1452,7 +1455,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     weapons.fireworks();
     effects.update(dt);
     monsterActors.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 250);
-    npcs.update(dt, eye, gfx.quality.detail > 1000 ? 650 : 250, game.npcs !== undefined);
+    npcs.update(dt, eye, gfx.quality.detail > 1000 ? 650 : 250, game.npcs !== undefined, richScale);
     // With no shadow map (Low), soft shadows on the ground under whatever stands near. Only then
     // is the list of what casts them gathered: it was built every frame on every level.
     const groundShadowsOn = gfx.quality.shadows === 0;

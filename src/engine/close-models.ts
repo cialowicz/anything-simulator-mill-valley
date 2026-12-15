@@ -1,0 +1,45 @@
+import type { QualityLevel } from '../settings';
+
+/** Normalise apparent size to the usual 60° camera. Bound zoom to keep the working set local. */
+export function closeScale(level: QualityLevel, fov: number) {
+  return level === 'high' || level === 'ultra' ? Math.min(2, Math.tan(Math.PI / 6) / Math.tan(fov * Math.PI / 360)) : 0;
+}
+
+export function closeEnough(scale: number, distance: number, size: number, active: boolean) {
+  return scale > 0 && distance < scale * size * (active ? 10 : 8);
+}
+
+/** Select before posing. Retain two small buffers and give incumbents a slight advantage
+ * so neighbouring actors don't trade detail on every step. */
+export class CloseGroup<Id> {
+  private selected: Id[] = [];
+  private previous: Id[] = [];
+  private readonly scores: number[] = [];
+  private scale = 0;
+  constructor(private readonly limit: number) {}
+
+  begin(scale: number) {
+    this.scale = scale;
+    const reuse = this.previous;
+    this.previous = this.selected;
+    this.selected = reuse;
+    reuse.length = this.scores.length = 0;
+  }
+
+  offer(id: Id, distance: number, size: number) {
+    const keep = this.previous.includes(id);
+    if (!closeEnough(this.scale, distance, size, keep)) return;
+    const score = distance / size * (keep ? 0.9 : 1);
+    let i = this.scores.length;
+    while (i && score < this.scores[i - 1]) i--;
+    if (i >= this.limit) return;
+    for (let j = Math.min(this.scores.length, this.limit - 1); j > i; j--) {
+      this.selected[j] = this.selected[j - 1];
+      this.scores[j] = this.scores[j - 1];
+    }
+    this.selected[i] = id;
+    this.scores[i] = score;
+  }
+
+  has(id: Id) { return this.selected.includes(id); }
+}
