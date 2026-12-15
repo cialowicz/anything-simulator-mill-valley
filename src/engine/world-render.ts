@@ -125,6 +125,7 @@ interface Chunk {
   far: Entity | null;
   /** Buildings in full detail, built when close. */
   homes: Entity | null;
+  richFronts?: boolean;
   /** The season's lights on those buildings, inside `homes`, and the season they're for. */
   festive: { entity: Entity; season: Season } | null;
   /** Park equipment, benches and tables standing in the chunk. */
@@ -534,7 +535,10 @@ export class WorldRenderer {
         else left++;
       }
       // Buildings close by in full detail; simple ones take over again a little farther out.
-      if (d < q.close && c.detail && !c.homes && c.buildings.length) {
+      // When changing presets, keep the previous batch visible until the
+      // replacement is complete. Retain the normal per-frame work budget.
+      const refresh = c.homes && c.richFronts !== q.richFronts;
+      if (d < q.close + (refresh ? 150 : 0) && c.detail && (!c.homes || refresh) && c.buildings.length) {
         // While playing a chunk's houses are built a few at a time; loading builds them whole.
         const mine = this.homesJob?.c === c;
         homesWanted ||= mine;
@@ -956,6 +960,7 @@ export class WorldRenderer {
 
   private homesJob: {
     c: Chunk;
+    rich: boolean;
     season: Season;
     next: number;
     meshes: Record<'siding' | 'stucco', MeshData>;
@@ -977,10 +982,11 @@ export class WorldRenderer {
    */
   private buildHomes(c: Chunk, whole = true) {
     const w = this.world;
-    if (this.homesJob?.c !== c || this.homesJob.season !== this.season) {
+    if (this.homesJob?.c !== c || this.homesJob.season !== this.season || this.homesJob.rich !== this.quality.richFronts) {
       this.dropHomesJob();
       this.homesJob = {
         c,
+        rich: this.quality.richFronts,
         season: this.season,
         next: 0,
         // Houses' walls are sided and the rest stuccoed (specs/35-graphics.md#surface-detail): one mesh for each.
@@ -1002,7 +1008,7 @@ export class WorldRenderer {
       const b = w.buildings[i];
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       const front = w.streetNear((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 60);
-      addDetailedBuilding(meshes[wallKind(b.type)], b, i, { lit, lamps, pools, spill, front, terrain: w.terrain });
+      addDetailedBuilding(meshes[wallKind(b.type)], b, i, { rich: job.rich, lit, lamps, pools, spill, front, terrain: w.terrain });
       addSeasonLights(this.season, bulbs, b, i, bulbGlows, () => this.yardTree(b));
     }
     // Then the walls, and each kind of light, one a call while playing; the chunk's houses show
@@ -1035,7 +1041,9 @@ export class WorldRenderer {
     }
     this.homesJob = null;
     this.root.addChild(entity);
+    c.homes?.destroy();
     c.homes = entity;
+    c.richFronts = job.rich;
     c.festive = { entity: festive, season: job.season };
     c.cast = null;
     if (c.far) c.far.enabled = false;

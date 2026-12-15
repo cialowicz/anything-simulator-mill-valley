@@ -1,5 +1,6 @@
 // Draws Horse Hill's herd (specs/44-horses.md) with the animals' gaits, the saddles on the
 // stable's horses, tamed ones and ridden ones, and says where each saddle's seat is.
+import { cameraDistance, CloseGroup } from './close-models';
 import { hash01 } from '../net/objects';
 import { type AppBase, type Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Horse, Horses } from '../gameplay/horses';
@@ -13,6 +14,7 @@ export interface Saddle {
 }
 
 export class HorseRenderer {
+  private readonly close = new CloseGroup<string>(2);
   private actors = new Map<string, { actor: AnimalActor; saddle: Entity }>();
   private saddleMesh: Mesh;
 
@@ -25,12 +27,20 @@ export class HorseRenderer {
     this.saddleMesh.incRefCount();
   }
 
-  update(dt: number, camera: { x: number; z: number }, range: number) {
+  update(dt: number, camera: { x: number; y?: number; z: number }, range: number, scale = 0) {
+    this.close.begin(scale);
+    if (scale) for (const h of this.horses.horses) {
+      const size = h.state === 'ridden' || h.state === 'buck' ? 3 : 1.95;
+      this.close.offer(h.id, cameraDistance(camera, h), size);
+    }
     for (const h of this.horses.horses) {
       let drawn = this.actors.get(h.id);
       const distance = Math.hypot(h.x - camera.x, h.z - camera.z);
       if (distance >= range) {
-        if (drawn) drawn.actor.visible = false;
+        if (drawn) {
+          drawn.actor.visible = false;
+          drawn.actor.detail(false);
+        }
         continue;
       }
       if (!drawn) {
@@ -39,6 +49,7 @@ export class HorseRenderer {
         actor.attach(saddle);
         this.actors.set(h.id, (drawn = { actor, saddle }));
       }
+      drawn.actor.detail(this.close.has(h.id));
       drawn.actor.visible = true;
       drawn.saddle.enabled = saddled(h);
       drawn.actor.update(dt, h.x, h.y, h.z, h.yaw, {

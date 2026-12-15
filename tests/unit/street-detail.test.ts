@@ -4,11 +4,11 @@ import { MeshData } from '../../src/world/lowpoly';
 import { LitWindows } from '../../src/world/lit-windows';
 import { cloudProfile } from '../../src/gameplay/cloud-shadows';
 
-function facade(width: number, seed: number, type = 'commercial') {
+function facade(width: number, seed: number, type = 'commercial', rich = false) {
   const mesh = new MeshData(), lit = new LitWindows();
   const ring = [{ x: 0, z: 0 }, { x: width, z: 0 }, { x: width, z: 8 }, { x: 0, z: 8 }];
   addDetailedBuilding(mesh, { ring, type, height: 6, top: 6, base: 0, minX: 0, maxX: width, minZ: 0, maxZ: 8 },
-    seed, { front: { x: width / 2, z: -15 }, lit });
+    seed, { front: { x: width / 2, z: -15 }, lit, rich });
   return { mesh, lit };
 }
 
@@ -126,4 +126,16 @@ it('gives rooms separate window tints without adding geometry or changing the li
   // One shared lower tint, then two different pairs of upper corners.
   expect(panes.size).toBeGreaterThanOrEqual(5);
   expect(facade(32, 53, 'house').lit.mesh.colors).toEqual(lit.mesh.colors);
+});
+
+it('adds depth only to the street side, keeping the same night windows', () => {
+  for (const type of ['house', 'commercial']) {
+    const base = facade(10, 2, type), rich = facade(10, 2, type, true);
+    const extra = rich.mesh.triangleCount - base.mesh.triangleCount;
+    expect(extra).toBeGreaterThan(0);
+    expect(extra).toBeLessThanOrEqual(40);
+    expect(rich.lit.mesh.positions).toEqual(base.lit.mesh.positions);
+    expect(rich.lit.mesh.colors).toEqual(base.lit.mesh.colors);
+    expect(rich.mesh.positions.every(Number.isFinite)).toBe(true);
+  }
 });

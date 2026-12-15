@@ -408,7 +408,7 @@ export function addDetailedBuilding(
   mesh: MeshData,
   b: Building,
   seed: number,
-  options: { lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; spill?: LitWindows; front?: Point; terrain?: { heightAt(x: number, z: number): number } },
+  options: { rich?: boolean; lit?: LitWindows; lamps?: LitWindows; pools?: LitWindows; spill?: LitWindows; front?: Point; terrain?: { heightAt(x: number, z: number): number } },
 ): BuildingDetail {
   const ring = b.ring;
   const orientation = Math.sign(signedArea(ring)) || 1;
@@ -516,6 +516,29 @@ export function addDetailedBuilding(
       onWall(mesh, w, w.length - 0.16, w.length, ground + 0.45, top, 0.025, trim);
     }
     if (front) {
+      // Square timber braces under a porch or slender painted stays under the
+      // shop canvas. Both ends die into solid surfaces so no end caps are needed.
+      if (options.rich && w.length >= 2.4 && (shop || b.type === 'house' || b.type === 'houseboat')) {
+        const reach = shop ? Math.min(1.5, 0.5 + w.length * 0.08) : 1.2;
+        const drop = shop ? 0.55 : 0.3;
+        const high = shop ? 2.9 : 2.7;
+        const half = shop ? 0.024 : 0.055;
+        const finish = shop ? shade(trim, -0.61) : shade(trim, -0.16);
+        for (const side of [-1, 1]) {
+          const at = middle + side * (shop ? middle - 0.41 : 0.72);
+          const point = (dx: number, depth: number, y: number): Vec3 => [
+            w.a.x + w.ux * (at + dx) + w.out[0] * depth, ground + y, w.a.z + w.uz * (at + dx) + w.out[2] * depth,
+          ];
+          const brace = (depth: number, center: number): Vec3[] => [
+            point(-half, depth, center - half), point(half, depth, center - half),
+            point(half, depth, center + half), point(-half, depth, center + half),
+          ];
+          const meet = (dx: number, depth: number) => point(dx, depth, high - drop * depth / reach);
+          const d = reach * 0.88;
+          mesh.tube([brace(0, 2.02), [meet(-half, d + half), meet(half, d + half),
+            meet(half, d - half), meet(-half, d - half)]], finish, { caps: false });
+        }
+      }
       if (b.type === 'garage') {
         // A wide paneled garage door.
         const half = Math.min(1.4, w.length / 2 - 0.3);

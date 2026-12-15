@@ -43,3 +43,10 @@ export class CloseGroup<Id> {
 
   has(id: Id) { return this.selected.includes(id); }
 }
+
+type Position = { x: number; y?: number; z: number };
+
+/** Use altitude for visual detail even though simulation visibility uses map distance. */
+export function cameraDistance(camera: Position, at: Position) {
+  return Math.hypot(camera.x - at.x, camera.y === undefined || at.y === undefined ? 0 : camera.y - at.y, camera.z - at.z);
+}

@@ -37,6 +37,7 @@ a{color:#f5d6a6}
 <small>Mill Valley &nbsp; / &nbsp; 13–14 December 2026</small>
 <h1>From street to shoreline</h1>
 <p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. The <a href="#audit-high-lamps">evening audit</a> starts at <code>3f00275d</code>. Its captions give the weather and preset. Earlier street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
+<p>14 December · <a href="#rich-plane">Compare Base and Rich in the game</a>. These matched close views keep the rendering settings fixed while the models change. High and Ultra use Rich up close.</p>
 <p><a href="geometry.html">Compare Current, Rich and Maximum</a> on the T. rex, brachiosaurus, horse and Cessna. Five views per model, including close-ups.</p>
 <p>14 December · <a href="#close" id="close-motion">Watch the new tails and wings</a> against <code>7040cb67</code>. The last three seconds show the pteranodon’s wrists.</p>
 <p>14 December · <a href="#grip" id="grab">Compare the T. rex grab</a> or inspect the <a href="#pass-rex">predator</a>, <a href="#pass-horse">horse</a>, <a href="#pass-rims">wheels</a> and <a href="#pass-redwoods">redwoods</a> against <code>6a4fded8</code>.</p>
@@ -76,7 +77,7 @@ a{color:#f5d6a6}
 </div>
 </section>
 <section id="watershed">
-<small>103 paired views</small>
+<small>109 paired views</small>
 <div class="controls">
 <select id="scene" aria-label="Choose a comparison"></select>
 <button id="previous">Previous</button><button id="next">Next</button>
@@ -205,6 +206,12 @@ const views = [
   ['chestnut','Chestnut horse','Look at the hoof shape, ears and muzzle. 554 → 634 triangles.'],
   ['shark','Leopard shark','Swept fins and an asymmetric tail. 141 → 205 triangles up close.'],
   ['seal','Harbor seal','Set the eyes into the cheeks and separate the rear flippers. 152 → 254 triangles up close.'],
+  ['rich-plane','Cessna · cabin and spinner','Check the air intakes and louvres, the windshield frames and the boarding step. The tires use the base geometry.'],
+  ['rich-player','Player · face and clothing','Follow the curve of the cap, the color in the eyes and the silhouette of the sleeves.'],
+  ['rich-deer','Doe · neck and legs','Watch where the neck joins the chest and the outline of the haunches and ankles.'],
+  ['rich-rex','T. rex · moving pose','Compare the jaw, thigh and stripes. The tail bends around the same joints in each version.'],
+  ['rich-brachio','Brachiosaurus · stride','Look for the difference along the neck, the chest and the weight-bearing legs.'],
+  ['rich-horse','Saddled horse · proportions','Compare the mane, shoulder, hocks and hooves. The saddle follows the same body joint.'],
   ['ray','Bat ray','More sections around the wing edges let both tips bend. 20 → 68 triangles up close.']
 ];
 const scene = byId('scene'), divider = byId('divider');
@@ -222,12 +229,14 @@ function choose(i) {
   const [key,title,note] = views[scene.selectedIndex];
   byId('title').textContent = title;
   byId('note').textContent = note;
-  byId('before').src = 'original-'+key+'.jpg';
-  byId('after').src = 'new-'+key+'.jpg';
+  const rich = key.startsWith('rich-');
+  const path = 'rich/'+key.slice(5);
+  byId('before').src = rich ? path+'-base.webp' : 'original-'+key+'.jpg';
+  byId('after').src = rich ? path+'-rich.webp' : 'new-'+key+'.jpg';
   const transition = key === 'forest-transition';
   const labels = document.querySelectorAll('#still span');
   for (const [i,id] of ['old','updated'].entries()) {
-    const label = (transition ? ['Usual','Distant'] : ['Before','After'])[i];
+    const label = (rich ? ['Base','Rich'] : transition ? ['Usual','Distant'] : ['Before','After'])[i];
     labels[i].textContent = byId(id).textContent = label;
     byId(i ? 'after' : 'before').alt = title+' · '+label;
   }
@@ -245,7 +254,7 @@ const requestedIndex = views.findIndex(([key]) => key === requested);
 choose(requested === 'watershed' ? 0 : requestedIndex >= 0 ? requestedIndex : views.findIndex(([key]) => key === '864'));
 if (requestedIndex >= 0) document.getElementById('watershed').scrollIntoView();
 document.querySelector('a[href="#watershed"]').onclick = () => choose(0);
-for (const id of ['pass-rex', 'pass-horse', 'pass-rims', 'pass-redwoods', 'audit-high-lamps', 'morning-low-bay', 'coast-high-beach', 'craft-sedan', 'craft-face', 'craft-raptor', 'craft-below']) {
+for (const id of ['rich-plane', 'pass-rex', 'pass-horse', 'pass-rims', 'pass-redwoods', 'audit-high-lamps', 'morning-low-bay', 'coast-high-beach', 'craft-sedan', 'craft-face', 'craft-raptor', 'craft-below']) {
   document.querySelector('a[href="#'+id+'"]').onclick = () => {
     choose(views.findIndex(([key]) => key === id));
     byId('watershed').scrollIntoView();

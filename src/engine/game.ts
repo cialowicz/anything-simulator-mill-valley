@@ -1203,7 +1203,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }
     // The herd first, so riders (you and others) sit on it as drawn.
-    horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280);
+    horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280, richScale);
     // Others in the town, and where you are for them, 15 times a second.
     remotes.update(dt, camera.getPosition());
     // A friend in your gunner's seat aims your gun (specs/49-the-tide-things.md#dees-boat).
@@ -1484,8 +1484,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       standing: standingPeople,
     });
     // After the townsfolk, so leashes start at this frame's hands.
-    animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
-    for (const actors of dinoActors) actors.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
+    animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined, richScale);
+    for (const actors of dinoActors) actors.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock(), richScale);
     if (game.grabbed) for (const herd of dinoActors) herd.attach(game.grabbed.on, game.grabbed.id, walker.person);
     if (game.shared) remotes.attachCaptives(dinoActors);
     lighthouseLight?.update(sharedClock());

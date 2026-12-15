@@ -4,6 +4,8 @@
 
 **Try Rich up close on the two dinosaurs first.** The new brachiosaurus silhouette and the rex's integrated stripes are visible from across the frame. Keep Current at a distance. There is little reason to build a third production version for Ultra on this evidence. The gallery remains separate from the game.
 
+**Integration update.** [Compare the close models in play and review the open performance checks](rich.md). The game uses a less expensive Cessna than this study.
+
 ## What changed
 
 | Model | Current | Rich | Maximum | Where the extra triangles help |

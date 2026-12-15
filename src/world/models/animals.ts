@@ -3,6 +3,8 @@
 // in two parts (the front legs bend at the knee, the back legs at the hock), each part hanging
 // straight down from its joint so src/gameplay/animal-motion.ts can pose them. Facing -z,
 // feet at y = 0 with the legs straight.
+import { closeHorsePart } from './close-horse';
+import { limb } from './close-curves';
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 
 /** The horses' coats (specs/44-horses.md#the-horses). */
@@ -128,7 +130,9 @@ const looks: Record<AnimalKind, Build> = {
   blueRoan: horse(0x66727f, 0x8893a0, 0x22262c, 0x2c3138, { spots: 0x8d98a6 }),
 };
 
-export function animalModel(kind: AnimalKind): AnimalModel {
+export const animalLength = (kind: AnimalKind) => looks[kind].length;
+
+export function animalModel(kind: AnimalKind, close = false, galleryMaximum = false): AnimalModel {
   const b = looks[kind];
   const L = b.length,
     hip = b.hip;
@@ -136,20 +140,31 @@ export function animalModel(kind: AnimalKind): AnimalModel {
 
   // One barrel with a broad rib cage, tucked flank and rounded rump. A
   // horse carries more weight at the withers and across the hindquarters.
-  const body = new MeshData();
+  let body = new MeshData();
   const heavy = b.mane !== undefined;
+  const rounded = close && !heavy;
   const barrel = (z: number, width: number, top: number, belly: number): Vec3[] =>
-    [[0, 1], [0.78, 0.79], [1, 0.22], [0.86, -0.6], [0, -1], [-0.86, -0.6], [-1, 0.22], [-0.78, 0.79]]
+    rounded && !b.spots ? Array.from({ length: 12 }, (_, i): Vec3 => {
+      const a = i * Math.PI / 6;
+      const y = Math.cos(a);
+      return [b.width * width * Math.sin(a), b.depth * y * (y > 0 ? top : belly), L * z];
+    }) : [[0, 1], [0.78, 0.79], [1, 0.22], [0.86, -0.6], [0, -1], [-0.86, -0.6], [-1, 0.22], [-0.78, 0.79]]
       .map(([x, y]) => [b.width * x * width, b.depth * y * (y > 0 ? top : belly), L * z]);
-  body.tube([
+  const detail = (name: AnimalPart, source: MeshData) => close && b.mane !== undefined
+    ? closeHorsePart(name, source, galleryMaximum, b.mane, b.coat, !!b.socks) : source;
+  if (close && heavy) body = detail('body', body);
+  else body.tube([
     barrel(-0.5, 0.27, 0.42, 0.17),
+    ...(rounded ? [barrel(-0.44, 0.427, 0.495, 0.34)] : []),
     barrel(-0.34, 0.49, heavy ? 0.59 : 0.53, 0.47),
     barrel(-0.13, 0.5, 0.51, 0.51),
+    ...(rounded ? [barrel(0, 0.472, 0.50, 0.448)] : []),
     barrel(0.14, 0.41, 0.48, heavy ? 0.38 : 0.28),
     barrel(0.32, heavy ? 0.52 : 0.46, 0.53, 0.34),
     barrel(0.46, 0.35, 0.39, 0.21),
     barrel(0.5, 0.16, 0.24, 0.02),
   ], paint);
+  if (rounded) body.smooth(54);
   if (b.patches) {
     body.blob(b.width * 0.12, b.depth * 0.3, L * 0.12, b.width * 0.36, b.depth * 0.24, L * 0.16, b.patches, 5);
     body.blob(-b.width * 0.1, b.depth * 0.28, -L * 0.15, b.width * 0.32, b.depth * 0.22, L * 0.12, b.patches, 5);
@@ -222,6 +237,18 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     const x = h.ears === 'round' ? 0.6 : h.ears === 'floppy' ? 0.55 : 0.45;
     ears.push({ first, end: head.vertexCount, pivot: [s * x * h.size, h.size * 0.5, 0] });
   }
+  if (rounded) {
+    // Keep the original vertex intervals for animated ears, then add the
+    // lower jaw, whisker pads and catchlights around the existing muzzle.
+    const r = h.size;
+    const jaw = deer ? 0.26 : feline ? 0.38 : 0.31;
+    head.blob(0, -0.364 * r, -0.72 * h.length, jaw * r, 0.175 * r, h.length * 0.354, b.belly, 8);
+    for (const side of [-1, 1]) {
+      head.blob(side * r * 0.682, r * 0.244, -0.66 * r, 0.029 * r, 0.029 * r, 0.029 * r, 0xffecd1, 4);
+      head.blob(side * r * (deer ? 0.15 : 0.23), -r * 0.22, -0.956 * h.length,
+        (deer ? 0.19 : 0.245) * r, r * 0.208, h.length * 0.134, feline ? b.belly : h.snout, 6);
+    }
+  }
   if (b.antlers)
     for (const s of [-1, 1]) {
       const base: Vec3 = [s * h.size * 0.35, h.size * 0.7, 0.02];
@@ -246,6 +273,14 @@ export function animalModel(kind: AnimalKind): AnimalModel {
       });
     neck.tube([section(-0.08, 0.24, 0.28, 0.26), section(0.29, 0.219, 0.21, 0.28),
       section(0.61, 0.176, 0.19, 0.18), section(0.94, 0.131, 0.15, 0.16)], paint);
+  } else if (rounded) {
+    const [, y, z] = neckTip;
+    neck.append(limb([
+      [-0.1 * y, 0.02, b.width * 0.31, b.width * 0.3],
+      [0.28 * y, 0.32 * z, b.width * 0.39, b.width * 0.43],
+      [0.68 * y, 0.72 * z, h.size * 0.566, h.size * 0.65],
+      [0.95 * y, z, h.size * 0.46, h.size * 0.48],
+    ], 10, paint));
   } else neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * 0.3, h.size * 0.55, 6, paint);
   // The mane lies along the back of a horse's neck.
   if (b.mane !== undefined) {
@@ -292,10 +327,11 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   // bulges forward and the foreleg tapers back to the elbow.
   const upper = (hind: boolean) => {
     const m = new MeshData();
+    const sides = rounded ? 9 : 5;
     const reach = Math.max(1.55 * r, L * (hind ? 0.115 : 0.085));
     const ring = (y: number, width: number, length: number, z: number): Vec3[] =>
-      Array.from({ length: 5 }, (_, i) => {
-        const a = (i + 0.25) * Math.PI * 2 / 5;
+      Array.from({ length: sides }, (_, i) => {
+        const a = (i + 0.25) * Math.PI * 2 / sides;
         return [Math.cos(a) * width, y, z + Math.sin(a) * length];
       });
     m.tube([
@@ -305,11 +341,20 @@ export function animalModel(kind: AnimalKind): AnimalModel {
       ring(-0.59 * upperLength, r * 1.12, reach * 0.69, r * (hind ? -0.64 : 0.29)),
       ring(-upperLength - 0.01, r * 0.91, r * 0.97, 0),
     ], { bottom: shade(b.coat, -0.09), top: b.coat });
-    return m;
+    return rounded ? m.smooth(46) : m;
   };
   const lower = () => {
     const m = new MeshData();
-    m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r * 0.9, r * 0.64, 5, shade(b.coat, -0.08));
+    if (rounded) {
+      const l = lowerLength;
+      m.append(limb([[0.032, 0, r * 0.72, r * 0.79], [-0.026, 0, r * 0.87, r * 0.89],
+        [-0.57 * l, 0, r * 0.51, r * 0.58], [-0.77 * l, r * 0.12, r * 0.61, r * 0.73],
+        [-l + 0.037, -r * 0.17, r * 0.62, r * 0.69]], 8, { bottom: shade(b.coat, -0.18), top: b.coat }));
+      if (!b.hooves) {
+        for (const i of [-1, 0, 1]) m.blob(i * r * 0.57, -l + 0.023, -r * (i ? 1.12 : 1.33),
+          r * 0.4, 0.022, r * 0.59, shade(b.coat, -0.1), 5);
+      }
+    } else m.cylinder([0, 0.01, 0], [0, -lowerLength + 0.04, 0], r * 0.9, r * 0.64, 5, shade(b.coat, -0.08));
     if (b.socks) m.cylinder([0, -lowerLength * 0.6, 0], [0, -lowerLength + 0.05, 0], r * 0.95, r * 0.86, 5, 0xf4f1ea);
     // Flat sole, broad at the toe. Tuck the top into the ankle. Keep the
     // original footprint and leg lengths for both the walk and the gallop.
@@ -321,8 +366,8 @@ export function animalModel(kind: AnimalKind): AnimalModel {
       { bottom: shade(sole, -0.22), top: sole });
     return m;
   };
-  const shoulder = upper(false), haunch = upper(true),
-    lowerLeg = lower();
+  const shoulder = detail('frontLeftUpper', upper(false)), haunch = detail('backLeftUpper', upper(true)),
+    lowerLeg = detail('frontLeftLower', lower());
   const fx = b.width * 0.3,
     fz = L * 0.36;
   const legParts = {} as Record<`${AnimalLeg}Upper` | `${AnimalLeg}Lower`, AnimalModel['parts'][AnimalPart]>;
@@ -345,9 +390,9 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     ...(b.mane === undefined ? {} : { stance: { stand: 0.96, crouch: 0.97, dip: -9 } }),
     parts: {
       body: { mesh: body, pivot: [0, hip, 0], parent: null },
-      neck: { mesh: neck, pivot: neckBase, parent: 'body' },
-      head: { mesh: head, pivot: neckTip, parent: 'neck' },
-      tail: { mesh: tail, pivot: [0, b.depth * 0.2, L / 2 - 0.02], parent: 'body' },
+      neck: { mesh: detail('neck', neck), pivot: neckBase, parent: 'body' },
+      head: { mesh: detail('head', head), pivot: neckTip, parent: 'neck' },
+      tail: { mesh: detail('tail', tail), pivot: [0, b.depth * 0.2, L / 2 - 0.02], parent: 'body' },
       ...legParts,
     },
   };

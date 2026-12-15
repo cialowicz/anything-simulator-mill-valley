@@ -7,12 +7,26 @@ import { type AppBase, Entity, Vec3, Quat, type Mesh, MeshInstance, SkinInstance
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
 import { dinoModel, dinoPose, dinoPoseInputs, type DinoPose, TailBalance } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
-import type { DinoSpecies } from '../world/models/dinosaurs';
+import { closeDinosaur } from '../world/models/close-dinosaur';
+import { cameraDistance, CloseGroup } from './close-models';
+import type { DinoModel, DinoPart, DinoSpecies } from '../world/models/dinosaurs';
 import { FlexPart } from './flex-part';
 import { rexSkin } from './rex-skin';
 import { lowPolyMaterial, meshEntity, toMesh, toSkinnedMesh } from './meshes';
 
 const meshes = new Map<string, Mesh>();
+const closeModels = new Map<DinoSpecies, DinoModel>();
+
+function partMesh(app: AppBase, species: DinoSpecies, part: DinoPart, rich: boolean) {
+  const key = (rich ? 'rich:' : '') + species + ':' + part.name;
+  let mesh = meshes.get(key);
+  if (!mesh) {
+    mesh = toMesh(app.graphicsDevice, part.mesh);
+    mesh.incRefCount();
+    meshes.set(key, mesh);
+  }
+  return mesh;
+}
 
 export class DinoActor {
   readonly root = new Entity('Dinosaur');
@@ -27,8 +41,27 @@ export class DinoActor {
   private readonly balance = new TailBalance();
   private readonly parts = new Map<string, Entity>();
 
-  constructor(app: AppBase, readonly species: DinoSpecies, young: boolean) {
-    const model = dinoModel(species);
+  private rich = false;
+  private drawn: DinoModel;
+
+  detail(rich: boolean) {
+    // The render-lab skin has its own vertex layout. Keep the original rig
+    // active there, including when the experiment is requested mid-flight.
+    if (this.rich === rich || !this.ribs) return;
+    this.flex?.release();
+    this.flex = undefined;
+    this.rich = rich;
+    const base = dinoModel(this.species);
+    if (rich && !closeModels.has(this.species)) closeModels.set(this.species, closeDinosaur(base));
+    this.drawn = rich ? closeModels.get(this.species)! : base;
+    for (const part of this.drawn.parts) {
+      const entity = part.name === 'body' ? this.ribs : this.parts.get(part.name)!;
+      entity.render!.meshInstances[0].mesh = partMesh(this.app, this.species, part, rich);
+    }
+  }
+
+  constructor(private readonly app: AppBase, readonly species: DinoSpecies, readonly young: boolean) {
+    const model = this.drawn = dinoModel(species);
     const mode = import.meta.env.MODE === 'render-lab' && species === 'rex' ? new URLSearchParams(location.search).get('skin') : null;
     const skinned = mode === 'rigid' || mode === 'blend';
     for (const part of model.parts) {
@@ -36,14 +69,7 @@ export class DinoActor {
       if (skinned) {
         e = new Entity(part.name);
       } else {
-        const key = `${species}:${part.name}`;
-        let mesh = meshes.get(key);
-        if (!mesh) {
-          mesh = toMesh(app.graphicsDevice, part.mesh);
-          mesh.incRefCount();
-          meshes.set(key, mesh);
-        }
-        e = meshEntity(app.graphicsDevice, part.name, mesh);
+        e = meshEntity(app.graphicsDevice, part.name, partMesh(app, species, part, false));
       }
       if (part.name === 'body' && !skinned) {
         // Never stretch the legs, neck or occupant anchors when inhaling.
@@ -77,7 +103,7 @@ export class DinoActor {
   /** Posed from its walked distance and time in its state as its owner keeps them, and the shared clock `now`: the same on every device. */
   update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number, distance = Infinity,
     ground?: (x: number, z: number) => number) {
-    const model = dinoModel(this.species);
+    const model = this.drawn;
     const motion = dinoPoseInputs(d, now);
     motion.biteAge = biteAge;
     const scale = this.root.getLocalScale().x;
@@ -210,6 +236,7 @@ export class DinoActor {
 }
 
 export class DinoRenderer {
+  private readonly close = new CloseGroup<number>(2);
   private readonly actors = new Map<number, DinoActor>();
   /** Each one as last heard, for its calls and footfalls. */
   private readonly heard = new Map<number, Pick<Dino, 'state' | 'since' | 'distance'>>();
@@ -252,7 +279,13 @@ export class DinoRenderer {
   }
 
   /** `now` is the shared clock: the server's, drawn as late as the town, in the shared town. */
-  update(dt: number, camera: { x: number; z: number }, range: number, now: number) {
+  update(dt: number, camera: { x: number; y?: number; z: number }, range: number, now: number, scale = 0) {
+    this.close.begin(scale);
+    if (scale) for (const d of this.dinos.dinos) {
+      if (d.species === 'rex' || d.species === 'brachio') {
+        this.close.offer(d.id, cameraDistance(camera, d), Dinosaurs.size(d).height);
+      }
+    }
     const seen = new Set<number>();
     for (const [id, start] of this.bites) if (now - start >= 0.5 || now < start) this.bites.delete(id);
     // One gone from the town is forgotten, so coming back it calls only for a change seen here.
@@ -265,11 +298,12 @@ export class DinoRenderer {
       if (distance > range + Dinosaurs.size(d).length) continue;
       seen.add(d.id);
       let actor = this.actors.get(d.id);
-      if (actor && actor.species !== d.species) {
+      if (actor && (actor.species !== d.species || actor.young !== d.young)) {
         actor.destroy();
         actor = undefined;
       }
       if (!actor) this.actors.set(d.id, (actor = new DinoActor(this.app, d.species, d.young)));
+      actor.detail(this.close.has(d.id));
       const bite = this.bites.get(d.id);
       actor.update(d, now, bite === undefined ? undefined : now - bite, distance, this.ground);
     }

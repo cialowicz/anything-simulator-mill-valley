@@ -1,5 +1,7 @@
 // Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
 // procedural gait and behaviors in src/gameplay/animal-motion.ts.
+import { cameraDistance, CloseGroup } from './close-models';
+import { animalLength } from '../world/models/animals';
 import { FlexPart } from './flex-part';
 import { hash01 } from '../net/objects';
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
@@ -13,6 +15,17 @@ import { castShadowsIf, meshEntity, toMesh } from './meshes';
 
 const models = new Map<AnimalKind, { model: AnimalModel; rig: AnimalRig }>();
 const meshes = new Map<string, Mesh>();
+const closeModels = new Map<AnimalKind, AnimalModel>();
+function partMesh(app: AppBase, kind: AnimalKind, model: AnimalModel, name: AnimalPart, rich: boolean) {
+  const key = (rich ? 'rich:' : '') + kind + ':' + name;
+  let mesh = meshes.get(key);
+  if (!mesh) {
+    mesh = toMesh(app.graphicsDevice, model.parts[name].mesh);
+    mesh.incRefCount();
+    meshes.set(key, mesh);
+  }
+  return mesh;
+}
 function model(kind: AnimalKind) {
   let m = models.get(kind);
   if (!m) {
@@ -38,23 +51,31 @@ export class AnimalActor {
   private ears?: FlexPart;
   private parts = new Map<AnimalPart, Entity>();
   private readonly animator: AnimalAnimator;
-  readonly model: AnimalModel;
+  private rich = false;
+  private drawn: AnimalModel;
+  get model() { return this.drawn; }
+
+  detail(rich: boolean) {
+    if (rich === this.rich) return;
+    // Release the old skin before replacing its rigid source. The normal pose
+    // update binds and applies the ears on the new head in this same frame.
+    this.ears?.release();
+    this.ears = undefined;
+    this.rich = rich;
+    if (rich && !closeModels.has(this.kind)) closeModels.set(this.kind, animalModel(this.kind, true));
+    this.drawn = rich ? closeModels.get(this.kind)! : model(this.kind).model;
+    for (const [name, e] of this.parts)
+      e.render!.meshInstances[0].mesh = partMesh(this.app, this.kind, this.drawn, name, rich);
+  }
 
   /** `seed` sets where its gait and glances start: from its key, so every device starts it alike (by default, the order animals were made here). */
-  constructor(app: AppBase, readonly kind: AnimalKind, name = 'Animal', seed = animalsMade++ % 89) {
+  constructor(private readonly app: AppBase, readonly kind: AnimalKind, name = 'Animal', seed = animalsMade++ % 89) {
     this.root = new Entity(name);
     const { model: built, rig } = model(kind);
-    this.model = built;
+    this.drawn = built;
     this.animator = new AnimalAnimator(rig, seed, styleOf(kind));
-    for (const [name, part] of Object.entries(this.model.parts) as [AnimalPart, AnimalModel['parts'][AnimalPart]][]) {
-      const key = `${kind}:${name}`;
-      let mesh = meshes.get(key);
-      if (!mesh) {
-        mesh = toMesh(app.graphicsDevice, part.mesh);
-        mesh.incRefCount();
-        meshes.set(key, mesh);
-      }
-      this.parts.set(name, meshEntity(app.graphicsDevice, name, mesh));
+    for (const name of Object.keys(built.parts) as AnimalPart[]) {
+      this.parts.set(name, meshEntity(app.graphicsDevice, name, partMesh(app, kind, built, name, false)));
     }
     for (const [name, part] of Object.entries(this.model.parts) as [AnimalPart, AnimalModel['parts'][AnimalPart]][]) {
       const e = this.parts.get(name)!;
@@ -136,6 +157,8 @@ export class AnimalActor {
 }
 
 export class AnimalRenderer {
+  private readonly closeWild = new CloseGroup<number>(3);
+  private readonly closeDogs = new CloseGroup<number>(2);
   private wild = new Map<number, AnimalActor>();
   private dogs = new Map<number, { actor: AnimalActor; leash: Entity[]; still: number }>();
   private leashMesh: Mesh;
@@ -164,7 +187,15 @@ export class AnimalRenderer {
     return { soles: d.actor.soles(), leash: new V3(p.x, p.y, p.z), hand: this.hands(id) };
   }
 
-  update(dt: number, camera: { x: number; z: number }, range: number, traffic: boolean) {
+  update(dt: number, camera: { x: number; y?: number; z: number }, range: number, traffic: boolean, scale = 0) {
+    this.closeWild.begin(scale);
+    this.closeDogs.begin(scale);
+    if (scale) {
+      for (const a of this.wildlife.animals) this.closeWild.offer(a.id, cameraDistance(camera, a), animalLength(a.kind));
+      if (traffic) for (const p of this.traffic.people) {
+        if (p.dog) this.closeDogs.offer(p.id, cameraDistance(camera, p.dog), animalLength(dogKindOf(p.dog.look)));
+      }
+    }
     const near = (a: { x: number; z: number }) => Math.hypot(a.x - camera.x, a.z - camera.z) < range;
     const seen = new Set<number>();
     const reach = this.shadowReach();
@@ -174,6 +205,7 @@ export class AnimalRenderer {
       seen.add(a.id);
       let actor = this.wild.get(a.id);
       if (!actor) this.wild.set(a.id, (actor = new AnimalActor(this.app, a.kind, 'Animal', Math.floor(hash01(`animal:${a.id}`, 1) * 89))));
+      actor.detail(this.closeWild.has(a.id));
       actor.update(dt, a.x, a.y, a.z, a.yaw, {
         speed: a.speed,
         graze: grazes(a),
@@ -212,6 +244,7 @@ export class AnimalRenderer {
         // A dog sits once its owner has stood still for 2 s, and sniffs when it stops.
         d.still = p.speed < 0.1 ? d.still + dt : 0;
         const sit = d.still > 2 && dog.speed < 0.2;
+        d.actor.detail(this.closeDogs.has(p.id));
         d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4, gait: dog.gait }, Math.hypot(dog.x - camera.x, dog.z - camera.z));
         casts(d.actor, dog.x, dog.z);
         // From the owner's right hand to the dog's collar, sagging when slack.
