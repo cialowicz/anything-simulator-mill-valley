@@ -249,6 +249,17 @@ function tuckPose(): Pose {
   return { bob: 0, joints: j };
 }
 
+/** Visual reaction only. Keep the pelvis at the grip while the limbs trail the lift. */
+export function captivePose(since: number, carried: boolean): Pose {
+  const pose = flopPose(since, carried ? 0.42 : 0.84, 0.91);
+  if (carried) {
+    const reach = 136 + 9 * Math.sin(since * 5);
+    pose.joints.leftUpperArm = [12, 0, -reach];
+    pose.joints.rightUpperArm = [8, 0, reach];
+  }
+  return pose;
+}
+
 function flopPose(time: number, energy: number, seed: number): Pose {
   const e = 0.25 + 0.75 * energy;
   const s = (rate: number, offset: number) => Math.sin(time * rate + seed * offset);

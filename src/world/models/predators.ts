@@ -155,11 +155,14 @@ function biped(o: {
     body.cylinder(v(s * 0.72, -0.95, -1.9), v(s * 0.68, -1.05, -2.45), 0.11 * arm, 0.07 * arm, 5, o.legColor);
     for (const c of [-0.07, 0.07]) body.cone(v(s * 0.68 + c, -1.05, -2.45), v(s * 0.68 + c, -1.22, -2.65), 0.035 * k, 3, 0x2b261f, false);
   }
-  const neck1 = spine(new MeshData(), [[v(0, -0.2, 0.35), 0.75 * k], [v(0, 0.75, -0.85), 0.52 * k]], 0.75, hide);
+  const neck1 = o.species === 'compy'
+    ? spine(new MeshData(), [[v(0, -0.2, 0.35), 0.75 * k], [v(0, 0.75, -0.85), 0.52 * k]], 0.75, hide)
+    : spine(new MeshData(), [[v(0, -0.2, 0.35), 0.69 * k], [v(0, 0.17, -0.06), 0.78 * k],
+    [v(0, 0.53, -0.43), 0.64 * k], [v(0, 0.75, -0.93), 0.51 * k]], 0.79, hide, 9);
   // The skull above, the lower jaw hinged under it.
   const { head, jaw } = o.species === 'rex' ? rexFace(hide, o.belly) : smallPredatorFace(k, hide, o.belly, o.legColor, o.crest);
   const tail1 = spine(new MeshData(), [[v(0, 0, -0.35), 0.68 * k], [v(0, 0.05, 1.5), 0.4 * k], [v(0, 0.05, 2.8), 0.26 * k]], 0.75, hide);
-  const tail2 = spine(new MeshData(), [[v(0, 0, -0.05), 0.26 * k], [v(0, 0, 2.6), 0.03 * k]], 0.8, hide, 5);
+  const tail2 = spine(new MeshData(), [[v(0, 0, -0.13), 0.265 * k], [v(0, -0.06, 1.28), 0.158 * k], [v(0, 0, 2.6), 0.03 * k]], 0.8, hide, 5);
   if (o.crest !== undefined) for (let i = 0; i < 3; i++) tail2.cone(v(0, 0.08, 1.7 + i * 0.3), v(0, 0.5, 2.25 + i * 0.3), 0.08 * k, 4, o.crest);
   const parts: DinoPart[] = [
     { name: 'body', mesh: body, pivot: [0, hip, 0], parent: null },

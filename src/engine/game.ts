@@ -1483,6 +1483,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // After the townsfolk, so leashes start at this frame's hands.
     animals.update(dt, eye, gfx.quality.detail > 1000 ? 400 : 220, game.npcs !== undefined);
     for (const actors of dinoActors) actors.update(game.paused ? 0 : dt, eye, gfx.quality.detail > 1000 ? 600 : 350, sharedClock());
+    if (game.grabbed) for (const herd of dinoActors) herd.attach(game.grabbed.on, game.grabbed.id, walker.person);
+    if (game.shared) remotes.attachCaptives(dinoActors);
     lighthouseLight?.update(sharedClock());
     // The PAPIs show what the pilot sees, in every camera view (specs/61-airfield-lights.md#whose-eye).
     const flown = game.current?.spec.kind === 'plane' ? game.current : null;

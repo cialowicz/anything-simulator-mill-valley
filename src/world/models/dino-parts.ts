@@ -93,7 +93,15 @@ export function leg(parts: DinoPart[], legs: DinoLeg[], name: string, pivot: Vec
   const knee: Vec3 = [0, -total * 0.52, -bend];
   const foot: Vec3 = [0, -total * 0.48, bend * 0.8];
   const upper = new MeshData();
-  upper.cylinder([0, radius * 0.3, 0], knee, radius * 1.45, radius, 6, color);
+  if (splayed) {
+    // A rounded hip flows into a broad extensor and narrows again at the knee.
+    spine(upper, [
+      [[0, radius * 1.3, 0], radius * 0.85],
+      [[0, 0, 0], radius * 1.7],
+      [[0, knee[1] * 0.42, knee[2] * 0.36], radius * 1.8],
+      [knee, radius * 1.03],
+    ], 0.82, color, 9);
+  } else upper.cylinder([0, radius * 0.3, 0], knee, radius * 1.45, radius, 6, color);
   const lower = new MeshData();
   lower.cylinder([0, 0, 0], foot, radius * 1.02, radius * 0.78, 6, color);
   if (splayed) {

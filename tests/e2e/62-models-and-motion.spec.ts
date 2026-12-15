@@ -74,6 +74,31 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
     return app.root.findByName('Dinosaur')!.findByName('neck1')!.getLocalEulerAngles().x;
   });
   expect(neck).toBeLessThan(-28);
+
+  // In a player grab, the pelvis follows the animated jaw, while the camera
+  // and simulation keep the steady grip. Exercise both sides of the shake.
+  for (const since of [0.1, 0.73, 1, 1.28]) {
+    await page.evaluate(since => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const d = game.dinos!.dinos[0];
+      Object.assign(d, { state: 'hold', since, speed: 0 });
+      game.firstPerson = false;
+      if (!game.grabbed) game.grab({ on: 'dino', id: d.id });
+    }, since);
+    await advanceTime(page, 80);
+    const distance = await page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Sim }).simulator;
+      const rex = app.root.findByName('Dinosaur')!;
+      const point = (part: string, y: number, z: number) => {
+        const bone = rex.findByName(part)!;
+        return bone.getWorldTransform().transformPoint(bone.getPosition().clone().set(0, y, z));
+      };
+      const bite = point('head', -0.2, -1.22).lerp(point('head', -0.2, -1.22), point('jaw', 0, -1.12), 0.5);
+      return Math.min(...app.root.find(n => n.name === 'Person' && n.enabled)
+        .map(p => p.findByName('torso')!.getPosition().distance(bite)));
+    });
+    expect(distance).toBeLessThan(0.08);
+  }
 });
 
 test('nearby bay wildlife flexes in one draw and returns to the usual mesh at distance', async ({ page, browserName }) => {

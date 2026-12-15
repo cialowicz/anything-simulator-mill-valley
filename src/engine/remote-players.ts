@@ -533,6 +533,14 @@ export class RemotePlayers implements Rides {
   own: () => OwnVehicle | null = () => null;
   /** Someone took a seat in your vehicle. */
   onBoard: (name: string) => void = () => {};
+  attachCaptives(herds: readonly import('./dinos').DinoRenderer[]) {
+    for (const { pose, walker } of this.remotes.values()) {
+      if (pose?.k === 'foot' && pose.gb) {
+        for (const herd of herds) herd.attach(pose.gb[0], pose.gb[1], walker.person);
+      }
+    }
+  }
+
   /** Where something in the shared town holds a player, as drawn here. */
   grips?: Parameters<typeof heldPose>[1];
   /** Another player bitten by a predator, drawn with blood where they were (specs/45-mesozoic-mountain.md#being-attacked). */

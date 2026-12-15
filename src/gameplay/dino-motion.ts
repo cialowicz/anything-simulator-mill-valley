@@ -3,6 +3,7 @@
 // renderer and the tests share it. Angles are degrees in each part's frame, as PlayCanvas
 // takes them: a positive turn about x lifts what's ahead (−z).
 import { dinoModel, type DinoLeg, type DinoModel } from '../world/models/dinosaurs';
+import { predatorRules } from './predators';
 import { hash01 } from '../net/objects';
 
 export { dinoModel };
@@ -201,8 +202,9 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       set('wingr', 0, -38 * dive, beat);
       model.legs.forEach((leg, i) => {
         planted[i] = false;
-        set(leg.upper, -70);
-        set(leg.lower, 30);
+        const reach = m.state === 'carry' ? 1 : dive;
+        set(leg.upper, -70 + 62 * reach);
+        set(leg.lower, 30 - 24 * reach);
       });
       set('neck1', 6 - 26 * dive);
       return { height, pitch: -28 * dive, joints, planted };
@@ -216,8 +218,14 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       set('tail1', 0, Math.sin(stroke) * 16);
       set('tail2', 0, Math.sin(stroke - 1.1) * 26);
       for (const [fin, side] of [['finfl', -1], ['finfr', 1], ['finbl', -1], ['finbr', 1]] as const) set(fin, 0, 0, side * Math.sin(paddle - (fin.startsWith('finb') ? 0.85 : 0)) * 18);
-      const biting = m.state === 'hold' || m.state === 'hunt';
-      set('head', biting ? 10 : 0, m.state === 'hold' ? Math.sin(t * 12) * 18 : 0);
+      if (m.state === 'hold') {
+        const breach = smooth(Math.min(1, since / 0.44)) * smooth(Math.min(1, Math.max(0, (1.85 - since) / 1.12)));
+        set('head', 8 * breach, Math.sin(since * 8) * 13 * breach);
+        set('jaw', -18 - 6 * breach);
+        return { height: height + 1.05 * breach, pitch: 9 * breach, joints, planted };
+      }
+      const biting = m.state === 'hunt';
+      set('head', biting ? 10 : 0);
       set('jaw', biting ? -24 - Math.sin(t * 6) * 8 : -2);
       return { height, pitch: 0, joints, planted };
     }
@@ -370,12 +378,20 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
       set('tail1', 8 * e);
       break;
     }
-    case 'hold':
-      // Shaking whoever it has.
-      set('neck1', 16);
-      set('head', 4, Math.sin(t * 11) * 22, Math.sin(t * 8) * 10);
-      set('jaw', -16 - Math.abs(Math.sin(t * 5)) * 12);
+    case 'hold': {
+      // The player's grab runs on the herd's clock, separate from prey bite events.
+      const ramp = (start: number, duration: number) => smooth(Math.min(1, Math.max(0, (since - start) / duration)));
+      const until = predatorRules.rex.hold;
+      const lift = ramp(0.08, 0.48);
+      const shake = ramp(0.46, 0.24) - ramp(until - 0.64, 0.4);
+      const close = ramp(until - 0.18, 0.18);
+      const sweep = Math.sin(since * 11) * shake;
+      set('neck1', -34 + 50 * lift - 14 * close, 5 * sweep);
+      set('head', -14 + 17 * lift, 18 * sweep, 10 * Math.sin(since * 11 - 0.7) * shake);
+      set('jaw', -35 + 12 * lift + 19 * close - 4 * Math.abs(sweep));
+      set('tail1', -6 + 11 * lift, -7 * sweep);
       break;
+    }
     case 'stalk':
       // Low and creeping, head forward; stood still, staring, its head barely moving.
       set('neck1', -22);
@@ -427,4 +443,45 @@ export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
     set('head', -10 * (1 - recover) + joints.head[0] * recover);
   }
   return { height, pitch, joints, planted };
+}
+
+// Seconds to respond, then local degrees of deflection at the root and tip at
+// one radian per second. A raptor keeps its balancing rod much straighter.
+const response = {
+  rex: [0.18, 12, 10], raptor: [0.08, 9, 4], compy: [0.06, 12, 16],
+  brachio: [0.29, 10, 13], trike: [0.13, 6, 4], stego: [0.23, 9, 10],
+  parasaur: [0.14, 9, 8], mosa: [0.16, 9, 12],
+} as const;
+
+/** Per visible animal. Layer inertia on the stride without feeding it back to simulation. */
+export class TailBalance {
+  private last = -Infinity;
+  private yaw = 0;
+  private speed = 0;
+  private root = 0;
+  private tip = 0;
+  private lift = 0;
+
+  apply(species: DinoModel['species'], now: number, yaw: number, speed: number, pose: DinoPose) {
+    if (species === 'ptero') return;
+    const dt = now - this.last;
+    const [lag, base, end] = response[species];
+    if (dt > 0.35 || dt < 0) {
+      this.root = this.tip = this.lift = 0;
+    } else if (dt > 0) {
+      const angle = yaw - this.yaw;
+      const turn = Math.atan2(Math.sin(angle), Math.cos(angle)) / dt;
+      const ease = 1 - Math.exp(-dt / lag);
+      const previous = this.root;
+      this.root += (Math.max(-1.5, Math.min(1.5, -turn)) - this.root) * ease;
+      this.tip += ((previous + this.root) / 2 - this.tip) * ease;
+      this.lift += (Math.max(-4, Math.min(4, (speed - this.speed) / dt)) - this.lift) * ease;
+    }
+    this.last = now;
+    this.yaw = yaw;
+    this.speed = speed;
+    pose.joints.tail1[1] += base * this.root;
+    pose.joints.tail2[1] += end * this.tip;
+    pose.joints.tail1[0] += this.lift;
+  }
 }

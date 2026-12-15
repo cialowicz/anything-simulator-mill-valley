@@ -1,9 +1,11 @@
 // Draws Mesozoic Mountain's dinosaurs (specs/45-mesozoic-mountain.md#dinosaurs), each part
 // posed by src/gameplay/dino-motion.ts from what it's doing.
+import type { PersonActor } from './actors';
+import { captivePose } from '../gameplay/animation';
 import { hash01 } from '../net/objects';
-import { type AppBase, Entity, type Mesh, MeshInstance, SkinInstance } from 'playcanvas';
+import { type AppBase, Entity, Vec3, Quat, type Mesh, MeshInstance, SkinInstance } from 'playcanvas';
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
-import { dinoModel, dinoPose, dinoPoseInputs } from '../gameplay/dino-motion';
+import { dinoModel, dinoPose, dinoPoseInputs, TailBalance } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import { rexSkin } from './rex-skin';
@@ -13,6 +15,7 @@ const meshes = new Map<string, Mesh>();
 
 export class DinoActor {
   readonly root = new Entity('Dinosaur');
+  private readonly balance = new TailBalance();
   private readonly parts = new Map<string, Entity>();
 
   constructor(app: AppBase, readonly species: DinoSpecies, young: boolean) {
@@ -61,12 +64,38 @@ export class DinoActor {
     const motion = dinoPoseInputs(d, now);
     motion.biteAge = biteAge;
     const pose = dinoPose(model, motion);
+    if (d.state !== 'asleep' && d.state !== 'swing') this.balance.apply(this.species, now, d.yaw, d.speed, pose);
     for (const [name, [x, y, z]] of Object.entries(pose.joints)) this.parts.get(name)!.setLocalEulerAngles(x, y, z);
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.height, 0);
     body.setLocalEulerAngles(pose.pitch, 0, 0);
     this.root.setPosition(d.x, d.y, d.z);
     this.root.setEulerAngles(0, (d.yaw * 180) / Math.PI, 0);
+  }
+
+  /** Sample the actual bones after this frame's pose, including scale and body pitch.
+   * Only move the drawing. Physics, camera, damage and network positions use the stable grip. */
+  attach(person: PersonActor, since: number) {
+    const carried = this.species === 'ptero';
+    const turn = new Quat();
+    let at: Vec3;
+    if (carried) {
+      const foot = (name: string) => this.parts.get(name)!.getWorldTransform()
+        .transformPoint(new Vec3(...dinoModel('ptero').legs[0].foot));
+      at = foot('bll').add(foot('brl')).mulScalar(0.5);
+      turn.mul2(this.root.getRotation(), new Quat().setFromEulerAngles(14 * Math.sin(since * 3), 0, 9 * Math.sin(since * 4)));
+      at.sub(turn.transformVector(new Vec3(0, 0.64, 0)));
+    } else {
+      const head = this.parts.get('head')!;
+      const jaw = this.parts.get('jaw')!;
+      const depth = this.species === 'rex' ? -1.22 : -1.78;
+      const upper = head.getWorldTransform().transformPoint(new Vec3(0, -0.2, depth));
+      const lower = jaw.getWorldTransform().transformPoint(new Vec3(0, 0, depth + 0.1));
+      at = upper.add(lower).mulScalar(0.5);
+      turn.mul2(head.getRotation(), new Quat().setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
+    }
+    person.apply(captivePose(since, carried));
+    person.tumble(at, turn);
   }
 
   destroy() {
@@ -85,6 +114,12 @@ export class DinoRenderer {
     private readonly app: AppBase,
     private readonly dinos: Dinosaurs,
   ) {}
+
+  attach(on: string, id: number, person: PersonActor) {
+    if (this.dinos.name !== on || !person.root.enabled) return;
+    const d = this.dinos.dinos.find(d => d.id === id);
+    if (d && (d.state === 'carry' || d.state === 'hold')) this.actors.get(id)?.attach(person, d.since);
+  }
 
   private readonly bites = new Map<number, number>();
 
