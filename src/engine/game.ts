@@ -60,7 +60,7 @@ import { createHud } from './hud';
 import { CameraRig, nearClip } from './camera';
 import { NpcRenderer, PlayerVehicleActor, WalkerActor, headlightShadows } from './actors';
 import { WorldRenderer } from './world-render';
-import { GameClock, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
+import { GameClock, HeldHour, skyAt, nightVisionBrightness, nightVisionSky } from '../gameplay/sky';
 import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
@@ -605,6 +605,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     obstacles.add(listed((x, z, r) => park.obstacles(x, z, r)));
   }
   // The main story's held night, and whether it was dark last frame.
+  const heldHour = new HeldHour();
   const storyNight = new ParkNight();
   let storyDark = false;
   const santaNight = new ParkNight();
@@ -663,7 +664,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     step: (dt, sim) => {
       story.step(dt, sim);
       activities.step(dt, sim);
-      fireGround.hold(activities.fireRun?.quiet?.() ?? null);
+      fireGround.hold(activities.quietGround());
     },
     talkable: (sim) => {
       const person = story.talkable(sim),
@@ -903,7 +904,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.deliveries = () => winter.deliveries();
   // What's said over the radio comes first, in the same place, until there's no time left to wait (specs/63-fire-season.md#smokejumpers).
   hud.dropReady = () => (activities.canDrop(game) && !(activities.fireRun && !activities.fireRun.urgent && game.notice)) || autumn.canDropC130Pumpkin();
-  hud.dropDoes = () => (activities.fireRun ? (activities.fireRun.word?.() ?? 'Green light') : 'Drop the crate');
+  hud.dropDoes = () => (activities.fireRun ? (activities.fireRun.word?.() ?? 'Go') : 'Drop the crate');
   // The police station on the maps, beside the activities.
   const stationMark = station ? [{ x: station.x, z: station.z, kind: 'police' as const, done: false }] : [];
   hud.places = () => [...activities.places(), ...stationMark];
@@ -1128,7 +1129,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       const halloweenHour = autumn.duskOverride();
       const rescueDark = rescues.rescues.night();
       const rescueHour = rescueNight.hold(game.paused ? 0 : dt, clock.base, rescueDark, false);
-      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : (dipsea.day.hour() ?? activities.fireRun?.hour?.(seasonDays[clock.season].sunset) ?? halloweenHour);
+      // Fire Season's, going on from there once it's over.
+      const mine = !shared && clock.setting === 'cycle';
+      const jobHour = heldHour.update(game.paused ? 0 : dt, activities.heldHour(seasonDays[clock.season].sunset, !mine), clock, mine);
+      if (!park?.nightActive) clock.override = storyNight.active ? hour : santaNight.active ? santaHour : rescueNight.active ? rescueHour : (dipsea.day.hour() ?? jobHour ?? halloweenHour);
     }
     // The shared weather changes even while this player is paused.
     if (shared && game.paused) weather.update(weatherClock.hours);
@@ -1413,7 +1417,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     storyActors.update(dt, eye, goal()?.target ?? null);
     activityActors.update(dt, eye, game);
     const drops = activities.drops();
-    dangerActors.update(dt, eye, drops?.scene?.() ?? null, smokeSlant(game.wind), (d) => plumeHaze(d, app.scene.fog, 1));
+    dangerActors.update(dt, eye, activities.scene(), smokeSlant(game.wind), (d) => plumeHaze(d, app.scene.fog, 1), (x, z) => game.holdPoint(x, z));
     dangerActors.torch(dt, game.tool === 'torch' && game.mode === 'foot' ? walker.rightHand() : null, game.walker.yaw, game.toolOn);
     const overFire = game.plane && activities.blazes().some((f) => Math.hypot(game.active.x - f.origin.x, game.active.z - f.origin.z) < dangerCloseRules.aim);
     // Marker smoke in hand, where it would land (specs/63-fire-season.md#you-have-the-radio).

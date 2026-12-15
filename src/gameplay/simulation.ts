@@ -57,6 +57,7 @@ import { horseRules, type Horse, type Horses, type RideEnv } from './horses';
 import type { FlightMode } from '../settings';
 import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
+import { holdFloor, holdRules, holdStep, rampEnd, type Hold } from './hold';
 import { arrivalGrade, newRide, rideStep, riderVelocity, ziplineRules, type Ride as ZipRide, type ZipEvent } from './zipline';
 import { canopyRules as canopyLineRules } from '../world/canopy-line';
 import { onBaldHill } from './bald-hill';
@@ -269,6 +270,8 @@ export interface Walker {
   deck?: { id: string; x: number; z: number; h: number; vy: number; yaw: number; wx: number; wz: number } | null;
   /** Riding a Canopy Line zip line (specs/55-muir-woods.md#riding): which line, and the ride along it. */
   zip?: { line: number; ride: ZipRide } | null;
+  /** On your feet in the hold of a cargo plane in flight (specs/63-fire-season.md#smokejumpers). */
+  hold?: Hold | null;
   /** On a rope ladder from a Canopy Line deck: the deck, climbing down or up, and how far below its top, m. */
   ladder?: { deck: number; down: boolean; drop: number } | null;
 }
@@ -306,6 +309,7 @@ export const walkerAtRest = () =>
     stance: null,
     deck: null,
     zip: null,
+    hold: null,
     ladder: null,
     help: undefined,
     helpedUp: false,
@@ -1643,7 +1647,7 @@ export class Simulation {
     }
     // Out of a shelter, or into one.
     if (this.shelter) return { kind: 'leaveShelter', hut: this.shelter.kind === 'hut' };
-    if (this.lift || w.zip || w.ladder) return null;
+    if (this.lift || w.zip || w.hold || w.ladder) return null;
     // A friend lying within reach comes first.
     const friend = this.helpUp?.offer();
     if (friend) return { kind: 'helpUp', name: friend.name };
@@ -2005,13 +2009,113 @@ export class Simulation {
     this.message('Free fall · E opens the parachute', 3);
   }
 
-  /** Out of whatever you're in, and into free fall at `at` (specs/63-fire-season.md#smokejumpers). */
-  jumpOut(at: { x: number; y: number; z: number }, velocity: { x: number; z: number }) {
-    const yaw = Math.atan2(-velocity.x, -velocity.z);
-    if (!this.travel({ x: at.x, z: at.z, yaw })) return false;
-    this.bringHome('cargo');
-    this.freeFall(new V3(at.x, at.y, at.z), new V3(velocity.x, 0, velocity.z), yaw);
+  /**
+   * Out of the pilot's seat of a cargo plane in flight and into her hold, at `at` in her own frame,
+   * facing the ramp; she's put at `from`, straight and level, and flies on by herself (specs/63-fire-season.md#smokejumpers).
+   */
+  toHold(from: { x: number; y: number; z: number; yaw: number; speed: number }, at: { x: number; z: number }, throttle: number) {
+    const e = this.current;
+    const p = e?.physics;
+    if (!e || !(p instanceof Plane) || e.spec.kind !== 'plane' || !e.spec.hold || !e.spec.ramp || !p.airborne || p.crashed) return false;
+    const b = p.body;
+    b.position = new V3(from.x, from.y, from.z);
+    b.orientation = Quat.fromYawPitchRoll(from.yaw);
+    b.velocity = new V3(-Math.sin(from.yaw), 0, -Math.cos(from.yaw)).scale(from.speed);
+    b.angular = new V3();
+    p.engine = throttle;
+    e.autopilot = { yaw: from.yaw, throttle, height: from.y };
+    this.armory.select(null);
+    this.binoculars = 0;
+    this.inHold = e.id;
+    this.mode = 'foot';
+    this.placeWalker({ x: from.x, y: from.y, z: from.z, yaw: from.yaw + Math.PI }, { hold: { plane: e.id, turned: from.yaw, ...at, open: false, shoved: false, others: [] } });
+    this.center();
+    this.standInHold(e);
     return true;
+  }
+
+  /** The airplane whose hold you were last in: there may be others in it still. */
+  private inHold: string | null = null;
+
+  /** Where you are in a cargo plane's hold, while you're on your feet in one. */
+  get hold() {
+    return this.mode === 'foot' ? (this.walker.hold ?? null) : null;
+  }
+
+  /** The airplane you're on your feet in, and how far down her ramp is. */
+  get holdPlane() {
+    const e = this.hold && this.byId.get(this.hold.plane);
+    return e && e.physics instanceof Plane ? { plane: e.physics, ramp: e.ramp ?? 0 } : null;
+  }
+
+  /** A place on the floor of that hold, or down its ramp, in the world now; how she's moving and heading; and where the ramp ends, and how far it's down. */
+  holdPoint(x: number, z: number) {
+    const e = this.inHold ? this.byId.get(this.inHold) : undefined;
+    if (!e || !(e.physics instanceof Plane) || !e.physics.airborne || e.spec.kind !== 'plane' || !e.spec.hold || !e.spec.ramp) return null;
+    const { x: wx, y, z: wz } = this.modelPoint(e, new V3(x, holdFloor(e.spec, z), z));
+    const v = e.physics.body.velocity;
+    return { x: wx, y, z: wz, vx: v.x, vy: v.y, vz: v.z, yaw: e.physics.body.yaw, ramp: e.ramp ?? 0, end: rampEnd(e.spec) };
+  }
+
+  /** The view over your shoulder in the hold, looking along `yaw` and `pitch`: no farther back than its walls, floor and roof. */
+  holdView(yaw: number, pitch: number) {
+    const h = this.hold;
+    const e = h && this.byId.get(h.plane);
+    if (!e || e.spec.kind !== 'plane' || !e.spec.hold) return null;
+    const { front, width } = e.spec.hold;
+    const V = holdRules.view;
+    const floor = holdFloor(e.spec, h.z);
+    const head = new V3(h.x, floor + V.head, h.z);
+    const a = yaw - h.turned,
+      tip = V.down - pitch * 0.65;
+    const side = width / 2 - V.wall;
+    const eye = new V3(
+      clamp(h.x + Math.sin(a) * V.back * Math.cos(tip), -side, side),
+      clamp(head.y + V.back * Math.sin(tip), floor + 0.5, V.roof),
+      Math.max(front + V.wall, h.z + Math.cos(a) * V.back * Math.cos(tip)),
+    );
+    return { eye: this.modelPoint(e, eye), focus: this.modelPoint(e, head) };
+  }
+
+  /** Puts you where you stand in her, as she flies. */
+  private standInHold(e: VehicleEntry) {
+    const w = this.walker,
+      h = w.hold!;
+    const at = this.holdPoint(h.x, h.z)!;
+    w.yaw += Math.atan2(Math.sin(at.yaw - h.turned), Math.cos(at.yaw - h.turned));
+    h.turned = e.physics.body.yaw;
+    Object.assign(w, { x: at.x, y: at.y, z: at.z });
+  }
+
+  /** On your feet in the hold: WASD walks you about, Shift faster, and off the end of the ramp you fall free. */
+  private walkHold(dt: number, keys: ReadonlySet<string>) {
+    const w = this.walker,
+      h = w.hold!;
+    const e = this.byId.get(h.plane);
+    const spec = e?.spec;
+    if (!e || spec?.kind !== 'plane' || !this.holdPoint(h.x, h.z)) {
+      w.hold = null;
+      return;
+    }
+    const R = holdRules;
+    const ahead = this.ahead(keys),
+      right = this.sideways(keys);
+    const pace = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? R.run : R.walk) / Math.max(1, Math.hypot(ahead, right));
+    const turned = w.yaw - h.turned;
+    const sn = Math.sin(turned),
+      cs = Math.cos(turned);
+    const vx = h.shoved ? -h.x : (-sn * ahead + cs * right) * pace,
+      vz = h.shoved ? R.shove : (-cs * ahead - sn * right) * pace;
+    const was = { x: h.x, z: h.z };
+    const out = holdStep(h, spec, vx, vz, dt);
+    this.standInHold(e);
+    const gone = { x: (h.x - was.x) / (dt || 1), z: (h.z - was.z) / (dt || 1) };
+    w.speed = Math.hypot(gone.x, gone.z);
+    w.forward = -sn * gone.x - cs * gone.z;
+    w.side = cs * gone.x - sn * gone.z;
+    if (!out) return;
+    w.hold = null;
+    this.freeFall(this.modelPoint(e, new V3(h.x, holdFloor(spec, h.z) - 0.4, h.z + 0.4)), e.physics.body.velocity, w.yaw);
   }
 
   /** Whether you're in free fall or under your parachute. */
@@ -2620,9 +2724,9 @@ export class Simulation {
     if (!p.airborne || p.crashed) e.orbit = undefined;
   }
 
-  /** The airplane you fly lowers its ramp, if it has one: Jo's hand on it (specs/63-fire-season.md#smokejumpers). */
+  /** The airplane you fly, or whose hold you're in, lowers its ramp, if it has one: Jo's hand on it (specs/63-fire-season.md#smokejumpers). */
   openRamp() {
-    const c = this.current;
+    const c = this.walker.hold ? this.byId.get(this.walker.hold.plane) : this.current;
     if (c?.spec.kind === 'plane' && c.spec.ramp) c.rampDown = true;
   }
 
@@ -6026,7 +6130,7 @@ export class Simulation {
   /** Free to clip on or take a ladder: on foot, standing, and doing nothing else. */
   private get onFootFree() {
     const w = this.walker;
-    return !(this.mode !== 'foot' || this.helpless || this.grabbed || this.horses?.riding || this.lift || this.shelter || this.carrying || w.airborne || w.fall || w.launch || w.swimming || w.zip || w.ladder || w.tumble || w.getUp < 1);
+    return !(this.mode !== 'foot' || this.helpless || this.grabbed || this.horses?.riding || this.lift || this.shelter || this.carrying || w.airborne || w.fall || w.launch || w.swimming || w.zip || w.hold || w.ladder || w.tumble || w.getUp < 1);
   }
 
   /** The Canopy Line's line whose post you stand at, to clip onto with E; -1 if none. */
@@ -6384,20 +6488,21 @@ export class Simulation {
     else if (this.grabbed) this.beHeld(dt);
     else if (this.lift) this.stepLift(dt);
     else if (this.walker.zip) this.rideZip(dt, keys);
+    else if (this.walker.hold) this.walkHold(dt, keys);
     else if (this.walker.ladder) this.climbLadder(dt);
     else if (this.walker.launch) this.flyLaunch(dt);
     else if (this.shelter) this.walker.speed = 0;
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    const onFoot = this.mode === 'foot' && !this.helpless && !this.horses?.riding;
+    const onFoot = this.mode === 'foot' && !this.helpless && !this.horses?.riding && !this.walker.hold;
     const rider = this.rider;
     this.toolOn = false;
     if ((onFoot && !this.helpUp?.helping && this.shelter?.kind !== 'hut') || (rider && this.armory.current)) this.useWeapon(dt, keys);
     if (this.mode !== 'foot' || this.helpless || this.powers.current !== 'beam' || this.binoculars || this.horses?.riding) this.beam = null;
     // Put away: getting into anything, knocked about, or on a bike or horse with both hands needed.
     const held = this.armory.current;
-    if (held && !(this.mode === 'foot' && !this.helpless && !this.horses?.riding) && !(rider && weaponStats[held].oneHanded)) this.armory.select(null);
+    if (held && !(this.mode === 'foot' && !this.helpless && !this.horses?.riding && !this.walker.hold) && !(rider && weaponStats[held].oneHanded)) this.armory.select(null);
     if (!(this.mode === 'foot' && !this.helpless)) this.binoculars = 0;
     this.flyRockets(dt);
     this.stepSpray(dt);

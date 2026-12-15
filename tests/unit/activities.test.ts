@@ -1215,19 +1215,21 @@ describe('Red Flag Day (specs/63-fire-season.md#red-flag-day)', () => {
 });
 
 describe('Smokejumpers (specs/63-fire-season.md#smokejumpers)', () => {
-  it('cuts to the tanker over a clearing, the drop button gives the green light, you jump after them, and Teo ends it', () => {
+  it('cuts to the tanker over a clearing, the drop button takes you to the back, you jump with them, and Teo ends it, the crew still there', () => {
     const { a, host, started, cuts, storage } = tankerJob();
-    const jumps: { x: number; y: number; z: number }[] = [];
+    let backs = 0;
+    const pose = { x: 0, y: 600, z: 0, yaw: 0 };
     Object.assign(host, {
-      openRamp: () => (host.aircraft!.ramp = 1),
-      jumpOut: (at: { x: number; y: number; z: number }) => {
-        jumps.push(at);
+      toHold: (from: typeof pose) => {
+        backs++;
         host.mode = 'foot';
         host.aircraft = undefined;
-        Object.assign(host, { falling: true });
-        host.at(at);
+        Object.assign(pose, from);
+        Object.assign(host, { hold: { plane: 'cargo', turned: from.yaw, x: 0, z: -2, open: false, shoved: false, others: [] } });
         return true;
       },
+      // As if she were over the jump point already.
+      holdPoint: () => ({ ...jumpPoint((a.fireRun as Smokejumpers).site.clearing, host.wind ?? { x: 0, z: 0 }), y: 600, vx: 70, vy: 0, vz: 0, yaw: pose.yaw, ramp: 1, end: 2 }),
     });
     a.finishTalk('vega', host, true, 5);
     expect(a.running?.kind).toBe('smokejumpers');
@@ -1235,32 +1237,52 @@ describe('Smokejumpers (specs/63-fire-season.md#smokejumpers)', () => {
     const { clearing, name } = jump.site;
     expect(cuts).toEqual([`Over ${name} · Tanker 122`]);
     expect(started).toHaveLength(1);
-    const wind = host.wind ?? { x: 0, z: 0 };
-    const at = jumpPoint(clearing, wind);
-    host.fly('cargo', { x: at.x, z: at.z }, 400, { vx: 40, vz: 0 });
-    host.aircraft!.y = wildGround(world).height(clearing.x, clearing.z) + 480;
-    run(a, host, 0.2);
+    run(a, host, 0.1);
+    expect(a.canDrop(host)).toBe(false);
+    // In line with the jump point and clear of the hills, from some side or other.
+    const at = jumpPoint(clearing, host.wind ?? { x: 0, z: 0 });
+    for (let k = 0; k < 16 && !a.canDrop(host); k++) {
+      const d = { x: Math.cos((k * Math.PI) / 8), z: Math.sin((k * Math.PI) / 8) };
+      host.fly('cargo', { x: at.x - d.x * 1600, z: at.z - d.z * 1600 }, 400, { vx: d.x * 78, vz: d.z * 78 });
+      host.aircraft!.y = wildGround(world).height(clearing.x, clearing.z) + 457;
+    }
     expect(a.canDrop(host)).toBe(true);
     expect(a.drop(host)).toBe(true);
-    run(a, host, 12);
-    expect(jumps).toHaveLength(1);
+    expect(backs).toBe(1);
     expect(a.flying()).toBe(false);
-    // Delete from here on is your jump again, not the whole flight.
+    const jumped = () => {
+      run(a, host, 10);
+      Object.assign(host, { hold: null, falling: true });
+      run(a, host, 0.2);
+    };
+    jumped();
+    // Delete from here on is the hold again, not the whole flight.
     expect(a.retry(host)).toBe(true);
-    expect(started).toHaveLength(1);
-    expect(jumps).toHaveLength(2);
+    expect(backs).toBe(2);
     const again = a.fireRun as Smokejumpers;
     expect(again).not.toBe(jump);
+    expect(again.phase).toBe('hold');
+    jumped();
     run(a, host, 140);
     Object.assign(host, { falling: false });
     host.at(clearing);
     run(a, host, 1);
     host.at(again.crew[0]);
-    run(a, host, 8);
+    run(a, host, 12);
     expect(a.running).toBeNull();
     expect(loadActivityProgress(storage).fireSeason).toEqual({ smokejumpers: { runs: 1, stars: 3, best: 3 } });
     expect(a.journal().smokejumpers).toMatch(/1 jump · 3 stars/);
     expect(host.messages.at(-1)).toMatch(/Smokejumpers! 3 stars/);
+    // The crew, the smoke and the fire are there till you've left them, or have something else to do.
+    run(a, host, 5);
+    expect(a.scene()?.crew.filter(Boolean)).toHaveLength(8);
+    expect(a.blazes()[0].burning.length).toBeGreaterThan(0);
+    expect(a.quietGround()).not.toBeNull();
+    host.at({ x: clearing.x + 3000, z: clearing.z });
+    run(a, host, 0.2);
+    expect(a.scene()).toBeNull();
+    expect(a.blazes()).toHaveLength(0);
+    expect(again.fire.burning).toHaveLength(0);
   });
 });
 

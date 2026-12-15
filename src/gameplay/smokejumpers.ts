@@ -1,10 +1,11 @@
 // Smokejumpers (specs/63-fire-season.md#smokejumpers): Teo's crew go out of Tanker 122 over a
-// clearing, from a point upwind of it that their parachutes drift back from; then you go after them.
+// clearing, from a point upwind of it that their parachutes drift back from, and you go with them:
+// you line her up, Vega takes her, and you walk out off the ramp behind them.
 import type { MillValley, Point } from '../world/map';
 import { Forest } from '../world/trees';
 import type { ActivityHost } from './activities';
 import { crewNames, hillName, hillsides, lineUp, onMap, walkCrew, type AirStart, type CrewMember, type Dropper, type DropScene } from './danger-close';
-import type { FireObjective, FireRun, FireRunEnd } from './fire-run';
+import { fireRunRules, type FireObjective, type FireRun, type FireRunEnd } from './fire-run';
 import type { Fires } from './fires';
 import { Wildfire, type WildGround } from './wildfire';
 import { nearHome } from './wildfire-map';
@@ -15,21 +16,24 @@ export const jumpRules = {
   /** The fire, this far off, m. */
   fire: { near: 400, far: 900 },
   tower: 1500,
-  /** In the air: this far short of the jump point, m; this high over the clearing, and over the ground on the way; at most so high; and how fast, m/s. */
-  begin: { back: 3500, over: 480, clear: 160, most: 760, speed: 78 },
-  /** Jumping's allowed between these heights over the clearing, m, and up to this fast, m/s. */
-  height: [245, 800] as const,
-  fast: 100,
-  /** One goes every so often, s. Each falls free for `chute` s; then sinks, and glides as fast as `glide`, though they only count on `sure`, m/s. */
-  every: 0.6,
+  /** In the air: this far short of the jump point, m; this high over the clearing, and over the ground on the way; at most so high; how fast, m/s; and turned this far off it, rad. */
+  begin: { back: 3500, over: 457, clear: 160, most: 660, speed: 78, off: 0.61 },
+  /** Lined up: this near the jump point, m, and no nearer; passing within `off` m of it; this high over the clearing; up to this fast, m/s; and this far over anything on the way. */
+  line: { near: 900, far: 3200, off: 130, low: 335, high: 670, fast: 100, clear: 60 },
+  /** Gone by: this near it without handing over, m, till you're this far off again. Vega nags this often when you're low, s. */
+  by: { near: 600, far: 1500 },
+  nag: 12,
+  /** In the back: this far short of the jump point, m, with her at this much throttle; the ramp's lowered, then Teo has a word, this long in, s; and the green light's this far short, m, or at `latest` s. */
+  back: { short: 1500, throttle: 0.55, ramp: 2.7, word: 8, green: 300, latest: 40 },
+  /** Where the crew stands in the hold, two by two, m aft of the middle; where Jo is, and you; how fast they walk out, m/s; and how long after the last of them Jo tells you to go, and walks you out, s. */
+  stand: { first: 5, row: 1.4, half: 0.5, side: 0.55, jo: { x: 1.2, z: 6.1 }, you: { x: 0, z: -1.8 }, pace: 2.2, turn: 0.8, late: 8 },
+  /** Each falls free for `chute` s; then sinks, and glides as fast as `glide`, though they only count on `sure`, m/s. */
   chute: 2,
   sink: 4.5,
   glide: 10,
   sure: 4.5,
-  /** Jo lowers the ramp this far out, m. */
-  ramp: 2600,
-  /** You, after them: this high over the clearing, m, this long after the last of them, s; `drift` s of the wind upwind. */
-  you: { up: 610, after: 3, drift: 80, speed: 70 },
+  /** The airplane's sent home this long after you've left her, s. */
+  home: 25,
   /** Come down this near the middle to keep your star, m; and near enough to Teo to say hello. */
   near: 60,
   hello: 5,
@@ -37,6 +41,10 @@ export const jumpRules = {
   quiet: 500,
   /** How fast the crew gathers round Teo once they're down, m/s. */
   jog: 2.6,
+  /** Teo has this long to say hello, then to say they're off, s; they hike at this pace, m/s, to this near the fire, m, or this far. */
+  hi: 5.5,
+  bye: 5,
+  hike: { pace: 1.5, near: 130, far: 400 },
 };
 
 const R = jumpRules;
@@ -47,7 +55,7 @@ export interface JumpSite {
   clearing: Point;
   fire: Point;
   name: string;
-  /** In the air, in line with the jump point in this wind. */
+  /** In the air, off to one side of the line to the jump point in this wind. */
   start(wind: Point): AirStart | null;
 }
 
@@ -82,6 +90,15 @@ function siteAt(world: MillValley, ground: WildGround, spots: readonly Point[], 
   const fire = spots.find((q) => dist(p, q) >= F.near && dist(p, q) <= F.far && !nearHome(world, q.x, q.z, R.clearing.homes));
   if (!fire) return null;
   const h = ground.height(p.x, p.z);
+  /** Pointed off to whichever side is lower, if she'd clear it. */
+  const aside = (s: AirStart) => {
+    const top = (off: number) => {
+      const a = s.yaw + off;
+      return Math.max(...Array.from({ length: 16 }, (_, k) => ground.height(s.x - Math.sin(a) * k * 120, s.z - Math.cos(a) * k * 120)));
+    };
+    const off = top(R.begin.off) <= top(-R.begin.off) ? R.begin.off : -R.begin.off;
+    return top(off) < s.y - R.begin.clear / 2 ? off : 0;
+  };
   const start = (wind: Point) => {
     const at = jumpPoint(p, wind);
     // As high over the clearing, whatever the jump point's own ground does.
@@ -91,7 +108,7 @@ function siteAt(world: MillValley, ground: WildGround, spots: readonly Point[], 
       const dir = { x: Math.cos(a), z: Math.sin(a) };
       if (!onMap(world, { x: at.x + dir.x * 1500, z: at.z + dir.z * 1500 })) continue;
       const s = lineUp(world, ground, at, dir, over);
-      if (s && s.y - h <= R.begin.over + 120) return s;
+      if (s && s.y - h <= R.begin.over + 120) return { ...s, yaw: s.yaw + aside(s) };
     }
     return null;
   };
@@ -126,6 +143,8 @@ export function pickJumpSite(world: MillValley, ground: WildGround, pick: number
 /** One of the crew, in the airplane, in the air, or down. */
 export interface Jumper extends CrewMember {
   state: 'aboard' | 'falling' | 'canopy' | 'down';
+  /** Where they are in the hold, in the airplane's own frame. */
+  stand: Point;
   y: number;
   vx: number;
   vy: number;
@@ -136,54 +155,61 @@ export interface Jumper extends CrewMember {
   spot: Point;
 }
 
-type Phase = 'run' | 'jump' | 'meet';
+type Phase = 'run' | 'hold' | 'jump' | 'meet';
 
-/** Where a run's got to, for starting again from your jump. */
+/** Where a run's got to, for starting again in the hold. */
 export interface Jumped {
   passes: number;
 }
 
+/** How the airplane's placed to hand over, or what's wrong with it. */
+type Line = 'low' | 'high' | 'fast' | 'near' | 'hill' | 'turn' | 'far' | 'good';
+
+type Flier = Pick<ActivityHost, 'aircraft' | 'active'>;
+
 export class Smokejumpers implements FireRun {
   readonly name = 'Smokejumpers';
+  readonly burnsOn = true;
   readonly crew: Jumper[];
   readonly fire: Wildfire;
   ended: FireRunEnd | null = null;
   phase: Phase = 'run';
-  passes = 0;
-  /** They're going out now. */
-  going = false;
-  private next = 0;
+  /** How many times you've been by the jump point, the one you handed over on included. */
+  passes = 1;
+  /** Jo's given the green light. */
+  green = false;
+  private line: Line = 'far';
+  private heading = 0;
   private time = 0;
-  /** Since the last of them left, s. */
+  /** In the hold, then out of the airplane, then since the last of them left, s. */
   private since = 0;
-  private told = { near: false, green: false, hello: 0 };
+  private gone = 0;
+  private told = { by: false, low: 0, ramp: false, word: false, turn: false, late: false, home: false };
+  private hello: number | null = null;
+  private off = false;
   private landed: number | null = null;
-  private ramp = false;
   private wind: Point = { x: 0, z: 0 };
 
   constructor(
     readonly site: JumpSite,
     private readonly ground: WildGround,
     fires: Fires,
-    private readonly seed: number,
+    seed: number,
     private readonly say: (text: string, seconds?: number) => void,
     jumped?: Jumped,
   ) {
     const { clearing: c } = site;
+    const S = R.stand;
     this.crew = crewNames.map((name, i) => {
       const a = i * 2.4,
         r = i ? 7 + i * 1.5 : 12;
       const spot = { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
-      return { name, x: spot.x, z: spot.z, y: 0, yaw: 0, speed: 0, goal: this.round(i), down: 0, painted: false, state: 'aboard', vx: 0, vy: 0, vz: 0, t: 0, spot };
+      // Two by two, Teo at the front.
+      const stand = { x: i % 2 ? S.side : -S.side, z: S.first - Math.floor(i / 2) * S.row - (i % 2) * S.half };
+      return { name, x: spot.x, z: spot.z, y: 0, yaw: 0, speed: 0, goal: this.round(i), down: 0, painted: false, state: 'aboard', stand, vx: 0, vy: 0, vz: 0, t: 0, spot };
     });
     this.fire = new Wildfire(fires, ground, site.fire, seed, { start: 9, chance: 0, wake: Infinity, fuel: Infinity, size: 1.6 });
-    if (jumped) {
-      this.passes = jumped.passes;
-      this.phase = 'jump';
-      // They've had a few seconds' start on you.
-      const at = jumpPoint(c, { x: 0, z: 0 });
-      this.crew.forEach((m, i) => this.out(m, { x: at.x + (i - 4) * 30, z: at.z, vx: 60, vz: 0 }, ground.height(c.x, c.z) + R.begin.over));
-    }
+    if (jumped) this.passes = jumped.passes;
   }
 
   /** Where each gathers, round Teo at the edge of the clearing. */
@@ -199,19 +225,19 @@ export class Smokejumpers implements FireRun {
     return this.phase === 'run';
   }
 
+  /** The button's wanted the moment you're lined up, whatever's being said. */
+  get urgent() {
+    return this.phase === 'run' && this.line === 'good';
+  }
+
   private floor() {
     const { clearing: c } = this.site;
     return this.ground.height(c.x, c.z);
   }
 
-  /** Whether someone leaving at `p`, `up` m over the clearing, going (vx, vz), can be counted on to make it. */
-  private makes(p: Point & { vx: number; vz: number }, up: number) {
-    if (up < R.height[0] || up > R.height[1]) return false;
-    const { clearing: c } = this.site;
-    const t = (up - 25) / R.sink;
-    const x = p.x + p.vx * 1.2 + this.wind.x * t - c.x,
-      z = p.z + p.vz * 1.2 + this.wind.z * t - c.z;
-    return Math.hypot(x, z) <= R.sure * t;
+  /** The height to fly, as the altimeter reads it: "2,100". */
+  private feet() {
+    return (Math.round(((this.floor() + R.begin.over) * 3.28084) / 100) * 100).toLocaleString('en-US');
   }
 
   private aboard() {
@@ -222,112 +248,149 @@ export class Smokejumpers implements FireRun {
     this.say(`📻 ${who}: ${text}`, seconds);
   }
 
-  /** Whether the button would give them the green light, or have Teo say why not. */
-  canGo(host: Pick<ActivityHost, 'aircraft'>) {
+  /** Whether she's placed to hand over: the height first, then the way she's going. */
+  private lineOf(host: Flier): Line {
     const air = host.aircraft;
-    return this.phase === 'run' && !this.going && !!air && air.airborne && air.ramp >= 1 && this.aboard().length > 0;
-  }
-
-  /** The button: green light. */
-  go(host: ActivityHost) {
-    if (!this.canGo(host)) return false;
-    const air = host.aircraft!;
+    if (!air || !air.airborne) return 'far';
+    const L = R.line;
     const up = air.y - this.floor();
-    const p = { x: host.active.x, z: host.active.z, vx: air.vx, vz: air.vz };
-    if (up < R.height[0]) this.radio("We're too low. Get us up to 1,500 feet or so.");
-    else if (up > R.height[1]) this.radio("We're way too high. Bring her down to 2,000 feet.");
-    else if (Math.hypot(air.vx, air.vz) > R.fast) this.radio('Too fast! Slow her down.');
-    else if (!this.makes(p, up)) this.radio("Not from here. We'd be in the trees.");
-    else {
-      this.going = true;
-      this.passes++;
-      this.next = 0;
-      this.radio(this.passes > 1 ? 'Here we go again! Go, go, go!' : 'Go, go, go!', 4);
-    }
-    return this.going;
+    const p = host.active;
+    const at = jumpPoint(this.site.clearing, this.wind, Math.max(L.low, Math.min(L.high, up)));
+    const d = dist(p, at);
+    this.heading = ((Math.atan2(at.x - p.x, -(at.z - p.z)) * 180) / Math.PI + 360) % 360;
+    if (up < L.low) return 'low';
+    if (up > L.high) return 'high';
+    if (d < L.near) return 'near';
+    const v = Math.hypot(air.vx, air.vz) || 1;
+    const along = ((at.x - p.x) * air.vx + (at.z - p.z) * air.vz) / v,
+      aside = Math.abs((at.x - p.x) * air.vz - (at.z - p.z) * air.vx) / v;
+    if (along <= 0 || aside > L.off) return 'turn';
+    if (d > L.far) return 'far';
+    if (v > L.fast) return 'fast';
+    for (let k = 0.1; k <= 1.2; k += 0.1) if (this.ground.height(p.x + (at.x - p.x) * k, p.z + (at.z - p.z) * k) > air.y - L.clear) return 'hill';
+    return 'good';
   }
 
-  private out(m: Jumper, p: Point & { vx: number; vz: number }, y: number) {
-    Object.assign(m, { x: p.x, z: p.z, y, vx: p.vx, vy: 0, vz: p.vz, t: 0, state: 'falling', yaw: Math.atan2(-p.vx, -p.vz) });
+  /** Lined up, with the button to go to the back. */
+  canGo(host: Flier) {
+    return this.phase === 'run' && this.lineOf(host) === 'good';
   }
 
-  step(dt: number, plane: Dropper | null, wind: Point, host: ActivityHost) {
+  word() {
+    return 'Go to the back';
+  }
+
+  /** The button: Vega has the airplane. */
+  go(host: ActivityHost) {
+    return this.canGo(host) && this.toBack(host);
+  }
+
+  /** Into the hold, with her straight and level and short of the jump point, however she was flying. */
+  toBack(host: ActivityHost) {
+    const air = host.aircraft;
+    if (!air) return false;
+    const { begin: B, line: L, stand: S } = R;
+    const floor = this.floor();
+    const y = floor + Math.max(L.low + 60, Math.min(L.high, air.y - floor));
+    const at = jumpPoint(this.site.clearing, host.wind ?? this.wind, y - floor);
+    const p = host.active;
+    const d = dist(p, at) || 1;
+    const dir = { x: (at.x - p.x) / d, z: (at.z - p.z) / d };
+    const short = Math.min(d, R.back.short);
+    const from = { x: at.x - dir.x * short, y, z: at.z - dir.z * short, yaw: Math.atan2(-dir.x, -dir.z), speed: B.speed };
+    if (!host.toHold?.(from, S.you, R.back.throttle)) return false;
+    host.tanksDry = false;
+    this.phase = 'hold';
+    this.since = 0;
+    host.cut?.('In the back · Tanker 122');
+    this.radio("I've got the airplane. You're going with them, 122!", 4, 'Vega');
+    return true;
+  }
+
+  step(dt: number, _plane: Dropper | null, wind: Point, host: ActivityHost) {
     if (this.ended) return;
     this.time += dt;
     this.wind = wind;
     this.fire.step(dt, wind);
-    for (const m of this.crew) this.move(m, dt);
-    if (this.phase === 'run') this.runIn(dt, plane, host);
-    else if (this.phase === 'jump') this.jump(host);
+    for (const m of this.crew) this.move(m, dt, host);
+    if (this.phase === 'run') this.runIn(dt, host);
+    else if (this.phase === 'hold') this.inBack(dt, host);
+    else if (this.phase === 'jump') this.jump(dt, host);
     else this.meet(dt, host);
   }
 
-  private runIn(dt: number, plane: Dropper | null, host: ActivityHost) {
+  private runIn(dt: number, host: ActivityHost) {
     host.tanksDry = true;
+    if (this.time <= dt) this.radio(`Teo's crew's in the back. Take her to ${this.feet()} feet, that's 1,500 over the clearing, and line up on the jump point. Then I'll fly, and you can go with them.`, 9, 'Vega');
+    const was = this.line;
+    this.line = this.lineOf(host);
     const air = host.aircraft;
-    if (this.time <= dt) this.radio(`Teo's crew's in the back. The wind will carry them, so drop them upwind of the orange smoke, right over the jump point.`, 8, 'Vega');
-    if (!this.aboard().length) {
-      this.since += dt;
-      if (this.since - dt < 1 && this.since >= 1) this.radio("I've got the airplane. You're going with them, 122. Out the back!", 4, 'Vega');
-      if (this.since >= R.you.after + 1) this.leap(host);
-      return;
+    if (!air) return;
+    this.told.low = Math.max(0, this.told.low - dt);
+    if (this.line === 'low' && this.told.low <= 0 && this.time > 10) {
+      this.told.low = R.nag;
+      this.radio(`You're too low to jump from. Take her up to ${this.feet()} feet.`, 4, 'Vega');
+    } else if (this.line === 'good' && was !== 'good') this.radio("That's it, hold her there. Give her to me, and get in the back!", 4, 'Vega');
+    const at = jumpPoint(this.site.clearing, this.wind);
+    const d = dist(host.active, at);
+    if (d > R.by.far) this.told.by = false;
+    else if (d < R.by.near && !this.told.by) {
+      this.told.by = true;
+      this.passes++;
+      this.radio("That's the jump point gone by. Come around, and line up from farther out.", 5, 'Vega');
     }
-    if (!plane || !air) return;
-    const at = jumpPoint(this.site.clearing, this.wind, air.y - this.floor());
-    const off = dist(plane, at);
-    if (!this.ramp && off < R.ramp) {
-      this.ramp = true;
-      host.openRamp?.();
-      this.say('📻 Jo: Ramp coming down. Hold on to something!', 3.5);
-    }
-    const p = { x: plane.x, z: plane.z, vx: plane.vx, vz: plane.vz };
-    const makes = this.makes(p, air.y - this.floor());
-    if (!this.going) {
-      if (makes && air.ramp >= 1 && !this.told.green) {
-        this.told.green = true;
-        this.radio('Looks good! Green light!', 3);
-      } else if (!makes && off > 900) this.told.green = false;
-      return;
-    }
-    this.next -= dt;
-    if (this.next > 0) return;
-    if (!makes) {
-      this.going = false;
-      const n = this.aboard().length;
-      this.radio(`Red light! ${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][n]} still aboard. Come around.`, 5);
-      return;
-    }
-    this.next = R.every;
-    // Teo's last out, after everyone else.
-    const m = this.aboard().at(-1)!;
-    this.out(m, p, air.y - 3);
-    if (!this.aboard().length) {
-      this.going = false;
+  }
+
+  /** On your feet in the hold, till you're off the end of the ramp. */
+  private inBack(dt: number, host: ActivityHost) {
+    this.since += dt;
+    const { back: B, stand: S } = R;
+    const h = host.hold;
+    if (!h) {
+      if (!host.falling) return this.finish(false, 'We went without you. Next time, stay in the airplane.');
+      this.phase = 'jump';
       this.since = 0;
-      this.say('📻 Jo: All eight away! Good chutes!', 3);
-    }
-  }
-
-  /** Your turn: out behind them, in free fall. */
-  leap(host: ActivityHost) {
-    this.phase = 'jump';
-    const { clearing: c, name } = this.site;
-    const Y = R.you;
-    const at = { x: c.x - this.wind.x * Y.drift, z: c.z - this.wind.z * Y.drift };
-    // A little to one side of it, coming in toward the clearing.
-    const a = this.seed * 1.7;
-    const from = { x: at.x + Math.cos(a) * 260, z: at.z + Math.sin(a) * 260 };
-    const d = { x: -Math.cos(a), z: -Math.sin(a) };
-    host.tanksDry = false;
-    host.cut?.(`Right behind them · Over ${name}`);
-    host.jumpOut?.({ ...from, y: this.floor() + Y.up }, { x: d.x * Y.speed, z: d.z * Y.speed });
-  }
-
-  private jump(host: ActivityHost) {
-    if (host.falling) {
-      this.landed = null;
       return;
     }
+    h.others = [...this.aboard().map((m) => m.stand), S.jo];
+    if (!this.told.ramp && this.since >= B.ramp) {
+      this.told.ramp = true;
+      host.openRamp?.();
+      this.say("Jo: Ramp's coming down! Stay behind the red light!", 4);
+    }
+    if (!this.told.word && this.since >= B.word && !this.green) {
+      this.told.word = true;
+      this.say("Teo: Stay tight on us, rookie. Straight out the back. Count to three, then open up.", 4.5);
+    }
+    const p = host.holdPoint?.(0, 0);
+    if (!this.green && p && p.ramp >= 1) {
+      const at = jumpPoint(this.site.clearing, this.wind, p.y - this.floor());
+      const left = (at.x - p.x) * -Math.sin(p.yaw) + (at.z - p.z) * -Math.cos(p.yaw);
+      if (left <= B.green || this.since >= B.latest) {
+        this.green = true;
+        this.say('Jo: Green light! Go, go, go!', 3);
+      }
+    }
+    h.open = this.green;
+    if (this.aboard().length) return;
+    this.gone += dt;
+    if (!this.told.turn && this.gone >= S.turn) {
+      this.told.turn = true;
+      this.say("Jo: That's all eight! Your turn, 122! Go!", 4);
+    }
+    if (!h.shoved && this.gone >= S.late) {
+      h.shoved = true;
+      this.say('Jo: Sorry, rookie. Out you go!', 3);
+    }
+  }
+
+  private jump(dt: number, host: ActivityHost) {
+    this.since += dt;
+    if (!this.told.home && this.since >= R.home) {
+      this.told.home = true;
+      host.bringHome?.('cargo');
+    }
+    if (host.falling) return;
     if ((host.knockedOut ?? 0) > 0) return this.finish(false, "That's gonna leave a mark. Let's try that jump again.");
     this.landed = dist(host.active, this.site.clearing);
     this.phase = 'meet';
@@ -337,34 +400,62 @@ export class Smokejumpers implements FireRun {
 
   private meet(dt: number, host: ActivityHost) {
     const teo = this.crew[0];
-    if (this.told.hello > 0) {
-      this.told.hello += dt;
-      if (this.told.hello < 6) return;
+    if (this.hello !== null) {
+      this.hello += dt;
+      if (!this.off && this.hello >= R.hi) {
+        this.say("Teo: We'll cut the line. You're worth more to us overhead, in 122. Go on, your ride's coming.", R.bye);
+        this.hikeOff();
+      }
+      if (this.hello < R.hi + R.bye) return;
       const stars = Math.max(1, 3 - (this.passes > 1 ? 1 : 0) - (this.landed! > R.near ? 1 : 0));
-      const crew = this.passes > 1 ? `the crew in ${this.passes} passes` : 'all eight in one pass';
-      this.ended = { won: true, stars, said: `Smokejumpers! ${stars} star${stars > 1 ? 's' : ''}: ${crew}, and you ${Math.round(this.landed!)} m from the middle.`, seconds: 6 };
+      const crew = this.passes > 1 ? `the crew out on pass ${this.passes}` : 'everyone out in one pass';
+      this.ended = { won: true, stars, said: `Smokejumpers! ${stars} star${stars > 1 ? 's' : ''}: ${crew}, and you ${Math.round(this.landed!)} m from the middle.`, seconds: 5 };
       return;
     }
     if ((host.knockedOut ?? 0) > 0) return this.finish(false, "That's gonna leave a mark. Let's try that jump again.");
     if (host.helpless) return;
     if (dist(host.active, this.site.clearing) > 2500) return this.finish(false, 'Teo waited, and went on without you.');
     if (teo.state === 'down' && teo.speed === 0 && dist(host.active, teo) <= R.hello) {
-      this.told.hello = dt;
-      this.say(this.landed! <= R.near ? `Teo: So you're 122. I'm Teo. You fly like you mean it. Grab a tool.` : `Teo: So you're 122. I'm Teo. Next time, land where we land. Grab a tool.`, 6);
+      this.hello = 0;
+      this.say(this.landed! <= R.near ? `Teo: So you're 122. I'm Teo. You fly like you mean it.` : `Teo: So you're 122. I'm Teo. Next time, land where we land.`, R.hi);
     }
+  }
+
+  /** Off to work: up toward the fire in single file, whoever's nearest it first. */
+  private hikeOff() {
+    this.off = true;
+    const { fire } = this.site;
+    const teo = this.crew[0];
+    const d = dist(teo, fire) || 1;
+    const u = { x: (fire.x - teo.x) / d, z: (fire.z - teo.z) / d };
+    const far = Math.max(0, Math.min(R.hike.far, d - R.hike.near));
+    [...this.crew].sort((a, b) => dist(a, fire) - dist(b, fire)).forEach((m, i) => (m.goal = { x: teo.x + u.x * (far - i * 2.5), z: teo.z + u.z * (far - i * 2.5) }));
   }
 
   private finish(won: boolean, text: string) {
     this.ended = { won, stars: 0, said: `📻 Teo: ${text}`, seconds: 5 };
   }
 
-  /** Each down toward their spot in the clearing, then over to Teo. */
-  private move(m: Jumper, dt: number) {
-    if (m.state === 'aboard') return;
+  /** The crew at work after it's won, till you've left them. */
+  linger(dt: number, host: ActivityHost) {
+    this.fire.step(dt, host.wind ?? { x: 0, z: 0 });
+    for (const m of this.crew) this.move(m, dt, host);
+    const near = fireRunRules.linger;
+    return dist(host.active, this.site.clearing) < near || dist(host.active, this.crew[0]) < near;
+  }
+
+  /** Each out off the ramp once it's green, down toward their spot in the clearing, then over to Teo. */
+  private move(m: Jumper, dt: number, host: ActivityHost) {
+    if (m.state === 'aboard') {
+      m.speed = 0;
+      if (this.green) this.walkOut(m, dt, host);
+      return;
+    }
     const { clearing: c } = this.site;
     if (m.state === 'down') {
       const teo = this.crew[0];
-      walkCrew(m, dt, R.jog, m === teo ? Math.atan2(-(c.x - m.x), -(c.z - m.z)) : Math.atan2(-(teo.x - m.x), -(teo.z - m.z)));
+      const to = this.off ? this.site.fire : m === teo ? c : teo;
+      walkCrew(m, dt, this.off ? R.hike.pace : R.jog, Math.atan2(-(to.x - m.x), -(to.z - m.z)));
       m.y = this.ground.height(m.x, m.z);
       return;
     }
@@ -397,7 +488,18 @@ export class Smokejumpers implements FireRun {
     m.state = 'down';
   }
 
-  /** Once they're all out, it starts over from your jump. */
+  private walkOut(m: Jumper, dt: number, host: ActivityHost) {
+    const end = host.holdPoint?.(m.stand.x, m.stand.z);
+    m.speed = R.stand.pace;
+    m.stand.z += m.speed * dt;
+    if (end && m.stand.z < end.end) return;
+    m.speed = 0;
+    // With no airplane to leave, over the jump point all the same.
+    const p = end ?? { ...jumpPoint(this.site.clearing, this.wind), y: this.floor() + R.begin.over, vx: 0, vz: 0 };
+    Object.assign(m, { x: p.x, z: p.z, y: p.y - 0.5, vx: p.vx, vy: 0, vz: p.vz, t: 0, state: 'falling', yaw: Math.atan2(-p.vx, -p.vz) });
+  }
+
+  /** From when you've handed her over, it starts again in the hold. */
   checkpoint(): Jumped | null {
     return this.phase === 'run' ? null : { passes: this.passes };
   }
@@ -405,15 +507,27 @@ export class Smokejumpers implements FireRun {
   objective(): FireObjective {
     const { clearing: c } = this.site;
     if (this.phase === 'run') {
-      const n = this.aboard().length;
       const at = jumpPoint(c, this.wind);
-      const ring = (R.sure * (R.begin.over - 25)) / R.sink;
-      const target = { x: at.x, z: at.z, label: 'Jump point', radius: ring };
-      if (!n) return { text: 'Smokejumpers · All eight away', target: null };
-      if (this.going) return { text: `Smokejumpers · ${8 - n} / 8 away · hold her straight`, target };
-      return { text: 'Smokejumpers · Give the green light over the jump point', target };
+      const target = { x: at.x, z: at.z, label: 'Jump point', radius: (R.sure * (R.begin.over - 25)) / R.sink };
+      const to = String(Math.round(this.heading / 5) * 5 % 360 || 360).padStart(3, '0');
+      const say: Record<Line, string> = {
+        low: `Climb to ${this.feet()} ft`,
+        high: `Come down to ${this.feet()} ft`,
+        turn: `Turn to ${to}° · hold ${this.feet()} ft`,
+        far: `Fly to the jump point · hold ${this.feet()} ft`,
+        near: 'Come around · line up from farther out',
+        hill: 'Hill in the way · come in from another side',
+        fast: 'Too fast · slow her down',
+        good: 'Lined up! Give her to Vega',
+      };
+      return { text: `Smokejumpers · ${say[this.line]}`, target, headings: [this.heading] };
+    }
+    if (this.phase === 'hold') {
+      const text = !this.green ? 'Wait for the green light' : this.aboard().length ? 'Follow them out the back!' : 'Out the back!';
+      return { text: `Smokejumpers · ${text}`, target: null, here: true };
     }
     if (this.phase === 'jump') return { text: 'Smokejumpers · Land by the orange smoke', target: { x: c.x, z: c.z, label: 'Clearing' } };
+    if (this.hello !== null) return { text: 'Smokejumpers · Teo and the crew', target: null, here: true };
     const teo = this.crew[0];
     const { x, z } = teo.state === 'down' ? teo : c;
     return { text: 'Smokejumpers · Meet Teo', target: { x, z, label: 'Teo' } };
@@ -433,10 +547,11 @@ export class Smokejumpers implements FireRun {
     const cross = [1, -1].flatMap((s) => [-9, 9].map((d) => ({ x: c.x + (d * s) / Math.SQRT2, z: c.z + d / Math.SQRT2, dir: { x: s / Math.SQRT2, z: 1 / Math.SQRT2 } })));
     return {
       center: c,
-      crew: this.crew.map((m) => (m.state === 'aboard' ? null : m)),
+      crew: this.crew.map((m) => (m.state !== 'aboard' ? m : this.phase === 'run' ? null : { ...m, aboard: { ...m.stand, yaw: Math.PI } })),
       clear: () => true,
       unmarked: true,
-      wave: this.phase === 'meet',
+      wave: this.phase === 'meet' && this.hello === null,
+      hold: this.phase === 'hold' || (this.phase === 'jump' && this.since < R.home) ? { mate: { ...R.stand.jo, yaw: 0.9, wave: this.green }, lamp: this.green ? 'green' : 'red' } : undefined,
       shelter: false,
       // The cross is for finding it from the air: among them on the ground it's only in the way.
       panels: this.phase === 'meet' ? [] : cross,

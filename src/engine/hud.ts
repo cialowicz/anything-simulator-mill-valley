@@ -470,7 +470,7 @@ export function createHud(
     const ride = !c && !game.walker.tumble ? (game.horses?.riding ?? null) : null;
     // On the Canopy Line (specs/55-muir-woods.md#riding).
     const zip = !c ? (game.walker.zip ?? null) : null;
-    const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
+    const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : game.hold ? 'Tanker 122 · In the hold' : sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const boat = game.boat;
@@ -789,6 +789,8 @@ export function createHud(
             ? `Space full thrust · Shift hover · WASD lean · Mouse turns · ${keyLabel('gear')} take it off · X quit a challenge · Tab map · V view · Esc pause`
           : game.gear
             ? `${gearKeys[game.gear.kind]} · ${keyLabel('gear')} take the ${gearNames[game.gear.kind]} off · Tab map · Esc pause`
+          : game.hold
+            ? 'WASD walk · Shift run · Mouse look · V view · Delete start again · Esc pause'
           : game.footRace
             ? 'W run · Mouse steer · Shift push · E “On your left!” · Delete start again · X quit · Tab map · Esc pause'
           : game.tool

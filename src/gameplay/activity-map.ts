@@ -76,7 +76,8 @@ export interface ActivityMap {
   /** Where an air attack's fire can start, on Mt. Tam's slopes (specs/42-jobs.md#air-attack). */
   airAttacks: Point[];
   /** Somewhere for Danger Close, by `pick` (0–1), away from where it's been this session (specs/63-fire-season.md#danger-close); looked for when asked. */
-  dangerSite(pick: number, flown: readonly Point[]): DangerSite | null;
+  /** By `pick`, 0–1; or the nearest to `near`. */
+  dangerSite(pick: number, flown: readonly Point[], near?: Point): DangerSite | null;
   /** Somewhere for Burnover, the same way (specs/63-fire-season.md#burnover). */
   burnoverSite(pick: number, flown: readonly Point[]): BurnoverSite | null;
   /** Red Flag Day's six fires, the same way (specs/63-fire-season.md#red-flag-day). */
@@ -86,7 +87,7 @@ export interface ActivityMap {
   /** Backburn's stretch of fire road (specs/63-fire-season.md#backburn). */
   burnLine(pick: number, done: readonly Point[]): BurnLine | null;
   /** You Have the Radio's, with homes down the hill (specs/63-fire-season.md#you-have-the-radio). */
-  radioLine(pick: number, done: readonly Point[]): BurnLine | null;
+  radioLine(pick: number, done: readonly Point[], near?: Point): BurnLine | null;
   /** First Smoke's, as seen from Gardner Lookout (specs/63-fire-season.md#first-smoke). */
   smokeSite(pick: number, done: readonly Point[]): SmokeSite | null;
   /** Where Fire Season ends, the crew in Lytton Square (specs/63-fire-season.md#the-story). */
@@ -543,5 +544,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { dangerSite: (pick, flown) => pickDangerSite(world, wildGround(world), pick, flown), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done) => pickRadioLine(world, wildGround(world), pick, done), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown, near) => pickDangerSite(world, wildGround(world), pick, flown, near), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done, near) => pickRadioLine(world, wildGround(world), pick, done, near), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
 }

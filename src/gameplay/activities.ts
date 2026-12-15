@@ -33,6 +33,7 @@ import { HaveTheRadio } from './have-the-radio';
 import { FirstSmoke } from './first-smoke';
 import { fireStoryMissions, fireStoryRules, loadFireStory, type FireStoryProgress } from './fire-story';
 import { Homecoming } from './homecoming';
+import type { Hold } from './hold';
 import { DangerClose, dangerCloseRules, type DangerSite, type Dropper } from './danger-close';
 import { canopyScore, type ArrivalGrade, type CanopyScore, type ZipEvent } from './zipline';
 
@@ -133,8 +134,12 @@ export interface ActivityHost {
   craft?: { id: string; x: number; y: number; z: number; onGround: boolean; crashed: boolean; sink: number; speed: number; velocity?: { x: number; y: number; z: number } } | null;
   /** What happened on the Canopy Line since the last step: the activities take (empty) it each step. */
   zipEvents?: ZipEvent[];
-  /** Puts you out of whatever you're in and into free fall at `at`, going `velocity` (specs/63-fire-season.md#smokejumpers); and whether you're still falling or under your parachute. */
-  jumpOut?(at: { x: number; y: number; z: number }, velocity: { x: number; z: number }): boolean;
+  /** Puts you on your feet in the hold of the airplane you're flying, which flies on by herself from `from` (specs/63-fire-season.md#smokejumpers). */
+  toHold?(from: { x: number; y: number; z: number; yaw: number; speed: number }, at: { x: number; z: number }, throttle: number): boolean;
+  /** You in that hold, till you're off the end of its ramp; and where a place in it is now. */
+  hold?: Hold | null;
+  holdPoint?(x: number, z: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ramp: number; end: number } | null;
+  /** Whether you're falling or under your parachute. */
   falling?: boolean;
   /** Out cold for this much longer, s. */
   knockedOut?: number;
@@ -1052,6 +1057,8 @@ export class Activities {
 
   private begin(run: Running, host: ActivityHost) {
     if (this.running) this.quit(host, 'Activity ended');
+    this.leaveCrew(host);
+    this.storyOn = null;
     if (run.kind !== this.storyRun) this.storyRun = null;
     this.storyNews = [];
     this.again = null;
@@ -1075,6 +1082,8 @@ export class Activities {
     if (this.result && (this.result.shown -= dt) <= 0) this.result = null;
     if (this.storyRun && !this.running && !this.storyAgain()) this.storyRun = null;
     this.tellStory(dt, host);
+    if (this.lingering && !(this.burnDay() || this.lingering instanceof Homecoming)) this.leaveCrew(host);
+    if (this.lingering && !this.lingering.linger!(dt, host)) this.leaveCrew(host);
     const r = this.running;
     if (!r) this.armTrials(dt, host);
     else if (r.kind === 'trial') this.trial(dt, host, r);
@@ -2121,7 +2130,7 @@ export class Activities {
 
   /** A clear, dry day, out of winter: a wildfire can start. */
   private burnDay() {
-    return this.season !== 'winter' && (this.storyRun !== null || this.fireWeather());
+    return this.season !== 'winter' && (this.storyWeather !== null || this.fireWeather());
   }
 
   /** Hollis's wildfire, or with `air` Vega's air attack on Mt. Tam (specs/42-jobs.md#air-attack). */
@@ -2218,7 +2227,7 @@ export class Activities {
     }
     this.cutTo(host, `Over ${to.name} · Tanker 122`);
     this.begin({ kind: 'dangerClose', site: to, out: 0 }, host);
-    if (!site) this.dangerFlown.push({ x: to.fire.x, z: to.fire.z });
+    if (!this.dangerFlown.some((f) => f.x === to.fire.x && f.z === to.fire.z)) this.dangerFlown.push({ x: to.fire.x, z: to.fire.z });
     this.dangerAgain = null;
     this.danger = new DangerClose(to, this.wildGround, this.fires, 1 + Math.floor(hashed(n + 11) * 1e6), (text, seconds) => host.message(text, seconds));
     // Its flames, smoke and painted ground are drawn as any wildfire's.
@@ -2383,6 +2392,8 @@ export class Activities {
   private storyTalk: GiverId | null = null;
   /** What's still to be said between missions, and how long till each. */
   private storyNews: { text: string; seconds: number; left: number }[] = [];
+  /** The next is the same day, and starts by itself in `left` s: the one just won, and where it was. */
+  private storyOn: { job: FireJob; left: number; near: { x: number; z: number } | null } | null = null;
 
   /** Its next mission; null once it's finished. */
   get storyMission() {
@@ -2391,17 +2402,26 @@ export class Activities {
 
   /** What the weather's held at for it: dry for a mission, breaking at Homecoming; null for the forecast's. */
   get storyWeather(): 'dry' | 'home' | null {
-    return this.storyRun === null ? null : this.storyRun === 'homecoming' ? 'home' : 'dry';
+    // Still in the square, it doesn't clear up around you.
+    if (this.lingering instanceof Homecoming && this.season !== 'winter') return 'home';
+    return this.storyRun === null ? (this.storyOn ? 'dry' : null) : this.storyRun === 'homecoming' ? 'home' : 'dry';
+  }
+
+  /** The hour a job holds, the sun setting at `sunset`; `still` while you're among its crew afterwards too. Null for the clock's. */
+  heldHour(sunset: number, still: boolean): number | null {
+    return (this.fireRun ?? (still ? this.lingering : null))?.hour?.(sunset) ?? null;
   }
 
   /** How far the weather's broken at Homecoming, 0–1. */
   get breaking() {
-    return this.fireRun instanceof Homecoming ? this.fireRun.breaking : 0;
+    const run = this.fireRun ?? this.lingering;
+    return run instanceof Homecoming ? run.breaking : 0;
   }
 
   /** How orange its smoke turns the daylight, 0–1. */
   get storySmoke() {
-    return (this.storyRun && fireStoryRules.smoke[this.storyRun]) ?? 0;
+    const job = this.storyRun ?? this.storyOn?.job;
+    return (job && fireStoryRules.smoke[job]) ?? 0;
   }
 
   /** The mission `id` would bring up, once the story's begun. */
@@ -2417,7 +2437,7 @@ export class Activities {
   }
 
   /** The card's Start, Continue or Play again: cuts to the story's next mission; false if it can't now. */
-  startStory(host: ActivityHost) {
+  startStory(host: ActivityHost, near?: { x: number; z: number }) {
     if (this.season === 'winter' || !this.fires || !this.wildGround) return false;
     if (this.running) this.quit(host);
     const kept = this.progress.fireStory;
@@ -2425,7 +2445,8 @@ export class Activities {
     const { job, when } = fireStoryMissions[story.step];
     this.storyRun = job;
     this.storyWhen = when;
-    const on = job === 'dangerClose' ? this.startDangerClose(host) : job === 'burnover' ? this.startBurnover(host) : this.startFireRun(job, host);
+    const site = near && job === 'dangerClose' ? (this.map.dangerSite(0, [], near) ?? undefined) : undefined;
+    const on = job === 'dangerClose' ? this.startDangerClose(host, site) : job === 'burnover' ? this.startBurnover(host) : this.startFireRun(job, host, undefined, near);
     this.storyWhen = '';
     if (!on) {
       this.storyRun = null;
@@ -2451,21 +2472,36 @@ export class Activities {
       story.step++;
       if (painted) story.painted = true;
       if (job === 'homecoming') story.helmet = true;
-      const { after } = fireStoryMissions[story.step - 1];
+      const { after, wait } = fireStoryMissions[story.step - 1];
       const next = this.storyMission;
       const R = fireStoryRules;
       if (after && next) {
         this.storyNews = [
           { text: after, seconds: R.after, left: seconds + R.pause },
-          { text: `Next: ${next.name} · Continue on the Stories tab`, seconds: R.next, left: R.after + R.pause },
+          ...(wait ? [] : [this.storyNextUp(R.after + R.pause)!]),
         ];
+        if (wait) this.storyOn = { job, left: seconds + 2 * R.pause + R.after, near: this.lingering?.scene?.()?.center ?? null };
       }
       this.storyRun = null;
     }
     this.save();
   }
 
+  /** "Next: Danger Close", said in `left` s. */
+  private storyNextUp(left: number) {
+    const next = this.storyMission;
+    return next && { text: `Next: ${next.name} · Continue on the Stories tab`, seconds: fireStoryRules.next, left };
+  }
+
   private tellStory(dt: number, host: ActivityHost) {
+    const on = this.storyOn;
+    if (on && !this.running && (on.left -= dt) <= 0 && !host.helpless) {
+      // Straight on; or, if it can't cut from here, whenever you like.
+      if (this.startStory(host, on.near ?? undefined)) return;
+      this.storyOn = null;
+      const next = this.storyNextUp(0);
+      if (next) this.storyNews = [next];
+    }
     const news = this.storyNews[0];
     if (!news || (news.left -= dt) > 0) return;
     this.storyNews.shift();
@@ -2473,7 +2509,7 @@ export class Activities {
   }
 
   /** Somewhere new for `job`: what starts it there, as often as it's asked; or null with nowhere for it. */
-  private fireRunAt(job: FireRunJob): FireRunMake | null {
+  private fireRunAt(job: FireRunJob, near?: { x: number; z: number }): FireRunMake | null {
     const { fires, wildGround: ground } = this;
     if (!fires || !ground) return null;
     const flown = (this.fireRunFlown[job] ??= []);
@@ -2496,16 +2532,16 @@ export class Activities {
         flown.push(site.clearing);
         return (host, from) => {
           const jumped = from instanceof Smokejumpers ? from.checkpoint() : null;
-          const start = jumped ? null : site.start(host.wind ?? { x: 0, z: 0 });
-          if (!jumped && (!start || !host.startFlight?.('cargo', start))) return null;
+          const start = site.start(host.wind ?? { x: 0, z: 0 });
+          if (!start || !host.startFlight?.('cargo', start)) return null;
           const run = new Smokejumpers(site, ground, fires, seed, (text, seconds) => host.message(text, seconds), jumped ?? undefined);
-          if (jumped) run.leap(host);
+          if (jumped) run.toBack(host);
           else this.cutTo(host, `Over ${site.name} · Tanker 122`);
           return run;
         };
       }
       case 'radio': {
-        const line = this.map.radioLine(hashed(n + 71), flown);
+        const line = this.map.radioLine(hashed(n + 71), flown, near);
         if (!line) return null;
         flown.push(line.pieces[0]);
         return (host) => {
@@ -2550,8 +2586,8 @@ export class Activities {
   }
 
   /** Cuts to one of the story's missions, somewhere new; or the same again, by `again`. */
-  private startFireRun(job: FireRunJob, host: ActivityHost, again?: { make: FireRunMake; from?: FireRun }) {
-    const make = again?.make ?? this.fireRunAt(job);
+  private startFireRun(job: FireRunJob, host: ActivityHost, again?: { make: FireRunMake; from?: FireRun }, near?: { x: number; z: number }) {
+    const make = again?.make ?? this.fireRunAt(job, near);
     if (!make) return false;
     // A restart, not an ending: the run before just stops.
     if (isFireRun(this.running)) {
@@ -2567,8 +2603,18 @@ export class Activities {
     return true;
   }
 
+  /** The mission just won, its crew still there and at work till you've left them (specs/63-fire-season.md#smokejumpers). */
+  private lingering: FireRun | null = null;
+
+  private leaveCrew(host: ActivityHost) {
+    if (this.lingering?.burnsOn) this.lingering.stop(host);
+    this.lingering = null;
+  }
+
   private endFireRun(host: ActivityHost) {
-    this.fireRun?.stop(host);
+    const run = this.fireRun;
+    if (run?.ended?.won && run.linger) this.lingering = run;
+    if (run !== this.lingering || !run?.burnsOn) run?.stop(host);
     this.fireRun = null;
     this.fireRunMake = null;
   }
@@ -2601,9 +2647,19 @@ export class Activities {
     return this.danger ?? this.burnover ?? this.fireRun;
   }
 
+  /** The crew and all that's round them, to draw: a mission's, or the last one's while you're still among them. */
+  scene() {
+    return (this.running ? this.drops() : this.lingering)?.scene?.() ?? null;
+  }
+
+  /** Ground kept clear of monsters and the like. */
+  quietGround() {
+    return (this.fireRun ?? this.lingering)?.quiet?.() ?? null;
+  }
+
   /** Every wildfire burning, whichever job it's in, to draw. */
   blazes(): readonly Wildfire[] {
-    return this.fireRun?.wildfires() ?? (this.wildfire ? [this.wildfire] : []);
+    return (this.fireRun ?? (this.lingering?.burnsOn ? this.lingering : null))?.wildfires() ?? (this.wildfire ? [this.wildfire] : []);
   }
 
   // The sergeant's missions -----------------------------------------------------------
@@ -2666,7 +2722,11 @@ export class Activities {
 
   objective(host: ActivityHost): FireObjective | null {
     const r = this.running;
-    if (!r) return null;
+    if (!r) {
+      // Straight on to the next in a moment: nowhere to go meanwhile.
+      const wait = this.storyOn && fireStoryMissions.find((m) => m.job === this.storyOn!.job)?.wait;
+      return wait ? { text: `Fire Season · ${wait}`, target: null, here: true } : null;
+    }
     if (r.kind === 'trial') {
       const t = this.map.trials[r.trial];
       if (r.phase === 'countdown') return { text: `${t.name} · get ready`, target: null };

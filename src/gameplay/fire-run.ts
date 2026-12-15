@@ -5,6 +5,11 @@ import type { ActivityHost, ObjectiveTarget } from './activities';
 import type { Dropper, DropScene } from './danger-close';
 import type { Wildfire } from './wildfire';
 
+export const fireRunRules = {
+  /** A crew stays after it's won till you're this far from them, m. */
+  linger: 300,
+};
+
 /** A fire's mark on the maps. */
 export interface FireMark extends Point {
   id: string;
@@ -46,7 +51,7 @@ export interface FireRun {
   wildfires(): readonly Wildfire[];
   /** Retardant has landed, coating `radius` m round (x, z). */
   retardant?(x: number, z: number, radius: number): void;
-  /** Q (Drop on a touch screen) would do something now, and what it's called; and doing it (Smokejumpers' green light). */
+  /** Q (Drop on a touch screen) would do something now, and what it's called; and doing it (Smokejumpers' going to the back). */
   canGo?(host: ActivityHost): boolean;
   go?(host: ActivityHost): boolean;
   word?(): string;
@@ -60,6 +65,10 @@ export interface FireRun {
   aimAt?(p: Point): 'crew' | 'line' | 'off';
   /** The crew, the line's panels and the marker smoke, to draw. */
   scene?(): DropScene | null;
+  /** After it's won, the crew still there and going about their work, stepped until it says false: they've been left. */
+  linger?(dt: number, host: ActivityHost): boolean;
+  /** Its fire burns on meanwhile. */
+  readonly burnsOn?: boolean;
   /** Ground kept clear of monsters, lions and coyotes, while you're on it or on your way down to it. */
   quiet?(): { x: number; z: number; radius: number } | null;
   /** Puts its fires out: it's over, whatever became of it. */

@@ -22,6 +22,8 @@ export interface FireStoryMission {
   pitch: string;
   /** Said once it's won. */
   after: string;
+  /** It ends with you on foot among the crew: it goes straight on, and this is why you're waiting. */
+  wait?: string;
 }
 
 export const fireStoryMissions: readonly FireStoryMission[] = [
@@ -47,7 +49,8 @@ export const fireStoryMissions: readonly FireStoryMission[] = [
     giver: 'vega',
     when: 'The next morning',
     pitch: "There's no road to it. Teo Tran's hotshots are going in by parachute, and they want to see who's flying for them. You're jumping too.",
-    after: '📻 Teo: Eight of us, one of you, and one mountain on fire. We’ll cut the line. You bring the red stuff.',
+    after: '📻 Vega: Your ride’s here, 122. Teo’s crew will be right up against that fire by this afternoon, and they want you over them.',
+    wait: 'Your ride back to Tanker 122 is coming',
   },
   {
     job: 'dangerClose',
@@ -72,6 +75,7 @@ export const fireStoryMissions: readonly FireStoryMission[] = [
     when: 'Two days later',
     pitch: "Too much smoke to fly. So it's you, me and a drip torch, on the last ridge above town. We burn it first, or the fire does.",
     after: '📻 Hollis: The line held! One more night. Teo’s been shouting for four days, though, and there’s no voice left. Somebody else has to run the radio.',
+    wait: 'One more night on the ridge',
   },
   {
     job: 'radio',
@@ -80,6 +84,7 @@ export const fireStoryMissions: readonly FireStoryMission[] = [
     when: 'That night',
     pitch: "This is the last of it. The smoke's lifted, so I'm flying 122 myself, and you're down there with the crew. You know what it looks like from up here. Tell me where.",
     after: '📻 Vega: It’s out. All of it. Every house still standing, and every one of you walking. Go home, rookie. I hear somebody wants to see you in Lytton Square.',
+    wait: 'Look at all those lights',
   },
   { job: 'homecoming', name: 'Homecoming', giver: null, when: 'A week later', pitch: '', after: '' },
 ];
@@ -98,6 +103,8 @@ export const fireStoryRules = {
   left: 150,
   breaks: 25,
   before: 1.2,
+  /** They cheer this long once you have the helmet, s. */
+  cheer: 9,
 };
 
 /** A saved story put right; undefined for none. */

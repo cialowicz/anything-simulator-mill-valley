@@ -12,7 +12,7 @@ import { PersonActor } from './actors';
 import { AnimalActor } from './animals';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
 
-const looks: Record<GiverId, PersonLook> = {
+export const giverLooks: Record<GiverId, PersonLook> = {
   maya: { skin: 0x8d5a3b, hair: 0x1f1410, shirt: 0xf08a2a, pants: 0x3a5a8a, shoes: 0xe8e8e8, height: 1.32, build: 0.3, hairStyle: 'ponytail' },
   gio: { skin: 0xd9a77e, hair: 0x2a2018, shirt: 0xf6f4ee, pants: 0x2b2b2b, shoes: 0x1b1b1b, height: 1.74, build: 0.75, hairStyle: 'cap', cap: 0xf6f4ee, beard: 'mustache' },
   // Lou in a cab-yellow jacket and flat cap; Dana in a paramedic's navy.
@@ -225,7 +225,7 @@ export class ActivityRenderer {
         continue;
       }
       if (!p) {
-        const actor = new PersonActor(this.app, `activity-${id}`, personModel(looks[id]));
+        const actor = new PersonActor(this.app, `activity-${id}`, personModel(giverLooks[id]));
         const mark = meshEntity(this.app.graphicsDevice, 'Activity', this.mesh('question', questionModel), { castShadows: false, material: glowMaterial() });
         actor.root.addChild(mark);
         this.people.set(id, (p = { actor, mark }));
@@ -233,11 +233,11 @@ export class ActivityRenderer {
       p.actor.visible = true;
       // Grandma waves you in while you're bringing her sugar (specs/47-speedboat-challenges.md).
       const sugar = id === 'dot' && a.running?.kind === 'challenge' && Boolean(a.map.courses[a.running.course].parts.sugar);
-      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: looks[id].height, ...(sugar ? { gesture: 'wave' as const } : {}) }));
+      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: giverLooks[id].height, ...(sugar ? { gesture: 'wave' as const } : {}) }));
       p.actor.stand(spot.x, this.ground(spot.x, spot.z), spot.z, spot.yaw);
       p.mark.enabled = a.hasNews(id);
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);
-      p.mark.setLocalPosition(0, looks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
+      p.mark.setLocalPosition(0, giverLooks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
     }
     // A crate floating down under its parachute.
     const c = a.crate;

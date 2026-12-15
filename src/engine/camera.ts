@@ -220,6 +220,16 @@ export class CameraRig {
         return;
       }
       this.smoothed = null;
+      // In a cargo plane's hold, kept in between its walls (specs/63-fire-season.md#smokejumpers).
+      const inside = w.hold ? sim.holdView(w.yaw, pitch) : null;
+      if (inside) {
+        const at = new Vec3(inside.eye.x, inside.eye.y, inside.eye.z);
+        cam.setPosition(at);
+        cam.lookAt(new Vec3(inside.focus.x, inside.focus.y, inside.focus.z));
+        this.pivot = at;
+        this.footReach = 1;
+        return;
+      }
       // Under a canopy the view backs off and up as it fills, to take in the wing over you (specs/54-steerable-canopy.md#how-it-looks).
       const wing = w.fall?.opened ? w.fall.open : 0;
       const focus = new Vec3(w.x, w.y + 1.45 + mounted + 2 * wing, w.z);

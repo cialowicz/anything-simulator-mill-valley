@@ -6,12 +6,13 @@ import { crewNames, type DangerClose, type DropScene } from '../gameplay/danger-
 import { V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { personModel, type PersonLook } from '../world/models';
+import { giverLooks } from './activity-actors';
 import { PersonActor, PuffCloud, Smoke, canopyMesh } from './actors';
 import { cloudFogPS } from './fog-layer';
 import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
 /** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
-const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4 }, hand: { scale: 5, spread: 1 } };
+const look = { crew: 1500, reach: 6000, ring: 28, marker: { least: 0.5, far: 130, most: 5 }, smoke: { scale: 18, spread: 4 }, hand: { scale: 5, spread: 1 }, lamp: { z: 5.9, up: 3.2 } };
 
 const skins = [0xd2a07c, 0x8d5a3b, 0xe0b089, 0x6b4630, 0xc48a66, 0xe8c2a0, 0xa8714a, 0xb98360];
 const hairs: PersonLook['hairStyle'][] = ['cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap', 'cap'];
@@ -65,6 +66,9 @@ function farMaterial() {
   return m;
 }
 
+/** Where a place in the airplane's hold is now, and how she's heading; null without her. */
+type HoldPoint = (x: number, z: number) => { x: number; y: number; z: number; yaw: number } | null;
+
 type Aim = ReturnType<DangerClose['aimAt']>;
 const ringColors: Record<Aim, number> = { line: 0x4dff6a, crew: 0xff3b30, off: 0xffffff };
 
@@ -81,6 +85,9 @@ export class DangerRenderer {
   /** Smokes miles off, hazed as the fires' columns are (specs/63-fire-season.md#first-smoke). */
   private distant: { cloud: PuffCloud; material: StandardMaterial; columns: Smoke[] } | null = null;
   private drip: { can: Entity; drops: Entity[]; poured: number } | null = null;
+  /** In the airplane's hold: Jo, and the jump light over the ramp, red and green. */
+  private mate: PersonActor | null = null;
+  private lamps: Record<'red' | 'green', Entity> | null = null;
   private time = 0;
 
   constructor(
@@ -113,10 +120,11 @@ export class DangerRenderer {
   }
 
   /** `slant`: how the wind leans the marker smoke (see `smokeSlant`). */
-  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }, haze: (distance: number) => number = () => 1) {
+  update(dt: number, camera: { x: number; z: number }, scene: DropScene | null, slant: { x: number; z: number }, haze: (distance: number) => number = () => 1, hold: HoldPoint = () => null) {
     this.time += dt;
     const near = scene && Math.hypot(scene.center.x - camera.x, scene.center.z - camera.z) < look.reach ? scene : null;
-    this.drawCrew(dt, camera, near);
+    this.drawCrew(dt, camera, near, hold);
+    this.drawHold(dt, near, hold);
     this.drawLine(dt, near, slant);
     this.drawDistant(dt, camera, near, slant, haze);
   }
@@ -142,7 +150,26 @@ export class DangerRenderer {
     d.cloud.flush();
   }
 
-  private drawCrew(dt: number, camera: { x: number; z: number }, scene: DropScene | null) {
+  private drawHold(dt: number, scene: DropScene | null, hold: HoldPoint) {
+    const h = scene?.hold;
+    const at = h && hold(h.mate.x, h.mate.z);
+    const over = h && hold(0, look.lamp.z);
+    if (this.mate) this.mate.visible = !!at;
+    if (this.lamps) for (const [k, e] of Object.entries(this.lamps)) e.enabled = !!over && h?.lamp === k;
+    if (!h || !at || !over) return;
+    this.mate ??= new PersonActor(this.app, 'loadmaster', personModel(giverLooks.jo), 9);
+    this.mate.visible = true;
+    const yaw = at.yaw + h.mate.yaw;
+    this.mate.apply(this.mate.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.78, yaw, gesture: h.mate.wave ? 'wave' : 'talk' }));
+    this.mate.stand(at.x, at.y, at.z, yaw);
+    this.lamps ??= { red: this.add('Jump light', block(0.55, 0.16, 0.12, 0xff2a1a)), green: this.add('Jump light', block(0.55, 0.16, 0.12, 0x2dff5a)) };
+    const lamp = this.lamps[h.lamp];
+    lamp.enabled = true;
+    lamp.setPosition(over.x, over.y + look.lamp.up, over.z);
+    lamp.setEulerAngles(0, (over.yaw * 180) / Math.PI, 0);
+  }
+
+  private drawCrew(dt: number, camera: { x: number; z: number }, scene: DropScene | null, hold: HoldPoint) {
     if (scene && !this.crew.length)
       this.crew = crewNames.map((name, i) => ({
         plain: new PersonActor(this.app, `hotshot-${name}`, personModel(hotshot(i, false)), i),
@@ -153,7 +180,10 @@ export class DangerRenderer {
         canopy: null,
       }));
     this.crew.forEach((a, i) => {
-      const c = scene?.crew[i];
+      const m = scene?.crew[i];
+      // In the airplane, wherever she's got to; gone if she has.
+      const in122 = m?.aboard ? hold(m.aboard.x, m.aboard.z) : null;
+      const c = m?.aboard ? in122 && { ...m, x: in122.x, z: in122.z, y: in122.y, yaw: in122.yaw + m.aboard.yaw } : m;
       const d = c ? Math.hypot(c.x - camera.x, c.z - camera.z) : Infinity;
       const seen = d < look.crew;
       const up = c?.state === 'falling' || c?.state === 'canopy';
@@ -169,7 +199,7 @@ export class DangerRenderer {
       a.clear.enabled = marked && safe;
       a.hold.enabled = marked && !safe;
       if (!c) return;
-      const y = this.ground(c.x, c.z);
+      const y = in122 ? in122.y : this.ground(c.x, c.z);
       // Bigger the farther off you are, so they show from the cockpit.
       const size = Math.min(look.marker.most, Math.max(look.marker.least, d / look.marker.far));
       const mark = safe ? a.clear : a.hold;
@@ -191,7 +221,8 @@ export class DangerRenderer {
       }
       // Teo waves you in once the line's clear.
       const wave = i === 0 && !!scene?.wave && c.speed === 0;
-      person.apply(person.animator.update(dt, { ...still, forward: c.speed, yaw: c.yaw, ...(wave ? { gesture: 'wave' as const } : {}) }));
+      const gesture = scene?.cheer && c.speed === 0 ? ('cheer' as const) : wave ? ('wave' as const) : null;
+      person.apply(person.animator.update(dt, { ...still, forward: c.speed, yaw: c.yaw, ...(gesture ? { gesture } : {}) }));
       person.stand(c.x, y, c.z, c.yaw);
     });
   }
@@ -278,6 +309,6 @@ export class DangerRenderer {
 
   /** What's drawn, for checking in the browser. */
   get drawn() {
-    return { crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, torch: !!this.drip?.can.enabled, canopies: this.crew.filter((a) => a.canopy?.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
+    return { hold: this.lamps?.green.enabled ? 'green' : this.lamps?.red.enabled ? 'red' : null, crew: this.crew.filter((a) => a.plain.root.enabled || a.red?.root.enabled).length, panels: this.panels.filter((e) => e.enabled).length, torch: !!this.drip?.can.enabled, canopies: this.crew.filter((a) => a.canopy?.enabled).length, shelters: this.crew.filter((a) => a.shelter.enabled).length, ring: (Object.keys(this.ring) as Aim[]).find((k) => this.ring[k]![0].enabled) ?? null };
   }
 }

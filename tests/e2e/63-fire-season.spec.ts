@@ -12,7 +12,7 @@ import type { Activities } from '../../src/gameplay/activities';
 
 test.use({ deviceScaleFactor: 0.5 });
 
-type Sim = { clock: { hour: number; override: number | null }; game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { torch: boolean; canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null } } };
+type Sim = { clock: { hour: number; override: number | null }; game: Simulation; activities: Activities; plumes: { drawn: { puffs: number } | null }[]; fireActors: { drawn: number; puffs: { puffs: number; draws: number } }; dangerActors: { drawn: { torch: boolean; canopies: number; crew: number; panels: number; shelters: number; ring: 'line' | 'crew' | 'off' | null; hold: 'red' | 'green' | null } } };
 const sim = <T>(page: Page, f: (s: Sim) => T) => page.evaluate(`(${f.toString()})(window.simulator)`) as Promise<T>;
 
 test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew clearing the line, and retardant coating it', async ({ page, browserName }) => {
@@ -238,7 +238,7 @@ test('Red Flag Day: from Vega, three fires with their smoke and marks, one dropp
   expect(await smoke()).toBe(0);
 });
 
-test('Smokejumpers: from Vega, the green light over the jump point, all eight away, your own jump after them, and Teo', async ({ page, browserName }) => {
+test('Smokejumpers: from Vega, lined up and handed over, on your feet in the hold, out the back with all eight, and Teo, who stays', async ({ page, browserName }) => {
   test.setTimeout(300_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
   await skipDrawing(page);
@@ -257,29 +257,44 @@ test('Smokejumpers: from Vega, the green light over the jump point, all eight aw
   await captureMouse(page, 'Resume');
   await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
   await advanceTime(page, 300);
-  await expect(page.locator('#objective')).toHaveText('Smokejumpers · Give the green light over the jump point');
-  // Most of the way there at once; the ramp comes down by itself, and over the jump point the button's there.
-  await page.evaluate(() => {
-    const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
-    const s = (activities.fireRun as Smokejumpers).site.start(game.wind)!;
-    game.startFlight('cargo', { ...s, x: s.x - Math.sin(s.yaw) * 2200, z: s.z - Math.cos(s.yaw) * 2200 });
-  });
-  for (let i = 0; i < 60 && !(await page.locator('#prompt').textContent())?.includes('Green light'); i++) await advanceTime(page, 500);
-  await expect(page.locator('#prompt')).toHaveText('Q · Green light');
-  // Too far out yet, nobody goes; over it, all eight.
-  const aboard = () => sim(page, ({ activities }) => (activities.fireRun as Smokejumpers).crew.filter((m) => m.state === 'aboard').length);
-  for (let i = 0; i < 60 && (await aboard()) === 8; i++) {
-    await page.keyboard.press('q');
-    await advanceTime(page, 500);
-  }
-  for (let i = 0; i < 20 && (await aboard()) > 0; i++) await advanceTime(page, 500);
-  expect(await aboard()).toBe(0);
-  // Your turn: the cut, and you're in free fall with them under their canopies.
-  for (let i = 0; i < 20 && !(await sim(page, ({ game }) => game.falling)); i++) await advanceTime(page, 500);
-  expect(await sim(page, ({ game }) => ({ mode: game.mode, falling: game.falling }))).toEqual({ mode: 'foot', falling: true });
-  await expect(page.locator('#cut')).toHaveText(/^Right behind them · Over /);
+  await expect(page.locator('#objective')).toHaveText(/^Smokejumpers · Turn to \d{3}° · hold [\d,]+ ft$/);
+  /** In line with the jump point and 2 km short of it, `low` m under the height to fly. */
+  const line = (low: number) =>
+    page.evaluate((low) => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const r = activities.fireRun as Smokejumpers;
+      const s = r.site.start(game.wind)!;
+      const p = r.objective().target!;
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      const u = { x: (p.x - s.x) / d, z: (p.z - s.z) / d };
+      game.startFlight('cargo', { ...s, y: s.y - low, x: p.x - u.x * 2000, z: p.z - u.z * 2000, yaw: Math.atan2(-u.x, -u.z) });
+    }, low);
+  await line(200);
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText(/^Smokejumpers · Climb to [\d,]+ ft$/);
+  await line(0);
+  await advanceTime(page, 200);
+  await expect(page.locator('#objective')).toHaveText('Smokejumpers · Lined up! Give her to Vega');
+  await expect(page.locator('#prompt')).toHaveText('Q · Go to the back');
+  await page.keyboard.press('q');
+  await advanceTime(page, 100);
+  await expect(page.locator('#cut')).toHaveText('In the back · Tanker 122');
   await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
   await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('Tanker 122 · In the hold');
+  await expect(page.locator('#objective')).toHaveText('Smokejumpers · Wait for the green light');
+  // Drawn round you in the airplane, not down on the ground.
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 8, canopies: 0, hold: 'red' });
+  for (let i = 0; i < 80 && !(await sim(page, ({ activities }) => (activities.fireRun as Smokejumpers).green)); i++) await advanceTime(page, 500);
+  await advanceTime(page, 100);
+  await expect(page.locator('#objective')).toHaveText('Smokejumpers · Follow them out the back!');
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.hold)).toBe('green');
+  // W, and you're out behind them.
+  await page.keyboard.down('w');
+  for (let i = 0; i < 40 && !(await sim(page, ({ game }) => game.falling)); i++) await advanceTime(page, 250);
+  await page.keyboard.up('w');
+  expect(await sim(page, ({ game, activities }) => ({ mode: game.mode, falling: game.falling, aboard: (activities.fireRun as Smokejumpers).crew.filter((m) => m.state === 'aboard').length }))).toEqual({ mode: 'foot', falling: true, aboard: 0 });
+  await advanceTime(page, 1500);
   await expect(page.locator('#objective')).toHaveText('Smokejumpers · Land by the orange smoke');
   await expect(page.locator('#direction')).toContainText('Fly to Clearing');
   expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.canopies)).toBeGreaterThan(4);
@@ -307,8 +322,11 @@ test('Smokejumpers: from Vega, the green light over the jump point, all eight aw
   await advanceTime(page, 500);
   await expect(page.locator('#prompt')).toContainText("I'm Teo");
   expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 8, canopies: 0, panels: 0 });
-  for (let i = 0; i < 20 && (await sim(page, ({ activities }) => !!activities.fireRun)); i++) await advanceTime(page, 500);
+  for (let i = 0; i < 40 && (await sim(page, ({ activities }) => !!activities.fireRun)); i++) await advanceTime(page, 500);
   expect(await sim(page, ({ activities }) => activities.progress.fireSeason?.smokejumpers?.runs)).toBe(1);
+  // Off to work, not gone.
+  await advanceTime(page, 2000);
+  expect(await sim(page, ({ dangerActors }) => dangerActors.drawn.crew)).toBe(8);
 });
 
 test('Backburn: from Hollis, on the road with the torch, the click lights the grass, and the two fires meet', async ({ page, browserName }) => {
@@ -412,13 +430,15 @@ test('You Have the Radio: from Vega, at dusk, the click throws the smoke, Q give
   await expect(page.locator('#prompt')).toHaveText('Q · Wave her off');
   for (let i = 0; i < 80 && (await drop()); i++) await advanceTime(page, 500);
   await expect(page.locator('#objective')).toHaveText(/^You Have the Radio · 1 \/ 4 held/);
-  // Ending it sends her home and puts the hour back.
+  // Ending it sends her home, and the clock goes on from there: no jump back to the afternoon.
+  const dusk = await sim(page, ({ clock }) => clock.hour);
   await page.evaluate(() => {
     const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
     activities.quit(game);
   });
   await advanceTime(page, 300);
   expect(await sim(page, ({ game, clock }) => ({ tool: game.tool, flown: !!game.entry('cargo')!.flown, held: clock.override }))).toEqual({ tool: null, flown: false, held: null });
+  expect(Math.abs((await sim(page, ({ clock }) => clock.hour)) - dusk)).toBeLessThan(0.1);
 });
 
 test('First Smoke: from Hollis, at the lookout, B and a steady look call the gray smoke in, and the cut puts you in the engine', async ({ page, browserName }) => {
@@ -552,6 +572,8 @@ test('The story: its card starts First Smoke, a win moves it on, Continue cuts t
   });
   await advanceTime(page, 32_000);
   expect(await sim(page, ({ activities }) => activities.progress.fireStory)).toEqual({ step: 8, helmet: true });
+  // They're still there, and so's the evening.
+  expect(await sim(page, ({ dangerActors, clock }) => ({ crew: dangerActors.drawn.crew, evening: clock.hour > 17 && clock.hour < 21 }))).toEqual({ crew: 8, evening: true });
   // It's on your head, and saved with your look.
   expect(await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"helmet":"crew"')))).toBe(true);
   expect(await helmets()).toEqual(['none', 'army', 'crew']);

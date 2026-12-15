@@ -174,6 +174,39 @@ export class GameClock {
   }
 }
 
+/**
+ * An hour held for a while by a job, then let go of without a jump (specs/63-fire-season.md#the-story):
+ * a cycling clock of your own goes on from it; one that's pinned or shared eases back.
+ */
+export class HeldHour {
+  /** Seconds to ease back over. */
+  static readonly back = 20;
+  private last: number | null = null;
+  private t = 0;
+
+  /** The hour to show over the clock's own, null for none; `held` is what's asked for now, `mine` whether the clock's yours to move. */
+  update(dt: number, held: number | null, clock: GameClock, mine: boolean): number | null {
+    if (held !== null) {
+      this.t = 0;
+      return (this.last = held);
+    }
+    if (this.last === null) return null;
+    if (mine && clock.setting === 'cycle') {
+      clock.morning(this.last);
+      this.last = null;
+      return null;
+    }
+    this.t += dt;
+    if (this.t >= HeldHour.back) {
+      this.last = null;
+      return null;
+    }
+    const k = this.t / HeldHour.back;
+    const way = ((((clock.base - this.last) % 24) + 36) % 24) - 12;
+    return (((this.last + way * k * k * (3 - 2 * k)) % 24) + 24) % 24;
+  }
+}
+
 export function clockText(hour: number) {
   const total = Math.round((((hour % 24) + 24) % 24) * 60) % (24 * 60);
   const h = Math.floor(total / 60),

@@ -4,7 +4,7 @@ import type { MillValley, Point } from '../world/map';
 import type { ActivityHost } from './activities';
 import { burnLines, type BurnLine, type LinePiece } from './backburn';
 import { crewNames, paintCrew, walkCrew, type CrewMember, type Dropper, type DropScene } from './danger-close';
-import type { FireMark, FireObjective, FireRun, FireRunEnd } from './fire-run';
+import { fireRunRules, type FireMark, type FireObjective, type FireRun, type FireRunEnd } from './fire-run';
 import type { Fires } from './fires';
 import { Wildfire, type WildGround } from './wildfire';
 import { nearHome } from './wildfire-map';
@@ -41,6 +41,8 @@ export const radioRules = {
   slow: 4,
   saw: 13,
   hit: 11,
+  /** Afterwards they run to you, m/s, for up to `wait` s before it's called over; so far from each other and from you, m; and cheer, s. */
+  join: { pace: 4.2, wait: 22, apart: 1.5, you: 1, cheer: 7 },
   /** Heads at the road that lose it. */
   lost: 2,
   left: 250,
@@ -55,8 +57,12 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Ridge roads with homes down the safe side. */
 export const radioLines = (world: MillValley, ground: WildGround) => burnLines(world, ground).filter((l) => nearHome(world, l.pieces[16].x, l.pieces[16].z, R.homes));
 
-export function pickRadioLine(world: MillValley, ground: WildGround, pick: number, done: readonly Point[] = []): BurnLine | null {
+export function pickRadioLine(world: MillValley, ground: WildGround, pick: number, done: readonly Point[] = [], near?: Point): BurnLine | null {
   const all = radioLines(world, ground);
+  if (near) {
+    const to = (l: BurnLine) => dist(l.pieces[Math.floor(l.pieces.length / 2)], near);
+    return [...all].sort((a, b) => to(a) - to(b))[0] ?? null;
+  }
   const fresh = all.filter((l) => !done.some((p) => dist(p, l.pieces[0]) < 400));
   const from = fresh.length ? fresh : all;
   return from[Math.floor(pick * from.length)] ?? null;
@@ -117,6 +123,9 @@ export class HaveTheRadio implements FireRun {
   /** Each of the crew's wait before walking out, s; null while they're working. */
   private readonly wait: (number | null)[];
   private seed: number;
+  /** Since the crew set off to you at the end, and since they all got there, s; null before. */
+  private joined: number | null = null;
+  private here: number | null = null;
   private told = { start: false, all: 0, wasted: 0 };
 
   constructor(
@@ -315,9 +324,10 @@ export class HaveTheRadio implements FireRun {
     this.clicked = click;
     this.fly(dt, host);
     this.burn();
-    this.walk(dt);
+    if (this.joined === null) this.walk(dt);
+    else this.joinYou(dt);
     this.fire.step(dt, wind);
-    this.settle();
+    this.settle(host);
   }
 
   private fly(dt: number, host: ActivityHost) {
@@ -430,10 +440,34 @@ export class HaveTheRadio implements FireRun {
     });
   }
 
-  private settle() {
+  /** It's over: they come and stand along the road, either side of you. */
+  private gather(you: Point) {
+    this.joined = 0;
+    const p = this.line.pieces.reduce((m, q) => (dist(q, you) < dist(m, you) ? q : m));
+    // No farther off it than the road's edge, wherever you've got to.
+    const along = Math.max(-20, Math.min(20, (you.x - p.x) * p.dir.x + (you.z - p.z) * p.dir.z));
+    const order = [...this.crew].sort((a, b) => (a.x - b.x) * p.dir.x + (a.z - b.z) * p.dir.z);
+    order.forEach((c, i) => {
+      const k = i - (order.length - 1) / 2;
+      const at = along + k * R.join.apart + Math.sign(k) * R.join.you;
+      c.goal = { x: p.x + p.dir.x * at - p.out.x * (2 + (i % 2)), z: p.z + p.dir.z * at - p.out.z * (2 + (i % 2)) };
+      c.down = Math.min(c.down, 1);
+    });
+  }
+
+  private joinYou(dt: number) {
+    this.joined = (this.joined ?? 0) + dt;
+    const { out } = this.line.pieces[Math.floor(this.line.pieces.length / 2)];
+    for (const c of this.crew) walkCrew(c, dt, R.join.pace, Math.atan2(out.x, out.z));
+    if (this.here !== null) this.here += dt;
+    else if (this.crew.every((c) => dist(c, c.goal) < 0.3)) this.here = 0;
+  }
+
+  private settle(host: ActivityHost) {
     if (this.ended || this.heads.some((h) => h.state === 'burning')) return;
     this.told.all ||= this.time;
-    if (this.drop || this.time - this.told.all < 7) return;
+    if (!this.drop && this.joined === null) this.gather(host.active);
+    if (this.drop || this.time - this.told.all < 7 || (this.here === null && (this.joined ?? 0) < R.join.wait)) return;
     const lost = this.heads.filter((h) => h.state === 'lost').length;
     const stars = Math.max(1, 3 - lost - (this.painted ? 1 : 0));
     const how = [lost ? 'one at the road' : 'all four held', this.painted ? 'and somebody’s red' : 'and everybody clear'].join(', ');
@@ -484,6 +518,12 @@ export class HaveTheRadio implements FireRun {
     return sunset + R.dusk;
   }
 
+  /** The crew stays till you've left them. */
+  linger(dt: number, host: ActivityHost) {
+    this.joinYou(dt);
+    return dist(host.active, this.line.pieces[Math.floor(this.line.pieces.length / 2)]) < fireRunRules.linger;
+  }
+
   scene(): DropScene {
     const d = this.drop;
     const live = !!d && !d.dropped;
@@ -493,6 +533,7 @@ export class HaveTheRadio implements FireRun {
       clear: (c) => this.clearOf(c),
       unmarked: !live,
       wave: false,
+      cheer: this.here !== null && this.here < R.join.cheer,
       shelter: false,
       small: true,
       panels: live ? Array.from({ length: 7 }, (_, k) => ({ x: d.x + d.dir.x * (k - 3) * 20, z: d.z + d.dir.z * (k - 3) * 20, dir: d.dir })) : [],

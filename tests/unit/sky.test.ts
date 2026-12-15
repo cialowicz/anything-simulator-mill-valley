@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameClock, clockText, litWindow, skyAt } from '../../src/gameplay/sky';
+import { GameClock, HeldHour, clockText, litWindow, skyAt } from '../../src/gameplay/sky';
 import { dayOf } from '../../src/gameplay/seasons';
 
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -150,5 +150,40 @@ describe('lit windows', () => {
     expect(lit / 4000).toBeGreaterThan(0.55);
     expect(lit / 4000).toBeLessThan(0.65);
     expect(litWindow(17, 3)).toBe(litWindow(17, 3));
+  });
+});
+
+describe('an hour a job holds (specs/63-fire-season.md#the-story)', () => {
+  it('let go of, your own clock goes on from it', () => {
+    const clock = new GameClock();
+    const held = new HeldHour();
+    expect(held.update(1, null, clock, true)).toBeNull();
+    expect(clock.base).toBe(14);
+    expect(held.update(1, 20.5, clock, true)).toBe(20.5);
+    expect(held.update(1, null, clock, true)).toBeNull();
+    expect(clock.hour).toBe(20.5);
+    clock.step(1);
+    expect(held.update(1, null, clock, true)).toBeNull();
+    expect(clock.hour).toBeGreaterThan(20.5);
+  });
+  it('pinned or shared, it eases back the shorter way round, with no jump', () => {
+    for (const [from, to, through] of [[20.5, 12, 16.25], [22, 4, 1]]) {
+      const clock = new GameClock();
+      clock.follow(to, 'noon');
+      const held = new HeldHour();
+      let last = held.update(0.1, from, clock, false)!;
+      let middle = 0;
+      for (let t = 0.1; t < HeldHour.back - 0.05; t += 0.1) {
+        const h = held.update(0.1, null, clock, false)!;
+        const by = Math.abs(h - last);
+        expect(Math.min(by, 24 - by)).toBeLessThan(0.1);
+        if (Math.abs(t - HeldHour.back / 2) < 0.06) middle = h;
+        last = h;
+      }
+      expect(Math.abs(middle - through)).toBeLessThan(0.2);
+      expect(Math.abs(last - to)).toBeLessThan(0.01);
+      expect(held.update(0.2, null, clock, false)).toBeNull();
+      expect(clock.base).toBe(to);
+    }
   });
 });

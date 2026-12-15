@@ -3,7 +3,7 @@
 import type { MillValley, Point } from '../world/map';
 import type { ActivityHost } from './activities';
 import { crewNames, type Dropper, type DropScene } from './danger-close';
-import type { FireObjective, FireRun, FireRunEnd } from './fire-run';
+import { fireRunRules, type FireObjective, type FireRun, type FireRunEnd } from './fire-run';
 import { fireStoryRules } from './fire-story';
 import { clearSpot } from './story-map';
 
@@ -47,6 +47,8 @@ export class Homecoming implements FireRun {
   /** Since you came up to Teo, s; null before. */
   private met: number | null = null;
   private line = -1;
+  /** Since the helmet, s; null before. */
+  private given: number | null = null;
   private readonly crew: DropScene['crew'];
 
   constructor(
@@ -77,6 +79,7 @@ export class Homecoming implements FireRun {
     if (this.ended) return;
     if (this.time === 0) this.say('It’s over. The crew’s here, and they’re looking for you.', 5);
     this.time += dt;
+    this.face(dt, host);
     if (this.met === null) {
       const you = host.active;
       if (Math.hypot(you.x - this.site.start.x, you.z - this.site.start.z) > fireStoryRules.left) {
@@ -93,7 +96,10 @@ export class Homecoming implements FireRun {
       if (this.met >= until && i > this.line) {
         this.line = i;
         this.say(...lines[i]);
-        if (i === lines.length - 1) host.giveCrewHelmet?.();
+        if (i === lines.length - 1) {
+          host.giveCrewHelmet?.();
+          this.given = 0;
+        }
       }
       until += lines[i][1];
     }
@@ -119,8 +125,23 @@ export class Homecoming implements FireRun {
     return { x: this.site.start.x, z: this.site.start.z, radius: 200 };
   }
 
+  /** Once you've come up to them, they turn to you as you go by. */
+  private face(dt: number, host: ActivityHost) {
+    if (this.given !== null) this.given += dt;
+    if (this.met === null) return;
+    const you = host.active;
+    for (const c of this.crew) if (c) c.yaw = Math.atan2(-(you.x - c.x), -(you.z - c.z));
+  }
+
+  /** They're in no hurry. */
+  linger(dt: number, host: ActivityHost) {
+    this.time += dt;
+    this.face(dt, host);
+    return Math.hypot(host.active.x - this.site.crew[0].x, host.active.z - this.site.crew[0].z) < fireRunRules.linger;
+  }
+
   scene(): DropScene {
-    return { center: this.site.crew[0], crew: this.crew, clear: () => true, unmarked: true, wave: this.met === null, shelter: false, panels: [], smoke: [] };
+    return { center: this.site.crew[0], crew: this.crew, clear: () => true, unmarked: true, wave: this.met === null, cheer: this.given !== null && this.given < fireStoryRules.cheer, shelter: false, panels: [], smoke: [] };
   }
 
   stop() {}

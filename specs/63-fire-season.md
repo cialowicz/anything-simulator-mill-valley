@@ -134,45 +134,25 @@ Monsters, lions and coyotes keep off. Leaving the lookout by more than 150 m, or
 
 "Lightning all night, and the wind's up. We've got more fires than airplanes. You pick which ones."
 
-**Taking it.** Vega has it with her others, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 3.5 km short of the first fire and in line with it.
-
-**Six fires,** each named for the hill it's on, 1.2 km or more apart and all within about 5 km. Three are burning as you arrive; another is called in 40, 85 and 130 seconds later. Each starts as a patch 25 m across and grows, uphill and downwind first. Left alone, it **gets away** once it's about 55 m across:
-
-| What's burning | Gets away in |
-| --- | --- |
-| Grass | about 2:30 |
-| Brush | about 3:45 |
-| Timber | about 5:00 |
-
-There isn't time for them all in any old order, so the game is choosing. Vega tells you what each one is as it's called in: "New start! Grass, on Bald Hill, and it's running. Homes below it."
-
-**Choosing.** Fly at any of them: roll out level toward one and it's the one the objective, the marker and the compass show. Until you do, they show whichever gets away soonest. The objective reads **Red Flag Day 2 / 6 out · Bald Hill · 1:20 left · homes near**. On the maps every fire has a mark, yellow turning to red as its time runs out, with that time beside it, and a house by the ones with homes near; one off the edge of the small map has a tag there with its time and how far it is. Each has its own column of smoke, thicker the bigger it is, whose foot thins to a wisp as you come within 1,500 m so it doesn't hide the flames.
-
-**Hitting one.** No line to follow, and no crew to mind: lay retardant across the flames at any angle. Each burst counts for 18 m round it. One good pass puts out a young fire. An old one takes two or three, and what's left keeps growing, though more slowly, as there's less of it. Ground that's coated can't catch, so a drop uphill or downwind of the flames holds them there. With 3 patches or fewer left after a drop, the engines mop it up: "Bald Hill's out! Four to go." The compass brackets the easiest headings to fly over it. Vega calls the run in, from up high: "Come left, 150 feet", "Ready…", "Drop, drop, drop!" The ring is green wherever a drop would hit flames.
-
-**One that gets away** is handed to the ground crews. It stops growing, its mark goes gray, and it's no use dropping on it. With homes near: "Engines are in every driveway up there. The houses are fine, but it's out of our hands." [No home ever burns](42-jobs.md#no-home-ever-burns), and no fire is within 150 m of one.
-
-**The end** comes when every fire's either out or away. A fire with homes near counts double. Stars by the share you put out: 3 for 85% or more (all of them, or all but one with no homes near), 2 for 60%, 1 for 40%. Less isn't counted: "Too many got away. We'll get them tomorrow." In the story, one always gets away, and that's the fire the rest of it is about.
-
-Rain, leaving or wrecking the tanker, **Delete** and saving are as in [Danger Close](#danger-close).
-
-## Smokejumpers
-
-"There's no road to this one. Teo's crew goes in by parachute, and they want you along. Put them out over the clearing, then go out after them."
-
-**Taking it.** Vega has it with her others, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 3.5 km out and about 1,600 ft over a clearing, eight smokejumpers in the back. Her tanks are empty for this one: the click does nothing.
+**Taking it.** Vega has it with her others, on clear, dry days. **Let's fly!** [cuts](#no-dull-drives) to Tanker 122 in the air, 3.5 km from the jump point, about 1,500 ft over a clearing and pointed 35° off to one side of it, eight smokejumpers in the back. Her tanks are empty for this one: the click does nothing.
 
 **The clearing** is open, gentle ground with hardly a tree in it, marked with an orange cross and a column of orange smoke, 400–900 m from a fire on the next slope. Like every place in this story it's at least 150 m from any building.
 
-**The jump point.** A parachute drifts with the wind all the way down, so the place to jump is upwind of the clearing: 200 m on a clear day, 600 m on a breezy one. The marker, the compass and the maps show that point, with a dashed ring round it (about 400 m) that everyone can make the clearing from. Jo lowers the ramp on the way in.
+**The jump point.** A parachute drifts with the wind all the way down, so the place to jump is upwind of the clearing: 200 m on a clear day, 600 m on a breezy one. The marker, the compass and the maps show that point, with a dashed ring round it (about 400 m) that everyone can make the clearing from.
 
-**The green light.** Inside the ring, at 800–2,600 ft over the clearing, Teo says "Looks good! Green light!" and **Q** (**Drop** on a touch screen) sends them, one every 0.6 s: about 350 m of flying for all eight, so hold her straight through the middle. Pressed outside the ring, nobody goes: "Not from here. We'd be in the trees." Leave the ring, or the height, with some still aboard and the rest wait: "Red light! Three still aboard. Come around." They steer themselves down into the clearing, and they always make it.
+**Lining up.** Fly at the jump point, 1,500 ft over the clearing. The height to fly is always given as the altimeter reads it (over the sea), so it's a different number for each clearing: Vega opens with "Take her to 2,100 feet. That's 1,500 over the clearing", and the objective says whichever is wrong, the height first: **Climb to 2,100 ft**, **Come down to 2,100 ft**, **Turn to 245°**, and then **Lined up**. Down low she says so on the radio too, every 12 s. Lined up is: 1,100–2,200 ft over the clearing, 900–3,200 m from the jump point, on a course that passes within 130 m of it, no faster than 100 m/s, nothing in the way ahead. Come at it from any side. Go by without handing over and it's another pass: "That's the jump point gone by. Come around, and line up from farther out."
 
-**Your turn.** Vega takes the airplane. The cut puts you out the back behind them, in free fall 2,000 ft over the jump point, their eight canopies opening below you. **E** opens [your own](54-steerable-canopy.md), and you steer for the orange smoke. From here **Delete** starts again from your jump. Hit the ground hard enough to knock you out and it's over, not counted: "That's gonna leave a mark. Let's try that jump again."
+**Into the back.** Lined up, **Q** (**Drop** on a touch screen: **Go to the back**) gives Vega the airplane. The cut, **In the back · Tanker 122**, puts you on your feet in the hold, behind the eight of them in two files and facing the ramp, 1.5 km short of the jump point. Vega holds her straight and level. Walk about and look round as you would anywhere; nobody can be walked through, and weapons stay away. A red lamp burns over the ramp. Jo, in the orange vest beside it, lowers it: daylight, wind, and the hills going by underneath. "Stay behind the red light!"
 
-**Meeting them.** On the ground the crew gathers round Teo at the edge of the clearing. Monsters, lions and coyotes keep 500 m away from your jump on: nobody fights a fire and a monster at once. Walk up to him and that's the end: "So you're 122. I'm Teo. Grab a tool."
+**The green light** is Jo's, a little before the jump point: the lamp goes green, "Green light! Go, go, go!", and they walk off the end of the ramp in pairs, Teo first, each falling away below. Walk out after them. There's no barrier but the ramp's edge, and until the light's green nobody gets past the top of the ramp. Dawdle more than 8 s after the last of them and Jo walks you out: "Sorry, rookie. Out you go!" They always make the clearing.
 
-**Stars:** 3, less one if the crew took more than one pass, and less one if you came down more than 60 m from the middle of the clearing. Never under 1.
+**On the way down.** Free fall, their canopies opening below you. **E** opens [your own](54-steerable-canopy.md), and you steer for the orange smoke. Tanker 122 flies on without you, and goes home once she's well away. From the hold on, **Delete** starts again in the hold. Hit the ground hard enough to knock you out and it's over, not counted: "That's gonna leave a mark. Let's try that jump again."
+
+**Meeting them.** On the ground the crew gathers round Teo at the edge of the clearing. Monsters, lions and coyotes keep 500 m away from your jump on: nobody fights a fire and a monster at once. Walk up to Teo: "So you're 122. I'm Teo. You fly like you mean it." Then: "We'll cut the line. You're worth more to us overhead, in 122. Go on, your ride's coming." The crew picks up and hikes off toward the fire in single file, and that's the end.
+
+**Nobody vanishes.** The crew, the smoke and the fire stay where they are after it's won, the crew still at work, until you're 300 m away or start something else. The same goes for the crew in [Backburn](#backburn), [You Have the Radio](#you-have-the-radio) and [Homecoming](#the-story).
+
+**Stars:** 3, less one if you flew by the jump point without handing over, and less one if you came down more than 60 m from the middle of the clearing. Never under 1.
 
 Rain, leaving or wrecking the tanker before they're out, and saving are as in [Danger Close](#danger-close).
 
@@ -212,7 +192,7 @@ It's [Danger Close](#danger-close) from the other end: this time the crew is you
 
 **Held.** Retardant across five of a head's seven strips stops it, and the crew finishes the rest. One that reaches the road costs a star, and the engines stop it there. Two, and it's over, not counted: "Everybody off the ridge! We'll hold it at the bottom." [No home ever burns](42-jobs.md#no-home-ever-burns).
 
-**The end.** "That's the last of it. Turn around. Look at all those lights." Stars: 3, less one for a head at the road, and less one for anyone painted. Never under 1.
+**The end.** With the last head held and the tanker gone by, the crew runs down the road to you (up to 22 s, then it's called anyway) and stands either side of you, cheering, then looking out over the town. "That's the last of it. Turn around. Look at all those lights." They stay, and it's still dusk: [time goes on from there](#the-story), rather than back to whatever the clock said. Stars: 3, less one for a head at the road, and less one for anyone painted. Never under 1.
 
 The tanker can't be taken meanwhile, and she's back at the base when it's over. No weapons, monsters, lions or coyotes, leaving, rain, **Delete** and saving are as in [Backburn](#backburn).
 
@@ -230,20 +210,24 @@ Its card on the [Stories tab](41-menus.md#stories): **Fire Season**, "One fire o
 | --- | --- | --- | --- |
 | 1 | First Smoke | | Hollis: Wind, heat and dry lightning are on the way. Air Boss Vega wants you in Tanker 122 |
 | 2 | Red Flag Day | Two days later | Vega: There's one more, behind the ridge, where nobody could see it. Too big for one tanker. That one's ours. (So however well you do, one always gets away) |
-| 3 | Smokejumpers | The next morning | Teo: We'll cut the line. You bring the red stuff |
+| 3 | Smokejumpers | The next morning | Vega: Your ride's here. Teo's crew will be right up against that fire by this afternoon, and they want you over them. (Straight on) |
 | 4 | Danger Close | That afternoon | Teo: That's line I'd sleep behind. The wind's meant to turn tomorrow. I don't like it |
 | 5 | Burnover | The next day | Teo: Everybody's out. But we lost the ridge, and there's one left between it and town |
-| 6 | Backburn | Two days later | Hollis: The line held. Teo's been shouting for four days, and there's no voice left. Somebody else has to run the radio tonight |
-| 7 | You Have the Radio | That night | Vega: It's out, all of it. Every house still standing, and every one of you walking |
+| 6 | Backburn | Two days later | Hollis: The line held. Teo's been shouting for four days, and there's no voice left. Somebody else has to run the radio tonight. (Straight on) |
+| 7 | You Have the Radio | That night | Vega: It's out, all of it. Every house still standing, and every one of you walking. (Straight on) |
 | 8 | Homecoming | A week later | |
 
 Each is the same mission as [the job](#danger-close), with the same stars, saved the same way, and somewhere new each time. A few seconds after the last word comes what's next: "Next: Smokejumpers · Continue on the Stories tab". Until then you're free to roam.
+
+**Straight on.** Where one ends with you on foot among the crew, it doesn't leave you standing there: after Smokejumpers, after Backburn, and after You Have the Radio, the story cuts on by itself once the last word's been said, 15 s or so. Until it does the objective says why you're waiting, "Your ride back to Tanker 122 is coming", and points nowhere. Danger Close is then flown at the nearest place to the clearing you jumped into (within about a mile), so it's the same crew on the same hill, and You Have the Radio on the nearest ridge road to the one you burned. Knocked out, it waits for you; wanted by the police, or anywhere else it can't cut from, it's left for **Continue**.
 
 **Losing one** leaves you on it: **Delete** starts it over for 30 s, from its checkpoint if it has one, and **Continue** does any time after.
 
 **Its weather.** From the cut until the mission's over (or its 30 s are up), it's breezy, clear and dry, whatever the forecast or the Weather setting says, so rain never blocks or ends one; the forecast's weather comes back over 20 s. From Burnover on the smoke turns the daylight orange, most of all in Backburn.
 
-**Homecoming.** Lytton Square, late in the afternoon. As you stand there the weather breaks at last: in summer the fog rolls in, in autumn it's the first rain. The crew's there, in their yellow shirts. Walk up to Teo (the marker shows them), and they say their piece: how many went up the mountain and how many came down, a word from Pike or from Marlow, depending on whether you ever painted anyone, and then something from all of them: a **crew helmet**, yellow and scuffed. You put it on, unless you're in a suit or a costume. From then on it's in **You → Your character**, beside the army helmet. Nobody can do anything to you there and there's nothing to lose: walking off more than 150 m ends it, to come back to.
+**Homecoming.** Lytton Square, late in the afternoon. As you stand there the weather breaks at last: in summer the fog rolls in, in autumn it's the first rain. The crew's there, in their yellow shirts. Walk up to Teo (the marker shows them), and they say their piece: how many went up the mountain and how many came down, a word from Pike or from Marlow, depending on whether you ever painted anyone, and then something from all of them: a **crew helmet**, yellow and scuffed. You put it on, unless you're in a suit or a costume. From then on it's in **You → Your character**, beside the army helmet. They cheer, and they're in no hurry: the crew, turned toward you as you go by, and the fog or the rain stay until you're 300 m off or start something else. Before you've got to Teo nobody can do anything to you there and there's nothing to lose: walking off more than 150 m ends it, to come back to.
+
+**Its hour.** You Have the Radio and Homecoming hold the time of day while they're on. When they're over, won or not, it doesn't jump: your clock goes on from that hour. Where the clock isn't yours to move (Time pinned in Settings, or playing together), it's held while you're still among the crew, then eases back over 20 s.
 
 **Saved:** the next mission (or finished), whether you've the helmet, and whether you painted anyone, under `fireStory` with the other activities. **New story** doesn't touch it.
 
@@ -284,8 +268,11 @@ Together, the story is each player's own: the weather, the mission and the crew 
 | Red Flag Day, run | Three burn at first, then one more at 40, 85 and 130 s. Left alone, each gets away within 15% of its ground's time, grass before brush before timber, and none ever touches ground within 30 m of a building. A pass across a young one puts it out; across one two-thirds grown it doesn't, and slows it. Coated ground never catches. All six out is 3 stars; losing one with homes near isn't. All six away isn't counted. The marker follows the one you head for, and never one that's out or away. |
 | Red Flag Day, flown (`red-flag-flight.test.ts`) | In the simulation, a simple pilot who takes the fire with the least time to spare does no worse than one who takes them as they were called in, earns 2 stars or more at each of two places, and never crashes. |
 | Smokejumpers' places (`smokejumpers.test.ts`) | On the real map there are at least 12 clearings, each with no more than 4 trees within 35 m, no steeper than 1 in 4 across it, 150 m or more from any building, with a fire 400–900 m off on ground that burns. With no wind and with 6 m/s from any of eight ways, there's a start in the air in line with the jump point, clear of the ground. |
-| Smokejumpers, run | With 6 m/s of wind the jump point is upwind. Nobody goes outside the ring or under 800 ft, and Teo says why. Sent over the jump point all eight come down within 20 m of the clearing's middle. Sent late, the rest wait for another pass, which costs a star. Then you're put in free fall over the jump point with the tanker sent home; Delete starts from there; landing within 60 m and walking to Teo ends it. Knocked out by the landing, it isn't counted. |
-| Smokejumpers, flown (`smokejumpers.test.ts`) | In the simulation, the tanker held on its course from the start has all eight out in one pass; then a simple jumper, canopy opened after 3 s and steered at the clearing, lands standing within 60 m. |
+| Smokejumpers, lining up (`smokejumpers.test.ts`) | With 6 m/s of wind the jump point is upwind. Vega opens with the height to fly as the altimeter reads it; the objective names what's wrong, the height before the heading, and she says so every 12 s while you're low. The button's there only when lined up. Going by the jump point without it counts as a pass, once |
+| Smokejumpers, in the back (`smokejumpers.test.ts`) | The hold's walls, the red light and everyone in it stop you; on green the only edge is the ramp's end. Jo's light comes 200–305 m short of the jump point with the ramp down; the eight go in order, Teo first, and all come down within 20 m of the clearing's middle in any wind. Stay 8 s after them and you're walked out. Delete starts again in the hold |
+| Smokejumpers, flown (`smokejumpers.test.ts`) | In the simulation: turned from the start onto the line and handed over, you stand still in the hold, unhurt, as she flies straight and level; W alone takes you out behind the last of them; then a simple jumper, canopy opened after 3 s and steered at the clearing, lands standing within 60 m |
+| Nobody vanishes (`smokejumpers.test.ts`, `activities.test.ts`) | After Teo's last word the eight hike toward the fire, which burns on, with the smoke still up, until you're 300 m away or something else starts; then they and the fire are gone |
+| Straight on (`fire-story.test.ts`) | After Smokejumpers, Backburn and You Have the Radio the story cuts to the next by itself, on the same hill (within 2.1 km) for Danger Close and the radio, dry all the while, the objective pointing nowhere. Out cold, it waits; unable to cut, it leaves it for Continue; starting anything else calls it off |
 | The compass (`compass.test.ts`, `30-touch-controls.spec.ts`) | Headings run clockwise from north and are named in three figures. One out of view is held at the edge on the shorter way round. On phones and an iPad it keeps clear of every panel and control. |
 | The aiming ring (`cargo-plane.test.ts`) | A burst let go lands within 3 m of where the ring was. No ring on the ground or in another aircraft. |
 | Flown for real (`danger-close-flight.test.ts`) | In the simulation, the tanker starts wings level and, hands off, comes up on the line within 150 m of it; flown level along the first stretch at 60–150 m over it coats at least 60% of it. |
@@ -305,4 +292,7 @@ Together, the story is each player's own: the weather, the mission and the crew 
 | The story's order (`fire-story.test.ts`) | The card starts each of the eight in turn, from on foot or the tanker's seat, with how long it's been on the title the first time only. Each win moves it on and says what's next; a loss, quitting or the job on its own doesn't. It's saved, and bad saves are put right |
 | The story's weather (`fire-story.test.ts`, `weather.test.ts`) | Rain neither blocks nor ends a story mission, while the same job still waits for a dry day; winter blocks both. Held, it's breezy, dry and fog-free; Homecoming brings fog in summer and rain in autumn |
 | Who's next (`fire-story.test.ts`) | Once it's begun, Hollis and Vega each bring up their own next mission first, and their other jobs still work after **Something else** |
+| The hour (`sky.test.ts`, e2e) | A held hour let go of alone moves a cycling clock on to it, with no jump; pinned or shared, it eases back the shorter way round over 20 s |
+| The last drop (`have-the-radio.test.ts`) | Once the last head's held and the tanker's gone by, all eight run to you, and are within 12 m by 40 s after, still there once it's won, looking out over the town |
+| After the helmet (`fire-story.test.ts`, e2e) | The eight cheer, stay and face you, and the weather stays broken, until you're 300 m off |
 | Homecoming (`fire-story.test.ts`, e2e) | Eight of the crew stand on clear ground in the square. Walking up to Teo earns the helmet and finishes the story; the creator offers the helmet only once it's earned |

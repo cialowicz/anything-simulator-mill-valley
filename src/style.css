@@ -602,6 +602,13 @@ body.touch-play .wind-dial {
   padding: 0.6rem 1rem;
   font-weight: 800;
 }
+/* Flying, a long radio call wraps before it covers the speed and height beside it. */
+@media (min-width: 1300px) {
+  body:not(.touch-play) #hud:has(.telemetry.powered) #prompt {
+    max-width: calc(100vw - 57rem);
+    text-wrap: balance;
+  }
+}
 #prompt:empty,
 #record:empty {
   display: none;

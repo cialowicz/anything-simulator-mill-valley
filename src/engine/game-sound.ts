@@ -443,6 +443,7 @@ export function installListening(setting: ListeningSetting) {
     state.vulcan = ticks.elapsed - setting.lastVulcan() < 0.08 && !game.paused;
     state.seeker = game.seeker.state;
     // Riding with someone: their vehicle's engine, as they hear it.
+    const back = game.holdPlane;
     const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
     if (c && p instanceof Car) {
       const engine = p.power > 0 ? engineOf(c.spec) : engines.none;
@@ -485,6 +486,9 @@ export function installListening(setting: ListeningSetting) {
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
       // Just sat down: silent while the starter cranks, coming in as the engine catches.
       if (crankedAt !== null) state.starting = engineUp(game.time - crankedAt);
+    } else if (back) {
+      // In the back of her: her engines, and the wind once the ramp's down (specs/63-fire-season.md#smokejumpers).
+      Object.assign(state, { mode: 'plane', speed: back.plane.airspeed * (0.5 + 0.5 * back.ramp), throttle: back.plane.engine, plane: 'cargo' });
     } else if (ride && riding) {
       if (ride.mode === 'car') {
         if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new Gearbox(45, ride.engine) };

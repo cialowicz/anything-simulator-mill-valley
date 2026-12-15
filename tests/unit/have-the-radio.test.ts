@@ -189,6 +189,12 @@ describe('the night', () => {
       }
       n.step(60);
       expect(n.run.ended, line.name).toMatchObject({ won: true, stars: 3 });
+      // They've come to you, and they stay, looking out over the town.
+      const you = n.host.active;
+      for (let t = 0; t < 20; t += 0.1) expect(n.run.linger(0.1, n.host)).toBe(true);
+      for (const c of n.run.scene().crew) expect(dist(c!, you), `${line.name} ${c!.name}`).toBeLessThan(12);
+      const p = line.pieces[Math.floor(line.pieces.length / 2)];
+      for (const c of n.run.crew) expect(-Math.sin(c.yaw) * p.out.x - Math.cos(c.yaw) * p.out.z).toBeLessThan(-0.99);
       n.run.stop(n.host);
       expect(n.host.tool).toBeNull();
       expect(n.run.fire.burning).toHaveLength(0);

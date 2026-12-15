@@ -71,7 +71,7 @@ class Season {
       travel: (at: Point) => !this.blocked && on('foot', at),
       startFlight: (id: string, at: Point) => !this.blocked && on(id, at),
       startDrive: (id: string, at: Point) => on(id, at),
-      jumpOut: (at: Point) => on('foot', at),
+      toHold: (at: Point) => on('foot', at),
       giveCrewHelmet: () => void this.helmets++,
     } as unknown as ActivityHost;
   }
@@ -112,10 +112,16 @@ describe('the order', () => {
       expect(s.a.storyWeather).toBe(m.job === 'homecoming' ? 'home' : 'dry');
       s.end();
       expect(s.a.running).toBeNull();
-      expect(s.a.storyWeather).toBeNull();
+      expect(s.a.storyWeather).toBe(m.wait ? 'dry' : m.job === 'homecoming' ? 'home' : null);
       expect(s.at).toBe(i + 1);
       expect(loadActivityProgress(s.storage).fireStory?.step).toBe(i + 1);
       if (!m.after) continue;
+      if (m.wait) {
+        // The same day: it goes on by itself, as its own test has it.
+        s.step(3);
+        s.a.progress.fireStory = { ...s.a.progress.fireStory!, step: i + 1 };
+        continue;
+      }
       s.step(20);
       expect(s.said.at(-2)).toBe(m.after);
       expect(s.said.at(-1)).toBe(`Next: ${fireStoryMissions[i + 1].name} · Continue on the Stories tab`);
@@ -128,6 +134,62 @@ describe('the order', () => {
     expect(s.a.startStory(s.host)).toBe(true);
     expect(s.a.progress.fireStory).toEqual({ step: 0, helmet: true });
   }, 60_000);
+
+  it('the same day, it goes straight on: the crew stays, nothing points miles away, and the next is on the same hill', () => {
+    for (const [step, next] of [[2, 'dangerClose'], [5, 'radio'], [6, 'homecoming']] as const) {
+      const s = new Season();
+      s.a.progress.fireStory = { step };
+      s.a.startStory(s.host);
+      s.step(0.5);
+      const center = s.a.scene()!.center;
+      Object.assign(s.host.active, { x: center.x + 5, z: center.z });
+      s.host.mode = 'foot';
+      s.host.aircraft = undefined;
+      s.end();
+      expect(s.a.running).toBeNull();
+      const wait = { text: `Fire Season · ${fireStoryMissions[step].wait}`, target: null, here: true };
+      expect(s.a.objective(s.host)).toEqual(wait);
+      s.step(8);
+      expect(s.a.scene()).not.toBeNull();
+      expect(s.a.storyWeather).toBe('dry');
+      expect(s.said.at(-1)).toBe(fireStoryMissions[step].after);
+      // Out cold, it waits for you.
+      (s.host as { helpless: boolean }).helpless = true;
+      s.step(10);
+      expect(s.a.running).toBeNull();
+      (s.host as { helpless: boolean }).helpless = false;
+      s.step(0.2);
+      expect(s.a.running?.kind).toBe(next);
+      expect(s.cuts.at(-1)!.startsWith(`${fireStoryMissions[step + 1].when} · `)).toBe(true);
+      const to = s.a.danger ? s.a.danger.site.fire : s.a.scene()!.center;
+      if (next !== 'homecoming') expect(dist(to, center)).toBeLessThan(2100);
+      expect(s.said.some((t) => /^Next:/.test(t))).toBe(false);
+    }
+  });
+
+  it('where it can’t cut straight on, it’s left for Continue; and starting anything else calls it off', () => {
+    const won = () => {
+      const s = new Season();
+      s.a.progress.fireStory = { step: 2 };
+      s.a.startStory(s.host);
+      s.step(0.5);
+      s.end();
+      return s;
+    };
+    const s = won();
+    s.blocked = true;
+    s.step(25);
+    expect(s.a.running).toBeNull();
+    expect(s.said.at(-1)).toBe('Next: Danger Close · Continue on the Stories tab');
+    expect(s.a.objective(s.host)).toBeNull();
+    expect(s.a.storyWeather).toBeNull();
+    const t = won();
+    t.fair = true;
+    t.a.finishTalk('vega', t.host, true, 4);
+    expect(t.a.running?.kind).toBe('redFlag');
+    t.step(25);
+    expect(t.a.running?.kind).toBe('redFlag');
+  });
 
   it('a loss or quitting leaves you on it; Delete and Continue start it over, without the days', () => {
     const s = new Season();
@@ -287,11 +349,25 @@ describe('Homecoming', () => {
       expect((s.a.fireRun as Homecoming).scene().crew).toHaveLength(8);
       expect(s.helmets).toBe(0);
       Object.assign(s.host.active, { x: site.crew[0].x + 2, z: site.crew[0].z });
-      s.step(30);
+      s.step(20);
       expect(s.helmets).toBe(1);
+      expect(s.a.scene()).toMatchObject({ cheer: true });
+      s.step(10);
       expect(s.said.some((t) => (painted ? /^Marlow:.*red/ : /^Pike:.*disappointed/).test(t))).toBe(true);
       expect(s.said.at(-1)).toMatch(/Fire Season, finished!/);
       expect(s.a.progress.fireStory).toMatchObject({ step: 8, helmet: true });
+      // Nobody's gone, nor the weather, till you leave them; they turn to you as you go by.
+      Object.assign(s.host.active, { x: site.crew[0].x + 20, z: site.crew[0].z });
+      s.step(30);
+      const { crew, cheer } = s.a.scene()!;
+      expect(cheer).toBe(false);
+      expect(crew.filter(Boolean)).toHaveLength(8);
+      for (const c of crew) expect(Math.cos(c!.yaw - Math.atan2(-(s.host.active.x - c!.x), -(s.host.active.z - c!.z)))).toBeCloseTo(1);
+      expect([s.a.storyWeather, s.a.breaking, s.a.objective(s.host)]).toEqual(['home', 1, null]);
+      expect([s.a.heldHour(20, true), s.a.heldHour(20, false)]).toEqual([18.8, null]);
+      s.host.active.x += 400;
+      s.step(0.1);
+      expect([s.a.scene(), s.a.storyWeather]).toEqual([null, null]);
       // Nothing to start over.
       expect(s.a.canRetry(s.host)).toBe(false);
     }

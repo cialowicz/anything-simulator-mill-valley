@@ -4,7 +4,7 @@ import { Kind, type Edge, type MillValley, type Point } from '../world/map';
 import { Forest } from '../world/trees';
 import type { ActivityHost } from './activities';
 import { crewNames, hillName, onMap, walkCrew, type CrewMember, type Dropper, type DropScene } from './danger-close';
-import type { FireMark, FireObjective, FireRun, FireRunEnd } from './fire-run';
+import { fireRunRules, type FireMark, type FireObjective, type FireRun, type FireRunEnd } from './fire-run';
 import type { Fires } from './fires';
 import { Wildfire, type WildGround } from './wildfire';
 import { nearHome } from './wildfire-map';
@@ -444,6 +444,12 @@ export class Backburn implements FireRun {
   quiet() {
     const p = this.line.pieces[Math.floor(this.line.pieces.length / 2)];
     return { x: p.x, z: p.z, radius: R.quiet };
+  }
+
+  /** The crew stays till you've left them. */
+  linger(_dt: number, host: ActivityHost) {
+    for (const m of this.crew) m.speed = 0;
+    return dist(host.active, this.line.pieces[Math.floor(this.line.pieces.length / 2)]) < fireRunRules.linger;
   }
 
   scene(): DropScene {

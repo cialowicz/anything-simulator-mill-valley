@@ -219,9 +219,16 @@ export function dangerCloseSites(world: MillValley, ground: WildGround): DangerS
   return out;
 }
 
-/** Somewhere for Danger Close, by `pick` (0–1), away from where it's already been (`flown`) while there's anywhere else. */
-export function pickDangerSite(world: MillValley, ground: WildGround, pick: number, flown: readonly Point[] = []): DangerSite | null {
+/** Somewhere for Danger Close, by `pick` (0–1), away from where it's already been (`flown`) while there's anywhere else; or the nearest to `near`. */
+export function pickDangerSite(world: MillValley, ground: WildGround, pick: number, flown: readonly Point[] = [], near?: Point): DangerSite | null {
   const spots = hillsides(world, ground);
+  if (near) {
+    for (const p of spots.sort((a, b) => dist(a, near) - dist(b, near))) {
+      const site = siteAt(world, ground, p);
+      if (site) return site;
+    }
+    return null;
+  }
   for (const fresh of [true, false])
     // A stride that lands all over the map before it comes back to the same hill.
     for (let k = 0, i = Math.floor(pick * spots.length); k < spots.length; k++, i = (i + 37) % spots.length) {
@@ -306,13 +313,17 @@ export interface DropScene {
   /** Where it all is. */
   center: Point;
   /** Each by their place in `crewNames`, null for one who isn't out there; with `y` while they're up under a parachute (or, `state` 'falling', before it opens). */
-  crew: readonly ((CrewMember & { y?: number; state?: string }) | null)[];
+  crew: readonly ((CrewMember & { y?: number; state?: string; aboard?: Point & { yaw: number } }) | null)[];
+  /** The airplane's hold with people in it (those with `aboard`, in her own frame): the loadmaster, and the jump light. */
+  hold?: { mate: Point & { yaw: number; wave: boolean }; lamp: 'red' | 'green' };
   /** Whether each is clear of where you're to drop. */
   clear: (c: CrewMember) => boolean;
   /** You're among them, with no need of a marker over each (Smokejumpers). */
   unmarked?: boolean;
   /** Teo waves you in; and they're all under their fire shelters. */
   wave: boolean;
+  /** All of them cheer, once they've stopped walking. */
+  cheer?: boolean;
   shelter: boolean;
   /** The panels still to coat (or, `small`, to light), and the way each lies. */
   small?: boolean;
