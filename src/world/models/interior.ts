@@ -16,6 +16,8 @@ import { snowless } from './glass';
 export interface Cockpit {
   body: MeshData;
   lit: MeshData;
+  /** A contiguous span in body. Keep the panel and lit instruments rigid. */
+  control?: { kind: 'wheel' | 'stick' | 'yoke'; first: number; end: number; pivot: Vec3; tilt: number };
 }
 export const newCockpit = (): Cockpit => ({ body: new MeshData(), lit: new MeshData() });
 
@@ -105,23 +107,34 @@ export function steeringWheel(c: Cockpit, hub: Vec3, radius: number, tilt: numbe
   for (const a of [0, Math.PI, -Math.PI / 2]) wheel.cylinder([0, 0, 0.005], [Math.cos(a) * radius, Math.sin(a) * radius, 0.005], 0.014, 0.014, 4, p.face);
   wheel.cylinder([0, 0, -0.03], [0, 0, 0.03], radius * 0.3, radius * 0.3, 8, p.face);
   disc(wheel, [0, 0, 0.032], radius * 0.14, [0, 0, 1], accent, 8);
+  const first = c.body.vertexCount;
+  c.control = { kind: 'wheel', first, end: first + wheel.vertexCount, pivot: hub, tilt };
   wheel.cylinder([0, 0, -0.03], [0, -0.04, -0.24], 0.028, 0.028, 6, p.floor);
   c.body.append(wheel, ...turn('x', -tilt, hub));
 }
 
 /** A control stick from `base` up to `top`, with a grip. */
 export function stick(c: Cockpit, base: Vec3, top: Vec3, p: Palette) {
+  const first = c.body.vertexCount;
   c.body.cylinder(base, top, 0.018, 0.016, 6, p.base);
   c.body.cylinder(top, [top[0], top[1] + 0.09, top[2] - 0.01], 0.026, 0.024, 6, p.floor);
   c.body.box(top[0], top[1] + 0.1, top[2] - 0.01, 0.03, 0.02, 0.03, 0xc8402a);
+  c.control = { kind: 'stick', first, end: c.body.vertexCount, pivot: base, tilt: 0 };
 }
 
 /** A yoke `half` wide at `at` on a column running forward to `z`. */
 export function yoke(c: Cockpit, at: Vec3, z: number, half: number, p: Palette) {
   const [x, y, zz] = at;
-  c.body.cylinder([x, y, z], [x, y, zz], 0.022, 0.022, 6, p.trim);
+  // Leave enough column inside the panel at full aft travel.
+  const first = c.body.vertexCount;
+  c.body.cylinder([x, y, z - 0.07], [x, y, zz], 0.022, 0.022, 6, p.trim);
   c.body.box(x, y, zz, half * 2, 0.04, 0.04, p.base);
-  for (const s of [-1, 1]) c.body.box(x + s * half, y + 0.05, zz, 0.04, 0.12, 0.04, p.base);
+  c.body.box(x, y, zz, 0.09, 0.085, 0.055, p.face);
+  for (const s of [-1, 1]) {
+    c.body.box(x + s * half, y + 0.05, zz, 0.04, 0.12, 0.04, p.base);
+    c.body.box(x + s * half, y + 0.103, zz + 0.021, 0.02, 0.013, 0.006, s < 0 ? 0xc8402a : p.trim);
+  }
+  c.control = { kind: 'yoke', first, end: c.body.vertexCount, pivot: at, tilt: 0 };
 }
 
 /**
@@ -264,6 +277,7 @@ export function seatInterior(spec: VehicleSpec, model: VehicleModel): Cockpit | 
   if (!kind) return null;
   const c = newCockpit();
   if (model.cockpit) {
+    c.control = model.cockpit.control;
     c.body.append(model.cockpit.body);
     c.lit.append(model.cockpit.lit);
   }

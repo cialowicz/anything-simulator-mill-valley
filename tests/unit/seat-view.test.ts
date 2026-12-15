@@ -246,3 +246,15 @@ describe('the view from the seat (specs/58-seat-view.md)', () => {
     });
   });
 });
+
+it.each(['plane', 'sedan', 'pickup', 'cub', 'md500'] as const)('keeps the %s control vertices separate from the panel, column and illuminated instruments', id => {
+  const seat = seatInterior(specs[id], vehicleModel(specs[id]))!;
+  const control = seat.control!;
+  expect(control.first).toBeGreaterThan(0);
+  expect(control.end - control.first).toBeGreaterThan(36);
+  expect(control.end).toBeLessThanOrEqual(seat.body.vertexCount);
+  for (let i = control.first; i < control.end; i++) {
+    const [x, y, z] = seat.body.positions.slice(3 * i, 3 * i + 3);
+    expect(Math.hypot(x - control.pivot[0], y - control.pivot[1], z - control.pivot[2])).toBeLessThan(0.85);
+  }
+});

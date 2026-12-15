@@ -33,3 +33,9 @@ it('pads only the moving crown draw and leaves the distant vertex programs alone
     expect(shader.includes('uTreeWind')).toBe(form === 'close');
   }
 });
+
+it('lets upper branches trail a gust without adding a third wave or moving the roots', () => {
+  const shader = treeMaterial('close').getShaderChunks('glsl').get('litUserMainEndVS')!;
+  expect(shader).toContain('phase - 0.85 * bend');
+  expect(shader.match(/sin\(/g)).toHaveLength(2);
+});

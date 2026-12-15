@@ -71,3 +71,22 @@ Three pairs against 6a4fded8, production builds, alternating order AB / BA / AB.
 | Ready | 14,473 / 14,719 / 14,547 | 14,558 / 14,603 / 14,511 | −0.25% | 1.70% | Within startup limit |
 
 All six samples had 975 draw calls. Heap snapshots ranged from 1,038–1,519 MB before and 952–1,222 MB after. These single readings cannot establish retained memory. The comparison tool flagged all three frame metrics because baseline variation exceeded the 6% budget. Repeat on a quiet machine before drawing speed conclusions. See the [remaining checks](../../specs/62-models-and-motion.md#14-december-implementation-checklist).
+
+## Second pass · 14 December
+
+[Play the matched tail and wing footage](index.html#close). The T. rex now plants its feet at different heights on the slope. Watch the outer tail after it turns, particularly around 2.25 seconds. The brachiosaur follows at 3.5 seconds. In the final three seconds the pteranodon flexes at the wrists through each wingbeat. The three animals are scripted in place. These clips show the rendering change in isolation. They do not exercise navigation, the release animation or a network session.
+
+### High rex comparison against 7040cb67
+
+Three alternating pairs, reference first in the first and third pair. Production builds with the same harness, Chromium 148.0.7778.96 using WebGL 2 with ANGLE Metal on an Apple M1 Max at 2160 × 1350. Each run warmed for eight seconds and recorded 30 seconds without instrumentation or concurrent tests. Reproduce with `PERF_DIST=<build> node scripts/perf.mjs rex --quality high --seconds 30 --out <file>` for each build and feed reference/candidate pairs in order to `node scripts/perf-compare.mjs`. Local raw results and frame intervals are under `.cache/close14/`.
+
+| Milliseconds | Reference | Candidate | Median paired change | Baseline spread |
+| --- | --- | --- | ---: | ---: |
+| Median | 5.3 / 5.4 / 5.5 | 5.4 / 5.4 / 5.5 | 0.00% | 3.77% |
+| p95 | 6.9 / 7.0 / 7.2 | 6.9 / 7.0 / 7.2 | 0.00% | 4.35% |
+| p99 | 7.8 / 7.9 / 8.1 | 7.8 / 8.0 / 8.2 | +1.23% | 3.85% |
+| Ready | 14,418 / 14,302 / 14,374 | 14,566 / 14,367 / 14,364 | +0.45% | 0.81% |
+
+The controlled High scene passed the 6% frame limits and startup check. All six samples submitted 975 draws. The longest candidate frame was 42.6 ms in pair two, versus a reference maximum of 23.1 ms. Investigate if it recurs. Single heap samples ranged from 1,036–1,406 MB before and 1,023–1,159 MB after. Retained memory, other presets, dense herds, the town, the shore and mobile devices still need measurements. These runs measure only the change since 7040cb67. The earlier comparison against 6a4fded8 remains inconclusive.
+
+Only one of the 16,186 candidate frames exceeded 33.3 ms. After measuring the rex, the final geometry check reduced the runabout and speedboat helm from 204 to 64 triangles. The comparison predates that boat-only adjustment.

@@ -18,6 +18,27 @@ const navRed = 0xff3a2a,
   navGreen = 0x2cff6a,
   navWhite = 0xfff6dc;
 
+/** Open three-spoke helm, with the rim normal along the raked column. */
+function helm(m: MeshData, x: number, y: number, z: number) {
+  const at = (i: number, r: number, side = 0, rise = 0): Vec3 => {
+    const a = Math.PI / 6 + i * 2 * Math.PI / 9;
+    const up = (Math.sin(a) * r + Math.cos(a) * side) * Math.SQRT1_2;
+    return [x + r * Math.cos(a) - side * Math.sin(a), y + up + rise, z - up + rise];
+  };
+  // A continuous beveled strip rather than a capped cylinder per edge.
+  // Both faces together cost 36 triangles, plus 12 for the spokes and 16 for the hub.
+  const strip = (points: Vec3[], color: Color) => {
+    const lo = shade(color, -0.2), hi = shade(color, 0.08);
+    m.polygon(points, [lo, hi, hi, lo]);
+    m.polygon(points.slice().reverse(), [lo, hi, hi, lo]);
+  };
+  m.cylinder([x, y - 0.08, z - 0.08], [x, y + 0.017, z + 0.017], 0.045, 0.043, 5, black);
+  for (let i = 0; i < 9; i++) {
+    strip([at(i, 0.145), at(i, 0.18, 0, 0.009), at(i + 1, 0.18, 0, 0.009), at(i + 1, 0.145)], black);
+    if (i % 3 === 0) strip([at(i, 0.03, -0.018), at(i, 0.158, -0.012), at(i, 0.158, 0.012), at(i, 0.03, 0.018)], steel);
+  }
+}
+
 /** The deck's height along the hull: rising toward the bow. */
 const sheerAt = (spec: BoatSpec, shape: ReturnType<typeof hullShape>, z: number, rise: number) => {
   const t = (z - shape.bow) / (shape.stern - shape.bow);
@@ -257,7 +278,7 @@ function bowrider(spec: BoatSpec): VehicleModel {
   }
   // Consoles behind it: the helm on the right with the wheel and a throttle, the passenger's on the left.
   for (const side of [-1, 1]) m.box(side * 0.6, floor + 0.32, -0.62, 0.66, 0.64, 0.75, shade(spec.paint, -0.05), [1, 0.85]);
-  m.cylinder([0.55, 1.0, -0.2], [0.55, 1.08, -0.12], 0.18, 0.18, 8, black);
+  helm(m, 0.55, 1.08, -0.12);
   m.cylinder([0.85, 0.97, -0.25], [0.85, 1.15, -0.17], 0.025, 0.02, 4, steel);
   // Seats: two bucket seats at the consoles, a bench across the stern, and (on the bowrider)
   // cushions round the open bow.
@@ -413,7 +434,7 @@ function speedboat(spec: BoatSpec): VehicleModel {
   for (let i = 1; i < xs.length; i++) panel(m, [base(xs[i - 1]), base(xs[i]), crown(xs[i]), crown(xs[i - 1])], glass);
   // The dash under it, the wheel before the skipper on the right, and the two throttles.
   m.box(0, deckAt(wz) - 0.15, (w0 + wz + 0.4) / 2, hb(wz) * 2, 0.34, wz + 0.4 - w0, 0x2a2c30, [1, 0.9]);
-  m.cylinder([ex, 1.18, wz + 0.42], [ex, 1.26, wz + 0.5], 0.18, 0.18, 8, black);
+  helm(m, ex, 1.26, wz + 0.5);
   for (const dx of [0.3, 0.4]) m.cylinder([ex + dx, 1.08, ez - 0.45], [ex + dx, 1.28, ez - 0.38], 0.02, 0.018, 4, steel);
   // Two bolster seats, and the bench behind them across the cockpit.
   for (const x of [ex, -ex]) {

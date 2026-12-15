@@ -115,3 +115,32 @@ describe('exterior motion', () => {
     expect(actor.root.findByName('Jib')!.getLocalEulerAngles().y * Math.PI / 180).toBeCloseTo(boat.boom * 0.7, 5);
   });
 });
+
+it.each(['pickup', 'plane'] as const)('moves only the %s seat control about its mount, keeping the dash in one draw', id => {
+  const game = testGame();
+  const entry = game.entry(id)!;
+  const actor = new PlayerVehicleActor(nullApp(), entry);
+  expect(actor.root.findByName('Driver control')).toBeNull();
+  actor.seatView(true);
+  const part = actor.root.findByName('Interior') as import('playcanvas').Entity;
+  const instance = part.render!.meshInstances[0];
+  expect(part.render!.meshInstances).toHaveLength(1);
+  expect(instance.skinInstance?.bones).toHaveLength(2);
+  const control = actor.root.findByName('Driver control')!;
+  const at = control.getLocalPosition().clone();
+  const turn = (direction: number) => {
+    Object.assign(entry.physics, { steerInput: direction, controls: { roll: direction, pitch: 0.7 } });
+    actor.update(dt);
+    return control.getLocalRotation().z;
+  };
+  const right = turn(0.35);
+  expect(right).toBeLessThan(-0.08);
+  expect(turn(-0.35)).toBeCloseTo(-right);
+  expect(control.getLocalPosition().x).toBeCloseTo(at.x);
+  if (id === 'plane') expect(control.getLocalPosition().z).toBeGreaterThan(at.z);
+  actor.seatView(false);
+  expect(turn(0)).toBeCloseTo(-right);
+  actor.seatView(true);
+  expect(turn(0)).toBeCloseTo(0);
+  actor.destroy();
+});

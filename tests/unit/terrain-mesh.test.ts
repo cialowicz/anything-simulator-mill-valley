@@ -86,3 +86,24 @@ it('shades woodland under the broadest stands, leaving the open patches lighter'
   const mean = (a: number[]) => a.reduce((n, v) => n + v, 0) / a.length;
   expect(mean(open) - mean(dense)).toBeGreaterThan(12);
 });
+
+it('varies the damp line along a flat beach in world space, converging again on dry sand', () => {
+  const colors = (height: number) => new Set(Array.from({ length: 32 }, (_, i) => {
+    const t = new Terrain(-800 + i * 43, 190, 5, 5, 5, new Float32Array(25).fill(height), new Uint8Array(25).fill(Cover.sand));
+    return groundColor(t, 2, 2);
+  }));
+  expect(colors(0.7).size).toBeGreaterThan(10);
+  expect(colors(2).size).toBe(1);
+  expect(colors(0).size).toBe(1);
+});
+
+it('warms patches of forest floor with needle litter in the shade', () => {
+  const t = new Terrain(-8100, -3800, 100, 100, 5, new Float32Array(10000).fill(60), new Uint8Array(10000).fill(Cover.wood));
+  let litter = 0;
+  for (let c = 1; c < 99; c++) for (let r = 1; r < 99; r++) {
+    const [red, green, blue] = rgb(groundColor(t, c, r));
+    if (red > green && green > blue) litter++;
+  }
+  expect(litter).toBeGreaterThan(200);
+  expect(litter).toBeLessThan(2500);
+});

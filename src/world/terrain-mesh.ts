@@ -6,7 +6,7 @@ import { BUILDING_BIT, Cover, ROAD_BIT, type Terrain } from './map';
 import { gridShare } from '../gameplay/snow';
 import type { Season } from '../net/town-clock';
 import { hash } from './trees';
-import { standCover } from './redwood-groves';
+import { patch, standCover } from './redwood-groves';
 
 export const CHUNK_CELLS = 64;
 
@@ -142,11 +142,20 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
   let settled = 0;
   const kind = cover & 15;
   switch (kind) {
-    case Cover.wood:
+    case Cover.wood: {
       // Keep a sense of shade under stands beyond the shadow cascades. Shared
       // world coordinates keep this continuous across chunk and detail changes.
-      color = mix(clearing, understory, standCover(x, z));
+      const cover = standCover(x, z);
+      color = mix(clearing, understory, cover);
+      // Broken carpets of needles in the shade. Rotate the smaller field
+      // across the long grain of the stands. No extra terrain layers.
+      if (cover > 0.24) {
+        const litter = patch((x - 0.48 * z) / 24, (z + 0.48 * x) / 19, 87);
+        const share = Math.min(1, (cover - 0.24) * 4) * Math.max(0, Math.min(0.74, (litter - 0.48) * 2.9));
+        color = mix(color, 0x795333, share);
+      }
       break;
+    }
     case Cover.scrub:
       color = autumn ? 0x8c875a : scrubColor;
       break;
@@ -220,7 +229,10 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
   // Damp sand softens the edge where the five-metre grid steps down into
   // the breakers. Follow the height contours across gaps in the beach mask.
   if (h < 1.6 && !(cover & (ROAD_BIT | BUILDING_BIT)) && (kind === Cover.sand || kind === Cover.wild)) {
-    const dry = h / 1.6;
+    // Vary the run-up between the fixed tide line and the dry upper beach.
+    // The warp vanishes at both ends and stays monotone with elevation.
+    const u = h / 1.6;
+    const dry = u + u * (1 - u) * (patch(x / 32, z / 32, 59) - 0.5) * 1.12;
     const wet = 1 - dry * dry * (3 - 2 * dry);
     color = mix(color, wetSand, wet * (1 - settled));
   }

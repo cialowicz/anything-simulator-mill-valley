@@ -110,3 +110,20 @@ it('breaks the sedan’s lower intake into three sloped openings with inset roun
     expect(front(side * 0.675, 0.35)).toBeLessThan(front(side * 0.55, 0.35) - 0.002);
   }
 });
+
+it('opens up the speedboat helm with three metal spokes and a separate rim', async () => {
+  const { boatModel } = await import('../../src/world/models/boats');
+  const spec = specs.speedboat;
+  const body = boatModel(spec).body;
+  const steel = [];
+  const tones = Object.values(gradient(0xc8cdd1));
+  for (let i = 0; i < body.vertexCount; i++) {
+    const [x, y, z] = body.positions.slice(i * 3, i * 3 + 3);
+    const [r, g, b] = body.colors.slice(4 * i, 4 * i + 3);
+    if (Math.hypot(x - spec.eye[0], y - 1.26, z - spec.eye[2] + 0.35) < 0.17 &&
+      tones.includes(r << 16 | g << 8 | b)) steel.push([x - spec.eye[0], y - 1.26]);
+  }
+  for (const side of [-1, 1]) expect(steel.some(([x, y]) => x * side > 0.12 && y > 0.04)).toBe(true);
+  expect(steel.some(([x, y]) => Math.abs(x) < 0.015 && y < -0.09)).toBe(true);
+  expect(body.triangleCount).toBeLessThan(2500);
+});

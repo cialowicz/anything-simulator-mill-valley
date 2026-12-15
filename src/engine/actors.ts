@@ -37,7 +37,7 @@ import type { PhysicsWorld } from '../physics/world';
 import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { keepSnowOffGlass } from '../world/models/glass';
-import { seatInterior } from '../world/models/interior';
+import { type Cockpit, seatInterior } from '../world/models/interior';
 import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
 import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
@@ -714,6 +714,7 @@ export class PlayerVehicleActor {
 
   /** Its inside as seen from the seat, built the first time you look out from it; null if it has none. */
   private inside: Entity | null | undefined;
+  private control?: { joint: Entity; mount: NonNullable<Cockpit['control']>; axis: Vec3 };
 
   /**
    * You're looking out from its seat, in first person (specs/58-seat-view.md): its glass isn't
@@ -729,7 +730,25 @@ export class PlayerVehicleActor {
     const c = seatInterior(this.entry.spec, this.rig.model);
     if (!c) return null;
     const e = new Entity('Seat interior');
-    if (c.body.vertexCount) e.addChild(meshEntity(this.device, 'Interior', toMesh(this.device, c.body), { castShadows: false, material: vehicleMaterial() }));
+    if (c.control) {
+      const mount = c.control;
+      const [x, y, z] = mount.pivot;
+      const joint = new Entity('Driver control');
+      joint.setLocalPosition(x, y, z);
+      const data = { mesh: c.body, joints: [] as number[], weights: [] as number[] };
+      for (let i = 0; i < c.body.vertexCount; i++) {
+        data.joints.push(i >= mount.first && i < mount.end ? 1 : 0, 0, 0, 0);
+        data.weights.push(1, 0, 0, 0);
+      }
+      const mesh = toSkinnedMesh(this.device, data, [{ x: 0, y: 0, z: 0 }, { x, y, z }], ['Interior', joint.name]);
+      const body = meshEntity(this.device, 'Interior', mesh, { castShadows: false, material: vehicleMaterial() });
+      body.addChild(joint);
+      const instance = body.render!.meshInstances[0];
+      instance.skinInstance = new SkinInstance(mesh.skin!);
+      instance.skinInstance.bones = [body, joint];
+      this.control = { joint, mount, axis: new Vec3(0, Math.sin(mount.tilt), Math.cos(mount.tilt)) };
+      e.addChild(body);
+    } else if (c.body.vertexCount) e.addChild(meshEntity(this.device, 'Interior', toMesh(this.device, c.body), { castShadows: false, material: vehicleMaterial() }));
     // Gauge faces, screens and a HUD glow on their own, day and night.
     if (c.lit.vertexCount) e.addChild(meshEntity(this.device, 'Interior glow', toMesh(this.device, c.lit), { castShadows: false, receiveShadows: false, material: glowMaterial() }));
     this.rig.root.addChild(e);
@@ -815,6 +834,20 @@ export class PlayerVehicleActor {
   update(dt: number, camera?: Vec3) {
     const p = this.entry.physics;
     const b = p.body;
+    if (this.inside?.enabled && this.control) {
+      const { joint, mount, axis } = this.control;
+      if (p instanceof Car) joint.setLocalRotation(turned.setFromAxisAngle(axis, -125 * p.steerInput));
+      else {
+        const input = p instanceof Plane ? p.controls : p instanceof Helicopter ? p.command.cyclic : undefined;
+        const roll = input?.roll ?? (p instanceof Helicopter ? p.command.side : 0);
+        const pitch = input?.pitch ?? (p instanceof Helicopter ? p.command.pitch : 0);
+        if (mount.kind === 'yoke') {
+          const [x, y, z] = mount.pivot;
+          joint.setLocalPosition(x, y, z + 0.055 * pitch);
+          joint.setLocalEulerAngles(0, 0, -54 * roll);
+        } else joint.setLocalEulerAngles(10 * pitch, 0, -12 * roll);
+      }
+    }
     // Driven over by a tank: flattened.
     const flat = this.entry.crushed ? crushRules.flat : 1;
     const bike = this.entry.spec.kind === 'car' && this.entry.spec.bike;

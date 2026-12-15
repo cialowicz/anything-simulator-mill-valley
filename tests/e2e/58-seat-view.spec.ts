@@ -48,6 +48,17 @@ test('from the driver’s seat the glass isn’t drawn and the dash is; from the
   })).toBe(true);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('seat.png') });
+  const rotation = () => page.evaluate(() => {
+    const { game, vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    const interior = vehicles.get(game.mode)!.inside as import('playcanvas').Entity;
+    return interior.findByName('Driver control')!.getLocalRotation().z;
+  });
+  await page.keyboard.down('d');
+  await advanceTime(page, 350);
+  expect(await rotation()).toBeLessThan(-0.1);
+  await page.keyboard.up('d');
+  await advanceTime(page, 650);
+  expect(Math.abs(await rotation())).toBeLessThan(0.03);
   await view(page, false);
   expect(await seat(page)).toEqual({ first: false, glassHidden: false, inside: 'hidden' });
 });

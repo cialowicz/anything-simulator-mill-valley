@@ -643,7 +643,13 @@ export function addDetailedBuilding(
         const t = ((k + 0.5) / count) * w.length;
         if (front && f === 0 && Math.abs(t - middle) < 1.4) continue;
         onWall(mesh, w, t - half - 0.1, t + half + 0.1, y0 - 0.1, y0 + h + 0.1, 0.025, trim);
-        const pane = (target: MeshData) => onWall(target, w, t - half, t + half, y0, y0 + h, 0.045, [glass, glass, glassTop, glassTop]);
+        // A room's curtains break up the repeated sky reflection and
+        // modulate the interior glow through the same four corners.
+        const tint = hash(seed, windows, 91);
+        const reflected = shade(glassTop, tint * 0.29 - 0.22);
+        const edge = shade(reflected, -0.15);
+        const pane = (target: MeshData) => onWall(target, w, t - half, t + half, y0, y0 + h, 0.045,
+          [glass, glass, tint < 0.5 ? edge : reflected, tint < 0.5 ? reflected : edge]);
         if (options.lit && litWindow(seed, windows)) {
           const level = bedtime(seed, windows);
           options.lit.add(level, pane);

@@ -731,14 +731,15 @@ export function windowMaterial() {
     windows.emissive = new Color(1, 0.78, 0.45);
     windows.emissiveIntensity = 0;
     // Projection already consumed the depth byte. Reuse the outgoing
-    // alpha for emission so ordinary rooms keep their full warmth and
-    // display panes follow their tint without a second window batch.
+    // alpha for emission. Keep porch lights and far window batches unchanged.
     windows.emissiveVertexColor = true;
     windows.emissiveVertexColorChannel = 'aaa';
     windows.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS + `
 #ifdef VERTEX_COLOR
   bool displayPane = abs(layer - ${decalLayer(displayOffset)}.0) < 0.5;
-  vVertexColor.a = displayPane ? clamp(vertex_color.r * 2.15, 0.16, 1.0) : 1.0;
+  bool room = abs(layer - ${decalLayer(0.045)}.0) < 0.5;
+  float warmth = room ? clamp(0.53 + vertex_color.r, 0.65, 1.0) : 1.0;
+  vVertexColor.a = displayPane ? clamp(vertex_color.r * 2.15, 0.16, 1.0) : warmth;
 #endif
 `);
     windows.getShaderChunks('glsl').set('fogPS', lampFogPS);

@@ -59,3 +59,7 @@ An e2e test (`58-seat-view.spec.ts`) gets into a car: from the seat its glass is
 - [x] 3. Eyes and blockers moved: the tank's hatch, the bikes, window frames as rims, lower panels.
 - [x] 4. The interior kit.
 - [x] 5. E2E, ROADMAP.
+
+### Cockpit control movement · 14 December
+
+On entering first person, the cabin's opaque draw contains a fixed panel and one movable control. Only the wheel rim, spokes and hub turn around the column. A plane's yoke turns with roll and travels with pitch. A stick pivots at its base. Helicopters use cyclic input or the assisted command. The glowing instruments stay on the existing separate draw. Returning to chase view suspends control updates. Check right steering, return to center and the camera transition in Chromium. Test pitch and roll on the Cessna in the actor suite. A level view may crop the wheel on small screens. Looking down shows the complete control.

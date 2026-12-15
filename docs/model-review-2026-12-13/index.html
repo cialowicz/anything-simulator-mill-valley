@@ -37,6 +37,7 @@ a{color:#f5d6a6}
 <small>Mill Valley &nbsp; / &nbsp; 13–14 December 2026</small>
 <h1>From street to shoreline</h1>
 <p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. The <a href="#audit-high-lamps">evening audit</a> starts at <code>3f00275d</code>. Its captions give the weather and preset. Earlier street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
+<p>14 December · <a href="#close" id="close-motion">Watch the new tails and wings</a> against <code>7040cb67</code>. The last three seconds show the pteranodon’s wrists.</p>
 <p>14 December · <a href="#grip" id="grab">Compare the T. rex grab</a> or inspect the <a href="#pass-rex">predator</a>, <a href="#pass-horse">horse</a>, <a href="#pass-rims">wheels</a> and <a href="#pass-redwoods">redwoods</a> against <code>6a4fded8</code>.</p>
 <p>Choose <strong>Aircraft · throttle and collective</strong> under In motion to compare blade blur at full and half speed.</p>
 <p>Start the latest review at the <a href="#craft-sedan">cars</a>, <a href="#craft-face">people and animals</a>, <a href="#craft-raptor">dinosaurs</a> or <a href="#craft-below">gorge bridge</a>. These pairs start at <code>62872ea2</code>.</p>
@@ -45,6 +46,7 @@ a{color:#f5d6a6}
 <section id="flight">
 <h2>In motion</h2>
 <select id="replay" aria-label="Choose a motion comparison">
+<option value="close">Close motion · tails and wings</option>
 <option value="grip">T. rex · player grab</option>
 <option value="flight" selected>Watershed flyover</option>
 <option value="blades">Aircraft · throttle and collective</option>
@@ -53,6 +55,7 @@ a{color:#f5d6a6}
 <option value="tires">Suspension, road spray and powder</option>
 <option value="people">Walking, running and turning</option>
 </select>
+<p id="close-notes" hidden>Follow the tip as the T. rex reverses direction. At 3.5 seconds the brachiosaur turns across a slope. At 7 seconds the pteranodon’s outer wings follow its shoulders. Both builds run the same scripted motions in place on High. Try half speed to see the delay.</p>
 <p id="grip-notes" hidden>Follow the player through the 2.4-second hold. The original player hangs in front of the moving jaws. The new pose follows the lift and shake. The camera stays on the original simulation position. Scripted in the game on High with damage and release outside this clip.</p>
 <p id="flight-notes">Follow the bridge into the valley at 5:27 pm. At five seconds, look at the crowns below the deck. As the camera turns, watch the distant trees resolve into branches. Both passes follow the same ten-second path on High.</p>
 <p id="blades-notes" hidden>Watch the propeller sweep widen and narrow over four seconds. The helicopter then spins up. Compare the main rotor at 6 and 7.5 seconds as collective rises at constant speed. Watch the yellow tips and the faster tail rotor as it spins down.</p>
@@ -72,7 +75,7 @@ a{color:#f5d6a6}
 </div>
 </section>
 <section id="watershed">
-<small>99 paired views</small>
+<small>103 paired views</small>
 <div class="controls">
 <select id="scene" aria-label="Choose a comparison"></select>
 <button id="previous">Previous</button><button id="next">Next</button>
@@ -261,6 +264,7 @@ const replay = byId('replay');
 replay.onchange = () => {
   pause();
   const kind = replay.value;
+  byId('close-notes').hidden = kind !== 'close';
   byId('grip-notes').hidden = kind !== 'grip';
   time.max = kind === 'grip' ? '2.4' : '10';
   byId('blades-notes').hidden = kind !== 'blades';
@@ -271,21 +275,21 @@ replay.onchange = () => {
   byId('people-notes').hidden = kind !== 'people';
   slow.setAttribute('aria-pressed', 'false');
   videos.forEach((video, i) => {
-    video.style.aspectRatio = kind === 'grip' ? '5/3' : kind === 'blades' ? '8/5' : '';
+    video.style.aspectRatio = kind === 'grip' || kind === 'close' ? '5/3' : kind === 'blades' ? '8/5' : '';
     video.src = (i ? 'new' : 'original') + (kind === 'dinosaurs' ? '' : '-' + kind) + '.webm';
     video.playbackRate = 1;
   });
   show(0);
 };
-byId('grab').onclick = () => {
-  replay.value = 'grip';
+for (const [link, kind] of [['grab','grip'], ['close-motion','close']]) byId(link).onclick = () => {
+  replay.value = kind;
   replay.onchange();
   byId('flight').scrollIntoView();
 };
-if (requested === 'grip' || requested === 'blades' || requested === 'dinosaurs' || requested === 'people' || requested === 'tires' || requested === 'actors') {
+if (requested === 'close' || requested === 'grip' || requested === 'blades' || requested === 'dinosaurs' || requested === 'people' || requested === 'tires' || requested === 'actors') {
   replay.value = requested;
   replay.onchange();
-  if (requested === 'blades' || requested === 'grip') byId('flight').scrollIntoView();
+  if (requested === 'close' || requested === 'blades' || requested === 'grip') byId('flight').scrollIntoView();
 }
 play.onclick = async () => {
   if (!a.paused) return pause();

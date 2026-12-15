@@ -18,7 +18,8 @@ export const swayVS = `
   float reach = 1.0 - smoothstep(0.55, 0.95, distance(rootW, uRelOrigin) / max(uCloseTrees, 1.0));
   float bend = smoothstep(1.7, 18.0, dPositionW.y - rootW.y);
   float phase = dot(rootW.xz, vec2(0.13, 0.081));
-  float gust = 0.42 + 0.40 * sin(phase - uTreeWind.z) + 0.18 * sin(phase * 2.8 - uTreeWind.w);
+  float lag = phase - 0.85 * bend;
+  float gust = 0.42 + 0.40 * sin(lag - uTreeWind.z) + 0.18 * sin(lag * 2.8 - uTreeWind.w);
   dPositionW.xz += uTreeWind.xy * (bend * reach * gust * step(0.1, dModelMatrix[1].y));
 #endif
 `;

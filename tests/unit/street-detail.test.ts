@@ -118,3 +118,12 @@ it.each(['house', 'commercial'])('returns both %s entrance jambs from the casing
     expect(Math.max(...depths)).toBeGreaterThan(0.12);
   }
 });
+
+it('gives rooms separate window tints without adding geometry or changing the light schedule', () => {
+  const { lit } = facade(32, 53, 'house');
+  const panes = new Set<number>();
+  for (let i = 0; i < lit.mesh.vertexCount; i++) panes.add(lit.mesh.colors[4 * i]);
+  // One shared lower tint, then two different pairs of upper corners.
+  expect(panes.size).toBeGreaterThanOrEqual(5);
+  expect(facade(32, 53, 'house').lit.mesh.colors).toEqual(lit.mesh.colors);
+});

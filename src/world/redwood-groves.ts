@@ -13,7 +13,7 @@ const smooth = (x: number) => x * x * (3 - 2 * x);
 const xs = canopyRules.stations.map(p => p.x), zs = canopyRules.stations.map(p => p.z);
 const west = Math.min(...xs), east = Math.max(...xs), north = Math.min(...zs), south = Math.max(...zs);
 
-function patch(x: number, z: number, salt: number) {
+export function patch(x: number, z: number, salt: number) {
   const i = Math.floor(x), j = Math.floor(z);
   const a = smooth(x - i), b = smooth(z - j);
   return (1 - b) * ((1 - a) * hash(i, j, salt) + a * hash(i + 1, j, salt)) +
