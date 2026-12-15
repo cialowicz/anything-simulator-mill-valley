@@ -31,7 +31,7 @@ h2{font:400 30px Georgia,serif;margin:30px 0 6px}
 <p id="detail"></p>
 <nav>
 <fieldset aria-label="Vehicles">
-<button data-model="coupe">Civic Si</button><button data-model="md500">MD 500</button><button data-model="apache">Apache</button><button data-model="fireEngine">Fire engine</button><button data-model="wildland">Wildland</button><button data-model="plow">Plow</button><button data-model="tractor">Tractor</button><button data-model="bus">City bus</button><button data-model="schoolBus">School bus</button><button data-model="police">Crown Victoria</button>
+<button data-model="coupe">Civic Si</button><button data-model="sport">Cayman GT4</button><button data-model="snowmobile">Snowmobile</button><button data-model="md500">MD 500</button><button data-model="apache">Apache</button><button data-model="fireEngine">Fire engine</button><button data-model="wildland">Wildland</button><button data-model="plow">Plow</button><button data-model="tractor">Tractor</button><button data-model="bus">City bus</button><button data-model="schoolBus">School bus</button><button data-model="police">Crown Victoria</button><button data-model="scooter">Scooter</button><button data-model="dirtBike">Dirt bike</button><button data-model="sportBike">Sport bike</button><button data-model="cruiser">Cruiser</button><button data-model="runabout">Bowrider</button><button data-model="seaPickle">Sea Pickle</button><button data-model="speedboat">Speedboat</button><button data-model="jetski">Jet ski</button><button data-model="sloop">Sloop</button><button data-model="yacht">Flybridge</button>
 </fieldset>
 <fieldset aria-label="Camera">
 <button data-view="front">Front</button><button data-view="side">Side</button><button data-view="rear">Rear</button><button data-view="parked">Parked</button><button data-view="chase">Chase</button><button data-view="tail">Tail</button>
@@ -41,12 +41,14 @@ h2{font:400 30px Georgia,serif;margin:30px 0 6px}
 <figure><figcaption>Before</figcaption><a><img id="before" alt=""></a></figure>
 <figure><figcaption>After</figcaption><a><img id="after" alt=""></a></figure>
 </section>
-<footer><span id="caption"></span><a href="../baseline.csv">Fleet baseline</a></footer>
+<footer><span id="caption"></span><a id="sheet" hidden>Reference sheet</a><a href="measurements.csv">Model measurements</a></footer>
 <p>Open either image for full size. Both builds use the same staging, camera and light. The game renders the models in isolation with close detail selected and world effects on Low.</p>
 </main>
 <script>
 const notes = {
   coupe: '1999 Honda Civic Si. Follow the roof to the shorter quarter window and the flat trunk. Check the amber corners and slim grille in Parked view, then the two-tone lamps and arched spoiler in Chase.',
+  sport: 'Look at the swept four-point lights and angled ducts above the splitter. Check the paired outlets below the rear plate.',
+  snowmobile: 'The lamp is raked to follow the hood. Its entire lens is now visible.',
   md500: 'Trace the centre bow and the two edges of the bubble. Look for the step between the skids and the outlet above the tail boom.',
   apache: 'Compare the gap under the mast and the framing around the two cockpit levels.',
   fireEngine: 'Look for shutter slats, locker pulls and handholds beside the rear step.',
@@ -56,6 +58,16 @@ const notes = {
   bus: 'Look at the lamp housings above the bumper and the two glazed door leaves.',
   schoolBus: 'Look for the lower panes of the folding door and the framed emergency exit.',
   police: 'Check the grille through the push bar and the handles and mouldings along the doors.',
+  scooter: 'Look for the joined saddle and cowl, the grab rail and the louvres over the rear wheel.',
+  dirtBike: 'Compare the frame triangle under the saddle and the shape of the engine casing.',
+  sportBike: 'Look for two swept headlights below the visor, cooling vents and round side covers.',
+  cruiser: 'Check the frame spine beneath the tank and the finning on the two cylinders.',
+  runabout: 'Two boarding pads and grab rails flank the outboard.',
+  seaPickle: 'Compare the transom of this fictional boat with the related bowrider.',
+  speedboat: 'The drives meet the transom below the split boarding platforms. Look under each platform for twin outlets.',
+  jetski: 'Look for the passenger grab loop, mirror pods, tread strips and the clear edge of the windscreen.',
+  sloop: 'Trace the bow rail back past the divided cabin ports and cockpit winches. The view is framed on the deck.',
+  yacht: 'The ladder now connects the upper helm and the aft deck. Look for the boarding rails and plank joints at the waterline.',
 };
 let model = Object.hasOwn(notes, location.hash.slice(1)) ? location.hash.slice(1) : 'coupe';
 let view = 'parked';
@@ -66,6 +78,10 @@ function show() {
     img.parentElement.href = img.src;
     img.alt = model+' · '+view+' · '+img.id;
   }
+  const sheet = document.querySelector('#sheet');
+  const source = {coupe:'coupe-honda-civic-si', sport:'sport-porsche-718-gt4', police:'police-ford-crown-victoria'}[model];
+  sheet.hidden = !source;
+  if (source) sheet.href = '../../../vehicle-references/' + source + '.png';
   document.querySelector('#detail').textContent = notes[model];
   document.querySelector('#caption').textContent = document.querySelector('[data-model="'+model+'"]').textContent + ' · ' + view;
 }

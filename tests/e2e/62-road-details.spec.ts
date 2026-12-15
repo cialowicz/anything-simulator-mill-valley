@@ -80,5 +80,49 @@ test('the fleet review shows paired, full-size views for each vehicle', async ({
     }
     return cars.length * angles.length;
   });
-  expect(pairs).toBeGreaterThanOrEqual(60);
+  expect(pairs).toBeGreaterThanOrEqual(132);
+});
+
+test('nearby boats swap only the hull and motorcycles keep their own damage mesh', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  const ids = ['runabout', 'seaPickle', 'speedboat', 'jetski', 'sloop', 'yacht',
+    'scooter', 'dirtBike', 'cruiser', 'sportBike', 'snowmobile', 'bus', 'schoolBus', 'tractor', 'wildland', 'fireEngine', 'plow', 'police'] as const;
+  await page.evaluate(models => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    models.forEach((model, i) => game.parkExtra({ id: 'detail-' + model, model, x: 100 + 30*i, z: 110, yaw: 0 }));
+  }, ids);
+  await advanceTime(page, 160);
+  const results = await page.evaluate(models => {
+    const { vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    return models.map(id => {
+      const a = vehicles.get('detail-' + id)!;
+      const at = a.root.getPosition().clone();
+      const far = at.clone();
+      far.x += 400;
+      const mesh = (name: string) => (a.root.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].mesh!;
+      const sample = (close: boolean, scale: number) => {
+        a.update(0, close ? at : far, scale);
+        const body = mesh('Body');
+        return {
+          body: body.id,
+          vertices: body.vertexBuffer!.numVertices,
+          lamps: mesh('Lamps').id,
+          sails: id === 'sloop' ? [mesh('Mainsail').id, mesh('Jib').id] : [],
+        };
+      };
+      return { id, boat: a.entry.spec.kind === 'boat', low: sample(true, 0), high: sample(true, 1),
+        distant: sample(false, 1), again: sample(true, 1), restored: sample(true, 0) };
+    });
+  }, ids);
+  for (const { id, boat, low, high, distant, again, restored } of results) {
+    expect(low, id).toEqual(distant);
+    expect(low, id).toEqual(restored);
+    expect(high, id).toEqual(again);
+    expect(high.lamps, id).toBe(low.lamps);
+    expect(high.sails, id).toEqual(low.sails);
+    if (boat) expect(high.vertices, id).toBeGreaterThan(low.vertices);
+    else expect(high.body, id).toBe(low.body);
+  }
 });

@@ -456,6 +456,8 @@ function speedboat(spec: BoatSpec): VehicleModel {
   const tz = shape.stern + 0.24;
   for (const side of [-1, 1]) {
     const x = side * 0.3;
+    // Bridge the gap behind the transom on both drives.
+    m.box(x, 0.298, shape.stern + 0.04, 0.276, 0.31, 0.219, 0x34393e, [0.8, 0.9]);
     m.box(x, (0.3 - spec.keel) / 2, tz, 0.15, 0.3 + spec.keel, 0.38, 0x2a2c2f, [0.9, 0.8]);
     m.box(x, 0.08, tz + 0.03, 0.3, 0.03, 0.45, 0x2a2c2f);
     m.cylinder([x, -spec.keel + 0.12, tz - 0.12], [x, -spec.keel + 0.12, tz + 0.3], 0.09, 0.06, 6, steel);
@@ -496,7 +498,7 @@ function jetski(spec: BoatSpec): VehicleModel {
   );
   // The smoked visor standing off the hood.
   panel(m, [[-0.18, 0.8, -1.63], [0.18, 0.8, -1.63], [0.12, 1.03, -1.06], [-0.12, 1.03, -1.06]], glass);
-  for (const side of [-1, 1]) panel(m, [[side * 0.18, 0.8, -1.63], [side * 0.12, 1.03, -1.06], [side * 0.3, 0.87, -1.06], [side * 0.3, 0.74, -1.55]], glass);
+  for (const side of [-1, 1]) panel(m, [[side * 0.18, 0.8, -1.63], [side * 0.12, 1.03, -1.06], [side * 0.3, 0.925, -1.06], [side * 0.3, 0.783, -1.55]], glass);
   // The saddle, stepping up to the passenger's seat.
   m.tube(
     [
@@ -698,8 +700,88 @@ function cruiser(spec: BoatSpec): VehicleModel {
   };
 }
 
-/** Any boat. */
-export function boatModel(spec: BoatSpec): VehicleModel {
+/** Fittings above the waterline. Append to the original hull draw so the
+ * steering, sail pivots, seats and navigation lights are identical at both distances. */
+function deckFittings(m: MeshData, spec: BoatSpec) {
+  const shape = hullShape(spec);
+  const { stern } = shape;
+  const rail = (a: Vec3, b: Vec3, radius = 0.018) => m.cylinder(a, b, radius, radius, 4, steel);
+  if (spec.style === 'jetski') {
+    // Passenger grab loop and mirrored pods either side of the visor.
+    for (const s of [-1, 1]) {
+      rail([s * 0.17, 0.72, 0.65], [s * 0.24, 0.86, 0.89], 0.027);
+      m.tube([section(-1.1, 0.773, 0.837, 0.047, 0.03), section(-0.95, 0.79, 0.866, 0.083, 0.061)]
+        .map(ring => ring.map(([x, y, z]): Vec3 => [x + s * 0.301, y, z])), spec.trim);
+      m.box(s * 0.301, 0.828, -0.948, 0.098, 0.049, 0.012, steel);
+      // Non-skid strips along the running boards.
+      for (const z of [-0.34, -0.13, 0.08, 0.29])
+        m.box(s * 0.51, 0.553, z, 0.099, 0.02, 0.039, 0x42494c);
+    }
+    rail([-0.24, 0.86, 0.89], [0.24, 0.86, 0.89], 0.027);
+  } else if (spec.style === 'sloop') {
+    // A pulpit following the bow flare, with clearance around the forestay.
+    for (const s of [-1, 1]) {
+      const posts = [shape.bow + 0.44, -2.06, -1, 0.4, 1.62, stern - 0.28].map((z): Vec3 => {
+        const x = s * (shape.halfBeam(z) - 0.115), y = sheerAt(spec, shape, z, 0.18);
+        const crown: Vec3 = [x, y + 0.38, z];
+        rail([x, y - 0.035, z], crown);
+        return crown;
+      });
+      for (let i = 1; i < posts.length; i++) rail(posts[i-1], posts[i], 0.012);
+      const [x, y, z] = posts[0];
+      rail([x, y, z], [0, y + 0.043, shape.bow + 0.115]);
+      for (const along of [-0.68, -0.22])
+        m.box(s * 0.792, sheerAt(spec, shape, -0.45, 0.18) + 0.3, along, 0.041, 0.132, 0.05, spec.paint);
+      // Two winches beside the cockpit.
+      m.cylinder([s * 0.83, spec.depth, 1.26], [s * 0.83, spec.depth + 0.17, 1.26], 0.093, 0.065, 6, steel);
+    }
+  } else if (spec.style === 'yacht') {
+    // Raked flybridge ladder reaches both decks. The slatted swim
+    // platform terminates in two short boarding rails.
+    for (const x of [1.275, 1.695])
+      rail([x, spec.depth, 4.18], [x - 0.14, spec.depth + 1.38, 3.55], 0.022);
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6;
+      m.box(1.485 - 0.14 * t, spec.depth + t * 1.38, 4.18 - t * 0.63, 0.408, 0.038, 0.17, 0x614735);
+    }
+    for (let k = -7; k <= 7; k++) m.box(k * 0.227, spec.draft + 0.212, stern + 0.45, 0.013, 0.01, 0.88, 0x724b33);
+    for (const s of [-1, 1]) {
+      const x = s * 1.46;
+      rail([x, spec.depth + 0.007, stern - 0.2], [x, spec.depth + 0.24, stern - 0.2], 0.032);
+      rail([x, spec.depth + 0.24, stern - 0.2], [x, spec.draft + 0.21, stern + 0.59], 0.032);
+    }
+  } else {
+    // Split boarding pads leave the outboard free in the centre.
+    const offshore = spec.style === 'speedboat';
+    const y = spec.draft + (offshore ? 0.324 : 0.2);
+    for (const s of [-1, 1]) {
+      const x = s * 0.74;
+      const pad = (z: number, w: number, h: number): Vec3[] =>
+        section(stern + z, y - h, y, w, w).map(([u, v, a]) => [u + x, v, a]);
+      m.tube([pad(-0.16, 0.334, 0.132), pad(0.25, 0.334, 0.09), pad(0.342, 0.257, 0.071)], spec.paint);
+      m.box(x, y + 0.004, stern + 0.153, 0.52, 0.015, 0.267, offshore ? black : teak);
+      for (const dx of [-0.11, 0.11])
+        m.box(x + dx, y + 0.014, stern + 0.153, 0.017, 0.008, 0.258, steel);
+      if (offshore) {
+        for (const dx of [0.72, 0.95])
+          m.cylinder([s * dx, spec.draft + 0.15, stern + 0.09], [s * dx, spec.draft + 0.15, stern + 0.108], 0.063, 0.061, 6, black);
+      } else {
+        const z = stern - 0.45;
+        rail([s * 0.96, spec.depth - 0.055, z - 0.22], [s * 0.96, spec.depth + 0.1, z - 0.145]);
+        rail([s * 0.96, spec.depth + 0.1, z - 0.145], [s * 0.96, spec.depth + 0.1, z + 0.145]);
+        rail([s * 0.96, spec.depth + 0.1, z + 0.145], [s * 0.96, spec.depth - 0.055, z + 0.22]);
+      }
+    }
+  }
+}
+
+export function boatModel(spec: BoatSpec, rich = false): VehicleModel {
+  const model = buildBoat(spec);
+  if (rich) deckFittings(model.body, spec);
+  return model;
+}
+
+function buildBoat(spec: BoatSpec): VehicleModel {
   switch (spec.style) {
     case 'runabout':
       return bowrider(spec);

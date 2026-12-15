@@ -2105,6 +2105,24 @@ function civicTrim(m: MeshData, s: CarShape, paint: Color, lamps?: MeshData, hal
   m.cylinder([0.43, 0.245, rear + 0.043], [0.43, 0.245, rear + 0.048], 0.045, 0.045, 8, 0x181a1d);
 }
 
+/** The GT4 lights sweep up the front fenders. Keep the glowing face
+ * on exactly the same sloped plane as the reflector and four light points. */
+function caymanLamp(body: MeshData, lamps: MeshData | undefined, side: number) {
+  const at = (x: number, y: number, depth: number): Vec3 =>
+    [side * x, y, -2.292 + (y - 0.62) * 2.19 + depth];
+  const edge = (scale: number, d: number) =>
+    [[0.477, 0.608], [0.671, 0.619], [0.758, 0.651], [0.782, 0.75], [0.758, 0.797], [0.632, 0.776], [0.556, 0.716]]
+      .map(([x, y]) => at(0.64 + (x - 0.64) * scale, 0.7 + (y - 0.7) * scale, d));
+  const toward: Vec3 = [0, 5, -4];
+  body.tube([edge(1.11, 0.15), edge(1.08, -0.005), edge(1, 0)], i => i === 0 ? charcoal : steel, { caps: false });
+  body.paintedPolygon(orientToward(edge(1, 0), toward), { bottom: 0x252935, top: 0x657181 }, 0.6, 0.8);
+  for (const [x, y] of [[0.565, 0.638], [0.68, 0.654], [0.62, 0.723], [0.716, 0.749]]) {
+    body.polygon(orientToward([at(x - 0.029, y, -0.008), at(x + 0.019, y, -0.008),
+      at(x + 0.029, y + 0.017, -0.008), at(x - 0.019, y + 0.017, -0.008)], toward), 0xe7eff6);
+  }
+  lamps?.polygon(orientToward(edge(0.94, -0.018), toward), 0xfffbe8);
+}
+
 /** Lights, bumpers, grille and plate. */
 function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData, halos?: MeshData, brakes?: MeshData, paint?: Color) {
   const hw = f.W / 2;
@@ -2242,7 +2260,8 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   const sunk = s.headlamps && { y: s.headlamps[0], w: s.headlamps[1], h: s.headlamps[2], x: hw * 0.69 };
   for (const sign of [-1, 1]) {
     const x = sign * lx;
-    if (sunk) {
+    if (style === 'sport') caymanLamp(m, lamps, sign);
+    else if (sunk) {
       // An oval lens in a black rim, lying on the slope.
       const ring = (r: number, out: number): Vec3[] =>
         Array.from({ length: 8 }, (_, i) => {
@@ -2276,7 +2295,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     } else m.box(x, ly, zf, lensW, lensH, 0.05, lamp);
     if (maluch) {
       m.box(x, ly - 0.145, zf, 0.17, 0.07, 0.04, amber);
-    } else m.box(sign * (lx + 0.2), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
+    } else if (style !== 'sport') m.box(sign * (lx + 0.2), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
     rearLens(m, sign, zb + 0.012, tw, th, 0.05, brake);
     if (vertical || style === 'compact' || style === 'hatchback') {
       const upper = style === 'wagon' || style === 'pickup' || style === 'hatchback';
@@ -2296,7 +2315,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       const hh = s.lights === 'slim' ? 0.07 : s.lights === 'round' ? 0.17 : headH;
       if (sunk) lamps.box(sign * sunk.x, sunk.y, slopeZ(sunk.y) - 0.03, sunk.w * 0.8, sunk.h * 0.8, 0.02, 0xfffbe8);
       else if (reflector) lamps.box(x, ly, zf - 0.027, lensW, lensH, 0.012, 0xfffbe8);
-      else lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
+      else if (style !== 'sport') lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
       rearLens(lamps, sign, zb + 0.045, tw, th, 0.02, rearLamps.running);
     }
     // Brake lamps: over the taillights, a little bigger and distinctly brighter, lit while braking.
@@ -2354,7 +2373,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     m.box(0, 0.39, s.front - 0.01, 1.0, 0.09, 0.03, charcoal, [0.84, 1]);
     // Fog lamps in black surrounds at the bumper's corners.
     for (const sign of [-1, 1]) m.box(sign * hw * 0.83, 0.42, s.front - 0.01, 0.13, 0.08, 0.03, charcoal);
-  } else if (style !== 'maluch') m.box(0, s.lights === 'slim' ? f.clr + 0.28 : ly - 0.04, zf, lx * 1.2, s.lights === 'slim' ? 0.1 : 0.14, 0.04, charcoal);
+  } else if (style !== 'maluch' && style !== 'sport') m.box(0, s.lights === 'slim' ? f.clr + 0.28 : ly - 0.04, zf, lx * 1.2, s.lights === 'slim' ? 0.1 : 0.14, 0.04, charcoal);
   if (style === 'compact' && s.headlamps) {
     // The Neon's grin: two rows of four slots low in the bumper, a dash either side of the badge.
     const slot = (x: number, y: number, z: number, w: number, h: number) =>
@@ -2376,9 +2395,8 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     ])
       for (const k of [-1.5, -0.5, 0.5, 1.5]) slot(k * 0.2 * (1 - inset), y, zf - 0.035, 0.18, 0.03);
     for (const sign of [-1, 1]) slot(sign * 0.22, 0.595, slopeZ(0.595) - 0.014, 0.2, 0.022);
-  } else if (style === 'compact' || style === 'sport') {
+  } else if (style === 'compact') {
     m.box(0, by + 0.105, zf - 0.014, f.W * 0.46, 0.1, 0.032, charcoal, [0.84, 1]);
-    if (style === 'sport') for (const sign of [-1, 1]) m.box(sign * lx, by + 0.09, zf - 0.016, 0.2, 0.1, 0.032, charcoal, [1.2, 1]);
   }
   // Anchor the plate on the painted tail, above the bumper. A fixed
   // offset from ground clearance buried the sedan's and left the pickup's
@@ -2460,9 +2478,31 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
       for (const sign of [-1, 1]) m.box(sign * 0.45, y + 0.05, z, 0.04, 0.1, 0.1, charcoal);
       m.box(0, y + 0.13, z + 0.02, f.W * 0.86, 0.06, 0.3, paint);
       for (const sign of [-1, 1]) m.box(sign * f.W * 0.43, y + 0.13, z + 0.02, 0.01, 0.08, 0.32, charcoal);
-      // Big intakes at the nose's corners, a slot between them, and a splitter's black lip.
-      for (const sign of [-1, 1]) m.box(sign * 0.6, 0.32, s.front + 0.1, 0.34, 0.24, 0.22, charcoal);
-      m.box(0, 0.32, s.front + 0.02, 0.6, 0.05, 0.06, charcoal);
+      // Carry the deck edge between the taillights. The painted outer
+      // apron folds down into the diffuser without a slit above the lip.
+      m.box(0, 0.772, s.back + 0.004, 0.94, 0.04, 0.019, charcoal);
+      for (const side of [-1, 1]) {
+        m.box(side * 0.666, 0.191, s.back - 0.055, 0.26, 0.079, 0.105, shade(paint, -0.12));
+        const housing: Vec3[] = [[0.416, 0.771], [0.526, 0.709], [0.811, 0.694],
+          [0.846, 0.773], [0.781, 0.817], [0.684, 0.825]].map(([x, y]) => [side * x, y, s.back + 0.006]);
+        m.polygon(orientToward(housing, [0, 0.76, 5]), charcoal);
+      }
+      // Splayed ducts and the wide lower opening above the splitter.
+      const duct = (points: number[][]) => {
+        const ring = (d: number): Vec3[] => points.map(([x, y]) => [x, y, s.front + d]);
+        m.tube([ring(0.019), ring(-0.028)], shade(paint, -0.3), { caps: false });
+        m.polygon(orientToward(ring(-0.028), [0, 0.25, -5]), 0x171b1e);
+      };
+      duct([[-0.41, 0.16], [0.41, 0.16], [0.302, 0.347], [-0.302, 0.347]]);
+      for (const side of [-1, 1]) {
+        duct([[side * 0.482, 0.184], [side * 0.792, 0.184], [side * 0.774, 0.437],
+          [side * 0.685, 0.475], [side * 0.374, 0.449]]);
+        m.box(side * 0.582, 0.403, s.front - 0.03, 0.327, 0.017, 0.022, 0x53595c);
+        // Recessed twin tips below the plate.
+        const x = side * 0.339;
+        m.cylinder([x, 0.232, s.back], [x, 0.232, s.back + 0.042], 0.082, 0.082, 8, steel);
+        m.cylinder([x, 0.232, s.back + 0.04], [x, 0.232, s.back + 0.048], 0.064, 0.064, 8, 0x141618);
+      }
       // Side intakes ahead of the rear wheels.
       for (const sign of [-1, 1]) {
         const x = sign * (hw + 0.006);

@@ -482,10 +482,10 @@ export class VehicleRig {
       const wheel = cached(app, key + (rich ? ':close:wheel' : ':wheel'),
         () => rich ? closeRoadWheel(spec, entry.paint) : this.model.wheel);
       for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
-    } else if (spec.kind === 'plane') {
+    } else {
       const id = rich ? key + ':close' : key;
       const model = rich ? vehicleModelFor(id, () => {
-        const close = spec.style === 'cessna' ? closeCessna(this.model) : planeModel(spec, undefined, true);
+        const close = spec.kind === 'boat' ? boatModel(spec, true) : spec.style === 'cessna' ? closeCessna(this.model) : planeModel(spec, undefined, true);
         keepSnowOffGlass(close);
         return close;
       }) : this.model;
@@ -680,6 +680,7 @@ export class PlayerVehicleActor {
     this.device = app.graphicsDevice;
     this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
       ? spec.wingspan * 0.5 :
+      spec.kind === 'boat' ? spec.length * 0.5 :
       spec.kind === 'car' && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;

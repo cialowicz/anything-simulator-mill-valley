@@ -142,3 +142,53 @@ it.each(['tanker', 'spooky'] as const)('%s closes both fuselage tips with outwar
     for (const x of [-0.015, 0, 0.015]) expect(frontDepth(cap, x, y, cap.length / 3)).toBeCloseTo(z);
   }
 });
+
+it.each([
+  ['snowmobile', 0.04, 0.66],
+  ['coupe', 0.52, 0.66],
+  ['sportBike', 0.08, 0.765],
+  ['bus', specs.bus.width / 2 - 0.29, 0.76],
+] as const)('%s headlamps are visible across the centre and edges of each lens', (id, offset, height) => {
+  const { body, lamps } = carModel(specs[id]);
+  for (const side of [-1, 1]) for (const dy of [-0.016, 0, 0.016]) {
+    const x = side * offset, y = height + dy;
+    const skin = frontDepth(body.positions, x, y, body.vertexCount);
+    expect(frontDepth(lamps!.positions, x, y, lamps!.vertexCount)).toBeLessThan(skin - 0.001);
+  }
+});
+
+it('the dirt bike running and brake lamps clear the raised mudguard', () => {
+  const { body, lamps, brakes } = carModel(specs.dirtBike);
+  const rear = (p: number[], y: number) => -frontDepth(p.map((a, i) => i%3 === 2 ? -a : a), 0.03, y, p.length/3);
+  for (const y of [0.974, 0.99, 1.006]) {
+    expect(rear(lamps!.positions, y)).toBeGreaterThan(rear(body.positions, y));
+    expect(rear(brakes!.positions, y)).toBeGreaterThan(rear(lamps!.positions, y));
+  }
+});
+
+it('the Cayman carries swept headlights on its fenders and an open centre intake', () => {
+  const { lamps, body } = carModel(specs.sport);
+  for (const side of [-1, 1]) {
+    const z: number[] = [];
+    for (let i = 0; i < lamps!.positions.length; i += 3) {
+      const [x, , depth] = lamps!.positions.slice(i, i + 3);
+      if (side * x > 0 && depth < 0) z.push(depth);
+    }
+    expect(Math.max(...z) - Math.min(...z)).toBeGreaterThan(0.28);
+    for (const y of [0.645, 0.7, 0.76]) {
+      const x = side * 0.623;
+      expect(frontDepth(lamps!.positions, x, y, lamps!.vertexCount)).toBeLessThan(frontDepth(body.positions, x, y, body.vertexCount));
+    }
+  }
+  expect(frontDepth(body.positions, 0, 0.245, body.vertexCount)).toBeLessThan(frontDepth(body.positions, 0.42, 0.245, body.vertexCount));
+});
+
+it('joins the Cayman rear apron to the diffuser lip on both sides', () => {
+  const spec = specs.sport, { body } = carModel(spec);
+  const back = spec.length - spec.wheelbase/2 - spec.cgBehind - spec.frontOverhang;
+  const reversed = body.positions.map((a, i) => i%3 === 2 ? -a : a);
+  for (const side of [-1, 1]) {
+    const z = -frontDepth(reversed, 0.711 * side, 0.173, body.vertexCount);
+    expect(z).toBeGreaterThan(back - 0.08);
+  }
+});

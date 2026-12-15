@@ -122,10 +122,17 @@ export function snowmobileModel(spec: CarSpec, paint: Color): VehicleModel {
     halos = new MeshData(),
     brakes = new MeshData();
   const headY = 0.66,
-    headZ = nose + 0.5,
+    headZ = nose + 0.368,
     tailY = floor + 0.15,
     tailZ = back - 0.01;
-  lamps.cylinder([0, headY, headZ + 0.02], [0, headY, headZ - 0.01], 0.09, 0.09, 8, 0xfff6d8);
+  // Rake the lens with the hood. A vertical disk at a fixed depth
+  // left only the very top of the lit face visible through the paint.
+  const lens = (d: number, scale: number): Vec3[] =>
+    [[-0.131, -0.065], [-0.149, 0.024], [-0.092, 0.063], [0.092, 0.063], [0.149, 0.024], [0.131, -0.065]]
+      .map(([x, y]) => [x * scale, headY + y * scale, headZ + y * 1.29 * scale + d]);
+  body.tube([lens(0.115, 1.11), lens(0, 1.11), lens(-0.008, 1)], black, { caps: false });
+  body.polygon(lens(-0.008, 1), 0xd6e0e7);
+  lamps.polygon(lens(-0.016, 1), 0xfff6d8);
   lampHalo(halos, 0, headY, headZ - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
   lamps.cylinder([0, tailY, tailZ - 0.02], [0, tailY, tailZ + 0.006], 0.06, 0.06, 8, rearLamps.running);
   brakes.cylinder([0, tailY, tailZ + 0.006], [0, tailY, tailZ + 0.02], 0.07, 0.07, 8, rearLamps.braking);

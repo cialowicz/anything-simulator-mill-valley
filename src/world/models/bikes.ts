@@ -2,7 +2,7 @@ import { section } from './sections';
 // Low-poly bicycles and motorcycles built from their specs: two wheels in line, a frame of
 // tubes or a bodywork shell, a saddle, and bars. Model frame as for cars: facing -z, the
 // origin on the ground below the center of gravity.
-import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
+import { MeshData, orientToward, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
 import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
@@ -309,6 +309,17 @@ function band(m: MeshData, hub: ZY, zf: number, inner: number, outer: number, a0
   m.tube(rings, paint);
 }
 
+/** Twin swept lenses. Use one shape in the painted and illuminated meshes. */
+function sportLenses(m: MeshData, zf: number, lit: boolean) {
+  for (const side of [-1, 1]) {
+    const edge = (d: number, scale: number): Vec3[] =>
+      [[0.026, 0.735, -0.163], [0.108, 0.748, -0.157], [0.145, 0.835, -0.082], [0.044, 0.781, -0.135]].map(
+        ([x, y, z]) => [side * (0.083 + scale * (x - 0.083)), 0.777 + scale * (y - 0.777), zf + z - d]);
+    if (!lit) m.tube([edge(-0.052, 1.25), edge(0.004, 1.25), edge(0.008, 1)], black, { caps: false });
+    m.polygon(orientToward(edge(lit ? 0.014 : 0.008, 1), [0, 1, zf - 1]), lit ? 0xfffbe8 : 0xe5f0f5);
+  }
+}
+
 /**
  * A motorcycle's bodywork after its sheet ([spec 50](../../../specs/50-vehicle-silhouettes.md#closer-fit)):
  * side outlines measured in meters from the front axle back and up, cut as beveled slabs.
@@ -320,6 +331,15 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
   const coat = { bottom: shade(paint, -0.2), top: paint };
   const dark = 0x2b2d31,
     gold = 0xb08a4e;
+  // Follow the castings with thin fins rather than whole stacked boxes.
+  const fins = (width: number, start: ZY, end: ZY, length: number, color: Color) => {
+    for (const side of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const z = start[0] + k * (end[0] - start[0]) / 4;
+      const y = start[1] + k * (end[1] - start[1]) / 4;
+      const p = (dz: number, dy: number) => at([z + dz, y + dy], side * width);
+      body.polygon(orientToward([p(0, 0), p(length, 0), p(length, 0.014), p(0, 0.014)], [side, y, zf + z]), color);
+    }
+  };
   const fork = (top: ZY, x: number, upper: number, lower: number, uColor: Color, lColor: Color, split = 0.45) => {
     const knee: ZY = [top[0] * split, r + (top[1] - r) * split];
     for (const s of [-1, 1]) {
@@ -330,15 +350,18 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
   const swingarm = (pivot: ZY, x: number, color: Color, depth = 0.07) => {
     for (const s of [-1, 1]) body.cylinder(at(pivot, s * x * 0.8), at([wb, r], s * x), depth / 2, depth / 2.6, 4, color);
   };
+  // Spend the sport bike budget on the twin lamps. Its clip-ons
+  // and mirror stalks are only a few pixels wide even in chase view.
+  const sides = spec.style === 'sportBike' ? 4 : 6;
   const bar = (clamp: ZY, grip: ZY, half: number, color: Paint, grips: Color = rubber) => {
     for (const s of [-1, 1]) {
-      body.cylinder(at(clamp, s * 0.06), at(grip, s * (half - 0.12)), 0.014, 0.014, 6, color);
-      body.cylinder(at(grip, s * (half - 0.13)), at([grip[0] + 0.02, grip[1]], s * half), 0.02, 0.02, 6, grips);
+      body.cylinder(at(clamp, s * 0.06), at(grip, s * (half - 0.12)), 0.014, 0.014, sides, color);
+      body.cylinder(at(grip, s * (half - 0.13)), at([grip[0] + 0.02, grip[1]], s * half), 0.02, 0.02, sides, grips);
     }
   };
   const mirrors = (base: ZY, head: ZY, x0: number, x1: number, color: Color, glass = 0x6a7480) => {
     for (const s of [-1, 1]) {
-      tube(body, at(base, s * x0), at(head, s * x1), 0.007, color);
+      body.cylinder(at(base, s * x0), at(head, s * x1), 0.007, 0.007, sides, color);
       body.box(s * x1, head[1] + 0.03, zf + head[0], 0.1, 0.065, 0.025, glass);
     }
   };
@@ -366,8 +389,18 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     swingarm([0.94, 0.47], 0.08, chrome, 0.08);
     body.cylinder(at([0.99, 0.62]), at([1.02, 0.47]), 0.035, 0.035, 6, paint);
     body.cylinder(at([1.22, 0.69], 0.14), at([1.62, 0.93], 0.14), 0.06, 0.05, 8, chrome);
+    // Join the shrouds to the tail over the exposed frame triangle.
+    slab(body, [[0.58, 0.98], [0.99, 0.95], [1.02, 0.79], [0.74, 0.71], [0.55, 0.8]], zf, 0.114, coat);
+    for (const side of [-1, 1]) {
+      body.cylinder(at([0.72, 0.51], side * 0.118), at([0.72, 0.51], side * 0.154), 0.113, 0.094, 9, metal);
+      body.cylinder(at([0.72, 0.51], side * 0.153), at([0.72, 0.51], side * 0.162), 0.053, 0.053, 6, dark);
+      tube(body, at([0.53, 0.78], side * 0.126), at([0.87, 0.37], side * 0.14), 0.023, chrome);
+    }
+    fins(0.124, [0.58, 0.636], [0.6, 0.731], 0.21, metal);
+    // Carry the lens on the end of the upswept rear mudguard.
+    body.box(0, 0.99, zf + 1.736, 0.124, 0.05, 0.055, 0xc33228);
     pegs([0.89, 0.44], 0.2);
-    return { seat: at([1.0, 1.0]), bars: at([0.5, 1.27]), grip: at([0.52, 1.27], 0.41), feet: at([0.89, 0.44]), lights: { head: at([0.25, 1.1]), tail: at([1.7, 0.99]) } };
+    return { seat: at([1.0, 1.0]), bars: at([0.5, 1.27]), grip: at([0.52, 1.27], 0.41), feet: at([0.89, 0.44]), lights: { head: at([0.25, 1.1]), tail: at([1.768, 0.99]) } };
   }
   if (style === 'sportBike') {
     // A sport bike: a nose fairing with twin lamps under a smoked screen, a fat tank, a stepped
@@ -385,6 +418,22 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     slab(body, [[0.9, 0.8], [1.4, 0.9], [1.5, 0.8], [1.3, 0.62], [1.02, 0.52]], zf, 0.09, dark, 0.02);
     slab(body, [[-0.17, 0.58], [0.0, 0.635], [0.12, 0.62], [0.08, 0.58], [-0.12, 0.55]], zf, 0.07, coat, 0.01);
     slab(body, [[0.57, 0.6], [0.9, 0.6], [0.96, 0.4], [0.85, 0.2], [0.6, 0.2], [0.55, 0.4]], zf, 0.15, { bottom: dark, top: 0x3b3e43 }, 0.03);
+    sportLenses(body, zf, false);
+    for (const side of [-1, 1]) {
+      // The intake follows the taper of the side fairing.
+      const vent = (z: number, y: number): Vec3 => at([z, y], side * (0.141 + (y - 0.3) * 0.17));
+      body.polygon(orientToward([vent(0.303, 0.697), vent(0.527, 0.697), vent(0.455, 0.505), vent(0.37, 0.582)],
+        [side, 0.6, zf + 0.4]), dark);
+      // Two stamped faces lie on the flat engine case. The cylinders
+      // underneath would be completely enclosed by the casting.
+      const cover = (r: number, x: number, color: Color) => {
+        const points = Array.from({ length: 8 }, (_, i) => at(
+          [0.735 + r * Math.cos(i * Math.PI / 4), 0.421 + r * Math.sin(i * Math.PI / 4)], side * x));
+        body.polygon(orientToward(points, [side, 0.421, zf + 0.735]), color);
+      };
+      cover(0.103, 0.138, metal);
+      cover(0.072, 0.142, dark);
+    }
     // Fit the red daylight lens under the tip of the tail, behind
     // the existing illuminated face and clear of the license bracket.
     body.polygon([at([1.666, 0.978], -0.06), at([1.666, 0.978], 0.06), at([1.666, 1.02], 0.046), at([1.666, 1.02], -0.046)], 0xd63331);
@@ -407,6 +456,17 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
     body.box(0, 0.385, zf + 0.6, 0.2, 0.012, 0.32, black);
     slab(body, [[0.74, 0.38], [0.73, 0.67], [1.0, 0.7], [1.47, 0.68], [1.6, 0.55], [1.58, 0.38], [1.45, 0.31], [0.9, 0.3]], zf, (_, y) => 0.19 + Math.min(0.05, (0.62 - Math.abs(y - 0.5)) * 0.1), coat, 0.05);
     slab(body, [[0.71, 0.73], [0.72, 0.81], [1.0, 0.84], [1.4, 0.88], [1.43, 0.8], [1.38, 0.72], [0.9, 0.7]], zf, 0.14, black, 0.025);
+    // Close the air gap below the saddle and carry the grab rail
+    // back around the pillion. Vents sit on the flat of the cowl.
+    slab(body, [[0.79, 0.635], [0.8, 0.762], [1.36, 0.771], [1.46, 0.629]], zf, 0.15, coat);
+    fins(0.216, [1.19, 0.444], [1.125, 0.575], 0.235, dark);
+    for (const side of [-1, 1]) {
+      const mount = at([1.324, 0.681], side * 0.162), tip = at([1.514, 0.839], side * 0.153);
+      tube(body, mount, tip, 0.019, chrome);
+      tube(body, tip, at([1.58, 0.839], side * 0.123), 0.019, chrome);
+    }
+    tube(body, at([1.58, 0.839], -0.123), at([1.58, 0.839], 0.123), 0.019, chrome);
+    body.box(0, 0.556, zf + 1.571, 0.201, 0.103, 0.061, 0xbc3027);
     body.box(0.06, 0.24, zf + 1.3, 0.12, 0.17, 0.42, metal);
     tube(body, at([0.24, 0.92], -0.05), at([0.02, r], -0.05), 0.022, metal);
     bar([0.42, 1.03], [0.47, 1.03], 0.37, coat);
@@ -439,6 +499,14 @@ function motorcycleBody(body: MeshData, spec: CarSpec, paint: Color, zf: number,
   ] as [ZY[], number][])
     for (let i = 1; i < path.length; i++) body.cylinder(at(path[i - 1], x), at(path[i], x), 0.045, 0.045, 6, polished);
   for (const s of [-1, 1]) body.box(s * 0.22, 0.3, zf + 0.62, 0.14, 0.025, 0.28, black);
+  // Carry the teardrop tank on a continuous spine over the twin.
+  tube(body, at([0.42, 0.93]), at([1.11, 0.68]), 0.047, black);
+  tube(body, at([0.47, 0.28]), at([1.15, 0.35]), 0.037, black);
+  tube(body, at([1.15, 0.35]), at([1.23, 0.67]), 0.031, black);
+  fins(0.137, [0.623, 0.528], [0.554, 0.701], 0.126, chrome);
+  fins(0.137, [0.845, 0.528], [0.882, 0.701], 0.106, chrome);
+  for (const side of [-1, 1])
+    body.cylinder(at([0.798, 0.365], side * 0.109), at([0.798, 0.365], side * 0.143), 0.113, 0.095, 8, polished);
   // Pull-back bars: up out of the clamp, then back and out to the grips.
   for (const s of [-1, 1]) {
     body.cylinder(at([0.42, 1.03], s * 0.05), at([0.48, 1.13], s * 0.12), 0.014, 0.014, 6, polished);
@@ -494,7 +562,8 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
   if (lights) {
     const [hx, hy, hz] = lights.head,
       [, ty, tz] = lights.tail;
-    lamps.box(hx, hy, hz + 0.01, 0.12, 0.08, 0.02, 0xfffbe8);
+    if (style === 'sportBike') sportLenses(lamps, zf, true);
+    else lamps.box(hx, hy, hz + 0.01, 0.12, 0.08, 0.02, 0xfffbe8);
     lamps.box(0, ty, tz, 0.12, 0.05, 0.02, rearLamps.running);
     brakes.box(0, ty, tz + 0.015, 0.14, 0.065, 0.02, rearLamps.braking);
     lampHalo(halos, 0, hy, hz - 0.08, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
