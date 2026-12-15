@@ -38,6 +38,15 @@ test('door pulls dent and repair with the original body through a detail switch'
           (a.root.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].mesh!.getPositions(vertices);
           return vertices;
         };
+        const shell = read('Body');
+        // At the apex, the inner well should extend through the arch.
+        const { wheelbase, wheelRadius, width, cgBehind } = a.entry.spec as import('../../src/gameplay/vehicles').CarSpec;
+        for (const axle of [-wheelbase / 2 - cgBehind, wheelbase / 2 - cgBehind]) {
+          const overlap = shell.some((x, i) => i % 3 === 0 && Math.abs(x - (width / 2 - 0.2)) < 0.001
+            && Math.abs(Math.abs(shell[i + 2] - axle) - wheelRadius * 1.1) < 0.001
+            && shell[i + 1] >= 2.1 * wheelRadius);
+          if (!overlap) throw Error('Civic wheel well ends below the arch');
+        }
         const light = read('Lamps'), brake = read('Brake lamps');
         const front = light.filter((_, i) => i % 3 === 1 && light[i+1] < 0);
         const red = brake.filter((_, i) => i % 3 === 1);

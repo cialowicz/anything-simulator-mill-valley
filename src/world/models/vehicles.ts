@@ -563,6 +563,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     lips: { front: [0.185, 0.06, 1.04, 0.02], back: [0.22, 0.04, 0.86, 0.02] },
     bands: [[0.51, 0.05, 'between']],
     sill: 0.19,
+    wellBottom: f.clr,
     endsLift: [0, 0.1],
     mirrors: [-0.42, 0.9, charcoal, true],
     rim: 0xd9dcdf,
@@ -764,44 +765,44 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     back: f.zR - 0.05,
     top: [
       [f.zF + 0.05, 0.65],
-      [-2.12, 0.727],
-      [-1.86, 0.785],
-      [-1.41, 0.86],
+      [-2.12, 0.705],
+      [-1.86, 0.77],
+      [-1.41, 0.879],
       [-1.058, 0.89],
       [-0.8, 0.88],
       [1.3, 0.95],
       [1.61, 1.003],
       [1.95, 0.996],
-      [f.zR - 0.05, 0.954],
+      [f.zR - 0.05, 0.96],
     ],
     cabin: [
       [-1.058, 0.89],
-      [-0.27, 1.33],
-      [0.01, 1.365],
+      [-0.275, 1.323],
+      [0.01, 1.36],
       [0.33, 1.374],
-      [0.84, 1.333],
-      [1.19, 1.203],
+      [0.835, 1.345],
+      [1.19, 1.2],
       [1.61, 1.003],
     ],
     glassEdges: [true, false, false, false, true, true],
     pillars: [0.42],
-    pillarWidths: [0.03],
+    pillarWidths: [0.06],
     pillarPaint: charcoal,
     sideGlassEnd: [
       [1.236, 0.966],
-      [0.83, 1.29],
+      [0.81, 1.29],
     ],
-    lean: 18,
+    lean: 20,
     shoulder: 0.82,
     crown: 0.035,
     rail: [0.02, 0.04, 0.03],
     wrapGlass: 'front',
     glassSill: -0.01,
-    glassFrame: 0.019,
+    glassFrame: 0.018,
     frameColor: charcoal,
     doors: { pulls: [0.24], y: 0.78, bottom: 0.24, front: -0.8 },
     waist: [0.62, 20],
-    shoulderRound: 0.05,
+    shoulderRound: 0.09,
     ends: 0.86,
     nose: [0.1, 0.35],
     tail: [0.1, 0.25],
@@ -810,8 +811,9 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     bumperPaint: true,
     bumpers: { front: [0.52, 0.1], back: [0.458, 0.293] },
     sill: 0.17,
-    endsLift: [0, 0.1],
-    mirrors: [-0.75, 0.9, paint, true],
+    wellBottom: 0.145,
+    endsLift: [0.018, 0.125],
+    mirrors: [-0.79, 0.9, paint, true],
     flares: 0.05,
     rim: 0xdfe2e4,
   }),
@@ -1454,8 +1456,10 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
   const inner = f.W / 2 - 0.2;
   for (const a of [f.fa, f.ra]) {
     const hood = Math.min(interp(s.top, a - R), interp(s.top, a), interp(s.top, a + R));
-    const ceiling = Math.min(f.r + R - 0.01, hood - 0.03);
-    const bottom = s.wellsFrom ?? Math.max(f.clr, s.wellBottom ?? f.clr);
+    // Overlap the crown of the arch. Leaving even a centimetre between
+    // these surfaces lets daylight through above both tires in profile.
+    const ceiling = Math.min(f.r + R + 0.006, hood - 0.012);
+    const bottom = s.wellsFrom ?? Math.max(f.clr, s.wellBottom ?? Math.min(s.sill ?? f.clr, f.clr + 0.04));
     m.box(0, (bottom + ceiling) / 2, a, inner * 2, ceiling - bottom, R * 2, underbody);
   }
 }
@@ -1465,7 +1469,7 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
  * the wheel arches and bands along the side (rubbing strips, sills), cut by the arches, standing
  * 8 mm proud of the paint.
  */
-function blackTrim(m: MeshData, f: Frame, s: CarShape, paint: Color) {
+function blackTrim(m: MeshData, f: Frame, s: CarShape, paint: Color, style: CarStyle) {
   if (!s.flares && !s.bands?.length && !s.patches && !s.doors) return;
   const R = f.r * 1.1,
     proud = 0.008,
@@ -1486,9 +1490,10 @@ function blackTrim(m: MeshData, f: Frame, s: CarShape, paint: Color) {
   for (const sign of [-1, 1]) {
     if (flare > 0)
       for (const a of [f.fa, f.ra]) {
-        // Round the arch from one side to the other in 30° steps, from the hub's height up.
+        // Match the Civic lip to the eight segments of the pressed arch.
+        const step = style === 'coupe' ? 22.5 : 30;
         const at = (deg: number, r: number): ZY => [a + Math.sin((deg * Math.PI) / 180) * r, f.r + Math.cos((deg * Math.PI) / 180) * r];
-        for (let d = -90; d < 90; d += 30) quad(sign, [at(d, R), at(d, R + flare), at(d + 30, R + flare), at(d + 30, R)]);
+        for (let d = -90; d < 90; d += step) quad(sign, [at(d, R), at(d, R + flare), at(d + step, R + flare), at(d + step, R)]);
       }
     if (s.doors) {
       // Follow the same two planes as the pressed side, including the change
@@ -2049,6 +2054,16 @@ function civicTrim(m: MeshData, s: CarShape, paint: Color, lamps?: MeshData, hal
     face(m, [[x - w/2, y, front + depth - 0.003], [x + w/2, y, front + depth - 0.003],
       [x + w/2, y + 0.01, front + depth - 0.003], [x - w/2, y + 0.01, front + depth - 0.003]], -1, 0x434850);
   };
+  // A low painted air dam returns around both corners, below the inlets.
+  const chin = (x: number, depth: number): Vec3[] => [
+    [x, 0.223, front + depth], [x, 0.187, front + depth - 0.016], [x, 0.186, front + depth + 0.06],
+  ];
+  const lip = [chin(-0.85, 0.25), chin(-0.76, -0.006), chin(0.76, -0.006), chin(0.85, 0.25)];
+  for (let k = 1; k < lip.length; k++) {
+    const a = lip[k - 1], b = lip[k];
+    face(m, [a[0], b[0], b[1], a[1]], -1, paint);
+    m.polygon(orientToward([a[1], b[1], b[2], a[2]], [0, -2, front]), shade(paint, -0.32));
+  }
   vent(0, 0.624, 0.57, 0.077, 0.014);
   vent(0, 0.333, 0.77, 0.166, 0);
   for (const side of [-1, 1]) {
@@ -2101,8 +2116,8 @@ function civicTrim(m: MeshData, s: CarShape, paint: Color, lamps?: MeshData, hal
   const recess = (w: number, h: number, z: number): Vec3[] => [[-w, 0.743 - h, z], [w, 0.743 - h, z], [w + 0.014, 0.743 + h, z], [-w - 0.014, 0.743 + h, z]];
   m.tube([recess(0.264, 0.119, rear + 0.003), recess(0.29, 0.139, rear + 0.013)], shade(paint, -0.4), { caps: false });
   face(m, recess(0.264, 0.119, rear + 0.003), 1, shade(paint, -0.18));
-  m.cylinder([0.43, 0.245, rear - 0.21], [0.43, 0.245, rear + 0.042], 0.057, 0.057, 8, steel);
-  m.cylinder([0.43, 0.245, rear + 0.043], [0.43, 0.245, rear + 0.048], 0.045, 0.045, 8, 0x181a1d);
+  m.cylinder([0.43, 0.288, rear - 0.21], [0.43, 0.288, rear + 0.042], 0.05, 0.05, 8, steel);
+  m.cylinder([0.43, 0.288, rear + 0.043], [0.43, 0.288, rear + 0.048], 0.04, 0.04, 8, 0x181a1d);
 }
 
 /** The GT4 lights sweep up the front fenders. Keep the glowing face
@@ -2752,7 +2767,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint, greenhouseFit(f, s).floor);
   const body = new MeshData().append(shell);
-  blackTrim(body, f, s, paint);
+  blackTrim(body, f, s, paint, spec.style);
   const gh = greenhouse(body, f, s, paint);
   const { panes } = gh;
   const inside = cockpit(f, s, gh.sideX, paint);
@@ -2762,7 +2777,23 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   trim(body, f, s, spec.style, lamps, halos, brakes, paint);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5);
   details(body, f, s, spec.style, paint, wheel, gh);
-  if (s.mirrors) {
+  if (spec.style === 'coupe' && s.mirrors) {
+    // The EM1's teardrop mirrors grow out of a triangular sail. The
+    // outer shell tapers towards the glass, with a dark reveal behind it.
+    const [z, y, color] = s.mirrors;
+    for (const sign of [-1, 1]) {
+      const x = (offset: number) => sign * (f.W / 2 + offset);
+      const point = (h: number, d: number): Vec3 => [sign * (gh.sideX(y + h, z + d) + 0.009), y + h, z + d];
+      body.polygon(orientToward([point(0, -0.16), point(0, 0.06), point(0.108, 0.06)], [sign * 2, y, z]), charcoal);
+      const rim = (offset: number, rise: number, scale: number): Vec3[] =>
+        [[-0.066, 0], [-0.03, 0.053], [0.048, 0.054], [0.072, 0.02], [0.062, -0.045], [-0.044, -0.04]]
+          .map(([d, h]) => [x(offset), y + rise + h * scale, z + d * scale]);
+      body.tube([rim(-0.18, 0.036, 0.5), rim(-0.105, 0.064, 1), rim(-0.026, 0.072, 1), rim(-0.004, 0.07, 0.69)], color);
+      const pane = (offset: number, h: number): Vec3 => [x(offset), y + h, z + (h > 0.07 ? 0.066 : 0.07)];
+      body.polygon(orientToward([pane(-0.112, 0.038), pane(-0.022, 0.044), pane(-0.026, 0.106), pane(-0.104, 0.096)],
+        [0, y, z + 1]), 0x46788a);
+    }
+  } else if (s.mirrors) {
     // A housing on a short arm from the glass's base out to the body's full width.
     const [mz, my, color, glassed] = s.mirrors;
     const inner = gh.sideX(gh.belt, mz),
