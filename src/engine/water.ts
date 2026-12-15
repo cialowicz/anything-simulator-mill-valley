@@ -283,6 +283,7 @@ void main(void) {
   // need the two octaves of lace and the phase of the breaking swell.
   float crest = (1.0 - smoothstep(0.55, 0.8, sea.z)) * smoothstep(6.0, 12.0, uWind);
   float foam = crest * near;
+  float wash = 1.0;
   if (near > 0.0 && (here < 6.0 || wakeFoam > 0.0)) {
     float lace = streakNoise(p);
     float fringe = here + (lace - 0.5) * 0.18;
@@ -290,8 +291,13 @@ void main(void) {
     // Increasing time moves the thin lip toward decreasing depth.
     float band = smoothstep(0.1, 0.92, sin(here * 15.0 + uTime * 1.6 + lace * 3.0));
     float streaks = smoothstep(0.2, 0.8, lace);
+    // A thin film drains first between streaks. Vary how far the
+    // seabed shows through instead of tracing every grid corner in white.
+    wash = smoothstep(0.0, mix(0.52, 0.18, streaks), here);
+    // Match the flat water before the edge of the moving grid.
+    wash = mix(wash, 1.0, smoothstep(320.0, 520.0, dist));
     float breakers = surf(vBase, here, vExposure) * (0.46 + 0.54 * streaks);
-    float lip = shore * (0.18 + 0.82 * band) * (0.5 + 0.5 * streaks);
+    float lip = shore * (0.12 + 0.88 * band) * (0.15 + 0.85 * streaks);
     foam = clamp(lip + crest + breakers + wakeFoam * (0.65 + 0.35 * streaks), 0.0, 1.0);
   }
   color = mix(color, lin(vec3(0.95, 0.97, 0.98)) * (lin(uAmbient) + sun * 0.6), foam * 0.85);
@@ -308,7 +314,7 @@ void main(void) {
   alpha = max(alpha, fogged.a);
   // Fade to clear over the last ${shoreFade * 100} cm of depth. There the surface all but meets a gently
   // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
-  if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, here);
+  if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, here) * wash;
   gl_FragColor = vec4(srgb(color), alpha);
 }
 `;

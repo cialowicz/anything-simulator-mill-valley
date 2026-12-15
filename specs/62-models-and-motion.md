@@ -166,6 +166,8 @@ First write separate checks for the richer versions, including their instance li
 
 The street census found 45 animal bodies plus 495 other animal parts, all moving, and 1,331 enabled tree mesh instances. Measure draw submissions separately from these scene counts. Avoid extra entities, material switches, per-frame mesh rebuilds and new shadow passes. Keep the shared low-poly material, contact points, gameplay bounds, culling ranges, saves and network format.
 
+Measure consecutive PlayCanvas frame ends with the monotonic clock. Keep the raw browser animation timestamps beside those samples and use the same clock for both builds. The [14 December clock check](../docs/model-review-2026-12-13/ultra.md#fixed-camera-follow-up-and-timing-correction) explains why historical uncapped browser timestamps can exaggerate slow frames. Keep hardware timer queries separate.
+
 ### Performance limits
 
 Use the same original baseline for the complete upgrade as well as testing each batch against its immediate predecessor. The total allowance applies **once** to the combined result. A slowdown on one device, preset or scene cannot be averaged away by improvements elsewhere.
@@ -192,6 +194,7 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Coastal terrain, 14 December.** [Review the five new shoreline views](../docs/model-review-2026-12-13/index.html#coast-high-beach) and [read the Stinson findings](../docs/model-review-2026-12-13/shore.md). Blend gaps in the beach mask across detail levels, carry wet sand under the water and break up the bright rim using existing foam streaks. Preserve physics and geometry. All fourteen Low and High camera pairs match their previous submissions.
 - [x] **Ultra rendering, 14 December.** [Compare pass timings, live downtown frames and seven fixed views](../docs/model-review-2026-12-13/ultra.md). Limit only the extra depth pass to potential contact occluders and retain the whole map in the main view.
 
 - [x] **Street, sky and landscape audit, 13 December.** [Compare the captures and open the morning plan](../docs/model-review-2026-12-13/field-audit.md). Fixed Low vehicle contact, unused shadow submissions, the open zenith, cloud edges over the storm deck and streetlight coverage. Controlled views start at `3f00275d`. Treat the measurements as geometry counts only.
@@ -258,4 +261,4 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 - [x] **Stop signs.** Four rectangular blocks became readable flat lettering at the [actual junction](../docs/model-review-2026-12-12/approach0.jpg), 86 → 68 triangles.
 - [x] **Animation loops.** The young brachiosaur previously reset after 13⅓ local strides. Count its shorter steps before the eight-stride wrap. The mosasaur now completes whole tail and paddle cycles through that wrap.
 - [x] **Sea meshes.** Compare [before](../docs/model-review-2026-12-12/prior.jpg) and [after](../docs/model-review-2026-12-12/more.jpg). The shark's tail joins the body and its markings follow the skin, 176 → 141 triangles. The ray's open edges are closed, 16 → 20 triangles. Both retain a single mesh.
-- [ ] **Remaining issues.** Check foot slip on uneven ground, compare host and guest bite timing in a live pursuit, and check long, slow swims across the detail boundary. Inspect jagged shoreline edges at Stinson Beach. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding.
+- [ ] **Remaining issues.** Check foot slip on uneven ground, compare host and guest bite timing in a live pursuit, and check long, slow swims across the detail boundary. Some five-metre shoreline steps remain visible at Stinson. A future change to the underlying terrain requires coordinated collision, swimming and vehicle checks. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding.

@@ -176,3 +176,9 @@ These checks are unit tests in `tests/unit/water.test.ts`, `tests/unit/wakes.tes
 Use the existing water depth for the sandy shallows, a green shelf at 2 m and deep blue at 6 m. Break up the moving edge of the foam with the same noise used by breakers. Reuse the per-pixel depth for the shoreline fade. Keep buoyancy, ice and wave displacement unchanged. See [spec 62](62-models-and-motion.md).
 
 Align terrain depth and swell exposure samples to the centers of their texels. Keep ground up to one metre above sea level in the existing one-byte depth map, with the deep limit still 16 m. Interpolate before clamping dry ground to zero depth. Use the same depth function for wave vertices and surface color. The thin line of foam travels toward decreasing depth. Deep water without a wake and the flat far sheet skip the two octaves of foam noise. Wind-driven whitecaps keep their usual range.
+
+### Stinson Beach, 14 December 2026
+
+At the waterline, thin the film between streaks of foam using the existing noise. Let the floor show through over the last 18–52 cm of depth. Keep the 15 cm fade at dry land and return to the ordinary opacity between 320 and 520 m from the camera, before the detailed wave grid ends. Leave ice, underwater shading, deep water, wake shapes, physics and the depth texture unchanged.
+
+At mesh build time, blend gaps in low wild beach terrain toward sand within 15 m of mapped sand or submerged ground, tapering out by 40 m and at most 4.5 m elevation. Respect settlement, road, building and marsh cover. Blend the damp rim into the shelf down to 2.5 m depth. Shared samples must agree across terrain detail levels. [Compare Stinson Beach on Low and High](../docs/model-review-2026-12-13/shore.md).

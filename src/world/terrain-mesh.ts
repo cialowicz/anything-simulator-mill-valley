@@ -32,6 +32,7 @@ const golden = 0xc6b26a,
   sand = 0xd8c9a1,
   rock = 0x9b968a,
   shore = 0xcdbf98,
+  wetSand = 0x868579,
   seabed = 0x6f8c86,
   serpentine = 0x8b9878;
 const developed = mix(lawn, dryGreen, 0.35);
@@ -97,12 +98,36 @@ export function settledness(t: Terrain, c: number, r: number) {
   return Math.max(0, Math.min(1, (reach - Math.sqrt(best)) / settledFade));
 }
 
+// The beach polygons leave gaps between sand and the tide. Search only
+// low, unsettled ground, nearest first. The source grid is 5 m on every LOD.
+const beachOffsets: { dc: number; dr: number; share: number }[] = [];
+for (let dr = -7; dr <= 7; dr++) {
+  for (let dc = -7; dc <= 7; dc++) {
+    const d = Math.hypot(dc, dr);
+    if (d > 0 && d < 8) beachOffsets.push({ dc, dr, share: Math.min(1, (8 - d) / 5) });
+  }
+}
+beachOffsets.sort((a, b) => b.share - a.share);
+
+function beachShare(t: Terrain, c: number, r: number) {
+  for (const { dc, dr, share } of beachOffsets) {
+    const col = c + dc, row = r + dr;
+    if (col < 0 || col >= t.cols || row < 0 || row >= t.rows) continue;
+    const i = row * t.cols + col;
+    if ((t.cover[i] & 15) === Cover.sand || t.height(i) < 0) return share;
+  }
+  return 0;
+}
+
 /** Color of the ground at a grid point (dry autumn palette in autumn; summer & winter identical). */
 export function groundColor(t: Terrain, c: number, r: number, season: Season = 'summer'): Color {
   const i = r * t.cols + c;
   const h = t.height(i);
   const cover = t.cover[i];
-  if (h < 0) return mix(seabed, 0x4d6f78, Math.min(1, -h / 3));
+  if (h < 0) {
+    const shelf = mix(seabed, 0x4d6f78, Math.min(1, -h / 3));
+    return h > -2.5 ? mix(wetSand, shelf, -h / 2.5) : shelf;
+  }
   const x = t.minX + c * t.cell,
     z = t.minZ + r * t.cell;
   const n = t.normalAt(x, z);
@@ -165,6 +190,15 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
       // settled ground, easing back to the hills over 15 m.
       settled = settledness(t, c, r);
       if (settled > 0) color = mix(color, autumnDev, settled);
+      if (h < 4.5 && settled < 1 && !(cover & (ROAD_BIT | BUILDING_BIT))) {
+        const beach = beachShare(t, c, r);
+        if (beach > 0) {
+          // Let the dunes meet the grass at slightly different elevations.
+          const top = 3.9 + 0.6 * standCover(x, z);
+          const dry = Math.max(0, Math.min(1, (top - h) / 1.45));
+          color = mix(color, sand, beach * dry * (1 - settled));
+        }
+      }
     }
   }
   // Continue the surrounding groves into open country as broad variations
@@ -188,7 +222,7 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
   if (h < 1.6 && !(cover & (ROAD_BIT | BUILDING_BIT)) && (kind === Cover.sand || kind === Cover.wild)) {
     const dry = h / 1.6;
     const wet = 1 - dry * dry * (3 - 2 * dry);
-    color = mix(color, 0x868579, wet * (1 - settled));
+    color = mix(color, wetSand, wet * (1 - settled));
   }
   // Steep ground turns earthy, plus a little speckle so the hills don't look flat.
   color = mix(color, 0x8a7656, Math.min(0.45, Math.max(0, steep - 0.45)));

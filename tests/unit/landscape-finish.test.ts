@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Cover, Terrain } from '../../src/world/map';
+import { BUILDING_BIT, Cover, ROAD_BIT, Terrain } from '../../src/world/map';
 import { groundColor } from '../../src/world/terrain-mesh';
 import { treeParts } from '../../src/world/models/nature';
 
@@ -71,4 +71,61 @@ it('grades damp sand into dry sand without moving the waterline or changing the 
   expect(middle).toBeGreaterThan(wet);
   expect(middle).toBeLessThan(dry);
   expect(red(2.5)).toBe(dry);
+});
+
+it('blends low wild gaps into neighboring beach sand, protecting developed land, marsh and dunes', () => {
+  const n = 19, mid = 9, center = mid * n + mid;
+  const sample = (kind: number, distance: number, height = 1.8) => {
+    const cover = new Uint8Array(n * n);
+    cover[center] = kind;
+    for (let i = 0; i < n; i++) cover[i * n + mid + distance] = Cover.sand;
+    const t = new Terrain(0, 0, n, n, 5, new Float32Array(n * n).fill(height), cover);
+    return groundColor(t, mid, mid) & 255;
+  };
+  const open = sample(Cover.wild, 9), adjoining = sample(Cover.wild, 1);
+  expect(adjoining).toBeGreaterThan(open + 35);
+  expect(adjoining).toBeCloseTo(sample(Cover.sand, 1), -1);
+  expect(sample(Cover.wild, 4)).toBeGreaterThan(open);
+  expect(sample(Cover.wild, 4)).toBeLessThan(adjoining);
+  for (const cover of [Cover.wetland, Cover.wood, Cover.rock, Cover.park, ROAD_BIT, BUILDING_BIT]) {
+    expect(sample(cover, 1)).toEqual(sample(cover, 9));
+  }
+  // At Stinson a broken ribbon of wild grass on the 3 m contour split
+  // the beach even where mapped sand was only ten metres away.
+  expect(sample(Cover.wild, 2, 3)).toBeGreaterThan(open + 35);
+  expect(sample(Cover.wild, 7, 3)).toBeGreaterThan(open);
+  expect(sample(Cover.wild, 1, 5)).toBe(sample(Cover.wild, 9, 5));
+});
+
+it('carries the damp rim just below the tide and returns to the original shelf at depth', () => {
+  const heights = new Float32Array(25);
+  const terrain = new Terrain(0, 0, 5, 5, 5, heights, new Uint8Array(25).fill(Cover.sand));
+  const red = (height: number) => {
+    heights.fill(height);
+    return groundColor(terrain, 2, 2) >> 16;
+  };
+  expect(Math.abs(red(-0.01) - red(0.01))).toBeLessThan(10);
+  expect(red(-1.26)).toBeGreaterThan(110);
+  expect(red(-3)).toBe(0x4d);
+});
+
+it('uses source-grid distances through a beach detail transition with the same geometry and snow', async () => {
+  const { terrainChunk } = await import('../../src/world/terrain-mesh');
+  const cols = 129, rows = 65;
+  const heights = new Float32Array(cols * rows).fill(2);
+  const terrain = new Terrain(-8400, 1025, cols, rows, 5, heights, new Uint8Array(cols * rows));
+  const dry = terrainChunk(terrain, 0, 0, 1);
+  // Water across the chunk boundary changes the color on the left bank.
+  for (let r = 0; r < rows; r++) heights[r * cols + 66] = -1.26;
+  const bank = terrainChunk(terrain, 0, 0, 1);
+  const coarse = terrainChunk(terrain, 1, 0, 4);
+  expect(bank.positions).toEqual(dry.positions);
+  expect(bank.indices).toEqual(dry.indices);
+  expect(bank.normals).toEqual(dry.normals);
+  for (let i = 0; i < 17; i++) {
+    const a = (i * 4 * 65 + 64) * 4, b = i * 17 * 4;
+    expect(bank.colors[a + 2]).toBeGreaterThan(dry.colors[a + 2]);
+    expect(bank.colors[a + 3]).toBe(dry.colors[a + 3]);
+    expect(bank.colors.slice(a, a + 4)).toEqual(coarse.colors.slice(b, b + 4));
+  }
 });
