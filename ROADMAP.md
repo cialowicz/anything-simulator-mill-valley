@@ -1,5 +1,9 @@
 # Roadmap
 
+## In progress
+
+- [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks.
+
 ## Completed
 
 - [Project scaffold and build pipeline](specs/00-project-scaffold.md) — Local PlayCanvas development, unit tests, static builds, and browser tests.

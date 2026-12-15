@@ -1,6 +1,6 @@
 # 62 · Visual quality, models and animation
 
-**13 December 2026 · Approved and in progress.** [Town and wildlife comparison](../docs/model-review-2026-12-13/index.html) · [Visual comparisons](../docs/model-review-2026-12-12/comparison/index.html) · [Measurements and decisions](../docs/model-review-2026-12-12/rendering.md) · [Work completed](#review-log)
+**14 December 2026 · Approved and in progress.** [Town and wildlife comparison](../docs/model-review-2026-12-13/index.html) · [Visual comparisons](../docs/model-review-2026-12-12/comparison/index.html) · [Measurements and decisions](../docs/model-review-2026-12-12/rendering.md) · [Work completed](#review-log)
 
 The findings below describe the original models. The first pass covers the rex, redwoods, eucalyptus and three props. WebGL 2 remains the default. The WebGPU and skinned rex experiments remain isolated. Nearby bay wildlife on High and Ultra uses skinning in the game. Unchecked items include partial work where further acceptance checks remain.
 
@@ -279,3 +279,18 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 - [x] **Animation loops.** The young brachiosaur previously reset after 13⅓ local strides. Count its shorter steps before the eight-stride wrap. The mosasaur now completes whole tail and paddle cycles through that wrap.
 - [x] **Sea meshes.** Compare [before](../docs/model-review-2026-12-12/prior.jpg) and [after](../docs/model-review-2026-12-12/more.jpg). The shark's tail joins the body and its markings follow the skin, 176 → 141 triangles. The ray's open edges are closed, 16 → 20 triangles. Both retain a single mesh.
 - [ ] **Remaining issues.** Check foot slip on uneven ground, compare host and guest bite timing in a live pursuit, and check long, slow swims across the detail boundary. Some five-metre shoreline steps remain visible at Stinson. A future change to the underlying terrain requires coordinated collision, swimming and vehicle checks. WebGPU shader validation blocks adoption. Physical mobile comparisons remain outstanding.
+
+## Eight-phase refinement pass
+
+Approved 14 December 2026. Start from 6a4fded8. Keep gameplay, network state, settings, content options and camera controls unchanged. The following checks describe the finished pass. Record partial results separately until the visual and performance comparisons pass.
+
+1. **Dinosaurs.** Replay standing, walking, turning both ways, braking, stalking, lunging, swimming and recovery. Expect a weighted, delayed response from hips to tail tip, different by species, with planted feet, terrain clearance and no snap on a heading wrap, pause or first appearance. Shape the neck, haunches and tail as connected volumes. Compare three to five segments up close against the existing two joints before adding draws.
+2. **Encounters.** Replay the full rex grab, mosasaur capture and pteranodon lift locally and as a guest. Show anticipation, contact, lift, struggle and recovery. Keep the held torso within a hand width of the animated grip, even at peak shake. Keep the existing release, damage, sound and separate prey-feeding events. Check both content settings.
+3. **Animals.** Compare dog, horse, deer, cat and bird at rest, in turns, over slopes and at gait transitions. Shape shoulders, hooves, paws and hindquarters. Give tails, ears and wings distinct lag, alert and settling behavior. Keep rider, leash and planted feet aligned.
+4. **People.** Compare conversations, surprise, pursuit, running, jumping and landing. Show gaze, blinks, expressive brows, hand and shoulder movement, clothing response and weight transfer. Retain one skinned draw, seat and hand contact and distant crowd costs.
+5. **Vehicles.** Compare stationary and moving exteriors and interiors, steering through full travel, braking, takeoff, landing and waves. Refine wheels, panels, glass, suspension, control surfaces and wakes. Check against existing wheel, gear, cockpit and propeller clearances.
+6. **Landscape.** Walk a forest trail and beach, then fly over both. Vary trunks, crowns, understory, wind, roadside edges and wet sand. Preserve irregular placement, instance batching, geography, colliders, waterline and distant silhouettes.
+7. **Town and light.** Walk Miller Avenue in sun, rain and at night. Recess doors and windows, shape roof edges and ground foundations. Compare near contact shade and distant ridge color without losing street, sign or doorway readability.
+8. **Review and optimize.** Repeat the paired capture protocol above for each phase, including synchronized normal and slow playback. Check draws, triangles, memory and frame times. Keep WebGL 2 as the default. For median, p95 and p99 separately, limit regression to 6% each on Low, Medium and High and 10% on Ultra. Mark noisy, unpaired or missing results as open.
+
+Near-camera experiments may use 3,000–4,000 triangles for rex, 2,000–2,800 for raptor, 1,200–1,600 for compy, 1,800–2,500 for horse, 1,400–2,000 for dog and 2,500–3,500 for a passenger car. These are allowances. Keep the cheaper mesh if the difference is invisible at play distance. Preserve distant costs and test the transition both ways.
