@@ -1,5 +1,6 @@
 // Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
 // procedural gait and behaviors in src/gameplay/animal-motion.ts.
+import { FlexPart } from './flex-part';
 import { hash01 } from '../net/objects';
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Traffic } from '../gameplay/traffic';
@@ -34,6 +35,7 @@ export const dogKindOf = (look: number) => dogKinds[look % dogKinds.length];
 
 export class AnimalActor {
   readonly root: Entity;
+  private ears?: FlexPart;
   private parts = new Map<AnimalPart, Entity>();
   private readonly animator: AnimalAnimator;
   readonly model: AnimalModel;
@@ -63,7 +65,13 @@ export class AnimalActor {
   }
 
   /** Stands the animal at its feet facing `yaw`, posed for its motion; `fade` shrinks it away. */
-  update(dt: number, x: number, y: number, z: number, yaw: number, motion: AnimalMotion & { fade?: number }) {
+  update(dt: number, x: number, y: number, z: number, yaw: number, motion: AnimalMotion & { fade?: number },
+    distance = 0, ground?: (x: number, z: number) => number) {
+    if (ground && distance < 32 && !motion.down) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const blend = Math.min(1, (32 - distance) / 9);
+      motion = { ...motion, ground: (u, v) => blend * (ground(x + u * c + v * s, z + v * c - u * s) - y) };
+    }
     const pose = this.animator.update(dt, { ...motion, yaw });
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.body.height, 0);
@@ -71,6 +79,23 @@ export class AnimalActor {
     for (const name in pose.joints) {
       const joint = name as keyof typeof pose.joints;
       this.parts.get(joint)!.setLocalEulerAngles(...pose.joints[joint]);
+    }
+    if (distance < 25 && !motion.down && !this.ears) {
+      this.ears = new FlexPart(this.parts.get('head')!, this.model.parts.head.mesh, this.model.ears.map(({ first, end, pivot }, i) => ({
+        name: i ? 'Right ear' : 'Left ear', pivot, weight: v => v >= first && v < end ? 1 : 0,
+      })));
+    }
+    if (this.ears) {
+      const near = Math.min(1, Math.max(0, (25 - distance) / 7));
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        const angle = this.animator.ear(side, this.model.floppy) * near;
+        this.ears.bones[i].setLocalEulerAngles(angle, angle * side * 0.64, angle * side * -0.45);
+      }
+      if (distance > 31 || motion.down) {
+        this.ears.release();
+        this.ears = undefined;
+      }
     }
     this.root.setPosition(x, y, z);
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
@@ -105,6 +130,7 @@ export class AnimalActor {
   }
 
   destroy() {
+    this.ears?.release();
     this.root.destroy();
   }
 }
@@ -122,6 +148,7 @@ export class AnimalRenderer {
     private readonly app: AppBase,
     private readonly wildlife: Wildlife,
     private readonly traffic: Traffic,
+    private readonly ground?: (x: number, z: number) => number,
   ) {
     const m = new MeshData();
     m.box(0, 0, -0.5, 0.018, 0.018, 1, 0x7a2f22);
@@ -158,7 +185,7 @@ export class AnimalRenderer {
         // A defeated animal fades away (by shrinking) over its last 2 s.
         fade: a.state === 'defeated' ? Math.max(0, a.timer / 2) : 1,
         gait: a.gait,
-      });
+      }, Math.hypot(a.x - camera.x, a.z - camera.z), this.ground);
       casts(actor, a.x, a.z);
     }
     for (const [id, actor] of this.wild)
@@ -185,7 +212,7 @@ export class AnimalRenderer {
         // A dog sits once its owner has stood still for 2 s, and sniffs when it stops.
         d.still = p.speed < 0.1 ? d.still + dt : 0;
         const sit = d.still > 2 && dog.speed < 0.2;
-        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4, gait: dog.gait });
+        d.actor.update(dt, dog.x, dog.y, dog.z, dog.yaw, { speed: dog.speed, wag: dog.down <= 0, down: dog.down > 0, sit, sniff: !sit && dog.speed < 0.4, gait: dog.gait }, Math.hypot(dog.x - camera.x, dog.z - camera.z));
         casts(d.actor, dog.x, dog.z);
         // From the owner's right hand to the dog's collar, sagging when slack.
         const c = Math.cos(p.yaw),

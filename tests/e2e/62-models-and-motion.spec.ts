@@ -43,6 +43,13 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
   const after = await pose('chase', 0.2005);
   expect(Math.abs(after.height - before.height)).toBeLessThan(0.02);
   expect(before.meshes).toBe(1);
+  const tail = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    const distal = app.root.findByName('Dinosaur')!.findByName('tail2') as Entity;
+    const draws = distal.render!.meshInstances;
+    return [draws.length, draws[0].skinInstance?.bones.length];
+  });
+  expect(tail).toEqual([1, 2]);
   expect((await pose('roar', 0.12)).angle).toBeGreaterThan(-5);
   expect((await pose('roar', 0.55)).angle).toBeLessThan(-36);
   expect((await pose('roar', 1.9)).angle).toBeGreaterThan(-8);
@@ -119,8 +126,10 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
         node.findByName(left)!.getPosition().clone().add(node.findByName(right)!.getPosition()).mulScalar(0.5);
       const shoulders = middle(player, 'leftUpperArm', 'rightUpperArm');
       const knees = middle(animal, 'bll', 'brl');
-      return { below: knees.y - shoulders.y, gap: shoulders.distance(knees) };
+      const wrist = animal.findByName('wingl')!.findByName('Wrist');
+      return { below: knees.y - shoulders.y, gap: shoulders.distance(knees), wrist: !!wrist };
     });
+    expect(separation.wrist).toBe(true);
     expect(separation.below).toBeGreaterThan(0.28);
     expect(separation.gap).toBeLessThan(0.41);
   }

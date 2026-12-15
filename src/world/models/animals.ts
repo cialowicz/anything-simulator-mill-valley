@@ -27,6 +27,8 @@ export interface AnimalModel {
   depth: number;
   /** The tip of the nose, in the head's frame. */
   muzzle: Vec3;
+  ears: { first: number; end: number; pivot: Vec3 }[];
+  floppy: boolean;
   /** Standing height and the grazing crouch (shares of hip height) and dip (degrees), where they differ from the rest: a horse's straighter legs. */
   stance?: { stand: number; crouch: number; dip: number };
 }
@@ -197,10 +199,12 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     head.tube([lock(0, 0.16, 0.042, 0.05, 0.044), lock(0, 0.179, -0.066, 0.068, 0.04),
       lock(0.02, 0.151, -0.141, 0.047, 0.031), lock(0.043, 0.121, -0.202, 0.009, 0.01)], b.mane);
   }
+  const ears: AnimalModel['ears'] = [];
   for (const s of [-1, 1]) {
     // Eyes follow the cheek planes and scale with the head, including fawns.
     head.blob(s * h.size * (heavy ? 0.56 : 0.59), h.size * 0.21, -h.size * 0.59, h.size * 0.115, h.size * 0.112, h.size * 0.13,
       { bottom: 0x0d0c0b, top: 0x392c22 }, 4);
+    const first = head.vertexCount;
     if (h.ears === 'pointy') head.cone([s * h.size * 0.45, h.size * 0.55, 0], [s * h.size * 0.55, h.size * 1.35, 0.02], h.size * 0.28, 4, b.coat);
     else if (h.ears === 'round') head.blob(s * h.size * 0.6, h.size * 0.65, 0.02, h.size * 0.22, h.size * 0.22, h.size * 0.1, b.coat, 4);
     else if (h.ears === 'deer')
@@ -215,6 +219,8 @@ export function animalModel(kind: AnimalKind): AnimalModel {
         fold(0.71, -0.79, 0.22, 0.04, 0.105)], { bottom: shade(b.coat, -0.41), top: shade(b.coat, -0.08) });
     } else head.blob(s * h.size * 0.73, -h.size * 0.1, 0.02, h.size * 0.21, h.size * 0.64, h.size * 0.38,
       { bottom: shade(b.coat, -0.29), top: shade(b.coat, -0.05) }, 5);
+    const x = h.ears === 'round' ? 0.6 : h.ears === 'floppy' ? 0.55 : 0.45;
+    ears.push({ first, end: head.vertexCount, pivot: [s * x * h.size, h.size * 0.5, 0] });
   }
   if (b.antlers)
     for (const s of [-1, 1]) {
@@ -334,6 +340,7 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     length: L,
     width: b.width,
     depth: b.depth,
+    ears, floppy: h.ears === 'floppy',
     muzzle: [0, -h.size * 0.15, -h.length * 1.12],
     ...(b.mane === undefined ? {} : { stance: { stand: 0.96, crouch: 0.97, dip: -9 } }),
     parts: {

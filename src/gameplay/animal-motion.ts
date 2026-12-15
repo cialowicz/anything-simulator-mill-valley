@@ -90,6 +90,7 @@ export function animalRig(model: AnimalModel): AnimalRig {
 }
 
 export interface AnimalMotion {
+  ground?: (x: number, z: number) => number;
   /** Forward speed in m/s. */
   speed: number;
   /** Heading in radians (positive turns left), so the head can lead turns. */
@@ -232,6 +233,16 @@ export class AnimalAnimator {
   private lastYaw: number | undefined;
   private turn = 0;
   private tailTurn = 0;
+  private listen = 0;
+
+  /** Each ear swivels on its own clock. A soft ear instead trails the head bob. */
+  ear(side: number, floppy: boolean) {
+    const phase = this.time * (side < 0 ? 1.73 : 2.09) + side;
+    const flick = Math.max(0, Math.sin(phase)) ** 18 * Math.sin(phase * 7);
+    const beat = Math.sin(this.phase * 4 * Math.PI - 0.7 + side * 0.12);
+    const bounce = floppy ? 14 * this.toTrot * beat : 0;
+    return (flick * (floppy ? 12 : 19) + bounce - this.listen * (floppy ? 4 : 15)) * (1 - this.downBlend);
+  }
   /** Eased carriage: neck and head pitch, tail lift, crouch (share of standing height). */
   private carriage = { neck: 0, head: 0, tail: 0, crouch: 1, look: 0, pitch: 0 };
   private grazing = { down: true, next: 0, look: 0 };
@@ -278,6 +289,7 @@ export class AnimalAnimator {
       this.lastYaw = m.yaw;
     }
     const ease = (rate: number) => 1 - Math.exp(-dt * rate);
+    this.listen += ((m.alert || m.flee ? 1 : 0) - this.listen) * ease(10);
     this.downBlend = m.down ? Math.min(1, this.downBlend + dt / 0.15) : Math.max(0, this.downBlend - dt / 0.5);
     this.sitBlend = clamp(this.sitBlend + (m.sit && m.speed < 0.2 ? dt : -dt) / 0.4, 0, 1);
     this.pounceBlend = clamp(this.pounceBlend + (m.pounce ? dt : -dt) / 0.12, 0, 1);
@@ -414,6 +426,11 @@ export class AnimalAnimator {
       }
     }
 
+    if (m.ground) for (const leg of legs) {
+      const p = targets[leg];
+      const rise = clamp(m.ground(p.x, p.z), -0.17 * rig.hip, 0.17 * rig.hip);
+      targets[leg] = new V3(p.x, p.y + rise * (1 - this.pounceBlend), p.z);
+    }
     const pose: AnimalPose = { body: { height, pitch, roll: 0 }, joints: restPose(rig).joints, targets };
     // Lower the body if any foot would be out of reach, keeping every leg a little bent: near
     // full stretch a tiny move of the foot would swing the knee a long way.

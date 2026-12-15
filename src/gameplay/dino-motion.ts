@@ -30,6 +30,8 @@ export interface DinoMotion {
   since?: number;
   /** Seconds since the same bite event that plays the crunch on this device. */
   biteAge?: number;
+  /** Height relative to the feet, in unscaled local coordinates. */
+  ground?: (x: number, z: number) => number;
 }
 
 export interface DinoPose {
@@ -263,7 +265,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
   // Solve from the final torso height, including its breath and the pitch of a charge.
   height += Math.sin(t * 1.4) * Math.min(model.hip * 0.01, 0.015);
   const stamp = m.state === 'warn' ? Math.max(0, Math.sin(t * 9)) ** 2 : 0;
-  if (moving || pitch || m.state === 'stalk' || stamp)
+  if (moving || pitch || m.state === 'stalk' || stamp || m.ground)
     model.legs.forEach((leg, i) => {
       const p = fract(m.distance / model.stride + leg.phase);
       let z = 0, lift = 0;
@@ -281,7 +283,12 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
         clearance += stamp * 0.31;
         planted[i] = false;
       }
-      plantLeg(leg, drop - clearance, leg.knee[2] + leg.foot[2] + z * start, pitch, joints);
+      const reach = leg.knee[2] + leg.foot[2] + z * start;
+      if (m.ground) {
+        const grade = m.ground(hip[0], turned(hip, pitch / deg).z + reach);
+        clearance += Math.min(model.hip * 0.19, Math.max(-model.hip * 0.13, grade));
+      }
+      plantLeg(leg, drop - clearance, reach, pitch, joints);
     });
   height += rise;
 

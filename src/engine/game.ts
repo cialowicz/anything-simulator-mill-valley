@@ -448,16 +448,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const wreck = wreckSpot(world, { ...bounds, minX: Math.max(bounds.minX, 0) });
   scenery.addProp('wreck', wreck.x, wreck.z, 0.7);
   const signals = new SignalRenderer(app, world, control);
-  const animals = new AnimalRenderer(app, wildlife, traffic);
+  const animals = new AnimalRenderer(app, wildlife, traffic, (x, z) => world.terrain.heightAt(x, z));
   // People and animals throw short shadows: 50 m past where they're drawn.
   const nearShadows = () => (sun.light!.castShadows ? sun.light!.shadowDistance + 50 : Infinity);
   animals.shadowReach = nearShadows;
   // Each herd drawn by its own renderer: the park's and Bald Hill's.
-  const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd)] : []));
+  const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd, (x, z) => world.terrain.heightAt(x, z))] : []));
   const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
   const airfieldLights = new AirfieldLights(app, world);
   const gore = new Gore(app, world);
-  const horseActors = horses ? new HorseRenderer(app, horses) : null;
+  const horseActors = horses ? new HorseRenderer(app, horses, (x, z) => world.terrain.heightAt(x, z)) : null;
   const monsterActors = new MonsterRenderer(app, monsters);
   wildlife.spawnAll(game.active);
   monsters.spawnAll(game.active);

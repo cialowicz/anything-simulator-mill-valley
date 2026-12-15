@@ -315,3 +315,11 @@ See the [synchronized grab and model comparisons](../docs/model-review-2026-12-1
 - [ ] Compare in rain and at night, including distant ridge separation and silhouette readability.
 - [x] **8 · Rendering.** Reuse joint storage per dinosaur, remove the duplicate body turn and avoid temporary lists during animal and dinosaur posing. Check successive hold, sleep, walk and graze poses against fresh evaluations.
 - [ ] Repeat High rex on a quiet machine. All six samples had 975 draws, but baseline variation exceeded 6% for all three frame metrics. Complete other paired scenes, memory, mobile and full preset checks before release.
+
+### Second pass · close animation
+
+Continue the approved eight phases in the requested order. Exercise a flat surface, a cross slope and a rising bank with an adult and juvenile. Expect the supporting leg on the high side to compress, the tail to lift and settle, and breathing to leave head and foot anchors alone. Compare a three-joint tail to the existing two-joint pose. At close range the ear and tail skin may replace the existing mesh in place. Keep triangle and draw counts unchanged, return to the rigid part at distance, and leave no animation running on a downed animal. Check contact and the transition out of a grab with the same simulation state on host and guest. Track the remaining people, environment and vehicle work under the same budgets above.
+
+- [x] Add a third bend on nearby land tails, bounded bank lift at the tip, cross-slope leg placement, an isolated breathing torso and pteranodon wrist lag. Preserve the two original tail draws. The third joint shares the outer draw and eases to neutral at distance.
+- [x] Drive both ears independently on close quadrupeds. Use gait and alertness for floppy ears. Adjust wild animals and horses to local ground. Keep dogs on their owner's walking surface. Test both sides of the distance transition and adult and young brachiosaurs.
+- [ ] Review steep banks, obstacle and bridge transitions, dense herds and the live guest view. There is no ambient bird rig in the wildlife renderer. This pass covers pteranodon flight.

@@ -8,6 +8,7 @@ import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dino
 import { dinoModel, dinoPose, dinoPoseInputs, type DinoPose, TailBalance } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
+import { FlexPart } from './flex-part';
 import { rexSkin } from './rex-skin';
 import { lowPolyMaterial, meshEntity, toMesh, toSkinnedMesh } from './meshes';
 
@@ -15,6 +16,13 @@ const meshes = new Map<string, Mesh>();
 
 export class DinoActor {
   readonly root = new Entity('Dinosaur');
+  private ribs?: Entity;
+  private flex?: FlexPart;
+  private wings?: FlexPart[];
+  private tipYaw = 0;
+  private previous = -Infinity;
+  private readonly end = new Vec3();
+  private readonly point = new Vec3();
   private readonly angles: DinoPose['joints'] = {};
   private readonly balance = new TailBalance();
   private readonly parts = new Map<string, Entity>();
@@ -36,6 +44,13 @@ export class DinoActor {
           meshes.set(key, mesh);
         }
         e = meshEntity(app.graphicsDevice, part.name, mesh);
+      }
+      if (part.name === 'body' && !skinned) {
+        // Never stretch the legs, neck or occupant anchors when inhaling.
+        this.ribs = e;
+        e.name = 'Ribcage';
+        e = new Entity('body');
+        e.addChild(this.ribs);
       }
       e.setLocalPosition(...part.pivot);
       (part.parent ? this.parts.get(part.parent)! : this.root).addChild(e);
@@ -60,10 +75,18 @@ export class DinoActor {
   }
 
   /** Posed from its walked distance and time in its state as its owner keeps them, and the shared clock `now`: the same on every device. */
-  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number) {
+  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number, distance = Infinity,
+    ground?: (x: number, z: number) => number) {
     const model = dinoModel(this.species);
     const motion = dinoPoseInputs(d, now);
     motion.biteAge = biteAge;
+    const scale = this.root.getLocalScale().x;
+    const range = Math.min(95, 25 + 20 * model.hip * scale);
+    const near = Math.min(1, Math.max(0, (range - distance) / (range * 0.32)));
+    if (near && ground && this.species !== 'mosa' && this.species !== 'ptero') {
+      const c = Math.cos(d.yaw) * scale, s = Math.sin(d.yaw) * scale;
+      motion.ground = (x, z) => near * (ground(d.x + x * c + z * s, d.z + z * c - x * s) - d.y) / scale;
+    }
     const pose = dinoPose(model, motion, this.angles);
     if (d.state !== 'asleep' && d.state !== 'swing') this.balance.apply(this.species, now, d.yaw, d.speed, pose);
     for (const { name } of model.parts) {
@@ -72,8 +95,78 @@ export class DinoActor {
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.height, 0);
     body.setLocalEulerAngles(pose.pitch, 0, 0);
+    const breath = near * Math.sin(motion.time * (d.state === 'asleep' ? 0.9 : 1.4));
+    if (this.ribs && (near || this.ribs.getLocalScale().x !== 1)) this.ribs.setLocalScale(1 + breath * 0.024, 1 + breath * 0.014, 1);
     this.root.setPosition(d.x, d.y, d.z);
     this.root.setEulerAngles(0, (d.yaw * 180) / Math.PI, 0);
+    if (!this.ribs || this.species === 'mosa') return;
+    if (this.species === 'ptero') {
+      if (near && !this.wings) {
+        this.wings = ['wingl', 'wingr'].map((name, i) => {
+          const mesh = model.parts.find(p => p.name === name)!.mesh;
+          return new FlexPart(this.parts.get(name)!, mesh, [{
+            name: 'Wrist', pivot: [i ? 1.7 : -1.7, 0.08, -0.65],
+            weight: j => Math.abs(mesh.positions[j * 3]) > 2 ? 1 : 0,
+          }]);
+        });
+      }
+      if (this.wings) {
+        const hard = d.state === 'carry' || d.state === 'flee';
+        const dive = pose.joints.wingl[1] / 38;
+        const beat = hard ? 17 * Math.cos(motion.time * 9) :
+          12 * Math.cos(motion.time * 3.5) * (1 - Math.max(0, Math.sin(motion.time * 0.72)));
+        const lag = !pose.planted.some(Boolean) && d.state !== 'asleep' ? beat * (1 - dive) : 0;
+        this.wings[0].bones[0].setLocalEulerAngles(0, 18 * dive * near, lag * near);
+        this.wings[1].bones[0].setLocalEulerAngles(0, -18 * dive * near, -lag * near);
+        if (distance > range * 1.16) {
+          for (const wing of this.wings) wing.release();
+          this.wings = undefined;
+        }
+      }
+      return;
+    }
+    if (distance > range * 1.16 && this.flex) {
+      this.flex.release();
+      this.flex = undefined;
+    }
+    if (!near) {
+      this.flex?.bones[0].setLocalEulerAngles(0, 0, 0);
+      return;
+    }
+    const distal = this.parts.get('tail2')!;
+    if (!this.flex) {
+      const mesh = model.parts.find(p => p.name === 'tail2')!.mesh;
+      const { max } = mesh.bounds();
+      const length = max[2];
+      const drop = this.species === 'brachio' ? -1.2 : this.species === 'trike' ? -0.5 : this.species === 'parasaur' ? -0.35 : 0;
+      this.end.set(0, drop * 0.5, length * 0.5);
+      this.flex = new FlexPart(distal, mesh, [{
+        name: 'Tail tip', pivot: [0, drop * 0.5, length * 0.5],
+        weight: i => Math.max(0, Math.min(1, mesh.positions[i * 3 + 2] / length * 2 - 0.96)),
+      }]);
+    }
+    // The last section trails the second joint through reversals. Stop
+    // following after a teleport or pause and preserve scripted strikes.
+    const dt = now - this.previous;
+    const target = pose.joints.tail2[1];
+    if (dt > 0.35 || dt < 0) this.tipYaw = target;
+    else this.tipYaw += (target - this.tipYaw) * (1 - Math.exp(-dt / (0.09 + model.hip * 0.04)));
+    this.previous = now;
+    const tip = this.flex.bones[0];
+    const active = d.state !== 'asleep' && d.state !== 'swing';
+    const amount = near * (this.species === 'raptor' ? 0.32 : 0.82);
+    tip.setLocalEulerAngles(0, active ? amount * (this.tipYaw + 3 * Math.sin(motion.time * 1.1)) : 0, 0);
+    if (ground && active) {
+      tip.getWorldTransform().transformPoint(this.end, this.point);
+      const gap = ground(this.point.x, this.point.z) + 0.08 * model.hip * scale - this.point.y;
+      if (gap > 0) {
+        const root = this.parts.get('tail1')!;
+        const arm = this.point.distance(root.getPosition());
+        const lift = Math.min(30, Math.asin(Math.min(1, gap / arm)) * 180 / Math.PI);
+        const [pitch, yaw, roll] = pose.joints.tail1;
+        root.setLocalEulerAngles(pitch - near * lift, yaw, roll);
+      }
+    }
   }
 
   /** Sample the actual bones after this frame's pose, including scale and body pitch.
@@ -107,6 +200,8 @@ export class DinoActor {
   }
 
   destroy() {
+    this.flex?.release();
+    if (this.wings) for (const wing of this.wings) wing.release();
     this.root.destroy();
   }
 }
@@ -121,6 +216,7 @@ export class DinoRenderer {
   constructor(
     private readonly app: AppBase,
     private readonly dinos: Dinosaurs,
+    private readonly ground?: (x: number, z: number) => number,
   ) {}
 
   attach(on: string, id: number, person: PersonActor) {
@@ -162,7 +258,8 @@ export class DinoRenderer {
       // Heard farther than seen; paused, nothing is heard.
       if (dt > 0 && Math.hypot(d.x - camera.x, d.z - camera.z) < 500) this.listen(d);
       // Their size lets them be seen from farther than smaller things.
-      if (Math.hypot(d.x - camera.x, d.z - camera.z) > range + Dinosaurs.size(d).length) continue;
+      const distance = Math.hypot(d.x - camera.x, d.z - camera.z);
+      if (distance > range + Dinosaurs.size(d).length) continue;
       seen.add(d.id);
       let actor = this.actors.get(d.id);
       if (actor && actor.species !== d.species) {
@@ -171,7 +268,7 @@ export class DinoRenderer {
       }
       if (!actor) this.actors.set(d.id, (actor = new DinoActor(this.app, d.species, d.young)));
       const bite = this.bites.get(d.id);
-      actor.update(d, now, bite === undefined ? undefined : now - bite);
+      actor.update(d, now, bite === undefined ? undefined : now - bite, distance, this.ground);
     }
     for (const [id, actor] of this.actors)
       if (!seen.has(id)) {

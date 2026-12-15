@@ -19,6 +19,7 @@ export class HorseRenderer {
   constructor(
     private readonly app: AppBase,
     private readonly horses: Horses,
+    private readonly ground?: (x: number, z: number) => number,
   ) {
     this.saddleMesh = toMesh(app.graphicsDevice, saddleModel());
     this.saddleMesh.incRefCount();
@@ -27,7 +28,8 @@ export class HorseRenderer {
   update(dt: number, camera: { x: number; z: number }, range: number) {
     for (const h of this.horses.horses) {
       let drawn = this.actors.get(h.id);
-      if (Math.hypot(h.x - camera.x, h.z - camera.z) >= range) {
+      const distance = Math.hypot(h.x - camera.x, h.z - camera.z);
+      if (distance >= range) {
         if (drawn) drawn.actor.visible = false;
         continue;
       }
@@ -47,7 +49,7 @@ export class HorseRenderer {
         buck: h.state === 'buck' || (h.state === 'remote' && !!h.bucking),
         down: h.state === 'down',
         gait: h.gait,
-      });
+      }, distance, this.ground);
     }
   }
 
