@@ -2,6 +2,7 @@
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
 import { closePersonModel } from '../world/models/people';
 import { CloseGroup, closeEnough } from './close-models';
+import { FlightSurfaces } from './flight-surfaces';
 import { closeCessna } from '../world/models/close-vehicle';
 import { closeRoadWheel, shapeStyles } from '../world/models/vehicles';
 import { BladeMotion } from './blade-motion';
@@ -481,11 +482,16 @@ export class VehicleRig {
       const wheel = cached(app, key + (rich ? ':close:wheel' : ':wheel'),
         () => rich ? closeRoadWheel(spec, entry.paint) : this.model.wheel);
       for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
-    } else if (entry.model === 'plane') {
+    } else if (spec.kind === 'plane') {
       const id = rich ? key + ':close' : key;
-      const model = rich ? vehicleModelFor(id, () => closeCessna(this.model)) : this.model;
+      const model = rich ? vehicleModelFor(id, () => {
+        const close = spec.style === 'cessna' ? closeCessna(this.model) : planeModel(spec, undefined, true);
+        keepSnowOffGlass(close);
+        return close;
+      }) : this.model;
       const body = this.root.findByName('Body') as Entity;
       body.render!.meshInstances[0].mesh = cached(app, id + ':body', () => model.body);
+      if (spec.style !== 'cessna') return;
       const prop = model.propeller!;
       this.blades![0].replace(cached(app, id + ':prop', () => prop.mesh),
         () => cached(app, id + ':sweep:z', () => bladeSweep(prop.mesh, prop.sweep)));
@@ -657,6 +663,7 @@ export class PlayerVehicleActor {
   private prop = 0;
   private rich = false;
   private readonly detailSize: number;
+  private surfaces?: FlightSurfaces;
   private rotorTurns = 0;
   private readonly gait = new TeamGait();
   private flash = 0;
@@ -671,7 +678,8 @@ export class PlayerVehicleActor {
   ) {
     const spec = entry.spec;
     this.device = app.graphicsDevice;
-    this.detailSize = entry.model === 'plane' ? 6 :
+    this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo')
+      ? spec.wingspan * 0.5 :
       spec.kind === 'car' && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
@@ -865,6 +873,8 @@ export class PlayerVehicleActor {
       const at = b.position;
       const close = !!camera && closeEnough(scale, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z), this.detailSize, this.rich);
       if (this.rich !== close) {
+        this.surfaces?.release();
+        this.surfaces = undefined;
         this.rig.exterior(this.app, this.entry, close);
         this.rich = close;
       }
@@ -932,6 +942,14 @@ export class PlayerVehicleActor {
       });
     }
     if (p instanceof Plane) {
+      const spec = this.entry.spec;
+      if (spec.kind === 'plane' && (spec.flaps || spec.style === 'gyro') && !p.crashed && (p.driven || this.entry.autopilot)) {
+        this.surfaces ??= new FlightSurfaces(this.root.findByName('Body') as Entity, spec, this.rich);
+        this.surfaces.pose(p.controls);
+      } else if (this.surfaces) {
+        this.surfaces.release();
+        this.surfaces = undefined;
+      }
       // The gear folds the wheels just set, so it's set again with them.
       if (!still) foldGear(this.rig, p.gear);
       if (p.flaps !== this.drawn.flaps) setFlaps(this.rig, (this.drawn.flaps = p.flaps));
@@ -1031,6 +1049,7 @@ export class PlayerVehicleActor {
   }
 
   destroy() {
+    this.surfaces?.release();
     this.rig.root.destroy();
     this.smoke.destroy();
     this.flames.destroy();

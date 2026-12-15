@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aircraft · December 14 review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10241f;color:#f5f3e6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1580px;margin:auto;padding:clamp(12px,3vw,50px)}
+header,footer,nav,fieldset{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between;color:#bed2c9;font-size:14px}
+h1{font:400 clamp(32px,4vw,58px)/1.1 Georgia,serif;margin:24px 0 10px}
+p{max-width:82ch;color:#cedbd0;margin:8px 0 18px}
+a{color:#efc688;text-underline-offset:4px}
+button{padding:8px 13px;font:inherit;border:1px solid #71897b;border-radius:6px;background:#1c352d;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#efc688;border-color:#efc688;color:#132621}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+fieldset{border:none;margin:0;padding:0;min-width:0}
+nav{justify-content:space-between;margin:15px 0}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 8px}
+figure{margin:0;min-width:0}
+figcaption{font-weight:600}
+img,video{display:block;width:100%;aspect-ratio:100/56;border-radius:6px;margin:8px 0}
+video{max-width:960px;aspect-ratio:16/9}
+h2{font:400 30px Georgia,serif;margin:30px 0 6px}
+@media(max-width:740px){section{grid-template-columns:1fr}button{padding:6px 9px}}
+</style>
+<main>
+<header><span>MODEL REVIEW &nbsp; / &nbsp; 14 DEC 2026</span><a href="../index.html">C-130 propeller speeds</a></header>
+<h1>Flight controls and airframes</h1>
+<p id="detail"></p>
+<nav>
+<fieldset aria-label="Aircraft">
+<button data-air="tanker">C-130</button><button data-air="plane">Cessna 172</button><button data-air="cub">Super Cub</button><button data-air="beaver">Beaver</button>
+</fieldset>
+<fieldset aria-label="Camera">
+<button data-view="front">Front</button><button data-view="side">Side</button><button data-view="rear">Rear</button><button data-view="parked">Parked</button><button data-view="chase">Chase</button><button data-view="tail">Tail</button>
+</fieldset>
+</nav>
+<section>
+<figure><figcaption>Before</figcaption><a><img id="before" alt=""></a></figure>
+<figure><figcaption>After</figcaption><a><img id="after" alt=""></a></figure>
+</section>
+<footer><span id="caption"></span><a href="../baseline.csv">Fleet baseline</a></footer>
+<p>Open either image for full size. Both builds use the same staging, camera and light. The game renders the aircraft in isolation with close detail selected and world effects on Low.</p>
+<h2>Cessna in motion</h2>
+<p>Watch the wings as the pilot rolls right and back. Then follow the tail through a pull-up and a rudder reversal. The last shot starts on short final.</p>
+<video controls preload="metadata" playsinline src="controls.webm"></video>
+</main>
+<script>
+let air='tanker', view='front';
+const notes={
+ tanker:'Compare the smaller rounded nose, four windscreen panes and engine intakes. In Tail view, the number stays on the fixed fin as the rudder turns.',
+ plane:'Check the lift-strut fairings and rear window frame. In Chase view, the ailerons move in opposite directions beyond the flaps.',
+ cub:'The wingtip stripes follow each aileron. Look for the float steps, strut attachments and rudder pins at the stern.',
+ beaver:'The radial engine now has visible cylinders. Check the cabin framing and the stepped floats, then look for the steering blades in Tail view.'
+};
+function show(){
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.air===air||b.dataset.view===view));
+ for(const [i,img] of [...document.images].entries()){
+   img.src=air+'-'+view+'-'+i+'.webp';
+   img.parentElement.href=img.src;
+   img.alt=air+' · '+view+' · '+img.id;
+ }
+ document.querySelector('#detail').textContent=notes[air];
+ document.querySelector('#caption').textContent=(view==='chase'||view==='tail')?'Right roll, nose up, left yaw · Half flaps · 84% engine speed':'Neutral controls · Engine stopped';
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{
+ air=b.dataset.air??air;
+ view=b.dataset.view??view;
+ show();
+};
+show();
+</script>
+</html>

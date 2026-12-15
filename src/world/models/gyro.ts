@@ -1,3 +1,4 @@
+import { surface, type Panel } from './flight-surfaces';
 // The gyrocopter (specs/43-flight-challenges.md#the-gyrocopter): a slim, open pod with a
 // windscreen and two seats one behind the other, the engine behind them driving a three-bladed
 // pusher propeller, a mast up to the two-bladed rotor, and a keel tube running back under the
@@ -35,7 +36,7 @@ export function gyroFrame(spec: PlaneSpec) {
   };
 }
 
-export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
+export function gyroModel(spec: PlaneSpec, panels?: Panel[]): VehicleModel & { seat: Vec3 } {
   const m = new MeshData();
   const paint = spec.paint,
     trim = spec.trim;
@@ -124,7 +125,7 @@ export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
     [0, y, te],
     [-t / 2, y, le + (te - le) * 0.3],
   ];
-  m.tube([finRing(0.66, tail - 0.6, tail + 0.14, 0.09), finRing(1.78, tail - 0.18, tail + 0.14, 0.06)], paint, { y0, y1 });
+  surface(m, panels, 'rudder', 0.66, [finRing(0.66, tail - 0.6, tail + 0.14, 0.09), finRing(1.78, tail - 0.18, tail + 0.14, 0.06)], paint, { y0, y1 });
   m.tube(
     [
       [

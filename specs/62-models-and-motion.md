@@ -375,7 +375,7 @@ The checked items above describe integration. Release validation continues separ
 
 ### Vehicle likeness and working flight controls
 
-**Proposed 14 December 2026 · Awaiting review.** Start with the Cal Fire C-130 and Cessna. The tanker makes it easy to see the wing and tail in the chase camera. The Cessna exercises both base and Rich geometry. First show these two aircraft in matching ground and flight views, then extend the approach across the fleet.
+**Approved 14 December 2026.** Start with the Cal Fire C-130 and Cessna. The tanker makes it easy to see the wing and tail in the chase camera. The Cessna exercises both base and Rich geometry. First show these two aircraft in matching ground and flight views, then extend the approach across the fleet.
 
 #### Starting point
 
@@ -390,10 +390,44 @@ The [50-model baseline](../docs/model-review-2026-12-13/vehicles/baseline.csv) r
 | Sedan, pickup, Maluch and sports coupe | The sedan has 95.9% side outline overlap but only 44.0% rear glass overlap. The pickup has 91.7% rear outline overlap. | Compare roof curvature, pillars, rear glass, wheel arches and lamp shapes in chase view. Preserve the brake-light contrast. |
 | Remaining fleet | The dense sheets cover 44 IDs. Six have no separate dense comparison. | Check each against its intended counterpart or design sheet, including jets, helicopters, buses, service vehicles, bikes and boats. Retain fictional designs. Record a reason for each change or decision to keep the existing model. |
 
-#### Proposed pass and acceptance checks
+#### Pass and acceptance checks
 
 1. **Reference fit.** Use [the fleet references](50-vehicle-silhouettes.md#closer-fit) and record the model year or variant where known. Verify disputed proportions against manufacturer three-views or photos before changing them. For each edit, name at least two visible features to improve, measure them in fixed-scale front, side and rear views, and include matched chase and parked three-quarter comparisons. Improve the target landmarks or silhouette with no loss against the existing per-view limits. Keep gameplay dimensions, wheel contacts, glass cutouts, damage, seat and camera positions, lights, liveries and collision shapes intact.
 2. **Animated panels.** Drive the local aircraft from the final normalized roll, pitch and yaw commands after flight assistance. Keep actual flap travel, extension and jam state independent. Neutral commands restore the authored neutral pose. A right roll raises the right aileron and lowers the left. Nose-up raises the conventional elevator trailing edge. Right yaw moves the rudder trailing edge right. Reverse inputs reverse travel. Use the appropriate moving surfaces per airframe, including combined inputs for mixed surfaces and rotating the whole panel for an all-moving tail. Document travel limits for each model. Keep the hinge endpoints fixed within 1 mm. Cut the moving section out of the fixed mesh so no second trailing edge shows through.
 3. **Coverage.** Exercise all seven fixed-wing IDs with flaps (`plane`, `cub`, `beaver`, `tanker`, `spooky`, `jet`, `f16`). Check float steering and the gyro's rudder separately. Keep weight-shift and rotorcraft controls distinct. Use existing replicated commands where available. If a remote or ambient aircraft lacks a command, show neutral for that axis and document the limitation. Keep this pass visual, with no new flight forces, save fields or network messages.
 4. **Rendering.** Make player control motion readable on all presets. Share geometry, retain existing flap draws and prototype a single rigidly skinned draw for the remaining panels. Allow at most one additional draw on a nearby active aircraft and none for distant aircraft or parked traffic. Preserve each of the four independent propeller rotations, the shared sweep mesh and the sharp stopped pose. Keep close geometric upgrades on High and Ultra. Spend extra triangles only where the gameplay comparison shows a gain.
 5. **Verification after approval.** Write failing unit checks first for neutral, half, full, reversed and combined inputs, fixed hinges, limits, mirrored motion and returning to neutral. Then test the rendered result in Chromium and Firefox with manual and assisted controls, power changes, flap deployment, gear travel, cockpit and chase views, quality switches and two simultaneous aircraft. Capture a normal-speed roll, pull-up, rudder reversal and landing. Compare the same flights and dense street on each preset. Apply the cumulative 6% / 6% / 6% / 10% frame-time limits at p50, p95 and p99 and the existing memory and loading checks. Keep the earlier open performance findings visible.
+
+#### Aircraft implementation and review · 14 December 2026
+
+[Compare six views per aircraft and play the flight](../docs/model-review-2026-12-13/vehicles/flight/index.html). The earlier build is `8de1e161`. Each pair uses the same model, camera, commands and engine state. The isolated views select close geometry in both builds. The eight-second clip shows the Cessna at 24 simulated frames per second, with a cut to a separate runway approach at five seconds. It records motion, not renderer throughput.
+
+- [x] Cut out the moving sections on the local aircraft. Assign each vertex to one joint in the existing body draw. Keep independent palettes on shared geometry. Restore ordinary bodies when parked. Drive from the final plane commands, including assisted flight and local autopilot. Remotes and ambient traffic retain their existing neutral surfaces and any replicated flap travel. The hang glider and helicopters retain their own rigs. Flight forces, saved state and replication are unchanged.
+- [x] Limit motion to these **visual** angles. On all seven fixed-wing aircraft, roll commands move the outboard panels up to 20° in opposition. Positive pitch raises conventional elevators up to 24°. The F-16 rotates its entire left and right tailplanes with 20° pitch plus up to 10° differential roll, clamped to ±25°. The inboard flaps continue to use actual extension, including a jam. The seven rudders and the gyro rudder turn up to 28° with yaw. Each floatplane's two water rudders turn up to 32° with steering.
+- [x] Reserve close-up detail for High and Ultra. The C-130 and AC-130 share a rounder, narrower nose, framed windscreen, shaped engine housings and tapered gear fairings. The tanker's number clears the hinge. The Cessna 172 gets a rear window surround, lift-strut fairings and a clearer windscreen. On the Super Cub and Beaver, tip stripes follow the ailerons, pins connect the steering blades and the float decks gain boarding treads and mounting shoes. The Beaver also gets a visible radial engine.
+- [x] Check controls in both directions, steering, mixed tail travel, neutral recovery, mesh validity and the original per-view limits. The two visibility tiers share actuator geometry. The near body and the standard body each cache their own skinned version when flown. No new aircraft draws are required. The geometry changes add vertex work and cached memory.
+
+| Aircraft | Previous default triangles | Active standard | Active close | Assembled passes |
+| --- | ---: | ---: | ---: | ---: |
+| Cessna 172 | 1,352 | 1,528 | 3,036 | 10 |
+| Super Cub | 1,058 | 1,302 | 1,530 | 7 |
+| Beaver | 1,150 | 1,394 | 1,762 | 7 |
+| C-130 tanker | 3,274 | 3,422 | 4,458 | 17 |
+| AC-130 | 2,034 | 2,182 | 3,218 | 19 |
+| Iskra | 1,840 | 1,984 | same | 12 |
+| F-16 | 1,728 | 1,832 | same | 12 |
+| Gyro | 1,292 | 1,304 | same | 6 |
+
+Counts follow the gallery assembly with sharp propellers. The previous default column excludes the Cessna's earlier close option. The spinning sweep stays in the same draw. The following close comparisons use the spec 50 masks, with the aircraft at rest in their hinged mesh. The Hercules uses the AC-130 sheet. The tanker has no independent dense mask.
+
+| Aircraft | Outline overlap, front / side / rear | Glass overlap, front / side |
+| --- | --- | --- |
+| Cessna | 66.3 / 93.0 / 54.0% | 87.1 / 79.6% |
+| Hercules | 74.1 / 87.8 / 64.0% | 76.3 / 66.9% |
+| Super Cub | 64.8 / 91.3 / 62.6% | 96.0 / 69.9% |
+| Beaver | 77.0 / 78.0 / 70.7% | 84.4 / 47.3% |
+
+The Hercules change in glass overlap includes removing a blue cast that made the old nose count as glazing. The close Cessna and Beaver frames obscure a few pixels of glass. All measured views retain their limits. The Beaver still needs a closer look at cabin proportions before any airframe dimensions change.
+
+- [ ] Repeat quiet-machine frame-time, memory and loading comparisons across the four presets. Retain the cumulative thresholds above. Unit geometry counts and browser checks cannot close this gate.
+- [ ] Continue the reference-fit review on the remaining fleet, starting with the sedan, pickup, Maluch and sports coupe. Keep each model's damage geometry and working lamps intact.

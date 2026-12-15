@@ -12,6 +12,8 @@ import { rstronModel } from './rstron';
 import { snowmobileModel } from './snowmobile';
 import { apacheModel } from './apache';
 import { hangGliderModel } from './glider';
+import { barrel } from './close-curves';
+import { surface, type Panel } from './flight-surfaces';
 import { gyroModel } from './gyro';
 import { sleighModel } from './sleigh';
 import { boatModel } from './boats';
@@ -2859,7 +2861,7 @@ function finSection(y: number, le: number, te: number, t: number): Vec3[] {
 }
 
 
-function cessna(spec: PlaneSpec): VehicleModel {
+function cessna(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     trimColor = spec.trim;
@@ -2911,7 +2913,7 @@ function cessna(spec: PlaneSpec): VehicleModel {
   const half = spec.wingspan / 2;
   // Paint the bands on the airfoil so they follow both the taper and dihedral.
   const span = [-half, -half + 0.45, -half + 0.75, -2.6, 2.6, half - 0.75, half - 0.45, half];
-  m.tube(span.map(wingAt), (segment, side) => {
+  surface(m, panels, 'aileron', 2.6, span.map(wingAt), (segment, side) => {
     if (segment === 1 || segment === 5) return trimColor;
     return segment !== 3 && side >= 4 ? { bottom: paint, top: 0xffffff } : paint;
   }, { y0, y1 });
@@ -2928,10 +2930,10 @@ function cessna(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / 1.7;
     return airfoil(x, 3.95 + 0.2 * t, 4.95 - 0.1 * t, 1.42, 0.09 - 0.03 * t);
   };
-  m.tube([stab(-1.7), stab(0), stab(1.7)], paint, { y0, y1 });
+  surface(m, panels, 'elevator', 0.17, [stab(-1.7), stab(0), stab(1.7)], paint, { y0, y1 });
   // Carry the wing livery onto the fin, retaining its swept leading edge.
   const fin = (t: number) => finSection(1.76 + (spec.height - 1.76) * t, 3.4 + 1.02 * t, 4.98 - 0.06 * t, 0.11 - 0.05 * t);
-  m.tube([finSection(1.55, 2.7, 4.98, 0.1), fin(0), fin(0.5), fin(0.58), fin(0.7), fin(1)],
+  surface(m, panels, 'rudder', 1.76, [finSection(1.55, 2.7, 4.98, 0.1), fin(0), fin(0.5), fin(0.58), fin(0.7), fin(1)],
     segment => segment === 2 || segment >= 4 ? trimColor : paint, { y0, y1 });
   // Landing gear, bare as on the sheet: spring-steel legs, and a nose strut with its fork.
   const [nose, left] = spec.gear;
@@ -2990,7 +2992,7 @@ function cessna(spec: PlaneSpec): VehicleModel {
  * a straight mid wing, and a tall swept fin carrying the tailplane partway up. Silver, with the
  * Polish checkerboard on the fin and the rear fuselage.
  */
-function iskra(spec: PlaneSpec): VehicleModel {
+function iskra(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     red = spec.trim,
@@ -3073,7 +3075,7 @@ function iskra(spec: PlaneSpec): VehicleModel {
     const w = wingShape(x);
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
-  m.tube([wingAt(-half), wingAt(-1.45), wingAt(-0.6), wingAt(0.6), wingAt(1.45), wingAt(half)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
+  surface(m, panels, 'aileron', 3.15, [wingAt(-half), wingAt(-1.45), wingAt(-0.6), wingAt(0.6), wingAt(1.45), wingAt(half)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
   // The intakes in the wing roots: a duct each side of the cockpit, dark mouths forward.
   for (const sign of [-1, 1]) {
     const cx = sign * 1.08,
@@ -3103,8 +3105,7 @@ function iskra(spec: PlaneSpec): VehicleModel {
     [2.5, 4.4, 5.88, 0.15],
     [spec.height, 5.15, 5.8, 0.07],
   ];
-  m.tube(
-    fin.map(([y, le, te, t]) => finSection(y, le, te, t)),
+  surface(m, panels, 'rudder', 2.5, fin.map(([y, le, te, t]) => finSection(y, le, te, t)),
     paint,
     { y0, y1 },
   );
@@ -3112,7 +3113,7 @@ function iskra(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / 2.1;
     return airfoil(x, 4.95 + 0.6 * t, 6.05 + 0.12 * t, 2.5, 0.09 - 0.04 * t);
   };
-  m.tube([stab(-2.1), stab(0), stab(2.1)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
+  surface(m, panels, 'elevator', 0.19, [stab(-2.1), stab(0), stab(2.1)], (_, side) => (side <= 2 ? belly : paint), { y0, y1 });
   // The checkerboard: white top left as you look at it, on both sides of the fin and the pod.
   const checker = (at: (u: number, v: number) => Vec3, sign: number) => {
     for (const [u, v] of [
@@ -3183,7 +3184,7 @@ function iskra(spec: PlaneSpec): VehicleModel {
  * intake, a bubble canopy far forward, leading-edge extensions blending into a cropped-delta
  * wing with a Sidewinder on each tip, one tall fin, all-moving tailplanes and a single nozzle.
  */
-function f16(spec: PlaneSpec): VehicleModel {
+function f16(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     dark = spec.trim,
@@ -3255,7 +3256,7 @@ function f16(spec: PlaneSpec): VehicleModel {
     const w = wingShape(x);
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
-  m.tube([wingAt(-tipX), wingAt(-0.9), wingAt(0.9), wingAt(tipX)], (_, side) => (side >= 4 ? paint : shade(paint, 0.05)), { y0, y1 });
+  surface(m, panels, 'aileron', 3.41, [wingAt(-tipX), wingAt(-0.9), wingAt(0.9), wingAt(tipX)], (_, side) => (side >= 4 ? paint : shade(paint, 0.05)), { y0, y1 });
   // Wingtip rails, each with a Sidewinder: a slim body, a dark seeker, fins at its tail.
   for (const [x, y, z] of spec.fighter!.rails) {
     // The launcher rail along the wingtip, out to the missile.
@@ -3270,10 +3271,9 @@ function f16(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / 2.75;
     return airfoil(x, 5.5 + 1.3 * t, 7.4 + 0.05 * t, 1.92, 0.1 - 0.05 * t);
   };
-  m.tube([stab(-2.75), stab(-0.7), stab(0.7), stab(2.75)], paint, { y0, y1 });
+  surface(m, panels, 'stabilator', 0.7, [stab(-2.75), stab(-0.7), stab(0.7), stab(2.75)], paint, { y0, y1 });
   // The fin, up to the airplane's full height, with a dark tip.
-  m.tube(
-    [finSection(2.6, 3.4, 7.2, 0.22), finSection(3.6, 4.65, 7.25, 0.16), finSection(spec.height - 0.15, 6.1, 7.3, 0.1), finSection(spec.height, 6.2, 7.3, 0.08)],
+  surface(m, panels, 'rudder', 3.6, [finSection(2.6, 3.4, 7.2, 0.22), finSection(3.6, 4.65, 7.25, 0.16), finSection(spec.height - 0.15, 6.1, 7.3, 0.1), finSection(spec.height, 6.2, 7.3, 0.08)],
     (segment) => (segment === 2 ? dark : paint),
     { y0, y1: 5 },
   );
@@ -3325,7 +3325,7 @@ function gearMounts(spec: PlaneSpec): WheelMount[] {
  * ramp under the upswept tail. The fuselage ends open at the ramp's hinge; the tail boom
  * above it carries the fin and stabilizer.
  */
-function hercules(spec: PlaneSpec): VehicleModel {
+function hercules(spec: PlaneSpec, panels?: Panel[], rich = false): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     dark = spec.trim;
@@ -3351,7 +3351,26 @@ function hercules(spec: PlaneSpec): VehicleModel {
   // The Cal Fire tanker's red: its stripe band, fin and lettering (specs/27-cargo-plane.md).
   const calfire = spec.livery === 'calfire';
   const fuselage = main.map(section);
-  const noseColor = 0x3c4a5a;
+  if (rich) {
+    // The dark tip spans just under half of the cabin width on the front sheet.
+    for (const i of [1, 2]) {
+      const radius = i === 1 ? 0.47 : 0.99;
+      fuselage[i] = fuselage[i].map((_, j) => {
+        const a = (j - 2.5) * Math.PI / 6;
+        return [-radius * Math.cos(a), 2.56 + radius * Math.sin(a), nose + (i === 1 ? 0.055 : 1.17)];
+      });
+    }
+    // Bring the lower windscreen rail down to the pilot's horizon. The
+    // outer panes wrap aft, with the centre panes either side of a post.
+    for (const sign of [-1, 1]) {
+      const outer = sign < 0 ? 4 : 7, inner = sign < 0 ? 5 : 6;
+      fuselage[3][outer] = [sign * 1.78, 4.22, nose + 2.38];
+      fuselage[3][inner] = [sign * 0.78, 4.3, nose + 1.66];
+      fuselage[4][outer] = [sign * 1.71, 4.97, nose + 3.56];
+      fuselage[4][inner] = [sign * 0.78, 5.16, nose + 2.94];
+    }
+  }
+  const noseColor = rich ? 0x444b51 : 0x3c4a5a;
   m.paintedPolygon(orientToward(fuselage[0], [0, 0, nose - 1]), noseColor, y0, y1);
   m.tube(
     fuselage,
@@ -3365,6 +3384,15 @@ function hercules(spec: PlaneSpec): VehicleModel {
     },
     { y0, y1, caps: false },
   );
+  if (rich) {
+    m.smooth(49);
+    const rail = (a: Vec3, b: Vec3, r: number) => m.cylinder(a, b, r, r, 6, paint);
+    for (let i = 4; i <= 7; i++) {
+      rail(fuselage[3][i], fuselage[4][i], 0.043);
+      if (i < 7) for (const ring of [fuselage[3], fuselage[4]]) rail(ring[i], ring[i + 1], 0.035);
+    }
+    rail([0, 4.3, nose + 1.66], [0, 5.16, nose + 2.94], 0.04);
+  }
   if (calfire) {
     // CAL FIRE in white on the stripe, each side read from outside.
     const band = 0.82 + 0.51 * (5.2 - 0.82);
@@ -3449,12 +3477,26 @@ function hercules(spec: PlaneSpec): VehicleModel {
     const w = wingShape(x);
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
-  m.tube([wingAt(-half), wingAt(-2), wingAt(2), wingAt(half)], (_segment, side) => (side >= 4 ? { bottom: paint, top: shade(paint, 1.08) } : paint), {
+  surface(m, panels, 'aileron', 11.05, [wingAt(-half), wingAt(-2), wingAt(2), wingAt(half)], (_segment, side) => (side >= 4 ? { bottom: paint, top: shade(paint, 1.08) } : paint), {
     y0,
     y1,
   });
   // Four engine nacelles under the wing's leading edge.
   for (const [hx, hy, hz] of spec.propellers!) {
+    if (rich) {
+      // Rounded cowl shoulders, a deep lower intake with a raised lip,
+      // and a narrowing rear fairing running back into the wing.
+      const cowl = barrel([
+        [0.24, 0, 0.48, 0.51], [0.43, -0.04, 0.6, 0.64],
+        [1.65, -0.04, 0.61, 0.68], [3.12, 0, 0.58, 0.6], [5.2, 0.07, 0.32, 0.37],
+      ], 12, paint);
+      const intake = barrel([[0.29, -0.6, 0.365, 0.205], [0.47, -0.6, 0.4, 0.24], [2.45, -0.46, 0.34, 0.21]], 8, paint);
+      intake.tube([0.275, 0.31].map(z => Array.from({ length: 10 }, (_, i): Vec3 =>
+        [0.303 * Math.cos(i * Math.PI / 5), -0.6 + 0.148 * Math.sin(i * Math.PI / 5), z])), 0x232b35);
+      m.append(cowl.append(intake), ([x, y, z]) => [x + hx, y + hy, z + hz]);
+      m.cone([hx, hy, hz + 0.25], [hx, hy, hz - 0.45], 0.42, 12, dark);
+      continue;
+    }
     m.cylinder([hx, hy, hz + 0.25], [hx, hy - 0.15, hz + 5.2], 0.55, 0.42, 8, paint);
     m.cone([hx, hy, hz + 0.25], [hx, hy, hz - 0.45], 0.42, 8, dark);
     m.box(hx, hy - 0.55, hz + 1.6, 0.5, 0.25, 1.6, dark);
@@ -3464,17 +3506,19 @@ function hercules(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / 8;
     return airfoil(x, tail - 4.4 + 1.2 * t, tail - 0.6 - 0.2 * t, 5.35, 0.3 - 0.12 * t);
   };
-  m.tube([stab(-8), stab(0), stab(8)], paint, { y0, y1 });
-  m.tube(
-    [finSection(5.5, tail - 6.4, tail - 0.4, 0.4), finSection(8.5, tail - 4.85, tail - 0.6, 0.32), finSection(spec.height, tail - 3.3, tail - 1.05, 0.22)],
+  surface(m, panels, 'elevator', 0.88, [stab(-8), stab(0), stab(8)], paint, { y0, y1 });
+  surface(m, panels, 'rudder', 5.5, [finSection(5.5, tail - 6.4, tail - 0.4, 0.4), finSection(8.5, tail - 4.85, tail - 0.6, 0.32), finSection(spec.height, tail - 3.3, tail - 1.05, 0.22)],
     calfire ? dark : paint,
     { y0, y1 },
   );
   if (calfire) {
     // 122 in white on each side of the red fin, just proud of its thickest line.
-    const number = pixelText(new MeshData(), '122', 0, 0, 0, 0.22, 0xffffff, 0.17);
-    m.append(number, ...turn('y', -Math.PI / 2, [0.005, 8.3, tail - 2.5]));
-    m.append(number, ...turn('y', Math.PI / 2, [-0.005, 8.3, tail - 2.5]));
+    // Keep the registration on the fixed side when the rudder swings.
+    const forward = panels || rich;
+    const number = pixelText(new MeshData(), '122', 0, 0, 0, forward ? 0.17 : 0.22, 0xffffff, 0.17);
+    const z = tail - (forward ? 3.04 : 2.5);
+    m.append(number, ...turn('y', -Math.PI / 2, [0.005, 8.3, z]));
+    m.append(number, ...turn('y', Math.PI / 2, [-0.005, 8.3, z]));
   }
   // Sponsons along the lower fuselage, where the main gear folds.
   const [noseGear, mainGear] = spec.gear;
@@ -3487,7 +3531,13 @@ function hercules(spec: PlaneSpec): VehicleModel {
     gear.push({ mesh: leg, pivot, axis: [1, 0, 0], angle: Math.PI / 2 });
   }
   for (const sign of [-1, 1]) {
-    m.box(sign * 2.35, 1.4, mainGear[2] + 0.2, 0.8, 1.5, 6.5, paint);
+    if (rich) {
+      const fairing = barrel([
+        [-3.25, 1.36, 0.07, 0.13], [-2.52, 1.4, 0.44, 0.6], [-1.46, 1.4, 0.56, 0.75],
+        [1.55, 1.4, 0.56, 0.75], [2.7, 1.43, 0.43, 0.59], [3.25, 1.47, 0.07, 0.17],
+      ], 8, paint);
+      m.append(fairing, ([x, y, z]) => [sign * 2.19 + x, y, mainGear[2] + 0.2 + z]);
+    } else m.box(sign * 2.35, 1.4, mainGear[2] + 0.2, 0.8, 1.5, 6.5, paint);
     const pivot: Vec3 = [sign * Math.abs(mainGear[0]), 1.5, mainGear[2] - 1.1];
     const leg = new MeshData()
       .box(sign * 0.05, r + 0.25 - pivot[1], 1.1, 0.3, 0.5, 0.4, steel)
@@ -3636,7 +3686,7 @@ floatplaneShapes.beaver.windows = [[floatplaneShapes.beaver.stations[4], floatpl
  * A high-wing floatplane, the Super Cub or the Beaver: fuselage, strut-braced wing, tail, and
  * two floats on struts with spreader bars, their keels at the model's ground.
  */
-function floatplane(spec: PlaneSpec): VehicleModel {
+function floatplane(spec: PlaneSpec, panels?: Panel[], rich = false): VehicleModel {
   const shape = floatplaneShapes[spec.style as 'cub' | 'beaver'];
   const m = new MeshData();
   const paint = spec.paint,
@@ -3656,6 +3706,25 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     { y0, y1 },
   );
   for (const [a, b, spans, wy0, wy1] of shape.windows) sideWindows(m, a, b, spans, wy0, wy1, shape.windowRows);
+  if (rich) {
+    m.smooth(40);
+    const lower = section(shape.stations[shape.windshield]);
+    const upper = section(shape.stations[shape.windshield + 1]);
+    for (const i of [4, 7]) m.cylinder(lower[i], upper[i], 0.027, 0.025, 6, paint);
+    m.cylinder(lerp3(lower[5], lower[6], 0.5), lerp3(upper[5], upper[6], 0.5), 0.014, 0.014, 6, paint);
+    // Follow the raked glazing down the cabin sides, with a boarding handle below.
+    for (const [a, b, spans] of shape.windows) for (const sign of [-1, 1]) {
+      const point = (z: number, row: number): Vec3 => {
+        const [x, y] = lerp3(sidePoint(a, row), sidePoint(b, row), (z - a[0]) / (b[0] - a[0]));
+        return [sign * (Math.abs(x) + 0.012), y, z];
+      };
+      const sill = shape.windowRows?.[0] ?? 0.6;
+      for (const [start, end] of spans)
+        m.cylinder(point(start, sill), point(end, sill), 0.016, 0.016, 5, paint);
+      const latch = spans[0][1] - 0.06;
+      m.cylinder(point(latch - 0.16, sill - 0.09), point(latch, sill - 0.09), 0.021, 0.021, 5, steel);
+    }
+  }
   // A radial engine's round cowl, its dark front showing the cylinders' shadows.
   if (shape.radial) {
     const [z0, yb, yt] = shape.stations[0];
@@ -3663,6 +3732,11 @@ function floatplane(spec: PlaneSpec): VehicleModel {
       r = (yt - yb) / 2 + 0.06;
     m.cylinder([0, cy, z0 + 0.5], [0, cy, z0 - 0.02], r, r * 0.95, 12, paint);
     m.cylinder([0, cy, z0 - 0.02], [0, cy, z0 - 0.04], r * 0.82, r * 0.82, 12, 0x232426);
+    if (rich) for (let i = 0; i < 9; i++) {
+      const a = 2 * Math.PI * i / 9;
+      const point = (d: number): Vec3 => [Math.sin(a) * d, cy + Math.cos(a) * d, z0 - 0.045];
+      m.cylinder(point(0.19), point(0.395), 0.039, 0.065, 4, 0x505256);
+    }
   }
   // The high wing, straight and with a little dihedral.
   const half = spec.wingspan / 2;
@@ -3671,10 +3745,17 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     const w = wingShape(x);
     return airfoil(x, w.le, w.te, w.y, w.t);
   };
-  m.tube([wingAt(-half), wingAt(-0.6), wingAt(0.6), wingAt(half)], (segment, side) => (segment !== 1 && side >= 4 && segment >= 0 && segment <= 2 ? { bottom: paint, top: shade(paint, 0.06) } : paint), { y0, y1 });
-  // Trim on the tips, and the dark lens housings for the lights.
-  const tipY = spec.wingHeight + 0.02 * (half - 0.6);
-  for (const sign of [-1, 1]) m.box(sign * (half - 0.45), tipY + 0.1, (shape.wing.le + shape.wing.te) / 2, 0.6, 0.03, shape.wing.te - shape.wing.le - 0.1, trimColor);
+  // Carry the paint around the airfoil and onto the moving aileron.
+  const band = rich || !!panels;
+  const span = band ? [-half, -half + 0.15, -half + 0.75, -0.6, 0.6, half - 0.75, half - 0.15, half] : [-half, -0.6, 0.6, half];
+  surface(m, panels, 'aileron', spec.style === 'beaver' ? 3.65 : 2.45, span.map(wingAt), (segment, side) => {
+    if (band && (segment === 1 || segment === 5)) return trimColor;
+    return segment !== (band ? 3 : 1) && side >= 4 ? { bottom: paint, top: shade(paint, 0.06) } : paint;
+  }, { y0, y1 });
+  if (!band) {
+    const tipY = spec.wingHeight + 0.02 * (half - 0.6);
+    for (const sign of [-1, 1]) m.box(sign * (half - 0.45), tipY + 0.1, (shape.wing.le + shape.wing.te) / 2, 0.6, 0.03, shape.wing.te - shape.wing.le - 0.1, trimColor);
+  }
   for (const { root, tip } of shape.struts)
     for (const sign of [-1, 1]) m.cylinder([sign * root[0], root[1], root[2]], [sign * tip[0], tip[1], tip[2]], 0.035, 0.03, 5, paint);
   // The tail: stabilizer and fin.
@@ -3683,10 +3764,9 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     const t = Math.abs(x) / st.half;
     return airfoil(x, st.le + 0.15 * t, st.te - 0.05 * t, st.y, 0.08 - 0.03 * t);
   };
-  m.tube([stab(-st.half), stab(0), stab(st.half)], paint, { y0, y1 });
+  surface(m, panels, 'elevator', 0.15, [stab(-st.half), stab(0), stab(st.half)], paint, { y0, y1 });
   const fn = shape.fin;
-  m.tube(
-    [finSection(st.y - 0.05, fn.le, fn.te, fn.t), finSection((st.y + spec.height) / 2, (fn.le + fn.topLe) / 2, fn.te, fn.t * 0.9), finSection(spec.height, fn.topLe, fn.topTe, fn.t * 0.6)],
+  surface(m, panels, 'rudder', st.y - 0.05, [finSection(st.y - 0.05, fn.le, fn.te, fn.t), finSection((st.y + spec.height) / 2, (fn.le + fn.topLe) / 2, fn.te, fn.t * 0.9), finSection(spec.height, fn.topLe, fn.topTe, fn.t * 0.6)],
     (segment) => (segment === 1 && !shape.plainFin ? { bottom: paint, top: trimColor } : paint),
     { y0, y1 },
   );
@@ -3721,8 +3801,17 @@ function floatplane(spec: PlaneSpec): VehicleModel {
     for (const z of [f.front + 0.33 * L, f.front + 0.62 * L])
       m.cylinder([x, d, z], [sign * shape.belly.x, shape.belly.y, z], 0.04, 0.035, 5, steel);
     m.cylinder([x, d, f.front + 0.33 * L], [sign * shape.belly.x, shape.belly.y, f.front + 0.62 * L], 0.03, 0.03, 5, steel);
+    if (rich) {
+      // Boarding tread and attachment shoes on the float deck.
+      m.box(x, d, -0.39, w * 0.9, 0.024, 0.56, 0x45484a);
+      for (const z of [f.front + 0.33 * L, f.front + 0.62 * L])
+        m.box(x, d, z, 0.135, 0.088, 0.195, steel);
+    }
+    if (rich || panels) m.cylinder([x, 0.36 * d, f.back], [x, 0.81 * d, f.back], 0.022, 0.022, 6, steel);
     // A water rudder hinged at each stern.
+    const first = m.vertexCount;
     m.box(x, 0.48 * d, f.back + 0.08, 0.03, 0.32 * d, 0.22, trimColor);
+    panels?.push({ kind: 'water', side: sign, from: [x, 0, f.back], to: [x, d, f.back], first, end: m.vertexCount });
   }
   for (const z of [f.front + 0.33 * L, f.front + 0.62 * L]) m.cylinder([-f.x, d * 0.9, z], [f.x, d * 0.9, z], 0.03, 0.03, 5, steel);
   // Cockpit: a panel and a stick for the pilot.
@@ -3871,27 +3960,27 @@ function md500(spec: PlaneSpec): VehicleModel {
   };
 }
 
-export function planeModel(spec: PlaneSpec): VehicleModel {
+export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false): VehicleModel {
   const model =
     spec.style === 'glider'
       ? hangGliderModel(spec)
       : spec.style === 'gyro'
-      ? gyroModel(spec)
+      ? gyroModel(spec, panels)
       : spec.style === 'sleigh'
       ? sleighModel(spec)
       : spec.style === 'apache'
       ? apacheModel(spec)
       : spec.style === 'f16'
-      ? f16(spec)
+      ? f16(spec, panels)
       : spec.style === 'md500'
       ? md500(spec)
       : spec.style === 'cessna'
-        ? cessna(spec)
+        ? cessna(spec, panels)
         : spec.style === 'cargo'
-          ? hercules(spec)
+          ? hercules(spec, panels, rich)
           : spec.style === 'cub' || spec.style === 'beaver'
-            ? floatplane(spec)
-            : iskra(spec);
+            ? floatplane(spec, panels, rich)
+            : iskra(spec, panels);
   // The hang glider has no lights to draw.
   return spec.nav ? { ...model, navLights: navLightModel(spec) } : model;
 }
