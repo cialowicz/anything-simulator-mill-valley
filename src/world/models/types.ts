@@ -1,5 +1,6 @@
 // Shapes returned by the low-poly model library. All meshes are in the model frame described
 // in src/gameplay/vehicles.ts: meters, +x right, +y up, -z forward, origin on the ground.
+import type { Sweep } from './blade-sweep';
 import type { Pane } from '../../gameplay/damage';
 import type { MeshData, Vec3 } from '../lowpoly';
 import type { NavLight } from '../../gameplay/nav-lights';
@@ -39,7 +40,7 @@ export interface VehicleModel {
   /** The pool of headlight thrown on the road ahead at night, by cars and motorcycles. */
   beam?: MeshData;
   /** Propeller or rotor blades centered on the origin, spinning about the z axis. */
-  propeller?: { mesh: MeshData; hub: Vec3 };
+  propeller?: { mesh: MeshData; sweep: Sweep; hub: Vec3 };
   /** A police light bar's red and blue lenses, flashed in turn (glowing when lit). */
   beacons?: { red: MeshData; blue: MeshData };
   /**
@@ -48,11 +49,11 @@ export interface VehicleModel {
    */
   navLights?: { position: MeshData; beacon: MeshData; strobe: MeshData; lights: NavLight[] };
   /** A helicopter's main rotor, centered on its hub and turning about y. */
-  rotor?: { mesh: MeshData; hub: Vec3 };
+  rotor?: { mesh: MeshData; sweep: Sweep; hub: Vec3 };
   /** A helicopter's tail rotor, centered on its hub and turning about x. */
-  tailRotor?: { mesh: MeshData; hub: Vec3 };
+  tailRotor?: { mesh: MeshData; sweep: Sweep; hub: Vec3 };
   /** Several propellers alike, one at each hub. */
-  propellers?: { mesh: MeshData; hubs: Vec3[] };
+  propellers?: { mesh: MeshData; sweep: Sweep; hubs: Vec3[] };
   /**
    * A rear ramp, modeled lying along +z from its hinge, turned about the x axis by `closed`
    * radians when shut and `open` when lowered (positive tips its far end down).

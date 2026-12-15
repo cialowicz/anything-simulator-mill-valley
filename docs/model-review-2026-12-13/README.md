@@ -1,6 +1,8 @@
 # Mill Valley visual review · 13–14 December 2026
 
-[Open the local comparison](index.html) for five pairs of synchronized clips and 99 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for six pairs of synchronized clips and 99 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+
+[Compare the aircraft blades in motion](index.html#blades). The two ten-second clips use the same fixed camera and scripted shaft angles at 30 fps, with the new sweep disabled on the left and enabled on the right. In the first four seconds the plane powers up and back down. The helicopter then spools up, changes collective at constant rotor speed and coasts down. The views isolate the appearance of the blades in the High renderer. The power changes are compressed for review.
 
 The [14 December close-ups](refinements.md) cover [cars](index.html#craft-sedan), [people and animals](index.html#craft-face), [dinosaurs](index.html#craft-raptor) and the [gorge bridge](index.html#craft-below). These 18 pairs use the same cameras on both builds.
 

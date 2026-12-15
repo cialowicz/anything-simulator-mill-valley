@@ -171,12 +171,14 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
   const blade = new MeshData().box((0.3 + R) / 2, 0, 0, R - 0.3, 0.05, 0.52, 0x24272a);
   const main = new MeshData();
   for (let k = 0; k < rotor.blades; k++) main.append(blade, ...turn('y', (k * 2 * Math.PI) / rotor.blades));
+  const mainVertices = main.vertexCount;
   main.cylinder([0, -0.12, 0], [0, 0.18, 0], 0.32, 0.26, 8, steel);
   const tr = rotor.tail.radius;
   const tailBlade = new MeshData().box(0, tr / 2, 0, 0.03, tr, 0.22, 0x24272a);
   const tailRotor = new MeshData();
   // At rest its blades stand as an X, as on the real one.
   for (let k = 0; k < rotor.tail.blades; k++) tailRotor.append(tailBlade, ...turn('x', ((k + 0.5) * 2 * Math.PI) / rotor.tail.blades));
+  const tailRotorVertices = tailRotor.vertexCount;
   tailRotor.cylinder([-0.05, 0, 0], [0.06, 0, 0], 0.1, 0.1, 6, steel);
   // The chin turret's mount, and the chain gun in it.
   const g = spec.gun!;
@@ -190,8 +192,14 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
     body: m,
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
-    rotor: { mesh: main, hub: rotor.hub },
-    tailRotor: { mesh: tailRotor, hub: rotor.tail.hub },
+    rotor: {
+      mesh: main, hub: rotor.hub,
+      sweep: { axis: 'y', bladeVertices: mainVertices, count: rotor.blades, radius: R, root: 0.3, color: 0x24272a },
+    },
+    tailRotor: {
+      mesh: tailRotor, hub: rotor.tail.hub,
+      sweep: { axis: 'x', bladeVertices: tailRotorVertices, count: rotor.tail.blades, radius: tr, root: 0.1, color: 0x24272a, phase: Math.PI / rotor.tail.blades },
+    },
     turret: { mesh: turret, ring: g.ring, gun: { mesh: gun, pivot: g.gun } },
   };
 }

@@ -101,3 +101,67 @@ test('cars refitted closer to their sheets are drawn in the game at their real l
     if (!gunOf(specs[id])) expect(height, id).toBeCloseTo(specs[id].height, 1);
   }
 });
+
+test('engine, rotor spool and collective change the sweep in the original aircraft draws', async ({ page, browserName }) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on('console', m => {
+    if (m.type() === 'error' && /shader|GLSL|WebGL/i.test(m.text())) errors.push(m.text().slice(0, 300));
+  });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  const ids = ['plane', 'tanker', 'md500', 'gyro'] as const;
+  type Sim = {
+    app: import('playcanvas').AppBase;
+    game: import('../../src/gameplay/simulation').Simulation;
+    vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
+  };
+  await page.evaluate(models => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    models.forEach((model, i) => game.parkExtra({ id: 'spin-' + model, model, x: 100 + 50 * i, z: 100, yaw: 0 }));
+  }, ids);
+  await advanceTime(page, 100);
+  const frames = await page.evaluate(models => {
+    const { vehicles, app } = (window as unknown as { simulator: Sim }).simulator;
+    return models.map(id => {
+      const actor = vehicles.get('spin-' + id)!;
+      const p = actor.entry.physics as import('../../src/physics/helicopter').Helicopter;
+      const parts = actor.root.children.filter(e => ['Propeller', 'rotor', 'tailRotor'].includes(e.name)) as import('playcanvas').Entity[];
+      const pose = (speed: number, pitch: number) => {
+        p.engine = speed;
+        if ('rotor' in p) p.rotor = speed;
+        if (id === 'md500') p.command.collective = pitch;
+        actor.update(0);
+        if (speed === 1 && pitch === 0) {
+          // Compile the moving material and exercise the active draw, too.
+          const camera = app.root.findByName('Camera')!;
+          actor.root.enabled = true;
+          actor.root.setPosition(0, 1000, 0);
+          camera.setPosition(4, 1005, -10);
+          camera.lookAt(0, 1002, 0);
+          app.render();
+        }
+        return parts.map(e => {
+          const draws = e.render!.meshInstances;
+          const param = draws[0].getParameter('uBladeSweep') as { data: Float32Array } | undefined;
+          return { name: e.name, mesh: draws[0].mesh!.id, amount: param?.data[3] ?? 0, draws: draws.length };
+        });
+      };
+      return { id, rest: pose(0, 0), slow: pose(0.3, 0), fast: pose(1, 0), lifted: pose(1, 1), back: pose(0, 0) };
+    });
+  }, ids);
+  expect(errors).toEqual([]);
+  for (const f of frames) {
+    expect(f.rest).toHaveLength(f.id === 'plane' ? 1 : f.id === 'tanker' ? 4 : 2);
+    expect(f.back).toEqual(f.rest);
+    for (const [i, part] of f.fast.entries()) {
+      expect(part.draws).toBe(1);
+      expect(f.rest[i].amount).toBe(0);
+      expect(f.slow[i].amount).toBeGreaterThan(0);
+      expect(part.amount).toBeGreaterThan(f.slow[i].amount);
+      expect(part.mesh).not.toBe(f.rest[i].mesh);
+      expect(part.mesh).toBe(f.slow[i].mesh);
+      if (f.id === 'md500') expect(f.lifted[i].amount).toBeGreaterThan(part.amount);
+    }
+    if (f.id === 'tanker') expect(new Set(f.fast.map(p => p.mesh)).size).toBe(1);
+  }
+});

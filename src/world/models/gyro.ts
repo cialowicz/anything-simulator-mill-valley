@@ -159,20 +159,28 @@ export function gyroModel(spec: PlaneSpec): VehicleModel & { seat: Vec3 } {
   const blade = new MeshData().box(g.radius / 2, 0, 0, g.radius - 0.15, 0.04, 0.2, 0x3a3d40).box(g.radius - 0.2, 0.001, 0, 0.36, 0.042, 0.2, trim);
   const rotor = new MeshData();
   for (let k = 0; k < g.blades; k++) rotor.append(blade, ...turn('y', (k * 2 * Math.PI) / g.blades));
+  const rotorVertices = rotor.vertexCount;
   rotor.box(0, 0.06, 0, 0.3, 0.08, 0.12, dark);
   // The pusher propeller: three blades about the hub, behind the engine.
   const propBlade = new MeshData().box(0, 0.42, 0, 0.12, 0.74, 0.03, 0x3a3d40, [0.6, 1]);
   const pitched = new MeshData().append(propBlade, ...turn('y', 0.35));
   const props = new MeshData();
   for (let k = 0; k < 3; k++) props.append(pitched, ...turn('z', (k * 2 * Math.PI) / 3));
+  const propsVertices = props.vertexCount;
   props.cone([0, 0, -0.05], [0, 0, 0.22], 0.12, 8, dark);
   const wheels: WheelMount[] = spec.gear.map((p, i) => ({ position: [p[0], p[1] + r, p[2]], radius: r, steer: i === 0 }));
   return {
     body: m,
     wheel: wheelMesh(r, 0.12, 0xe6e6e2),
     wheels,
-    propeller: { mesh: props, hub: spec.propeller! },
-    rotor: { mesh: rotor, hub: g.hub },
+    propeller: {
+      mesh: props, hub: spec.propeller!,
+      sweep: { axis: 'z', bladeVertices: propsVertices, count: 3, radius: 0.79, root: 0.12, color: 0x3a3d40 },
+    },
+    rotor: {
+      mesh: rotor, hub: g.hub,
+      sweep: { axis: 'y', bladeVertices: rotorVertices, count: g.blades, radius: g.radius - 0.02, root: 0.15, color: 0x3a3d40, tip: [0.36, trim] },
+    },
     seat: f.seat,
   };
 }

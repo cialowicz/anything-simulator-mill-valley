@@ -128,6 +128,14 @@ Review the same slope by the bridge at the former Alpine Dam from low flight, ov
 - [ ] **Swimming.** Replace rigid roll on nearby rays with both tips flexing together, center steadier than the tips. Keep the shark's nose steady as the tail sweeps and let the seal's rear flippers follow a small spine bend. Test a bounded set of shared pose meshes with the existing material, one active mesh per animal. Reject visible stepping or memory growth beyond the gate below. Verify smooth entry and exit at 15–25 m, a stationary diver at 3 m, and surfacing. Keep the current cheap distant motion, school behavior and belly-up state.
 - [ ] **Small objects and cabin.** Give distinctive rooflines, entrances and trim to frequently visited landmarks where they blend into ordinary buildings. Check the Depot, park gate, stable and Hero HQ at approach distance and on foot. Recess water beneath a metal rim, give the can a handle with visible space under it and strengthen bale ties with vertex colors. Require recognition at 5 m, unchanged collision bounds and no flicker at 25 m. For the sedan compare level, −12° and −25° from the actual seat and gallery. Show the hub and two spokes when looking down, preserve the clear road view and the [seat tests](58-seat-view.md). Apply to shared builders only after checking all affected cabins.
 
+#### Aircraft blade motion · 14 December
+
+Refine the existing spinning parts of the aircraft in [spec 05](05-flight.md). At rest use the exact opaque model. Show progressively longer translucent sweeps as the engine spools up, with distinct arcs for the painted tips. Keep the spinner and hub solid. As power falls, shorten the sweep back to the crisp blades. A helicopter's rotor speed controls the sweep through startup and shutdown. At governed speed, collective changes the visible blade sweep and density without changing the simulated RPM. Give the faster tail rotor a broader sweep. A gyrocopter's free rotor and engine must respond independently.
+
+- Keep each rotating assembly in its original draw with the same pivot, blade count, phase and radius. No scene capture, new texture, per-frame geometry upload or additional render pass. Keep jets and gliders unchanged.
+- Use the same appearance on all presets and from the seat. Reuse existing transmitted engine and rotor speeds for remote aircraft. Use neutral collective when none is transmitted. Preserve the existing gameplay, network format and anti-strobe limits.
+- Test engine and collective ramps in both directions, all blade families, tip and hub coverage, and the transition back to rest. Check a single and multi-engine plane, a helicopter and a gyrocopter in the running browser. Compare still, low and high power at fixed angles.
+
 ### 4. Spend detail where it shows
 
 Compare a reshaped model at today's cost with a richer close version. The ranges below are **experiments for nearby models**, in assembled triangles. There is no minimum to spend. Choose the lightest geometry that delivers the best visible result. Record the selected per-variant limits after profiling. Use those limits in the relevant tests before shipping.
@@ -193,6 +201,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 - [ ] **Decision.** Report a visual verdict, paired numbers, selected geometry and tested presets for each batch and the combined build. If a version misses a limit, simplify it or narrow its use to closer views, then measure again. Retain the previous version where the improvement disappears or performance remains unverified.
 
 ## Review log
+
+- [x] **Blade motion, 14 December.** [Compare the plane and helicopter](../docs/model-review-2026-12-13/index.html#blades). Arc length follows the simulated engine or rotor, independently of the displayed spin cap. Increase the visible sweep as collective rises, taper opacity away from the hub, and preserve the tip colors. An unattended grounded plane with zero engine power now stops turning. [Coverage](../tests/unit/blade-sweep.test.ts) includes all eight aircraft with rotating parts.
 
 - [x] **Civilian vehicles, 14 December.** [Compare the sedan, pickup and Maluch](../docs/model-review-2026-12-13/index.html#craft-sedan). Recess the reflectors and seat the switched faces in their surrounds. Give the sedan separate lower openings, fog lenses and grille blades. Preserve the reference silhouettes and the moving parts.
 - [x] **People and animals, 14 December.** [Compare the cap, laces, folded ears and mane](../docs/model-review-2026-12-13/index.html#craft-face). Reuse the current skinning, head and neck transforms.

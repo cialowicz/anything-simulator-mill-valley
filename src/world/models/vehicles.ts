@@ -2957,13 +2957,17 @@ function cessna(spec: PlaneSpec): VehicleModel {
   const pitched = new MeshData().append(blade, ...turn('y', 0.35));
   // Two blades: the second is the first turned half a revolution about the hub.
   const props = new MeshData().append(pitched).append(pitched, ...turn('z', Math.PI));
+  const propsVertices = props.vertexCount;
   props.cone([0, 0, 0.12], [0, 0, -0.3], 0.19, 8, paint);
   return {
     cockpit: inside,
     body: m,
     wheel: wheelMesh(r, 0.13, 0xe6e6e2),
     wheels: gearMounts(spec),
-    propeller: { mesh: props, hub: spec.propeller! },
+    propeller: {
+      mesh: props, hub: spec.propeller!,
+      sweep: { axis: 'z', bladeVertices: propsVertices, count: 2, radius: 0.93, root: 0.18, color: 0x3a3d40, tip: [0.09, 0xf3f1ea] },
+    },
     // Electric Fowler flaps from the cabin out to the ailerons, running back as they lower.
     flaps: flapPanels(wingShape, 0.62, 2.55, 0.42, paint, (30 * Math.PI) / 180, 0.3),
   };
@@ -3485,6 +3489,7 @@ function hercules(spec: PlaneSpec): VehicleModel {
   const pitched = new MeshData().append(blade, ...turn('y', 0.3));
   const props = new MeshData();
   for (let k = 0; k < 4; k++) props.append(pitched, ...turn('z', (k * Math.PI) / 2));
+  const propsVertices = props.vertexCount;
   props.cone([0, 0, 0.2], [0, 0, -0.5], 0.36, 8, dark);
   // The ramp, lying back from its hinge, with low side rails.
   const ramp = new MeshData();
@@ -3499,7 +3504,10 @@ function hercules(spec: PlaneSpec): VehicleModel {
     body: m,
     wheel: wheelMesh(r, 0.4, 0x3a3d40),
     wheels: gearMounts(spec),
-    propellers: { mesh: props, hubs: spec.propellers! },
+    propellers: {
+      mesh: props, hubs: spec.propellers!,
+      sweep: { axis: 'z', bladeVertices: propsVertices, count: 4, radius: 2.02, root: 0.35, color: 0x2e3134, tip: [0.14, 0xf2c230] },
+    },
     ramp: { mesh: ramp, hinge: [0, hold.floor, hold.back], closed, open },
     gear,
     // Fowler flaps from the fuselage out past the outer engines, running well back as they lower.
@@ -3714,13 +3722,17 @@ function floatplane(spec: PlaneSpec): VehicleModel {
   const pitched = new MeshData().append(blade, ...turn('y', 0.35));
   const props = new MeshData();
   for (let k = 0; k < shape.blades; k++) props.append(pitched, ...turn('z', (k * 2 * Math.PI) / shape.blades));
+  const propsVertices = props.vertexCount;
   props.cone([0, 0, 0.12], [0, 0, -0.32], shape.radial ? 0.24 : 0.17, 8, shape.radial ? 0x2e3033 : paint);
   return {
     cockpit: inside,
     body: m,
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
-    propeller: { mesh: props, hub: spec.propeller! },
+    propeller: {
+      mesh: props, hub: spec.propeller!,
+      sweep: { axis: 'z', bladeVertices: propsVertices, count: shape.blades, radius: r, root: shape.radial ? 0.24 : 0.17, color: 0x3a3d40, tip: [r * 0.1, 0xf3f1ea] },
+    },
     // Plain flaps from the cabin out to the ailerons: the Cub's by a lever overhead, the Beaver's by a hand pump.
     flaps: flapPanels(wingShape, 0.62, spec.style === 'beaver' ? 3.6 : 2.4, spec.style === 'beaver' ? 0.45 : 0.38, paint, (40 * Math.PI) / 180, 0.08),
   };
@@ -3819,20 +3831,28 @@ function md500(spec: PlaneSpec): VehicleModel {
   const blade = new MeshData().box((0.15 + r) / 2, 0, 0, r - 0.15, 0.04, 0.19, 0x2b2d30).box(r - 0.12, 0.001, 0, 0.24, 0.042, 0.195, 0xf2c14e);
   const main = new MeshData();
   for (let k = 0; k < rotor.blades; k++) main.append(blade, ...turn('y', (k * 2 * Math.PI) / rotor.blades));
+  const mainVertices = main.vertexCount;
   main.cylinder([0, -0.08, 0], [0, 0.1, 0], 0.2, 0.16, 8, 0x3a3d40);
   // The tail rotor: two blades turning in the y–z plane.
   const tr = rotor.tail.radius;
   const tailBlade = new MeshData().box(0, tr / 2, 0, 0.03, tr, 0.12, 0x2b2d30).box(0, tr - 0.06, 0, 0.031, 0.12, 0.121, 0xf2c14e);
   const tail = new MeshData();
   for (let k = 0; k < rotor.tail.blades; k++) tail.append(tailBlade, ...turn('x', (k * 2 * Math.PI) / rotor.tail.blades));
+  const tailVertices = tail.vertexCount;
   tail.cylinder([-0.03, 0, 0], [0.05, 0, 0], 0.06, 0.06, 6, steel);
   return {
     cockpit: inside,
     body: m,
     wheel: wheelMesh(spec.wheelRadius, 0.1, steel),
     wheels: [],
-    rotor: { mesh: main, hub: rotor.hub },
-    tailRotor: { mesh: tail, hub: rotor.tail.hub },
+    rotor: {
+      mesh: main, hub: rotor.hub,
+      sweep: { axis: 'y', bladeVertices: mainVertices, count: rotor.blades, radius: r, root: 0.18, color: 0x2b2d30, tip: [0.24, 0xf2c14e] },
+    },
+    tailRotor: {
+      mesh: tail, hub: rotor.tail.hub,
+      sweep: { axis: 'x', bladeVertices: tailVertices, count: rotor.tail.blades, radius: tr, root: 0.06, color: 0x2b2d30, tip: [0.12, 0xf2c14e] },
+    },
   };
 }
 

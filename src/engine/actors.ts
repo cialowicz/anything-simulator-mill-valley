@@ -1,5 +1,7 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { BladeMotion } from './blade-motion';
+import { bladeSweep, propRate, type Sweep } from '../world/models/blade-sweep';
 import type { Season } from '../gameplay/seasons';
 import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
@@ -274,6 +276,12 @@ export class VehicleRig {
   /** The body mesh, when this rig has its own copy (to dent). */
   readonly body?: Mesh;
   readonly model: VehicleModel;
+  private blades?: BladeMotion[];
+
+  bladeBlur(engine: number, rotor = 0, collective = 0.5) {
+    if (!this.blades || this.charred) return;
+    for (const part of this.blades) part.update(engine, rotor, collective, this.seated);
+  }
 
   constructor(app: AppBase, key: string, model: VehicleModel, ownBody = false) {
     this.model = model;
@@ -326,12 +334,18 @@ export class VehicleRig {
       this.root.addChild(holder);
       this.wheels.push(holder);
     }
+    const rotating = (entity: Entity, part: { mesh: MeshData; sweep: Sweep }) => {
+      const cacheKey = key + ':sweep:' + part.sweep.axis;
+      (this.blades ??= []).push(new BladeMotion(entity.render!.meshInstances[0], part.sweep,
+        () => cached(app, cacheKey, () => bladeSweep(part.mesh, part.sweep))));
+    };
     if (model.propeller) {
       this.propeller = meshEntity(app.graphicsDevice, 'Propeller', cached(app, key + ':prop', () => model.propeller!.mesh), {
         castShadows: false,
       });
       this.propeller.setLocalPosition(...model.propeller.hub);
       this.root.addChild(this.propeller);
+      rotating(this.propeller, model.propeller);
     }
     if (model.propellers) {
       const mesh = cached(app, key + ':props', () => model.propellers!.mesh);
@@ -339,6 +353,7 @@ export class VehicleRig {
         const prop = meshEntity(app.graphicsDevice, 'Propeller', mesh, { castShadows: false });
         prop.setLocalPosition(...hub);
         this.root.addChild(prop);
+        rotating(prop, model.propellers!);
         if (i === 0) (this as { propeller?: Entity }).propeller = prop;
         else this.extraProps.push(prop);
       });
@@ -365,6 +380,7 @@ export class VehicleRig {
       const e = meshEntity(app.graphicsDevice, name, cached(app, `${key}:${name}`, () => part.mesh), { castShadows: name === 'rotor' });
       e.setLocalPosition(...part.hub);
       this.root.addChild(e);
+      rotating(e, part);
       (this as { rotor?: Entity; tailRotor?: Entity })[name] = e;
     }
     if (model.team) {
@@ -479,6 +495,7 @@ export class VehicleRig {
     if (on === this.charred) return;
     // A burnt shell is drawn whole in soot, glass and all, from the seat too.
     this.seatView(false);
+    if (on) this.bladeBlur(0);
     this.charred = on;
     this.swap(on ? vehicleMaterial() : charredMaterial(), on ? charredMaterial() : vehicleMaterial());
     if (on) {
@@ -863,11 +880,17 @@ export class PlayerVehicleActor {
       this.rotorTurns += dt * p.rotor * drawnRotorRate;
       spinRotors(this.rig, (this.drawn.rotor = this.rotorTurns));
     }
+    let propSpeed = 0;
     if (this.rig.propeller && p instanceof Plane) {
-      this.prop += drawnPropStep(8 + p.engine * 70, dt);
+      propSpeed = propRate(p.engine, p.driven || p.airborne);
+      this.prop += drawnPropStep(propSpeed, dt);
       this.rig.propeller.setLocalEulerAngles(0, 0, (this.prop * 180) / Math.PI);
       // Each further propeller a little out of step, so they don't strobe together.
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, ((this.prop + (i + 1) * 0.7) * 180) / Math.PI));
+    }
+    if (p instanceof Plane && (this.rig.propeller || this.rig.rotor)) {
+      const spool = p instanceof Helicopter || p instanceof Gyro ? p.rotor : 0;
+      this.rig.bladeBlur(propSpeed / 78, spool, p instanceof Helicopter ? p.command.collective : 0.5);
     }
     // A cruiser's light bar flashes red and blue while its siren's on.
     this.flash += dt;
@@ -2265,6 +2288,7 @@ export class NpcRenderer {
         rig.root.setEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
         rig.root.rotateLocal((p.pitch * 180) / Math.PI, 0, (p.bank * 180) / Math.PI);
         rig.propeller?.setLocalEulerAngles(0, 0, (p.propeller * 180) / Math.PI);
+        rig.bladeBlur(down ? 0.32 : 0.75);
         rig.nav?.update(this.flash, true, true, camera);
       });
   }

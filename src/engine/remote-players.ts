@@ -27,6 +27,7 @@ import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/esco
 import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, playersAboard, type Ride, type Rides } from '../gameplay/seats';
+import { propRate } from '../world/models/blade-sweep';
 import { BrakeLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
@@ -401,13 +402,15 @@ export class RemoteVehicle {
     }
     // Propellers with the engine, rotors as fast as they're spinning and brake lamps with the
     // pedal, as the driver's screen has them (an older build's poses: from speed, as before).
+    const propSpeed = p.en !== undefined ? propRate(p.en, true) : 0;
     if (this.rig.propeller) {
-      this.prop += p.en !== undefined ? drawnPropStep(8 + p.en * 70, dt) : 0;
+      this.prop += drawnPropStep(propSpeed, dt);
       const turn = p.en !== undefined ? (this.prop * 180) / Math.PI : ((this.spin * 3 + p.speed) * 180) / Math.PI;
       this.rig.propeller.setLocalEulerAngles(0, 0, turn);
       this.rig.extraProps.forEach((e, i) => e.setLocalEulerAngles(0, 0, turn + (i + 1) * 40));
     }
     if (this.rig.rotor) spinRotors(this.rig, (this.rotorTurns += dt * (p.ro ?? 1) * drawnRotorRate));
+    if (this.rig.propeller || this.rig.rotor) this.rig.bladeBlur(propSpeed / 78, p.ro ?? 1);
     // Santa's team galloping, in the air or along the ground.
     if (this.rig.team) this.gait.update(dt, this.rig, Math.abs(p.speed), p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5);
     this.rig.nightLights(true);
