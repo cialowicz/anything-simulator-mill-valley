@@ -232,3 +232,19 @@ describe('leashes', () => {
     for (const p of taut) expect(Math.abs(p.y - 0.85)).toBeLessThan(0.01);
   });
 });
+
+it.each(['golden', 'lion', 'chestnut', 'doe'] as const)('%s counterbalances turns, then lets the tail settle', kind => {
+  const arc = (sign: number) => run(kind, t => ({ speed: 2.2, yaw: sign * Math.min(t, 1) * 1.6 }), 3).frames;
+  const left = arc(1), right = arc(-1);
+  const spread = (i: number) => right[i].pose.joints.tail[1] - left[i].pose.joints.tail[1];
+  expect(spread(55)).toBeGreaterThan(kind === 'doe' ? 2 : 10);
+  expect(spread(64)).toBeGreaterThan(spread(55) * 0.45);
+  expect(Math.abs(spread(175))).toBeLessThan(0.1);
+});
+
+it('curves the horse tail past the dock and broadens the thigh above the stifle', () => {
+  const { tail, backLeftUpper } = animalModel('chestnut').parts;
+  const sections = (p: number[]) => new Set(p.filter((_, i) => i % 3 === 1).map(y => y.toFixed(4))).size;
+  expect(sections(backLeftUpper.mesh.positions)).toBeGreaterThanOrEqual(5);
+  expect(sections(tail.mesh.positions)).toBe(5);
+});

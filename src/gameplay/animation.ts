@@ -419,6 +419,7 @@ export class Animator {
   private phase: number;
   private time: number;
   private wasAirborne = false;
+  private impact = 0;
   /** Seconds into the landing, or -1 when not landing. */
   private landing = -1;
   /** Locomotion cycle phase, 0–1. */
@@ -528,11 +529,15 @@ export class Animator {
       state = 'gear';
       this.wasAirborne = false;
     } else if (m.airborne) {
+      this.impact = clamp((-m.vy - 3) / 7, 0, 1);
       pose = this.air(m);
       state = 'air';
       this.wasAirborne = true;
     } else {
-      if (this.wasAirborne) this.landing = 0;
+      if (this.wasAirborne) {
+        this.landing = 0;
+        if (!this.state.startsWith('air|')) this.impact = 0;
+      }
       this.wasAirborne = false;
       pose = this.stand(dt, m.help !== undefined ? { ...m, forward: 0, side: 0 } : m);
       state = 'stand';
@@ -554,6 +559,18 @@ export class Animator {
         const moving = clamp(Math.hypot(m.forward, m.side) / 2, 0, 1);
         const w = (1 - smooth(clamp(this.landing / landingTime, 0, 1))) * (1 - 0.6 * moving);
         pose = mixPose(pose, clipPose('jumpLand', touchdown + this.landing), w);
+        // Let the planted legs absorb the descent, arms splaying for balance.
+        // The hands stay free for authored gestures and held objects.
+        if (this.impact && !m.hold && !m.gesture && !m.crouch && !m.leash && m.help === undefined) {
+          const load = Math.sin(Math.PI * Math.min(1, this.landing / 0.36)) ** 2 * this.impact * w;
+          for (const side of ['left', 'right'] as const) {
+            pose.joints[`${side}Thigh`][0] += 9 * load;
+            pose.joints[`${side}Shin`][0] -= 16 * load;
+            pose.joints[`${side}UpperArm`][2] += (side === 'left' ? -12 : 12) * load;
+          }
+          pose.joints.chest[0] -= 7 * load;
+          pose.joints.head[0] += 5 * load;
+        }
         this.landing += dt;
         if (this.landing >= landingTime) this.landing = -1;
       }
@@ -613,6 +630,14 @@ export class Animator {
     }
     this.last = out;
     return out;
+  }
+
+  /** A short close and slower reopening, with a different pause between blinks. */
+  get blink() {
+    const t = this.time - Math.floor(this.time / 7.4) * 7.4;
+    const age = t - (t < 4 ? 2.15 : 5.21);
+    if (age < 0 || age >= 0.18) return 0;
+    return smooth(age < 0.065 ? age / 0.065 : (0.18 - age) / 0.115);
   }
 
   /** The walk cycle's phase it's stepping at, 0–1. */

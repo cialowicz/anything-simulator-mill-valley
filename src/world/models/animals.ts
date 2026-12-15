@@ -249,9 +249,13 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const tip: Vec3 = [0, Math.sin(t.up) * t.length, Math.cos(t.up) * t.length];
   if (b.mane !== undefined) {
     // Long hair, fuller below the dock.
-    const mid: Vec3 = [0, tip[1] * 0.45, tip[2] * 0.6];
-    tail.cylinder([0, 0, 0], mid, t.thick * 0.6, t.thick, 5, t.color);
-    tail.cylinder(mid, tip, t.thick, t.thick * 0.35, 5, t.color);
+    const lock = (drop: number, sweep: number, size: number): Vec3[] =>
+      Array.from({ length: 6 }, (_, i) => {
+        const a = i * Math.PI / 3, r = size * t.thick;
+        return [Math.cos(a) * r, tip[1] * drop, tip[2] * sweep + Math.sin(a) * r * 0.85];
+      });
+    tail.tube([lock(0, 0, 0.56), lock(0.2, 0.46, 0.84), lock(0.48, 0.74, 1),
+      lock(0.84, 0.87, 0.71), lock(1, 1, 0.18)], { bottom: shade(t.color, -0.18), top: t.color });
   } else if (kind === 'golden' || kind === 'blackLab' || feline) {
     const tuft = (at: number, lift: number, size: number): Vec3[] =>
       Array.from({ length: 5 }, (_, i) => {
@@ -280,7 +284,8 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     m.tube([
       ring(b.depth * 0.29, r * 0.78, reach * 0.58, 0),
       ring(-0.04 * upperLength, r * 1.34, reach * (hind ? 1.22 : 1), 0),
-      ring(-0.52 * upperLength, r * 1.16, reach * 0.76, r * (hind ? -0.47 : 0.25)),
+      ring(-0.28 * upperLength, r * (hind ? 1.46 : 1.29), reach * (hind ? 1.14 : 0.89), r * (hind ? -0.3 : 0.21)),
+      ring(-0.59 * upperLength, r * 1.12, reach * 0.69, r * (hind ? -0.64 : 0.29)),
       ring(-upperLength - 0.01, r * 0.91, r * 0.97, 0),
     ], { bottom: shade(b.coat, -0.09), top: b.coat });
     return m;

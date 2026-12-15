@@ -281,3 +281,30 @@ describe('joints stay closed', () => {
     expect(jointFaults(plain, raised).length).toBeGreaterThan(0);
   });
 });
+
+it('binds only the two eye surfaces to the blink bone, leaving brows and glasses in place', () => {
+  const model = personModel({ ...adult, glasses: 'round' });
+  const rest = bindPerson(model), live = bindPerson(model, true);
+  expect(live.bones).toBe(rest.bones + 1);
+  const eyes = live.joints.filter((b, i) => i % 4 === 0 && b === rest.bones);
+  expect(eyes.length).toBe(2 * (8 + 4 + 1) * 3);
+  expect(live.mesh.positions).toEqual(rest.mesh.positions);
+  for (const id of heroIds) expect(bindPerson(personModel({ ...adult, suit: id }), true).bones).toBe(rest.bones);
+});
+
+it('blinks briefly, independently and at the same instant across frame rates', () => {
+  const sample = (seed: number, ticks: number) => {
+    const actor = new Animator(undefined, seed);
+    const values: number[] = [];
+    for (let i = 0; i < 480; i++) {
+      for (let j = 0; j < ticks; j++) actor.update(1 / (60 * ticks), { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75 });
+      values.push(actor.blink);
+    }
+    return values;
+  };
+  const a = sample(1, 1), b = sample(1, 2);
+  expect(Math.max(...a)).toBeGreaterThan(0.93);
+  expect(a.filter(x => x > 0).length).toBeLessThan(45);
+  expect(Math.max(...a.map((x, i) => Math.abs(x - b[i])))).toBeLessThan(0.001);
+  expect(a).not.toEqual(sample(2, 1));
+});

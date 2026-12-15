@@ -231,6 +231,7 @@ export class AnimalAnimator {
   private random: number;
   private lastYaw: number | undefined;
   private turn = 0;
+  private tailTurn = 0;
   /** Eased carriage: neck and head pitch, tail lift, crouch (share of standing height). */
   private carriage = { neck: 0, head: 0, tail: 0, crouch: 1, look: 0, pitch: 0 };
   private grazing = { down: true, next: 0, look: 0 };
@@ -456,7 +457,12 @@ export class AnimalAnimator {
     }
     const swish =
       this.style === 'lion' ? 18 * Math.sin(this.time * (m.stalk ? 3 : 1.2)) : this.style === 'deer' ? 0 : this.style === 'horse' ? 14 * Math.sin(this.time * 1.7) * Math.max(0, Math.sin(this.time * 0.43)) : 6 * Math.sin(this.time * 2);
-    pose.joints.tail = [c.tail + 8 * rock * Math.sin(p2), m.wag && !m.down ? (27 + 8 * Math.sin(this.time * 2.6)) * Math.sin(this.time * 12) : swish, 0];
+    // Filter the already wrapped head lead a second time for the trailing tail.
+    // A horse's long dock swings out to the side, a deer's short flag barely turns.
+    const weight = this.style === 'horse' ? 0.95 : this.style === 'deer' ? 0.2 : this.style === 'lion' ? 1.1 : 0.72;
+    this.tailTurn += (-lead * weight - this.tailTurn) * ease(this.style === 'horse' ? 5 : 9);
+    const wag = m.wag && !m.down ? (27 + 8 * Math.sin(this.time * 2.6)) * Math.sin(this.time * 12) : swish;
+    pose.joints.tail = [c.tail + 8 * rock * Math.sin(p2), wag + this.tailTurn, this.style === 'horse' ? this.tailTurn * 0.54 : 0];
 
     if (this.downBlend <= 0) return pose;
     // Knocked over: on its side, legs loose, head on the ground.

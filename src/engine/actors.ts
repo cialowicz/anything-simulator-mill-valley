@@ -61,7 +61,12 @@ function skinnedPerson(app: AppBase, key: string, model: PersonModel) {
   if (!mesh) {
     const rest = restOrigins(model);
     const origins = [...personJoints, ...halfJoints].map((j) => rest[j]);
-    mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model), origins, [...personJoints, ...halfJoints.map((j) => `${j} half`)]);
+    const names = [...personJoints, ...halfJoints.map((j) => `${j} half`)];
+    if (model.eyes) {
+      origins.push(rest.head.add(new V3(0, model.eyes.y, 0)));
+      names.push('Eyes');
+    }
+    mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model, true), origins, names);
     mesh.incRefCount();
     meshes.set(cacheKey, mesh);
   }
@@ -1151,6 +1156,7 @@ export class PersonActor {
   /** The half-turn bones at the shoulders, elbows, hips and knees (see `halfJoints`). */
   private readonly halves: Entity[] = [];
   readonly animator: Animator;
+  private readonly eyes?: Entity;
   readonly hipHeight: number;
   readonly rig: BodyRig;
   private readonly app: AppBase;
@@ -1193,6 +1199,12 @@ export class PersonActor {
     const instance = new MeshInstance(mesh, lowPolyMaterial());
     instance.skinInstance = new SkinInstance(mesh.skin!);
     instance.skinInstance.bones = [...personJoints.map((j) => this.parts.get(j)!), ...this.halves];
+    if (model.eyes) {
+      this.eyes = new Entity('Eyes');
+      this.eyes.setLocalPosition(0, model.eyes.y, 0);
+      this.parts.get('head')!.addChild(this.eyes);
+      instance.skinInstance.bones.push(this.eyes);
+    }
     const skin = new Entity('Skin');
     skin.addComponent('render', { meshInstances: [instance], castShadows: true, receiveShadows: true });
     this.root.addChild(skin);
@@ -1230,6 +1242,10 @@ export class PersonActor {
   }
 
   apply(pose: Pose) {
+    if (this.eyes) {
+      const aperture = 1 - 0.96 * this.animator.blink;
+      if (this.eyes.getLocalScale().y !== aperture) this.eyes.setLocalScale(1, aperture, 1);
+    }
     this.body.setLocalPosition(0, pose.bob, 0);
     for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
     halfJoints.forEach((joint, i) => {

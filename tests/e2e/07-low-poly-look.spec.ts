@@ -200,7 +200,7 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   type Sim = { app: import('playcanvas').AppBase; game: { bitten(by: string, damage: number): void } };
-  // Every person drawn: one render, skinned on the nineteen bones (eleven joints, eight half-turns).
+  // Every person drawn: one render, skinned on eleven joints, eight half-turns and a blink bone for exposed eyes.
   const people = () =>
     page.evaluate(() => {
       const { app } = (window as unknown as { simulator: Sim }).simulator;
@@ -210,6 +210,7 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
         return {
           skins: skins.length,
           triangles: (skins[0]?.render?.meshInstances[0].mesh?.primitive[0].count ?? Infinity) / 3,
+          eyes: p.findByName('Eyes')?.getLocalScale().y,
           bones: skins[0]?.render?.meshInstances[0].skinInstance?.bones.length ?? 0,
           partsDrawn: parts.filter((e) => e.render).length,
           folded: parts.map((e) => e.getLocalScale().x === 0),
@@ -219,7 +220,7 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
     });
   const before = await people();
   expect(before.length).toBeGreaterThan(0);
-  for (const p of before) expect(p).toMatchObject({ skins: 1, bones: 19, partsDrawn: 0 });
+  for (const p of before) expect(p).toMatchObject({ skins: 1, bones: p.eyes === undefined ? 19 : 20, partsDrawn: 0 });
   // The refined face and curved cap are part of the same skinned body.
   expect(before[0].triangles).toBeLessThanOrEqual(1900);
   // The player's fabric and trim reach the same vertex stream as the rest of the skin.
@@ -235,6 +236,14 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   expect(dyes).toEqual(expect.arrayContaining([heroLook.shirt, shade(heroLook.shirt, -0.22), shade(heroLook.pants, -0.16)]));
   // Walking bends your knee, and the skin with it.
   const you = async () => (await people())[0];
+  const apertures: number[] = [];
+  for (let i = 0; i < 96; i++) {
+    await advanceTime(page, 50);
+    apertures.push((await you()).eyes!);
+    if (Math.min(...apertures) < 0.5 && apertures.at(-1) === 1) break;
+  }
+  expect(Math.min(...apertures)).toBeLessThan(0.5);
+  expect(apertures.at(-1)).toBe(1);
   await page.keyboard.down('w');
   const knees = [];
   for (let i = 0; i < 6; i++) {
@@ -250,7 +259,7 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   const halves = after.filter((p) => p.folded.some(Boolean));
   expect(halves.length).toBe(2);
   expect(halves.map((h) => h.folded)).toEqual(expect.arrayContaining([[false, true, false], [true, false, false]]));
-  for (const h of halves) expect(h).toMatchObject({ skins: 1, bones: 19 });
+  for (const h of halves) expect(h).toMatchObject({ skins: 1, bones: 20 });
 });
 
 test('cars are drawn with their windshields leaning back and their forms shaded soft', async ({ page, browserName }, info) => {

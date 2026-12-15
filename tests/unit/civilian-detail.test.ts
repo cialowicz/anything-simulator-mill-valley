@@ -30,3 +30,21 @@ it('supports both ends of each upper cruiser handrail on the flybridge deck', ()
     expect(Math.max(...heights)).toBeGreaterThan(3.74);
   }
 });
+
+it.each(['sedan', 'pickup'] as const)('returns both faces of each %s alloy spoke into the dish', id => {
+  const car = specs[id];
+  const wheel = vehicleModel(car).wheel;
+  const p = wheel.positions;
+  for (const side of [-1, 1]) {
+    let edges = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const v = [i, i + 3, i + 6];
+      if (v.every(j => Math.hypot(p[j + 1], p[j + 2]) < car.wheelRadius * 0.56) &&
+          v.some(j => Math.hypot(p[j + 1], p[j + 2]) > car.wheelRadius * 0.38) &&
+          v.some(j => Math.abs(p[j] * side - car.wheelWidth / 2 - 0.006) < 1e-6) &&
+          v.some(j => Math.abs(p[j] * side - car.wheelWidth / 2 - 0.012) < 1e-6)) edges++;
+    }
+    expect(edges).toBe(id === 'pickup' ? 6 : 5);
+  }
+  expect(wheel.triangleCount).toBeLessThan(300);
+});

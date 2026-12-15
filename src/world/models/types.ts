@@ -163,6 +163,8 @@ export interface PersonShell {
 }
 
 export interface PersonModel {
+  /** Eye center and half-open vertex spans on the head, excluding brows and eyewear. */
+  eyes?: { y: number; spans: [number, number][] };
   /**
    * A jointed body. Each part is modeled with its joint (hip, waist, shoulder, elbow, knee,
    * neck) at the origin, and limbs hang straight down so the renderer can bend them about x.

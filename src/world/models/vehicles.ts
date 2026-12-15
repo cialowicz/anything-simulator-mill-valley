@@ -191,10 +191,17 @@ export function wheelMesh(radius: number, width: number, rim: Color, tire: Color
     const x = sx * (w + 0.012);
     const at = (a: number, r: number, across = 0): Vec3 => [x, (Math.sin(a) * r + Math.cos(a) * across) * radius, (Math.cos(a) * r - Math.sin(a) * across) * radius];
     const out: Vec3 = [sx * 10, 0, 0];
-    m.cone([sx * (w + 0.006), 0, 0], [sx * (w + 0.02), 0, 0], radius * 0.21, 6, shade(rim, -0.24), false);
+    m.cone([sx * (w + 0.006), 0, 0], [sx * (w + 0.02), 0, 0], radius * 0.21, 5, shade(rim, -0.24), false);
     for (let k = 0; k < spokes; k++) {
       const a = ((k + 0.5) * Math.PI * 2) / spokes;
-      m.paintedPolygon(orientToward([at(a, 0.10, -0.06), at(a, 0.53, -0.04), at(a, 0.53, 0.04), at(a, 0.10, 0.06)], out), rim, -radius, radius);
+      // A swept face with a machined edge. The darker bevel runs down into
+      // the recessed dish at the hub and tapers to nothing at the lip.
+      const heel = at(a, 0.1, -0.082), toe = at(a, 0.53, 0.008);
+      const face = orientToward([heel, toe, at(a, 0.53, 0.105), at(a, 0.1, 0.054)], out);
+      m.polygon(face, face.map(p => p === heel || p === toe ? shade(rim, 0.24) : shade(rim, -0.14)));
+      const inset = at(a, 0.16, -0.117);
+      inset[0] = sx * (w + 0.006);
+      m.polygon(orientToward([heel, inset, toe], out), shade(rim, -0.34));
     }
   }
   return m;

@@ -730,3 +730,15 @@ describe('the pistol while riding', () => {
     expect(seated('sport', { weapon: 'rifle', pitch: 0, swing: -1, recoil: 0 }).prop).toBeUndefined();
   });
 });
+
+it('absorbs a harder landing through the knees and shoulders, then returns to the same stance', () => {
+  const land = (vy: number) => {
+    const a = new Animator();
+    for (let i = 0; i < 20; i++) a.update(dt, { ...still, airborne: true, vy });
+    return Array.from({ length: 60 }, () => a.update(dt, still).joints);
+  };
+  const drop = land(-11), hop = land(-2);
+  expect(drop[9].leftShin[0]).toBeLessThan(hop[9].leftShin[0] - 6);
+  expect(drop[9].rightUpperArm[2]).toBeGreaterThan(hop[9].rightUpperArm[2] + 4);
+  expect(drop[59]).toEqual(hop[59]);
+});
