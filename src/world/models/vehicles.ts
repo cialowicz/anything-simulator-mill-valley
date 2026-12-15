@@ -3336,7 +3336,7 @@ function hercules(spec: PlaneSpec): VehicleModel {
   const nose = -spec.length / 2,
     tail = spec.length / 2;
   // Main fuselage: the nose with its cockpit, then the long, boxy hold to the ramp's hinge.
-  // Open behind (the hold's door), so the nose closes to a point instead of a cap.
+  // Each tip is a small ring. Close just the outside ends to keep the hold open.
   // Fitted to its sheet (specs/50-vehicle-silhouettes.md#closer-fit): the radome high on a
   // rising chin, and the hold's roof up under the wing.
   const main: Station[] = [
@@ -3350,11 +3350,14 @@ function hercules(spec: PlaneSpec): VehicleModel {
   ];
   // The Cal Fire tanker's red: its stripe band, fin and lettering (specs/27-cargo-plane.md).
   const calfire = spec.livery === 'calfire';
+  const fuselage = main.map(section);
+  const noseColor = 0x3c4a5a;
+  m.paintedPolygon(orientToward(fuselage[0], [0, 0, nose - 1]), noseColor, y0, y1);
   m.tube(
-    main.map(section),
+    fuselage,
     (segment, side) => {
       // A dark radome on the nose, and the cockpit's windows high behind it.
-      if (segment <= 1) return 0x3c4a5a;
+      if (segment <= 1) return noseColor;
       if (segment === 3 && side >= 4 && side <= 6) return glass;
       // The tanker's stripe, nose to ramp, along each side's band.
       if (calfire && (side === 2 || side === 8)) return dark;
@@ -3378,8 +3381,9 @@ function hercules(spec: PlaneSpec): VehicleModel {
     [tail, 4.9, 5.85, 0.32],
     [tail + 0.1, 5.3, 5.35, 0.02],
   ];
-  // Open at the front, over the hold's door; closed to a point at the tail.
-  m.tube(boom.map(section), paint, { y0, y1, caps: false });
+  const tailSections = boom.map(section);
+  m.tube(tailSections, paint, { y0, y1, caps: false });
+  m.paintedPolygon(orientToward(tailSections[tailSections.length - 1], [0, 0, tail + 1]), paint, y0, y1);
   // Fair the outer sides of the upswept tail around the closed ramp.
   // The central opening and the entire ramp sweep stay clear.
   for (const sign of [-1, 1]) {

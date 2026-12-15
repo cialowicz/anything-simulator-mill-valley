@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { frontDepth } from './front-depth';
 import { gradient } from '../../src/world/lowpoly';
 import { specs } from '../../src/gameplay/vehicles';
-import { carModel } from '../../src/world/models/vehicles';
+import { carModel, planeModel } from '../../src/world/models/vehicles';
 
 it.each(['maluch', 'sedan', 'pickup'] as const)('%s has a recessed dish inside both polished lips and a distinct tire shoulder', id => {
   const spec = specs[id];
@@ -126,4 +126,19 @@ it('opens up the speedboat helm with three metal spokes and a separate rim', asy
   for (const side of [-1, 1]) expect(steel.some(([x, y]) => x * side > 0.12 && y > 0.04)).toBe(true);
   expect(steel.some(([x, y]) => Math.abs(x) < 0.015 && y < -0.09)).toBe(true);
   expect(body.triangleCount).toBeLessThan(2500);
+});
+
+it.each(['tanker', 'spooky'] as const)('%s closes both fuselage tips with outward faces', id => {
+  const { body } = planeModel(specs[id]);
+  const half = specs[id].length / 2;
+  for (const [z, y, direction] of [[-half - 0.12, 2.55, -1], [half + 0.1, 5.325, 1]]) {
+    const cap = [];
+    for (let i = 0; i < body.positions.length; i += 9) {
+      const triangle = body.positions.slice(i, i + 9);
+      if (![2, 5, 8].every(j => Math.abs(triangle[j] - z) < 1e-6)) continue;
+      expect(direction * body.normals[i + 2]).toBeGreaterThan(0.99);
+      cap.push(...triangle);
+    }
+    for (const x of [-0.015, 0, 0.015]) expect(frontDepth(cap, x, y, cap.length / 3)).toBeCloseTo(z);
+  }
 });

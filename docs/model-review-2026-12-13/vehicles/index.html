@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C-130 · Propeller sweep</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10241f;color:#f5f3e6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:clamp(16px,3vw,50px)}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,footer{color:#bed2c9;font-size:14px}
+h1{font:400 clamp(32px,4vw,58px)/1.1 Georgia,serif;margin:26px 0 10px}
+p{max-width:78ch;color:#cedbd0;margin:0 0 20px}
+a{color:#efc688;text-underline-offset:4px}
+button{padding:9px 15px;font:inherit;border:1px solid #71897b;border-radius:6px;background:#1c352d;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#efc688;border-color:#efc688;color:#132621}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+img{display:block;width:100%;aspect-ratio:17/9;border-radius:6px;margin:15px 0}
+@media(max-width:520px){button{font-size:14px;padding:8px 11px}}
+</style>
+<main>
+<header><a href="../index.html#blades">Aircraft in motion</a><span>14 December 2026 &nbsp; · &nbsp; Mill Valley</span></header>
+<h1>C-130 propeller sweep</h1>
+<p>Watch the yellow tips spread into arcs as the engines speed up. The four spinners stay sharp. Switch to the close view to inspect the trailing edges.</p>
+<nav aria-label="Compare captures">
+<div role="group" aria-label="Engine speed"><button data-power="0">Stopped</button> <button data-power="0.4">40%</button> <button data-power="1" aria-pressed="true">Full speed</button></div>
+<div role="group" aria-label="Camera"><button data-view="0" aria-pressed="true">All four</button> <button data-view="1">Close view</button></div>
+</nav>
+<img id="frame" src="tanker-1-0.webp" alt="All four propellers at full speed">
+<footer><span>Cal Fire tanker · Staged in the game at fixed engine speeds · Chromium, Low</span><a href="baseline.csv">Fleet measurements (CSV)</a></footer>
+</main>
+<script>
+let speed='1', camera='0';
+const controls=document.querySelectorAll('button'), frame=document.getElementById('frame');
+function show(){
+  for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.power===speed||b.dataset.view===camera));
+  frame.src='tanker-'+speed+'-'+camera+'.webp';
+  frame.alt=(camera==='0'?'All four propellers':'Two propellers up close')+' · '+document.querySelector('[data-power="'+speed+'"]').textContent;
+}
+for(const b of controls)b.onclick=()=>{
+  speed=b.dataset.power??speed;
+  camera=b.dataset.view??camera;
+  show();
+};
+show();
+</script>
+</html>

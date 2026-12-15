@@ -109,7 +109,7 @@ test('engine, rotor spool and collective change the sweep in the original aircra
     if (m.type() === 'error' && /shader|GLSL|WebGL/i.test(m.text())) errors.push(m.text().slice(0, 300));
   });
   await startPlaying(page, browserName, '?quality=low&traffic=off');
-  const ids = ['plane', 'tanker', 'md500', 'gyro'] as const;
+  const ids = ['plane', 'tanker', 'spooky', 'md500', 'gyro'] as const;
   type Sim = {
     app: import('playcanvas').AppBase;
     game: import('../../src/gameplay/simulation').Simulation;
@@ -151,7 +151,8 @@ test('engine, rotor spool and collective change the sweep in the original aircra
   }, ids);
   expect(errors).toEqual([]);
   for (const f of frames) {
-    expect(f.rest).toHaveLength(f.id === 'plane' ? 1 : f.id === 'tanker' ? 4 : 2);
+    const hercules = f.id === 'tanker' || f.id === 'spooky';
+    expect(f.rest).toHaveLength(f.id === 'plane' ? 1 : hercules ? 4 : 2);
     expect(f.back).toEqual(f.rest);
     for (const [i, part] of f.fast.entries()) {
       expect(part.draws).toBe(1);
@@ -162,6 +163,6 @@ test('engine, rotor spool and collective change the sweep in the original aircra
       expect(part.mesh).toBe(f.slow[i].mesh);
       if (f.id === 'md500') expect(f.lifted[i].amount).toBeGreaterThan(part.amount);
     }
-    if (f.id === 'tanker') expect(new Set(f.fast.map(p => p.mesh)).size).toBe(1);
+    if (hercules) expect(new Set(f.fast.map(p => p.mesh)).size).toBe(1);
   }
 });
