@@ -2,7 +2,8 @@
 // with ambient occlusion, a touch of grading and edges smoothed by SMAA, and on Ultra the same
 // with bloom (from dusk to dawn, none by day), smoothed by multisampling instead. Both work surface detail into the ground, roads and buildings.
 // See specs/35-graphics.md.
-import { type AppBase, CameraFrame, type Entity, SmaaEffect, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
+import { type AppBase, CameraFrame, type Entity, LAYERID_WORLD, type RenderPass, SmaaEffect, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
+import { limitContactDepth } from './contact-depth';
 import { postFor, postPass } from '../gameplay/graphics';
 import { detailOn } from '../gameplay/surface-detail';
 import { useSurfaceDetail } from './meshes';
@@ -14,6 +15,7 @@ export class PostEffects {
   private smaa: SmaaEffect | null = null;
   private level: QualityLevel = 'low';
   private bloom = -1;
+  private readonly limited = new WeakSet<RenderPass>();
 
   constructor(
     private readonly app: AppBase,
@@ -78,6 +80,17 @@ export class PostEffects {
     this.bloom = bloom;
     f.bloom.intensity = bloom;
     f.update();
+    // CameraFrame can replace the pass on a preset or bloom change.
+    // High normally writes depth alongside color in its main pass.
+    const depth: RenderPass | undefined = f.renderPassCamera?.prePass;
+    if (this.level === 'ultra' && depth && !this.limited.has(depth)) {
+      const world = this.app.scene.layers.getLayerById(LAYERID_WORLD);
+      const cam = this.camera.camera!;
+      if (world) {
+        limitContactDepth(depth, () => world.getCulledInstances(cam.camera), this.camera, f.ssao.radius);
+        this.limited.add(depth);
+      }
+    }
   }
 
   get active() {

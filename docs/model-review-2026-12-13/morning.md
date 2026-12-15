@@ -112,6 +112,8 @@ For the controlled pass only, supply the following as the value of `--setup` in 
 
 ### Ultra downtown
 
+[Follow-up with the separate depth pass optimized](ultra.md) includes GPU timings, pixel comparisons and three more downtown pairs.
+
 The three-pair comparison of the original and candidate passed the 10% limit in every column. The medians of the three pairwise changes were −0.81% for p50, +1.75% for p95, +0.32% for p99 and −2.22% for startup. Candidate medians were 24.6 / 29.1 / 31.1 ms. One candidate run had a 100.2 ms maximum. It did not repeat in the other two samples. Keep it on the hitch investigation list.
 
 In a separate 12-second candidate diagnostic, 465 valid GPU samples measured 25.54 / 32.18 ms at p50 / p95. CPU rendering was 15.4 / 17.5 ms and simulation was 4.2 / 5.9 ms. These intervals overlap. Submitted geometry reached 19.82 million triangles per frame at the median. Inspect the GPU cost of depth and ambient occlusion alongside geometry in the next pass. The whole-frame timer cannot isolate those passes.

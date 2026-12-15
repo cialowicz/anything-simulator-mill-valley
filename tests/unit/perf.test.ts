@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { PRIMITIVE_LINES, PRIMITIVE_TRIANGLES, PRIMITIVE_TRIFAN, PRIMITIVE_TRISTRIP } from 'playcanvas';
-import { launchFlight, matchingFlights, frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from '../../scripts/perf-stats.ts';
+import { frameIntervals, launchFlight, matchingFlights, frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from '../../scripts/perf-stats.ts';
 import { hold, testGame } from './helpers';
 
 describe('rendering benchmark', () => {
+  it('measures only full game frame intervals, keeping short frames and stalls intact', () => {
+    const ends = [102, 118, 133.5, 134, 236, 251];
+    expect(frameIntervals(ends)).toEqual([16, 15.5, 0.5, 102, 15]);
+    expect(frameIntervals([100])).toEqual([]);
+    expect(frameIntervals([])).toEqual([]);
+  });
+
+  it('rejects a broken game clock instead of dropping bad samples', () => {
+    expect(() => frameIntervals([5, 4])).toThrow('Invalid frame-end clock');
+    expect(() => frameIntervals([5, NaN, 30])).toThrow('Invalid frame-end clock');
+  });
+
   it('flies past the bridge at five seconds and retraces the valley without teleporting on long samples', () => {
     const mid = watershedCamera(5);
     expect(mid.position).toEqual([-7835, 158, -3550]);

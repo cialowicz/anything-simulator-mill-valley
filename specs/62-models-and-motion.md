@@ -192,6 +192,8 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Ultra rendering, 14 December.** [Compare pass timings, live downtown frames and seven fixed views](../docs/model-review-2026-12-13/ultra.md). Limit only the extra depth pass to potential contact occluders and retain the whole map in the main view.
+
 - [x] **Street, sky and landscape audit, 13 December.** [Compare the captures and open the morning plan](../docs/model-review-2026-12-13/field-audit.md). Fixed Low vehicle contact, unused shadow submissions, the open zenith, cloud edges over the storm deck and streetlight coverage. Controlled views start at `3f00275d`. Treat the measurements as geometry counts only.
 - [x] **Combined build and morning visuals, 14 December.** [Review ten matched views](../docs/model-review-2026-12-13/index.html#morning-low-bay) and the [fire, travel and frame-time results](../docs/model-review-2026-12-13/morning.md). All eight Fire Season browser scenarios passed on `c8894541`. The ridge hid the ground fire while the upper column remained visible. Rain ends the ordinary job. Checked fog and storm terrain separately.
 - [x] **Ground and canopy, 14 December.** Both sides of each sword fern share the same arch. Leaf widths, tilt, tip light and redwood foot colors vary. Cool sky fill separates shaded redwood tiers in the close, standard and distant meshes. Preserve tree locations, collisions, fog and instance counts.

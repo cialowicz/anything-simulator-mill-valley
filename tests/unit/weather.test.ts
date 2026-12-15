@@ -412,15 +412,19 @@ describe('thunderstorms', () => {
 
   it('changes smoothly, with no jumps in the lightning, the wind or the haze', () => {
     const w = new Weather(31);
-    let prev: { thunder: number; wind: number; haze: number } | null = null;
-    for (let h = 0; h < 3000; h += 0.002) {
+    // Check all 1.5 million samples without constructing matchers in the loop.
+    w.update(0);
+    let thunder = 0, wind = 0, haze = 0;
+    for (let h = 0.002; h < 3000; h += 0.002) {
+      const beforeThunder = w.thunder, beforeWind = w.wind, beforeHaze = w.haze;
       w.update(h);
-      if (prev) {
-        expect(Math.abs(w.thunder - prev.thunder)).toBeLessThan(0.01);
-        expect(Math.abs(w.haze - prev.haze)).toBeLessThan(0.02);
-      }
-      prev = { thunder: w.thunder, wind: w.wind, haze: w.haze };
+      thunder = Math.max(thunder, Math.abs(w.thunder - beforeThunder));
+      wind = Math.max(wind, Math.abs(w.wind - beforeWind));
+      haze = Math.max(haze, Math.abs(w.haze - beforeHaze));
     }
+    expect(thunder).toBeLessThan(0.01);
+    expect(wind).toBeLessThan(0.15);
+    expect(haze).toBeLessThan(0.02);
   });
 
   it('runs on at full between two in a row', () => {

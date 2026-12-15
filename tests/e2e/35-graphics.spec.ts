@@ -979,6 +979,32 @@ test('Ultra draws the whole map from Mt. Tam through High’s finishing pass, wi
   expect(finish.trees).toBeGreaterThan(highRadii.trees);
   expect(ultra.painted).toBeGreaterThan(100);
   expect(ultra.blocks).toBeGreaterThan(40);
+  // The contact depth pass uses a subset. The forward pass must get
+  // back the complete summit view, including the distant blocks.
+  const depths = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Ultra }).simulator;
+    const camera = app.root.findComponents('camera')[0] as import('playcanvas').CameraComponent;
+    const layer = app.scene.layers.getLayerByName('World')!;
+    const get = layer.getCulledInstances;
+    let shortest = Infinity, longest = 0;
+    layer.getCulledInstances = function (eye) {
+      const list = get.call(this, eye);
+      if (eye === camera.camera && list.opaque.length) {
+        shortest = Math.min(shortest, list.opaque.length);
+        longest = Math.max(longest, list.opaque.length);
+      }
+      return list;
+    };
+    try {
+      app.render();
+      return { shortest, longest, after: get.call(layer, camera.camera).opaque.length };
+    } finally {
+      layer.getCulledInstances = get;
+    }
+  });
+  expect(depths.shortest).toBeGreaterThan(0);
+  expect(depths.shortest).toBeLessThan(depths.longest);
+  expect(depths.after).toBe(depths.longest);
   // The sky dome is the backdrop: drawn in the sky layer, after the land, and leaving no depth.
   // Out at 38 km a depth step is about 300 m, and the haze band in front of it lost to it in
   // places, showing the dome through the haze as flickering shards.

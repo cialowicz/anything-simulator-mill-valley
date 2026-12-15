@@ -14,6 +14,16 @@ export function submittedTriangles(
   return instances * (type === 4 ? Math.floor(count / 3) : Math.max(0, count - 2));
 }
 
+/** Only intervals between completed PlayCanvas frames belong to the sample.
+ * Keep every interval, even when the browser clock rounds two readings together. */
+export function frameIntervals(ends: readonly number[]) {
+  return ends.slice(1).map((end, i) => {
+    const ms = end - ends[i];
+    if (!Number.isFinite(ms) || ms < 0) throw new Error('Invalid frame-end clock');
+    return ms;
+  });
+}
+
 export function distribution(samples: number[]) {
   const sorted = samples.filter(Number.isFinite).sort((a, b) => a - b);
   const percentile = (q: number) => sorted.length ? Math.round(sorted[Math.floor(q * sorted.length)] * 1000) / 1000 : null;

@@ -78,6 +78,8 @@ Each instanced draw has its own bounding box, computed once from the mesh and th
 
 ## Ultra: everything in view
 
+Ultra’s separate depth pass serves only ambient occlusion. For the current 0.65 m radius and PlayCanvas bias of 0.001, skip an ordinary opaque World draw in that pass only if its entire box is more than 660.65 m ahead along the camera axis. Restore the complete visible list before the main draw, including on an error. Keep all shadow casters, the 40 km camera and full detail distances. Recheck the [depth calculation and paired measurements](../docs/model-review-2026-12-13/ultra.md) if the renderer, depth consumers or AO settings change.
+
 Ultra draws the whole map out to the horizon, for computers with a graphics card to spare. Near you it is High with bloom and smoothed edges, and the town around you is built 1.5 times as far out: roads and simple buildings to 5.4 km, trees to 2.85 km, full buildings to 1.35 km and the finest terrain to 975 m. Twice as far cost twice the graphics card's frame and 3.2 GB of its memory; 1.5 times costs about 1–3 ms and 600 MB. Past those radii a far view takes over, drawn cheaply enough to cover the whole map:
 
 - **Out to 40 km.** The camera draws to 40 km; the map's diagonal is 36 km, so from Mt. Tam or the air you see all of it. On the ground the haze fades everything out by 16 km, and from 600 m up by 38 km. The sky, the stars, the moon and the ring below the horizon move out with it, so nothing on the map hides behind them.

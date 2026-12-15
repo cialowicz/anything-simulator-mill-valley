@@ -24,7 +24,7 @@
 // records every frame's time for `--seconds` (10 by default). Numbers swing with whatever else
 // the machine is doing: check `uptime` first, and compare runs taken back to back.
 // Run `npx playwright install chromium` first if Playwright's browsers aren't installed.
-import { launchFlight, distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from './perf-stats.ts';
+import { frameIntervals, launchFlight, distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from './perf-stats.ts';
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -428,7 +428,7 @@ const record = (page, ms) =>
           width: device.width, height: device.height, pixelRatio: device.maxPixelRatio,
           quality: window.simulator.settings.quality,
         };
-        const dts = [], draws = [], tris = [], gpu = [];
+        const frameEnds = [], rafTimestamps = [], draws = [], tris = [], gpu = [];
         if (diagnostics) {
           const draw = device.draw;
           let triangles = 0;
@@ -446,17 +446,23 @@ const record = (page, ms) =>
           });
         }
         window.startFlyover?.();
-        let last = performance.now();
-        const end = last + ms;
-        const frame = (now) => {
-          dts.push(now - last);
-          last = now;
+        // In uncapped Chromium the animation timestamp can alternate between
+        // a double interval and almost zero even when callbacks arrive evenly.
+        // Measure actual frame boundaries. Keep the browser stamps for diagnosis.
+        const end = performance.now() + ms;
+        const frameEnd = () => {
+          frameEnds.push(performance.now());
           draws.push(app.stats.drawCalls?.total ?? 0);
-          if (now < end) requestAnimationFrame(frame);
+        };
+        app.on('frameend', frameEnd);
+        const frame = (stamp) => {
+          rafTimestamps.push(stamp);
+          if (performance.now() < end) requestAnimationFrame(frame);
           else {
+            app.off('frameend', frameEnd);
             let meshInstances = 0;
             for (const layer of app.scene.layers.layerList) meshInstances += layer.meshInstances?.length ?? 0;
-            done({ dts, draws, tris, gpu, environment, slow: window.perfSlow, pieces: window.perfPieces, meshInstances, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : null });
+            done({ frameEnds, rafTimestamps, draws, tris, gpu, environment, slow: window.perfSlow, pieces: window.perfPieces, meshInstances, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : null });
           }
         };
         requestAnimationFrame(frame);
@@ -668,7 +674,8 @@ async function measure(browser, url, name) {
     await cdp.send('Profiler.start');
   }
   const r = await record(page, seconds * 1000);
-  if (r.dts.length < 2) throw new Error(`${name}: no complete frames recorded`);
+  r.dts = frameIntervals(r.frameEnds);
+  if (!r.dts.length) throw new Error(`${name}: no complete frames recorded`);
   if (r.environment.quality !== quality) throw new Error(`Requested ${quality} but rendered ${r.environment.quality}`);
   const slow = r.slow;
   const raw = cdp ? (await cdp.send('Profiler.stop')).profile : null;
@@ -718,7 +725,7 @@ async function measure(browser, url, name) {
   if (!hasScene(pixels)) throw new Error(`${name}: blank 3D canvas on ${r.environment.backend}, discarding measurements`);
   check();
   await page.context().close();
-  const dts = r.dts.slice(1).sort((a, b) => a - b);
+  const dts = r.dts.slice().sort((a, b) => a - b);
   const draws = r.draws.slice(1).sort((a, b) => a - b);
   const result = {
     readyMs,
@@ -784,7 +791,7 @@ try {
     ({ server, url } = await preview(dist));
   }
   browser = await chromium.launch({ headless: false, args: ['--use-angle=metal', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--enable-precise-memory-info'] });
-  const results = { meta: { source: process.env.PERF_DIST ?? process.env.PERF_URL ?? 'working tree', fallback: args.includes('--test-fallback'), time: new Date().toISOString(), quality, seconds, load, lab, skin, backend, browser: browser.version(), diagnostics, profile, hitches }, scenes: {} };
+  const results = { meta: { frameClock: 'frameend', source: process.env.PERF_DIST ?? process.env.PERF_URL ?? 'working tree', fallback: args.includes('--test-fallback'), time: new Date().toISOString(), quality, seconds, load, lab, skin, backend, browser: browser.version(), diagnostics, profile, hitches }, scenes: {} };
   for (const name of only.length ? only : Object.keys(scenes)) {
     if (!scenes[name]) throw new Error(`No scene "${name}"; scenes: ${Object.keys(scenes).join(', ')}`);
     results.scenes[name] = await measure(browser, url, name);

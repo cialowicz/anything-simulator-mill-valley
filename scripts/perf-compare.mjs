@@ -10,6 +10,7 @@ const runs = files.map(file => JSON.parse(readFileSync(file, 'utf8')));
 const scenes = Object.keys(runs[0].scenes).sort();
 if (!scenes.length) throw new Error('No scenes');
 for (const { meta, scenes: results } of runs) {
+  if (meta.frameClock !== runs[0].meta.frameClock) throw new Error('Mismatched frame clocks. Measure both builds with the same harness.');
   if (meta.diagnostics || meta.profile || meta.hitches || meta.seconds < 30) throw new Error('Use uninstrumented runs of at least 30 seconds');
   if (meta.browser !== runs[0].meta.browser || meta.seconds !== runs[0].meta.seconds || meta.quality !== runs[0].meta.quality ||
       JSON.stringify(Object.keys(results).sort()) !== JSON.stringify(scenes)) throw new Error('Mismatched browser, duration, preset or scenes');
