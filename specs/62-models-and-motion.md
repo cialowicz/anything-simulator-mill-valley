@@ -430,4 +430,28 @@ Counts follow the gallery assembly with sharp propellers. The previous default c
 The Hercules change in glass overlap includes removing a blue cast that made the old nose count as glazing. The close Cessna and Beaver frames obscure a few pixels of glass. All measured views retain their limits. The Beaver still needs a closer look at cabin proportions before any airframe dimensions change.
 
 - [ ] Repeat quiet-machine frame-time, memory and loading comparisons across the four presets. Retain the cumulative thresholds above. Unit geometry counts and browser checks cannot close this gate.
-- [ ] Continue the reference-fit review on the remaining fleet, starting with the sedan, pickup, Maluch and sports coupe. Keep each model's damage geometry and working lamps intact.
+- [x] Compare submitted draws and triangles in matched Chromium frames, `8de1e161` against `10cfc6b8`. Use the graphics menu for each preset at 1280 × 720 with traffic disabled and clear midday light. The street is the start view. Both flights start 3 km west of town and head east. Camera positions match within each pair. Count actual submissions across all passes, including instances. The largest difference is 0.452%. These are single views while other tests ran, not timed samples or a dense traffic run.
+
+| View | Low | Medium | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Street draws, unchanged | 934 | 1,142 | 1,750 | 2,491 |
+| Street triangles, unchanged | 1,299,196 | 1,670,151 | 2,596,059 | 3,728,133 |
+| Cessna draws, unchanged | 641 | 728 | 884 | 1,427 |
+| Cessna triangles, before → after | 596,844 → 597,020 | 795,424 → 795,952 | 1,028,536 → 1,029,272 | 1,528,172 → 1,529,092 |
+| Tanker draws, unchanged | 652 | 750 | 942 | 1,526 |
+| Tanker triangles, before → after | 604,106 → 604,254 | 836,380 → 837,000 | 1,165,441 → 1,170,705 | 1,891,496 → 1,897,944 |
+
+#### Road vehicles · 14 December 2026
+
+[Compare the door and rear details](../docs/model-review-2026-12-13/vehicles/flight/index.html#sedan) with the previous build, `10cfc6b8`. Check both sides of each car against the door count and position of the existing window pillars. Fit the handles below the windows, with the grips 18 mm above the skin and the recess edges 6 mm above. Door seams follow the changes of slope at the waist. Keep the details in the deformable body at every preset and the same nine assembled passes. Test denting, restoring and switching wheel detail with no body replacement. The road changes are subsequent to the aircraft measurements above.
+
+| Model | Reference decision | Body triangles before → after | Outline overlap, front / side / rear |
+| --- | --- | ---: | --- |
+| 2012 BMW 3 Series F30 | Divide the doors below the centre pillar and flare the twin grille surrounds. The reference has conflicting rear glass heights, so retain the existing deck. | 1,600 → 1,600 | 93.8 / 95.9 / 91.5% |
+| Honda Civic Si EM1, 1999 | Add the long door cut and frame the plate below the spoiler. | 1,488 → 1,530 | 93.1 / 95.3 / 93.4% |
+| Toyota Hilux Xtracab | Add silver grips and mark the edge ahead of the rear side glass. Retain the wider wheel track for handling. | 1,690 → 1,714 | 91.9 / 92.0 / 91.7% |
+| Polski Fiat 126p | Fit the lever, vent slats, repeater and crease to the leaning flanks. The old vertical strips stood off the doors. | 1,638 → 1,510 | 94.1 / 92.8 / 93.8% |
+| Porsche 718 Cayman GT4 | Follow the door edge toward the side intake and raise the marked plate above the dark rear panel. | 1,514 → 1,548 | 94.1 / 94.4 / 95.0% |
+
+- [x] Retain all existing view limits and glass scores. Maluch front and rear outline overlap improved by 0.4 percentage points each. Cayman side overlap improved by 0.1 points. The remaining outline scores are unchanged to one decimal place.
+- [ ] Continue reviewing the remaining fleet against the individual reference sheets, including service vehicles, bikes and boats. Retain fictional designs and flag disputed measurements for separate verification.

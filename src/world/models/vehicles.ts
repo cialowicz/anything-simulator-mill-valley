@@ -389,6 +389,8 @@ export interface CarShape {
   flares?: number;
   /** Black plastic patches on the sides, outlines in [z, y], m: door handles, a mirror's sail. */
   patches?: ZY[][];
+  /** Pull centres, pull height and bottom of the door cut. */
+  doors?: { pulls: number[]; y: number; bottom: number; front?: number; metal?: boolean };
   /**
    * How high the sides' bottom edge (the sills) stands, m, where it's above the clearance: the
    * underbody's lowest point is lower than the sills on a real car.
@@ -488,6 +490,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     rail: [0.06, 0.09],
     glassFrame: 0.018,
     seal: charcoal,
+    doors: { pulls: [0.2], y: 0.754, bottom: 0.3, front: -0.81, metal: true },
     waist: [0.56, 14],
     ends: 0.9,
     // Its lamps sit right out at the nose's corners, which barely round.
@@ -735,6 +738,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     glassSill: -0.03,
     glassFrame: 0.02,
     frameColor: charcoal,
+    doors: { pulls: [0.54, 1.37], y: 0.86, bottom: 0.255 },
     waist: [0.72, 18],
     shoulderRound: 0.05,
     ends: 0.9,
@@ -795,6 +799,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     glassSill: -0.01,
     glassFrame: 0.02,
     frameColor: charcoal,
+    doors: { pulls: [0.24], y: 0.78, bottom: 0.24, front: -0.8 },
     waist: [0.62, 20],
     shoulderRound: 0.05,
     ends: 0.86,
@@ -857,6 +862,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     crown: 0.03,
     rail: [0.06, 0.03],
     glassFrame: 0.02,
+    doors: { pulls: [0.3], y: 0.79, bottom: 0.195 },
     waist: [0.72, 25],
     shoulderRound: 0.06,
     ends: 0.9,
@@ -1249,6 +1255,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     shoulder: 0.85,
     lean: 16,
     taper: 0,
+    doors: { pulls: [0.23], y: 1.205, bottom: 0.6, front: -0.475, metal: true },
     waist: [1.1, 16],
     crown: 0.03,
     ends: 0.95,
@@ -1459,8 +1466,8 @@ function lowerBody(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: C
  * the wheel arches and bands along the side (rubbing strips, sills), cut by the arches, standing
  * 8 mm proud of the paint.
  */
-function blackTrim(m: MeshData, f: Frame, s: CarShape) {
-  if (!s.flares && !s.bands?.length && !s.patches) return;
+function blackTrim(m: MeshData, f: Frame, s: CarShape, paint: Color) {
+  if (!s.flares && !s.bands?.length && !s.patches && !s.doors) return;
   const R = f.r * 1.1,
     proud = 0.008,
     flare = s.flares ?? 0;
@@ -1484,6 +1491,34 @@ function blackTrim(m: MeshData, f: Frame, s: CarShape) {
         const at = (deg: number, r: number): ZY => [a + Math.sin((deg * Math.PI) / 180) * r, f.r + Math.cos((deg * Math.PI) / 180) * r];
         for (let d = -90; d < 90; d += 30) quad(sign, [at(d, R), at(d, R + flare), at(d + 30, R + flare), at(d + 30, R)]);
       }
+    if (s.doors) {
+      // Follow the same two planes as the pressed side, including the change
+      // of slope at the waist. All of this trim dents with the door skin.
+      const { pulls, y, bottom, front, metal } = s.doors;
+      const point = (z: number, h: number, lift: number): Vec3 => [sign * (x(z, h) - proud + lift), h, z];
+      const face = (p: Vec3[], tint: Paint) => m.paintedPolygon(orientToward(p, [sign * 10, y, 0]), tint, y - 0.02, y + 0.02);
+      const cut = (z: number, a: number, b: number) => face([
+        point(z - 0.006, a, 0.004), point(z + 0.006, a, 0.004),
+        point(z + 0.006, b, 0.004), point(z - 0.006, b, 0.004),
+      ], shade(paint, -0.58));
+      const shutLine = (z: number) => {
+        // Stop at the wheel opening when the rear edge runs above it.
+        if (z < f.ra - R && z > f.fa + R) cut(z, bottom, waistY);
+        cut(z, waistY, y + 0.064);
+      };
+      if (front !== undefined) shutLine(front);
+      for (const z of pulls) {
+        // A tapered shadow under the raised grip. Short metal levers on
+        // chrome trim, body colour on the later cars.
+        const bar = (w: number, h: number, lift: number, tint: Paint) => face([
+          point(z - w + 0.012, y - h, lift), point(z + w - 0.012, y - h, lift),
+          point(z + w, y + h, lift), point(z - w, y + h, lift),
+        ], tint);
+        bar(0.103, 0.032, 0.006, shade(paint, -0.65));
+        bar(0.081, 0.015, 0.018, { bottom: shade(paint, -0.15), top: metal ? steel : shade(paint, 0.45) });
+        shutLine(z + 0.155);
+      }
+    }
     for (const patch of s.patches ?? []) for (const tri of ears(patch)) quad(sign, tri.map((k) => patch[k]));
     for (const [yc, h, only] of s.bands ?? []) {
       const y0 = yc - h / 2,
@@ -2210,8 +2245,15 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     for (const dy of [-0.12, -0.04, 0.04]) m.box(0, ly + dy, zf - 0.024, width - 0.03, 0.016, 0.012, steel);
   } else if (style === 'sedan') {
     for (const sign of [-1, 1]) {
-      m.box(sign * 0.185, ly - 0.04, zf, 0.35, 0.14, 0.04, steel, [1.09, 1]);
-      m.box(sign * 0.185, ly - 0.04, zf - 0.024, 0.31, 0.11, 0.02, charcoal, [1.08, 1]);
+      // One flared chrome return with a dark mesh face replaces
+      // two stacked blocks. The rear of the surround sits inside the nose.
+      const opening = (width: number, height: number, z: number): Vec3[] => {
+        const at = (dx: number, dy: number): Vec3 => [sign * (0.185 + dx * width), ly - 0.04 + dy * height, z];
+        return [at(-0.46, -0.5), at(0.46, -0.5), at(0.5, 0.5), at(-0.5, 0.5)];
+      };
+      const inner = opening(0.31, 0.11, zf - 0.029);
+      m.tube([opening(0.35, 0.14, zf + 0.014), inner], steel, { caps: false });
+      m.polygon(orientToward(inner, [0, ly, zf - 1]), charcoal);
       for (let i = -2; i <= 2; i++) {
         const x = sign * (0.185 + i * 0.055), z = zf - 0.037;
         m.polygon([[x - 0.006, ly - 0.095, z], [x - 0.006, ly + 0.015, z],
@@ -2261,8 +2303,8 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   // Anchor the plate on the painted tail, above the bumper. A fixed
   // offset from ground clearance buried the sedan's and left the pickup's
   // below the bed. Keep the markings in the same body draw.
-  if (maluch || style === 'sedan' || style === 'pickup') {
-    const y = maluch ? 0.54 : style === 'pickup' ? 1.02 : 0.735;
+  if (maluch || style === 'sedan' || style === 'pickup' || style === 'sport' || style === 'coupe') {
+    const y = maluch ? 0.54 : style === 'pickup' ? 1.02 : style === 'sport' ? 0.51 : style === 'coupe' ? 0.635 : 0.735;
     const plate = (w: number, h: number, z: number, color: Color, x = 0, dy = 0) => {
       const a = y + dy - h / 2, b = a + h;
       m.polygon([[x - w / 2, a, z], [x + w / 2, a, z], [x + w / 2, b, z], [x - w / 2, b, z]], color);
@@ -2305,24 +2347,19 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
       }
       const latch = lid(0, ez + 0.01, 0.02);
       m.box(0, latch[1], latch[2], 0.04, 0.035, 0.05, charcoal);
-      const door = shade(paint, -0.45);
+      const [waist, lean] = s.waist!;
       for (const sign of [-1, 1]) {
-        // The dark intake on the rear quarter, under the C-pillar, leaning with the tail.
-        const x = sign * (hw + 0.004);
-        const intake: Vec3[] = [
-          [x, 0.735, 0.86],
-          [x, 0.735, 1.1],
-          [x, 0.82, 1.13],
-          [x, 0.82, 0.9],
-        ];
-        m.polygon(orientToward(intake, [sign * 10, 0.78, 1]), charcoal);
-        for (const y of [0.765, 0.79]) m.box(sign * (hw + 0.008), y, 0.99, 0.008, 0.01, 0.2, paint);
-        // Door shut lines, the handle near the door's back edge, and the crease along the flank.
-        for (const z of [-0.81, 0.3]) m.box(sign * (hw + 0.003), 0.565, z, 0.004, 0.53, 0.012, door);
-        m.box(sign * (hw + 0.012), 0.78, 0.19, 0.02, 0.03, 0.11, steel);
-        m.box(sign * (hw + 0.003), 0.71, -0.125, 0.008, 0.014, 2.65, shade(paint, -0.1));
-        // An amber repeater on each front wing.
-        m.box(sign * (hw + 0.006), 0.75, -0.9, 0.012, 0.03, 0.05, amber);
+        // Keep the side intake, crease and repeater on the sloping skin.
+        const strip = (z: number, y: number, w: number, h: number, lift: number, color: Color, rake = 0) => {
+          const at = (dz: number, dy: number): Vec3 => [
+            sign * (hw - (y + dy - waist) * Math.tan(lean * Math.PI / 180) + lift), y + dy, z + dz + rake * dy,
+          ];
+          m.polygon(orientToward([at(-w, -h), at(w, -h), at(w, h), at(-w, h)], [sign * 10, y, z]), color);
+        };
+        strip(0.99, 0.775, 0.12, 0.04, 0.006, charcoal, 0.42);
+        for (const y of [0.765, 0.79]) strip(0.99, y, 0.096, 0.005, 0.011, paint);
+        strip(-0.08, 0.7, 1.22, 0.007, 0.009, shade(paint, -0.27));
+        strip(-0.9, 0.75, 0.025, 0.015, 0.009, amber);
         // Black door mirrors on short stalks from the door's front corner.
         m.box(sign * 0.6, 0.9, -0.5, 0.09, 0.02, 0.02, charcoal);
         m.box(sign * (hw - 0.02), 0.925, -0.5, 0.09, 0.08, 0.06, charcoal);
@@ -2589,7 +2626,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint, greenhouseFit(f, s).floor);
   const body = new MeshData().append(shell);
-  blackTrim(body, f, s);
+  blackTrim(body, f, s, paint);
   const gh = greenhouse(body, f, s, paint);
   const { panes } = gh;
   const inside = cockpit(f, s, gh.sideX, paint);

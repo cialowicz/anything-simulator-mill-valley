@@ -164,10 +164,12 @@ test('the active fleet binds only the appropriate panels, including float steeri
   }
 });
 
-test('offline airframe review pairs all six angles and plays the in-game flight', async ({ page }) => {
+test('offline vehicle review pairs all six angles and plays the in-game flight', async ({ page }) => {
   await page.goto(new URL('../../docs/model-review-2026-12-13/vehicles/flight/index.html', import.meta.url).href);
-  for (const id of ['tanker', 'plane', 'cub', 'beaver']) {
-    await page.locator('[data-air="' + id + '"]').click();
+  const roads = ['sedan', 'coupe', 'sport', 'maluch', 'pickup'];
+  for (const id of ['tanker', 'plane', 'cub', 'beaver', ...roads]) {
+    const prefix = roads.includes(id) ? '../road/' : '';
+    await page.locator('[data-model="' + id + '"]').click();
     for (const view of ['front', 'side', 'rear', 'parked', 'chase', 'tail']) {
       await page.locator('[data-view="' + view + '"]').click();
       const pair = await page.locator('img').evaluateAll(async images => Promise.all(images.map(async el => {
@@ -175,7 +177,7 @@ test('offline airframe review pairs all six angles and plays the in-game flight'
         await img.decode();
         return [img.getAttribute('src'), img.naturalWidth, img.naturalHeight];
       })));
-      expect(pair).toEqual([0, 1].map(i => [id + '-' + view + '-' + i + '.webp', 1000, 560]));
+      expect(pair).toEqual([0, 1].map(i => [prefix + id + '-' + view + '-' + i + '.webp', 1000, 560]));
     }
   }
   await page.locator('video').evaluate(async (video: HTMLVideoElement) => { await video.play(); });
