@@ -5,7 +5,7 @@ import { captivePose } from '../gameplay/animation';
 import { hash01 } from '../net/objects';
 import { type AppBase, Entity, Vec3, Quat, type Mesh, MeshInstance, SkinInstance } from 'playcanvas';
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
-import { dinoModel, dinoPose, dinoPoseInputs, TailBalance } from '../gameplay/dino-motion';
+import { dinoModel, dinoPose, dinoPoseInputs, type DinoPose, TailBalance } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import { rexSkin } from './rex-skin';
@@ -15,6 +15,7 @@ const meshes = new Map<string, Mesh>();
 
 export class DinoActor {
   readonly root = new Entity('Dinosaur');
+  private readonly angles: DinoPose['joints'] = {};
   private readonly balance = new TailBalance();
   private readonly parts = new Map<string, Entity>();
 
@@ -63,9 +64,11 @@ export class DinoActor {
     const model = dinoModel(this.species);
     const motion = dinoPoseInputs(d, now);
     motion.biteAge = biteAge;
-    const pose = dinoPose(model, motion);
+    const pose = dinoPose(model, motion, this.angles);
     if (d.state !== 'asleep' && d.state !== 'swing') this.balance.apply(this.species, now, d.yaw, d.speed, pose);
-    for (const [name, [x, y, z]] of Object.entries(pose.joints)) this.parts.get(name)!.setLocalEulerAngles(x, y, z);
+    for (const { name } of model.parts) {
+      if (name !== 'body') this.parts.get(name)!.setLocalEulerAngles(...pose.joints[name]);
+    }
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.height, 0);
     body.setLocalEulerAngles(pose.pitch, 0, 0);
@@ -78,23 +81,28 @@ export class DinoActor {
   attach(person: PersonActor, since: number) {
     const carried = this.species === 'ptero';
     const turn = new Quat();
-    let at: Vec3;
-    if (carried) {
-      const foot = (name: string) => this.parts.get(name)!.getWorldTransform()
-        .transformPoint(new Vec3(...dinoModel('ptero').legs[0].foot));
-      at = foot('bll').add(foot('brl')).mulScalar(0.5);
-      turn.mul2(this.root.getRotation(), new Quat().setFromEulerAngles(14 * Math.sin(since * 3), 0, 9 * Math.sin(since * 4)));
-      at.sub(turn.transformVector(new Vec3(0, 0.64, 0)));
-    } else {
-      const head = this.parts.get('head')!;
-      const jaw = this.parts.get('jaw')!;
-      const depth = this.species === 'rex' ? -1.22 : -1.78;
-      const upper = head.getWorldTransform().transformPoint(new Vec3(0, -0.2, depth));
-      const lower = jaw.getWorldTransform().transformPoint(new Vec3(0, 0, depth + 0.1));
-      at = upper.add(lower).mulScalar(0.5);
-      turn.mul2(head.getRotation(), new Quat().setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
-    }
     person.apply(captivePose(since, carried));
+    if (carried) {
+      const foot = (leg: number) => {
+        const { lower, foot: offset } = dinoModel('ptero').legs[leg];
+        return this.parts.get(lower)!.getWorldTransform().transformPoint(new Vec3(...offset));
+      };
+      const at = foot(0).add(foot(1)).mulScalar(0.5);
+      turn.mul2(this.root.getRotation(), new Quat().setFromEulerAngles(14 * Math.sin(since * 3), 0, 9 * Math.sin(since * 4)));
+      // Use the posed shoulders, since both player height and torso lean vary.
+      person.root.setRotation(turn);
+      const left = person.part('leftUpperArm').getPosition();
+      const right = person.part('rightUpperArm').getPosition();
+      person.root.translate(at.sub(new Vec3().lerp(left, right, 0.5)));
+      return;
+    }
+    const head = this.parts.get('head')!;
+    const jaw = this.parts.get('jaw')!;
+    const depth = this.species === 'rex' ? -1.22 : -1.78;
+    const upper = head.getWorldTransform().transformPoint(new Vec3(0, -0.2, depth));
+    const lower = jaw.getWorldTransform().transformPoint(new Vec3(0, 0, depth + 0.1));
+    const at = upper.add(lower).mulScalar(0.5);
+    turn.mul2(head.getRotation(), new Quat().setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
     person.tumble(at, turn);
   }
 

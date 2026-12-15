@@ -68,7 +68,10 @@ export class AnimalActor {
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.body.height, 0);
     body.setLocalEulerAngles(pose.body.pitch, 0, pose.body.roll);
-    for (const [joint, angles] of Object.entries(pose.joints)) this.parts.get(joint as AnimalPart)!.setLocalEulerAngles(...angles);
+    for (const name in pose.joints) {
+      const joint = name as keyof typeof pose.joints;
+      this.parts.get(joint)!.setLocalEulerAngles(...pose.joints[joint]);
+    }
     this.root.setPosition(x, y, z);
     this.root.setEulerAngles(0, (yaw * 180) / Math.PI, 0);
     const f = motion.fade ?? 1;

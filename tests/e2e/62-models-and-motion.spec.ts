@@ -4,7 +4,7 @@ import type { AppBase, Entity } from 'playcanvas';
 import type { Simulation } from '../../src/gameplay/simulation';
 import type { MillValley } from '../../src/world/map';
 
-type Sim = { app: AppBase; game: Simulation; world: MillValley };
+type Sim = { walker: { person: { root: Entity } }; app: AppBase; game: Simulation; world: MillValley };
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -77,27 +77,52 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
 
   // In a player grab, the pelvis follows the animated jaw, while the camera
   // and simulation keep the steady grip. Exercise both sides of the shake.
-  for (const since of [0.1, 0.73, 1, 1.28]) {
-    await page.evaluate(since => {
+  for (const [species, since] of [
+    ['rex', 0.1], ['rex', 0.73], ['rex', 1], ['rex', 1.28], ['mosa', 0.45], ['mosa', 1.9],
+  ] as const) {
+    await page.evaluate(({ species, since }) => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
       const d = game.dinos!.dinos[0];
-      Object.assign(d, { state: 'hold', since, speed: 0 });
+      Object.assign(d, { species, state: 'hold', since, speed: 0 });
       game.firstPerson = false;
       if (!game.grabbed) game.grab({ on: 'dino', id: d.id });
-    }, since);
+    }, { species, since });
     await advanceTime(page, 80);
-    const distance = await page.evaluate(() => {
-      const { app } = (window as unknown as { simulator: Sim }).simulator;
-      const rex = app.root.findByName('Dinosaur')!;
+    const distance = await page.evaluate(depth => {
+      const { app, walker } = (window as unknown as { simulator: Sim }).simulator;
+      const predator = app.root.findByName('Dinosaur')!;
       const point = (part: string, y: number, z: number) => {
-        const bone = rex.findByName(part)!;
+        const bone = predator.findByName(part)!;
         return bone.getWorldTransform().transformPoint(bone.getPosition().clone().set(0, y, z));
       };
-      const bite = point('head', -0.2, -1.22).lerp(point('head', -0.2, -1.22), point('jaw', 0, -1.12), 0.5);
-      return Math.min(...app.root.find(n => n.name === 'Person' && n.enabled)
-        .map(p => p.findByName('torso')!.getPosition().distance(bite)));
-    });
+      const bite = point('head', -0.2, depth).add(point('jaw', 0, depth + 0.1)).mulScalar(0.5);
+      return walker.person.root.findByName('torso')!.getPosition().distance(bite);
+    }, species === 'rex' ? -1.22 : -1.78);
     expect(distance).toBeLessThan(0.08);
+  }
+
+  // Same player, under the feet of a carrying pteranodon. Force a species
+  // change at the same herd id so the old jaw transform cannot be reused.
+  for (const since of [0.32, 1.26]) {
+    await page.evaluate(since => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      Object.assign(game.dinos!.dinos[0], { species: 'ptero', state: 'carry', since, speed: 10 });
+    }, since);
+    await advanceTime(page, 80);
+    const separation = await page.evaluate(() => {
+      const { app, walker } = (window as unknown as { simulator: Sim }).simulator;
+      const animal = app.root.findByName('Dinosaur')!;
+      const player = walker.person.root;
+      // The toes are just below the ankles. Both shoulders should hang
+      // between them even when the player's torso swings sideways.
+      const middle = (node: typeof animal, left: string, right: string) =>
+        node.findByName(left)!.getPosition().clone().add(node.findByName(right)!.getPosition()).mulScalar(0.5);
+      const shoulders = middle(player, 'leftUpperArm', 'rightUpperArm');
+      const knees = middle(animal, 'bll', 'brl');
+      return { below: knees.y - shoulders.y, gap: shoulders.distance(knees) };
+    });
+    expect(separation.below).toBeGreaterThan(0.28);
+    expect(separation.gap).toBeLessThan(0.41);
   }
 });
 

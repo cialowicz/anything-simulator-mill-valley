@@ -140,16 +140,25 @@ describe('detailed buildings', () => {
       const p = mesh.positions,
         n = mesh.normals;
       let highest = 0;
+      const jambTriangles = [0, 0];
       for (let i = 0; i < p.length; i += 9) {
         const cx = (p[i] + p[i + 3] + p[i + 6]) / 3,
           cy = (p[i + 1] + p[i + 4] + p[i + 7]) / 3,
           cz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
         highest = Math.max(highest, p[i + 1], p[i + 4], p[i + 7]);
-        // Walls and everything on them face away from the middle of the house.
-        if (Math.abs(n[i + 1]) < 0.5 && cy < 5.99) expect((cx - 5) * n[i] + (cz - 4) * n[i + 2]).toBeGreaterThan(0);
-        // Only eave soffits and the porch roof face down, high up.
+        // The two inner jambs face into the opening. All other vertical
+        // faces below the roof must point away from the house center.
+        const jamb = [4.5, 5.5].findIndex(x => p[i] === x && p[i + 3] === x && p[i + 6] === x);
+        if (jamb >= 0 && cz < -0.05 && cz > -0.15 && cy < 2.3) {
+          expect(n[i]).toBeCloseTo(jamb === 0 ? 1 : -1);
+          jambTriangles[jamb]++;
+        } else if (Math.abs(n[i + 1]) < 0.5 && cy < 5.99) {
+          expect((cx - 5) * n[i] + (cz - 4) * n[i + 2]).toBeGreaterThan(0);
+        }
+        // Soffits, the porch roof and the door lintel face down, high up.
         if (n[i + 1] < -0.5) expect(cy).toBeGreaterThan(2);
       }
+      expect(jambTriangles).toEqual([2, 2]);
       expect(highest).toBeGreaterThan(7);
     }
   });

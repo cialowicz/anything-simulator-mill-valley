@@ -37,6 +37,7 @@ a{color:#f5d6a6}
 <small>Mill Valley &nbsp; / &nbsp; 13–14 December 2026</small>
 <h1>From street to shoreline</h1>
 <p>The original review starts at <code>12abd1e6</code>. The <a href="#watershed">watershed comparison</a> starts at <code>92e7ed73</code>. The <a href="#audit-high-lamps">evening audit</a> starts at <code>3f00275d</code>. Its captions give the weather and preset. Earlier street views use High at noon. The isolated models use the same gallery lighting, with close detail selected for sea life.</p>
+<p>14 December · <a href="#grip" id="grab">Compare the T. rex grab</a> or inspect the <a href="#pass-rex">predator</a>, <a href="#pass-horse">horse</a>, <a href="#pass-rims">wheels</a> and <a href="#pass-redwoods">redwoods</a> against <code>6a4fded8</code>.</p>
 <p>Choose <strong>Aircraft · throttle and collective</strong> under In motion to compare blade blur at full and half speed.</p>
 <p>Start the latest review at the <a href="#craft-sedan">cars</a>, <a href="#craft-face">people and animals</a>, <a href="#craft-raptor">dinosaurs</a> or <a href="#craft-below">gorge bridge</a>. These pairs start at <code>62872ea2</code>.</p>
 <p>Compare the <a href="#coast-high-beach">Stinson Beach shoreline</a> from above, along the water and from the dunes on High and Low.</p>
@@ -44,13 +45,15 @@ a{color:#f5d6a6}
 <section id="flight">
 <h2>In motion</h2>
 <select id="replay" aria-label="Choose a motion comparison">
-<option value="flight">Watershed flyover</option>
+<option value="grip">T. rex · player grab</option>
+<option value="flight" selected>Watershed flyover</option>
 <option value="blades">Aircraft · throttle and collective</option>
 <option value="dinosaurs">Dinosaur motion</option>
 <option value="actors">Conversation, animals and running roar</option>
 <option value="tires">Suspension, road spray and powder</option>
 <option value="people">Walking, running and turning</option>
 </select>
+<p id="grip-notes" hidden>Follow the player through the 2.4-second hold. The original player hangs in front of the moving jaws. The new pose follows the lift and shake. The camera stays on the original simulation position. Scripted in the game on High with damage and release outside this clip.</p>
 <p id="flight-notes">Follow the bridge into the valley at 5:27 pm. At five seconds, look at the crowns below the deck. As the camera turns, watch the distant trees resolve into branches. Both passes follow the same ten-second path on High.</p>
 <p id="blades-notes" hidden>Watch the propeller sweep widen and narrow over four seconds. The helicopter then spins up. Compare the main rotor at 6 and 7.5 seconds as collective rises at constant speed. Watch the yellow tips and the faster tail rotor as it spins down.</p>
 <p id="dinosaur-notes" hidden>Watch the raptor crouch, spring and run. At five seconds the view cuts to a T. rex. Watch its jaw at 6.1, 7.3 and 8.5 seconds. Both clips use the game’s pose code with scripted states, a fixed camera and no audio.</p>
@@ -178,6 +181,10 @@ const views = [
   ["craft-below","Alpine Dam gorge · High","Look up along the curved deck. The tallest supports have a wider base, a tapered shaft and a broad head under the roadway."],
   ["craft-cap","Gorge bridge · deck joint · High","Follow the dark bearing strip beneath the sloping deck. The flared cap stops short of the outer edge."],
   ["craft-pier","Gorge bridge · waterline · High","The tall shafts meet the water on stepped footings with a darker band. Compare the spacing and the far bank."],
+  ['pass-rex','T. rex · neck and leg profiles','Follow the curve from skull to shoulder and the fuller thigh above each knee. Both versions have ten moving parts.'],
+  ['pass-horse','Chestnut · weight and posture','The neck flows into the breast, the upper legs have more volume and the tail curves down from the dock.'],
+  ['pass-rims','Sedan · machined alloy','Follow the swept edge of each spoke down into the darker dish. The tread, wheel position and clearance stay the same.'],
+  ['pass-redwoods','Redwoods · bark in shade','The dark streaks continue higher up the trunk. Compare the underside of each layer of branches. The locations and trunk shapes are identical.'],
   ['864','Lytton Square','The entrance now meets the path. Both sides of the doorway have glass, with a striped canopy above.'],
   ['863','Neighboring shops','The left shop has a patterned awning. The smaller shop keeps a solid color and gains a window beside the door.'],
   ['street','Miller Avenue','Compare the crowns along the street and the recessed door at right. The change from here is subtle.'],
@@ -234,7 +241,7 @@ const requestedIndex = views.findIndex(([key]) => key === requested);
 choose(requested === 'watershed' ? 0 : requestedIndex >= 0 ? requestedIndex : views.findIndex(([key]) => key === '864'));
 if (requestedIndex >= 0) document.getElementById('watershed').scrollIntoView();
 document.querySelector('a[href="#watershed"]').onclick = () => choose(0);
-for (const id of ['audit-high-lamps', 'morning-low-bay', 'coast-high-beach', 'craft-sedan', 'craft-face', 'craft-raptor', 'craft-below']) {
+for (const id of ['pass-rex', 'pass-horse', 'pass-rims', 'pass-redwoods', 'audit-high-lamps', 'morning-low-bay', 'coast-high-beach', 'craft-sedan', 'craft-face', 'craft-raptor', 'craft-below']) {
   document.querySelector('a[href="#'+id+'"]').onclick = () => {
     choose(views.findIndex(([key]) => key === id));
     byId('watershed').scrollIntoView();
@@ -254,6 +261,8 @@ const replay = byId('replay');
 replay.onchange = () => {
   pause();
   const kind = replay.value;
+  byId('grip-notes').hidden = kind !== 'grip';
+  time.max = kind === 'grip' ? '2.4' : '10';
   byId('blades-notes').hidden = kind !== 'blades';
   byId('flight-notes').hidden = kind !== 'flight';
   byId('dinosaur-notes').hidden = kind !== 'dinosaurs';
@@ -262,20 +271,25 @@ replay.onchange = () => {
   byId('people-notes').hidden = kind !== 'people';
   slow.setAttribute('aria-pressed', 'false');
   videos.forEach((video, i) => {
-    video.style.aspectRatio = kind === 'blades' ? '8/5' : '';
+    video.style.aspectRatio = kind === 'grip' ? '5/3' : kind === 'blades' ? '8/5' : '';
     video.src = (i ? 'new' : 'original') + (kind === 'dinosaurs' ? '' : '-' + kind) + '.webm';
     video.playbackRate = 1;
   });
   show(0);
 };
-if (requested === 'blades' || requested === 'dinosaurs' || requested === 'people' || requested === 'tires' || requested === 'actors') {
+byId('grab').onclick = () => {
+  replay.value = 'grip';
+  replay.onchange();
+  byId('flight').scrollIntoView();
+};
+if (requested === 'grip' || requested === 'blades' || requested === 'dinosaurs' || requested === 'people' || requested === 'tires' || requested === 'actors') {
   replay.value = requested;
   replay.onchange();
-  if (requested === 'blades') byId('flight').scrollIntoView();
+  if (requested === 'blades' || requested === 'grip') byId('flight').scrollIntoView();
 }
 play.onclick = async () => {
   if (!a.paused) return pause();
-  if (a.ended || a.currentTime >= 9.98) a.currentTime = 0;
+  if (a.ended || a.currentTime >= Number(time.max) - 0.02) a.currentTime = 0;
   b.currentTime = a.currentTime;
   await Promise.all(videos.map(v => v.play()));
   play.textContent = 'Pause';

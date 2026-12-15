@@ -248,3 +248,12 @@ it('curves the horse tail past the dock and broadens the thigh above the stifle'
   expect(sections(backLeftUpper.mesh.positions)).toBeGreaterThanOrEqual(5);
   expect(sections(tail.mesh.positions)).toBe(5);
 });
+
+it('flares the base of the horse neck into the chest, tapering toward the poll', () => {
+  const { neck } = animalModel('chestnut').parts;
+  const p = neck.mesh.positions;
+  const radius = (lo: number, hi: number) => Math.max(...p.filter((_, i) => i % 3 === 0 && p[i+1] >= lo && p[i+1] <= hi).map(Math.abs));
+  expect(radius(-0.18, 0.12)).toBeGreaterThan(0.23);
+  expect(radius(0.3, 0.49)).toBeGreaterThan(0.17);
+  expect(radius(0.61, 0.8)).toBeLessThan(0.16);
+});

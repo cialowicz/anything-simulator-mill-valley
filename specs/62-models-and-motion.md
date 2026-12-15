@@ -294,3 +294,24 @@ Approved 14 December 2026. Start from 6a4fded8. Keep gameplay, network state, se
 8. **Review and optimize.** Repeat the paired capture protocol above for each phase, including synchronized normal and slow playback. Check draws, triangles, memory and frame times. Keep WebGL 2 as the default. For median, p95 and p99 separately, limit regression to 6% each on Low, Medium and High and 10% on Ultra. Mark noisy, unpaired or missing results as open.
 
 Near-camera experiments may use 3,000–4,000 triangles for rex, 2,000–2,800 for raptor, 1,200–1,600 for compy, 1,800–2,500 for horse, 1,400–2,000 for dog and 2,500–3,500 for a passenger car. These are allowances. Keep the cheaper mesh if the difference is invisible at play distance. Preserve distant costs and test the transition both ways.
+
+### 14 December implementation checklist
+
+See the [synchronized grab and model comparisons](../docs/model-review-2026-12-13/index.html#grip) and [High rex measurements](../docs/model-review-2026-12-13/refinements.md#14-december--first-pass-through-the-eight-phases). Checked entries describe the implemented scope. Open entries still need work or acceptance review.
+
+- [x] **1 · Dinosaur movement.** Layer species-specific turn lag, tip follow-through and acceleration onto two existing tail joints. Keep sleep and the stegosaur swing authored. Shape predator necks, thighs and tail taper. Compare 30, 60 and 120 Hz, wrapped headings and settled poses.
+- [ ] Test a longer chain, slope-aware tail clearance, body breathing and foot contact in uneven terrain. Review herbivore silhouettes.
+- [x] **2 · Encounters.** Use the drawn head and jaw or both feet for local and remote player placement while held. Add the rex dip, lift, shake and close, the mosasaur's surface rise and submergence and the pteranodon's leg reach and swinging passenger. Keep the simulation grip, camera, damage and release clocks. Chromium checks rex and mosasaur pelvis contact within 8 cm and the pteranodon carry below the knees. A separate rig test checks shoulder alignment within 1.5 cm for short and tall characters.
+- [ ] Verify the release into a tumble, first-person framing, water effects and live guest timing in all three encounters. Check both content settings. Review limb contact through the entire shake.
+- [x] **3 · Animals.** Broadened the upper legs, curved the horse's tail, shaped the neck through the breast and added turn response for all five quadruped styles.
+- [ ] Review ears, gait changes on slopes, individual idle behavior and bird flight.
+- [x] **4 · People.** Added civilian blinks on one extra bone within the same draw and impact-sensitive landing recovery. Classic masks retain the earlier skeleton.
+- [ ] Review emotional expressions, independent brow movement, fabric motion and reactions in crowds.
+- [x] **5 · Vehicles.** Swept and beveled the alloy spokes on both sides, under 300 triangles per wheel. Rechecked steering, wheel travel and rolling in Chromium.
+- [ ] Compare other exterior panels, cabins, aircraft controls and boats under way.
+- [x] **6 · Forest.** Varied redwood bark above eye level and cooled the undersides of the boughs without changing tree positions, bounds or mesh counts.
+- [ ] Review forest floor, wind, road edges and shoreline at walking speed and from the air.
+- [x] **7 · Architecture and light.** Added projecting frames with shaded returns to detailed entrances and a light gradient to the foundation. Preserve existing building batches, night lights and far geometry.
+- [ ] Compare in rain and at night, including distant ridge separation and silhouette readability.
+- [x] **8 · Rendering.** Reuse joint storage per dinosaur, remove the duplicate body turn and avoid temporary lists during animal and dinosaur posing. Check successive hold, sleep, walk and graze poses against fresh evaluations.
+- [ ] Repeat High rex on a quiet machine. All six samples had 975 draws, but baseline variation exceeded 6% for all three frame metrics. Complete other paired scenes, memory, mobile and full preset checks before release.

@@ -160,12 +160,19 @@ function plantLeg(leg: DinoLeg, drop: number, z: number, pitch: number, joints: 
   joints[leg.lower][0] = (lower - upper) * deg;
 }
 
-export function dinoPose(model: DinoModel, m: DinoMotion): DinoPose {
-  const joints: DinoPose['joints'] = {};
-  for (const p of model.parts) joints[p.name] = [0, 0, 0];
+/** A live actor can reuse its own joint storage for this model. Omit it for independent snapshots. */
+export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['joints'] = {}): DinoPose {
+  for (const p of model.parts) {
+    const a = joints[p.name] ??= [0, 0, 0];
+    a[0] = a[1] = a[2] = 0;
+  }
   const planted = model.legs.map(() => true);
   const set = (name: string, x: number, y = 0, z = 0) => {
-    if (joints[name]) joints[name] = [x, y, z];
+    const a = joints[name];
+    if (!a) return;
+    a[0] = x;
+    a[1] = y;
+    a[2] = z;
   };
   const since = m.since ?? m.time;
   const t = m.time;

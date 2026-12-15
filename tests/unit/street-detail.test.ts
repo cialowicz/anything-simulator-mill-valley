@@ -105,3 +105,16 @@ it('varies display glass along the street with a darker edge on each bay and kee
   expect(tones.size).toBeGreaterThan(4);
   expect(facade(38, 2).lit.mesh.colors).toEqual(lit.mesh.colors);
 });
+
+it.each(['house', 'commercial'])('returns both %s entrance jambs from the casing to the recessed door', type => {
+  const { mesh } = facade(10, 7, type);
+  for (const x of [4.5, 5.5]) {
+    const depths = new Set<number>();
+    for (let i = 0; i < mesh.vertexCount; i++) {
+      const [px, y, z] = mesh.positions.slice(i * 3, i * 3 + 3);
+      if (Math.abs(px - x) < 1e-6 && Math.abs(y - 2.3) < 1e-6) depths.add(-z);
+    }
+    expect(depths.has(0.05)).toBe(true);
+    expect(Math.max(...depths)).toBeGreaterThan(0.12);
+  }
+});

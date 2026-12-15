@@ -101,3 +101,19 @@ it('carries cool sky fill into the shaded redwood skirts through the three crown
     }
   }
 });
+
+it('keeps redwood bark grooves visible above eye level and shades the underside of sprays', () => {
+  for (let v = 0; v < 4; v++) {
+    const { trunk, crown } = treeParts('redwood', v, true);
+    const bark = new Set<number>();
+    for (let i = 0; i < trunk.vertexCount; i++) if (trunk.positions[i * 3 + 1] > 1) bark.add(trunk.colors[i * 4]);
+    expect(bark.size).toBeGreaterThan(5);
+    const shades = new Map<string, Set<number>>();
+    for (let i = 0; i < crown.vertexCount; i++) {
+      const key = crown.positions.slice(i * 3, i * 3 + 3).join();
+      if (!shades.has(key)) shades.set(key, new Set());
+      shades.get(key)!.add(crown.colors[i * 4 + 1]);
+    }
+    expect([...shades.values()].filter(tones => tones.size > 1).length).toBeGreaterThan(36);
+  }
+});

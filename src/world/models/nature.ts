@@ -267,7 +267,13 @@ function redwoodTier(m: MeshData, t: Tier, v: number, k: number, rich: boolean, 
       tri([mid[i], apex, mid[j]]);
     }
   } else for (let i = 0; i < N; i++) tri([rim[i], apex, rim[(i + 1) % N]]);
-  for (let i = 0; i < N; i++) tri([rim[i], rim[(i + 1) % N], under]);
+  // Indirect skylight on the hollow underside. Darken toward the trunk,
+  // retaining a cool edge between overlapping sprays even in flat light.
+  const shadeUnder = (p: Vec3) => mix(0x183934, paint(p, out(p)), 0.44 + 0.2 * out(p) + 0.046 * k);
+  for (let i = 0; i < N; i++) {
+    const face = [rim[i], rim[(i + 1) % N], under];
+    m.polygon(face, face.map(shadeUnder));
+  }
 }
 
 // Blue-green skylight in the skirt remains visible against a shaded slope.
@@ -287,9 +293,12 @@ function redwood(v: number, rich: boolean): TreeParts {
   limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, (_, side) => ({
     // Keep red above green even in shade. boughWeights uses green to mark foliage.
     bottom: mix(0x2c291e, 0x5a3c2d, hash(v, 80 + side)),
-    top: 0x80543c,
+    top: mix(0x64412e, 0x955f44, hash(v, 80 + side)),
   }));
-  limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x80543c, top: 0x674431 });
+  limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, (_, side) => ({
+    bottom: mix(0x64412e, 0x955f44, hash(v, 80 + side)),
+    top: mix(0x48362b, 0x674431, hash(v, 90 + side)),
+  }));
   // A narrow, columnar crown that tapers only near the top, then to a spire.
   const crownBottom = H * (0.33 + hash(v, 3) * 0.06);
   const span = H - crownBottom;

@@ -229,7 +229,18 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   const neckBase: Vec3 = [0, b.depth * 0.15, -L * 0.36];
   const neckTip: Vec3 = [neckTop[0] - neckBase[0], neckTop[1] - neckBase[1], neckTop[2] - neckBase[2]];
   const neck = new MeshData();
-  neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * (heavy ? 0.4 : 0.3), h.size * (heavy ? 0.7 : 0.55), 6, paint);
+  if (heavy) {
+    // Deep through the breast, arched under the mane, narrow at the jaw.
+    // Carry the lowest section into the barrel even when grazing.
+    const section = (t: number, width: number, back: number, front: number): Vec3[] =>
+      Array.from({ length: 6 }, (_, i) => {
+        const angle = i * Math.PI / 3;
+        const dz = Math.sin(angle) * (i < 3 ? back : front);
+        return [Math.cos(angle) * width, t * neckTip[1] + dz * 0.27, t * neckTip[2] + dz];
+      });
+    neck.tube([section(-0.08, 0.24, 0.28, 0.26), section(0.29, 0.219, 0.21, 0.28),
+      section(0.61, 0.176, 0.19, 0.18), section(0.94, 0.131, 0.15, 0.16)], paint);
+  } else neck.cylinder([0, 0, 0.02], [neckTip[0], neckTip[1] - h.size * 0.4, neckTip[2] + h.size * 0.2], b.width * 0.3, h.size * 0.55, 6, paint);
   // The mane lies along the back of a horse's neck.
   if (b.mane !== undefined) {
     for (const side of [-1, 1]) head.blob(side * h.size * 0.33, -h.size * 0.095, -h.length * 1.066, 0.022, 0.021, 0.03, 0x251c19, 4);

@@ -508,7 +508,9 @@ export function addDetailedBuilding(
       ? Math.max(bottom, Math.min(floor, options.terrain.heightAt(w.a.x + w.ux * middle, w.a.z + w.uz * middle)))
       : floor;
     // Foundation band and corner trim boards.
-    onWall(mesh, w, 0, w.length, bottom, ground + 0.45, 0.02, mix(wall, 0x4a4540, 0.6));
+    onWall(mesh, w, 0, w.length, bottom, ground + 0.45, 0.02, [
+      mix(wall, 0x393734, 0.76), mix(wall, 0x393734, 0.76), mix(wall, 0x635e54, 0.49), mix(wall, 0x635e54, 0.49),
+    ]);
     if (house && w.length > 1.5) {
       onWall(mesh, w, 0, 0.16, ground + 0.45, top, 0.025, trim);
       onWall(mesh, w, w.length - 0.16, w.length, ground + 0.45, top, 0.025, trim);
@@ -522,7 +524,24 @@ export function addDetailedBuilding(
         for (let k = 1; k < 4; k++) onWall(mesh, w, middle - half, middle + half, ground + k * 0.55 - 0.02, ground + k * 0.55 + 0.02, 0.06, 0xb9b3a6);
       } else {
         const doorColor = shop ? glass : doorColors[Math.floor(hash(seed, 7, 11) * doorColors.length)];
-        onWall(mesh, w, middle - 0.62, middle + 0.62, ground + 0.15, ground + 2.45, 0.03, trim);
+        // Three projecting boards frame the opening. Keep the door and its
+        // hardware in the original plane and close the shaded inside faces.
+        const casing = 0.145;
+        for (const side of [-1, 1]) {
+          const t = middle + side * 0.5;
+          onWall(mesh, w, t + Math.min(0, side * 0.12), t + Math.max(0, side * 0.12), ground + 0.15, ground + 2.3, casing, trim);
+          const edge = (depth: number, y: number, along = t): Vec3 => [
+            w.a.x + w.ux * along + w.out[0] * depth, ground + y, w.a.z + w.uz * along + w.out[2] * depth,
+          ];
+          const outer = middle + side * 0.62;
+          facing(mesh, [edge(0, 0.15, outer), edge(casing, 0.15, outer), edge(casing, 2.45, outer), edge(0, 2.45, outer)],
+            shade(trim, -0.12), [side * w.ux, 0, side * w.uz]);
+          facing(mesh, [edge(0.05, 0.15), edge(casing, 0.15), edge(casing, 2.3), edge(0.05, 2.3)],
+            [shade(trim, -0.48), shade(trim, -0.14), shade(trim, -0.25), shade(trim, -0.56)], [-side * w.ux, 0, -side * w.uz]);
+        }
+        onWall(mesh, w, middle - 0.62, middle + 0.62, ground + 2.3, ground + 2.45, casing, trim);
+        ledge(mesh, w, middle - 0.62, middle + 0.62, ground + 2.45, 0, casing, 0, trim, true);
+        ledge(mesh, w, middle - 0.5, middle + 0.5, ground + 2.3, 0.05, casing, 0, shade(trim, -0.46), false);
         onWall(mesh, w, middle - 0.5, middle + 0.5, ground + 0.15, ground + 2.3, 0.05, [doorColor, doorColor, shade(doorColor, -0.32), shade(doorColor, -0.32)]);
         if (house) {
           const panel = [shade(doorColor, 0.13), doorColor, shade(doorColor, -0.34), shade(doorColor, -0.22)];

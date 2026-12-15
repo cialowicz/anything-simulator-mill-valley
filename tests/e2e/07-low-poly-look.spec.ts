@@ -3,7 +3,7 @@ import { dinoModel } from '../../src/gameplay/dino-motion';
 import { animalModel } from '../../src/world/models/animals';
 import { shade } from '../../src/world/lowpoly';
 import { heroLook } from '../../src/world/models/people';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, skipDrawing, startPlaying } from './controls';
 
 test('the game ships no image textures or model files', async ({ page }) => {
   await page.goto('/?quality=low');
@@ -236,14 +236,22 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   expect(dyes).toEqual(expect.arrayContaining([heroLook.shirt, shade(heroLook.shirt, -0.22), shade(heroLook.pants, -0.16)]));
   // Walking bends your knee, and the skin with it.
   const you = async () => (await people())[0];
-  const apertures: number[] = [];
-  for (let i = 0; i < 96; i++) {
-    await advanceTime(page, 50);
-    apertures.push((await you()).eyes!);
-    if (Math.min(...apertures) < 0.5 && apertures.at(-1) === 1) break;
+  // Sample the actual player's transform, without redrawing the whole town
+  // or walking the scene graph on every blink sample.
+  await skipDrawing(page);
+  const eyes = await page.evaluateHandle(() => {
+    const { walker } = (window as unknown as { simulator: { walker: { person: { root: import('playcanvas').Entity } } } }).simulator;
+    return walker.person.root.findByName('Eyes')!;
+  });
+  let shut = false, opened = false;
+  for (let i = 0; i < 96 && !opened; i++) {
+    await page.clock.fastForward(50);
+    const scale = await eyes.evaluate(e => e.getLocalScale().y);
+    if (scale < 0.5) shut = true;
+    if (shut && scale === 1) opened = true;
   }
-  expect(Math.min(...apertures)).toBeLessThan(0.5);
-  expect(apertures.at(-1)).toBe(1);
+  await eyes.dispose();
+  expect(opened).toBe(true);
   await page.keyboard.down('w');
   const knees = [];
   for (let i = 0; i < 6; i++) {

@@ -52,3 +52,22 @@ The High street scene held above 76 fps at the median in all six runs. One-minut
 
 - [x] Compare the gallery and fixed bridge views. Check vehicle fit and moving parts, person skinning, riding, a dinosaur encounter and driving and walking on the bridge.
 - [ ] Repeat High on a quiet machine for the two unverified percentiles. Measure other scenes and devices before signing off Low, Medium, High and Ultra against the respective 6%, 6%, 6% and 10% limits.
+
+## 14 December · First pass through the eight phases
+
+[Watch the T. rex grab](index.html#grip) at normal speed, then half speed. In the original, a steady simulation point left the character hanging beyond the moving jaws. The drawn pelvis now follows the midpoint of two moving mouth landmarks. The camera and gameplay still use the steady point. The clips use the same adult in the first paddock, clear midday, High, traffic off, and a scripted 2.4-second hold at 20 frames per second. They isolate contact. Review the live approach, release, guest view and any limb intersections separately.
+
+The [predator](index.html#pass-rex) gained fuller thighs and a stronger taper through the neck and tail. The [horse](index.html#pass-horse) comparison prompted another change to close the gap between the neck and breast. Gallery triangle counts changed from 1,404 to 1,554 for rex, 1,220 to 1,370 for raptor, 832 to 842 for compy, 730 to 770 for the golden retriever and 722 to 810 for the chestnut horse. Compare the [alloys](index.html#pass-rims) and [redwoods](index.html#pass-redwoods) at play distance. The tree change affects shading only.
+
+### High · rex · WebGL 2
+
+Three pairs against 6a4fded8, production builds, alternating order AB / BA / AB. Chromium 148.0.7778.96 on Apple M1 Max via ANGLE Metal at 2160 × 1350. Each run used `node scripts/perf.mjs rex --quality high --seconds 30` without diagnostics. The measured build predates the final pteranodon shoulder correction. Brief unit checks overlapped startup on the second pair. No full suite ran during sampling.
+
+| Time (ms) | Reference | Candidate | Median paired change | Reference spread | Result |
+| --- | --- | --- | ---: | ---: | --- |
+| Median | 5.8 / 5.4 / 6.3 | 5.5 / 5.9 / 6.2 | −1.59% | 16.67% | Unverified |
+| p95 | 7.4 / 7.1 / 8.4 | 7.0 / 7.6 / 8.1 | −3.57% | 18.31% | Unverified |
+| p99 | 8.9 / 8.0 / 10.0 | 7.9 / 8.9 / 9.1 | −9.00% | 25.00% | Unverified |
+| Ready | 14,473 / 14,719 / 14,547 | 14,558 / 14,603 / 14,511 | −0.25% | 1.70% | Within startup limit |
+
+All six samples had 975 draw calls. Heap snapshots ranged from 1,038–1,519 MB before and 952–1,222 MB after. These single readings cannot establish retained memory. The comparison tool flagged all three frame metrics because baseline variation exceeded the 6% budget. Repeat on a quiet machine before drawing speed conclusions. See the [remaining checks](../../specs/62-models-and-motion.md#14-december-implementation-checklist).
