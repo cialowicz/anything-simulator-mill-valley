@@ -492,6 +492,11 @@ export function doorReach(spec: VehicleSpec) {
   return spec.floats ? spec.floats.x + spec.floats.width / 2 + 0.35 : 0.9;
 }
 
+/** Crank speed in radians per second. The freewheel lets a moving bike coast. */
+export function pedalRate(spec: VehicleSpec, speed: number, throttle: number) {
+  return spec.kind === 'car' && spec.bike === 'bicycle' && throttle > 0 ? (Math.max(0, speed) / spec.wheelRadius) * 0.4 : 0;
+}
+
 /** How a rider sits on each bike. */
 export function postureOf(style: CarStyle | BoatStyle | 'gyro'): Posture {
   if (boatStyles.includes(style as BoatStyle)) return boatPosture(style as BoatStyle);
@@ -1212,14 +1217,16 @@ export const specs = withoutPrototype({
     wheelWidth: 0.13,
     clearance: 0.36,
     mass: 185,
-    power: 28000,
-    cgHeight: 1.0,
+    power: 34000,
+    // Engine low in the frame, rider forward. The combined center of gravity
+    // sets how hard it can pull away before the front wheel lifts.
+    cgHeight: 0.76,
     springHz: 1.7,
     travel: 0.25,
     damping: 0.45,
-    grip: 1,
+    grip: 1.14,
     cornering: 0.75,
-    topSpeed: 32,
+    topSpeed: 36,
     offroadGrip: 1.4,
     seats: 1,
   }),

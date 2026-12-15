@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { skinBoneCount } from '../../src/world/models/types';
+import { frontDepth } from './front-depth';
 import { Car } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
 import { flatWorld } from '../../src/physics/world';
-import { bikeStyles, boardVerbs, leanAngle, specs, type CarSpec } from '../../src/gameplay/vehicles';
+import { bikeStyles, boardVerbs, leanAngle, pedalRate, postureOf, specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { Animator, type Motion } from '../../src/gameplay/animation';
-import { bikeModel } from '../../src/world/models';
+import { boneFrames, posedPerson } from '../../src/gameplay/skinning';
+import { bodyRig, handPoint, jointFrames } from '../../src/gameplay/ik';
+import { bikeModel, heroLook, personModel, type BikeModel } from '../../src/world/models';
 
 const dt = 1 / 120;
 const bikes = bikeStyles.map((s) => specs[s] as CarSpec);
@@ -64,6 +68,15 @@ describe('bikes', () => {
     }
     expect(bike.body.angular.length()).toBeLessThan(0.06);
     expect(bike.body.sleeping).toBe(true);
+  });
+
+  it('launches the dirt bike briskly on dirt and on a grassy 25% climb', () => {
+    const gas = { throttle: 1, brake: 0.02 };
+    const flat = ride(specs.dirtBike, 3, gas, flatWorld({ surface: 'dirt' }));
+    expect(flat.bike.speed).toBeGreaterThan(18);
+    const hill = ride(specs.dirtBike, 3, gas, flatWorld({ surface: 'grass', slope: 0.25 }));
+    expect(hill.bike.speed).toBeGreaterThan(10);
+    expect(hill.minUp).toBeGreaterThan(0.9);
   });
 
   it('pulls harder in mud with knobby tires', () => {
@@ -131,6 +144,133 @@ describe('riding pose', () => {
     for (let t = 0; t < seconds; t += 1 / 60) out.push(a.update(1 / 60, { ...still, riding }));
     return out;
   };
+
+  it.each(bikeStyles)('%s has a bar under each palm with room for the hand', (style) => {
+    const { body, hand: [x, y, z] } = bikeModel(specs[style]);
+    // Look straight down at the grip. Only the upper half of the tube should
+    // sit above the palm center, even on the bike with hand guards.
+    const top: number[] = [];
+    const v = body.positions;
+    for (let i = 0; i < v.length; i += 9) {
+      if (Math.max(v[i + 1], v[i + 4], v[i + 7]) > y + 0.08) continue; // Mirrors above the grips
+      for (let j = i; j < i + 9; j += 3) top.push(v[j], v[j + 2], -v[j + 1]);
+    }
+    for (const side of [-1, 1]) {
+      const radius = -frontDepth(top, side * x, z, top.length / 3) - y;
+      expect(radius).toBeGreaterThan(0.009);
+      expect(radius).toBeLessThan(0.023);
+    }
+  });
+
+  it.each(bikeStyles)('%s puts each palm on the bar with a bent elbow across rider sizes', (style) => {
+    const model = bikeModel(specs[style]);
+    const hand = new V3(...model.hand).sub(new V3(...model.seat));
+    for (const height of [1.2, 1.3, heroLook.height, 1.95]) {
+      const rig = bodyRig(personModel({ ...heroLook, height }));
+      const riding = { posture: postureOf(style), pedal: 0, bike: model };
+      const p = new Animator(rig).update(1 / 60, { ...still, height, riding });
+      const hips = rig.bones.torso.pivot;
+      for (const side of ['left', 'right'] as const) {
+        const target = new V3(side === 'left' ? -hand.x : hand.x, hand.y, hand.z);
+        const palm = handPoint(rig, p, side).sub(hips);
+        expect(palm.sub(target).length(), `${height} m, ${side}`).toBeLessThan(0.005);
+        expect(p.joints[`${side}Forearm`][0]).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  const seated = (model: BikeModel, height: number) => {
+    const person = personModel({ ...heroLook, height });
+    const rig = bodyRig(person);
+    const animator = new Animator(rig);
+    const hip = rig.bones.torso.pivot;
+    const poseAt = (phase: number) => {
+      const riding = { posture: postureOf(model.style), pedal: 0, bike: model, phase };
+      return animator.update(1 / 60, { ...still, height, riding });
+    };
+    return { person, rig, hip, poseAt };
+  };
+
+  it.each(bikeStyles)('%s keeps both shoes level on the supports through the whole stroke', (style) => {
+    const bike = bikeModel(specs[style]);
+    for (const height of [1.3, heroLook.height, 1.95]) {
+      const { person, rig, hip, poseAt } = seated(bike, height);
+      for (let k = 0; k < (bike.crank ? 24 : 1); k++) {
+        const phase = k * Math.PI / 12;
+        const pose = poseAt(phase);
+        const frames = boneFrames(person, pose);
+        const legs = jointFrames(rig.bones, pose);
+        for (const [i, side] of (['left', 'right'] as const).entries()) {
+          const sign = i ? 1 : -1;
+          const [x, y, z] = bike.support;
+          const target = new V3(sign * x, y, z);
+          if (bike.crank) {
+            const angle = phase + bike.crank.start;
+            target.y -= sign * bike.crank.radius * Math.sin(angle);
+            target.z -= sign * bike.crank.radius * Math.cos(angle);
+          }
+          const shoe = frames[skinBoneCount + i];
+          const sole = shoe.origin.add(shoe.rotation.rotate(new V3(0, -height * 0.06 / 1.75, -height * 0.055)));
+          const foot = sole.sub(hip).add(new V3(...bike.seat));
+          expect(foot.sub(target).length(), `${height}m ${side} at ${k}`).toBeLessThan(0.004);
+          expect(shoe.rotation.rotate(V3.up).y).toBeGreaterThan(0.999);
+          const knee = legs[`${side}Shin`].origin;
+          expect(sign * knee.x).toBeGreaterThan(bike.crank ? 0.06 : 0.18);
+          expect(pose.joints[`${side}Shin`][0]).toBeLessThan(-5);
+        }
+      }
+    }
+  });
+
+  it('keeps trouser cuffs joined to the shoes when short riders reach the dirt bike pegs', () => {
+    const bike = bikeModel(specs.dirtBike);
+    const { person, poseAt } = seated(bike, 1.3);
+    const pose = poseAt(0);
+    const posed = posedPerson(person, pose).positions;
+    const ankle = boneFrames(person, pose)[skinBoneCount + 1].origin;
+    const rest = person.shell.mesh.positions;
+    const hem = [];
+    for (let i = 0; i < rest.length; i += 3) {
+      if (rest[i] > 0 && rest[i + 1] < 0.08) hem.push(posed[i + 1]);
+    }
+    expect(Math.max(...hem)).toBeLessThan(ankle.y + 0.01);
+  });
+
+  it.each(['dirtBike', 'sportBike', 'cruiser', 'scooter'] as const)('%s keeps the bent legs outside the bodywork', (style) => {
+    const bike = bikeModel(specs[style]);
+    // Project the bodywork from the right, then compare each leg vertex
+    // with the outer surface at that height and distance along the bike.
+    const v = bike.body.positions;
+    const sideView = v.map((x, i) => i % 3 === 0 ? v[i + 2] : i % 3 === 2 ? -v[i - 2] : x);
+    for (const height of [1.3, heroLook.height, 1.95]) {
+      const { person, hip, poseAt } = seated(bike, height);
+      const points = posedPerson(person, poseAt(0)).positions;
+      let worst = 0;
+      for (let i = 0; i < points.length; i += 3) {
+        const x = Math.abs(points[i]), y = points[i + 1] - hip.y + bike.seat[1], z = points[i + 2] + bike.seat[2];
+        if (y < bike.support[1] + 0.002 || y > bike.seat[1] - 0.04) continue;
+        const width = -frontDepth(sideView, z, y, bike.body.vertexCount);
+        worst = Math.max(worst, width - x);
+      }
+      expect(worst, `${height} m`).toBeLessThan(0.002);
+    }
+  });
+
+  it.each(['bmx', 'roadBike', 'mountainBike'] as const)('%s holds the pedal stroke while coasting, then resumes', (style) => {
+    const a = new Animator();
+    const bike = bikeModel(specs[style]);
+    const step = (throttle: number) => {
+      const riding = { posture: 'bicycle' as const, bike, pedal: pedalRate(specs[style], 6, throttle) };
+      const { leftThigh, rightThigh, leftShin, rightShin } = a.update(1 / 30, { ...still, riding }).joints;
+      return [leftThigh, rightThigh, leftShin, rightShin];
+    };
+    const start = step(1);
+    const moving = step(1);
+    expect(moving).not.toEqual(start);
+    for (let i = 0; i < 15; i++) expect(step(0)).toEqual(moving);
+    expect(step(-1)).toEqual(moving);
+    expect(step(1)).not.toEqual(moving);
+  });
 
   it('sits with bent hips and knees, and pedals in opposite phase', () => {
     const poses = pose({ posture: 'bicycle', pedal: 6 });

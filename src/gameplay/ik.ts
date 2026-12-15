@@ -135,16 +135,27 @@ export interface Frame {
   rotation: Quat;
 }
 
+/** The riding stance widens the hips around the saddle. Both skin bones at
+ * each joint use the same pivot, in the renderer and in forward kinematics. */
+export function jointPivot(bones: Skeleton, j: Joint, pose: Pose) {
+  const p = bones[j].pivot;
+  if (pose.legs) {
+    if (j === 'leftThigh' || j === 'rightThigh') return new V3(Math.sign(p.x) * pose.legs.hipHalf, p.y, 0);
+    if (j === 'leftShin' || j === 'rightShin') return new V3(0, -pose.legs.thigh, 0);
+  }
+  return p;
+}
+
 /** Every joint's frame in the body frame (feet at the origin, hips raised by the pose's bob). */
 export function jointFrames(bones: Skeleton, pose: Pose): Record<Joint, Frame> {
   const out = {} as Record<Joint, Frame>;
-  const body: Frame = { origin: new V3(0, pose.bob, 0), rotation: new Quat() };
+  const body: Frame = { origin: new V3(0, pose.bob, -(pose.seatForward ?? 0)), rotation: new Quat() };
   const frame = (j: Joint): Frame => {
     if (out[j]) return out[j];
     const bone = bones[j];
     const parent = bone.parent ? frame(bone.parent) : body;
     return (out[j] = {
-      origin: parent.origin.add(parent.rotation.rotate(bone.pivot)),
+      origin: parent.origin.add(parent.rotation.rotate(jointPivot(bones, j, pose))),
       rotation: parent.rotation.multiply(eulerQuat(pose.joints[j])),
     });
   };

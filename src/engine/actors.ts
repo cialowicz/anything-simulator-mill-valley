@@ -1,5 +1,8 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { BikeDrive, bicycleMesh, type Bicycle } from './bike-drive';
+import { ankleHeight } from '../gameplay/bike-rider';
+import { jointPivot } from '../gameplay/ik';
 import { closePersonModel } from '../world/models/people';
 import { CloseGroup, closeEnough } from './close-models';
 import { FlightSurfaces } from './flight-surfaces';
@@ -20,11 +23,11 @@ import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
-import { leanAngle, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
+import { leanAngle, pedalRate, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { cupModel, songbookModel } from '../world/models/winter';
-import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, suitPaints, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
+import { binocularsModel, boatModel, capeWingsModel, carModel, carParts, clawModel, flameModel, heroLook, officerLook, weaponGrips, weaponModel, personModel, planeModel, randomLook, suitPaints, type BikeModel, type PersonLook, type PersonModel, type PersonPart, type VehicleModel } from '../world/models';
 import { jetpackModel, jetpackNozzles } from '../world/models/jetpack';
 import { canopyModel, type CanopyFlap } from '../world/models/canopy';
 import { newWing, wingBrakes } from '../gameplay/canopy';
@@ -43,7 +46,7 @@ import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { keepSnowOffGlass } from '../world/models/glass';
 import { type Cockpit, seatInterior } from '../world/models/interior';
-import { bindPerson, halfTurn, restOrigins } from '../gameplay/skinning';
+import { bindPerson, halfTurn, restOrigins, shoeJoints, shoeOrigins } from '../gameplay/skinning';
 import { halfJoints, personJoints } from '../world/models/types';
 import { haloRadius, navState, type NavColor } from '../gameplay/nav-lights';
 import { frontOf } from '../world/models/headlight-pool';
@@ -68,6 +71,8 @@ function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLo
     const rest = restOrigins(model);
     const origins = [...personJoints, ...halfJoints].map((j) => rest[j]);
     const names = [...personJoints, ...halfJoints.map((j) => `${j} half`)];
+    origins.push(...shoeOrigins(model, rest));
+    names.push('Left shoe', 'Right shoe');
     if (model.eyes) {
       origins.push(rest.head.add(new V3(0, model.eyes.y, 0)));
       origins.push(rest.head, rest.head);
@@ -79,10 +84,11 @@ function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLo
   }
   return mesh;
 }
-export function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1]) {
+export function cached(app: AppBase, key: string, build: () => Parameters<typeof toMesh>[1] | Mesh) {
   let mesh = meshes.get(key);
   if (!mesh) {
-    mesh = toMesh(app.graphicsDevice, build());
+    const data = build();
+    mesh = data instanceof Mesh ? data : toMesh(app.graphicsDevice, data);
     // Cached meshes are shared; keep them alive when an actor using them is destroyed.
     mesh.incRefCount();
     meshes.set(key, mesh);
@@ -234,7 +240,20 @@ export function aimTurret(rig: VehicleRig, yaw: number, pitch: number) {
   rig.turret.gun.setLocalEulerAngles((pitch * 180) / Math.PI, 0, 0);
 }
 
-/** A vehicle entity tree: body plus separately animated wheels and propeller. */
+/** The seat follows the vehicle's lean. The bars stay fixed relative to that seat. */
+export function saddleIn(rig: VehicleRig) {
+  const { seat, hand } = rig.model as Partial<BikeModel>;
+  if (!seat) return null;
+  const point = new Vec3();
+  rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
+  return {
+    point,
+    rotation: rig.root.getRotation().clone(),
+    bike: hand ? rig.model as BikeModel : undefined,
+    drive: rig.drive,
+  };
+}
+
 /** A hang glider's harness points in the world (see `VehicleActor.harness`), or null for anything else. */
 export function harnessIn(rig: VehicleRig) {
   const h = (rig.model as Partial<{ harness: { stand: [number, number, number]; prone: [number, number, number] } }>).harness;
@@ -247,9 +266,11 @@ export function harnessIn(rig: VehicleRig) {
   return { stand, prone, rotation: rig.root.getRotation().clone() };
 }
 
+/** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
   readonly root: Entity;
   readonly wheels: Entity[] = [];
+  readonly drive?: BikeDrive;
   readonly propeller?: Entity;
   /** Further propellers on a multi-engine airplane (the first is `propeller`). */
   readonly extraProps: Entity[] = [];
@@ -300,8 +321,13 @@ export class VehicleRig {
     // No snow on the glass (specs/48-seasons.md#snow-on-vehicles), marked before any mesh is made from it.
     keepSnowOffGlass(model);
     this.root = new Entity(key);
-    if (ownBody) this.body = toMesh(app.graphicsDevice, model.body);
-    this.root.addChild(meshEntity(app.graphicsDevice, 'Body', this.body ?? cached(app, key + ':body', () => model.body)));
+    const bicycle = (model as Partial<BikeModel>).crank ? model as Bicycle : undefined;
+    const build = () => bicycle ? bicycleMesh(app.graphicsDevice, bicycle) : toMesh(app.graphicsDevice, model.body);
+    if (ownBody) this.body = build();
+    const mesh = this.body ?? cached(app, key + ':body', build);
+    const body = meshEntity(app.graphicsDevice, 'Body', mesh);
+    this.root.addChild(body);
+    if (bicycle) this.drive = new BikeDrive(body, mesh, bicycle);
     if (model.lamps?.vertexCount) {
       this.lamps = meshEntity(app.graphicsDevice, 'Lamps', cached(app, key + ':lamps', () => model.lamps!), {
         castShadows: false,
@@ -907,6 +933,7 @@ export class PlayerVehicleActor {
     if (still) {
       // Drawn as it is already.
     } else if (bike) {
+      if (p instanceof Car) this.rig.drive?.turn(dt, pedalRate(p.spec, p.speed, p.controls.throttle));
       // Lean by how fast the path turns (the sideways acceleration), not where the nose points,
       // so the bike doesn't rock as its nose lines back up with the road after a turn.
       const target = leanAngle(p.speed, p instanceof Car ? p.pathRate : b.angular.y);
@@ -1015,11 +1042,7 @@ export class PlayerVehicleActor {
 
   /** For bikes: where the rider sits, in the world, and the bike's leaned rotation. */
   get saddle() {
-    const seat = (this.rig.model as Partial<{ seat: [number, number, number] }>).seat;
-    if (!seat) return null;
-    const point = new Vec3();
-    this.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
-    return { point, rotation: this.rig.root.getRotation().clone() };
+    return saddleIn(this.rig);
   }
 
   /**
@@ -1269,6 +1292,8 @@ export class PersonActor {
   private parts = new Map<PersonPart, Entity>();
   /** The half-turn bones at the shoulders, elbows, hips and knees (see `halfJoints`). */
   private readonly halves: Entity[] = [];
+  private readonly shoes: Entity[] = [];
+  private riding = false;
   readonly animator: Animator;
   private readonly eyes?: Entity;
   private readonly brows?: { left: Entity; right: Entity; lift: number };
@@ -1316,6 +1341,13 @@ export class PersonActor {
     const instance = this.skinInstance = new MeshInstance(this.baseSkin, lowPolyMaterial());
     instance.skinInstance = new SkinInstance(this.baseSkin.skin!);
     instance.skinInstance.bones = [...personJoints.map((j) => this.parts.get(j)!), ...this.halves];
+    for (const j of shoeJoints) {
+      const shoe = new Entity(j === 'leftShin' ? 'Left shoe' : 'Right shoe');
+      this.part(j).addChild(shoe);
+      this.shoes.push(shoe);
+      instance.skinInstance.bones.push(shoe);
+      shoe.setLocalPosition(0, ankleHeight(model.height) - this.hipHeight - this.rig.bones[j].pivot.y, 0);
+    }
     if (model.eyes) {
       this.eyes = new Entity('Eyes');
       this.eyes.setLocalPosition(0, model.eyes.y, 0);
@@ -1373,7 +1405,24 @@ export class PersonActor {
       if (a !== left.getLocalPosition().y) left.setLocalPosition(0, a, 0);
       if (b !== right.getLocalPosition().y) right.setLocalPosition(0, b, 0);
     }
-    this.body.setLocalPosition(0, pose.bob, 0);
+    this.body.setLocalPosition(0, pose.bob, -(pose.seatForward ?? 0));
+    if (pose.legs || this.riding) {
+      this.riding = !!pose.legs;
+      for (const j of ['leftThigh', 'rightThigh', 'leftShin', 'rightShin'] as const) {
+        const p = jointPivot(this.rig.bones, j, pose);
+        this.part(j).setLocalPosition(p.x, p.y, p.z);
+        this.halves[halfJoints.indexOf(j)].setLocalPosition(p.x, p.y, p.z);
+      }
+      shoeJoints.forEach((j, i) => {
+        const shoe = this.shoes[i];
+        const shin = pose.legs?.shin ?? this.hipHeight + this.rig.bones[j].pivot.y - ankleHeight(this.rig.height);
+        shoe.setLocalPosition(0, -shin, 0);
+        // Counter the shin rotation to keep the sole flat on the pedal or peg.
+        const thigh = i ? 'rightThigh' : 'leftThigh';
+        const q = pose.legs ? eulerQuat(pose.joints[thigh]).multiply(eulerQuat(pose.joints[j])).conjugate() : new BodyQuat();
+        shoe.setLocalRotation(q.x, q.y, q.z, q.w);
+      });
+    }
     for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
     halfJoints.forEach((joint, i) => {
       const q = halfTurn(eulerQuat(pose.joints[joint]));
@@ -1729,7 +1778,7 @@ export class WalkerActor {
   }
 
   /** Rides a bike: seated on its saddle, pedaling or with feet on the pegs. */
-  ride(dt: number, saddle: { point: Vec3; rotation: Quat }, style: CarStyle | BoatStyle | 'gyro', speed: number, wheelRadius: number, gun?: Hold) {
+  ride(dt: number, saddle: { point: Vec3; rotation: Quat; bike?: BikeModel; drive?: BikeDrive }, style: CarStyle | BoatStyle | 'gyro', gun?: Hold) {
     this.person.visible = true;
     this.showClaws(false);
     const posture = postureOf(style);
@@ -1740,12 +1789,13 @@ export class WalkerActor {
       vy: 0,
       swimming: false,
       height: this.height,
-      riding: { posture, pedal: posture === 'bicycle' ? (Math.abs(speed) / wheelRadius) * 0.4 : 0 },
+      riding: { posture, pedal: 0, bike: saddle.bike, phase: saddle.drive?.phase },
       hold: gun,
     });
     this.hold(pose.prop && gun ? gun.weapon : null, pose.prop);
     this.person.apply(pose);
     this.person.sit(saddle.point, saddle.rotation);
+    if (pose.legs) saddle.drive?.lowerSaddle(pose.legs.drop);
     this.lift = 0;
   }
 
@@ -2192,24 +2242,23 @@ export class NpcRenderer {
     store.yaw = yaw;
     store.lean += (leanAngle(speed, turn) - store.lean) * (1 - Math.exp(-dt * 5));
     actor.rig.root.rotateLocal(0, 0, (store.lean * 180) / Math.PI);
-    const seat = (actor.rig.model as Partial<{ seat: [number, number, number] }>).seat;
-    if (!seat || !actor.rider) return;
-    const point = new Vec3();
-    actor.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
+    const saddle = saddleIn(actor.rig);
+    if (!saddle || !actor.rider) return;
     const posture = postureOf(style);
     const spec = specs[style];
-    actor.rider.apply(
-      actor.rider.animator.update(dt, {
-        forward: 0,
-        side: 0,
-        airborne: false,
-        vy: 0,
-        swimming: false,
-        height: 1.7,
-        riding: { posture, pedal: posture === 'bicycle' ? (speed / spec.wheelRadius) * 0.4 : 0 },
-      }),
-    );
-    actor.rider.sit(point, actor.rig.root.getRotation());
+    saddle.drive?.turn(dt, pedalRate(spec, speed, 1));
+    const pose = actor.rider.animator.update(dt, {
+      forward: 0,
+      side: 0,
+      airborne: false,
+      vy: 0,
+      swimming: false,
+      height: actor.rider.rig.height,
+      riding: { posture, pedal: 0, bike: saddle.bike, phase: saddle.drive?.phase },
+    });
+    if (pose.legs) saddle.drive?.lowerSaddle(pose.legs.drop);
+    actor.rider.apply(pose);
+    actor.rider.sit(saddle.point, saddle.rotation);
   }
 
   update(dt: number, camera: Vec3, range: number, enabled = true, scale = 0) {

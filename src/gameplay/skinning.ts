@@ -4,6 +4,7 @@
 import { Quat, V3 } from '../physics/math';
 import { MeshData } from '../world/lowpoly';
 import { halfJoints, personJoints, skinBoneCount, type PersonModel, type PersonPart } from '../world/models/types';
+import { ankleHeight } from './bike-rider';
 import type { Pose } from './animation';
 import { eulerQuat, jointFrames, skeleton, type Joint } from './ik';
 
@@ -26,7 +27,14 @@ export function restOrigins(model: PersonModel): Record<Joint, V3> {
   return Object.fromEntries(personJoints.map((j) => [j, f[j].origin])) as Record<Joint, V3>;
 }
 
-/** Every skin bone's frame in a pose: the joints, then the half-turn bones. */
+export const shoeJoints = ['leftShin', 'rightShin'] as const;
+const eyeBone = skinBoneCount + shoeJoints.length;
+
+export function shoeOrigins(model: PersonModel, origins = restOrigins(model)) {
+  return shoeJoints.map(j => new V3(origins[j].x, ankleHeight(model.height), 0));
+}
+
+/** Every skin bone's frame in a pose: the joints, half turns and shoes. */
 export function boneFrames(model: PersonModel, pose: Pose): Frame[] {
   const bones = skeleton(model);
   const f = jointFrames(bones, pose);
@@ -36,13 +44,19 @@ export function boneFrames(model: PersonModel, pose: Pose): Frame[] {
     const base: Frame = parent ? f[parent] : { origin: new V3(0, pose.bob, 0), rotation: new Quat() };
     out.push({ origin: f[j].origin, rotation: base.rotation.multiply(halfTurn(eulerQuat(pose.joints[j]))) });
   }
+  for (const j of shoeJoints) {
+    const shin = f[j];
+    const length = pose.legs?.shin ?? bones.torso.pivot.y + bones[j].pivot.y - ankleHeight(model.height);
+    out.push({ origin: shin.origin.add(shin.rotation.rotate(new V3(0, -length, 0))), rotation: pose.legs ? new Quat() : shin.rotation });
+  }
   return out;
 }
 
 /** Bends positions (and normals, if given) skinned `per` bones a vertex into a pose. */
 function bend(model: PersonModel, pose: Pose, positions: ArrayLike<number>, per: number, joints: number[], weights: number[], normals?: ArrayLike<number>) {
   const origins = restOrigins(model);
-  const restOf = (b: number) => origins[personJoints[b < personJoints.length ? b : personJoints.indexOf(halfJoints[b - personJoints.length])]];
+  const shoes = shoeOrigins(model, origins);
+  const restOf = (b: number) => b >= skinBoneCount ? shoes[b - skinBoneCount] : origins[boneJoint(b)];
   const frames = boneFrames(model, pose);
   const out = new Float32Array(positions.length);
   const turned = normals ? new Float32Array(normals.length) : null;
@@ -107,27 +121,34 @@ export function bindPerson(model: PersonModel, animateEyes = false) {
   const mesh = new MeshData().append(model.shell.mesh);
   const joints: number[] = [];
   const weights: number[] = [];
+  // The last ring of each leg stays tucked into its shoe as the ankle flexes.
+  const cuff = ankleHeight(model.height) + 0.02;
   for (let v = 0; v < model.shell.mesh.vertexCount; v++) {
-    joints.push(model.shell.joints[v * 2], model.shell.joints[v * 2 + 1], 0, 0);
+    if (mesh.positions[v * 3 + 1] < cuff) {
+      const shoe = mesh.positions[v * 3] < 0 ? skinBoneCount : skinBoneCount + 1;
+      joints.push(shoe, shoe, 0, 0);
+    } else joints.push(model.shell.joints[v * 2], model.shell.joints[v * 2 + 1], 0, 0);
     weights.push(model.shell.weights[v * 2], model.shell.weights[v * 2 + 1], 0, 0);
   }
   const origins = restOrigins(model);
   personJoints.forEach((j, b) => {
     const part = model.parts[j].mesh;
+    const bone = j === 'leftShin' ? skinBoneCount : j === 'rightShin' ? skinBoneCount + 1 : b;
     const o = origins[j];
     mesh.append(part, (q) => [q[0] + o.x, q[1] + o.y, q[2] + o.z]);
     for (let v = 0; v < part.vertexCount; v++) {
       const lid = j === 'head' && eyes && eyes.spans.some(([start, end]) => v >= start && v < end);
       const brow = j === 'head' && eyes && !lid ? eyes.brows.findIndex(([start, end]) => v >= start && v < end) : -1;
-      joints.push(lid ? skinBoneCount : brow >= 0 ? skinBoneCount + 1 + brow : b, 0, 0, 0);
+      joints.push(lid ? eyeBone : brow >= 0 ? eyeBone + 1 + brow : bone, 0, 0, 0);
       weights.push(1, 0, 0, 0);
     }
   });
-  return { mesh, joints, weights, bones: skinBoneCount + (eyes ? 3 : 0) };
+  return { mesh, joints, weights, bones: eyeBone + (eyes ? 3 : 0) };
 }
 
 /** The joint a skin bone belongs to (a half-turn bone's is the joint it halves). */
 export function boneJoint(b: number): Joint {
+  if (b >= skinBoneCount) return shoeJoints[b - skinBoneCount];
   return b < personJoints.length ? personJoints[b] : halfJoints[b - personJoints.length];
 }
 

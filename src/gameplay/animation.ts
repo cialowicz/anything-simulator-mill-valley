@@ -6,6 +6,8 @@
 // with positive x. For arms, z raises them sideways (negative for the left arm). Changes of
 // state crossfade so no joint snaps.
 
+import type { BikeModel } from '../world/models/bikes';
+import { ridingLegs, placeLegs, type RidingLegs } from './bike-rider';
 import { Quat, V3 } from '../physics/math';
 import { heroLook, personModel } from '../world/models/people';
 import { weaponGrips } from '../world/models/weapons';
@@ -19,6 +21,9 @@ export { eulerQuat, joints, skeleton, type Angles, type Bone, type Joint, type S
 export interface Pose {
   /** Vertical offset of the hips in meters. */
   bob: number;
+  /** How far forward the rider sits on the saddle to reach low bars, in meters. */
+  seatForward?: number;
+  legs?: RidingLegs;
   joints: Record<Joint, Angles>;
   /** What the right hand holds: its place and turn in the right forearm's frame (elbow at the origin). */
   prop?: { position: V3; rotation: Quat };
@@ -84,8 +89,8 @@ export interface Motion {
   sitting?: boolean;
   /** Monsters move their own way. */
   monster?: 'zombie' | 'runner' | 'brute';
-  /** Seated on a bike: how to sit, and the pedaling rate in radians per second. */
-  riding?: { posture: Posture; pedal: number };
+  /** Pedal rate in radians per second and, for a bike's driver, the frame and crank angle. */
+  riding?: { posture: Posture; pedal: number; bike?: BikeModel; phase?: number };
   /** The right arm reaching out straight this way, in the body frame: up a web line, or shooting one. */
   reach?: V3;
   /** Flying in Steelsuit's armor: hovering (arms out, palms down) or boosting (flat out, arms back). */
@@ -363,6 +368,8 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 function blendPose(from: Pose, to: Pose, t: number): Pose {
   const out = mixPose(from, to, t);
   out.bob = to.bob;
+  out.seatForward = to.seatForward;
+  out.legs = to.legs;
   if (to.prop && from.prop) {
     const a = from.prop.rotation,
       b = to.prop.rotation;
@@ -1296,7 +1303,7 @@ export class Animator {
   }
 
   /** Sitting on a bike, pedaling a bicycle. */
-  private ride(dt: number, r: { posture: Posture; pedal: number }): Pose {
+  private ride(dt: number, r: NonNullable<Motion['riding']>): Pose {
     const p = postures[r.posture];
     this.phase += r.pedal * dt;
     const pedaling = r.posture === 'bicycle';
@@ -1314,11 +1321,53 @@ export class Animator {
     j.rightThigh = [p.thigh - swing, 0, spread];
     j.leftShin = [p.shin - knee, 0, tuck];
     j.rightShin = [p.shin + knee, 0, -tuck];
-    // The arms reach forward for the bars, a little outward.
+    if (r.bike) {
+      const bike = r.bike;
+      const legs = ridingLegs(this.rig, bike, r.phase ?? this.phase);
+      const lift = bike.crank ? 0.045 : bike.style === 'scooter' ? 0.055 : 0.09;
+      const bob = lift - legs.drop;
+      const hand = new V3(...bike.hand).sub(new V3(...bike.seat)).sub(new V3(0, bob, 0));
+      const pose = this.holdBars(j, hand);
+      pose.bob = bob;
+      placeLegs(pose, bike, this.rig, legs);
+      return pose;
+    }
+    // Passengers and other mounts keep the authored arm pose.
     j.leftUpperArm = [p.arm - p.torso, 0, -10];
     j.rightUpperArm = [p.arm - p.torso, 0, 10];
     j.leftForearm = j.rightForearm = [p.elbow, 0, 0];
     return { bob: 0, joints: j };
+  }
+
+  private holdBars(j: Pose['joints'], hand: V3): Pose {
+    const { bones, upper, lower } = this.rig;
+    const shoulder = bones.rightUpperArm.pivot;
+    const torso = bones.chest.pivot.y + shoulder.y;
+    // In side view the hips, shoulder and grip form a triangle. Keep some bend in
+    // the elbow and account for how far the arm has to reach out to the side.
+    const reachSq = (0.96 * (upper + lower)) ** 2 - (hand.x - shoulder.x) ** 2;
+    const distance = Math.hypot(hand.y, hand.z);
+    const angle = Math.acos(clamp((torso ** 2 + distance ** 2 - reachSq) / (2 * torso * distance), -1, 1));
+    const required = Math.atan2(-hand.z, hand.y) - angle;
+    const rad = Math.PI / 180;
+    const maxLean = 65 * rad;
+    const lean = clamp(required, -j.torso[0] * rad, maxLean);
+    // A small rider on a long frame can sit nearer the nose of the saddle.
+    const drop = torso * Math.cos(lean) - hand.y;
+    const forwardReach = torso * Math.sin(lean) + Math.sqrt(Math.max(0, reachSq - drop ** 2));
+    const seatForward = Math.max(0, -hand.z - forwardReach);
+    j.head[0] += lean / rad + j.torso[0];
+    j.torso[0] = -lean / rad;
+    const chest = eulerQuat(j.torso);
+    for (const [side, sign] of [['left', -1], ['right', 1]] as const) {
+      const palm = new V3(sign * hand.x, hand.y, hand.z + seatForward);
+      const target = chest.unrotate(palm).sub(bones.chest.pivot);
+      const pole = chest.unrotate(new V3(sign * 0.6, -0.7, 1));
+      const arm = solveArm(bones[`${side}UpperArm`].pivot, target, pole, upper, lower);
+      j[`${side}UpperArm`] = arm.upperArm;
+      j[`${side}Forearm`] = arm.forearm;
+    }
+    return { bob: 0, seatForward, joints: j };
   }
 
   /**

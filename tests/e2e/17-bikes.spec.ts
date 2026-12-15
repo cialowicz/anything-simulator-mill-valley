@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, driveFor, startPlaying, state, skipDrawing } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -7,7 +7,35 @@ type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;
   app: import('playcanvas').AppBase;
+  walker: import('../../src/engine/actors').WalkerActor;
+  vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
 };
+
+/** Distances in world space, after the skin bones and the leaned frame have moved. */
+async function contacts(page: Page, id: string) {
+  return page.evaluate((id) => {
+    const { vehicles, walker } = (window as unknown as { simulator: Sim }).simulator;
+    const bike = vehicles.get(id)!;
+    const model = bike.built as import('../../src/world/models').BikeModel;
+    const [x, y, z] = model.hand;
+    const [width, height, depth] = model.support;
+    const rider = walker.person;
+    const h = rider.rig.height;
+    const point = bike.root.getPosition().clone();
+    return (['left', 'right'] as const).flatMap(side => {
+      const sign = side === 'left' ? -1 : 1;
+      const name = side === 'left' ? 'Left' : 'Right';
+      const palm = rider.part(`${side}Forearm`).getWorldTransform().transformPoint(point.set(0, -rider.rig.lower, 0));
+      const grip = bike.root.getWorldTransform().transformPoint(point.set(sign * x, y, z));
+      const shoe = rider.root.findByName(name + ' shoe')!;
+      const sole = shoe.getWorldTransform().transformPoint(point.set(0, -h * 0.06 / 1.75, -h * 0.055));
+      const support = model.crank
+        ? bike.root.findByName(name + ' pedal')!.getWorldTransform().transformPoint(point.set(sign * width, 0.0125, 0))
+        : bike.root.getWorldTransform().transformPoint(point.set(sign * width, height, depth));
+      return [palm.distance(grip), sole.distance(support)];
+    });
+  }, id);
+}
 
 test('hop on the BMX beside the start and ride it, drawn in the saddle', async ({ page, browserName }) => {
   test.setTimeout(120_000);
@@ -37,6 +65,44 @@ test('hop on the BMX beside the start and ride it, drawn in the saddle', async (
     return near;
   });
   expect(rider.d).toBeLessThan(1);
+
+  // W is up now. The bike keeps rolling, but the rider holds the same pedal stroke.
+  const legs = () => page.evaluate(() => {
+    const { walker, vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    const pedal = vehicles.get('bmx')!.root.findByName('Right pedal')!.getLocalPosition();
+    const joints = (['leftThigh', 'leftShin', 'rightThigh', 'rightShin'] as const).map((joint) => walker.person.part(joint).getLocalEulerAngles().x);
+    return { joints, pedal: [pedal.y, pedal.z] };
+  });
+  await advanceTime(page, 80);
+  const coast = await legs();
+  await advanceTime(page, 480);
+  expect((await state(page)).speed).toBeGreaterThan(1);
+  expect(await legs()).toEqual(coast);
+  await driveFor(page, ['w'], 240);
+  const resumed = await legs();
+  expect(resumed.joints).not.toEqual(coast.joints);
+  expect(resumed.pedal).not.toEqual(coast.pedal);
+  expect(Math.max(...await contacts(page, 'bmx'))).toBeLessThan(0.01);
+});
+
+test('both hands and feet meet their supports on every two-wheeler', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  const bikes = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return game.vehicles.filter((e) => e.spec.kind === 'car' && e.spec.bike).map((e) => e.id);
+  });
+  expect(bikes.length).toBeGreaterThanOrEqual(7);
+  for (const id of bikes) {
+    await page.evaluate((id) => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      game.mode = id;
+    }, id);
+    await advanceTime(page, 480);
+    const gaps = await contacts(page, id);
+    expect(Math.max(...gaps), id).toBeLessThan(0.01);
+  }
 });
 
 test('get off a dirt bike lying upside down, and R sets it back up beside a car parked in its spot', async ({ page, browserName }) => {

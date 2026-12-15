@@ -13,11 +13,11 @@ import { Plane } from '../physics/plane';
 import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
-import { ridesInView, specs, type ModelId } from '../gameplay/vehicles';
+import { pedalRate, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { type PersonActor, BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
+import { type PersonActor, BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, saddleIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
 import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -383,6 +383,7 @@ export class RemoteVehicle {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
     this.rig.root.setRotation(scratch.body.set(p.q[0], p.q[1], p.q[2], p.q[3]));
+    this.rig.drive?.turn(dt, pedalRate(spec, p.speed, p.th ?? 1));
     const wheelRadius = spec.kind === 'boat' ? 1 : spec.wheelRadius;
     this.spin += (p.speed / wheelRadius) * dt;
     this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / wheelRadius, dt)) % (2 * Math.PI);
@@ -450,11 +451,7 @@ export class RemoteVehicle {
 
   /** For bikes: the saddle in the world, and the bike's rotation. */
   get saddle() {
-    const seat = (this.rig.model as Partial<{ seat: [number, number, number] }>).seat;
-    if (!seat) return null;
-    const point = new Vec3();
-    this.rig.root.getWorldTransform().transformPoint(new Vec3(...seat), point);
-    return { point, rotation: this.rig.root.getRotation().clone() };
+    return saddleIn(this.rig);
   }
 
   destroy() {
@@ -740,7 +737,7 @@ export class RemotePlayers implements Rides {
       const host = this.hostOf(p.of);
       const spec = host ? specs[host.model] : null;
       const seat = host && spec?.kind === 'car' && spec.bike ? pillionSaddle(host.root, host.built) : null;
-      if (seat && spec?.kind === 'car') r.walker.ride(dt, seat, spec.style, host!.speed, spec.wheelRadius);
+      if (seat && spec?.kind === 'car') r.walker.ride(dt, seat, spec.style);
       else r.walker.person.visible = false;
       return;
     }
@@ -764,8 +761,8 @@ export class RemotePlayers implements Rides {
       // In the air once well clear of the ground under it.
       const at = harness.stand;
       r.walker.hang(dt, harness, at.y - this.world.ground(at.x, at.z, at.y + 1).y > 1.2, p.speed);
-    } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, p.speed, spec.kind === 'car' ? spec.wheelRadius : 1, this.riderGun(r, p.ga));
-    else if (saddle && spec.kind === 'plane' && spec.gyro) r.walker.ride(dt, saddle, 'gyro', 0, 1);
+    } else if (saddle && spec.kind !== 'plane') r.walker.ride(dt, saddle, spec.style, this.riderGun(r, p.ga));
+    else if (saddle && spec.kind === 'plane' && spec.gyro) r.walker.ride(dt, saddle, 'gyro');
     else r.walker.person.visible = false;
   }
 
@@ -856,7 +853,7 @@ export class RemotePlayers implements Rides {
     const host = this.hostOf(driver);
     const spec = host ? specs[host.model] : null;
     const seat = host && spec?.kind === 'car' && spec.bike === 'motorcycle' ? pillionSaddle(host.root, host.built) : null;
-    return seat && spec?.kind === 'car' ? { seat, style: spec.style, speed: host!.speed, wheelRadius: spec.wheelRadius } : null;
+    return seat && spec?.kind === 'car' ? { seat, style: spec.style } : null;
   }
 
   // Rides: the vehicles others drive, for riding along.
