@@ -282,10 +282,13 @@ describe('joints stay closed', () => {
   });
 });
 
-it('binds only the two eye surfaces to the blink bone, leaving brows and glasses in place', () => {
+it('binds only the two eye surfaces to the blink bone, isolating each brow from glasses and lids', () => {
   const model = personModel({ ...adult, glasses: 'round' });
   const rest = bindPerson(model), live = bindPerson(model, true);
-  expect(live.bones).toBe(rest.bones + 1);
+  expect(live.bones).toBe(rest.bones + 3);
+  for (const bone of [rest.bones + 1, rest.bones + 2]) {
+    expect(live.joints.filter((b, i) => i % 4 === 0 && b === bone)).toHaveLength(9);
+  }
   const eyes = live.joints.filter((b, i) => i % 4 === 0 && b === rest.bones);
   expect(eyes.length).toBe(2 * (8 + 4 + 1) * 3);
   expect(live.mesh.positions).toEqual(rest.mesh.positions);
@@ -307,4 +310,22 @@ it('blinks briefly, independently and at the same instant across frame rates', (
   expect(a.filter(x => x > 0).length).toBeLessThan(45);
   expect(Math.max(...a.map((x, i) => Math.abs(x - b[i])))).toBeLessThan(0.001);
   expect(a).not.toEqual(sample(2, 1));
+});
+
+it('lifts one brow more in conversation, both in surprise and relaxes without a pop', () => {
+  const actor = new Animator(undefined, 4);
+  const step = (gesture?: Motion['gesture']) => {
+    actor.update(1 / 60, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.8, gesture });
+    return [actor.browLeft, actor.browRight];
+  };
+  let difference = 0;
+  for (let i = 0; i < 120; i++) {
+    const [a, b] = step('talk');
+    difference = Math.max(difference, Math.abs(a - b));
+  }
+  expect(difference).toBeGreaterThan(0.25);
+  for (let i = 0; i < 40; i++) step('handsUp');
+  expect(Math.min(...step())).toBeGreaterThan(0.65);
+  for (let i = 0; i < 60; i++) step();
+  expect(Math.max(...step())).toBeLessThan(0.01);
 });

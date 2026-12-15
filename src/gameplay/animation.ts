@@ -231,7 +231,7 @@ function flyPose(mode: 'hover' | 'boost'): Pose {
 const blank = (): Record<Joint, Angles> =>
   Object.fromEntries(joints.map((j) => [j, [0, 0, 0] as Angles])) as Record<Joint, Angles>;
 
-function mixPose(a: Pose, b: Pose, t: number): Pose {
+export function mixPose(a: Pose, b: Pose, t: number): Pose {
   const out = blank();
   for (const j of joints) out[j] = [0, 1, 2].map((k) => a.joints[j][k] + (b.joints[j][k] - a.joints[j][k]) * t) as Angles;
   return { bob: a.bob + (b.bob - a.bob) * t, joints: out };
@@ -416,6 +416,8 @@ function fadeTime(from: string, to: string) {
 }
 
 export class Animator {
+  browLeft = 0;
+  browRight = 0;
   private phase: number;
   private time: number;
   private wasAirborne = false;
@@ -460,6 +462,16 @@ export class Animator {
 
   update(dt: number, m: Motion): Pose {
     this.time += dt;
+    const g = m.gesture;
+    if (g || this.browLeft || this.browRight || m.airborne) {
+      const lift = g === 'handsUp' || g === 'cheer' ? 1 : g === 'cower' ? -0.65 :
+        m.airborne && m.vy < -4 ? 0.78 : g === 'wave' ? 0.52 : 0;
+      const phrase = g === 'talk' ? 0.5 + 0.5 * Math.sin(this.time * 5.1) : 0;
+      const ease = 1 - Math.exp(-dt * 12);
+      this.browLeft += (lift + phrase * 0.82 - this.browLeft) * ease;
+      this.browRight += (lift + phrase * 0.27 - this.browRight) * ease;
+      if (Math.abs(this.browLeft) + Math.abs(this.browRight) < 0.001) this.browLeft = this.browRight = 0;
+    }
     if (m.yaw !== undefined) {
       if (this.lastYaw !== undefined && dt > 0) this.turn += (wrapAngle(m.yaw - this.lastYaw) / dt - this.turn) * (1 - Math.exp(-dt * 8));
       this.lastYaw = m.yaw;

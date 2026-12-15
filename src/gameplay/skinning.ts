@@ -102,7 +102,7 @@ export function posedPerson(model: PersonModel, pose: Pose): MeshData {
  * only it.
  */
 export function bindPerson(model: PersonModel, animateEyes = false) {
-  // CPU posing uses the ordinary rigid head. Live faces add one child transform.
+  // CPU posing uses the ordinary rigid head. Live faces move lids and brows independently.
   const eyes = animateEyes && model.eyes;
   const mesh = new MeshData().append(model.shell.mesh);
   const joints: number[] = [];
@@ -118,11 +118,12 @@ export function bindPerson(model: PersonModel, animateEyes = false) {
     mesh.append(part, (q) => [q[0] + o.x, q[1] + o.y, q[2] + o.z]);
     for (let v = 0; v < part.vertexCount; v++) {
       const lid = j === 'head' && eyes && eyes.spans.some(([start, end]) => v >= start && v < end);
-      joints.push(lid ? skinBoneCount : b, 0, 0, 0);
+      const brow = j === 'head' && eyes && !lid ? eyes.brows.findIndex(([start, end]) => v >= start && v < end) : -1;
+      joints.push(lid ? skinBoneCount : brow >= 0 ? skinBoneCount + 1 + brow : b, 0, 0, 0);
       weights.push(1, 0, 0, 0);
     }
   });
-  return { mesh, joints, weights, bones: skinBoneCount + (eyes ? 1 : 0) };
+  return { mesh, joints, weights, bones: skinBoneCount + (eyes ? 3 : 0) };
 }
 
 /** The joint a skin bone belongs to (a half-turn bone's is the joint it halves). */

@@ -353,7 +353,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   const skullCount = head.vertexCount;
   const skinShade = (k: number) => shade(look.skin, k);
   // Ears, eyes (whites with pupils), eyebrows, the nose and the mouth, on the face's surface.
-  const spans: [number, number][] = [];
+  const spans: [number, number][] = [], brows: [number, number][] = [];
   const eye = (child ? 0.06 : 0.05) * s;
   // Match the skull's superellipse at the temple. A circular cross section
   // left the outer edges of the eye whites buried in the cheek.
@@ -405,11 +405,13 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     ], [pupil.bottom, pupil.bottom, pupil.bottom, pupil.bottom, pupil.top, pupil.top], 2);
     head.polygon([at(0.17, 0.05, 0.008), at(0.01, 0.05, 0.008), at(0.11, 0.21, 0.008)], 0xfffdf5, 3);
     spans.push([eyeStart, head.vertexCount]);
+    const browStart = head.vertexCount;
     // Two planes over each eye replace the straight rectangular brow.
     const start = at(-sign * 0.49, 0.44, 0.005), end = at(sign * 0.59, 0.39, 0.004);
     const low = at(sign * 0.12, 0.53, 0.005), high = at(sign * 0.12, 0.66, 0.005);
     head.polygon(orientToward([start, low, high, at(-sign * 0.49, 0.55, 0.005)], [0, ey, -1]), brow);
     head.polygon(orientToward([low, end, high], [0, ey, -1]), brow);
+    brows.push([browStart, head.vertexCount]);
   }
   const nose = [
     [0, yAt(0.6), faceZ(0.6, 0) + 0.004],
@@ -688,7 +690,7 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
   return {
     parts,
     shell: { mesh: shell.mesh, joints: shell.joints, weights: shell.weights, roots, rings, body: [torsoStart, torsoEnd] },
-    eyes: spans.length ? { y: yAt(0.56), spans } : undefined,
+    eyes: spans.length ? { y: yAt(0.56), spans, brows, lift: eye * 0.19 } : undefined,
     skull: skullCount,
     height: H,
     arm: { upper: upperArmL, lower: armL * 0.45 },

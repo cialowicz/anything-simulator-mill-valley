@@ -133,6 +133,29 @@ test('the shipped rex keeps its footing at toe-off and opens its jaw on the roar
     expect(separation.below).toBeGreaterThan(0.28);
     expect(separation.gap).toBeLessThan(0.41);
   }
+  // Release over open ground. Offset the physics grip so a one-frame
+  // teleport to the ragdoll would be obvious even in a still pose.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.dinos!.dinos[0].y += 12;
+  });
+  await advanceTime(page, 80);
+  const x = await page.evaluate(() => {
+    const { game, walker } = (window as unknown as { simulator: Sim }).simulator;
+    const p = walker.person.root.findByName('torso')!.getPosition().clone();
+    Object.assign(game.walker, { x: p.x + 2, y: p.y - 0.9, z: p.z });
+    const V3 = game.vehicles[0].physics.body.position.constructor as new (x: number, y: number, z: number) => import('../../src/physics/math').V3;
+    game.release(new V3(0, 0, 0));
+    return p.x;
+  });
+  const pelvis = () => page.evaluate(() => {
+    const { walker } = (window as unknown as { simulator: Sim }).simulator;
+    return walker.person.root.findByName('torso')!.getPosition().x;
+  });
+  await advanceTime(page, 32);
+  expect(Math.abs(await pelvis() - x)).toBeLessThan(0.6);
+  await advanceTime(page, 220);
+  expect(Math.abs(await pelvis() - x - 2)).toBeLessThan(0.35);
 });
 
 test('nearby bay wildlife flexes in one draw and returns to the usual mesh at distance', async ({ page, browserName }) => {

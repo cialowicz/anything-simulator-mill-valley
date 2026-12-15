@@ -174,7 +174,8 @@ export class DinoActor {
   attach(person: PersonActor, since: number) {
     const carried = this.species === 'ptero';
     const turn = new Quat();
-    person.apply(captivePose(since, carried));
+    const pose = captivePose(since, carried);
+    person.apply(pose);
     if (carried) {
       const foot = (leg: number) => {
         const { lower, foot: offset } = dinoModel('ptero').legs[leg];
@@ -187,6 +188,7 @@ export class DinoActor {
       const left = person.part('leftUpperArm').getPosition();
       const right = person.part('rightUpperArm').getPosition();
       person.root.translate(at.sub(new Vec3().lerp(left, right, 0.5)));
+      person.rememberGrip(pose);
       return;
     }
     const head = this.parts.get('head')!;
@@ -197,6 +199,7 @@ export class DinoActor {
     const at = upper.add(lower).mulScalar(0.5);
     turn.mul2(head.getRotation(), new Quat().setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
     person.tumble(at, turn);
+    person.rememberGrip(pose);
   }
 
   destroy() {

@@ -28,7 +28,7 @@ import { beaconColor } from '../gameplay/police';
 import { breakPane, dent, engineAt, shattered, stage, type Dent } from '../gameplay/damage';
 import { MeshData, type Vec3 as V } from '../world/lowpoly';
 import type { WeaponId } from '../gameplay/weapons';
-import { Animator, eulerQuat, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
+import { Animator, mixPose, eulerQuat, groundLift, joints, posePoints, skeleton, type Gesture, type Hold, type Pose, type Punch, type Skeleton, type Slash } from '../gameplay/animation';
 import { bodyRig, type BodyRig } from '../gameplay/ik';
 import { dollPose, type Ragdoll } from '../gameplay/ragdoll';
 import { collarOf, dogKindOf } from './animals';
@@ -64,7 +64,8 @@ function skinnedPerson(app: AppBase, key: string, model: PersonModel) {
     const names = [...personJoints, ...halfJoints.map((j) => `${j} half`)];
     if (model.eyes) {
       origins.push(rest.head.add(new V3(0, model.eyes.y, 0)));
-      names.push('Eyes');
+      origins.push(rest.head, rest.head);
+      names.push('Eyes', 'Left brow', 'Right brow');
     }
     mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model, true), origins, names);
     mesh.incRefCount();
@@ -1157,6 +1158,8 @@ export class PersonActor {
   private readonly halves: Entity[] = [];
   readonly animator: Animator;
   private readonly eyes?: Entity;
+  private readonly brows?: { left: Entity; right: Entity; lift: number };
+  private grip?: { position: Vec3; rotation: Quat; pose: Pose; elapsed: number };
   readonly hipHeight: number;
   readonly rig: BodyRig;
   private readonly app: AppBase;
@@ -1203,7 +1206,11 @@ export class PersonActor {
       this.eyes = new Entity('Eyes');
       this.eyes.setLocalPosition(0, model.eyes.y, 0);
       this.parts.get('head')!.addChild(this.eyes);
-      instance.skinInstance.bones.push(this.eyes);
+      const left = new Entity('Left brow'), right = new Entity('Right brow');
+      this.parts.get('head')!.addChild(left);
+      this.parts.get('head')!.addChild(right);
+      this.brows = { left, right, lift: model.eyes.lift };
+      instance.skinInstance.bones.push(this.eyes, left, right);
     }
     const skin = new Entity('Skin');
     skin.addComponent('render', { meshInstances: [instance], castShadows: true, receiveShadows: true });
@@ -1246,6 +1253,12 @@ export class PersonActor {
       const aperture = 1 - 0.96 * this.animator.blink;
       if (this.eyes.getLocalScale().y !== aperture) this.eyes.setLocalScale(1, aperture, 1);
     }
+    if (this.brows) {
+      const { left, right, lift } = this.brows;
+      const a = lift * this.animator.browLeft, b = lift * this.animator.browRight;
+      if (a !== left.getLocalPosition().y) left.setLocalPosition(0, a, 0);
+      if (b !== right.getLocalPosition().y) right.setLocalPosition(0, b, 0);
+    }
     this.body.setLocalPosition(0, pose.bob, 0);
     for (const joint of joints) this.parts.get(joint)?.setLocalEulerAngles(...pose.joints[joint]);
     halfJoints.forEach((joint, i) => {
@@ -1284,6 +1297,36 @@ export class PersonActor {
     const offset = q.transformVector(new Vec3(0, this.hipHeight * scale, 0));
     this.root.setPosition(c.x - offset.x, c.y - offset.y, c.z - offset.z);
     this.root.setRotation(q);
+  }
+
+  /** Keep the last rendered contact, independent of the network grip. */
+  rememberGrip(pose: Pose) {
+    const grip = this.grip ??= { position: new Vec3(), rotation: new Quat(), pose, elapsed: 0 };
+    grip.pose = pose;
+    grip.position.copy(this.part('torso').getPosition());
+    grip.rotation.copy(this.root.getRotation());
+    grip.elapsed = 0;
+  }
+
+  /** Called after the normal local or remote tumble placement. Never bridge a teleport. */
+  releaseGrip(dt: number, pose?: Pose) {
+    const grip = this.grip;
+    if (!grip) return;
+    grip.elapsed += dt;
+    const pelvis = this.part('torso');
+    if (!pose || grip.elapsed >= 0.18 || grip.position.distance(pelvis.getPosition()) > 10) {
+      this.grip = undefined;
+      return;
+    }
+    const t = grip.elapsed / 0.18;
+    const share = t * t * (3 - 2 * t);
+    const center = new Vec3().lerp(grip.position, pelvis.getPosition(), share);
+    const rotation = new Quat().slerp(grip.rotation, this.root.getRotation(), share);
+    const drawn = mixPose(grip.pose, pose, share);
+    this.apply(drawn);
+    this.root.setRotation(rotation);
+    this.root.translate(center.sub(pelvis.getPosition()));
+    return drawn;
   }
 
   /** Places a tumbling body by its center and orientation. */
@@ -1741,12 +1784,13 @@ export class WalkerActor {
     this.showPack(Boolean(this.jetpack), this.jetpack && !t ? this.jetpack.thrust : 0);
     this.showGear(this.feet);
     this.showTrolley(this.zipline && !t && visible ? { ...this.zipline, x: w.x, y: w.y + ziplineRules.hang, z: w.z } : null);
+    if (!t || !visible) this.person.releaseGrip(0);
     if (!visible) return;
     this.person.apply(pose);
     if (t) {
       if (t.doll) this.person.doll(t.doll);
       else this.person.tumble(new Vec3(t.center.x, t.center.y, t.center.z), toQuat(t.orientation));
-      this.clearGround(dt, pose);
+      this.clearGround(dt, this.person.releaseGrip(dt, pose) ?? pose);
       return;
     }
     if (w.getUp < 1 && w.lying) {

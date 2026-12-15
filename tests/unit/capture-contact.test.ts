@@ -26,3 +26,29 @@ it('keeps the shoulders between both feet during a carry at different player hei
     }
   }
 });
+
+it('starts a tumble at the last drawn grip and hands off to the simulated pelvis within 180 ms', () => {
+  const canvas = {} as HTMLCanvasElement;
+  const app = new AppBase(canvas);
+  const options = new AppOptions();
+  options.graphicsDevice = new NullGraphicsDevice(canvas);
+  options.componentSystems = [RenderComponentSystem];
+  app.init(options);
+  const rex = new DinoActor(app, 'rex', false);
+  const person = new PersonActor(app, 'held', personModel(heroLook));
+  rex.update({ id: 2, x: 0, y: 0, z: 0, yaw: 0, state: 'hold', since: 1, speed: 0, distance: 0 }, 1);
+  rex.attach(person, 1);
+  const pelvis = person.part('torso');
+  const start = pelvis.getPosition().clone();
+  const target = start.clone().add(new Vec3(3, 0, 0));
+  const pose = person.animator.update(0, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: 1.75 });
+  const step = (dt: number) => {
+    person.apply(pose);
+    person.tumble(target, person.root.getRotation().clone().setFromEulerAngles(0, 0, 0));
+    person.releaseGrip(dt, pose);
+    return pelvis.getPosition().distance(target);
+  };
+  expect(step(0)).toBeCloseTo(3, 2);
+  expect(step(0.09)).toBeCloseTo(1.5, 1);
+  expect(step(0.09)).toBeLessThan(0.05);
+});
