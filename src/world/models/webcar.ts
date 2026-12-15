@@ -7,7 +7,7 @@
 import { MeshData, decalLayer, orientToward, shade, type Color, type Vec3 } from '../lowpoly';
 import { webcarSeat, type CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel, WheelMount } from './types';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { lampHalo } from '../building-mesh';
 import { wheelMesh, wheelRoom } from './vehicles';
 
@@ -15,7 +15,6 @@ const blue = 0x2c5fd6;
 const navy = 0x1a2f7a;
 const black = 0x15161a;
 const white = 0xf6f6f2;
-const tail = 0xe0221c;
 
 /** The cockpit's span along z, and the floor, hood and rear deck heights. */
 const cockpit = { front: -0.42, back: 0.55, floor: 0.58 };
@@ -235,8 +234,8 @@ export function webCarModel(spec: CarSpec, paint: Color): VehicleModel {
     lamps.polygon(orientToward(outline(1, front - 0.016), [0, eyeY, front - 5]), white);
     lampHalo(halos, s * eyeX, eyeY, front - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
     // Small round taillights in the tail.
-    lamps.cylinder([s * 0.55, 0.72, back - 0.02], [s * 0.55, 0.72, back + 0.006], 0.07, 0.07, 8, tail);
-    brakes.cylinder([s * 0.55, 0.72, back + 0.006], [s * 0.55, 0.72, back + 0.02], 0.08, 0.08, 8, 0xff3a22);
+    lamps.cylinder([s * 0.55, 0.72, back - 0.02], [s * 0.55, 0.72, back + 0.006], 0.07, 0.07, 8, rearLamps.running);
+    brakes.cylinder([s * 0.55, 0.72, back + 0.006], [s * 0.55, 0.72, back + 0.02], 0.08, 0.08, 8, rearLamps.braking);
     lampHalo(halos, s * 0.55, 0.72, back + 0.1, headTailHalos.tail.radius, headTailHalos.tail.color);
   }
 

@@ -5,7 +5,7 @@ import { isLivery, parkLivery } from './liveries';
 import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel, tractorModel, wildlandModel } from './armor';
 import { webCarModel } from './webcar';
 import { rstronModel } from './rstron';
@@ -2086,7 +2086,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
           ? [0.27, 0.21]
           : [0.29, 0.15];
   // The solid lens, night face and brake face share the same silhouette.
-  const rearLens = (dst: MeshData, sign: number, z: number, w: number, h: number, d: number, color: Color) => {
+  const rearLens = (dst: MeshData, sign: number, z: number, w: number, h: number, d: number, color: Paint) => {
     const points = swept
       ? [
           [-0.5, 0.08],
@@ -2113,7 +2113,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       // Inset a bright lens into a dark seal. Leave clearance for the existing
       // running light, indicator and brake faces, even with the lights on.
       dst.tube([at(z - d / 2 - 0.005, 0.029), at(z + d / 2 - 0.009, 0.029), at(z + d / 2)],
-        segment => segment < 1 ? { bottom: 0x301015, top: 0x3f1a1e } : segment === 1 ? 0x902a2b : { bottom: color, top: 0xff6751 }, { y0: ty - h / 2, y1: ty + h / 2 });
+        segment => segment < 1 ? { bottom: 0x301015, top: 0x3f1a1e } : segment === 1 ? 0x902a2b : { bottom: brake, top: 0xff6751 }, { y0: ty - h / 2, y1: ty + h / 2 });
     } else dst.tube([at(z - d / 2), at(z + d / 2)], color);
   };
   // Lamps set into the nose's slope: each point where the hood line passes its height.
@@ -2180,10 +2180,10 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       if (sunk) lamps.box(sign * sunk.x, sunk.y, slopeZ(sunk.y) - 0.03, sunk.w * 0.8, sunk.h * 0.8, 0.02, 0xfffbe8);
       else if (reflector) lamps.box(x, ly, zf - 0.027, lensW, lensH, 0.012, 0xfffbe8);
       else lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
-      rearLens(lamps, sign, zb + 0.045, tw, th, 0.02, 0xff2a18);
+      rearLens(lamps, sign, zb + 0.045, tw, th, 0.02, rearLamps.running);
     }
-    // Brake lamps: over the taillights, a little bigger and brighter, lit while braking.
-    if (brakes) rearLens(brakes, sign, zb + 0.06, tw + 0.02, th + 0.02, 0.02, 0xff3a22);
+    // Brake lamps: over the taillights, a little bigger and distinctly brighter, lit while braking.
+    if (brakes) rearLens(brakes, sign, zb + 0.06, tw + 0.02, th + 0.02, 0.02, rearLamps.braking);
     if (halos) {
       if (sunk) lampHalo(halos, sign * sunk.x, sunk.y, slopeZ(sunk.y) - 0.1, headHalo.radius, headHalo.color);
       else lampHalo(halos, x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.12, headHalo.radius, headHalo.color);

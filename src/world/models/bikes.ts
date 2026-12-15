@@ -5,7 +5,7 @@ import { section } from './sections';
 import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { lampHalo } from '../building-mesh';
 
 export interface BikeModel extends VehicleModel {
@@ -495,8 +495,8 @@ export function bikeModel(spec: CarSpec, paint: Color = spec.paint): BikeModel {
     const [hx, hy, hz] = lights.head,
       [, ty, tz] = lights.tail;
     lamps.box(hx, hy, hz + 0.01, 0.12, 0.08, 0.02, 0xfffbe8);
-    lamps.box(0, ty, tz, 0.12, 0.05, 0.02, 0xff2a18);
-    brakes.box(0, ty, tz + 0.015, 0.14, 0.065, 0.02, 0xff3a22);
+    lamps.box(0, ty, tz, 0.12, 0.05, 0.02, rearLamps.running);
+    brakes.box(0, ty, tz + 0.015, 0.14, 0.065, 0.02, rearLamps.braking);
     lampHalo(halos, 0, hy, hz - 0.08, headTailHalos.head.radius * 0.8, headTailHalos.head.color);
     lampHalo(halos, 0, ty, tz + 0.08, headTailHalos.tail.radius * 0.8, headTailHalos.tail.color);
   }

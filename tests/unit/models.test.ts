@@ -1491,7 +1491,7 @@ describe('headlight pools', () => {
         const out: { x: number; y: number; z: number }[] = [];
         const l = model.lamps!;
         for (let v = 0; v < l.vertexCount; v++) {
-          const isRed = l.colors[v * 4] > 200 && l.colors[v * 4 + 1] < 100;
+          const isRed = l.colors[v * 4] > 2 * l.colors[v * 4 + 1];
           if (isRed !== red) continue;
           out.push({ x: l.positions[v * 3], y: l.positions[v * 3 + 1], z: l.positions[v * 3 + 2] });
         }
@@ -1520,6 +1520,27 @@ describe('headlight pools', () => {
     expect(carModel(bicycle).halos?.vertexCount ?? 0).toBe(0);
   });
 
+  it('gives the brake face at least twice the linear luminance of a red running lamp', () => {
+    const redFaces = (mesh: MeshData) => {
+      const linear = (byte: number) => byte <= 10 ? byte / 3294.6 : ((byte / 255 + 0.055) / 1.055) ** 2.4;
+      const values = [];
+      for (let i = 0; i < mesh.colors.length; i += 4) {
+        const [r, g, b] = mesh.colors.slice(i, i + 3);
+        if (r > 2 * g && r > 2 * b) values.push(0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b));
+      }
+      return values;
+    };
+    for (const spec of lit) {
+      const { lamps, brakes } = carModel(spec);
+      const running = redFaces(lamps!), braking = redFaces(brakes!);
+      expect(running.length, spec.style).toBeGreaterThan(0);
+      expect(braking.length, spec.style).toBeGreaterThan(0);
+      // Leave room for the additive halo before the red channel clips.
+      expect(Math.max(...running), spec.style).toBeLessThan(0.10);
+      expect(Math.min(...braking), spec.style).toBeGreaterThanOrEqual(2 * Math.max(...running));
+    }
+  });
+
   it('give every car and motorcycle red brake lamps on its tail, over the taillights, and a bicycle none', () => {
     for (const spec of lit) {
       const model = carModel(spec);
@@ -1527,7 +1548,7 @@ describe('headlight pools', () => {
       expect(b?.vertexCount, spec.style).toBeGreaterThan(0);
       const lamps = model.lamps!;
       let tail = -Infinity;
-      for (let v = 0; v < lamps.vertexCount; v++) if (lamps.colors[v * 4] > 200 && lamps.colors[v * 4 + 1] < 100) tail = Math.max(tail, lamps.positions[v * 3 + 2]);
+      for (let v = 0; v < lamps.vertexCount; v++) if (lamps.colors[v * 4] > 2 * lamps.colors[v * 4 + 1]) tail = Math.max(tail, lamps.positions[v * 3 + 2]);
       for (let v = 0; v < b.vertexCount; v++) {
         // Red, and at the very back, just behind the taillights so it shows over them.
         expect(b.colors[v * 4], spec.style).toBeGreaterThan(200);

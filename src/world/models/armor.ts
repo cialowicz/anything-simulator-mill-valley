@@ -5,7 +5,7 @@ import { isLivery, parkLivery } from './liveries';
 import { MeshData, orientToward, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel, WheelMount } from './types';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { lampHalo } from '../building-mesh';
 import { wheelMesh, wheelRoom } from './vehicles';
 
@@ -13,8 +13,7 @@ const dark = 0x2b2d2f;
 const steel = 0x55595d;
 const glass: Paint = { bottom: 0x1b3443, top: 0x5f97a8 };
 const rubber = 0x1f2022;
-const head = 0xfff4d6,
-  tail = 0xe0221c;
+const head = 0xfff4d6;
 
 /** A box from (x0, y0, z0) to (x1, y1, z1). */
 function block(m: MeshData, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, paint: Paint, top?: [number, number]) {
@@ -28,8 +27,8 @@ function lights(nose: number, tailZ: number, x: number, y: number, ty: number) {
     brakes = new MeshData();
   for (const s of [-1, 1]) {
     lamps.box(s * x, y, nose - 0.02, 0.22, 0.16, 0.04, head);
-    lamps.box(s * x, ty, tailZ + 0.02, 0.16, 0.12, 0.04, tail);
-    brakes.box(s * x, ty, tailZ + 0.045, 0.18, 0.14, 0.02, 0xff3a22);
+    lamps.box(s * x, ty, tailZ + 0.02, 0.16, 0.12, 0.04, rearLamps.running);
+    brakes.box(s * x, ty, tailZ + 0.045, 0.18, 0.14, 0.02, rearLamps.braking);
     lampHalo(halos, s * x, y, nose - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
     lampHalo(halos, s * x, ty, tailZ + 0.12, headTailHalos.tail.radius, headTailHalos.tail.color);
   }

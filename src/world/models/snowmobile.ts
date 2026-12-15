@@ -7,7 +7,7 @@ import { section } from './sections';
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { VehicleModel, WheelMount } from './types';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { lampHalo } from '../building-mesh';
 import { wheelMesh } from './vehicles';
 
@@ -127,8 +127,8 @@ export function snowmobileModel(spec: CarSpec, paint: Color): VehicleModel {
     tailZ = back - 0.01;
   lamps.cylinder([0, headY, headZ + 0.02], [0, headY, headZ - 0.01], 0.09, 0.09, 8, 0xfff6d8);
   lampHalo(halos, 0, headY, headZ - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
-  lamps.cylinder([0, tailY, tailZ - 0.02], [0, tailY, tailZ + 0.006], 0.06, 0.06, 8, 0xe0221c);
-  brakes.cylinder([0, tailY, tailZ + 0.006], [0, tailY, tailZ + 0.02], 0.07, 0.07, 8, 0xff3a22);
+  lamps.cylinder([0, tailY, tailZ - 0.02], [0, tailY, tailZ + 0.006], 0.06, 0.06, 8, rearLamps.running);
+  brakes.cylinder([0, tailY, tailZ + 0.006], [0, tailY, tailZ + 0.02], 0.07, 0.07, 8, rearLamps.braking);
   lampHalo(halos, 0, tailY, tailZ + 0.1, headTailHalos.tail.radius, headTailHalos.tail.color);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, black, black);
   // The bogies sit inside the track and under the ski housings, with room to ride up into them.

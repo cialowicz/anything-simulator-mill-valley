@@ -46,4 +46,11 @@ export function frontOf(mesh: MeshData) {
 }
 
 /** The halos round a vehicle's lamps at night: a white one at each headlight, a red one at each taillight. */
-export const headTailHalos = { head: { radius: 0.55, color: 0x8a8470 }, tail: { radius: 0.45, color: 0x8a1408 } };
+export const headTailHalos = { head: { radius: 0.55, color: 0x8a8470 }, tail: { radius: 0.45, color: 0x540b04 } };
+
+/** Keep the brightest running light below half the linear luminance of the
+ * dimmest brake light. Explicit gradients avoid darkening the brake's lower edge. */
+export const rearLamps = {
+  running: { bottom: 0x790907, top: 0x980e0a },
+  braking: { bottom: 0xf9281b, top: 0xff4436 },
+};

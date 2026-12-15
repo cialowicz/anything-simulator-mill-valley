@@ -10,7 +10,7 @@ import { MeshData, decalLayer, orientToward, shade, turn, type Color, type Vec3 
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { Pane } from '../../gameplay/damage';
 import type { VehicleModel, WheelMount } from './types';
-import { frontOf, headTailHalos, headlightPool } from './headlight-pool';
+import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-pool';
 import { lampHalo } from '../building-mesh';
 import { glass, wheelRoom } from './vehicles';
 
@@ -376,9 +376,9 @@ export function rstronModel(spec: CarSpec, paint: Color): VehicleModel {
   const bar = (m: MeshData, x: number, y0: number, y1: number, z: number, color: Color) =>
     m.polygon(orientToward([[-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]], [0, (y0 + y1) / 2, z + 5]), color, 1);
   bar(body, 0.96, 1.13, 1.19, tz, tailRed);
-  bar(lamps, 0.96, 1.13, 1.19, tz + 0.006, tailRed);
+  bar(lamps, 0.96, 1.13, 1.19, tz + 0.006, rearLamps.running.top);
   for (const s of [-1, 1]) {
-    brakes.polygon(orientToward([[s * 0.55, 1.12, tz + 0.012], [s * 0.95, 1.12, tz + 0.012], [s * 0.95, 1.2, tz + 0.012], [s * 0.55, 1.2, tz + 0.012]], [0, 1.16, tz + 5]), 0xff3a22);
+    brakes.polygon(orientToward([[s * 0.55, 1.12, tz + 0.012], [s * 0.95, 1.12, tz + 0.012], [s * 0.95, 1.2, tz + 0.012], [s * 0.55, 1.2, tz + 0.012]], [0, 1.16, tz + 5]), rearLamps.braking.top);
     lampHalo(halos, s * 0.75, 1.16, back + 0.1, headTailHalos.tail.radius, headTailHalos.tail.color);
   }
   const [zd, d0] = sections[sections.length - 2],

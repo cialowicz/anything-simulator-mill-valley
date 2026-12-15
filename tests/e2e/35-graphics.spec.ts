@@ -212,6 +212,55 @@ test('on Low, with no shadow map, soft shadows sit on the ground under you and t
   expect(await shadows()).toMatchObject({ count: 0, enabled: false });
 });
 
+test('braking visibly brightens the lit rear lenses at night', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.clock.follow(23, 'cycle'));
+  await advanceTime(page, 350);
+  await page.keyboard.press('e');
+  await advanceTime(page, 500);
+  const result = await page.evaluate(() => {
+    type VehicleScene = Sim & {
+      app: import('playcanvas').AppBase;
+      vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
+    };
+    const { app, vehicles } = (window as unknown as { simulator: VehicleScene }).simulator;
+    const root = vehicles.get('mine')!.root;
+    const tail = root.findByName('Lamps')!, brake = root.findByName('Brake lamps')!;
+    const bothLit = tail.enabled && brake.enabled;
+    const camera = app.root.findByName('Camera')!;
+    const at = (y: number, z: number) => root.getWorldTransform().transformPoint(root.getPosition().clone().set(0, y, z));
+    camera.setPosition(at(1.65, 5.5));
+    camera.lookAt(at(0.8, 1.5));
+    // Freeze the camera and compare the same pixels while only the brake layer changes.
+    const canvas = document.createElement('canvas');
+    const source = document.querySelector<HTMLCanvasElement>('#game')!;
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const ctx = canvas.getContext('2d')!;
+    const pixels = (on: boolean) => {
+      brake.enabled = on;
+      app.render();
+      ctx.drawImage(source, 0, 0);
+      return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const running = pixels(false), braking = pixels(true);
+    // Additive halos can clip red alone. Check how much the whole lens
+    // brightens after rendering, using a gamma 2.2 approximation.
+    const luminance = (data: Uint8ClampedArray, i: number) =>
+      0.2126 * data[i] ** 2.2 + 0.7152 * data[i + 1] ** 2.2 + 0.0722 * data[i + 2] ** 2.2;
+    const sides: number[][] = [[], []];
+    for (let i = 0; i < running.length; i += 4) {
+      if (running[i] < 160 || running[i] < 2 * running[i + 1] || braking[i] < 210) continue;
+      sides[(i / 4) % canvas.width < canvas.width / 2 ? 0 : 1].push(luminance(braking, i) / luminance(running, i));
+    }
+    return { bothLit, sides: sides.map(values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]) };
+  });
+  expect(result.bothLit).toBe(true);
+  expect(Math.min(...result.sides)).toBeGreaterThan(1.3);
+});
+
 test('your brake lamps light while you brake and go out as you drive on, and traffic lights theirs', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low');
