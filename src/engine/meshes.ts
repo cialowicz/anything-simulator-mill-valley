@@ -38,7 +38,8 @@ import {
   type VertexBuffer,
   VertexFormat,
 } from 'playcanvas';
-import type { MeshData, PackedMesh } from '../world/lowpoly';
+import { decalLayer, type MeshData, type PackedMesh } from '../world/lowpoly';
+import { displayOffset } from '../world/lit-windows';
 import { addedFogPS, darkenFogPS, lampFogPS } from './fog-layer';
 import { relativeViewProjection } from './relative-view';
 
@@ -729,6 +730,17 @@ export function windowMaterial() {
     windows = lowPolyMaterial().clone() as StandardMaterial;
     windows.emissive = new Color(1, 0.78, 0.45);
     windows.emissiveIntensity = 0;
+    // Projection already consumed the depth byte. Reuse the outgoing
+    // alpha for emission so ordinary rooms keep their full warmth and
+    // display panes follow their tint without a second window batch.
+    windows.emissiveVertexColor = true;
+    windows.emissiveVertexColorChannel = 'aaa';
+    windows.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS + `
+#ifdef VERTEX_COLOR
+  bool displayPane = abs(layer - ${decalLayer(displayOffset)}.0) < 0.5;
+  vVertexColor.a = displayPane ? clamp(vertex_color.r * 2.15, 0.16, 1.0) : 1.0;
+#endif
+`);
     windows.getShaderChunks('glsl').set('fogPS', lampFogPS);
     windows.update();
   }

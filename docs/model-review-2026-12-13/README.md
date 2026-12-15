@@ -1,8 +1,10 @@
-# Mill Valley visual review · 13 December 2026
+# Mill Valley visual review · 13–14 December 2026
 
-[Open the local comparison](index.html) for five pairs of synchronized clips and 66 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for five pairs of synchronized clips and 76 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
-[Start with the five evening audit comparisons](index.html#audit-high-lamps) or [read the findings and morning plan](field-audit.md). The latest pass covers streetlight coverage, the overcast sky, the open top of the sky dome and vehicle grounding on Low.
+[Open the ten morning comparisons](index.html#morning-low-bay) or [read the integration and performance results](morning.md). They cover the water, Muir Woods, shop displays and shaded redwoods in the combined game.
+
+[Start with the five evening audit comparisons](index.html#audit-high-lamps) or [read the findings and morning plan](field-audit.md). The evening pass covers streetlight coverage, the overcast sky, the open top of the sky dome and vehicle grounding on Low.
 
 ## What changed visibly
 

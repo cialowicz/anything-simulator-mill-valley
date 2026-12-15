@@ -7,7 +7,7 @@ import { signedArea, triangulate } from './triangulate';
 import { hash } from './trees';
 import { litWindow } from '../gameplay/sky';
 import { bedtime, hasPorchLight } from '../gameplay/night-lights';
-import type { LitWindows } from './lit-windows';
+import { displayOffset, type LitWindows } from './lit-windows';
 
 const houseWalls = [0xd9c3a0, 0xe9e1cf, 0xa9bfae, 0xd6b27c, 0xb8876a, 0xf0ead9, 0x9fb1c4, 0xcf8f6f, 0xc5b48f, 0x8faa8a];
 const commercialWalls = [0xeadfca, 0xd8b896, 0xcfd6d2, 0xe4c7a5, 0xbfc9c4];
@@ -574,7 +574,13 @@ export function addDetailedBuilding(
           // A shaded upper rail separates the transom from the display.
           onWall(mesh, w, t0, t1, ground + 2.02, ground + 2.1, 0.065, shade(trim, -0.23));
           // Lit until the shop closes, about 11 pm.
-          const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, 0.05, [glass, glass, glassTop, glassTop]);
+          // The reflected sky is brighter toward the top. Shade one jamb
+          // and vary the tint of each bay, also controlling its evening glow.
+          const tint = hash(seed, k, 62) * 0.54 - 0.36;
+          const low = shade(glass, tint), high = shade(glassTop, tint);
+          const left = hash(seed, k, 63) < 0.5;
+          const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, displayOffset,
+            left ? [shade(low, -0.4), low, high, shade(high, -0.4)] : [low, shade(low, -0.4), shade(high, -0.4), high]);
           if (options.lit) {
             const level = 0.55 + 0.05 * hash(seed, k, 61);
             options.lit.add(level, pane);

@@ -15,7 +15,7 @@ function hash(variant: number, slot: number) {
 }
 
 /** A trunk or branch: an open tapered tube (its ends are always hidden in ground or leaves). */
-function limb(m: MeshData, from: Vec3, to: Vec3, r0: number, r1: number, sides: number, color: Color | { bottom: Color; top: Color }) {
+function limb(m: MeshData, from: Vec3, to: Vec3, r0: number, r1: number, sides: number, color: Parameters<MeshData['tube']>[1]) {
   const axis: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
   const length = Math.hypot(...axis);
   const d: Vec3 = [axis[0] / length, axis[1] / length, axis[2] / length];
@@ -270,6 +270,12 @@ function redwoodTier(m: MeshData, t: Tier, v: number, k: number, rich: boolean, 
   for (let i = 0; i < N; i++) tri([rim[i], rim[(i + 1) % N], under]);
 }
 
+// Blue-green skylight in the skirt remains visible against a shaded slope.
+// Match the bottom value on the distant crown to avoid a darkening at the cut.
+function redwoodShade(green: Color) {
+  return mix(0x183934, green, 0.12);
+}
+
 /** Coast redwood: a tall reddish trunk under ragged, drooping tiers that narrow to a spire. */
 function redwood(v: number, rich: boolean): TreeParts {
   const trunk = new MeshData(),
@@ -278,15 +284,19 @@ function redwood(v: number, rich: boolean): TreeParts {
   const base = 1.2 + hash(v, 1) * 0.45;
   const green = mix(0x2c5c37, 0x3a6a3a, hash(v, 2));
   // Massive, buttressed, fibrous red trunk, bare for the lower third.
-  limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, { bottom: 0x51372d, top: 0x80543c });
+  limb(trunk, [0, -0.2, 0], [0, H * 0.3, 0], base * 1.3, base * 0.75, 7, (_, side) => ({
+    // Keep red above green even in shade. boughWeights uses green to mark foliage.
+    bottom: mix(0x2c291e, 0x5a3c2d, hash(v, 80 + side)),
+    top: 0x80543c,
+  }));
   limb(trunk, [0, H * 0.3, 0], [0, H * 0.75, 0], base * 0.75, base * 0.3, 6, { bottom: 0x80543c, top: 0x674431 });
   // A narrow, columnar crown that tapers only near the top, then to a spire.
   const crownBottom = H * (0.33 + hash(v, 3) * 0.06);
   const span = H - crownBottom;
   const width = H * (0.1 + hash(v, 4) * 0.025);
   const tiers = 7;
-  const dark = shade(green, -0.55),
-    light = shade(green, 0.22);
+  const dark = redwoodShade(green),
+    light = shade(green, 0.3);
   const paint = (p: Vec3, out: number) => mix(dark, light, Math.max(0, Math.min(1, 0.6 * ((p[1] - crownBottom) / span) + 0.4 * out)));
   for (let k = 0; k < tiers; k++) {
     // Group a pair of lower whorls. The Canopy Line uses the upper three tiers
@@ -517,8 +527,8 @@ function farRedwood(v: number) {
       return [r * Math.cos(a), span * (low + 0.065 * hash(v, 60 + k * 5 + i)), r * Math.sin(a)];
     });
     const tip: Vec3 = [0, span * high, 0];
-    const edge = shade(green, -0.24 + k * 0.14);
-    if (!k) leaves.polygon(rim, shade(green, -0.42));
+    const edge = mix(redwoodShade(green), shade(green, 0.15), 0.34 + k * 0.27);
+    if (!k) leaves.polygon(rim, redwoodShade(green));
     for (let i = 0; i < sides; i++) leaves.polygon([rim[i], tip, rim[(i + 1) % sides]], [edge, shade(green, high * 0.32 - 0.13), edge]);
   }
   return m.append(crownNormals(fitBounds(leaves, bounds)));

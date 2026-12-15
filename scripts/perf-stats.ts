@@ -1,3 +1,5 @@
+import type { Simulation } from '../src/gameplay/simulation';
+
 // Node 24 loads this file directly. Playwright also serializes submittedTriangles into the page.
 export function submittedTriangles(
   primitive: { type: number; count: number },
@@ -42,6 +44,31 @@ export function frameLimit(requested: string, actual: string | undefined) {
   if (actual === 'ultra') return 10;
   if (actual === 'low' || actual === 'medium' || actual === 'high') return 6;
   throw new Error('Unknown graphics preset');
+}
+
+// Use the game's airborne start. Moving a parked plane along its own up
+// axis also launched it with the cross slope beneath the wheels.
+export function launchFlight(game: Simulation) {
+  const { x: town, z } = game.layout.start;
+  const x = town - 3000;
+  const y = game.world.ground(x, z, 1e4).y + 300;
+  if (!game.startFlight('plane', { x, y, z, yaw: -Math.PI / 2, speed: 55, throttle: 0.8 })) {
+    throw new Error('Cannot start performance flight');
+  }
+  const p = game.plane!;
+  // Earlier game revisions inherited the hillside tilt even at altitude
+  // and ignored the starting throttle. Give both builds the same pose.
+  Object.assign(p.body.orientation, { x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 });
+  p.engine = p.controls.throttle = 0.8;
+}
+
+type FlightEnd = { mode: string; airborne: boolean; x: number; y: number; z: number };
+
+// A real flight can veer off course or finish on the ground. Allow a second
+// of travel at the benchmark's initial 55 m/s between any two end positions.
+export function matchingFlights(ends: (FlightEnd | undefined)[]) {
+  return ends.length > 0 && ends.every(a => a?.mode === 'plane' && a.airborne && [a.x, a.y, a.z].every(Number.isFinite) &&
+    ends.every(b => b && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= 55));
 }
 
 /** The median paired change for one metric, one scene and one device (spec 62). */

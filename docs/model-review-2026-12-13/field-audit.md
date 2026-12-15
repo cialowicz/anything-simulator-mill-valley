@@ -19,6 +19,8 @@ A separate Chromium build combined these fixes with the other session’s commit
 
 ## Morning plan
 
+[14 December results, comparisons and remaining checks](morning.md)
+
 Work down the list. Keep the [release criteria](../../specs/62-models-and-motion.md#performance-limits) in force for each change and the complete build.
 
 | Order | Evidence and task | When to keep it |

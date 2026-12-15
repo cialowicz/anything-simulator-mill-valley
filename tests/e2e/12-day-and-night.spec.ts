@@ -65,7 +65,7 @@ test('the town at night: streetlight pools, windows going out through the night,
   test.setTimeout(120_000);
   await startPlaying(page, browserName);
   await skipDrawing(page);
-  type Group = { glow: { entity: { enabled: boolean }; mesh: { primitive: { count: number }[] } } };
+  type Group = { glow: { entity: import('playcanvas').Entity; mesh: { primitive: { count: number }[] } } };
   const at = async (hour: number) => {
     await page.evaluate((h) => {
       const s = (window as unknown as { simulator: { clock: { follow: (h: number, t: string) => void }; weather: { setting: string } } }).simulator;
@@ -86,13 +86,21 @@ test('the town at night: streetlight pools, windows going out through the night,
       // The lamp halo and pool share one render submission per active chunk.
       const batched = lights.every(e => e.render?.meshInstances.length === 1 && !e.render.castShadows);
       const pools = lights.length;
-      return { lit, pools, batched, moon: s.nightSky.moon.enabled, stars: s.nightSky.turning.enabled };
+      const panes = [...s.scenery.lights.groups].filter(g => g.glow.entity.name === 'Lit windows' && g.glow.entity.enabled);
+      const tinted = panes.length > 0 && panes.every(g => {
+        const meshes = g.glow.entity.render!.meshInstances;
+        const mat = meshes[0].material as import('playcanvas').StandardMaterial;
+        return meshes.length === 1 && mat.emissiveVertexColor && mat.emissiveVertexColorChannel === 'aaa';
+      });
+      return { lit, pools, batched, tinted, moon: s.nightSky.moon.enabled, stars: s.nightSky.turning.enabled };
     });
   };
   const nine = await at(21);
   expect(nine.lit).toBeGreaterThan(0);
   expect(nine.pools).toBeGreaterThan(0);
   expect(nine.batched).toBe(true);
+  expect(nine.tinted).toBe(true);
+  await drawNow(page);
   const eleven = await at(23);
   expect(eleven.moon).toBe(true);
   expect(eleven.stars).toBe(true);

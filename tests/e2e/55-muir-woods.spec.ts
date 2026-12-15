@@ -10,6 +10,7 @@ import { advanceTime, captureMouse, driveFor, jumpTo, skipDrawing, startPlaying,
 test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = {
+  app: import('playcanvas').AppBase;
   game: import('../../src/gameplay/simulation').Simulation;
   world: import('../../src/world/map').MillValley;
   activities: import('../../src/gameplay/activities').Activities;
@@ -62,6 +63,16 @@ test('fast-travel to Muir Woods, walk the boardwalk, step into the hollow redwoo
   expect(walked.arch, 'went on through the arch').toBeGreaterThan(5);
   expect(walked.boardwalk, 'on the boardwalk').toBeLessThan(0);
   expect(walked.lift, 'up on the planks').toBeGreaterThan(0.12);
+
+  // The two-sided, arched leaves still share one instanced mesh.
+  const bed = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim }).simulator;
+    const ferns = app.root.findByName('Muir Woods ferns') as import('playcanvas').Entity;
+    const meshes = ferns.render!.meshInstances;
+    return { batches: meshes.length, plants: meshes[0].instancingCount, vertices: meshes[0].mesh!.primitive[0].count };
+  });
+  expect(bed).toMatchObject({ batches: 1, vertices: 84 });
+  expect(bed.plants).toBeGreaterThan(0);
 
   // In at the hollow redwood's opening.
   await page.evaluate(() => {

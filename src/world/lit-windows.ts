@@ -3,6 +3,10 @@
 // ones are one contiguous run of vertices (see gameplay/night-lights.ts).
 import { MeshData, type PackedMesh } from './lowpoly';
 
+// The display glass stands 5 cm out. Its depth layer also distinguishes
+// it from ordinary panes (4 or 4.5 cm) in the lit window vertex shader.
+export const displayOffset = 0.05;
+
 export class LitWindows {
   readonly mesh = new MeshData();
   private marks: { start: number; end: number; level: number }[] = [];

@@ -83,3 +83,25 @@ it.each(['house', 'commercial'])('closes the sides of the %s entrance canopy and
     expect(triangles).toHaveLength(2);
   }
 });
+
+it('varies display glass along the street with a darker edge on each bay and keeps its closing hour', () => {
+  const { lit } = facade(38, 2);
+  const { mesh, levels, ends } = lit.sorted();
+  const tones = new Set<number>();
+  for (const [index, end] of ends.entries()) {
+    const start = ends[index - 1] ?? 0;
+    if (Math.abs(mesh.positions[start * 3 + 2] + 0.05) > 0.001 || mesh.positions[start * 3 + 1] > 3) continue;
+    expect(end - start).toBe(6);
+    expect(levels[index]).toBeGreaterThanOrEqual(0.55);
+    expect(levels[index]).toBeLessThan(0.6);
+    const bottom = new Set<number>();
+    for (let i = start; i < end; i++) {
+      expect(mesh.colors[i * 4 + 3]).toBe(245);
+      if (mesh.positions[i * 3 + 1] < 1) bottom.add(mesh.colors[i * 4]);
+    }
+    expect(bottom.size).toBe(2);
+    tones.add(Math.max(...bottom));
+  }
+  expect(tones.size).toBeGreaterThan(4);
+  expect(facade(38, 2).lit.mesh.colors).toEqual(lit.mesh.colors);
+});

@@ -24,7 +24,7 @@
 // records every frame's time for `--seconds` (10 by default). Numbers swing with whatever else
 // the machine is doing: check `uptime` first, and compare runs taken back to back.
 // Run `npx playwright install chromium` first if Playwright's browsers aren't installed.
-import { distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from './perf-stats.ts';
+import { launchFlight, distribution, gpuTimes, hasScene, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from './perf-stats.ts';
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -264,21 +264,7 @@ const scenes = {
   },
   /** Flying the Cessna 172 low over the town at 55 m/s. */
   async flight(page) {
-    await sim(page, () => {
-      const { game, world } = window.simulator;
-      const p = game.entry('plane').physics;
-      const start = world.places.start;
-      game.travel({ x: p.body.position.x + 4, z: p.body.position.z + 4, yaw: 0 });
-      Object.assign(game.walker, game.entryPoint('plane', -1));
-      game.interact();
-      p.place(world, start.x - 3000, start.z, -Math.PI / 2);
-      p.body.position = p.body.position.add(p.body.up.scale(300));
-      p.body.velocity = p.body.forward.scale(55);
-      p.airborne = true;
-      p.engine = 0.8;
-      p.controls = { ...p.controls, throttle: 0.8 };
-      game.center();
-    });
+    await page.evaluate(`(${launchFlight})(window.simulator.game)`);
   },
 };
 
@@ -665,6 +651,12 @@ async function measure(browser, url, name) {
   if (name === 'watershed') {
     await page.waitForFunction(`(${watershedReady})(window.simulator.scenery)`, null, { polling: 250, timeout: 180000 });
   }
+  if (name === 'flight') await sim(page, () => {
+    const { game } = window.simulator;
+    if (game.mode !== 'plane' || !game.plane?.airborne) {
+      throw new Error('Flight ended during warmup: ' + (game.entry('plane').physics.crashReason || game.mode));
+    }
+  });
   check();
   if (diagnostics) await page.evaluate(`window.submittedTriangles = ${submittedTriangles}`);
   if (hitches || diagnostics) await timePieces(page);
@@ -682,6 +674,16 @@ async function measure(browser, url, name) {
   const raw = cdp ? (await cdp.send('Profiler.stop')).profile : null;
   const cpu = raw ? rank(raw) : null;
   if (raw && out) writeFileSync(`${out}.${name}.cpuprofile`, JSON.stringify(raw));
+  // Record the actual endpoint outside the timed loop, before any clips.
+  const flightEnd = name === 'flight' ? await sim(page, () => {
+    const { game } = window.simulator;
+    const plane = game.entry('plane').physics;
+    const { x, y, z } = plane.body.position;
+    return { mode: game.mode, airborne: plane.airborne, crash: plane.crashReason, x, y, z };
+  }) : undefined;
+  if (flightEnd && (flightEnd.mode !== 'plane' || !flightEnd.airborne)) {
+    throw new Error('Flight ended during sampling: ' + (flightEnd.crash || flightEnd.mode));
+  }
   // Sample the world alone after timing. A screenshot can include the HTML controls.
   const pixels = await sim(page, () => new Promise(resolve => {
     const { app } = window.simulator;
@@ -721,6 +723,7 @@ async function measure(browser, url, name) {
   const result = {
     readyMs,
     environment: r.environment,
+    flightEnd,
     ...(diagnostics ? { triangles: distribution(r.tris), gpuMs: distribution(gpuTimes(r.gpu)) } : {}),
     ...(slow ? { slow, cpuMs: Object.fromEntries(Object.entries(r.pieces).map(([name, values]) => [name, distribution(values)])) } : {}),
     frames: dts.length,

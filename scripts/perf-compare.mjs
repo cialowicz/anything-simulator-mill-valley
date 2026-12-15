@@ -2,7 +2,7 @@
 // Pass each baseline before its candidate regardless of the order in which they ran.
 // Timing only. Visual, memory, fast-travel and scene-content checks remain separate.
 import { readFileSync } from 'node:fs';
-import { frameLimit, pairedChange } from './perf-stats.ts';
+import { frameLimit, matchingFlights, pairedChange } from './perf-stats.ts';
 
 const files = process.argv.slice(2);
 if (files.length !== 6) throw new Error('Expected three baseline/candidate file pairs');
@@ -24,6 +24,11 @@ for (const scene of scenes) {
     }
   }
   const budget = frameLimit(runs[0].meta.quality, rows[0].environment.quality);
+  if (scene === 'flight') {
+    const ends = rows.map(r => r.flightEnd);
+    if (!ends.some(Boolean)) console.warn('Legacy flights lack endpoint data. Check scene content separately.');
+    else if (!matchingFlights(ends)) throw new Error('Flight ended out of the plane, grounded, missing a position or over 55 m apart. Check flightEnd in each run.');
+  }
   const metrics = {};
   for (const [key, limit] of Object.entries({ p50: budget, p95: budget, p99: budget, readyMs: 10 })) {
     const values = rows.map(row => row[key]);

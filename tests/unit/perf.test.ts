@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PRIMITIVE_LINES, PRIMITIVE_TRIANGLES, PRIMITIVE_TRIFAN, PRIMITIVE_TRISTRIP } from 'playcanvas';
-import { frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from '../../scripts/perf-stats.ts';
+import { launchFlight, matchingFlights, frameLimit, distribution, gpuTimes, hasScene, pairedChange, rexClipPose, submittedTriangles, watershedCamera, watershedReady } from '../../scripts/perf-stats.ts';
+import { hold, testGame } from './helpers';
 
 describe('rendering benchmark', () => {
   it('flies past the bridge at five seconds and retraces the valley without teleporting on long samples', () => {
@@ -89,4 +90,33 @@ it('samples the same watch, roar and full-speed strides for a recorded compariso
   expect(rexClipPose(1.5)).toMatchObject({ state: 'roar', speed: 0, since: 0.5 });
   expect(rexClipPose(3)).toEqual({ state: 'chase', speed: 20, since: 0, distance: 0 });
   expect(rexClipPose(3 + 120 / 88).distance).toBeCloseTo(4.025);
+});
+
+it('flags different end views even when two flight runs report the same frame times', () => {
+  const view = { mode: 'plane', airborne: true, x: -500, y: 340, z: 20 };
+  expect(matchingFlights([view, { ...view, x: -497 }])).toBe(true);
+  expect(matchingFlights([view, { ...view, y: 140 }])).toBe(false);
+  expect(matchingFlights([view, { ...view, mode: 'foot' }])).toBe(false);
+  expect(matchingFlights([view, { ...view, airborne: false }])).toBe(false);
+  expect(matchingFlights([view, { ...view, x: NaN }])).toBe(false);
+  // A non-finite coordinate in a saved JSON report becomes null.
+  expect(matchingFlights([view, JSON.parse('{"mode":"plane","airborne":true,"x":-500,"y":340,"z":null}')])).toBe(false);
+  expect(matchingFlights([view, undefined])).toBe(false);
+});
+
+it('starts the performance flight level above a slope and stays in the plane for warmup and sampling', () => {
+  const game = testGame({ slope: 0.22 });
+  game.flight = 'arcade';
+  game.resume();
+  launchFlight(game);
+  const body = game.plane!.body;
+  expect(body.position.x).toBeCloseTo(game.layout.start.x - 3000);
+  expect(body.position.y).toBeCloseTo(300);
+  expect(body.forward.x).toBeCloseTo(1);
+  expect(body.up.y).toBeCloseTo(1);
+  expect(body.velocity.x).toBeCloseTo(55);
+  hold(game, [], 38);
+  expect(game.mode).toBe('plane');
+  expect(game.plane!.airborne).toBe(true);
+  expect(body.position.x).toBeGreaterThan(game.layout.start.x - 1700);
 });

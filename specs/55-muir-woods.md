@@ -52,6 +52,7 @@ Reference photos are in `docs/muir-woods-references/`. They're third-party photo
   - **No eucalyptus.** The scan calls some of the canyon's trees eucalyptus, which doesn't grow there: anywhere the outward fade is over a quarter, up the slopes too, they're redwoods.
   - The same map always gives the same trees: everything comes from hashes of positions.
 - **The forest floor.**
+  - Each sword fern has seven two-sided leaves with varied widths, a dark stem and a lighter tip. Both faces share the arch across the shoulders. Keep the 28 triangles per plant and the placement seed. Redwood buttresses shade into the forest floor with the existing trunk vertices.
   - Sword ferns carpet the ground within 400 m of Founders Grove, except on the boardwalk, trails, creek, roads and plaza. They're drawn as one instanced draw of clumps near the camera: within 45 m on Low, 75 m on Medium, 110 m on High and 120 m on Ultra, at most 6,000 at once. Where they grow is worked out once per 25 m square as you come near, at most 25 squares a frame, so moving through never hitches.
   - About 20 fallen logs lie off the trail along the slope, 6–20 m long and apart from each other, with moss along their tops. You can climb onto them.
 - **The kiosk.** The ranger's kiosk is a small timber booth on the plaza with a shingle roof and a window. It's solid.

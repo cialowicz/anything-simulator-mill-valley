@@ -50,7 +50,7 @@ From dusk to dawn, while the sun is less than 4° above the horizon:
 - About 60% of building windows light up at some point in the night; the rest stay dark. Which ones can light stays the same from night to night.
 - Each lit window belongs to a household with its own bedtime. As dusk falls they come on, from about 30% at 7:30 pm to about 90% by 9 pm. Then they go out through the evening: about 60% still lit at 11 pm, 40% at midnight, 20% at 1 am, and the night owls' 8% until 5 am.
 - Early risers, the households that went to bed first, switch on again from 5 am, about 35% by 6:15 am, and switch off as the sun comes up, all off by 7:30 am.
-- Shop windows downtown glow until closing, about 11 pm.
+- Shop windows downtown glow until closing, about 11 pm. Each display uses a stable tint for its daytime glass and evening brightness, with one dimmer edge. The window shader reads the display's 5 cm depth layer after projection. Other panes keep their full glow. Keep one lit draw per collection and the existing spill schedule.
 - Lit windows glow brighter than anything lit by a lamp. Each lit window also throws a soft warm glow onto the wall around it, and a ground-floor window throws a faint patch of light on the ground outside it. The glow switches with its window.
 
 ### Porch lights

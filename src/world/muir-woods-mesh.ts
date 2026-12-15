@@ -408,13 +408,15 @@ export function fernModel(): MeshData {
     const base: Vec3 = [c * 0.05, 0.02, s * 0.05];
     const mid: Vec3 = [c * reach * 0.5, rise, s * reach * 0.5];
     const tip: Vec3 = [c * reach, rise * 0.45, s * reach];
-    const w = 0.11;
-    const left: Vec3 = [mid[0] - s * w, mid[1], mid[2] + c * w],
-      right: Vec3 = [mid[0] + s * w, mid[1], mid[2] - c * w];
-    const up: Vec3 = [mid[0], mid[1] + 5, mid[2]],
-      down: Vec3 = [mid[0], mid[1] - 5, mid[2]];
-    face(m, [base, right, tip, left], up, mix(0x2c5626, 0x4b7a34, (k % 3) / 2));
-    face(m, [base, right, tip, left], down, 0x24461f);
+    const w = 0.075 + ((k * 3) % fronds) * 0.012;
+    const twist = 0.035 * Math.sin(a * 2);
+    const left: Vec3 = [mid[0] - s * w, mid[1] + twist, mid[2] + c * w],
+      right: Vec3 = [mid[0] + s * w, mid[1] - twist, mid[2] - c * w];
+    // Fan both faces from the same shoulder. Reversing all four points
+    // put the underside across the stem-to-tip diagonal, flattening the arch.
+    const blade = mix(0x305d2d, 0x558438, (k % 3) / 2);
+    m.polygon([left, tip, right, base], [blade, mix(blade, 0xabc653, 0.45), shade(blade, -0.11), 0x193827]);
+    m.polygon([left, base, right, tip], [0x294e28, 0x132c20, 0x234422, 0x496934]);
   }
   return m;
 }
