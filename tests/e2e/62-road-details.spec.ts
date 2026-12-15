@@ -32,6 +32,18 @@ test('door pulls dent and repair with the original body through a detail switch'
         }
         return x;
       };
+      if (id === 'coupe') {
+        const read = (name: string) => {
+          const vertices: number[] = [];
+          (a.root.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].mesh!.getPositions(vertices);
+          return vertices;
+        };
+        const light = read('Lamps'), brake = read('Brake lamps');
+        const front = light.filter((_, i) => i % 3 === 1 && light[i+1] < 0);
+        const red = brake.filter((_, i) => i % 3 === 1);
+        if (!front.length || Math.min(...front) < 0.575 || !red.length || Math.min(...red) < 0.75)
+          throw new Error('Si lamp draw overlaps the front bumper or rear clear lens');
+      }
       const before = maxX();
       a.entry.dents.push({ point: [before, y, z], normal: [-1, 0, 0], depth: 0.12 });
       a.update(0, a.root.getPosition(), 1);
@@ -47,4 +59,26 @@ test('door pulls dent and repair with the original body through a detail switch'
     expect(car.dented, car.id).toBeLessThan(car.before - 0.025);
     expect(car.after, car.id).toBeCloseTo(car.before, 5);
   }
+});
+
+test('the fleet review shows paired, full-size views for each vehicle', async ({ page }) => {
+  await page.goto(new URL('../../docs/model-review-2026-12-13/vehicles/fleet/index.html', import.meta.url).href);
+  const pairs = await page.evaluate(async () => {
+    const cars = document.querySelectorAll<HTMLButtonElement>('[data-model]');
+    const angles = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+    for (const car of cars) {
+      car.click();
+      for (const angle of angles) {
+        angle.click();
+        await Promise.all([...document.images].map(async (image, index) => {
+          await image.decode();
+          const suffix = [car.dataset.model, angle.dataset.view, index].join('-') + '.webp';
+          if (!image.src.endsWith(suffix) || image.naturalWidth !== 1000 || image.naturalHeight !== 560)
+            throw Error(suffix);
+        }));
+      }
+    }
+    return cars.length * angles.length;
+  });
+  expect(pairs).toBeGreaterThanOrEqual(60);
 });

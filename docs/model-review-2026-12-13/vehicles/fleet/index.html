@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vehicles · December 14 review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10241f;color:#f5f3e6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1580px;margin:auto;padding:clamp(12px,3vw,50px)}
+header,footer,nav,fieldset{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between;color:#bed2c9;font-size:14px}
+h1{font:400 clamp(32px,4vw,58px)/1.1 Georgia,serif;margin:24px 0 10px}
+p{max-width:82ch;color:#cedbd0;margin:8px 0 18px}
+a{color:#efc688;text-underline-offset:4px}
+button{padding:8px 13px;font:inherit;border:1px solid #71897b;border-radius:6px;background:#1c352d;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#efc688;border-color:#efc688;color:#132621}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+fieldset{border:none;margin:0;padding:0;min-width:0}
+nav{justify-content:space-between;margin:15px 0}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 8px}
+figure{margin:0;min-width:0}
+figcaption{font-weight:600}
+img,video{display:block;width:100%;aspect-ratio:100/56;border-radius:6px;margin:8px 0}
+video{max-width:960px;aspect-ratio:16/9}
+h2{font:400 30px Georgia,serif;margin:30px 0 6px}
+@media(max-width:740px){section{grid-template-columns:1fr}button{padding:6px 9px}}
+</style>
+<main>
+<header><span>MODEL REVIEW &nbsp; / &nbsp; 14 DEC 2026</span><a href="../index.html">C-130 propeller speeds</a></header>
+<h1>Vehicle shapes</h1>
+<p id="detail"></p>
+<nav>
+<fieldset aria-label="Vehicles">
+<button data-model="coupe">Civic Si</button><button data-model="md500">MD 500</button><button data-model="apache">Apache</button><button data-model="fireEngine">Fire engine</button><button data-model="wildland">Wildland</button><button data-model="plow">Plow</button><button data-model="tractor">Tractor</button><button data-model="bus">City bus</button><button data-model="schoolBus">School bus</button><button data-model="police">Crown Victoria</button>
+</fieldset>
+<fieldset aria-label="Camera">
+<button data-view="front">Front</button><button data-view="side">Side</button><button data-view="rear">Rear</button><button data-view="parked">Parked</button><button data-view="chase">Chase</button><button data-view="tail">Tail</button>
+</fieldset>
+</nav>
+<section>
+<figure><figcaption>Before</figcaption><a><img id="before" alt=""></a></figure>
+<figure><figcaption>After</figcaption><a><img id="after" alt=""></a></figure>
+</section>
+<footer><span id="caption"></span><a href="../baseline.csv">Fleet baseline</a></footer>
+<p>Open either image for full size. Both builds use the same staging, camera and light. The game renders the models in isolation with close detail selected and world effects on Low.</p>
+</main>
+<script>
+const notes = {
+  coupe: '1999 Honda Civic Si. Follow the roof to the shorter quarter window and the flat trunk. Check the amber corners and slim grille in Parked view, then the two-tone lamps and arched spoiler in Chase.',
+  md500: 'Trace the centre bow and the two edges of the bubble. Look for the step between the skids and the outlet above the tail boom.',
+  apache: 'Compare the gap under the mast and the framing around the two cockpit levels.',
+  fireEngine: 'Look for shutter slats, locker pulls and handholds beside the rear step.',
+  wildland: 'Check the shorter shutters above the wheel arch and the lights below the hose reel.',
+  plow: 'The visor projects over the windshield and the cab has two entry steps.',
+  tractor: 'Compare the striped hood, side vents and lamps carried on either side of the grille.',
+  bus: 'Look at the lamp housings above the bumper and the two glazed door leaves.',
+  schoolBus: 'Look for the lower panes of the folding door and the framed emergency exit.',
+  police: 'Check the grille through the push bar and the handles and mouldings along the doors.',
+};
+let model = Object.hasOwn(notes, location.hash.slice(1)) ? location.hash.slice(1) : 'coupe';
+let view = 'parked';
+function show() {
+  for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.model===model || b.dataset.view===view));
+  for (const [i,img] of [...document.images].entries()) {
+    img.src = model+'-'+view+'-'+i+'.webp';
+    img.parentElement.href = img.src;
+    img.alt = model+' · '+view+' · '+img.id;
+  }
+  document.querySelector('#detail').textContent = notes[model];
+  document.querySelector('#caption').textContent = document.querySelector('[data-model="'+model+'"]').textContent + ' · ' + view;
+}
+for (const b of document.querySelectorAll('button')) b.onclick = () => {
+  model = b.dataset.model ?? model;
+  view = b.dataset.view ?? view;
+  show();
+};
+show();
+</script>
+</html>

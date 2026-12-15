@@ -54,3 +54,38 @@ it('keeps the Maluch side trim close to the sloping door and rear quarter', () =
     expect(Math.abs(x) - spec.width / 2 + (y - waist) * Math.tan(lean * Math.PI / 180)).toBeLessThan(0.03);
   }
 });
+
+it('keeps the Si swept headlamps above the bumper and its two-tone tails clear of the reverse lenses', () => {
+  const { lamps, brakes } = carModel(specs.coupe);
+  const shape = carShape(specs.coupe);
+  const [y, h] = shape.bumpers!.front;
+  for (const side of [-1, 1]) {
+    const points = (mesh: NonNullable<typeof lamps>, end: number) => {
+      const p = mesh.positions, out = [];
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i] * side > 0 && p[i+2] * end > 0) out.push([side*p[i], p[i+1], end*p[i+2]]);
+      }
+      return out;
+    };
+    const headlights = points(lamps!, -1);
+    expect(Math.min(...headlights.map(p => p[1]))).toBeGreaterThan(y + h/2);
+    expect(Math.max(...headlights.map(p => p[1]))).toBeGreaterThan(0.71);
+    expect(new Set(headlights.map(p => p[2])).size).toBeGreaterThan(2);
+    for (const mesh of [lamps!, brakes!]) {
+      const tail = points(mesh, 1);
+      expect(Math.min(...tail.map(p => p[1]))).toBeGreaterThanOrEqual(0.755);
+      expect(Math.max(...tail.map(p => p[0]))).toBeGreaterThan(0.73);
+      expect(Math.min(...tail.map(p => p[0]))).toBeLessThan(0.4);
+    }
+  }
+});
+
+it('gives the EM1 a longer roof crown and a level, distinct trunk behind the backlight', () => {
+  const { cabin, top, sideGlassEnd } = carShape(specs.coupe);
+  const high = cabin.filter(([,y]) => y >= 1.32);
+  expect(high.at(-1)![0] - high[0][0]).toBeGreaterThan(1.1);
+  expect(cabin.at(-1)![0]).toBeGreaterThan(1.58);
+  const deck = top.slice(-3).map(([,y]) => y);
+  expect(Math.max(...deck) - Math.min(...deck)).toBeLessThan(0.06);
+  expect(Array.isArray(sideGlassEnd) && sideGlassEnd[0][0]).toBeLessThan(1.24);
+});

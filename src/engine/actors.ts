@@ -678,7 +678,7 @@ export class PlayerVehicleActor {
   ) {
     const spec = entry.spec;
     this.device = app.graphicsDevice;
-    this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo')
+    this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
       ? spec.wingspan * 0.5 :
       spec.kind === 'car' && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
     this.paint = entry.paint;

@@ -4,14 +4,14 @@
 // out on either side of the mast with round intakes and boxed exhausts, stub wings with a Hellfire
 // rack and a rocket pod each, a deep tail boom, a swept fin with the stabilator at its foot, and a
 // chain gun in a turret under the chin.
-import { MeshData, shade, turn, type Color, type Paint, type Vec3 } from '../lowpoly';
+import { MeshData, shade, turn, type Color, type Vec3 } from '../lowpoly';
 import type { PlaneSpec } from '../../gameplay/vehicles';
 import type { VehicleModel } from './types';
-import { wheelMesh } from './vehicles';
+import { glass, wheelMesh } from './vehicles';
 
 const dark = 0x26292b;
 const steel = 0x55595d;
-const glass: Paint = { bottom: 0x1b2a33, top: 0x48697a };
+
 
 /** A fuselage station: z, bottom, sill (where the sides start to lean in), top; half-widths at the bottom, the sill and the top. */
 type Station = [z: number, bottom: number, sill: number, top: number, wb: number, ws: number, wt: number];
@@ -49,7 +49,7 @@ function slab(z0: number, z1: number, x0: number, x1: number, [b0, t0]: [number,
   ];
 }
 
-export function apacheModel(spec: PlaneSpec): VehicleModel {
+export function apacheModel(spec: PlaneSpec, rich = false): VehicleModel {
   const m = new MeshData();
   const paint: Color = spec.paint,
     trim: Color = spec.trim;
@@ -79,10 +79,23 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
   // Glass: the upper sides and roof of each cockpit; the step between them and the roof's
   // spine over the front seat are frame.
   const canopy = (segment: number, side: number) => (segment >= 2 && segment <= 3) || segment === 6 ? side >= 3 && side <= 5 : segment === 4 && (side === 3 || side === 5);
-  m.tube(stations.map(ring), (segment, side) => (canopy(segment, side) ? glass : side === 0 ? shade(paint, -0.1) : side >= 6 || side <= 2 ? shade(paint, -0.04) : paint), { y0, y1 });
+  const shell = stations.map(ring);
+  m.tube(shell, (segment, side) => (canopy(segment, side) ? glass : side === 0 ? shade(paint, -0.1) : side >= 6 || side <= 2 ? shade(paint, -0.04) : paint), { y0, y1 });
   // Canopy frames: the windscreen's top bar and the post between the seats.
   m.box(0, 2.6, -4.15, 0.52, 0.05, 0.08, trim);
   m.box(0, 2.82, -3.3, 0.56, 0.06, 0.08, trim);
+  if (rich) {
+    // Follow each stepped canopy edge, leaving the centre of the view open.
+    for (const [sill, crown] of [[3, 4], [6, 5]]) {
+      for (const i of [2, 3, 4, 6]) {
+        for (const edge of [sill, crown])
+          m.cylinder(shell[i][edge], shell[i+1][edge], 0.034, 0.034, 4, trim);
+      }
+      for (const i of [2, 4, 5, 6, 7])
+        m.cylinder(shell[i][sill], shell[i][crown], 0.042, 0.042, 4, trim);
+    }
+    for (const i of [4, 6, 7]) m.cylinder(shell[i][4], shell[i][5], 0.036, 0.036, 4, trim);
+  }
   // The nose: the sight turret's drum, its two side pods and the night sensor on top.
   m.cylinder([0, 1.25, nose + 0.3], [0, 1.25, nose + 0.6], 0.42, 0.42, 8, shade(paint, -0.06));
   m.cylinder([0, 1.25, nose], [0, 1.25, nose + 0.3], 0.3, 0.42, 8, dark);
@@ -113,7 +126,19 @@ export function apacheModel(spec: PlaneSpec): VehicleModel {
   }
   // The mast up to the rotor's hub, out of its fairing.
   const hub = spec.rotor!.hub;
-  m.cylinder([hub[0], 2.9, hub[2]], [hub[0], hub[1] - 0.05, hub[2]], 0.22, 0.18, 8, steel);
+  // At the hub the tapered roof is only 2.62 m high. Sink the foot
+  // below it even on the distant mesh so the rotor never floats.
+  m.cylinder([hub[0], 2.46, hub[2]], [hub[0], hub[1] - 0.05, hub[2]], 0.22, 0.18, 8, steel);
+  if (rich) {
+    m.tube([slab(-1.42, -0.74, -0.4, 0.4, [2.55, 2.88], [2.47, 3.08])[0],
+      ...slab(-0.74, 0.02, -0.44, 0.44, [2.47, 3.08], [2.36, 3.02]),
+      slab(0.02, 0.68, -0.28, 0.28, [2.36, 3.02], [1.97, 2.35])[1]], paint);
+    m.cylinder([0, 3, hub[2]], [0, 3.26, hub[2]], 0.36, 0.25, 8, trim);
+    for (const side of [-1, 1]) {
+      for (const y of [2.11, 2.25, 2.39]) m.box(side, y, 1.012, 0.49, 0.045, 0.048, steel);
+      m.cylinder([side, 2.25, -2.29], [side, 2.25, -2.35], 0.345, 0.3, 8, trim);
+    }
+  }
   // Stub wings with their tip fairings: on each, a Hellfire rack inboard and a rocket pod out.
   const pods = spec.rocketPods ?? [];
   const wingY = spec.nav!.tip[1];

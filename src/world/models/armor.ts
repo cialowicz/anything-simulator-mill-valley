@@ -381,6 +381,26 @@ function rim(m: MeshData, outer: Vec3[], inner: Vec3[], out: Vec3, paint: Paint)
   });
 }
 
+/** Aluminium roller shutters. Thin faces give the slats a shadow line
+ * without paying for the hidden backs of dozens of individual boxes. */
+function shutter(m: MeshData, x: number, bottom: number, top: number, a: number, b: number, chrome: Color) {
+  pane(m, x, bottom, top, a, b, chrome);
+  const out = x + Math.sign(x) * 0.008;
+  for (let i = 1; i < 6; i++) {
+    const y = bottom + i * (top - bottom) / 6;
+    pane(m, out, y, y + 0.021, a, b, 0x737e88);
+  }
+  const z = (a + b) / 2;
+  pane(m, out, bottom + 0.045, bottom + 0.097, z - 0.17, z + 0.17, dark);
+}
+
+function tailCluster(m: MeshData, x: number, y: number, z: number) {
+  facing(m, x - 0.14, x + 0.14, y - 0.25, y + 0.24, z + 0.009, 1, dark);
+  for (const [dy, color] of [[-0.155, 0xd8e0e4], [0, 0xb62a28], [0.155, 0xf59624]]) {
+    facing(m, x - 0.108, x + 0.108, y + dy - 0.063, y + dy + 0.063, z + 0.019, 1, color);
+  }
+}
+
 /**
  * The fire engine (specs/42-jobs.md#fires), drawn from its sheet
  * (specs/50-vehicle-silhouettes.md#closer-fit): a red cab-forward pumper, its crew cab's
@@ -499,8 +519,14 @@ export function fireEngineModel(spec: CarSpec, paint: Color): VehicleModel {
       [cabBack + 2.8, cabBack + 4.3, 1.3],
       [cabBack + 4.4, end - 0.18, 0.62],
     ] as const)
-      pane(body, s * (W + 0.01), y0, 2.34, z0, z1, chrome);
+      shutter(body, s * (W + 0.01), y0, 2.34, z0, z1, chrome);
+    tailCluster(body, s * 0.86, 1.2, end);
+    // Handholds on the rear locker posts.
+    body.cylinder([s * 0.657, 1, end + 0.05], [s * 0.657, 2.07, end + 0.05], 0.027, 0.027, 5, chrome);
+    for (const y of [1, 2.07]) body.box(s * 0.657, y, end + 0.026, 0.06, 0.05, 0.073, chrome);
   }
+  for (const y of [1.04, 1.27, 1.5, 1.73, 1.96])
+    facing(body, -0.54, 0.54, y, y + 0.024, end + 0.03, 1, 0x737e88);
   // The faces under the floor, behind the bumper and over the step.
   block(body, -W, 0.78, face, W, deck - 0.12, face + 0.05, paint);
   block(body, -W, 0.8, end - 0.05, W, deck - 0.12, end, paint);
@@ -659,7 +685,8 @@ export function wildlandModel(spec: CarSpec, paint: Color): VehicleModel {
       [ra - well + 0.05, ra + well - 0.05, deck + 0.05],
       [ra + well + 0.05, end - 0.1, 0.66],
     ] as const)
-      pane(body, s * (W + 0.01), y0, top - 0.08, z0, z1, chrome);
+      shutter(body, s * (W + 0.01), y0, top - 0.08, z0, z1, chrome);
+    tailCluster(body, s * 0.84, 1.1, end);
   }
   // The grille, black, with a brush guard of black bars standing out ahead of it; the bumper.
   body.box(0, (deck + hood) / 2, face - 0.015, 1.2, hood - deck - 0.25, 0.03, black);
@@ -846,6 +873,22 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
   const door = school ? front + 0.55 : nose + 0.95;
   // The city bus's, near the nose, stays thin so the body's colliders still cover it.
   body.box(school ? W + 0.03 : W + 0.016, (winHigh + 0.84) / 2, door, school ? 0.022 : 0.008, winHigh - 0.84, 1, glass);
+  // Folding door leaves have dark edges, a kick plate and a lower
+  // sight window. Keep the seals ahead of both glass and side stripes.
+  const jamb = W + (school ? 0.049 : 0.029);
+  for (const dz of [-0.48, 0, 0.48]) pane(body, jamb, 0.84, winHigh, door + dz - 0.028, door + dz + 0.028, black);
+  for (const y of [0.84, 1.42, winHigh - 0.055]) pane(body, jamb + 0.006, y, y + 0.055, door - 0.5, door + 0.5, black);
+  if (school) {
+    for (const side of [-1, 1]) {
+      const x = side * 0.4;
+      facing(body, x - 0.016, x + 0.016, 0.8, 2.63, rear + 0.018, 1, black);
+      tailCluster(body, side, 1.15, rear + 0.016);
+    }
+    facing(body, -0.4, 0.4, 0.8, 0.83, rear + 0.019, 1, black);
+    facing(body, 0.13, 0.34, 1.75, 1.82, rear + 0.017, 1, black);
+  }
+  // The city's lower skirt starts at nose + 0.1, ahead of the glass.
+  const lampFace = nose + 0.1;
   // A bumper, its middle (the tow mount) standing a little proud.
   const [bumperLow, bumperHigh] = school ? [0.46, 0.78] : [0.36, 0.56];
   block(body, -W - 0.02, bumperLow, nose + 0.04, W + 0.02, bumperHigh, front + 0.05, black);
@@ -889,7 +932,8 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
   } else {
     // The red stripe under the windows, round the back too; the lit route sign over the
     // windshield; the air conditioner on the roof.
-    for (const s of [-1, 1]) body.box(s * (W + 0.008), 1.335, (at(0.012) + rear) / 2, 0.012, 0.13, rear - at(0.012) - 0.05, 0xc8231c);
+    // The stripe is paint. Only its outward face is visible.
+    for (const s of [-1, 1]) pane(body, s * (W + 0.014), 1.27, 1.4, front + 0.025, rear - 0.025, 0xc8231c);
     body.box(0, 1.465, rear + 0.012, 2 * W, 0.09, 0.02, 0xc8231c);
     body.box(0, 2.77, front - 0.012, 1.9, 0.28, 0.03, black);
     body.box(0, 2.76, front - 0.03, 1.6, 0.16, 0.02, 0xffb12a);
@@ -922,9 +966,14 @@ export function busModel(spec: CarSpec, paint: Color): VehicleModel {
       body.box(s * (W + 0.08), 2.3, front - 0.07, 0.06, 0.42, 0.14, black);
     }
     // Black lamp housings low on the face, either side.
-    for (const s of [-1, 1]) body.box(s * (W - 0.24), 0.76, front - 0.012, 0.44, 0.24, 0.03, black);
+    for (const s of [-1, 1]) {
+      const x = s * (W - 0.24);
+      body.box(x, 0.76, lampFace - 0.012, 0.44, 0.24, 0.03, black);
+      facing(body, x - 0.12, x + 0.12, 0.68, 0.84, lampFace - 0.032, -1, 0xe6ebea);
+      facing(body, x + s * 0.14, x + s * 0.2, 0.68, 0.84, lampFace - 0.032, -1, 0xf8a132);
+    }
   }
-  const { lamps, halos, brakes } = school ? lights(nose + 0.11, rear, 1.0, 1.08, 1.15) : lights(front, rear, W - 0.24, 0.76, 1.05);
+  const { lamps, halos, brakes } = school ? lights(nose + 0.11, rear, 1.0, 1.08, 1.15) : lights(lampFace, rear, W - 0.24, 0.76, 1.05);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, 0x9aa0a6);
   const mount = (x: number, z: number, steer: boolean): WheelMount => {
     const position: Vec3 = [x, spec.wheelRadius, z];
@@ -995,6 +1044,15 @@ export function plowTruckModel(spec: CarSpec, paint: Color): VehicleModel {
     block(body, s < 0 ? -1.27 : 1.15, 1.95, cowl + 0.04, s < 0 ? -1.15 : 1.27, 2.55, cowl + 0.16, dark);
   }
   block(body, -0.6, 2.25, cabBack - 0.01, 0.6, 2.7, cabBack + 0.01, glass);
+  // Sun visor, clearance lights, step treads and recessed cab handles.
+  block(body, -1.055, 2.851, cowl - 0.16, 1.055, 2.94, cowl + 0.15, paint, [0.97, 0.94]);
+  for (const x of [-0.89, -0.21, 0, 0.21, 0.89])
+    body.box(x, 2.914, cowl - 0.164, 0.104, 0.061, 0.041, amber);
+  for (const s of [-1, 1]) {
+    body.box(s * 1.113, 1.84, cowl + 1.27, 0.07, 0.086, 0.21, dark);
+    for (const y of [0.65, 0.86])
+      body.box(s * 1.115, y, cowl + 0.97, 0.28, 0.062, 1.17, chrome);
+  }
   // The exhaust stack up the cab's back corner.
   body.cylinder([0.92, 1.1, cabBack + 0.1], [0.92, 3.05, cabBack + 0.1], 0.07, 0.07, 6, chrome);
   // The dump body: grey steel on a dark subframe, ribbed down its sides, a reflective strip,
@@ -1146,6 +1204,20 @@ export function tractorModel(spec: CarSpec, paint = spec.paint): VehicleModel {
   const body = new MeshData().append(shell);
   // Radiator grille at nose.
   block(body, -0.4, 0.98, hoodFront - 0.035, 0.4, 1.48, hoodFront - 0.005, dark);
+  // The light draw used to hang in the air outside the narrow hood.
+  // Carry the lenses on projecting pods attached to each cheek.
+  for (const side of [-1, 1]) {
+    const x = side * 0.58;
+    body.box(side * 0.56, 1.24, hoodFront + 0.082, 0.32, 0.231, 0.21, paint, [0.91, 0.98]);
+    facing(body, x - 0.11, x + 0.11, 1.16, 1.32, hoodFront - 0.031, -1, 0xfff5df);
+    pane(body, side * 0.468, 1.39, 1.47, hoodFront + 0.055, hoodBack - 0.06, yellow);
+    for (let k = 0; k < 5; k++) {
+      const z = hoodFront + 0.4 + 0.104 * k;
+      pane(body, side * 0.467, 1.04, 1.31, z, z + 0.048, dark);
+    }
+  }
+  for (let k = -4; k <= 4; k++)
+    facing(body, k * 0.08 - 0.014, k * 0.08 + 0.014, 0.99, 1.47, hoodFront - 0.043, -1, trim);
   // Vertical exhaust stack on the right of the hood.
   body.cylinder([0.42, 1.565, hoodFront + 0.75], [0.42, 2.52, hoodFront + 0.75], 0.055, 0.055, 8, dark);
   body.cylinder([0.42, 2.52, hoodFront + 0.75], [0.48, 2.63, hoodFront + 0.75], 0.055, 0.065, 8, dark);

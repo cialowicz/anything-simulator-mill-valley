@@ -126,7 +126,7 @@ test('the active fleet binds only the appropriate panels, including float steeri
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
-  const fleet = ['plane', 'cub', 'beaver', 'jet', 'spooky', 'tanker', 'f16', 'gyro', 'glider', 'md500'] as const;
+  const fleet = ['plane', 'cub', 'beaver', 'jet', 'spooky', 'tanker', 'f16', 'gyro', 'glider', 'md500', 'apache'] as const;
   await page.evaluate(ids => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     ids.forEach((model, i) => game.parkExtra({ id: 'pose-' + model, model, x: 100 + i * 50, z: 100, yaw: 0 }));
@@ -152,13 +152,14 @@ test('the active fleet binds only the appropriate panels, including float steeri
   }, fleet);
   for (const { id, levels, water, yaw } of samples) {
     const floats = id === 'cub' || id === 'beaver';
-    const joints = id === 'glider' || id === 'md500' ? 0 : id === 'gyro' ? 2 : floats ? 8 : 6;
+    const helicopter = id === 'md500' || id === 'apache';
+    const joints = id === 'glider' || helicopter ? 0 : id === 'gyro' ? 2 : floats ? 8 : 6;
     expect(levels[0]).toEqual(levels[2]);
     for (const level of levels) {
       expect(level.draws).toBe(1);
       expect(level.joints, id).toBe(joints);
     }
-    expect(levels[0].mesh !== levels[1].mesh).toBe(floats || id === 'plane' || id === 'spooky' || id === 'tanker');
+    expect(levels[0].mesh !== levels[1].mesh).toBe(helicopter || floats || id === 'plane' || id === 'spooky' || id === 'tanker');
     if (floats) expect(water).toBeGreaterThan(0);
     if (joints) expect(yaw).toBeLessThan(0);
   }
