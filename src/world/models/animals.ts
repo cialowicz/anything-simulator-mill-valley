@@ -190,7 +190,13 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   if (!heavy) head.blob(0, -h.size * 0.06, -h.length * 1.105, h.size * 0.27, h.size * 0.16, h.length * 0.083, { bottom: 0x141314, top: 0x3e3432 }, 5);
   // A blaze down the face, and the forelock between the ears.
   if (b.blaze) head.cylinder([0, h.size * 0.58, -h.size * 0.45], [0, h.size * 0.24, -h.length * 0.95], h.size * 0.13, h.size * 0.1, 4, 0xf4f1ea);
-  if (b.mane !== undefined) head.box(0, h.size * 0.74, -h.size * 0.35, h.size * 0.4, h.size * 0.22, h.size * 0.7, b.mane);
+  if (b.mane !== undefined) {
+    // Taper the forelock across the forehead, just clear of the eyes.
+    const lock = (x: number, y: number, z: number, w: number, d: number): Vec3[] =>
+      [[x - w, y, z], [x, y + d, z], [x + w, y, z], [x, y - d, z]];
+    head.tube([lock(0, 0.16, 0.042, 0.05, 0.044), lock(0, 0.179, -0.066, 0.068, 0.04),
+      lock(0.02, 0.151, -0.141, 0.047, 0.031), lock(0.043, 0.121, -0.202, 0.009, 0.01)], b.mane);
+  }
   for (const s of [-1, 1]) {
     // Eyes follow the cheek planes and scale with the head, including fawns.
     head.blob(s * h.size * (heavy ? 0.56 : 0.59), h.size * 0.21, -h.size * 0.59, h.size * 0.115, h.size * 0.112, h.size * 0.13,
@@ -199,7 +205,15 @@ export function animalModel(kind: AnimalKind): AnimalModel {
     else if (h.ears === 'round') head.blob(s * h.size * 0.6, h.size * 0.65, 0.02, h.size * 0.22, h.size * 0.22, h.size * 0.1, b.coat, 4);
     else if (h.ears === 'deer')
       head.blob(s * h.size * 0.79, h.size * 0.54, 0.025, h.size * 0.54, h.size * 0.28, h.size * 0.17, { bottom: shade(b.coat, -0.22), top: b.coat }, 4);
-    else head.blob(s * h.size * 0.73, -h.size * 0.1, 0.02, h.size * 0.21, h.size * 0.64, h.size * 0.38,
+    else if (kind === 'golden' || kind === 'blackLab') {
+      // A folded ear hanging from the temple. The tip falls behind the jaw.
+      const fold = (x: number, y: number, z: number, w: number, d: number): Vec3[] =>
+        [[-w, -d * 0.7], [0, -d], [w, -d * 0.3], [w * 0.62, d * 0.74], [-w, d]]
+          .map(([dx, dz]) => [s * (x + dx) * h.size, (y + dz * 0.14) * h.size, (z + dz) * h.size]);
+      head.tube([fold(0.52, 0.53, 0.05, 0.18, 0.26), fold(0.77, 0.45, 0.03, 0.15, 0.36),
+        fold(0.86, -0.24, 0.08, 0.14, 0.43), fold(0.78, -0.69, 0.2, 0.085, 0.23),
+        fold(0.71, -0.79, 0.22, 0.04, 0.105)], { bottom: shade(b.coat, -0.41), top: shade(b.coat, -0.08) });
+    } else head.blob(s * h.size * 0.73, -h.size * 0.1, 0.02, h.size * 0.21, h.size * 0.64, h.size * 0.38,
       { bottom: shade(b.coat, -0.29), top: shade(b.coat, -0.05) }, 5);
   }
   if (b.antlers)
@@ -219,8 +233,14 @@ export function animalModel(kind: AnimalKind): AnimalModel {
   // The mane lies along the back of a horse's neck.
   if (b.mane !== undefined) {
     for (const side of [-1, 1]) head.blob(side * h.size * 0.33, -h.size * 0.095, -h.length * 1.066, 0.022, 0.021, 0.03, 0x251c19, 4);
-    const lift = b.width * 0.34;
-    neck.cylinder([0, 0.04, lift], [neckTip[0], neckTip[1] - h.size * 0.1, neckTip[2] + h.size * 0.75], 0.07, 0.055, 4, b.mane);
+    // Set the roots into the neck, then sweep the outer edge down one side.
+    const mane = (t: number, width: number, fall: number): Vec3[] => {
+      const y = t * neckTip[1], z = t * neckTip[2] + 0.14;
+      return [[-0.06, y, z - 0.085], [-0.044, y + 0.028, z + 0.052], [0.027, y + 0.025, z + 0.089],
+        [width, y - fall, z + 0.02], [0.072, y - fall, z - 0.086]];
+    };
+    neck.tube([mane(0, 0.094, 0.03), mane(0.25, 0.146, 0.085), mane(0.53, 0.162, 0.074),
+      mane(0.78, 0.13, 0.063), mane(0.98, 0.064, 0.046)], b.mane);
   }
 
   // Tail, hanging from the rump.

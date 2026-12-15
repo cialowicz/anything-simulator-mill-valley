@@ -736,7 +736,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     bumper: charcoal,
     bumperPaint: true,
     bumpers: { front: [0.5, 0.2], back: [0.45, 0.2] },
-    lips: { front: [0.36, 0.12, 0.95, 0.02], back: [0.2, 0.08, 0.86, 0.02] },
+    lips: { front: [0.307, 0.114, 0.48], back: [0.2, 0.08, 0.86, 0.02] },
     sill: 0.2,
     endsLift: [0, 0.1],
     mirrors: [-0.22, 0.96, charcoal, true],
@@ -2017,7 +2017,33 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
         ),
         charcoal,
       );
-    if (s.lips.front[3] !== undefined) panel(ly0, s.front - 0.027 + in0, f.W * s.ends * lw0, lh0, -1);
+    if (style === 'sedan') {
+      // The lower intake follows the bumper return, with paint separating it
+      // from the two fog-light recesses. The lenses are unlit reflectors.
+      const point = (x: number, y: number, lift = 0): Vec3 =>
+        [x, y, f.zF - 0.004 + (fy - fh / 2 - y) * 0.26 - lift];
+      const recess = (vertices: Vec3[]) => {
+        const lip = orientToward(vertices, [0, 0, -10]);
+        m.polygon(lip, charcoal);
+        // Wrap the exposed edges into the painted nose. The top of each
+        // side opening already meets the underside of the bumper.
+        const back = ([x, y]: Vec3): Vec3 => [x, y, s.front + 0.006];
+        for (let i = 0; i < lip.length; i++) {
+          const a = lip[i], b = lip[(i + 1) % lip.length];
+          if (Math.min(a[1], b[1]) < fy - fh / 2) m.polygon([a, back(a), back(b), b], shade(bumperColor, -0.25));
+        }
+      };
+      const half = f.W * s.ends * lw0 / 2, y = ly0 - lh0 / 2;
+      recess([point(-half * 0.83, y), point(half * 0.83, y), point(half, y + lh0), point(-half, y + lh0)]);
+      for (const side of [-1, 1]) {
+        recess([point(side * 0.408, 0.28), point(side * 0.78, 0.28), point(side * 0.775, 0.4), point(side * 0.49, 0.4)]);
+        const lens = Array.from({ length: 6 }, (_, i) => {
+          const angle = -i * Math.PI / 3;
+          return point(side * 0.675 + 0.045 * Math.cos(angle), 0.349 + 0.045 * Math.sin(angle), 0.004);
+        });
+        m.polygon(lens, 0x929da2);
+      }
+    } else if (s.lips.front[3] !== undefined) panel(ly0, s.front - 0.027 + in0, f.W * s.ends * lw0, lh0, -1);
     else m.box(0, ly0, s.front - 0.012, f.W * s.ends * lw0, lh0, 0.03, charcoal);
     // The sedan's tail rises above its sill. Return the valance into
     // the underside so no daylight shows between it and the bumper.
@@ -2215,7 +2241,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     ])
       for (const k of [-1.5, -0.5, 0.5, 1.5]) slot(k * 0.2 * (1 - inset), y, zf - 0.035, 0.18, 0.03);
     for (const sign of [-1, 1]) slot(sign * 0.22, 0.595, slopeZ(0.595) - 0.014, 0.2, 0.022);
-  } else if (style === 'compact' || style === 'sedan' || style === 'sport') {
+  } else if (style === 'compact' || style === 'sport') {
     m.box(0, by + 0.105, zf - 0.014, f.W * 0.46, 0.1, 0.032, charcoal, [0.84, 1]);
     if (style === 'sport') for (const sign of [-1, 1]) m.box(sign * lx, by + 0.09, zf - 0.016, 0.2, 0.1, 0.032, charcoal, [1.2, 1]);
   }

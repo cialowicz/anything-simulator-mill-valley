@@ -14,6 +14,10 @@ function teeth(m: MeshData, half: number, from: number, to: number, y: number, s
     }
 }
 
+// A warmer root and a bright tip make the two rows readable in the open mouth.
+const upperEnamel = { bottom: 0xfff2d2, top: 0xd6bc8e };
+const lowerEnamel = { bottom: upperEnamel.top, top: upperEnamel.bottom };
+
 /** Broader behind the eyes than at the nose. Rings run from the neck toward −z. */
 function rexFace(hide: Paint, belly: Color) {
   const head = new MeshData(), jaw = new MeshData();
@@ -36,6 +40,10 @@ function rexFace(hide: Paint, belly: Color) {
   ], belly);
   // Dark palate and a tongue visible in the open mouth.
   head.blob(0, -0.22, -1.04, 0.32, 0.055, 0.7, 0x471d22, 8);
+  jaw.loft([
+    section(-0.34, 0.337, -0.105, 0.018), section(-1.2, 0.213, -0.091, 0.022),
+    section(-1.54, 0.14, -0.065, 0.034),
+  ], 0x792e2b);
   jaw.blob(0, -0.027, -0.83, 0.25, 0.09, 0.69, 0x9d4841, 8);
   for (const side of [-1, 1]) {
     // The brow slopes down over a recessed dark socket. The eye faces partly forward.
@@ -51,8 +59,13 @@ function rexFace(hide: Paint, belly: Color) {
       const z = -0.62 - t;
       const y = -0.183 + 0.042 * t;
       const length = [0.17, 0.24, 0.20, 0.27, 0.22, 0.19, 0.16, 0.12][i];
-      head.cone([x, y, z], [x, y - length, z + 0.046], 0.062, 4, 0xe8d5a7, false);
-      jaw.cone([x * 0.79, -0.044, z + 0.16], [x * 0.78, length * 0.58, z + 0.18], 0.05, 4, 0xe8d5a7, false);
+      head.cone([x, y, z], [x, y - length, z + 0.046], 0.062, 4, upperEnamel, false);
+      jaw.cone([x * 0.79, -0.044, z + 0.16], [x * 0.78, length * 0.58, z + 0.18], 0.05, 4, lowerEnamel, false);
+    }
+    // Turn the two rows inward at the tip of the snout.
+    for (const x of [0.05, 0.142]) {
+      head.cone([side * x, -0.119, -1.69], [side * x, -0.34 + x * 0.27, -1.66], 0.046, 4, upperEnamel, false);
+      jaw.cone([side * x * 0.74, -0.03, -1.51], [side * x * 0.7, 0.11 - x * 0.22, -1.49], 0.036, 4, lowerEnamel, false);
     }
   }
   return { head, jaw };
@@ -66,21 +79,46 @@ function smallPredatorFace(k: number, hide: Paint, belly: Color, legColor: Color
   const skull = raptor ? 0.60 : 0.49;
   const head = spine(new MeshData(), [[v(0, 0.12, 0.25), 0.45 * k], [v(0, 0.2, -0.45), skull * k],
     [v(0, 0.06, -0.95), 0.34 * k], [v(0, 0.04, -1.5), 0.215 * k], [v(0, 0.01, -1.75), 0.17 * k]], 0.73, hide);
-  teeth(head, 0.195 * k, -0.55 * k, -1.67 * k, -0.16 * k, (raptor ? 0.19 : 0.14) * k, 1);
-  head.box(0, -0.18 * k, -1.05 * k, 0.3 * k, 0.05 * k, 1.27 * k, 0x7a2a24);
   for (const s of [-1, 1]) {
     const eye = skull * 0.68;
     if (raptor) {
       head.cylinder(v(s * 0.34, 0.57, -0.22), v(s * 0.38, 0.45, -0.78), 0.13 * k, 0.06 * k, 5, legColor);
-      head.blob(s * eye * k, 0.34 * k, -0.49 * k, 0.085 * k, 0.115 * k, 0.13 * k, 0xe9a434, 5);
-      head.box(s * 0.142 * k, 0.055 * k, -1.59 * k, 0.045 * k, 0.056 * k, 0.09 * k, 0x302320);
+      head.blob(s * 0.136 * k, 0.055 * k, -1.59 * k, 0.026 * k, 0.034 * k, 0.054 * k, 0x302320, 5);
+      head.blob(s * (eye - 0.027) * k, 0.35 * k, -0.49 * k, 0.105 * k, 0.145 * k, 0.18 * k, 0x432b1e, 5);
     }
-    head.box(s * (eye + (raptor ? 0.065 : 0.01)) * k, 0.34 * k, -0.5 * k, 0.083 * k, 0.16 * k, (raptor ? 0.055 : 0.15) * k, 0x14120f);
+    // Turn the pupil a little toward the nose so both eyes read head-on.
+    head.blob(s * eye * k, 0.34 * k, -0.52 * k, 0.092 * k, 0.113 * k, 0.124 * k, raptor ? 0xf0a333 : 0xd7ab49, 5);
+    head.blob(s * (eye + 0.061) * k, 0.34 * k, -0.575 * k, 0.047 * k, 0.083 * k, 0.06 * k, 0x14120f, 5);
   }
   if (crest !== undefined)
     for (let i = 0; i < 4; i++) head.cone(v(0, 0.62, 0.2 - i * 0.25), v(0, 1.15 - i * 0.08, 0.45 - i * 0.25), 0.1 * k, 4, crest);
   const jaw = spine(new MeshData(), [[v(0, -0.05, 0.1), 0.24 * k], [v(0, -0.12, -0.9), 0.2 * k], [v(0, -0.08, -1.55), 0.1 * k]], 1.1, belly);
-  teeth(jaw, 0.2 * k, -0.45 * k, -1.45 * k, 0.08 * k, (raptor ? 0.18 : 0.12) * k, -1);
+  // Both tooth beds taper with the snout. Keep the lower one inside the
+  // upper row when the jaw closes and keep every root embedded as it opens.
+  const gum = (z: number, w: number, y: number): Vec3[] => [
+    v(-w * 0.87, y, z), v(w * 0.87, y, z), v(w, y + 0.039, z),
+    v(w * 0.75, y + 0.115, z), v(-w * 0.75, y + 0.115, z), v(-w, y + 0.039, z),
+  ];
+  head.loft([gum(-0.41, 0.295, -0.27), gum(-1.17, 0.175, -0.208), gum(-1.72, 0.112, -0.175)], 0x64292a);
+  jaw.loft([gum(-0.28, 0.235, -0.04), gum(-1.54, 0.107, -0.09)], 0x8c3934);
+  if (raptor) {
+    const tongue = (z: number, w: number, y: number): Vec3[] => [
+      v(-w, 0, z), v(w, 0, z), v(w, y * 0.8, z), v(0, y, z), v(-w, y * 0.8, z),
+    ];
+    jaw.loft([tongue(-0.24, 0.102, 0.13), tongue(-0.8, 0.113, 0.105), tongue(-1.32, 0.039, 0.046)], 0xb8574e);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const x = side * (0.202 - t * 0.114), y = -0.21 + t * 0.069, z = -0.56 - t * 1.015;
+      const length = [0.18, 0.228, 0.2, 0.224, 0.196, 0.17][i] * (raptor ? 1 : 0.8);
+      head.cone(v(x, y, z), v(x * 0.85, y - length, z + 0.042), 0.046 * k, 3, upperEnamel, false);
+      const base = 0.039 - t * 0.047;
+      jaw.cone(v(x * 0.74, base, z + 0.21), v(x * 0.71, base + length * 0.84, z + 0.24), 0.038 * k, 3, lowerEnamel, false);
+    }
+    head.cone(v(side * 0.045, -0.14, -1.68), v(side * 0.042, -0.3, -1.65), 0.04 * k, 3, upperEnamel, false);
+    jaw.cone(v(side * 0.036, -0.01, -1.48), v(side * 0.034, 0.108, -1.45), 0.031 * k, 3, lowerEnamel, false);
+  }
   return { head, jaw };
 }
 

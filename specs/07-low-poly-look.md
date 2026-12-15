@@ -61,7 +61,7 @@ Models are shaped from references, not by adding triangles: blueprints and spec 
 
 ## People
 
-Classic suits keep their original geometry. On the civilian models the eyes follow the skull's rounded cross section, with a faceted pupil and a catchlight. Each brow is two planes, and the curved cap bill has a darker underside. All these features stay in the skinned mesh. See the [paired portraits](../docs/model-review-2026-12-13/index.html).
+Classic suits keep their original geometry. On the civilian models the eyes follow the skull's rounded cross section, with a faceted pupil and a catchlight. Each brow is two planes, and the curved cap bill has a darker underside. The brim curves down on each side. Three laces follow the ridges of each everyday trainer, including at child scale. Keep boots, work uniforms and full costumes free of those laces. All these features stay in the skinned mesh. See the [paired portraits](../docs/model-review-2026-12-13/index.html).
 
 Townsfolk, officers, zombies, heroes in their suits and you are drawn the same way.
 
@@ -76,6 +76,10 @@ Townsfolk, officers, zombies, heroes in their suits and you are drawn the same w
 - **Headgear covers the head.** Hats, the army helmet and the heroes' cowls are lofted over the skull's own rings and corners the same way, a little farther out than hair, so the skull (a squared-off oval, not an egg) never pokes through them anywhere above their hems, front, sides or back. Each hem slants corner by corner from over the brow, through above the ears, to the nape. A cap comes down to the brow with its brim off the front; a beanie comes to the brows with a folded band; a sun hat has a level hem, a dark ribbon and a wide drooping brim; the helmet comes over the tops of the ears and the back of the head with a darker rim. Crowns round over the top as domes.
 - **Built once per look.** Everyone who looks the same shares one model and one skinned mesh: a townsperson is built the first time their look is needed and every later one with that look reuses it, so people coming into view cost no new geometry (building them afresh each time threw away about 550 MB as the game started). The look's name says which: townspeople are `adult-N`, `kid-N` and `officer-N` in summer and `winter-…` in winter, the same for a cyclist as for someone walking.
 - **Gore** cuts a body in half by folding away one half's bones (scaling them to nothing), since the parts are no longer separate meshes.
+
+## Animal details
+
+The [retriever and black Lab](../docs/model-review-2026-12-13/index.html#craft-golden) have folded ears tapering behind the cheeks. Keep them in the head mesh as it turns. The horse’s mane travels with the neck and its forelock with the head. Keep each complete animal under 900 triangles.
 
 ## Cars
 

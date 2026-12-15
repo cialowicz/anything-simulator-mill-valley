@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { frontDepth } from './front-depth';
 import { gradient } from '../../src/world/lowpoly';
 import { specs } from '../../src/gameplay/vehicles';
 import { carModel } from '../../src/world/models/vehicles';
@@ -96,4 +97,16 @@ it.each([['maluch', 1650], ['sedan', 1600], ['pickup', 1720]] as const)('%s seat
     expect(Math.max(...glow.map(p => p[2]))).toBeGreaterThan(front(glass));
   }
   expect(body.triangleCount).toBeLessThanOrEqual(budget);
+});
+
+it('breaks the sedan’s lower intake into three sloped openings with inset round fog lights', () => {
+  const { body } = carModel(specs.sedan);
+  const front = (x: number, y: number) => frontDepth(body.positions, x, y, body.vertexCount);
+  expect(front(0, 0.27) - front(0, 0.34)).toBeGreaterThan(0.01);
+  for (const side of [-1, 1]) {
+    const divider = front(side * 0.394, 0.33);
+    expect(divider).toBeGreaterThan(front(0, 0.33) + 0.005);
+    expect(divider).toBeGreaterThan(front(side * 0.55, 0.33) + 0.005);
+    expect(front(side * 0.675, 0.35)).toBeLessThan(front(side * 0.55, 0.35) - 0.002);
+  }
 });

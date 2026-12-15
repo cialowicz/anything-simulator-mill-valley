@@ -114,3 +114,27 @@ describe('weight transfer on foot', () => {
     }
   });
 });
+
+it.each([1.24, 1.75])('curves the cap bill and crosses the instep with three laces at %s m', height => {
+  const look = { ...heroLook, height };
+  const { head, leftShin, rightShin } = personModel(look).parts;
+  const front = head.mesh.bounds().min[2];
+  const bill = head.mesh.positions.filter((_, i, p) => i % 3 === 1 && Math.abs(p[i + 1] - front) < 1e-6);
+  // The middle of the leading edge sits higher than the two corners.
+  expect(new Set(bill).size).toBeGreaterThanOrEqual(4);
+  const laces = shade(look.shoes, -0.42);
+  for (const shin of [leftShin, rightShin]) {
+    const m = shin.mesh;
+    const rows = new Set<number>();
+    for (let i = 0; i < m.vertexCount; i++) {
+      const [r, g, b] = m.colors.slice(i * 4, i * 4 + 3);
+      if ((r << 16 | g << 8 | b) !== laces) continue;
+      rows.add(m.positions[3 * i + 2]);
+      expect(m.normals[3 * i + 1]).toBeGreaterThan(0);
+    }
+    expect(rows.size).toBe(6);
+  }
+  for (const uniform of ['fire', 'cargo'] as const)
+    expect(palette(personModel({ ...look, uniform }).parts.leftShin.mesh)).not.toContain(laces);
+  expect(palette(personModel({ ...look, boots: 'army' }).parts.leftShin.mesh)).not.toContain(laces);
+});

@@ -1,8 +1,10 @@
 # Mill Valley visual review · 13–14 December 2026
 
-[Open the local comparison](index.html) for five pairs of synchronized clips and 81 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
+[Open the local comparison](index.html) for five pairs of synchronized clips and 99 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
-[Inspect the latest Stinson Beach comparisons](index.html#coast-high-beach), the [shoreline findings](shore.md) and the [Ultra rendering checks](ultra.md).
+The [14 December close-ups](refinements.md) cover [cars](index.html#craft-sedan), [people and animals](index.html#craft-face), [dinosaurs](index.html#craft-raptor) and the [gorge bridge](index.html#craft-below). These 18 pairs use the same cameras on both builds.
+
+[Inspect the Stinson Beach comparisons](index.html#coast-high-beach), the [shoreline findings](shore.md) and the [Ultra rendering checks](ultra.md).
 
 [Open the ten morning comparisons](index.html#morning-low-bay) or [read the integration and performance results](morning.md). They cover the water, Muir Woods, shop displays and shaded redwoods in the combined game.
 

@@ -6,7 +6,7 @@ import { halfJoints, personJoints, type PersonLook, type PersonModel, type Perso
 import { suitModel } from './suits';
 import { camoAt, camouflage, headGear } from './army';
 import { crewHeadGear, crewKit, vestOrange } from './crew-gear';
-import { headRings, headShape, measureBody, ShellBuilder, skullCover, skullRound, skullSides, type CoverCut, type Ring } from './body-shell';
+import { headRings, headShape, measureBody, ringPoints, ShellBuilder, skullCover, skullRound, skullSides, type CoverCut, type Ring } from './body-shell';
 import { candyBagModel, costumeLook, costumeShellPaint, dressCostume } from './costumes';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];
@@ -482,12 +482,23 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     const zf = -ring(hem.front)[1] - hairCap;
     // Round the leading edge and shade the underside of the bill.
     const y = yAt(hem.front);
-    const brim = (z: number, w: number, drop: number): Vec3[] => [
-      [-rx * w, y - drop, z], [rx * w, y - drop, z],
-      [rx * w, y - drop - 0.013 * s, z], [-rx * w, y - drop - 0.013 * s, z],
-    ];
-    head.tube([brim(zf + rz * 0.31, 0.66, 0), brim(zf - rz * 0.54, 0.76, 0), brim(zf - rz * 0.81, 0.49, 0.006 * s)],
-      (_, side) => side === 2 ? shade(hat, -0.28) : hat);
+    // Bow the bill across the forehead. Split the narrow front edge at
+    // the ridge too so the underside follows the same curve as the top.
+    const brim = (z: number, w: number, drop: number): Vec3[] => {
+      const corner = y - drop - 0.011 * s * w;
+      const rise = y - drop + 0.004 * s;
+      const thick = 0.009 * s;
+      return [[-rx * w, corner, z], [0, rise, z], [rx * w, corner, z],
+        [rx * w, corner - thick, z], [0, rise - thick, z], [-rx * w, corner - thick, z]];
+    };
+    const bill = [brim(zf + rz * 0.31, 0.66, 0), brim(zf - rz * 0.54, 0.76, 0), brim(zf - rz * 0.81, 0.49, 0.006 * s)];
+    // Keep the shorter two-section bill on uniform caps under headsets.
+    if (look.uniform) bill.splice(1, 1);
+    head.tube(bill, (_, side) => side === 3 || side === 4 ? shade(hat, -0.28) : hat, { caps: false });
+    for (const end of [0, bill.length - 1]) {
+      const r = bill[end], toward: Vec3 = [0, y, end === 0 ? 1 : -1];
+      for (const i of [0, 1]) head.polygon(orientToward([r[i], r[i + 1], r[4 - i], r[5 - i]], toward), shade(hat, -0.14));
+    }
     // Hair showing under it, behind and over the ears.
     hairShell(hairCap * 0.5, { front: 0.9, side: 0.45, nape: 0.22, crown: 0.66 });
   } else if (style === 'beanie') {
@@ -604,9 +615,28 @@ function bodyModel(worn: PersonLook, suitFace = false): PersonModel {
     if (band === 0) return shade(shoes, -0.18);
     return band === 3 ? shade(shoes, -0.09) : shoes;
   };
-  shoe.tube(stations.map(([f, w, h]) => station(f, w * footW * (boots ? 1.08 : 1), sole + soleH + spring(f), sole + soleH + h * s + spring(f))), 6, upper);
+  const upperRings = stations.map(([f, w, h]) => station(f, w * footW * (boots ? 1.08 : 1), sole + soleH + spring(f), sole + soleH + h * s + spring(f)));
+  shoe.tube(upperRings, 6, upper);
   shoe.tube(stations.map(([f, w]) => station(f, w * footW * (boots ? 1.14 : 1.05), sole + spring(f), sole + soleH + spring(f) + 0.002, corner)), 4, () => soleOf(shoes));
   shin.append(shoe.mesh);
+  if (trainer && !look.uniform) {
+    // Follow both sloping faces of the six-sided upper from instep to toe.
+    const ridge = upperRings.map(r => ringPoints(r, 6));
+    const point = (f: number, side: number): Vec3 => {
+      const i = f < 0.5 ? 1 : 2;
+      const t = (f - stations[i][0]) / (stations[i + 1][0] - stations[i][0]);
+      const at = (row: number, axis: number) => {
+        const center = ridge[row][1][axis];
+        return center + 0.65 * (ridge[row][1 + side][axis] - center);
+      };
+      const axis = (k: number) => at(i, k) * (1 - t) + at(i + 1, k) * t;
+      return [axis(0), axis(1) + 0.0015 * s, axis(2)];
+    };
+    const lace = shade(shoes, -0.42);
+    for (const f of [0.405, 0.49, 0.575]) for (const side of [-1, 1]) {
+      shin.polygon(orientToward([point(f, 0), point(f, side), point(f + 0.027, side), point(f + 0.027, 0)], [0, 1, 0]), lace);
+    }
+  }
   if (look.boots === 'snowshoes') {
     // Snowshoes strapped under the shoes (specs/48-seasons.md#clothes): a wide rounded frame
     // with a dark deck, an aluminum rim and a binding over the toes.

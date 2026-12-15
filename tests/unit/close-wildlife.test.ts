@@ -73,3 +73,25 @@ it('paints the fawn spots flush with both flanks', () => {
   expect(sides.size).toBe(2);
   expect(parts.body.mesh.triangleCount).toBeLessThan(155);
 });
+
+it.each(['golden', 'blackLab'] as const)('folds the %s ears from the crown down beside the cheek', kind => {
+  const head = animalModel(kind).parts.head.mesh;
+  for (const side of [-1, 1]) {
+    const heights = new Set<number>();
+    for (let i = 0; i < head.vertexCount; i++) {
+      const [x, y] = head.positions.slice(3 * i, 3 * i + 2);
+      if (side * x > 0.135) heights.add(y);
+    }
+    expect(Math.max(...heights)).toBeGreaterThan(0.075);
+    expect(Math.min(...heights)).toBeLessThan(-0.1);
+    expect(heights.size).toBeGreaterThanOrEqual(4);
+  }
+});
+
+it.each(['chestnut', 'blaze'] as const)('runs a swept mane down the %s neck with a tapered forelock', kind => {
+  const { neck, head } = animalModel(kind).parts;
+  const sectionHeights = new Set(neck.mesh.positions.filter((_, i) => i % 3 === 1));
+  expect(sectionHeights.size).toBeGreaterThan(20);
+  const lock = head.mesh.positions.some((x, i, p) => i % 3 === 0 && x > 0.03 && p[i + 1] > 0.115 && p[i + 2] < -0.18);
+  expect(lock).toBe(true);
+});

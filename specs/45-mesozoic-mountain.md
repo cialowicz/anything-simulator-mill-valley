@@ -104,6 +104,8 @@ Grazing plant eaters call now and then, each about every half minute, within 150
 
 ### Predators
 
+The [T. rex, raptor and compy](../docs/model-review-2026-12-13/index.html#craft-raptor) have staggered teeth of unequal length around the front and sides of both jaws. Each tooth root enters the mouth surface, with the tip visible beyond it when open. Raptors and compys have rounded pupils and colored irises. Keep the existing head and jaw joints, rest pivots, movement and bite timing. The complete models stay within 1,600, 1,500 and 850 triangles respectively. Check attachment on both jaws in [the geometry tests](../tests/unit/predator-mouth.test.ts).
+
 | Dinosaur | How many | What it does | How you stay safe |
 | --- | --- | --- | --- |
 | T. rex (12 m) | 1 | Hunts what moves or makes noise: someone walking within 45 m, a moving car within 90 m. Its [footfalls](#footfalls) boom and shake the view. On foot, it picks you up in its jaws, shakes you and bites; a car it rams. At a fence it can't pass, it roars. | Stay still (it notices you only within 9 m, a parked car within 14 m), creep with **C**, or hide |

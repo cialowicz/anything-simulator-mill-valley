@@ -439,6 +439,8 @@ export interface Pier {
   /** Across the deck and along it, m. */
   wide: number;
   thick: number;
+  /** Width of the flared head, only where the full support clears every crossing. */
+  capWidth?: number;
   foot: number;
   top: number;
 }
@@ -500,7 +502,23 @@ export function bridgePiers(edge: Edge, near: (x: number, z: number, reach: numb
         return p.top - p.foot >= r.low && clear(p);
       });
       if (found === undefined) continue;
-      piers.push(at(found));
+      const p = at(found);
+      const height = p.top - p.foot;
+      if (edge.shoulder && height >= 18 && !rustic(edge)) {
+        // Keep the chosen station even in a tight median. Only expand where
+        // a circle enclosing the entire cap and footing clears other roads.
+        const cap = deckHalf(edge) * 1.68;
+        const depth = Math.min(6, thick + height * 0.02);
+        const radius = Math.hypot(cap, depth) / 2;
+        const space = Array.from(near(p.x, p.z, radius)).every(({ edge: o, i }) =>
+          offSegment(p.x, p.z, o.points[i - 1], o.points[i]).d > radius + surfaceHalf(o) + r.margin);
+        if (space) {
+          p.capWidth = cap;
+          p.wide = Math.min(cap * 0.8, wide + height * 0.018);
+          p.thick = depth;
+        }
+      }
+      piers.push(p);
       break;
     }
   }

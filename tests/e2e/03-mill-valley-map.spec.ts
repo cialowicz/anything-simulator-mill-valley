@@ -226,8 +226,15 @@ test("the made-up roads: over Alpine Dam's gorge on Bolinas–Fairfax Road's bri
       if (near > onDeck) (low.y = Math.min(low.y, pos.y)), (low.gone = along[near] - along[onDeck]);
     };
     (window as unknown as { low: typeof low }).low = low;
-    return { length: path.length };
+    const towers = world.piersOf(deck).filter(p => p.top - p.foot > 180);
+    return {
+      length: path.length,
+      towers: towers.length,
+      flared: towers.filter(p => p.capWidth && p.capWidth > p.wide && p.thick > 3).length,
+    };
   });
+  expect(bridge.towers).toBeGreaterThan(8);
+  expect(bridge.flared).toBe(bridge.towers);
   expect(bridge.length).toBeGreaterThan(20);
   // 25 s: well out along the deck, and not off the end of the path.
   await driveFor(page, ['w'], 25000);

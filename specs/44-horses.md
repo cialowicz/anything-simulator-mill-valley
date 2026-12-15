@@ -19,7 +19,7 @@ The withers and rump share a continuous body mesh. The haunch is deeper than the
 
 The [animal model](15-animals.md#models-and-motion) has tapered ears, nostrils and beveled hooves. The chestnut has 634 triangles. Its joint count, saddle position and gait are unchanged.
 
-Ten horses, each with its own name and coat. Taller than the deer, with manes and long tails that swish.
+Ten horses, each with its own name and coat. Taller than the deer, with manes and long tails that swish. The [mane](../docs/model-review-2026-12-13/index.html#craft-mane) widens in the middle of the neck and falls to one side. A tapered forelock crosses the forehead between the ears. Preserve the coat, facial markings, bridle and riding position.
 
 | Name | Coat | Temper | Top speed | Group |
 | --- | --- | --- | --- | --- |

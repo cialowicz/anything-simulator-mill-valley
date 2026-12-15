@@ -194,6 +194,13 @@ Triangle count is a diagnostic. Expensive shading, overlapping transparent effec
 
 ## Review log
 
+- [x] **Civilian vehicles, 14 December.** [Compare the sedan, pickup and Maluch](../docs/model-review-2026-12-13/index.html#craft-sedan). Recess the reflectors and seat the switched faces in their surrounds. Give the sedan separate lower openings, fog lenses and grille blades. Preserve the reference silhouettes and the moving parts.
+- [x] **People and animals, 14 December.** [Compare the cap, laces, folded ears and mane](../docs/model-review-2026-12-13/index.html#craft-face). Reuse the current skinning, head and neck transforms.
+- [x] **Predator close-ups, 14 December.** [Inspect the jaws and eyes](../docs/model-review-2026-12-13/index.html#craft-raptor). Seat the teeth against each jaw and complete the rows around the front of the snout. Check roots, tip exposure and triangle ceilings for all three predators. Keep the original gait, roar and attack timing.
+- [x] **Gorge bridge, 14 December.** [Compare the bearings, shafts and bases](../docs/model-review-2026-12-13/index.html#craft-below) and [review the counts and timings](../docs/model-review-2026-12-13/refinements.md). Scale the supports to the drop where crossings are clear, seat them below the terrain and carry the slope of the deck through the connection.
+
+- [ ] **Model performance follow-up, 14 December.** The [three live High street pairs](../docs/model-review-2026-12-13/refinements.md#frame-times) land at +1.56% median frame time. Baseline spread leaves p95 and p99 unverified. Repeat those on a quiet machine and check the other presets and scenes.
+
 - [x] **Coastal terrain, 14 December.** [Review the five new shoreline views](../docs/model-review-2026-12-13/index.html#coast-high-beach) and [read the Stinson findings](../docs/model-review-2026-12-13/shore.md). Blend gaps in the beach mask across detail levels, carry wet sand under the water and break up the bright rim using existing foam streaks. Preserve physics and geometry. All fourteen Low and High camera pairs match their previous submissions.
 - [x] **Ultra rendering, 14 December.** [Compare pass timings, live downtown frames and seven fixed views](../docs/model-review-2026-12-13/ultra.md). Limit only the extra depth pass to potential contact occluders and retain the whole map in the main view.
 

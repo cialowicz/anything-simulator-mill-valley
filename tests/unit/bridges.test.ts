@@ -2,7 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Kind, parseMap, type Edge, type MapJson, type MillValley } from '../../src/world/map';
-import { bridgeRules, deckHalf, sidewalkOffset } from '../../src/world/bridges';
+import { MeshData } from '../../src/world/lowpoly';
+import { addRoad } from '../../src/world/road-mesh';
+import { expectWellFormed } from './well-formed';
+import { bridgeRules, deckHalf, deckHeight, sidewalkOffset } from '../../src/world/bridges';
 import { Car } from '../../src/physics/car';
 import { specs } from '../../src/gameplay/vehicles';
 import { V3 } from '../../src/physics/math';
@@ -329,6 +332,49 @@ describe('on the real map', () => {
 });
 
 describe('piers', () => {
+  it('seats a flared pier in the hillside and carries the slope through to the underside', () => {
+    const w = world([{ from: [100, 100], to: [300, 100], kind: Kind.Tertiary, width: 7, deck: [190, 210] }]);
+    const edge = w.edges[0], p = w.piersOf(edge)[0];
+    expect(p.along).toBe(15);
+    expect(p.thick).toBeGreaterThan(3);
+    const mesh = new MeshData();
+    w.terrain.heightAt = (_x, z) => z - p.z;
+    addRoad(mesh, w, edge);
+    expectWellFormed(mesh);
+    const cap = new Set<number>(), corners = new Set<string>();
+    let foot = 0, neck = 0, span = 0;
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const [x, y, z] = mesh.positions.slice(i, i + 3);
+      if (Math.abs(x - p.x) > p.thick / 2 + 0.001 || Math.abs(z - p.z) >= deckHalf(edge)) continue;
+      const width = Math.abs(z - p.z) * 2;
+      const gap = deckHeight(edge, x - 100) - bridgeRules.rail.below - y;
+      if (Math.abs(Math.abs(x - p.x) - p.thick / 2) < 0.001 && y < w.terrain.heightAt(x, z)) {
+        expect(y).toBeCloseTo(w.terrain.heightAt(x, z) - bridgeRules.pier.foot, 5);
+        corners.add([x, z].join());
+        foot = Math.max(foot, width);
+      }
+      if (gap > 3 && gap < 9) neck = Math.max(neck, width);
+      if (Math.abs(gap) < 0.15 && width > p.wide) {
+        expect(gap).toBeLessThanOrEqual(0);
+        span = Math.max(span, width);
+        cap.add(Math.sign(x - p.x));
+      }
+    }
+    expect(corners.size).toBe(4);
+    expect(foot).toBeGreaterThan(neck);
+    expect(neck).toBeGreaterThan(3);
+    expect(span).toBeGreaterThan(foot);
+    expect([...cap].sort()).toEqual([-1, 1]);
+  });
+
+  it('keeps the narrow shaft where widening it would encroach on a road below', () => {
+    const w = world([street([100, 100], [300, 100], 200), { from: [119, 50], to: [119, 150], kind: Kind.Tertiary, width: 5 }]);
+    const [nearRoad, free] = w.piersOf(w.edges[0]);
+    expect(nearRoad.along).toBe(15);
+    expect(nearRoad.thick).toBe(bridgeRules.pier.thick.road);
+    expect(free.thick).toBeGreaterThan(nearRoad.thick);
+  });
+
   it('stand every 30 m, square to the deck, where nothing is below', () => {
     const w = world([street([100, 100], [240, 200], 10)]);
     const piers = w.piersOf(w.edges[0]);

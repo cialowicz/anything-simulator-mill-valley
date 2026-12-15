@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { dinoModel } from '../../src/gameplay/dino-motion';
+import { animalModel } from '../../src/world/models/animals';
 import { shade } from '../../src/world/lowpoly';
 import { heroLook } from '../../src/world/models/people';
 import { advanceTime, startPlaying } from './controls';
@@ -318,6 +320,16 @@ test('the development gallery separates the fleet and shows a single stop sign o
     const gallery = server.resolvedUrls!.local[0] + 'gallery.html';
     await page.goto(gallery + '?angle=0');
     await page.waitForFunction(() => (window as unknown as { galleryFrames: number }).galleryFrames > 2);
+    const stats = await page.evaluate(() => (window as unknown as { galleryStats: Record<string, number> }).galleryStats);
+    for (const [id, kind] of [['dogs 0', 'golden'], ['horses 0', 'chestnut']] as const) {
+      const parts = Object.values(animalModel(kind).parts);
+      expect(stats[id]).toBe(parts.reduce((n, p) => n + p.mesh.triangleCount, 0));
+      expect(stats[id]).toBeLessThan(900);
+    }
+    for (const [species, budget] of [['rex', 1600], ['raptor', 1500], ['compy', 850]] as const) {
+      expect(stats[species + ' 0']).toBe(dinoModel(species).parts.reduce((n, p) => n + p.mesh.triangleCount, 0));
+      expect(stats[species + ' 0']).toBeLessThanOrEqual(budget);
+    }
     const labels = await page.locator('#labels span').evaluateAll((tags) =>
       tags.map((tag) => ({ name: tag.textContent, x: parseFloat((tag as HTMLElement).style.left), box: tag.getBoundingClientRect().toJSON() })),
     );

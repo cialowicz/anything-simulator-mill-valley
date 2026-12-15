@@ -172,4 +172,4 @@ The development gallery accepts `?only=spooky&ramp=open`, `?only=sloop&sail=25`,
 
 ### Front lighting · 14 December
 
-The Maluch, sedan and pickup have recessed, split reflectors inside a dark seal and a sloping silver lip. Lit inserts overlap the glass, clear the divider and remain inside the seal. The sedan has five blades per grille opening. Keep the lamp centers, running-light switching, collision dimensions and wheel travel. Each body stays in one draw below 1,800 triangles.
+The Maluch, sedan and pickup have recessed, split reflectors inside a dark seal and a sloping silver lip. Lit inserts overlap the glass, clear the divider and remain inside the seal. The [sedan](../docs/model-review-2026-12-13/index.html#craft-sedan) has five blades per grille opening. Below the bumper, a low central intake sits between two higher openings with passive fog lenses. Return their edges into the painted nose and keep each lens on the slope of its opening. The sedan body including this trim stays within 1,600 triangles. Keep the lamp centers, running-light switching, collision dimensions and wheel travel. Each body stays in one draw below 1,800 triangles.

@@ -479,9 +479,39 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
   // Piers and spiral ramps' columns, down into the ground or the bay floor (see bridges.ts).
   for (const p of world.piersOf(edge)) {
     if (p.along < from || p.along >= to) continue;
-    const corner = (y: number, l: number, w: number): Vec3 => [p.x + (p.ux * l * p.thick - p.uz * w * p.wide) / 2, y, p.z + (p.uz * l * p.thick + p.ux * w * p.wide) / 2];
-    const ring = (y: number) => [corner(y, -1, -1), corner(y, 1, -1), corner(y, 1, 1), corner(y, -1, 1)];
-    mesh.loft([ring(p.foot), ring(p.top)], pier);
+    const ring = (y: number, width: number, depth: number, slope = false): Vec3[] => {
+      const corner = (l: number, w: number): Vec3 => {
+        const along = l * depth / 2, across = w * width / 2;
+        const h = slope ? y + deckHeight(edge, p.along + along) - bridgeRules.rail.below : y;
+        return [p.x + p.ux * along - p.uz * across, h, p.z + p.uz * along + p.ux * across];
+      };
+      return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    };
+    // Sink the downhill corners too, and let the bearing enter the sloping
+    // slab slightly so there is no strip of daylight at the joint.
+    const foot = ring(p.foot, p.wide, p.thick);
+    for (const v of foot) v[1] = world.terrain.heightAt(v[0], v[2]) - bridgeRules.pier.foot;
+    if (!p.capWidth) {
+      mesh.loft([foot, ring(0.08, p.wide, p.thick, true)], pier);
+      continue;
+    }
+    const highFoot = Math.max(p.foot, ...foot.map(v => v[1]));
+    const base = Math.min(p.top - 10, Math.max(highFoot + 1.7, world.waterLevel + 0.75));
+    const neck = p.wide * 0.66;
+    mesh.tube([
+      foot, ring(base, p.wide, p.thick),
+      ring(base + 0.9, p.wide * 0.89, p.thick * 0.89),
+      ring(-4.6, neck, p.thick * 0.63, true),
+      ring(-1.35, p.capWidth, p.thick * 0.88, true),
+      ring(-0.45, p.capWidth, p.thick * 0.88, true),
+      ring(-0.32, p.capWidth * 0.88, p.thick * 0.72, true),
+      ring(0.1, p.capWidth * 0.88, p.thick * 0.72, true),
+    ], segment => {
+      if (segment <= 0) return 0x706d62;
+      if (segment >= 5) return 0x514f49;
+      if (segment === 3) return 0x858278;
+      return pier;
+    });
   }
   if (from <= 0)
     for (const c of world.spiralsOf(edge)) {
