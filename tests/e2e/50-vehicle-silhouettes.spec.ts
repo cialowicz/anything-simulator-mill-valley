@@ -27,6 +27,7 @@ test('every vehicle uploads its fitted default mesh and keeps its moving parts',
         id,
         hash: bits.reduce((h, n) => Math.imul(h ^ n, 16777619), 0),
         count: p.length,
+        bodyDraws: entity.render!.meshInstances.length,
         glass: colors.filter((alpha, i) => i % 4 === 3 && alpha < 128).length,
         wheels: root.children.filter((c) => c.name === 'Wheel').length,
         children: root.children.map((c) => c.name),
@@ -39,6 +40,11 @@ test('every vehicle uploads its fitted default mesh and keeps its moving parts',
   }, modelIds);
   // The bubble must carry the seat cutout flag all the way to the GPU.
   expect(meshes.find((m) => m.id === 'md500')!.glass).toBeGreaterThan(100);
+  for (const id of ['sedan', 'pickup', 'maluch']) {
+    const car = meshes.find(m => m.id === id)!;
+    expect(car.bodyDraws, id + ' including the front reflectors').toBe(1);
+    expect(car.count / 9).toBeLessThan(1800);
+  }
   for (const { id, hash, count, wheels, deer, links, children, legs } of meshes) {
     const m = vehicleModel(specs[id]);
     const bits = new Uint32Array(new Float32Array(m.body.positions).buffer);

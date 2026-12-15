@@ -169,3 +169,7 @@ npx playwright test 50-vehicle-silhouettes
 ```
 
 The development gallery accepts `?only=spooky&ramp=open`, `?only=sloop&sail=25`, `?only=pickup&rise=full&steer=30` and `?only=offroad&view=eye`. The production game and comparison gallery use the same procedural geometry.
+
+### Front lighting · 14 December
+
+The Maluch, sedan and pickup have recessed, split reflectors inside a dark seal and a sloping silver lip. Lit inserts overlap the glass, clear the divider and remain inside the seal. The sedan has five blades per grille opening. Keep the lamp centers, running-light switching, collision dimensions and wheel travel. Each body stays in one draw below 1,800 triangles.

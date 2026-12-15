@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { gradient } from '../../src/world/lowpoly';
 import { specs } from '../../src/gameplay/vehicles';
 import { carModel } from '../../src/world/models/vehicles';
 
@@ -71,4 +72,28 @@ it('keeps the Maluch sill stripe between the wheels as the body rises toward the
   const z = p.filter((_, i) => i % 3 === 2 && Math.abs(p[i - 1] - 0.17) < 1e-6 && Math.abs(p[i - 2]) > specs.maluch.width / 2);
   expect(z.length).toBeGreaterThan(0);
   expect(Math.max(...z)).toBeLessThan(Math.max(...wheels.map(w => w.position[2])));
+});
+
+it.each([['maluch', 1650], ['sedan', 1600], ['pickup', 1720]] as const)('%s seats the running lights inside a dark bezel around the reflectors', (id, budget) => {
+  const { body, lamps } = carModel(specs[id]);
+  for (const side of [-1, 1]) {
+    const points = (m: typeof body, rgb: number) => {
+      const out = [];
+      for (let i = 0; i < m.vertexCount; i++) {
+        const [r, g, b] = m.colors.slice(i * 4, i * 4 + 3);
+        if ((r << 16 | g << 8 | b) !== rgb || side * m.positions[i * 3] <= 0) continue;
+        out.push(m.positions.slice(i * 3, i * 3 + 3));
+      }
+      return out;
+    };
+    const rim = points(body, gradient(0x2c2f34).bottom), glass = points(body, 0xe3edf0), glow = points(lamps!, gradient(0xfffbe8).top);
+    const front = (ps: number[][]) => Math.min(...ps.map(p => p[2]));
+    const span = (ps: number[][]) => Math.max(...ps.map(p => p[0])) - Math.min(...ps.map(p => p[0]));
+    expect(glass.length).toBeGreaterThan(0);
+    expect(front(rim)).toBeLessThan(front(glass));
+    expect(span(rim)).toBeGreaterThan(span(glow));
+    expect(front(glow)).toBeLessThan(front(glass));
+    expect(Math.max(...glow.map(p => p[2]))).toBeGreaterThan(front(glass));
+  }
+  expect(body.triangleCount).toBeLessThanOrEqual(budget);
 });

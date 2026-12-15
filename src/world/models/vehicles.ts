@@ -2031,6 +2031,9 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   const ly = s.lampsAt?.front?.[1] ?? (s.lights === 'slim' ? noseTop - 0.06 : noseTop - (maluch ? 0.105 : 0.12));
   const lx = s.lampsAt?.front?.[2] ?? hw * s.ends * (maluch ? 0.775 : 0.66);
   const [headW, headH] = maluch ? [0.22, 0.17] : [0.28, 0.11];
+  const reflector = maluch || style === 'sedan' || style === 'pickup';
+  const lensW = s.lights === 'slim' ? 0.36 : headW;
+  const lensH = s.lights === 'slim' ? 0.07 : headH;
   // Taillights: the Maluch's tall and narrow at the corners, amber over red.
   const vertical = style === 'wagon' || style === 'pickup' || style === 'suv';
   const swept = ['rs6', 'sport', 'sedan', 'minivan'].includes(style);
@@ -2099,11 +2102,25 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       const r = style === 'offroad' ? 0.11 : 0.09;
       m.cylinder([x, ly - 0.02, zf + 0.03], [x, ly - 0.02, zf - 0.03], r * 1.18, r * 1.18, 8, charcoal);
       m.cylinder([x, ly - 0.02, zf], [x, ly - 0.02, zf - 0.04], r, r, 8, lamp);
-    } else if (s.lights === 'slim') m.box(x, ly, zf, 0.36, 0.07, 0.05, lamp);
-    else m.box(x, ly, zf, headW, headH, 0.05, lamp);
+    } else if (reflector) {
+      // A recessed cool lens with a sloped silver return and a dark gasket.
+      // The front panel sits inside the rim even at the narrow end of the sedan.
+      const ring = (out: number, pad: number): Vec3[] => {
+        const w = lensW / 2 + pad, h = lensH / 2 + pad;
+        return [[x - w, ly - h, zf - out], [x + w, ly - h, zf - out],
+          [x + w, ly + h, zf - out], [x - w, ly + h, zf - out]];
+      };
+      m.tube([ring(-0.025, 0.017), ring(0.034, 0.017), ring(0.034, 0.008), ring(0.026, 0)],
+        band => band < 2 ? 0x2c2f34 : band === 2 ? 0x919da2 : { bottom: 0xe3edf0, top: 0x7e929e },
+        { y0: ly - lensH / 2, y1: ly + lensH / 2 });
+      // Split reflector chambers. The lit insert covers the divider at night.
+      const split = x + sign * lensW * (maluch ? 0 : 0.18);
+      m.polygon(orientToward([
+        [split - 0.006, ly - lensH / 2, zf - 0.028], [split + 0.006, ly - lensH / 2, zf - 0.028],
+        [split + 0.006, ly + lensH / 2, zf - 0.028], [split - 0.006, ly + lensH / 2, zf - 0.028],
+      ], [x, ly, zf - 1]), 0x536671);
+    } else m.box(x, ly, zf, lensW, lensH, 0.05, lamp);
     if (maluch) {
-      // Square lamps in dark surrounds, with wide amber indicators under them.
-      m.box(x, ly, zf + 0.006, headW + 0.04, headH + 0.03, 0.05, charcoal);
       m.box(x, ly - 0.145, zf, 0.17, 0.07, 0.04, amber);
     } else m.box(sign * (lx + 0.2), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
     rearLens(m, sign, zb + 0.012, tw, th, 0.05, brake);
@@ -2124,6 +2141,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       const hw2 = s.lights === 'slim' ? 0.36 : s.lights === 'round' ? 0.17 : headW;
       const hh = s.lights === 'slim' ? 0.07 : s.lights === 'round' ? 0.17 : headH;
       if (sunk) lamps.box(sign * sunk.x, sunk.y, slopeZ(sunk.y) - 0.03, sunk.w * 0.8, sunk.h * 0.8, 0.02, 0xfffbe8);
+      else if (reflector) lamps.box(x, ly, zf - 0.027, lensW, lensH, 0.012, 0xfffbe8);
       else lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
       rearLens(lamps, sign, zb + 0.045, tw, th, 0.02, 0xff2a18);
     }
@@ -2155,6 +2173,11 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     for (const sign of [-1, 1]) {
       m.box(sign * 0.185, ly - 0.04, zf, 0.35, 0.14, 0.04, steel, [1.09, 1]);
       m.box(sign * 0.185, ly - 0.04, zf - 0.024, 0.31, 0.11, 0.02, charcoal, [1.08, 1]);
+      for (let i = -2; i <= 2; i++) {
+        const x = sign * (0.185 + i * 0.055), z = zf - 0.037;
+        m.polygon([[x - 0.006, ly - 0.095, z], [x - 0.006, ly + 0.015, z],
+          [x + 0.006, ly + 0.015, z], [x + 0.006, ly - 0.095, z]], 0x51565b);
+      }
     }
   } else if (style === 'hatchback') {
     // A black band across the whole face, all four lamps in it, a red pinstripe along its top.
