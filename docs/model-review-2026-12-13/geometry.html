@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>More triangles? · Mill Valley model study</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#10241f;color:#f5f3e6;font:16px/1.5 system-ui,sans-serif}
+main {max-width:1800px;margin:auto;padding:clamp(16px,3.4vw,58px)}
+a {color:#efc688;text-underline-offset:4px}
+header,nav,.row,figcaption,footer {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,figcaption,.row,footer {justify-content:space-between}
+header,footer {font-size:14px;color:#c2d1c7}
+header a {text-decoration:none}
+h1 {font:400 clamp(38px,4vw,66px)/1.1 Georgia,serif;margin:26px 0 8px;letter-spacing:-.025em}
+p {color:#cedbd0;max-width:84ch;margin:0 0 22px}
+nav {gap:6px}
+button,select {font:inherit;background:#19352d;color:inherit;border:1px solid #546f60;padding:8px 16px;border-radius:6px;cursor:pointer}
+button:hover,select:hover {border-color:#efc688}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:3px solid white;outline-offset:4px}
+button[aria-pressed=true] {background:#efc688;border-color:#efc688;color:#142721}
+#angles button {font-size:14px;padding:6px 11px}
+#angles button[aria-pressed=true] {background:#cfdfcf;border-color:#cfdfcf}
+.row {padding-bottom:18px;border-bottom:1px solid #40594d}
+#panels {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+figure {margin:0}
+figcaption {font-variant-numeric:tabular-nums;margin-bottom:8px}
+figcaption span {font-size:14px;color:#c2d1c7}
+img {display:block;width:100%;aspect-ratio:4/3;border-radius:6px;background:#0c1d16}
+figure button {display:block;padding:0;border:none;width:100%;cursor:zoom-in}
+#overlay {margin:16px auto 24px;max-width:1000px}
+#stage {position:relative;--cut:50%}
+#before,#divider,#wipe {position:absolute;inset:0}
+#before {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider {width:2px;background:white;left:var(--cut);pointer-events:none;box-shadow:0 0 4px #0007}
+#divider:after {content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#10241f;border:2px solid white;border-radius:50%;width:36px;line-height:36px;text-align:center}
+#wipe {opacity:0;width:100%;height:100%;cursor:ew-resize;margin:0}
+#stage:focus-within {outline:3px solid white;outline-offset:4px}
+#detail {margin-top:16px}
+#hint {color:#bad0c3;font-size:14px;margin:12px 0 18px}
+details {margin-bottom:18px}
+summary {cursor:pointer;color:#efc688;margin-bottom:8px}
+footer {border-top:1px solid #40594d;padding-top:14px}
+[hidden] {display:none!important}
+@media(max-width:800px) {
+ #panels {grid-template-columns:1fr}
+ button,select {font-size:14px;padding:7px 10px}
+ h1 {margin-top:16px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><a href="index.html#close">← Motion review</a><span>Mill Valley &nbsp; / &nbsp; 14 December 2026</span></header>
+<h1>What do extra triangles buy?</h1>
+<p>Four models, three detail levels and five matching views. Current is the game model. Rich and Maximum are gallery experiments. All three use the same camera, pose and light.</p>
+<div class="row">
+<nav id="models" aria-label="Choose model"></nav>
+<nav id="angles" aria-label="Choose camera"></nav>
+</div>
+<div id="panels"></div>
+<div id="overlay" hidden>
+<div class="row">
+<select id="left" aria-label="Left model"></select>
+<button id="back">Show all three</button>
+<select id="right" aria-label="Right model"></select>
+</div>
+<div id="stage">
+<img id="after" alt="">
+<img id="before" alt="">
+<div id="divider"></div>
+<input id="wipe" type="range" min="0" max="100" value="50" aria-label="Reveal the left model">
+</div>
+</div>
+<p id="hint"></p>
+<p id="detail" aria-live="polite"></p>
+<details>
+<summary>How much of this model’s image changes?</summary>
+<p id="difference"></p>
+<p>These percentages count pixels that change by at least 24 out of 255 in any color channel, including shadows. Each value is the median of five camera views. Use the pictures to judge whether the changes help.</p>
+</details>
+<footer><a href="geometry.md">Measurements and recommendations</a><span>WebGL 2 &nbsp; / &nbsp; 1,152 × 864 &nbsp; / &nbsp; Assembled triangles</span></footer>
+</main>
+<script>
+const models = {
+  rex: ['T. rex', [1554,3798,5850], 'Look at the stripes across the back and the curve from hip to knee. The richer body carries its markings on the surface. Maximum adds detail around the snout and toes.'],
+  brachio: ['Brachiosaurus', [546,2412,3456], 'Compare the feet, shoulders and underside of the neck in profile. Rich replaces the rectangular feet with padded soles and rounds the chest. In the close views, look for the shape of the eye.'],
+  chestnut: ['Chestnut horse', [810,2476,3326], 'Follow the outline of the rump, lower legs and hooves. The additional locks of mane on Maximum are easiest to see from behind.'],
+  plane: ['Cessna 172', [1352,3392,5368], 'Try the cabin close-up. The door frames, step and spinner are apparent on Rich. Look for the additional fairings at the ends of the wing struts on Maximum.'],
+};
+const differences = { rex:[4.44,0.39], brachio:[2.79,0.23], chestnut:[4.17,0.36], plane:[0.91,0.06] };
+const angles = ['Three-quarter', 'Profile', 'Rear', 'Close-up', 'Front detail'];
+const levels = ['Current','Rich','Maximum'];
+const byId = id => document.getElementById(id);
+const [modelKey, cameraKey] = location.hash.slice(1).split('/');
+let subject = Object.hasOwn(models,modelKey) ? modelKey : 'rex';
+let shot = angles[Number(cameraKey)] ? Number(cameraKey) : 0;
+const panels = byId('panels'), overlay = byId('overlay'), left = byId('left'), right = byId('right');
+function buttons(group, names, choose) {
+  return names.map((name, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    btn.onclick = () => { choose(i); render() };
+    byId(group).append(btn);
+    return btn;
+  });
+}
+const subjects = Object.keys(models);
+const modelButtons = buttons('models', Object.values(models).map(m => m[0]), i => subject = subjects[i]);
+const angleButtons = buttons('angles', angles, i => shot = i);
+const cards = levels.map((name, i) => {
+  const card = document.createElement('figure');
+  card.innerHTML = '<figcaption><strong></strong><span></span></figcaption><button><img alt=""></button>';
+  card.querySelector('strong').textContent = name;
+  card.querySelector('button').onclick = () => {
+    left.selectedIndex = i === 2 ? 1 : 0;
+    right.selectedIndex = i === 2 ? 2 : 1;
+    overlay.hidden = false;
+    panels.hidden = true;
+    render();
+    byId('wipe').focus({preventScroll:true});
+  };
+  panels.append(card);
+  for (const select of [left,right]) select.add(new Option(name,i));
+  return card;
+});
+right.selectedIndex = 1;
+for (const select of [left,right]) select.onchange = () => {
+  if (left.value === right.value) (select === left ? right : left).selectedIndex = (select.selectedIndex + 1) % 3;
+  render();
+};
+byId('back').onclick = () => {
+  overlay.hidden = true;
+  panels.hidden = false;
+  render();
+  cards[0].querySelector('button').focus({preventScroll:true});
+};
+byId('wipe').oninput = e => byId('stage').style.setProperty('--cut', e.target.value + '%');
+function render() {
+  const [title, counts, note] = models[subject];
+  const setImage = (img, i) => {
+    img.src = 'geometry/' + subject + '-' + levels[i].toLowerCase() + '-' + shot + '.webp';
+    img.alt = title + ', ' + levels[i] + ', ' + angles[shot];
+  };
+  cards.forEach((card,i) => {
+    const count = counts[i].toLocaleString('en-US');
+    card.querySelector('span').textContent = count + ' triangles';
+    setImage(card.querySelector('img'), i);
+    for (const select of [left,right]) select.options[i].textContent = levels[i] + ' · ' + count;
+  });
+  setImage(byId('before'),left.selectedIndex);
+  setImage(byId('after'),right.selectedIndex);
+  modelButtons.forEach((b,i) => b.setAttribute('aria-pressed',subjects[i] === subject));
+  angleButtons.forEach((b,i) => b.setAttribute('aria-pressed',i === shot));
+  byId('detail').textContent = note;
+  const [first,second] = differences[subject];
+  byId('difference').textContent = title + ' · Current to Rich changes ' + first + '% of the frame. Rich to Maximum changes ' + second + '%.';
+  byId('hint').textContent = overlay.hidden ? 'Select an image to compare two levels in a larger view. Use ← and → to change the camera.' : 'Drag across the image to reveal either model. Press Escape to return.';
+  history.replaceState(null,'','#' + subject + '/' + shot);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !overlay.hidden) byId('back').click();
+  if (e.target.matches('select,input') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    shot = (shot + (e.key === 'ArrowRight' ? 1 : -1) + angles.length) % angles.length;
+    render();
+  }
+});
+render();
+</script>
+</body>
+</html>

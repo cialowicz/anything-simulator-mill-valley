@@ -2,6 +2,8 @@
 
 ## In progress
 
+- [Close model geometry study](docs/model-review-2026-12-13/geometry.html) — Compare three budgets for the rex, brachiosaurus, horse and Cessna. Validate any selected shapes in motion and in the game before changing presets. [Measurements and remaining checks](docs/model-review-2026-12-13/geometry.md).
+
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed

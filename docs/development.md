@@ -24,6 +24,8 @@ These URL options apply to one visit:
 
 In development, open `/gallery.html` to see every vehicle, person, tree and prop on a turntable.
 
+For the [close model study](model-review-2026-12-13/geometry.html), try `/gallery.html?only=rex&geometry=rich&fov=39`. Choose `rex`, `brachio`, `chestnut` or `plane` and `current`, `rich` or `maximum`. Add `&close` or `&count=12`. The [study notes](model-review-2026-12-13/geometry.md) explain how to capture and time all three levels.
+
 ## Play on iPads and with friends
 
 `npm run lan` builds the game and serves it over HTTPS to phones and tablets on your home Wi-Fi, along with the multiplayer lobby. It prints a setup page. Open it once on each device to download and trust the game's certificate, then open the game's address. One computer runs the shared town for everyone. See [Playing together](../specs/31-multiplayer.md) for how it works.

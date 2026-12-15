@@ -331,3 +331,21 @@ Continue the approved eight phases in the requested order. Exercise a flat surfa
 - [ ] Examine the reach of each control at the extremes, the view over the dash in narrow and wide windows, wake interaction, aircraft exterior panels and distant haze. The helm geometry in boats is static. The camera and HUD are unchanged.
 - [x] [Review the second pass](../docs/model-review-2026-12-13/index.html#close) against 7040cb67 and [check the High rex scene](../docs/model-review-2026-12-13/refinements.md#second-pass--14-december). All three paired frame-time metrics passed. One 42.6 ms outlier needs monitoring. Other scene and device gates remain open.
 - [x] Keep the runabout within its 1,108-triangle, two-draw allowance. Replacing individually capped rim segments with a two-sided beveled strip brought the assembled count from 1,246 to 1,106.
+
+### Close model geometry experiment
+
+Compare the existing model with two purpose-built levels of detail before changing any shipping budgets. Use the adult rex, adult brachiosaurus, chestnut horse and assembled Cessna. Each input is a model and a level (current, rich or maximum). Default to current. Expose alternatives only in the development gallery. Keep the same rig, anchors, scale, materials and draw groups. Preserve the current sources for distant views and all shipping presets.
+
+| Model | Current triangles | Rich target | Maximum target |
+| --- | ---: | ---: | ---: |
+| Rex | 1,554 | 4,000 | 6,000 |
+| Brachiosaurus | 546 | 2,500 | 3,500 |
+| Horse | 810 | 2,500 | 3,500 |
+| Cessna | 1,352 | 4,000 | 6,000 |
+
+- [x] Shape silhouettes, joints and focal details. Require increasing counts within the upper targets, finite geometry, unchanged part counts and compatible attachment points. Record actual assembled counts.
+- [x] Produce a synchronized comparison at identical angles, framing, lighting and pose, including a full view and a close view for each subject.
+- [x] Screen both isolated and repeated subjects in WebGL, reporting counts, frame times, device and limitations. Recommend the least costly level with a visible gain by model.
+- [ ] Before rollout, separately validate real gameplay, distance transitions, memory and startup using the release gates above. Keep Low and Medium at current detail for this trial. Evaluate High and Ultra independently within their respective 6% and 10% frame-time limits.
+
+[Compare the 60 matched views](../docs/model-review-2026-12-13/geometry.html) and [inspect the WebGL measurements](../docs/model-review-2026-12-13/geometry.md). Rich and Maximum reached 3,798 / 5,850 triangles on the rex, 2,412 / 3,456 on the brachiosaurus, 2,476 / 3,326 on the horse and 3,392 / 5,368 on the assembled Cessna. The current budgets above still apply in the game. Prioritize a single close level on the two dinosaurs, then the horse. Test the cabin, spinner and step with cheaper repeated wheels on the Cessna.

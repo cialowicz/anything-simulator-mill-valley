@@ -1,5 +1,7 @@
 # Mill Valley visual review · 13–14 December 2026
 
+[Compare the four geometry experiments](geometry.html) at three levels and five angles. Open a frame to drag the divider between two levels. See [performance and recommendations](geometry.md) for the 1- and 12-model screens.
+
 [Open the local comparison](index.html) for eight pairs of synchronized clips and 103 pairs of stills. Use **Before** and **After** for full views or move the divider across a detail. The page and media work offline and are outside the game build.
 
 [Compare the close dinosaur motion](index.html#close) to the previous pass at `7040cb67`. Both clips render at 800 × 480 and 20 fps in the first paddock, High, clear midday, traffic off. The actors run in place on a slope. Camera distance is about 11 m for the rex, 17 m for the brachiosaur and 7 m for the pteranodon. Check tail reversals and how the planted feet meet the bank, then compare the wrist bend at 7–10 s. The separate [grab comparison](index.html#grip) starts one revision earlier and ends before the release.

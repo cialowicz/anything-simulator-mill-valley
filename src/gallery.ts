@@ -1,5 +1,6 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
+//   ?only=rex|brachio|chestnut|plane&geometry=current|rich|maximum[&close][&count=12]
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
 //                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch" or "depot")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
@@ -33,6 +34,7 @@ import {
   Quat,
   Vec3,
 } from 'playcanvas';
+import { mountGeometry } from './geometry-gallery';
 import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useCloudShadows, useSnow, useSurfaceDetail } from './engine/meshes';
 import { keepSnowOffGlass } from './world/models/glass';
 import { seatInterior } from './world/models/interior';
@@ -206,6 +208,8 @@ async function start() {
     0xc3cbab,
   );
   app.root.addChild(meshEntity(device, 'Ground', ground, { castShadows: false }));
+
+  if (params.has('geometry') && mountGeometry(app, camera, params)) return;
 
   const items: Item[] = [];
   const stats: Record<string, number> = {};

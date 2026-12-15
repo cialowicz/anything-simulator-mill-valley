@@ -370,7 +370,43 @@ test('the development gallery separates the fleet and shows a single stop sign o
     await expect(page.locator('#labels span')).toHaveText(['stopSign'], { timeout: 30_000 });
     expect(unbound).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as { galleryStats: { stopSign: number } }).galleryStats.stopSign)).toBeLessThan(86);
+
+    // Same study fixture used for gallery captures and the dense geometry screen.
+    for (const [level, copies] of [['current', 1], ['rich', 12], ['maximum', 12]] as const) {
+      await page.goto(gallery + '?only=rex&geometry=' + level + '&count=' + copies);
+      type Study = { geometryStudy?: { triangles: number; copies: number; draws(): number } };
+      await page.waitForFunction(() => ((window as Study).geometryStudy?.draws() ?? 0) > 0);
+      const result = await page.evaluate(() => {
+        const s = (window as Study).geometryStudy!;
+        return [s.triangles, s.copies, s.draws()];
+      });
+      expect(result[0]).toBe({ current: 1554, rich: 3798, maximum: 5850 }[level]);
+      expect(result[1]).toBe(copies);
+      expect(result[2]).toBeGreaterThanOrEqual(10 * copies);
+    }
+    expect(unbound).toEqual([]);
   } finally {
     await server.close();
   }
+});
+
+test('the offline geometry review keeps both sides on the selected view', async ({ page }) => {
+  await page.goto(new URL('../../docs/model-review-2026-12-13/geometry.html#brachio/1', import.meta.url).href);
+  await expect(page.getByRole('button', { name: 'Profile', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Brachiosaurus, Maximum, Profile' }).click();
+  await expect(page.locator('#left')).toHaveValue('1');
+  await expect(page.locator('#right')).toHaveValue('2');
+  await page.getByRole('button', { name: 'Cessna 172', exact: true }).click();
+  await page.getByRole('button', { name: 'Front detail', exact: true }).click();
+  await page.locator('#left').selectOption('0');
+  await page.locator('#wipe').fill('73');
+  await expect(page.locator('#stage')).toHaveCSS('--cut', '73%');
+  for (const [id, level] of [['before', 'current'], ['after', 'maximum']]) {
+    const img = page.locator('#' + id);
+    await expect(img).toHaveAttribute('src', 'geometry/plane-' + level + '-4.webp');
+    await expect(img).toHaveJSProperty('naturalWidth', 1152);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panels figure')).toHaveCount(3);
+  await expect(page.locator('#panels')).toBeVisible();
 });
