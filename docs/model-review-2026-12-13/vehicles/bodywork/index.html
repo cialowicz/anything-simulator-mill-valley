@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passenger cars · Bodywork review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10241f;color:#faf4df;font:16px/1.45 system-ui,sans-serif}
+main{margin:auto;max-width:1100px;padding:clamp(14px,3vw,40px)}
+header,nav,footer,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+header,footer,small{color:#bbcfc7;font-size:14px}
+a{color:#efc688;text-underline-offset:4px}
+select,button{border:1px solid #71897b;color:inherit;background:#1c352d;padding:9px 14px;border-radius:6px;font:inherit;max-width:100%}
+button,select,input{cursor:pointer}
+button[aria-pressed=true]{background:#efc688;color:#142622;border-color:#efc688}
+:focus-visible{outline:3px solid white;outline-offset:4px}
+h1{font:400 clamp(32px,4vw,48px)/1.1 Georgia,serif;margin:24px 0 12px}
+p{margin:8px 0 18px;color:#cfddd6}
+#stage{position:relative;aspect-ratio:100/56;margin:16px 0 12px;--edge:50%}
+#stage img{width:100%;border-radius:8px;position:absolute;inset:0}
+#after{clip-path:inset(0 0 0 var(--edge))}
+#stage::after{content:"";position:absolute;left:var(--edge);top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #10241f88}
+#stage span{position:absolute;top:12px;color:#10241f;padding:5px 10px;border-radius:5px;background:#f9f3df;font-size:14px;font-weight:600}
+.left{left:12px}.right{right:12px}
+input{flex:1;min-width:70px;accent-color:#efc688}
+.controls button{font-size:14px;padding:6px 10px}
+footer{margin:20px auto;border-top:1px solid #415d51;padding-top:12px}
+small{display:block;margin-top:12px}
+</style>
+<main>
+<header><span>MODEL REVIEW &nbsp; / &nbsp; 14 DEC 2026</span><a href="../fleet/index.html">Earlier vehicle pass</a></header>
+<h1>Passenger car bodywork</h1>
+<nav aria-label="View options">
+<select aria-label="Vehicle"></select>
+<div>
+<button data-view="side">Profile</button>
+<button data-view="parked">Front</button>
+<button data-view="tail">Rear</button>
+</div>
+<a id="sheet" target="_blank" rel="noopener">Reference sheet ↗</a>
+</nav>
+<div id="stage">
+<img id="before" alt=""><img id="after" alt="">
+<span class="left">Before</span><span class="right">Revised</span>
+</div>
+<div class="controls">
+<button data-edge="100">Before</button>
+<input type="range" aria-label="Comparison divider" min="0" max="100" value="50">
+<button data-edge="0">Revised</button>
+<button data-edge="50">Split</button>
+</div>
+<p id="note"></p>
+<footer><span id="score"></span><a href="measurements.csv">All measurements (CSV)</a></footer>
+<small>Move the divider or use the buttons to switch builds. The profile uses an orthographic camera. The front and rear views use perspective. Both builds use the same game camera, daylight and close detail against the sky. The outline score compares the projected model with the reference mask in the car’s game dimensions. It does not measure frame time.</small>
+</main>
+<script>
+const cars = {
+  "coupe": [
+    "Honda Civic Si · 1999",
+    "Follow the front fender into the hood, the wider centre pillar and the raised rear of the roof. The exhaust now sits inside the rear apron.",
+    "coupe-honda-civic-si.png",
+    [
+      "94.5",
+      "95.2"
+    ]
+  ],
+  "sedan": [
+    "BMW 3 Series · F30",
+    "Compare the longer sweep of the rear glass, flatter trunk and rounded shoulders.",
+    "sedan-bmw-f30.png",
+    [
+      "95.9",
+      "95.5"
+    ]
+  ],
+  "sport": [
+    "Porsche 718 Cayman GT4",
+    "Look for the longer roof curve, swept wing supports, raised trailing edge and side intake behind the door.",
+    "sport-porsche-718-gt4.png",
+    [
+      "94.0",
+      "94.4"
+    ]
+  ],
+  "rs6": [
+    "Audi RS 6 Avant",
+    "Follow the rails along the roof and check the visor, pressed wheel arches, swept lamps and oval exhausts.",
+    "rs6-audi-rs6-avant.png",
+    [
+      "93.4",
+      "94.0"
+    ]
+  ],
+  "compact": [
+    "Dodge Neon",
+    "Check the roof peak, curved shoulders and raked headlight lenses. The lit lenses now follow the same slope.",
+    "compact-dodge-neon.png",
+    [
+      "95.3",
+      "95.3"
+    ]
+  ],
+  "minivan": [
+    "Toyota Sienna",
+    "Check the continuous line from the hood to the windshield, the paired door handles, the sloped grille and the tailgate visor.",
+    "minivan-toyota-sienna.png",
+    [
+      "95.4",
+      "95.7"
+    ]
+  ],
+  "suv": [
+    "Ford Explorer",
+    "Look for the change in side glass angle, door divisions and the lower edges of the wheel wells.",
+    "suv-ford-explorer.png",
+    [
+      "94.0",
+      "94.0"
+    ]
+  ],
+  "wagon": [
+    "Mercedes-Benz S123",
+    "Check where the chrome meets the bumper, the rear apron and the metal handles under the pillars.",
+    "wagon-mercedes-s123.png",
+    [
+      "94.3",
+      "94.4"
+    ]
+  ],
+  "hatchback": [
+    "Volkswagen Golf GTI · Mk2",
+    "Compare the lower edges of the bumpers and the long front door.",
+    "hatchback-vw-golf-mk2-gti.png",
+    [
+      "96.9",
+      "96.8"
+    ]
+  ],
+  "police": [
+    "Ford Crown Victoria",
+    "Wheel wells only. Look above the tire tread and under the rocker. The front guard stands clear of the bumper.",
+    "police-ford-crown-victoria.png",
+    [
+      "93.1",
+      "93.2"
+    ]
+  ],
+  "maluch": [
+    "Fiat 126p",
+    "Wheel wells only. Look just above both tires.",
+    "land/maluch.png",
+    [
+      "92.8",
+      "92.8"
+    ]
+  ],
+  "offroad": [
+    "Land Rover One Ten",
+    "Wheel wells only. Check both arches above the tires.",
+    "offroad-land-rover-110.png",
+    [
+      "96.2",
+      "96.2"
+    ]
+  ],
+  "pickup": [
+    "Toyota Hilux",
+    "Wheel wells only. The front guard and cargo bed are unchanged.",
+    "pickup-toyota-hilux.png",
+    [
+      "92.0",
+      "92.0"
+    ]
+  ]
+};
+const select = document.querySelector('select');
+const slider = document.querySelector('input');
+const stage = document.querySelector('#stage');
+const buttons = document.querySelectorAll('[data-view]');
+let view = 'side';
+for (const [id, [name]] of Object.entries(cars)) select.add(new Option(name, id));
+function display() {
+  const id = select.value;
+  const [name, note, file, scores] = cars[id];
+  document.querySelector('#sheet').href = '../../../vehicle-references/' + file;
+  document.querySelector('#note').textContent = note;
+  document.querySelector('#score').textContent = 'Side outline overlap  ·  ' + scores.join('% → ') + '%';
+  buttons.forEach(b => b.setAttribute('aria-pressed', String(view === b.dataset.view)));
+  stage.querySelectorAll('img').forEach((img, i) => {
+    img.alt = name + ' ' + view + (i ? ' revised' : ' before');
+    img.src = id + '-' + view + '-' + i + '.webp';
+  });
+}
+function divide() {
+  stage.style.setProperty('--edge', slider.value + '%');
+  stage.querySelector('.left').hidden = slider.valueAsNumber < 20;
+  stage.querySelector('.right').hidden = slider.valueAsNumber > 80;
+}
+slider.oninput = divide;
+document.querySelectorAll('[data-edge]').forEach(b => b.onclick = () => { slider.value = b.dataset.edge; divide(); });
+buttons.forEach(b => b.onclick = () => { view = b.dataset.view; display(); });
+select.onchange = () => { location.hash = select.value; display(); };
+function openCar() {
+  const id = location.hash.slice(1);
+  select.value = Object.hasOwn(cars, id) ? id : 'coupe';
+  display();
+}
+window.onhashchange = openCar;
+openCar();
+</script>
+</html>

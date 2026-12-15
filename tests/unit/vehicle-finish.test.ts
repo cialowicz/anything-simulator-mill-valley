@@ -146,6 +146,7 @@ it.each(['tanker', 'spooky'] as const)('%s closes both fuselage tips with outwar
 it.each([
   ['snowmobile', 0.04, 0.66],
   ['coupe', 0.52, 0.66],
+  ['compact', specs.compact.width * 0.345, 0.608],
   ['sportBike', 0.08, 0.765],
   ['bus', specs.bus.width / 2 - 0.29, 0.76],
 ] as const)('%s headlamps are visible across the centre and edges of each lens', (id, offset, height) => {
@@ -190,5 +191,17 @@ it('joins the Cayman rear apron to the diffuser lip on both sides', () => {
   for (const side of [-1, 1]) {
     const z = -frontDepth(reversed, 0.711 * side, 0.173, body.vertexCount);
     expect(z).toBeGreaterThan(back - 0.08);
+  }
+});
+
+it.each([['rs6', 0.73], ['minivan', 0.83]] as const)('%s swept lamps meet the nose and climb the hood', (id, height) => {
+  const { lamps, body } = carModel(specs[id]);
+  const p = lamps!.positions;
+  for (const side of [-1, 1]) {
+    const depth = (y: number) => frontDepth(p, side * 0.646, y, lamps!.vertexCount);
+    for (const y of [height, height + 0.06]) {
+      expect(depth(y)).toBeLessThan(frontDepth(body.positions, side * 0.646, y, body.vertexCount));
+    }
+    expect(depth(height + 0.06) - depth(height)).toBeGreaterThan(0.022);
   }
 });

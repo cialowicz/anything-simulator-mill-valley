@@ -327,8 +327,6 @@ export interface CarShape {
   wellBottom?: number;
   /** How wide the pillars between the side windows are, m (0.1 unless set). */
   pillarWidth?: number;
-  /** A black cowl this tall across the windshield's base, over the wipers, m. */
-  cowl?: number;
   /** Where the head- and taillamps' centers are [z, y], when not on the nose's and tail's faces: on a sloping nose, up a tailgate. */
   lampsAt?: { front?: [z: number, y: number, x?: number]; back?: [z: number, y: number, x?: number] };
   /** The sail's color under the A-pillar, if not the pillars': 'paint' for the body's. */
@@ -516,7 +514,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     top: [
       [f.zF + 0.05, 0.56],
       [-1.84, 0.7],
-      [-1.41, 0.85],
+      [-1.41, 0.86],
       [-1.017, 0.905],
       [-0.33, 0.94],
       [-0.23, 0.87],
@@ -527,9 +525,9 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     cabin: [
       [-1.017, 0.905],
       [-0.17, 1.3],
-      [0.13, 1.367],
-      [0.58, 1.389],
-      [1.13, 1.332],
+      [0.13, 1.362],
+      [0.62, 1.389],
+      [1.13, 1.34],
       [1.33, 1.275],
       [1.58, 1.16],
       [1.85, 1.02],
@@ -542,7 +540,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [1.36, 0.94],
       [1.31, 1.3],
     ],
-    lean: 19,
+    lean: 18,
     shoulder: 0.8,
     crown: 0.045,
     rail: [0.02, 0.05, 0.03],
@@ -550,8 +548,8 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     wrapGlass: 'front',
     glassSill: -0.01,
     glassFrame: 0.02,
-    waist: [0.66, 24],
-    shoulderRound: 0.05,
+    waist: [0.68, 19],
+    shoulderRound: 0.06,
     ends: 0.86,
     nose: [0.16, 0.35],
     tail: [0.1, 0.25],
@@ -565,7 +563,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     sill: 0.19,
     wellBottom: f.clr,
     endsLift: [0, 0.1],
-    mirrors: [-0.42, 0.9, charcoal, true],
+    mirrors: [-0.52, 0.9, charcoal, true],
     rim: 0xd9dcdf,
     frameColor: charcoal,
     flares: 0.06,
@@ -613,6 +611,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     crown: 0.03,
     rail: [0.045, 0.04],
     glassFrame: 0.012,
+    doors: { pulls: [0.585], y: 0.798, bottom: 0.295, front: -0.49 },
     waist: [0.66, 16],
     shoulderRound: 0.04,
     ends: 0.94,
@@ -621,7 +620,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     lights: 'round',
     bumper: charcoal,
     bumpers: { front: [0.49, 0.11], back: [0.475, 0.1] },
-    lips: { front: [0.31, 0.24], back: [0.23, 0.08] },
+    lips: { front: [0.327, 0.208], back: [0.26, 0.057] },
     bands: [[0.515, 0.07]],
     flares: 0.045,
     sill: 0.19,
@@ -710,30 +709,30 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [-0.47, 0.985],
       [-0.25, 0.975],
       [1.78, 1.01],
-      [2.06, 1.15],
-      [2.4, 1.075],
+      [2.06, 1.085],
+      [2.4, 1.07],
       [f.zR - 0.06, 1.04],
     ],
     cabin: [
       [-0.47, 0.985],
-      [0.3, 1.4],
+      [0.3, 1.395],
       [0.7, 1.429],
       [1.15, 1.42],
-      [1.5, 1.385],
-      [1.78, 1.27],
-      [2.06, 1.15],
+      [1.54, 1.36],
+      [1.78, 1.253],
+      [2.06, 1.085],
     ],
     glassEdges: [true, false, false, false, true, true],
     pillars: [0.7, 1.32],
-    sideGlassStart: -0.15,
+    sideGlassStart: -0.19,
     pillarWidths: [0.12, 0.06],
     pillarPaint: charcoal,
     sideGlassEnd: [
-      [1.72, 1.0],
-      [1.5, 1.34],
+      [1.71, 1.0],
+      [1.64, 1.34],
     ],
-    lean: 19,
-    shoulder: 0.82,
+    lean: 20,
+    shoulder: 0.81,
     crown: 0.04,
     rail: [0.03, 0.06, 0.03],
     glassSill: -0.03,
@@ -741,7 +740,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     frameColor: charcoal,
     doors: { pulls: [0.54, 1.37], y: 0.86, bottom: 0.255 },
     waist: [0.72, 18],
-    shoulderRound: 0.05,
+    shoulderRound: 0.09,
     ends: 0.9,
     nose: [0.1, 0.3],
     tail: [0.1, 0.2],
@@ -751,8 +750,8 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     bumpers: { front: [0.5, 0.2], back: [0.45, 0.2] },
     lips: { front: [0.307, 0.114, 0.48], back: [0.2, 0.08, 0.86, 0.02] },
     sill: 0.2,
-    endsLift: [0, 0.1],
-    mirrors: [-0.22, 0.96, charcoal, true],
+    endsLift: [0, 0.08],
+    mirrors: [-0.13, 0.986, charcoal, true],
     flares: 0.04,
     rim: 0xc9ced2,
   }),
@@ -765,7 +764,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     back: f.zR - 0.05,
     top: [
       [f.zF + 0.05, 0.65],
-      [-2.12, 0.705],
+      [-2.12, 0.722],
       [-1.86, 0.77],
       [-1.41, 0.879],
       [-1.058, 0.89],
@@ -831,18 +830,18 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [-1.74, 0.81],
       [-1.44, 0.875],
       [-0.98, 0.865],
-      [1.4, 0.93],
+      [1.4, 0.912],
       [1.85, 0.92],
       [f.zR - 0.04, 0.8],
     ],
     cabin: [
       [-0.98, 0.865],
       [-0.3, 1.22],
-      [-0.05, 1.265],
+      [-0.05, 1.255],
       [0.25, 1.27],
-      [0.55, 1.24],
-      [0.68, 1.22],
-      [1.4, 0.93],
+      [0.55, 1.238],
+      [0.75, 1.21],
+      [1.4, 0.912],
     ],
     glassEdges: [true, false, false, false, false, true],
     pillars: [0.46],
@@ -850,22 +849,22 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     pillarPaint: charcoal,
     sideGlassStart: -0.85,
     sideGlassEnd: [
-      [0.8, 0.95],
-      [0.72, 1.12],
+      [0.86, 0.95],
+      [0.66, 1.135],
     ],
     beltLine: [
       [-0.3, 0.86],
       [0.8, 0.93],
     ],
-    lean: 30,
+    lean: 28,
     taper: 0,
-    shoulder: 0.78,
-    crown: 0.03,
+    shoulder: 0.79,
+    crown: 0.038,
     rail: [0.06, 0.03],
     glassFrame: 0.02,
     doors: { pulls: [0.3], y: 0.79, bottom: 0.195 },
     waist: [0.72, 25],
-    shoulderRound: 0.06,
+    shoulderRound: 0.065,
     ends: 0.9,
     nose: [0.1, 0.3],
     tail: [0.06, 0.2],
@@ -874,7 +873,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     bumpers: { front: [0.135, 0.02], back: [0.14, 0.04] },
     lips: { front: [0.18, 0.035, 0.27], back: [0.24, 0.2, 0.72] },
     sill: 0.13,
-    endsLift: [0.02, 0.06],
+    endsLift: [0.02, 0.04],
     mirrors: [-0.5, 0.88, paint],
     lampsAt: { front: [f.zF + 0.36, 0.69, 0.6], back: [f.zR - 0.06, 0.76, 0.66] },
     rim: 0x2f3236,
@@ -889,15 +888,15 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [f.zF + 0.04, 0.6],
       [-2.15, 0.84],
       [-2.05, 0.95],
-      [-1.85, 1.04],
-      [-1.6, 1.1],
-      [-1.38, 1.16],
-      [-1.3, 1.08],
+      [-1.85, 1.02],
+      [-1.6, 1.089],
+      [-1.38, 1.126],
+      [-1.3, 1.139],
       [2.7, 1.16],
       [f.zR - 0.04, 0.72],
     ],
     cabin: [
-      [-1.3, 1.08],
+      [-1.3, 1.139],
       [-0.3, 1.65],
       [0.1, 1.68],
       [0.5, 1.695],
@@ -919,24 +918,28 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [2.2, 1.18],
     ],
     blackout: 0.03,
-    lean: 20,
+    lean: 19,
     taper: -0.03,
-    cowl: 0.12,
+    cowlBand: 0.112,
     shoulder: 0.9,
     crown: 0.04,
     rail: [0.04, 0.09],
     glassFrame: 0.02,
+    doors: { pulls: [0.095, 0.405], y: 0.973, bottom: 0.288, front: -0.78 },
+    waist: [0.84, 14],
+    shoulderRound: 0.085,
     ends: 0.9,
     nose: [0.1, 0.35],
     tail: [0.06, 0.2],
     lights: 'square',
     bumper: paint,
     bumpers: { front: [0.3, 0.1], back: [0.37, 0.08] },
-    lips: { front: [0.3, 0.094, 1.1], back: [0.24, 0.12, 1.1] },
-    lampsAt: { front: [-2.13, 0.88, 0.7], back: [2.74, 1.1, 0.74] },
+    lips: { front: [0.221, 0.05, 1.05], back: [0.286, 0.068, 1.05] },
+    lampsAt: { front: [-2.13, 0.88, 0.7], back: [2.715, 1.08, 0.74] },
     sill: 0.22,
-    endsLift: [0.05, 0.07],
-    mirrors: [-0.8, 1.13, paint],
+    wellBottom: 0.18,
+    endsLift: [0.05, 0.06],
+    mirrors: [-0.76, 1.15, paint],
     rim: 0xc9ced2,
   }),
   // The Ford Explorer (2017), fitted to the reference: a tall blunt nose, a dark window band, a long roof and a
@@ -951,7 +954,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     top: [
       [f.zF + 0.05, 1.1],
       [f.zF + 0.17, 1.14],
-      [-1.93, 1.205],
+      [-1.93, 1.18],
       [-1.56, 1.2],
       [-1.2, 1.2],
       [-1.12, 1.205],
@@ -987,7 +990,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
       [2.25, 1.19],
       [2.0, 1.6],
     ],
-    lean: 24,
+    lean: 21,
     shoulder: 0.88,
     crown: 0.03,
     wrap: 0.14,
@@ -995,7 +998,9 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     baseWrap: 0.15,
     rail: [0.08, 0.12],
     glassFrame: 0.005,
+    doors: { pulls: [0.17, 1.345], y: 1.065, bottom: 0.44, front: -0.73 },
     waist: [0.9, 17],
+    shoulderRound: 0.05,
     ends: 0.95,
     nose: [0.08, 0.3],
     tail: [0.07, 0.25],
@@ -1007,7 +1012,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     flares: 0.06,
     sill: 0.29,
     endsLift: [-0.03, 0.07],
-    mirrors: [-0.55, 1.2, charcoal],
+    mirrors: [-0.46, 1.2, charcoal],
     rim: 0xc4c8cc,
     rocker: charcoal,
   }),
@@ -1054,6 +1059,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     rail: [0.04, 0.06],
     wrap: 0.045,
     glassFrame: 0.015,
+    doors: { pulls: [0.345, 1.205], y: 0.85, bottom: 0.39, front: -0.57, metal: true },
     waist: [0.74, 24],
     shoulderRound: 0.05,
     ends: 0.95,
@@ -1062,7 +1068,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     lights: 'square',
     bumper: charcoal,
     bumpers: { front: [0.42, 0.075], back: [0.44, 0.08] },
-    lips: { front: [0.335, 0.08, 0.45], back: [0.26, 0.14, 1.05] },
+    lips: { front: [0.335, 0.08, 0.45], back: [0.306, 0.07, 1.05] },
     bands: [[0.315, 0.11], [0.42, 0.075, 'ends']],
     sill: 0.21,
     wellBottom: 0.2,
@@ -1109,9 +1115,9 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     top: [
       [f.zF + 0.04, 0.6],
       [-2.18, 0.72],
-      [-2.03, 0.8],
-      [-1.8, 0.86],
-      [-1.5, 0.93],
+      [-2.03, 0.79],
+      [-1.8, 0.85],
+      [-1.5, 0.918],
       [-1.1, 0.97],
       [-0.8, 1.0],
       [2.48, 1.03],
@@ -1120,7 +1126,7 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     cabin: [
       [-0.8, 1.0],
       [-0.1, 1.39],
-      [0.15, 1.405],
+      [0.15, 1.429],
       [0.45, 1.44],
       [1.3, 1.44],
       [1.95, 1.37],
@@ -1131,28 +1137,29 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     pillars: [0.47, 1.3],
     pillarPaint: charcoal,
     sideGlassEnd: [
-      [2.12, 1.06],
+      [2.17, 1.06],
       [1.85, 1.33],
     ],
-    lean: 25,
+    lean: 26,
     taper: -0.04,
-    shoulder: 0.74,
+    shoulder: 0.751,
     crown: 0.05,
     rail: [0.04, 0.06],
     glassFrame: 0.03,
-    waist: [0.75, 35],
-    shoulderRound: 0.05,
+    doors: { pulls: [0.315, 1.145], y: 0.88, bottom: 0.255, front: -0.64 },
+    waist: [0.75, 33],
+    shoulderRound: 0.058,
     ends: 0.9,
     nose: [0.08, 0.2],
     tail: [0.06, 0.16],
     lights: 'slim',
     bumper: charcoal,
     bumpers: { front: [0.19, 0.05], back: [0.2, 0.05] },
-    lips: { front: [0.42, 0.44, 0.52], back: [0.32, 0.22, 1.0] },
+    lips: { front: [0.42, 0.44, 0.52], back: [0.356, 0.175, 0.94] },
     sill: 0.16,
-    wellBottom: 0.16,
-    endsLift: [0.05, 0.08],
-    mirrors: [-0.55, 0.99, charcoal],
+    wellBottom: 0.135,
+    endsLift: [0.05, 0.125],
+    mirrors: [-0.47, 0.995, charcoal],
     lampsAt: { front: [f.zF + 0.19, 0.77, 0.66], back: [f.zR - 0.06, 0.87, 0.68] },
     rocker: charcoal,
     rim: 0x2b2e31,
@@ -1520,7 +1527,9 @@ function blackTrim(m: MeshData, f: Frame, s: CarShape, paint: Color, style: CarS
         ], tint);
         bar(0.103, 0.032, 0.006, shade(paint, -0.65));
         bar(0.081, 0.015, 0.018, { bottom: shade(paint, -0.15), top: metal ? steel : shade(paint, 0.45) });
-        shutLine(z + 0.155);
+        // The sliding door opens at its leading edge. The trailing
+        // shut line follows the next pillar, well behind the handle.
+        shutLine(style === 'minivan' && z === pulls[1] ? s.pillars[2] : z + 0.155);
       }
     }
     for (const patch of s.patches ?? []) for (const tri of ears(patch)) quad(sign, tri.map((k) => patch[k]));
@@ -1839,11 +1848,6 @@ function greenhouse(m: MeshData, f: Frame, s: CarShape, paint: Color): Greenhous
     ];
     m.paintedPolygon(orientToward(strip, cabin), shade(sides, -0.2), f.clr, f.H);
   }
-  if (s.cowl) {
-    // The wipers' black cowl across the windshield's base, in front of the glass's foot.
-    const [cz] = P[0];
-    m.box(0, belt + s.cowl / 2, cz + 0.03, sideX(belt, cz) * 1.9, s.cowl, 0.1, charcoal);
-  }
   const top = sections[1].slice(3, across - 3);
   for (let j = 0; j < top.length - 1; j++) {
     const [a, b] = [top[j], top[j + 1]];
@@ -2074,11 +2078,11 @@ function civicTrim(m: MeshData, s: CarShape, paint: Color, lamps?: MeshData, hal
     const rows = [
       [head(0.36, 0.58, -0.041), head(0.657, 0.584, -0.04), head(0.756, 0.59, -0.019)],
       [head(0.407, 0.664, -0.024), head(0.653, 0.67, -0.021), head(0.745, 0.66, -0.008)],
-      [head(0.51, 0.716, 0.061), head(0.65, 0.74, 0.1), head(0.718, 0.726, 0.116)],
+      [head(0.51, 0.716, 0.107), head(0.65, 0.73, 0.176), head(0.718, 0.719, 0.188)],
     ];
     const [base, mid, top] = rows;
     const outline = [...base, mid[2], ...top.slice().reverse(), mid[0]];
-    m.tube([outline.map(([x, y, z]): Vec3 => [x * 0.96, y - 0.038, z + 0.106]), outline],
+    m.tube([outline.map(([x, y, z]): Vec3 => [x * 0.96, y - 0.058, z + 0.135]), outline],
       (_, i) => i === 2 || i === 3 ? amber : charcoal, { caps: false });
     for (let i = 0; i < 2; i++) {
       const a = rows[i], b = rows[i + 1];
@@ -2114,7 +2118,7 @@ function civicTrim(m: MeshData, s: CarShape, paint: Color, lamps?: MeshData, hal
   }
   // Recess matching the pressing around the licence plate.
   const recess = (w: number, h: number, z: number): Vec3[] => [[-w, 0.743 - h, z], [w, 0.743 - h, z], [w + 0.014, 0.743 + h, z], [-w - 0.014, 0.743 + h, z]];
-  m.tube([recess(0.264, 0.119, rear + 0.003), recess(0.29, 0.139, rear + 0.013)], shade(paint, -0.4), { caps: false });
+  m.tube([recess(0.264, 0.119, rear - 0.023), recess(0.29, 0.139, rear + 0.007)], shade(paint, -0.4), { caps: false });
   face(m, recess(0.264, 0.119, rear + 0.003), 1, shade(paint, -0.18));
   m.cylinder([0.43, 0.288, rear - 0.21], [0.43, 0.288, rear + 0.042], 0.05, 0.05, 8, steel);
   m.cylinder([0.43, 0.288, rear + 0.043], [0.43, 0.288, rear + 0.048], 0.04, 0.04, 8, 0x181a1d);
@@ -2200,12 +2204,18 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
         m.polygon(lens, 0x929da2);
       }
     } else if (s.lips.front[3] !== undefined) panel(ly0, s.front - 0.027 + in0, f.W * s.ends * lw0, lh0, -1);
-    else m.box(0, ly0, s.front - 0.012, f.W * s.ends * lw0, lh0, 0.03, charcoal);
+    else m.box(0, ly0, s.front, f.W * s.ends * lw0, lh0, 0.054, charcoal);
     // The sedan's tail rises above its sill. Return the valance into
     // the underside so no daylight shows between it and the bumper.
     if (style === 'sedan') {
-      m.box(0, ly1 + 0.06, s.back - 0.026, f.W * s.ends * lw1, lh1 + 0.12, 0.058, shade(bumperColor, -0.24));
-      panel(ly1 + 0.035, s.back + 0.007, f.W * s.ends * lw1, lh1, 1);
+      const w = f.W * s.ends * lw1 / 2;
+      const valance = (x: number): Vec3[] => [
+        [x, ly1 + 0.16, s.back - 0.194], [x, ly1 + 0.16, s.back + 0.008],
+        [x * 0.92, ly1 - 0.008, s.back - 0.022], [x * 0.92, ly1 + 0.026, s.back - 0.194],
+      ];
+      m.tube([valance(-w), valance(w)], shade(bumperColor, -0.24));
+      m.polygon(orientToward([[-w, ly1 + lh1, s.back - 0.002], [w, ly1 + lh1, s.back - 0.002],
+        [w * 0.91, ly1, s.back - 0.014], [-w * 0.91, ly1, s.back - 0.014]], [0, ly1, 10]), charcoal);
     } else if (s.lips.back[3] !== undefined) panel(ly1, s.back + 0.027 - in1, f.W * s.ends * lw1, lh1, 1);
     else m.box(0, ly1, s.back + 0.012, f.W * s.ends * lw1, lh1, 0.03, charcoal);
   }
@@ -2273,10 +2283,30 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     return z;
   };
   const sunk = s.headlamps && { y: s.headlamps[0], w: s.headlamps[1], h: s.headlamps[2], x: hw * 0.69 };
+  const sweptHead = style === 'rs6' || style === 'minivan';
   for (const sign of [-1, 1]) {
     const x = sign * lx;
     if (style === 'sport') caymanLamp(m, lamps, sign);
-    else if (sunk) {
+    else if (sweptHead) {
+      // Shared outlines for the gasket, reflector and working lamp. The
+      // outer corner reaches back onto the fender beyond the indicator.
+      const van = style === 'minivan';
+      const shape = van
+        ? [[0.454, 0.747], [0.695, 0.77], [0.875, 0.866], [0.858, 0.952], [0.527, 0.89]]
+        : [[0.463, 0.686], [0.726, 0.699], [0.865, 0.758], [0.812, 0.807], [0.517, 0.789]];
+      const ring = (scale: number, offset: number) => shape.map(([u, v]): Vec3 => {
+        const ax = 0.665 + scale * (u - 0.665), y = ly + scale * (v - ly);
+        const depth = van ? 0.037 + (y - 0.747) * 0.503 : 0.044 + (y - 0.686) * 1.11;
+        return [sign * ax, y, s.front + depth + offset];
+      });
+      const toward: Vec3 = [0, 3, -5];
+      const rim = ring(1.09, -0.005);
+      const backing = ring(1.09, 0.109).map(([x, y, z]): Vec3 => [x * 0.95, y - 0.082, z]);
+      m.tube([backing, rim], (_, i) => i === 2 ? amber : paint ?? s.bumper, { caps: false });
+      m.polygon(orientToward(rim, toward), van ? steel : charcoal);
+      m.paintedPolygon(orientToward(ring(1, -0.009), toward), { bottom: 0x94a2ae, top: 0xe2ebf3 }, ly - 0.09, ly + 0.075);
+      lamps?.polygon(orientToward(ring(0.91, -0.016), toward), 0xfffbe8);
+    } else if (sunk) {
       // An oval lens in a black rim, lying on the slope.
       const ring = (r: number, out: number): Vec3[] =>
         Array.from({ length: 8 }, (_, i) => {
@@ -2285,7 +2315,9 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
           return [sign * sunk.x + Math.cos(a) * (sunk.w / 2) * r, y, slopeZ(y) - out];
         });
       m.tube([ring(1.12, -0.02), ring(1.12, 0.008)], charcoal);
-      m.polygon(orientToward(ring(1, 0.014), [sign * sunk.x, sunk.y, s.front - 10]), lamp);
+      const toward: Vec3 = [sign * sunk.x, sunk.y, s.front - 10];
+      m.polygon(orientToward(ring(1, 0.014), toward), lamp);
+      lamps?.polygon(orientToward(ring(0.93, 0.029), toward), 0xfffbe8);
     } else if (s.lights === 'round') {
       const r = style === 'offroad' ? 0.11 : 0.09;
       m.cylinder([x, ly - 0.02, zf + 0.03], [x, ly - 0.02, zf - 0.03], r * 1.18, r * 1.18, 8, charcoal);
@@ -2310,7 +2342,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     } else m.box(x, ly, zf, lensW, lensH, 0.05, lamp);
     if (maluch) {
       m.box(x, ly - 0.145, zf, 0.17, 0.07, 0.04, amber);
-    } else if (style !== 'sport') m.box(sign * (lx + 0.2), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
+    } else if (!sweptHead && style !== 'sport') m.box(sign * (lx + 0.2), ly - 0.02, zf, 0.08, 0.06, 0.04, amber);
     rearLens(m, sign, zb + 0.012, tw, th, 0.05, brake);
     if (vertical || style === 'compact' || style === 'hatchback') {
       const upper = style === 'wagon' || style === 'pickup' || style === 'hatchback';
@@ -2328,9 +2360,8 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     if (lamps) {
       const hw2 = s.lights === 'slim' ? 0.36 : s.lights === 'round' ? 0.17 : headW;
       const hh = s.lights === 'slim' ? 0.07 : s.lights === 'round' ? 0.17 : headH;
-      if (sunk) lamps.box(sign * sunk.x, sunk.y, slopeZ(sunk.y) - 0.03, sunk.w * 0.8, sunk.h * 0.8, 0.02, 0xfffbe8);
-      else if (reflector) lamps.box(x, ly, zf - 0.027, lensW, lensH, 0.012, 0xfffbe8);
-      else if (style !== 'sport') lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
+      if (reflector) lamps.box(x, ly, zf - 0.027, lensW, lensH, 0.012, 0xfffbe8);
+      else if (!sunk && !sweptHead && style !== 'sport') lamps.box(x, s.lights === 'round' ? ly - 0.02 : ly, zf - 0.045, hw2, hh, 0.02, 0xfffbe8);
       rearLens(lamps, sign, zb + 0.045, tw, th, 0.02, rearLamps.running);
     }
     // Brake lamps: over the taillights, a little bigger and distinctly brighter, lit while braking.
@@ -2368,8 +2399,8 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       const inner = opening(0.31, 0.11, zf - 0.029);
       m.tube([opening(0.35, 0.14, zf + 0.014), inner], steel, { caps: false });
       m.polygon(orientToward(inner, [0, ly, zf - 1]), charcoal);
-      for (let i = -2; i <= 2; i++) {
-        const x = sign * (0.185 + i * 0.055), z = zf - 0.037;
+      for (let i = -1; i <= 1; i++) {
+        const x = sign * (0.185 + i * 0.077), z = zf - 0.037;
         m.polygon([[x - 0.006, ly - 0.095, z], [x - 0.006, ly + 0.015, z],
           [x + 0.006, ly + 0.015, z], [x + 0.006, ly - 0.095, z]], 0x51565b);
       }
@@ -2380,15 +2411,20 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
     m.box(0, ly + 0.066, zf - 0.02, (lx + 0.15) * 2, 0.012, 0.012, 0xb92527);
     for (const sign of [-1, 1]) m.cylinder([sign * 0.32, ly - 0.02, zf], [sign * 0.32, ly - 0.02, zf - 0.035], 0.073, 0.073, 8, lamp);
   } else if (style === 'minivan') {
-    // A dark grille between the lamps, chrome bars across it.
-    const gz = s.front + 0.04;
-    m.box(0, ly - 0.09, gz, 0.95, 0.14, 0.06, charcoal, [0.8, 1]);
-    for (const dy of [-0.11, -0.075, -0.04]) m.box(0, ly + dy, gz - 0.036, 0.5 + dy, 0.014, 0.012, steel);
-    // The lower grille, in the bumper over the black valance.
-    m.box(0, 0.39, s.front - 0.01, 1.0, 0.09, 0.03, charcoal, [0.84, 1]);
+    // Sloped grille, broad at the bonnet and pulled in below the lights.
+    const point = (x: number, y: number, depth = 0): Vec3 => [x, y, s.front + 0.011 + (y - 0.69) * 0.349 + depth];
+    const rim = [point(-0.36, 0.71), point(0.36, 0.71), point(0.547, 0.89), point(-0.547, 0.89)];
+    m.tube([rim.map(([x, y, z]): Vec3 => [x, y, z + 0.09]), rim], steel, { caps: false });
+    m.polygon(orientToward(rim, [0, 1, -5]), charcoal);
+    for (const y of [0.731, 0.781, 0.833]) {
+      const w = 0.39 + (y - 0.7) * 0.65;
+      m.polygon(orientToward([point(-w, y, -0.006), point(w, y, -0.006),
+        point(w, y + 0.012, -0.006), point(-w, y + 0.012, -0.006)], [0, 1, -5]), steel);
+    }
+    m.box(0, 0.392, s.front - 0.01, 1.08, 0.123, 0.04, charcoal, [0.86, 1]);
     // Fog lamps in black surrounds at the bumper's corners.
     for (const sign of [-1, 1]) m.box(sign * hw * 0.83, 0.42, s.front - 0.01, 0.13, 0.08, 0.03, charcoal);
-  } else if (style !== 'maluch' && style !== 'sport') m.box(0, s.lights === 'slim' ? f.clr + 0.28 : ly - 0.04, zf, lx * 1.2, s.lights === 'slim' ? 0.1 : 0.14, 0.04, charcoal);
+  } else if (style !== 'maluch' && style !== 'sport' && style !== 'rs6') m.box(0, s.lights === 'slim' ? f.clr + 0.28 : ly - 0.04, zf, lx * 1.2, s.lights === 'slim' ? 0.1 : 0.14, 0.04, charcoal);
   if (style === 'compact' && s.headlamps) {
     // The Neon's grin: two rows of four slots low in the bumper, a dash either side of the badge.
     const slot = (x: number, y: number, z: number, w: number, h: number) =>
@@ -2409,7 +2445,10 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
       [0.32, 0.02],
     ])
       for (const k of [-1.5, -0.5, 0.5, 1.5]) slot(k * 0.2 * (1 - inset), y, zf - 0.035, 0.18, 0.03);
-    for (const sign of [-1, 1]) slot(sign * 0.22, 0.595, slopeZ(0.595) - 0.014, 0.2, 0.022);
+    for (const sign of [-1, 1]) {
+      const z = slopeZ(0.595);
+      m.box(sign * 0.22, 0.595, z - 0.002, 0.2, 0.022, 0.028, charcoal);
+    }
   } else if (style === 'compact') {
     m.box(0, by + 0.105, zf - 0.014, f.W * 0.46, 0.1, 0.032, charcoal, [0.84, 1]);
   }
@@ -2487,12 +2526,18 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
       break;
     }
     case 'sport': {
-      // A rear wing on two posts, 10 cm over the ducktail (spec 50, closer fit).
-      const z = s.back - 0.22,
-        y = interp(s.top, z);
-      for (const sign of [-1, 1]) m.box(sign * 0.45, y + 0.05, z, 0.04, 0.1, 0.1, charcoal);
-      m.box(0, y + 0.13, z + 0.02, f.W * 0.86, 0.06, 0.3, paint);
-      for (const sign of [-1, 1]) m.box(sign * f.W * 0.43, y + 0.13, z + 0.02, 0.01, 0.08, 0.32, charcoal);
+      // The GT4 wing has a thin, swept foil with tipped-up end plates.
+      const z = s.back - 0.22, y = interp(s.top, z);
+      const section = (x: number, shape: ZY[]): Vec3[] => shape.map(([d, h]) => [x, y + h, z + d]);
+      const span = f.W * 0.43;
+      const foil: ZY[] = [[-0.112, 0.125], [-0.045, 0.11], [0.15, 0.147], [0.149, 0.168], [-0.06, 0.146]];
+      m.tube([section(-span, foil), section(span, foil)], paint);
+      for (const sign of [-1, 1]) {
+        const strut: ZY[] = [[-0.095, -0.021], [-0.042, 0.13], [0.038, 0.13], [0.012, -0.021]];
+        const plate: ZY[] = [[-0.124, 0.123], [-0.066, 0.085], [0.143, 0.111], [0.176, 0.192], [-0.075, 0.163]];
+        m.tube([section(sign * 0.424, strut), section(sign * 0.456, strut)], charcoal);
+        m.tube([section(sign * (span - 0.009), plate), section(sign * (span + 0.006), plate)], charcoal);
+      }
       // Carry the deck edge between the taillights. The painted outer
       // apron folds down into the diffuser without a slit above the lip.
       m.box(0, 0.772, s.back + 0.004, 0.94, 0.04, 0.019, charcoal);
@@ -2518,16 +2563,15 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
         m.cylinder([x, 0.232, s.back], [x, 0.232, s.back + 0.042], 0.082, 0.082, 8, steel);
         m.cylinder([x, 0.232, s.back + 0.04], [x, 0.232, s.back + 0.048], 0.064, 0.064, 8, 0x141618);
       }
-      // Side intakes ahead of the rear wheels.
+      // The Cayman intake begins behind the door seam. Its rear lip
+      // stands proud of the panel and folds back over the dark throat.
       for (const sign of [-1, 1]) {
-        const x = sign * (hw + 0.006);
-        const intake: Vec3[] = [
-          [x, 0.33, f.ra - 0.83],
-          [x, 0.72, f.ra - 0.64],
-          [x, 0.72, f.ra - 0.47],
-          [x, 0.37, f.ra - 0.68],
-        ];
-        m.polygon(orientToward(intake, [sign * 10, 0.5, f.ra]), charcoal);
+        const inlet = (offset: number, scale: number): Vec3[] =>
+          [[0.465, 0.34], [0.474, 0.644], [0.566, 0.716], [0.749, 0.693], [0.592, 0.363]]
+            .map(([z, y]) => [sign * (hw + offset * (z - 0.45)), 0.535 + (y - 0.535) * scale, 0.59 + (z - 0.59) * scale]);
+        const rim = inlet(0.064, 1);
+        m.tube([inlet(-0.11, 1.08), rim], shade(paint, -0.24), { caps: false });
+        m.polygon(orientToward(rim, [sign * 10, 0.5, f.ra]), charcoal);
       }
       break;
     }
@@ -2561,24 +2605,28 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
         for (const sign of [-1, 1]) m.box(sign * (hw + 0.002), 0.78, (s.front + s.back) / 2, 0.01, 0.018, s.back - s.front - 0.5, steel);
         const [fy, fh] = s.bumpers?.front ?? [0, 0],
           [by, bh] = s.bumpers?.back ?? [0, 0];
-        m.box(0, fy + fh / 2 + 0.015, f.zF + 0.04, f.W * s.ends * 0.98, 0.03, 0.06, steel);
+        m.box(0, fy + fh / 2 + 0.015, f.zF + 0.055, f.W * s.ends * 0.98, 0.03, 0.09, steel);
         m.box(0, by + bh / 2 + 0.015, f.zR - 0.04, f.W * s.ends * 0.98, 0.03, 0.06, steel);
       }
       break;
     }
     case 'rs6': {
-      // Black roof rails along the roof's edges, to where the tailgate's glass starts: the
-      // third point from the cabin's end.
+      // The rail follows the roof's actual crown and tapers into the metal at both ends.
       const roofEnd = s.cabin[s.cabin.length - 3];
-      const z0 = s.cabin[2][0] + 0.15,
-        z1 = roofEnd[0] - 0.1;
-      const rail = gh.roofHalf * 0.95;
-      for (const sign of [-1, 1]) m.box(sign * rail, gh.roofAt(rail) + 0.035, (z0 + z1) / 2, 0.04, 0.04, z1 - z0, charcoal);
+      const rail = gh.roofHalf * 0.9;
+      for (const sign of [-1, 1]) {
+        const ring = (z: number, height: number): Vec3[] => {
+          const x = sign * rail, y = gh.topAt(x, z) ?? gh.roofAt(x);
+          return [[x - 0.02, y - 0.022, z], [x - 0.016, y + height, z],
+            [x + 0.016, y + height, z], [x + 0.02, y - 0.022, z]];
+        };
+        m.tube([ring(0.23, 0.004), ring(0.45, 0.042), ring(1.3, 0.042), ring(roofEnd[0], 0.008)], charcoal);
+      }
       // A spoiler from the roof's end out over the tailgate glass, black under its lip.
       const [gz, gy] = s.cabin[s.cabin.length - 2];
-      const lip = gz + 0.2;
-      m.box(0, roofEnd[1] - 0.01, (roofEnd[0] + lip) / 2, f.W * 0.62, 0.035, lip - roofEnd[0], paint);
-      m.box(0, (gy - 0.085 + roofEnd[1] - 0.027) / 2, gz + 0.1, f.W * 0.6, roofEnd[1] - 0.027 - (gy - 0.085), 0.2, charcoal);
+      const visor = (x: number): Vec3[] => [[x, gy - 0.107, gz + 0.04], [x, roofEnd[1] - 0.015, roofEnd[0] - 0.1],
+        [x, roofEnd[1] + 0.008, roofEnd[0]], [x, gy + 0.024, gz + 0.156], [x, gy - 0.046, gz + 0.11]];
+      m.tube([visor(-0.595), visor(0.595)], (_, i) => i === 3 || i === 4 ? charcoal : paint);
       // The wide black grille, with intakes either side and a splitter below.
       const nose = s.front - 0.01;
       const grille = (z: number): Vec3[] => [
@@ -2589,16 +2637,35 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
         [-0.38, 0.22, z],
         [-0.53, 0.49, z],
       ];
-      m.tube([grille(nose - 0.035), grille(nose + 0.02)], 0x17191b);
+      m.tube([grille(nose - 0.035), grille(nose + 0.064)], 0x17191b);
       for (const sign of [-1, 1]) m.box(sign * hw * 0.62, f.clr + 0.16, nose, 0.36, 0.14, 0.05, 0x17191b);
       m.box(0, f.clr + 0.04, nose + 0.05, f.W * 0.8, 0.03, 0.12, charcoal);
-      // Flared arches over the wide wheels.
-      const R = f.r * 1.15;
-      for (const sign of [-1, 1]) for (const a of [f.fa, f.ra]) m.box(sign * (hw - 0.03), f.r + R * 0.78, a, 0.05, 0.07, R * 2.1, shade(paint, -0.08));
+      // The RS 6 has pressed, body-coloured arches. Follow each wheel opening
+      // and roll the outer edge into the leaning side above the waist.
+      const [waist, lean] = s.waist!;
+      for (const sign of [-1, 1]) for (const axle of [f.fa, f.ra]) {
+        const at = (k: number, r: number, lift: number): Vec3 => {
+          const angle = k * Math.PI / 8, y = f.r + r * Math.cos(angle);
+          const x = hw - Math.max(0, y - waist) * Math.tan(lean * Math.PI / 180);
+          return [sign * (x + lift), y, axle + r * Math.sin(angle)];
+        };
+        const lip = (k: number) => at(k, f.r * 1.1, 0.009);
+        const edge = (k: number) => at(k, f.r * 1.1 + 0.059, 0.002);
+        for (let k = -4; k < 4; k++) {
+          m.polygon(orientToward([lip(k), edge(k), edge(k + 1), lip(k + 1)], [sign * 5, f.r, axle]), shade(paint, -0.08));
+        }
+      }
       // Two big oval exhaust tips, and a black diffuser between them.
       const tail = s.back + 0.012;
-      m.box(0, f.clr + 0.1, tail, f.W * 0.5, 0.12, 0.05, charcoal);
-      for (const sign of [-1, 1]) m.cylinder([sign * 0.6, f.clr + 0.12, tail - 0.04], [sign * 0.6, f.clr + 0.12, tail + 0.05], 0.075, 0.075, 8, steel);
+      m.box(0, f.clr + 0.15, tail - 0.05, f.W * 0.84, 0.17, 0.132, charcoal, [0.92, 1]);
+      for (const sign of [-1, 1]) {
+        const oval = (scale: number, depth: number): Vec3[] => Array.from({ length: 8 }, (_, i) => {
+          const angle = i * Math.PI / 4;
+          return [sign * 0.614 + scale * 0.114 * Math.cos(angle), 0.276 + scale * 0.067 * Math.sin(angle), tail + depth];
+        });
+        m.tube([oval(1, -0.04), oval(1, 0.05), oval(0.82, 0.048)], steel, { caps: false });
+        m.polygon(orientToward(oval(0.82, 0.048), [0, 0.27, 5]), 0x111318);
+      }
       break;
     }
     case 'nightcar': {
@@ -2726,6 +2793,10 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
         m.box(x, f.H - 0.01, (z0 + z1) / 2, 0.035, 0.02, z1 - z0 - 0.1, steel);
         for (const z of [z0 + 0.04, z1 - 0.04]) m.box(x, (y + f.H - 0.03) / 2, z, 0.05, f.H - 0.03 - y, 0.08, charcoal);
       }
+      // Shallow visor over the tailgate, with a dark return under its lip.
+      const visor = (x: number): Vec3[] => [[x, 1.614, 2.34], [x, 1.666, 2.34],
+        [x, 1.64, 2.581], [x, 1.603, 2.545]];
+      m.tube([visor(-0.695), visor(0.695)], (_, i) => i === 3 ? charcoal : paint);
       // The sliding door's rail, under the rear quarter window.
       const r0 = s.pillars[s.pillars.length - 1] + 0.05,
         r1 = typeof s.sideGlassEnd === 'number' ? s.sideGlassEnd : (s.sideGlassEnd?.[0][0] ?? r0 + 0.8);
@@ -2777,18 +2848,19 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   trim(body, f, s, spec.style, lamps, halos, brakes, paint);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5);
   details(body, f, s, spec.style, paint, wheel, gh);
-  if (spec.style === 'coupe' && s.mirrors) {
-    // The EM1's teardrop mirrors grow out of a triangular sail. The
+  if (['coupe', 'sport', 'rs6', 'compact', 'suv', 'minivan'].includes(spec.style) && s.mirrors) {
+    // Moulded mirrors grow out of the side window sail. The
     // outer shell tapers towards the glass, with a dark reveal behind it.
     const [z, y, color] = s.mirrors;
     for (const sign of [-1, 1]) {
+      const inner = gh.sideX(y + 0.036, z) - f.W / 2;
       const x = (offset: number) => sign * (f.W / 2 + offset);
       const point = (h: number, d: number): Vec3 => [sign * (gh.sideX(y + h, z + d) + 0.009), y + h, z + d];
       body.polygon(orientToward([point(0, -0.16), point(0, 0.06), point(0.108, 0.06)], [sign * 2, y, z]), charcoal);
       const rim = (offset: number, rise: number, scale: number): Vec3[] =>
         [[-0.066, 0], [-0.03, 0.053], [0.048, 0.054], [0.072, 0.02], [0.062, -0.045], [-0.044, -0.04]]
           .map(([d, h]) => [x(offset), y + rise + h * scale, z + d * scale]);
-      body.tube([rim(-0.18, 0.036, 0.5), rim(-0.105, 0.064, 1), rim(-0.026, 0.072, 1), rim(-0.004, 0.07, 0.69)], color);
+      body.tube([rim(Math.min(-0.14, inner - 0.018), 0.036, 0.5), rim(-0.105, 0.064, 1), rim(-0.026, 0.072, 1), rim(-0.004, 0.07, 0.69)], color);
       const pane = (offset: number, h: number): Vec3 => [x(offset), y + h, z + (h > 0.07 ? 0.066 : 0.07)];
       body.polygon(orientToward([pane(-0.112, 0.038), pane(-0.022, 0.044), pane(-0.026, 0.106), pane(-0.104, 0.096)],
         [0, y, z + 1]), 0x46788a);

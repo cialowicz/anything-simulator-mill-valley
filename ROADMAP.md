@@ -8,6 +8,8 @@
 
 ## Completed
 
+- [Passenger car bodywork](specs/62-models-and-motion.md#passenger-car-bodywork--14-december-2026) — [Compare thirteen road models](docs/model-review-2026-12-13/vehicles/bodywork/index.html#coupe), including revised Civic Si, BMW, Cayman, RS 6 and Sienna profiles. The common wheel-well fix closes gaps over both axles.
+
 - [Project scaffold and build pipeline](specs/00-project-scaffold.md) — Local PlayCanvas development, unit tests, static builds, and browser tests.
 - [Initial gameplay build](specs/01-browser-prototype.md) — Explore the block on foot or by car, race the pickup, and fly and land at the airstrip.
 - [Walk up and take the wheel](specs/02-vehicle-switching.md) — Drive eleven independently parked ground vehicles and fly either aircraft. The build includes all thirteen textured models.

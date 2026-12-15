@@ -135,3 +135,37 @@ test('nearby boats swap only the hull and motorcycles keep their own damage mesh
     else expect(high.body, id).toBe(low.body);
   }
 });
+
+test('the passenger car review compares matching builds and opens the right reference', async ({ page }) => {
+  await page.goto(new URL('../../docs/model-review-2026-12-13/vehicles/bodywork/index.html#coupe', import.meta.url).href);
+  const select = page.getByRole('combobox', { name: 'Vehicle' });
+  await expect(select).toHaveValue('coupe');
+  const count = await page.evaluate(async () => {
+    const selector = document.querySelector('select')!;
+    let pairs = 0;
+    for (const option of selector.options) {
+      selector.value = option.value;
+      selector.dispatchEvent(new Event('change'));
+      const reference = new Image();
+      reference.src = document.querySelector<HTMLAnchorElement>('#sheet')!.href;
+      await reference.decode();
+      for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+        button.click();
+        const frames = document.querySelectorAll<HTMLImageElement>('#stage img');
+        if (frames.length !== 2) throw new Error('Missing comparison frame');
+        await Promise.all([...frames].map(async (frame, index) => {
+          await frame.decode();
+          const name = option.value + '-' + button.dataset.view + '-' + index + '.webp';
+          if (!frame.src.endsWith(name) || frame.naturalWidth !== 1000 || frame.naturalHeight !== 560) throw new Error(name);
+        }));
+        pairs++;
+      }
+    }
+    return pairs;
+  });
+  expect(count).toBe(39);
+  await page.getByRole('button', { name: 'Revised' }).click();
+  await expect(page.getByRole('slider')).toHaveValue('0');
+  await page.getByRole('button', { name: 'Before' }).click();
+  await expect(page.getByRole('slider')).toHaveValue('100');
+});

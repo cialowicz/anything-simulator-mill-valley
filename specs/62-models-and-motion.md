@@ -471,13 +471,39 @@ The Hercules change in glass overlap includes removing a blue cast that made the
 - [x] **Motorcycles.** Close the step-through saddle gap and carry its chrome rail around the pillion. Fill the motocross frame triangle, expose the engine covers and move the rear lamp beyond the rising mudguard. Give the sport bike two swept lamps and match their glowing faces. Use thinner four-sided stalks and flat casing inserts to keep it at 1,658 assembled triangles against a 1,663 limit. Connect the cruiser tank to the frame and separate the V-twin fins. Retain the rider attachment points and all seven assembled passes.
 - [x] **Boats.** High and Ultra select close hulls near the camera. Fit boarding pads astride the drives, a grab loop and mirrors to the jet ski, a bow rail and winches to the sloop and a ladder and swim platform rails to the cruiser. Retain the fictional Sea Pickle layout. On all presets, seat both speedboat drives against the transom and stop the hood breaking through the jet ski visor. Leave hull physics, deck collisions, moving sails, seats and light locations alone.
 - [x] **Occlusion.** Check the first surface intersected by light rays across each lens. The snowmobile headlight was mostly inside the hood and the dirt bike mudguard obscured most of its running light. Match the lamp rake to the hood and carry the tail lens on the end of the mudguard. The same tests cover the Civic, sport bike, Cayman and transit bus.
-- [ ] Review the remaining road bodies separately, especially the compact and pickup lamp edges. The wildland brush guard and snowplow also mask parts of their lenses head-on. Check those from driving height before moving any lights. No frame-time or load-time sign-off is implied by the geometry checks.
+- [ ] Review the remaining road bodies separately, especially the pickup lamp edges. The passenger car pass below corrected the compact. The wildland brush guard and snowplow also mask parts of their lenses head-on. Check those from driving height before moving any lights. No frame-time or load-time sign-off is implied by the geometry checks.
 
 #### Passenger car bodywork · 14 December 2026
 
 Continue the approved likeness pass using the passenger car sheets in [vehicle references](../docs/vehicle-references/index.html). Start with the 1999 Civic Si. Compare each revision with 5b7a2478 from an orthographic side camera and matching front and rear three-quarter cameras. Use the same paint, wheel centres, lighting and framing in both builds.
 
 - [x] Restore the Civic's side outline overlap to at least 95% while keeping rear glass overlap above 65%. Round the shoulders, seat the mirrors at the front of the side windows and remove daylight through the wheel wells.
-- [ ] Check the other passenger cars for mismatched roof, hood, deck, window and wheel arch contours. Record the before and after measurements and any remaining differences. Keep all existing spec 50 limits, body meshes below 1,800 triangles and render passes within their existing budgets. Preserve collision, suspension, driver views, damage and moving parts.
+- [x] Check the other passenger cars for mismatched roof, hood, deck, window and wheel arch contours. Record the before and after measurements and any remaining differences. Keep all existing spec 50 limits, body meshes below 1,800 triangles and render passes within their existing budgets. Preserve collision, suspension, driver views, damage and moving parts.
 
-The Civic now measures 93.9 / 95.2 / 94.2% outline overlap (front / side / rear), up from 92.8 / 94.5 / 93.3%. Rear glass is 67.8%, down 0.4 points. The body uses 1,794 triangles and still assembles in nine passes. In all thirteen sheet-based road bodies the dark backing now meets the arch overhead. A 768-column side projection checks both axles for visible gaps. The gap was present in every one of the thirteen baseline meshes.
+The Civic now measures 94.0 / 95.2 / 94.2% outline overlap (front / side / rear), up from 92.8 / 94.5 / 93.3%. Rear glass is 67.8%, down 0.4 points. The body uses 1,798 triangles and still assembles in nine passes. In all thirteen sheet-based road bodies the dark backing now meets the arch overhead. A 768-column side projection checks both axles for visible gaps. The gap was present in every one of the thirteen baseline meshes.
+
+[Compare each car and open its reference sheet](../docs/model-review-2026-12-13/vehicles/bodywork/index.html#coupe) or [download measurements](../docs/model-review-2026-12-13/vehicles/bodywork/measurements.csv). The gallery covers nine individual exterior revisions plus four vehicles with only the common wheel-well correction. Use the slider to compare the same point on either model. Profile overlap uses spec 50’s independent projections of the meshes at the standard wheel detail. The sheets are illustrations scaled to the game dimensions. The overlap scores indicate contour agreement, not real-world measurement accuracy.
+
+| Body | What to inspect | Change in the reference check |
+| --- | --- | --- |
+| Civic Si | Rounder fenders, front lip, raised rear roof section, mirror bases, plate surround and tucked exhaust | Side glass 68.4 → 69.8%. All three outline scores improve. |
+| BMW F30 | Rear window descends 65 mm farther to meet the flatter trunk. The lower valance slopes under the bumper. | Rear glass 44.0 → 64.4%, rear outline 91.5 → 94.0%. Side outline 95.9 → 95.5%. |
+| Cayman GT4 | Reshaped quarter window, swept wing, end plates and side ducts behind the door seams | Side glass 60.8 → 64.4%, rear outline 95.0 → 96.0%. |
+| RS 6 Avant | Rails follow the roof, wheel arches follow the tires and a swept visor shades the rear window. The nose now carries sloping lamps. | Side outline 93.4 → 94.0%. Rear glass 85.9 → 80.1%. The dark side glass on the reference still makes the glass mask unreliable. |
+| Neon | Raked working headlights, rounded shoulders and a shifted roof peak | Rear outline 94.9 → 95.7%. All 140 sampled points on the new lit lens clear the body. |
+| Sienna | Remove the notch between the hood and windshield. Fit the lamps to the sheet metal, slope the grille, put the handles either side of the door join and add a tailgate visor. | Side outline 95.4 → 95.7%. Side glass 84.0 → 80.9%. |
+| Explorer, S123, Golf GTI | Explorer roof and hood proportions, wagon chrome and rear apron, Golf bumper depth and long doors. Match the pulls and seams to each car's pillars. | Side outlines within 0.1 percentage point of their earlier scores. All remain above the existing limits. |
+
+A second side projection checks ten civilian car bodies for detached trim between bumper and hood height. The Crown Victoria, Land Rover and Hilux have protruding accessories outside that check. Front visibility still needs a separate review at driving height for the patrol car and pickup guards. Wheel centres, steering limits, spring travel settings and driver eye points are unchanged. The visual compression limit follows each fender. At full lock the Sienna has 183 mm under the front fender for 160 mm of spring travel. The Civic still clears 47 mm before the drawn tire stops.
+
+
+**Matched draw submissions.** Local Chromium at 1280 × 720, clear noon with traffic enabled. Park the BMW, Audi, Civic, Cayman and Sienna in that order, 2.5 m apart across the starting street, centred 7 m ahead of spawn. Advance 240 ms and switch through the four presets in order, updating twice with zero delta. Frame the row from 12 m away and 3.9 m above the Civic, looking 0.4 m above the row centre. Count the device draws and submitted triangles including instancing and extra passes with the helper in `scripts/perf-stats.ts`.
+
+| Preset | Draws in both builds | Triangles in 5b7a2478 | Revised triangles | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 488 | 1,145,004 | 1,147,754 | +0.240% |
+| Medium | 804 | 1,693,032 | 1,697,498 | +0.264% |
+| High | 1,693 | 2,952,895 | 2,961,977 | +0.308% |
+| Ultra | 2,155 | 3,962,503 | 3,974,523 | +0.303% |
+
+- [ ] Repeat the paired frame-time and load checks on a quiet machine for the 6% / 6% / 6% / 10% limits. Submission counts only describe geometry and draw volume in this one scene.
