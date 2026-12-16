@@ -208,6 +208,16 @@ describe('your car', () => {
     expect(game.current!.taken).toBe(false);
   });
 
+  it('lets the player board the personal 18-wheeler with its trailer attached', () => {
+    const game = testGame();
+    game.resume();
+    expect(game.chooseCar({ model: 'transporter' })).toBe(true);
+    Object.assign(game.walker, game.entryPoint(game.layout.yours, -1));
+    game.interact();
+    expect(game.car?.trailer).toBeTruthy();
+    expect(game.yourCar()?.model).toBe('transporter');
+  });
+
   it('swaps in a stock car from the list, but not while you drive yours', () => {
     const game = testGame();
     game.resume();
@@ -256,7 +266,7 @@ describe('your car', () => {
       ['Performance', ['sport', 'rs6']],
       ['Off Road and Trail', ['pickup', 'offroad', 'rstron']],
       ['Two Wheels', ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike']],
-      ['Specialty', ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland']],
+      ['Specialty', ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland', 'transporter']],
       ['Military', ['humvee', 'tank']],
       ['Superhero', ['webcar', 'nightcar']],
     ]);

@@ -92,6 +92,10 @@ export const activityRules = {
 /** Something a fire job puts in your hand. */
 export type Tool = 'torch' | 'smoke';
 
+function hasTrailer(car: unknown) {
+  return !!car && typeof car === 'object' && 'trailer' in car && !!car.trailer;
+}
+
 export interface ActivityHost {
   mode: string;
   time: number;
@@ -1178,7 +1182,7 @@ export class Activities {
 
   /** Stopping in a start gate in a car starts that trial. */
   private armTrials(dt: number, host: ActivityHost) {
-    if (!host.car || host.mode === 'transporter' || host.plane || host.helpless) {
+    if (!host.car || hasTrailer(host.car) || host.plane || host.helpless) {
       this.stopped.clear();
       return;
     }
@@ -1281,7 +1285,7 @@ export class Activities {
 
   /** The trial Delete would race again: the one running, or the last one for a while after it ends. Not in a wreck, which Delete tows home. */
   private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'mode'>): number | null {
-    if (!host.car || host.mode === 'transporter' || host.plane || host.helpless || host.needsTow) return null;
+    if (!host.car || hasTrailer(host.car) || host.plane || host.helpless || host.needsTow) return null;
     const r = this.running;
     if (r) return r.kind === 'trial' ? r.trial : null;
     return this.again?.trial ?? null;
@@ -1325,7 +1329,7 @@ export class Activities {
 
   private trial(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'trial' }>) {
     const t = this.map.trials[r.trial];
-    if (!host.car || host.mode === 'transporter' || host.plane) return this.quit(host, 'Time trial abandoned');
+    if (!host.car || hasTrailer(host.car) || host.plane) return this.quit(host, 'Time trial abandoned');
     r.clock += dt;
     if (r.phase === 'countdown') {
       const left = Math.ceil(activityRules.trial.countdown - r.clock);

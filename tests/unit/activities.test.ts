@@ -166,7 +166,8 @@ describe('a time trial run', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });
     host.drive();
-    host.mode = 'transporter';
+    host.mode = 'mine';
+    host.car = { trailer: {} };
     host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
     run(a, host, 0.2);
     host.at(trial.start);

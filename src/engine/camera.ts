@@ -98,7 +98,7 @@ export class CameraRig {
     this.glance = easeGlance(this.glance, { yaw: sim.glanceYaw, pitch: sim.glancePitch }, sim.glancing, sim.paused ? 0 : dt);
     if (intro || !this.pivot) this.glance = { yaw: 0, pitch: 0 };
     else if (this.glance.yaw || this.glance.pitch) this.turnByGlance(this.pivot);
-    if (!intro && sim.firstPerson && sim.mode === 'transporter') {
+    if (!intro && sim.firstPerson && sim.car?.trailer) {
       const offset = mirrorOffset(sim.lookYaw + this.glance.yaw, specs.transporter.eye[0]);
       const side = sim.current!.physics.body.orientation.rotate(new V3(offset, 0, 0));
       this.camera.translate(side.x, side.y, side.z);

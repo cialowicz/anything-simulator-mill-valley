@@ -21,7 +21,7 @@ Tune for a deliberate start, strong low-speed pull up the access road, longer st
 
 ## Where it fits
 
-For the standalone release, place one rig on the flat apron at Richardson Bay, 12 m past the apron center and 7 m from the runway-side edge. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Keep the rig out of the time trials and personal garages.
+For the standalone release, place one rig on the flat apron at Richardson Bay, 12 m past the apron center and 7 m from the runway-side edge. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
 
 ### Future circuit integration
 

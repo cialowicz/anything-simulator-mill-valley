@@ -3066,7 +3066,7 @@ export class Simulation {
       return false;
     }
     const home = this.yourSpot();
-    if (!home || choice.model === 'transporter' || specs[choice.model].kind !== 'car') return false;
+    if (!home || specs[choice.model].kind !== 'car') return false;
     const e = this.build({ ...home, id: yours, model: choice.model });
     if (choice.paint !== undefined) e.paint = choice.paint;
     const spec = e.spec;

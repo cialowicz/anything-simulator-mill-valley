@@ -93,7 +93,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 
 ### Driving the 18-wheeler
 
-Choose **18-wheeler** in Locations to start beside the cab at Richardson Bay Airfield. Press **E** or tap **Use**. Pull forward a little farther than you would in a car before turning. The trailer cuts inside the corner, and its rear swings out. The truck takes about 19 seconds to reach 70 mph on level pavement. Give yourself extra room to brake.
+Choose **Your car → Specialty → 18-wheeler** to keep one downtown. Choose **18-wheeler** in Locations to start beside the cab at Richardson Bay Airfield. Press **E** or tap **Use**. Pull forward a little farther than you would in a car before turning. The trailer cuts inside the corner, and its rear swings out. The truck takes about 19 seconds to reach 70 mph on level pavement. Give yourself extra room to brake.
 
 Use **V** for the cab and look back over either shoulder for a view down that side. On touch, choose **Actions → View** and drag to look. To back into a space on your left, begin reversing with a little right steering, then steer left to follow the trailer. Pull forward to straighten out. **Delete** returns the whole rig to its bay when the bay is clear.
 

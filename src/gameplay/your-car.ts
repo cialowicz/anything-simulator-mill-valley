@@ -44,7 +44,7 @@ const mounts: (MountId | null)[] = [null, 'guns', 'rockets'];
 
 /** Every car and bike you can make yours, with its name. */
 export function carChoices(): { model: ModelId; name: string }[] {
-  return modelIds.filter((m) => specs[m].kind === 'car' && m !== 'transporter').map((model) => ({ model, name: specs[model].name }));
+  return modelIds.filter((m) => specs[m].kind === 'car').map((model) => ({ model, name: specs[model].name }));
 }
 
 /** The Your car list's sections, in menu order. A new car or bike goes in one of them (the unit test checks). */
@@ -53,7 +53,7 @@ const sections: readonly { label: string; models: readonly ModelId[] }[] = [
   { label: 'Performance', models: ['sport', 'rs6'] },
   { label: 'Off Road and Trail', models: ['pickup', 'offroad', 'rstron'] },
   { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
-  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland'] },
+  { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland', 'transporter'] },
   { label: 'Military', models: ['humvee', 'tank'] },
   { label: 'Superhero', models: ['webcar', 'nightcar'] },
 ];
@@ -70,7 +70,7 @@ export function sanitizeCar(raw: unknown): CarChoice | null {
   const model = r.model as ModelId;
   if (typeof model !== 'string' || !modelIds.includes(model)) return null;
   const spec = specs[model];
-  if (spec.kind !== 'car' || model === 'transporter') return null;
+  if (spec.kind !== 'car') return null;
   const out: CarChoice = { model };
   if (typeof r.paint === 'number' && Number.isInteger(r.paint) && r.paint >= 0 && r.paint <= 0xffffff) out.paint = r.paint;
   const lo = r.loadout as Record<string, unknown> | undefined;

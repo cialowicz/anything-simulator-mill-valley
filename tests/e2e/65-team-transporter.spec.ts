@@ -97,3 +97,21 @@ test.describe('on a touch screen', () => {
     await expect.poll(async () => (await rig(page)).mode).toBe('foot');
   });
 });
+
+test('pick a personal 18-wheeler under Specialty and keep it downtown after reload', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await page.keyboard.press('Escape');
+  const picker = page.locator('#your-car');
+  await expect(picker.locator('optgroup[label="Specialty"] option[value="transporter"]')).toHaveText('18-wheeler');
+  await picker.selectOption('transporter');
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await expect(picker).toHaveValue('transporter');
+  await skipDrawing(page);
+  await advanceTime(page, 250);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return [game.mode, !!game.car?.trailer, game.entry('transporter')?.model];
+  })).toEqual(['mine', true, 'transporter']);
+});

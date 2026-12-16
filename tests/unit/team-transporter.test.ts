@@ -24,13 +24,13 @@ function truck(slope = 0) {
 }
 
 describe('team transporter', () => {
-  it('has two steering tires and four dual-tire axles, and stays out of personal garages', () => {
+  it('has two steering tires and four dual-tire axles, and can be selected as a personal vehicle', () => {
     const model = carModel(specs.transporter);
     expect(model.wheels.filter(w => w.steer)).toHaveLength(2);
     expect(model.wheels).toHaveLength(10);
     expect(model.trailer!.wheels).toHaveLength(8);
     expect(new Set(model.trailer!.wheels.map(w => w.position[2])).size).toBe(2);
-    expect(sanitizeCar({ model: 'transporter' })).toBeNull();
+    expect(sanitizeCar({ model: 'transporter' })).toEqual({ model: 'transporter' });
   });
   it('tracks inside a bend, stays coupled and straightens on the exit', () => {
     const { car, drive } = truck();
