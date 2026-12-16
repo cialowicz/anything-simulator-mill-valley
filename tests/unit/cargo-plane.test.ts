@@ -112,10 +112,10 @@ import { type Simulation } from '../../src/gameplay/simulation';
 import { canopyRules } from '../../src/gameplay/canopy';
 
 /** The Hercules parked facing north at the origin (its ramp toward +z), and a sedan behind it. */
-function apron(options: { carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
+function apron(options: { model?: 'sedan' | 'transporter'; carZ?: number; carX?: number; carYaw?: number; ramp?: boolean } = {}) {
   const game = testGame({}, [
     { id: 'cargo', model: 'tanker', x: 0, z: 0, yaw: 0 },
-    { id: 'car', model: 'sedan', x: options.carX ?? 0, z: options.carZ ?? 24, yaw: options.carYaw ?? 0 },
+    { id: 'car', model: options.model ?? 'sedan', x: options.carX ?? 0, z: options.carZ ?? 24, yaw: options.carYaw ?? 0 },
     { id: 'bike', model: 'bmx', x: 8, z: 24, yaw: 0 },
   ]);
   game.resume();
@@ -152,6 +152,14 @@ function inPlane(game: Simulation, id: string) {
 }
 
 describe('the ramp', () => {
+  it('keeps an articulated transporter out of the hold', () => {
+    const game = apron({ model: 'transporter' });
+    board(game, 'car');
+    roll(game, 4, 5);
+    expect(game.entry('car')!.physics.body.position.z).toBeLessThan(22);
+    expect(game.entry('cargo')!.cargo).toBeFalsy();
+    expect(game.riding(game.entry('car')!)).toBe(false);
+  });
   it('lowers and raises in 3 s with B, on the ground and in the air', () => {
     const game = apron({ ramp: false });
     board(game, 'cargo');

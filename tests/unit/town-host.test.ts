@@ -475,3 +475,16 @@ it('shares one Formula grid, rejects a solo LAN start, ignores late entrants and
   h.event('c', join);
   expect(h.snapshot('c')?.formula?.host).toBe('c');
 });
+
+it('releases a Formula lobby when the organizer stops sending poses but retains a seat', () => {
+  const h = host();
+  for (const id of ['a', 'b']) {
+    h.pose(id, foot(0, 0), 1);
+    h.event(id, { k: 'formula', do: 'join', paint: 0 });
+  }
+  for (const now of [6, 22]) {
+    h.pose('b', foot(0, 0), now);
+    h.step(0.1, now);
+  }
+  expect(h.snapshot('b')!.formula?.host).toBe('b');
+});

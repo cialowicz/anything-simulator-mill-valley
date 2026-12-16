@@ -14,6 +14,8 @@ export interface CarControls {
   throttle: number;
   /** 0–1 brake pedal. */
   brake: number;
+  /** AI controllers already choose the pedal force for their maneuver. */
+  directBrake?: boolean;
   /** -1 (full left) to 1 (full right). */
   steer: number;
   handbrake: boolean;
@@ -255,7 +257,7 @@ export class Car extends Vehicle {
     // Trail braking. At full steering ease the pedal progressively, keeping
     // enough grip to tighten the turn as the car slows. No change to a stop
     // in a straight line or to the handbrake.
-    const trail = powerSlides(spec) && !controls.handbrake && this.speed > 0 && !looseUnder(wheel)
+    const trail = !spec.formula && !controls.directBrake && powerSlides(spec) && !controls.handbrake && this.speed > 0 && !looseUnder(wheel)
       ? 1 - (spec.style === 'sport' ? 0.48 : 0.4) * Math.min(this.cornering, Math.abs(this.steerInput)) * clamp((this.speed - 3) / 6, 0, 1) : 1;
     const offroad = this.offroad(wheel);
     return {

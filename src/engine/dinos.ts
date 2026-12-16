@@ -5,14 +5,18 @@ import { captivePose } from '../gameplay/animation';
 import { hash01 } from '../net/objects';
 import { type AppBase, Entity, Vec3, Quat, type Mesh, MeshInstance, SkinInstance } from 'playcanvas';
 import { Dinosaurs, youngSize, type Dino, type DinoCall } from '../gameplay/dinosaurs';
-import { dinoModel, dinoPose, dinoPoseInputs, type DinoPose, TailBalance } from '../gameplay/dino-motion';
+import { dinoModel, dinoPose, dinoPoseInputs, type DinoPose, type DinoMotion, TailBalance } from '../gameplay/dino-motion';
 import { dinoSounds, voiceOf } from '../gameplay/dino-voice';
 import { closeDinosaur } from '../world/models/close-dinosaur';
-import { cameraDistance, CloseGroup } from './close-models';
+import { cameraDistance, CloseGroup, FootGround } from './close-models';
 import type { DinoModel, DinoPart, DinoSpecies } from '../world/models/dinosaurs';
 import { FlexPart } from './flex-part';
 import { rexSkin } from './rex-skin';
 import { lowPolyMaterial, meshEntity, toMesh, toSkinnedMesh } from './meshes';
+
+// Transient drawing scratch. Each attachment consumes these synchronously.
+const gripTurn = new Quat(), gripTilt = new Quat();
+const gripA = new Vec3(), gripB = new Vec3(), local = new Vec3();
 
 const meshes = new Map<string, Mesh>();
 const closeModels = new Map<DinoSpecies, DinoModel>();
@@ -37,7 +41,9 @@ export class DinoActor {
   private previous = -Infinity;
   private readonly end = new Vec3();
   private readonly point = new Vec3();
-  private readonly angles: DinoPose['joints'] = {};
+  private readonly pose: DinoPose = { height: 0, pitch: 0, joints: {}, planted: [] };
+  private readonly motion: DinoMotion = { state: '', speed: 0, distance: 0, time: 0 };
+  private readonly ground = new FootGround();
   private readonly balance = new TailBalance();
   private readonly parts = new Map<string, Entity>();
 
@@ -104,16 +110,15 @@ export class DinoActor {
   update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number, distance = Infinity,
     ground?: (x: number, z: number) => number) {
     const model = this.drawn;
-    const motion = dinoPoseInputs(d, now);
+    const motion = dinoPoseInputs(d, now, this.motion);
     motion.biteAge = biteAge;
     const scale = this.root.getLocalScale().x;
     const range = Math.min(95, 25 + 20 * model.hip * scale);
     const near = Math.min(1, Math.max(0, (range - distance) / (range * 0.32)));
     if (near && ground && this.species !== 'mosa' && this.species !== 'ptero') {
-      const c = Math.cos(d.yaw) * scale, s = Math.sin(d.yaw) * scale;
-      motion.ground = (x, z) => near * (ground(d.x + x * c + z * s, d.z + z * c - x * s) - d.y) / scale;
+      motion.ground = this.ground.at(ground, d.x, d.y, d.z, d.yaw, near, scale);
     }
-    const pose = dinoPose(model, motion, this.angles);
+    const pose = dinoPose(model, motion, this.pose);
     if (d.state !== 'asleep' && d.state !== 'swing') this.balance.apply(this.species, now, d.yaw, d.speed, pose);
     for (const { name } of model.parts) {
       if (name !== 'body') this.parts.get(name)!.setLocalEulerAngles(...pose.joints[name]);
@@ -199,31 +204,31 @@ export class DinoActor {
    * Only move the drawing. Physics, camera, damage and network positions use the stable grip. */
   attach(person: PersonActor, since: number) {
     const carried = this.species === 'ptero';
-    const turn = new Quat();
+    const turn = gripTurn;
     const pose = captivePose(since, carried);
     person.apply(pose);
     if (carried) {
-      const foot = (leg: number) => {
-        const { lower, foot: offset } = dinoModel('ptero').legs[leg];
-        return this.parts.get(lower)!.getWorldTransform().transformPoint(new Vec3(...offset));
-      };
-      const at = foot(0).add(foot(1)).mulScalar(0.5);
-      turn.mul2(this.root.getRotation(), new Quat().setFromEulerAngles(14 * Math.sin(since * 3), 0, 9 * Math.sin(since * 4)));
+      for (let i = 0; i < 2; i++) {
+        const { lower, foot } = this.drawn.legs[i];
+        this.parts.get(lower)!.getWorldTransform().transformPoint(local.set(...foot), i ? gripB : gripA);
+      }
+      const at = gripA.add(gripB).mulScalar(0.5);
+      turn.mul2(this.root.getRotation(), gripTilt.setFromEulerAngles(14 * Math.sin(since * 3), 0, 9 * Math.sin(since * 4)));
       // Use the posed shoulders, since both player height and torso lean vary.
       person.root.setRotation(turn);
       const left = person.part('leftUpperArm').getPosition();
       const right = person.part('rightUpperArm').getPosition();
-      person.root.translate(at.sub(new Vec3().lerp(left, right, 0.5)));
+      person.root.translate(at.sub(gripB.lerp(left, right, 0.5)));
       person.rememberGrip(pose);
       return;
     }
     const head = this.parts.get('head')!;
     const jaw = this.parts.get('jaw')!;
     const depth = this.species === 'rex' ? -1.22 : -1.78;
-    const upper = head.getWorldTransform().transformPoint(new Vec3(0, -0.2, depth));
-    const lower = jaw.getWorldTransform().transformPoint(new Vec3(0, 0, depth + 0.1));
+    const upper = head.getWorldTransform().transformPoint(local.set(0, -0.2, depth), gripA);
+    const lower = jaw.getWorldTransform().transformPoint(local.set(0, 0, depth + 0.1), gripB);
     const at = upper.add(lower).mulScalar(0.5);
-    turn.mul2(head.getRotation(), new Quat().setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
+    turn.mul2(head.getRotation(), gripTilt.setFromEulerAngles(0, 0, 83 + 12 * Math.sin(since * 9)));
     person.tumble(at, turn);
     person.rememberGrip(pose);
   }
@@ -236,6 +241,7 @@ export class DinoActor {
 }
 
 export class DinoRenderer {
+  private readonly seen = new Set<number>();
   private readonly close = new CloseGroup<number>(2);
   private readonly actors = new Map<number, DinoActor>();
   /** Each one as last heard, for its calls and footfalls. */
@@ -270,12 +276,17 @@ export class DinoRenderer {
 
   /** Its call when its state changes or comes round again, and a T. rex's footfalls: from what its owner keeps, so the same on every device. */
   private listen(d: Dino) {
-    for (const { what, n } of dinoSounds(this.heard.get(d.id) ?? null, d)) {
+    const last = this.heard.get(d.id);
+    for (const { what, n } of dinoSounds(last ?? null, d)) {
       const sound = what === 'step' ? 'step' : voiceOf(d);
       // The same recording at the same pitch on every device.
       if (sound) this.onCall?.(sound, d, hash01(`dino:${d.id}:${d.state}:${what}`, n));
     }
-    this.heard.set(d.id, { state: d.state, since: d.since, distance: d.distance });
+    if (last) {
+      last.state = d.state;
+      last.since = d.since;
+      last.distance = d.distance;
+    } else this.heard.set(d.id, { state: d.state, since: d.since, distance: d.distance });
   }
 
   /** `now` is the shared clock: the server's, drawn as late as the town, in the shared town. */
@@ -286,7 +297,8 @@ export class DinoRenderer {
         this.close.offer(d.id, cameraDistance(camera, d), Dinosaurs.size(d).height);
       }
     }
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     for (const [id, start] of this.bites) if (now - start >= 0.5 || now < start) this.bites.delete(id);
     // One gone from the town is forgotten, so coming back it calls only for a change seen here.
     for (const id of this.heard.keys()) if (!this.dinos.dinos.some((d) => d.id === id)) this.heard.delete(id);

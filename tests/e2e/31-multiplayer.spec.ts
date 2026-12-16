@@ -1279,9 +1279,15 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('tab', { name: 'Activities' }).click();
     await page.getByRole('button', { name: 'Garage: Formula racing' }).click();
+    await expect(page.locator('#formula-garage [data-drive="lan"]')).toBeEnabled({ timeout: 60000 });
+  }
+  // Both garages are open. Sam sees Adrian's new grid without reopening it.
+  for (const page of [a, b]) {
+    await page.bringToFront();
     const button = page.locator('#formula-garage [data-drive="lan"]');
-    await expect(button).toBeEnabled({ timeout: 60000 });
+    await expect(button).toContainText(page === a ? 'Open a grid' : 'Join grid · 1 ready');
     await button.click();
+    await expect(page.locator('#formula-garage')).toBeHidden();
     await skipDrawing(page);
     await expect(page.locator('#formula-timing')).toBeVisible();
   }

@@ -99,7 +99,8 @@ export function order(grid: Grid) {
 }
 
 const line = 643,
-  count = 64;
+  count = 64,
+  edgeAllowance = 1.6;
 export function gridSpot(lap: Profile, slot: number) {
   return lap.at(634 - slot * 9, slot % 2 ? -3.6 : 3.6);
 }
@@ -116,6 +117,16 @@ interface Trace {
   missing?: number;
   s: number;
   offset: number;
+}
+
+/** The garage can stay open as another driver creates or starts a grid. */
+export function gridOffer(fresh: boolean, grid?: Grid) {
+  if (!fresh) return { enabled: false, label: 'Waiting for LAN town' };
+  if (grid?.start === null && grid.drivers.length < 12)
+    return { enabled: true, label: 'Join grid · ' + grid.drivers.length + ' ready' };
+  if (grid && (grid.start === null || grid.drivers.some(d => !d.ai && !d.out && !d.finish)))
+    return { enabled: false, label: 'Grid locked' };
+  return { enabled: true, label: 'Open a grid' };
 }
 
 export class FormulaRace {
@@ -216,9 +227,15 @@ export class FormulaRace {
       dz = p.z - d.z,
       distance = Math.hypot(dx, dz),
       dt = now - t.at;
-    if (dt <= 0 || !Number.isFinite(distance) || distance > Math.min(220, dt * 106 + 4)) return;
+    if (dt <= 0 || !Number.isFinite(distance) || !Number.isFinite(p.y) || !Number.isFinite(p.yaw)) return;
+    if (distance > Math.min(220, dt * 106 + 4)) {
+      // A long gap breaks the sweep. Resume sampling here without crediting unseen gates.
+      Object.assign(d, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: 0, clean: false, missed: true });
+      t.at = now;
+      return;
+    }
     const on = this.lap.project(p.x, p.z);
-    if (d.lap && (!on || Math.abs(on.d) > widthAt(on.s) + 1.6 || Math.abs(p.y - on.y) > 3)) d.clean = false;
+    if (d.lap && (!on || Math.abs(on.d) > widthAt(on.s) + edgeAllowance || Math.abs(p.y - on.y) > 3)) d.clean = false;
     // Sweep the segment through the next gate plane. A delayed sample can span several.
     let prev = -1;
     for (let i = 0; i < 4; i++) {
@@ -231,7 +248,7 @@ export class FormulaRace {
         f < 0 ||
         f > 1 ||
         f <= prev ||
-        Math.hypot(d.x + dx * f - g.x, d.z + dz * f - g.z) > g.width + 0.8 ||
+        Math.hypot(d.x + dx * f - g.x, d.z + dz * f - g.z) > g.width + edgeAllowance ||
         Math.abs(d.y + (p.y - d.y) * f - g.y) > 3
       )
         break;
@@ -256,8 +273,14 @@ export class FormulaRace {
     if (on) {
       const length = this.lap.length;
       const rel = (on.s - line + length) % length;
-      const delta = rel - (d.gate * length) / count;
-      if (d.lap && delta > length / count && delta < length - 10) d.missed = true;
+      // Signed distance from the last gate, including reversing through start
+      // and bypassing the finish in pit lane.
+      const raw = rel - (d.gate * length) / count;
+      const delta = raw - Math.round(raw / length) * length;
+      if (d.lap && delta > length / count) d.missed = true;
+      // Back through the last credited gate after running wide: the
+      // next gate is ahead again. The invalid lap stays invalid.
+      if (delta <= 0 && delta >= -length / count) d.missed = false;
       d.progress = d.lap ? (d.lap - 1 + d.gate / count) * length + Math.max(0, Math.min(length / count, delta)) : rel - length;
     }
     if (!d.ai) d.speed = distance / dt;
@@ -315,7 +338,7 @@ export class FormulaRace {
     let target = a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
     for (const other of this.state.drivers) {
       const gap = other.progress - d.progress;
-      if (other.out || other.finish || gap < -4 || gap > 28 || other.speed > v + 1) continue;
+      if (other === d || other.out || other.finish || gap < -4 || gap > 28 || other.speed > v + 1) continue;
       const lane = this.lap.project(other.x, other.z)?.d;
       if (lane !== undefined && Math.abs(target - lane) < 2.6) target = lane + (lane > 0 ? -3 : 3);
     }

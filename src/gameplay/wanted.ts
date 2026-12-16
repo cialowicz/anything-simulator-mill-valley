@@ -789,6 +789,7 @@ export class Wanted {
       if (car.speed > R.pace + 3) controls.brake = Math.max(controls.brake, 0.5);
     }
     car.controls = unstick(d, car, controls, dt);
+    car.controls.directBrake = true;
   }
 
   /**
@@ -1281,6 +1282,7 @@ export class Wanted {
     const { throttle, top } = this.hunt;
     if (e.model === 'police' && controls.throttle > 0) controls.throttle = car.speed > car.spec.topSpeed * top ? 0 : Math.min(controls.throttle, throttle);
     car.controls = unstick(d, car, controls, dt);
+    car.controls.directBrake = true;
   }
 
   /**

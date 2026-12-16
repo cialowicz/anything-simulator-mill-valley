@@ -55,7 +55,9 @@ export class Wheel {
    * Slip angle past which the tire squeals and leaves marks: well past its peak grip unless
    * the vehicle sets it (a car's front tires, beyond what a steady turn at its rating needs).
    */
-  squealAt: number;
+  private assistedSlip?: number;
+  get squealAt() { return this.assistedSlip ?? this.peakSlip * 1.6; }
+  set squealAt(value: number) { this.assistedSlip = value; }
   contact = false;
   /** Spring compression beyond rest in meters (positive is compressed). */
   compression = 0;
@@ -104,7 +106,6 @@ export class Wheel {
     this.preload = setup.load / this.stiffness;
     this.defaultSlip = setup.peakSlip ?? carPeakSlip;
     this.pavementSlip = setup.pavementSlip ?? this.defaultSlip;
-    this.squealAt = this.peakSlip * 1.6;
   }
 
   /**
@@ -474,7 +475,7 @@ export abstract class Vehicle {
   }
 
   /** World-space footprint circles for collisions. */
-  footprint() {
+  footprint(): KinematicBox['circles'] {
     const b = this.body;
     const y0 = b.position.y - this.cgHeight + this.bottom,
       y1 = b.position.y - this.cgHeight + this.top;
@@ -500,17 +501,18 @@ export abstract class Vehicle {
       const n = new V3(contact.nx, 0, contact.nz);
       b.position = b.position.addScaled(n, contact.depth);
       const at = new V3(x - n.x * c.radius, b.position.y, z - n.z * c.radius);
-      const vn = b.pointVelocity(at).dot(n);
+      const load = c.pin ?? at;
+      const vn = b.pointVelocity(load).dot(n);
       if (vn >= 0) continue;
       // Padding takes the normal speed out of the car with very little
       // spring-back. Keep the full closing speed for sound. Only the load
       // transmitted through the cushion counts toward damage and injury.
       if (contact.padded) {
         this.hit(Math.min(7.5, -vn * 0.18), at, n, -vn);
-        Vehicle.impulse(b, null, at, n, vn, 0.012, 0.14);
+        Vehicle.impulse(b, null, load, n, vn, 0.012, 0.14);
       } else {
         this.hit(-vn, at, n);
-        Vehicle.impulse(b, null, at, n, vn, 0.2, 0.3);
+        Vehicle.impulse(b, null, load, n, vn, 0.2, 0.3);
       }
     }
   }
@@ -519,28 +521,28 @@ export abstract class Vehicle {
    * Resolves an impact along `n` (pointing toward `a`) at `at`; `b` null is immovable, moving
    * at `moving` (traffic) or still.
    */
-  static impulse(a: RigidBody, b: RigidBody | null, at: V3, n: V3, vn: number, restitution: number, friction: number, moving?: V3) {
-    const inverse = a.inverseMassAt(at, n) + (b ? b.inverseMassAt(at, n) : 0);
+  static impulse(a: RigidBody, b: RigidBody | null, at: V3, n: V3, vn: number, restitution: number, friction: number, moving?: V3, atB = at) {
+    const inverse = a.inverseMassAt(at, n) + (b ? b.inverseMassAt(atB, n) : 0);
     const j = (-(1 + restitution) * vn) / inverse;
     a.applyImpulse(n.scale(j), at);
-    b?.applyImpulse(n.scale(-j), at);
+    b?.applyImpulse(n.scale(-j), atB);
     // Coulomb friction along the sliding direction, against how the other surface moves: a
     // car alongside going your way doesn't drag on you.
-    const rel = a.pointVelocity(at).sub(b ? b.pointVelocity(at) : (moving ?? new V3()));
+    const rel = a.pointVelocity(at).sub(b ? b.pointVelocity(atB) : (moving ?? new V3()));
     const tangent = rel.reject(n);
     const slide = tangent.length();
     if (slide < 1e-4) return;
     const t = tangent.scale(1 / slide);
-    const inverseT = a.inverseMassAt(at, t) + (b ? b.inverseMassAt(at, t) : 0);
+    const inverseT = a.inverseMassAt(at, t) + (b ? b.inverseMassAt(atB, t) : 0);
     const jt = Math.min(slide / inverseT, friction * j);
     a.applyImpulse(t.scale(-jt), at);
-    b?.applyImpulse(t.scale(jt), at);
+    b?.applyImpulse(t.scale(jt), atB);
   }
 
   /** The part of a crash's speed change along `n` at `at` that `a` takes, against `b`: 0–1. */
-  static share(a: RigidBody, b: RigidBody, at: V3, n: V3) {
+  static share(a: RigidBody, b: RigidBody, at: V3, n: V3, atB = at) {
     const ia = a.inverseMassAt(at, n),
-      ib = b.inverseMassAt(at, n);
+      ib = b.inverseMassAt(atB, n);
     return ia / (ia + ib);
   }
 
@@ -556,7 +558,7 @@ export abstract class Vehicle {
         if (d >= ca.radius + cb.radius || d < 1e-6) continue;
         const n = new V3(dx / d, 0, dz / d);
         const at = new V3(cb.x + n.x * cb.radius, a.body.position.y, cb.z + n.z * cb.radius);
-        most = Math.max(most, -a.body.pointVelocity(at).sub(other.velocity).dot(n));
+        most = Math.max(most, -a.body.pointVelocity(ca.pin ?? at).sub(other.velocity).dot(n));
       }
     return most;
   }
@@ -597,24 +599,33 @@ export abstract class Vehicle {
         if (overlap <= 0 || d < 1e-6) continue;
         const n = new V3(dx / d, 0, dz / d);
         const at = new V3(cb.x + n.x * cb.radius, (Math.max(fa.y0, fb.y0) + Math.min(fa.y1, fb.y1)) / 2, cb.z + n.z * cb.radius);
+        // The articulated box transfers load at the fifth wheel. Keep the
+        // real contact point for effects and the other vehicle's lever.
+        const atA = fa.pin ?? at, atB = fb.pin ?? at;
+        const va = a.body.pointVelocity(atA);
+        const vb = bodyB ? bodyB.pointVelocity(atB) : (other as KinematicBox).velocity;
+        const vn = va.sub(vb).dot(n);
         if (bodyB) {
           a.body.wake();
           bodyB.wake();
           const total = a.body.mass + bodyB.mass;
           a.body.position = a.body.position.addScaled(n, (overlap * bodyB.mass) / total);
           bodyB.position = bodyB.position.addScaled(n, (-overlap * a.body.mass) / total);
+        } else if (fa.pin && vb.dot(n) > 0 && va.dot(n) >= -0.05) {
+          // Scripted traffic yields to a parked or receding trailer. Report
+          // the hit to traffic without towing the rig along its path.
+          strongest = Math.max(strongest, -vn);
+          continue;
         } else a.body.position = a.body.position.addScaled(n, overlap);
-        const vb = bodyB ? bodyB.pointVelocity(at) : (other as KinematicBox).velocity;
-        const vn = a.body.pointVelocity(at).sub(vb).dot(n);
         if (vn >= 0) continue;
         strongest = Math.max(strongest, -vn);
         // Each takes the speed change the crash forces on it: its share of the closing speed,
         // by the other's mass at the point of contact. A fire engine hitting a car feels a
         // tenth of it; a car hitting traffic (immovable here) or a wall, all of it.
-        const share = bodyB ? Vehicle.share(a.body, bodyB, at, n) : 1;
+        const share = bodyB ? Vehicle.share(a.body, bodyB, atA, n, atB) : 1;
         a.hit(-vn * share, at, n, -vn);
         if (other instanceof Vehicle) other.hit(-vn * (1 - share), at, n.scale(-1), -vn);
-        Vehicle.impulse(a.body, bodyB, at, n, vn, 0.25, 0.3, bodyB ? undefined : vb);
+        Vehicle.impulse(a.body, bodyB, atA, n, vn, 0.25, 0.3, bodyB ? undefined : vb, atB);
       }
     }
     return strongest;
@@ -623,6 +634,6 @@ export abstract class Vehicle {
 
 /** An obstacle the physics does not move, such as an NPC car. */
 export interface KinematicBox {
-  circles: { x: number; z: number; radius: number; y0: number; y1: number }[];
+  circles: { x: number; z: number; radius: number; y0: number; y1: number; pin?: V3 }[];
   velocity: V3;
 }

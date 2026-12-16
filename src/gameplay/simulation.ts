@@ -1101,7 +1101,7 @@ export class Simulation {
   /** Faster than the airplane's never-exceed speed (specs/05-flight.md#cockpit-warnings). */
   get overspeedWarning() {
     const p = this.plane;
-    return Boolean(p && !p.crashed && p.airborne && p.indicatedAirspeed * 1.94384 > neverExceed(p.spec));
+    return Boolean(p && !p.crashed && p.airborne && (p.spec.style === 'cargo' ? p.airspeed : p.indicatedAirspeed) * 1.94384 > neverExceed(p.spec));
   }
   /**
    * The path drawn straight ahead meets the ground within its look-ahead, not on an approach:
@@ -2838,7 +2838,7 @@ export class Simulation {
     }
     // A slow car or bike driving at a lowered ramp goes aboard.
     const c = this.current;
-    if (!c || this.transfer || c.spec.kind !== 'car' || this.riding(c)) return;
+    if (!c || this.transfer || c.spec.kind !== 'car' || c.spec.style === 'transporter' || this.riding(c)) return;
     const cb = c.physics.body;
     // Rolling forward, gently: not parked, not reversing, not crashing in.
     const speed = c.physics.speed;
@@ -4045,7 +4045,7 @@ export class Simulation {
     let best: VehicleEntry | null = null,
       near = hangreenRules.throw.reach;
     for (const e of this.vehicles) {
-      if (e === this.current || this.riding(e) || e.spec.kind !== 'car' || e.condition <= 0) continue;
+      if (e === this.current || this.riding(e) || e.spec.kind !== 'car' || e.spec.style === 'transporter' || e.condition <= 0) continue;
       for (const f of e.physics.footprint()) {
         const d = Math.hypot(f.x - w.x, f.z - w.z) - f.radius;
         const ahead = (f.x - w.x) * -s + (f.z - w.z) * -c;
@@ -7275,7 +7275,7 @@ export class Simulation {
     for (const e of this.vehicles) {
       const b = e.physics.body;
       if (e === this.held || Math.hypot(b.position.x - x, b.position.z - z) > 16) continue;
-      for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(new V3(c.x, b.position.y, c.z)), entry: e });
+      for (const c of e.physics.footprint()) out.push({ ...c, velocity: b.pointVelocity(c.pin ?? new V3(c.x, b.position.y, c.z)), entry: e });
     }
     if (this.npcs) for (const o of this.npcs.obstacles(x, z, 4)) for (const c of o.circles) out.push({ ...c, velocity: o.velocity, bump: o.onHit });
     if (this.horses) out.push(...this.horses.bodies(x, z));

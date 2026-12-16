@@ -1,8 +1,9 @@
+import { specs } from '../../src/gameplay/vehicles';
 import { expect, it } from 'vitest';
 import { Car, aeroLoad, tireHeat } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
-import { formulaSpec, FormulaRace, numbers, paints, storedPaint } from '../../src/gameplay/formula';
-import { formulaModel } from '../../src/world/models/formula';
+import { formulaSpec, FormulaRace, gridOffer, numbers, paints, storedPaint } from '../../src/gameplay/formula';
+import { formulaChassis, formulaModel, formulaPanels } from '../../src/world/models/formula';
 import { Profile } from '../../src/world/ridge-profile';
 import { parseTownEvent } from '../../src/net/town-net';
 import { engineOf, Gearbox } from '../../src/audio/mix';
@@ -98,6 +99,9 @@ it('ignores pit, reversed, skipped and implausible crossings, resets at the last
   expect(d.lap).toBe(1);
   go(1000, 16.1);
   expect(d.gate).toBe(0);
+  expect(d.missed).toBe(true);
+  expect(d.x).toBeCloseTo(lap.at(1000).x);
+  race.recover(d, 16.3);
   go(830, 19);
   expect(d.gate).toBe(2);
   race.recover(d, 20);
@@ -197,4 +201,124 @@ it('uses the available power under load, coasts to cool, and takes no heat from 
   c.body.position.y += 120;
   for (let i = 0; i < 120; i++) c.step(1 / 120, world);
   expect(c.heat).toBeCloseTo(hot - 1 / 90, 4);
+});
+
+function solo(ai = false) {
+  const race = new FormulaRace(lap, 'Club');
+  race.join('one', 0, ai);
+  race.start('one', 0, false);
+  const d = race.state.drivers[0];
+  return { race, d, go: (s: number, t: number, offset = 0) => race.move(d, lap.at(s, offset), t) };
+}
+
+it('counts the full clean corridor and allows a spin back through the last gate', () => {
+  const { d, go } = solo();
+  go(670, 6, 9.6);
+  go(740, 7, 9.6);
+  expect(d.clean).toBe(true);
+  expect(d.gate).toBe(1);
+  go(620, 9);
+  expect(d.missed).toBe(false);
+  go(740, 11);
+  expect(d.missed).toBe(false);
+  expect(d.gate).toBe(1);
+});
+
+it('does not mistake rolling backwards across start for almost a lap', () => {
+  const { d, go } = solo();
+  go(660, 6);
+  go(620, 7);
+  expect(d.missed).toBe(false);
+  expect(d.progress).toBe(0);
+});
+
+it('warns on a pit-lane finish even across the station wrap', () => {
+  const { d, go } = solo();
+  for (let s = 640; s < 680 + lap.length; s += 10)
+    go(s, 5 + (s - 634) / 40, s > lap.length + 595 ? 14 : 0);
+  expect(d.gate).toBe(63);
+  expect(d.lap).toBe(1);
+  expect(d.missed).toBe(true);
+});
+
+it('re-anchors after a LAN stall without granting progress or wedging future samples', () => {
+  const { go, d } = solo();
+  go(660, 6);
+  const before = d.progress;
+  go(910, 9);
+  expect(d.missed).toBe(true);
+  expect(d.progress).toBe(before);
+  go(930, 9.3);
+  expect(d.gate).toBe(0);
+  expect(d.x).toBeCloseTo(lap.at(930).x);
+  expect(d.clean).toBe(false);
+});
+
+it('follows the straight racing line when there is nobody to pass', () => {
+  const { race, d } = solo(true);
+  for (let i = 75; i <= 95; i++) {
+    race.step(i / 10);
+    expect(lap.project(d.x, d.z)!.d).toBeCloseTo(-1.5, 0);
+  }
+});
+
+it('reserves trail braking for players in road cars and follows the current surface for squeal', () => {
+  class Probe extends Car {
+    brake() {
+      return this.wheelInput(this.wheels[0]).brake;
+    }
+  }
+  for (const spec of [formulaSpec, specs.sport, specs.police]) {
+    const car = new Probe(spec);
+    const world = flatWorld();
+    car.place(world, 0, 0, 0);
+    car.body.wake();
+    car.body.velocity.z = -31;
+    car.controls.steer = 1;
+    for (let i = 0; i < 45; i++) car.step(1 / 120, world);
+    car.controls.brake = 1;
+    const manual = car.brake();
+    car.controls.directBrake = true;
+    const direct = car.brake();
+    car.steerInput = 0;
+    expect(direct).toBeCloseTo(car.brake());
+    if (spec.formula) expect(manual).toBeCloseTo(direct);
+    else expect(manual).toBeLessThan(direct);
+    const rear = car.wheels.find((w) => !w.front)!;
+    rear.surface = 'dirt';
+    expect(rear.squealAt).toBeGreaterThan(rear.peakSlip);
+  }
+});
+
+it('assembles every garage preview from the shared chassis and its painted panels', () => {
+  const base = formulaChassis();
+  for (const [i, p] of paints.entries()) {
+    const panels = formulaPanels(i, p.number);
+    expect(base.vertexCount).toBeGreaterThan(0);
+    expect(panels.vertexCount).toBeGreaterThan(0);
+    expect(formulaModel(i).body.vertexCount).toBe(base.vertexCount + panels.vertexCount);
+  }
+});
+
+it('clears a missed gate prompt when sliding back behind the last credited gate', () => {
+  const { d, go } = solo();
+  go(740, 7);
+  go(795, 8, 14);
+  go(820, 9, 14);
+  expect(d.missed).toBe(true);
+  go(700, 11);
+  expect(d.gate).toBe(1);
+  expect(d.missed).toBe(false);
+  expect(d.clean).toBe(false);
+});
+
+it('updates LAN entry as town snapshots stall, return and show a locked grid', () => {
+  const race = new FormulaRace(lap, 'Club');
+  race.join('host', 0);
+  expect(gridOffer(false, race.state).enabled).toBe(false);
+  expect(gridOffer(true, race.state)).toMatchObject({ enabled: true, label: 'Join grid · 1 ready' });
+  race.start('host', 0, true);
+  expect(gridOffer(true, race.state).enabled).toBe(false);
+  race.retire(race.state.drivers[0]);
+  expect(gridOffer(true, race.state)).toMatchObject({ enabled: true, label: 'Open a grid' });
 });

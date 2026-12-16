@@ -8,6 +8,8 @@
 
 ## Completed
 
+- [Circuit and vehicle fixes](specs/64-formula-racing.md#handling-checks) — Match track wetness to roads, share Formula meshes, recover lap timing after network gaps, release idle grids and route [trailer impacts](specs/65-team-transporter.md#driving) through the hitch.
+
 - [Formula racing](specs/64-formula-racing.md#3-the-1988-formula-car) — Pick a sponsor-free 1988 livery at Lagunitas Ridge, warm up the slicks in timed practice and race seven AI drivers or 2–12 people on LAN. [WebKit measurements and outstanding device checks](specs/64-formula-racing.md#memory-check).
 
 - [Airfield pavement](specs/35-graphics.md#surface-detail) — Parking ramps and taxiways at Richardson Bay and Bolinas Mesa show panel shading, wear and the same fine grain as the runways.

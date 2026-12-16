@@ -50,3 +50,28 @@ type Position = { x: number; y?: number; z: number };
 export function cameraDistance(camera: Position, at: Position) {
   return Math.hypot(camera.x - at.x, camera.y === undefined || at.y === undefined ? 0 : camera.y - at.y, camera.z - at.z);
 }
+
+/** One reusable world-to-local height sampler per animated animal. */
+export class FootGround {
+  private x = 0;
+  private y = 0;
+  private z = 0;
+  private c = 0;
+  private s = 0;
+  private weight = 0;
+  private height!: (x: number, z: number) => number;
+
+  private sample = (u: number, v: number) =>
+    this.weight * (this.height(this.x + u * this.c + v * this.s, this.z + v * this.c - u * this.s) - this.y);
+
+  at(height: (x: number, z: number) => number, x: number, y: number, z: number, yaw: number, blend: number, scale = 1) {
+    this.height = height;
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.c = Math.cos(yaw) * scale;
+    this.s = Math.sin(yaw) * scale;
+    this.weight = blend / scale;
+    return this.sample;
+  }
+}

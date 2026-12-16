@@ -16,18 +16,35 @@ test('fast travel to the racetrack, see the team garages and drive onto textured
   await page.keyboard.press('e');
   await advanceTime(page, 350);
   const visit = await page.evaluate(() => {
-    const { game, world, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    const { game, world, app, scenery } = (window as unknown as {
+      simulator: Sim & { app: import('playcanvas').AppBase; scenery: import('../../src/engine/world-render').WorldRenderer }
+    }).simulator;
     const car = game.car!;
     const surface = app.root.findByName('Lagunitas pavement') as import('playcanvas').Entity;
     const material = surface.render!.meshInstances[0].material as import('playcanvas').StandardMaterial;
+    const roads = app.root.find(e => e.name.startsWith('Detail ')) as import('playcanvas').Entity[];
+    const road = roads.find(e => e.render)?.render!.meshInstances[0].material as import('playcanvas').StandardMaterial;
+    const samples = [0, 0.3, 0].map(value => {
+      scenery.setWetness({ darken: value, gloss: value });
+      return [material.diffuse.r, material.gloss, road.diffuse.r, road.gloss];
+    });
     const p = world.lagunitas!.lap.project(car.body.position.x, car.body.position.z)!;
     return {
+      samples, casts: surface.render!.castShadows,
       mode: game.mode, station: p.s, bay: world.lagunitas!.car,
       shader: material.getShaderChunks('glsl').get('diffusePS')?.includes('sdAsphalt'),
       rig: game.entry('ridge-team-hauler-1')?.model, garage: game.entry('ridge-team-garage-4')?.model,
     };
   });
   expect(visit).toMatchObject({ mode: 'ridge-sport', shader: true, rig: 'transporter', garage: 'sport' });
+  expect(visit.casts).toBe(false);
+  for (const [shade, gloss, roadShade, roadGloss] of visit.samples) {
+    expect(shade).toBeCloseTo(roadShade);
+    expect(gloss).toBeCloseTo(roadGloss);
+  }
+  expect(visit.samples[1][0]).toBeLessThan(visit.samples[0][0]);
+  expect(visit.samples[1][1]).toBeGreaterThan(visit.samples[0][1]);
+  expect(visit.samples[2]).toEqual(visit.samples[0]);
   expect(visit.station).toBeCloseTo(540, 0);
   // The Node test runner and the Vite build must read the same survey.
   const garage = new Profile(true).at(540, 16);
@@ -278,6 +295,15 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   const panel = page.locator('#formula-timing');
   await expect(panel).toContainText('Cold');
   await expect(panel).toContainText('/ 8');
+  const meshes = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    const cars = app.root.find(e => e.name === 'Formula 88');
+    const count = (name: string) => new Set(cars.map(car =>
+      (car.findByName(name) as import('playcanvas').Entity).render!.meshInstances[0].mesh,
+    )).size;
+    return [cars.length, count('Monocoque'), count('Slick'), count('Livery')];
+  });
+  expect(meshes).toEqual([8, 1, 3, 8]);
   await expect(page.locator('#speed')).toContainText('0 mph');
   await driveFor(page, ['w'], 6500);
   await expect(panel).toContainText('Lap 1');

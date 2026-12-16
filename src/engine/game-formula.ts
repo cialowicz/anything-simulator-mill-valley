@@ -1,10 +1,10 @@
 import type { AppBase } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
-import { FormulaRace, formulaSpec, garage, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
+import { FormulaRace, formulaSpec, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
 import type { SettingsStorage } from '../settings';
 import type { LobbyClient } from '../net/client';
 import type { Lagunitas } from '../world/lagunitas';
-import { FormulaActor, preview } from './formula-actors';
+import { FormulaActor, FormulaMeshes, preview } from './formula-actors';
 
 const key = 'lagunitas-paint';
 const clock = (t: number) => (t > 0 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : '–:––.––');
@@ -35,6 +35,7 @@ export function installFormula(
   hud.append(panel, lights);
   const prompt = document.getElementById('prompt')!;
   const play = () => document.getElementById('play')!.click();
+  const meshes = new FormulaMeshes();
   const actors = new Map<string, FormulaActor>();
   let local: FormulaRace | undefined,
     online = false,
@@ -76,7 +77,9 @@ export function installFormula(
   function begin(kind: 'practice' | 'sprint' | 'lan') {
     if (!course) return;
     const lan = kind === 'lan';
-    if (lan && !client()?.sharedTown) return;
+    // A snapshot can go stale between drawing an enabled button and
+    // its click. The open connection still queues the join with our pose.
+    if (lan && client()?.status !== 'open') return;
     const p = kind === 'practice' ? garage(course.lap) : gridSpot(course.lap, lan ? 0 : 3);
     const entry = game.parkExtra({ id, model: 'sport', ...p }, formulaSpec);
     if (!entry || !game.enterVehicle(id)) {
@@ -104,6 +107,19 @@ export function installFormula(
     }
     dialog.close();
     play();
+  }
+
+  function updateGarage() {
+    const lan = dialog.querySelector<HTMLButtonElement>('[data-drive="lan"]');
+    if (!lan) return;
+    const connection = client();
+    const g = connection?.town.formula;
+    const offer = gridOffer(!!connection?.sharedTown, g);
+    const hint = lan.querySelector('small')!;
+    const label = connection ? offer.label : 'Join a LAN town first';
+    if (hint.textContent !== label) hint.textContent = label;
+    lan.disabled = !offer.enabled;
+    dialog.querySelector('input')!.disabled = lan.disabled || g?.start === null;
   }
 
   function open() {
@@ -147,18 +163,7 @@ export function installFormula(
     const box = dialog.querySelector('input')!;
     box.checked = fill;
     box.onchange = () => (fill = box.checked);
-    const lan = dialog.querySelector<HTMLButtonElement>('[data-drive="lan"]')!;
-    const g = client()?.town.formula;
-    const busy = g && g.start !== null && g.drivers.some((d) => !d.ai && !d.out && !d.finish);
-    lan.disabled = !client()?.sharedTown || busy || (g?.start === null && g.drivers.length >= 12);
-    box.disabled = lan.disabled || g?.start === null;
-    lan.querySelector('small')!.textContent = !client()?.sharedTown
-      ? 'Join a LAN town first'
-      : lan.disabled
-        ? 'Grid locked'
-        : g?.start === null
-          ? 'Join grid · ' + g.drivers.length + ' ready'
-          : 'Open a grid';
+    updateGarage();
     for (const kind of ['practice', 'sprint', 'lan'] as const)
       dialog.querySelector<HTMLButtonElement>('[data-drive="' + kind + '"]')!.onclick = () => begin(kind);
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
@@ -362,6 +367,7 @@ export function installFormula(
     if (!course) return;
     if (game.entry(id) && game.mode !== id) leave();
     const active = game.mode === id;
+    if (dialog.open && !active) updateGarage();
     hud.classList.toggle('racing', active);
     const live = grid();
     // A new lobby may replace the snapshot while a finisher is reading the results.
@@ -392,7 +398,7 @@ export function installFormula(
       seen.add(actorKey);
       let a = actors.get(actorKey);
       if (!a) {
-        a = new FormulaActor(app, actorKey, d);
+        a = new FormulaActor(app, actorKey, d, meshes);
         actors.set(actorKey, a);
       }
       a.draw(d, course.lap, dt, own ? (game.car ?? null) : null, !own && active && dist < 4);

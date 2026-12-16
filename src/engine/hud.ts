@@ -737,7 +737,7 @@ export function createHud(
       else if (plane?.stallWarning && plane.spec.gyro) prompt = '⚠ Too slow! Lower the nose and add throttle';
       else if (plane?.stallWarning) prompt = '⚠ Stall! Lower the nose and add throttle';
       else if (game.gearWarning) prompt = `⚠ Gear up! · ${keyLabel('gear')}`;
-      else if (game.overspeedWarning && plane) prompt = `⚠ Overspeed · ${knotsText(neverExceed(plane.spec))}`;
+      else if (game.overspeedWarning && plane) prompt = `⚠ Overspeed · ${plane.spec.style === 'cargo' ? `${neverExceed(plane.spec)} KTAS` : knotsText(neverExceed(plane.spec))}`;
       // Past the flaps' limit speed (specs/05-flight.md#flaps).
       else if (game.flapWarning && plane) prompt = `⚠ Too fast for flaps · ${knotsText(plane.flapLimit)}`;
       else if (plane && c.ramp !== undefined && c.ramp >= 1 && plane.airborne) prompt = 'E · Jump out the back · Ramp open';

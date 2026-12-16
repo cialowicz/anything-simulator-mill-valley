@@ -19,6 +19,8 @@ The [driving model](04-driving-physics.md) uses one combined mass and brake load
 
 Tune for a deliberate start, strong low-speed pull up the access road, longer stopping distances than a sports car and predictable steering at parking speed. With the normal driving controls, target 60 mph in 13–16 seconds and 70 mph in 17–20 seconds on level pavement. Turning must not unlock extra launch torque. Keep the trailer axle planted on a bank. Suspension roll must never feed back into yaw, even when standing still. Filter isolated bumps at the trailer body while allowing the wheel pairs to rise immediately. Give chase view room to see the trailer. **V** selects the cab. Turning past a side window moves the view out to the mirror on that side. The mirrors do not render reflections. Exiting leaves both units parked. Recovery returns the entire rig to its clear home bay, with no other player or vehicle displaced.
 
+Transmit trailer impacts through the fifth wheel. A sedan striking the tail sideways at 15 m/s takes the larger speed change in either collision order. Scripted traffic cannot spin a parked trailer. Check the floor against crests between the pin and the tail. The coupled rig is too large for Mr. Hangreen to lift or for the cargo ramp to load.
+
 ## Where it fits
 
 For the standalone release, place one rig on the flat apron at Richardson Bay, 12 m past the apron center and 7 m from the runway-side edge. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.

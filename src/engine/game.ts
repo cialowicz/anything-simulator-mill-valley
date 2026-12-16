@@ -318,6 +318,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const fogNow = { layer: fogLayer(0, 0), thickness: 0, overhead: 0, above: 0, top: 0, settled: false };
   /** Following the lobby's shared clock last frame. */
   let followingSky = false;
+  const fogLook = { layer: fogNow.layer, drift: cloudDrift, eye: 0, above: 0, paint: [0, 0, 0] as [number, number, number] };
+  const skyline = new Color(), layerColor = new Color(), fogColor = new Color();
+  const deckColor: [number, number, number] = [0, 0, 0];
   let waves = waveSet(weather.wind, weather.direction);
   let swell = swellSet(weather.wind);
   // The Pacific: open water west of the Marin Headlands takes the swell.
@@ -1217,7 +1220,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const crew = gunner !== undefined ? remotes.crew.find((c) => c.seat === gunner) : undefined;
     game.crewAim = crew ? { yaw: crew.tu[0], pitch: crew.tu[1] } : null;
     game.refreshRide();
-    multiplayer.sendPose(dt);
+    if (!game.paused || !formula.running()) multiplayer.sendPose(dt);
     const tumbling = game.walker.tumble !== null || game.walker.getUp < 1 || game.walker.help !== undefined;
     // On a bike, at a boat's helm or in an open car your character rides it, seen from outside.
     const bike = game.current && ridesInView(game.current.spec) ? game.current : undefined;
@@ -1341,7 +1344,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.tintClouds(tint, cloudReach, cover);
     for (const p of plumes) p.update(dt, eye, (d) => plumeHaze(d, app.scene.fog, cloudReach));
     // Far hills fade into a blue haze by day.
-    const fogColor = under ? new Color(0.1, 0.34, 0.4) : new Color(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
+    if (under) fogColor.set(0.1, 0.34, 0.4);
+    else fogColor.set(...((park && played) || rescueMist > 0.001 ? mistColor(mist, sky.daylight, hazeColor(sky)) : hazeColor(sky)));
     // Lightning lights the whole sky and land for an instant: the island story's storm's, or a thunderstorm's.
     const lightning = park && park.storm.strength > 0 ? park.storm : weather.lightning;
     if (lightning.strength > 0) {
@@ -1351,20 +1355,25 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       app.scene.ambientLight = new Color(...(sky.ambient.map((v) => v + flash * lightning.glow ** 2 * 0.9) as [number, number, number]));
     }
     app.scene.fog.color = fogColor;
-    const low = (fogNow.layer = fogLayer(under ? 0 : fogNow.thickness, fogNow.top));
+    const low = fogLayer(under ? 0 : fogNow.thickness, fogNow.top, fogNow.layer);
     fogNow.above = fogAbove(low, eye.y);
     fogNow.overhead = fogOverhead(low, eye.y);
-    const paint = fogPaint(sky, fogNow.above);
-    layFog({ layer: low, drift: cloudDrift, eye: eye.y, above: fogNow.above, paint });
+    const paint = fogPaint(sky, fogNow.above, fogLook.paint);
+    fogLook.eye = eye.y;
+    fogLook.above = fogNow.above;
+    layFog(fogLook);
     // In it, the sky closes over, down to the horizon in the fog's own color: twice as fast as what's
     // in it fades, or a thin fog let the Milky Way through.
     const overhead = 2 * low.density * fogColumn(low, eye.y);
     scenery.setSkyFog(paint, overhead);
     const closed = fogShare(overhead * 4);
-    const skyline = new Color().lerp(fogColor, new Color(...paint), closed);
+    skyline.lerp(fogColor, layerColor.set(...paint), closed);
     // The overcast deck behind the clouds: mostly the haze they fade into far off, with a little
     // of their own gray undersides, so the gaps read as more cloud.
-    const deckColor = [fogColor.r, fogColor.g, fogColor.b].map((f, i) => f + (tint[i] * [0.77, 0.8, 0.82][i] - f) * (0.3 + 0.2 * sky.daylight)) as [number, number, number];
+    const deckBlend = 0.3 + 0.2 * sky.daylight;
+    deckColor[0] = fogColor.r + (tint[0] * 0.77 - fogColor.r) * deckBlend;
+    deckColor[1] = fogColor.g + (tint[1] * 0.8 - fogColor.g) * deckBlend;
+    deckColor[2] = fogColor.b + (tint[2] * 0.82 - fogColor.b) * deckBlend;
     scenery.setSkyDeck(deckColor, under ? 0 : cloudsNow.deck);
     // A band of the fog's color low on the sky fades the horizon, more in haze, rain and snow (specs/35-graphics.md#distance-haze).
     // In the island storm's thick mist the low sky goes the mist's gray too, so no far ridge shows against it.

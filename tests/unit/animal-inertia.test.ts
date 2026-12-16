@@ -44,8 +44,8 @@ it('predator necks flare at the shoulders and the thigh has a fuller middle abov
 it('reuses joint buffers without leaking a held jaw or sleep pose into walking', () => {
   const model = dinoModel('rex');
   const sample = (state: string) => ({ state, speed: 0, distance: 0, time: 1 });
-  const buffer = dinoPose(model, sample('hold')).joints;
-  const jaw = buffer.jaw;
+  const buffer = dinoPose(model, sample('hold'));
+  const jaw = buffer.joints.jaw;
   for (const state of ['asleep', 'hold', 'walk', 'graze']) {
     const pose = dinoPose(model, sample(state), buffer);
     expect(pose.joints.jaw).toBe(jaw);

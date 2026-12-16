@@ -1,13 +1,13 @@
 // Draws dogs (on leashes held in their owners' hands) and wild animals, posed by the
 // procedural gait and behaviors in src/gameplay/animal-motion.ts.
-import { cameraDistance, CloseGroup } from './close-models';
+import { cameraDistance, CloseGroup, FootGround } from './close-models';
 import { animalLength } from '../world/models/animals';
 import { FlexPart } from './flex-part';
 import { hash01 } from '../net/objects';
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import type { Traffic } from '../gameplay/traffic';
 import type { Animal, Wildlife } from '../gameplay/animals';
-import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, type AnimalRig } from '../gameplay/animal-motion';
+import { AnimalAnimator, animalRig, leashPoints, styleOf, type AnimalMotion, type AnimalPose, type AnimalRig } from '../gameplay/animal-motion';
 import { animalModel, dogKinds, type AnimalKind, type AnimalModel, type AnimalPart } from '../world/models';
 import { MeshData } from '../world/lowpoly';
 import { V3 } from '../physics/math';
@@ -40,17 +40,25 @@ let animalsMade = 0;
 const leashLength = 2.5;
 
 /** Where a dog's collar is, in the world. */
-export function collarOf(kind: AnimalKind, dog: { x: number; y: number; z: number; yaw: number }) {
+export function collarOf(kind: AnimalKind, dog: { x: number; y: number; z: number; yaw: number }, out = new V3()) {
   const m = model(kind).model;
-  return new V3(dog.x - Math.sin(dog.yaw) * m.length * 0.5, dog.y + m.hip * 1.15, dog.z - Math.cos(dog.yaw) * m.length * 0.5);
+  out.x = dog.x - Math.sin(dog.yaw) * m.length * 0.5;
+  out.y = dog.y + m.hip * 1.15;
+  out.z = dog.z - Math.cos(dog.yaw) * m.length * 0.5;
+  return out;
 }
 export const dogKindOf = (look: number) => dogKinds[look % dogKinds.length];
+
+const soleLocal = new Vec3(), soleWorld = new Vec3();
 
 export class AnimalActor {
   readonly root: Entity;
   private ears?: FlexPart;
   private parts = new Map<AnimalPart, Entity>();
   private readonly animator: AnimalAnimator;
+  private readonly pose: AnimalPose;
+  private readonly ground = new FootGround();
+  private readonly anchor = { point: new Vec3(), rotation: new Quat() };
   private rich = false;
   private drawn: AnimalModel;
   get model() { return this.drawn; }
@@ -74,6 +82,7 @@ export class AnimalActor {
     const { model: built, rig } = model(kind);
     this.drawn = built;
     this.animator = new AnimalAnimator(rig, seed, styleOf(kind));
+    this.pose = this.animator.rest();
     for (const name of Object.keys(built.parts) as AnimalPart[]) {
       this.parts.set(name, meshEntity(app.graphicsDevice, name, partMesh(app, kind, built, name, false)));
     }
@@ -88,12 +97,11 @@ export class AnimalActor {
   /** Stands the animal at its feet facing `yaw`, posed for its motion; `fade` shrinks it away. */
   update(dt: number, x: number, y: number, z: number, yaw: number, motion: AnimalMotion & { fade?: number },
     distance = 0, ground?: (x: number, z: number) => number) {
-    if (ground && distance < 32 && !motion.down) {
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      const blend = Math.min(1, (32 - distance) / 9);
-      motion = { ...motion, ground: (u, v) => blend * (ground(x + u * c + v * s, z + v * c - u * s) - y) };
-    }
-    const pose = this.animator.update(dt, { ...motion, yaw });
+    motion.yaw = yaw;
+    motion.ground = ground && distance < 32 && !motion.down
+      ? this.ground.at(ground, x, y, z, yaw, Math.min(1, (32 - distance) / 9))
+      : undefined;
+    const pose = this.animator.update(dt, motion, this.pose);
     const body = this.parts.get('body')!;
     body.setLocalPosition(0, pose.body.height, 0);
     body.setLocalEulerAngles(pose.body.pitch, 0, pose.body.roll);
@@ -132,17 +140,18 @@ export class AnimalActor {
   /** A point in the body's frame as drawn now, in the world, and the body's turn there. */
   bodyPoint(local: Vec3): { point: Vec3; rotation: Quat } {
     const body = this.parts.get('body')!;
-    const point = body.getWorldTransform().transformPoint(local, new Vec3());
-    return { point, rotation: body.getRotation().clone() };
+    body.getWorldTransform().transformPoint(local, this.anchor.point);
+    this.anchor.rotation.copy(body.getRotation());
+    return this.anchor;
   }
 
   /** Where each sole is drawn, in the world. */
   soles(): V3[] {
     const lower = model(this.kind).rig.lower;
+    soleLocal.set(0, -lower, 0);
     return (['frontLeft', 'frontRight', 'backLeft', 'backRight'] as const).map((leg) => {
-      const at = new Vec3();
-      this.parts.get(`${leg}Lower`)!.getWorldTransform().transformPoint(new Vec3(0, -lower, 0), at);
-      return new V3(at.x, at.y, at.z);
+      this.parts.get(`${leg}Lower`)!.getWorldTransform().transformPoint(soleLocal, soleWorld);
+      return new V3(soleWorld.x, soleWorld.y, soleWorld.z);
     });
   }
 
@@ -157,6 +166,10 @@ export class AnimalActor {
 }
 
 export class AnimalRenderer {
+  private readonly seen = new Set<number>();
+  private readonly points: V3[] = [];
+  private readonly collar = new V3();
+  private readonly palm = new V3();
   private readonly closeWild = new CloseGroup<number>(3);
   private readonly closeDogs = new CloseGroup<number>(2);
   private wild = new Map<number, AnimalActor>();
@@ -197,7 +210,8 @@ export class AnimalRenderer {
       }
     }
     const near = (a: { x: number; z: number }) => Math.hypot(a.x - camera.x, a.z - camera.z) < range;
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     const reach = this.shadowReach();
     const casts = (actor: AnimalActor, x: number, z: number) => castShadowsIf(actor.root, Math.hypot(x - camera.x, z - camera.z) < reach);
     for (const a of this.wildlife.animals) {
@@ -225,12 +239,12 @@ export class AnimalRenderer {
         actor.destroy();
         this.wild.delete(id);
       }
-    const dogsSeen = new Set<number>();
+    seen.clear();
     if (traffic)
       for (const p of this.traffic.people) {
         const dog = p.dog;
         if (!dog || !near(p) || Math.hypot(p.x - camera.x, p.z - camera.z) > Math.min(range, 300)) continue;
-        dogsSeen.add(p.id);
+        seen.add(p.id);
         let d = this.dogs.get(p.id);
         if (!d) {
           const actor = new AnimalActor(this.app, dogKindOf(dog.look), 'Animal', Math.floor(hash01(`dog:${p.id}`, 1) * 89));
@@ -250,19 +264,25 @@ export class AnimalRenderer {
         // From the owner's right hand to the dog's collar, sagging when slack.
         const c = Math.cos(p.yaw),
           s = Math.sin(p.yaw);
-        const hand = this.hands(p.id) ?? new V3(p.x + c * 0.3 + -s * 0.1, p.y + 0.82, p.z - s * 0.3 + -c * 0.1);
-        const points = leashPoints(hand, collarOf(d.actor.kind, dog), leashLength, Math.min(p.y, dog.y));
-        d.leash.forEach((e, i) => {
+        const hand = this.hands(p.id) ?? this.palm;
+        if (hand === this.palm) {
+          hand.x = p.x + c * 0.3 - s * 0.1;
+          hand.y = p.y + 0.82;
+          hand.z = p.z - s * 0.3 - c * 0.1;
+        }
+        const points = leashPoints(hand, collarOf(d.actor.kind, dog, this.collar), leashLength, Math.min(p.y, dog.y), d.leash.length, this.points);
+        for (let i = 0; i < d.leash.length; i++) {
+          const e = d.leash[i];
           const a = points[i],
             b = points[i + 1];
-          const length = b.sub(a).length();
+          const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
           e.setPosition(a.x, a.y, a.z);
           if (length > 0.001) e.lookAt(b.x, b.y, b.z);
           e.setLocalScale(1, 1, length);
-        });
+        }
       }
     for (const [id, d] of this.dogs)
-      if (!dogsSeen.has(id)) {
+      if (!seen.has(id)) {
         d.actor.destroy();
         for (const e of d.leash) e.destroy();
         this.dogs.delete(id);

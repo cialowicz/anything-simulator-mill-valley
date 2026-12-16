@@ -1,9 +1,9 @@
-import { BLEND_NORMAL, Entity, type AppBase, type StandardMaterial } from 'playcanvas';
-import { formulaModel } from '../world/models/formula';
+import { BLEND_NORMAL, Entity, type AppBase, type Mesh, type StandardMaterial } from 'playcanvas';
+import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel } from '../world/models/formula';
 import type { Driver } from '../gameplay/formula';
 import type { Profile } from '../world/ridge-profile';
 import type { Car } from '../physics/car';
-import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
+import { letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 
 // The preview projects the very same triangles without opening another WebGL context.
 export function preview(canvas: HTMLCanvasElement, paint: number, view: number) {
@@ -54,6 +54,29 @@ export function preview(canvas: HTMLCanvasElement, paint: number, view: number) 
   ctx.putImageData(image, 0, 0);
 }
 
+// Mesh instances own the buffers. Once the last car leaves render range
+// PlayCanvas releases them, so rebuild on demand when the field returns.
+export class FormulaMeshes {
+  private chassis?: Mesh;
+  private wheels = new Map<number, Mesh>();
+
+  get(app: AppBase, paint: number) {
+    const device = app.graphicsDevice;
+    if (!this.chassis?.refCount) {
+      this.chassis = toMesh(device, formulaChassis());
+      letGoOfCopy(this.chassis);
+    }
+    const rim = formulaRim(paint);
+    let wheel = this.wheels.get(rim);
+    if (!wheel?.refCount) {
+      wheel = toMesh(device, formulaWheel(rim));
+      letGoOfCopy(wheel);
+      this.wheels.set(rim, wheel);
+    }
+    return { chassis: this.chassis, wheel };
+  }
+}
+
 const deg = 180 / Math.PI;
 export class FormulaActor {
   root = new Entity('Formula 88');
@@ -65,13 +88,14 @@ export class FormulaActor {
     app: AppBase,
     readonly key: string,
     d: Driver,
+    meshes: FormulaMeshes,
   ) {
-    const model = formulaModel(d.paint, d.number);
+    const { chassis, wheel } = meshes.get(app, d.paint);
     const device = app.graphicsDevice;
-    this.root.addChild(meshEntity(device, 'Monocoque', model.body, { letGo: true }));
-    const mesh = toMesh(device, model.wheel);
-    for (const w of model.wheels) {
-      const e = meshEntity(device, 'Slick', mesh);
+    this.root.addChild(meshEntity(device, 'Monocoque', chassis));
+    this.root.addChild(meshEntity(device, 'Livery', formulaPanels(d.paint, d.number), { letGo: true }));
+    for (const w of formulaMounts) {
+      const e = meshEntity(device, 'Slick', wheel);
       e.setLocalScale(w.width, 1, 1);
       e.setLocalPosition(w.x, w.y, w.z);
       this.root.addChild(e);

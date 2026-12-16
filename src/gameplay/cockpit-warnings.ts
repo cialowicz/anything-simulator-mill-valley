@@ -29,8 +29,8 @@ export function cockpitKind(spec: PlaneSpec): CockpitKind {
   return light.includes(spec.style) ? 'light' : voiced.includes(spec.style) ? 'voiced' : null;
 }
 
-/** Never-exceed speeds, knots indicated. */
-const vne: Partial<Record<PlaneSpec['style'], number>> = { cessna: 163, cub: 133, beaver: 157, gyro: 100, iskra: 405, cargo: 250, f16: 800 };
+/** In-game overspeed thresholds in knots. Cargo uses true airspeed, the rest indicated. */
+const vne: Partial<Record<PlaneSpec['style'], number>> = { cessna: 163, cub: 133, beaver: 157, gyro: 100, iskra: 405, cargo: 550, f16: 800 };
 
 export function neverExceed(spec: PlaneSpec) {
   return vne[spec.style] ?? Infinity;

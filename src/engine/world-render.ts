@@ -214,6 +214,10 @@ void getEmission() {
 `;
 
 export class WorldRenderer {
+  private trackMaterial?: StandardMaterial;
+  private readonly fogTint = new Color();
+  private readonly skyFog = new Float32Array(4);
+  private skyDeck?: number[];
   readonly root = new Entity('Mill Valley');
   private chunks: Chunk[] = [];
   /** The chunks nearest first, sorted again only once the camera has moved (see `ChunkOrder`). */
@@ -666,8 +670,11 @@ export class WorldRenderer {
    * (specs/35-graphics.md#cloud-cover).
    */
   setSkyDeck([r, g, b]: [number, number, number], share: number) {
-    const lin = (v: number) => Math.pow(Math.max(0, v), 2.2);
-    const deck = [lin(r), lin(g), lin(b), Math.max(0, Math.min(1, share))];
+    const deck = this.skyDeck ??= [0, 0, 0, 0];
+    deck[0] = Math.pow(Math.max(0, r), 2.2);
+    deck[1] = Math.pow(Math.max(0, g), 2.2);
+    deck[2] = Math.pow(Math.max(0, b), 2.2);
+    deck[3] = Math.max(0, Math.min(1, share));
     this.skyMaterial.setParameter('uSkyDeck', deck);
     this.cloudMaterial?.setParameter('uSkyDeck', deck);
   }
@@ -687,8 +694,13 @@ export class WorldRenderer {
     const m = roadSurfaceMaterial();
     const shade = 1 - look.darken,
       gloss = 0.22 + look.gloss;
+    this.wetMaterial(m, shade, gloss);
+    if (this.trackMaterial) this.wetMaterial(this.trackMaterial, shade, gloss);
+  }
+
+  private wetMaterial(m: StandardMaterial, shade: number, gloss: number) {
     if (Math.abs(m.diffuse.r - shade) < 0.005 && Math.abs(m.gloss - gloss) < 0.005) return;
-    m.diffuse = new Color(shade, shade, shade);
+    m.diffuse.set(shade, shade, shade);
     m.gloss = gloss;
     m.update();
   }
@@ -1383,8 +1395,12 @@ export class WorldRenderer {
 
   /** The fog over the camera: its color, and its depth straight up (density × m; 0 above it). */
   setSkyFog([r, g, b]: [number, number, number], depth: number) {
-    const c = new Color().linear(new Color(r, g, b));
-    this.skyMaterial.setParameter('uFogSky', [c.r, c.g, c.b, depth]);
+    const c = this.fogTint.set(r, g, b).linear();
+    this.skyFog[0] = c.r;
+    this.skyFog[1] = c.g;
+    this.skyFog[2] = c.b;
+    this.skyFog[3] = depth;
+    this.skyMaterial.setParameter('uFogSky', this.skyFog);
   }
 
   /** The low haze band's color (the fog's) and how strong it is (0 hides it): in falling snow, so the horizon fades. */
@@ -1444,10 +1460,11 @@ export class WorldRenderer {
       this.props.append(scenery);
       // Keep the circuit clear without changing the town's snow uniforms.
       const track = roadSurfaceMaterial().clone() as StandardMaterial;
+      this.trackMaterial = track;
       track.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('road', undefined, undefined, 'road', true));
       track.update();
       for (const part of pavement.split(500))
-        this.root.addChild(meshEntity(this.app.graphicsDevice, 'Lagunitas pavement', part, { material: track, letGo: true }));
+        this.root.addChild(meshEntity(this.app.graphicsDevice, 'Lagunitas pavement', part, { material: track, letGo: true, castShadows: false }));
     }
     // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
     if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));

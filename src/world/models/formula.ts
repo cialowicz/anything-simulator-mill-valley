@@ -50,14 +50,55 @@ function digits(m: MeshData, n: number, ink: number, side: number, outline = fal
   });
 }
 
-export function formulaModel(id: number, number = paints[id].number, seat = false) {
+const front = -car.wheelbase / 2 - car.cgBehind,
+  rear = front + car.wheelbase;
+export const formulaMounts = [front, rear].flatMap((z) => [-1, 1].map((s) => ({ x: (s * car.track) / 2, y: 0.33, z, width: z < 0 ? 0.303 : 0.43 })));
+
+export const formulaRim = (id: number) => id === 1 ? paints[id].body : id === 5 ? paints[id].trim : carbon;
+
+// Identical on every car, including the suspension and roll hoop.
+export function formulaChassis(seat = false) {
+  const m = new MeshData();
+  const rod = (a: Vec3, b: Vec3, r = 0.014, c = carbon) => m.cylinder(a, b, r, r, 6, c);
+  // The tub sits behind the narrow nose, above a flat floor and rear diffuser.
+  m.box(0, 0.105, 0.02, 1.47, 0.048, 1.94, carbon);
+  m.box(0, 0.592, -0.32, 0.45, 0.046, 0.72, black);
+  if (!seat) m.blob(0, 0.754, -0.304, 0.162, 0.073, 0.129, 0x182636, 8);
+  m.blob(0, 0.592, -0.714, 0.249, 0.1, 0.15, carbon, 7);
+  m.box(0, 0.62, -0.604, 0.27, 0.042, 0.012, 0x424856);
+  for (let i = -3; i <= 3; i++) m.box(i * 0.026, 0.636, -0.593, 0.017, 0.011, 0.01, i < 1 ? 0x87f460 : 0xff5730);
+  rod([-0.12, 0.693, 0.08], [-0.045, 0.992, 0.1], 0.021);
+  rod([-0.045, 0.992, 0.1], [0.045, 0.992, 0.1], 0.021);
+  rod([0.045, 0.992, 0.1], [0.12, 0.693, 0.08], 0.021);
+  // Gearbox, light, exhausts and free standing multi-element wing.
+  m.box(0, 0.282, 1.491, 0.279, 0.303, 0.58, 0x36373b);
+  m.box(0, 0.34, 1.79, 0.087, 0.058, 0.025, 0xff2116);
+  foil(m, 0, 0.148, 1.35, 1.02, 0.046, 0.91, carbon, -0.105);
+  m.box(0, 0.654, 1.711, 0.07, 0.595, 0.116, carbon);
+  for (const side of [-1, 1]) {
+    const x = (n: number) => side * n;
+    for (const z of [front, rear]) {
+      for (const y of [0.22, 0.414]) {
+        for (const dz of [-0.265, 0.29]) rod([x(0.14), y, z + dz], [x(0.815), y - 0.031, z]);
+      }
+      rod([x(0.177), 0.447, z + 0.052], [x(0.736), 0.179, z]);
+      if (z > 0) rod([0, 0.33, z], [x(0.837), 0.33, z], 0.035);
+    }
+    rod([x(0.135), 0.286, 1.22], [x(0.26), 0.363, 1.722], 0.047, alloy);
+    rod([x(0.26), 0.363, 1.722], [x(0.264), 0.367, 1.753], 0.037, black);
+    m.box(x(0.397), 0.132, 1.39, 0.015, 0.157, 0.826, carbon);
+    rod([x(0.265), 0.54, -0.648], [x(0.39), 0.702, -1.112]);
+    m.box(x(0.39), 0.708, -1.072, 0.107, 0.053, 0.005, alloy);
+    m.box(x(0.5), 0.306, -0.815, 0.366, 0.287, 0.021, black);
+    m.box(x(0.5), 0.436, -0.829, 0.367, 0.016, 0.027, carbon);
+  }
+  return m;
+}
+
+export function formulaPanels(id: number, number = paints[id].number, seat = false) {
   const { body, trim, ink } = paints[id],
     m = new MeshData();
-  const wing = id === 0 || id === 1 ? body : carbon,
-    rim = id === 1 ? body : id === 5 ? trim : carbon;
-  const front = -car.wheelbase / 2 - car.cgBehind,
-    rear = front + car.wheelbase;
-  const rod = (a: Vec3, b: Vec3, r = 0.014, c = carbon) => m.cylinder(a, b, r, r, 6, c);
+  const wing = id === 0 || id === 1 ? body : carbon;
   function shell(a: number[], b: number[], color: number) {
     m.loft(
       [a, b].map(([z, w, lo, hi]): Vec3[] => [
@@ -71,8 +112,6 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
       color,
     );
   }
-  // The tub sits behind the narrow nose, above a flat floor and rear diffuser.
-  m.box(0, 0.105, 0.02, 1.47, 0.048, 1.94, carbon);
   shell([-2.53, 0.066, 0.105, 0.2], [-1.72, 0.205, 0.145, 0.425], id === 4 ? 0xffcc1a : body);
   shell([-1.72, 0.205, 0.145, 0.425], [-0.73, 0.32, 0.11, 0.61], body);
   shell([-0.73, 0.32, 0.11, 0.61], [0.18, 0.34, 0.12, 0.53], body);
@@ -80,24 +119,11 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
   const cover = id === 2 ? trim : body;
   shell([0.035, 0.237, 0.48, 0.801], [0.45, 0.246, 0.4, 0.74], cover);
   shell([0.45, 0.246, 0.4, 0.74], [1.36, 0.115, 0.26, 0.39], cover);
-  m.box(0, 0.592, -0.32, 0.45, 0.046, 0.72, black);
   if (!seat) {
     const helmet = id === 0 ? 0xffd32c : id === 2 ? 0x253156 : trim;
     m.blob(0, 0.746, -0.228, 0.171, 0.189, 0.184, helmet, 8);
     m.cylinder([0, 0.79, -0.228], [0, 0.822, -0.228], 0.174, 0.166, 14, id === 0 ? 0x00835a : body);
-    m.blob(0, 0.754, -0.304, 0.162, 0.073, 0.129, 0x182636, 8);
   }
-  m.blob(0, 0.592, -0.714, 0.249, 0.1, 0.15, carbon, 7);
-  m.box(0, 0.62, -0.604, 0.27, 0.042, 0.012, 0x424856);
-  for (let i = -3; i <= 3; i++) m.box(i * 0.026, 0.636, -0.593, 0.017, 0.011, 0.01, i < 1 ? 0x87f460 : 0xff5730);
-  rod([-0.12, 0.693, 0.08], [-0.045, 0.992, 0.1], 0.021);
-  rod([-0.045, 0.992, 0.1], [0.045, 0.992, 0.1], 0.021);
-  rod([0.045, 0.992, 0.1], [0.12, 0.693, 0.08], 0.021);
-  // Gearbox, light, exhausts and free standing multi-element wing.
-  m.box(0, 0.282, 1.491, 0.279, 0.303, 0.58, 0x36373b);
-  m.box(0, 0.34, 1.79, 0.087, 0.058, 0.025, 0xff2116);
-  foil(m, 0, 0.148, 1.35, 1.02, 0.046, 0.91, carbon, -0.105);
-  m.box(0, 0.654, 1.711, 0.07, 0.595, 0.116, carbon);
   for (const [z, y, w] of [
     [1.77, 0.842, 0.27],
     [1.955, 0.966, 0.146],
@@ -111,19 +137,7 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
     m.box(x(1.005), 0.17, -2.298, 0.024, 0.191, 0.41, wing);
     foil(m, x(0.59), 0.195, -2.174, 0.807, 0.028, 0.14, wing, -0.29);
     if (id === 3 || id === 5) foil(m, x(0.863), 0.161, -2.337, 0.081, 0.012, 0.28, trim, -0.104);
-    for (const z of [front, rear]) {
-      for (const y of [0.22, 0.414]) {
-        for (const dz of [-0.265, 0.29]) rod([x(0.14), y, z + dz], [x(0.815), y - 0.031, z]);
-      }
-      rod([x(0.177), 0.447, z + 0.052], [x(0.736), 0.179, z]);
-      if (z > 0) rod([0, 0.33, z], [x(0.837), 0.33, z], 0.035);
-    }
-    rod([x(0.135), 0.286, 1.22], [x(0.26), 0.363, 1.722], 0.047, alloy);
-    rod([x(0.26), 0.363, 1.722], [x(0.264), 0.367, 1.753], 0.037, black);
-    m.box(x(0.397), 0.132, 1.39, 0.015, 0.157, 0.826, carbon);
-    rod([x(0.265), 0.54, -0.648], [x(0.39), 0.702, -1.112]);
     m.box(x(0.39), 0.708, -1.112, 0.125, 0.071, 0.074, id === 0 ? trim : body);
-    m.box(x(0.39), 0.708, -1.072, 0.107, 0.053, 0.005, alloy);
     const pod = id === 4 ? trim : id === 2 ? 0xed2a23 : body;
     const tail = id === 0 ? trim : id === 2 ? 0x1056b7 : pod;
     // Diagonal paint boundary is part of the sidepod geometry.
@@ -143,8 +157,6 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
     ];
     if (side < 0) for (const ring of rings) ring.reverse();
     for (let i = 0; i < 3; i++) m.loft(rings.slice(i, i + 2), i ? tail : pod);
-    m.box(x(0.5), 0.306, -0.815, 0.366, 0.287, 0.021, black);
-    m.box(x(0.5), 0.436, -0.829, 0.367, 0.016, 0.027, carbon);
     if (id === 0) {
       const pts: Vec3[] = [
         [0, 0.385, -1.9],
@@ -155,13 +167,18 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
       m.polygon(side < 0 ? pts : pts.reverse(), trim);
     }
     if (id === 5) {
-      rod([x(0.057), 0.206, -2.51], [x(0.15), 0.431, -1.72], 0.01, trim);
-      rod([x(0.15), 0.431, -1.72], [x(0.24), 0.614, -0.735], 0.01, trim);
-      rod([x(0.749), 0.454, -0.808], [x(0.749), 0.454, 0.672], 0.012, trim);
+      const stripe = (a: Vec3, b: Vec3, r: number) => m.cylinder(a, b, r, r, 6, trim);
+      stripe([x(0.057), 0.206, -2.51], [x(0.15), 0.431, -1.72], 0.01);
+      stripe([x(0.15), 0.431, -1.72], [x(0.24), 0.614, -0.735], 0.01);
+      stripe([x(0.749), 0.454, -0.808], [x(0.749), 0.454, 0.672], 0.012);
     }
     digits(m, number, id === 0 ? body : ink, side, id === 3);
   }
   digits(m, number, ink, 0, id === 3);
+  return m;
+}
+
+export function formulaWheel(rim: number) {
   const wheel = new MeshData();
   const disc = (x0: number, x1: number, r: number, r2: number, c: number) => wheel.cylinder([x0, 0, 0], [x1, 0, 0], r, r2, 18, c);
   disc(-0.43, 0.43, 0.33, 0.33, rubber);
@@ -172,6 +189,11 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
     disc(0.517 * s, 0.55 * s, 0.055, 0.048, alloy);
     disc(0.55 * s, 0.555 * s, 0.027, 0.027, black);
   }
-  const wheels = [front, rear].flatMap((z) => [-1, 1].map((s) => ({ x: (s * car.track) / 2, y: 0.33, z, width: z < 0 ? 0.303 : 0.43 })));
-  return { body: m, wheel, wheels };
+  return wheel;
+}
+
+export function formulaModel(id: number, number = paints[id].number, seat = false) {
+  const body = formulaChassis(seat);
+  body.append(formulaPanels(id, number, seat));
+  return { body, wheel: formulaWheel(formulaRim(id)), wheels: formulaMounts };
 }

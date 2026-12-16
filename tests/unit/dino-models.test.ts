@@ -218,3 +218,13 @@ describe('dinosaur models', () => {
     expect(q.rotate(new V3(0, 0, -1)).y).toBeGreaterThan(0);
   });
 });
+
+it('reuses a live pose including its foot contacts without retaining the previous stride', () => {
+  const model = dinoModel('rex');
+  const pose = dinoPose(model, { state: 'walk', speed: 3, distance: 1, time: 0 });
+  const planted = pose.planted;
+  const next = { state: 'asleep', speed: 0, distance: 1, time: 2 };
+  expect(dinoPose(model, next, pose)).toBe(pose);
+  expect(pose.planted).toBe(planted);
+  expect(pose).toEqual(dinoPose(model, next));
+});

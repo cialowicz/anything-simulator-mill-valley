@@ -281,7 +281,7 @@ export class AnimalAnimator {
     return restPose(this.rig);
   }
 
-  update(dt: number, m: AnimalMotion): AnimalPose {
+  update(dt: number, m: AnimalMotion, pose = restPose(this.rig)): AnimalPose {
     this.time += dt;
     const rig = this.rig;
     if (m.yaw !== undefined) {
@@ -380,10 +380,9 @@ export class AnimalAnimator {
     const lead = clamp(((this.turn * 180) / Math.PI) * 0.15, -25, 25);
 
     // Foot targets in the root's frame.
-    const targets = {} as Record<Leg, V3>;
+    const targets = pose.targets ??= {} as Record<Leg, V3>;
     for (const leg of legs) {
       const hipAt = rig.pivots[`${leg}Upper`];
-      const neutral = new V3(hipAt.x, 0, hipAt.z);
       const u = wrap01(this.phase - gait.offsets[leg]);
       const travel = gait.duty * stride;
       let z: number, y: number;
@@ -399,7 +398,10 @@ export class AnimalAnimator {
         z = hipAt.z + travel * (0.5 - h);
         y = gait.lift * rig.hip * Math.sin(Math.PI * s);
       }
-      targets[leg] = new V3(neutral.x, y * moving, lerp(neutral.z, z, moving));
+      const target = targets[leg] ??= new V3();
+      target.x = hipAt.x;
+      target.y = y * moving;
+      target.z = lerp(hipAt.z, z, moving);
     }
     // Sitting: the front feet stay under the shoulders and the hind feet tuck forward, with
     // the chest raised.
@@ -408,8 +410,9 @@ export class AnimalAnimator {
       pitch = lerp(pitch, 28, t);
       for (const leg of legs) {
         const hipAt = rig.pivots[`${leg}Upper`];
-        const sitFoot = new V3(hipAt.x, 0, leg.startsWith('front') ? hipAt.z - 0.04 : hipAt.z - 0.25 * rig.hip);
-        targets[leg] = new V3(lerp(targets[leg].x, sitFoot.x, t), lerp(targets[leg].y, 0, t), lerp(targets[leg].z, sitFoot.z, t));
+        const target = targets[leg];
+        target.y = lerp(target.y, 0, t);
+        target.z = lerp(target.z, hipAt.z - (leg.startsWith('front') ? 0.04 : 0.25 * rig.hip), t);
       }
       const front = eulerQuat([pitch, 0, 0]).rotate(rig.pivots.frontLeftUpper).y;
       height = lerp(height, (rig.upper + rig.lower) * 0.95 - front, t);
@@ -422,24 +425,27 @@ export class AnimalAnimator {
       for (const leg of legs) {
         const front = leg.startsWith('front');
         const up = Math.max(0, front ? buck : -buck);
-        targets[leg] = new V3(targets[leg].x, targets[leg].y + up * (front ? 0.5 : 0.4) * rig.hip, targets[leg].z + up * (front ? -0.12 : 0.3) * rig.hip);
+        targets[leg].y += up * (front ? 0.5 : 0.4) * rig.hip;
+        targets[leg].z += up * (front ? -0.12 : 0.3) * rig.hip;
       }
     }
 
     if (m.ground) for (const leg of legs) {
       const p = targets[leg];
       const rise = clamp(m.ground(p.x, p.z), -0.17 * rig.hip, 0.17 * rig.hip);
-      targets[leg] = new V3(p.x, p.y + rise * (1 - this.pounceBlend), p.z);
+      p.y += rise * (1 - this.pounceBlend);
     }
-    const pose: AnimalPose = { body: { height, pitch, roll: 0 }, joints: restPose(rig).joints, targets };
+    pose.body.height = height;
+    pose.body.pitch = pitch;
+    pose.body.roll = 0;
     // Lower the body if any foot would be out of reach, keeping every leg a little bent: near
     // full stretch a tiny move of the foot would swing the knee a long way.
     const legLength = (rig.upper + rig.lower) * 0.94;
     const rotation = eulerQuat([pitch, 0, 0]);
     for (const leg of legs) {
       const hipAt = rotation.rotate(rig.pivots[`${leg}Upper`]);
-      const d = targets[leg].sub(new V3(hipAt.x, 0, hipAt.z));
-      const room = Math.sqrt(Math.max(0, legLength * legLength - d.x * d.x - d.z * d.z)) + targets[leg].y;
+      const dx = targets[leg].x - hipAt.x, dz = targets[leg].z - hipAt.z;
+      const room = Math.sqrt(Math.max(0, legLength * legLength - dx * dx - dz * dz)) + targets[leg].y;
       pose.body.height = Math.min(pose.body.height, room - hipAt.y);
     }
     const body = { origin: new V3(0, pose.body.height, 0), rotation };
@@ -500,14 +506,18 @@ export class AnimalAnimator {
  * A leash from the hand to the collar as a polyline: straight when taut, sagging in a
  * parabola that keeps its length when slack, never below `ground` + 3 cm.
  */
-export function leashPoints(hand: V3, collar: V3, length: number, ground: number, segments = 8): V3[] {
-  const d = collar.sub(hand).length();
+export function leashPoints(hand: V3, collar: V3, length: number, ground: number, segments = 8, out: V3[] = []): V3[] {
+  const d = Math.hypot(collar.x - hand.x, collar.y - hand.y, collar.z - hand.z);
   const sag = d < length ? Math.sqrt((3 * d * (length - d)) / 8) : 0;
-  const out: V3[] = [];
-  for (let i = 0; i <= segments; i++) {
+  out.length = segments + 1;
+  out[0] = hand;
+  out[segments] = collar;
+  for (let i = 1; i < segments; i++) {
     const t = i / segments;
-    const p = hand.add(collar.sub(hand).scale(t));
-    out.push(i === 0 ? hand : i === segments ? collar : new V3(p.x, Math.max(ground + 0.03, p.y - 4 * sag * t * (1 - t)), p.z));
+    const p = out[i] ??= new V3();
+    p.x = lerp(hand.x, collar.x, t);
+    p.y = Math.max(ground + 0.03, lerp(hand.y, collar.y, t) - 4 * sag * t * (1 - t));
+    p.z = lerp(hand.z, collar.z, t);
   }
   return out;
 }

@@ -270,3 +270,13 @@ describe('how it lies', () => {
     expect(light(fogPaint(night, 0))).toBeLessThan(0.3);
   });
 });
+
+it('refreshes live fog buffers in place', () => {
+  const layer = fogLayer(0, 20);
+  expect(fogLayer(1, 300, layer)).toBe(layer);
+  expect(layer).toEqual(fogLayer(1, 300));
+  const sky = skyAt(12);
+  const paint = fogPaint(sky, 0);
+  expect(fogPaint(sky, 1, paint)).toBe(paint);
+  expect(paint).toEqual(fogPaint(sky, 1));
+});

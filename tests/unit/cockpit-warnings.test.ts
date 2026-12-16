@@ -18,7 +18,7 @@ describe('who sounds what', () => {
     expect(neverExceed(specs.beaver)).toBe(157);
     expect(neverExceed(specs.gyro)).toBe(100);
     expect(neverExceed(specs.jet)).toBe(405);
-    expect(neverExceed(specs.spooky)).toBe(250);
+    expect(neverExceed(specs.spooky)).toBe(550);
     expect(neverExceed(specs.f16)).toBe(800);
     expect(neverExceed(specs.md500)).toBe(Infinity);
   });
@@ -137,7 +137,10 @@ describe('in the game', () => {
     expect(cessna.game.overspeedWarning).toBe(true);
     expect(cessna.game.cockpitTones.clacker).toBe(true);
     expect(cessna.game.cockpitCalls.has('overspeed')).toBe(false);
-    const herc = flying('tanker', 265);
+    expect(flying('tanker', 270).game.cockpitCalls.has('overspeed')).toBe(false);
+    const herc = flying('tanker', 560);
+    herc.plane.body.position.y = 5000;
+    expect(herc.plane.indicatedAirspeed * knots).toBeLessThan(550);
     expect(herc.game.overspeedWarning).toBe(true);
     expect(herc.game.cockpitCalls.has('overspeed')).toBe(true);
     expect(herc.game.cockpitTones.clacker).toBe(false);

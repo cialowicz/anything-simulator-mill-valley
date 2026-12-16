@@ -18,10 +18,10 @@ const outline = bodyCircles(trailerRear + 1, 2.6);
 const duals = [-trailerSpacing / 2, trailerSpacing / 2].flatMap(dz => [-1, 1].map(x => new V3(x, tireRadius - hitch.y, tandem + dz)));
 
 /** Same world-space contact patches for the local rig and interpolated LAN poses. */
-export function trailerFootprint(pin: V3, rotation: Quat) {
+export function trailerFootprint(pin: V3, rotation: Quat, loadPoint?: V3) {
   return outline.map(c => {
     const p = pin.add(rotation.rotate(new V3(c.x, 0, c.z - 1)));
-    return { x: p.x, z: p.z, radius: c.radius, y0: p.y - 1, y1: p.y + 2.95 };
+    return { x: p.x, z: p.z, radius: c.radius, y0: p.y - 1, y1: p.y + 2.95, pin: loadPoint };
   });
 }
 
@@ -81,6 +81,20 @@ export class Trailer {
     // grade over several ticks, independently of the render frame rate.
     this.pitch = pitch + (this.pitch - pitch) * (1 - Math.exp(-18 * dt));
     this.roll = roll + (this.roll - roll) * (1 - Math.exp(-12 * dt));
+    // The pin and tandem can straddle a crest. A hard stop under the
+    // floor takes precedence over spring smoothing. Sample both edges
+    // from deck height so bridges overhead still stay out of the fit.
+    const slope = Math.sin(this.pitch);
+    const run = Math.cos(this.pitch);
+    const cross = Math.sin(this.roll) * 1.29;
+    for (let z = 2; z <= trailerRear; z += 2) {
+      const x = pin.x + rear.x * z * run, depth = pin.z + rear.z * z * run;
+      const top = pin.y - z * slope + 1;
+      const left = world.ground(x - right.x * 1.29, depth - right.z * 1.29, top).y + cross;
+      const r = world.ground(x + right.x * 1.29, depth + right.z * 1.29, top).y - cross;
+      const clearance = pin.y - Math.max(left, r) - 0.08;
+      if (clearance < slope * z) this.pitch = Math.min(this.pitch, Math.asin(Math.max(-0.6, clearance / z)));
+    }
     this.lastPivot = this.pivot;
     const rotation = this.rotation;
     // One sprung end per dual pair, in front-left, front-right, rear-left, rear-right order.
@@ -91,7 +105,10 @@ export class Trailer {
     });
   }
 
-  footprint() { return trailerFootprint(this.hitch, this.rotation); }
+  footprint() {
+    const pin = this.hitch;
+    return trailerFootprint(pin, this.rotation, pin);
+  }
 }
 
 /** Looking past a side window moves the eye out to that mirror, clear of the trailer. */

@@ -71,9 +71,12 @@ export interface FogLayer {
 }
 
 /** The layer for a thickness, 0–1, of a fog whose top is at `top`: thinner, it sinks. */
-export function fogLayer(thickness: number, top: number): FogLayer {
+export function fogLayer(thickness: number, top: number, out: FogLayer = { density: 0, top: 0, soft: 0 }): FogLayer {
   const t = clamp01(thickness);
-  return { density: fogRules.density * t, top: top * (fogRules.thin + (1 - fogRules.thin) * t), soft: fogRules.soft };
+  out.density = fogRules.density * t;
+  out.top = top * (fogRules.thin + (1 - fogRules.thin) * t);
+  out.soft = fogRules.soft;
+  return out;
 }
 
 /** How much is hidden, 0–1, through a depth of fog (density × m). */
@@ -102,21 +105,23 @@ export const fogOverhead = (layer: FogLayer, y: number) => fogShare(layer.densit
 /** How far the camera at `y` is out of the top of it, 0 (in it) to 1 (above). */
 export const fogAbove = (layer: FogLayer, y: number) => smooth(layer.top - layer.soft / 2, layer.top + layer.soft, y);
 
+const dark: Rgb = [0.13, 0.15, 0.21],
+  moonlit: Rgb = [0.25, 0.28, 0.38];
+const inside: Rgb = [0.74, 0.77, 0.79],
+  sea: Rgb = [0.91, 0.93, 0.95];
+
 /**
  * The fog's color: gray from inside, pale from above (`above` 0–1) and warm there while the sun is
  * low, dark blue-gray at night and moonlit from above. Never darker than the sky it's under, for night vision.
  */
-export function fogPaint(sky: Pick<Sky, 'daylight' | 'sunColor' | 'horizon'>, above: number): Rgb {
-  const dark: Rgb = [0.13, 0.15, 0.21],
-    moonlit: Rgb = [0.25, 0.28, 0.38];
-  const inside: Rgb = [0.74, 0.77, 0.79],
-    sea: Rgb = [0.91, 0.93, 0.95];
+export function fogPaint(sky: Pick<Sky, 'daylight' | 'sunColor' | 'horizon'>, above: number, out: Rgb = [0, 0, 0]): Rgb {
   const warm = 0.12 + 0.14 * above;
-  return [0, 1, 2].map((i) => {
+  for (let i = 0; i < 3; i++) {
     const day = (inside[i] + (sea[i] - inside[i]) * above) * (1 + (sky.sunColor[i] - 1) * warm);
     const night = dark[i] + (moonlit[i] - dark[i]) * above;
-    return Math.max(night + (day - night) * sky.daylight, sky.horizon[i] * 0.85);
-  }) as Rgb;
+    out[i] = Math.max(night + (day - night) * sky.daylight, sky.horizon[i] * 0.85);
+  }
+  return out;
 }
 
 /**

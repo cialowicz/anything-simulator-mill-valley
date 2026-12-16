@@ -344,7 +344,7 @@ export class TownHost {
     this.raceDay(dt);
     const race = this.formula;
     if (race) {
-      race.step(now, new Set(this.seats.keys()));
+      race.step(now, new Set(town.players.map((p) => p.id)));
       for (const d of race.state.drivers) {
         if (d.ai || d.finish || d.out) continue;
         const seat = this.seats.get(d.id);

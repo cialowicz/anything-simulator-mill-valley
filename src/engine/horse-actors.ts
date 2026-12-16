@@ -8,6 +8,8 @@ import { horseSeat, saddleModel } from '../world/models/animals';
 import { AnimalActor } from './animals';
 import { meshEntity, toMesh } from './meshes';
 
+const seatPoint = new Vec3(...horseSeat);
+
 export interface Saddle {
   point: Vec3;
   rotation: Quat;
@@ -68,7 +70,7 @@ export class HorseRenderer {
   saddle(id: string): Saddle | null {
     const drawn = this.actors.get(id);
     if (!drawn || !drawn.actor.root.enabled) return null;
-    return drawn.actor.bodyPoint(new Vec3(...horseSeat));
+    return drawn.actor.bodyPoint(seatPoint);
   }
 
   /** How many horses are drawn, and saddled, for checks. */

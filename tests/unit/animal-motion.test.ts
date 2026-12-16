@@ -257,3 +257,17 @@ it('flares the base of the horse neck into the chest, tapering toward the poll',
   expect(radius(0.3, 0.49)).toBeGreaterThan(0.17);
   expect(radius(0.61, 0.8)).toBeLessThan(0.16);
 });
+
+it('reuses live foot targets and leash samples while independent snapshots stay intact', () => {
+  const a = new AnimalAnimator(rigOf('coyote'));
+  const pose = a.update(dt, calm);
+  const foot = pose.targets!.backLeft;
+  const moving = a.update(dt, { speed: 2, ground: () => 0.05 }, pose);
+  expect(moving).toBe(pose);
+  expect(moving.targets!.backLeft).toBe(foot);
+  expect(a.update(dt, calm).targets!.backLeft).not.toBe(foot);
+  const points = leashPoints(new V3(), new V3(1, 0, 0), 2, 0);
+  const mid = points[4];
+  expect(leashPoints(new V3(), new V3(2, 0, 0), 2, 0, 8, points)[4]).toBe(mid);
+  expect(mid.x).toBe(1);
+});

@@ -16,8 +16,15 @@ export const rexCalls = { hunt: 4, chase: 7 } as const;
  * its walked distance and seconds in its state as its owner keeps them, and its breathing on
  * the shared clock `now`, set apart from the others by its id.
  */
-export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number }, now: number): DinoMotion {
-  return { state: d.state, speed: d.speed, distance: d.distance, time: now + hash01(`dino:${d.id}`, 0) * 20, since: d.since };
+export function dinoPoseInputs(d: { id: number; state: string; speed: number; distance: number; since: number }, now: number, out: DinoMotion = { state: '', speed: 0, distance: 0, time: 0 }): DinoMotion {
+  out.state = d.state;
+  out.speed = d.speed;
+  out.distance = d.distance;
+  out.time = now + hash01(`dino:${d.id}`, 0) * 20;
+  out.since = d.since;
+  out.ground = undefined;
+  out.biteAge = undefined;
+  return out;
 }
 
 export interface DinoMotion {
@@ -162,13 +169,21 @@ function plantLeg(leg: DinoLeg, drop: number, z: number, pitch: number, joints: 
   joints[leg.lower][0] = (lower - upper) * deg;
 }
 
-/** A live actor can reuse its own joint storage for this model. Omit it for independent snapshots. */
-export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['joints'] = {}): DinoPose {
+function finishPose(out: DinoPose, height: number, pitch: number) {
+  out.height = height;
+  out.pitch = pitch;
+  return out;
+}
+
+/** A live actor can reuse its own pose storage for this model. Omit it for independent snapshots. */
+export function dinoPose(model: DinoModel, m: DinoMotion, out: DinoPose = { height: 0, pitch: 0, joints: {}, planted: [] }): DinoPose {
+  const { joints, planted } = out;
   for (const p of model.parts) {
     const a = joints[p.name] ??= [0, 0, 0];
     a[0] = a[1] = a[2] = 0;
   }
-  const planted = model.legs.map(() => true);
+  planted.length = model.legs.length;
+  planted.fill(true);
   const set = (name: string, x: number, y = 0, z = 0) => {
     const a = joints[name];
     if (!a) return;
@@ -195,7 +210,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
     set('head', model.species === 'brachio' ? 60 : 12);
     set('tail1', -4, 18);
     set('tail2', 2, 25);
-    return { height: height + Math.sin(t * 0.9) * 0.03, pitch, joints, planted };
+    return finishPose(out, height + Math.sin(t * 0.9) * 0.03, pitch);
   }
 
   const airborne = model.species === 'ptero' && ['fly', 'circle', 'dive', 'flee', 'carry'].includes(m.state);
@@ -216,7 +231,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
         set(leg.lower, 30 - 24 * reach);
       });
       set('neck1', 6 - 26 * dive);
-      return { height, pitch: -28 * dive, joints, planted };
+      return finishPose(out, height, -28 * dive);
     }
     if (model.species === 'mosa') {
       // Swimming: the tail sweeping side to side, paddles stroking.
@@ -231,12 +246,12 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
         const breach = smooth(Math.min(1, since / 0.44)) * smooth(Math.min(1, Math.max(0, (1.85 - since) / 1.12)));
         set('head', 8 * breach, Math.sin(since * 8) * 13 * breach);
         set('jaw', -18 - 6 * breach);
-        return { height: height + 1.05 * breach, pitch: 9 * breach, joints, planted };
+        return finishPose(out, height + 1.05 * breach, 9 * breach);
       }
       const biting = m.state === 'hunt';
       set('head', biting ? 10 : 0);
       set('jaw', biting ? -24 - Math.sin(t * 6) * 8 : -2);
-      return { height, pitch: 0, joints, planted };
+      return finishPose(out, height, 0);
     }
     // Grounded, a pteranodon folds its wings up.
     set('wingl', 0, 0, -62);
@@ -265,8 +280,10 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
   // Solve from the final torso height, including its breath and the pitch of a charge.
   height += Math.sin(t * 1.4) * Math.min(model.hip * 0.01, 0.015);
   const stamp = m.state === 'warn' ? Math.max(0, Math.sin(t * 9)) ** 2 : 0;
-  if (moving || pitch || m.state === 'stalk' || stamp || m.ground)
-    model.legs.forEach((leg, i) => {
+  if (moving || pitch || m.state === 'stalk' || stamp || m.ground) {
+    const sin = Math.sin(pitch / deg), cos = Math.cos(pitch / deg);
+    for (let i = 0; i < model.legs.length; i++) {
+      const leg = model.legs[i];
       const p = fract(m.distance / model.stride + leg.phase);
       let z = 0, lift = 0;
       if (moving && p < duty) z = -(duty * stride) / 2 + p * stride;
@@ -277,7 +294,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
         planted[i] = false;
       }
       const hip = model.parts.find(part => part.name === leg.upper)!.pivot;
-      const drop = height + Math.min(0, rise) + turned(hip, pitch / deg).y;
+      const drop = height + Math.min(0, rise) + (hip[1] * cos - hip[2] * sin);
       let clearance = start * lift * (rex ? 0.32 + bound * 0.36 : model.hip * (run ? 0.16 : 0.095));
       if (stamp && i === 0) {
         clearance += stamp * 0.31;
@@ -285,11 +302,12 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
       }
       const reach = leg.knee[2] + leg.foot[2] + z * start;
       if (m.ground) {
-        const grade = m.ground(hip[0], turned(hip, pitch / deg).z + reach);
+        const grade = m.ground(hip[0], hip[1] * sin + hip[2] * cos + reach);
         clearance += Math.min(model.hip * 0.19, Math.max(-model.hip * 0.13, grade));
       }
       plantLeg(leg, drop - clearance, reach, pitch, joints);
-    });
+    }
+  }
   height += rise;
 
   const phase = (m.distance / model.stride) * Math.PI * 2;
@@ -456,7 +474,7 @@ export function dinoPose(model: DinoModel, m: DinoMotion, joints: DinoPose['join
     set('neck1', (-38 + 12 * release) * (1 - recover) + joints.neck1[0] * recover);
     set('head', -10 * (1 - recover) + joints.head[0] * recover);
   }
-  return { height, pitch, joints, planted };
+  return finishPose(out, height, pitch);
 }
 
 // Seconds to respond, then local degrees of deflection at the root and tip at

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vehicle } from '../../src/physics/vehicle';
 import { Car } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
 import { V3 } from '../../src/physics/math';
@@ -256,4 +257,43 @@ describe('the loaded rig under normal driving controls', () => {
     expect(peak).toBeLessThan(1.15);
     expect(peak).toBeGreaterThan(0.7);
   });
+});
+
+it.each([false, true])('transmits a side hit on the tail through the fifth wheel (reverse order %s)', (reverse) => {
+  const { car, world } = truck();
+  const sedan = new Car(specs.sedan);
+  sedan.place(world, 3.16, 15.65, Math.PI / 2);
+  sedan.body.velocity.x = -15;
+  const closing = reverse ? Vehicle.collide(sedan, car) : Vehicle.collide(car, sedan);
+  expect(closing).toBeGreaterThan(12);
+  expect(car.impact).toBeLessThan(sedan.impact / 3);
+  expect(Math.abs(car.body.angular.y)).toBeLessThan(0.5);
+});
+
+it('does not spin a parked rig when traffic runs into its tail', () => {
+  const { car } = truck();
+  car.driven = false;
+  const hit = Vehicle.collide(car, { circles: [{ x: 2, z: 15.65, radius: 0.9, y0: 0, y1: 1.5 }], velocity: new V3(-15, 0, 0) });
+  expect(hit).toBeGreaterThan(12);
+  expect(Math.abs(car.body.angular.y)).toBeLessThan(0.5);
+  expect(car.body.velocity.length()).toBeLessThan(2);
+});
+
+it('supports the trailer floor on a sharp crest between pin and tandem', () => {
+  const { car } = truck();
+  const t = car.trailer!;
+  const crest = flatWorld({ height: (_, z) => Math.max(0, 1.65 - Math.abs(z - 8.25) * 0.4) });
+  t.follow(crest);
+  const floor = t.hitch.add(t.rotation.rotate(new V3(0, 0, 6)));
+  expect(floor.y).toBeGreaterThanOrEqual(crest.ground(floor.x, floor.z, floor.y).y);
+});
+
+it('keeps Mr. Hangreen from lifting a coupled rig', () => {
+  const game = testGame({}, [{ id: 'rig', model: 'transporter', x: 0, z: -19, yaw: 0 }]);
+  game.resume();
+  Object.assign(game.walker, { x: 0, z: 0, yaw: 0 });
+  game.hero = 'hangreen';
+  game.choose(3);
+  hold(game, ['Mouse0'], 1 / 60);
+  expect(game.held).toBeNull();
 });

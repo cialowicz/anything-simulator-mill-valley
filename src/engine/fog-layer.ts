@@ -103,10 +103,17 @@ export function useFogLayer(app: AppBase) {
     const { density, top, soft } = look.layer;
     // Level with its top, the top lies flat: rolling there, it would show a line across the view.
     const near = Math.min(1, Math.abs(look.eye - top) / 60);
-    l.set([density, top, soft, fogRules.swell * near * near * (3 - 2 * near)]);
-    d.set([look.drift.x, look.drift.z, look.above]);
-    linear.linear(new Color(...look.paint));
-    p.set([linear.r, linear.g, linear.b]);
+    l[0] = density;
+    l[1] = top;
+    l[2] = soft;
+    l[3] = fogRules.swell * near * near * (3 - 2 * near);
+    d[0] = look.drift.x;
+    d[1] = look.drift.z;
+    d[2] = look.above;
+    linear.set(look.paint[0], look.paint[1], look.paint[2]).linear();
+    p[0] = linear.r;
+    p[1] = linear.g;
+    p[2] = linear.b;
     give();
   };
 }
