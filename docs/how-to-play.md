@@ -591,6 +591,7 @@ The Activities tab lists everything winter has to do, marked with a snowflake.
 
 Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
 
+- **Changing characters** works while paused. Tap **You** between **Locations** and **Settings** to change your character or pick a superhero. If the buttons need more room, **Resume** and **Join game** appear at the bottom of the menu.
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
 ![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
 

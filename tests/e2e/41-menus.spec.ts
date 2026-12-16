@@ -174,13 +174,17 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
 
 test('the pause menu is a card: the choices on top, lined up, the tabs and Resume under them, and the places filling the rest, on any screen', async ({ page, browserName }) => {
   test.setTimeout(120_000);
+  // The LAN server offers Join game beside Resume, which used to push You out of sight.
+  await page.route('**/net', (route) => route.fulfill({ json: { lobby: true } }));
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join game' })).toBeVisible();
   const screens = [
     { name: 'laptop', width: 1440, height: 900, phone: false, row: false },
     { name: 'tablet sideways', width: 1180, height: 820, phone: false, row: false },
+    { name: 'small tablet sideways', width: 1024, height: 680, phone: false, row: false },
     { name: 'tablet upright', width: 820, height: 1180, phone: false, row: false },
     { name: 'phone upright', width: 390, height: 844, phone: true, row: false },
     { name: 'phone sideways', width: 844, height: 390, phone: false, row: true },
@@ -197,7 +201,8 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
         strip = box('.launch-options'),
         list = box('#places'),
         rail = box('#panel-locations .picker-rail');
-      const tabTops = [...document.querySelectorAll('.menu-tabs [role=tab]')].map((t) => Math.round(t.getBoundingClientRect().top));
+      const buttons = [...document.querySelectorAll('.menu-tabs [role=tab]')].map((t) => t.getBoundingClientRect());
+      const settings = box('#open-settings');
       const lists = ['#your-car', '#time-of-day', '#weather'].map(box);
       const toggles = ['.season-toggle:not(.quality-toggle)', '#quality-toggle'].map(box);
       const same = (values: number[]) => Math.max(...values) - Math.min(...values) < 1;
@@ -210,8 +215,10 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
         // How far the card's content and the menu run past their boxes. (Not the page's: the game's
         // canvas takes the new size on the next frame, and the page never scrolls anyway.)
         overflow: [content.scrollHeight - content.clientHeight, menu.scrollHeight - menu.clientHeight, menu.scrollWidth - menu.clientWidth],
-        tabsOnOneLine: new Set(tabTops).size === 1,
-        tabsInView: tabs.top >= 0 && tabs.bottom <= innerHeight,
+        tabsOnOneLine: same(buttons.map((b) => b.top)),
+        tabsInView: tabs.top >= 0 && tabs.bottom <= innerHeight &&
+          buttons.every((b) => b.left >= tabs.left - 1 && b.right <= tabs.right + 1) &&
+          tabs.right <= settings.left + 1 && settings.right <= card.right,
         resumeInView: resume.top >= 0 && resume.bottom <= innerHeight && resume.left >= 0 && resume.right <= innerWidth,
         stripAboveTabs: strip.bottom <= tabs.top + 1,
         listUnderTabs: list.top >= tabs.bottom - 1,
@@ -249,6 +256,11 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
       chipsAbove: screen.phone,
     });
   }
+  await page.setViewportSize({ width: 1133, height: 680 });
+  const you = page.getByRole('tab', { name: 'You' });
+  await expect(you).toBeInViewport({ ratio: 1 });
+  await you.click();
+  await expect(page.getByRole('button', { name: 'Character', exact: true })).toBeVisible();
 });
 
 test('the season toggle beside Play turns winter on and off, and remembers it', async ({ page }) => {
