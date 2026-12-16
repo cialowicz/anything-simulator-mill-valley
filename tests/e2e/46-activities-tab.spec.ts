@@ -41,7 +41,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues']);
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town', 'Hero rescues']);
   // The stories are on their own tab, the second act's card saying it comes after The Night Things.
   await expect(panel).not.toContainText('The Night Things');
   const stories = page.getByRole('tabpanel', { name: 'Stories' });
@@ -114,12 +114,23 @@ test('the Activities tab is laid out like the places: sections with their counts
   const panel = page.getByRole('tabpanel', { name: 'Activities' });
   const rail = panel.getByRole('navigation', { name: 'Activity sections' });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // Pressing Jobs in the column lights it.
+    // The racing section leads with the garage and vehicles, then the timed road courses.
     await page.getByRole('tab', { name: 'Activities' }).click();
     await expect(panel).toBeVisible();
+    await rail.getByRole('button', { name: 'Racing & time trials, 8', exact: true }).click();
+    const racing = panel.getByRole('region', { name: 'Racing & time trials' });
+    for (const [name, icon] of [
+      ['Formula racing', '🏎️'],
+      ['Drive Lagunitas Ridge', '🛣️'],
+      ['Ride a pit bike', '🏍️'],
+      ['Drive the 18-wheeler', '🚛'],
+      ['Miller Avenue Sprint', '🏁'],
+    ]) {
+      await expect(racing.getByRole('listitem').filter({ hasText: name }).locator('.activity-icon')).toHaveText(icon);
+    }
     await rail.getByRole('button', { name: /^Jobs/ }).click();
     await expect(rail.getByRole('button')).toHaveText(
-      ['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
+      ['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
     );
     await expect(rail.getByRole('button', { name: /^Jobs/ })).toHaveAttribute('aria-current', 'true');
   });

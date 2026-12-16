@@ -6,7 +6,7 @@
 
 ## Free driving build
 
-**Locations → Around Marin → Lagunitas Ridge Racetrack** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Around town**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
+**Locations → Around Marin → Lagunitas Ridge Racetrack** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Racing & time trials**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
 
 The loaded map uses the survey below. The roadbed is independent of the 5 m terrain grid, with a tapered pit lane and open spans where the ground falls away. The public approach has its own junction, two lanes, a walkway, a 6.3 m tunnel ceiling and a one-way visitor loop. Town traffic continues to the Visitor Loop. Turn right after the tunnel for the paved service road to the truck turnaround behind the garages. The course has five stands, twelve garage bays, a timing booth, a planted turnaround, a team van and five paddock awnings. Four dirt spurs and six walks use the survey with shorter paths to the stands, paddock and garages. The racing surface, stands and trailheads are open for free exploration.
 

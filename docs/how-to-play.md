@@ -94,13 +94,13 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 
 ### Driving Lagunitas Ridge
 
-Choose **Lagunitas Ridge** in Locations or **Drive Lagunitas Ridge** in Activities. Press **E** or tap **Use** to get into the sports car. Drive past the numbered garages and merge left when the pit wall ends. The checkered stripe marks the start of a 5.24 km lap. Watch for the distance boards before the bends and the downhill turn just over the crest. If you run wide, ease off the throttle and steer back gently. The gravel slows you down and the green padded barriers soften the impact. A hard hit can still dent the car.
+Choose **Lagunitas Ridge** in Locations or **Activities → Racing & time trials → Drive Lagunitas Ridge**. Press **E** or tap **Use** to get into the sports car. Drive past the numbered garages and merge left when the pit wall ends. The checkered stripe marks the start of a 5.24 km lap. Watch for the distance boards before the bends and the downhill turn just over the crest. If you run wide, ease off the throttle and steer back gently. The gravel slows you down and the green padded barriers soften the impact. A hard hit can still dent the car.
 
-To visit from town, turn off Phoenix Ridge Road onto Lagunitas Ridge Road. Follow the bridges and go under the straight to the visitor loop. **Ridge Paddock** brings you to three dirt bikes beside the tents. Follow the dirt spurs to the other stands and leave your bike at a trailhead to walk the last stretch. The circuit is open for free driving. Timed Formula races are still in development.
+To visit from town, turn off Phoenix Ridge Road onto Lagunitas Ridge Road. Follow the bridges and go under the straight to the visitor loop. **Ridge Paddock** brings you to three dirt bikes beside the tents. Follow the dirt spurs to the other stands and leave your bike at a trailhead to walk the last stretch. For timed laps or a race, open [Formula racing](#formula-racing) in the same section or visit garage 01.
 
 ### Driving the 18-wheeler
 
-Choose **Your car → Specialty → 18-wheeler** to keep one downtown. Choose **18-wheeler** in Locations to start beside the cab at Richardson Bay Airfield. Press **E** or tap **Use**. Pull forward a little farther than you would in a car before turning. The trailer cuts inside the corner, and its rear swings out. The truck takes about 19 seconds to reach 70 mph on level pavement. Give yourself extra room to brake.
+Choose **Your car → Specialty → 18-wheeler** to keep one downtown. Choose **18-wheeler** in Locations or **Activities → Racing & time trials → Drive the 18-wheeler** to start beside the cab at Richardson Bay Airfield. Press **E** or tap **Use**. Pull forward a little farther than you would in a car before turning. The trailer cuts inside the corner, and its rear swings out. The truck takes about 19 seconds to reach 70 mph on level pavement. Give yourself extra room to brake.
 
 Use **V** for the cab and look back over either shoulder for a view down that side. On touch, choose **Actions → View** and drag to look. To back into a space on your left, begin reversing with a little right steering, then steer left to follow the trailer. Pull forward to straighten out. **Delete** returns the whole rig to its bay when the bay is clear.
 
@@ -420,7 +420,7 @@ The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its tr
 
 ### Formula racing
 
-Open **Activities → Around town → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit.
+Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit.
 
 - **Practice** starts in the garage. Leave the pits and cross the line on the circuit to start timing. Keep to the asphalt and curbs for a clean best lap. **E** returns to the garage.
 - **AI race** puts you fourth on an eight-car grid. Pick Rookie, Club or Pro and race three laps. Go when the five red lights go out.

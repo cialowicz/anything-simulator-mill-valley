@@ -1,8 +1,8 @@
 # The racing team's 18-wheeler
 
-**Status** — Standalone free-roam vehicle. The circuit and its access road are a later phase.
+**Status** — Implemented. The [paved paddock road](66-race-access.md) connects the circuit entrance to the garages.
 
-Lagunitas Racing has parked its transporter at Richardson Bay Airfield. Select **18-wheeler** in Locations or **Drive the 18-wheeler** in Activities, walk up to the cab and take the wheel. Turn the view back over either shoulder to sight down the side of the trailer.
+Lagunitas Racing has parked its transporter at Richardson Bay Airfield. Select **18-wheeler** in Locations or **Activities → Racing & time trials → Drive the 18-wheeler**, walk up to the cab and take the wheel. Turn the view back over either shoulder to sight down the side of the trailer.
 
 ## Vehicle
 

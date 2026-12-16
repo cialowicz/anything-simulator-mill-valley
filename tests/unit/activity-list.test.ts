@@ -103,12 +103,26 @@ describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
   it('lists eight sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Stories', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Time trials', 'Jobs', 'Around town']);
+    expect(sections.map((s) => s.title)).toEqual(['Stories', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);
     }
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+
+  it('groups racing and vehicle shortcuts ahead of the road trials', () => {
+    const racing = sections.find(s => s.id === 'trials')!;
+    const shortcuts = ['formula', 'ridge-sport', 'pit-bike-paddock-1', 'transporter'];
+    expect(racing.rows.map(r => r.id)).toEqual([...shortcuts, ...map.trials.map(t => 'trial-' + t.id)]);
+    expect(shortcuts.map(id => row(id).button())).toEqual(['Garage', 'Go', 'Go', 'Go']);
+  });
+
+  it('uses a distinct icon for each racing shortcut', () => {
+    expect(activityIcon('formula', 'trials')).toBe('🏎️');
+    expect(activityIcon('ridge-sport', 'trials')).toBe('🛣️');
+    expect(activityIcon('pit-bike-paddock-1', 'trials')).toBe('🏍️');
+    expect(activityIcon('transporter', 'trials')).toBe('🚛');
   });
 
   it('gives every row one emoji for what it is (specs/46-activities-tab.md#the-tab)', () => {

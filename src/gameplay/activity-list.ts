@@ -37,7 +37,7 @@ const sectionText: Record<SectionId, { title: string; about: string }> = {
   woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
-  trials: { title: 'Time trials', about: 'Race real roads for gold, silver and bronze. Stop in the green arch to start.' },
+  trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. For a road time trial, stop in the green start arch.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
   heroes: { title: 'Hero rescues', about: 'Suit up as a hero and ride to the top of Vindicators Viewtower: Ops Chief Nova, in the Mission Room, has emergencies made for your powers. Medals for each.' },
@@ -794,9 +794,9 @@ export function activityList({ world, layout, activities, story, objective, plan
     woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),
     boats: givers('boats'),
-    trials: trialRows,
+    trials: [...circuitRows, ...truckRows, ...trialRows],
     jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows, ...circuitRows, ...truckRows],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
     heroes: heroRows,
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);
