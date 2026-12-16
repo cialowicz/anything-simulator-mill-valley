@@ -34,7 +34,7 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 | Group | Places |
 | --- | --- |
 | Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, Horse Hill Stables ([horses](44-horses.md)) |
-| Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Bolinas, Stinson Beach, Muir Beach, Muir Woods ([spec 55](55-muir-woods.md)), Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Duxbury Point Light, Mesozoic Mountain Landing |
+| Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Bolinas, Stinson Beach, Muir Beach, Muir Woods ([spec 55](55-muir-woods.md)), Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Lagunitas Ridge Racetrack, Ridge Paddock, Duxbury Point Light, Mesozoic Mountain Landing |
 | Schools | Every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School; then Redwood High School and College of Marin |
 | Airfields | Richardson Bay Airfield, Manzanita Seaplane Base, Phoenix Landing Seaplane Base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |

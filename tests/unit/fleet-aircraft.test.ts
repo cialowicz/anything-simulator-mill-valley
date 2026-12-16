@@ -389,7 +389,7 @@ describe('vehicles parked around the map', () => {
 });
 
 it('parks the whole 18-wheeler on the apron with its door next to the arrival', () => {
-  const rigs = layout.vehicles.filter(v => v.model === 'transporter');
+  const rigs = layout.vehicles.filter(v => v.model === 'transporter' && v.id === 'transporter');
   expect(rigs).toHaveLength(1);
   const truck = rigs[0];
   const door = layout.places.find(p => p.name === '18-wheeler')!.place;

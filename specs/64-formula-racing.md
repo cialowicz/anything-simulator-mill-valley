@@ -4,11 +4,17 @@
 
 ## Free driving build
 
-**Locations → Lagunitas Ridge** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Around town**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
+**Locations → Around Marin → Lagunitas Ridge Racetrack** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Around town**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
 
 The loaded map uses the survey below. The roadbed is independent of the 5 m terrain grid, with a tapered pit lane and open spans where the ground falls away. The public approach has its own junction, two lanes, a walkway, a 6.3 m tunnel ceiling and a one-way visitor loop. The public traffic graph ends at the turnaround. The course has five stands, twelve garage bays, a timing booth, a planted turnaround, a team van and five paddock awnings. Four dirt spurs and six walks use the survey with shorter paths to the stands, paddock and garages. The racing surface, stands and trailheads are open for free exploration.
 
 Walkers, cyclists and their dogs stay off the old trails that cross the asphalt. Keep the spectator paths and the walkway under the straight open. Wildlife can roam the surrounding hillside. Neither herd spawns nor movement may put animals inside the barriers or in pit lane. Keep roaming monsters outside the same boundary after dark. Keep wildfire off the venue and Red Flag Day starts at least 150 m from the circuit centerline.
+
+### Track surface and pit parking
+
+- Show a checkered flag for the racetrack. Preserve old Lagunitas Ridge links and saved starts. Keep Ridge Paddock as a separate destination.
+- Use the road material on the circuit and pit pavement, including the fine asphalt detail on High and Ultra. At every quality level, feather rubber into the surface along an outside–apex–outside line. Increase wear under braking, at the apex and on exit. Join across station zero without a seam. Leave the driving surface, grip and controls unchanged.
+- Park six driveable cars facing out of the numbered bays. Keep bay 01 free. Give two team transporters room to pull out behind the garages and park pickups at the ends of the apron. Keep the pit lane, arrival and bike access clear.
 
 ### Forgiving edges
 
@@ -18,6 +24,7 @@ In the arcade physics model, let a car running wide scrub speed on gravel, then 
 
 ### Build checks
 
+- [x] Check the renamed location and saved links, garage and truck departures, and the racing line through right and left bends. Inspect the pit lane, team trucks and first apex on High in Chromium.
 - [x] In both the detailed road meshes and distant terrain textures, stop old trails outside the barriers, including the runoffs and pit lane. Keep the portions through the woods visible on both sides and show the same breaks on the map. Check Rocky Ridge Fire Road from the air and at track level.
 - [x] Test cross sections every 2 m, mesh elevations, grade, sightlines and clearance at both levels.
 - [x] Simulate a sports-car lap at a target 16 m/s and the truck approaching and leaving via the underpass at a target 9 m/s.

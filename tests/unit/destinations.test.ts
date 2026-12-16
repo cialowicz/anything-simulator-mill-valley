@@ -264,7 +264,7 @@ describe('fast-travel destinations', () => {
       'Muir Beach',
       'Muir Woods',
       'Mt. Tam Peak',
-      'Lagunitas Ridge',
+      'Lagunitas Ridge Racetrack',
       'Ridge Paddock',
       'Duxbury Point Light',
       'Mesozoic Mountain Landing',

@@ -1,9 +1,9 @@
 // Short ribbons share cross sections, including through the off-camber cuts.
 // Keep paint close to the road. Depth layers separate the stripes at a distance.
-import { MeshData, type Vec3 } from './lowpoly';
+import { MeshData, shade, type Vec3 } from './lowpoly';
 import { placedMesh } from './farm-models';
 import { pixelText, textWidth } from './pixel-font';
-import { approachWidth, loop, pitEdge, plaza, type Lagunitas } from './lagunitas';
+import { approachWidth, apron, loop, pitEdge, plaza, teamColors, type Lagunitas } from './lagunitas';
 import { barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
 import type { Terrain } from './map';
 
@@ -29,13 +29,46 @@ function vertex(p: Station, d: number, h = 0): Vec3 {
   return [x, y + h, z];
 }
 
-function surface(m: MeshData, line: Profile, terrain: Terrain) {
+// Survey distance, offset to the right and relative rubber buildup. Follow
+// the outside under braking, clip the apex and unwind toward the exit.
+const lineMarks = [
+  [0, 4.4, 1], [105, -3.8, 0.68], [265, -1, 0.22], [720, -1.5, 0.16],
+  [1040, -4.1, 0.3], [1150, -4.4, 0.94], [1250, 4.5, 1], [1340, -4.1, 0.76],
+  [1460, -3.6, 0.36], [1550, -4.4, 1], [1630, 4.5, 1], [1710, 2.7, 0.68],
+  [1800, -4.3, 0.88], [1920, 3.8, 0.46], [2000, 4, 0.82], [2100, -4.2, 0.94],
+  [2220, 3, 0.55], [2310, -2.8, 0.42], [2400, 3.4, 0.64], [2530, -4, 0.86],
+  [2630, 4.5, 1], [2770, -3.5, 0.62], [2910, 1, 0.24], [3000, -2.8, 0.38],
+  [3130, 3.7, 0.65], [3280, -3, 0.5], [3420, 3.6, 0.63], [3550, 4.9, 0.34],
+  [3620, 5, 0.96], [3700, -4.3, 1], [3760, -1, 0.72], [3825, -4.5, 1],
+  [3970, -2.2, 0.7], [4060, -4, 0.74], [4205, 4.2, 0.91], [4320, -3.3, 0.62],
+  [4510, -1.2, 0.2], [4660, -4, 0.4], [4740, -4.3, 0.94], [4810, 4.5, 1],
+  [4930, -4.1, 0.74], [5040, -2.3, 0.38], [5150, -4.2, 0.87],
+];
+
+function asphaltRow(p: Station, length: number) {
+  const s = p.s % length;
+  let i = 0;
+  while (i + 1 < lineMarks.length && lineMarks[i + 1][0] <= s) i++;
+  const a = lineMarks[i], b = lineMarks[i + 1] ?? lineMarks[0];
+  const t = (s - a[0]) / ((b[0] || length) - a[0]);
+  const blend = t * t * (3 - 2 * t);
+  const d = a[1] + (b[1] - a[1]) * blend;
+  const wear = (a[2] + (b[2] - a[2]) * blend) * (0.156 + 0.014 * Math.sin(s * 0.56));
+  const w = widthAt(s);
+  // Two soft tire bands blended into the asphalt itself, with no overlay
+  // to flicker at speed. The edges always meet the curbs at the survey width.
+  return [[-w, 0], [d - 2, 0], [d - 0.86, 1], [d, 0.61], [d + 0.86, 1], [d + 2, 0], [w, 0]]
+    .map(([x, strength]) => ({ point: vertex(p, x), color: shade(asphalt, -wear * strength) }));
+}
+
+function surface(m: MeshData, pavement: MeshData, line: Profile, terrain: Terrain) {
   const race = line.circuit;
+  let row = race ? asphaltRow(line.points[0], line.length) : [];
   for (let i = 1; i < line.points.length; i++) {
     const a = line.points[i - 1], b = line.points[i];
     const s = (a.s + b.s) / 2;
     const strip = (l: number, r: number, color: number, h = 0, l2 = l, r2 = r) => {
-      m.polygon([vertex(a, l, h), vertex(a, r, h), vertex(b, r2, h), vertex(b, l2, h)], color, h > 0 ? 18 : 7);
+      pavement.polygon([vertex(a, l, h), vertex(a, r, h), vertex(b, r2, h), vertex(b, l2, h)], color, h > 0.01 ? 18 : 7);
     };
     const wall = (x: number, y: number, top: number, color: number, x2 = x) => {
       const v = [vertex(a, x, y), vertex(a, x, top), vertex(b, x2, top), vertex(b, x2, y)];
@@ -53,7 +86,12 @@ function surface(m: MeshData, line: Profile, terrain: Terrain) {
     const outer = race ? w + runoff(a.s, -1) : w, next = race ? v + runoff(b.s, -1) : v;
     const right = race ? w + runoff(a.s, 1) : w, rightNext = race ? v + runoff(b.s, 1) : v;
     if (race) {
-      strip(-w, w, asphalt, 0, -v, v);
+      const nextRow = asphaltRow(b, line.length);
+      for (let k = 1; k < row.length; k++) {
+        const quad = [row[k - 1], row[k], nextRow[k], nextRow[k - 1]];
+        pavement.polygon(quad.map(q => q.point), quad.map(q => q.color), 7);
+      }
+      row = nextRow;
       const bend = (a.dx * b.dz - a.dz * b.dx) * 20;
       for (const side of [-1, 1]) {
         const bands = (start: number, end: number, color: number, lift: number) =>
@@ -88,7 +126,10 @@ function surface(m: MeshData, line: Profile, terrain: Terrain) {
       if (s > 220 && s < 910) {
         strip(w, pitEdge(a.s), 0x646867, 0.009, v, pitEdge(b.s));
         if (s > 344 && s < 785) {
-          if (s >= 460 && s <= 660) strip(pitEdge(a.s), 34, 0x9b9c93, 0.006, pitEdge(b.s), 34);
+          if (s >= apron.start && s <= apron.end) {
+            strip(pitEdge(a.s), apron.edge, 0x9b9c93, 0.006, pitEdge(b.s), apron.edge);
+            strip(apron.edge - 0.4, apron.edge - 0.23, white, 0.025);
+          }
           strip(11.2, 11.4, white, 0.025);
           strip(19.6, 19.8, gold, 0.025);
         }
@@ -174,12 +215,12 @@ function fixtures(m: MeshData, course: Lagunitas) {
 }
 
 export function ridgeMesh(course: Lagunitas, terrain: Terrain) {
-  const mesh = new MeshData();
-  surface(mesh, course.lap, terrain);
-  surface(mesh, course.access, terrain);
-  fixtures(mesh, course);
-  grounds(mesh, course, terrain);
-  return mesh;
+  const scenery = new MeshData(), pavement = new MeshData();
+  surface(scenery, pavement, course.lap, terrain);
+  surface(scenery, pavement, course.access, terrain);
+  fixtures(scenery, course);
+  grounds(scenery, course, terrain);
+  return { scenery, pavement };
 }
 
 function grounds(m: MeshData, course: Lagunitas, terrain: Terrain) {
@@ -208,7 +249,7 @@ function grounds(m: MeshData, course: Lagunitas, terrain: Terrain) {
     place(m, p, stand);
   }
 
-  const colors = [0x147f78, 0xb13d32, 0x356797, 0xe69634, 0x39454e, 0x89a046];
+  const colors = teamColors;
   for (let i = 0; i < 12; i++) {
     const bay = new MeshData(), color = colors[Math.floor(i / 2)];
     // The open side looks left, over the pit wall and toward the grandstand.

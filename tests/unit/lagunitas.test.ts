@@ -83,9 +83,35 @@ it('provides an open pit lane, five stands and ten individual pit bikes at seven
   }
   for (const kind of ['road', 'footpath']) expect(course.paths.filter(p => p.kind === kind)).toHaveLength(kind === 'road' ? 4 : 6);
   const car = layout.vehicles.find(v => v.id === 'ridge-sport')!;
-  const door = layout.places.find(p => p.name === 'Lagunitas Ridge')!.place;
+  const door = layout.places.find(p => p.name === 'Lagunitas Ridge Racetrack')!.place;
   expect(Math.hypot(car.x - door.x, car.z - door.z)).toBeLessThan(3);
   expect(map.ground(car.x, car.z, 1000).surface).toBe('pavement');
+});
+
+it('parks team cars facing pit lane and keeps the trucks clear of the garages and bikes', () => {
+  const { vehicles } = millValleyLayout(map);
+  const team = vehicles.filter(v => v.id.startsWith('ridge-team-'));
+  expect(team.filter(v => v.model === 'transporter')).toHaveLength(2);
+  expect(team.filter(v => v.model === 'pickup')).toHaveLength(2);
+  expect(team).toHaveLength(10);
+  for (const v of team) {
+    const rig = v.model === 'transporter';
+    const bay = course.lap.project(v.x, v.z)!;
+    if (!rig && v.model !== 'pickup') {
+      expect(bay.s).toBeGreaterThan(510);
+      expect(bay.s).toBeLessThan(620);
+      expect(bay.d).toBeCloseTo(27, 0);
+      expect(Math.cos(v.yaw - course.lap.at(bay.s).yaw - Math.PI / 2)).toBeCloseTo(1);
+    }
+    for (let s = rig ? -18 : -2; s <= (rig ? 25 : 8); s++) {
+      const x = v.x - Math.sin(v.yaw) * s, z = v.z - Math.cos(v.yaw) * s;
+      const p = map.ground(x, z, 1000);
+      expect(p.surface, v.id).toBe('pavement');
+      expect(map.solid(x, z, rig ? 1.5 : 1.05, p.y + 0.2, p.y + (rig ? 4.2 : 2)), v.id).toBeNull();
+      if (rig) expect(course.clears(x, z)).toBe(true);
+      for (const b of course.bikes) if (Math.hypot(b.x - x, b.z - z) < 3) throw Error(v.id + ' blocks ' + b.id);
+    }
+  }
 });
 
 it('keeps an elevated chase camera under the underpass roof', () => {
@@ -96,19 +122,44 @@ it('keeps an elevated chase camera under the underpass roof', () => {
 });
 
 it('builds finite, upward-facing asphalt at the same elevations as the suspension', () => {
-  const m = ridgeMesh(course, map.terrain);
+  const { pavement: m } = ridgeMesh(course, map.terrain);
   expect(m.positions.every(Number.isFinite)).toBe(true);
   let count = 0;
   for (let i = 0; i < m.positions.length; i += 9) {
     const k = i / 3 * 4;
-    if (m.colors[k] !== 0x46 || m.colors[k + 1] !== 0x49 || m.colors[k + 2] !== 0x4b) continue;
+    if (m.colors[k] > 0x46 || m.colors[k + 3] !== 255 - 7) continue;
     count++;
     if (m.normals[i + 1] < 0.97) throw Error('Inverted track');
     const avg = (a: number) => (m.positions[a] + m.positions[a + 3] + m.positions[a + 6]) / 3;
     const y = avg(i + 1);
     if (Math.abs(map.ground(avg(i), avg(i + 2), y + 1).y - y) > 0.03) throw Error('Floating pavement at ' + avg(i) + ', ' + avg(i + 2));
   }
-  expect(count).toBeGreaterThan(2000);
+  expect(count).toBeGreaterThan(10000);
+});
+
+it('feathers rubber across the asphalt, from the outside to the apex and back on exit', () => {
+  const { pavement: m } = ridgeMesh(course, map.terrain);
+  const wear = (s: number) => {
+    const a = course.lap.at(s);
+    let darkest = 255, offset = 0;
+    for (let k = 0; k < m.colors.length; k += 4) {
+      if (m.colors[k] >= darkest || m.colors[k + 3] !== 248) continue;
+      const i = k / 4 * 3;
+      const x = m.positions[i] - a.x, z = m.positions[i + 2] - a.z;
+      const d = x * Math.cos(a.yaw) - z * Math.sin(a.yaw);
+      if (Math.abs(d) > widthAt(s) || Math.abs(x * Math.sin(a.yaw) + z * Math.cos(a.yaw)) > 3) continue;
+      darkest = m.colors[k];
+      offset = d;
+    }
+    return { darkest, offset };
+  };
+  const straight = wear(640), braking = wear(1140), apex = wear(1250), exit = wear(1340);
+  expect(braking.offset).toBeLessThan(-2);
+  expect(apex.offset).toBeGreaterThan(2);
+  expect(exit.offset).toBeLessThan(-2);
+  for (const zone of [braking, apex, exit]) expect(zone.darkest).toBeLessThan(straight.darkest - 3);
+  expect(wear(3700).offset).toBeLessThan(-2);
+  expect(wear(0)).toEqual(wear(course.lap.length));
 });
 
 it('leaves a continuous route between the visitor loop and the back of the garages', () => {

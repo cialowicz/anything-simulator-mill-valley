@@ -1439,8 +1439,13 @@ export class WorldRenderer {
     // Duxbury Point Light and its keeper's cottage (specs/03-mill-valley-map.md#duxbury-point-light).
     const light = this.world.lighthouse;
     if (light) this.props.append(lighthouseMesh(lighthouseLayout(light, (x, z) => this.world.terrain.heightAt(x, z))));
+    if (this.world.lagunitas) {
+      const { scenery, pavement } = ridgeMesh(this.world.lagunitas, this.world.terrain);
+      this.props.append(scenery);
+      for (const part of pavement.split(500))
+        this.root.addChild(meshEntity(this.app.graphicsDevice, 'Lagunitas pavement', part, { material: roadSurfaceMaterial(), letGo: true }));
+    }
     // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
-    if (this.world.lagunitas) this.props.append(ridgeMesh(this.world.lagunitas, this.world.terrain));
     if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));
     // The Dipsea's stairs up from Cascade Way (specs/60-dipsea.md#the-course).
     this.props.append(stairsMesh(this.world));

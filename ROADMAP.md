@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Racetrack and pits](specs/64-formula-racing.md#track-surface-and-pit-parking) — Travel to Lagunitas Ridge Racetrack, follow the rubber through the bends and drive the team cars and trucks.
+
 - [Sports car handling](specs/04-driving-physics.md) — Hold a line under power and on lift, tighten it under braking, and keep low-speed power slides in powerful rear-drive cars.
 
 - [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike. Old trails stop outside the barriers at every viewing distance.

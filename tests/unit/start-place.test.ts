@@ -13,6 +13,15 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 describe('the start place', () => {
+  it('keeps saved and linked Lagunitas starts at the racetrack', () => {
+    const list = [...names, 'Lagunitas Ridge Racetrack'];
+    const store = memory();
+    saveStartPlace(store, 'Lagunitas Ridge');
+    expect(loadStartPlace(store, list)).toBe(names.length);
+    expect(loadStartPlace(memory(), list, '?at=Lagunitas-Ridge')).toBe(names.length);
+    expect(loadStartPlace(memory(), list, '?at=racetrack')).toBe(names.length);
+  });
+
   it('starts downtown with nothing saved, and gives back a saved choice', () => {
     const store = memory();
     expect(loadStartPlace(store, names)).toBe(0);

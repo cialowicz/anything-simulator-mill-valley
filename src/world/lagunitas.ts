@@ -13,6 +13,14 @@ const clamp = (n: number) => Math.max(0, Math.min(n, 1));
 const radius = (x: number, z: number, p: Point) => Math.hypot(x - p.x, z - p.z);
 export const loop = { x: -5593, z: -4052, y: 367.65 };
 export const plaza = { x: -5621, z: -4085, y: loop.y };
+export const teamColors = [0x147f78, 0xb13d32, 0x356797, 0xe69634, 0x39454e, 0x89a046];
+export const apron = { start: 460, end: 660, edge: 44 };
+
+// Taper the earthworks into the existing verge beyond the service area.
+function pitGround(s: number) {
+  const extra = clamp(1 + Math.min(s - apron.start, apron.end - s) / 40);
+  return Math.max(pitEdge(s) + 12 * pit(s), apron.edge * extra);
+}
 const flat = (y: number): GroundHit => ({ y, normal: new V3(0, 1, 0), surface: 'pavement' });
 type Projection = NonNullable<ReturnType<Profile['project']>>;
 function road(p: Projection, paved = true): GroundHit {
@@ -265,7 +273,7 @@ export class Lagunitas {
       const p = line.project(x, z);
       if (!p) return;
       const { s, d, y } = p;
-      const extent = race ? Math.max(widthAt(s) + runoff(s, d), d > 0 ? pitEdge(s) + 12 * pit(s) : 0) : s > 2160 ? 9 : 6;
+      const extent = race ? Math.max(widthAt(s) + runoff(s, d), d > 0 ? pitGround(s) : 0) : s > 2160 ? 9 : 6;
       const side = Math.abs(d) - extent;
       if (side > 24) return;
       const land = this.terrain.height(i);
@@ -329,7 +337,7 @@ export class Lagunitas {
     for (const line of [this.lap, this.access]) {
       const p = line.project(t.x, t.z);
       if (!p || t.y > p.y + 6) continue;
-      const edge = line === this.lap ? Math.max(widthAt(p.s) + runoff(p.s, p.d), p.d > 0 ? pitEdge(p.s) : 0) : approachWidth(p.s);
+      const edge = line === this.lap ? Math.max(widthAt(p.s) + runoff(p.s, p.d), p.d > 0 ? pitGround(p.s) : 0) : approachWidth(p.s);
       const reach = branchReach(t) + 1;
       // Include deck thickness and the possible fall in elevation across the crown.
       if (Math.abs(p.d) <= edge + reach && t.y + t.height >= p.y - 3 - reach * 0.14) return true;
@@ -340,7 +348,7 @@ export class Lagunitas {
   clears(x: number, z: number) {
     if (!this.nearby(x, z)) return false;
     const p = this.lap.project(x, z);
-    if (p && Math.abs(p.d) < Math.max(widthAt(p.s) + runoff(p.s, p.d) + 4, p.d > 0 ? pitEdge(p.s) + 13 * pit(p.s) : 0)
+    if (p && Math.abs(p.d) < Math.max(widthAt(p.s) + runoff(p.s, p.d) + 4, p.d > 0 ? pitGround(p.s) + pit(p.s) : 0)
       && (!span(p.s, true) || p.y - this.terrain.heightAt(x, z) < 22)) return true;
     const a = this.access.project(x, z);
     if (a && Math.abs(a.d) < 9 && (!span(a.s, false) || a.y - this.terrain.heightAt(x, z) < 22)) return true;
@@ -360,7 +368,7 @@ export class Lagunitas {
     if (p && p.y <= fromY + 0.5) {
       const w = widthAt(p.s), d = Math.abs(p.d);
       if (d <= w || (p.d > 0 && d <= pitEdge(p.s))) return road(p);
-      if (p.d > 0 && p.d <= 34 && p.s >= 460 && p.s <= 660) return road(p);
+      if (p.d > 0 && p.d <= apron.edge && p.s >= apron.start && p.s <= apron.end) return road(p);
       const space = runoff(p.s, p.d);
       if (d <= w + space) {
         const shoulder = road(p, false);

@@ -1,5 +1,6 @@
 // Where everything starts: the player, the parked vehicles and the airfield.
 import { heroHQAircraft, heroHQBays, heroHQRules } from '../world/hero-hq-site';
+import { teamColors } from '../world/lagunitas';
 import { pointInRing, type Airfield, type MillValley, type Place } from '../world/map';
 import { specs, type ModelId } from './vehicles';
 import { policeStation } from './police';
@@ -796,6 +797,18 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     vehicles.push({ id: 'ridge-sport', model: 'sport', ...course.car });
     vehicles.push({ id: 'ridge-van', model: 'minivan', x: -5643, z: -4076, yaw: -Math.PI / 2, paint: 0xebe9d8 });
     for (const b of course.bikes) vehicles.push({ ...b, model: 'dirtBike', paint: 0x13877f });
+    // Leave one bay per team open. The service trucks behind the bays
+    // face away from each other so both can pull straight out.
+    const park = (id: string, model: ModelId, s: number, d: number, turn: number, team: number) => {
+      const p = course.lap.at(s, d);
+      vehicles.push({ id: 'ridge-team-' + id, model, ...p, yaw: p.yaw + turn, paint: teamColors[team] });
+    };
+    const cars: ModelId[] = ['coupe', 'sport', 'hatchback', 'sport', 'coupe', 'rs6'];
+    cars.forEach((model, i) => park('garage-' + (2 * i + 2), model, 515 + 20 * i, 27, Math.PI / 2, i));
+    park('hauler-1', 'transporter', 540, 39, Math.PI, 0);
+    park('hauler-2', 'transporter', 594, 39, 0, 1);
+    park('pickup-1', 'pickup', 470, 28, Math.PI / 2, 2);
+    park('pickup-2', 'pickup', 630, 28, Math.PI / 2, 3);
   }
   if (hauler) vehicles.push({ id: 'transporter', model: 'transporter', ...hauler });
   return {
@@ -821,7 +834,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
-      ...(course ? [{ name: 'Lagunitas Ridge', place: { ...course.arrival, yaw: course.arrival.yaw + Math.PI / 2 } },
+      ...(course ? [{ name: 'Lagunitas Ridge Racetrack', place: { ...course.arrival, yaw: course.arrival.yaw + Math.PI / 2 } },
         { name: 'Ridge Paddock', place: { x: -5614.35, z: -4067.8, yaw: 0 } }] : []),
       ...(hauler ? [{ name: '18-wheeler', place: { ...forward(offset(hauler, -2.5), 1), yaw: hauler.yaw - Math.PI / 2 } }] : []),
     ],

@@ -31,6 +31,8 @@ const placeIcons: Record<string, string> = {
   'Muir Beach': '🌊',
   'Muir Woods': '🌲',
   'Mt. Tam Peak': '⛰️',
+  'Lagunitas Ridge Racetrack': '🏁',
+  'Ridge Paddock': '🏍️',
   'Duxbury Point Light': '🗼',
   'Mesozoic Mountain Landing': '🦖',
   'College of Marin': '🎓',

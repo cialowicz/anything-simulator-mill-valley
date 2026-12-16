@@ -23,7 +23,9 @@ Tune for a deliberate start, strong low-speed pull up the access road, longer st
 
 For the standalone release, place one rig on the flat apron at Richardson Bay, 12 m past the apron center and 7 m from the runway-side edge. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
 
-### Future circuit integration
+Two more shared transporters park on the [Lagunitas Ridge service apron](64-formula-racing.md#track-surface-and-pit-parking). They face opposite ends of the garages so each has a clear departure.
+
+### Future visitor loop parking
 
 Use a pull-through bay alongside the paved approach near the visitor loop, with at least 30 m of usable straight parking length plus tapered entries. Face the cab toward the loop. The player can pull out, circle the island, pass underneath the straight and join Phoenix Ridge Road. Keep the bay and both ends clear of the public traffic lane, paths and bike racks.
 

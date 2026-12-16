@@ -1,8 +1,47 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, drawNow, driveFor, skipDrawing, startPlaying } from './controls';
+import { advanceTime, captureMouse, drawNow, driveFor, jumpTo, skipDrawing, startPlaying } from './controls';
 
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
 test.describe.configure({ timeout: 180_000 });
+
+test('fast travel to the racetrack, see the team garages and drive onto textured asphalt', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await jumpTo(page, 'Lagunitas Ridge Racetrack');
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 500);
+  await page.keyboard.press('e');
+  await advanceTime(page, 350);
+  const visit = await page.evaluate(() => {
+    const { game, world, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    const car = game.car!;
+    const surface = app.root.findByName('Lagunitas pavement') as import('playcanvas').Entity;
+    const material = surface.render!.meshInstances[0].material as import('playcanvas').StandardMaterial;
+    const p = world.lagunitas!.lap.project(car.body.position.x, car.body.position.z)!;
+    return {
+      mode: game.mode, station: p.s, shader: material.getShaderChunks('glsl').get('diffusePS')?.includes('sdAsphalt'),
+      rig: game.entry('ridge-team-hauler-1')?.model, garage: game.entry('ridge-team-garage-4')?.model,
+    };
+  });
+  expect(visit).toMatchObject({ mode: 'ridge-sport', shader: true, rig: 'transporter', garage: 'sport' });
+  expect(visit.station).toBeCloseTo(540, 0);
+  for (const [name, s, d, h, target, across] of [
+    ['garages', 508, 12, 3, 534, 25], ['teams', 504, 53, 15, 566, 33], ['apex', 1195, -3, 6, 1250, 0],
+  ] as const) {
+    await page.evaluate(([s, d, h, target, across]) => {
+      const { world, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+      const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+      const lap = world.lagunitas!.lap;
+      const eye = lap.at(s, d), focus = lap.at(target, across);
+      camera.setPosition(eye.x, eye.y + h, eye.z);
+      camera.lookAt(focus.x, focus.y + 1, focus.z);
+      app.render();
+    }, [s, d, h, target, across]);
+    await page.screenshot({ path: test.info().outputPath(name + '.png') });
+  }
+});
 
 test('arrive at the garages, board the sports car and drive along pit lane', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
