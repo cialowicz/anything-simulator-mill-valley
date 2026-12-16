@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { Profile } from '../../src/world/ridge-profile';
 import { advanceTime, captureMouse, drawNow, driveFor, jumpTo, skipDrawing, startPlaying } from './controls';
 
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
@@ -21,12 +22,17 @@ test('fast travel to the racetrack, see the team garages and drive onto textured
     const material = surface.render!.meshInstances[0].material as import('playcanvas').StandardMaterial;
     const p = world.lagunitas!.lap.project(car.body.position.x, car.body.position.z)!;
     return {
-      mode: game.mode, station: p.s, shader: material.getShaderChunks('glsl').get('diffusePS')?.includes('sdAsphalt'),
+      mode: game.mode, station: p.s, bay: world.lagunitas!.car,
+      shader: material.getShaderChunks('glsl').get('diffusePS')?.includes('sdAsphalt'),
       rig: game.entry('ridge-team-hauler-1')?.model, garage: game.entry('ridge-team-garage-4')?.model,
     };
   });
   expect(visit).toMatchObject({ mode: 'ridge-sport', shader: true, rig: 'transporter', garage: 'sport' });
   expect(visit.station).toBeCloseTo(540, 0);
+  // The Node test runner and the Vite build must read the same survey.
+  const garage = new Profile(true).at(540, 16);
+  expect(visit.bay.x).toBeCloseTo(garage.x);
+  expect(visit.bay.z).toBeCloseTo(garage.z);
   for (const [name, s, d, h, target, across] of [
     ['garages', 508, 12, 3, 534, 25], ['teams', 504, 53, 15, 566, 33], ['apex', 1195, -3, 6, 1250, 0],
   ] as const) {

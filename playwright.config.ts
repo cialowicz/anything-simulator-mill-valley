@@ -1,4 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+
+// Some specs import game modules in Node to compare against the browser.
+// Give their survey imports the same string export as Vite's ?raw loader.
+registerHooks({
+  load(url, context, nextLoad) {
+    if (!url.startsWith('file:') || !url.endsWith('.csv?raw')) return nextLoad(url, context);
+    const csv = readFileSync(new URL(url), 'utf8');
+    return { format: 'module', source: 'export default ' + JSON.stringify(csv), shortCircuit: true };
+  },
+});
 
 const previewUrl = 'http://127.0.0.1:4175';
 const ci = !!process.env.CI;

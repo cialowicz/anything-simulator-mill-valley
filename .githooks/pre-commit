@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks what's being committed: typecheck, lint and unit tests on the staged files alone.
+# Check types, lint, browser test discovery and unit tests on the staged files alone.
 # Several sessions edit this tree at once, so the working tree may hold someone else's
 # half-done work; the checks run in a copy of the index instead.
 # Turned on by `npm install` (the prepare script sets core.hooksPath to .githooks).
@@ -19,6 +19,9 @@ echo "pre-commit: typecheck"
 "$bin/tsc" --noEmit -p .
 echo "pre-commit: lint"
 "$bin/eslint" --max-warnings 0 .
+echo "pre-commit: Playwright test discovery"
+# Collect every spec without starting a server or launching either browser.
+"$bin/playwright" test --list > /dev/null
 echo "pre-commit: unit tests"
 "$bin/vitest" run --reporter=dot
 cd "$root"
