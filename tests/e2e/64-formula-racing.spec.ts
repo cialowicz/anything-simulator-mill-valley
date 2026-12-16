@@ -255,3 +255,68 @@ test('the chase camera holds its distance on the main straight with uneven frame
   expect(result.station).toBeGreaterThan(680);
   expect(result.spread).toBeLessThan(0.01);
 });
+
+test('Formula racing from Activities, garage preview, grid, recovery and practice', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  await page.getByRole('searchbox', { name: 'Search activities' }).fill('Formula racing');
+  await page.getByRole('button', { name: 'Garage: Formula racing', exact: true }).click();
+  const dialog = page.locator('#formula-garage');
+  await expect(dialog).toBeVisible({ timeout: 30000 });
+  await page.screenshot({ path: test.info().outputPath('garage.png') });
+  await dialog.getByRole('button', { name: /Scarlet/ }).click();
+  await dialog.getByRole('button', { name: 'Rear' }).click();
+  await page.screenshot({ path: test.info().outputPath('rear.png') });
+  await dialog.getByRole('button', { name: /AI race/ }).click();
+  await captureMouse(page, 'Resume');
+  await driveFor(page, ['w'], 1300);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('grid.png') });
+  const panel = page.locator('#formula-timing');
+  await expect(panel).toContainText('Cold');
+  await expect(panel).toContainText('/ 8');
+  await expect(page.locator('#speed')).toContainText('0 mph');
+  await driveFor(page, ['w'], 6500);
+  await expect(panel).toContainText('Lap 1');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.car!.heat)).toBeGreaterThan(0);
+  await page.keyboard.press('v');
+  await advanceTime(page, 400);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('cockpit.png') });
+  await page.keyboard.press('Delete');
+  await advanceTime(page, 220);
+  await expect(panel).toContainText('Invalid lap');
+  // Replay measured points on the centerline from the recovered grid slot.
+  // Keep the gate checks, AI and finish UI live for the entire sprint.
+  await page.evaluate(() => {
+    const { game, world, formula } = (window as unknown as { simulator: Sim & { formula: { step(): void } } }).simulator;
+    const track = world.lagunitas!.lap;
+    for (let s = 610; s < 654 + 3 * track.length; s += 10) {
+      const p = track.at(s);
+      Object.assign(game.car!.body.position, { x: p.x, y: p.y + 0.32, z: p.z });
+      game.time += 0.25;
+      formula.step();
+      if (game.paused) break;
+    }
+  });
+  await expect(dialog.getByRole('heading', { name: 'Race results' })).toBeVisible();
+  await expect(dialog.locator('tbody tr')).toHaveCount(8);
+  await expect(dialog.locator('tbody')).not.toContainText('Lap ');
+  await dialog.getByRole('button', { name: 'Return to paddock' }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 250);
+  await expect(panel).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  await page.getByRole('button', { name: 'Garage: Formula racing', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: /Scarlet/ })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: /Practice/ }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 300);
+  await expect(panel).toContainText('Out lap');
+  await page.keyboard.press('e');
+  await expect(dialog).toBeVisible();
+});

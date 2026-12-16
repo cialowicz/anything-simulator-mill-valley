@@ -1,0 +1,119 @@
+import { BLEND_NORMAL, Entity, type AppBase, type StandardMaterial } from 'playcanvas';
+import { formulaModel } from '../world/models/formula';
+import type { Driver } from '../gameplay/formula';
+import type { Profile } from '../world/ridge-profile';
+import type { Car } from '../physics/car';
+import { lowPolyMaterial, meshEntity, toMesh } from './meshes';
+
+// The preview projects the very same triangles without opening another WebGL context.
+export function preview(canvas: HTMLCanvasElement, paint: number, view: number) {
+  const { body, wheel, wheels } = formulaModel(paint);
+  for (const w of wheels) body.append(wheel, ([x, y, z]) => [w.x + x * w.width, w.y + y, w.z + z]);
+  const ctx = canvas.getContext('2d')!;
+  const { width, height } = canvas;
+  const image = ctx.createImageData(width, height),
+    pixels = image.data;
+  const depth = new Float32Array(width * height).fill(-Infinity);
+  const angle = [-0.72, 0, 1.29][view],
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  const tilt = [0.27, 0.085, 0.185][view],
+    ct = Math.cos(tilt),
+    st = Math.sin(tilt);
+  const scale = [0.174, 0.189, 0.23][view] * width;
+  const project = (i: number) => {
+    const x = body.positions[i],
+      y = body.positions[i + 1] - 0.47,
+      z = body.positions[i + 2] + 0.235;
+    const d = -c * x + s * z;
+    return { x: width / 2 + (s * x + c * z) * scale, y: height / 2 - (ct * y - st * d) * scale, z: ct * d + st * y };
+  };
+  for (let i = 0; i < body.positions.length; i += 9) {
+    const a = project(i),
+      b = project(i + 3),
+      q = project(i + 6);
+    const det = (b.x - a.x) * (q.y - a.y) - (q.x - a.x) * (b.y - a.y);
+    if (det >= 0) continue;
+    const light = 0.79 + 0.27 * body.normals[i + 1] - 0.1 * body.normals[i] - 0.08 * body.normals[i + 2];
+    const left = Math.max(0, Math.ceil(Math.min(a.x, b.x, q.x))),
+      right = Math.min(width - 1, Math.max(a.x, b.x, q.x));
+    for (let y = Math.max(0, Math.ceil(Math.min(a.y, b.y, q.y))); y <= Math.min(height - 1, Math.max(a.y, b.y, q.y)); y++) {
+      for (let x = left; x <= right; x++) {
+        const u = ((x - a.x) * (q.y - a.y) - (y - a.y) * (q.x - a.x)) / det;
+        const v = ((y - a.y) * (b.x - a.x) - (x - a.x) * (b.y - a.y)) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const z = a.z + u * (b.z - a.z) + v * (q.z - a.z),
+          k = y * width + x;
+        if (z <= depth[k]) continue;
+        depth[k] = z;
+        for (let j = 0; j < 3; j++) pixels[k * 4 + j] = body.colors[(i / 3) * 4 + j] * light;
+        pixels[k * 4 + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+const deg = 180 / Math.PI;
+export class FormulaActor {
+  root = new Entity('Formula 88');
+  private wheels: Entity[] = [];
+  private faded?: StandardMaterial;
+  private spin = 0;
+  private ghost = false;
+  constructor(
+    app: AppBase,
+    readonly key: string,
+    d: Driver,
+  ) {
+    const model = formulaModel(d.paint, d.number);
+    const device = app.graphicsDevice;
+    this.root.addChild(meshEntity(device, 'Monocoque', model.body, { letGo: true }));
+    const mesh = toMesh(device, model.wheel);
+    for (const w of model.wheels) {
+      const e = meshEntity(device, 'Slick', mesh);
+      e.setLocalScale(w.width, 1, 1);
+      e.setLocalPosition(w.x, w.y, w.z);
+      this.root.addChild(e);
+      this.wheels.push(e);
+    }
+    app.root.addChild(this.root);
+  }
+  destroy() {
+    this.root.destroy();
+    this.faded?.destroy();
+  }
+  draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean) {
+    if (overlap !== this.ghost) {
+      this.ghost = overlap;
+      if (overlap && !this.faded) {
+        this.faded = lowPolyMaterial().clone() as StandardMaterial;
+        this.faded.blendType = BLEND_NORMAL;
+        this.faded.opacity = 0.24;
+        this.faded.depthWrite = false;
+        this.faded.update();
+      }
+      for (const e of this.root.children) (e as Entity).render!.meshInstances[0].material = overlap ? this.faded! : lowPolyMaterial();
+    }
+    if (car) {
+      const b = car.body,
+        p = b.position.addScaled(b.up, -car.cgHeight),
+        q = b.orientation;
+      this.root.setPosition(p.x, p.y, p.z);
+      this.root.setRotation(q.x, q.y, q.z, q.w);
+      this.wheels.forEach((e, i) => {
+        const w = car.wheels[i];
+        e.setLocalPosition(w.rest.x, w.radius + w.compression, w.rest.z);
+        e.setLocalEulerAngles(-w.spin * deg, -w.steer * deg, 0);
+      });
+    } else {
+      const p = lap.project(d.x, d.z);
+      const x = this.root.getPosition(),
+        blend = Math.hypot(x.x - d.x, x.z - d.z) > 18 ? 1 : 1 - Math.exp(-dt * 21);
+      this.root.setPosition(x.x + (d.x - x.x) * blend, x.y + ((p?.y ?? d.y) - x.y) * blend, x.z + (d.z - x.z) * blend);
+      this.root.setEulerAngles(Math.atan(p?.grade ?? 0) * deg, d.yaw * deg, 0);
+      this.spin = (this.spin - (d.speed * dt) / 0.33) % (2 * Math.PI);
+      for (const w of this.wheels) w.setLocalEulerAngles(this.spin * deg, 0, 0);
+    }
+  }
+}

@@ -4,6 +4,8 @@
 
 A menu tab that shows what there is to do, each with a button that takes you straight to it.
 
+In **Around town**, the **Garage** button on [Formula racing](64-formula-racing.md#4-from-the-menu-to-the-flag) takes the player to the circuit and opens garage 01 for practice, an AI sprint or a LAN grid. The nearby sports car and pit bike retain their own rows.
+
 ## The tab
 
 - **Activities** is the menu's second tab, after **Stories** and before **Locations** ([the tabs](41-menus.md#tabs)).

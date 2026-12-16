@@ -4,7 +4,7 @@ import { MeshData, shade, type Vec3 } from './lowpoly';
 import { placedMesh } from './farm-models';
 import { pixelText, textWidth } from './pixel-font';
 import { approachWidth, apron, loop, pitEdge, plaza, teamColors, type Lagunitas } from './lagunitas';
-import { barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
+import { lineMarks, barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
 import type { Terrain } from './map';
 
 const asphalt = 0x46494b, white = 0xf2efdc, red = 0xc64638, pine = 0x16534e, gold = 0xf7ae42;
@@ -28,22 +28,6 @@ function vertex(p: Station, d: number, h = 0): Vec3 {
   const { x, y, z } = offset(p, d);
   return [x, y + h, z];
 }
-
-// Survey distance, offset to the right and relative rubber buildup. Follow
-// the outside under braking, clip the apex and unwind toward the exit.
-const lineMarks = [
-  [0, 4.4, 1], [105, -3.8, 0.68], [265, -1, 0.22], [720, -1.5, 0.16],
-  [1040, -4.1, 0.3], [1150, -4.4, 0.94], [1250, 4.5, 1], [1340, -4.1, 0.76],
-  [1460, -3.6, 0.36], [1550, -4.4, 1], [1630, 4.5, 1], [1710, 2.7, 0.68],
-  [1800, -4.3, 0.88], [1920, 3.8, 0.46], [2000, 4, 0.82], [2100, -4.2, 0.94],
-  [2220, 3, 0.55], [2310, -2.8, 0.42], [2400, 3.4, 0.64], [2530, -4, 0.86],
-  [2630, 4.5, 1], [2770, -3.5, 0.62], [2910, 1, 0.24], [3000, -2.8, 0.38],
-  [3130, 3.7, 0.65], [3280, -3, 0.5], [3420, 3.6, 0.63], [3550, 4.9, 0.34],
-  [3620, 5, 0.96], [3700, -4.3, 1], [3760, -1, 0.72], [3825, -4.5, 1],
-  [3970, -2.2, 0.7], [4060, -4, 0.74], [4205, 4.2, 0.91], [4320, -3.3, 0.62],
-  [4510, -1.2, 0.2], [4660, -4, 0.4], [4740, -4.3, 0.94], [4810, 4.5, 1],
-  [4930, -4.1, 0.74], [5040, -2.3, 0.38], [5150, -4.2, 0.87],
-];
 
 function asphaltRow(p: Station, length: number) {
   const s = p.s % length;

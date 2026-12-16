@@ -1,0 +1,328 @@
+// A single race director for local sprints, practice and the shared town.
+import { specs, type CarSpec } from './vehicles';
+import { aeroLoad, tireHeat } from '../physics/car';
+import { lineMarks, widthAt, type Profile } from '../world/ridge-profile';
+
+export const formulaSpec: CarSpec = {
+  ...specs.sport,
+  formula: true,
+  name: 'Formula 88',
+  length: 4.54,
+  width: 2.1,
+  height: 1.02,
+  wheelbase: 2.88,
+  track: 1.66,
+  wheelRadius: 0.33,
+  wheelWidth: 0.31,
+  frontOverhang: 0.91,
+  clearance: 0.085,
+  mass: 575,
+  power: 445000,
+  launch: 1.12,
+  cgHeight: 0.315,
+  cgBehind: 0.18,
+  springHz: 4.8,
+  damping: 0.68,
+  travel: 0.075,
+  grip: 1.82,
+  cornering: 1.36,
+  topSpeed: 88,
+  seats: 1,
+  eye: [0, 0.84, -0.55],
+};
+
+export const paints = [
+  { name: 'White and vermilion', number: 12, body: 0xfffdf5, trim: 0xff3015, ink: 0xd81d10 },
+  { name: 'Golden yellow', number: 2, body: 0xffbd04, trim: 0x122c7d, ink: 0x122c7d },
+  { name: 'Four colors', number: 20, body: 0x009650, trim: 0xffd72b, ink: 0xffffff },
+  { name: 'Scarlet', number: 28, body: 0xd91516, trim: 0xffab34, ink: 0xffffff },
+  { name: 'Blue and white', number: 5, body: 0xfffdf7, trim: 0x1151cf, ink: 0xea2023 },
+  { name: 'Black and gold', number: 11, body: 0x19191e, trim: 0xf6c451, ink: 0xf6c451 },
+];
+export function storedPaint(s: string | null) {
+  return s && /^[0-5]$/.test(s) ? Number(s) : 0;
+}
+
+export function numbers(ids: number[]) {
+  const defaults = ids.map((i) => paints[i].number);
+  let next = 1;
+  return defaults.map((n, i) => {
+    if (defaults.indexOf(n) === i) return n;
+    while (defaults.includes(next)) next++;
+    return next++;
+  });
+}
+
+export type Pace = 'Practice' | 'Rookie' | 'Club' | 'Pro';
+export interface Location {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+export interface Driver extends Location {
+  id: string;
+  paint: number;
+  number: number;
+  ai: boolean;
+  slot: number;
+  speed: number;
+  heat: number;
+  lap: number;
+  gate: number;
+  clean: boolean;
+  missed: boolean;
+  since: number;
+  last: number;
+  best: number;
+  finish: number;
+  out: boolean;
+  progress: number;
+  reset: number;
+}
+export interface Grid {
+  host: string;
+  start: number | null;
+  drivers: Driver[];
+  pace: Pace;
+}
+export function order(grid: Grid) {
+  return grid.drivers
+    .slice()
+    .sort(
+      (a, b) =>
+        Number(a.out) - Number(b.out) ||
+        (a.finish || Infinity) - (b.finish || Infinity) ||
+        (a.finish ? 0 : b.progress - a.progress) ||
+        a.slot - b.slot,
+    );
+}
+
+const line = 643,
+  count = 64;
+export function gridSpot(lap: Profile, slot: number) {
+  return lap.at(634 - slot * 9, slot % 2 ? -3.6 : 3.6);
+}
+export function garage(lap: Profile) {
+  const p = lap.at(505, 26);
+  return { ...p, yaw: p.yaw + Math.PI / 2 };
+}
+export function recovery(lap: Profile, d: Driver, practice: boolean) {
+  return d.lap ? lap.at(line + (d.gate * lap.length) / count) : practice ? garage(lap) : gridSpot(lap, d.slot);
+}
+
+interface Trace {
+  at: number;
+  missing?: number;
+  s: number;
+  offset: number;
+}
+
+export class FormulaRace {
+  readonly state: Grid;
+  private traces = new Map<Driver, Trace>();
+  private time = 0;
+  private gates;
+  private curve;
+  constructor(
+    readonly lap: Profile,
+    pace: Pace,
+  ) {
+    this.state = { host: '', start: null, drivers: [], pace };
+    this.gates = Array.from({ length: count }, (_, i) => {
+      const s = line + (i * lap.length) / count,
+        p = lap.at(s);
+      return { ...p, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), width: widthAt(s % lap.length) };
+    });
+    // Radius and grade at each survey sample. Shared by all seven drivers.
+    this.curve = lap.points.map((p) => {
+      const a = lap.at(p.s - 12),
+        b = lap.at(p.s + 12);
+      return { bend: Math.abs(Math.sin(b.yaw - a.yaw)) / 24, grade: p.grade };
+    });
+  }
+
+  join(id: string, paint: number, ai = false) {
+    const g = this.state,
+      ds = g.drivers,
+      slot = ds.length;
+    if (g.start !== null || slot >= 12 || ds.some((d) => d.id === id) || !paints[paint]) return;
+    if (!slot) g.host = id;
+    const p = g.pace === 'Practice' ? garage(this.lap) : gridSpot(this.lap, slot);
+    const d: Driver = {
+      ...p,
+      id,
+      paint,
+      number: 0,
+      ai,
+      slot,
+      speed: 0,
+      heat: 0,
+      lap: 0,
+      gate: 0,
+      clean: true,
+      missed: false,
+      since: 0,
+      last: 0,
+      best: 0,
+      finish: 0,
+      out: false,
+      progress: -9 * (slot + 1),
+      reset: 0,
+    };
+    ds.push(d);
+    numbers(ds.map((r) => r.paint)).forEach((n, i) => (ds[i].number = n));
+    this.traces.set(d, { at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6 });
+  }
+  start(id: string, now: number, fill: boolean) {
+    const g = this.state;
+    if (!id || id !== g.host || g.start !== null) return false;
+    if (fill) while (g.drivers.length < 8) this.join('CPU ' + g.drivers.length, g.drivers.length % 6, true);
+    this.time = now;
+    g.start = now + (g.pace === 'Practice' ? 0 : 5);
+    for (const d of g.drivers) this.traces.get(d)!.at = g.start;
+    return true;
+  }
+  retire(d: Driver) {
+    if (this.state.start === null) {
+      const rest = this.state.drivers.filter((r) => r !== d);
+      // Keep each remaining driver's trace, including an outstanding disconnect timer.
+      this.traces.delete(d);
+      this.state.drivers = rest;
+      this.state.host = rest[0]?.id ?? '';
+      const labels = numbers(rest.map((r) => r.paint));
+      rest.forEach((r, slot) => {
+        Object.assign(r, gridSpot(this.lap, slot), { slot, number: labels[slot], progress: -9 * (slot + 1) });
+      });
+    } else if (!d.finish) d.out = true;
+  }
+  recover(d: Driver, now: number) {
+    Object.assign(d, recovery(this.lap, d, this.state.pace === 'Practice'));
+    d.clean = false;
+    d.missed = false;
+    d.speed = 0;
+    d.reset++;
+    d.progress = d.lap ? (d.lap - 1 + d.gate / count) * this.lap.length : -9 * (d.slot + 1);
+    const trace = this.traces.get(d)!;
+    trace.at = now;
+    trace.s = line + d.progress;
+  }
+
+  move(d: Driver, p: Location, now: number) {
+    const { start, pace } = this.state;
+    if (start === null || now < start || d.out || d.finish) return;
+    const t = this.traces.get(d)!;
+    const dx = p.x - d.x,
+      dz = p.z - d.z,
+      distance = Math.hypot(dx, dz),
+      dt = now - t.at;
+    if (dt <= 0 || !Number.isFinite(distance) || distance > Math.min(220, dt * 106 + 4)) return;
+    const on = this.lap.project(p.x, p.z);
+    if (d.lap && (!on || Math.abs(on.d) > widthAt(on.s) + 1.6 || Math.abs(p.y - on.y) > 3)) d.clean = false;
+    // Sweep the segment through the next gate plane. A delayed sample can span several.
+    let prev = -1;
+    for (let i = 0; i < 4; i++) {
+      const next = d.lap ? (d.gate + 1) % count : 0;
+      const g = this.gates[next];
+      const along = dx * g.dx + dz * g.dz;
+      if (along <= 0) break;
+      const f = ((g.x - d.x) * g.dx + (g.z - d.z) * g.dz) / along;
+      if (
+        f < 0 ||
+        f > 1 ||
+        f <= prev ||
+        Math.hypot(d.x + dx * f - g.x, d.z + dz * f - g.z) > g.width + 0.8 ||
+        Math.abs(d.y + (p.y - d.y) * f - g.y) > 3
+      )
+        break;
+      prev = f;
+      const crossing = t.at + dt * f;
+      d.gate = next;
+      d.missed = false;
+      if (!next) {
+        if (d.lap) {
+          d.last = crossing - d.since;
+          if (d.clean && (!d.best || d.last < d.best)) d.best = d.last;
+          if (d.lap === 3 && pace !== 'Practice') {
+            d.finish = crossing - start;
+            break;
+          }
+        }
+        d.since = crossing;
+        d.lap++;
+        d.clean = true;
+      }
+    }
+    if (on) {
+      const length = this.lap.length;
+      const rel = (on.s - line + length) % length;
+      const delta = rel - (d.gate * length) / count;
+      if (d.lap && delta > length / count && delta < length - 10) d.missed = true;
+      d.progress = d.lap ? (d.lap - 1 + d.gate / count) * length + Math.max(0, Math.min(length / count, delta)) : rel - length;
+    }
+    if (!d.ai) d.speed = distance / dt;
+    d.x = p.x;
+    d.y = p.y;
+    d.z = p.z;
+    d.yaw = p.yaw;
+    t.at = now;
+  }
+
+  step(now: number, present?: Set<string>) {
+    const g = this.state;
+    if (present)
+      for (const d of [...g.drivers])
+        if (!d.ai && !d.out && !d.finish) {
+          const t = this.traces.get(d)!;
+          if (present.has(d.id)) t.missing = undefined;
+          else if (now - (t.missing ??= now) >= 15) this.retire(d);
+        }
+    if (g.start === null || now <= g.start || !g.drivers.some((d) => d.ai && !d.finish)) return;
+    this.time = Math.max(this.time, g.start);
+    while (this.time < now && g.drivers.some((d) => d.ai && !d.finish && !d.out)) {
+      const dt = Math.min(0.1, now - this.time);
+      this.time += dt;
+      for (const d of g.drivers) if (d.ai && !d.finish && !d.out) this.rival(d, dt);
+    }
+  }
+
+  private rival(d: Driver, dt: number) {
+    const t = this.traces.get(d)!,
+      length = this.lap.length,
+      v = d.speed;
+    const factor = (this.state.pace === 'Pro' ? 0.98 : this.state.pace === 'Club' ? 0.87 : 0.73) * (1 - 0.012 * (d.slot % 5));
+    const mu = formulaSpec.cornering * 9.81 * (0.88 + 0.12 * d.heat);
+    const sample = (s: number) => this.curve[Math.floor(((s % length) / length) * (this.curve.length - 1))];
+    let limit = formulaSpec.topSpeed * factor;
+    const here = sample(t.s);
+    for (let ahead = 0; ahead < 230; ahead += 10) {
+      const { bend, grade } = sample(t.s + ahead);
+      const corner = Math.min((2.6 * mu) / Math.max(bend, 0.0001), mu / Math.max(0.0001, bend - mu * 0.2 * 0.036 ** 2));
+      limit = Math.min(limit, Math.sqrt(corner * factor ** 2 + 2 * ahead * (13 + grade * 9.81) * factor));
+    }
+    const grip = mu * (1 + aeroLoad(v));
+    const drive = Math.min(10.8, formulaSpec.power / formulaSpec.mass / Math.max(v, 1)) * (1 - (v / 88) ** 3);
+    const accel = Math.max(-grip, Math.min(drive - here.grade * 9.81, (limit - v) / dt));
+    d.speed = Math.max(0, v + accel * dt);
+    const effort = accel > 0 ? accel / Math.max(0.1, drive) : -accel / grip;
+    d.heat = tireHeat(d.heat, Math.min(1, Math.hypot(effort, (here.bend * v * v) / grip)), dt);
+    t.s += d.speed * dt;
+    const s = t.s % length;
+    const j = lineMarks.findIndex((a) => a[0] > s);
+    const a = lineMarks[j < 0 ? lineMarks.length - 1 : j - 1],
+      b = lineMarks[j < 0 ? 0 : j];
+    const u = (s - a[0]) / ((b[0] || length) - a[0]);
+    let target = a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
+    for (const other of this.state.drivers) {
+      const gap = other.progress - d.progress;
+      if (other.out || other.finish || gap < -4 || gap > 28 || other.speed > v + 1) continue;
+      const lane = this.lap.project(other.x, other.z)?.d;
+      if (lane !== undefined && Math.abs(target - lane) < 2.6) target = lane + (lane > 0 ? -3 : 3);
+    }
+    t.offset += Math.max(-3 * dt, Math.min(3 * dt, target - t.offset));
+    const p = this.lap.at(t.s, t.offset);
+    p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
+    this.move(d, p, this.time);
+    if (d.missed) this.recover(d, this.time);
+  }
+}

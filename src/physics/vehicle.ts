@@ -61,6 +61,8 @@ export class Wheel {
   compression = 0;
   private lastCompression = 0;
   load = 0;
+  /** Actual forces and available grip at a contact patch, for a shared tire heat gauge. */
+  patch?: { slip: number; longitudinal: number; lateral: number; limit: number };
   steer = 0;
   spin = 0;
   /** How fast the tire turns, rad/s, rolling forward positive (0 when locked). */
@@ -128,8 +130,8 @@ export class Wheel {
     this.groundY = hit.y;
     this.normal = n;
     this.surface = hit.surface;
-    this.wetness = world.wetness ?? 0;
-    this.snow = world.snowAt?.(mount.x, mount.z, hit.surface) ?? null;
+    this.wetness = hit.dry ? 0 : world.wetness ?? 0;
+    this.snow = hit.dry ? null : world.snowAt?.(mount.x, mount.z, hit.surface) ?? null;
     this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires) * (world.gripAt?.(mount.x, mount.z) ?? 1);
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
@@ -203,6 +205,12 @@ export class Wheel {
       // Squealing and leaving marks past `squealAt`.
       this.skidding = Math.abs(slip) > this.squealAt && slide > 3;
       this.slide = Math.abs(vLat);
+    }
+    if (this.patch) {
+      this.patch.slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
+      this.patch.longitudinal = fLong;
+      this.patch.lateral = Math.abs(fLat);
+      this.patch.limit = limit;
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
     this.rate = locked ? 0 : vLong / this.radius;

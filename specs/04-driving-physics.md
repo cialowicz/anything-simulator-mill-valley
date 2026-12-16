@@ -4,6 +4,8 @@
 
 Every car and truck is a real rigid body. It has mass, a center of gravity, rotational inertia, and four sprung wheels. A car squats when it accelerates, dives when it brakes, and leans in corners. It skids when the tires run out of grip and can roll over if you try hard enough. The same rules apply to all twelve ground vehicles. Their numbers in `src/gameplay/vehicles.ts` make each one feel different.
 
+The [Formula 88](64-formula-racing.md#handling) uses the four-wheel model with a session-specific setup. Its chassis downforce and tire temperature change both available grip and the steering limit. Other cars retain their usual settings.
+
 ## Model
 
 - **Rigid body.** Each vehicle tracks position, orientation (a quaternion), linear velocity, and angular velocity in 3D. Inertia comes from the vehicle's box dimensions and mass. Physics runs at 120 Hz or a little faster, with semi-implicit Euler integration: each game step is split into equal substeps of at most 1/120 s. Splitting off whole 1/120 s substeps left a sliver at the end of a frame (1.7 ms of a 100 Hz frame), and since the dampers work from how fast the springs move over a substep, the sliver made them spike: a truck's rear wheels flickered to no load, and its grip with them.

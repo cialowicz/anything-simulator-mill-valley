@@ -80,6 +80,7 @@ export interface MenusSetting {
   rescues: Rescues;
   /** The Dipsea, for its row on the Activities tab (specs/60-dipsea.md). */
   dipsea: DipseaDay;
+  formula: () => void;
   /** Puts you at the Mission Room's door, up in the lounge. */
   toMissionRoom: () => void;
   /** Saves your car as chosen. */
@@ -227,6 +228,7 @@ export function installMenus(setting: MenusSetting) {
     void goTo(to, button).then((arrived) => {
       if (!arrived) return;
       if (row.vehicle) game.bringHome(row.vehicle);
+      if (row.id === 'formula') return setting.formula();
       row.onArrive?.();
       play.click();
     });

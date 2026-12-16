@@ -1005,8 +1005,7 @@ export class Simulation {
   }
 
   /** A new vehicle parked at a spot, not yet on the map. */
-  private build(spot: ParkingSpot): VehicleEntry {
-    const spec = specs[spot.model];
+  private build(spot: ParkingSpot, spec: VehicleSpec = specs[spot.model]): VehicleEntry {
     const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : spec.gyro ? new Gyro(spec) : new Plane(spec);
     // On its own floor where it has one (a garage under a lobby, a deck high on a tower).
     physics.place(this.world, spot.x, spot.z, spot.yaw, spot.y === undefined ? 1e4 : spot.y + 1.5);
@@ -2317,9 +2316,9 @@ export class Simulation {
   }
 
   /** Parks a vehicle at `spot` that the fleet doesn't hold: winter's snowmobiles. Null if its id is taken. */
-  parkExtra(spot: ParkingSpot): VehicleEntry | null {
+  parkExtra(spot: ParkingSpot, spec?: CarSpec): VehicleEntry | null {
     if (this.byId.has(spot.id) || this.elsewhere.has(spot.id)) return null;
-    const e = this.build(spot);
+    const e = this.build(spot, spec);
     this.addVehicle(e);
     return e;
   }

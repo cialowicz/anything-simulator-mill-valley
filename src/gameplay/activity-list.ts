@@ -777,6 +777,8 @@ export function activityList({ world, layout, activities, story, objective, plan
   };
 
   const circuitRows: ActivityRow[] = [];
+  const pits = layout.places.find(p => p.name === 'Lagunitas Ridge Racetrack');
+  if (pits) circuitRows.push({id:'formula',name:'Formula racing',status:()=> 'Practice · AI race · LAN race',button:()=> 'Garage', go:()=>pits.place});
   for (const [place, name, id] of [['Lagunitas Ridge Racetrack', 'Drive Lagunitas Ridge', 'ridge-sport'], ['Ridge Paddock', 'Ride a pit bike', 'pit-bike-paddock-1']]) {
     const spot = layout.places.find(p => p.name === place);
     if (spot) circuitRows.push({ id, name, vehicle: id, status: () => place, button: go, go: () => spot.place });

@@ -454,3 +454,24 @@ describe('the Dipsea together, in the server’s town (specs/60-dipsea.md#togeth
     expect(theirs.tables.map((t) => [t.s, t.side])).toEqual(ours.tables.map((t) => [t.s, t.side]));
   });
 });
+
+it('shares one Formula grid, rejects a solo LAN start, ignores late entrants and releases after retirement', () => {
+  const h = host();
+  for (const id of ['a', 'b', 'c']) h.pose(id, foot(0, 0), 1);
+  const join = { k: 'formula', do: 'join', paint: 1 } as const;
+  const start = { k: 'formula', do: 'start', fill: true } as const;
+  h.event('a', join);
+  h.event('a', start);
+  expect(h.snapshot('a')?.formula?.start).toBeNull();
+  h.event('b', join);
+  h.event('a', start);
+  h.event('c', join);
+  const race = h.snapshot('a')!.formula!;
+  expect(race.drivers).toHaveLength(8);
+  expect(race.drivers[1].number).toBe(1);
+  expect(h.snapshot('b')?.formula).toEqual(race);
+  for (const id of ['a', 'b']) h.event(id, { k: 'formula', do: 'quit' });
+  h.step(0.1, 2);
+  h.event('c', join);
+  expect(h.snapshot('c')?.formula?.host).toBe('c');
+});

@@ -1264,3 +1264,42 @@ test('the 18-wheeler turns and changes hands without leaving its trailer behind'
   await expect.poll(async () => (await game(spectator)).mode).toBe('transporter');
   expect(await localAngle(spectator)).toBeCloseTo(angle, 1);
 });
+
+test('two Formula drivers share duplicate paint, a countdown and six Club rivals', async ({ browser }) => {
+  const a = await joinAs(browser, 'Adrian', 'touch', false);
+  const b = await joinAs(browser, 'Sam', 'touch', false);
+  type RaceWindow = { simulator: { formula: { grid(): import('../../src/gameplay/formula').Grid | undefined } } };
+  const field = (page: Page) =>
+    page.evaluate(() => {
+      const g = (window as unknown as RaceWindow).simulator.formula.grid();
+      return g && [g.start, ...g.drivers.map((d) => d.number)];
+    });
+  for (const page of [a, b]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('tab', { name: 'Activities' }).click();
+    await page.getByRole('button', { name: 'Garage: Formula racing' }).click();
+    const button = page.locator('#formula-garage [data-drive="lan"]');
+    await expect(button).toBeEnabled({ timeout: 60000 });
+    await button.click();
+    await skipDrawing(page);
+    await expect(page.locator('#formula-timing')).toBeVisible();
+  }
+  await expect.poll(() => field(a)).toEqual([null, 12, 1]);
+  await a.bringToFront();
+  await a.keyboard.press('e');
+  await expect.poll(async () => (await field(a))?.length).toBe(9);
+  const started = await field(a);
+  await expect.poll(() => field(b)).toEqual(started);
+  expect(new Set(started!.slice(1)).size).toBe(8);
+  await expect(a.locator('#formula-lights')).toBeHidden({ timeout: 30000 });
+  await expect(b.locator('#formula-lights')).toBeHidden({ timeout: 30000 });
+  await a.keyboard.down('w');
+  await expect.poll(() => b.evaluate(() => (window as unknown as RaceWindow).simulator.formula.grid()?.drivers[0].lap), { timeout: 30000 }).toBe(1);
+  await a.keyboard.up('w');
+  for (const page of [a, b]) {
+    await page.keyboard.press('x');
+    await page.keyboard.press('x');
+    await expect(page.locator('#formula-timing')).toBeHidden();
+  }
+});

@@ -43,6 +43,7 @@ export const bikeStyles = ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBi
 export type BikeStyle = (typeof bikeStyles)[number];
 
 export interface CarSpec {
+  formula?: boolean;
   kind: 'car';
   style: CarStyle;
   name: string;

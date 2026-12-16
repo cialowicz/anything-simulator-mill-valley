@@ -4309,3 +4309,230 @@ body.touch-play :is(#scoreboard, #dipsea) {
     padding-top: 0.5rem;
   }
 }
+
+/* The race garage is a modal over either the Activities menu or the paddock. */
+#formula-garage {
+  background: #172723;
+  color: #fff9e8;
+  width: min(92vw, 900px);
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid #ffffff40;
+  border-top: 5px solid #bddf79;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px #0006;
+  font-size: clamp(13px, 1.5vw, 16px);
+}
+#formula-garage::backdrop {
+  background: #081414cf;
+}
+#formula-garage header,
+#formula-garage footer,
+.f88-angles,
+.f88-paints button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#formula-garage header {
+  justify-content: space-between;
+}
+#formula-garage small {
+  display: block;
+  color: #c3e88a;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#formula-garage h2 {
+  margin: 0;
+  font-size: 1.8em;
+}
+#formula-garage button,
+#formula-garage select {
+  min-width: 0;
+  justify-content: center;
+  font-size: inherit;
+  gap: 0.4em;
+  background: #293d36;
+  border: 1px solid #648173;
+  border-radius: 7px;
+  color: inherit;
+  padding: 0.55em 0.8em;
+  font-weight: 700;
+  min-height: 34px;
+}
+#formula-garage button:hover,
+#formula-garage button[aria-pressed='true'] {
+  background: #405847;
+  border-color: #cbef87;
+}
+#formula-garage button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #cbef87;
+}
+#formula-garage button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.f88-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17em;
+  gap: 1em;
+  margin: 1em 0;
+}
+.f88-studio {
+  position: relative;
+  background: linear-gradient(165deg, #e6e6d9, #96a7a5);
+  border-radius: 9px;
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+}
+.f88-studio canvas {
+  width: 100%;
+  filter: drop-shadow(0 9px 5px #15222644);
+}
+.f88-angles button {
+  flex: 1;
+}
+.f88-angles {
+  justify-content: center;
+  padding: 6px;
+  font-size: 0.9em;
+}
+.f88-paints {
+  display: grid;
+  gap: 5px;
+}
+.f88-paints span {
+  margin-left: auto;
+  font-style: italic;
+  color: #cce398;
+}
+.f88-paints b {
+  width: 2em;
+  height: 1em;
+  border-radius: 3px;
+  transform: skewX(-12deg);
+}
+#formula-garage footer {
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+#formula-garage footer > * {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  text-align: center;
+}
+#formula-garage footer button {
+  display: grid;
+  font-size: 1.12em;
+}
+#formula-garage footer button:first-child:not(:disabled) {
+  background: #c6e782;
+  color: #10251c;
+}
+#formula-garage footer button small {
+  color: inherit;
+  font-size: 0.75em;
+}
+#formula-garage select {
+  font: inherit;
+  text-align: center;
+  padding: 4px;
+}
+#formula-garage table {
+  width: 100%;
+  text-align: left;
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+  margin: 1em 0;
+}
+#formula-garage th {
+  color: #c6e782;
+}
+#hud.racing :is(.mission, .map, .mode, #direction, #compass, #threat, #prompt:empty) {
+  display: none;
+}
+#formula-timing:not([hidden]),
+#formula-lights:not([hidden]) {
+  position: absolute;
+  background: #11221ef0;
+  padding: 9px 14px;
+  border-radius: 8px;
+  color: #fff8e7;
+  font-weight: 700;
+  pointer-events: none;
+}
+#formula-timing:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  top: 12px;
+  left: 12px;
+  font-size: clamp(12px, 1.45vw, 17px);
+  font-variant-numeric: tabular-nums;
+}
+#formula-timing canvas {
+  width: 6em;
+}
+#formula-timing div {
+  display: grid;
+  gap: 3px;
+  white-space: pre;
+}
+#formula-timing label {
+  font-size: 0.8em;
+  color: #c6e782;
+}
+#formula-timing progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #c6e782;
+}
+#formula-lights {
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(16px, 2vw, 28px);
+  text-align: center;
+}
+@media (max-width: 660px) {
+  .f88-layout {
+    grid-template-columns: 1fr;
+  }
+  .f88-paints {
+    grid-template-columns: 1fr 1fr;
+  }
+  .f88-paints button {
+    font-size: 12px;
+    text-align: left;
+  }
+  .f88-paints b {
+    width: 15px;
+  }
+  #formula-garage footer label {
+    font-size: 12px;
+  }
+  #formula-timing canvas {
+    width: 4em;
+  }
+}
+@media (max-height: 520px) {
+  .f88-layout {
+    margin: 6px 0;
+    gap: 7px;
+  }
+  .f88-studio canvas {
+    max-height: 36vh;
+    object-fit: contain;
+  }
+  #formula-garage button {
+    padding: 4px 8px;
+    min-height: 30px;
+  }
+  #formula-lights {
+    top: 25%;
+  }
+}

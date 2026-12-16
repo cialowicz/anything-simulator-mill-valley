@@ -1442,8 +1442,12 @@ export class WorldRenderer {
     if (this.world.lagunitas) {
       const { scenery, pavement } = ridgeMesh(this.world.lagunitas, this.world.terrain);
       this.props.append(scenery);
+      // Keep the circuit clear without changing the town's snow uniforms.
+      const track = roadSurfaceMaterial().clone() as StandardMaterial;
+      track.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('road', undefined, undefined, 'road', true));
+      track.update();
       for (const part of pavement.split(500))
-        this.root.addChild(meshEntity(this.app.graphicsDevice, 'Lagunitas pavement', part, { material: roadSurfaceMaterial(), letGo: true }));
+        this.root.addChild(meshEntity(this.app.graphicsDevice, 'Lagunitas pavement', part, { material: track, letGo: true }));
     }
     // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
     if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));

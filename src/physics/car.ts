@@ -89,7 +89,16 @@ const looseUnder = (w: Wheel) => loose(w.surface) || (w.snow !== null && w.snow.
  */
 export const powerSlides = (spec: CarSpec) => !spec.bike && spec.drive === 'rear' && spec.power / spec.mass > 90;
 
+export const aeroLoad = (speed: number) => Math.min(1.6, 0.2 * (speed * 0.036) ** 2);
+export const tireHeat = (heat: number, work: number, dt: number) => clamp(heat + dt * (3 * work - 1) / 90, 0, 1);
+
 export class Car extends Vehicle {
+  heat = 0;
+
+  private get compound() {
+    return this.spec.formula ? 0.88 + 0.12 * this.heat : 1;
+  }
+
   controls: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   /** Engine health: 1 is full power, 0 a dead engine. */
   power = 1;
@@ -172,6 +181,7 @@ export class Car extends Vehicle {
     // Model frame: the front bumper is frontOverhang ahead of the front axle.
     const nose = frontZ - spec.frontOverhang,
       tail = nose + spec.length;
+    if (spec.formula) for (const wheel of this.wheels) wheel.patch = { slip: 0, longitudinal: 0, lateral: 0, limit: 0 };
     const w = spec.width / 2;
     for (const x of [-w, w])
       for (const z of [nose, tail])
@@ -241,7 +251,7 @@ export class Car extends Vehicle {
         drive = (controls.throttle * force) / drivenCount;
       }
     }
-    const bias = wheel.front ? 0.6 : 0.4;
+    const bias = spec.formula ? (wheel.front ? 0.48 : 0.52) : wheel.front ? 0.6 : 0.4;
     // Trail braking. At full steering ease the pedal progressively, keeping
     // enough grip to tighten the turn as the car slows. No change to a stop
     // in a straight line or to the handbrake.
@@ -250,13 +260,13 @@ export class Car extends Vehicle {
     const offroad = this.offroad(wheel);
     return {
       drive,
-      brake: (controls.brake * this.brakeForce * trail * bias) / 2,
+      brake: (controls.brake * this.brakeForce * (spec.formula ? 1.22 * (1 + aeroLoad(this.speed)) : 1) * trail * bias) / 2,
       locked: controls.handbrake && !wheel.front,
       // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
       // (understeer) rather than the tail stepping out: the stable setup of real cars. How much
       // more depends on the drivetrain.
       // A tracked hull's tracks scrub sideways while it turns.
-      grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
+      grip: spec.grip * this.compound * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
       // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
       // slippery enough already.
       traction: !this.powerSlide || looseUnder(wheel),
@@ -285,6 +295,25 @@ export class Car extends Vehicle {
     // Respond to turn-in while the pedal is already down. The normal key
     // ramp otherwise spends much of a short braking zone going straight.
     const braking = powerSlides(spec) && !controls.handbrake ? clamp((controls.brake - 0.02) / 0.98, 0, 1) : 0;
+    if (spec.formula) {
+      body.applyForce(body.up.scale(-aeroLoad(speed) * spec.mass * gravity));
+      // Drive is limited to the powered axle and, at speed, engine power.
+      // Braking and cornering have all four contact patches available.
+      let lateral = 0, drive = 0, braking = 0, grip = 0, rear = 0;
+      for (const w of this.wheels) if (w.contact && w.patch) {
+        const f = w.patch;
+        lateral += f.lateral;
+        grip += f.limit;
+        braking += Math.max(0, -f.longitudinal);
+        if (!w.front) {
+          rear += f.limit;
+          drive += Math.max(0, f.longitudinal);
+        }
+      }
+      const available = Math.min(rear, this.available(speed));
+      const work = speed > 0.3 && grip ? Math.hypot(lateral / grip, braking / grip, available > 0 ? drive / available : 0) : 0;
+      this.heat = tireHeat(this.heat, Math.min(1, work), dt);
+    }
     const trailBrake = spec.style === 'sport' && this.wheels.every(w => w.surface === 'pavement' && !w.snow)
       ? braking * clamp((this.speed - 3) / 6, 0, 1) : 0;
     const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + 1.8 * trailBrake;
@@ -294,7 +323,7 @@ export class Car extends Vehicle {
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
     // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
     this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
-    if (powerSlides(spec)) {
+    if (powerSlides(spec) && !spec.formula) {
       // Keep enough rear grip to follow the steering even when the gas key is
       // fully down. Only a tight turn punched from low speed breaks it loose.
       const lock = Math.abs(this.steerInput);
@@ -341,7 +370,7 @@ export class Car extends Vehicle {
       if (!spec.bike) for (const w of front) w.squealAt = assist >= 1 ? Math.min(steady * 1.15, peak * 1.6) : peak * 1.6;
       // Turning in hard, a car's front tires bite past their grip for a moment (a squeal and a
       // little slide), easing back to the rating over about half a second as you hold the turn.
-      const bite = spec.bike || this.trailer ? 0 : this.bite * Math.abs(this.steerInput);
+      const bite = spec.bike || spec.formula || this.trailer ? 0 : this.bite * Math.abs(this.steerInput);
       slip += (peak * 1.15 - slip) * bite;
       const held = clamp(target, track - slip, track + slip);
       target = clamp(target + (held - target) * assist, -spec.steer, spec.steer);
@@ -557,6 +586,7 @@ export class Car extends Vehicle {
   private rating(speed: number) {
     const { spec } = this;
     const rated = ratingAt(spec, speed);
+    if (spec.formula) return rated * this.compound * (1 + aeroLoad(speed));
     if (spec.trailCornering === undefined) return rated;
     const front = this.wheels.filter((w) => w.front && w.contact);
     if (!front.length || !front.every(looseUnder)) return rated;
@@ -629,7 +659,7 @@ export class Car extends Vehicle {
         rest += w.stiffness * w.preload;
         if (w.contact) grip += w.surfaceGrip * this.offroad(w) * w.load;
       }
-    const now = this.spec.grip * clamp(grip / Math.max(rest, 1e-6), 0.25, 1.5);
+    const now = this.spec.grip * this.compound * clamp(grip / Math.max(rest, 1e-6), 0.25, this.spec.formula ? 3 : 1.5);
     if (this.wheels.some((w) => w.front && w.contact)) this.frontShare += (now - this.frontShare) * (1 - Math.exp(-dt * 5));
     return this.frontShare;
   }

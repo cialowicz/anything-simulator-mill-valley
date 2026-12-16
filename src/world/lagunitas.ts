@@ -367,8 +367,11 @@ export class Lagunitas {
     const p = this.lap.project(x, z);
     if (p && p.y <= fromY + 0.5) {
       const w = widthAt(p.s), d = Math.abs(p.d);
-      if (d <= w || (p.d > 0 && d <= pitEdge(p.s))) return road(p);
-      if (p.d > 0 && p.d <= apron.edge && p.s >= apron.start && p.s <= apron.end) return road(p);
+      if (d <= w || (p.d > 0 && (d <= pitEdge(p.s) || (d <= apron.edge && p.s >= apron.start && p.s <= apron.end)))) {
+        const track = road(p);
+        track.dry = true;
+        return track;
+      }
       const space = runoff(p.s, p.d);
       if (d <= w + space) {
         const shoulder = road(p, false);

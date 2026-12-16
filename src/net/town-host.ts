@@ -42,6 +42,7 @@ import { ParkStory } from '../gameplay/park-story';
 import { HalloweenStreets } from '../gameplay/halloween-streets';
 import { courseRoads, dipseaRules, traceDipsea, type DipseaCourse } from '../gameplay/dipsea';
 import { onRunnersStreet } from '../gameplay/dipsea-crowd';
+import { FormulaRace } from '../gameplay/formula';
 import { TownDipsea } from '../gameplay/dipsea-together';
 import { dipseaKinds } from './dipsea-kind';
 import type { Edge } from '../world/map';
@@ -105,6 +106,8 @@ export class TownHost {
   private gladesMode: 'none' | 'winter' | 'autumn' = 'none';
   /** Server time of the last step. */
   private now = 0;
+  private formula?: FormulaRace;
+  private podiumUntil = 0;
   /**
    * The co-op story read the monsters' defeats and arrivals since the last step, emptying them.
    * Without a story nothing reads them, so the step empties them instead.
@@ -339,6 +342,19 @@ export class TownHost {
     const town = this.town(now);
     this.dipsea.step(dt, town.players.map((p) => ({ id: p.id, x: p.x, z: p.z, speed: Math.abs(p.speed), foot: p.foot !== null })));
     this.raceDay(dt);
+    const race = this.formula;
+    if (race) {
+      race.step(now, new Set(this.seats.keys()));
+      for (const d of race.state.drivers) {
+        if (d.ai || d.finish || d.out) continue;
+        const seat = this.seats.get(d.id);
+        if (seat?.pose.k === 'ride' && seat.pose.model === 'formula') race.move(d, seat.pose, seat.time);
+      }
+      if (!race.state.drivers.some((d) => !d.ai && !d.out && !d.finish)) {
+        if (!this.podiumUntil) this.podiumUntil = now + 15;
+        if (now >= this.podiumUntil) this.formula = undefined;
+      }
+    }
     if (!town.players.length) return;
     this.time += dt;
     // The woods thinned down the runs in winter (ski) and autumn (downhill MTB), so client and server agree.
@@ -449,6 +465,7 @@ export class TownHost {
     const s = this.systems;
     const out: TownSnapshot = {
       ...emptySnapshot(),
+      ...(this.formula ? {formula:this.formula.state}:{}),
       t: r3(s.traffic.time),
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller), ...(p.state === 'down' ? { st: 1 as const } : p.state === 'gone' ? { st: 2 as const } : {}) })),
     };
@@ -513,6 +530,21 @@ export class TownHost {
       case 'siren':
         s.traffic.siren(e.id, e.on);
         return;
+      case 'formula': {
+        if (e.do === 'join' && this.world.lagunitas) {
+          if (this.podiumUntil || !this.formula) this.formula = new FormulaRace(this.world.lagunitas.lap, 'Club');
+          this.podiumUntil = 0;
+          this.formula.join(id, e.paint);
+          return;
+        }
+        const race = this.formula,
+          driver = race?.state.drivers.find((d) => d.id === id);
+        if (!race || !driver || driver.out || driver.finish) return;
+        if (e.do === 'start' && race.state.drivers.length >= 2) race.start(id, this.now, e.fill);
+        if (e.do === 'quit') race.retire(driver);
+        if (e.do === 'reset' && race.state.start !== null && this.now >= race.state.start) race.recover(driver, this.now);
+        return;
+      }
       case 'dipsea':
         this.dipsea.heard(id, e);
         return;

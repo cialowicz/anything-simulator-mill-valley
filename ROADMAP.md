@@ -2,13 +2,13 @@
 
 ## In progress
 
-- [Formula racing](specs/64-formula-racing.md) — Formula car, liveries, tire heat, downforce, solo races and LAN grids at Lagunitas Ridge.
-
 - [Rich models on High and Ultra](specs/62-models-and-motion.md#integrate-rich-on-high-and-ultra) — Close geometry is integrated across six model families. [Compare the in-game views](docs/model-review-2026-12-13/index.html#rich-plane) and [review the open performance checks](docs/model-review-2026-12-13/rich.md).
 
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+
+- [Formula racing](specs/64-formula-racing.md#3-the-1988-formula-car) — Pick a sponsor-free 1988 livery at Lagunitas Ridge, warm up the slicks in timed practice and race seven AI drivers or 2–12 people on LAN. [WebKit measurements and outstanding device checks](specs/64-formula-racing.md#memory-check).
 
 - [Airfield pavement](specs/35-graphics.md#surface-detail) — Parking ramps and taxiways at Richardson Bay and Bolinas Mesa show panel shading, wear and the same fine grain as the runways.
 

@@ -1,3 +1,4 @@
+import { installFormula } from './game-formula';
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
@@ -480,6 +481,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const vehicles = new Map<string, PlayerVehicleActor>();
   const syncVehicles = () => {
     for (const e of game.vehicles) {
+      if (e.spec.kind==='car' && e.spec.formula) continue;
       // A new coat of paint rebuilds the car's model.
       const actor = vehicles.get(e.id);
       if (actor && (actor.paint !== e.paint || actor.entry !== e)) {
@@ -794,6 +796,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   for (const e of emotes) extraKeys['Emote:' + e] = () => emote(e);
   const controls = bindControls(canvas, game, extraKeys, (code) => {
+    if (formula.intercept(code)) return true;
     // Delete starts a time trial or challenge again while one can be (specs/24-activities.md#time-trials);
     // otherwise it resets, in input.ts. Even when the start is blocked: it says so, and doesn't tow you home.
     if ((code === 'Backspace' || code === 'Delete') && !game.paused && dipsea.day.canRetry()) {
@@ -853,7 +856,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
    */
   const running = (): Running | null => {
     const name = activities.runningName();
-    return firstRunning([name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running(), dipsea.day.running(game)]);
+    return firstRunning([formula.running(),name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running(), dipsea.day.running(game)]);
   };
   /** Ends it, saying so. */
   const endRunning = (r: Running) => {
@@ -926,6 +929,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // players and what they fire, matches, co-op, and what you send them.
   const multiplayer = installMultiplayer({ app, world, game, storage, settings, clock, weatherClock, hero: () => hero, enterGame, audio, camera, rig, fromEye, hud, town, horses, horseActors, gore, story, santa: () => santa, vehicles, extraKeys, ticks, emoting, wanted, activities, parkOut, hold: () => weapons.hold() });
   const { lobby, remotes, effects, sentFx, othersFx, matchPlay } = multiplayer;
+  const formula=installFormula(app,game,world.lagunitas,storage,()=>lobby.client,pauseFor);
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
   hud.aboard = () =>
     game.mode === 'foot'
@@ -947,7 +951,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
-    retry: () => dipsea.day.canRetry() || activities.canRetry(game),
+    retry: () => !!formula.running() || dipsea.day.canRetry() || activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).
     cannon: () => autumn.chunkinActive(),
@@ -1025,7 +1029,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
-  const menus = installMenus({ app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
+  const menus = installMenus({ formula:formula.open, app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.
@@ -1072,6 +1076,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       game.eye = { x: eyePos.x, y: eyePos.y, z: eyePos.z, dx: look.x / flat, dz: look.z / flat };
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
+        formula.step();
         driveLog?.step(h, keys);
         stepped();
       }
@@ -1194,6 +1199,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setSky(sky);
     }
     syncVehicles();
+    formula.frame(dt);
     const viewer = camera.getPosition();
     const richScale = closeScale(settings.quality, camera.camera!.fov);
     for (const v of vehicles.values()) {
@@ -1510,6 +1516,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     hudTime += dt;
     if (hudTime >= 0.07) {
       hud.text();
+      formula.hint();
       showForecast();
       showStoryArrows();
       hudTime = 0;
@@ -1522,5 +1529,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
 }

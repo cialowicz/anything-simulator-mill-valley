@@ -75,6 +75,21 @@ const engine = (p: Partial<EngineProfile> & Pick<EngineProfile, 'name' | 'firing
   ...p,
 });
 
+const formulaEngine = engine({
+  name: 'formula',
+  firing: Array.from({ length: 12 }, (_, i) => i * 60),
+  bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+  idle: 2850,
+  redline: 12600,
+  pipe: [0.64, 0.68],
+  muffler: 5600,
+  rough: 0.04,
+  crackle: 0.095,
+  intake: 0.8,
+  level: 1.02,
+  response: 0.018,
+});
+
 export const engines = {
   none: engine({ name: 'none', firing: [], level: 0, intake: 0 }),
   twin: engine({ name: 'twin', firing: [0, 360], idle: 800, redline: 5500, pipe: [0.9, 0.9], muffler: 1800, rough: 0.35, intake: 0.5 }),
@@ -227,7 +242,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
   }
 }
 
-export const engineOf = (spec: VehicleSpec) => (spec.kind === 'car' ? engineForStyle(spec.style) : spec.kind === 'boat' ? engineForBoat(spec.style) : engines.four);
+export const engineOf = (spec: VehicleSpec) => (spec.kind === 'car' ? spec.formula ? formulaEngine : engineForStyle(spec.style) : spec.kind === 'boat' ? engineForBoat(spec.style) : engines.four);
 
 /** Whether rain drums on a roof over you: seated in first person in anything but a bike. */
 export const underRoof = (firstPerson: boolean, spec: VehicleSpec | undefined) => firstPerson && !!spec && !(spec.kind === 'car' && spec.bike);

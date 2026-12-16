@@ -166,6 +166,7 @@ export interface PlaneNet {
 export type DogNet = [number, number, number, number, number, number, number, number?];
 
 export interface TownSnapshot {
+  formula?: import('../gameplay/formula').Grid;
   /** The town's own clock, s: the traffic signals cycle by it. */
   t: number;
   cars: CarNet[];
@@ -185,6 +186,9 @@ const listsOf = (s: TownSnapshot) => Object.keys(s).filter((k) => k !== 'planes'
 const listIn = (s: TownSnapshot, kind: string) => (s[kind] ?? []) as EntityNet[];
 
 export type TownEvent =
+  | { k: 'formula'; do: 'join'; paint: number }
+  | { k: 'formula'; do: 'start'; fill: boolean }
+  | { k: 'formula'; do: 'quit' | 'reset' }
   /** A shot or swing hit an NPC. */
   | { k: 'hit'; on: string; id: number; dmg: number; push: [number, number]; at: [number, number, number]; melee: boolean; w?: string }
   /** My vehicle ran into a person or officer at this velocity. */
@@ -263,6 +267,10 @@ export function parseTownEvent(v: unknown): TownEvent | null {
   const o = v as Record<string, unknown>;
   const top = townNetRules.topSpeed;
   switch (o.k) {
+    case 'formula':
+      if (o.do === 'join' && within(o.paint, 0, 5) && Number.isInteger(o.paint)) return { k: 'formula', do: 'join', paint: o.paint };
+      if (o.do === 'start' && typeof o.fill === 'boolean') return { k: 'formula', do: 'start', fill: o.fill };
+      return o.do === 'quit' || o.do === 'reset' ? { k: 'formula', do: o.do } : null;
     case 'hit': {
       if (!thingName(o.on) || !id(o.id) || !within(o.dmg, 0, 10_000) || typeof o.melee !== 'boolean') return null;
       const push = o.push;
@@ -358,6 +366,7 @@ function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
  * that moment. NPCs missing from the newer one stay as last seen for `gone` seconds.
  */
 export class TownFeed {
+  get formula() { return this.list.at(-1)?.s.formula; }
   private list: { time: number; s: TownSnapshot }[] = [];
   /** When each NPC was last in a snapshot, by kind and id. */
   private seen = new Map<string, { time: number; last: unknown }>();

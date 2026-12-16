@@ -1,6 +1,6 @@
 # Formula racing
 
-**Status** — Circuit and grounds approved for construction, 2026-12-15. Start with a driveable course and an existing sports car in the pits. Sections 3 and 4 remain proposals for the Formula car and race modes.
+**Status** — Approved and implemented. The Formula car, timed practice, AI sprints and shared LAN grid are available alongside free driving. Physical iOS checks and a full human grid remain open.
 
 ## Free driving build
 
@@ -30,7 +30,7 @@ In the arcade physics model, let a car running wide scrub speed on gravel, then 
 - [x] Simulate a sports-car lap at a target 16 m/s and the truck approaching and leaving via the underpass at a target 9 m/s.
 - [x] Check boarding and driving the sports car and paddock bike in Chromium, then driving the truck below the straight.
 - [ ] Check the full transporter turnaround, directional signs and walking routes in each season. Finish race-day scenery, pit bike numbers, additional trackside furniture and the transporter bay before racing.
-- [ ] Build and validate the Formula car, solo events and LAN races after racing review.
+- [x] Build the Formula car, solo events and LAN races after racing review.
 
 ## 1. Where to race
 
@@ -110,53 +110,100 @@ The [route sketches and parking locations](../docs/formula-racing/spectators.csv
 
 **Still to verify.** The CSV samples both lines about every 5 m on the committed game terrain, using the map's triangle split. Distances start at the northwest end of the circuit and at the road junction. The profiles and site footprints are preliminary. Survey the full width of the pavement, runoff, paddock and bridge approaches before locking the layout. Keep Rocky Ridge Fire Road, Stocking Trail and Kent Trail continuous with crossings or short diversions. Check the access road against Lagunitas-Rock Spring Fire Road, Collier Trail and other paths. Keep Serpentine Point and the nearby [hiker rescue](57-rescues.md) accessible.
 
-## 3. How the car feels
+## 3. The 1988 Formula car
 
-One original, low-poly F1-style single-seater with exposed slicks, front and rear wings, a halo, a helmeted driver and a high-revving engine with audible automatic shifts. **V** switches between chase and cockpit views. Keep the apex, braking boards and steering wheel readable. Use the existing keyboard and touch driving controls.
+### Shape and sound
+
+Use the supplied MP4/4 side and front three-quarter photos to set the proportions of one shared low-poly chassis. Keep the nose low and pointed, with a broad front wing close to the road, exposed wishbones, small mirrors, a reclined helmeted driver, open cockpit and a simple roll hoop behind the helmet. No halo or raised modern airbox. The top of the engine cover sweeps down toward the gearbox. Broad, low sidepods have dark recessed intakes and taper inward ahead of the rear wheels.
+
+Use the two scarlet No. 28 photos to check details, especially from the chase camera. Leave daylight between the rear slicks and the body. Show the rear suspension links, central gearbox, red rain light and diffuser beneath a tall, narrow multi-plane wing with flat endplates. Rear slicks are visibly wider than the fronts. Keep the rear wing clear of the road ahead in chase view. In the cockpit show both front tires steering, the mirrors and the tops of the suspension arms. Keep the apex and braking boards readable.
+
+The onboard recording serves as a listening reference only. The game synthesizes twelve firing pulses per 720° cycle, from a 2,850 rpm idle to a 12,600 rpm redline. Use a high-revving turbo engine sound with a rising whistle under load, a brief drop in pitch on each automatic upshift and a distinct lift-off sound. **V** switches between chase and cockpit views. Use the existing keyboard and touch controls.
+
+### Sponsor-free liveries
+
+| Design | Default number | Color placement |
+| --- | --- | --- |
+| White and vermilion | 12 | Default. White nose tip, front wing and sidepods. Fluorescent red-orange chevron on the nose, matching rear flanks and endplates, black rear wing. |
+| Golden yellow | 2 | Yellow nose, wings, bodywork and wheel rims with deep blue numbers and cockpit trim. |
+| Four colors | 20 | Green nose and cockpit, yellow engine cover, red diagonal side panels and blue rear corners. Black wings. |
+| Scarlet | 28 | Solid scarlet body, black wings and wheels, white outlined numbers and small amber wing accents. |
+| Blue and white | 5 | White upper body, cobalt sidepods, yellow nose cap and red number. |
+| Black and gold | 11 | Satin black body, thin gold lines tracing the nose and sidepod edges, gold rims and numbers. |
+
+The first four schemes follow the supplied photographs. The last two are additional period-inspired choices. Keep the panels clean, with only race numbers on the nose and both rear endplates. Omit sponsor and manufacturer marks, driver names, tire lettering and fictional advertisements. Give each helmet a simple contrasting stripe pattern. Retain the same handling, wheel locations and collision shape across all six designs.
+
+Preview the actual model in the garage, including side, three-quarter and rear views. Selecting a design changes the preview immediately. Confirming saves it locally and applies it to the car. Cancel restores the previous choice. For duplicate numbers on a grid, reserve each distinct default for its first entrant in grid order, then assign the smallest unused positive number to each remaining entrant in order. Keep the saved design intact.
+
+### Handling
 
 Build on the [four sprung wheels](04-driving-physics.md) in `src/physics/car.ts`. Keep the new handling specific to this car. The existing steering assistance limits cornering, so let both the assist and the tire forces use the grip available at this instant. A held key should produce a smooth turn. Lifting off the throttle or easing the steering should catch a small slide.
 
-| Input in a dry, level test | Proposed observable result |
+| Input in a dry, level test | Observable result |
 | --- | --- |
 | Full throttle from rest on warm tires | Reach 100 km/h in 2.5–3.5 s. Settle between 305 and 325 km/h on a long straight. |
 | Drive straight at 0, 100, 200 and 300 km/h in still air | Added downward force as a fraction of car weight is `min(1.6, 0.20 × (speedKmh / 100)²)`. Expect 0, 0.20, 0.80 and 1.60 respectively. Apply force through the chassis. Airborne wheels produce no tire force. |
 | Hold a steady turn with warm tires | On flat asphalt, maximum sustained lateral acceleration at 200 km/h exceeds that at 100 km/h by at least 25% with assistance enabled. Braking still consumes some of the same grip. |
+| Release the throttle at 70 mph and apply full steering, then repeat with braking for the first 0.5 s | Log actual lateral acceleration, speed, path and front slip at 0.1, 0.25, 0.5 and 1 s. Both runs must turn in the requested direction. On the same line into Turn 2, braking and steering together must allow a tighter exit than coasting. Test both directions on level pavement and replay Turn 2 on the circuit. |
 | Start a race, drive hard, then park | Start with one shared heat gauge at 0. For tire workload W from 0 to 1, the change per second is `W / 45 − (1 − W) / 90`, clamped to keep heat between 0 and 1. Full workload warms the tires in 45 s. At rest they cool in 90 s. Grip rises linearly from 88% to 100%, then stays there. |
-| Drive the reference lap | W is the fraction of available tire force used across the four contact patches for braking, acceleration and cornering. Set W to zero when stationary or airborne. A clean race-pace lap reaches full grip before the finish. Standing on the grid or spinning wheels in the air adds no heat. |
+| Drive the reference lap | W is the fraction of available tire force used across the four contact patches for braking, acceleration and cornering. Normalize driven force against the lesser of rear grip and available engine force. Normalize braking and cornering against total grip. Set W to zero when stationary or airborne. A clean race-pace lap reaches full grip before the finish. Standing on the grid or spinning wheels in the air adds no heat. |
 
 Show **Cold**, **Warming** and **Ready** with a filling bar, so the driver can read it without color. Use Cold below 25%, Warming from 25% to below 100% and Ready at 100%. A shared gauge makes the opening lap easy to learn. Separate tire temperatures, overheating, wear, pit strategy and setup adjustments can wait.
 
 ## 4. From the menu to the flag
 
-1. Drive to the paddock, use **Locations**, or choose **Formula racing** on the [Activities tab](46-activities-tab.md). At the paddock, preview six original liveries on the actual car. Save the selected design on this device. Liveries have identical performance. Give every entrant a distinct number even when colors match.
-2. Choose **Practice** for unlimited timed laps, **AI race** for a three-lap sprint against seven drivers, or **LAN race** in the shared town. Practice and AI races are available offline. Start each run with fresh cold tires. Keep the race surface dry and clear in each season without changing the weather elsewhere.
-3. Hold the grid until five red lights go out together. Show speed, lap, position, lap time, best clean lap, tire heat and a small course map. On a standing start, the first forward crossing starts lap one and awards no completed lap. Until then, recovery returns the car to its grid slot. Race time runs from lights out.
+1. Enter **Formula racing** from the [Activities tab](46-activities-tab.md) or the paddock. Use garage 01 for the selected car. Spawn it only for the session. Keep the existing racetrack fast-travel spawn next to the sports car. Keep the paddock bike arrival clear.
+2. **Practice** starts in garage 01. Drive out on cold tires. The first forward crossing of the start line on the circuit starts the clock. A pit-lane crossing does not count. Run unlimited laps with current time, last lap and best clean lap. Return to the garage to switch liveries. Practice and AI races work offline.
+3. **AI race** is a three-lap sprint against seven drivers. **LAN race** is a three-lap sprint in the shared town. Start each session on cold tires. Keep the race surface dry and clear in each season without changing the weather elsewhere. Hold the grid until five red lights go out together. Show speed, lap, position, lap time, best clean lap, tire heat and a small course map. On a standing start, the first forward crossing starts lap one and awards no completed lap. Until then, recovery returns the car to its grid slot. Race time runs from lights out.
 4. Count forward crossings of ordered gates using the whole movement between updates. Only a full sequence followed by the finish counts a lap. A missed gate points back to the required gate. Reversing over the line, jumping the start, resetting or cutting across the infield awards no progress. Leaving the asphalt and curbs with all four wheels invalidates the best time for that lap.
 5. **Delete** or the touch recovery action places a stranded racer facing forward at the last valid gate, stopped, with the clock running and heat unchanged. Recovery invalidates the lap for best time. **X** twice or its touch equivalent retires the driver. Show finishing order, time and best clean lap. Offer race again or return to the paddock.
 
-**Rivals.** AI follows a racing line with braking points based on curvature, grade and available grip. Drivers use the same car limits as the player, vary their braking points, pull out to pass slower cars and recover from excursions. Offer Rookie, Club and Pro pace. Start on Club. No speed boosts based on player position.
+**Rivals.** The player starts fourth in a solo sprint. AI uses a simplified speed and lateral offset model on the survey profile, with the same timing gates as the player. AI follows a racing line with braking points based on curvature, grade and available grip. Drivers use the same car limits as the player, vary their braking points, pull out to pass slower cars and recover from excursions. Offer Rookie, Club and Pro pace. Start on Club. No speed boosts based on player position.
 
 **Contact choice.** Start with non-contact racing against both people and AI. Cars fade when overlapping, so two friends can race side by side even on uneven Wi-Fi. Curbs, gravel and walls still matter. AI seeks clear space to pass. Light wheel-to-wheel contact is an alternative if defending a line matters more than avoiding network bumps. It adds collision synchronization and recovery work.
 
-**LAN.** Follow the [Dipsea](60-dipsea.md#together) model in the [shared town](31-multiplayer.md). One player opens a grid. Others opt in and pick their own liveries. The organizer starts with 2–12 ready humans and can fill empty places with Club AI up to eight total, never displacing people. Without fill, two friends can race alone. Lock the grid at countdown. Late arrivals wait for the next race. Nonparticipants keep playing.
+**LAN.** Follow the [Dipsea](60-dipsea.md#together) model in the [shared town](31-multiplayer.md). One player opens a grid and uses **E** or **Use** to start. Others opt in and pick their own liveries. The organizer starts with 2–12 ready humans and can fill empty places with Club AI up to eight total, never displacing people. Without fill, two friends can race alone. Lock the grid at countdown. Late arrivals wait for the next race. Nonparticipants keep playing.
 
 The server owns the grid, clock, AI, gate validation, laps and results. The device drives its own car. Compare ordered progress between updates, reject implausible jumps and use server crossing times for the finish, breaking exact ties by grid slot. Never trust a client-supplied place. A disconnect lasting 15 s retires that car. Continue for remaining racers and release the session when everyone finishes or retires. A lone remaining human can finish.
 
 ## 5. Delivery and review
 
 - [x] **Circuit review.** Build the Lagunitas Ridge course, crossing and grounds.
-- [ ] **Racing review.** Confirm handling and race defaults before TDD for the racing modes.
 - [x] **Site selection.** Lagunitas Ridge with public access into the infield.
-- [ ] **Course and car.** Write failing unit tests for the route, surface and car first. Build an unadorned drivable lap. Validate the climb, braking cues, warm-up and recovery on keyboard and touch before detailing the scenery.
-- [ ] **Grounds and access.** Test grade separation, traffic, paths, tree retention, bike availability and sightlines before building the crossing, terraces, five stands and race-day scenery. Check the transporter route with the truck from spec 65.
-- [ ] **Solo racing.** Test gate order, starts, resets, livery persistence, results and AI first. Add the paddock, menus, practice, rivals, car visuals, sound, trackside detail and HUD.
-- [ ] **LAN.** Test lobby, synchronization, departures and results first. Connect the shared grid and AI. Verify with two browsers and a full simulated field.
-- [ ] **After implementation.** Add Playwright coverage in `tests/e2e/64-formula-racing.spec.ts`. Update the player guide, Activities list, related specs and roadmap. Check desktop and iPad performance with a full grid.
+- [x] **Grounds and access.** Build the crossing, visitor loop, five stands, trails, garages and service apron. Remaining seasonal checks are listed above.
+- [x] **Review.** Sections 3 and 4 approved before implementation.
+- [x] **Car and practice.** Garage 01, six liveries, persistence, sound, both views, dynamics, timing and recovery.
+- [x] **AI sprint.** Seven rivals at three pace levels, passing, finish order and results.
+- [x] **LAN.** Test host control, starts, duplicated liveries, disconnects, retirement and a simulated twelve-person field. Check a two-player start in Chromium and Firefox.
+- [x] **Browser coverage and player guide.** See the Formula cases in 31 and 64, [Activities](46-activities-tab.md) and [how to play](../docs/how-to-play.md#formula-racing).
+- [ ] **Field checks.** Verify close finishes and countdown skew with twelve physical clients. Check sustained frame rate and memory on an iPad during a full race.
+
+### Handling checks
+
+Run `FORMULA_TRACE=1 npx vitest run tests/unit/formula.test.ts --silent=false --reporter verbose` for both steering directions. Each row gives direction, brake flag, seconds, lateral g from the change in velocity, speed in m/s, x and z in metres, and left and right front slip in degrees. At 70 mph on warm tires the right turn measured 1.93 g coasting and 1.96 g braking at 0.5 s. The separate Turn 2 replay measures lateral position on the real circuit.
+
+### Memory check
+
+Compared with `5741964c` on macOS Playwright WebKit, Medium, touch, traffic off. Values are medians in MiB, with ranges where shown. The page peak excludes graphics. The travel and loaded readings include graphics. Project budgets are 2,100 peak and 1,600 held. Each build had two phone runs and five tablet runs in alternating order.
+
+| Profile and event | Free driving | Formula build |
+| --- | ---: | ---: |
+| iPhone 15 Pro downtown page peak | 1,855 | 1,906 |
+| iPhone downtown loaded | 1,332 | 1,368 |
+| iPhone travel to the circuit, highest sample | 1,365 | 1,392 |
+| iPad Mini direct circuit page peak | 1,926 (1,833–2,015) | 1,829 (1,802–1,894) |
+| iPad circuit 4.5 s after Play enabled | 1,645 (1,461–1,848) | 1,721 (1,681–1,772) |
+
+Both iPad medians exceed the held budget at the early reading. After three practice exits the two tablet session runs measured 1,496 and 1,514. In both profiles the graphics counter rose by 0.42 during practice and held at +0.21 after each exit. Eight cars added 2.55 and twelve added 3.44, with +1.09 after each grid exit. Twelve is a rendering probe with four extra cars, not twelve connected devices. The sample cannot establish equivalence or predict physical iOS crash rates.
 
 ### Acceptance checks
 
+Compare memory against the current free-driving build (`5741964c`). Share geometry across liveries, load the preview and race assets on demand, and release session resources on exit. On Medium, alternate baseline and candidate WebKit runs with the iPhone and iPad profiles. Report both absolute [memory budgets](35-graphics.md#memory) and changes against run-to-run variation, including any pre-existing overrun. Measure startup, direct travel to the track and three repetitions of entering and leaving practice. Repeat with eight and twelve cars when available. Check that retained graphics memory stops growing after warm-up.
+
 | Given | Expected |
 | --- | --- |
+| Inspect all six designs in the garage and switch between them on keyboard and touch | The same chassis, wide rear tires, open cockpit and exposed rear assembly appear in each view. Numbers read correctly on both sides. No advertising is visible. Cancel and reload retain the last confirmed design. |
+| Leave garage 01, pass the line in the pits, merge and complete an out lap | The first crossing on the circuit starts the timer at zero. The next full valid lap sets the best time. A pit shortcut cannot set a time. |
 | Navigate from downtown, then follow an NPC through the crossing and around the visitor loop | Both can return to Phoenix Ridge Road. Neither route enters the pits. A racer crossing overhead at the same time stays on the deck. The public car triggers no gate or collision. |
 | Walk from the paddock to all five stands, the three lookouts and the garages during a race | Each destination is reachable without stepping on the track or live pit lane. Front and back rows of all five stands see their intended part of the lap. |
 | Ride the four dirt roads from their paved entrances and walk the six new paths | All destinations are reachable in both directions without a jump, reset or track crossing. A parked bike blocks neither the path nor the road. |

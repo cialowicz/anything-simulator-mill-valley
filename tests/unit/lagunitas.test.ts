@@ -1,3 +1,4 @@
+import { formulaSpec } from '../../src/gameplay/formula';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { millValleyLayout } from '../../src/gameplay/fleet';
@@ -345,4 +346,26 @@ it('keeps full crowns below or beside both decks, including the tall ravine redw
   }
   expect(hits).toEqual([]);
   expect(below, 'preserve short trees below the spans').toBeGreaterThan(0);
+});
+
+it('brakes and rotates into the second right on the dry racing surface', () => {
+  const run = (braking: boolean) => {
+    const c = new Car(formulaSpec),
+      p = course.lap.at(1585, -3);
+    c.place(map, p.x, p.z, p.yaw, p.y + 1);
+    c.body.velocity = c.body.forward.scale(70 * 0.44704);
+    c.body.wake();
+    c.controls.steer = 1;
+    for (let i = 0; i < 120; i++) {
+      c.heat = 1;
+      c.controls.brake = braking && i < 60 ? 1 : 0;
+      c.step(1 / 120, map);
+    }
+    const at = c.body.position;
+    return course.lap.project(at.x, at.z)!;
+  };
+  const coast = run(false),
+    brake = run(true);
+  expect(brake.d).toBeGreaterThan(coast.d);
+  expect(map.ground(course.car.x, course.car.z, course.car.y + 1).dry).toBe(true);
 });

@@ -116,6 +116,8 @@ export function bellyDrag(depth: number, clearance: number) {
 }
 
 export interface GroundHit {
+  /** Maintained racing surface, clear even during a storm. */
+  dry?: boolean;
   y: number;
   normal: V3;
   surface: Surface;

@@ -237,7 +237,7 @@ const vehicleAlbedo = paintAlbedo + `
 #endif
 `;
 
-export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;', detail?: DetailKind) {
+export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations = 'uniform vec3 material_diffuse;', detail?: DetailKind, dry = false) {
   // Where the patches are taken: shapes in their own frame (see snowSpaceVS), the ground in the world.
   const shaped = kind === 'shape' || kind === 'vehicle';
   const at = shaped ? 'vSnowP' : 'vPositionW';
@@ -262,7 +262,7 @@ float snowNoise(vec2 p) {
 }
 vec3 snowOn(vec3 albedo) {
 #ifdef FORWARD_PASS
-  if (uSnow.x <= 0.0) return albedo;
+  ${dry ? 'return albedo;' : 'if (uSnow.x <= 0.0) return albedo;'}
   vec3 n = normalize(vNormalW);
   ${
     kind === 'terrain'

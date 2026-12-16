@@ -169,14 +169,16 @@ export function gearOf(p: FootPose) {
 
 /** A vehicle's pose as this screen draws it: yours, or a police car chasing you. */
 export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: string) => { position: Vec3; rotation: Quat } | null): RidePose | null {
-  const at = drawn(e.id);
+  const formula = e.spec.kind === 'car' && e.spec.formula;
+  const { position, orientation: q } = e.physics.body;
+  const at = formula ? { position: new Vec3(position.x, position.y, position.z), rotation: new Quat(q.x,q.y,q.z,q.w) } : drawn(e.id);
   if (!at) return null;
   const r = at.rotation;
   const physics = e.physics;
   const steer = 'wheels' in physics && physics.wheels[0] ? physics.wheels[0].steer : 0;
   return {
     k: 'ride',
-    model: e.model,
+    model: formula ? 'formula' : e.model,
     ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : game.isOwnVehicle(e) ? { vid: e.id, ow: 1 as const } : {}),
     paint: e.paint ?? null,
     x: at.position.x,

@@ -92,6 +92,8 @@ export class EngineSynth {
   private phase2 = 263;
   private sample = 0;
   private rpm = -1;
+  private boost = 0;
+  private whistle = 0;
   private load = 0;
   private gain = 0;
   private seed: number;
@@ -265,7 +267,14 @@ export class EngineSynth {
       // (0.91 rather than 0.98: with the offset off, the peaks stay below 1, even as it follows a sudden change of gas.)
       const shaped = Math.tanh(dc * 2.2) * 0.91;
       this.offset += (shaped - this.offset) * kOffset;
-      const level = shaped - this.offset;
+      let level = shaped - this.offset;
+      if (p.name === 'formula') {
+        // Turbine inertia carries the whistle into a short wastegate hiss on lift.
+        this.boost += (revs * this.load - this.boost) * 9 / rate;
+        this.whistle += (950 + this.boost * 2350) * Math.PI * 2 / rate;
+        level += .07 * this.boost * Math.sin(this.whistle)
+          + .28 * Math.max(0, this.boost - this.load) * (this.random() - .5);
+      }
       if (this.hold > 0) this.hold--;
       this.swap = this.next || this.hold > 0 ? Math.max(0, this.swap - kSwap) : Math.min(1, this.swap + kSwap);
       out[i] = level * this.gain * this.swap;
