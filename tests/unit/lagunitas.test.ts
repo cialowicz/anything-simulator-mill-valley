@@ -1,0 +1,256 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { millValleyLayout } from '../../src/gameplay/fleet';
+import { townSystems } from '../../src/gameplay/town-setup';
+import { wildGround } from '../../src/gameplay/wildfire-map';
+import { redFlagSites } from '../../src/gameplay/red-flag';
+import { Car } from '../../src/physics/car';
+import { specs } from '../../src/gameplay/vehicles';
+import { runoff, widthAt } from '../../src/world/ridge-profile';
+import { Forest, crownRadiusOf } from '../../src/world/trees';
+import { groveStyle } from '../../src/world/redwood-groves';
+import { approachWidth } from '../../src/world/lagunitas';
+import { parseMap } from '../../src/world/map';
+import { clearReach } from '../../src/gameplay/camera-reach';
+import { ridgeMesh } from '../../src/world/lagunitas-mesh';
+import { readTerrain } from './map-files';
+
+const bin = readTerrain();
+const map = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), bin.slice().buffer as ArrayBuffer);
+const course = map.lagunitas!;
+
+it('follows the ridge and closes a smooth, unobstructed 5.24 km lap', () => {
+  const lap = course.lap;
+  expect(lap.length).toBeCloseTo(5240, -1);
+  const elevations = lap.points.map(p => p.y);
+  expect(Math.max(...elevations) - Math.min(...elevations)).toBeCloseTo(111, -1);
+  expect(lap.points.filter(p => Math.abs(p.y - p.original) < 10).length / lap.points.length).toBeGreaterThan(0.85);
+  expect(Math.max(...lap.points.map(p => Math.abs(p.grade)))).toBeLessThan(0.14);
+  expect(lap.at(0)).toEqual(lap.at(lap.length));
+  let error = 0, buried = 0;
+  for (let s = 0; s < lap.length; s += 2) for (const offset of [-7.08, -1, 1, 7.08]) {
+    const { x, z, y } = lap.at(s, offset);
+    const ground = map.ground(x, z, y + 1);
+    if (ground.surface !== 'pavement' || map.solid(x, z, 0.5, y + 0.2, y + 2)) throw Error('Blocked at ' + s + ' offset ' + offset);
+    error = Math.max(error, Math.abs(ground.y - y));
+    buried = Math.max(buried, map.terrain.heightAt(x, z) - y);
+  }
+  expect(error).toBeLessThan(0.03);
+  expect(buried).toBe(0);
+});
+
+it('routes public traffic into the infield with the full road and walkway beneath the straight', () => {
+  const road = map.edges.find(e => e.name === 'Lagunitas Ridge Road')!;
+  expect(map.edges.filter(e => e.name === 'Phoenix Ridge Road' && [e.a, e.b].includes(road.a))).toHaveLength(2);
+  expect(map.edges.filter(e => e.name === 'Visitor Loop' && [e.a, e.b].includes(road.b))).toHaveLength(2);
+  const { x, z, y } = course.access.at(1967);
+  expect(map.ground(x, z, 1000).y - y).toBeGreaterThan(8);
+  for (let s = 1; s < 2200; s += 2) for (const d of [-3.4, 0, 3.4, 5]) {
+    const p = course.access.at(s, d);
+    const floor = map.ground(p.x, p.z, p.y + 1);
+    if (Math.abs(floor.y - p.y) > 0.05 || map.solid(p.x, p.z, 0.3, p.y + 0.2, p.y + 4.2)) throw Error('Blocked approach at ' + s + ' offset ' + d);
+    if (Math.abs(s - 1967) < 45) {
+      const clearance = map.ceiling(p.x, p.z, p.y + 1) - p.y;
+      expect(clearance).toBeGreaterThan(5.5);
+      expect(clearance).toBeLessThan(8);
+    }
+  }
+});
+
+it('keeps the ravine under the bridge and surveyed trees off both roads', () => {
+  const p = course.lap.at(4430);
+  expect(p.y - map.ground(p.x, p.z, p.y - 3).y).toBeGreaterThan(30);
+  const t = map.trees!;
+  for (let i = 0; i < t.count; i++) {
+    if (course.clears(t.x[i], t.z[i])) throw Error('Tree in works at ' + t.x[i] + ', ' + t.z[i]);
+  }
+});
+
+it('provides an open pit lane, five stands and ten individual pit bikes at seven stops', () => {
+  const layout = millValleyLayout(map);
+  expect(course.stands).toHaveLength(5);
+  expect(course.stops).toHaveLength(7);
+  const bikes = layout.vehicles.filter(v => v.id.startsWith('pit-bike-'));
+  expect(new Set(bikes.map(v => v.id)).size).toBe(10);
+  for (const b of bikes) {
+    expect(b.model).toBe('dirtBike');
+    const y = map.ground(b.x, b.z, 1000).y;
+    expect(map.solid(b.x, b.z, 0.8, y, y + 2)).toBeNull();
+  }
+  for (const kind of ['road', 'footpath']) expect(course.paths.filter(p => p.kind === kind)).toHaveLength(kind === 'road' ? 4 : 6);
+  const car = layout.vehicles.find(v => v.id === 'ridge-sport')!;
+  const door = layout.places.find(p => p.name === 'Lagunitas Ridge')!.place;
+  expect(Math.hypot(car.x - door.x, car.z - door.z)).toBeLessThan(3);
+  expect(map.ground(car.x, car.z, 1000).surface).toBe('pavement');
+});
+
+it('keeps an elevated chase camera under the underpass roof', () => {
+  const p = course.access.at(1967);
+  const reach = clearReach(map, { ...p, y: p.y + 2 }, { ...p, y: p.y + 11 });
+  expect(reach).toBeGreaterThan(0.35);
+  expect(reach).toBeLessThan(0.5);
+});
+
+it('builds finite, upward-facing asphalt at the same elevations as the suspension', () => {
+  const m = ridgeMesh(course, map.terrain);
+  expect(m.positions.every(Number.isFinite)).toBe(true);
+  let count = 0;
+  for (let i = 0; i < m.positions.length; i += 9) {
+    const k = i / 3 * 4;
+    if (m.colors[k] !== 0x46 || m.colors[k + 1] !== 0x49 || m.colors[k + 2] !== 0x4b) continue;
+    count++;
+    if (m.normals[i + 1] < 0.97) throw Error('Inverted track');
+    const avg = (a: number) => (m.positions[a] + m.positions[a + 3] + m.positions[a + 6]) / 3;
+    const y = avg(i + 1);
+    if (Math.abs(map.ground(avg(i), avg(i + 2), y + 1).y - y) > 0.03) throw Error('Floating pavement at ' + avg(i) + ', ' + avg(i + 2));
+  }
+  expect(count).toBeGreaterThan(2000);
+});
+
+it('leaves a continuous route between the visitor loop and the back of the garages', () => {
+  const link = map.edges.find(e => e.name === 'Paddock Walk')!;
+  const start = link.points[0], end = link.points.at(-1)!;
+  expect(Math.hypot(start.x + 5614, start.z + 4069)).toBeLessThan(25);
+  expect(Math.hypot(end.x + 5694, end.z + 4448)).toBeLessThan(10);
+  for (const p of link.points) {
+    const a = course.lap.project(p.x, p.z);
+    if (a) expect(a.d).toBeGreaterThan(36);
+  }
+});
+
+it('clears the sightline from each grandstand to the track', () => {
+  for (const stand of course.stands) {
+    const line = course.lap.at(stand.s);
+    for (let t = 0.1; t < 1; t += 0.02) {
+      const x = stand.x + (line.x - stand.x) * t, z = stand.z + (line.z - stand.z) * t;
+      expect(map.terrain.heightAt(x, z), stand.name).toBeLessThan(stand.y + 2 + (line.y - stand.y - 1) * t);
+    }
+  }
+});
+
+it('lets you enter garage 01 from the pit apron and stops you at the back wall', () => {
+  for (const d of [20, 22, 24, 26, 28]) {
+    const { x, y, z } = course.lap.at(505, d);
+    expect(map.solid(x, z, 0.65, y + 0.3, y + 1.5)).toBeNull();
+  }
+  const { x, y, z } = course.lap.at(505, 32.8);
+  expect(map.solid(x, z, 0.65, y + 0.3, y + 1.5)).toBeTruthy();
+  expect(map.ceiling(x, z, y + 1)).toBeCloseTo(y + 4.72, 1);
+});
+
+it('keeps the timing booth, bridge piers and team counters solid', () => {
+  const p = course.lap.at(643, 24);
+  expect(map.solid(p.x, p.z, 0.5, p.y + 0.2, p.y + 1)).toBeTruthy();
+  expect(map.solid(-5621, -4103, 0.5, 368, 369)).toBeTruthy();
+  const pier = course.lap.at(course.lap.points[879].s, 3);
+  expect(map.solid(pier.x, pier.z, 0.5, pier.y - 10, pier.y - 8)).toBeTruthy();
+});
+
+it('keeps a recovery strip and a tree setback beyond both edges with extra room outside bends', () => {
+  expect(widthAt(600)).toBeCloseTo(8.4);
+  for (const [s, outer] of [[1250, -1], [1650, -1], [2100, 1], [2650, -1], [3800, 1], [4810, -1], [0, -1]]) {
+    const side = outer as -1 | 1;
+    expect(runoff(s, side)).toBeGreaterThanOrEqual(12);
+    expect(runoff(s, -side)).toBeGreaterThanOrEqual(5);
+    expect(runoff(s, -side)).toBeLessThan(9);
+    const width = widthAt(s);
+    const p = course.lap.at(s, side * (width + 8));
+    expect(map.ground(p.x, p.z, p.y + 1).surface).toBe('sand');
+    expect(map.solid(p.x, p.z, 1.5, p.y + 0.1, p.y + 1)).toBeNull();
+    const margin = course.lap.at(s, side * (width + runoff(s, side) + 3.8));
+    expect(course.clears(margin.x, margin.z)).toBe(true);
+  }
+});
+
+it('keeps a padded face along the lap, leaving the pit merges and the public tunnel clear', () => {
+  for (let s = 0; s < course.lap.length; s += 3) for (const side of [-1, 1]) {
+    if (side > 0 && s > 170 && s < 930) continue;
+    const p = course.lap.at(s, side * (widthAt(s) + runoff(s, side)));
+    const contact = map.solid(p.x, p.z, 0.4, p.y + 0.1, p.y + 1);
+    if (!contact?.padded) throw Error('No padding at ' + s + ' side ' + side);
+  }
+  for (const s of [285, 845]) for (let d = 7; d < 17; d += 0.5) {
+    const p = course.lap.at(s, d);
+    expect(map.solid(p.x, p.z, 0.9, p.y + 0.1, p.y + 1)).toBeNull();
+  }
+  const p = course.access.at(1967, 6.18);
+  expect(map.solid(p.x, p.z, 0.3, p.y + 0.1, p.y + 1)?.padded).toBeFalsy();
+});
+
+it.each([40, 80])('absorbs a direct %i m/s hit without throwing the car back into traffic', speed => {
+  const car = new Car(specs.sport);
+  const p = course.lap.at(660);
+  car.place(map, p.x, p.z, p.yaw + Math.PI / 2);
+  car.body.velocity = car.body.forward.scale(speed);
+  car.driven = true;
+  car.body.wake();
+  let impact = 0, sound = 0, rebound = 0, furthest = 0;
+  for (let i = 0; i < 100; i++) {
+    car.step(1 / 120, map);
+    impact = Math.max(impact, car.impact);
+    sound = Math.max(sound, car.loud);
+    rebound = Math.max(rebound, -car.speed);
+    for (const c of car.footprint()) furthest = Math.max(furthest, -course.lap.project(c.x, c.z)!.d + c.radius);
+  }
+  expect(sound).toBeGreaterThan(speed * 0.88);
+  expect(impact).toBeGreaterThan(4);
+  expect(impact).toBeLessThan(8);
+  expect(rebound).toBeLessThan(2);
+  expect(furthest).toBeLessThan(widthAt(660) + runoff(660, -1) + 0.1);
+});
+
+it('keeps walkers and their dogs off the old trail crossings and leaves the underpass and spectator paths open', () => {
+  const { traffic } = townSystems(map, { cars: 2, people: 20, benches: [], night: () => false });
+  const closed = traffic.options.offLimits!;
+  for (const edge of map.edges) {
+    if (edge.ridge || edge.name === 'Visitor Loop' || edge.name === 'Grid Walk') expect(closed(edge)).toBe(false);
+    else if (edge.points.some(p => Math.abs(course.lap.project(p.x, p.z)?.d ?? Infinity) < 12))
+      expect(closed(edge), edge.name || String(edge.index)).toBe(true);
+  }
+});
+
+it('keeps wildlife in the surrounding hills, including the whole herd when spawning close to the track', () => {
+  const { wildlife } = townSystems(map, { cars: 0, people: 0, benches: [], night: () => false });
+  let count = 0;
+  for (let s = 0; s < course.lap.length; s += 130) {
+    wildlife.spawnAll(course.lap.at(s));
+    for (const a of wildlife.animals) {
+      const p = course.lap.project(a.x, a.z);
+      if (p && Math.abs(p.d) <= widthAt(p.s) + runoff(p.s, p.d)) throw Error(a.kind + ' inside barriers at ' + p.s);
+      count++;
+    }
+  }
+  expect(count).toBeGreaterThan(100);
+});
+
+it('keeps the racing surface and grandstands clear of wildfire and lightning starts', () => {
+  const ground = wildGround(map);
+  for (const p of [...course.lap.points, ...course.stands]) expect(ground.burnable(p.x, p.z)).toBe(false);
+  for (const site of redFlagSites(map, ground)) for (const f of site.fires)
+    expect(course.lap.points.every(p => Math.hypot(p.x - f.x, p.z - f.z) >= 150)).toBe(true);
+});
+
+it('keeps roaming monsters outside the barriers and pit lane after dark', () => {
+  const { monsters } = townSystems(map, { cars: 0, people: 0, benches: [], night: () => true });
+  for (const { x, z } of [...course.lap.points, course.car]) expect(monsters.isSafe(x, z)).toBe(true);
+});
+
+it('keeps full crowns below or beside both decks, including the tall ravine redwoods', () => {
+  const forest = new Forest(map);
+  let below = 0;
+  const hits: number[] = [];
+  for (const t of forest.within(-6500, -5000, -3550, -3500)) {
+    const style = t.kind === 'redwood' ? groveStyle(t.x, t.z, t.height) : { width: 1, lean: 0 };
+    const reach = crownRadiusOf(t) * style.width + Math.abs(style.lean) * t.height;
+    for (const line of [course.lap, course.access]) {
+      const p = line.project(t.x, t.z);
+      if (!p) continue;
+      const edge = line === course.lap ? widthAt(p.s) + runoff(p.s, p.d) : approachWidth(p.s);
+      if (Math.abs(p.d) > edge + reach || t.y > p.y + 5) continue;
+      if (t.y + t.height > p.y - 2) hits.push(Math.round(p.s));
+      else if (Math.abs(p.d) < edge) below++;
+    }
+  }
+  expect(hits).toEqual([]);
+  expect(below, 'preserve short trees below the spans').toBeGreaterThan(0);
+});

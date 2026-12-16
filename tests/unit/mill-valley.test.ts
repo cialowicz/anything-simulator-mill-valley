@@ -175,9 +175,11 @@ describe('the real Mill Valley map', () => {
     const layout = millValleyLayout(world);
     const all = layout.vehicles.filter((v) => (bikeStyles as readonly string[]).includes(v.model));
     // Besides the Canopy Line's two mountain bikes at Muir Woods (specs/55-muir-woods.md#the-course).
-    const bikes = all.filter((v) => !v.id.startsWith('canopy-bike'));
+    const town = all.filter(v => !v.id.startsWith('pit-bike-'));
+    expect(all.length - town.length).toBe(10);
+    const bikes = town.filter((v) => !v.id.startsWith('canopy-bike'));
     expect(bikes.map((b) => b.model).sort()).toEqual([...bikeStyles].sort());
-    expect(all.length - bikes.length).toBe(2);
+    expect(town.length - bikes.length).toBe(2);
     const near = (id: string, place: { x: number; z: number }, within: number) => {
       const b = bikes.find((v) => v.id === id)!;
       expect(Math.hypot(b.x - place.x, b.z - place.z)).toBeLessThan(within);
@@ -882,7 +884,15 @@ describe('the real Mill Valley map', () => {
       expect(loose.length, name).toBe(2);
       for (const street of joins) expect(world.edges.some((e) => e.name === street && loose.some((n) => n === e.a || n === e.b)), `${name} meets ${street}`).toBe(true);
       // It never turns more than 150° within 80 m: no switchback knotted into a curl.
-      const line = road.flatMap((e) => e.points);
+      // A new junction can split a road, appending its second piece after
+      // the original edges. Walk connected pieces in road order.
+      const first = road.find(e => loose.includes(e.a))!;
+      const line = [...first.points];
+      let last = first;
+      for (let n = 1; n < road.length; n++) {
+        last = road.find(e => e.a === last.b)!;
+        line.push(...last.points.slice(1));
+      }
       for (let i = 0; i < line.length; i++) {
         let turn = 0;
         for (let j = i + 2, run = 0; j < line.length && run < 80; j++) {

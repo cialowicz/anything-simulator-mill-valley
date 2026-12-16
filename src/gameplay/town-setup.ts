@@ -88,7 +88,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
     benches: options.benches,
     festive: { ...festiveSpots(world), open: options.crowd ?? (() => false) },
     // Not up the road that dead-ends at Hero Headquarters' doors, only to turn round there.
-    offLimits: (e) => airfields(e) || e.points.some((p) => onIsland(p.x, p.z) || onBaldHill(p.x, p.z)) || (world.hq !== null && heroHQDriveway(e, world.hq)),
+    offLimits: (e) => world.lagunitas?.closedTrails.has(e) || airfields(e) || e.points.some((p) => onIsland(p.x, p.z) || onBaldHill(p.x, p.z)) || (world.hq !== null && heroHQDriveway(e, world.hq)),
     // A few city buses on the big roads, and a school bus stopping at the schools (specs/06-living-town.md#buses).
     buses: options.cars >= 20 ? 3 : 1,
     // As busy as downtown for its roads, wherever you are (specs/06-living-town.md#traffic).
@@ -103,7 +103,9 @@ export function townSystems(world: MillValley, options: TownOptions) {
   traffic.control = control;
   // Deer, coyotes and mountain lions in their habitats around the players.
   const habitat = habitatOf(world);
+  const offLimits = (x: number, z: number, margin: number) => world.lagunitas?.onCourse(x, z, margin) ?? false;
   const wildlife = new Wildlife(world, habitat, {
+    offLimits,
     herds: 4,
     packs: 2,
     lions: 1,
@@ -116,6 +118,7 @@ export function townSystems(world: MillValley, options: TownOptions) {
     seed: 66,
     night: options.night,
     safe: townSafeAreas(world),
+    offLimits,
     groupsDay: 3,
     groupsNight: 6,
   });

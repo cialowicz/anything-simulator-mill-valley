@@ -1,0 +1,177 @@
+import { expect, test } from '@playwright/test';
+import { advanceTime, drawNow, driveFor, skipDrawing, startPlaying } from './controls';
+
+type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+test.describe.configure({ timeout: 180_000 });
+
+test('arrive at the garages, board the sports car and drive along pit lane', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 350);
+  await page.keyboard.press('e');
+  await advanceTime(page, 400);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('pits.png') });
+  await driveFor(page, ['w'], 4500);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('straight.png') });
+  const run = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const { x, z } = game.active;
+    return { mode: game.mode, speed: game.car?.speed, station: world.lagunitas!.lap.project(x, z)?.s };
+  });
+  expect(run.mode).toBe('ridge-sport');
+  expect(run.station).toBeGreaterThan(575);
+  expect(run.speed).toBeGreaterThan(12);
+
+  // Launch squarely across the runoff. Keep the real player, car and
+  // damage system active so a normal wall here would knock the driver out.
+  const before = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.lagunitas!.lap.at(660);
+    const car = game.car!;
+    car.place(world, p.x, p.z, p.yaw + Math.PI / 2);
+    car.body.velocity = car.body.forward.scale(55);
+    car.body.wake();
+    return { health: game.health, condition: game.current!.condition };
+  });
+  await advanceTime(page, 650);
+  const after = await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const { x, z } = game.active;
+    return { health: game.health, condition: game.current?.condition ?? 0, mode: game.mode, d: world.lagunitas!.lap.project(x, z)!.d };
+  });
+  expect(after.mode).toBe('ridge-sport');
+  expect(after.health).toBe(before.health);
+  expect(after.condition).toBeLessThan(before.condition);
+  expect(after.condition).toBeGreaterThan(80);
+  expect(after.d).toBeGreaterThan(-14);
+  expect(after.d).toBeLessThan(-9);
+});
+
+test('walk up to a paddock dirt bike and ride away', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Ridge-Paddock');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await driveFor(page, ['w'], 1700);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('paddock.png') });
+  const bike = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { mode: game.mode, speed: game.car?.speed };
+  });
+  expect(bike.mode).toMatch(/^pit-bike-paddock/);
+  expect(bike.speed).toBeGreaterThan(2);
+});
+
+test('drive the team transporter below the straight and keep the camera inside the tunnel', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=18-wheeler');
+  await skipDrawing(page);
+  await advanceTime(page, 250);
+  await page.keyboard.press('e');
+  await advanceTime(page, 400);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.lagunitas!.access.at(1953, 1.4);
+    game.car!.place(world, p.x, p.z, p.yaw, p.y + 2);
+    game.car!.body.wake();
+  });
+  await driveFor(page, ['w'], 3700);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('underpass.png') });
+  const drive = await page.evaluate(() => {
+    const { game, world, cameraRig } = (window as unknown as { simulator: Sim & { cameraRig: import('../../src/engine/camera').CameraRig } }).simulator;
+    const { x, y, z } = game.active;
+    const p = world.lagunitas!.access.project(x, z)!;
+    return { station: p.s, headroom: world.ground(x, z, 1000).y - y, camera: cameraRig.camera.getPosition().y - p.y };
+  });
+  expect(drive.station).toBeGreaterThan(1960);
+  expect(drive.headroom).toBeGreaterThan(5);
+  expect(drive.camera).toBeLessThan(6.3);
+});
+
+test('town traffic and wildlife stay outside the racing surface and runoffs', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 350);
+  const counts = await page.evaluate(() => {
+    type Town = ReturnType<typeof import('../../src/gameplay/town-setup').townSystems>;
+    const { traffic, wildlife, world } = (window as unknown as { simulator: Sim & Town }).simulator;
+    const track = world.lagunitas!;
+    let walkers = 0, animals = 0, crossings = 0;
+    for (let s = 0; s < track.lap.length; s += 200) {
+      const center = track.lap.at(s);
+      traffic.spawnAll(center, 25, 700);
+      wildlife.spawnAll(center);
+      walkers += traffic.people.length;
+      animals += wildlife.animals.length;
+      for (const p of [...traffic.people, ...traffic.people.flatMap(p => p.dog ? [p.dog] : []), ...wildlife.animals]) {
+        if (!track.onCourse(p.x, p.z)) continue;
+        const y = track.lap.project(p.x, p.z)!.y;
+        if (Math.abs(y - p.y) < 3) crossings++;
+      }
+    }
+    return { walkers, animals, crossings };
+  });
+  expect(counts.walkers).toBeGreaterThan(0);
+  expect(counts.animals).toBeGreaterThan(0);
+  expect(counts.crossings).toBe(0);
+});
+
+test('the ravine bridge stays clear of redwoods all the way across', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  const conflicts = await page.evaluate(() => {
+    const { game, world, forest } = (window as unknown as { simulator: Sim & { forest: import('../../src/world/trees').Forest } }).simulator;
+    const lap = world.lagunitas!.lap;
+    const p = lap.at(4350);
+    game.car!.place(world, p.x, p.z, p.yaw);
+    const intrusions: number[] = [];
+    for (let s = 4330; s < 4645; s += 5) {
+      const q = lap.at(s);
+      for (const t of forest.within(q.x - 12, q.z - 12, q.x + 12, q.z + 12)) {
+        if (Math.hypot(t.x - q.x, t.z - q.z) < 10 && t.y + t.height > q.y - 2) intrusions.push(s);
+      }
+    }
+    return intrusions;
+  });
+  expect(conflicts).toEqual([]);
+  await advanceTime(page, 500);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('ravine.png') });
+});
+
+test('the chase camera holds its distance on the main straight with uneven frame times', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await page.keyboard.press('e');
+  await advanceTime(page, 350);
+  const result = await page.evaluate(() => {
+    const { game, world, cameraRig } = (window as unknown as { simulator: Sim & { cameraRig: import('../../src/engine/camera').CameraRig } }).simulator;
+    const car = game.car!, lap = world.lagunitas!.lap;
+    const start = lap.at(515);
+    car.place(world, start.x, start.z, start.yaw);
+    const b = car.body;
+    b.velocity = b.forward.scale(45);
+    b.wake();
+    const distances = [];
+    const keys = new Set(['KeyW']);
+    const rates = [60, 60, 25, 120, 60, 90];
+    for (let i = 0; i < 240; i++) {
+      const dt = 1 / rates[i % rates.length];
+      const steps = Math.ceil(dt * 50);
+      for (let j = 0; j < steps; j++) game.step(dt / steps, keys);
+      cameraRig.update(dt, game, false);
+      const eye = cameraRig.camera.getPosition();
+      const focus = b.position.add(b.up.scale(-car.cgHeight));
+      focus.y += car.spec.height * 0.75 + 0.3;
+      if (i >= 30) distances.push(Math.hypot(eye.x - focus.x, eye.y - focus.y, eye.z - focus.z));
+    }
+    return { spread: Math.max(...distances) - Math.min(...distances), station: lap.project(b.position.x, b.position.z)!.s };
+  });
+  expect(result.station).toBeGreaterThan(680);
+  expect(result.spread).toBeLessThan(0.01);
+});

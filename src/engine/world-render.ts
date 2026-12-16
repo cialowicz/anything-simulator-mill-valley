@@ -6,6 +6,7 @@ import { exhibitSign, fenceMesh, helipadMesh } from '../world/models/mesozoic';
 import { seawallMesh } from '../world/seawall';
 import { airfieldFixtures, seaplaneBeaconPoles } from '../world/airfield-lights';
 import { lighthouseLayout, lighthouseMesh } from '../world/lighthouse';
+import { ridgeMesh } from '../world/lagunitas-mesh';
 import { muirWoodsMesh } from '../world/muir-woods-mesh';
 import { isStairs, stairsMesh } from '../world/stairs';
 import { FernBed, fernReach } from './ferns';
@@ -1439,6 +1440,7 @@ export class WorldRenderer {
     const light = this.world.lighthouse;
     if (light) this.props.append(lighthouseMesh(lighthouseLayout(light, (x, z) => this.world.terrain.heightAt(x, z))));
     // Muir Woods' arch, kiosk, plaza, boardwalk, tree slice, hollow redwood and logs (specs/55-muir-woods.md#the-place).
+    if (this.world.lagunitas) this.props.append(ridgeMesh(this.world.lagunitas, this.world.terrain));
     if (this.world.muirWoods) this.props.append(muirWoodsMesh(this.world.muirWoods, this.world));
     // The Dipsea's stairs up from Cascade Way (specs/60-dipsea.md#the-course).
     this.props.append(stairsMesh(this.world));

@@ -791,6 +791,12 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   vehicles.push(...dealerLotSpots(world, vehicles, plants, garageSpots(world)));
   // An open strip of apron with room for the full rig and a turn toward the taxiway.
   const hauler = richardson && apronSpot(richardson, { t: 12, depth: 7 });
+  const course = world.lagunitas;
+  if (course) {
+    vehicles.push({ id: 'ridge-sport', model: 'sport', ...course.car });
+    vehicles.push({ id: 'ridge-van', model: 'minivan', x: -5643, z: -4076, yaw: -Math.PI / 2, paint: 0xebe9d8 });
+    for (const b of course.bikes) vehicles.push({ ...b, model: 'dirtBike', paint: 0x13877f });
+  }
   if (hauler) vehicles.push({ id: 'transporter', model: 'transporter', ...hauler });
   return {
     start: p.start,
@@ -815,6 +821,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
+      ...(course ? [{ name: 'Lagunitas Ridge', place: { ...course.arrival, yaw: course.arrival.yaw + Math.PI / 2 } },
+        { name: 'Ridge Paddock', place: { x: -5614.35, z: -4067.8, yaw: 0 } }] : []),
       ...(hauler ? [{ name: '18-wheeler', place: { ...forward(offset(hauler, -2.5), 1), yaw: hauler.yaw - Math.PI / 2 } }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,

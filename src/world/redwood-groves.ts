@@ -10,8 +10,13 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
 // Include the cable spans, station search radius and nearby overhanging trees.
-const xs = canopyRules.stations.map(p => p.x), zs = canopyRules.stations.map(p => p.z);
-const west = Math.min(...xs), east = Math.max(...xs), north = Math.min(...zs), south = Math.max(...zs);
+// Read the stations on first use. The map loads the canopy and ridge in
+// either order, and ridge clearance also uses the trees' actual lean.
+function stationBounds() {
+  const xs = canopyRules.stations.map(p => p.x), zs = canopyRules.stations.map(p => p.z);
+  return { west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) };
+}
+let bounds: ReturnType<typeof stationBounds> | undefined;
 
 export function patch(x: number, z: number, salt: number) {
   const i = Math.floor(x), j = Math.floor(z);
@@ -27,6 +32,7 @@ export function standCover(x: number, z: number) {
 
 /** Sample once when streaming a tree, independent of draw block, order and level of detail. */
 export function groveStyle(x: number, z: number, height: number) {
+  const { west, east, north, south } = bounds ??= stationBounds();
   const clearance = Math.max(west - x, x - east, north - z, z - south);
   const amount = clamp((height - 14) / 12) * clamp((clearance - 90) / 80);
   if (!amount) return plain;

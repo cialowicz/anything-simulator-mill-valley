@@ -20,12 +20,13 @@ export const cameraClearance = {
  * would touch the ground or something solid, found to within a few millimeters so the camera
  * comes in smoothly as a wall nears instead of in steps of a sixteenth.
  */
-export function clearReach(world: Pick<PhysicsWorld, 'ground' | 'solid'>, focus: P3, desired: P3): number {
+export function clearReach(world: Pick<PhysicsWorld, 'ground' | 'solid' | 'ceiling'>, focus: P3, desired: P3): number {
   const C = cameraClearance;
   const blocked = (t: number) => {
     const x = focus.x + (desired.x - focus.x) * t,
       y = focus.y + (desired.y - focus.y) * t,
       z = focus.z + (desired.z - focus.z) * t;
+    if (y > focus.y && y + C.radius > (world.ceiling?.(x, z, focus.y) ?? Infinity)) return true;
     return y < world.ground(x, z, y).y + C.ground || world.solid(x, z, C.radius, y - 0.2, y + 0.2) !== null;
   };
   let lo = 0;

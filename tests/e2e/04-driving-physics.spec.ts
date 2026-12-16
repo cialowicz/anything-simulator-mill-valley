@@ -221,3 +221,75 @@ test('in a storm the road gets wet: the details say so and the Maluch takes furt
   const wet = await stop();
   expect(wet).toBeGreaterThan(dry * 1.1);
 });
+
+test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W again', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 250);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  const setUp = (approach = false) => page.evaluate(approach => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.lagunitas!.lap.at(approach ? 1200 : 1225);
+    const car = game.car!;
+    car.place(world, p.x, p.z, p.yaw);
+    car.body.velocity = car.body.forward.scale(approach ? 70 * 0.44704 : 24);
+    car.body.wake();
+  }, approach);
+  await setUp();
+  await page.keyboard.down('d');
+  const read = () => page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const car = game.car!, b = car.body;
+    return {
+      slip: Math.abs(Math.atan2(b.velocity.dot(b.right), car.speed)) * 180 / Math.PI,
+      heading: Math.atan2(b.velocity.x, -b.velocity.z),
+      speed: car.speed,
+      turn: -car.pathRate / car.speed,
+      offset: Math.abs(world.lagunitas!.lap.project(b.position.x, b.position.z)!.d),
+    };
+  });
+  await advanceTime(page, 550);
+  await driveFor(page, ['w'], 950);
+  const on = await read();
+  await advanceTime(page, 500);
+  const off = await read();
+  await driveFor(page, ['w'], 450);
+  const back = await read();
+  await page.keyboard.up('d');
+  for (const sample of [on, off, back]) {
+    expect(sample.slip).toBeLessThan(8);
+    expect(sample.offset).toBeLessThan(6.5);
+    expect(sample.turn).toBeGreaterThan(0.009);
+  }
+  expect(off.turn).toBeGreaterThan(on.turn * 0.85);
+
+  // Same corner, this time trail-brake with S held alongside D.
+  await setUp();
+  await page.keyboard.down('d');
+  await advanceTime(page, 800);
+  const entry = await read();
+  await driveFor(page, ['s'], 750);
+  const braking = await read();
+  await page.keyboard.up('d');
+  expect(braking.speed).toBeLessThan(entry.speed - 5);
+  expect(braking.turn).toBeGreaterThan(entry.turn * 1.2);
+  expect(braking.slip).toBeLessThan(8);
+  expect(braking.offset).toBeLessThan(6.5);
+
+  // Brake from 70 mph before asking for steering at about 45 mph.
+  await setUp(true);
+  await page.keyboard.down('s');
+  await advanceTime(page, 850);
+  const approach = await read();
+  expect(approach.speed / 0.44704).toBeGreaterThan(40);
+  expect(approach.speed / 0.44704).toBeLessThan(47);
+  await driveFor(page, ['d'], 500);
+  const apex = await read();
+  await page.keyboard.up('s');
+  expect(Math.sin(apex.heading - approach.heading)).toBeGreaterThan(Math.sin(15 * Math.PI / 180));
+  expect(apex.speed).toBeLessThan(approach.speed - 3);
+  expect(apex.offset).toBeLessThan(6.5);
+});

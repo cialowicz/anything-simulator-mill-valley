@@ -233,6 +233,7 @@ export function edgePieces(edge: Pick<Edge, 'points' | 'lengths'>, size: number,
  * see `edgePieces`); the pieces of a road meet exactly and together draw the whole road.
  */
 export function addRoad(mesh: MeshData, world: MillValley, edge: Edge, range?: { from: number; to: number }) {
+  if (edge.ridge) return;
   const t = world.terrain;
   // Draped roads follow the terrain exactly wherever their corners are, so they only need
   // points where the road itself bends.

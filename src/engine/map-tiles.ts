@@ -307,6 +307,16 @@ export class MapPictures {
       g.stroke();
     }
     g.setLineDash([]);
+    if (this.world.lagunitas) {
+      g.beginPath();
+      this.world.lagunitas.lap.points.forEach((p, n) => n ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z)));
+      g.lineWidth = 4;
+      g.strokeStyle = '#253739';
+      g.stroke();
+      g.lineWidth = 2;
+      g.strokeStyle = '#ffdf92';
+      g.stroke();
+    }
     g.strokeStyle = '#ff7a2f';
     g.lineWidth = 2.5;
     g.beginPath();

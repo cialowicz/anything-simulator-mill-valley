@@ -48,13 +48,15 @@ export function nearHome(world: MillValley, x: number, z: number, clear = homeRu
 const burns = new Set<number>([Cover.wild, Cover.scrub, Cover.grass]);
 
 /** The ground a wildfire spreads over on the map. */
-export function wildGround(world: MillValley): WildGround {
+export function wildGround(world: MillValley, layer: 'survey' | 'current' = 'current'): WildGround {
   return {
     burnable(x, z) {
       const c = world.terrain.coverAt(x, z);
       if (c & (ROAD_BIT | BUILDING_BIT) || !burns.has(c & 15)) return false;
       if (world.terrain.heightAt(x, z) < world.waterLevel + 0.5 || nearHome(world, x, z)) return false;
-      return !world.roadAt(x, z);
+      const road = world.roadAt(x, z);
+      if (layer === 'survey' && world.lagunitas) return !road || road.index >= world.lagunitas.firstRoad;
+      return !road && !world.lagunitas?.clears(x, z) && !world.lagunitas?.onCourse(x, z);
     },
     height: (x, z) => world.terrain.heightAt(x, z),
   };

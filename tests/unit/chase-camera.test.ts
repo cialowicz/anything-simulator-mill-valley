@@ -1,3 +1,7 @@
+import type { Entity, Vec3 } from 'playcanvas';
+import { CameraRig } from '../../src/engine/camera';
+import type { MillValley } from '../../src/world/map';
+import { testGame } from './helpers';
 import { describe, expect, it } from 'vitest';
 import { chaseUp, easeChase, gunnerChase, planeChase } from '../../src/engine/chase';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
@@ -163,6 +167,35 @@ describe("the gunner's chase view behind a Humvee or a tank", () => {
         expect(off).toBeGreaterThan(0.12);
         expect(off).toBeLessThan(0.45);
       }
+    }
+  });
+});
+
+describe('the car chase camera', () => {
+  function setup() {
+    const game = testGame({}, [{ model: 'sport', id: 'car', x: 2.5, z: 0, yaw: 0 }]);
+    game.resume();
+    game.interact();
+    const body = game.car!.body;
+    let cameraZ = 0;
+    const camera = {
+      camera: { fov: 60, system: { app: { graphicsDevice: { width: 1200, height: 800 } } } },
+      setPosition(p: Vec3) { cameraZ = p.z; },
+      lookAt() {},
+    } as unknown as Entity;
+    const rig = new CameraRig(camera, game.world as MillValley);
+    return (dt: number, distance: number) => {
+      body.position.z -= distance;
+      rig.update(dt, game, false);
+      return cameraZ - body.position.z;
+    };
+  }
+
+  it('keeps its distance as frame intervals vary at racing speeds', () => {
+    const follow = setup();
+    const start = follow(1 / 60, 0);
+    for (const hz of [60, 60, 120, 30, 90, 25, 60, 120, 60, 30]) {
+      expect(follow(1 / hz, 55 / hz)).toBeCloseTo(start, 4);
     }
   });
 });

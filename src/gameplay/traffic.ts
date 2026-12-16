@@ -1124,13 +1124,14 @@ export class Traffic implements Npcs {
   }
 
   private heightOn(edge: Edge, forward: boolean, s: number, x: number, z: number) {
-    if (edge.deck) {
+    const deck = edge.deck ?? edge.ridge;
+    if (deck) {
       const d = forward ? s : edge.length - s;
       let i = 1;
       while (i < edge.lengths.length - 1 && edge.lengths[i] < d) i++;
       const span = edge.lengths[i] - edge.lengths[i - 1] || 1;
       const t = Math.max(0, Math.min(1, (d - edge.lengths[i - 1]) / span));
-      return edge.deck[i - 1] + (edge.deck[i] - edge.deck[i - 1]) * t;
+      return deck[i - 1] + (deck[i] - deck[i - 1]) * t;
     }
     return this.world.ground(x, z, -1e4).y;
   }

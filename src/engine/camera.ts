@@ -52,6 +52,7 @@ export class CameraRig {
 
   /** The on-foot camera's reach last frame (0–1), eased back out after a wall; null when it wasn't in use. */
   private footReach: number | null = null;
+  private carReach: number | null = null;
 
   private turn = 0;
 
@@ -127,6 +128,7 @@ export class CameraRig {
 
   private place(dt: number, sim: Simulation, intro: boolean) {
     // Kept only while the on-foot view goes on being used, frame after frame.
+    if (intro || sim.firstPerson || sim.mode !== this.lastMode) this.carReach = null;
     const footPrior = this.footReach;
     this.footReach = null;
     const cam = this.camera;
@@ -405,6 +407,17 @@ export class CameraRig {
       focus.y + range * Math.sin(e),
       focus.z + Math.cos(orbit) * range * Math.cos(e),
     );
+    if (spec.kind === 'car') {
+      // Follow translation exactly. Easing absolute positions makes the car
+      // pull away from the camera on short frames and snap back on long ones.
+      // Yaw is already eased above. Only obstacles should shorten the boom.
+      const reach = clearReach(this.world, focus, desired);
+      this.carReach = easeReach(this.carReach, reach, dt);
+      cam.setPosition(new Vec3().lerp(focus, desired, this.carReach));
+      cam.lookAt(focus);
+      this.pivot = focus;
+      return;
+    }
     const point = this.clear(focus, desired);
     // The same follow at any frame rate: these were the per-frame blends at 60 fps.
     const across = perFrame(0.6, dt),

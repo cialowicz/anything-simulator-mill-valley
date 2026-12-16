@@ -2,11 +2,17 @@
 
 ## In progress
 
+- [Formula racing](specs/64-formula-racing.md) — Formula car, liveries, tire heat, downforce, solo races and LAN grids at Lagunitas Ridge.
+
 - [Rich models on High and Ultra](specs/62-models-and-motion.md#integrate-rich-on-high-and-ultra) — Close geometry is integrated across six model families. [Compare the in-game views](docs/model-review-2026-12-13/index.html#rich-plane) and [review the open performance checks](docs/model-review-2026-12-13/rich.md).
 
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+
+- [Sports car handling](specs/04-driving-physics.md) — Hold a line under power and on lift, tighten it under braking, and keep low-speed power slides in powerful rear-drive cars.
+
+- [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike.
 
 - [Team transporter](specs/65-team-transporter.md) — Pick a personal 18-wheeler under Specialty or drive the shared rig from Richardson Bay Airfield, reverse the articulated trailer and hand the rig to another LAN player.
 

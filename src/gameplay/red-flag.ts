@@ -8,7 +8,7 @@ import { localityAt } from './localities';
 import type { FireMark, FireObjective, FireRun, FireRunEnd } from './fire-run';
 import type { Fires } from './fires';
 import { Wildfire, wildfireRules, type WildGround } from './wildfire';
-import { nearHome } from './wildfire-map';
+import { nearHome, wildGround } from './wildfire-map';
 
 export type Fuel = 'grass' | 'brush' | 'timber';
 
@@ -142,6 +142,10 @@ const mix = (i: number, k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
+function nearCircuit(world: MillValley, p: Point) {
+  return world.lagunitas?.lap.points.some(q => Math.abs(p.x - q.x) < R.homes && dist(p, q) < R.homes);
+}
+
 type Spot = Omit<Start, 'name'>;
 
 /** The spots a fire can be on, worked out as they're asked about. */
@@ -158,7 +162,7 @@ class Spots {
     if (s !== undefined) return s;
     const { world, ground } = this;
     const p = this.all[i];
-    const ok = onMap(world, p) && (!world.hq || dist(world.hq, p) >= R.tower) && !nearHome(world, p.x, p.z, R.homes) && room(ground, p);
+    const ok = !nearCircuit(world, p) && ground.burnable(p.x, p.z) && onMap(world, p) && (!world.hq || dist(world.hq, p) >= R.tower) && !nearHome(world, p.x, p.z, R.homes) && room(ground, p);
     const line = ok ? lineOver(world, ground, p) : null;
     s = line ? { x: p.x, z: p.z, fuel: fuelAt(world, p), homes: nearHome(world, p.x, p.z, R.near), line } : null;
     this.known.set(i, s);
@@ -194,9 +198,26 @@ function siteAt(world: MillValley, ground: WildGround, spots: Spots, first: numb
   return { fires: chosen.map((s, i) => ({ ...s, name: called[i] })), start };
 }
 
+// The hillside indices seed the other five calls. Keep the original survey
+// order when adding the circuit, then validate each site on today's ground.
+function survey(world: MillValley, ground: WildGround) {
+  if (!world.lagunitas) return hillsides(world, ground);
+  const places = hillsides(world, wildGround(world, 'survey'));
+  // Move a displaced call to the nearest surveyed hillside outside the
+  // spectator buffer. The usual spacing checks still apply to that point.
+  const spots = new Spots(world, ground, places);
+  const displaced = places.map(p => nearCircuit(world, p));
+  return places.map((p, i) => {
+    if (!displaced[i]) return p;
+    const nearest = places.map((q, j) => ({ j, d: dist(p, q) })).filter(o => !displaced[o.j]).sort((a, b) => a.d - b.d);
+    const replacement = nearest.find(o => spots.get(o.j));
+    return replacement ? places[replacement.j] : p;
+  });
+}
+
 /** Everywhere Red Flag Day can be: for tests; the game picks one at a time. */
 export function redFlagSites(world: MillValley, ground: WildGround): RedFlagSite[] {
-  const places = hillsides(world, ground);
+  const places = survey(world, ground);
   const spots = new Spots(world, ground, places);
   const out: RedFlagSite[] = [];
   places.forEach((p, i) => {
@@ -209,7 +230,7 @@ export function redFlagSites(world: MillValley, ground: WildGround): RedFlagSite
 
 /** Six fires, by `pick` (0–1), starting away from where it's started before while there's anywhere else. */
 export function pickRedFlagSite(world: MillValley, ground: WildGround, pick: number, flown: readonly Point[] = []): RedFlagSite | null {
-  const places = hillsides(world, ground);
+  const places = survey(world, ground);
   const spots = new Spots(world, ground, places);
   for (const fresh of [true, false])
     for (let k = 0, i = Math.floor(pick * places.length); k < places.length; k++, i = (i + 37) % places.length) {

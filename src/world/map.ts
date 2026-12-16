@@ -1,5 +1,7 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
+import { scannedTree } from './trees';
+import { Lagunitas } from './lagunitas';
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, onSummit, type Launch, type Lookout } from './lookout';
 import { horseHillStable, inStableYard, type Stable } from './stable';
@@ -168,6 +170,8 @@ export const enum Kind {
 }
 
 export interface Edge {
+  /** Drawn by the Lagunitas profile, including the tunnel and viaducts. */
+  ridge?: number[];
   index: number;
   a: number;
   b: number;
@@ -310,7 +314,7 @@ export class Terrain {
 }
 
 /** Buckets items by the grid cells their bounding boxes overlap. */
-class Grid<T> {
+export class Grid<T> {
   private cells = new Map<number, T[]>();
   constructor(readonly size: number) {}
   private key(cx: number, cz: number) {
@@ -620,6 +624,8 @@ export class MillValley implements PhysicsWorld {
   stable: Stable | null = null;
   /** Mesozoic Mountain on Angel Island (specs/45-mesozoic-mountain.md), if the map reaches it. */
   mesozoic: MesozoicPark | null = null;
+  /** The circuit and grounds on maps with the Phoenix Ridge junction. */
+  lagunitas: Lagunitas | null = null;
   /** Muir Woods' entrance, boardwalk, hollow redwood and logs (specs/55-muir-woods.md), if the map reaches it. */
   muirWoods: MuirWoods | null = null;
   /** Docks out over the water (the seaplane base's), walkable at their deck height. */
@@ -660,6 +666,13 @@ export class MillValley implements PhysicsWorld {
         limit: e.s === undefined ? undefined : e.s / 10,
       }),
     );
+    for (const ridge of this.edges) {
+      if (ridge.name !== 'Phoenix Ridge Road') continue;
+      const index = ridge.points.findIndex(p => p.x === -3612.7 && p.z === -4331.9);
+      if (index <= 0 || index === ridge.points.length - 1) continue;
+      this.lagunitas = new Lagunitas(terrain, this.edges, this.nodes, ridge, index);
+      break;
+    }
     fitDecks(this.edges, (x, z) => terrain.heightAt(x, z));
     const decksAt = new Map<number, number>();
     for (const e of this.edges) if (e.deck) for (const n of [e.a, e.b]) decksAt.set(n, (decksAt.get(n) ?? 0) + 1);
@@ -859,6 +872,8 @@ export class MillValley implements PhysicsWorld {
   }
 
   ground(x: number, z: number, fromY: number): GroundHit {
+    const track = this.lagunitas?.ground(x, z, fromY);
+    if (track) return track;
     const hit = this.baseGround(x, z, fromY);
     const hq = this.hq?.ground(x, z, fromY);
     const best = hq && hq.y > hit.y ? hq : hit;
@@ -938,13 +953,15 @@ export class MillValley implements PhysicsWorld {
     return raise;
   }
 
-  /** The lowest underside over (x, z) at or above `fromY`: Hero Headquarters' slabs, decks and crown; Infinity elsewhere. */
+  /** The lowest underside over (x, z) at or above `fromY`: the ridge underpass, pit garages and Hero Headquarters. Infinity elsewhere. */
   ceiling(x: number, z: number, fromY: number): number {
-    return this.hq?.ceiling(x, z, fromY) ?? Infinity;
+    return Math.min(this.hq?.ceiling(x, z, fromY) ?? Infinity, this.lagunitas?.ceiling(x, z, fromY) ?? Infinity);
   }
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     let best: Contact | null = this.iceContact(x, z, radius, y0, y1);
+    const wall = this.lagunitas?.solid(x, z, radius, y0, y1);
+    if (wall && (!best || wall.depth > best.depth)) best = wall;
     const hq = this.hq?.solid(x, z, radius, y0, y1);
     if (hq && (!best || hq.depth > best.depth)) best = hq;
     const seen = new Set<Building>();
@@ -1141,6 +1158,8 @@ export function parseMap(json: MapJson, binary: ArrayBuffer) {
     }
     world.trees = withLandmarkTrees(trees);
   }
+  const course = world.lagunitas;
+  if (course && world.trees) world.trees = withoutTrees(world.trees, (x, z, i) => course.nearby(x, z) && (course.clears(x, z) || course.obstructs(scannedTree(world, i))));
   world.lookout = gardnerLookout(world);
   world.mayorsLaunch = mayorsLaunch(world);
   const launches = (world.launches = [...(world.lookout ? [world.lookout.east, world.lookout.west] : []), ...(world.mayorsLaunch ? [world.mayorsLaunch] : [])]);
@@ -1225,9 +1244,9 @@ function withLandmarkTrees(trees: ScannedTrees): ScannedTrees {
 }
 
 /** The scanned trees, less those where `cleared` says none grow (the hang-glider launches, the stable yard). */
-function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number) => boolean): ScannedTrees {
+function withoutTrees(trees: ScannedTrees, cleared: (x: number, z: number, i: number) => boolean): ScannedTrees {
   const keep: number[] = [];
-  for (let i = 0; i < trees.count; i++) if (!cleared(trees.x[i], trees.z[i])) keep.push(i);
+  for (let i = 0; i < trees.count; i++) if (!cleared(trees.x[i], trees.z[i], i)) keep.push(i);
   if (keep.length === trees.count) return trees;
   const pick = <T extends Float32Array | Uint8Array>(from: T, make: (n: number) => T) => {
     const out = make(keep.length);

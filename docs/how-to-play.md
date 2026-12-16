@@ -78,6 +78,7 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around! The arrow keys drive too, if you'd rather.
+- In the sports car, hold **S** as you steer into a bend to slow down and tighten your line. Ease back onto **W** on the way out. For a power slide, turn hard at low speed and floor it.
 - Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
 - **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
 - **Reverse** tops out at about 20 mph.
@@ -90,6 +91,12 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make most cars or bikes *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
+
+### Driving Lagunitas Ridge
+
+Choose **Lagunitas Ridge** in Locations or **Drive Lagunitas Ridge** in Activities. Press **E** or tap **Use** to get into the sports car. Drive past the numbered garages and merge left when the pit wall ends. The checkered stripe marks the start of a 5.24 km lap. Watch for the distance boards before the bends and the downhill turn just over the crest. If you run wide, ease off the throttle and steer back gently. The gravel slows you down and the green padded barriers soften the impact. A hard hit can still dent the car.
+
+To visit from town, turn off Phoenix Ridge Road onto Lagunitas Ridge Road. Follow the bridges and go under the straight to the visitor loop. **Ridge Paddock** brings you to three dirt bikes beside the tents. Follow the dirt spurs to the other stands and leave your bike at a trailhead to walk the last stretch. The circuit is open for free driving. Timed Formula races are still in development.
 
 ### Driving the 18-wheeler
 

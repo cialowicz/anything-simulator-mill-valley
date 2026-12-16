@@ -467,6 +467,74 @@ describe('staying composed', () => {
     }
   });
 
+  it.each(cars.filter(powerSlides).map(s => [s.name, s] as const))('%s holds a bend through throttle, lift and reapplication', (_, spec) => {
+    for (const byStick of [false, true]) {
+      const world = flatWorld();
+      const car = launched(spec, 24, world);
+      const steer = byStick ? -0.75 : 1;
+      const direction = -Math.sign(steer);
+      const curvature = () => direction * car.pathRate / car.speed;
+      drive(car, world, 1.08, { steer, byStick, throttle: 0.12 });
+      const start = car.speed;
+      let slide = 0, beforeLift = 0, least = Infinity, yaw = Infinity;
+      for (let i = 0; i < 300; i++) {
+        car.controls = { ...idle, steer, byStick, throttle: i < 120 || i >= 240 ? 1 : 0 };
+        car.step(dt, world);
+        const b = car.body;
+        slide = Math.max(slide, Math.abs(deg(Math.atan2(b.velocity.dot(b.right), car.speed))));
+        yaw = Math.min(yaw, direction * b.angular.y);
+        if (i === 119) {
+          expect(car.speed).toBeGreaterThan(start + 0.5);
+          beforeLift = curvature();
+          expect(beforeLift).toBeGreaterThan(0.008);
+        }
+        if (i >= 120 && i < 240) least = Math.min(least, curvature());
+      }
+      expect(slide, 'rear slip angle').toBeLessThan(8);
+      expect(least / beforeLift, 'line held on lift').toBeGreaterThan(0.85);
+      expect(yaw, 'keeps turning').toBeGreaterThan(0.12);
+    }
+  });
+
+  it.each([false, true])('the sports car tightens its line under heavy braking (stick %s)', byStick => {
+    for (const speed of [24, 32]) {
+      const world = flatWorld();
+      const car = launched(specs.sport, speed, world);
+      const steer = byStick ? -1 : 1;
+      drive(car, world, 1.5, { steer, byStick });
+      const start = car.speed;
+      const rate = () => -steer * car.pathRate;
+      const entry = rate();
+      let least = Infinity;
+      for (let i = 0; i < 96; i++) {
+        car.controls = { ...idle, steer, byStick, brake: 1 };
+        car.step(dt, world);
+        if (i >= 24) least = Math.min(least, rate() * car.speed / gravity);
+      }
+      expect(start - car.speed, 'still slows decisively').toBeGreaterThan(5);
+      expect(least, 'lateral acceleration in g').toBeGreaterThan(0.9);
+      expect(rate()).toBeGreaterThan(entry * 1.12);
+    }
+  });
+
+  it.each([false, true])('turns in at 40–45 mph while already braking from 70 mph (stick %s)', byStick => {
+    for (const mph of [40, 45]) {
+      const world = flatWorld();
+      const car = launched(specs.sport, 70 * 0.44704, world);
+      car.controls = { ...idle, brake: 1 };
+      for (let i = 0; i < 240 && car.speed > mph * 0.44704; i++) car.step(dt, world);
+      const start = car.speed;
+      const steer = mph === 40 ? -1 : 1;
+      car.controls = { ...idle, steer, brake: 1, byStick };
+      for (let i = 0; i < 60; i++) car.step(dt, world);
+      const b = car.body;
+      expect(steer * b.position.x, 'metres into the turn after half a second').toBeGreaterThan(0.95);
+      expect(steer * deg(Math.atan2(b.velocity.x, -b.velocity.z))).toBeGreaterThan(16);
+      expect(car.speed).toBeLessThan(start - 3);
+      expect(Math.abs(deg(Math.atan2(b.velocity.dot(b.right), car.speed)))).toBeLessThan(6);
+    }
+  });
+
   it('lets powerful rear-drive cars kick the tail out flooring it in a slow corner, and catches them when you lift', () => {
     expect(cars.filter(powerSlides).map((s) => s.style)).toEqual(['coupe', 'police', 'sport', 'nightcar']);
     // A tracked tank turns by scrubbing its tracks (tests/unit/military-vehicles.test.ts).

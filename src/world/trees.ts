@@ -240,6 +240,7 @@ export class Forest {
     if (cover & (ROAD_BIT | BUILDING_BIT)) return null;
     // The scan's own trees grow here.
     if (this.scan && cover & LIDAR_BIT) return null;
+    if (world.lagunitas?.clears(x, z)) return null;
     const n = t.normalAt(x, z);
     const steep = Math.sqrt(Math.max(0, 1 - n.y * n.y));
     // Positive on slopes that face north (their normal leans toward -z).
@@ -300,7 +301,7 @@ export class Forest {
     // The renderer draws two variants of each kind.
     const variant = Math.floor(hash(cx, cz, 6) * 4) % 2;
     const spread = clearRoads ? this.offRoad(x, z, kind, variant, scale, 0.4 * scale) : scale;
-    return {
+    const tree = {
       x,
       z,
       y,
@@ -313,6 +314,9 @@ export class Forest {
       // As drawn: the model's own height, scaled.
       height: modelSize(kind, variant).height * scale,
     };
+    // Use the full spread even for a tree narrowed beside the road, so
+    // the far view and the detailed forest omit the same trees.
+    return world.lagunitas?.obstructs({ ...tree, spread: scale }) ? null : tree;
   }
 
   /** All trees whose cells overlap the box, but for those cleared from the ski runs' glades. */

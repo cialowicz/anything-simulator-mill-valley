@@ -162,6 +162,7 @@ export interface MonsterOptions {
   seed: number;
   night: () => boolean;
   safe: SafeArea[];
+  offLimits?: (x: number, z: number, margin: number) => boolean;
   groupsDay: number;
   groupsNight: number;
 }
@@ -193,6 +194,7 @@ export class Monsters {
 
   /** True inside a safe area (with an optional margin). */
   isSafe(x: number, z: number, margin = 0) {
+    if (this.options.offLimits?.(x, z, margin)) return true;
     return this.options.safe.some((a) => Math.hypot(x - a.x, z - a.z) < a.radius + margin);
   }
 

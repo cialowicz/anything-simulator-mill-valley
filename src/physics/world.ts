@@ -122,6 +122,8 @@ export interface GroundHit {
 }
 
 export interface Contact {
+  /** Compressible circuit barrier. Buildings and regular guardrails stay rigid. */
+  padded?: boolean;
   /** Unit push-out direction in the x/z plane. */
   nx: number;
   nz: number;

@@ -86,6 +86,8 @@ export interface Group {
 }
 
 export interface WildlifeOptions {
+  /** Exclude a fenced course from both spawn sites and movement. */
+  offLimits?: (x: number, z: number, margin: number) => boolean;
   herds: number;
   packs: number;
   lions: number;
@@ -233,6 +235,8 @@ export class Wildlife {
         r = lo + this.rand() * (hi - lo);
       const x = center.x + Math.cos(angle) * r,
         z = center.z + Math.sin(angle) * r;
+      // Members appear up to 6 m from the center, fawns a further 1.5 m.
+      if (this.options.offLimits?.(x, z, 9)) continue;
       if (!this.livesAt(type, x, z) || inPlainView(players, x, z, lo, wildlifeRules.sight)) continue;
       this.addGroup(type, x, z);
       return true;
@@ -598,7 +602,8 @@ export class Wildlife {
       for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
         const t = base + turn;
         const c = { x: Math.cos(t), z: Math.sin(t) };
-        if (this.habitat(a.x + c.x * (step + a.radius + 0.5), a.z + c.z * (step + a.radius + 0.5)) !== 'water') {
+        const x = a.x + c.x * (step + a.radius + 0.5), z = a.z + c.z * (step + a.radius + 0.5);
+        if (this.habitat(x, z) !== 'water' && !this.options.offLimits?.(x, z, 1)) {
           d = c;
           found = true;
           break;

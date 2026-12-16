@@ -776,6 +776,11 @@ export function activityList({ world, layout, activities, story, objective, plan
     start: (host) => activities.startStory(host),
   };
 
+  const circuitRows: ActivityRow[] = [];
+  for (const [place, name, id] of [['Lagunitas Ridge', 'Drive Lagunitas Ridge', 'ridge-sport'], ['Ridge Paddock', 'Ride a pit bike', 'pit-bike-paddock-1']]) {
+    const spot = layout.places.find(p => p.name === place);
+    if (spot) circuitRows.push({ id, name, vehicle: id, status: () => place, button: go, go: () => spot.place });
+  }
   const cab = layout.places.find(p => p.name === '18-wheeler');
   const truckRows: ActivityRow[] = cab ? [{
     id: 'transporter', name: 'Drive the 18-wheeler', vehicle: 'transporter',
@@ -789,7 +794,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     boats: givers('boats'),
     trials: trialRows,
     jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows, ...truckRows],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows, ...circuitRows, ...truckRows],
     heroes: heroRows,
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);

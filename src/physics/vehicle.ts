@@ -16,6 +16,8 @@ export interface WheelSetup {
   front: boolean;
   /** Slip angle of the tire's peak grip, radians (8° unless given). */
   peakSlip?: number;
+  /** A stiffer performance tire on pavement. */
+  pavementSlip?: number;
 }
 
 const carPeakSlip = 8 * (Math.PI / 180);
@@ -44,7 +46,11 @@ export class Wheel {
   readonly stiffness: number;
   readonly damping: number;
   readonly preload: number;
-  readonly peakSlip: number;
+  private readonly defaultSlip: number;
+  private readonly pavementSlip: number;
+  get peakSlip() {
+    return this.surface === 'pavement' && !this.snow ? this.pavementSlip : this.defaultSlip;
+  }
   /**
    * Slip angle past which the tire squeals and leaves marks: well past its peak grip unless
    * the vehicle sets it (a car's front tires, beyond what a steady turn at its rating needs).
@@ -94,7 +100,8 @@ export class Wheel {
     this.stiffness = mass * omega * omega;
     this.damping = 2 * setup.dampingRatio * Math.sqrt(this.stiffness * mass);
     this.preload = setup.load / this.stiffness;
-    this.peakSlip = setup.peakSlip ?? carPeakSlip;
+    this.defaultSlip = setup.peakSlip ?? carPeakSlip;
+    this.pavementSlip = setup.pavementSlip ?? this.defaultSlip;
     this.squealAt = this.peakSlip * 1.6;
   }
 
@@ -487,8 +494,16 @@ export abstract class Vehicle {
       const at = new V3(x - n.x * c.radius, b.position.y, z - n.z * c.radius);
       const vn = b.pointVelocity(at).dot(n);
       if (vn >= 0) continue;
-      this.hit(-vn, at, n);
-      Vehicle.impulse(b, null, at, n, vn, 0.2, 0.3);
+      // Padding takes the normal speed out of the car with very little
+      // spring-back. Keep the full closing speed for sound. Only the load
+      // transmitted through the cushion counts toward damage and injury.
+      if (contact.padded) {
+        this.hit(Math.min(7.5, -vn * 0.18), at, n, -vn);
+        Vehicle.impulse(b, null, at, n, vn, 0.012, 0.14);
+      } else {
+        this.hit(-vn, at, n);
+        Vehicle.impulse(b, null, at, n, vn, 0.2, 0.3);
+      }
     }
   }
 

@@ -99,6 +99,9 @@ export class Car extends Vehicle {
   steerInput = 0;
   /** Turning in hard: briefly lets the front tires past their grip (0 to 1). */
   private bite = 0;
+  /** A deliberate low-speed power slide. Keep the entry and exit thresholds
+   * apart so a single bend cannot chatter in and out of traction control. */
+  private powerSlide = false;
   /** Smoothed front-tire grip for the steering (see `frontGrip`). */
   private frontShare: number;
   flooded = false;
@@ -160,6 +163,7 @@ export class Car extends Vehicle {
               // half the slip angle of a car's: the bike crabs less through a turn and its nose
               // has less to swing back by after it.
               peakSlip: spec.bike === 'motorcycle' ? 4 * (Math.PI / 180) : undefined,
+              pavementSlip: spec.style === 'sport' ? 4 * (Math.PI / 180) : undefined,
             },
             spec.cgHeight,
           ),
@@ -238,10 +242,15 @@ export class Car extends Vehicle {
       }
     }
     const bias = wheel.front ? 0.6 : 0.4;
+    // Trail braking. At full steering ease the pedal progressively, keeping
+    // enough grip to tighten the turn as the car slows. No change to a stop
+    // in a straight line or to the handbrake.
+    const trail = powerSlides(spec) && !controls.handbrake && this.speed > 0 && !looseUnder(wheel)
+      ? 1 - (spec.style === 'sport' ? 0.48 : 0.4) * Math.min(this.cornering, Math.abs(this.steerInput)) * clamp((this.speed - 3) / 6, 0, 1) : 1;
     const offroad = this.offroad(wheel);
     return {
       drive,
-      brake: (controls.brake * this.brakeForce * bias) / 2,
+      brake: (controls.brake * this.brakeForce * trail * bias) / 2,
       locked: controls.handbrake && !wheel.front,
       // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
       // (understeer) rather than the tail stepping out: the stable setup of real cars. How much
@@ -250,7 +259,7 @@ export class Car extends Vehicle {
       grip: spec.grip * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
       // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
       // slippery enough already.
-      traction: !powerSlides(spec) || looseUnder(wheel),
+      traction: !this.powerSlide || looseUnder(wheel),
     };
   }
 
@@ -273,15 +282,34 @@ export class Car extends Vehicle {
     // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
     // of that. `quick` makes every vehicle's steering 10% more responsive than it first was.
     const speed = Math.abs(this.speed);
-    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1;
+    // Respond to turn-in while the pedal is already down. The normal key
+    // ramp otherwise spends much of a short braking zone going straight.
+    const braking = powerSlides(spec) && !controls.handbrake ? clamp((controls.brake - 0.02) / 0.98, 0, 1) : 0;
+    const trailBrake = spec.style === 'sport' && this.wheels.every(w => w.surface === 'pavement' && !w.snow)
+      ? braking * clamp((this.speed - 3) / 6, 0, 1) : 0;
+    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + 1.8 * trailBrake;
     const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / quick;
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     const before = Math.abs(this.steerInput);
     this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
     // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
     this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
+    if (powerSlides(spec)) {
+      // Keep enough rear grip to follow the steering even when the gas key is
+      // fully down. Only a tight turn punched from low speed breaks it loose.
+      const lock = Math.abs(this.steerInput);
+      this.powerSlide = this.powerSlide
+        ? speed < 18 && lock > 0.6 && controls.throttle > 0.7
+        : speed < 12 && lock > 0.85 && controls.throttle > 0.9;
+    }
     if (spec.tracks) this.turnTracks();
-    let target = this.steerInput * (controls.byStick && !spec.tracks ? stickLock(spec, speed, this.wheels[0].peakSlip) : spec.steer);
+    // The stick normally asks for a steady turn. Leave room for the same
+    // turn-in as the keys when the stick is pulled hard diagonally back.
+    const peakSlip = this.wheels[0].peakSlip;
+    const lock = controls.byStick && !spec.tracks
+      ? Math.min(spec.steer, stickLock(spec, speed, peakSlip) + 2 * trailBrake * peakSlip * Math.abs(controls.steer))
+      : spec.steer;
+    let target = this.steerInput * lock;
     // Rolling forward, the front wheels turn only so far past the way the front of the car is
     // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
     // on a slippery surface). So full steering corners at the rating at any speed, never skids
@@ -300,9 +328,13 @@ export class Car extends Vehicle {
       // scrabbling, and grips again as soon as you ease off.
       const sliding = !spec.bike && !this.trailer && front.some((w) => w.contact && looseUnder(w));
       // On the throttle, front drive runs a little wide and rear drive tucks in a little.
-      const power = this.pull() * this.feel.onPower;
+      const pull = this.pull() * (powerSlides(spec) && !this.powerSlide ? 0.25 : 1);
+      const power = pull * this.feel.onPower;
       const rated = this.rating(speed);
-      const steady = peak * Math.min(0.85, rated / grip) * (1 + power);
+      const ratedSlip = peak * Math.min(0.85, rated / grip) * (1 + power);
+      // Braking at steered wheels pulls against the turn. Restore part
+      // of that lost side force without asking the tire to pass its peak.
+      const steady = Math.min(peak, ratedSlip * (1 + 0.16 * braking + 0.26 * trailBrake));
       slip = sliding ? peak * 1.8 : steady;
       // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
       // turning in hard, or sliding.
@@ -319,7 +351,7 @@ export class Car extends Vehicle {
       // It allows more on loose ground, and while a powerful rear-drive car is floored.
       const rating = Math.min(rated, 0.85 * grip);
       const leeway =
-        (sliding ? 1.25 : powerSlides(spec) && controls.throttle > 0.7 ? 1.6 : 1.1) + 0.1 * bite + this.pull() * this.feel.leeway;
+        (sliding ? 1.25 : this.powerSlide ? 1.6 : 1.1) + 0.1 * bite + pull * this.feel.leeway;
       const most = ((rating * gravity) / Math.max(this.speed, 3)) * leeway;
       const yaw = body.angular.dot(body.up);
       const over = Math.abs(yaw) - most;
@@ -610,6 +642,7 @@ export class Car extends Vehicle {
     this.lastTrack = null;
     this.steerInput = 0;
     this.bite = 0;
+    this.powerSlide = false;
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
