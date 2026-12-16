@@ -106,7 +106,10 @@ export class Lagunitas {
         for (let k = 1; k <= n; k++)
           if (this.onCourse(a.x + (p.x - a.x) * k / n, a.z + (p.z - a.z) * k / n, 5)) return true;
         return false;
-      })) this.closedTrails.add(edge);
+      })) {
+        this.closedTrails.add(edge);
+        edge.trailSections = this.trimTrail(edge);
+      }
     }
     const { paths, stops } = trails();
     this.paths = paths;
@@ -275,6 +278,37 @@ export class Lagunitas {
       const approach = race ? 1 : clamp(s / 18);
       this.set(i, y - 0.32, blend * approach * (gap > 2 ? 1 - open : 1));
     });
+  }
+
+  // Clip once for the detailed mesh, distant road paint and map. Keep the original
+  // graph and chunk distances. Only add samples at the cuts, even on long trails.
+  private trimTrail(edge: Edge) {
+    const sections: NonNullable<Edge['trailSections']> = [];
+    // Allow for the trail width and the half-texel fringe of distant road paint.
+    const margin = edge.width / 2 + 3;
+    let section: typeof sections[number] | undefined;
+    for (let i = 1; i < edge.points.length; i++) {
+      const a = edge.points[i - 1], b = edge.points[i];
+      const length = edge.lengths[i] - edge.lengths[i - 1];
+      const steps = Math.max(1, Math.ceil(length));
+      for (let k = i === 1 ? 0 : 1; k <= steps; k++) {
+        const t = k / steps;
+        const x = a.x + t * (b.x - a.x), z = a.z + t * (b.z - a.z);
+        const along = edge.lengths[i - 1] + t * length;
+        if (this.onCourse(x, z, margin)) {
+          if (section && section.to > section.from) sections.push(section);
+          section = undefined;
+          continue;
+        }
+        if (!section) section = { points: [], from: along, to: along };
+        // Replace the provisional endpoint until we reach a bend or a cut.
+        if (section.to > section.from && k > 1) section.points.pop();
+        section.points.push({ x, z });
+        section.to = along;
+      }
+    }
+    if (section && section.to > section.from) sections.push(section);
+    return sections;
   }
 
   /** Racing surface, pit lane and runoffs, including the gaps in the pit wall. */

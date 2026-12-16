@@ -18,6 +18,7 @@ In the arcade physics model, let a car running wide scrub speed on gravel, then 
 
 ### Build checks
 
+- [x] In both the detailed road meshes and distant terrain textures, stop old trails outside the barriers, including the runoffs and pit lane. Keep the portions through the woods visible on both sides and show the same breaks on the map. Check Rocky Ridge Fire Road from the air and at track level.
 - [x] Test cross sections every 2 m, mesh elevations, grade, sightlines and clearance at both levels.
 - [x] Simulate a sports-car lap at a target 16 m/s and the truck approaching and leaving via the underpass at a target 9 m/s.
 - [x] Check boarding and driving the sports car and paddock bike in Chromium, then driving the truck below the straight.

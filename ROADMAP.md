@@ -12,7 +12,7 @@
 
 - [Sports car handling](specs/04-driving-physics.md) — Hold a line under power and on lift, tighten it under braking, and keep low-speed power slides in powerful rear-drive cars.
 
-- [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike.
+- [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike. Old trails stop outside the barriers at every viewing distance.
 
 - [Team transporter](specs/65-team-transporter.md) — Pick a personal 18-wheeler under Specialty or drive the shared rig from Richardson Bay Airfield, reverse the articulated trailer and hand the rig to another LAN player.
 

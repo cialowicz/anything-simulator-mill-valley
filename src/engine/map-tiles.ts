@@ -302,7 +302,8 @@ export class MapPictures {
       g.beginPath();
       for (const e of edges) {
         if (!kinds.includes(e.kind)) continue;
-        e.points.forEach((p, n) => (n ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z))));
+        for (const { points } of e.trailSections ?? [e])
+          points.forEach((p, n) => (n ? g.lineTo(px(p.x), pz(p.z)) : g.moveTo(px(p.x), pz(p.z))));
       }
       g.stroke();
     }

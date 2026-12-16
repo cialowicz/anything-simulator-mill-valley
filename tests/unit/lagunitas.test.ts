@@ -13,6 +13,10 @@ import { approachWidth } from '../../src/world/lagunitas';
 import { parseMap } from '../../src/world/map';
 import { clearReach } from '../../src/gameplay/camera-reach';
 import { ridgeMesh } from '../../src/world/lagunitas-mesh';
+import { MeshData } from '../../src/world/lowpoly';
+import { addRoad, edgePieces } from '../../src/world/road-mesh';
+import { CHUNK_CELLS } from '../../src/world/terrain-mesh';
+import { FAR, paintRoadTile, roadTileGrid } from '../../src/world/far-view';
 import { readTerrain } from './map-files';
 
 const bin = readTerrain();
@@ -197,6 +201,43 @@ it.each([40, 80])('absorbs a direct %i m/s hit without throwing the car back int
   expect(impact).toBeLessThan(8);
   expect(rebound).toBeLessThan(2);
   expect(furthest).toBeLessThan(widthAt(660) + runoff(660, -1) + 0.1);
+});
+
+it('cuts old trail ribbons outside the barriers without removing the woodland stretches', () => {
+  const t = map.terrain;
+  const conflicts = new Set<string>();
+  for (const edge of course.closedTrails) {
+    const mesh = new MeshData();
+    for (const range of edgePieces(edge, CHUNK_CELLS * t.cell, { x: t.minX, z: t.minZ })) addRoad(mesh, map, edge, range);
+    const v = mesh.positions;
+    for (let i = 0; i < v.length; i += 3) {
+      if (course.onCourse(v[i], v[i + 2])) conflicts.add(edge.name || String(edge.index));
+    }
+    // The same edge can enter and leave the course several times.
+    for (const p of edge.points) {
+      if (course.onCourse(p.x, p.z, 10)) continue;
+      if (!v.some((x, i) => i % 3 === 0 && Math.hypot(x - p.x, v[i + 2] - p.z) < 1)) throw Error('Missing trail at ' + edge.index);
+    }
+  }
+  expect(conflicts).toEqual(new Set());
+});
+
+it('keeps trail paint off the circuit on distant terrain tiles', () => {
+  const grid = roadTileGrid(map.terrain);
+  const center = course.lap.at(1130);
+  const i = Math.floor((center.x - grid.x0) / grid.span), j = Math.floor((center.z - grid.z0) / grid.span);
+  const tile = new Uint8Array(FAR.tileTexels ** 2 * 4);
+  for (const edge of course.closedTrails) paintRoadTile(map, grid, i, j, tile, edge.index, edge.index + 1);
+  let woods = 0, track = 0;
+  for (let k = 0; k < tile.length / 4; k++) {
+    if (!tile[k * 4 + 3]) continue;
+    const x = grid.x0 + i * grid.span + (k % FAR.tileTexels + 0.5) * FAR.texel;
+    const z = grid.z0 + j * grid.span + (Math.floor(k / FAR.tileTexels) + 0.5) * FAR.texel;
+    if (course.onCourse(x, z)) track++;
+    else woods++;
+  }
+  expect(woods).toBeGreaterThan(100);
+  expect(track).toBe(0);
 });
 
 it('keeps walkers and their dogs off the old trail crossings and leaves the underpass and spectator paths open', () => {

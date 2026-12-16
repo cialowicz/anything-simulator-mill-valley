@@ -256,6 +256,13 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge, range?: {
   // Roads on the ground follow every crease of the terrain; bridge decks run straight.
   const drape = draped ? { terrain: t, raise } : undefined;
   const paint = drape && { terrain: t, raise: raise + 0.02 };
+  if (edge.trailSections) {
+    for (const section of edge.trailSections) {
+      const start = Math.max(from, section.from), end = Math.min(to, section.to);
+      if (end - start > 1e-6) ribbon(mesh, slice(points, runs, start, end).points, edge.width, surface, color, 0, drape);
+    }
+    return;
+  }
   ribbon(mesh, points, edge.width, surface, color, 0, drape);
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
   const paintAlong = (x: number, z: number, along: number) => surfaceAlong(x, z, along) + 0.02;

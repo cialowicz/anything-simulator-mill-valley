@@ -172,6 +172,8 @@ export const enum Kind {
 export interface Edge {
   /** Drawn by the Lagunitas profile, including the tunnel and viaducts. */
   ridge?: number[];
+  /** Visible stretches of a trail interrupted by the circuit, in meters along the original edge. */
+  trailSections?: { points: Point[]; from: number; to: number }[];
   index: number;
   a: number;
   b: number;

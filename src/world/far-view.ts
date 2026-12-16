@@ -56,9 +56,9 @@ export function paintRoadTile(
     const half = edge.width / 2;
     const color: Color = roadColor(edge);
     const rgb = [linear((color >> 16) & 255), linear((color >> 8) & 255), linear(color & 255)];
-    for (let k = 1; k < edge.points.length; k++) {
-      const a = edge.points[k - 1],
-        b = edge.points[k];
+    for (const { points } of edge.trailSections ?? [edge]) for (let k = 1; k < points.length; k++) {
+      const a = points[k - 1],
+        b = points[k];
       const reach = half + s;
       // The texels whose centers are within reach of the segment's box, inside this tile.
       const tx0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - reach - ox) / s)),

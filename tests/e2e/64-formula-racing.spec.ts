@@ -119,6 +119,41 @@ test('town traffic and wildlife stay outside the racing surface and runoffs', as
   expect(counts.crossings).toBe(0);
 });
 
+test('Rocky Ridge Fire Road leaves the asphalt clear at track level and from above', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const p = world.lagunitas!.lap.at(1290);
+    game.car!.place(world, p.x, p.z, p.yaw);
+  });
+  await advanceTime(page, 1500);
+  for (const height of [3, 180]) {
+    const rgb = await page.evaluate((height) => {
+      const { app, world } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+      const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+      const lap = world.lagunitas!.lap;
+      const eye = lap.at(height > 10 ? 1220 : 1310), crossing = lap.at(1350);
+      camera.setPosition(eye.x, eye.y + height, eye.z);
+      camera.lookAt(crossing.x, crossing.y, crossing.z);
+      app.render();
+      const gl = (app.graphicsDevice as unknown as { gl: WebGL2RenderingContext }).gl;
+      const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+      return Array.from(pixel.slice(0, 3));
+    }, height);
+    await page.screenshot({ path: test.info().outputPath(`crossing-${height}.png`) });
+    // Grey asphalt at the old crossing. Dirt is much redder than it is blue.
+    expect(Math.min(...rgb)).toBeGreaterThan(20);
+    expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(22);
+  }
+});
+
 test('the ravine bridge stays clear of redwoods all the way across', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
   await skipDrawing(page);
