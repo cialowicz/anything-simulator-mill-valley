@@ -242,11 +242,14 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
     game.trim = Math.max(-0.6, p.pitchFor((lift - p.spec.liftZero) / p.spec.liftSlope));
   });
   await page.keyboard.down('w');
-  // Full right yoke until it's banked past 80°, then center it.
+  // The plane keeps rolling as the yoke centers. Center early and check
+  // the actual bank before the pull, or the turn can start rolling past 120°.
   await look(page, 350, 0);
-  for (let i = 0; i < 20 && (await sim(page)).bank < (80 * Math.PI) / 180; i++) await advanceTime(page, 50);
+  for (let i = 0; i < 20 && (await sim(page)).bank < (55 * Math.PI) / 180; i++) await advanceTime(page, 50);
   await look(page, -350, 0);
-  expect((await sim(page)).bank).toBeGreaterThan((80 * Math.PI) / 180);
+  await advanceTime(page, 400);
+  const bank = (await sim(page)).bank;
+  expect(Math.abs(bank - Math.PI / 2)).toBeLessThan((10 * Math.PI) / 180);
   const track = () =>
     page.evaluate(() => {
       const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;

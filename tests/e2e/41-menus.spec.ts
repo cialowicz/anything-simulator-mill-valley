@@ -185,12 +185,17 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
     { name: 'laptop', width: 1440, height: 900, phone: false, row: false },
     { name: 'tablet sideways', width: 1180, height: 820, phone: false, row: false },
     { name: 'small tablet sideways', width: 1024, height: 680, phone: false, row: false },
+    { name: 'small tablet with wider text', width: 1024, height: 680, phone: false, row: false, wide: true },
     { name: 'tablet upright', width: 820, height: 1180, phone: false, row: false },
     { name: 'phone upright', width: 390, height: 844, phone: true, row: false },
     { name: 'phone sideways', width: 844, height: 390, phone: false, row: true },
   ];
   for (const screen of screens) {
     await page.setViewportSize({ width: screen.width, height: screen.height });
+    // Leave room for wider system fonts even on machines with Avenir installed.
+    const spacing = screen.wide
+      ? await page.addStyleTag({ content: '#menu.paused .menu-tabbar button, #menu.paused .menu-buttons button { letter-spacing: .04em }' })
+      : null;
     const seen = await page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const content = document.querySelector('.menu-content')!;
@@ -235,6 +240,7 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
         chipsAbove: rail.bottom <= list.top + 1,
       };
     });
+    await spacing?.evaluate((style) => style.parentNode!.removeChild(style));
     const { rows, overflow, choicesInCard, ...rest } = seen;
     expect(rows, screen.name).toBeGreaterThanOrEqual(3);
     // In a row that scrolls sideways, some are past the edge until scrolled to.

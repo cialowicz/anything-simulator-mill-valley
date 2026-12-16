@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { listedPlaces, travelGroups } from '../../src/gameplay/travel';
 import { advanceTime, captureMouse, skipDrawing, startPlaying, drawNow } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
@@ -161,7 +162,12 @@ test('the place picker: groups with their counts, search by keyword, Enter to go
   const panel = page.getByRole('tabpanel', { name: 'Locations' });
   const rail = panel.getByRole('navigation', { name: 'Place groups' });
   const shown = panel.locator('#places .place-go:visible');
-  await expect(rail.getByRole('button')).toHaveText([/^Mill Valley\s*6$/, /^Around Marin\s*11$/, /^Schools\s*12$/, /^Airfields\s*3$/, /^Marinas\s*8$/, /^Emergency & bases\s*6$/]);
+  // Compare the menu with the destination catalog. Marinas come from the map.
+  const counts = travelGroups.map((group) => group === 'Marinas' ? 8 : listedPlaces[group].length);
+  await expect(rail.getByRole('button')).toHaveText(travelGroups.map((group, i) => new RegExp(`^${group}\\s*${counts[i]}$`)));
+  for (const group of ['Around Marin', 'Airfields'] as const) {
+    await expect(panel.getByRole('group', { name: group, exact: true }).locator('.place-go')).toHaveText([...listedPlaces[group]]);
+  }
   await expect(rail.getByRole('button', { name: /^Mill Valley/ })).toHaveAttribute('aria-current', 'true');
   // A group scrolls the list to its heading, and is lit.
   await rail.getByRole('button', { name: /^Marinas/ }).click();

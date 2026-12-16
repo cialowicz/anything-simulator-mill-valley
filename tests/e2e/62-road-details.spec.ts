@@ -77,6 +77,9 @@ test('the fleet review shows paired, full-size views for each vehicle', async ({
     const angles = document.querySelectorAll<HTMLButtonElement>('[data-view]');
     for (const car of cars) {
       car.click();
+      // Let the model change finish before another src change can cancel
+      // its request mid-decode in Firefox.
+      await Promise.all([...document.images].map((image) => image.decode()));
       for (const angle of angles) {
         angle.click();
         await Promise.all([...document.images].map(async (image, index) => {

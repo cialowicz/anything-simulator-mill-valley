@@ -52,6 +52,9 @@ test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew cleari
     const yaw = Math.atan2(-s.dir.x, -s.dir.z);
     game.startFlight('cargo', { x: s.from.x - s.dir.x * 420, z: s.from.z - s.dir.z * 420, y: h + 90, yaw, speed: 75 });
   });
+  // With the half-scale browser, draw at 800 × 480 physical pixels. The
+  // distant flames on the ridge flicker below a pixel at 400 × 240.
+  await page.setViewportSize({ width: 1600, height: 960 });
   await advanceTime(page, 500);
   expect(await sim(page, ({ dangerActors }) => dangerActors.drawn)).toMatchObject({ crew: 8, panels: 12, shelters: 0, ring: 'off' });
   // The burning hillside's puffs are drawn together, a draw for each kind, not one by one.
@@ -312,8 +315,10 @@ test('Smokejumpers: from Vega, lined up and handed over, on your feet in the hol
   await advanceTime(page, 300);
   await expect(page.locator('#objective')).toHaveText('Smokejumpers · Meet Teo');
   // They come down and gather round Teo.
-  const teo = () => sim(page, ({ activities }) => { const m = (activities.fireRun as Smokejumpers).crew[0]; return m.state === 'down' && m.speed === 0; });
-  for (let i = 0; i < 60 && !(await teo()); i++) await advanceTime(page, 3000);
+  const gathered = () => sim(page, ({ activities }) =>
+    (activities.fireRun as Smokejumpers).crew.every((m) => m.state === 'down' && m.speed === 0));
+  for (let i = 0; i < 60 && !(await gathered()); i++) await advanceTime(page, 3000);
+  expect(await gathered()).toBe(true);
   await page.evaluate(() => {
     const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
     const m = (activities.fireRun as Smokejumpers).crew[0];

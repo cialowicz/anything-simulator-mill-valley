@@ -4135,6 +4135,13 @@ body.touch-play :is(#scoreboard, #dipsea) {
 #menu.paused .picker-list {
   border-radius: 0;
 }
+/* On smaller tablets the Linux system font can push You onto a second
+   line beside Resume and Join game. Keep the card wide enough for both. */
+@media (orientation: landscape) and (min-height: 501px) {
+  #menu.paused .menu-content:has(#join:not([hidden])) {
+    min-width: min(46rem, 100vw - 5rem);
+  }
+}
 /* A tablet held upright: the screen's width, less a margin. */
 @media (orientation: portrait) and (min-width: 521px) {
   #menu.paused .menu-content {
