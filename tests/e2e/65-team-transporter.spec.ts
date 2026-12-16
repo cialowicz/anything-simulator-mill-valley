@@ -59,6 +59,20 @@ test('drive the complete rig, look down the trailer, turn, recover, reverse and 
   await driveFor(page, ['s'], 1400);
   expect((await rig(page)).speed).toBeLessThan(-0.4);
   await driveFor(page, ['Space'], 1800);
+  // Reproduce the player's runway pull with the actual keyboard throttle and
+  // rolling brake, starting far enough from the threshold for the whole rig.
+  const placed = await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const world = game.world as import('../../src/world/map').MillValley;
+    const [a, b] = world.airfield.centerline;
+    const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+    return game.placeVehicle(a.x - 60 * Math.sin(yaw), a.z - 60 * Math.cos(yaw), yaw);
+  });
+  expect(placed).toBe(true);
+  await driveFor(page, ['w'], 20_000);
+  expect((await rig(page)).speed * 2.23694).toBeGreaterThan(70);
+  await page.keyboard.press('Delete');
+  await advanceTime(page, 250);
   await page.keyboard.press('e');
   await advanceTime(page, 150);
   expect((await rig(page)).mode).toBe('foot');

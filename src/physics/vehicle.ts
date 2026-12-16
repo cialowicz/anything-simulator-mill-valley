@@ -277,7 +277,7 @@ export abstract class Vehicle {
 
   protected abstract applyForces(dt: number, world: PhysicsWorld): void;
   /** Runs right after the body moves each step, for constraints such as a bike's balance. */
-  protected afterIntegrate() {}
+  protected afterIntegrate(_dt: number) {}
   protected abstract wheelInput(
     wheel: Wheel,
     index: number,
@@ -374,7 +374,7 @@ export abstract class Vehicle {
     this.floatInWater(world);
     this.applyForces(dt, world);
     this.body.integrate(dt);
-    this.afterIntegrate();
+    this.afterIntegrate(dt);
     this.collideBuildings(world);
     for (const w of this.wheels) w.follow(this.body);
     // Fall asleep when left alone and still, so parked vehicles never creep.

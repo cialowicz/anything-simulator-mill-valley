@@ -30,7 +30,12 @@ export class Trailer {
   pitch = 0;
   roll = 0;
   readonly rise = [0, 0, 0, 0];
-  private lastAxle?: V3;
+  // Project the tandem at hitch height for steering. The actual axle is
+  // lower, so rolling the box would otherwise feed lateral motion into yaw.
+  private lastPivot?: V3;
+  private get pivot() {
+    return this.hitch.addScaled(this.rotation.rotate(back), tandem);
+  }
   constructor(private readonly tractor: Vehicle) {}
 
   get hitch() { return this.tractor.toWorld(hitch); }
@@ -40,22 +45,22 @@ export class Trailer {
 
   restore(pose: [number, number, number] = [0, 0, 0]) {
     [this.angle, this.pitch, this.roll] = pose;
-    this.lastAxle = this.axle;
+    this.lastPivot = this.pivot;
   }
 
   place(world: PhysicsWorld) {
-    this.lastAxle = undefined;
+    this.lastPivot = undefined;
     this.angle = this.pitch = this.roll = 0;
-    this.follow(world);
+    this.follow(world, Infinity);
   }
 
-  follow(world: PhysicsWorld) {
+  follow(world: PhysicsWorld, dt = 1 / 120) {
     const pin = this.hitch;
     const yaw = this.tractor.body.yaw;
-    if (this.lastAxle) {
+    if (this.lastPivot) {
       // Project the old tandem onto the circle about the new pin. This works
       // in reverse too, where steering grows the angle instead of unwinding it.
-      const delta = this.lastAxle.sub(pin);
+      const delta = this.lastPivot.sub(pin);
       this.angle = clamp(wrap(Math.atan2(delta.x, delta.z) - yaw), -1.28, 1.28);
     }
     const q = Quat.fromYawPitchRoll(yaw + this.angle);
@@ -63,6 +68,7 @@ export class Trailer {
     const rear = q.rotate(back);
     // Fit the dolly to both sides of the grade, sampling from wheel height so
     // a deck above the trailer can't pull the axle up through an underpass.
+    const pitch = this.pitch, roll = this.roll;
     for (let pass = 0; pass < 2; pass++) {
       const center = this.axle;
       const height = (side: number) => world.ground(center.x + side * right.x, center.z + side * right.z, center.y + 0.7).y;
@@ -71,7 +77,11 @@ export class Trailer {
       const error = center.y - (left + r) / 2 - tireRadius;
       this.pitch = clamp(this.pitch + Math.atan2(error, center.sub(pin).dot(rear)), -0.65, 0.65);
     }
-    this.lastAxle = this.axle;
+    // The wheels take a lip immediately. The suspended box follows the
+    // grade over several ticks, independently of the render frame rate.
+    this.pitch = pitch + (this.pitch - pitch) * (1 - Math.exp(-18 * dt));
+    this.roll = roll + (this.roll - roll) * (1 - Math.exp(-12 * dt));
+    this.lastPivot = this.pivot;
     const rotation = this.rotation;
     // One sprung end per dual pair, in front-left, front-right, rear-left, rear-right order.
     duals.forEach((mount, i) => {

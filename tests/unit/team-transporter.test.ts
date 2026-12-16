@@ -34,7 +34,7 @@ describe('team transporter', () => {
   });
   it('tracks inside a bend, stays coupled and straightens on the exit', () => {
     const { car, drive } = truck();
-    drive(13, 0.5);
+    drive(14, 0.5);
     expect(car.body.position.z).toBeLessThan(-100);
     drive(4, 0.15, 0.85);
     const trailer = car.trailer!;
@@ -206,4 +206,54 @@ it('matches the five axle stations and sleeper clearance of the supplied profile
   expect(Math.abs(fraction(rear) - reference(367))).toBeLessThan(0.01);
   expect(Math.abs(fraction(pin + box.body.bounds().min[2]) - reference(416))).toBeLessThan(0.01);
   expect(length / model.body.bounds().max[1]).toBeCloseTo(5.36, 1);
+});
+
+describe('the loaded rig under normal driving controls', () => {
+  it('builds speed through 60 mph and reaches 70 within 20 seconds on the runway', () => {
+    const { car, drive } = truck();
+    // The normal controls apply a small amount of rolling brake even at full throttle.
+    drive(13, 1, 0, 0.02);
+    expect(car.speed * 2.23694).toBeLessThan(60);
+    drive(3, 1, 0, 0.02);
+    expect(car.speed * 2.23694).toBeGreaterThan(60);
+    drive(4, 1, 0, 0.02);
+    expect(car.speed * 2.23694).toBeGreaterThan(70);
+    expect(-car.body.position.z).toBeLessThan(420);
+  });
+
+  it('holds the same line when parked on a cross-slope', () => {
+    const { car, world } = truck();
+    const flat = world.ground;
+    world.ground = (x, z, y) => ({ ...flat(x, z, y), y: 0.06 * x });
+    const trailer = car.trailer!;
+    trailer.place(world);
+    const axle = trailer.axle;
+    for (let i = 0; i < 240; i++) trailer.follow(world);
+    expect(trailer.axle.sub(axle).length()).toBeLessThan(0.005);
+    expect(Math.abs(trailer.angle)).toBeLessThan(0.0001);
+  });
+
+  it('absorbs a one-sided pavement lip without snapping the box sideways', () => {
+    const { car, world } = truck();
+    const flat = world.ground;
+    world.ground = (x, z, y) => ({ ...flat(x, z, y), y: x > 0 && z > 10 ? 0.14 : 0 });
+    const trailer = car.trailer!;
+    trailer.follow(world);
+    expect(Math.abs(trailer.roll)).toBeLessThan(0.015);
+    expect(trailer.rise[1]).toBeGreaterThan(0.09);
+    for (let i = 0; i < 90; i++) trailer.follow(world);
+    expect(trailer.roll).toBeCloseTo(Math.atan(0.07), 2);
+    expect(Math.abs(trailer.angle)).toBeLessThan(0.001);
+  });
+
+  it('can hold a tight powered turn without folding the trailer against its stop', () => {
+    const { car, drive } = truck();
+    let peak = 0;
+    for (let i = 0; i < 1200; i++) {
+      drive(dt, car.speed < 5 ? 0.4 : 0, 1, 0.02);
+      peak = Math.max(peak, Math.abs(car.trailer!.angle));
+    }
+    expect(peak).toBeLessThan(1.15);
+    expect(peak).toBeGreaterThan(0.7);
+  });
 });

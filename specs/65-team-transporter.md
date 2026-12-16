@@ -17,7 +17,7 @@ Use the existing enter, exit, steer, accelerate, brake, reverse, camera and reco
 
 The [driving model](04-driving-physics.md) uses one combined mass and brake load with a kinematic trailer joined at the fifth wheel. Project the previous tandem position onto the 10.93 m hitch radius at each step and fit the axle to the grade. Keep the kingpin attached exactly and limit the relative heading to ±1.28 radians. Let the trailer pivot in turns and follow changes of grade. The tractor supplies power and steers. Braking slows the whole combination. Both units follow the terrain and collide with the surroundings. The trailer wheels follow a tighter arc than the tractor in a steady turn. Each end of each trailer axle follows local bumps with up to 16 cm of travel. Reverse gear tapers off at 4 m/s (9 mph) to make backing the trailer around a corner manageable on a keyboard. Ease steering near extreme articulation and limit the joint before the trailer passes through the cab.
 
-Tune for a deliberate start, strong low-speed pull up the access road, longer stopping distances than a sports car and predictable steering at parking speed. Give chase view room to see the trailer. **V** selects the cab. Turning past a side window moves the view out to the mirror on that side. The mirrors do not render reflections. Exiting leaves both units parked. Recovery returns the entire rig to its clear home bay, with no other player or vehicle displaced.
+Tune for a deliberate start, strong low-speed pull up the access road, longer stopping distances than a sports car and predictable steering at parking speed. With the normal driving controls, target 60 mph in 13–16 seconds and 70 mph in 17–20 seconds on level pavement. Turning must not unlock extra launch torque. Keep the trailer axle planted on a bank. Suspension roll must never feed back into yaw, even when standing still. Filter isolated bumps at the trailer body while allowing the wheel pairs to rise immediately. Give chase view room to see the trailer. **V** selects the cab. Turning past a side window moves the view out to the mirror on that side. The mirrors do not render reflections. Exiting leaves both units parked. Recovery returns the entire rig to its clear home bay, with no other player or vehicle displaced.
 
 ## Where it fits
 
@@ -40,6 +40,9 @@ Unit coverage lives in `tests/unit/team-transporter.test.ts` and the fleet, mode
 | Input | Expected result |
 | --- | --- |
 | Start a fresh town, approach the cab and use it | One complete five-axle rig waits in the bay. The driver controls both units together. All 18 tires are visible on close inspection. |
+| Hold W on the flat Richardson Bay runway from rest | Reach 60 mph in 13–16 seconds and 70 mph in 17–20 seconds. |
+| Hold the hitch still on a 6% side slope for two seconds | Tandem movement stays below 5 mm. A 14 cm lip under one side raises the tires before the box tilts. |
+| Hold full steering at 5 m/s for ten seconds | The trailer turns without reaching its stop. Articulation stays below 1.15 radians. |
 | Drive straight for 100 m on flat ground, turn through 180° and straighten | Hitch anchors stay within 10 cm of one another. Trailer axles track inside the tractor through the turn. After 50 m straight ahead the two headings agree within 3°. |
 | Reverse into a marked 4 m wide bay from a gentle angle | Steering changes the trailer angle. The player can straighten and park both units in the bay without separation or self-intersection. |
 | Drive past an obstacle that clears the cab but intersects the trailer | The trailer contacts the obstacle. Neither unit passes through it or breaks loose. |

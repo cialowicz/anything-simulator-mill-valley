@@ -298,7 +298,7 @@ export class Car extends Vehicle {
       const peak = front[0].peakSlip;
       // On loose ground a car's front tires run past their grip at full lock: it slides wide,
       // scrabbling, and grips again as soon as you ease off.
-      const sliding = !spec.bike && front.some((w) => w.contact && looseUnder(w));
+      const sliding = !spec.bike && !this.trailer && front.some((w) => w.contact && looseUnder(w));
       // On the throttle, front drive runs a little wide and rear drive tucks in a little.
       const power = this.pull() * this.feel.onPower;
       const rated = this.rating(speed);
@@ -309,7 +309,7 @@ export class Car extends Vehicle {
       if (!spec.bike) for (const w of front) w.squealAt = assist >= 1 ? Math.min(steady * 1.15, peak * 1.6) : peak * 1.6;
       // Turning in hard, a car's front tires bite past their grip for a moment (a squeal and a
       // little slide), easing back to the rating over about half a second as you hold the turn.
-      const bite = spec.bike ? 0 : this.bite * Math.abs(this.steerInput);
+      const bite = spec.bike || this.trailer ? 0 : this.bite * Math.abs(this.steerInput);
       slip += (peak * 1.15 - slip) * bite;
       const held = clamp(target, track - slip, track + slip);
       target = clamp(target + (held - target) * assist, -spec.steer, spec.steer);
@@ -324,6 +324,12 @@ export class Car extends Vehicle {
       const yaw = body.angular.dot(body.up);
       const over = Math.abs(yaw) - most;
       if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
+    }
+    // The hitch must turn on a wider circle than the trailer wheelbase.
+    // Otherwise sustained full lock folds the combination even going forward.
+    if (this.trailer && this.speed >= 0) {
+      const lock = Math.atan(spec.wheelbase / 12.7);
+      target = clamp(target, -lock, lock);
     }
     if (this.trailer && this.speed < 0 && target * this.trailer.angle < 0)
       target *= clamp((1.28 - Math.abs(this.trailer.angle)) / 0.35, 0, 1);
@@ -418,8 +424,8 @@ export class Car extends Vehicle {
    * enough to stop that was unstable. Holding it vertical when stopped left it teetering on
    * its uphill wheels across a steep slope, creeping and never still enough to sleep.)
    */
-  protected override afterIntegrate() {
-    if (this.trailer && this.stepWorld) this.trailer.follow(this.stepWorld);
+  protected override afterIntegrate(dt: number) {
+    if (this.trailer && this.stepWorld) this.trailer.follow(this.stepWorld, dt);
     const { spec, body } = this;
     if (!spec.bike) return;
     let ground = new V3();
@@ -554,6 +560,9 @@ export class Car extends Vehicle {
     }
     const force = (spec.power * this.power) / Math.max(speed, 4);
     if (spec.launch === undefined) return force;
+    // A turn mustn't release the tractor's torque limit. Reserve a little
+    // extra pull for steep grades without making it lunge on the flat.
+    if (this.trailer) return Math.min(force, (spec.launch + clamp(this.body.forward.y, 0, 0.12)) * spec.mass * gravity);
     const straight = 1 - Math.abs(this.steerInput);
     return straight <= 0 ? force : Math.min(force, (spec.launch * spec.mass * gravity) / straight);
   }
