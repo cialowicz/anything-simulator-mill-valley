@@ -8,6 +8,8 @@
 
 ## Completed
 
+- [Lagunitas Ridge access and Fairfax–Bolinas arch](specs/66-race-access.md) — [Follow the new routes](docs/formula-racing/access-plan.svg) to drive a transporter to the garage apron or walk from the tents to the stands across two footbridges.
+
 - [Visitor Loop and tent plaza](specs/64-formula-racing.md#track-surface-and-pit-parking) — Follow the approach asphalt around the island and see compacted dirt under the tents on High and Ultra.
 
 - [Circuit and vehicle fixes](specs/64-formula-racing.md#handling-checks) — Match track wetness to roads, share Formula meshes, recover lap timing after network gaps, release idle grids and route [trailer impacts](specs/65-team-transporter.md#driving) through the hitch.

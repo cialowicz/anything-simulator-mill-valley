@@ -4,7 +4,8 @@ import { MeshData, shade, type Vec3 } from './lowpoly';
 import { placedMesh } from './farm-models';
 import { pixelText, textWidth } from './pixel-font';
 import { approachWidth, apron, loop, pitEdge, plaza, teamColors, type Lagunitas } from './lagunitas';
-import { lineMarks, barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
+import { branchIndex, lineMarks, barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
+import { turnRadius, type Section } from './race-access';
 import type { Terrain } from './map';
 
 const approachAsphalt = 0x535655;
@@ -21,7 +22,7 @@ function sign(mesh: MeshData, p: Pose, label: string, scale: number, color = pin
   const w = (textWidth(label) + 4) * scale, h = 8 * scale;
   for (const side of [-1, 1]) m.box(w * 0.36 * side, 0.25, 0.1, 0.095, 2.3, 0.095, timber);
   m.box(0, 1.25, 0, w, h, 0.13, color);
-  pixelText(m, label, 0, 1.25, -0.07, scale, ink);
+  pixelText(m, label, 0, 1.25, -0.076, scale, ink, 0);
   place(mesh, p, m, p.yaw + Math.PI);
 }
 
@@ -123,8 +124,10 @@ function surface(m: MeshData, pavement: MeshData, line: Profile, terrain: Terrai
       strip(-w, w, approachAsphalt, 0, -v, v);
       strip(-0.1, 0.1, 0xf1c765, 0.012);
       strip(-3.75, -3.58, white, 0.012);
-      strip(3.58, w, 0xbcb6a6, 0.02, 3.58, v);
-      strip(3.5, 3.68, white, 0.045);
+      if (Math.abs(s - line.points[branchIndex].s) > 10) {
+        strip(3.58, w, 0xbcb6a6, 0.02, 3.58, v);
+        strip(3.5, 3.68, white, 0.045);
+      }
       if (tunnel(s)) {
         const roof = [vertex(a, -6.5, 6.3), vertex(b, -6.5, 6.3), vertex(b, 6.5, 6.3), vertex(a, 6.5, 6.3)];
         m.polygon(roof, 0x545b5a);
@@ -179,14 +182,14 @@ function fixtures(m: MeshData, course: Lagunitas) {
   }
   sign(m, access.at(25, 4.8), 'LAGUNITAS RIDGE', 0.087);
   sign(m, access.at(1855, -5.2), 'PADDOCK', 0.1);
-  sign(m, access.at(2090, 4.9), 'PITS   /   STANDS', 0.08);
+
   const gate = new MeshData();
   for (let i = 0; i < 30; i++) for (let j = 0; j < 3; j++)
     gate.box((i - 14.5) * 0.5, 0.018, j * 0.5, 0.5, 0.018, 0.5, (i + j) % 2 ? white : dark);
   for (const x of [15.4, -10]) gate.box(x, 3.45, 0, 0.48, 7.55, 0.65, steel);
   gate.box(2.7, 7.35, 0, 26, 1.72, 0.7, pine);
   gate.box(2.7, 6.51, 0, 26, 0.11, 0.72, gold);
-  pixelText(gate, 'LAGUNITAS RIDGE', 0, 7.36, -0.36, 0.18, white);
+  pixelText(gate, 'LAGUNITAS RIDGE', 0, 7.36, -0.366, 0.18, white, 0);
   gate.box(0, 5.96, 0, 4.6, 1, 0.4, dark);
   for (let i = -2; i <= 2; i++) for (const h of [5.74, 6.16])
     gate.cylinder([i * 0.86, h, -0.21], [i * 0.86, h, -0.27], 0.165, 0.165, 10, 0x722a24);
@@ -205,6 +208,7 @@ export function ridgeMesh(course: Lagunitas, terrain: Terrain) {
   surface(scenery, pavement, course.access, terrain);
   fixtures(scenery, course);
   grounds(scenery, pavement, course, terrain);
+  visitorRoutes(scenery, pavement, course, terrain);
   return { scenery, pavement };
 }
 
@@ -244,7 +248,7 @@ function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Te
     bay.box(-4.86, 2.36, 1.9, 0.28, 4.92, 7.2, 0x747e7b);
     bay.box(-4.86, 2.36, -5.3, 0.32, 4.92, 0.32, color);
     bay.box(0, 4.31, -5.64, 10, 1, 0.4, color);
-    pixelText(bay, String(i + 1).padStart(2, '0'), 3.7, 4.3, -5.86, 0.128, white);
+    pixelText(bay, String(i + 1).padStart(2, '0'), 3.7, 4.3, -5.866, 0.128, white, 0);
     bay.box(0, 0.62, 4.66, 8.8, 1.24, 1.05, color);
     bay.box(0, 1.27, 4.66, 9, 0.09, 1.3, steel);
     bay.box(2.5, 0.56, 0, 1.5, 1, 0.84, color);
@@ -261,7 +265,7 @@ function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Te
   booth.box(0, 6.57, 0, 10.1, 1.75, 8.1, 0x496a76);
   booth.box(0, 7.55, 0, 11, 0.26, 9, pine);
   booth.box(0, 4.98, -4, 10, 1.22, 0.3, dark);
-  pixelText(booth, 'TIMING', 0, 4.98, -4.16, 0.17, white);
+  pixelText(booth, 'TIMING', 0, 4.98, -4.166, 0.17, white, 0);
   const timing = course.lap.at(643, 28);
   place(m, timing, booth, timing.yaw + Math.PI / 2);
 
@@ -274,7 +278,13 @@ function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Te
   });
   m.loft([rim.map(([x, , z]) => [x, loop.y - 0.56, z]), rim], approachAsphalt, false);
   // Above the overlapping plaza edge, below the approach and its markings.
-  pavement.polygon(rim.reverse(), approachAsphalt, 3);
+  // Leave an actual opening for the island, even when depth bias grows
+  // large at altitude.
+  const inner = rim.map(([x, y, z]): Vec3 => [loop.x + (x - loop.x) * 0.44, y, loop.z + (z - loop.z) * 0.44]);
+  for (let i = 0; i < rim.length; i++) {
+    const next = (i + 1) % rim.length;
+    pavement.polygon([rim[i], inner[i], inner[next], rim[next]], approachAsphalt, 3);
+  }
   m.cylinder([loop.x, loop.y, loop.z], [loop.x, loop.y + 0.12, loop.z], 10, 10, 32, 0x7e924a);
   for (let i = 0; i < 7; i++) {
     const x = loop.x + 6 * Math.sin(i * 1.7), z = loop.z + 6 * Math.cos(i * 1.7);
@@ -288,7 +298,7 @@ function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Te
     tent.box(0, 3.72, 0, 8.1, 1.55, 8.1, white, [0.26, 0.04]);
     tent.box(0, 0.56, 1, 5, 1.12, 1, color);
     tent.box(0, 1.14, 1, 5.2, 0.09, 1.15, timber);
-    pixelText(tent, ['ENTRY', 'TEAMS', 'WATER', 'FOOD', 'INFO'][i], 0, 2.73, -4.01, 0.067, white);
+    pixelText(tent, ['ENTRY', 'TEAMS', 'WATER', 'FOOD', 'INFO'][i], 0, 2.73, -4.016, 0.067, white, 0);
     place(m, { x: plaza.x + (i - 2) * 10, y: plaza.y, z: plaza.z - 17, yaw: Math.PI }, tent);
   }
   for (const b of course.stops) {
@@ -296,5 +306,104 @@ function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Te
     const p = course.ground(b.x, b.z, 1e4);
     const y = p?.y ?? terrain.heightAt(b.x, b.z);
     sign(m, { x: b.x - 4, y, z: b.z - 4, yaw: Math.PI }, b.name.toUpperCase(), 0.072);
+  }
+}
+
+function visitorRoutes(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Terrain) {
+  const { routes, lap, access } = course;
+  const v = (p: Section, d: number, lift = 0): Vec3 => [p.x + p.nx * d, p.y + lift, p.z + p.nz * d];
+  const center = routes.turn;
+  const pad = Array.from({ length: 48 }, (_, i): Vec3 => {
+    const a = (-i * Math.PI) / 24;
+    return [center.x + turnRadius * Math.cos(a), center.y, center.z + turnRadius * Math.sin(a)];
+  });
+  pavement.polygon(pad, approachAsphalt, 4);
+  m.loft([pad.map(([x, y, z]) => [x, y - 1, z] as Vec3).reverse(), pad.reverse()], stone, false);
+  // Interrupted outer edge lines leave both the entry and unloading lane open.
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24,
+      b = ((i + 1) * Math.PI) / 24;
+    const arc = (angle: number, r: number): Vec3 => [center.x + r * Math.cos(angle), center.y + 0.012, center.z + r * Math.sin(angle)];
+    const mid = arc((a + b) / 2, turnRadius - 0.6);
+    if (routes.nearest(mid[0], mid[2], 0.8)) continue;
+    pavement.polygon([arc(a, 21.5), arc(a, 21.3), arc(b, 21.3), arc(b, 21.5)], white, 17);
+  }
+  // A marked pull-up space just beyond the last parked transporter.
+  for (const d of [36, 42]) {
+    const stripe = new MeshData().box(0, 0.024, 0, 0.14, 0.016, 24, white);
+    place(pavement, lap.at(634, d), stripe);
+  }
+  for (const { p, height, wood } of routes.supports) {
+    const base = new MeshData();
+    base.box(0, -0.8, 0, p.half * 2 + 0.1, 0.48, 0.85, wood ? timber : stone);
+    for (const side of [-1, 1]) base.box(side * 0.76, -height / 2 - 0.7, 0, 0.38, height + 0.5, 0.52, wood ? timber : stone);
+    place(m, { ...p, yaw: Math.atan2(-p.nz, p.nx) }, base);
+  }
+  for (const { a, b, motor, raised, timber: wood } of routes.stretches) {
+    const strip = (l: number, r: number, color: number, layer: number, l2 = l, r2 = r) => {
+      const h = layer > 12 ? 0.012 : 0;
+      pavement.polygon([v(a, l, h), v(a, r, h), v(b, r2, h), v(b, l2, h)], color, layer);
+    };
+    const color = motor ? approachAsphalt : raised ? (wood ? 0xab8254 : 0xaab0a6) : 0xc6a976;
+    strip(-a.half, a.half, color, motor ? 6 : 5, -b.half, b.half);
+    if (motor && a.along > 10 && a.along < 285) {
+      strip(-0.075, 0.075, 0xf1c765, 17);
+      for (const side of [-1, 1]) {
+        const d = side * (a.half - 0.18),
+          e = side * (b.half - 0.18);
+        strip(d - 0.065, d + 0.065, white, 17, e - 0.065, e + 0.065);
+      }
+    }
+    const depth = raised ? 0.6 : 0.85;
+    for (const side of [-1, 1]) {
+      const d = a.half * side,
+        e = b.half * side;
+      const face = [v(a, d), v(b, e), v(b, e, -depth), v(a, d, -depth)];
+      m.polygon(side < 0 ? face : face.reverse(), raised ? (wood ? timber : pine) : 0x887663);
+    }
+    if (!raised) continue;
+    m.polygon([v(a, -a.half, -depth), v(b, -b.half, -depth), v(b, b.half, -depth), v(a, a.half, -depth)], steel);
+    // Split rails with slim uprights, shared with the railing contacts.
+    for (const side of [-1, 1]) {
+      const d = (a.half + 0.06) * side;
+      m.box(...v(a, d, 0.53), 0.13, 1.12, 0.13, wood ? timber : steel);
+      for (const h of [0.46, 1.04]) m.cylinder(v(a, d, h), v(b, d, h), 0.07, 0.07, 5, wood ? timber : h > 1 ? pine : stone);
+    }
+    if (wood) {
+      // Thin transverse seams suggest planks at walking distance.
+      for (let t = 0; t < 1; t += 0.125) {
+        const p = { ...a, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+        const q = { ...p, x: p.x + a.nz * 0.018, z: p.z - a.nx * 0.018 };
+        pavement.polygon([v(p, -1, 0.003), v(p, 1, 0.003), v(q, 1, 0.003), v(q, -1, 0.003)], 0x735434, 9);
+      }
+    }
+  }
+  // The existing stream passes under the approach and the flared junction.
+  // Frame both ends of the covered section where it meets the graded banks.
+  for (const [x, z, yaw] of [[-5443.5, -4063.7, -0.62], [-5470.4, -4052, Math.PI / 2]]) {
+    const mouth = new MeshData();
+    mouth.box(0, 0.04, 0, 2.2, 0.6, 0.24, dark);
+    mouth.box(0, 0.39, 0, 2.8, 0.17, 0.57, stone);
+    for (const side of [-1, 1]) mouth.box(side * 1.19, -0.04, 0, 0.26, 0.77, 0.54, stone);
+    place(m, { x, z, yaw, y: terrain.heightAt(x, z) }, mouth);
+  }
+  // Flush zebra crossing in line with the existing approach sidewalk.
+  for (let ds = -9; ds <= 9; ds += 1.2) {
+    const p = access.at(routes.junction + ds, 4.75);
+    place(pavement, p, new MeshData().box(0, 0.026, 0, 1.9, 0.015, 0.52, white));
+  }
+  sign(m, access.at(routes.junction - 19, 6.8), 'PADDOCK >', 0.105);
+  sign(m, access.at(routes.junction + 22, 6.7), 'VISITORS', 0.095);
+  sign(m, { ...lap.at(657, 49), yaw: lap.at(691).yaw + Math.PI }, 'GARAGES', 0.09);
+  sign(m, { x: -5583, y: 367.65, z: -4078, yaw: -Math.PI / 2 }, 'STANDS', 0.082);
+  for (const [s, d, label] of [
+    [519, 64, 'FOOTBRIDGE'],
+    [503, 65, 'TENTS'],
+    [557, -48, 'GRID'],
+    [581, -48, 'BRAKING'],
+    [818, -48, 'BRAKING'],
+  ] as const) {
+    const p = lap.at(s, d);
+    sign(m, { ...p, y: terrain.heightAt(p.x, p.z), yaw: p.yaw + (label === 'FOOTBRIDGE' ? Math.PI : 0) }, label, 0.078);
   }
 }

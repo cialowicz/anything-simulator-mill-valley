@@ -28,6 +28,12 @@ describe('pixel font', () => {
     expect(l.min).toBeCloseTo(-0.35, 6);
   });
 
+  it('prints flat directional signs with only the visible face of each stroke', () => {
+    const arrow = pixelText(new MeshData(), '>', 0, 0, 0, 0.1, 0xffffff, 0);
+    expect(arrow.vertexCount).toBe(5 * 6);
+    expect(arrow.normals.filter((_, i) => i % 3 === 2).every(z => z === -1)).toBe(true);
+  });
+
   it('draws an unknown character as a space', () => {
     expect(pixelText(new MeshData(), '#', 0, 0, 0, 0.1, 0).positions.length).toBe(0);
   });

@@ -1243,8 +1243,8 @@ export class Traffic implements Npcs {
       x = p.x + (lx / l) * leash;
       z = p.z + (lz / l) * leash;
     }
-    // On a bridge it keeps inside the railing.
-    if (p.edge.deck) ({ x, z } = insideDeck(p.edge, x, z, 0.3));
+    // The ridge footpaths also carry railed spans above other walkable surfaces.
+    if (p.edge.deck || (p.edge.ridge && p.edge.kind === Kind.Path)) ({ x, z } = insideDeck(p.edge, x, z, 0.3));
     const moved = Math.hypot(x - dog.x, z - dog.z);
     dog.speed = dt > 0 ? moved / dt : 0;
     // Its gait, from where its owner's id sets it.

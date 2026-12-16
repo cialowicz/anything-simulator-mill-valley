@@ -1,5 +1,6 @@
 // Lagunitas Ridge. Only the approach and the turnaround carry public traffic.
 // The timed loop has its own roadbed and can cross the approach at another height.
+import { RaceAccess, turnRadius } from './race-access';
 import { groveStyle } from './redwood-groves';
 import { treeModel, treeFarModel } from './models/nature';
 import type { Tree } from './trees';
@@ -7,7 +8,7 @@ import plans from '../../docs/formula-racing/spectators.csv?raw';
 import { V3 } from '../physics/math';
 import { boxCollider, obstacleContact, placeColliders, type Contact, type GroundHit, type Obstacle } from '../physics/world';
 import { buildEdge, closestOnSegment, Kind, Grid, type Edge, type Point, type Terrain } from './map';
-import { barrier, cushion, offset, Profile, pit, runoff, span, tunnel, widthAt } from './ridge-profile';
+import { branchIndex, barrier, cushion, offset, Profile, pit, runoff, span, tunnel, widthAt } from './ridge-profile';
 
 const clamp = (n: number) => Math.max(0, Math.min(n, 1));
 const radius = (x: number, z: number, p: Point) => Math.hypot(x - p.x, z - p.z);
@@ -90,6 +91,7 @@ export class Lagunitas {
     const p = this.lap.at(a.s, a.d);
     return { ...a, ...p, y: p.y + (a.d < 0 ? 1.2 : 4), yaw: p.yaw + Math.sign(a.d) * Math.PI / 2 };
   });
+  readonly routes: RaceAccess;
   readonly firstRoad: number;
   readonly closedTrails = new Set<Edge>();
   readonly paths;
@@ -102,6 +104,7 @@ export class Lagunitas {
   private walks = new Grid<{ a: Point; b: Point; r: number }>(24);
 
   constructor(private terrain: Terrain, edges: Edge[], nodes: Point[], junction: Edge, index: number) {
+    const branch = this.access.points[branchIndex];
     // Several existing hiking trails cut straight through the new roadbed.
     // Close those edges to ambient foot traffic, including their junctions.
     // The new approach passes underneath and stays open.
@@ -116,7 +119,6 @@ export class Lagunitas {
         return false;
       })) {
         this.closedTrails.add(edge);
-        edge.trailSections = this.trimTrail(edge);
       }
     }
     const { paths, stops } = trails();
@@ -146,30 +148,25 @@ export class Lagunitas {
     }));
     circle[0] = circle[32] = nodes[entrance];
     const opposite = node(circle[16]);
-    const add = (a: number, b: number, points: Point[], name: string, oneway: boolean) => {
+    const add = (a: number, b: number, points: Point[], name: string, oneway: boolean, start = 0) => {
       const edge = buildEdge(edges.length, a, b, points, Kind.Tertiary, oneway ? 4 : 7, { name, oneway, limit: oneway ? 6 : 16 });
-      edge.ridge = oneway ? points.map(() => loop.y) : this.access.points.map(p => p.y);
+      edge.ridge = oneway ? points.map(() => loop.y) : this.access.points.slice(start, start + points.length).map(p => p.y);
       edges.push(edge);
     };
-    add(j, entrance, this.access.points, 'Lagunitas Ridge Road', false);
+    const fork = node(branch);
+    add(j, fork, this.access.points.slice(0, branchIndex + 1), 'Lagunitas Ridge Road', false);
+    add(fork, entrance, this.access.points.slice(branchIndex), 'Lagunitas Ridge Road', false, branchIndex);
     add(entrance, opposite, circle.slice(0, 17), 'Visitor Loop', true);
     add(opposite, entrance, circle.slice(16), 'Visitor Loop', true);
-    // From the east edge of the plaza through the hollow. Stay on the
-    // woodland side of the garages, then climb to the gap before bay 01.
-    const walk = smooth([
-      { x: -5597, z: -4077 }, { x: -5586, z: -4115 }, { x: -5598, z: -4168 },
-      { x: -5574, z: -4220 }, { x: -5576, z: -4280 }, { x: -5622, z: -4338 },
-      { x: -5666, z: -4386 }, { x: -5694, z: -4448 },
-    ]);
-    const pathLinks = [
-      { name: 'paddock', kind: 'footpath', points: walk },
-      { name: 'garage', kind: 'road', points: smooth([walk.at(-1)!, this.lap.at(483, 57), this.lap.at(481, 32)]) },
-      ...this.stands.slice(0, 2).map((p, i) => ({ name: p.name, kind: 'footpath',
-        points: [this.lap.at(p.s, -41), this.lap.at(p.s, -58), stops.find(b => b.name === (i === 0 ? 'main' : 'braking'))!] })),
-    ];
-    for (const path of [...paths, ...pathLinks]) {
+    this.routes = new RaceAccess(this.lap, branch, edges, node, fork, opposite, circle[16]);
+    for (const edge of this.closedTrails) edge.trailSections = this.trimTrail(edge);
+    for (const path of paths) {
       const motor = path.kind === 'road', p = path.points;
       edges.push(buildEdge(edges.length, node(p[0]), node(p.at(-1)!), p, motor ? Kind.Track : Kind.Path, motor ? 3.8 : 1.6, { name: path.name[0].toUpperCase() + path.name.slice(1) + (motor ? ' Spur' : ' Walk') }));
+      if (path.name === 'ravine' || path.name === 'stands') {
+        const edge = edges.at(-1)!;
+        edge.trailSections = this.trimTrail(edge);
+      }
       for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i];
         this.walks.add({ a, b, r: motor ? 3.4 : 1.6 }, Math.min(a.x, b.x) - 4, Math.min(a.z, b.z) - 4, Math.max(a.x, b.x) + 4, Math.max(a.z, b.z) + 4);
@@ -181,6 +178,25 @@ export class Lagunitas {
     for (const stop of stops) this.pad({ ...stop, yaw: 0 }, 6, 6, terrain.heightAt(stop.x, stop.z));
     this.pad({ ...loop, yaw: 0 }, 23, 23, loop.y - 0.16);
     this.pad({ ...plaza, yaw: 0 }, 28, 24, plaza.y - 0.16);
+    // Shape the banks under land sections only. Leave the stream bed and
+    // the lower lanes intact beneath the elevated decks.
+    const routes = this.routes;
+    this.visit(
+      routes.stretches.map(s => s.a),
+      20,
+      (i, x, z) => {
+        const p = routes.nearest(x, z, 15, true);
+        if (!p || this.onCourse(x, z, 4)) return;
+        const a = this.access.project(x, z);
+        if (a && Math.abs(a.d) < 7) return;
+        this.set(i, p.y - 0.46, (15 - p.side) / 9);
+      },
+    );
+    this.visit([routes.turn], turnRadius + 18, (i, x, z) => {
+      const outside = radius(x, z, routes.turn) - turnRadius;
+      if (outside > 16 || this.onCourse(x, z, 1)) return;
+      this.set(i, routes.turn.y - 0.33, (16 - outside) / 11);
+    });
     this.structures();
   }
 
@@ -189,6 +205,20 @@ export class Lagunitas {
       const reach = o.radius + 5;
       this.fixtures.add(o, o.x - reach, o.z - reach, o.x + reach, o.z + reach);
     };
+    // Keep the supports and their collisions in sync, including underneath
+    // the ramps. No posts inside either barrier or beside a pit box.
+    let lastPier = -100;
+    for (const { a, raised, timber } of this.routes.stretches) {
+      if (!raised) {
+        lastPier = -100;
+        continue;
+      }
+      const height = a.y - this.terrain.heightAt(a.x, a.z);
+      if (height <= 1 || a.along - lastPier <= 14 || this.onCourse(a.x, a.z, 6)) continue;
+      this.routes.supports.push({ p: a, height, wood: timber });
+      lastPier = a.along;
+      for (const side of [-0.76, 0.76]) add(boxCollider(a.x + a.nx * side, a.z + a.nz * side, 0.38, 0.52, a.y - 0.45, Math.atan2(-a.nz, a.nx)));
+    }
     for (let i = 0; i < 12; i++) {
       const p = this.lap.at(505 + i * 10, 28);
       for (const o of placeColliders([
@@ -303,7 +333,7 @@ export class Lagunitas {
         const t = k / steps;
         const x = a.x + t * (b.x - a.x), z = a.z + t * (b.z - a.z);
         const along = edge.lengths[i - 1] + t * length;
-        if (this.onCourse(x, z, margin)) {
+        if (this.onCourse(x, z, margin) || this.routes.nearest(x, z, margin) || radius(x, z, this.routes.turn) < turnRadius + margin) {
           if (section && section.to > section.from) sections.push(section);
           section = undefined;
           continue;
@@ -334,6 +364,12 @@ export class Lagunitas {
    * Leave shorter trees underneath and retain the forest beyond the walls. */
   obstructs(t: Tree) {
     if (!this.nearby(t.x, t.z)) return false;
+    if (t.x > -5780 && t.x < -5350 && t.z > -4640 && t.z < -3980) {
+      const reach = branchReach(t) + 1;
+      const p = this.routes.nearest(t.x, t.z, reach);
+      if (p && t.y < p.y + 6 && t.y + t.height >= p.y - 1 - reach * 0.12) return true;
+      if (radius(t.x, t.z, this.routes.turn) < turnRadius + reach) return true;
+    }
     for (const line of [this.lap, this.access]) {
       const p = line.project(t.x, t.z);
       if (!p || t.y > p.y + 6) continue;
@@ -358,6 +394,7 @@ export class Lagunitas {
       if (Math.abs(across) < 4 && back < -7 && back > -Math.abs(stand.d)) return true;
       if (Math.abs(across) < stand.length / 2 + 3 && Math.abs(back) < 11) return true;
     }
+    if (radius(x, z, this.routes.turn) <= turnRadius + 2 || this.routes.nearest(x, z, 1.5)) return true;
     if (this.stops.some(b => radius(x, z, b) < 7)) return true;
     return this.walks.at(x, z).some(({ a, b, r }) => closestOnSegment(x, z, a, b).distance < r);
   }
@@ -365,6 +402,8 @@ export class Lagunitas {
   ground(x: number, z: number, fromY: number): GroundHit | undefined {
     if (x < -6500 || x > -3550 || z < -5000 || z > -3500) return;
     const p = this.lap.project(x, z);
+    const route = x > -5800 && x < -5350 && z > -4600 && z < -3980 ? this.routes.ground(x, z, fromY) : undefined;
+    if (route && route.y > (p?.y ?? Infinity) + 2) return route;
     if (p && p.y <= fromY + 0.5) {
       const w = widthAt(p.s), d = Math.abs(p.d);
       if (d <= w || (p.d > 0 && (d <= pitEdge(p.s) || (d <= apron.edge && p.s >= apron.start && p.s <= apron.end)))) {
@@ -382,6 +421,7 @@ export class Lagunitas {
     const a = this.access.project(x, z);
     if (a && Math.abs(a.d) <= approachWidth(a.s) && a.y <= fromY + 0.5) return road(a);
     if (radius(x, z, loop) < 22 || (Math.abs(x - plaza.x) <= 28 && Math.abs(z - plaza.z) <= 24)) return flat(loop.y);
+    if (route) return route;
     for (const stand of this.stands) {
       const { across, back } = local(stand, x, z);
       if (Math.abs(across) < stand.length / 2 && Math.abs(back) < stand.rows * 0.6) {
@@ -394,6 +434,8 @@ export class Lagunitas {
 
   ceiling(x: number, z: number, fromY: number) {
     if (x < -5800 || x > -5200 || z < -4600 || z > -3950) return Infinity;
+    const deck = this.routes.nearest(x, z);
+    if (deck?.part.raised && fromY <= deck.y - 0.6) return deck.y - 0.6;
     const bay = this.lap.project(x, z);
     if (bay && bay.s > 500 && bay.s < 620 && bay.d > 22 && bay.d < 34 && fromY <= bay.y + 4.72) return bay.y + 4.72;
     const a = this.access.project(x, z);
@@ -402,6 +444,8 @@ export class Lagunitas {
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     if (x < -6500 || x > -3550 || z < -5000 || z > -3500) return null;
+    const fence = this.routes.contact(x, z, radius, y0, y1);
+    if (fence) return fence;
     for (const o of this.fixtures.at(x, z)) {
       if (o.height <= y0) continue;
       const hit = obstacleContact(o, x, z, radius);

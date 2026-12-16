@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 874 710" width="1311" height="1065" role="img" aria-labelledby="title desc">
+  <title id="title">Lagunitas Ridge access routes</title>
+  <desc id="desc">The green service road leaves the tunnel approach for the garage apron. The pink walk starts at the tents, crosses the creek and runs behind the garages before crossing over the straight to both stands. A separate elevation shows the Fairfax–Bolinas arch.</desc>
+  <defs>
+    <clipPath id="site"><rect width="448" height="590" rx="9"/></clipPath>
+    <style>
+      text { font-family: -apple-system, Helvetica, Arial, sans-serif; fill: #1c3935 }
+      .small { font-size: 12px; font-weight: 600 }
+      .label { font-size: 12px; font-weight: 650; stroke: #edf1e5; stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round }
+      .title { font-size: 18px; font-weight: 700 }
+      .copy { font-size: 14px }
+      .walk { stroke: #ce285b; stroke-width: 3.4; stroke-linecap: round }
+      .road { stroke: #00805c; stroke-width: 7 }
+    </style>
+  </defs>
+  <rect width="874" height="710" fill="#faf9f4"/>
+  <text x="22" y="40" font-size="26" font-weight="750">Lagunitas Ridge</text>
+  <text x="22" y="64" font-size="15">Visitor access and grandstands</text>
+  <text x="850" y="40" text-anchor="end" class="small" letter-spacing="1.4">66  /  ACCESS</text>
+  <g transform="translate(22 86)" clip-path="url(#site)">
+    <rect width="448" height="590" fill="#e8eedc"/>
+    <g fill="none" stroke-linejoin="round">
+      <path fill="#ccdfc8" d="M0 0H34Q73 108 161 241T263 412Q299 489 248 496L188 471L142 430L0 422Z"/>
+      <path fill="#b8d4be" d="M0 173Q172 303 184 382T239 466L191 443Q117 405 0 398Z"/>
+      <path stroke="#78b6cc" stroke-width="3" d="M-5 363L24 363 71 373 76 355 97 352 125 363 137 358 148 365 147 378 168 412 200 439 212 466 215 485 223 494 248 526 265 533 273 529 305 528 321 524 337 511 376 510 401 521 415 552"/>
+      <path stroke="#c4b18c" stroke-width="4" d="M186 77Q308 231 368 329L450 412M348 513L351 493"/>
+      <rect x="121" y="471" width="56" height="48" fill="#d1b789"/>
+      <path stroke="white" stroke-width="8" stroke-dasharray="8 2" d="M125 478H174"/>
+      <circle cx="177" cy="528" r="16" stroke="#717979" stroke-width="12"/>
+      <path stroke="#717979" stroke-width="8" d="M448 441Q390 488 337 518T247 563Q201 578 193 532"/>
+      <path stroke="#fdf6dc" stroke-width="1" d="M448 441Q390 488 337 518T247 563Q201 578 193 532"/>
+      <path stroke="#acb498" stroke-width="9" stroke-dasharray="3 3" d="M416 467L352 509"/>
+      <path stroke="#c5c4b9" stroke-width="22" d="M66 76L183 238"/>
+      <path stroke="#989f9f" stroke-width="11" d="M59 40L251 304"/>
+      <path stroke="#c8c9ac" stroke-width="30" d="M38 -18L389 465Q428 515 473 559"/>
+      <path stroke="#39474a" stroke-width="16" d="M38 -18L389 465Q428 515 473 559"/>
+      <path stroke="#fcf8e6" stroke-width="1" stroke-dasharray="4 6" d="M38 -18L389 465Q428 515 473 559"/>
+      <path stroke="#3c6b78" stroke-width="11" stroke-dasharray="9 1" d="M93 106L164 203"/>
+      <path stroke="#b77029" stroke-width="11" d="M150 93L200 163M316 324L345 363"/>
+      <path class="road" d="M319 528Q299 494 301 475C305 417 262 390 239 350S194 268 169 233"/>
+      <path stroke="#f7dca1" stroke-width="1" stroke-dasharray="4 4" d="M319 528Q299 494 301 475C305 417 262 390 239 350S194 268 169 233"/>
+      <path class="walk" d="M158 500Q183 506 204 505L265 490Q286 478 264 437T236 391Q244 363 220 336T198 292Q171 257 148 240L77 132Q52 118 55 108L140 46Q163 35 155 64L188 118 202 108M201 108Q296 235 358 324L344 334"/>
+      <path stroke="#563b49" stroke-width="7" d="M204 505L265 490M69 98L123 58"/>
+      <path class="walk" d="M204 505L265 490M69 98L123 58"/>
+    </g>
+    <g class="label">
+      <text x="12" y="65">Footbridge</text>
+      <text x="12" y="146">Bay 01</text>
+      <text x="19" y="210">Garages</text>
+      <text x="257" y="142">Grid stand</text>
+      <text x="349" y="280">Braking stand</text>
+      <text x="46" y="272">Truck apron</text>
+      <text x="73" y="425">Woodland walk</text>
+      <text x="347" y="403">Service road</text>
+      <text x="204" y="471">Creek span</text>
+      <text x="70" y="492">Tents</text>
+      <text x="64" y="545">Visitor Loop</text>
+      <text x="337" y="549">From tunnel</text>
+    </g>
+    <path stroke="#244d42" d="M75 208L124 160M119 268L173 242M180 421L253 417M342 405L288 417M79 64L98 72M251 138L215 130M356 285L341 299M57 141L89 109" fill="none"/>
+    <text x="416" y="26" text-anchor="middle" class="small">N</text>
+    <path fill="#214c42" d="M416 33L425 58L416 52L407 58Z"/>
+    <path stroke="#214c42" stroke-width="2" d="M18 570V577H118V570" fill="none"/>
+    <text x="68" y="567" class="small" text-anchor="middle">100 m</text>
+  </g>
+  <g transform="translate(496 0)">
+    <path class="road" d="M0 101H30"/>
+    <text x="42" y="107" class="title">By truck or car</text>
+    <text class="copy" y="135"><tspan x="0">Turn off after the tunnel and follow a two-lane</tspan><tspan x="0" dy="20">road to the back of the garages. Leave space</tspan><tspan x="0" dy="20">to turn a transporter clear of the pit lane.</tspan></text>
+    <path class="walk" d="M0 219H30"/>
+    <text x="42" y="225" class="title">On foot</text>
+    <text class="copy" y="253"><tspan x="0">Start beside the tents. Cross the narrow part</tspan><tspan x="0" dy="20">of the hollow, wind through the trees and</tspan><tspan x="0" dy="20">follow the uphill path behind the garages.</tspan><tspan x="0" dy="28">A second footbridge clears the pit lane and</tspan><tspan x="0" dy="20">the straight. Take the outside path to either</tspan><tspan x="0" dy="20">grandstand.</tspan></text>
+    <path stroke="#bccabd" d="M0 397H350"/>
+    <text x="0" y="431" class="title">Fairfax–Bolinas Road</text>
+    <text x="0" y="455" class="copy">Separate crossing over the inlet</text>
+    <g transform="translate(0 477)">
+      <rect width="350" height="133" rx="6" fill="#deedf0"/>
+      <path fill="#81bac9" d="M0 117H350V133H0Z"/>
+      <path fill="#8cac8d" d="M0 36L20 60L46 114L68 133H0ZM219 133L253 106L298 61L350 24V133Z"/>
+      <path stroke="#817963" stroke-width="3" d="M15 24V56M42 23V110M64 23V78M85 22V53M106 21V37M128 21V29M150 20V28M172 19V35M193 19V51M215 18V76M238 17V118M265 17V99M292 16V70M319 15V48"/>
+      <path stroke="#817963" stroke-width="6" fill="none" d="M42 112Q140 -55 238 115"/>
+      <path stroke="#d7c9ae" stroke-width="3" fill="none" d="M42 111Q140 -56 238 114"/>
+      <path stroke="#495855" stroke-width="5" d="M0 24L350 14"/>
+    </g>
+    <text class="copy" y="637"><tspan x="0">Keep the curved road deck. Carry the center</tspan><tspan x="0" dy="20">on a concrete arch with open water below.</tspan></text>
+  </g>
+  <text x="22" y="697" class="small">Site plan from the game survey  ·  Routes approximate  ·  Arch shown in profile</text>
+</svg>

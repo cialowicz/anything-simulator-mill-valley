@@ -1,6 +1,7 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
 import { scannedTree } from './trees';
+import { archContact, inletArch } from './inlet-arch';
 import { Lagunitas } from './lagunitas';
 import { V3 } from '../physics/math';
 import { gardnerLookout, mayorsLaunch, onLaunch, onSummit, type Launch, type Lookout } from './lookout';
@@ -626,6 +627,8 @@ export class MillValley implements PhysicsWorld {
   stable: Stable | null = null;
   /** Mesozoic Mountain on Angel Island (specs/45-mesozoic-mountain.md), if the map reaches it. */
   mesozoic: MesozoicPark | null = null;
+  /** The concrete arch over the former Alpine Dam inlet, if present. */
+  readonly inletArch;
   /** The circuit and grounds on maps with the Phoenix Ridge junction. */
   lagunitas: Lagunitas | null = null;
   /** Muir Woods' entrance, boardwalk, hollow redwood and logs (specs/55-muir-woods.md), if the map reaches it. */
@@ -676,6 +679,7 @@ export class MillValley implements PhysicsWorld {
       break;
     }
     fitDecks(this.edges, (x, z) => terrain.heightAt(x, z));
+    this.inletArch = inletArch(this.edges, terrain);
     const decksAt = new Map<number, number>();
     for (const e of this.edges) if (e.deck) for (const n of [e.a, e.b]) decksAt.set(n, (decksAt.get(n) ?? 0) + 1);
     for (const [n, count] of decksAt) if (count === 1) this.openDeckEnds.add(n);
@@ -962,6 +966,8 @@ export class MillValley implements PhysicsWorld {
 
   solid(x: number, z: number, radius: number, y0: number, y1: number): Contact | null {
     let best: Contact | null = this.iceContact(x, z, radius, y0, y1);
+    const arch = this.inletArch && archContact(this.inletArch, x, z, radius, y0, y1);
+    if (arch && (!best || arch.depth > best.depth)) best = arch;
     const wall = this.lagunitas?.solid(x, z, radius, y0, y1);
     if (wall && (!best || wall.depth > best.depth)) best = wall;
     const hq = this.hq?.solid(x, z, radius, y0, y1);
@@ -1053,7 +1059,10 @@ export class MillValley implements PhysicsWorld {
     let piers = this.piersByEdge.get(edge);
     if (!piers) {
       const near = (x: number, z: number, reach: number) => [...this.roads.near(x - reach, z - reach, x + reach, z + reach), ...this.decks.near(x - reach, z - reach, x + reach, z + reach)].filter((s) => s.edge !== edge);
-      this.piersByEdge.set(edge, (piers = bridgePiers(edge, near, (x, z) => this.terrain.heightAt(x, z))));
+      piers = bridgePiers(edge, near, (x, z) => this.terrain.heightAt(x, z));
+      const arch = this.inletArch;
+      if (arch?.edge === edge) piers = piers.filter(p => p.along < arch.first || p.along > arch.last);
+      this.piersByEdge.set(edge, piers);
     }
     return piers;
   }

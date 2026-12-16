@@ -40,6 +40,7 @@ const glyphs: Record<string, string[]> = {
   '7': ['111', '001', '010', '010', '010'],
   '8': ['111', '101', '111', '101', '111'],
   '9': ['111', '101', '111', '001', '110'],
+  '>': ['100', '010', '001', '010', '100'],
   '.': ['0', '0', '0', '0', '1'],
   '-': ['000', '000', '111', '000', '000'],
   "'": ['1', '1', '0', '0', '0'],
@@ -56,7 +57,7 @@ export function textWidth(text: string) {
 /**
  * `text` in the plane z = `z` (raised `depth` toward −z, the side it's read from), centered on
  * x = `cx`, its middle row at `y`, `px` meters a pixel. Seen from −z the reader's right is −x,
- * so the letters run that way.
+ * so the letters run that way. Use zero depth on an opaque backing for a single face.
  */
 export function pixelText(m: MeshData, text: string, cx: number, y: number, z: number, px: number, color: Color, depth = 0.006) {
   let x = cx + (textWidth(text) * px) / 2;
@@ -70,7 +71,12 @@ export function pixelText(m: MeshData, text: string, cx: number, y: number, z: n
         }
         let e = c;
         while (e < row.length && row[e] === '1') e++;
-        m.box(x - ((c + e) / 2) * px, y + (2 - r) * px, z - depth / 2, (e - c) * px, px, depth, color);
+        if (depth === 0) {
+          const left = x - e * px, right = x - c * px, top = y + (2.5 - r) * px;
+          m.polygon([[left, top, z], [right, top, z], [right, top - px, z], [left, top - px, z]], color);
+        } else {
+          m.box(x - ((c + e) / 2) * px, y + (2 - r) * px, z - depth / 2, (e - c) * px, px, depth, color);
+        }
         c = e;
       }
     });

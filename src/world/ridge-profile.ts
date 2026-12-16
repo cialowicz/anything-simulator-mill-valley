@@ -49,6 +49,8 @@ export function span(s: number, lap: boolean) {
     (s >= 520 && s < 625) || (s >= 720 && s < 1110) || (s >= 1330 && s < 1630);
 }
 
+// Existing survey sample where the paddock road leaves the public approach.
+export const branchIndex = 413;
 export const tunnel = (s: number) => s >= 1910 && s < 2025;
 export const pit = (s: number) => clamp(Math.min(s - 225, 905 - s) / 110);
 
@@ -72,6 +74,12 @@ export class Profile {
       for (let k = -6; k <= 6; k++) y += get(i + k).y * (7 - Math.abs(k));
       return y / 49;
     });
+    // A level crossing and truck turn at the paddock junction. Ease back
+    // to the approach profile over the adjoining 20 m on each side.
+    if (!circuit) {
+      const y = smooth[branchIndex], station = points[branchIndex].s;
+      points.forEach((p, i) => smooth[i] = lerp(y, smooth[i], clamp((Math.abs(p.s - station) - 10) / 20)));
+    }
     points.forEach((p, i) => p.y = smooth[i]);
     points.forEach((p, i) => {
       const a = get(i - 1), b = get(i + 1);

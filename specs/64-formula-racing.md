@@ -2,11 +2,13 @@
 
 **Status** — Approved and implemented. The Formula car, timed practice, AI sprints and shared LAN grid are available alongside free driving. Physical iOS checks and a full human grid remain open.
 
+[Paddock Road and the spectator walks](66-race-access.md) connect the approach, visitor tents, garage apron and both grandstands on the main straight.
+
 ## Free driving build
 
 **Locations → Around Marin → Lagunitas Ridge Racetrack** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Around town**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
 
-The loaded map uses the survey below. The roadbed is independent of the 5 m terrain grid, with a tapered pit lane and open spans where the ground falls away. The public approach has its own junction, two lanes, a walkway, a 6.3 m tunnel ceiling and a one-way visitor loop. The public traffic graph ends at the turnaround. The course has five stands, twelve garage bays, a timing booth, a planted turnaround, a team van and five paddock awnings. Four dirt spurs and six walks use the survey with shorter paths to the stands, paddock and garages. The racing surface, stands and trailheads are open for free exploration.
+The loaded map uses the survey below. The roadbed is independent of the 5 m terrain grid, with a tapered pit lane and open spans where the ground falls away. The public approach has its own junction, two lanes, a walkway, a 6.3 m tunnel ceiling and a one-way visitor loop. Town traffic continues to the Visitor Loop. Turn right after the tunnel for the paved service road to the truck turnaround behind the garages. The course has five stands, twelve garage bays, a timing booth, a planted turnaround, a team van and five paddock awnings. Four dirt spurs and six walks use the survey with shorter paths to the stands, paddock and garages. The racing surface, stands and trailheads are open for free exploration.
 
 Walkers, cyclists and their dogs stay off the old trails that cross the asphalt. Keep the spectator paths and the walkway under the straight open. Wildlife can roam the surrounding hillside. Neither herd spawns nor movement may put animals inside the barriers or in pit lane. Keep roaming monsters outside the same boundary after dark. Keep wildfire off the venue and Red Flag Day starts at least 150 m from the circuit centerline.
 
@@ -64,7 +66,7 @@ The approach from town gives a glimpse of the circuit through trees. Follow the 
 - Split Phoenix Ridge Road at a junction in the [road graph](06-living-town.md#traffic). Continue as a two-way paved tertiary road with a planted turnaround and parking bays. Navigation, fast travel and the Activities tab lead to the infield entrance. Ordinary traffic can visit and return. Keep the garages, pit lane and race surface off the public traffic graph.
 - Carry the straight across the lowered access road on a [bridge deck](03-mill-valley-map.md#bridges-over-roads), with planted banks and stone-faced portals. Cover about 110 m of approach and exit through the ridge. Keep the racing line at its original grade and the view down the straight open. A public overpass would interrupt that view and require a higher approach.
 - Provide a 7 m carriageway, a separated pedestrian path at least 2 m wide and at least 5.5 m of clear height above both vehicle lanes. Light the walls and portals at night. The two levels share no turn, collision, timing gate or map junction. Keep the chase camera inside the underpass when driving through it.
-- The footpath from the visitor loop follows the road through the underpass, then branches along the back of the stands. A second woodland path stays inside the circuit and connects the paddock to the back of the garages. Neither walk crosses live track or pit traffic.
+- Keep the walkway through the underpass. From the tents, Paddock Walk crosses the creek on a timber bridge and winds through the trees to the garage bikes. Take Garage Walk to the apron or the Spectator Bridge over pit lane and the main straight. Stand Walk links the Grid and Braking entrances.
 
 ### A small race meeting in the woods
 

@@ -46,9 +46,10 @@ it('follows the ridge and closes a smooth, unobstructed 5.24 km lap', () => {
 });
 
 it('routes public traffic into the infield with the full road and walkway beneath the straight', () => {
-  const road = map.edges.find(e => e.name === 'Lagunitas Ridge Road')!;
+  const [road, continuation] = map.edges.filter(e => e.name === 'Lagunitas Ridge Road');
+  expect(road.b).toBe(continuation.a);
   expect(map.edges.filter(e => e.name === 'Phoenix Ridge Road' && [e.a, e.b].includes(road.a))).toHaveLength(2);
-  expect(map.edges.filter(e => e.name === 'Visitor Loop' && [e.a, e.b].includes(road.b))).toHaveLength(2);
+  expect(map.edges.filter(e => e.name === 'Visitor Loop' && [e.a, e.b].includes(continuation.b))).toHaveLength(2);
   const { x, z, y } = course.access.at(1967);
   expect(map.ground(x, z, 1000).y - y).toBeGreaterThan(8);
   for (let s = 1; s < 2200; s += 2) for (const d of [-3.4, 0, 3.4, 5]) {

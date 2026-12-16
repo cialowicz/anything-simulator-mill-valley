@@ -7,6 +7,7 @@ import { signedArea } from './triangulate';
 import { facing } from './building-mesh';
 import { drapePolygon } from './drape';
 import { laneLines } from './lanes';
+import { addArch } from './inlet-arch';
 import { bridgeRules, deckHalf, deckHeight } from './bridges';
 import type { Terrain } from './map';
 
@@ -524,6 +525,7 @@ function addBridge(mesh: MeshData, world: MillValley, edge: Edge, points: Point[
       );
     }
   }
+  if (world.inletArch?.edge === edge) addArch(mesh, world.inletArch, from, to);
   // Piers and spiral ramps' columns, down into the ground or the bay floor (see bridges.ts).
   for (const p of world.piersOf(edge)) {
     if (p.along < from || p.along >= to) continue;

@@ -6,7 +6,7 @@ import { addBuilding } from './building-mesh';
 import { LitWindows } from './lit-windows';
 import { roadColor } from './road-mesh';
 import { CHUNK_CELLS } from './terrain-mesh';
-import type { MillValley, Terrain } from './map';
+import { Kind, type MillValley, type Terrain } from './map';
 
 export const FAR = {
   /** Meters to a texel of the road pictures. */
@@ -52,7 +52,9 @@ export function paintRoadTile(
     oz = grid.z0 + j * grid.span;
   for (let e = from; e < Math.min(to, world.edges.length); e++) {
     const edge = world.edges[e];
-    if (edge.deck) continue;
+    // Ridge paths have their own permanent graded meshes. Painting them on
+    // the terrain too would put the overpass on the racing surface below.
+    if (edge.deck || (edge.ridge && edge.kind === Kind.Path)) continue;
     const half = edge.width / 2;
     const color: Color = roadColor(edge);
     const rgb = [linear((color >> 16) & 255), linear((color >> 8) & 255), linear(color & 255)];
