@@ -24,7 +24,7 @@
 
 - [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike. Old trails stop outside the barriers at every viewing distance.
 
-- [Team transporter](specs/65-team-transporter.md) — Pick a personal 18-wheeler under Specialty or drive the shared rig from Richardson Bay Airfield, reverse the articulated trailer and hand the rig to another LAN player.
+- [Team transporter](specs/65-team-transporter.md) — Pick a personal 18-wheeler under Specialty or drive the shared rig from behind the flight line at Richardson Bay Airfield, reverse the articulated trailer and hand the rig to another LAN player.
 
 - [Altitude for rotorcraft and the hang glider](specs/05-flight.md#altitude-for-rotorcraft-and-the-hang-glider) — In still air the MD 500 can hover up to about 3,800 m and the Apache to 4,500 m. Higher up, the gyrocopter climbs more slowly and the glider flies and sinks faster. The sleigh keeps its magic.
 

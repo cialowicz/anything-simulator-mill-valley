@@ -388,15 +388,25 @@ describe('vehicles parked around the map', () => {
   });
 });
 
-it('parks the whole 18-wheeler on the apron with its door next to the arrival', () => {
+it('parks the rig and its door arrival on the last 10 m of apron behind the flight line', () => {
   const rigs = layout.vehicles.filter(v => v.model === 'transporter' && v.id === 'transporter');
   expect(rigs).toHaveLength(1);
   const truck = rigs[0];
   const door = layout.places.find(p => p.name === '18-wheeler')!.place;
-  expect(world.ground(truck.x, truck.z, 1e4).surface).toBe('pavement');
+  const frame = baseFrame(world.airfield);
+  const back = world.airfield.apron[2];
+  const rearEdge = frame.local(back.x, back.z).s;
+  const checkRearApron = (x: number, z: number) => {
+    const inset = rearEdge - frame.local(x, z).s;
+    expect(inset).toBeGreaterThan(0);
+    expect(inset).toBeLessThan(10);
+    expect(world.ground(x, z, 1e4).surface).toBe('pavement');
+  };
+  checkRearApron(door.x, door.z);
   expect(Math.hypot(door.x - truck.x, door.z - truck.z)).toBeLessThan(3);
   for (let s = -18; s <= 16; s++) {
     const x = truck.x - Math.sin(truck.yaw) * s, z = truck.z - Math.cos(truck.yaw) * s;
+    for (const d of [-1.35, 1.35]) checkRearApron(x + Math.cos(truck.yaw) * d, z - Math.sin(truck.yaw) * d);
     expect(world.solid(x, z, 1.35, world.airfield.apronElevation, world.airfield.apronElevation + 4.2)).toBeFalsy();
     for (const other of layout.vehicles) if (other !== truck)
       expect(Math.hypot(other.x - x, other.z - z), other.id).toBeGreaterThan(4);

@@ -72,7 +72,7 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 Richardson Bay Airfield's apron has room around where you arrive. Only the Iskra, whose door you're beside, and Pilot Frank are within 15 m. You land 3 m ahead of the jet's middle, beside its cockpit step and clear of its wing (which stands at waist height), not under it.
 
 - **In front of you, on the runway side:** the jet pack's rack with Swift, and further along the gyrocopter with Kestrel.
-- **Behind you, at the back of the apron:** your waiting SUV, and further along the MD 500.
+- **Behind you, at the back of the apron:** the waiting SUV, the MD 500 and the [18-wheeler](65-team-transporter.md#where-it-fits) parked along the rear edge.
 - The windsock stands in the middle of the grass between the runway and the parallel taxiway, 120 m along from the runway's middle, so a Hercules taxis and rolls past it and no airplane meets it on its way from the apron.
 - The helicopter, gyrocopter and rack stand at least 12 m apart. The rest of the flight line (the Cessna, the Hercules and the [detachment](39-military-vehicles.md)) stands as before.
 

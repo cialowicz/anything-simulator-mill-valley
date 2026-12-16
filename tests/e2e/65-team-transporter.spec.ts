@@ -15,8 +15,12 @@ const rig = (page: Page) => page.evaluate(() => {
   const hitch = game.car?.trailer?.hitch;
   const camera = cameraRig.camera.getPosition();
   const cab = truck.root.getPosition();
+  const field = (game.world as import('../../src/world/map').MillValley).airfield;
+  const [front, , , back] = field.apron;
+  const dx = back.x - front.x, dz = back.z - front.z;
+  const rearInset = ((back.x - cab.x) * dx + (back.z - cab.z) * dz) / Math.hypot(dx, dz);
   return {
-    mode: game.mode, first: game.firstPerson,
+    mode: game.mode, first: game.firstPerson, rearInset,
     wheels: truck.wheels.length + truck.trailer!.wheels.length,
     angle: game.car?.trailer?.angle ?? 0, speed: game.car?.speed ?? 0,
     gap: hitch ? Math.hypot(pin.x - hitch.x, pin.y - hitch.y, pin.z - hitch.z) : null,
@@ -31,6 +35,7 @@ test('drive the complete rig, look down the trailer, turn, recover, reverse and 
   await page.keyboard.press('e');
   await advanceTime(page, 350);
   expect(await rig(page)).toMatchObject({ mode: 'transporter', wheels: 18 });
+  expect((await rig(page)).rearInset).toBeCloseTo(5, 0);
   if ((await rig(page)).first) await page.keyboard.press('v');
   await advanceTime(page, 300);
   await drawNow(page);
@@ -56,6 +61,7 @@ test('drive the complete rig, look down the trailer, turn, recover, reverse and 
   await page.keyboard.press('Delete');
   await advanceTime(page, 250);
   expect(Math.abs((await rig(page)).angle)).toBeLessThan(0.02);
+  expect((await rig(page)).rearInset).toBeCloseTo(5, 0);
   await driveFor(page, ['s'], 1400);
   expect((await rig(page)).speed).toBeLessThan(-0.4);
   await driveFor(page, ['Space'], 1800);

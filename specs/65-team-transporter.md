@@ -23,7 +23,7 @@ Transmit trailer impacts through the fifth wheel. A sedan striking the tail side
 
 ## Where it fits
 
-For the standalone release, place one rig on the flat apron at Richardson Bay, 12 m past the apron center and 7 m from the runway-side edge. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
+Park the shared Richardson Bay rig at the back of the apron, 12 m along from the center and 65 m in from the runway-side edge. Keep the whole truck and its door arrival on the rear 10 m of pavement, well behind the flight line. Face along the apron. Give all the drawn paved aprons pavement grip. The location shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
 
 Two more shared transporters park on the [Lagunitas Ridge service apron](64-formula-racing.md#track-surface-and-pit-parking). They face opposite ends of the garages so each has a clear departure.
 
@@ -39,7 +39,7 @@ One [fleet vehicle](25-your-car.md#vehicles-go-home) with one ownership claim co
 
 ## Acceptance checks
 
-Unit coverage lives in `tests/unit/team-transporter.test.ts` and the fleet, model and shared-town suites. Browser coverage lives in `tests/e2e/65-team-transporter.spec.ts` and `tests/e2e/31-multiplayer.spec.ts`. The automated parking check starts 5° off line, backs the whole rig into a 4 m bay and tests the swept width as it crosses the entrance. The circuit drive awaits the road build.
+Unit coverage lives in `tests/unit/team-transporter.test.ts` and the fleet, model and shared-town suites. Browser coverage lives in `tests/e2e/65-team-transporter.spec.ts` and `tests/e2e/31-multiplayer.spec.ts`. The automated parking check starts 5° off line, backs the whole rig into a 4 m bay and tests the swept width as it crosses the entrance. The [access checks](66-race-access.md#acceptance-and-verification) cover the route through the tunnel to the paddock.
 
 | Input | Expected result |
 | --- | --- |

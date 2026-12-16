@@ -362,6 +362,7 @@ const apronPlan = {
   rack: { t: 4, depth: 15 },
   heli: { t: -12, depth: 55 },
   suv: { t: 20, depth: 57 },
+  transporter: { t: 12, depth: 65 },
 };
 
 /** A spot in Richardson Bay Airfield's apron plan, facing along the runway. */
@@ -790,8 +791,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // Porsche Marin's sports cars and RS Trons, on the lawn by its showroom (specs/28-parked-cars.md#the-dealers-lot),
   // clear of the garage pads.
   vehicles.push(...dealerLotSpots(world, vehicles, plants, garageSpots(world)));
-  // An open strip of apron with room for the full rig and a turn toward the taxiway.
-  const hauler = richardson && apronSpot(richardson, { t: 12, depth: 7 });
+  // Behind the flight line, parallel to the rear edge of the apron.
+  const hauler = richardson && apronSpot(richardson, apronPlan.transporter);
   const course = world.lagunitas;
   if (course) {
     vehicles.push({ id: 'ridge-sport', model: 'sport', ...course.car });
