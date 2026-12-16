@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MeshData, decalLayer } from '../../src/world/lowpoly';
-import { Kind, parseMap, type Building, type Edge, type MapJson } from '../../src/world/map';
+import { apronLift, Kind, parseMap, type Building, type Edge, type MapJson } from '../../src/world/map';
 import { addBuilding, addDetailedBuilding, lightPool, roofRectangles, streetlightPool } from '../../src/world/building-mesh';
 import { LitWindows } from '../../src/world/lit-windows';
-import { addJunction, addRoad, edgePieces, lift } from '../../src/world/road-mesh';
+import { addJunction, addRoad, apronMesh, edgePieces, lift, surfaceLayers } from '../../src/world/road-mesh';
 import { CHUNK_CELLS, terrainChunk } from '../../src/world/terrain-mesh';
 import { triangulate, signedArea } from '../../src/world/triangulate';
 import { readTerrain } from './map-files';
@@ -287,6 +287,34 @@ describe('detailed buildings', () => {
 });
 
 describe('roads and terrain', () => {
+  it('shades both parking ramps in panels covering exactly the flat apron', () => {
+    for (const af of world.airfields) {
+      const mesh = apronMesh(af);
+      const red = mesh.colors.filter((_, i) => i % 4 === 0);
+      expect(new Set(red).size).toBeGreaterThan(5);
+      expect(Math.max(...red) - Math.min(...red)).toBeLessThan(20);
+      expect(normalsY(mesh).every(y => y > 0.999)).toBe(true);
+      const v = mesh.positions;
+      let area = 0;
+      for (let i = 0; i < v.length; i += 9) {
+        area += signedArea([0, 3, 6].map(k => ({ x: v[i + k], z: v[i + k + 2] })));
+      }
+      expect(Math.abs(area)).toBeCloseTo(Math.abs(signedArea(af.apron)), 3);
+      expect(v.every((value, i) => i % 3 !== 1 || value === af.apronElevation + apronLift)).toBe(true);
+    }
+  });
+
+  it('varies taxiway wear along the center as well as across the width', () => {
+    const taxiways = world.edges.filter(e => e.name === 'Taxiway');
+    expect(taxiways.length).toBeGreaterThanOrEqual(world.airfields.length);
+    for (const edge of taxiways) {
+      const mesh = new MeshData();
+      addRoad(mesh, world, edge);
+      const reds = mesh.colors.filter((_, i) => i % 4 === 0 && mesh.colors[i + 3] === 255 - surfaceLayers[1]);
+      expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(4);
+    }
+  });
+
   it('drapes roads just above the ground with upward faces', () => {
     const edge = world.edges.find((e) => e.name === 'Throckmorton Avenue' && !e.deck)!;
     const mesh = new MeshData();

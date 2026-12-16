@@ -1,7 +1,9 @@
 // Road, trail and runway ribbons draped on the terrain, with junction patches, painted
 // center lines, bridge decks on piers, creeks and the airfield markings.
-import { MeshData, mix, type Color, type Vec3 } from './lowpoly';
-import { Kind, roadLift, type Edge, type MillValley, type Point } from './map';
+import { MeshData, mix, shade, type Color, type Vec3 } from './lowpoly';
+import { apronLift, Kind, roadLift, type Airfield, type Edge, type MillValley, type Point } from './map';
+import { detailHash, latticeNoise } from '../gameplay/surface-detail';
+import { signedArea } from './triangulate';
 import { facing } from './building-mesh';
 import { drapePolygon } from './drape';
 import { laneLines } from './lanes';
@@ -24,6 +26,34 @@ const asphalt: Color = 0x5a5e61;
 const dirt: Color = 0xb59c72;
 const trail: Color = 0xc4ab84;
 const concrete: Color = 0xc2bcae;
+
+/** Large panels on the level apron. The four surveyed corners run along
+ * the runway side and back along the hangars. Share edges without decals. */
+export function apronMesh(af: Airfield) {
+  const mesh = new MeshData();
+  const corners = af.apron;
+  const y = af.apronElevation + apronLift;
+  if (corners.length !== 4) {
+    const ring = corners.map((p): Vec3 => [p.x, y, p.z]);
+    return mesh.outline(signedArea(corners) > 0 ? ring.reverse() : ring, 0x6a6e70);
+  }
+  const [a, b, c, d] = corners;
+  const along = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6));
+  const across = Math.max(1, Math.round(Math.hypot(d.x - a.x, d.z - a.z) / 6));
+  const reverse = signedArea(corners) > 0;
+  const at = (i: number, j: number): Vec3 => {
+    const u = i / along, v = j / across;
+    const interpolate = (k: 'x' | 'z') =>
+      (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v;
+    return [interpolate('x'), y, interpolate('z')];
+  };
+  for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) {
+    const points = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    const tone = (detailHash(i, j) - 0.5) * 0.085;
+    mesh.polygon(reverse ? points.reverse() : points, shade(0x6a6e70, tone));
+  }
+  return mesh;
+}
 
 export function roadColor(edge: Pick<Edge, 'kind' | 'unpaved'>): Color {
   if (edge.kind === Kind.Track) return dirt;
@@ -263,7 +293,17 @@ export function addRoad(mesh: MeshData, world: MillValley, edge: Edge, range?: {
     }
     return;
   }
+  const startVertex = mesh.vertexCount;
   ribbon(mesh, points, edge.width, surface, color, 0, drape);
+  if (edge.name === 'Taxiway') {
+    // Vary only the pavement, before adding paint. World coordinates keep
+    // the tint continuous where the terrain cuts a taxiway into chunks.
+    for (let i = startVertex; i < mesh.vertexCount; i++) {
+      const x = mesh.positions[3 * i], z = mesh.positions[3 * i + 2];
+      const wear = Math.round(17 * (latticeNoise(x / 6, z / 6) - 0.5));
+      for (let k = 0; k < 3; k++) mesh.colors[4 * i + k] += wear;
+    }
+  }
   const lineHeight = (x: number, z: number, i = 0) => surface(x, z, i) + 0.02;
   const paintAlong = (x: number, z: number, along: number) => surfaceAlong(x, z, along) + 0.02;
   const paved = !edge.unpaved;

@@ -37,10 +37,10 @@ import {
   VertexFormat,
 } from 'playcanvas';
 import { MeshData, packPlaced, type PackedMesh, type Vec3 as V } from '../world/lowpoly';
-import { Kind, apronLift, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
+import { Kind, type Airfield, type Building, type Edge, type MillValley, type Point } from '../world/map';
 import { addBuilding, addDetailedBuilding, lampHalo, lightPool, streetlightPool } from '../world/building-mesh';
 import { streetlightSurface } from '../world/street';
-import { addJunction, addRoad, addStream, edgePieces } from '../world/road-mesh';
+import { addJunction, addRoad, addStream, apronMesh, edgePieces } from '../world/road-mesh';
 import { addSeasonLights, type YardTree } from '../world/holiday-lights';
 import { halloweenRules, isMountainHomeInn } from '../gameplay/halloween';
 import { CHUNK_CELLS, chunkCount, joinGeometry, terrainChunk } from '../world/terrain-mesh';
@@ -1453,16 +1453,11 @@ export class WorldRenderer {
 
   /** One airfield's apron, buildings and windsock. The main one also gets the control tower. */
   private buildField(af: Airfield, main: boolean) {
-    const y = af.apronElevation;
-    // Apron pavement.
-    const apron = new MeshData();
-    const ring = af.apron;
-    for (const [i, j, k] of triangulate(ring)) {
-      const pts: V[] = [ring[i], ring[j], ring[k]].map((p) => [p.x, y + apronLift, p.z]);
-      const up = (pts[1][2] - pts[0][2]) * (pts[2][0] - pts[0][0]) - (pts[1][0] - pts[0][0]) * (pts[2][2] - pts[0][2]);
-      apron.polygon(up > 0 ? pts : pts.reverse(), 0x6a6e70);
-    }
-    this.props.append(apron);
+    const apron = apronMesh(af);
+    if (apron.vertexCount)
+      this.root.addChild(meshEntity(this.app.graphicsDevice, 'Apron ' + af.name, apron, {
+        material: roadSurfaceMaterial(), castShadows: false, letGo: true,
+      }));
     // The same spots the physics makes solid.
     for (const p of airfieldProps(af, main, (x, z) => this.world.terrain.heightAt(x, z)))
       this.props.append(placed(propModel(p.kind, p.variant), p.x, p.y, p.z, p.yaw));

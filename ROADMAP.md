@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Airfield pavement](specs/35-graphics.md#surface-detail) — Parking ramps and taxiways at Richardson Bay and Bolinas Mesa show panel shading, wear and the same fine grain as the runways.
+
 - [Racetrack and pits](specs/64-formula-racing.md#track-surface-and-pit-parking) — Travel to Lagunitas Ridge Racetrack, follow the rubber through the bends and drive the team cars and trucks.
 
 - [Sports car handling](specs/04-driving-physics.md) — Hold a line under power and on lift, tighten it under braking, and keep low-speed power slides in powerful rear-drive cars.

@@ -73,6 +73,52 @@ const headlights = (page: import('@playwright/test').Page) =>
     return { beams: beams.map((b) => ({ shadows: b.light.castShadows, size: b.light.shadowResolution })), pools: pools.length };
   });
 
+test('the parking ramps at both airfields use the textured taxiway material', async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  await startPlaying(page, browserName, '?quality=high&traffic=off&at=Richardson-Bay-Airfield');
+  await skipDrawing(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const field of ['Richardson Bay Airfield', 'Bolinas Mesa Air Base']) {
+    if (field === 'Bolinas Mesa Air Base') {
+      await page.keyboard.press('Escape');
+      await jumpTo(page, field);
+      await captureMouse(page, 'Resume');
+    }
+    await advanceTime(page, 500);
+    const pavement = await page.evaluate((name) => {
+      const { app, world } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+      const af = world.airfields.find(f => f.name === name)!;
+      const apron = app.root.findByName('Apron ' + name) as import('playcanvas').Entity;
+      const material = apron.render!.meshInstances[0].material as import('playcanvas').StandardMaterial;
+      const roads = app.root.find(e => e.name.startsWith('Detail ')) as import('playcanvas').Entity[];
+      const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+      const [a, b, , d] = af.apron;
+      const x = a.x + (b.x - a.x) * 0.4, z = a.z + (b.z - a.z) * 0.4;
+      camera.setPosition(x - (d.x - a.x) * 0.25, af.apronElevation + 10, z - (d.z - a.z) * 0.25);
+      camera.lookAt(x + (d.x - a.x) * 0.15, af.apronElevation, z + (d.z - a.z) * 0.15);
+      app.render();
+      return {
+        textured: material.getShaderChunks('glsl').get('diffusePS')?.includes('sdAsphalt'),
+        shared: roads.some(e => e.render?.meshInstances.some(mi => mi.material === material)),
+      };
+    }, field);
+    expect(pavement).toEqual({ textured: true, shared: true });
+    await page.screenshot({ path: test.info().outputPath(field + '.png') });
+    await page.evaluate((name) => {
+      const { app, world } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+      const af = world.airfields.find(f => f.name === name)!;
+      const [a, b] = af.taxiways[0];
+      const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+      const x = a.x + (b.x - a.x) * 0.33, z = a.z + (b.z - a.z) * 0.33;
+      const scale = 15 / Math.hypot(b.x - a.x, b.z - a.z);
+      camera.setPosition(x, world.terrain.heightAt(x, z) + 2.8, z);
+      camera.lookAt(x + scale * (b.x - a.x), af.apronElevation, z + scale * (b.z - a.z));
+      app.render();
+    }, field);
+    await page.screenshot({ path: test.info().outputPath(field + '-taxi.png') });
+  }
+});
+
 test('High works surface detail into the ground, roads and houses, with no shader errors, and Medium paints them flat', async ({ page, browserName }) => {
   // High draws slowly in software (headless macOS, Linux CI).
   test.setTimeout(240_000);
