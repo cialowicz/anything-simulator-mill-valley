@@ -915,14 +915,18 @@ export class MillValley implements PhysicsWorld {
     if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };
     const ice = this.iceTop(x, z, y, fromY);
     if (ice !== null) return { y: ice, normal: new V3(0, 1, 0), surface: 'ice' };
-    return { y: y + this.roadRaise(x, z), normal: this.terrain.normalAt(x, z), surface: this.surfaceAt(x, z, y) };
+    const apron = this.onApron(x, z);
+    return { y: y + this.roadRaise(x, z, apron), normal: this.terrain.normalAt(x, z), surface: apron ? 'pavement' : this.surfaceAt(x, z, y) };
+  }
+
+  private onApron(x: number, z: number) {
+    return this.airfields.some(({ apron }) =>
+      apron.length > 2 && apron.some(p => Math.abs(x - p.x) < 1000 && Math.abs(z - p.z) < 1000) && pointInRing(apron, x, z));
   }
 
   /** The drawn road's height above the terrain here, easing to 0 just past the road's edge. */
-  roadRaise(x: number, z: number) {
-    let raise = 0;
-    for (const { apron } of this.airfields)
-      if (apron.length > 2 && apron.some((p) => Math.abs(x - p.x) < 1000 && Math.abs(z - p.z) < 1000) && pointInRing(apron, x, z)) raise = apronLift;
+  roadRaise(x: number, z: number, apron = this.onApron(x, z)) {
+    let raise = apron ? apronLift : 0;
     for (const { edge, i } of this.roads.at(x, z)) {
       const lift = roadLift[edge.kind] ?? 0;
       if (lift <= raise) continue;

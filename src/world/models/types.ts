@@ -24,6 +24,8 @@ export interface WheelMount {
 export interface VehicleModel {
   /** Everything that moves with the chassis, excluding wheels and propeller. */
   body: MeshData;
+  /** A coupled body in the fifth wheel frame. */
+  trailer?: VehicleModel;
   /** One wheel centered on the origin with its axle along x. Symmetric, so it fits either side. */
   wheel: MeshData;
   wheels: WheelMount[];

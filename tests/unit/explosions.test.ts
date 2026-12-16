@@ -46,6 +46,7 @@ describe('toughness', () => {
       wildland: 220,
       bus: 240,
       schoolBus: 220,
+      transporter: 270,
       tank: 6000,
       apache: 400,
       f16: 200,

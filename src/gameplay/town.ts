@@ -3,7 +3,8 @@
 // once far from all of them, and react to whichever player is nearest. Single player is a
 // list of one, built from the Simulation; the server builds one from everyone's poses. See
 // specs/31-multiplayer.md#one-town-for-everyone.
-import type { V3 } from '../physics/math';
+import { Quat, V3 } from '../physics/math';
+import { hitch, trailerFootprint } from '../physics/trailer';
 import { bodyCircles } from '../physics/car';
 import { specs, type ModelId } from './vehicles';
 import type { RigidBody } from '../physics/rigid-body';
@@ -186,7 +187,8 @@ export interface SharedTownLink {
 }
 
 /** The footprint of a vehicle drawn at (x, y, z) facing `yaw`, from its model. */
-export function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: number) {
+export function poseFootprint(model: ModelId, x: number, y: number, z: number, yaw: number,
+  trailer?: readonly number[], q?: readonly number[]) {
   const spec = specs[model];
   const length = spec.length;
   const width = spec.kind !== 'plane' ? spec.width : 1.6;
@@ -194,9 +196,16 @@ export function poseFootprint(model: ModelId, x: number, y: number, z: number, y
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw);
   // Circles run from the nose (z = 0) backward, centered on the drawn origin.
-  return bodyCircles(length, width).map((c) => {
+  const circles = bodyCircles(length, width).map((c) => {
     const t = length / 2 - c.z;
     return { x: x + fx * t - fz * c.x, z: z + fz * t + fx * c.x, radius: c.radius, y0: y + 0.15, y1: y + height };
   });
+  if (model === 'transporter') {
+    const cab = q ? new Quat(q[0], q[1], q[2], q[3]) : Quat.fromYawPitchRoll(yaw);
+    const pin = new V3(x,y,z).add(cab.rotate(hitch));
+    const [angle, pitch, bank] = trailer ?? [0,0,0];
+    circles.push(...trailerFootprint(pin, Quat.fromYawPitchRoll(yaw + angle, pitch, bank)));
+  }
+  return circles;
 }
 

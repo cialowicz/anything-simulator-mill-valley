@@ -162,6 +162,18 @@ describe('a time on the clock', () => {
 describe('a time trial run', () => {
   const trial = map.trials[0];
 
+  it('allows the team truck to stop in a gate without entering the time trial', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    host.drive();
+    host.mode = 'transporter';
+    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
+    run(a, host, 0.2);
+    host.at(trial.start);
+    run(a, host, 1.5);
+    expect(a.running).toBeNull();
+  });
+
   it('starts after a stop in the gate, takes gates in order and saves the medal', () => {
     const storage = new Memory();
     const host = new Host();

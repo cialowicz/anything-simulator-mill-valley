@@ -1,5 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { hitch } from '../physics/trailer';
 import { BikeDrive, bicycleMesh, type Bicycle } from './bike-drive';
 import { ankleHeight } from '../gameplay/bike-rider';
 import { jointPivot } from '../gameplay/ik';
@@ -268,6 +269,7 @@ export function harnessIn(rig: VehicleRig) {
 
 /** A vehicle entity tree: body plus separately animated wheels and propeller. */
 export class VehicleRig {
+  readonly trailer?: VehicleRig;
   readonly root: Entity;
   readonly wheels: Entity[] = [];
   readonly drive?: BikeDrive;
@@ -321,6 +323,11 @@ export class VehicleRig {
     // No snow on the glass (specs/48-seasons.md#snow-on-vehicles), marked before any mesh is made from it.
     keepSnowOffGlass(model);
     this.root = new Entity(key);
+    if (model.trailer) {
+      this.trailer = new VehicleRig(app, key + ':trailer', model.trailer);
+      this.trailer.root.reparent(this.root);
+      this.trailer.root.setLocalPosition(hitch.x, hitch.y, hitch.z);
+    }
     const bicycle = (model as Partial<BikeModel>).crank ? model as Bicycle : undefined;
     const build = () => bicycle ? bicycleMesh(app.graphicsDevice, bicycle) : toMesh(app.graphicsDevice, model.body);
     if (ownBody) this.body = build();
@@ -526,6 +533,7 @@ export class VehicleRig {
 
   /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
   nightLights(pool: boolean) {
+    this.trailer?.nightLights(false);
     const on = night.on && !this.charred;
     if (this.lamps) this.lamps.enabled = on;
     if (this.halos) this.halos.enabled = on;
@@ -535,6 +543,7 @@ export class VehicleRig {
 
   /** The brake lamps on or off (never on a burnt-out shell). */
   brakeLights(on: boolean) {
+    this.trailer?.brakeLights(on);
     if (this.brakes) this.brakes.enabled = on && !this.charred;
   }
 
@@ -553,6 +562,7 @@ export class VehicleRig {
   /** Burnt out: drawn in soot, with dead lamps. */
   private charred = false;
   char(on: boolean) {
+    this.trailer?.char(on);
     if (on === this.charred) return;
     // A burnt shell is drawn whole in soot, glass and all, from the seat too.
     this.seatView(false);
@@ -955,13 +965,26 @@ export class PlayerVehicleActor {
       });
     } else {
       this.rig.root.setRotation(q);
-      p.wheels.forEach((w, i) => {
-        const holder = this.rig.wheels[i];
-        if (!holder) return;
+      if (p instanceof Car && p.trailer && this.rig.trailer) {
+        const { x, y, z, w } = p.trailer.relative;
+        this.rig.trailer.root.setLocalRotation(x, y, z, w);
+        const spin = (this.spins[10] = ((this.spins[10] ?? 0) + drawnSpinStep(p.speed / p.spec.wheelRadius, dt)) % (2 * Math.PI));
+        const trailer = this.rig.trailer, rise = p.trailer.rise;
+        trailer.wheels.forEach((tire, i) => {
+          const [x, y, z] = trailer.model.wheels[i].position;
+          tire.setLocalPosition(x, y + rise[(i < 4 ? 0 : 2) + (x < 0 ? 0 : 1)], z);
+          tire.setLocalEulerAngles(-spin * 180 / Math.PI, 0, 0);
+        });
+      }
+      this.rig.wheels.forEach((holder, i) => {
+        const mount = this.rig.model.wheels[i];
+        const w = p.wheels[this.rig.trailer && i >= 2 ? (mount.position[0] < 0 ? 2 : 3) : i];
+        if (!w) return;
         // On its strut under the body as drawn now, so suspension travel shows and the wheel
         // never trails the body. It stops rising where its tread would poke through the fender.
         const rise = Math.min(w.rise, this.rig.model.wheels[i]?.bump ?? Infinity);
-        holder.setLocalPosition(w.rest.x, p.cgHeight + w.rest.y + rise, w.rest.z);
+        if (this.rig.trailer) holder.setLocalPosition(mount.position[0], p.cgHeight + w.rest.y + rise, mount.position[2]);
+        else holder.setLocalPosition(w.rest.x, p.cgHeight + w.rest.y + rise, w.rest.z);
         // Steer about the body's up, then roll about the axle.
         const spin = (this.spins[i] = ((this.spins[i] ?? 0) + drawnSpinStep(w.rate, dt)) % (2 * Math.PI));
         const steer = wheelSteer.setFromEulerAngles(0, (-w.steer * 180) / Math.PI, 0);

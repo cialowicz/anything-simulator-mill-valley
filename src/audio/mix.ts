@@ -191,6 +191,7 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'fireEngine':
     case 'wildland':
     case 'bus':
+    case 'transporter':
     case 'schoolBus':
     case 'plow':
     case 'tractor':

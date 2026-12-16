@@ -1,4 +1,5 @@
 {
+  "transporter": { "body": 1102, "total": 9910, "passes": 26 },
   "maluch": {
     "body": 1666,
     "total": 3302,

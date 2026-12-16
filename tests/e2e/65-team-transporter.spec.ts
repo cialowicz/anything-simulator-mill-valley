@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+import { advanceTime, drawNow, driveFor, look, skipDrawing, startPlaying, waitForPlay } from './controls';
+
+test.describe.configure({ timeout: 160_000 });
+const start = '?quality=low&traffic=off&at=18-wheeler';
+type Sim = {
+  game: import('../../src/gameplay/simulation').Simulation;
+  vehicles: Map<string, { rig: import('../../src/engine/actors').VehicleRig }>;
+  cameraRig: import('../../src/engine/camera').CameraRig;
+};
+const rig = (page: Page) => page.evaluate(() => {
+  const { game, vehicles, cameraRig } = (window as unknown as { simulator: Sim }).simulator;
+  const truck = vehicles.get('transporter')!.rig;
+  const pin = truck.trailer!.root.getPosition();
+  const hitch = game.car?.trailer?.hitch;
+  const camera = cameraRig.camera.getPosition();
+  const cab = truck.root.getPosition();
+  return {
+    mode: game.mode, first: game.firstPerson,
+    wheels: truck.wheels.length + truck.trailer!.wheels.length,
+    angle: game.car?.trailer?.angle ?? 0, speed: game.car?.speed ?? 0,
+    gap: hitch ? Math.hypot(pin.x - hitch.x, pin.y - hitch.y, pin.z - hitch.z) : null,
+    side: Math.abs(truck.root.right.dot(camera.clone().sub(cab))),
+  };
+});
+
+test('drive the complete rig, look down the trailer, turn, recover, reverse and leave it parked', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, start);
+  await skipDrawing(page);
+  await advanceTime(page, 250);
+  await page.keyboard.press('e');
+  await advanceTime(page, 350);
+  expect(await rig(page)).toMatchObject({ mode: 'transporter', wheels: 18 });
+  if ((await rig(page)).first) await page.keyboard.press('v');
+  await advanceTime(page, 300);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('chase.png') });
+  await page.keyboard.press('v');
+  await advanceTime(page, 150);
+  expect((await rig(page)).first).toBe(true);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('cab.png') });
+  await look(page, -1220, 50);
+  await advanceTime(page, 150);
+  expect((await rig(page)).side).toBeGreaterThan(1.5);
+  await look(page, 1220, -50);
+  await page.keyboard.press('v');
+  await driveFor(page, ['w'], 2600);
+  await driveFor(page, ['w', 'd'], 1600);
+  const turn = await rig(page);
+  expect(turn.speed).toBeGreaterThan(2);
+  expect(Math.abs(turn.angle)).toBeGreaterThan(0.08);
+  expect(turn.gap).toBeLessThan(0.1);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('turn.png') });
+  await page.keyboard.press('Delete');
+  await advanceTime(page, 250);
+  expect(Math.abs((await rig(page)).angle)).toBeLessThan(0.02);
+  await driveFor(page, ['s'], 1400);
+  expect((await rig(page)).speed).toBeLessThan(-0.4);
+  await driveFor(page, ['Space'], 1800);
+  await page.keyboard.press('e');
+  await advanceTime(page, 150);
+  expect((await rig(page)).mode).toBe('foot');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+  test('board, change view and exit with the touch controls', async ({ page }) => {
+    await page.goto('/' + start + '&input=touch');
+    await waitForPlay(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
+    await expect(page.locator('#hud')).toBeVisible();
+    await skipDrawing(page);
+    const use = page.getByRole('button', { name: 'Use', exact: true });
+    await use.tap();
+    await expect.poll(async () => (await rig(page)).mode).toBe('transporter');
+    const before = await rig(page);
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    await page.getByRole('menuitem', { name: 'View' }).tap();
+    await expect.poll(async () => (await rig(page)).first).toBe(!before.first);
+    await use.tap();
+    await expect.poll(async () => (await rig(page)).mode).toBe('foot');
+  });
+});

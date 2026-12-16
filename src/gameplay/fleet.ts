@@ -789,6 +789,9 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // Porsche Marin's sports cars and RS Trons, on the lawn by its showroom (specs/28-parked-cars.md#the-dealers-lot),
   // clear of the garage pads.
   vehicles.push(...dealerLotSpots(world, vehicles, plants, garageSpots(world)));
+  // An open strip of apron with room for the full rig and a turn toward the taxiway.
+  const hauler = richardson && apronSpot(richardson, { t: 12, depth: 7 });
+  if (hauler) vehicles.push({ id: 'transporter', model: 'transporter', ...hauler });
   return {
     start: p.start,
     vehicles,
@@ -812,6 +815,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...harbors.filter((h) => h.place).map((h) => ({ name: h.name, place: h.arrival })),
       ...destinations,
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
+      ...(hauler ? [{ name: '18-wheeler', place: { ...forward(offset(hauler, -2.5), 1), yaw: hauler.yaw - Math.PI / 2 } }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
     seaplaneBases: [...(sea ? [sea.dock.b] : []), ...(phoenix ? [phoenix.dock.b] : [])],

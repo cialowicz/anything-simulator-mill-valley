@@ -2,6 +2,7 @@ import { type Entity, Quat, Vec3 } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
 import { Quat as BodyQuat, V3 } from '../physics/math';
+import { mirrorOffset } from '../physics/trailer';
 import { seatEye, seatTilt, specs, type VehicleSpec } from '../gameplay/vehicles';
 import { mtbChase } from '../gameplay/mtb';
 import { chaseUp, easeChase, gunnerChase, gunnerView, planeChase } from './chase';
@@ -97,6 +98,11 @@ export class CameraRig {
     this.glance = easeGlance(this.glance, { yaw: sim.glanceYaw, pitch: sim.glancePitch }, sim.glancing, sim.paused ? 0 : dt);
     if (intro || !this.pivot) this.glance = { yaw: 0, pitch: 0 };
     else if (this.glance.yaw || this.glance.pitch) this.turnByGlance(this.pivot);
+    if (!intro && sim.firstPerson && sim.mode === 'transporter') {
+      const offset = mirrorOffset(sim.lookYaw + this.glance.yaw, specs.transporter.eye[0]);
+      const side = sim.current!.physics.body.orientation.rotate(new V3(offset, 0, 0));
+      this.camera.translate(side.x, side.y, side.z);
+    }
     // Fast enough, the view widens a little.
     const zoomed = sim.binoculars > 0 || (sim.armory.current === 'rifle' && sim.armory.aiming);
     const c = sim.mode === 'passenger' ? null : sim.current;
@@ -383,13 +389,21 @@ export class CameraRig {
     }
     // A boat: from its own distance, looking at its deck rather than up its mast.
     const boat = spec.kind === 'boat' ? spec : null;
-    const range = boat?.chase?.range ?? spec.length + 3.4;
+    const truck = spec.style === 'transporter';
+    const range = truck ? 27 : boat?.chase?.range ?? spec.length + 3.4;
     const focus = new Vec3(base.x, base.y + (boat ? boat.depth + 0.9 : spec.height * 0.75 + 0.3), base.z);
-    const e = (boat?.chase?.rise ?? 0.2) - pitch * 0.65;
+    // Frame both ends from the driver's rear quarter. Looking straight down
+    // the box hid the cab and cut the rear doors off at the bottom of the view.
+    if (truck) {
+      focus.x -= forward.x * 6;
+      focus.z -= forward.z * 6;
+    }
+    const orbit = truck ? yaw - 0.46 : yaw;
+    const e = (truck ? 0.39 : boat?.chase?.rise ?? 0.2) - pitch * 0.65;
     const desired = new Vec3(
-      focus.x + Math.sin(yaw) * range * Math.cos(e),
+      focus.x + Math.sin(orbit) * range * Math.cos(e),
       focus.y + range * Math.sin(e),
-      focus.z + Math.cos(yaw) * range * Math.cos(e),
+      focus.z + Math.cos(orbit) * range * Math.cos(e),
     );
     const point = this.clear(focus, desired);
     // The same follow at any frame rate: these were the per-frame blends at 60 fps.

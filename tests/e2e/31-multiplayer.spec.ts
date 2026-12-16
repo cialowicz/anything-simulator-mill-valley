@@ -1,3 +1,4 @@
+import { skipDrawing } from './controls';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -77,13 +78,14 @@ test.afterEach(async () => {
   }
 });
 
-async function joinAs(browser: Browser, name: string, input: 'mouse' | 'touch' = 'mouse'): Promise<Page> {
+async function joinAs(browser: Browser, name: string, input: 'mouse' | 'touch' = 'mouse', draw = true): Promise<Page> {
   const context = await newContext(browser);
   const page = await context.newPage();
   await page.goto(base + '/?quality=low&input=' + input);
   // The second player's page loads the map while the first's already runs the game, both drawn
   // in software on CI's few cores: give it time.
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 90_000 });
+  if (!draw) await skipDrawing(page);
   await page.getByRole('button', { name: 'Join game' }).click();
   const lobby = page.locator('#lobby');
   await expect(lobby).toBeVisible();
@@ -1204,4 +1206,61 @@ test('the Dipsea together: one calls it, the other picks a runner, both line up 
     await expect.poll(() => race(page)).toBeNull();
   }
   await expect.poll(() => host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.sky?.pace ?? 1)).toBe(1);
+});
+
+test('the 18-wheeler turns and changes hands without leaving its trailer behind', async ({ browser }) => {
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    remotes: import('../../src/engine/remote-players').RemotePlayers;
+    lobby: { client: { id: string } };
+  };
+  const driver = await joinAs(browser, 'Lou', 'touch', false);
+  const spectator = await joinAs(browser, 'Cal', 'touch', false);
+  for (const page of [driver, spectator]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await skipDrawing(page);
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  }
+  // Watch from outside the sweep of the rig. A spectator at the passenger
+  // door of the cab gets knocked over as the driver turns right.
+  await spectator.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const p = game.entryPoint('transporter', -1);
+    const right = game.entry('transporter')!.physics.body.right;
+    game.travel({ x: p.x - 9 * right.x, z: p.z - 9 * right.z, yaw: game.walker.yaw });
+  });
+  await driver.bringToFront();
+  await standBy(driver, 'transporter', -1);
+  const id = await driver.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.id);
+  await driver.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(driver)).mode).toBe('transporter');
+  const localAngle = (page: Page) => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.car?.trailer?.angle ?? 0);
+  await driver.keyboard.down('KeyW');
+  await driver.keyboard.down('KeyD');
+  await expect.poll(async () => Math.abs(await localAngle(driver))).toBeGreaterThan(0.2);
+  await driver.keyboard.up('KeyW');
+  await driver.keyboard.up('KeyD');
+  await driver.keyboard.down('Space');
+  await expect.poll(() => driver.evaluate(() => Math.abs((window as unknown as { simulator: Sim }).simulator.game.car!.speed))).toBeLessThan(0.1);
+  await driver.keyboard.up('Space');
+  const angle = await localAngle(driver);
+  expect(Math.abs(angle)).toBeGreaterThan(0.05);
+  await spectator.bringToFront();
+  await expect.poll(() => spectator.evaluate(id => {
+    const remote = (window as unknown as { simulator: Sim }).simulator.remotes.poseOf(id);
+    return remote?.k === 'ride' ? remote.trailer?.[0] : undefined;
+  }, id)).toBeCloseTo(angle, 1);
+  await driver.bringToFront();
+  await driver.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(driver)).mode).toBe('foot');
+  await spectator.bringToFront();
+  await expect.poll(() => spectator.evaluate(() => !(window as unknown as { simulator: Sim }).simulator.game.isElsewhere('transporter'))).toBe(true);
+  await standBy(spectator, 'transporter', -1);
+  await expect.poll(async () => (await game(spectator)).nearby).toBe('transporter');
+  await spectator.keyboard.press('KeyE');
+  await expect.poll(async () => (await game(spectator)).mode).toBe('transporter');
+  expect(await localAngle(spectator)).toBeCloseTo(angle, 1);
 });

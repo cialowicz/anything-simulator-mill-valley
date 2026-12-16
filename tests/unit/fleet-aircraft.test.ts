@@ -387,3 +387,18 @@ describe('vehicles parked around the map', () => {
     }
   });
 });
+
+it('parks the whole 18-wheeler on the apron with its door next to the arrival', () => {
+  const rigs = layout.vehicles.filter(v => v.model === 'transporter');
+  expect(rigs).toHaveLength(1);
+  const truck = rigs[0];
+  const door = layout.places.find(p => p.name === '18-wheeler')!.place;
+  expect(world.ground(truck.x, truck.z, 1e4).surface).toBe('pavement');
+  expect(Math.hypot(door.x - truck.x, door.z - truck.z)).toBeLessThan(3);
+  for (let s = -18; s <= 16; s++) {
+    const x = truck.x - Math.sin(truck.yaw) * s, z = truck.z - Math.cos(truck.yaw) * s;
+    expect(world.solid(x, z, 1.35, world.airfield.apronElevation, world.airfield.apronElevation + 4.2)).toBeFalsy();
+    for (const other of layout.vehicles) if (other !== truck)
+      expect(Math.hypot(other.x - x, other.z - z), other.id).toBeGreaterThan(4);
+  }
+});

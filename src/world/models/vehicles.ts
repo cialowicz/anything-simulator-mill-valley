@@ -1,3 +1,4 @@
+import { transporterModel } from './transporter';
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
 import { pixelText } from '../pixel-font';
@@ -444,7 +445,7 @@ export interface CarShape {
   roofPaint?: Color;
 }
 
-const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>, (f: Frame, paint: Color) => CarShape> = {
+const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'transporter' | 'snowmobile' | 'plow' | 'tractor'>, (f: Frame, paint: Color) => CarShape> = {
   // The Fiat 126p, measured off a side drawing and front and rear photos: a short nose sloping
   // from a high cowl to square headlights at its corners, no grille, a long flat roof, and one
   // 45° slope from the roof's back edge down through the rear window and the louvered engine
@@ -2821,6 +2822,7 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
 
 /** A car of any style, in its spec paint or another color for traffic. */
 export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel {
+  if (spec.style === 'transporter') return transporterModel(spec, paint);
   if (spec.bike) return bikeModel(spec, paint);
   if (spec.style === 'humvee') return humveeModel(spec, paint);
   if (spec.style === 'tank') return tankModel(spec, paint);
@@ -2833,7 +2835,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.style === 'plow') return plowTruckModel(spec, paint);
   if (spec.style === 'tractor') return tractorModel(spec, paint);
   const f = frameOf(spec);
-  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'snowmobile' | 'plow' | 'tractor'>](f, paint);
+  const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'transporter' | 'snowmobile' | 'plow' | 'tractor'>](f, paint);
   // The lower body is one closed shell; the wheels' room to rise is measured against it.
   const shell = new MeshData();
   lowerBody(shell, f, s, spec.style, paint, greenhouseFit(f, s).floor);

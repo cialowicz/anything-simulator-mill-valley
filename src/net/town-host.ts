@@ -235,7 +235,7 @@ export class TownHost {
    */
   standing(list: StandingVehicle[]) {
     this.left = [];
-    for (const { model, at } of list) {
+    for (const { model, at, trailer } of list) {
       if (!(model in specs)) continue;
       const [x, y, z, qx, qy, qz, qw] = at;
       // Its nose, (0, 0, -1) turned by the rotation, flattened.
@@ -244,7 +244,7 @@ export class TownHost {
       const yaw = Math.atan2(-fx, -fz);
       const forward = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
       this.left.push({
-        circles: poseFootprint(model as ModelId, x, y, z, yaw),
+        circles: poseFootprint(model as ModelId, x, y, z, yaw, trailer, at.slice(3)),
         position: new V3(x, y + 0.6, z),
         forward,
         right: new V3(-forward.z, 0, forward.x),
@@ -303,7 +303,7 @@ export class TownHost {
         const model = p.model as ModelId;
         const forward = new V3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
         const v: TownVehicle = {
-          circles: poseFootprint(model, p.x, p.y, p.z, p.yaw),
+          circles: poseFootprint(model, p.x, p.y, p.z, p.yaw, p.trailer, p.q),
           position: new V3(p.x, p.y + 0.6, p.z),
           forward,
           right: new V3(-forward.z, 0, forward.x),

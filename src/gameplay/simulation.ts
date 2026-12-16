@@ -686,7 +686,7 @@ export class Simulation {
   /** In co-op: staying down for a friend, and helping friends up (src/gameplay/help-up.ts). */
   helpUp?: HelpUp;
   /** Other players' vehicles, solid where this device draws them (see src/engine/remote-players.ts). */
-  others?: { obstacles(x: number, z: number, radius: number): KinematicBox[] };
+  others?: { onFoot?(): { x: number; y: number; z: number }[]; obstacles(x: number, z: number, radius: number): KinematicBox[] };
   /** Other players as things to hit, in a match (see src/engine/rivals.ts). */
   rivals?: { targets(x: number, z: number, range: number): Target[] };
   /**
@@ -2266,7 +2266,7 @@ export class Simulation {
   }
 
   /** Vehicle `id` was left at `at` (its model's position and rotation): here it comes back, there. */
-  leftElsewhere(id: string, at?: readonly number[]) {
+  leftElsewhere(id: string, at?: readonly number[], trailer?: [number, number, number]) {
     // A parked car still scenery here: made real where it was left, if it was moved.
     const e = this.elsewhere.get(id) ?? this.byId.get(id) ?? (at ? this.wakeShared(id) : undefined);
     if (!e || e === this.current) return;
@@ -2277,9 +2277,10 @@ export class Simulation {
     // The model's origin is on the ground below the center of gravity.
     const up = q.rotate(new V3(0, 1, 0));
     const p = new V3(at[0], at[1], at[2]).add(up.scale(e.physics.cgHeight));
-    if (b.position.sub(p).length() < 0.05) return;
+    if (!trailer && b.position.sub(p).length() < 0.05) return;
     b.position = p;
     b.orientation = q;
+    if (e.physics instanceof Car && e.physics.trailer) e.physics.trailer.restore(trailer);
     b.velocity = new V3();
     b.angular = new V3();
   }
@@ -3039,7 +3040,7 @@ export class Simulation {
   makeMine(): CarChoice | null {
     const c = this.current;
     const home = this.yourSpot();
-    if (!c || c.spec.kind !== 'car' || c.id === this.layout.yours || !home) return null;
+    if (!c || c.spec.kind !== 'car' || c.model === 'transporter' || c.id === this.layout.yours || !home) return null;
     const old = this.byId.get(this.layout.yours);
     if (old) this.removeVehicle(old);
     // The town's own car comes back to its spot later (a parked one as scenery); a taken car simply stays with you.
@@ -3065,7 +3066,7 @@ export class Simulation {
       return false;
     }
     const home = this.yourSpot();
-    if (!home || specs[choice.model].kind !== 'car') return false;
+    if (!home || choice.model === 'transporter' || specs[choice.model].kind !== 'car') return false;
     const e = this.build({ ...home, id: yours, model: choice.model });
     if (choice.paint !== undefined) e.paint = choice.paint;
     const spec = e.spec;
@@ -4722,7 +4723,7 @@ export class Simulation {
     const at = p.body.position;
     const latch = this.garageLatch;
     if (latch && Math.hypot(at.x - latch.x, at.z - latch.z) > garageRules.leave) this.garageLatch = null;
-    const g = p instanceof Car ? this.garages.find((g) => Math.hypot(g.x - at.x, g.z - at.z) <= garageRules.reach) : undefined;
+    const g = p instanceof Car && !p.trailer ? this.garages.find((g) => Math.hypot(g.x - at.x, g.z - at.z) <= garageRules.reach) : undefined;
     if (!g || g === this.garageLatch || Math.abs(p.speed) > garageRules.still) {
       this.garageWait = 0;
       return;
@@ -7051,7 +7052,8 @@ export class Simulation {
         if (this.riding(list[j])) continue;
         const b = list[j].physics;
         if (a.body.sleeping && b.body.sleeping) continue;
-        if (a.body.position.sub(b.body.position).length() > 14) continue;
+        const reach = 14 + (list[i].model === 'transporter' ? 14 : 0) + (list[j].model === 'transporter' ? 14 : 0);
+        if (a.body.position.sub(b.body.position).length() > reach) continue;
         // A tank drives over a smaller vehicle rather than into it.
         if (this.crush(list[i], list[j]) || this.crush(list[j], list[i])) continue;
         const [mover, other] = a.body.sleeping ? [b, a] : [a, b];
@@ -7070,11 +7072,12 @@ export class Simulation {
     }
     if (c && (this.npcs || this.monsters || this.others)) {
       const b = c.physics.body;
+      const reach = c.model === 'transporter' ? 25 : 12;
       const boxes = [
-        ...(this.npcs?.obstacles(b.position.x, b.position.z, 12) ?? []),
-        ...(this.monsters?.obstacles(b.position.x, b.position.z, 12) ?? []),
-        ...this.herds().flatMap((h) => h.obstacles(b.position.x, b.position.z, 12)),
-        ...(this.others?.obstacles(b.position.x, b.position.z, 12) ?? []),
+        ...(this.npcs?.obstacles(b.position.x, b.position.z, reach) ?? []),
+        ...(this.monsters?.obstacles(b.position.x, b.position.z, reach) ?? []),
+        ...this.herds().flatMap((h) => h.obstacles(b.position.x, b.position.z, reach)),
+        ...(this.others?.obstacles(b.position.x, b.position.z, reach) ?? []),
       ];
       const tank = crushes(c.spec) && this.moving(c);
       for (const box of boxes as TrafficBox[]) {
@@ -7867,6 +7870,19 @@ export class Simulation {
    * clear of other vehicles. Null if there's nowhere.
    */
   private resetSpot(e: VehicleEntry, s: { x: number; z: number; yaw: number; y?: number } = e.spot): { x: number; z: number } | null {
+    // A shift of a few metres could leave the trailer across the taxiway.
+    // Wait for the entire bay, including the space swept by the rear doors.
+    if (e.model === 'transporter') {
+      const probe = new Car(specs.transporter);
+      probe.place(this.world, s.x, s.z, s.yaw);
+      if (this.vehicles.some(o => o !== e && Vehicle.touches(probe, o.physics))) return null;
+      if (this.others?.obstacles(s.x, s.z, 21).some(o => Vehicle.touches(probe, o))) return null;
+      const people = this.others?.onFoot?.() ?? [];
+      if (this.mode === 'foot') people.push(this.walker);
+      if (probe.footprint().some(c => people.some(p => p.y < c.y1 && p.y + 1.8 > c.y0 &&
+        Math.hypot(p.x - c.x, p.z - c.z) < c.radius + 0.4))) return null;
+      return s;
+    }
     if (!this.occupied(e, s.x, s.z)) return s;
     const from = s.y === undefined ? 1e4 : s.y + 1.5;
     const base = this.world.ground(s.x, s.z, from).y;

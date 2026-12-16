@@ -424,6 +424,18 @@ describe("the town's vehicles", () => {
   });
   const walk: NetPose = { k: 'foot', x: 0, y: 0, z: 0, yaw: 0, fw: 0, sd: 0, vy: 0, air: false, swim: false, dive: false, fall: 0, open: 0, w: null, pitch: 0, tq: null };
 
+  it('hands off the coupled rig in the same bend and keeps one driver', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    const leo = seat(lobby, 'token-leo', 'Leo');
+    const rig = { ...ride('transporter', 10), model: 'transporter', trailer: [0.7, 0.11, -0.01] } as NetPose;
+    expect(lobby.claim(sam, rig)).toBe(true);
+    expect(lobby.claim(leo, rig)).toBe(false);
+    lobby.claim(sam, walk);
+    expect(lobby.view().vehicles[0]).toMatchObject({ by: null, trailer: [0.7, 0.11, -0.01] });
+    expect(lobby.claim(leo, rig)).toBe(true);
+  });
+
   it('belong to whoever drives one first, until they get out, and stay where they were left', () => {
     const lobby = new Lobby();
     const sam = seat(lobby, 'token-sam', 'Sam');

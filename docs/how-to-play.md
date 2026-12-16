@@ -89,7 +89,15 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
-- **Your car:** a car you leave behind drives itself home once you can't see it. You can make any car or bike *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
+- **Your car:** a car you leave behind drives itself home once you can't see it. You can make most cars or bikes *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
+
+### Driving the 18-wheeler
+
+Choose **18-wheeler** in Locations to start beside the cab at Richardson Bay Airfield. Press **E** or tap **Use**. Pull forward a little farther than you would in a car before turning. The trailer cuts inside the corner, and its rear swings out.
+
+Use **V** for the cab and look back over either shoulder for a view down that side. On touch, choose **Actions → View** and drag to look. To back into a space on your left, begin reversing with a little right steering, then steer left to follow the trailer. Pull forward to straighten out. **Delete** returns the whole rig to its bay when the bay is clear.
+
+The truck belongs to Lagunitas Racing. You can share it in a LAN town, but you can't keep it in your garage, detach the trailer or enter a time trial with it.
 
 ![The yellow school bus driving down a street in the morning](screenshots/school-bus.jpg)
 

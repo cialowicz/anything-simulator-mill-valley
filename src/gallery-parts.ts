@@ -1,3 +1,4 @@
+import { hitch } from './physics/trailer';
 import type { MeshData, Vec3 } from './world/lowpoly';
 import type { VehicleModel } from './world/models/types';
 
@@ -12,6 +13,7 @@ export function assemble(m: VehicleModel) {
     if (mesh?.triangleCount) parts.push({ name, mesh, at, pitch });
   };
   put('body', m.body);
+  if (m.trailer) for (const p of assemble(m.trailer)) put(p.name, p.mesh, add(p.at, [hitch.x, hitch.y, hitch.z]), p.pitch);
   if (!m.hiddenWheels) for (const wheel of m.wheels) put('wheel', m.wheel, wheel.position);
   for (const p of [m.propeller, m.rotor, m.tailRotor]) if (p) put('blade', p.mesh, p.hub);
   for (const h of m.propellers?.hubs ?? []) put('blade', m.propellers!.mesh, h);

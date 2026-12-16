@@ -32,6 +32,7 @@ export type CarStyle =
   | 'wildland'
   | 'bus'
   | 'schoolBus'
+  | 'transporter'
   | 'snowmobile'
   | 'plow'
   | 'tractor'
@@ -1552,6 +1553,15 @@ export const specs = withoutPrototype({
     // Up front over the front overhang, beside the door.
     eye: [-0.75, 2.35, -5.3],
   },
+  // Loaded race hauler. Wheelbase ends at the drive tandem's midpoint.
+  transporter: car('transporter', {
+    name: '18-wheeler', paint: 0x104761, length: 8.55, width: 2.6, height: 4.06,
+    wheelbase: 5.8, track: 2.06, wheelRadius: 0.52, wheelWidth: 0.27,
+    frontOverhang: 1.17, clearance: 0.35, mass: 24500, power: 475000,
+    drive: 'rear', cgHeight: 1.18, cgBehind: 0.65, springHz: 1.5, travel: 0.2,
+    damping: 0.58, grip: 0.94, cornering: 0.43, topSpeed: 32, steer: 0.57,
+    seat: 2.38, seatBack: 0.195, seats: 2,
+  }),
   schoolBus: {
     ...car('schoolBus', {
       name: 'School bus',

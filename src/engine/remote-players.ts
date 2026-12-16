@@ -25,7 +25,7 @@ import type { LobbyClient } from '../net/client';
 import type { SharedVehicle } from '../net/lobby';
 import { escortObstacles, type CopHit, type DrawnEscort } from '../gameplay/escort-hits';
 import type { PersonLook } from '../world/models';
-import { allyOf, heldPose, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
+import { allyOf, heldPose, releasedRide, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, playersAboard, type Ride, type Rides } from '../gameplay/seats';
 import { propRate } from '../world/models/blade-sweep';
 import { BrakeLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
@@ -194,6 +194,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     ...(physics instanceof Plane && physics.flaps > 0 ? { fl: Math.round(physics.flaps * 100) / 100 } : {}),
     ...(e.turret ? { tu: [e.turret.yaw, e.turret.pitch] as [number, number] } : {}),
     ...(physics instanceof Boat && physics.spec.sail ? { sl: [Math.round(physics.boom * 100) / 100, physics.luffing ? 1 : 0] as [number, 0 | 1] } : {}),
+    ...(physics instanceof Car && physics.trailer ? { trailer: [physics.trailer.angle, physics.trailer.pitch, physics.trailer.roll] as [number, number, number] } : {}),
     ...(physics instanceof Car && physics.tricks?.pose() ? { tr: physics.tricks.pose()!.map((v) => Math.round(v * 100) / 100) as [number, number, number] } : {}),
     // Its damage, for others to see it smoke, burn and crumple.
     ...(e.condition < 100 ? { cd: Math.max(0, Math.round(e.condition)) } : {}),
@@ -388,6 +389,12 @@ export class RemoteVehicle {
     this.spin += (p.speed / wheelRadius) * dt;
     this.wheelTurn = (this.wheelTurn + drawnSpinStep(p.speed / wheelRadius, dt)) % (2 * Math.PI);
     const roll = scratch.roll.setFromEulerAngles((-this.wheelTurn * 180) / Math.PI, 0, 0);
+    if (this.rig.trailer && p.trailer) {
+      const [angle, pitch, bank] = p.trailer;
+      const q = BodyQuat.fromYawPitchRoll(p.yaw + angle, pitch, bank);
+      this.rig.trailer.root.setRotation(q.x, q.y, q.z, q.w);
+      for (const holder of this.rig.trailer.wheels) holder.setLocalRotation(roll);
+    }
     this.rig.wheels.forEach((holder, i) => {
       // Two-wheelers and aircraft have a single steering wheel.
       const steer = scratch.steer.setFromEulerAngles(0, (-(this.rig.model.wheels[i].steer ? p.steer : 0) * 180) / Math.PI, 0);
@@ -614,6 +621,11 @@ export class RemotePlayers implements Rides {
     for (const player of present) {
       const sampled = client.tracks.get(player.id)?.sample(time) ?? null;
       if (!sampled) continue;
+      if (sampled.k === 'ride' && releasedRide(sampled, player.id, client.view.vehicles)) {
+        const stale = this.remotes.get(player.id);
+        if (stale) this.remove(player.id, stale);
+        continue;
+      }
       // Held by something in the town: drawn on it, where this screen has it.
       const pose = this.grips ? heldPose(sampled, this.grips) : sampled;
       // Dressed for the Dipsea, or as themselves.
@@ -979,9 +991,11 @@ export class RemotePlayers implements Rides {
     for (const [id, r] of this.remotes) {
       const p = r.pose;
       if (id === skip || p?.k !== 'ride' || !r.vehicle) continue;
+      // Physics can run before the draw that retires the former driver's pose.
+      if (releasedRide(p, id, client.view.vehicles)) continue;
       const spec = specs[p.model as ModelId];
-      if (!spec || Math.hypot(p.x - x, p.z - z) > radius + spec.length) continue;
-      out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw), velocity: this.velocityOf(id, p) });
+      if (!spec || Math.hypot(p.x - x, p.z - z) > radius + (p.model === 'transporter' ? 17 : spec.length)) continue;
+      out.push({ circles: poseFootprint(p.model as ModelId, p.x, p.y, p.z, p.yaw, p.trailer, p.q), velocity: this.velocityOf(id, p) });
     }
     // Those they left standing.
     out.push(...escortObstacles(this.leftDrawn(), x, z, radius, (owner, vid, n, push) => this.onLeftHit?.(owner, vid, n, push), false));

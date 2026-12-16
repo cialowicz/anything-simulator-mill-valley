@@ -776,6 +776,11 @@ export function activityList({ world, layout, activities, story, objective, plan
     start: (host) => activities.startStory(host),
   };
 
+  const cab = layout.places.find(p => p.name === '18-wheeler');
+  const truckRows: ActivityRow[] = cab ? [{
+    id: 'transporter', name: 'Drive the 18-wheeler', vehicle: 'transporter',
+    status: () => 'Richardson Bay Airfield', button: go, go: () => cab.place,
+  }] : [];
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow, fireStoryRow, ...storyRows, ...clutchRow, ...santaRows],
     park: parkRows,
@@ -784,7 +789,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     boats: givers('boats'),
     trials: trialRows,
     jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows, ...truckRows],
     heroes: heroRows,
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);

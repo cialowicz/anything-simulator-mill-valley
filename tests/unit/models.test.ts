@@ -93,7 +93,7 @@ describe('car models', () => {
     }
     expect(tread.size).toBeGreaterThanOrEqual(16);
     // Town cars (not the special vehicles with builders of their own) get alloy rims and round arches.
-    const shaped = !['humvee', 'webcar', 'rstron', 'fireEngine', 'wildland', 'bus', 'schoolBus', 'snowmobile', 'plow', 'tractor'].includes(spec.style);
+    const shaped = !['humvee', 'webcar', 'rstron', 'fireEngine', 'wildland', 'bus', 'schoolBus', 'transporter', 'snowmobile', 'plow', 'tractor'].includes(spec.style);
     if (shaped) expect(model.wheel.triangleCount).toBeLessThan(300);
     // Alloy rims: spokes in the rim color stand proud of a darker dish, on both faces.
     const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;
@@ -139,14 +139,18 @@ describe('car models', () => {
     expect(Math.abs(min[2] - (frontAxle - spec.frontOverhang))).toBeLessThan(0.12);
 
     // Wheels: front pair steers, rear pair does not, all at the spec axles and track.
-    expect(model.wheels).toHaveLength(4);
+    if (spec.style === 'transporter') {
+      expect(model.wheels).toHaveLength(10);
+      expect(model.wheels.slice(2).every(w => !w.steer && Math.abs(Math.abs(w.position[2] - rearAxle) - 0.66) < 1e-6)).toBe(true);
+      expectWellFormed(model.trailer!.body);
+    } else expect(model.wheels).toHaveLength(4);
     const expected: [Vec3, boolean][] = [
       [[-spec.track / 2, spec.wheelRadius, frontAxle], true],
       [[spec.track / 2, spec.wheelRadius, frontAxle], true],
       [[-spec.track / 2, spec.wheelRadius, rearAxle], false],
       [[spec.track / 2, spec.wheelRadius, rearAxle], false],
     ];
-    expected.forEach(([position, steer], i) => {
+    expected.slice(0, model.trailer ? 2 : 4).forEach(([position, steer], i) => {
       const mount = model.wheels[i];
       expect(mount.steer).toBe(steer);
       expect(mount.radius).toBeCloseTo(spec.wheelRadius, 6);

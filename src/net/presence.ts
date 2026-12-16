@@ -169,6 +169,8 @@ export interface RidePose {
   sl?: [number, 0 | 1];
   /** Mountain bike airborne trick pose offsets: roll, pitch, whip/spin in radians (specs/52-autumn.md). */
   tr?: [number, number, number];
+  /** Fifth-wheel yaw relative to the tractor, trailer pitch and roll. */
+  trailer?: [number, number, number];
   /** Damage (specs/14-car-damage.md): its condition 0–100 when under 100, on fire, burnt out, and how many dents it has. */
   cd?: number;
   fi?: 1;
@@ -360,6 +362,8 @@ function parseKind(v: unknown): NetPose | null {
     if (o.gr !== undefined && !within(o.gr, 0, 1)) return null;
     if (o.fl !== undefined && !within(o.fl, 0, 1)) return null;
     if (o.tu !== undefined && !(Array.isArray(o.tu) && o.tu.length === 2 && within(o.tu[0], -7, 7) && within(o.tu[1], -2, 2))) return null;
+    if (o.trailer !== undefined && !(o.model === 'transporter' && Array.isArray(o.trailer) && o.trailer.length === 3 &&
+        within(o.trailer[0], -1.28, 1.28) && within(o.trailer[1], -0.65, 0.65) && within(o.trailer[2], -0.45, 0.45))) return null;
     if (o.sl !== undefined && !(Array.isArray(o.sl) && o.sl.length === 2 && within(o.sl[0], -2, 2) && (o.sl[1] === 0 || o.sl[1] === 1))) return null;
     return {
       k: 'ride',
@@ -381,6 +385,7 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.fl !== undefined ? { fl: o.fl as number } : {}),
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
       ...gunAim(o.ga),
+      ...(o.trailer ? { trailer: o.trailer as [number, number, number] } : {}),
       ...(o.sl !== undefined ? { sl: [o.sl[0], o.sl[1]] as [number, 0 | 1] } : {}),
       ...(Array.isArray(o.tr) && o.tr.length === 3 && within(o.tr[0], -7, 7) && within(o.tr[1], -7, 7) && within(o.tr[2], -7, 7)
         ? { tr: [o.tr[0], o.tr[1], o.tr[2]] as [number, number, number] }
@@ -489,6 +494,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       ...(a.gr !== undefined || b.gr !== undefined ? { gr: lerp(a.gr ?? 1, b.gr ?? 1, t) } : {}),
       ...(a.fl !== undefined || b.fl !== undefined ? { fl: lerp(a.fl ?? 0, b.fl ?? 0, t) } : {}),
       ...(a.tu && b.tu ? { tu: [lerpAngle(a.tu[0], b.tu[0], t), lerp(a.tu[1], b.tu[1], t)] as [number, number] } : {}),
+      ...(a.trailer && b.trailer ? { trailer: a.trailer.map((v, i) => lerp(v, b.trailer![i], t)) as [number, number, number] } : {}),
       ...(a.sl && b.sl ? { sl: [lerp(a.sl[0], b.sl[0], t), b.sl[1]] as [number, 0 | 1] } : {}),
     };
   }
@@ -580,4 +586,10 @@ export function allyOf(view: LobbyView, me: string | null, them: string): boolea
   const team = (id: string) => view.players.find((p) => p.id === id)?.team ?? null;
   const mine = team(me);
   return mine !== null && mine === team(them);
+}
+
+/** Fleet claims arrive before the interpolated driver steps out. The old pose
+ * must stop drawing and colliding once that same vehicle is back in town. */
+export function releasedRide(pose: RidePose, driver: string, fleet: LobbyView['vehicles']) {
+  return !pose.ow && !!pose.vid && fleet.some(v => v.id === pose.vid && v.by !== driver);
 }

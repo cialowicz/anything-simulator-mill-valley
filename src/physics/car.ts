@@ -1,6 +1,9 @@
 import type { CarSpec } from '../gameplay/vehicles';
 import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
+import { bodyCircles } from './body-circles';
+export { bodyCircles } from './body-circles';
+import { Trailer } from './trailer';
 import { Vehicle, Wheel } from './vehicle';
 import { bellyDrag, type PhysicsWorld } from './world';
 import { trackRules } from '../gameplay/turrets';
@@ -120,9 +123,23 @@ export class Car extends Vehicle {
   /** Airborne trick controller for mountain bikes (specs/52-autumn.md#downhill-mountain-biking). */
   readonly tricks: MtbTrickController | null;
 
+  readonly trailer?: Trailer;
+
+  override place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
+    super.place(world, x, z, yaw, fromY);
+    this.trailer?.place(world);
+  }
+
+  override footprint() {
+    const circles = super.footprint();
+    if (this.trailer) circles.push(...this.trailer.footprint());
+    return circles;
+  }
+
   constructor(readonly spec: CarSpec) {
     const inertiaBox = RigidBody.box(spec.mass, spec.width, spec.height * 0.6, spec.length);
     super(spec.mass, inertiaBox.inertia, spec.cgHeight);
+    if (spec.style === 'transporter') this.trailer = new Trailer(this);
     const frontZ = -spec.wheelbase / 2 - spec.cgBehind,
       rearZ = spec.wheelbase / 2 - spec.cgBehind;
     const frontShare = rearZ / (rearZ - frontZ);
@@ -215,8 +232,8 @@ export class Car extends Vehicle {
       if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit) * chained) / drivenCount;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
-        const ease = clamp((reverse.top + this.speed) / 1.5, 0, 1);
-        const force = Math.min(available, spec.mass * gravity * reverse.pull) * ease;
+        const ease = clamp(((this.trailer ? 4 : reverse.top) + this.speed) / 1.5, 0, 1);
+        const force = Math.min(available, spec.mass * gravity * (this.trailer ? 0.16 : reverse.pull)) * ease;
         drive = (controls.throttle * force) / drivenCount;
       }
     }
@@ -308,6 +325,8 @@ export class Car extends Vehicle {
       const over = Math.abs(yaw) - most;
       if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
     }
+    if (this.trailer && this.speed < 0 && target * this.trailer.angle < 0)
+      target *= clamp((1.28 - Math.abs(this.trailer.angle)) / 0.35, 0, 1);
     this.steerAngle = approach(this.steerAngle, target, (spec.bike ? 6 : 7) * quick * dt);
     // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
     // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
@@ -400,6 +419,7 @@ export class Car extends Vehicle {
    * its uphill wheels across a steep slope, creeping and never still enough to sleep.)
    */
   protected override afterIntegrate() {
+    if (this.trailer && this.stepWorld) this.trailer.follow(this.stepWorld);
     const { spec, body } = this;
     if (!spec.bike) return;
     let ground = new V3();
@@ -584,23 +604,4 @@ export class Car extends Vehicle {
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
-}
-
-/**
- * Circles covering a `length` × `width` body from its nose (z = 0) back to z = `length`: a row
- * as wide as the body, plus (with `corners`) a small one tucked into each corner, which the
- * row alone would leave poking out by about 40% of the half-width. A `boxy` body (a tank's
- * square-cornered hull) gets big corner circles instead.
- */
-export function bodyCircles(length: number, width: number, corners = true, boxy = false): { x: number; z: number; radius: number }[] {
-  const w = width / 2;
-  // Close enough that the sides dip in between them by under 1/12 of the half-width.
-  // A boxy body's straight sides get a closer row.
-  const count = Math.max(2, Math.ceil((length - width) / ((boxy ? 0.6 : 0.8) * w)) + 1);
-  const out = Array.from({ length: count }, (_, i) => ({ x: 0, z: w + ((length - 2 * w) * i) / (count - 1), radius: w }));
-  if (corners) {
-    const r = boxy ? Math.min(0.75, w * 0.4) : Math.min(0.3, w * 0.4);
-    for (const x of [-(w - r), w - r]) for (const z of [r, length - r]) out.push({ x, z, radius: r });
-  }
-  return out;
 }

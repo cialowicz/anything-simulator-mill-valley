@@ -40,6 +40,7 @@ export interface SharedVehicle {
   by: string | null;
   /** Where it was left: x, y, z of its model, and its rotation as a quaternion. */
   at?: [number, number, number, number, number, number, number];
+  trailer?: [number, number, number];
   /** Its damage, when it has some (docs/object-model-design.md). */
   dm?: VehicleDamage;
   /** A player's own vehicle (their car, or one taken from traffic): whose, its model and its paint, for others to draw where it's left. */
@@ -53,6 +54,7 @@ export interface StandingVehicle {
   id: string;
   model: string;
   at: NonNullable<SharedVehicle['at']>;
+  trailer?: SharedVehicle['trailer'];
 }
 
 export const lobbyRules = {
@@ -158,6 +160,7 @@ export class Lobby {
   private readonly seats: Seat[] = [];
   /** The town's vehicles someone drives or has left, by id, and where each was last driven. */
   private readonly vehicles = new Map<string, SharedVehicle>();
+  private readonly trailers = new Map<string, [number, number, number]>();
   private readonly lastAt = new Map<string, [number, number, number, number, number, number, number]>();
   /** Each driven vehicle's damage in its driver's last pose. */
   private readonly lastDamage = new Map<string, VehicleDamage>();
@@ -385,6 +388,8 @@ export class Lobby {
         changed = true;
       }
       if (this.vehicles.get(vid)!.by === id) {
+        if (pose.trailer) this.trailers.set(vid, pose.trailer);
+        else this.trailers.delete(vid);
         this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);
         this.models.set(vid, pose.model);
         if (pose.cd !== undefined || pose.fi || pose.bt) this.lastDamage.set(vid, damage(pose.cd ?? 100, !!pose.fi, !!pose.bt));
@@ -401,7 +406,7 @@ export class Lobby {
       if (v.by === id && v.id !== keep) {
         const at = this.lastAt.get(v.id),
           dm = this.lastDamage.get(v.id);
-        this.vehicles.set(v.id, { id: v.id, by: null, ...ownership(v), ...(at ? { at } : {}), ...(dm ? { dm } : {}) });
+        this.vehicles.set(v.id, { id: v.id, by: null, ...ownership(v), ...(this.trailers.has(v.id) ? { trailer: this.trailers.get(v.id) } : {}), ...(at ? { at } : {}), ...(dm ? { dm } : {}) });
         this.touched.set(v.id, now);
         changed = true;
       }
@@ -419,6 +424,7 @@ export class Lobby {
     this.vehicles.delete(vid);
     this.touched.delete(vid);
     this.lastAt.delete(vid);
+    this.trailers.delete(vid);
     this.lastDamage.delete(vid);
     this.models.delete(vid);
   }
@@ -428,7 +434,7 @@ export class Lobby {
     const out: StandingVehicle[] = [];
     for (const v of this.vehicles.values()) {
       const model = v.m ?? this.models.get(v.id);
-      if (v.by === null && v.at && model) out.push({ id: v.id, model, at: v.at });
+      if (v.by === null && v.at && model) out.push({ id: v.id, model, at: v.at, ...(v.trailer ? { trailer: v.trailer } : {}) });
     }
     return out;
   }
@@ -445,7 +451,7 @@ export class Lobby {
     const old = v?.dm;
     const next = damage(Math.min(old?.cd ?? 100, dm.cd), !!(old?.fi || dm.fi), !!(old?.bt || dm.bt));
     if (old && old.cd === next.cd && !!old.fi === !!next.fi && !!old.bt === !!next.bt) return false;
-    this.vehicles.set(vid, { id: vid, by: null, ...(v ? ownership(v) : {}), ...(v?.at ? { at: v.at } : {}), dm: next });
+    this.vehicles.set(vid, { id: vid, by: null, ...(v ? ownership(v) : {}), ...(v?.at ? { at: v.at, ...(v.trailer ? { trailer: v.trailer } : {}) } : {}), dm: next });
     this.touched.set(vid, now);
     return true;
   }

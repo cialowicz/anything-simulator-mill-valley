@@ -1178,7 +1178,7 @@ export class Activities {
 
   /** Stopping in a start gate in a car starts that trial. */
   private armTrials(dt: number, host: ActivityHost) {
-    if (!host.car || host.plane || host.helpless) {
+    if (!host.car || host.mode === 'transporter' || host.plane || host.helpless) {
       this.stopped.clear();
       return;
     }
@@ -1280,8 +1280,8 @@ export class Activities {
   result: { course: Course; ended: Ended; compare: string; shown: number } | null = null;
 
   /** The trial Delete would race again: the one running, or the last one for a while after it ends. Not in a wreck, which Delete tows home. */
-  private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>): number | null {
-    if (!host.car || host.plane || host.helpless || host.needsTow) return null;
+  private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'mode'>): number | null {
+    if (!host.car || host.mode === 'transporter' || host.plane || host.helpless || host.needsTow) return null;
     const r = this.running;
     if (r) return r.kind === 'trial' ? r.trial : null;
     return this.again?.trial ?? null;
@@ -1296,7 +1296,7 @@ export class Activities {
   }
 
   /** Whether Delete would race a time trial, fly a challenge or ride the Canopy Line again now (specs/24-activities.md#time-trials). */
-  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow'>) {
+  canRetry(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'mode'>) {
     return this.retryable(host) !== null || this.retryableFlight(host) !== null || this.retryableDanger(host) !== null || this.retryableBurnover(host) !== null || this.retryableFireRun(host) !== null || this.canopyRetryable(host);
   }
 
@@ -1325,7 +1325,7 @@ export class Activities {
 
   private trial(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'trial' }>) {
     const t = this.map.trials[r.trial];
-    if (!host.car || host.plane) return this.quit(host, 'Time trial abandoned');
+    if (!host.car || host.mode === 'transporter' || host.plane) return this.quit(host, 'Time trial abandoned');
     r.clock += dt;
     if (r.phase === 'countdown') {
       const left = Math.ceil(activityRules.trial.countdown - r.clock);

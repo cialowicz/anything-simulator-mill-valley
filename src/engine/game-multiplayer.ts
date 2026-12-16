@@ -123,9 +123,9 @@ export function installMultiplayer(setting: MultiplayerSetting) {
         if (!game.isElsewhere(v.id)) game.driveElsewhere(v.id);
         leftAt.delete(v.id);
       } else if (!v.by) {
-        const key = v.at ? v.at.join(',') : '';
+        const key = v.at ? [...v.at, ...(v.trailer ?? [])].join(',') : '';
         if (game.isElsewhere(v.id) || leftAt.get(v.id) !== key) {
-          game.leftElsewhere(v.id, v.at);
+          game.leftElsewhere(v.id, v.at, v.trailer);
           leftAt.set(v.id, key);
         }
       }
@@ -211,7 +211,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
   remotes.saddle = (id) => horseActors?.saddle(id) ?? null;
   // Other players' vehicles are solid where they're drawn; not the one you ride in.
   // Other players' vehicles, and the police cars chasing them, are solid where they're drawn.
-  game.others = { obstacles: (x, z, r) => [...remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined), ...othersFx.obstacles(x, z, r)] };
+  game.others = { onFoot: () => remotes.onFoot(), obstacles: (x, z, r) => [...remotes.obstacles(x, z, r, game.mode === 'passenger' ? game.passenger?.driver : undefined), ...othersFx.obstacles(x, z, r)] };
   // A page older than the game the Mac serves says so, with a reload.
   const staleBanner = document.getElementById('stale-build')!;
   staleBanner.querySelector('button')!.addEventListener('click', () => location.reload());

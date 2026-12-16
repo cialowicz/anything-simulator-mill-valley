@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
-import { PoseTrack, ServerClock, allyOf, blendPose, parseLook, parsePose, poseDue, playerColor, playerColors, playerStatus, presenceRules, statusIcons, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
+import { PoseTrack, ServerClock, releasedRide, allyOf, blendPose, parseLook, parsePose, poseDue, playerColor, playerColors, playerStatus, presenceRules, statusIcons, type FootPose, type RidePose, type SeatPose } from '../../src/net/presence';
 
 const foot = (x: number, z: number, yaw = 0, extra: Partial<FootPose> = {}): FootPose => ({
   k: 'foot',
@@ -518,4 +518,20 @@ describe('shooting while riding', () => {
       expect((parsePose({ ...bike, ga }) as RidePose).ga).toBeUndefined();
     }
   });
+});
+
+it('keeps truck articulation bounded and interpolates it across a LAN turn', () => {
+  const a = ride(0, [0,0,0,1], { model: 'transporter', trailer: [0,0,0] });
+  const b = ride(2, [0,0,0,1], { model: 'transporter', trailer: [1,0.1,0] });
+  expect(parsePose(b)).toEqual(b);
+  expect(blendPose(a,b,0.5)).toMatchObject({ trailer: [0.5,0.05,0] });
+  expect(parsePose({ ...a, trailer: [9,0,0] })).toBeNull();
+});
+
+it('drops the previous driver’s delayed pose as soon as the shared rig is released', () => {
+  const p = ride(0, [0, 0, 0, 1], { model: 'transporter', vid: 'transporter', trailer: [0.56, 0, 0] });
+  expect(releasedRide(p, 'first', [{ id: 'transporter', by: 'first' }])).toBe(false);
+  expect(releasedRide(p, 'first', [{ id: 'transporter', by: null }])).toBe(true);
+  expect(releasedRide(p, 'first', [{ id: 'transporter', by: 'second' }])).toBe(true);
+  expect(releasedRide({ ...p, ow: 1 }, 'first', [{ id: 'transporter', by: null }])).toBe(false);
 });

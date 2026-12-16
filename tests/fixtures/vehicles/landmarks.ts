@@ -17,6 +17,7 @@ function cycle(grip: Vec3, front: number, rear: number, r: number, saddle: Vec3,
   return [...pair(...grip), [0, 0, front], [0, r * 2, front], [0, 0, rear], [0, r * 2, rear], saddle, ...details];
 }
 export const anchors: Partial<Record<ModelId | 'reindeer', Vec3[]>> = {
+  transporter: [...pair(1.24, 0.28, -4.72), [0.99, 4.06, 0.43], ...pair(1.29, 4.12, 16.95)],
   glider: [[0, 2.23, -1.95], ...pair(4.97, 1.92, 0.95), [0, 2.58, 0.05], [0, 2.13, 2.45], ...pair(0.72, 0.95, -0.45)],
   bmx: cycle([0.36, 1.01, -0.35], -0.54, 0.44, 0.27, [0.06, 0.69, 0.18], ...pair(0.07, 0.31, 0.07)),
   roadBike: cycle([0.24, 0.79, -0.59], -0.55, 0.45, 0.34, [0.05, 1.02, 0.3], ...pair(0.07, 0.28, 0.05)),
