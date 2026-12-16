@@ -43,10 +43,13 @@ describe('the hang glider', () => {
   it('trims to 13–15 m/s and glides between 9:1 and 12:1 with the bar neutral', () => {
     const { plane, world } = aloft(14);
     fly(plane, world, 30, { pitch: 0, roll: 0, yaw: 0 });
-    const v = plane.body.velocity;
+    // Measure a glide over distance rather than at one point in the pitch oscillation.
+    const start = plane.body.position;
+    fly(plane, world, 30, { pitch: 0, roll: 0, yaw: 0 });
+    const v = plane.body.position.sub(start).scale(1 / 30);
     const across = Math.hypot(v.x, v.z);
-    expect(plane.airspeed).toBeGreaterThan(13);
-    expect(plane.airspeed).toBeLessThan(15);
+    expect(plane.indicatedAirspeed).toBeGreaterThan(13);
+    expect(plane.indicatedAirspeed).toBeLessThan(15);
     expect(across / -v.y).toBeGreaterThan(9);
     expect(across / -v.y).toBeLessThan(12);
     expect(plane.crashed).toBe(false);

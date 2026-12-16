@@ -101,6 +101,10 @@ Press **E** and it's yours: more than 30 kinds of car, bike, boat, seaplane, hel
 | ![A speedboat up on the plane across Richardson Bay, throwing a white wake](docs/screenshots/speedboat.jpg) | ![The C-130 Hercules in flight over Mill Valley with its rear ramp open](docs/screenshots/c-130-ramp-open.jpg) |
 | **A 100 mph speedboat,** and Grandma Dot in Tiburon urgently needs powdered sugar. | **The C-130 Hercules.** Lower the ramp, drive a car inside, fly it anywhere, and jump out the back. |
 
+**Try the TS-11 Iskra** at Richardson Bay Airfield outside winter. Raise the gear with **G**, climb, then hold **S** to bring the throttle to idle and watch the speed fall. Airplanes have less power to climb as the air thins. The HUD shows indicated knots, so at altitude you fly faster through the air than the gauge reads.
+
+**Try hovering up high.** Hold **Space** in the MD 500 and watch the collective gauge. Near 10,000 ft it takes about 90% to hover. Around 12,500 ft even full collective runs out of lift in still air. The Apache can hover about 2,300 ft higher. The gyrocopter also climbs more slowly up high, while the hang glider flies and sinks faster at the same indicated speed.
+
 ## Save the town
 
 Something is coming out of the hills. **The Night Things** is nine missions, from Mayor Rosa's first strange sighting to the nest at the top of the Old Railroad Grade. Then it gets into the water: **The Tide Things** is eight more, and it ends with her.

@@ -189,7 +189,9 @@ describe('steering on the ground', () => {
       path = 0;
     for (; t < 30 && -turned < Math.PI; t += dt) {
       const error = 1.5 - plane.speed;
-      plane.controls = { ...plane.controls, pitch: 0, roll: 0, yaw: 1, steer: 1, throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0 };
+      // Allow the lower-thrust trainer enough power to reach walking pace in the turn.
+      const throttle = (key === 'jet' ? 0.2 : 0.15) + error * 0.3;
+      plane.controls = { ...plane.controls, pitch: 0, roll: 0, yaw: 1, steer: 1, throttle: Math.min(1, Math.max(0, throttle)), brake: error < -1 ? 0.3 : 0 };
       const from = plane.body.position;
       plane.step(dt, world);
       path += plane.body.position.sub(from).length();
@@ -207,8 +209,8 @@ describe('steering on the ground', () => {
   // on firm ground. From a stop, on a little power with A or D held, a quarter turn on grass.
   it.each([
     ['plane', 0.3, 6],
-    // On its long wheelbase (the A-37B's took 4.4 s).
-    ['jet', 0.25, 5.4],
+    // About 6.5 kN to get the long-wheelbase trainer rolling on grass.
+    ['jet', 0.35, 5.4],
     ['f16', 0.15, 5.5],
   ] as const)('%s turns a quarter round from a stop on grass as briskly as before the castor', (key, throttle, seconds) => {
     const world = flatWorld({ surface: 'grass' });
@@ -356,7 +358,7 @@ describe('mouse aim in the air', () => {
 /** The Cessna (or another airplane) trimmed for level flight at a speed, banked to the right. */
 function trimmed(spec: PlaneSpec, speed: number, bank = 0) {
   const { plane, world } = cruising(spec, speed, 800);
-  const q = 0.5 * 1.225 * speed * speed;
+  const q = plane.dynamicPressure(speed);
   const alpha = ((spec.mass * 9.81) / (q * spec.wingArea) - spec.liftZero) / spec.liftSlope;
   plane.body.orientation = Quat.fromYawPitchRoll(0, alpha, -bank * rad);
   return { plane, world, trim: plane.pitchFor(alpha) };
@@ -1343,7 +1345,7 @@ describe('the F-16', () => {
       plane.engine = 1;
       fly(plane, world, 60, direction(0, 0), 1);
       const v = plane.airspeed;
-      const lift = (spec.mass * 9.81) / (0.5 * 1.225 * v * v * spec.wingArea);
+      const lift = (spec.mass * 9.81) / (plane.dynamicPressure(v) * spec.wingArea);
       expect(plane.pitchFor(plane.angleFor(lift))).toBeGreaterThan(-yokeRules.maxTrim + 0.03);
     }
   });

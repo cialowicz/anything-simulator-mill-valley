@@ -145,9 +145,8 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
     if ((await page.locator('#activity').textContent()) === 'Flying') break;
   }
   await expect(page.locator('#activity')).toHaveText('Flying');
-  // Its gear still down, it climbs a little slower than it did before the gear dragged as much
-  // as a real one (specs/05-flight.md#retractable-gear): 29 m after 3 s.
-  await advanceTime(page, 4000);
+  // The 19 kN trainer, gear still down, reaches about 29 m after four seconds.
+  await advanceTime(page, 5000);
   const climbing = await state(page);
   expect(climbing.y).toBeGreaterThan(30);
   // Ease the pull, then roll right with the mouse and back to neutral: the bank stays.
@@ -172,6 +171,44 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
   await advanceTime(page, 100);
   expect((await sim(page)).yokeRoll).toBe(0);
   expect(await page.locator('#objective').textContent()).not.toContain('Crash');
+});
+
+test('Iskra: pulling the throttle to idle in a climb trades indicated speed for height', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    game.startFlight('jet', { x: 0, z: 0, y: 1500, yaw: 0, speed: 90, throttle: 1 });
+    const p = game.plane!;
+    p.gear = 0;
+    p.gearDown = false;
+  });
+  await advanceTime(page, 320);
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
+  await look(page, 0, (5 * Math.PI) / 180 / aimSpeed);
+  await advanceTime(page, 5000);
+  const instruments = async () => {
+    const speed = parseInt(await page.locator('#speed').innerText(), 10);
+    const feet = parseInt((await page.locator('#details').innerText()).replaceAll(',', ''), 10);
+    const { indicated, trueSpeed } = await page.evaluate(() => {
+      const p = (window as unknown as { simulator: { game: Sim } }).simulator.game.plane!;
+      return { indicated: p.indicatedAirspeed * 1.94384, trueSpeed: p.airspeed * 1.94384 };
+    });
+    expect(speed).toBe(Math.round(indicated));
+    expect(trueSpeed - speed).toBeGreaterThan(10);
+    return { speed, feet };
+  };
+  const start = await instruments();
+  await driveFor(page, ['s'], 2600);
+  const idle = await instruments();
+  await advanceTime(page, 5000);
+  const end = await instruments();
+  expect(idle.feet).toBeGreaterThan(start.feet);
+  expect(end.feet - idle.feet).toBeGreaterThan(90);
+  expect(end.speed).toBeLessThan(idle.speed - 12);
+  expect(end.speed).toBeLessThan(start.speed - 10);
 });
 
 test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweeps round at its 9 g', async ({ page, browserName }) => {
@@ -201,7 +238,7 @@ test('yoke: roll the F-16 to 90°, pull the mouse fully back, and the nose sweep
     p.engine = 1;
     p.controls = { ...p.controls, throttle: 1 };
     game.center();
-    const lift = (p.spec.mass * 9.81) / (0.5 * 1.225 * 180 * 180 * p.spec.wingArea);
+    const lift = (p.spec.mass * 9.81) / (p.dynamicPressure(180) * p.spec.wingArea);
     game.trim = Math.max(-0.6, p.pitchFor((lift - p.spec.liftZero) / p.spec.liftSlope));
   });
   await page.keyboard.down('w');
@@ -656,6 +693,34 @@ test('helicopter: spool up the MD 500, lift off on the collective, fly forward l
     if ((await page.locator('#objective').textContent())?.includes('Landing complete')) break;
   }
   await expect(page.locator('#objective')).toContainText('Landing complete');
+});
+
+test('helicopter: Hover raises collective at altitude and cannot hold above the MD 500 ceiling', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=aim');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: { game: Sim } }).simulator;
+    game.startFlight('heli', { x: 0, z: 0, y: 3000, yaw: 0, speed: 0, throttle: 1 });
+    const h = game.plane! as import('../../src/physics/helicopter').Helicopter;
+    h.rotor = 1;
+  });
+  await page.keyboard.down('Space');
+  await advanceTime(page, 3000);
+  await expect(page.locator('#mode')).toHaveText('MD 500 helicopter');
+  const collective = page.locator('#power-gauge .reading');
+  await expect(collective).toHaveText('89%');
+  expect(Math.abs((await state(page)).y - 3000)).toBeLessThan(2);
+  await page.evaluate(() => {
+    const h = (window as unknown as { simulator: { game: Sim } }).simulator.game.plane!;
+    h.body.position.y = 4100;
+    h.body.velocity = h.body.velocity.scale(0);
+  });
+  await advanceTime(page, 5000);
+  await expect(collective).toHaveText('100%');
+  expect((await state(page)).y).toBeLessThan(4099);
+  await page.keyboard.up('Space');
 });
 
 test('helicopter: pulled back at 150 mph it flares to a stop, and turned around it sheds its speed', async ({ page, browserName }) => {

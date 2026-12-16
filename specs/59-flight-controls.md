@@ -86,7 +86,7 @@ Flown by mouse aim, the MD 500 and the Apache fly as they always have, by the lo
 - **The tail fin.** Faster than 8 m/s the nose swings toward where it's going, fully from 30 m/s, so a turn flown on the cyclic alone carries the nose round with it and a slide straightens out. In Arcade the bank's turn is added on top, coordinated.
 - **The Apache's gun** follows the crosshair, as it always has: by the yoke the view looks along the nose, so the gun points ahead, and while you look around (the right button, or a drag on touch) it follows the view.
 - The HUD shows the cyclic's position in the yoke's square and the slip ball, and on touch the lever (its BRK zone does nothing in a helicopter: below idle the collective is down).
-- The hover autopilot, the rotor, the collective's lift, the flare and the landing rules are the same in every mode; bailing out, the empty helicopter's autopilot hovers it down as before.
+- Hover, the rotor, collective, flare and landing rules work the same in every mode. Hover brakes motion over the ground and raises collective up to 100%. Above the [hover ceiling](05-flight.md#altitude-for-rotorcraft-and-the-hang-glider) the helicopter sinks even with Hover held. The landing assist and the empty helicopter's autopilot after bailout share this lift limit.
 
 ## Acceptance checks
 

@@ -158,7 +158,7 @@ export function arcadeLaw(plane: Plane, input: PilotInput, hold: ArcadeHold, dt:
   // What the sleigh's magic doesn't carry, the wing has to.
   const load = (gravity * Math.cos(gamma) + turning) / Math.max(0.3, Math.cos(bank));
   const lift = plane.spec.mass * (load - plane.magicShare(speed) * gravity);
-  const q = 0.5 * 1.225 * speed * speed;
+  const q = plane.dynamicPressure(speed);
   const alpha = Math.min(plane.angleFor(lift / (q * plane.spec.wingArea)), plane.criticalAngle - r.stallMargin);
   const pitch = plane.pitchFor(alpha);
   // Roll: the yoke rolls it; let go, it holds the bank it was left at, up to the limit.

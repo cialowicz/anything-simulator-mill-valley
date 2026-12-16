@@ -29,6 +29,25 @@ async function pick(page: Page, challenge: string, who: 'wren' | 'kestrel' | 'sw
   await advanceTime(page, 200);
 }
 
+test('the gyrocopter and hang glider show indicated speed at altitude', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  for (const id of ['gyro', 'glider'] as const) {
+    await page.evaluate((id) => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      game.startFlight(id, { x: id === 'gyro' ? 0 : 100, z: 0, y: 3000, yaw: 0, speed: 30, throttle: 0 });
+    }, id);
+    await advanceTime(page, 80);
+    await expect(page.locator('#mode')).toHaveText(id === 'gyro' ? /Gyrocopter/ : /Hang glider/);
+    const knots = parseInt(await page.locator('#speed').innerText(), 10);
+    const trueKnots = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.plane!.airspeed * 1.94384);
+    expect(Math.abs(knots - 50)).toBeLessThanOrEqual(1);
+    expect(trueKnots - knots).toBeGreaterThan(6);
+  }
+});
+
 test('fly from Gardner Lookout: Wren starts Lookout Glide, a ring counts, X quits, and the Thermal Climb rises in a thermal', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

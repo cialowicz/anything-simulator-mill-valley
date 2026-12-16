@@ -6,7 +6,41 @@ import { gravity } from './rigid-body';
 import { Vehicle, Wheel } from './vehicle';
 import { grip, type PhysicsWorld } from './world';
 
-const air = 1.225;
+const seaLevelDensity = 1.225;
+
+// Standard atmosphere through the troposphere, then an isothermal layer.
+// Height is meters above sea level. Match density on both sides of 11 km.
+function densityRatio(height: number) {
+  const h = Math.max(0, height);
+  const lower = (1 - Math.min(h, 11000) / 44330.77) ** 4.25588;
+  return h <= 11000 ? lower : lower * Math.exp(-(h - 11000) / 6341.6);
+}
+
+const beaverRatedDensity = densityRatio(1524);
+
+// Full output relative to sea level. These curves are tuned for the game's
+// loaded weights and drag (specs/05-flight.md#altitude-and-iskra-performance).
+function engineOutput(style: PlaneSpec['style'], sigma: number) {
+  switch (style) {
+    case 'cessna':
+    case 'cub':
+    case 'gyro':
+      // Air charge falls with density while mechanical losses remain.
+      return Math.max(0, (sigma - 0.15) / 0.85);
+    case 'beaver':
+      // Supercharging offsets part of the loss up to 5,000 ft.
+      return sigma / Math.max(sigma, beaverRatedDensity) ** 0.4;
+    case 'cargo':
+      return sigma ** 0.8;
+    case 'iskra':
+      return sigma ** 1.25;
+    case 'f16':
+      return sigma ** 0.95;
+    default:
+      return 1;
+  }
+}
+
 /** Knots in a meter a second. */
 const knotsPerMeterPerSecond = 1.94384;
 const water = 1000;
@@ -271,7 +305,7 @@ export class Plane extends Vehicle {
    * square of how fast it's turning (src/physics/gyro.ts).
    */
   protected liftShare = 1;
-  /** Speed where the wing at maximum lift carries the weight. */
+  /** Indicated speed where the wing at maximum lift carries the weight. */
   readonly stallSpeed: number;
   /** The speed the controls' authority in the air is reckoned from: the stall speed, or the sleigh's slowest flying. */
   private readonly controlSpeed: number;
@@ -352,9 +386,9 @@ export class Plane extends Vehicle {
     this.liftZeroNow = spec.liftZero;
     this.maxLiftNow = spec.maxLift;
     this.stallAngle = (spec.maxLift - spec.liftZero) / spec.liftSlope;
-    this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (air * spec.wingArea * spec.maxLift));
+    this.stallSpeed = Math.sqrt((2 * spec.mass * gravity) / (seaLevelDensity * spec.wingArea * spec.maxLift));
     this.controlSpeed = spec.gyro?.magic ? magicRules.slowest : this.stallSpeed;
-    this.rollRate = spec.rollRate ?? (spec.style === 'iskra' ? 2.0 : 1.2);
+    this.rollRate = spec.rollRate ?? 1.2;
     this.handling = { ...defaultHandling, ...spec.handling };
     this.wheelbase = Math.abs(spec.gear[1][2] - spec.gear[0][2]);
     this.groundTurnLimit = groundSteerRules.tipShare * tipAcceleration(spec);
@@ -406,14 +440,14 @@ export class Plane extends Vehicle {
 
   /** Flying faster than the flaps' limit speed: the HUD's warning. */
   get flapOverspeed() {
-    return !this.flapsJammed && this.airspeed * knotsPerMeterPerSecond > this.flapLimit;
+    return !this.flapsJammed && this.indicatedAirspeed * knotsPerMeterPerSecond > this.flapLimit;
   }
 
   /** More than the margin past the limit for long enough, the flaps jam; on their way up, they're being saved. */
   private strainFlaps(dt: number) {
     const f = this.spec.flaps;
     if (this.flapsJammed || !f) return;
-    const over = this.airspeed * knotsPerMeterPerSecond - this.flapLimit;
+    const over = this.indicatedAirspeed * knotsPerMeterPerSecond - this.flapLimit;
     const raising = f.notches[this.flapNotch].share < this.flaps;
     this.flapStrain = over <= flapRules.damageMargin ? 0 : raising ? this.flapStrain : this.flapStrain + dt;
     if (this.flapStrain >= flapRules.damageAfter) this.flapsJammed = true;
@@ -446,9 +480,9 @@ export class Plane extends Vehicle {
     return this.stallAngle;
   }
 
-  /** The stall speed with the flaps as they are (`stallSpeed` is the clean wing's). */
+  /** The indicated stall speed with the flaps as they are (`stallSpeed` is the clean wing's). */
   get flapStallSpeed() {
-    return Math.sqrt((2 * this.spec.mass * gravity) / (air * this.spec.wingArea * this.maxLiftNow));
+    return Math.sqrt((2 * this.spec.mass * gravity) / (seaLevelDensity * this.spec.wingArea * this.maxLiftNow));
   }
 
   /** The angle of attack where the wing gives a lift coefficient, below the stall. */
@@ -480,8 +514,34 @@ export class Plane extends Vehicle {
     this.strikeReason = stowed ? 'Belly-landed with the gear up' : 'Hit the ground with a wing or the tail';
   }
 
+  /** True airspeed in m/s, relative to the moving air. */
   get airspeed() {
     return this.body.velocity.sub(this.air).length();
+  }
+
+  /** Standard atmosphere for every aircraft except the magic sleigh. */
+  get densityRatio() {
+    return this.spec.gyro?.magic ? 1 : densityRatio(this.body.position.y);
+  }
+
+  /** Equivalent airspeed approximates indicated speed, ignoring compressibility. */
+  get indicatedAirspeed() {
+    return this.airspeed * Math.sqrt(this.densityRatio);
+  }
+
+  get airDensity() {
+    return seaLevelDensity * this.densityRatio;
+  }
+
+  /** Dynamic pressure in Pa at a true airspeed in m/s. */
+  dynamicPressure(speed: number) {
+    return 0.5 * this.airDensity * speed * speed;
+  }
+
+  /** Full thrust in newtons at this altitude and forward speed through the air. */
+  availableThrust(forwardSpeed: number) {
+    const { style, thrust, thrustFade } = this.spec;
+    return thrust * engineOutput(style, this.densityRatio) * Math.max(0, 1 - forwardSpeed / thrustFade);
   }
 
   /** The HUD's stall warning: on while stalled and for `stallRules.hold` after, so it doesn't strobe. */
@@ -622,7 +682,7 @@ export class Plane extends Vehicle {
    * pressure to full at 1.2 times the stall speed (see `applyForces`).
    */
   rudderBite(speed: number) {
-    return Math.min(1, (speed / (this.stallSpeed * 1.2)) ** 2);
+    return Math.min(1, this.densityRatio * (speed / (this.stallSpeed * 1.2)) ** 2);
   }
 
   /**
@@ -673,9 +733,9 @@ export class Plane extends Vehicle {
       body.applyForce(new V3(along.x, 0, along.z).normalize().scale(spec.mass * 3.5 * controls.throttle));
     }
     // Thrust along the nose.
-    const thrust = this.engine * spec.thrust * Math.max(0, 1 - forwardSpeed / spec.thrustFade);
+    const thrust = this.engine * this.availableThrust(forwardSpeed);
     body.applyForce(body.forward.scale(thrust));
-    const q = 0.5 * air * speed * speed;
+    const q = this.dynamicPressure(speed);
     let alpha = 0,
       beta = 0;
     if (speed > 1) {
@@ -711,7 +771,7 @@ export class Plane extends Vehicle {
     // Control and stability moments, written as the rotation rates they settle toward. Their
     // authority grows with dynamic pressure, so the controls are soft slow and crisp at cruise.
     // On the wheels it's the stall speed's, so the sleigh steers on its runners as before.
-    const reference = 0.5 * air * ((this.onGround ? this.stallSpeed : this.controlSpeed) * 1.2) ** 2;
+    const reference = 0.5 * seaLevelDensity * ((this.onGround ? this.stallSpeed : this.controlSpeed) * 1.2) ** 2;
     const authority = clamp(q / reference, 0, 1.3);
     const rates = body.orientation.unrotate(body.angular);
     const h = this.handling;
@@ -752,7 +812,7 @@ export class Plane extends Vehicle {
     // A banked wing slips toward its low side, and the dihedral rolls it back: scaled by the
     // turn rate and wing loading of a level turn at this speed, so the bank where the
     // outer-wing overbanking overcomes it is the same at any speed.
-    const level = speed > 5 ? (gravity / speed) * (this.stallSpeed / speed) ** 2 : 0;
+    const level = speed > 5 && q > 0 ? (gravity / speed) * ((spec.mass * gravity) / (q * spec.wingArea * spec.maxLift)) : 0;
     // The autopilot's gentle yaw (up to 0.4) turns at 0.35 rad/s per unit; full rudder asks for
     // 0.7 rad/s. On the wheels it gets the turn the nose wheel leaves over, which grows as the
     // rudder bites (the nose wheel hands it its share): together they never ask for a faster turn
@@ -833,7 +893,7 @@ export class Plane extends Vehicle {
     const speed = this.airspeed;
     if (!this.onGround || this.spec.feet || speed < 3 || this.liftShare < 0.1) return pitch;
     const r = liftOffRules;
-    const q = 0.5 * air * speed * speed;
+    const q = this.dynamicPressure(speed);
     const magic = this.magicShare(speed);
     const angle = (g: number) => this.angleFor(((g - magic) * this.spec.mass * gravity) / (q * this.spec.wingArea * this.liftShare));
     const most = Math.min(maxGroundAttitude, this.stallAngle - r.stallMargin);
@@ -994,7 +1054,7 @@ export function mouseAim(plane: Plane, aim: V3) {
   const want = Math.asin(clamp(dir.y, -1, 1));
   const upright = Math.max(b.up.y, 1 / autopilotRules.maxLoad);
   const load = clamp((Math.cos(climb) + ((want - climb) * autopilotRules.climbGain * speed) / gravity) / upright, -1, autopilotRules.maxLoad);
-  const q = 0.5 * air * speed * speed;
+  const q = plane.dynamicPressure(speed);
   // What the sleigh's magic doesn't carry, the wing has to.
   const lift = ((load - plane.magicShare(speed)) * spec.mass * gravity) / (q * spec.wingArea);
   const alpha = Math.min((lift - spec.liftZero) / spec.liftSlope, ((spec.maxLift - spec.liftZero) / spec.liftSlope) * autopilotRules.stallMargin);

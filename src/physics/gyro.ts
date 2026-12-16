@@ -11,11 +11,11 @@ export const gyroRules = {
   /** The pre-rotator spins the rotor up to this share of its flying speed, in `prerotateTime` s from still. */
   prerotate: 0.6,
   prerotateTime: 5,
-  /** Rolling, the airflow spins it to full speed by this airspeed, m/s. */
+  /** Rolling, the airflow spins it to full speed by this indicated airspeed, m/s. */
   spinSpeed: 14,
   /** How fast the airflow spins it up, share of full speed per second. */
   spinRate: 0.4,
-  /** In the air it autorotates at full speed above this airspeed (or sink), m/s. */
+  /** In the air it autorotates at full speed above this indicated airspeed (including sink), m/s. */
   autorotate: 5,
   /** Spinning down without airflow or the pre-rotator, share per second. */
   coast: 0.05,
@@ -85,7 +85,8 @@ export class Gyro extends Plane {
       return;
     }
     const r = gyroRules;
-    const flow = this.airspeed;
+    // The magnitude already includes downward motion through the moving air.
+    const flow = this.indicatedAirspeed;
     let target: number;
     let rate: number;
     if (this.onGround) {
@@ -94,7 +95,7 @@ export class Gyro extends Plane {
       target = Math.max(airflow, prerotator);
       rate = airflow >= prerotator ? r.spinRate : r.prerotate / r.prerotateTime;
     } else {
-      target = clamp(Math.max(flow, -this.body.velocity.y) / r.autorotate, 0, 1);
+      target = clamp(flow / r.autorotate, 0, 1);
       rate = r.spinRate;
     }
     this.rotor = this.rotor < target ? approach(this.rotor, target, rate * dt) : approach(this.rotor, target, r.coast * dt);

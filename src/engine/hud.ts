@@ -581,7 +581,7 @@ export function createHud(
     if (!plane) showGauge(null);
     if (plane) {
       const climb = plane.body.velocity.y;
-      set('speed', airspeedText(plane.airspeed));
+      set('speed', airspeedText(plane.indicatedAirspeed));
       // The gauge shows the power, unless the touch lever does, or you're a passenger.
       const lever = game.mode !== 'passenger' && self.touch() && game.yoking;
       const g =

@@ -1,6 +1,6 @@
 # Flight
 
-**Status** — Approved and implemented. This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
+**Status** — Altitude effects are implemented for [powered airplanes](#altitude-and-iskra-performance), [rotorcraft and the hang glider](#altitude-for-rotorcraft-and-the-hang-glider). This spec replaces the arcade flight rules in the [browser prototype spec](01-browser-prototype.md).
 
 Every airplane flies with real aerodynamics: lift, drag, stalls, and thrust. You fly it like a real airplane, with the mouse as the yoke: move it left or right to roll into a bank, and back to raise the nose. A neutral yoke holds the bank you set, and in a turn you pull back a little to hold your height. The [settings](09-settings.md) can switch to **mouse aim** instead, where you point where you want to go and an autopilot banks and pulls to fly there; touch screens always use mouse aim. Up and down work like a yoke in both: pull the mouse back (down) to climb, push it forward (up) to dive, unless the settings turn that off. `W` and `S` set the throttle. The Cessna 172 is gentle. The Iskra is a fast jet that needs a long take-off run.
 
@@ -13,7 +13,7 @@ Settings' **Airplanes** picks Arcade (the default: the yoke below, with the path
 | Input | On the ground | In the air |
 | --- | --- | --- |
 | Mouse | Moves the yoke. Back raises the nose for take-off. | Moves the yoke: left and right roll, back pulls the nose up, forward pushes it down. 350 pixels (at a mouse sensitivity of 1) move it from the center to full deflection. It stays where you leave it; nothing centers it. |
-| Mouse wheel, `[` / `]` | Pitch trim: wheel toward you, or `]`, trims nose up; away, or `[`, nose down. Each step is 0.02 of full elevator, up to ±0.66 (it was ±0.6, a little short of what the F-16 needs to fly level at its top speed near the sea: −0.61; the Iskra needs −0.55). The trim sets where the yoke's center sits, and the yoke's travel spans from there to the stops, so full back is full back however it's trimmed (half back from a trim of −0.4 is 0.3). Before, the trim added to the yoke: trimmed for speed, a full pull reached only about 60% of full back. | Same |
+| Mouse wheel, `[` / `]` | Pitch trim: wheel toward you, or `]`, trims nose up; away, or `[`, nose down. Each step is 0.02 of full elevator, up to ±0.66 (it was ±0.6, a little short of what the F-16 needs to fly level at its top speed near the sea: −0.61; the Iskra needs −0.53). The trim sets where the yoke's center sits, and the yoke's travel spans from there to the stops, so full back is full back however it's trimmed (half back from a trim of −0.4 is 0.3). Before, the trim added to the yoke: trimmed for speed, a full pull reached only about 60% of full back. | Same |
 | Middle click, `C` | Centers the yoke (not the trim). | Same |
 | Right mouse (hold) | Looks around: the mouse turns the view instead of moving the yoke. Letting go looks ahead again. | Same |
 | `W` / `S` | Raise or lower the throttle. It holds its setting when released. On the ground, holding `S` cuts the throttle to idle at once and puts the wheel brakes on, from nothing to full over 0.4 s, and letting go of it coasts. With `A` or `D` held too, only that side's main wheel brakes and the nose wheel lets go, so it pivots round the braked wheel: below a walk the engine keeps just the power to swing it round, as a pilot would, easing toward 0.6 rad/s of turn (a quarter turn in about 3.5 s on pavement, longer on grass; the heavy C-130 takes longer, and on grass hardly turns) and braking the other main wheel too if it turns faster or rolls faster than 2 m/s (a jet's engine is slow to spool down). | Raise or lower the throttle. It holds its setting when released. |
@@ -64,7 +64,7 @@ The HUD draws the aim circle and a small cross where the nose points. In both mo
 - **Rigid body.** This is the same 3D rigid body the cars use. Three landing-gear wheels use the car suspension and tire model. The nose wheel steers. At full pedal the main wheels brake with 0.6 of the weight between them and the nose wheel with 0.4, each only with the grip its steering leaves, so the nose wheel's braking never costs steering: braking hard pitches the weight onto the nose wheel, so its share is what stops it. From 25 m/s that stops the Cessna in about 42 m, the Iskra in about 37 m, the F-16 and C-130 in about 38 m and the gyrocopter in about 33 m. Before 2026-12-11 the nose wheel braked with 0.15 (55, 47 and 48 m), and before that only the main wheels braked, with 0.45 of the weight, and each took about 68 m. **Differential braking:** braking with the steering held to one side brakes that side's main wheel more and the other side's less, in proportion: full to one side brakes that wheel alone, and the nose wheel lets go. Rolling at 4 m/s with full left steering, the Cessna turns about 120° in 2 s on the left brake, against 83° on the nose wheel alone.
 - **Steering on the ground never tips it over, and turns it round at a walking pace.** Each wheeled aircraft's gear sets how hard it can corner before it rolls over: the distance from its center of gravity out to the line between the nose wheel and a main wheel, over the center of gravity's height. That's about 0.45 g for the F-16, whose main wheels sit close together under a tall fuselage, 0.65 g for the Cessna, 0.75 g for the C-130 and 1.15 g for the Iskra. The nose wheel castors up to 1.1 rad (63°) at a walking pace (to 2 m/s), easing to 0.6 rad (34°) by 5 m/s and less as the speed grows (half as far at 14 m/s). It castors past 34° only on firm ground, by the grip under it: all the way on dry pavement, not at all on grass or snow, where a sharply turned nose wheel plows instead of rolling (from a stop on grass, the extra castor had slowed a quarter turn from 4.1 s to 4.7 s in the Iskra and from 5.6 s to 8.3 s in the Cessna, and the Iskra taxiing off the grass at Richardson Bay swung so wide it clipped a parked F-16's wing). It never turns so far that the turn would need more than 77% of the tip limit, or swing the nose round faster than 1.1 rad/s: a small airplane's main wheels sit right under its center of gravity, so only the nose wheel can stop a spin, and faster pivots kept swinging for a second or more after the stick was reversed. As the rudder bites (its authority, growing with dynamic pressure to full at 1.2 times the stall speed), the nose wheel hands it that share of the tip limit, so on the take-off roll you steer with the rudder, as in a real airplane. Together they never ask for a faster turn than the tip limit, and on the ground the yaw settles toward their combined turn rather than damping out the nose wheel's. Past the limit, whatever swung it there, the tires scrub the extra turn off within about a twentieth of a second. Before, the nose wheel took the whole limit at any speed and the rudder got nothing, so on the take-off roll A and D barely turned it (9° in 3 s in the Cessna at 17 m/s, 2° in the F-16). So each turns around about a point near its gear at a walking pace, and at taxi and take-off speeds full steering makes a wide turn instead of rolling it over. Before the tip limit, full steering rolled the F-16 over from 7 m/s, the sleigh from 5 m/s, and with full rudder too, the gyrocopter from 12 m/s and the Cessna at 30 m/s. With half the tip limit, as it was at first, at 8 m/s the Cessna turned no tighter than 24 m and the F-16 32 m, and turning around took a wide loop.
 - **Lift and drag.** Angle of attack is measured between the airflow and the wing. The lift coefficient rises linearly from the spec's zero-angle lift to its maximum, then falls past the stall. Lift acts at right angles to the airflow. Drag is parasitic drag plus induced drag. Sideslip produces a side force.
-- **Thrust.** Propeller thrust fades with airspeed. Jet thrust stays nearly constant.
+- **Thrust.** Thrust fades with forward airspeed, more slowly on jets. [Altitude](#altitude-and-iskra-performance) reduces available engine output and air density for powered airplanes.
 - **Authority.** Every control and stability moment grows with dynamic pressure, up to 1.3 times its strength at 1.2 times the stall speed, so the controls are soft when slow and crisp at cruise.
 - **Pitch.** The elevator and trim together (a pitch input from −1 to 1) set the angle of attack the tail trims the wing to. Neutral trims the wing to 45% of its maximum lift. Full back trims it 2° past the stall angle, so a held pull stalls the wing, unless that's more than the airframe is built to carry (*the g limit*, below). Full forward trims it 6° below the zero-lift angle. Pitch stability pulls the wing toward that angle at 14 rad/s² per radian, with damping on how fast the angle of attack changes (5, taken the short way round, so sliding tail-first across ±180° gives no kick) and on the pitch rate (1). So a neutral yoke holds an angle of attack, not an attitude. Bank, and the lift tilts with the wings, the airplane sinks, and the nose drops with it unless you pull. Slow down, and it sinks until it gathers speed again. Past the stall the nose drops, as if trimmed 3° lower plus half the angle past the stall.
 - <a id="g-limit"></a>**The g limit.** In the air the elevator never trims the wing to more lift than the airframe is built to carry: 9 g for the F-16, 6 g for the Iskra, 3.8 g for the Cessna, the Super Cub and the Beaver, 3 g for the C-130 (Spooky and the Cal Fire tanker), 4 g for the hang glider and the sleigh, 3.5 g for the gyrocopter (`loadLimits` in `src/physics/plane.ts`). So a full pull at speed pulls the limit and no more; slower, the wing stalls first. Pushed, it never trims to more than 40% of that the other way (`negativeLoadShare`): about -3.6 g for the F-16, -2.4 g for the Iskra and -1.5 g for the Cessna. Before, nothing limited a push: full forward at speed pulled -2.7 g in the Cessna at 75 m/s, -4.6 g in the F-16 at 260 m/s and -5.3 g in the Iskra at 150 m/s. Pushing over from level flight the wing settles a little short of the limit (about -1.1 g in the Cessna, -2.1 g in the Iskra, -3.2 g in the F-16), held off by the pitch-rate damping. Rolled to 90° and pulled fully back, the nose sweeps round at about g × limit ÷ speed: the F-16 at 21–24°/s from 120 to 200 m/s (half the yoke, 14–18°/s), the Iskra at 20°/s at 150 m/s, the C-130 at 12°/s at 130 m/s, the Cessna at 34°/s at 55 m/s. Before, nothing limited it: a C-130 pulled about 7 g at speed and out-turned the F-16, which managed 17–20°/s. The F-16's strakes and leading-edge flaps keep its wing lifting to a maximum lift coefficient of 1.9, at about 22° (it was 1.6, at 18°).
@@ -90,7 +90,7 @@ The HUD draws the aim circle and a small cross where the nose points. In both mo
 
 ## Take-off, landing, and crashes
 
-- Take off from anywhere you have room. When the wings lift the weight, the airplane leaves the ground. The Cessna lifts off at about 27 m/s and the Iskra at about 53 m/s.
+- Take off from anywhere you have room. When the wings lift the weight, the airplane leaves the ground. The Cessna lifts off at about 27 m/s and the Iskra at about 55 m/s.
 - **Tail-strike protection.** On the ground and within 3 m of it, the elevator never trims the wing to an angle of attack that would raise the nose more than 10° above the horizon, so the nose stays at or below about 11° however hard you pull, in both modes and with the arrow keys.
 - A **landing** happens when the gear touches down with a descent of at most 4 m/s, a bank of at most 15°, and only the wheels touching. After a landing, stopping at 0.5 m/s or less on either runway (Richardson Bay's 13/31 or Stinson Beach's 14/32) shows **Landing complete**. In the air, the HUD points to the nearest runway.
 - A **crash** happens on any of these: touching down too hard or banked; touching the ground with a wing, the nose, or the tail while airborne; scraping them into the ground faster than 1.5 m/s while taxiing; hitting a building or tree faster than 3 m/s; or hitting the water faster than 20 m/s. Slower than that, the airplane floats for a moment and then sinks ([water](20-water.md)). The engine dies and you take 30 damage ([spec 08](08-player-and-carjacking.md)). The crash takes most of its speed and spin, and from then on it's a wreck: no thrust or lift, but still a body, so one that hit a tower high up falls to the ground at its foot, tumbles and scrapes to a stop, and a blast or a car can push it. Press **Delete** (Backspace) to reset it at its parking spot, or **E** to climb out of the wreck. To reset a wreck later, climb back in and press **Delete**.
@@ -144,7 +144,7 @@ The airplanes with flaps lower them a notch at a time with **F** ([flight contro
 | Piper Super Cub | up, half, full | 3 s, by hand | 40 → 36 kt | 65 kt |
 | de Havilland Beaver | cruise, climb, take-off, landing | 6 s, hand pump | 55 → 46 kt | 95, 87 and 78 kt |
 | C-130 (Spooky and the tanker) | up, 50%, 100% | 12 s, hydraulic | 91 → 76 kt | 170 kt at 50%, 150 kt at 100% |
-| TS-11 Iskra | up, take-off, landing | 5 s | 89 → 76 kt | 160 kt at take-off, 130 kt at landing |
+| TS-11 Iskra | up, take-off, landing | 5 s | 88 → 75 kt | 160 kt at take-off, 130 kt at landing |
 | F-16 Fighting Falcon | up, 10°, 20° (flaperons) | 2 s | 117 → 109 kt | 300 kt at 10°, 240 kt at 20° |
 
 The notches and limit speeds are approximations, from the real airplanes where we know them. The hang glider, gyrocopter, sleigh and helicopters have no flaps: **F** there shows **No flaps**.
@@ -187,7 +187,7 @@ A propeller turning at idle drags: windmilling in the airflow, it takes energy o
 | Piper Super Cub, de Havilland Beaver | 0.025, 0.030 | about 8:1 each on their floats |
 | C-130 | 0.085 | about 7:1: four big turboprops at flight idle, which is why it comes down so steeply |
 
-Jets keep the drag they had: at idle their engines still push a little. The gyrocopter's small pusher is left out (its rotor's drag dwarfs it), as are the hang glider and the sleigh.
+A jet at settled idle has zero net thrust in the game and no propeller drag. It still produces thrust while spooling down. The gyrocopter's small pusher is left out (its rotor's drag dwarfs it), as are the hang glider and the sleigh.
 
 ## Seaplanes
 
@@ -237,7 +237,7 @@ You fly the MD 500 as a helicopter: the collective lifts it and the cyclic tilts
 | `↓` / `↑` | Full nose up or down, like the airplanes' yoke keys, overriding the look. |
 
 - **The rotor** spools up over 6 s once you're aboard (the HUD says "Rotor spooling up…") and runs down over 12 s after you get out. Its thrust grows with the square of its speed.
-- **The collective** sets the rotor's thrust, from none to 1.7 times the weight. It hovers at about 59%. Air flowing through the rotor resists climbing and sinking, so each setting settles at a rate of climb: level, full collective climbs at about 8 m/s and none sinks at about 11 m/s.
+- **The collective** sets the rotor's thrust. At sea level and full rotor speed, maximum thrust is 1.7 times the weight and hover takes about 59% collective. Air flowing through the rotor resists climbing and sinking. With the helicopter level, full collective gives about 8 m/s of climb and zero gives about 11 m/s of sink. [Higher up](#altitude-for-rotorcraft-and-the-hang-glider), hover needs more collective.
 - **The cyclic** tilts the rotor with the nose, so the thrust splits between holding the helicopter up and pushing it along. Pitched down at a hover setting it gains speed and loses height; raise the collective to hold the height. Level flight at full tilt, about 68 m/s (150 mph), takes about 80%. Forward speed through a rotor pitched down costs some thrust (0.12 m/s² per m/s of air through it). Air rushing up through a rotor pitched back adds far more (0.6 m/s² per m/s): that's the flare. Drag on the airframe, and on the rotor disc when falling, limits its speed. Its drag area is 1.4 m² head-on, 10 m² tail-first and 12 m² broadside, so it sheds a slide or a backward drift quickly, and flies backward at no more than about 22 m/s.
 - **Holding still.** With the cyclic centered and slower than 6 m/s, it eases out its drift by itself, tilting up to 6°, so it settles into a hover. Faster than that a centered cyclic keeps the nose level and it coasts.
 - **Stopping at speed.** At 150 mph, drop the collective and look all the way up: the nose comes up 35° and the flare holds its height while it slows hard, below 38 m/s within 4 s. With the collective up it slows as fast and climbs, more than 35 m in those 4 s.
@@ -267,7 +267,7 @@ These checks are unit tests in `tests/unit/flight.test.ts`, except where marked.
 | Tail-strike protection | With the aim 40° up, or with full throttle and the yoke held fully back, the Iskra takes off within 850 m without its nose passing 12.5° while within 2 m of the ground, and climbs past 20 m without a strike. |
 | Rests on its gear | Both aircraft settle on three wheels, level, with their weight on the mains. |
 | Steering never tips it over | Each wheeled aircraft (the Cessna, the C-130, the Iskra, the F-16, the gyrocopter and the sleigh), held at speeds from 3 m/s up to 45 m/s or 70% of its stall speed, whichever is lower, with full nose wheel steering, full rudder and the nose held down for 6 s, never crashes or banks more than 5°, and each main wheel keeps at least 15% of its share of the weight. At 3 m/s, full steering still turns each tightly, at least this far in 6 s: 290° the Cessna, 140° the F-16 and 50° the C-130, as before; 215° the Iskra (the A-37B turned 250°: the Iskra's nose wheel stands 4.2 m ahead of its mains, the A-37B's 2.4 m); the gyrocopter 280° and the sleigh 230°, a little wider than before (330° and 280°, when the sleigh's inside wheel kept only a third of its weight). |
-| Turning on grass (`flight.test.ts`) | From a stop on grass with A or D held and a little power (Cessna 0.3, Iskra 0.25, F-16 0.15), each turns a quarter round within 6 s, 5.4 s and 5.5 s (the A-37B, on its shorter wheelbase, within 4.4 s), its nose wheel never past 0.6 rad. |
+| Turning on grass (`flight.test.ts`) | From a stop on grass with A or D held and a little power (Cessna 0.3, Iskra 0.35, F-16 0.15), each turns a quarter round within 6 s, 5.4 s and 5.5 s (the A-37B, on its shorter wheelbase, within 4.4 s), its nose wheel never past 0.6 rad. |
 | Take-off roll | With full throttle and the aim raised 10°, the Cessna leaves the ground between 22 and 30 m/s within 600 m. The Iskra leaves between 42 and 56 m/s within 850 m. Below those speeds, nose-up input does not lift the airplane. |
 | Lift-off (`flight-controls.test.ts`) | Held at 1.35 times the stall speed on the pavement, the Cessna, the Iskra and the C-130 (the F-16 at 1.45) lift off within 3.5 s of a 10% pull in Arcade, or of the aim raised 3° in mouse aim, without sinking back, climbing faster than 5 m/s in the first second or passing 12.5° nose up. With the yoke centered, the engine idle or at 80% of the stall speed, the same pull is the yoke law's. In the browser (e2e, `59-flight-controls.spec.ts`), rolling at 1.3 times its stall speed, the Cessna is over a meter up and still over Richardson Bay's runway 4.5 s after the mouse comes a seventh of the way back. |
 | Yoke-style pitch and gentler aim | In mouse aim, moving the mouse down raises the aim. Each pixel moves the aim 0.0016 rad. `↓` pitches the nose up. |
@@ -327,9 +327,132 @@ The aircraft use fitted fuselage contours and separate wing, float, rotor and ta
 
 ### The TS-11 Iskra
 
-**Requested 2026-12-07:** the airfield's jet (vehicle id `jet`) is a Polish PZL TS-11 Iskra trainer in place of the Cessna A-37B ([reference](../docs/vehicle-references/air/ts-11-iskra.png)). It flies exactly as the A-37B did: the same mass, thrust, wing area, lift and drag, handling numbers, 6 g limit, 2.0 rad/s roll rate, spool-up and autopilot bank. Its airframe takes the real Iskra's size: 11.17 m long, 10.06 m across, 3.5 m tall.
+**Requested 2026-12-07:** the airfield's jet (vehicle id `jet`) is a Polish PZL TS-11 Iskra trainer in place of the Cessna A-37B ([reference](../docs/vehicle-references/air/ts-11-iskra.png)). The first version kept the A-37B's flight model. The [19 kN trainer](#altitude-and-iskra-performance) keeps its mass, handling, 6 g limit, 2.0 rad/s roll rate, spool-up and autopilot bank. Its airframe takes the real Iskra's size: 11.17 m long, 10.06 m across, 3.5 m tall.
 
 - **Shape.** A pod-and-boom fuselage: a rounded nose, a long two-seat canopy, the jet's intakes in the wing roots, and its single nozzle under the slim tail boom. The straight, tapered wing sits mid-fuselage with no tip tanks. A tall swept fin carries the tailplane partway up. It's painted silver, with the red-and-white Polish checkerboard on the fin and the rear fuselage, and green wheel hubs. The sheet's side number isn't drawn.
 - **Seats.** Two seats one behind the other: the pilot in front, a passenger behind and a little higher.
 - **Gear.** Tricycle gear, as before retracting in 5 s: the nose leg forward into the nose, the main legs inward into the wing.
 - **Its spot.** It parks on the A-37B's spot at Richardson Bay Airfield, facing the same way, and gives way to the sleigh in winter as before ([seasons](48-seasons.md#the-sleigh-at-the-airfield)).
+
+## Altitude and Iskra performance
+
+**Approved 2026-12-15 with 19 kN of thrust.** The Iskra keeps a strong climb at full power. Pull the throttle back in a climb and the airspeed starts dropping within a few seconds. A clean jet still glides well. Higher up, each airplane has less climb left, even at full throttle.
+
+### Before tuning
+
+Measured at `b35a95f2` in still air, Arcade, 120 steps/s, starting at 500 m above sea level and 200 kt true airspeed. Gear and flaps are up, wings level, with the wing set to carry the load for the initial flight path. Center the yoke to hold that path. Time starts at the first input.
+
+| Flight path | Initial throttle and engine | Speed at 5 s | Speed at 10 s | Height gained in 10 s |
+| --- | --- | ---: | ---: | ---: |
+| Level | Already idle | 192.6 kt | 185.4 kt | −1 ft |
+| Climbing 5° | Already idle | 184.5 kt | 169.4 kt | 268 ft |
+| Climbing 5° | Full, then hold S | 198.3 kt | 182.8 kt | 288 ft |
+
+In the last run the jet reaches 207.3 kt as the throttle hits zero at 2 s. The engine finishes spooling down at 2.5 s. After 10 s the height gained nearly equals the kinetic energy spent, expressed as height. Mouse aim gives the same result within 1 kt. Repeating the Arcade climbs at 5,000 m gives identical speeds.
+
+The [old requirement](#the-ts-11-iskra) kept the A-37B's 25.4 kN of static thrust. At settled idle the original code gave zero thrust. The old clean drag coefficients imply a peak lift-to-drag ratio of 14.4. The measurements show excessive thrust during the transition. They don't establish the real airplane's idle glide ratio.
+
+### How it flies
+
+1. **Give the Iskra its own performance.** Use 19 kN static thrust by request for a deliberately lively trainer, with the real 17.5 m² wing area. Keep the game's 3,800 kg loaded mass, 6 g limit, roll rate, gear travel and controls. Fit thrust versus speed and clean parasitic and induced drag together. Keep the 2 s throttle travel and 2.5 s full engine travel. Retain zero net thrust at settled idle as a simplification. Keep propeller windmilling drag exclusive to propellers. Gear, flaps and pulling more lift should all increase drag through the existing forces.
+2. **Use one atmosphere.** Compute standard air density from altitude above sea level, with sea-level density below zero and a continuous transition at 11 km. Use air-relative velocity for dynamic pressure, `q = ½ρV²`. Share it across lift, drag, control authority, load limits, lift-off, airborne starts, Arcade and mouse aim. Pro uses the same physics. Preserve true airspeed for motion and record both speeds in diagnostics. Use equivalent airspeed, `V × √(ρ/1.225)`, as the HUD's indicated-speed approximation and for flap and overspeed limits. This omits compressibility.
+3. **Let climb fade naturally.** A full throttle command stays at 100%. Scale available output separately from engine spool. Model the 172 and Super Cub as normally aspirated, the Beaver with a gentler initial power loss through 5,000 ft, both Hercules variants as turboprops with a shared power curve, and the Iskra and F-16 with separate thrust curves. Keep propeller efficiency dependent on speed. Calibrate each curve against excess power. An airplane can trade speed for a brief climb above its sustained ceiling. Never clamp altitude or switch off the engine at a threshold.
+
+This section covers powered fixed-wing aircraft. [Rotorcraft and the hang glider](#altitude-for-rotorcraft-and-the-hang-glider) share their atmosphere. The sleigh keeps its magic. Weather corrections, fuel burn and a separate speed brake are outside this pass.
+
+### Measurements
+
+The Iskra's clean drag coefficient is `0.025 + 0.077 × CL²`, giving a peak lift-to-drag ratio of 11.4. Full thrust at sea level falls linearly with forward airspeed from 19 kN at rest to 15.8 kN at 100 m/s. With the aim 10° up, it leaves level pavement after about 377 m. In the same 200 kt runs as above, it briefly peaks at 202.6 kt as you close the throttle in a climb.
+
+| Flight path | Engine at the start | Speed at 5 s | Speed at 10 s | Height gained in 10 s |
+| --- | --- | ---: | ---: | ---: |
+| Level | Idle | 190.8 kt | 181.9 kt | −2 ft |
+| Climbing 5° | Idle | 182.7 kt | 166.0 kt | 265 ft |
+| Climbing 5° | Full, then hold S | 191.8 kt | 174.8 kt | 279 ft |
+
+At a fixed forward airspeed, the factors below multiply full thrust. They approximate engine output without simulating individual propeller RPM or compressor stages. The climb figures use the clean excess-power estimate in the tests.
+
+| Airplane | Output at 5,000 ft | Output at 10,000 ft | Best climb at sea level | Best climb at 10,000 ft |
+| --- | ---: | ---: | ---: | ---: |
+| 172 | 84% | 69% | 4.2 m/s | 1.9 m/s |
+| Super Cub | 84% | 69% | 3.5 m/s | 1.4 m/s |
+| Beaver | 92% | 78% | 3.3 m/s | 1.4 m/s |
+| Both Hercules | 89% | 79% | 12.2 m/s | 8.5 m/s |
+| Iskra | 83% | 69% | 34.3 m/s | 21.3 m/s |
+| F-16 | 87% | 75% | 167.9 m/s | 124.6 m/s |
+
+The Iskra reaches about 384 kt true at 5,000 m. Best climb falls through 0.5 m/s around 10,650 m (34,940 ft). The simulator omits compressibility and transonic drag, so the fastest jet's high-speed performance is approximate.
+
+### Acceptance criteria
+
+These are simulator tolerances. The idle figures are gameplay targets. The [Polish Air Force Museum](https://muzeumsp.pl/eksponaty/ts-11-iskra-mr-nr-boczny-10/) gives the Iskra's engine options, wing area, 14.8 m/s climb, 720 km/h at 5,000 m and 11,000 m ceiling.
+
+| Input | Expected result |
+| --- | --- |
+| Repeat the 5° full-to-idle run above in Arcade and mouse aim | At most 193 kt true at 5 s, 168–178 kt at 10 s, gaining 240–300 ft. Peak speed below 204 kt. |
+| Repeat both settled-idle runs | Lose 15–20 kt true in 10 s level and 31–37 kt climbing 5°. Hold level within 10 ft or gain 240–290 ft climbing. With gear already down, lose at least 4 kt more in level flight. |
+| Still air, settled idle, clean, no stall, all three control modes | Over each second, specific energy expressed as height, `h + V²/(2g)`, decreases. A descent can regain speed. No assisted mode adds thrust to hold a path. |
+| Iskra from rest on level pavement, full throttle, aim 10° up | Lift off at 42–56 m/s within 850 m, clear 20 m without a tail strike and remain flyable from Richardson Bay. |
+| Clean Iskra at full output, still air | Best sustained sea-level climb 31–38 m/s. Maximum steady level speed at 5,000 m of 370–405 kt true. Best climb drops through 0.5 m/s between 10 and 12 km. Measure climb by maximizing excess power divided by weight over unstalled speeds at each height. |
+| Sea level, 5,000 m, 11,000 m | Density within 1% of 1.225, 0.736 and 0.364 kg/m³ respectively. At 5,000 m, 200 kt true reads 155 ± 1 kt. The same configuration stalls at the same indicated speed within 1 kt in a steady 1 g comparison. |
+| Full throttle at 0, 5,000 and 10,000 ft | 172 and Cub deliver 100%, 82–88% and 67–75% of sea-level output at equal forward airspeed. Beaver retains at least 88% at 5,000 ft. Both Hercules variants agree at each height. Each turbine delivers less at 10,000 ft than at sea level at equal true airspeed. |
+| Full output, clean, still air, compare best sustained climb | Every included airplane climbs more slowly at 10,000 ft than at sea level. At 20,000 ft the 172 cannot sustain level flight and the Iskra still climbs at least 3 m/s. Descending restores the available output at a given height. |
+
+Reference points for the atmosphere and power curves come from [NASA](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/earth-atmosphere-equation-metric/), the [FAA](https://www.faa.gov/newsroom/fly-safe-prevent-loss-control-accidents-28), the [Beaver flight manual](https://alaskafloats.com/wp-content/uploads/2024/05/Beaver-POH.pdf#page=11) and [Cessna](https://cessna.txtav.com/en/piston/cessna-skyhawk). See [MIT on excess power](https://web.mit.edu/16.unified/www/SPRING/propulsion/UnifiedPropulsion4/UnifiedPropulsion4.htm) for the climb calculation.
+
+**Verification**
+
+- [x] Cover the table in `tests/unit/flight-performance.test.ts` and replace the A-37B equality check while preserving geometry checks.
+- [x] Measure idle, climb and top speed. Check taxiing, takeoff, trim, stall and flap warnings, approaches, floatplanes and Fire Season starts. Update the flight rules and measurements.
+- [x] Verify the idle climb in `tests/e2e/05-flight.spec.ts` on Chromium and Firefox. Check both runway departures on Chromium and touchdowns in `tests/unit/flight.test.ts`.
+
+## Altitude for rotorcraft and the hang glider
+
+**Approved 2026-12-15.** Extend the [standard atmosphere](#altitude-and-iskra-performance) to the MD 500, Apache, gyrocopter and hang glider. Leave [Santa's sleigh](48-seasons.md#the-sleigh) unchanged, including its speed display, lift and landing behavior.
+
+### What changes in flight
+
+**Helicopters.** As you climb, it takes more collective to hover, and full collective gives less climb. Give each helicopter a smooth curve for the maximum lift available at full rotor speed. This curve includes the combined effects of thinner air on the turbine and rotor. Apply it once. Keep the 6 s spool-up, 12 s rundown and square-law response to rotor speed. Airframe and rotor drag use local density and velocity through the air.
+
+Hover can raise collective only to 100%. At the hover ceiling the helicopter has just enough lift to stay level. Higher up, even with Hover held, it descends until it can hold height again. Moving forward through the air gives the rotor a modest efficiency gain, so near the ceiling you can still fly across a ridge that you can't hover over. Blend this gain in smoothly and preserve current low-level handling. Hover, the landing assist and the empty helicopter's autopilot all respect the available lift. Keep ground clearance for the landing assist and altitude above sea level for density.
+
+**Gyrocopter.** The piston engine loses power with altitude like the Super Cub. The free rotor stays independent of the throttle. Use indicated airspeed for airflow spin-up, including the effect of sinking through the air. Use local dynamic pressure for rotor lift, drag and controls. Keep the existing pre-rotator, power-off autorotation and “Too slow!” behavior.
+
+**Hang glider.** Use local dynamic pressure for the wing and controls. With the bar neutral in thinner air, it flies faster through the air and sinks faster, covering nearly the same distance per meter descended in still air. Keep the foot launch, wind, ridge lift, thermals and variometer. No engine or throttle effect in flight.
+
+All four use the same indicated-speed approximation as the airplanes. True airspeed and actual motion remain available to the simulation. Use ground-relative motion for position hold, touchdown and landing scores. Preserve the existing controls in Pro, Arcade, mouse aim and touch.
+
+### Measurements and acceptance
+
+Before this change, starting the same 30 s run at 500 m and 3,000 m gave identical results. Over the last 10 s the MD 500 climbed at 7.70 m/s, the Apache at 7.83 m/s, the gyro at 4.44 m/s and the hang glider sank at 1.31 m/s. The glider trimmed at 13.96 m/s with a 10.5 to 1 glide.
+
+Use still air, flat terrain, 120 steps/s and the game's current masses unless a case says otherwise. The following are **gameplay targets**. The [FAA helicopter performance chapter](https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch07.pdf) describes the effects of density, weight and airflow. The [FAA glider handbook](https://www.faa.gov/sites/faa.gov/files/Glider-Flying-Handbook.pdf#page=43) explains indicated and true speeds. Real hover ceilings vary with load and configuration, as illustrated by [MD Helicopters](https://www.mdhelicopters.com/wp-content/uploads/2025/04/FieldedFleet-4Pages-OnlineDownload.pdf#page=3).
+
+| Input | Expected result |
+| --- | --- |
+| Both helicopters, level at rest in air, full rotor speed, full collective, measure vertical speed after 10 s | At 100 m both climb 6.5–9 m/s. At 3,000 m the MD 500 climbs 0.5–2.5 m/s and the Apache 1.5–3.5 m/s, at least 0.5 m/s faster than the MD 500. |
+| Start level and stationary at 100 m, 1,500 m and 3,000 m, rotor at full speed, hold Hover for 10 s | Both hold within 2 m. Collective is 58–61% at 100 m, increases at each height, and exceeds 75% at 3,000 m. Indicated rotor speed stays at 100%. |
+| Sweep altitude in 25 m steps, level at rest, full rotor and collective, clear of terrain | Maximum lift crosses weight at 3,500–4,000 m for the MD 500 and 4,250–4,750 m for the Apache. Lift decreases continuously through the crossing. At the same height, level at 20 m/s through the air, maximum lift exceeds weight by at least 3%. |
+| Start 300 m above each hover ceiling, stationary, with Hover held for 5 s | Collective reaches 100% and height falls by at least 1 m. Return to 300 m below the ceiling at rest and Hover holds within 2 m for 10 s. No height clamp or engine cutoff. |
+| All four at 3,000 m, 30 m/s through the air | HUD reads 50 ± 1 kt. A steady horizontal wind changing only groundspeed leaves the reading unchanged at equal airspeed. |
+| Gyro, stationary on ground, then roll at 3,000 m | Pre-rotator reaches 60% in 5 s. After 5 s at 14 m/s true the rotor is below 95%, after 5 s at 14 m/s indicated it reaches at least 99%. |
+| Gyro at full rotor speed, trimmed for 22 m/s indicated, full throttle, average climb over seconds 20–30 | At 500 m climb is 3–6 m/s. At 3,000 m it is positive and at least 1 m/s lower. At idle with 22 m/s indicated airflow the rotor stays above 95% for 10 s. The overspeed warning follows the existing 100 kt indicated limit. |
+| Glider, neutral bar, start at 14 m/s indicated at 500 and 3,000 m, settle for 30 s | Trim stays within 13–15 m/s indicated. True speed and sink rate are each 10–18% higher at 3,000 m. Both glide ratios stay between 9 and 12 and differ by less than 5%. Holding W in flight makes no difference. |
+| Sleigh at 500 and 5,000 m with identical initial motion, controls and clearance | Density factor stays 1, indicated equals true speed and the same 10 s inputs give matching velocity and displacement within 0.01 m/s and 0.1 m. |
+
+### Measured performance in the simulator
+
+At rest the maximum rotor thrust scales with the density ratio raised to 1.4 for the MD 500 or 1.17 for the Apache. Between 4 and 18 m/s of horizontal airflow, translational lift smoothly adds up to 20% of the fractional density loss as a multiplier on available thrust. For example, at 70% density the gain reaches 6%.
+
+| Helicopter | Hover at 100 m | At 1,500 m | At 3,000 m | Full collective climb at 3,000 m | Hover ceiling in still air, sampled every 25 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MD 500 | 59.6% | 72.2% | 89.3% | 1.34 m/s | 3,800 m |
+| Apache | 59.5% | 69.8% | 83.4% | 2.23 m/s | 4,500 m |
+
+The gyro's climb fell from 3.94 m/s at 500 m to 2.27 m/s at 3,000 m. Over the same altitude range the glider's true speed rose from 14.39 to 16.29 m/s and its sink from 1.38 to 1.55 m/s. Glide ratios were 10.40 and 10.48. Measure glides by displacement over 30 s after 30 s of settling to average out the gentle pitch oscillation.
+
+### Verification
+
+- [x] Add failing tests in `tests/unit/altitude.test.ts` before implementation. Keep the sleigh regression and powered-airplane checks in `flight-performance.test.ts`.
+- [x] Measure the changes. Verify hover, flare, landing, bailout, gyrocopter takeoffs, both glider launches and the existing wind and thermal challenges. Update [flight challenges](43-flight-challenges.md), [flight controls](59-flight-controls.md) and the roadmap.
+- [x] Verify Hover at altitude in `05-flight.spec.ts` and gyro and glider indicated speed in `43-flight-challenges.spec.ts` in Chromium and Firefox. The full unit suite and the Chromium takeoff, landing, flare, Pro controls and flight challenge journeys passed.

@@ -1946,10 +1946,10 @@ export const specs = withoutPrototype({
       ],
     },
   }),
-  // The PZL TS-11 Iskra (specs/05-flight.md#the-ts-11-iskra): the real one's size, flying with
-  // the A-37B's numbers it replaced.
+  // TS-11 Iskra with extra thrust for play (specs/05-flight.md#altitude-and-iskra-performance).
   jet: plane({
     style: 'iskra',
+    rollRate: 2,
     handling: { adverseYaw: 0.15, dihedral: 0.3, overbank: 0.8, spiral: 0.6 },
     name: 'TS-11 Iskra',
     paint: 0xbcc0c3,
@@ -1959,16 +1959,16 @@ export const specs = withoutPrototype({
     wingspan: 10.06,
     height: 3.5,
     mass: 3800,
-    wingArea: 17.1,
-    thrust: 25400,
-    thrustFade: 900,
+    wingArea: 17.5,
+    thrust: 19000,
+    thrustFade: 600,
     liftSlope: 5.0,
     liftZero: 0.4,
     maxLift: 1.7,
-    dragZero: 0.025,
+    dragZero: 0.03125, // 0.025 clean with the gear up.
     // Slotted flaps: take-off and landing (specs/05-flight.md#flaps).
     flaps: { notches: [{ name: 'up', share: 0 }, { name: 'take-off', share: 0.45, limit: 160 }, { name: 'landing', share: 1, limit: 130 }], time: 5, lift: 0.63, drag: 0.035 },
-    induced: 0.06,
+    induced: 0.077,
     wingHeight: 1.2,
     gear: [
       [0, 0, -3.85],

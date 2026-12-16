@@ -1,4 +1,4 @@
-// The airfield's jet is a TS-11 Iskra, flying as the A-37B did (specs/05-flight.md#the-ts-11-iskra).
+// The airfield's jet is a TS-11 Iskra, with extra thrust for play (specs/05-flight.md#the-ts-11-iskra).
 import { describe, expect, it } from 'vitest';
 import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { seatPoints } from '../../src/gameplay/seats';
@@ -30,32 +30,12 @@ describe('the TS-11 Iskra', () => {
     expect(jet.height).toBeCloseTo(3.5, 2);
   });
 
-  it('flies exactly as the A-37B did', () => {
-    expect({
-      mass: jet.mass,
-      wingArea: jet.wingArea,
-      thrust: jet.thrust,
-      thrustFade: jet.thrustFade,
-      liftSlope: jet.liftSlope,
-      liftZero: jet.liftZero,
-      maxLift: jet.maxLift,
-      dragZero: jet.dragZero,
-      induced: jet.induced,
-      retract: jet.retract,
-      handling: jet.handling,
-    }).toEqual({
-      mass: 3800,
-      wingArea: 17.1,
-      thrust: 25400,
-      thrustFade: 900,
-      liftSlope: 5.0,
-      liftZero: 0.4,
-      maxLift: 1.7,
-      dragZero: 0.025,
-      induced: 0.06,
-      retract: 5,
-      handling: { adverseYaw: 0.15, dihedral: 0.3, overbank: 0.8, spiral: 0.6 },
-    });
+  it('keeps the lively 19 kN trainer and its handling limits', () => {
+    expect(jet.mass).toBe(3800);
+    expect(jet.wingArea).toBe(17.5);
+    expect(jet.thrust).toBe(19000);
+    expect(jet.retract).toBe(5);
+    expect(jet.rollRate).toBe(2);
     expect(loadLimits.iskra).toBe(6);
     expect(autopilotRules.maxBank.iskra).toBeCloseTo((60 * Math.PI) / 180);
   });

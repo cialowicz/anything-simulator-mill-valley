@@ -1102,7 +1102,7 @@ export class Simulation {
   /** Faster than the airplane's never-exceed speed (specs/05-flight.md#cockpit-warnings). */
   get overspeedWarning() {
     const p = this.plane;
-    return Boolean(p && !p.crashed && p.airborne && p.airspeed * 1.94384 > neverExceed(p.spec));
+    return Boolean(p && !p.crashed && p.airborne && p.indicatedAirspeed * 1.94384 > neverExceed(p.spec));
   }
   /**
    * The path drawn straight ahead meets the ground within its look-ahead, not on an approach:
@@ -2410,8 +2410,8 @@ export class Simulation {
       if (p.spec.thrust > 0) p.engine = p.controls.throttle = start.throttle ?? flightStartRules.cruise;
       if (p instanceof Gyro) p.rotor = 1;
       // The yoke centered and trimmed to hold the start's speed in level flight.
-      const speed = Math.max(start.speed ?? 0, p.stallSpeed);
-      const lift = (p.spec.mass * gravity) / (0.5 * 1.225 * speed * speed * p.spec.wingArea);
+      const speed = Math.max(start.speed ?? 0, p.stallSpeed / Math.sqrt(p.densityRatio));
+      const lift = (p.spec.mass * gravity) / (p.dynamicPressure(speed) * p.spec.wingArea);
       this.yokeFor = e;
       this.centerYoke();
       this.trim = clamp(p.pitchFor(p.angleFor(lift)), -yokeRules.maxTrim, yokeRules.maxTrim);
@@ -6842,7 +6842,7 @@ export class Simulation {
     if (ask <= 0) return { throttle: 0, brake: Math.abs(speed) > 0.5 ? r.stopping : 1 };
     // The thrust for the acceleration that closes on the speed, plus what rolling takes.
     const want = clamp((ask - speed) * r.gain, -r.accel, r.accel);
-    const thrust = p.spec.thrust * Math.max(0.2, 1 - Math.max(0, speed) / p.spec.thrustFade);
+    const thrust = p.availableThrust(Math.max(0, speed));
     const throttle = clamp((p.spec.mass * (want + gravity * r.rolling)) / thrust, 0, 1);
     // Too fast, as down a slope: the brakes too.
     return { throttle, brake: speed > ask + 0.5 ? clamp((speed - ask) * 0.3, 0, 1) : 0 };

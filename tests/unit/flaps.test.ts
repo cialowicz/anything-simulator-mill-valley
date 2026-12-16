@@ -47,7 +47,7 @@ const flapped = {
   beaver: { notches: ['cruise', 'climb', 'take-off', 'landing'], time: 6, full: 46 },
   spooky: { notches: ['up', '50%', '100%'], time: 12, full: 76 },
   tanker: { notches: ['up', '50%', '100%'], time: 12, full: 76 },
-  jet: { notches: ['up', 'take-off', 'landing'], time: 5, full: 76 },
+  jet: { notches: ['up', 'take-off', 'landing'], time: 5, full: 75 },
   f16: { notches: ['up', '10°', '20°'], time: 2, full: 109 },
 } as const;
 const ids = Object.keys(flapped) as (keyof typeof flapped)[];
@@ -219,13 +219,13 @@ describe('drawn on the models', () => {
 });
 
 describe('flying with flaps', () => {
-  /** Glides at idle holding the angle of attack for `speed`, and gives the glide ratio once settled. */
+  /** Glides at idle holding the angle of attack for indicated `speed`, and gives the glide ratio once settled. */
   function glide(spec: PlaneSpec, notch: number, speed: number) {
     const { plane, world } = flying(spec, speed, 0);
     plane.engine = 0;
     plane.setFlaps(notch);
     const hold = () => {
-      const lift = (plane.spec.mass * gravity) / (0.5 * 1.225 * speed * speed * plane.spec.wingArea);
+      const lift = plane.spec.maxLift * (plane.stallSpeed / speed) ** 2;
       plane.controls = { ...plane.controls, throttle: 0, pitch: plane.pitchFor(plane.angleFor(lift)), roll: 0, yaw: 0 };
     };
     // Settle for 10 s, then measure over 30.
@@ -233,7 +233,7 @@ describe('flying with flaps', () => {
     const start = plane.body.position;
     step(plane, world, 30, hold);
     const end = plane.body.position;
-    expect(plane.airspeed).toBeCloseTo(speed, -0.5);
+    expect(plane.indicatedAirspeed).toBeCloseTo(speed, -0.5);
     return Math.hypot(end.x - start.x, end.z - start.z) / (start.y - end.y);
   }
 
@@ -358,7 +358,7 @@ describe('propellers at idle', () => {
     plane.gearDown = false;
     const start = plane.airspeed;
     step(plane, world, 10, () => {
-      const lift = (plane.spec.mass * gravity) / (0.5 * 1.225 * plane.airspeed ** 2 * plane.spec.wingArea);
+      const lift = (plane.spec.mass * gravity) / (plane.dynamicPressure(plane.airspeed) * plane.spec.wingArea);
       plane.controls = { ...plane.controls, throttle: 0, pitch: plane.pitchFor(plane.angleFor(lift)), roll: 0, yaw: 0 };
       plane.body.orientation = Quat.fromYawPitchRoll(0, Math.asin(plane.body.forward.y), 0);
     });

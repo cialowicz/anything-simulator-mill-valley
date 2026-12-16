@@ -8,6 +8,10 @@
 
 ## Completed
 
+- [Altitude for rotorcraft and the hang glider](specs/05-flight.md#altitude-for-rotorcraft-and-the-hang-glider) — In still air the MD 500 can hover up to about 3,800 m and the Apache to 4,500 m. Higher up, the gyrocopter climbs more slowly and the glider flies and sinks faster. The sleigh keeps its magic.
+
+- [Altitude and Iskra performance](specs/05-flight.md#altitude-and-iskra-performance) — Powered airplanes lose climb performance with altitude and show indicated airspeed. In a 5° climb from 200 kt, the 19 kN Iskra slows to 175 kt in 10 s after cutting power. Verified in unit tests and in Chromium and Firefox.
+
 - [Passenger car bodywork](specs/62-models-and-motion.md#passenger-car-bodywork--14-december-2026) — [Compare thirteen road models](docs/model-review-2026-12-13/vehicles/bodywork/index.html#coupe), including revised Civic Si, BMW, Cayman, RS 6 and Sienna profiles. The common wheel-well fix closes gaps over both axles.
 
 - [Project scaffold and build pipeline](specs/00-project-scaffold.md) — Local PlayCanvas development, unit tests, static builds, and browser tests.

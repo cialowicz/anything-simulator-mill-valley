@@ -35,7 +35,7 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 
 - **On the ground** you stand under the wing and hold the frame, and stay put even on the steep launch. **W** runs while it's held, up to 6.5 m/s along the ground, faster down a slope; once you're going faster than 3 m/s you keep going without it. **A** and **D** turn you. **S** or **Space** stops you. While you run you hold the wing's nose 9° above the way you're going, so it lifts you once it's flying fast enough, about 15 m down the launch.
 - **In the air** you hang face-down in the harness. You fly it like the airplanes, with the yoke or mouse aim from the [settings](09-settings.md) (touch screens use mouse aim). Rolling and pitching are your weight shifting under the bar, so the glider rolls slowly: 0.7 rad/s at full deflection. There's no rudder, and **W** and **S** do nothing.
-- **Numbers.** 105 kg with you aboard, 15 m² of wing, 10 m span. It stalls at about 9.5 m/s (21 mph) and trims to about 14 m/s (31 mph), gliding about 10:1. Its best glide is about 11:1, near 12 m/s, sinking a little over 1 m/s. Pushing the bar out raises the nose (pull back on the yoke); pulling it in dives faster.
+- **Numbers.** 105 kg with you aboard, 15 m² of wing, 10 m span. It stalls at about 9.5 m/s (21 mph) indicated and trims to about 14 m/s (31 mph) indicated, gliding about 10:1. At sea level its best glide is about 11:1, near 12 m/s, sinking a little over 1 m/s. [In thinner air](05-flight.md#altitude-for-rotorcraft-and-the-hang-glider) it flies and sinks faster, covering about the same distance for each meter lost in still air. Pushing the bar out raises the nose (pull back on the yoke). Pulling it in dives faster.
 - **Landing.** Land on your feet: touch down under 4 m/s of sink with the wings within 15° of level. Faster or tilted is a crash. A crash knocks you over (30 damage, as for any airplane) and leaves the glider lying where it hit. It doesn't burn or blow up. Once stopped on the ground, **E** unclips you and you stand up beside it.
 - **Bailing out.** **E** in the air jumps clear, as from any aircraft.
 - **The HUD** shows airspeed, height and vertical speed as for the airplanes, with "no engine" (or "on your feet") where the throttle would be, and "Hang gliding" over the objective. Too slow, a "Too slow! Pull the bar in to lower the nose" warning shows instead of the stall warning. On a touch screen, the movement stick's up runs and Brake stops.
@@ -52,13 +52,13 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 - **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **S** past idle the brakes (with **A**/**D**, one side's), **Space** full brakes, **E** to get out or bail out.
 - **The rotor.**
   - Parked, it's still. Once you're aboard on the ground, the pre-rotator spins it up to 60% of its flying speed in about 5 s.
-  - Air flowing through it as you roll spins it the rest of the way, reaching full speed by about 14 m/s (31 mph). In the air it stays at full speed.
+  - Air flowing through it as you roll spins it the rest of the way, reaching full speed by about 14 m/s (31 mph) indicated. At altitude that takes more true airspeed. Sinking through the air also keeps the rotor turning with the throttle closed.
   - It lifts with the square of its speed, so a rotor that isn't up to speed yet lifts little.
   - The HUD shows the rotor's speed while it's below full on the ground ("Rotor 60% · let it spin up").
 - **Taking off.** Let the rotor spin up, then full throttle and pull back. The nose comes up as it gathers speed and it lifts off at about 20 m/s (45 mph), within 250 m of a standing start with the rotor at rest, and within 150 m with it already spun up.
 - **It doesn't stall.** Slow down and the rotor keeps carrying the weight. Pull all the way back with the power off and it settles into a steady, steep descent of 2 to 5 m/s at under 18 m/s, its nose up, never dropping into a stall. There's no stall warning.
 - **Numbers.**
-  - 450 kg with you aboard, an 8.4 m rotor (55 m² of disc) and a 100 hp engine with 2,400 N of static thrust.
+  - 450 kg with you aboard, an 8.4 m rotor (55 m² of disc) and a 100 hp engine with 2,400 N of static thrust at sea level. The pusher loses power with altitude at the [same rate as the Super Cub](05-flight.md#altitude-for-rotorcraft-and-the-hang-glider).
   - Its top speed in level flight is 38 to 45 m/s (85 to 100 mph), and it flies level as slowly as 12 to 16 m/s with full power. It climbs 3 to 6 m/s at full power and about 22 m/s.
   - Power off, it glides 4:1 to 7:1 at its best.
   - It rolls at 1.2 rad/s.

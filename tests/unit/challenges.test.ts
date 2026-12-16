@@ -537,11 +537,14 @@ function flyCourse(world: MillValley, c: Course) {
       const flat = Math.hypot(to.x, to.z);
       const high = p.y - tg.y;
       // The final approach runs along `f`: into the wind, or on along the course. It starts at
-      // `F`, 250 m short of the target; circle down over F, then glide in and flare.
+      // `F`, 300 m short of the target; circle down over F, then glide in and flare.
       const f = (approach ??= approachFor(world, c));
       const F = { x: tg.x - f.x * 300, z: tg.z - f.z * 300 };
       const toF = Math.hypot(F.x - p.x, F.z - p.z);
-      if (!final && toF < 150 && high <= 300 / 7 + 15) final = true;
+      // Allow for the turn out of the circle and the headwind on final. At 14 m/s
+      // trim, a headwind reduces the distance covered per meter of height lost.
+      const glide = 8 * (1 + plane.air.dot(f) / 14);
+      if (!final && toF < 150 && high <= Math.max(300, flat) / glide + 4) final = true;
       if (final && high < 6) {
         // Wings level, and the bar worked to sink ever more gently as the ground comes up.
         const b = plane.body;
@@ -557,8 +560,8 @@ function flyCourse(world: MillValley, c: Course) {
         // Down a 1:7 glide path to 40 m short of the target, where the flare floats it on;
         // below it, stretch the glide.
         const path = 5 + Math.max(0, flat - 40) / 7;
-        aim = high < path - 3 ? new V3(to.x, 0, to.z) : new V3(to.x, -Math.max(high - 5, 0), Math.max(flat - 40, 1) * 0 + to.z).add(new V3(0, 0, 0));
-        if (high >= path - 3 && plane.airspeed < 15) aim = new V3(to.x, (-(high - 5) * flat) / Math.max(flat - 40, 1), to.z);
+        const remaining = Math.max(1, flat - (plane.indicatedAirspeed < 15 ? 40 : 0));
+        aim = new V3(to.x, high < path - 3 ? 0 : (-(high - 5) * flat) / remaining, to.z);
       } else if (toF < 220) {
         // Circle down over F, 90 m out.
         const d = toF || 1;
