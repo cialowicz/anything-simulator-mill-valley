@@ -7,6 +7,7 @@ import { approachWidth, apron, loop, pitEdge, plaza, teamColors, type Lagunitas 
 import { lineMarks, barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
 import type { Terrain } from './map';
 
+const approachAsphalt = 0x535655;
 const asphalt = 0x46494b, white = 0xf2efdc, red = 0xc64638, pine = 0x16534e, gold = 0xf7ae42;
 const steel = 0x384447, stone = 0xa7a499, timber = 0xad7644, dark = 0x252f34;
 
@@ -119,7 +120,7 @@ function surface(m: MeshData, pavement: MeshData, line: Profile, terrain: Terrai
         }
       }
     } else {
-      strip(-w, w, 0x535655, 0, -v, v);
+      strip(-w, w, approachAsphalt, 0, -v, v);
       strip(-0.1, 0.1, 0xf1c765, 0.012);
       strip(-3.75, -3.58, white, 0.012);
       strip(3.58, w, 0xbcb6a6, 0.02, 3.58, v);
@@ -203,11 +204,11 @@ export function ridgeMesh(course: Lagunitas, terrain: Terrain) {
   surface(scenery, pavement, course.lap, terrain);
   surface(scenery, pavement, course.access, terrain);
   fixtures(scenery, course);
-  grounds(scenery, course, terrain);
+  grounds(scenery, pavement, course, terrain);
   return { scenery, pavement };
 }
 
-function grounds(m: MeshData, course: Lagunitas, terrain: Terrain) {
+function grounds(m: MeshData, pavement: MeshData, course: Lagunitas, terrain: Terrain) {
   for (const p of course.stands) {
     const stand = new MeshData(), w = p.length;
     for (let row = 0; row < p.rows; row++) {
@@ -265,8 +266,15 @@ function grounds(m: MeshData, course: Lagunitas, terrain: Terrain) {
   place(m, timing, booth, timing.yaw + Math.PI / 2);
 
   // Turnaround and the gravel gathering place. Leave the inner island planted.
-  m.box(plaza.x, plaza.y - 0.32, plaza.z, 56, 0.64, 48, 0xb5a78c);
-  m.cylinder([loop.x, loop.y - 0.56, loop.z], [loop.x, loop.y + 0.01, loop.z], 22, 22, 40, 0x696b67);
+  // The road shader picks earth grain on warm colors and asphalt on gray.
+  pavement.box(plaza.x, plaza.y - 0.32, plaza.z, 56, 0.64, 48, { bottom: 0x907d61, top: 0xbfa982 });
+  const rim = Array.from({ length: 40 }, (_, i): Vec3 => {
+    const a = i * Math.PI / 20;
+    return [loop.x + 22 * Math.cos(a), loop.y + 0.01, loop.z + 22 * Math.sin(a)];
+  });
+  m.loft([rim.map(([x, , z]) => [x, loop.y - 0.56, z]), rim], approachAsphalt, false);
+  // Above the overlapping plaza edge, below the approach and its markings.
+  pavement.polygon(rim.reverse(), approachAsphalt, 3);
   m.cylinder([loop.x, loop.y, loop.z], [loop.x, loop.y + 0.12, loop.z], 10, 10, 32, 0x7e924a);
   for (let i = 0; i < 7; i++) {
     const x = loop.x + 6 * Math.sin(i * 1.7), z = loop.z + 6 * Math.cos(i * 1.7);

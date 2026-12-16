@@ -111,6 +111,39 @@ test('arrive at the garages, board the sports car and drive along pit lane', asy
   expect(after.d).toBeLessThan(-9);
 });
 
+test('the Visitor Loop and the dirt in front of the tents both show surface detail', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=high&traffic=off&at=Ridge-Paddock');
+  await skipDrawing(page);
+  await advanceTime(page, 350);
+  const changes = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+    const gl = (app.graphicsDevice as unknown as { gl: WebGL2RenderingContext }).gl;
+    const detail = app.graphicsDevice.scope.resolve('uDetail');
+    const original = detail.getValue();
+    // Compare the same central patch with and without detail in a frozen frame.
+    const patch = (on: number) => {
+      detail.setValue(new Float32Array([on, 0, 0, 0]));
+      app.render();
+      const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      const pixels = new Uint8Array(128 * 128 * 4);
+      gl.readPixels(gl.drawingBufferWidth / 2 - 64, gl.drawingBufferHeight / 2 - 64, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+      return pixels;
+    };
+    const changes = [[-5609, -4052], [-5621, -4085]].map(([x, z]) => {
+      camera.setPosition(x, 374, z + 1);
+      camera.lookAt(x, 367.65, z);
+      const flat = patch(0), textured = patch(1);
+      return textured.reduce((sum, c, i) => sum + Math.abs(c - flat[i]), 0) / textured.length;
+    });
+    detail.setValue(original);
+    return changes;
+  });
+  for (const change of changes) expect(change).toBeGreaterThan(0.5);
+});
+
 test('walk up to a paddock dirt bike and ride away', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&at=Ridge-Paddock');
   await skipDrawing(page);

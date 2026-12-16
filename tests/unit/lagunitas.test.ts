@@ -10,7 +10,8 @@ import { specs } from '../../src/gameplay/vehicles';
 import { runoff, widthAt } from '../../src/world/ridge-profile';
 import { Forest, crownRadiusOf } from '../../src/world/trees';
 import { groveStyle } from '../../src/world/redwood-groves';
-import { approachWidth } from '../../src/world/lagunitas';
+import { earthShare, detailRules } from '../../src/gameplay/surface-detail';
+import { approachWidth, loop, plaza } from '../../src/world/lagunitas';
 import { parseMap } from '../../src/world/map';
 import { clearReach } from '../../src/gameplay/camera-reach';
 import { ridgeMesh } from '../../src/world/lagunitas-mesh';
@@ -136,6 +137,32 @@ it('builds finite, upward-facing asphalt at the same elevations as the suspensio
     if (Math.abs(map.ground(avg(i), avg(i + 2), y + 1).y - y) > 0.03) throw Error('Floating pavement at ' + avg(i) + ', ' + avg(i + 2));
   }
   expect(count).toBeGreaterThan(10000);
+});
+
+it('continues the approach asphalt around the loop and gives the tent plaza earth detail', () => {
+  const { pavement: m } = ridgeMesh(course, map.terrain);
+  function surfaceAt(x: number, z: number) {
+    let top: number[] | undefined;
+    for (let i = 0; i < m.positions.length; i += 9) {
+      if (m.normals[i + 1] < 0.99 || Math.abs(m.positions[i + 1] - loop.y) > 0.02) continue;
+      const p = m.positions;
+      if (![0, 3, 6].every(j => {
+        const a = i + j, b = i + (j + 3) % 9;
+        return (p[b] - p[a]) * (z - p[a + 2]) <= (p[b + 2] - p[a + 2]) * (x - p[a]);
+      })) continue;
+      const k = i / 3 * 4;
+      const [r, g, b, alpha] = m.colors.slice(k, k + 4);
+      if (!top || alpha < top[3]) top = [r, g, b, alpha];
+    }
+    if (!top) throw Error('No textured surface at ' + x + ', ' + z);
+    expect(255 - top[3]).toBeLessThan(detailRules.paint.layer);
+    return top.slice(0, 3);
+  }
+  for (const [dx, dz] of [[-16, 0], [0, 16], [0, -16]]) {
+    expect(surfaceAt(loop.x + dx, loop.z + dz)).toEqual([0x53, 0x56, 0x55]);
+  }
+  const [r, g, b] = surfaceAt(plaza.x, plaza.z);
+  expect(earthShare([r / 255, g / 255, b / 255])).toBe(1);
 });
 
 it('feathers rubber across the asphalt, from the outside to the apex and back on exit', () => {

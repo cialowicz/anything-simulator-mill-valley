@@ -14,6 +14,7 @@ Walkers, cyclists and their dogs stay off the old trails that cross the asphalt.
 
 - Show a checkered flag for the racetrack. Preserve old Lagunitas Ridge links and saved starts. Keep Ridge Paddock as a separate destination.
 - Use the road material on the circuit and pit pavement, including the fine asphalt detail on High and Ultra. At every quality level, feather rubber into the surface along an outside–apex–outside line. Increase wear under braking, at the apex and on exit. Join across station zero without a seam. Leave the driving surface, grip and controls unchanged.
+- Carry the approach road’s asphalt color, wear, grain and wetness around the Visitor Loop. Give the tent plaza a warm compacted dirt surface with ground mottling and fine grain. Reuse the High and Ultra detail settings. Keep the island, tent positions, collision and grip unchanged.
 - Park six driveable cars facing out of the numbered bays. Keep bay 01 free. Give two team transporters room to pull out behind the garages and park pickups at the ends of the apron. Keep the pit lane, arrival and bike access clear.
 
 ### Forgiving edges
