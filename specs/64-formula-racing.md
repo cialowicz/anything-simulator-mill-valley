@@ -167,7 +167,9 @@ Show **Cold**, **Warming** and **Ready** with a filling bar, so the driver can r
 
 At lights out each rival takes a short, repeatable reaction time. Launch straight on cold slicks, then steer progressively toward the racing line or pull out to pass. Rookie leaves more room for error through the lap, Club stays competitive and Pro runs closest to the car’s limits.
 
-**Contact choice.** Start with non-contact racing against both people and AI. Cars fade when overlapping, so two friends can race side by side even on uneven Wi-Fi. Curbs, gravel and walls still matter. AI seeks clear space to pass. Light wheel-to-wheel contact is an alternative if defending a line matters more than avoiding network bumps. It adds collision synchronization and recovery work.
+**Race contact.** Active drivers can make [wheel-to-wheel contact](70-formula-contact-and-ghost.md#racing-wheel-to-wheel) in AI and LAN sprints. Each impact changes both cars’ motion. AI drivers brake if both passing lanes are blocked. Recovery protects overlapping cars until clear.
+
+**Practice ghost.** The [fastest clean Practice lap](70-formula-contact-and-ghost.md#beat-your-best-lap-in-practice) plays back as a translucent blue car, synchronized to the current lap. The recording and time are saved together. The ghost has no physical presence.
 
 **LAN.** Follow the [Dipsea](60-dipsea.md#together) model in the [shared town](31-multiplayer.md). One player opens a grid and uses **E** or **Use** to start. Others opt in and pick their own liveries. While the garage is open, refresh the LAN button with the town connection and grid status. Show how many drivers are ready, disable entry when the feed stalls and enable it again when an open grid returns. The organizer starts with 2–12 ready humans and can fill empty places with Club AI up to eight total, never displacing people. Without fill, two friends can race alone. Lock the grid at countdown. Late arrivals wait for the next race. Nonparticipants keep playing.
 

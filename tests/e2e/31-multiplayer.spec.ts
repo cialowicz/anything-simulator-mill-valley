@@ -1303,6 +1303,27 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
   await a.keyboard.down('w');
   await expect.poll(() => b.evaluate(() => (window as unknown as RaceWindow).simulator.formula.grid()?.drivers[0].lap), { timeout: 30000 }).toBe(1);
   await a.keyboard.up('w');
+  // Station both cars beyond the starting pack. Only the rear car takes throttle.
+  type RaceGame = { simulator: { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley } };
+  for (const [page, s] of [[b, 915], [a, 900]] as const) {
+    await page.evaluate((station) => {
+      const { game, world } = (window as unknown as RaceGame).simulator;
+      const p = world.lagunitas!.lap.at(station, 6);
+      game.car!.place(world, p.x, p.z, p.yaw, p.y + 1.5);
+    }, s);
+  }
+  await expect.poll(() => a.evaluate(() => {
+    const { formula, world } = (window as unknown as RaceWindow & RaceGame).simulator;
+    return formula.grid()?.drivers.slice(0, 2).every((d, i) =>
+      !d.protected && Math.abs(world.lagunitas!.lap.project(d.x, d.z)!.s - (900 + i * 15)) < 1);
+  })).toBe(true);
+  await a.keyboard.down('w');
+  await expect.poll(() => b.evaluate(() => {
+    const { game, world } = (window as unknown as RaceGame).simulator;
+    const { x, z } = game.car!.body.position;
+    return world.lagunitas!.lap.project(x, z)?.s;
+  })).toBeGreaterThan(915.5);
+  await a.keyboard.up('w');
   for (const page of [a, b]) {
     await page.keyboard.press('x');
     await page.keyboard.press('x');

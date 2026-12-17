@@ -370,6 +370,34 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   await advanceTime(page, 400);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('cockpit.png') });
+  // Set up a closing run on the lead car. The race director must slow the real body.
+  const impact = await page.evaluate(() => {
+    const { game, formula, world } = (window as unknown as { simulator: Sim & {
+      formula: { grid(): import('../../src/gameplay/formula').Grid; step(): void };
+    } }).simulator;
+    const lead = formula.grid().drivers[0], lap = world.lagunitas!.lap;
+    const car = game.car!, b = car.body;
+    const lane = lap.project(lead.x, lead.z)!;
+    const start = lap.at(lane.s - 6, lane.d);
+    car.place(world, start.x, start.z, start.yaw);
+    game.time += 0.6;
+    formula.step();
+    const target = lap.project(lead.x, lead.z)!;
+    const chase = lap.at(target.s - 5, target.d);
+    car.place(world, chase.x, chase.z, chase.yaw);
+    game.time += 0.25;
+    formula.step();
+    b.velocity = b.forward.scale(65);
+    for (let i = 0; i < 70; i++) {
+      game.time += 1 / 120;
+      b.position = b.position.addScaled(b.velocity, 1 / 120);
+      formula.step();
+      if (formula.grid().drivers[3].impacts?.length) break;
+    }
+    return { speed: b.velocity.length(), lead: lead.speed };
+  });
+  expect(impact.speed).toBeLessThan(60);
+  expect(impact.lead).toBeGreaterThan(35);
   await page.keyboard.press('Delete');
   await advanceTime(page, 220);
   await expect(panel).toContainText('Invalid lap');
@@ -401,6 +429,44 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   await captureMouse(page, 'Resume');
   await advanceTime(page, 300);
   await expect(panel).toContainText('Out lap');
+  const ghost = await page.evaluate(() => {
+    const { game, world, formula, app } = (window as unknown as { simulator: Sim & {
+      formula: { grid(): import('../../src/gameplay/formula').Grid; step(): void; frame(dt: number): void };
+      app: import('playcanvas').AppBase;
+    } }).simulator;
+    const lap = world.lagunitas!.lap;
+    const car = game.car!;
+    const start = game.time + 2;
+    const sample = (s: number) => {
+      const p = lap.at(643 + s);
+      car.place(world, p.x, p.z, p.yaw, p.y + 1.5);
+      game.time = start + s / lap.length * 105;
+      formula.step();
+    };
+    for (let s = -5; s < lap.length + 6; s += 5) sample(s);
+    game.center();
+    game.time += 0.15;
+    formula.frame(0.1);
+    const model = app.root.findByName('Formula practice ghost') as import('playcanvas').Entity;
+    const mesh = (model.findByName('Monocoque') as import('playcanvas').Entity).render!.meshInstances[0];
+    return { count: formula.grid().drivers.length, best: formula.grid().drivers[0].best,
+      opacity: (mesh.material as import('playcanvas').StandardMaterial).opacity, shadows: mesh.castShadow };
+  });
+  expect(ghost.best).toBeCloseTo(105);
+  expect(ghost.count).toBe(1);
+  expect(ghost.opacity).toBeGreaterThan(0);
+  expect(ghost.opacity).toBeLessThan(0.5);
+  expect(ghost.shadows).toBe(false);
+  await advanceTime(page, 170);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('practice-ghost.png') });
   await page.keyboard.press('e');
   await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: /Golden yellow/ }).click();
+  await dialog.getByRole('button', { name: /Practice/ }).click();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 200);
+  await expect(panel).toContainText('Best 1:45.00');
+  expect(await page.evaluate(() => !!(window as unknown as { simulator: { app: import('playcanvas').AppBase } })
+    .simulator.app.root.findByName('Formula practice ghost'))).toBe(false);
 });

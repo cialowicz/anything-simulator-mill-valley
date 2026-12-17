@@ -1,6 +1,8 @@
 import type { AppBase } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import { FormulaRace, formulaSpec, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
+import { applyImpacts } from '../gameplay/formula-contact';
+import { PracticeGhost } from '../gameplay/formula-ghost';
 import type { SettingsStorage } from '../settings';
 import type { LobbyClient } from '../net/client';
 import type { Lagunitas } from '../world/lagunitas';
@@ -37,6 +39,8 @@ export function installFormula(
   const play = () => document.getElementById('play')!.click();
   const meshes = new FormulaMeshes();
   const actors = new Map<string, FormulaActor>();
+  let replay: FormulaActor | undefined;
+  let lastImpact = 0;
   let local: FormulaRace | undefined,
     online = false,
     ready = false,
@@ -61,6 +65,8 @@ export function installFormula(
   const destroy = () => {
     for (const actor of actors.values()) actor.destroy();
     actors.clear();
+    replay?.destroy();
+    replay = undefined;
   };
   function leave() {
     if (online) client()?.townEvent({ k: 'formula', do: 'quit' });
@@ -92,13 +98,16 @@ export function installFormula(
     } catch {
       /* Still usable for this visit. */
     }
+    lastImpact = 0;
     online = lan;
     reset = 0;
     if (lan) {
       waitingSince = now();
       client()?.townEvent({ k: 'formula', do: 'join', paint });
     } else {
-      local = new FormulaRace(course.lap, kind === 'practice' ? 'Practice' : pace);
+      local = kind === 'practice'
+        ? new FormulaRace(course.lap, 'Practice', new PracticeGhost(storage))
+        : new FormulaRace(course.lap, pace);
       // Start in the pack, with room to attack and defend on the climb.
       if (kind === 'sprint') for (let i = 1; i <= 3; i++) local.join('Rival ' + i, (paint + i) % paints.length, true);
       local.join('you', paint);
@@ -287,9 +296,10 @@ export function installFormula(
     }
     if (local) {
       const b = car.body;
-      local.move(d, { x: b.position.x, y: b.position.y, z: b.position.z, yaw: b.yaw }, time);
+      local.move(d, { x: b.position.x, y: b.position.y, z: b.position.z, yaw: b.yaw }, time, b.velocity);
       local.step(time);
     }
+    if (!d.finish) lastImpact = applyImpacts(car, d.impacts, lastImpact, time);
     if (d.finish && !dialog.open) {
       // Finish the remaining AI laps while the offline game is stopped.
       if (local) for (let s = 1; s <= 600 && g.drivers.some((r) => r.ai && !r.finish); s++) local.step(time + s);
@@ -388,6 +398,14 @@ export function installFormula(
         sinceTiming = 0;
       }
     }
+    const player = me();
+    if (active && player?.lap && local?.ghost && game.car) {
+      const pose = local.ghost.at(now() - player.since);
+      if (pose) {
+        replay ??= new FormulaActor(app, 'practice-ghost', player, meshes);
+        replay.drawGhost(pose, course.lap, game.car);
+      } else if (replay) replay.root.enabled = false;
+    }
     const seen = new Set<string>(),
       eye = game.active;
     for (const d of g.drivers) {
@@ -401,7 +419,8 @@ export function installFormula(
         a = new FormulaActor(app, actorKey, d, meshes);
         actors.set(actorKey, a);
       }
-      a.draw(d, course.lap, dt, own ? (game.car ?? null) : null, !own && active && dist < 4);
+      const fade = !own && active && !!(d.protected || player?.protected) && dist < 6;
+      a.draw(d, course.lap, dt, own ? (game.car ?? null) : null, fade, !local);
     }
     for (const [k, a] of actors)
       if (!seen.has(k)) {

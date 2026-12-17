@@ -1,6 +1,6 @@
 import { BLEND_NORMAL, Entity, type AppBase, type Mesh, type StandardMaterial } from 'playcanvas';
 import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel } from '../world/models/formula';
-import type { Driver } from '../gameplay/formula';
+import type { Driver, Location } from '../gameplay/formula';
 import type { Profile } from '../world/ridge-profile';
 import type { Car } from '../physics/car';
 import { letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
@@ -107,7 +107,34 @@ export class FormulaActor {
     this.root.destroy();
     this.faded?.destroy();
   }
-  draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean) {
+  drawGhost(p: Location, lap: Profile, car: Car) {
+    if (!this.faded) {
+      this.root.name = 'Formula practice ghost';
+      this.faded = lowPolyMaterial().clone() as StandardMaterial;
+      this.faded.blendType = BLEND_NORMAL;
+      this.faded.depthWrite = false;
+      this.faded.diffuse.set(0.3, 0.82, 1);
+      this.faded.emissive.set(0.14, 0.67, 1);
+      for (const child of this.root.children) {
+        const render = (child as Entity).render!;
+        render.castShadows = false;
+        render.meshInstances[0].material = this.faded;
+      }
+    }
+    const b = car.body.position;
+    const distance = Math.hypot(p.x - b.x, p.z - b.z);
+    this.root.enabled = distance < 600;
+    if (!this.root.enabled) return;
+    const alpha = 0.05 + 0.29 * Math.min(1, distance / 7);
+    if (this.faded.opacity !== alpha) {
+      this.faded.opacity = alpha;
+      this.faded.update();
+    }
+    const grade = lap.project(p.x, p.z)?.grade ?? 0;
+    this.root.setPosition(p.x, p.y - car.cgHeight, p.z);
+    this.root.setEulerAngles(Math.atan(grade) * deg, p.yaw * deg, 0);
+  }
+  draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean, networked: boolean) {
     if (overlap !== this.ghost) {
       this.ghost = overlap;
       if (overlap && !this.faded) {
@@ -133,7 +160,9 @@ export class FormulaActor {
     } else {
       const p = lap.project(d.x, d.z);
       const x = this.root.getPosition(),
-        blend = Math.hypot(x.x - d.x, x.z - d.z) > 18 ? 1 : 1 - Math.exp(-dt * 21);
+        // A local rival already moves every physics tick. Lagging behind that pose
+        // by even 50 ms would put its visible rear wing inside the chasing car.
+        blend = !networked || Math.hypot(x.x - d.x, x.z - d.z) > 18 ? 1 : 1 - Math.exp(-dt * 21);
       this.root.setPosition(x.x + (d.x - x.x) * blend, x.y + ((p?.y ?? d.y) - x.y) * blend, x.z + (d.z - x.z) * blend);
       this.root.setEulerAngles(Math.atan(p?.grade ?? 0) * deg, d.yaw * deg, 0);
       this.spin = (this.spin - (d.speed * dt) / 0.33) % (2 * Math.PI);

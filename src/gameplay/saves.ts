@@ -9,6 +9,7 @@ export type SaveKind = 'progress' | 'yours' | 'device';
 
 export const saveKeys = {
   story: { key: 'anything-simulator.story.v1', kind: 'progress', what: 'The story: missions, items, acorns and discoveries' },
+  formula: { key: 'anything-simulator.formula.v1', kind: 'progress', what: 'Your fastest clean Formula practice lap and its replay' },
   activities: { key: 'anything-simulator.activities.v1', kind: 'progress', what: 'Jobs, time trials, challenges and medals' },
   horses: { key: 'anything-simulator.horses.v1', kind: 'progress', what: 'The horses you have tamed' },
   park: { key: 'anything-simulator.park.v1', kind: 'progress', what: "Mesozoic Mountain's story and extras" },

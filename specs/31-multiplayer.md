@@ -2,7 +2,7 @@
 
 Up to 12 players on the home network play in one game, served from the Mac by `npm run lan`. Each player uses a browser, and the iPads use Safari. This spec grows phase by phase (see the [roadmap](../ROADMAP.md)). So far it covers the server, the lobby, seeing each other in the town, riding together, and one shared town with the same traffic, people and animals for everyone.
 
-The [Formula grid](64-formula-racing.md#4-from-the-menu-to-the-flag) is optional in a shared town. Each client drives its own car. The server manages entry, numbers, start time, AI, ordered gate crossings, results and a 15-second disconnect grace period.
+The [Formula grid](64-formula-racing.md#4-from-the-menu-to-the-flag) is optional in a shared town. Each client drives its own car. The server manages entry, numbers, start time, AI, [race contact](70-formula-contact-and-ghost.md#racing-wheel-to-wheel), ordered gate crossings, results and a 15-second disconnect grace period.
 
 ## The server
 

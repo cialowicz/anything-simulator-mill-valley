@@ -8,6 +8,8 @@
 
 ## Completed
 
+- [Formula contact and practice ghost](specs/70-formula-contact-and-ghost.md) — Defend your line against AI and LAN drivers, then chase your fastest clean practice lap at Lagunitas Ridge.
+
 - [Lagunitas Ridge access and Fairfax–Bolinas arch](specs/66-race-access.md) — [Follow the new routes](docs/formula-racing/access-plan.svg) to drive a transporter to the garage apron or walk from the tents to the stands across two footbridges.
 
 - [Visitor Loop and tent plaza](specs/64-formula-racing.md#track-surface-and-pit-parking) — Follow the approach asphalt around the island and see compacted dirt under the tents on High and Ultra.

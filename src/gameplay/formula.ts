@@ -1,6 +1,8 @@
 // A single race director for local sprints, practice and the shared town.
 import { specs, type CarSpec } from './vehicles';
 import { aeroLoad, tireHeat } from '../physics/car';
+import { contact, passingLane, type Impact, type Traffic } from './formula-contact';
+import type { PracticeGhost } from './formula-ghost';
 import { lineMarks, widthAt, type Profile } from '../world/ridge-profile';
 
 export const formulaSpec: CarSpec = {
@@ -79,6 +81,8 @@ export interface Driver extends Location {
   out: boolean;
   progress: number;
   reset: number;
+  protected?: boolean;
+  impacts?: Impact[];
 }
 export interface Grid {
   host: string;
@@ -124,6 +128,11 @@ const rivals = {
 };
 
 interface Trace {
+  previous: Location;
+  vx: number;
+  vz: number;
+  overlap: boolean;
+  stale: boolean;
   at: number;
   missing?: number;
   s: number;
@@ -145,11 +154,14 @@ export class FormulaRace {
   readonly state: Grid;
   private traces = new Map<Driver, Trace>();
   private time = 0;
+  private sequence = 0;
+  private readonly lastHit = new Map<number, number>();
   private gates;
   private curve;
   constructor(
     readonly lap: Profile,
     pace: Pace,
+    readonly ghost?: PracticeGhost,
   ) {
     this.state = { host: '', start: null, drivers: [], pace };
     this.gates = Array.from({ length: count }, (_, i) => {
@@ -187,7 +199,7 @@ export class FormulaRace {
       missed: false,
       since: 0,
       last: 0,
-      best: 0,
+      best: g.pace === 'Practice' ? this.ghost?.best ?? 0 : 0,
       finish: 0,
       out: false,
       progress: -9 * (slot + 1),
@@ -195,7 +207,7 @@ export class FormulaRace {
     };
     ds.push(d);
     numbers(ds.map((r) => r.paint)).forEach((n, i) => (ds[i].number = n));
-    this.traces.set(d, { at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6, lateral: 0 });
+    this.traces.set(d, { previous: p, vx: 0, vz: 0, overlap: false, stale: false, at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6, lateral: 0 });
   }
   start(id: string, now: number, fill: boolean) {
     const g = this.state;
@@ -203,7 +215,11 @@ export class FormulaRace {
     if (fill) while (g.drivers.length < 8) this.join('CPU ' + g.drivers.length, g.drivers.length % 6, true);
     this.time = now;
     g.start = now + (g.pace === 'Practice' ? 0 : 5);
-    for (const d of g.drivers) this.traces.get(d)!.at = g.start;
+    for (const d of g.drivers) {
+      const t = this.traces.get(d)!;
+      t.at = g.start;
+      t.previous = gridSpot(this.lap, d.slot);
+    }
     return true;
   }
   retire(d: Driver) {
@@ -231,9 +247,17 @@ export class FormulaRace {
     trace.s = line + d.progress;
     trace.offset = d.lap ? 0 : d.slot % 2 ? -3.6 : 3.6;
     trace.lateral = 0;
+    this.reanchor(d, trace);
   }
 
-  move(d: Driver, p: Location, now: number) {
+  private reanchor(d: Driver, t: Trace) {
+    t.previous = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
+    t.vx = t.vz = 0;
+    d.protected = true;
+    delete d.impacts;
+  }
+
+  move(d: Driver, p: Location, now: number, velocity?: { x: number; z: number }) {
     const { start, pace } = this.state;
     if (start === null || now < start || d.out || d.finish) return;
     const t = this.traces.get(d)!;
@@ -246,6 +270,7 @@ export class FormulaRace {
       // A long gap breaks the sweep. Resume sampling here without crediting unseen gates.
       Object.assign(d, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: 0, clean: false, missed: true });
       t.at = now;
+      this.reanchor(d, t);
       return;
     }
     const on = this.lap.project(p.x, p.z);
@@ -273,12 +298,13 @@ export class FormulaRace {
       if (!next) {
         if (d.lap) {
           d.last = crossing - d.since;
-          if (d.clean && (!d.best || d.last < d.best)) d.best = d.last;
+          if (d.clean && (!d.best || d.last < d.best - 1e-6)) d.best = d.last;
           if (d.lap === 3 && pace !== 'Practice') {
             d.finish = crossing - start;
             break;
           }
         }
+        if (pace === 'Practice') this.ghost?.cross(d, p, f, d.last, d.clean);
         d.since = crossing;
         d.lap++;
         d.clean = true;
@@ -297,11 +323,16 @@ export class FormulaRace {
       if (delta <= 0 && delta >= -length / count) d.missed = false;
       d.progress = d.lap ? (d.lap - 1 + d.gate / count) * length + Math.max(0, Math.min(length / count, delta)) : rel - length;
     }
+    if (d.missed) d.clean = false;
+    if (pace === 'Practice' && d.lap && d.clean) this.ghost?.sample(now - d.since, p);
     if (!d.ai) d.speed = distance / dt;
+    t.vx = velocity?.x ?? dx / dt;
+    t.vz = velocity?.z ?? dz / dt;
     d.x = p.x;
     d.y = p.y;
     d.z = p.z;
     d.yaw = p.yaw;
+    if (t.stale || dt > 0.5) this.reanchor(d, t);
     t.at = now;
   }
 
@@ -314,12 +345,84 @@ export class FormulaRace {
           if (present.has(d.id)) t.missing = undefined;
           else if (now - (t.missing ??= now) >= 15) this.retire(d);
         }
-    if (g.start === null || now <= g.start || !g.drivers.some((d) => d.ai && !d.finish)) return;
+    if (g.start === null || now <= g.start || g.pace === 'Practice') return;
     this.time = Math.max(this.time, g.start);
-    while (this.time < now && g.drivers.some((d) => d.ai && !d.finish && !d.out)) {
+    for (const d of g.drivers) {
+      const t = this.traces.get(d)!;
+      t.stale = !d.ai && !!present && (!present.has(d.id) || now - t.at > 0.5);
+    }
+    while (this.time < now && g.drivers.some((d) => !d.finish && !d.out)) {
       const dt = Math.min(0.1, now - this.time);
       this.time += dt;
       for (const d of g.drivers) if (d.ai && !d.finish && !d.out) this.rival(d, dt);
+      this.contacts(!!present);
+    }
+  }
+
+  private contacts(lan: boolean) {
+    const field = this.state.drivers;
+    for (let i = 0; i < field.length; i++) {
+      const a = field[i], ta = this.traces.get(a)!;
+      if (a.out || a.finish || ta.stale) continue;
+      for (let j = i + 1; j < field.length; j++) {
+        const b = field[j], tb = this.traces.get(b)!;
+        if (b.out || b.finish || tb.stale) continue;
+        const response = contact(formulaSpec, a, ta, b, tb);
+        if (!response) continue;
+        if (a.protected || b.protected) {
+          ta.overlap = tb.overlap = true;
+          continue;
+        }
+        // Allow a round trip for a device to report its corrected pose.
+        const pair = i * 12 + j;
+        if (lan && (!a.ai || !b.ai)) {
+          if (this.time - (this.lastHit.get(pair) ?? -Infinity) < 0.2) continue;
+          this.lastHit.set(pair, this.time);
+        }
+        const { dx, dz, dvx, dvz } = response;
+        // Split the distance differently if one car is just short of a gate.
+        // Leave the crossing for its next real movement, with no free or lost lap.
+        const shareA = this.roomToGate(a, dx, dz);
+        const shareB = this.roomToGate(b, -dx, -dz);
+        const share = shareA < 1 ? shareA : 2 - shareB;
+        this.push(a, ta, dx * share, dz * share, dvx, dvz);
+        this.push(b, tb, -dx * (2 - share), -dz * (2 - share), -dvx, -dvz);
+      }
+    }
+    for (const d of field) {
+      const t = this.traces.get(d)!;
+      if (d.protected && !t.overlap && !t.stale) delete d.protected;
+      t.overlap = false;
+      const p = t.previous;
+      p.x = d.x; p.y = d.y; p.z = d.z; p.yaw = d.yaw;
+      if (d.impacts && this.time - d.impacts[d.impacts.length - 1].time > 0.65) delete d.impacts;
+    }
+  }
+
+  private roomToGate(d: Driver, dx: number, dz: number) {
+    const g = this.gates[d.lap ? (d.gate + 1) % count : 0];
+    const ahead = (g.x - d.x) * g.dx + (g.z - d.z) * g.dz;
+    const push = dx * g.dx + dz * g.dz;
+    return ahead >= 0 && push > ahead ? Math.max(0, (ahead - 0.001) / push) : 1;
+  }
+
+  private push(d: Driver, t: Trace, dx: number, dz: number, dvx: number, dvz: number) {
+    // The correction itself never runs through the timing gates.
+    d.x += dx;
+    d.z += dz;
+    t.vx += dvx;
+    t.vz += dvz;
+    if (d.ai) {
+      const yaw = this.lap.at(t.s).yaw;
+      const x = Math.cos(yaw), z = -Math.sin(yaw);
+      t.s += dx * z - dz * x;
+      t.offset += dx * x + dz * z;
+      t.lateral = Math.max(-6, Math.min(6, t.lateral + dvx * x + dvz * z));
+      d.speed = Math.max(0, d.speed + dvx * z - dvz * x);
+    } else {
+      const hits = d.impacts ??= [];
+      hits.push({ dx, dz, dvx, dvz, sequence: ++this.sequence, time: this.time });
+      if (hits.length > 12) hits.shift();
     }
   }
 
@@ -345,6 +448,24 @@ export class FormulaRace {
       const corner = Math.min((2.6 * mu) / Math.max(bend, 0.0001), mu / Math.max(0.0001, bend - mu * 0.2 * 0.036 ** 2));
       limit = Math.min(limit, Math.sqrt(corner * factor ** 2 + 2 * ahead * (13 + grade * 9.81) * factor));
     }
+    const traffic: Traffic[] = [];
+    for (const other of this.state.drivers) {
+      if (other === d || other.out || other.finish || other.protected || this.traces.get(other)!.stale) continue;
+      const delta = other.progress - d.progress;
+      const gap = delta - Math.round(delta / length) * length;
+      const reach = Math.min(65, 6 + 2 * Math.max(0, v - other.speed));
+      if (gap < -4 || gap > reach) continue;
+      const lane = this.lap.project(other.x, other.z)?.d;
+      if (lane !== undefined && Math.abs(lane) < 8) traffic.push({ lane, gap, speed: other.speed });
+    }
+    const s = t.s % length;
+    const j = lineMarks.findIndex((a) => a[0] > s);
+    const a = lineMarks[j < 0 ? lineMarks.length - 1 : j - 1],
+      b = lineMarks[j < 0 ? 0 : j];
+    const u = (s - a[0]) / ((b[0] || length) - a[0]);
+    const line = a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
+    const pass = passingLane(t.offset, line, v, traffic);
+    limit = Math.min(limit, pass.limit);
     const grip = mu * (1 + aeroLoad(v));
     const launch = coldLaunch + (warmLaunch - coldLaunch) * d.heat;
     const pull = Math.min(0.85 * launch * 9.81, formulaSpec.power / formulaSpec.mass / Math.max(v, 1));
@@ -357,32 +478,18 @@ export class FormulaRace {
     const effort = traction > 0 ? traction / pull : -traction / grip;
     d.heat = tireHeat(d.heat, Math.min(1, Math.hypot(effort, (here.bend * v * v) / grip)), dt);
     t.s += d.speed * dt;
-    const s = t.s % length;
-    const j = lineMarks.findIndex((a) => a[0] > s);
-    const a = lineMarks[j < 0 ? lineMarks.length - 1 : j - 1],
-      b = lineMarks[j < 0 ? 0 : j];
-    const u = (s - a[0]) / ((b[0] || length) - a[0]);
-    let target = a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
-    for (const other of this.state.drivers) {
-      const gap = other.progress - d.progress;
-      // Pull out only when catching a car within two seconds, or already
-      // alongside. A pack accelerating together can merge without weaving.
-      const reach = Math.min(28, 6 + 2 * Math.max(0, v - other.speed));
-      if (other === d || other.out || other.finish || gap < -4 || gap > reach) continue;
-      const lane = this.lap.project(other.x, other.z)?.d;
-      if (lane === undefined || Math.abs(target - lane) >= 2.6) continue;
-      const side = Math.abs(t.offset - lane) > 1 ? Math.sign(t.offset - lane) : lane > 0 ? -1 : 1;
-      target = Math.max(-5, Math.min(5, lane + side * 3));
-    }
     // Stay in the grid lane until rolling, then ease into line changes. Derive
     // heading from velocity so a tiny step near rest cannot spin the car sideways.
-    const merge = Math.max(0, Math.min(1, (d.speed - 9) / 12));
-    const lateral = merge * Math.max(-3, Math.min(3, 1.6 * (target - t.offset)));
+    // Leave room to steer around a stalled starter even at walking speed.
+    const merge = Number.isFinite(pass.limit) ? Math.min(1, d.speed / 9) : Math.max(0, Math.min(1, (d.speed - 9) / 12));
+    const lateral = merge * Math.max(-3, Math.min(3, 1.6 * (pass.target - t.offset)));
     t.lateral += (lateral - t.lateral) * (1 - Math.exp(-5 * dt));
     t.offset += t.lateral * dt;
     const p = this.lap.at(t.s, t.offset);
     p.yaw -= Math.atan2(t.lateral, d.speed);
-    this.move(d, p, this.time);
+    this.move(d, p, this.time, {
+      x: -Math.sin(p.yaw) * d.speed, z: -Math.cos(p.yaw) * d.speed,
+    });
     if (d.missed) this.recover(d, this.time);
   }
 }

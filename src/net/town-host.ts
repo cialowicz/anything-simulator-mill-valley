@@ -344,12 +344,16 @@ export class TownHost {
     this.raceDay(dt);
     const race = this.formula;
     if (race) {
-      race.step(now, new Set(town.players.map((p) => p.id)));
       for (const d of race.state.drivers) {
         if (d.ai || d.finish || d.out) continue;
         const seat = this.seats.get(d.id);
-        if (seat?.pose.k === 'ride' && seat.pose.model === 'formula') race.move(d, seat.pose, seat.time);
+        if (seat?.pose.k === 'ride' && seat.pose.model === 'formula') {
+          const p = seat.pose;
+          race.move(d, p, seat.time, { x: -Math.sin(p.yaw) * p.speed, z: -Math.cos(p.yaw) * p.speed });
+        }
       }
+      // Sweep all racers together after collecting this tick's player poses.
+      race.step(now, new Set(town.players.map((p) => p.id)));
       if (!race.state.drivers.some((d) => !d.ai && !d.out && !d.finish)) {
         if (!this.podiumUntil) this.podiumUntil = now + 15;
         if (now >= this.podiumUntil) this.formula = undefined;
