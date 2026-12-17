@@ -175,7 +175,7 @@ Best place and time with each runner, how many times they've won, and their plac
 
 ## The Activities tab
 
-One row under **Around town**, in summer only: **The Dipsea**, with the best place so far or "Summer mornings, 6 to 11 am", and **Go** to Marshal June at Lytton Square.
+**The Dipsea** appears year-round under **Outdoors**, with the best place so far or "Summer mornings, 6 to 11 am", and **Go** to Marshal June at Lytton Square. **Go in Summer** switches seasons and preserves the time of day.
 
 ## Decisions
 

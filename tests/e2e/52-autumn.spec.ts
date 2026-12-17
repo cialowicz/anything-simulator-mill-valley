@@ -52,7 +52,7 @@ test('autumn brings the leaf toggle, October sunset at 18:02, Showers weather, z
   expect(shaderErrors).toEqual([]);
 });
 
-test('in autumn leaf piles burst when walked past, Activities shows leaf rows only, Halloween shifts daylight to dusk, and Bolinas spawns the farm tractor & pumpkins', async ({ page, browserName }) => {
+test('in autumn leaf piles burst when walked past, Activities marks seasonal rows, Halloween shifts daylight to dusk, and Bolinas spawns the farm tractor & pumpkins', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -80,17 +80,17 @@ test('in autumn leaf piles burst when walked past, Activities shows leaf rows on
   }, burstBefore.id);
   expect(burstAfter).toBeGreaterThan(burstBefore.burstAt);
 
-  // Activities tab shows autumn rows with leaf marks and hides winter rows.
+  // Activities tab shows autumn rows with leaf marks and offers to switch to winter.
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Activities' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Activities' });
-  await expect(panel.getByRole('listitem').filter({ hasText: 'Downhill mountain biking · Birch' })).toBeVisible();
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Mountain biking on Mt. Tam · Birch' })).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Trick-or-treating · Sycamore' })).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Haunted house · Mountain Home Inn' })).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Pumpkin haul · Bolinas' })).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Corn maze · Bolinas' })).toBeVisible();
   await expect(panel.locator('.autumn-mark').first()).toBeVisible();
-  await expect(panel.getByRole('listitem').filter({ hasText: 'Ice skating · Bayfront Park' })).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Go in Winter: Ice skating · Bayfront Park' })).toBeVisible();
 
   // Clicking Go on Trick-or-treating during noon shifts clock override to Halloween dusk (~18:45).
   await panel.getByRole('button', { name: 'Go: Trick-or-treating · Sycamore' }).click();

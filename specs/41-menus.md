@@ -16,7 +16,7 @@ The choices you make before setting off sit beside the **Play** (or **Resume**) 
 
 - **Start at**: a button naming where you start (remembered). Pressing it opens the **Locations** tab, where [the place picker](13-navigation.md#the-place-picker) chooses it. Only before you've played: paused, Locations jumps you to a place instead.
 - **Your car** ([your car](25-your-car.md)), before playing and paused alike.
-- **Season**: a toggle between **☀ Summer** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host").
+- **Season**: a toggle for **☀ Summer**, **Autumn** and **❄ Winter** ([seasons](48-seasons.md)), always in view, before playing and paused. It's the Season setting, saved and applied like the rest, and the host's in a lobby ("Set by the host").
 - **Time of day** and **Weather**: the Time of day and Weather settings ([settings](09-settings.md#other-settings)), as lists, under Season and always in view, before playing and paused. Like the season they're the host's in a lobby, and say "Set by the host".
 - **Graphics**: a toggle of **Low | Medium | High | Ultra**, styled like Season's, always in view, before playing and paused. It's the Graphics setting ([settings](09-settings.md#graphics-levels)), and each player's own, lobby or not. On the first visit ever nothing is chosen, and Play, the stories' buttons and Join game wait for a pick ([picking a level first](09-settings.md#picking-a-level-first)).
 
@@ -41,16 +41,16 @@ On a phone held upright the menu takes the screen's width, less a margin each si
 
 ## Stories
 
-The **Stories** tab has a card for each story, in this order:
+The **Stories** tab has a card for each story in every season. [Seasonal actions](69-outdoors-and-seasons.md) name the switch before launch. Cards appear in this order.
 
 | Story | What it says | Its button |
 | --- | --- | --- |
 | **The Night Things** | Monsters creeping out of the hills, and Mayor Rosa waiting downtown. Nine missions. | **Start** before it's begun, then **Continue**, beside whoever's next; none once it's finished |
 | **The Tide Things** | The second act, after The Night Things: something from the sea. | **Continue** in the second act |
-| [**Fire Season**](63-fire-season.md#the-story) | One fire on Mt. Tam, and the crew that stops it. Eight missions, summer and autumn only. | **Start**, **Continue** or **Play again**, which cuts straight to the mission from wherever you are; none in winter |
+| [**Fire Season**](63-fire-season.md#the-story) | One fire on Mt. Tam, and the crew that stops it. Eight missions, summer and autumn only. | **Start**, **Continue** or **Play again**, which cuts straight to the mission from wherever you are. In winter the action switches to summer |
 | **Blackout** | Mesozoic Mountain's island story: a storm, the power out, and the T. rex loose. | **Go**, to the ranger post |
 | **The Last Clutch** | One clutch of eggs got away up Redwood Creek in Muir Woods, after Tide Pools. Seen only at night. | None: finding it is the point |
-| **Santa's rescue** (winter only, with its ❄) | Santa's sleigh is down on Mt. Tam: find him and his reindeer, and help Hal fit new runners. | **Go**, to Juniper at Pantoll |
+| **Santa's rescue** (❄ Winter) | Santa's sleigh is down on Mt. Tam: find him and his reindeer, and help Hal fit new runners. | **Go** to Juniper at Pantoll, **Go in Winter** outside winter |
 
 - Each card has the story's icon, its name, a sentence about it, how far you've got (the same as it said on the Activities tab), and its button. A button works as an Activities button does ([going there](46-activities-tab.md#going-there)): before playing it starts the game there, paused it takes you there, asking first if something's running.
 - **New story**, under the cards, starts the main story (The Night Things and The Tide Things) over, asked first; in co-op only the host can, for everyone.

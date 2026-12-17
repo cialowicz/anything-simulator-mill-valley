@@ -9,7 +9,7 @@ Grandma Dot is out of powdered sugar, and she needs it for her famous cookies. Y
 - She stands at the end of the dock at the **Corinthian Yacht Club** in Tiburon, gray-haired, in a lavender cardigan, with a blue **?** while she has something for you. Talk to her with **E**.
 - She offers her three challenges, each with your best, and a short briefing before **Let's go!**.
 - While you're on the sugar run, she waves you in.
-- She's on the [Activities tab](46-activities-tab.md) under **Speedboat challenges**, with your medals, and **Go** stands you beside her.
+- She's on the [Activities tab](46-activities-tab.md) under **Racing & time trials**, with your medals, and **Go** stands you beside her.
 
 ## Starting and stopping
 
@@ -64,6 +64,6 @@ These are unit tests in `tests/unit/speedboat-challenges.test.ts`, except where 
 | Driveable | An autopilot steering for each gate finishes every course on the real map; taking its turns gently it earns at least silver on the sugar run. |
 | In the game | Talking to Grandma and going puts you in the speedboat at the start. Getting out abandons it. Delete starts it over. Finishing saves the best. |
 | Saving | Saved bests load back. |
-| Activities tab (`activity-list.test.ts`) | A Speedboat challenges section lists Grandma with your medals, and Go puts you beside her. |
+| Activities tab (`activity-list.test.ts`) | Racing & time trials lists Grandma once with your medals. Go puts you beside her. |
 | Touch (`touch-layout.test.ts`) | In a boat during or just after a challenge, there's a Retry button. |
 | In the browser (e2e, `47-speedboat-challenges.spec.ts`) | Talk to Grandma Dot and take the sugar run: you're in the speedboat, the HUD shows the sugar and the gates, the sacks ride aboard, and driving moves you toward the first gate. Stopping at her dock with the sugar shows the results card. |

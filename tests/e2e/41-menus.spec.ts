@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, skipDrawing, startPlaying } from './controls';
+import { openSettings, skipDrawing, startPlaying, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -382,7 +382,8 @@ test('your save: back it up to a file, start over, and restore it from the file'
 test('a first visit opens on Stories with New here?, Start plays the story, and later visits open on Locations', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
+  await skipDrawing(page);
   await expect(page.locator('#intro')).toContainText('Monsters');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anything Simulator');
   await expect(page.locator('.subtitle')).toHaveText('Mill Valley, CA');
@@ -390,8 +391,9 @@ test('a first visit opens on Stories with New here?, Start plays the story, and 
   const stories = page.getByRole('tabpanel', { name: 'Stories' });
   await expect(tab('Stories')).toHaveAttribute('aria-selected', 'true');
   await expect(stories).toContainText('New here? Start The Night Things, or press Play to just explore.');
-  // Summer: no Santa's rescue.
-  await expect(stories.getByRole('heading', { level: 3 })).toHaveText(['The Night Things', 'The Tide Things', 'Fire Season', 'Blackout, the island story', 'The Last Clutch']);
+  // Santa is discoverable before the first winter.
+  await expect(stories.getByRole('heading', { level: 3 })).toHaveText(['The Night Things', 'The Tide Things', 'Fire Season', 'Blackout, the island story', 'The Last Clutch', "❄ Santa's rescue · Juniper"]);
+  await expect(stories.getByRole('button', { name: "Go in Winter: Santa's rescue" })).toBeVisible();
   const night = stories.getByRole('article', { name: 'The Night Things' });
   await expect(night).toContainText('Mayor Rosa');
   await expect(night).toContainText('Mission 1 of 9');
@@ -416,7 +418,8 @@ test('a first visit opens on Stories with New here?, Start plays the story, and 
   expect(fromRosa).toBeLessThan(15);
   // Next time: Locations, and no New here?.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
+  await skipDrawing(page);
   await expect(tab('Locations')).toHaveAttribute('aria-selected', 'true');
   await tab('Stories').click();
   await expect(page.locator('#start-prompt')).toBeHidden();

@@ -51,6 +51,11 @@ export function bindSettingsPanel(
     });
   }
   keepKeys(form);
+  // Launching a seasonal activity uses the same save and apply path as the radio buttons.
+  return (season: Settings['season']) => {
+    (form.elements.namedItem('season') as RadioNodeList).value = season;
+    change('season', season);
+  };
 }
 
 export function browserStorage(): SettingsStorage | undefined {

@@ -4,7 +4,7 @@
 
 A menu tab that shows what there is to do, each with a button that takes you straight to it.
 
-In **Racing & time trials**, the **Garage** button on [Formula racing](64-formula-racing.md#4-from-the-menu-to-the-flag) takes the player to the circuit and opens garage 01 for practice, an AI sprint or a LAN grid. List Formula racing, the sports car, the pit bike and the 18-wheeler in that order before the timed road courses. Keep their destinations and actions unchanged.
+In **Racing & time trials**, the **Garage** button on [Formula racing](64-formula-racing.md#4-from-the-menu-to-the-flag) takes the player to the circuit and opens garage 01 for practice, an AI sprint or a LAN grid. List Formula racing, the sports car, the pit bike and the 18-wheeler in that order before the timed road courses. Follow the road courses with a single row for Grandma Dot. Searching for `speedboat` finds her under Racing & time trials. Keep the existing medals, destinations and actions.
 
 ## The tab
 
@@ -20,23 +20,28 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 | --- | --- | --- | --- | --- |
 | Stories (their own tab) | The Night Things | "Mission 1 of 9 · Strange Things", "Mission 3 of 9 · Report", or "Finished" | **Start** before it's begun, then **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
 | | [The Tide Things](49-the-tide-things.md), the second act | "After The Night Things" until the first act is over, then "Mission 2 of 8 · Glow Watch", and "Finished" once it's over | **Continue** (none before the act, once it's finished, or with nowhere to go yet) | As for The Night Things |
-| | [Fire Season](63-fire-season.md#the-story) | "Not started", "Mission 3 of 8 · Smokejumpers", "Finished · Crew helmet earned", or "Back in summer and autumn" in winter | **Start**, **Continue** or **Play again**; none in winter | Nowhere first: it cuts straight to the mission |
+| | [Fire Season](63-fire-season.md#the-story) | "Not started", "Mission 3 of 8 · Smokejumpers", "Finished · Crew helmet earned" | **Start**, **Continue** or **Play again**. In winter switch to summer | Nowhere first: it cuts straight to the mission |
 | | [Blackout](45-mesozoic-mountain.md#the-story-blackout), the island story | Its current objective, "Not started", or "Finished · Apache earned" | **Go** | In front of the ranger post at the landing |
 | | [The Last Clutch](55-muir-woods.md#the-last-clutch) | "After Tide Pools", "A glow up Redwood Creek, at night" or "Smashed" | — (finding it is the point) | — |
-| | [Santa's rescue](48-seasons.md), winter only | Its step, or its best delivery | **Go** | Juniper at Pantoll |
+| | [Santa's rescue](48-seasons.md), ❄ Winter | Its step, or its best delivery | **Go** | Juniper at Pantoll |
 | Mesozoic Mountain | Explore the dinosaur park | — | **Go** | Mesozoic Mountain Landing |
 | | Field guide and ranger jobs | "3 of 9 dinosaurs · 1 of 4 jobs" | **Go** | Mesozoic Mountain Landing |
 | Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
-| Speedboat challenges | Sugar run and races (Grandma Dot) | "1 of 3 medals" | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
 | Racing & time trials | 🏎️ Formula racing | Practice · AI race · LAN race | **Garage** | Garage 01 at Lagunitas Ridge |
 | | 🛣️ Drive Lagunitas Ridge | Lagunitas Ridge Racetrack | **Go** | Beside the sports car |
 | | 🏍️ Ride a pit bike | Ridge Paddock | **Go** | Beside a pit bike |
 | | 🚛 Drive the 18-wheeler | Richardson Bay Airfield | **Go** | Beside the transporter |
 | | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
+| | 🚤 Speedboat races and sugar run (Grandma Dot) | "1 of 3 medals" | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
+| [Outdoors](69-outdoors-and-seasons.md#outdoors) | Mountain biking and skiing on Mt. Tam | Autumn or Winter and golds won | **Go** | Birch at Gardner Lookout |
+| | Ice skating and snowshoes | Winter | **Go** | The chosen rack |
+| | Sailing | Boat in use if unavailable | **Go** when available | Beside the sloop at Sausalito Yacht Club |
+| | Ride and tame horses | Wild horses tamed | **Go** | Horse Hill Stables |
+| | The Dipsea | Summer and best place or race hours | **Go** | Marshal June at Lytton Square |
 | Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Wildfire, First Smoke, Backburn, Police missions, Seaplane tours, Cargo drops, Air attack, Danger Close, Burnover, Red Flag Day, Smokejumpers, You Have the Radio, each with who gives it | Runs done, once you've done one (Wildfire, Air attack and the Fire Season missions: contained, lines laid, crews brought out, days held, jumps, ridges or nights held, smokes found, and best stars, and **Clear, dry days only** while they aren't offered) | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
-| | Ride and tame horses | "2 of 3 tamed" (the wild ones) | **Go** | Horse Hill Stables |
+| | Presents, snowplow routes, Halloween and Bolinas events | Required season and progress | **Go** when unlocked | The selected event |
 | | Launch off Vindicators Viewtower | — | **Go** | The tower's forecourt ([the launch](53-hero-headquarters.md#launch-platform-3556-m)) |
 | | Suit up at Vindicators Viewtower | — | **Go** | The tower's forecourt ([the Suit Station](56-suit-station.md)) |
 | | Golden acorns | "3 of 20 found" | — (they're hidden: finding them is the point) | — |
@@ -46,9 +51,7 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 
 Statuses are up to date whenever the menu opens.
 
-**Winter's rows only in winter.** The skate and snowshoe racks, Santa's rescue and its delivery round, the snowplow routes and the ski runs aren't there in summer, so in summer their rows aren't listed at all. In winter they're marked with a ❄ before the name. Switching the season with the toggle beside Play shows or hides them at once.
-
-**The Dipsea only in summer.** Its one row under Around town ([spec 60](60-dipsea.md#the-activities-tab)) is listed in summer alone, with no mark, since summer is the everyday season.
+**Seasonal rows stay visible.** Search includes the season. A solo player choosing **Go in Winter** switches to winter before travelling. In multiplayer the host confirms a shared change and guests see which season to request. See [seasonal actions](69-outdoors-and-seasons.md#finding-and-choosing-an-activity).
 
 **No button where there's nothing to do yet.** A row that's locked keeps its status, which says why, and has no button until it opens: the delivery round before Santa's rescue is done.
 
@@ -82,7 +85,7 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Check | Pass condition |
 | --- | --- |
 | Rows (`activity-list.test.ts`) | On the real map the sections are in order, each with a sentence, and the stories are in none of them. Every giver, time trial and flight challenge has a row that leads to it, and every row with a fast-travel place names one the map has. |
-| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. Horses tamed, acorns found and places discovered are counted, discoveries saying when gold paint is earned; acorns and discoveries never have a button. Locked rows have no button: the delivery round before the rescue. Winter's rows are shown only in winter, and marked as winter's. |
+| Statuses (`activity-list.test.ts`) | Fresh, the story says mission 1 and trials say Not raced. With saved records, the story's mission, the medals and times, the challenge medals and the photos taken show, and a finished story or a full album has no button. Horses tamed, acorns found and places discovered are counted, discoveries saying when gold paint is earned; acorns and discoveries never have a button. Locked rows have no button: the delivery round before the rescue. Seasonal rows stay visible and name their season. |
 | Story (`activity-list.test.ts`) | At each mission Continue leads beside the person to talk to, or on a field mission to the fast-travel place nearest the goal. |
 | Landing spots (`activity-list.test.ts`) | Every giver, story person and photo spot has somewhere to land as above, walking up to a giver reaches them first, and Nearest new spot skips the photographed ones. |
 | Trial cars (`activity-list.test.ts`) | Each trial has a car 22–70 m from its gate, off the road, with no building between them. |
@@ -90,5 +93,5 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Travel (`activity-list.test.ts`) | Fast travel says whether it went, not in a match or knocked out. A parked car is fetched back to its spot, but not one you're in or one in a shared town. |
 | Chef Gio (`activities.test.ts`) | He stands within 12 m of a street, with nothing between. |
 | Icons (`icons.test.ts`, `activity-list.test.ts`) | Every row on the real map gets one emoji, each section has its own, and the named ones are right: the lost hiker 🥾, ski runs ⛷️, mountain biking 🚵, the taxi 🚕, a time trial 🏁. |
-| Layout (e2e, `46-activities-tab.spec.ts`) | The column names the eight sections in order with their counts, with no story among them. Typing *taxi* leaves the Taxi row alone, under Jobs, with 🚕 before its name, and Enter goes to Lou. Pressing Jobs in the column lights it. |
-| In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. During the taxi shift, the pause menu offers End the taxi shift, and Go beside a time trial asks before ending it: cancelled, the menu stays and the shift runs on; accepted, it lands you beside the trial's car. |
+| Layout (e2e, `46-activities-tab.spec.ts`) | The column names the eight sections in order with their counts, with no story among them. Racing & time trials has nine rows. Typing *speedboat* leaves only Grandma Dot there. Typing *taxi* leaves the Taxi row alone, under Jobs, with 🚕 before its name, and Enter goes to Lou. Pressing Jobs in the column lights it. |
+| In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. During the taxi shift, the pause menu offers End the taxi shift, and cancelling a ski trip keeps the shift and season. Accepting travel to a road trial lands you beside its car. |

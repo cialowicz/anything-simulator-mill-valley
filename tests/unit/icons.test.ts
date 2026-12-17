@@ -46,17 +46,18 @@ describe('activity icons', () => {
   it('says what each kind of thing is', () => {
     const cases: [string, SectionId, string][] = [
       ['lost-hiker', 'woods', '🥾'],
-      ['ski', 'town', '⛷️'],
-      ['mtb', 'town', '🚵'],
-      ['dipsea', 'town', '🏃'],
-      ['skates-richardson-bay', 'town', '⛸️'],
+      ['ski', 'outdoors', '⛷️'],
+      ['mtb', 'outdoors', '🚵'],
+      ['dipsea', 'outdoors', '🏃'],
+      ['skates-richardson-bay', 'outdoors', '⛸️'],
       ['lou', 'jobs', '🚕'],
       ['gio', 'jobs', '🍕'],
       ['ruiz', 'jobs', '🚒'],
       ['ortiz', 'jobs', '🚓'],
       ['mara', 'jobs', '🛩️'],
       ['trial-panoramic', 'trials', '🏁'],
-      ['horses', 'town', '🐴'],
+      ['sailing', 'outdoors', '⛵'],
+      ['horses', 'outdoors', '🐴'],
       ['mesozoic', 'park', '🦖'],
       ['rescues-webshot', 'heroes', '🦸'],
     ];

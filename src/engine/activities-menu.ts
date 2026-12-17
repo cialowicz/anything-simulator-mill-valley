@@ -1,15 +1,16 @@
 // The menu's Activities tab (specs/46-activities-tab.md): each section, and under it a row with
 // a button for each thing to do, in a picker like the places' (specs/46-activities-tab.md#the-tab).
+import type { activityAction } from '../gameplay/activity-action';
 import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
 import { activityIcon } from '../gameplay/icons';
 import { Picker } from './picker';
 
 /**
  * Fills `#panel-activities` from `sections`, calling `go` with a row when its button is
- * clicked. The rows' statuses, buttons and whether they're listed are read again whenever the
+ * clicked. The rows' statuses, buttons and seasons are read again whenever the
  * menu opens, and by the returned refresh (when the season changes). Winter's rows get a ❄.
  */
-export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (row: ActivityRow, button: HTMLButtonElement) => void) {
+export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (row: ActivityRow, button: HTMLButtonElement) => void, action: (row: ActivityRow) => ReturnType<typeof activityAction>) {
   const panel = document.getElementById('panel-activities')!;
   const list = document.createElement('div');
   const picker = new Picker({ panel, title: 'Activities', searchLabel: 'Search activities', railLabel: 'Activity sections', list, primary: (row) => row.querySelector('button') });
@@ -54,12 +55,12 @@ export function fillActivitiesMenu(sections: readonly ActivitySection[], go: (ro
       button.type = 'button';
       button.addEventListener('click', () => go(row, button));
       updates.push(() => {
-        item.hidden = row.shown?.() === false;
-        status.textContent = row.status();
-        const label = row.button();
+        const current = action(row);
+        status.textContent = current.status;
+        const label = current.label;
         button.hidden = label === null;
         button.textContent = label ?? '';
-        button.setAttribute('aria-label', `${label}: ${row.name}`);
+        button.setAttribute('aria-label', current.aria);
       });
     }
   }

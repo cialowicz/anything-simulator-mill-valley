@@ -28,6 +28,7 @@ import { type ModelId } from '../gameplay/vehicles';
 import { type Place } from '../world/map';
 import { graphics, needsQualityPick, type Season, type Settings, type WeatherSetting } from '../settings';
 import { Vec3 } from 'playcanvas';
+import { activityAction, switchQuestion, type SeasonRole } from '../gameplay/activity-action';
 import { activityList, type ActivityRow } from '../gameplay/activity-list';
 import { bindSettingsPanel } from './settings-panel';
 import { frameRateCounter } from './frame-stats';
@@ -215,30 +216,68 @@ export function installMenus(setting: MenusSetting) {
   // The Activities tab's buttons: there, as by fast travel, with whatever was running ended
   // once you've said so and, for a time trial, its car waiting (specs/46-activities-tab.md#going-there).
   const parkProgress = park ? { story: () => park.progress(), lines: () => park.extras.lines() } : undefined;
-  const sections = activityList({ world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
-  const goToRow = (row: ActivityRow, button: HTMLButtonElement) => {
+  const boatAvailable = (id: string, at: Place) => {
+    const boat = game.entry(id);
+    if (!boat || game.isElsewhere(id) || game.mode === id) return false;
+    if (!game.shared) return true; // Solo travel brings the boat home.
+    return boat.condition > 0 && Math.abs(boat.physics.speed) <= 0.5 && [-1, 1].some(side => {
+      const door = game.entryPoint(id, side);
+      return Math.hypot(door.x - at.x, door.z - at.z) <= 3;
+    });
+  };
+  const sections = activityList({ boatAvailable, world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
+  const role = (): SeasonRole => !lobby.client?.view ? 'solo' : lobby.client.host ? 'host' : 'guest';
+  const action = (row: ActivityRow) => activityAction(row, clock.season, role());
+
+  // The frame updates ice, equipment, trails and characters even while paused. In a lobby
+  // wait for the server's clock to agree before starting a mission or moving the player.
+  const switchSeason = async (target: Season) => {
+    const client = lobby.client;
+    const until = performance.now() + 10000;
+    menu.inert = true;
+    try {
+      setSeason(target);
+      do {
+        await new Promise<void>(resolve => app.once('update', () => resolve()));
+        if (menu.hidden || settings.season !== target || client !== lobby.client) return false;
+        if (clock.season === target && (!client?.view || client.sky?.season === target)) return true;
+      } while (performance.now() < until);
+      game.message('Waiting for the host’s season. Try again.');
+      return false;
+    } finally {
+      menu.inert = false;
+    }
+  };
+  const goToRow = async (row: ActivityRow, button: HTMLButtonElement) => {
+    const { label, target } = action(row);
+    if (!label || menu.inert || busy) return;
+    const no = game.travelBlocked();
+    if (no !== null) return void (no && game.message(no));
+    const to = row.start ? null : row.go(game.active);
+    if (!row.start && !to) return;
+    if (target && role() === 'host') {
+      const r = setting.running();
+      if (!confirm(switchQuestion(target, r?.name, !!setting.dipsea.race))) return;
+      if (r) setting.endRunning(r);
+    } else if (!mayLeave()) return;
+    if (target && !(await switchSeason(target))) return;
     if (row.start) {
-      const no = game.travelBlocked();
-      if (no !== null) return void (no && game.message(no));
-      if (mayLeave() && row.start(game)) play.click();
+      if (row.start(game)) play.click();
       return;
     }
-    const to = row.go(game.active);
-    if (!to || !mayLeave()) return;
-    void goTo(to, button).then((arrived) => {
-      if (!arrived) return;
-      if (row.vehicle) game.bringHome(row.vehicle);
-      if (row.id === 'formula') return setting.formula();
-      row.onArrive?.();
-      play.click();
-    });
+    if (!to || !(await goTo(to, button))) return;
+    if (row.vehicle) game.bringHome(row.vehicle);
+    if (row.id === 'formula') return setting.formula();
+    row.onArrive?.();
+    play.click();
   };
   // The stories on their own tab (specs/41-menus.md#stories), everything else on Activities.
   const storySection = sections.find((s) => s.id === 'story');
-  const refreshStories = storySection ? fillStoriesMenu(storySection, goToRow) : () => {};
+  const refreshStories = storySection ? fillStoriesMenu(storySection, goToRow, action) : () => {};
   const refreshOthers = fillActivitiesMenu(
     sections.filter((s) => s !== storySection),
     goToRow,
+    action,
   );
   const refreshActivities = () => {
     refreshStories();
@@ -308,8 +347,11 @@ export function installMenus(setting: MenusSetting) {
   // Settings apply immediately from the menu.
   /** Names the Weather setting's choices for the season: Sunny, Snowy and Stormy in winter. */
   let labeledFor: Season | null = null;
+  let labeledRole: SeasonRole | null = null;
   const labelWeather = (season: Season) => {
-    if (season === labeledFor) return;
+    if (season === labeledFor && role() === labeledRole) return;
+    labeledRole = role();
+    refreshActivities();
     labeledFor = season;
     const labels = weatherLabels(season);
     for (const option of document.querySelectorAll<HTMLOptionElement>('#weather option')) option.textContent = labels[option.value as WeatherSetting] ?? option.textContent;
@@ -351,16 +393,14 @@ export function installMenus(setting: MenusSetting) {
       clock.setting = s.time;
       weather.setting = s.weather;
       weather.season = s.season;
-      // Winter's rows come and go with the season, at once (specs/46-activities-tab.md).
       activities.season = s.season;
-      refreshActivities();
       labelWeather(s.season);
       // The host's choice is everyone's.
       if (lobby.client?.host) lobby.client.sendSky(s);
     }
     else if (changed === 'volume') audio.volume = s.volume;
   };
-  bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
+  const setSeason = bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
   // The first visit ever: no graphics level until one is picked (specs/09-settings.md#picking-a-level-first).
   askForQuality(needsQualityPick(storage, location.search));
   return { labelWeather };

@@ -1,5 +1,6 @@
 // The Stories tab (specs/41-menus.md#stories): a card for each story, with its icon, a sentence
 // about it, how far you've got and its button, which goes there as an Activities button does.
+import type { activityAction } from '../gameplay/activity-action';
 import type { ActivityRow, ActivitySection } from '../gameplay/activity-list';
 import { activityIcon } from '../gameplay/icons';
 
@@ -8,7 +9,7 @@ import { activityIcon } from '../gameplay/icons';
  * pressed. Returns `refresh()`, which brings the statuses and buttons up to date; it runs
  * whenever the menu opens.
  */
-export function fillStoriesMenu(section: ActivitySection, go: (row: ActivityRow, button: HTMLButtonElement) => void) {
+export function fillStoriesMenu(section: ActivitySection, go: (row: ActivityRow, button: HTMLButtonElement) => void, action: (row: ActivityRow) => ReturnType<typeof activityAction>) {
   const cards = document.getElementById('story-cards')!;
   const updates: (() => void)[] = [];
   for (const row of section.rows) {
@@ -41,12 +42,12 @@ export function fillStoriesMenu(section: ActivitySection, go: (row: ActivityRow,
     card.append(icon, heading, about, status, button);
     cards.appendChild(card);
     updates.push(() => {
-      card.hidden = row.shown?.() === false;
-      status.textContent = row.status();
-      const label = row.button();
+      const current = action(row);
+      status.textContent = current.status;
+      const label = current.label;
       button.hidden = label === null;
       button.textContent = label ?? '';
-      button.setAttribute('aria-label', `${label}: ${row.name}`);
+      button.setAttribute('aria-label', current.aria);
     });
   }
   const refresh = () => updates.forEach((update) => update());

@@ -8,7 +8,7 @@ A story about one fire on Mt. Tam, and the crew that stops it. You start as the 
 
 ## When
 
-- Summer and autumn only, like every wildfire. In winter its card on the [Stories tab](41-menus.md#stories) says "Back in summer and autumn".
+- Summer and autumn only, like every wildfire. In winter its card on the [Stories tab](41-menus.md#stories) offers to switch to summer when starting, continuing or replaying.
 - The story [holds its own weather](#the-story): clear, dry and breezy, with a smoky orange light later on, whatever the forecast says, so rain never blocks a mission. (The same jobs, taken from Vega and Hollis outside the story, still wait for [fire weather](42-jobs.md#wildfires).)
 
 ## The people

@@ -21,6 +21,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Activities](#activities)
 - [Jobs](#jobs)
 - [Flight challenges](#flight-challenges)
+- [Outdoors and seasonal activities](#outdoors-and-seasonal-activities)
 - [Speedboat challenges](#speedboat-challenges)
 - [The police](#the-police)
 - [Water and diving](#water-and-diving)
@@ -372,7 +373,7 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 - **20 golden acorns**, 12 in the parks and 8 along the fire roads.
 - **Discoveries:** every named park, playground, viewpoint, museum and landmark counts when you get within 30 m. Ten discoveries unlock gold paint at the garages.
 
-**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, jobs and errands, and your photo album. The game saves your progress as you go. The menu's **Stories** tab has a card for each story (The Night Things, The Tide Things, Blackout on Mesozoic Mountain, The Last Clutch in Muir Woods, and Santa's rescue in winter) with how far you've got and a button to carry on; **New story** there starts the main story over.
+**J** opens your journal with the current mission, finished missions, your items, acorns and discoveries, medals, jobs and errands, and your photo album. The game saves your progress as you go. The menu's **Stories** tab has a card for each story (The Night Things, The Tide Things, Fire Season, Blackout on Mesozoic Mountain, The Last Clutch in Muir Woods, and Santa's rescue) with how far you've got and a button to carry on; **New story** there starts the main story over.
 
 ![The journal: the current mission, medals, errands, acorns, discoveries and photos](screenshots/journal.jpg)
 
@@ -483,7 +484,17 @@ A second hang glider waits on its own launch at **Mayor's Lookout**, on the ridg
 
 Thermals and wind only blow during a challenge; free flights have still air.
 
+## Outdoors and seasonal activities
+
+Open **Activities → Outdoors** to mountain bike or ski on Mt. Tam, skate, snowshoe, sail, ride horses or run the Dipsea. For sailing, press **E** or tap **Use** at the Sausalito Yacht Club dock. The water there stays open in winter.
+
+**Activities** and **Stories** show every season. Search Activities for *Mt Tam* to find both of Birch's outings, or *winter* to find winter activities. Choosing **Go in Winter** changes the season and takes you there. The game remembers the new season. Use the Season toggle to change back. Time of day, weather and story requirements still apply.
+
+In multiplayer, only the host can switch seasons. The host confirms the change for everyone, and only the host travels. Changing seasons ends a shared Dipsea race.
+
 ## Speedboat challenges
+
+Choose **Activities → Racing & time trials → Speedboat races and sugar run · Grandma Dot → Go** to reach the dock.
 
 **Grandma Dot** stands at the end of the dock at the **Corinthian Yacht Club** in Tiburon, and she's out of powdered sugar for her famous cookies. Talk to her with **E**, pick a run, and you're at the helm of the speedboat off Richardson Bay Marina. Pass between each pair of buoys, follow the gold beacon, and press **R** to start again or **X** to give up. Medals at 50, 70 and 90 points.
 
@@ -548,7 +559,7 @@ Richardson Bay has waves that grow in a storm, and the Pacific rolls into real s
 
 ## The Dipsea
 
-On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old trail race over Mt. Tam to Stinson Beach: seven miles in about 15 minutes, all in one go. It starts at Lytton Square, by the big redwoods, where the gate's up and the crowd's out, and goes down the middle of Throckmorton Avenue (closed to cars), past Old Mill Park's playground, up the stairs, over to Muir Woods, up to Cardiac Hill and down to the sea. **Marshal June** stands by the start; the Activities tab's **The Dipsea** takes you to her. (Set the time to Morning beside **Play** if it's later.) The oldest and youngest get a head start and the first over the line wins, so you're hunting the runners ahead while faster ones hunt you.
+On summer mornings, from 6 to 11 am, you can run the Dipsea, Mill Valley's old trail race over Mt. Tam to Stinson Beach: seven miles in about 15 minutes, all in one go. It starts at Lytton Square, by the big redwoods, where the gate's up and the crowd's out, and goes down the middle of Throckmorton Avenue (closed to cars), past Old Mill Park's playground, up the stairs, over to Muir Woods, up to Cardiac Hill and down to the sea. **Marshal June** stands by the start; **Activities → Outdoors → The Dipsea** takes you to her. (Set the time to Morning beside **Play** if it's later.) The oldest and youngest get a head start and the first over the line wins, so you're hunting the runners ahead while faster ones hunt you.
 
 - **Pick a runner.** Winnie, 72, starts near the front with legs that last. Cole, 23, has no head start and everybody to catch. Each of the six has a knack.
 - **Your legs.** **W** runs and **Shift** pushes, which tires your legs. Run right behind somebody and they come back fast (the bar turns blue): rest in a pack, then go by.
@@ -577,7 +588,7 @@ Flip the **Season** toggle beside **Play** to **❄ Winter** (in the start menu 
 - **Santa's rescue.** **Juniper**, an elf at Pantoll, needs help: Santa's sleigh has crashed below Tam's West Peak and his eight reindeer have bolted. Dig Santa out, round up the reindeer (walk up slowly, like the horses) and lead them back, and get new runners from Hal. Then fly the sleigh after dark over Mill Valley and hold **Space** (or the mouse button) to fling presents onto every house with holiday lights inside the gold ring on your map, the red dots within a kilometre of Lytton Square: one landing on a lit house or right beside it counts, and its dot turns gold. The goal is 180 houses in 5 minutes (162 for gold); stray past the ring and Santa turns you back.
 - **A sleigh at the airfield.** In winter a reindeer sleigh stands where the Iskra usually parks at Richardson Bay Airfield. Climb in and fly it anywhere. It flies like the gyrocopter and never stalls.
 
-The Activities tab lists everything winter has to do, marked with a snowflake.
+Look for a snowflake on winter activities. You can pick **Stories → Santa's rescue → Go in Winter** at any time of year. Rescue Santa to unlock the delivery round under **Activities → Around town**.
 
 | | |
 | --- | --- |

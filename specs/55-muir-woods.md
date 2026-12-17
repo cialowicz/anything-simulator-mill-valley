@@ -176,7 +176,7 @@ A new section, **Muir Woods**: *The redwood canyon under Mt. Tam: ride the Canop
 | --- | --- | --- | --- |
 | Canopy Line (timed) · Ranger Ash | "Gold · 2:41.3", or "Not ridden" | **Go** | Ash |
 | Ride the Canopy Line | — | **Go** | The launch deck, facing the first post |
-| ❄ Salmon count · Ranger Ash (winter only) | "2 counts · 31 fish" | **Go** | Ash |
+| ❄ Salmon count · Ranger Ash (Winter) | "2 counts · 31 fish" | **Go** | Ash |
 | Lost hiker · Ranger Ash | Hikers found | **Go** | Ash |
 
 **The Last Clutch** isn't a row here: it's a card on the menu's [Stories tab](41-menus.md#stories), saying "After Tide Pools", then "A glow up Redwood Creek, at night", then "Smashed", with no button (finding it is the point).
@@ -215,9 +215,9 @@ The user chose these on 2026-12-09:
 | Redd and hiker spots (`muir-woods.test.ts`) | Redds lie in the creek, in order upstream from by Bridge 1 to by Bridge 4, each within 30 m of a trail or the boardwalk. Hiker spots lie beside the named trails 300–1500 m from Ash, on level, dry ground off the roads. |
 | Salmon count (`activities.test.ts`) | In summer the job isn't offered and Ash says the coho come in winter. In winter, the 5 redds are at least 80 m apart, in order upstream, differing count to count, each circle near but not on its redd. Splashes are heard within 80 m. P from the bank facing a redd counts it; facing away or from too far doesn't. Wading within 10 m spooks it, and the count ends unfinished. Running out of time ends it too. |
 | Lost hiker (`activities.test.ts`) | The hiker is 300–1500 m from Ash, inside the circle but not at its center, and the job asks for dusk once. Calls come every 8 s. E works within 3 m, not 5. Found, they follow at up to 2 m/s, 2 m behind, and get into a car with a seat but not one without. Within 8 m of Ash the job ends with stars for the time left; when time runs out a rescue team finds them. Bad records are dropped. |
-| Activities tab (`activity-list.test.ts`) | The salmon count's row shows only in winter, the lost hiker's always; their statuses, and both go to Ash. |
+| Activities tab (`activity-list.test.ts`) | Both rows show year-round and go to Ash. Counting salmon requires winter. |
 | Saving (`activities.test.ts`) | Saved progress loads back. A bad score, a mismatched medal, a non-positive time or a fractional count is dropped without losing the rest. |
-| Activities tab (`activity-list.test.ts`) | The Muir Woods section lists its rows. The salmon count is only listed in winter. Ash's rows take you to Ash, and the free ride to the launch deck. |
+| Activities tab (`activity-list.test.ts`) | The Muir Woods section lists its rows. The salmon count offers **Go in Winter** outside winter. Ash's rows take you to Ash, and the free ride to the launch deck. |
 | Seen by others (`presence.test.ts`) | `zl` goes out with the presence and comes back. A bad `zl` is left out, not the whole pose. |
 | The Last Clutch (`story-world.test.ts`, `story.test.ts`, `party.test.ts`, `lobby.test.ts`, `muir-woods.test.ts`, `activities.test.ts`, `activity-list.test.ts`) | On the real map the cluster is in the creek within 40 m upstream of *Bridge 2*, inside the safe area. Before Tide Pools is done there's no cluster; after it, it's out for anyone within 400 m at any step, goes with nobody within 600 m, and brings no scuttlers. Smashed, it says so once; the smash is saved at any later step, shown in the journal, merged and kept by the party, and a new story brings it back. Ash's talk mentions it while it stands and thanks you once it's gone; the count's redds stay below it. The Activities row's status follows it. |
 | Lettering (`pixel-font.test.ts`) | Words read left to right from the side they face, centered where asked. |

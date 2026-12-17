@@ -27,7 +27,7 @@ import { heroIds, heroStats } from './heroes';
 import { rescueList, type RescueId } from './rescues';
 import type { Medal } from './activities';
 
-export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'boats' | 'trials' | 'jobs' | 'town' | 'heroes';
+export type SectionId = 'story' | 'park' | 'woods' | 'flight' | 'trials' | 'outdoors' | 'jobs' | 'town' | 'heroes';
 
 /** The sections, in the order the tab lists them. */
 const sectionText: Record<SectionId, { title: string; about: string }> = {
@@ -36,8 +36,8 @@ const sectionText: Record<SectionId, { title: string; about: string }> = {
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
-  boats: { title: 'Speedboat challenges', about: 'Grandma Dot needs powdered sugar for her famous cookies, and has two old race courses besides. Medals for all three.' },
-  trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. For a road time trial, stop in the green start arch.' },
+  trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. Stop in a green arch for a road time trial, or meet Grandma Dot in Tiburon to race a speedboat.' },
+  outdoors: { title: 'Outdoors', about: 'Ride or ski down Mt. Tam, skate on the bay, or set sail from Sausalito.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
   heroes: { title: 'Hero rescues', about: 'Suit up as a hero and ride to the top of Vindicators Viewtower: Ops Chief Nova, in the Mission Room, has emergencies made for your powers. Medals for each.' },
@@ -57,7 +57,7 @@ export const giverRows: Record<GiverId, { section: SectionId; name: string }> = 
   ortiz: { section: 'jobs', name: 'Police missions · Sergeant Ogden' },
   mara: { section: 'jobs', name: 'Seaplane tours · Captain Vanessa' },
   jo: { section: 'jobs', name: 'Cargo drops · Jo' },
-  dot: { section: 'boats', name: 'Sugar run and races · Grandma Dot' },
+  dot: { section: 'trials', name: 'Speedboat races and sugar run · Grandma Dot' },
   maya: { section: 'town', name: 'Find Biscuit · Maya' },
   ash: { section: 'woods', name: 'Canopy Line (timed) · Ranger Ash' },
 };
@@ -108,10 +108,9 @@ export interface ActivityRow {
   start?(host: ActivityHost): boolean;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
-  /** Seasonal row: shown only in its season, with a snowflake (winter) or inline leaf icon (autumn). */
+  /** Preferred season for travel, and another season in which the activity works. */
   season?: Season;
-  /** Whether to list it now; listed always when absent. */
-  shown?(): boolean;
+  alternateSeason?: Season;
 }
 
 export interface ActivitySection {
@@ -126,7 +125,7 @@ type Point = { x: number; z: number };
 interface Sources {
   world: MillValley;
   layout: Layout;
-  activities: Pick<Activities, 'map' | 'progress' | 'season' | 'hasNews' | 'running' | 'storyMission' | 'startStory'>;
+  activities: Pick<Activities, 'map' | 'progress' | 'hasNews' | 'running' | 'storyMission' | 'startStory'>;
   story: Pick<Story, 'map' | 'progress' | 'placeOf'>;
   /** Where the story wants you now. */
   objective: () => Point | null;
@@ -148,6 +147,8 @@ interface Sources {
   bolinas?: { haulBest: () => number; mazeBest: () => number | null; startHaul?: () => void; startMaze?: () => void; chunkinBest?: () => number; startChunkin?: () => void };
   /** Hal's snowplow routes (specs/48-seasons.md#the-snowplow): where he stands, and your bests. */
   plow?: { hal: Point; bests: Record<string, number> };
+  /** Whether the dock's sailboat is available for boarding. */
+  boatAvailable?: (id: string, at: Place) => boolean;
   /** Horse Hill's herd: how many you've tamed, of how many. */
   horses?: { tamed(): number; total: number };
   /** The Dipsea (specs/60-dipsea.md): where Marshal June is met by the start, and your best place. */
@@ -173,7 +174,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, santa, ski, mtb, halloween, bolinas, plow, dipsea, rescues }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, boatAvailable, santa, ski, mtb, halloween, bolinas, plow, dipsea, rescues }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -498,9 +499,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   }
 
   // Winter's racks (specs/48-seasons.md): skating on the bay and snowshoeing on the mountain.
-  // None of winter's things is there outside winter, so their rows are listed only in winter.
-  const winterRow = { season: 'winter' as const, shown: () => activities.season === 'winter' };
-  const gearRows: ActivityRow[] = gearRacks(world)
+  const rackRows: ActivityRow[] = gearRacks(world)
     .filter((r) => r.kind !== 'skis')
     .map((r) => {
       const front = { x: r.x + Math.sin(r.yaw) * 2, z: r.z + Math.cos(r.yaw) * 2 };
@@ -510,10 +509,11 @@ export function activityList({ world, layout, activities, story, objective, plan
         status: () => '',
         button: go,
         go: () => facing(front, r),
-        ...winterRow,
+        season: 'winter',
       };
     });
 
+  const townRows: ActivityRow[] = [];
   // Santa's rescue, from Juniper at Pantoll: a story (its delivery rounds are activities).
   const santaRows: ActivityRow[] = [];
   if (santa) {
@@ -526,11 +526,11 @@ export function activityList({ world, layout, activities, story, objective, plan
       status: () => (santa.progress.best ? `Best delivery ${santa.progress.best} points` : stepText[santa.progress.step]),
       button: go,
       go: () => facing({ x: j.x + 2, z: j.z }, j),
-      ...winterRow,
+      season: 'winter',
     });
     // The delivery round, from Santa by his sleigh once the rescue's done.
     for (const d of deliveryRounds)
-      gearRows.push({
+      townRows.push({
         id: `santa-${d.id}`,
         name: `Presents: ${d.name} · Santa`,
         status: () => {
@@ -541,19 +541,18 @@ export function activityList({ world, layout, activities, story, objective, plan
         // Before the rescue, Santa has nothing to offer yet: no button until it opens.
         button: () => (santa.progress.step === 'ready' && roundUnlocked(santa.progress, d.id) ? 'Go' : null),
         go: () => {
-          // Away on his trip, he's back to meet you.
-          santa.away = false;
           const h = santa.home();
           return facing({ x: h.x + 3, z: h.z + 4 }, h);
         },
-        ...winterRow,
+        onArrive: () => { santa.away = false; },
+        season: 'winter',
       });
   }
 
   // Hal's snowplow routes, from beside the plow downtown.
   if (plow) {
     const h = plow.hal;
-    gearRows.push({
+    townRows.push({
       id: 'plow',
       name: 'Snowplow routes · Hal',
       status: () => {
@@ -562,60 +561,80 @@ export function activityList({ world, layout, activities, story, objective, plan
       },
       button: go,
       go: () => facing({ x: h.x + 2, z: h.z }, h),
-      ...winterRow,
+      season: 'winter',
     });
   }
 
-  // Birch's ski runs, from Gardner Lookout (winter only).
-  if (ski) {
-    const b = ski.birch;
-    gearRows.push({
-      id: 'ski',
-      name: 'Ski runs · Birch',
-      status: () => {
-        const golds = Object.values(ski.bests).filter((s) => s >= 90).length;
-        return Object.keys(ski.bests).length ? `${golds} of 3 gold` : 'Not skied';
-      },
-      button: go,
-      go: () => facing({ x: b.x + 2, z: b.z }, b),
-      ...winterRow,
-    });
-  }
-
-  // The Dipsea, from beside Marshal June at Lytton Square (summer only, specs/60-dipsea.md).
-  if (dipsea)
-    gearRows.push({
-      id: 'dipsea',
-      name: 'The Dipsea',
-      status: () => dipsea.status(),
-      button: go,
-      go: () => dipsea.beside(),
-      season: 'summer',
-      shown: () => activities.season === 'summer',
-    });
-
+  const outdoors: ActivityRow[] = [];
   // Birch's downhill mountain bike runs, from Gardner Lookout (autumn only).
-  const autumnRow = { season: 'autumn' as const, shown: () => activities.season === 'autumn' };
   if (mtb) {
     const b = mtb.birch;
-    gearRows.push({
+    outdoors.push({
       id: 'mtb',
-      name: 'Downhill mountain biking · Birch',
+      name: 'Mountain biking on Mt. Tam · Birch',
       status: () => {
         const golds = Object.values(mtb.bests).filter((s) => s >= 90).length;
         return Object.keys(mtb.bests).length ? `${golds} of 4 gold` : 'Not ridden';
       },
       button: go,
       go: () => facing({ x: b.x + 2, z: b.z }, b),
-      ...autumnRow,
+      season: 'autumn',
     });
   }
+
+  // Birch's ski runs, from Gardner Lookout (winter only).
+  if (ski) {
+    const b = ski.birch;
+    outdoors.push({
+      id: 'ski',
+      name: 'Skiing on Mt. Tam · Birch',
+      status: () => {
+        const golds = Object.values(ski.bests).filter((s) => s >= 90).length;
+        return Object.keys(ski.bests).length ? `${golds} of 3 gold` : 'Not skied';
+      },
+      button: go,
+      go: () => facing({ x: b.x + 2, z: b.z }, b),
+      season: 'winter',
+    });
+  }
+
+  outdoors.push(...rackRows);
+
+  // The club stays on open water in winter. Project the helm onto the dock's centerline.
+  const club = 'Sausalito Yacht Club';
+  const index = layout.marinas?.findIndex(m => m.name === club) ?? -1;
+  const sloop = layout.vehicles.find(v => v.id === `marina-${index}-sloop`);
+  const dock = layout.marinas?.[index];
+  if (sloop && dock) {
+    const x = Math.sin(sloop.yaw), z = Math.cos(sloop.yaw);
+    const along = (sloop.x - dock.x) * x + (sloop.z - dock.z) * z + specs.sloop.eye[2];
+    const at = facing({ x: dock.x + x * along, z: dock.z + z * along }, sloop);
+    const available = () => boatAvailable?.(sloop.id, at) ?? true;
+    outdoors.push({
+      id: 'sailing', name: `Sailing · ${club}`, vehicle: sloop.id,
+      status: () => available() ? '' : 'Boat in use',
+      button: () => available() ? 'Go' : null,
+      go: () => at,
+    });
+  }
+  outdoors.push(...atPlaces.filter(r => r.id === 'horses'));
+
+  // The Dipsea, from beside Marshal June at Lytton Square (summer only, specs/60-dipsea.md).
+  if (dipsea)
+    outdoors.push({
+      id: 'dipsea',
+      name: 'The Dipsea',
+      status: () => dipsea.status(),
+      button: go,
+      go: () => dipsea.beside(),
+      season: 'summer',
+    });
 
   // Halloween in autumn: trick-or-treating in Sycamore & Tam Valley, and the haunted house at Mountain Home Inn.
   if (halloween) {
     for (const id of ['sycamore', 'kayPark'] as NeighborhoodId[]) {
       const hood = halloweenRules.neighborhoods[id];
-      gearRows.push({
+      townRows.push({
         id: `halloween-${id}`,
         name: `Trick-or-treating · ${hood.name}`,
         status: () => {
@@ -625,10 +644,10 @@ export function activityList({ world, layout, activities, story, objective, plan
         button: go,
         go: () => ({ x: hood.center.x, z: hood.center.z, yaw: 0 }),
         onArrive: () => halloween.startRound?.(id),
-        ...autumnRow,
+        season: 'autumn',
       });
     }
-    gearRows.push({
+    townRows.push({
       id: 'haunted-house',
       name: 'Haunted house · Mountain Home Inn',
       status: () => 'Six rooms, one way through',
@@ -636,7 +655,7 @@ export function activityList({ world, layout, activities, story, objective, plan
       // In front of the front door on Panoramic Highway (specs/52-autumn.md#r5--the-haunted-house).
       go: () => ({ ...hauntedPlan.arrival }),
       onArrive: () => halloween.visitHaunted?.(),
-      ...autumnRow,
+      season: 'autumn',
     });
   }
 
@@ -644,7 +663,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   // #r6--the-bolinas-farm): autumn only.
   if (bolinas) {
     const stand = bolinasRules.stand;
-    gearRows.push({
+    townRows.push({
       id: 'pumpkin-haul',
       name: 'Pumpkin haul · Bolinas',
       status: () => {
@@ -654,12 +673,12 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => ({ x: stand.x + 5, z: stand.z, yaw: Math.PI / 2 }),
       onArrive: () => bolinas.startHaul?.(),
-      ...autumnRow,
+      season: 'autumn',
     });
     const m = bolinasRules.maze;
     const exitX = m.x0 + m.cols * m.cellSize + 3;
     const exitZ = m.z0 + (Math.floor(m.rows / 2) + 0.5) * m.cellSize;
-    gearRows.push({
+    townRows.push({
       id: 'corn-maze',
       name: 'Corn maze · Bolinas',
       status: () => {
@@ -669,10 +688,10 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => ({ x: exitX, z: exitZ, yaw: Math.PI / 2 }),
       onArrive: () => bolinas.startMaze?.(),
-      ...autumnRow,
+      season: 'autumn',
     });
     const gun = cannonPoint(chunkinRules.operator.x, chunkinRules.operator.z);
-    gearRows.push({
+    townRows.push({
       id: 'pumpkin-chunkin',
       name: "Pumpkin chunkin' · Bolinas",
       status: () => {
@@ -682,7 +701,7 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => ({ x: gun.x, z: gun.z, yaw: chunkinRules.cannon.yaw }),
       onArrive: () => bolinas.startChunkin?.(),
-      ...autumnRow,
+      season: 'autumn',
     });
   }
 
@@ -724,7 +743,6 @@ export function activityList({ world, layout, activities, story, objective, plan
             button: go,
             go: () => besidePerson(map.ash),
             season: 'winter',
-            shown: () => activities.season === 'winter',
           },
           {
             id: 'lost-hiker',
@@ -764,14 +782,15 @@ export function activityList({ world, layout, activities, story, objective, plan
   const fireStoryRow: ActivityRow = {
     id: 'fire-season',
     name: 'Fire Season',
+    season: 'summer',
+    alternateSeason: 'autumn',
     about: 'One fire on Mt. Tam, and the crew that stops it. Find it, fight it from the air, jump in after it. Eight missions. Summer and autumn only.',
     status: () => {
-      if (activities.season === 'winter') return 'Back in summer and autumn';
       const m = activities.storyMission;
       if (!m) return 'Finished · Crew helmet earned';
       return progress().fireStory ? `Mission ${fireStoryMissions.indexOf(m) + 1} of ${fireStoryMissions.length} · ${m.name}` : 'Not started';
     },
-    button: () => (activities.season === 'winter' ? null : !activities.storyMission ? 'Play again' : progress().fireStory ? 'Continue' : 'Start'),
+    button: () => (!activities.storyMission ? 'Play again' : progress().fireStory ? 'Continue' : 'Start'),
     go: () => besidePerson(map.hollis),
     start: (host) => activities.startStory(host),
   };
@@ -793,10 +812,10 @@ export function activityList({ world, layout, activities, story, objective, plan
     park: parkRows,
     woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),
-    boats: givers('boats'),
-    trials: [...circuitRows, ...truckRows, ...trialRows],
+    trials: [...circuitRows, ...truckRows, ...trialRows, ...givers('trials')],
+    outdoors,
     jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
-    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces, ...gearRows, ...findRows],
+    town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces.filter(r => r.id !== 'horses'), ...townRows, ...findRows],
     heroes: heroRows,
   };
   return (Object.keys(sectionText) as SectionId[]).map((id) => ({ id, ...sectionText[id], rows: rows[id] })).filter((s) => s.rows.length);

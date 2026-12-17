@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { SantaQuest } from '../../src/gameplay/santa';
 import { describe, expect, it } from 'vitest';
+import { activityAction, switchQuestion } from '../../src/gameplay/activity-action';
+import { matchesSearch } from '../../src/gameplay/search';
 import { activityIcon, isOneEmoji } from '../../src/gameplay/icons';
 import { parseMap, type MapJson, type Place } from '../../src/world/map';
 import { layOutParks } from '../../src/world/parks';
@@ -14,7 +16,7 @@ import { garageSpots } from '../../src/gameplay/garage';
 import { specs } from '../../src/gameplay/vehicles';
 import { actOneOver, characterIds, Story, stepIds, type StepId } from '../../src/gameplay/story';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
-import type { Simulation } from '../../src/gameplay/simulation';
+import { Simulation } from '../../src/gameplay/simulation';
 import { trialCarRules } from '../../src/gameplay/trial-cars';
 import { storySpots } from '../../src/world/mesozoic';
 import { blackoutRules } from '../../src/gameplay/blackout';
@@ -102,8 +104,8 @@ function inSight(at: Place, person: Point) {
 describe('the activities tab’s rows', () => {
   const { sections, rows, row } = setUp();
 
-  it('lists eight sections in order, each saying what it is', () => {
-    expect(sections.map((s) => s.title)).toEqual(['Stories', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town']);
+  it('lists the sections in order, each saying what it is', () => {
+    expect(sections.map((s) => s.title)).toEqual(['Stories', 'Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Racing & time trials', 'Outdoors', 'Jobs', 'Around town']);
     for (const s of sections) {
       expect(s.about.length, s.title).toBeGreaterThan(20);
       expect(s.rows.length, s.title).toBeGreaterThan(0);
@@ -111,10 +113,12 @@ describe('the activities tab’s rows', () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
   });
 
-  it('groups racing and vehicle shortcuts ahead of the road trials', () => {
+  it('lists the racing shortcuts, road trials and Grandma Dot’s speedboat challenges in order', () => {
     const racing = sections.find(s => s.id === 'trials')!;
     const shortcuts = ['formula', 'ridge-sport', 'pit-bike-paddock-1', 'transporter'];
-    expect(racing.rows.map(r => r.id)).toEqual([...shortcuts, ...map.trials.map(t => 'trial-' + t.id)]);
+    expect(racing.rows.map(r => r.id)).toEqual([...shortcuts, ...map.trials.map(t => 'trial-' + t.id), 'dot']);
+    expect(row('dot').name).toBe('Speedboat races and sugar run · Grandma Dot');
+    expect(row('dot').status()).toBe('0 of 3 medals');
     expect(shortcuts.map(id => row(id).button())).toEqual(['Garage', 'Go', 'Go', 'Go']);
   });
 
@@ -123,6 +127,7 @@ describe('the activities tab’s rows', () => {
     expect(activityIcon('ridge-sport', 'trials')).toBe('🛣️');
     expect(activityIcon('pit-bike-paddock-1', 'trials')).toBe('🏍️');
     expect(activityIcon('transporter', 'trials')).toBe('🚛');
+    expect(activityIcon('dot', 'trials')).toBe('🚤');
   });
 
   it('gives every row one emoji for what it is (specs/46-activities-tab.md#the-tab)', () => {
@@ -480,45 +485,68 @@ describe('fast travel', () => {
   });
 });
 
-describe('the Dipsea’s row (specs/60-dipsea.md)', () => {
-  it('is one, listed in summer only, with your best place, and goes to Marshal June', () => {
-    const activities = new Activities(map, { storage: new Memory() });
-    const story = new Story(storyMap(world, layout, garageSpots(world), townSafeAreas(world)), { storage: new Memory() });
-    const june = { x: 3, z: 18, yaw: 1 };
-    const sections = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, dipsea: { beside: () => june, status: () => 'Best 12th · Nora Quinn' } });
-    const rows = sections.find((s) => s.id === 'town')!.rows.filter((r) => r.id.startsWith('dipsea'));
-    expect(rows.map((r) => r.name)).toEqual(['The Dipsea']);
-    const row = rows[0];
-    activities.season = 'summer';
-    expect(row.shown!()).toBe(true);
-    expect(row.status()).toContain('12th');
-    expect(row.button()).toBe('Go');
-    expect(row.go({ x: 0, z: 0 })).toEqual(june);
-    for (const season of ['autumn', 'winter'] as const) {
-      activities.season = season;
-      expect(row.shown!()).toBe(false);
-    }
+describe('Outdoors and seasons (specs/69-outdoors-and-seasons.md)', () => {
+  const { activities, story } = setUp();
+  const june = { x: 3, z: 18, yaw: 1 };
+  const birch = { x: 4, z: 9 };
+  let occupied = false;
+  const sections = activityList({
+    world, layout, activities, story, objective: () => null,
+    dipsea: { beside: () => june, status: () => 'Best 12th · Nora Quinn' },
+    ski: { birch, bests: { a: 91 } }, mtb: { birch, bests: { b: 88 } },
+    boatAvailable: () => !occupied,
   });
-});
+  const outdoors = sections.find(s => s.id === 'outdoors');
+  const row = (id: string) => sections.flatMap(s => s.rows).find(r => r.id === id)!;
 
-describe('winter rows (specs/48-seasons.md)', () => {
-  it('list the skate and snowshoe racks, marked as winter\'s and shown only in winter', () => {
-    const { activities, row } = setUp();
+  it('lists nine outings once, keeping both sets of bests searchable on Mt. Tam', () => {
+    expect(outdoors?.rows.map(r => r.id)).toEqual(['mtb', 'ski', 'skates-bayfront-park', 'skates-blackie-s-pasture', 'snowshoes-pantoll', 'snowshoes-mountain-home', 'sailing', 'horses', 'dipsea']);
+    const all = sections.flatMap(s => s.rows.map(r => r.id));
+    expect(new Set(all).size).toBe(all.length);
+    const results = outdoors!.rows.filter(r => matchesSearch('mt tam', r.name));
+    expect(results.map(r => r.status())).toEqual(['0 of 4 gold', '1 of 3 gold']);
+    expect(results.filter(r => matchesSearch('winter', activityAction(r, 'summer').status)).map(r => r.id)).toEqual(['ski']);
+    expect(row('dipsea').go(birch)).toEqual(june);
+    expect(activityAction(row('dipsea'), 'autumn')).toMatchObject({ label: 'Go in Summer', target: 'summer', status: 'Summer · Best 12th · Nora Quinn' });
+  });
+
+  it('puts you on the dock within boarding range, leaving an occupied sloop alone', () => {
+    const sailing = row('sailing');
+    const club = layout.marinas!.findIndex(m => m.name === 'Sausalito Yacht Club');
+    expect(sailing.vehicle).toBe(`marina-${club}-sloop`);
+    const game = new Simulation(world, layout);
+    const at = sailing.go(birch)!;
+    expect(world.ground(at.x, at.z, 1e4).y).toBeGreaterThan(world.waterLevel);
+    game.travel(at);
+    expect(game.nearby()).toBe(sailing.vehicle);
+    expect(activityAction(sailing, 'winter').target).toBeUndefined();
+    occupied = true;
+    expect(activityAction(sailing, 'summer')).toMatchObject({ status: 'Boat in use', label: null });
+    occupied = false;
+  });
+
+  it('names each required season and only switches when necessary', () => {
     for (const id of ['skates-bayfront-park', 'skates-blackie-s-pasture', 'snowshoes-pantoll', 'snowshoes-mountain-home']) {
-      expect(row(id).season).toBe('winter');
-      // The racks stand only in winter: in summer and autumn the row isn't listed.
-      expect(row(id).shown?.()).toBe(false);
-      expect(row(id).go({ x: 0, z: 0 })).not.toBeNull();
+      expect(activityAction(row(id), 'summer')).toMatchObject({ label: 'Go in Winter', target: 'winter' });
+      expect(activityAction(row(id), 'winter')).toMatchObject({ label: 'Go', status: 'Winter' });
+      expect(row(id).go(birch)).not.toBeNull();
     }
-    activities.season = 'autumn';
-    expect(row('skates-bayfront-park').shown?.()).toBe(false);
-    activities.season = 'winter';
-    expect(row('skates-bayfront-park').shown?.()).toBe(true);
-    expect(row('skates-bayfront-park').status()).toBe('');
-    expect(row('skates-bayfront-park').button()).toBe('Go');
-    // Summer's rows aren't seasonal, and always show.
-    expect(row('photos').season).toBeUndefined();
-    expect(row('photos').shown).toBeUndefined();
+    expect(activityAction(row('mtb'), 'winter').label).toBe('Go in Autumn');
+    expect(activityAction(row('photos'), 'winter').target).toBeUndefined();
+    const fire = row('fire-season');
+    expect(activityAction(fire, 'winter')).toMatchObject({ label: 'Start in Summer', target: 'summer' });
+    for (const season of ['summer', 'autumn'] as const) expect(activityAction(fire, season).label).toBe('Start');
+  });
+
+  it('leaves shared changes to the host with one warning including any affected race and job', () => {
+    expect(activityAction(row('ski'), 'summer', 'guest')).toMatchObject({ label: null, status: 'Host must switch to Winter · 1 of 3 gold' });
+    expect(activityAction(row('ski'), 'winter', 'guest').label).toBe('Go');
+    expect(activityAction(row('ski'), 'summer', 'host').label).toBe('Go in Winter');
+    const warning = switchQuestion('winter', 'the taxi shift', true);
+    expect(warning).toContain('the taxi shift');
+    expect(warning).toContain('Dipsea');
+    expect(warning).toContain('Winter for everyone');
+    expect(warning.match(/\?/g)).toHaveLength(1);
   });
 
   // The stories have their own tab (specs/41-menus.md#stories), so their own section and no other.
@@ -544,15 +572,16 @@ describe('winter rows (specs/48-seasons.md)', () => {
     const santa = new SantaQuest((x, z) => world.terrain.heightAt(x, z) > world.waterLevel + 1 && !world.buildingNear(x, z, 3) && !world.roadAt(x, z));
     const rows = activityList({ world, layout, activities, story, objective: () => null, plants: forest, pieces, santa }).flatMap((s) => s.rows);
     const row = (id: string) => rows.find((r) => r.id === id)!;
-    // Summer: none of Santa's rows is listed.
+    // Both rows are visible in summer, but delivery stays locked.
     for (const id of ['santa', 'santa-millValley']) {
-      expect(row(id).shown?.()).toBe(false);
+      expect(activityAction(row(id), 'summer').status).toContain('Winter');
       expect(row(id).season).toBe('winter');
     }
     // The other rounds are gone.
     expect(rows.find((r) => r.id === 'santa-bay')).toBeUndefined();
     activities.season = 'winter';
-    expect(row('santa').shown?.()).toBe(true);
+    expect(activityAction(row('santa'), 'summer').label).toBe('Go in Winter');
+    expect(activityAction(row('santa-millValley'), 'summer').label).toBeNull();
     expect(row('santa').button()).toBe('Go');
     // Locked, the round has no button: Go led to a Santa with nothing to offer.
     expect(row('santa-millValley').status()).toBe("After Santa's rescue");
@@ -564,9 +593,11 @@ describe('winter rows (specs/48-seasons.md)', () => {
     expect(row('santa-millValley').button()).toBe('Go');
     santa.progress.bests.millValley = 74;
     expect(row('santa-millValley').status()).toBe('Best 74 · silver');
-    // Off on his trip, Go brings him back to meet you.
+    // Looking up the destination before confirming must leave Santa alone.
     santa.away = true;
     expect(row('santa-millValley').go({ x: 0, z: 0 })).not.toBeNull();
+    expect(santa.away).toBe(true);
+    row('santa-millValley').onArrive!();
     expect(santa.away).toBe(false);
   });
 });
@@ -600,16 +631,16 @@ describe('the Muir Woods section (specs/55-muir-woods.md#the-activities-tab-and-
     expect(r.status()).toBe('Smashed');
   });
 
-  it("lists Ash's salmon count only in winter, and the lost hiker always, both taking you to Ash", () => {
+  it("lists Ash's salmon count with a winter action, and the lost hiker always, both taking you to Ash", () => {
     const { row, activities } = setUp();
     const salmon = row('salmon'),
       lost = row('lost-hiker');
     expect(salmon.season).toBe('winter');
     activities.season = 'summer';
-    expect(salmon.shown!()).toBe(false);
+    expect(activityAction(salmon, activities.season).label).toBe('Go in Winter');
     activities.season = 'winter';
-    expect(salmon.shown!()).toBe(true);
-    expect(lost.shown).toBeUndefined();
+    expect(activityAction(salmon, activities.season).label).toBe('Go');
+    expect(lost.season).toBeUndefined();
     expect(salmon.status()).toBe('');
     activities.progress.salmon = { counts: 2, fish: 13, stars: 3 };
     expect(salmon.status()).toBe('2 counts · 13 fish');

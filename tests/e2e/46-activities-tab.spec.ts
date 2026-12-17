@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, startPlaying, state, skipDrawing } from './controls';
+import { advanceTime, startPlaying, state, skipDrawing, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -41,7 +41,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
 
   await openActivities();
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town', 'Hero rescues']);
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Racing & time trials', 'Outdoors', 'Jobs', 'Around town', 'Hero rescues']);
   // The stories are on their own tab, the second act's card saying it comes after The Night Things.
   await expect(panel).not.toContainText('The Night Things');
   const stories = page.getByRole('tabpanel', { name: 'Stories' });
@@ -80,7 +80,7 @@ test('the Activities tab lists what there is to do, and its buttons take you the
   await advanceTime(page, 300);
   expect((await sim(page)).running).toBe('fare');
 
-  // A time trial's button asks before it ends the shift (specs/24-activities.md#ending-early).
+  // An off-season trip asks before changing anything about the shift or season (specs/24-activities.md#ending-early).
   await openActivities();
   // The pause menu offers to end it too.
   await expect(page.locator('#end-running')).toHaveText('End the taxi shift');
@@ -89,11 +89,12 @@ test('the Activities tab lists what there is to do, and its buttons take you the
     asked.push(d.message());
     void d.dismiss();
   });
-  await panel.getByRole('button', { name: 'Go: Miller Avenue Sprint' }).click();
+  await panel.getByRole('button', { name: 'Go in Winter: Skiing' }).click();
   // Kept on: still in the menu, still driving fares.
   await expect.poll(() => asked).toEqual(['Fast travel ends the taxi shift. End it and go?']);
   await expect(page.locator('#menu')).toBeVisible();
   expect((await sim(page)).running).toBe('fare');
+  await expect(page.getByRole('radio', { name: 'Summer' })).toBeChecked();
   // Ended: beside the car waiting by the trial's gate.
   page.once('dialog', (d) => void d.accept());
   await panel.getByRole('button', { name: 'Go: Miller Avenue Sprint' }).click();
@@ -114,10 +115,10 @@ test('the Activities tab is laid out like the places: sections with their counts
   const panel = page.getByRole('tabpanel', { name: 'Activities' });
   const rail = panel.getByRole('navigation', { name: 'Activity sections' });
   await startPlaying(page, browserName, '?quality=low&traffic=off', async () => {
-    // The racing section leads with the garage and vehicles, then the timed road courses.
+    // The racing section leads with the garage and vehicles, then the timed road courses and Grandma Dot.
     await page.getByRole('tab', { name: 'Activities' }).click();
     await expect(panel).toBeVisible();
-    await rail.getByRole('button', { name: 'Racing & time trials, 8', exact: true }).click();
+    await rail.getByRole('button', { name: 'Racing & time trials, 9', exact: true }).click();
     const racing = panel.getByRole('region', { name: 'Racing & time trials' });
     for (const [name, icon] of [
       ['Formula racing', '🏎️'],
@@ -125,12 +126,13 @@ test('the Activities tab is laid out like the places: sections with their counts
       ['Ride a pit bike', '🏍️'],
       ['Drive the 18-wheeler', '🚛'],
       ['Miller Avenue Sprint', '🏁'],
+      ['Speedboat races and sugar run · Grandma Dot', '🚤'],
     ]) {
       await expect(racing.getByRole('listitem').filter({ hasText: name }).locator('.activity-icon')).toHaveText(icon);
     }
     await rail.getByRole('button', { name: /^Jobs/ }).click();
     await expect(rail.getByRole('button')).toHaveText(
-      ['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Speedboat challenges', 'Racing & time trials', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
+      ['Mesozoic Mountain', 'Muir Woods', 'Flight challenges', 'Racing & time trials', 'Outdoors', 'Jobs', 'Around town', 'Hero rescues'].map((name) => new RegExp(`^${name}\\s*\\d+$`)),
     );
     await expect(rail.getByRole('button', { name: /^Jobs/ })).toHaveAttribute('aria-current', 'true');
   });
@@ -138,13 +140,17 @@ test('the Activities tab is laid out like the places: sections with their counts
   await advanceTime(page, 300);
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Activities' }).click();
+  const search = panel.getByRole('searchbox', { name: 'Search activities' });
+  await search.fill('speedboat');
+  await expect(rail.getByRole('button')).toHaveText([/^Racing & time trials\s*1$/]);
+  await expect(panel.getByRole('button', { name: 'Go: Speedboat races and sugar run · Grandma Dot' })).toBeVisible();
   // Search leaves the taxi alone, under Jobs, and Enter goes to Lou.
-  await panel.getByRole('searchbox', { name: 'Search activities' }).fill('taxi');
+  await search.fill('taxi');
   await expect(panel.getByRole('listitem').filter({ visible: true })).toHaveCount(1);
   await expect(panel.getByRole('listitem').filter({ visible: true })).toContainText('Taxi · Lou');
   await expect(panel.getByRole('listitem').filter({ visible: true }).locator('.activity-icon')).toHaveText('🚕');
   await expect(rail.getByRole('button')).toHaveText([/^Jobs\s*1$/]);
-  await panel.getByRole('searchbox', { name: 'Search activities' }).press('Enter');
+  await search.press('Enter');
   await expect(page.locator('#menu')).toBeHidden();
   await advanceTime(page, 600);
   const at = await state(page),
@@ -152,18 +158,19 @@ test('the Activities tab is laid out like the places: sections with their counts
   expect(Math.hypot(at.x - lou.x, at.z - lou.z)).toBeLessThan(25);
 });
 
-// Summer listed winter's rows with buttons that led nowhere (specs/46-activities-tab.md).
-test("winter's rows show only in winter, marked with a snowflake, and come with the season toggle", async ({ page }) => {
+test("winter's rows stay visible and follow the season toggle", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
+  await skipDrawing(page);
   await page.getByRole('tab', { name: 'Activities' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Activities' });
   const skating = panel.getByRole('listitem').filter({ hasText: 'Ice skating · Bayfront Park' });
   const presents = panel.getByRole('listitem').filter({ hasText: 'Presents: Mill Valley' });
   await expect(panel.getByRole('listitem').filter({ hasText: 'Taxi · Lou' })).toBeVisible();
-  await expect(skating).toBeHidden();
-  await expect(presents).toBeHidden();
+  await expect(skating.getByRole('button', { name: 'Go in Winter: Ice skating' })).toBeVisible();
+  await expect(presents).toContainText("After Santa's rescue");
+  await expect(presents.getByRole('button')).toBeHidden();
   // Winter, from the toggle beside Play, with the tab still open.
   await page.getByRole('radiogroup', { name: 'Season' }).getByText(/Winter/).click();
   await expect(skating).toBeVisible();
@@ -173,5 +180,5 @@ test("winter's rows show only in winter, marked with a snowflake, and come with 
   await expect(presents).toContainText("After Santa's rescue");
   await expect(presents.getByRole('button')).toBeHidden();
   await page.getByRole('radiogroup', { name: 'Season' }).getByText(/Summer/).click();
-  await expect(skating).toBeHidden();
+  await expect(skating.getByRole('button', { name: 'Go in Winter: Ice skating' })).toBeVisible();
 });

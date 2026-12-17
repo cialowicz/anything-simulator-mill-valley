@@ -1309,3 +1309,35 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     await expect(page.locator('#formula-timing')).toBeHidden();
   }
 });
+
+test('seasonal activities let only the host switch the shared season', async ({ browser }) => {
+  const host = await joinAs(browser, 'Sky', 'touch', false);
+  const guest = await joinAs(browser, 'Bay', 'touch', false);
+  for (const page of [guest, host]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('tab', { name: 'Activities' }).click();
+  }
+  const skiing = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Skiing on Mt. Tam' });
+  const before = await where(guest);
+  await expect(skiing(guest)).toContainText('Host must switch to Winter');
+  await expect(skiing(guest).getByRole('button')).toBeHidden();
+  const prompts: string[] = [];
+  host.on('dialog', async dialog => {
+    prompts.push(dialog.message());
+    if (prompts.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  const go = skiing(host).getByRole('button', { name: 'Go in Winter' });
+  await go.click();
+  await expect(go).toBeVisible();
+  await expect(skiing(guest)).toContainText('Host must switch to Winter');
+  await go.click();
+  await expect(host.locator('#hud')).toBeVisible();
+  expect(prompts).toEqual(Array(2).fill('Switch to Winter for everyone and go?'));
+  await guest.bringToFront();
+  await expect(skiing(guest).getByRole('button', { name: 'Go: Skiing' })).toBeVisible();
+  const after = await where(guest);
+  expect([after.x, after.z]).toEqual([before.x, before.z]);
+  expect(Math.abs((await where(host)).x - after.x)).toBeGreaterThan(100);
+});

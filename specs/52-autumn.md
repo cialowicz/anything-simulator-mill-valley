@@ -25,7 +25,7 @@ Each phase ends with its unit tests, unchanged summer and winter screenshots, iP
 - **The setting:** `Season` becomes `'summer' | 'autumn' | 'winter'`. It's saved with the settings, and in multiplayer it's the host's, carried in the town clock (`SkyState`, `LocalSky` and the `sky` message, `src/net/town-clock.ts`).
 - **Switching** works as it does for winter: at once, with no reload, behind the brief fade. A season a device doesn't know (from a newer host) reads as summer: `LobbyClient` (`src/net/client.ts`) sanitizes incoming `sky.season` to `'summer'` when not in `seasons`, alongside the server's validation in `src/net/protocol.ts`.
 - **Autumn's record** in `seasonRules` gives its day, light tint, weather kinds and odds, ground and foliage colors, light schedules, which activities and decorations are in play, and which sounds load.
-- **Activities tab (`src/gameplay/activity-list.ts`, `src/engine/activities-menu.ts`):** Following [specs/46-activities-tab.md](46-activities-tab.md#the-tab), seasonal rows are **shown only in their season** and hidden out of season. `ActivityRow.winter?: true` generalizes to `season?: Season`: winter rows keep the `❄` prefix and autumn rows get the inline leaf vector icon.
+- **Activities tab (`src/gameplay/activity-list.ts`, `src/engine/activities-menu.ts`):** Following [specs/46-activities-tab.md](46-activities-tab.md#the-tab), seasonal rows stay visible all year and offer to switch on launch. `ActivityRow.winter?: true` generalizes to `season?: Season`: winter rows keep the `❄` prefix and autumn rows get the inline leaf vector icon.
 
 ### The October day, light and fog
 
@@ -176,7 +176,7 @@ Mill Valley and Mt. Tam are the birthplace of mountain biking, so autumn turns T
 
   Landing crooked beyond the tolerance wipes you out into a ragdoll tumble (as on skis). Trick poses replicate in `RidePose` (`src/net/presence.ts`) so friends in multiplayer see your flips and whips.
 - **Touch controls (`src/controls/touch-layout.ts`):** Riding a mountain bike adds a **Hop / Trick** control on touch (and directional trick flicks while airborne) so iPad players can land every trick and gold medal.
-- **Medals, Activities tab & saves:** Medals come from a run's time with trick points taken off it, like the ski challenges. Bests save under a new `mtb` key (`kind: 'progress'`) in `src/gameplay/saves.ts`, and appear under Around town on the Activities tab (with the leaf icon, shown in autumn only).
+- **Medals, Activities tab & saves:** Medals come from a run's time with trick points taken off it, like the ski challenges. Bests save under a new `mtb` key (`kind: 'progress'`) in `src/gameplay/saves.ts`, and appear under Outdoors on the Activities tab with the autumn leaf icon.
 - **Sounds:** `mtbRoll`, `mtbFreewheel` and `mtbSkid`. The recorded pedaling, freewheel and dirt skids replace the bicycles' synthesized sound in **every season**, so they load with the game rather than with autumn (the user's choice; a deliberate change to summer).
 
 Exact trick keybindings, touch layout and feature coordinates are settled at this phase's start.
@@ -246,10 +246,10 @@ Simple and cheap: each costume is a **layer over a person's usual look**, as win
   - With a costume (or superhero suit) and a bag, you go door to door through Sycamore or Tam Valley. If you click **Go** from the Activities tab (or start the round) during daylight, the sky smoothly shifts to dusk (~18:45) and holds Halloween evening for the round (like Santa's night override), easing back afterward so clicking Go at 2 pm never drops you onto an empty street.
   - At each lit door, **E** (and the touch **Use** button) knocks or rings (`knock`, `doorbell`, `houseDoorOpen`) and calls out (`trickOrTreat`). Candy comes out, more at the most-decorated houses, with rare **"Full-size candy bar!"** jackpot houses for extra points.
   - **Sugar rush:** eating a piece of candy (or hitting a jackpot) gives a brief sprint-speed boost with a fun HUD note.
-  - You score the candy you collect against the clock, with medals saved in `src/gameplay/saves.ts` (`halloween`) and a row on the Activities tab (leaf icon, autumn only). In multiplayer, lobby players see each other knock/ring and can race each other's candy tally (see [Playing together](#r7--halloween-together)).
+  - You score the candy you collect against the clock, with medals saved in `src/gameplay/saves.ts` (`halloween`) and a row on the Activities tab (leaf icon, **Go in Autumn** outside autumn). In multiplayer, lobby players see each other knock/ring and can race each other's candy tally (see [Playing together](#r7--halloween-together)).
 - **A haunted house at Mountain Home Inn** (about −2524, −395) on Panoramic Highway, dark in Tam's woods but reachable by car:
   - Because OSM buildings are solid exterior boxes (`world.solid`), in autumn Mountain Home Inn's footprint swaps to a custom **open walk-through structure** (creaky front porch, dim haunted corridor/rooms, and spooky yard, like Horse Hill Stable's custom geometry). Winter's snowshoe rack stands there too, but the two never share a season.
-  - Visiting from the Activities tab's **Haunted house · Mountain Home Inn** row (leaf icon, autumn only) shifts/holds night if it's daytime. As you walk through, `organ` / `organShort` plays, doors creak (`doorCreak`), a witch cackles (`witchLaugh`), a ghost screams (`ghostScream`), and the finale rewards you with an interactive payoff: a **candy jackpot bowl** on the back porch and a **pop-out giant skeleton** you can knock over into a ragdoll (triggers replicate so friends in a lobby can set off scares for each other).
+  - Visiting from the Activities tab's **Haunted house · Mountain Home Inn** row (leaf icon, **Go in Autumn** outside autumn) shifts/holds night if it's daytime. As you walk through, `organ` / `organShort` plays, doors creak (`doorCreak`), a witch cackles (`witchLaugh`), a ghost screams (`ghostScream`), and the finale rewards you with an interactive payoff: a **candy jackpot bowl** on the back porch and a **pop-out giant skeleton** you can knock over into a ragdoll (triggers replicate so friends in a lobby can set off scares for each other).
 
 ## The Bolinas pumpkin patch *(phase 4)*
 
@@ -259,8 +259,8 @@ Simple and cheap: each costume is a **layer over a person's usual look**, as win
   - **On foot:** **E** (and touch **Use**) picks up a pumpkin—bigger pumpkins slow your walk more—and **E** sets it down.
   - **Vehicle loading:** Carrying a pumpkin up to the farm tractor's hay-wagon, a pickup bed, a car trunk, or the C-130's open cargo ramp and pressing **E** snaps it into a cargo slot (capacity by vehicle: e.g., 1 in a trunk, 3 in a pickup bed, 6 on the hay-wagon, 12 in the C-130), so pumpkins ride smoothly without loose-rigid-body jitter.
   - **Sandbox physics:** Pumpkins can be hit, rammed, batted, shot and smashed (`smash`), hurled by Mr. Hangreen, or dropped out of the C-130's open ramp over Mill Valley. Smashed and moved pumpkins replicate via `TownEvent` / `ObjectEvent` (`src/net/town-net.ts`).
-- **The haul:** Carry or drive the biggest pumpkins you can find back to the farm stand against the clock, scored by total weight for medals. Saved in `src/gameplay/saves.ts` (`pumpkinHaul`) with a row on the Activities tab (leaf icon, autumn only).
-- **The corn maze:** Beside the patch, walled by tall 2.8 m solid corn stalks, with a timed run to its middle and back out for medals (`cornMaze` in `src/gameplay/saves.ts`, Activities tab row with leaf icon in autumn only). Timed runs start on foot, keep the camera low inside the rows, and disqualify/end if you mount a vehicle, fly, or jump/jetpack over the stalks.
+- **The haul:** Carry or drive the biggest pumpkins you can find back to the farm stand against the clock, scored by total weight for medals. Saved in `src/gameplay/saves.ts` (`pumpkinHaul`) with a row on the Activities tab (leaf icon, **Go in Autumn** outside autumn).
+- **The corn maze:** Beside the patch, walled by tall 2.8 m solid corn stalks, with a timed run to its middle and back out for medals (`cornMaze` in `src/gameplay/saves.ts`, Activities tab row with the autumn leaf icon). Timed runs start on foot, keep the camera low inside the rows, and disqualify/end if you mount a vehicle, fly, or jump/jetpack over the stalks.
 
 ## Refinements (2026-12-07)
 
@@ -449,7 +449,7 @@ The scares are figures that appear on their trigger and fade. They and the skele
     - Hay-bale rings at 80, 150 and 220 m (+50, +100, +200).
     - An old junk car at 180 m (+300).
     - The scarecrow (+150).
-  - Medals for the round's total: bronze 600, silver 1000, gold 1500. Tuned in play: the barrel's drag tops a shot out at about 237 m (at 39°), so six of the longest shots make about 1420 and gold takes at least one target hit. The HUD shows the pressure as a gauge, the muzzle speed, the aim, and where that shot would land, so a careful player can drop one on the junk car. Saved under `pumpkinChunkin`, with an Activities row (leaf icon, autumn only).
+  - Medals for the round's total: bronze 600, silver 1000, gold 1500. Tuned in play: the barrel's drag tops a shot out at about 237 m (at 39°), so six of the longest shots make about 1420 and gold takes at least one target hit. The HUD shows the pressure as a gauge, the muzzle speed, the aim, and where that shot would land, so a careful player can drop one on the junk car. Saved under `pumpkinChunkin`, with an Activities row (leaf icon, **Go in Autumn** outside autumn).
   - Smashes of the patch's pumpkins replicate through the autumn relay. The round's six crate pumpkins are your own: they splat only on your device.
 - **The haul** stays as a second challenge. A pumpkin counts once it's set on the stand's scale (E beside the scale sets it there) or unloaded from a vehicle within 7.5 m of the stand, not while it's carried past. A weighed pumpkin goes onto the stand's display, clearing the scale.
 - **Where it all is** (the open mesa between Mesa Road and the road 450 m north, east of the side road to the west and west of the farm track): the stand stays beside its parking (-13355, -400); the patch runs north of it (6 rows of 20, z -418 to -446); the maze is north of the patch (x -13440 to -13377, z -527 to -464, its gate on the east side); the cannon stands north of that at (-13400, -575) and fires north over open field (targets out to 220 m, the farm track 60 m east of the junk car); the dirt lot is between the stand and Mesa Road; the hayride's loop goes round the patch and the maze.
@@ -509,7 +509,7 @@ The scares are figures that appear on their trigger and fade. They and the skele
 | The TS-11 Iskra at the airfield | As in summer |
 | Winter's sounds & synthesized wind `howl` | Not loaded / off |
 | Gear racks out of season | Autumn counts as "out of season" for winter gear |
-| Activities tab seasonal rows | Only autumn's seasonal rows show (with the leaf icon); winter's rows stay hidden |
+| Activities tab seasonal rows | Autumn rows show the leaf icon. Winter rows offer **Go in Winter**. |
 
 ## Decisions
 
@@ -544,7 +544,7 @@ None at the moment.
 | The ground (`terrain-mesh.test.ts`) | In autumn, golden hill, lawn, park and `developed`/yard colors are drier (less green) than summer's, and forest, marsh, sand and water colors are unchanged. Minimap tiles update when the season switches. |
 | Sounds (`samples.test.ts`) | Autumn's sets load only in autumn and release on leaving autumn; Halloween sets lazy-load and release on leaving autumn. Lengths, loops and loudness pass the existing checks (only `doorbell`, `witchLaugh`, `owl` and `ghostScream` under the extended cap). Shipped MP3s stay under 5 MB and masters under 22 MB. |
 | Frame time and memory | Autumn costs at most 0.5 ms per frame more than summer on the reference iPad at the same place, and memory grows by no more than its sounds and tiny per-instance oak/bush tint data. |
-| Activities tab & saves (`activity-list.test.ts`, `saves.test.ts`) | Autumn rows show only in autumn with the leaf icon (winter rows hidden in autumn). All new bests/medals back up, restore and clear with Start over. Costumes and candy bags round-trip through `sanitizeHero` and `parseLook`. |
+| Activities tab & saves (`activity-list.test.ts`, `saves.test.ts`) | Autumn rows show all year with the leaf icon. All new bests/medals back up, restore and clear with Start over. Costumes and candy bags round-trip through `sanitizeHero` and `parseLook`. |
 | Downhill MTB (`mtb.test.ts`, phase 2) | All four runs (Cascade, West Run, Mayor's Drop, Repack) trace cleanly with glades cut on client and server. Bunny hops, gravity downhill speeds, all four airborne tricks, crooked-landing wipeouts and touch controls pass unit tests. |
 | Trick-or-treaters & Halloween (`halloween.test.ts`, phase 3) | On an autumn evening between sunset and 22:00 the neighborhood nearest you holds its graphics level's crowd and no more; at 23:00 it's empty, and in summer and winter there are none. Every child carries a bag and wears a costume, pooled within the model cache budget. About 80% of the neighborhoods' houses are decorated, and about 15% elsewhere. Clicking Go during daylight shifts to dusk/night for the round/haunted house. Mountain Home Inn is walkable inside. |
 | Bolinas patch & maze (`bolinas.test.ts`, phase 4) | Pumpkins pick up on foot, load into vehicle/tractor/C-130 cargo slots, and smash. Farm tractor parks in autumn only. Corn maze timed run enforces on-foot play and scores medals. |
